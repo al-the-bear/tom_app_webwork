@@ -1,39 +1,26 @@
-<!-- 
-This README describes the package. If you publish this package to pub.dev,
-this README's contents appear on the landing page for your package.
+# webwork_core
 
-For information about how to write a good package README, see the guide for
-[writing package pages](https://dart.dev/tools/pub/writing-package-pages). 
+Core document model of **Webwork** — a universal, hierarchical, multi-type
+document format ("second brain") — with **dual serialization** over one model:
 
-For general information about developing packages, see the Dart guide for
-[creating packages](https://dart.dev/guides/libraries/create-packages)
-and the Flutter guide for
-[developing packages and plugins](https://flutter.dev/to/develop-packages). 
--->
+- **Plaintext YAML bundle** (`package:webwork_core/webwork_core.dart`) —
+  one YAML file per section (`<headline-slug>--<short-id>.webwork.yaml`), a
+  `webwork.yaml` root manifest, per-section history under
+  `.history/<uuid>/<timestamp>.webwork.yaml`, and per-UUID conflict-aware
+  merge. Backed by a directory (`mydoc.webwork/`) or a ZIP archive
+  (`mydoc.webwork.zip`). This entry point carries **no `kdbx` dependency**.
+- **KDBX container** (`package:webwork_core/webwork_kdbx.dart`,
+  `mydoc.webwork.kdbx`, AuthPass on-disk format) — one KDBX entry per
+  section (entry UUID = section UUID), native entry history, encryption at
+  rest, native password sections (KDBX-only; stripped with a listed warning
+  when exporting to a plaintext bundle), and per-file keys via
+  `WebworkKeyProvider`.
 
-TODO: Put a short description of the package here that helps potential users
-know whether this package might be useful for them.
+Section references use the unified `[<document-locator>]#<section-uuid>`
+format, byte-identical across all three container formats.
 
-## Features
+License: GPL-3.0-or-later (all `tom_webwork_*` / `webwork_*` packages adopt
+the `kdbx` / `appflowy_editor` license as the product license).
 
-TODO: List what your package can do. Maybe include images, gifs, or videos.
-
-## Getting started
-
-TODO: List prerequisites and provide or point to information on how to
-start using the package.
-
-## Usage
-
-TODO: Include short and useful examples for package users. Add longer examples
-to `/example` folder. 
-
-```dart
-const like = 'sample';
-```
-
-## Additional information
-
-TODO: Tell users more about the package: where to find more information, how to 
-contribute to the package, how to file issues, what response they can expect 
-from the package authors, and more.
+Quest context: `_ai/quests/webwork/` (strategy §2.1, §5.1; validation
+experiment swb1).
