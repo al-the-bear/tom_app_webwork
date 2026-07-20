@@ -1,39 +1,29 @@
-<!-- 
-This README describes the package. If you publish this package to pub.dev,
-this README's contents appear on the landing page for your package.
+# webwork_documents
 
-For information about how to write a good package README, see the guide for
-[writing package pages](https://dart.dev/tools/pub/writing-package-pages). 
+Webwork's **document (rich text) content type** — `appflowy_editor` driven
+from Webwork's own persistence (strategy §2.3 C1, validated by the swb2
+experiment):
 
-For general information about developing packages, see the Dart guide for
-[creating packages](https://dart.dev/guides/libraries/create-packages)
-and the Flutter guide for
-[developing packages and plugins](https://flutter.dev/to/develop-packages). 
--->
+- **`WebworkBlocksCodec`** — the editor's block JSON is stored as **YAML** in
+  a text section's `content.blocks` (`format: appflowy-doc/1`, §5.3),
+  converted JSON↔YAML losslessly on load/save, so the plaintext bundle stays
+  genuinely YAML.
+- **`webwork-embed` custom block** — a `BlockComponentBuilder` +
+  `SelectionMenuItem` whose payload is a unified
+  `[<document-locator>]#<section-uuid>` reference; the referenced section —
+  of any type (text, todo, …) — renders inline through Webwork's own
+  renderer, and nested embeds compose.
+- **Scope-aware rendering (§3.7)** — `WebworkSectionView` / `WebworkHeadline`
+  rebase headline levels and indentation to the host context; the stored
+  section is unchanged.
 
-TODO: Put a short description of the package here that helps potential users
-know whether this package might be useful for them.
+The `appflowy_editor` dependency is the published 6.2.0 plus a one-line
+Flutter ≥ 3.44 compatibility fix, consumed from the
+`al-the-bear/tom_appflowy_editor` fork
+(branch `tom/6.2.0-flutter-3.44`) until upstream ships a compatible release.
 
-## Features
+License: GPL-3.0-or-later (all `webwork_*` packages adopt the
+`kdbx` / `appflowy_editor` license as the product license).
 
-TODO: List what your package can do. Maybe include images, gifs, or videos.
-
-## Getting started
-
-TODO: List prerequisites and provide or point to information on how to
-start using the package.
-
-## Usage
-
-TODO: Include short and useful examples for package users. Add longer examples
-to `/example` folder. 
-
-```dart
-const like = 'sample';
-```
-
-## Additional information
-
-TODO: Tell users more about the package: where to find more information, how to 
-contribute to the package, how to file issues, what response they can expect 
-from the package authors, and more.
+Quest context: `_ai/quests/webwork/` (strategy §2.3 C1, §3.7, §5.3;
+validation experiment swb2).

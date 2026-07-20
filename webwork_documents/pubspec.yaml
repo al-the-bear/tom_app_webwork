@@ -1,16 +1,32 @@
 name: webwork_documents
-description: A starting point for Dart libraries or applications.
+description: >-
+  Webwork document (rich text) content type: appflowy_editor over Webwork's
+  own persistence — JSON<->YAML blocks codec and the webwork-embed block
+  (scope-aware inline rendering of referenced sections).
+  License: GPL-3.0-or-later.
 publish_to: none
-version: 1.0.0
-# repository: https://github.com/my_org/my_repo
+version: 0.1.0
+repository: https://github.com/al-the-bear/tom_app_webwork
 
 environment:
   sdk: ^3.10.8
 
-# Add regular dependencies here.
 dependencies:
-  # path: ^1.9.0
+  # Published 6.2.0 + a one-line Flutter >= 3.44 compatibility fix
+  # (TextInputClient.onFocusReceived), maintained in our fork per the
+  # opensource-quest pattern. Switch back to pub.dev once upstream releases
+  # a Flutter-3.44-compatible version.
+  appflowy_editor:
+    git:
+      url: https://github.com/al-the-bear/tom_appflowy_editor.git
+      ref: tom/6.2.0-flutter-3.44
+  flutter:
+    sdk: flutter
+  webwork_core:
+    path: ../webwork_core
+  yaml: ^3.1.0
 
 dev_dependencies:
-  lints: ^6.0.0
-  test: ^1.25.6
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^6.0.0
