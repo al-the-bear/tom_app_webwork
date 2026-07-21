@@ -6,6 +6,9 @@
 /// keeps the plaintext path kdbx-free (strategy §2.1, constraint 4).
 library;
 
+export 'src/ical/icalendar.dart';
+export 'src/model/appointment.dart';
+export 'src/model/collaboration.dart';
 export 'src/model/document.dart';
 export 'src/model/ref.dart';
 export 'src/model/section.dart';

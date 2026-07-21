@@ -1,0 +1,29 @@
+name: webwork_calendars
+description: >-
+  Webwork calendar content type: table_calendar over Webwork's own
+  appointment model — §5.3 calendar sections and §6.1 sidecar-collaboration
+  appointments aggregated on one calendar, with iCalendar export.
+  License: GPL-3.0-or-later.
+publish_to: none
+version: 0.1.0
+repository: https://github.com/al-the-bear/tom_app_webwork
+
+environment:
+  sdk: ^3.10.8
+
+dependencies:
+  flutter:
+    sdk: flutter
+  table_calendar: ^3.2.0
+  webwork_core:
+    path: ../webwork_core
+  # Reused for the overlay-editor pattern: a selected event opens its section
+  # rendered with the same scope-aware renderer used everywhere else
+  # (strategy §3: one uniform embed/section rendering).
+  webwork_documents:
+    path: ../webwork_documents
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^6.0.0
