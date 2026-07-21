@@ -1,5 +1,5 @@
 /// Webwork document (rich text) content type — `appflowy_editor` driven from
-/// Webwork's own persistence (strategy §2.3 C1, validated by swb2):
+/// Webwork's own persistence (strategy §2.3 C1):
 ///
 /// * [WebworkBlocksCodec] — the editor's block JSON stored as YAML in
 ///   `content.blocks` (§5.3), converted JSON↔YAML on load/save;

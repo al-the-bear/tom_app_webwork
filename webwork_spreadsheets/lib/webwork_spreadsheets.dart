@@ -1,5 +1,5 @@
 /// Webwork's **spreadsheet content type** — PlutoGrid over the §5.3
-/// spreadsheet body (strategy §2.3 C2, validated by the swb3 experiment):
+/// spreadsheet body (strategy §2.3 C2):
 ///
 /// - [WebworkSheet] / [WebworkSheetCodec] — the §5.3 body model; each cell is
 ///   exactly one of value / formula / embedded section, with deterministic

@@ -8,7 +8,7 @@ import 'appointment.dart';
 ///
 /// This models the *content* of the folder's one collaboration file
 /// (`collaboration.webwork.kdbx`, or the parallel `.zip`); the container
-/// wiring reuses the swb1 bundle/KDBX stores. Only **appointments** are
+/// wiring reuses the bundle/KDBX stores. Only **appointments** are
 /// modeled so far — comments and todos are the same shape (a list per
 /// annotation kind under the section's bucket) and follow in production work.
 class WebworkCollaboration {

@@ -1,5 +1,5 @@
 /// Webwork's **calendar content type** — `table_calendar` over Webwork's own
-/// appointment model (strategy §2.3 C5, validated by the swb4 experiment):
+/// appointment model (strategy §2.3 C5):
 ///
 /// - [WebworkEventIndex] / [WebworkCalendarEvent] — aggregates §5.3 calendar
 ///   sections and §6.1 sidecar-collaboration appointments (keyed by section

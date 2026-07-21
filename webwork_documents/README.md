@@ -1,8 +1,7 @@
 # webwork_documents
 
 Webwork's **document (rich text) content type** — `appflowy_editor` driven
-from Webwork's own persistence (strategy §2.3 C1, validated by the swb2
-experiment):
+from Webwork's own persistence (strategy §2.3 C1):
 
 - **`WebworkBlocksCodec`** — the editor's block JSON is stored as **YAML** in
   a text section's `content.blocks` (`format: appflowy-doc/1`, §5.3),
@@ -25,5 +24,4 @@ Flutter ≥ 3.44 compatibility fix, consumed from the
 License: GPL-3.0-or-later (all `webwork_*` packages adopt the
 `kdbx` / `appflowy_editor` license as the product license).
 
-Quest context: `_ai/quests/webwork/` (strategy §2.3 C1, §3.7, §5.3;
-validation experiment swb2).
+Quest context: `_ai/quests/webwork/` (strategy §2.3 C1, §3.7, §5.3).

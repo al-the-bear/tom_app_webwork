@@ -199,7 +199,7 @@ class WebworkKdbxStore {
   ///
   /// Both files must share the same root-group UUID (i.e. be divergent
   /// copies of the same document). Note: `KdbxFile.merge` is marked
-  /// "not yet finished" upstream — validated by the swb1 experiment; the
+  /// "not yet finished" upstream but works for divergent copies; the
   /// Webwork-side per-UUID merge (`mergeDocuments`) is the fallback.
   MergeContext merge(KdbxFile into, KdbxFile other) => into.merge(other);
 }

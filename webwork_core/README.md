@@ -22,5 +22,4 @@ format, byte-identical across all three container formats.
 License: GPL-3.0-or-later (all `tom_webwork_*` / `webwork_*` packages adopt
 the `kdbx` / `appflowy_editor` license as the product license).
 
-Quest context: `_ai/quests/webwork/` (strategy §2.1, §5.1; validation
-experiment swb1).
+Quest context: `_ai/quests/webwork/` (strategy §2.1, §5.1).
