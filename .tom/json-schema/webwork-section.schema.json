@@ -169,11 +169,32 @@
                 "items": {
                   "type": "object",
                   "required": ["id", "title", "start", "end"],
+                  "additionalProperties": false,
                   "properties": {
                     "id": { "type": "string", "minLength": 1 },
                     "title": { "type": "string" },
-                    "start": { "$ref": "#/$defs/timestamp" },
-                    "end": { "$ref": "#/$defs/timestamp" }
+                    "allDay": { "const": true },
+                    "start": {},
+                    "end": {},
+                    "description": { "type": "string" },
+                    "location": { "type": "string" },
+                    "recurrence": { "type": "string", "minLength": 1 },
+                    "exceptions": { "type": "array" }
+                  },
+                  "if": { "required": ["allDay"] },
+                  "then": {
+                    "properties": {
+                      "start": { "$ref": "#/$defs/date" },
+                      "end": { "$ref": "#/$defs/date" },
+                      "exceptions": { "items": { "$ref": "#/$defs/date" } }
+                    }
+                  },
+                  "else": {
+                    "properties": {
+                      "start": { "$ref": "#/$defs/timestamp" },
+                      "end": { "$ref": "#/$defs/timestamp" },
+                      "exceptions": { "items": { "$ref": "#/$defs/timestamp" } }
+                    }
                   }
                 }
               }
