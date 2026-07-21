@@ -43,10 +43,17 @@ class WebworkSheetCellView extends StatelessWidget {
         if (section == null) {
           return Text('[unresolved reference: ${cell.ref!.encode()}]');
         }
-        return WebworkSectionView(
-          section: section,
-          depth: embedDepth,
-          resolver: resolver,
+        // A section lays out at its natural height; the grid row is a
+        // fixed-height host, so the embed scrolls (and clips) within the
+        // cell instead of overflowing it.
+        return ClipRect(
+          child: SingleChildScrollView(
+            child: WebworkSectionView(
+              section: section,
+              depth: embedDepth,
+              resolver: resolver,
+            ),
+          ),
         );
       case SheetCellKind.formula:
         return Text(
@@ -135,15 +142,21 @@ class WebworkSheetGridState extends State<WebworkSheetGrid> {
   @override
   Widget build(BuildContext context) {
     final rows = widget.rowCount ?? _sheet.maxRow;
+    // The §5.3 column `key` *is* the address letter(s) ("A", "B", "AA"), so
+    // the cell address derives from the key — not from the list position —
+    // and a sheet whose columns don't start at "A" still maps correctly.
     final columns = <PlutoColumn>[
-      for (var c = 0; c < _sheet.columns.length; c++)
+      for (final column in _sheet.columns)
         PlutoColumn(
-          title: _sheet.columns[c].key,
-          field: _sheet.columns[c].key,
-          width: _sheet.columns[c].width ?? PlutoGridSettings.columnWidth,
+          title: column.key,
+          field: column.key,
+          width: column.width ?? PlutoGridSettings.columnWidth,
           type: PlutoColumnType.text(),
           renderer: (rendererContext) {
-            final address = CellAddress(c, rendererContext.rowIdx + 1);
+            final address = CellAddress(
+              CellAddress.columnIndexFromLetters(column.key),
+              rendererContext.rowIdx + 1,
+            );
             return WebworkSheetCellView(
               address: address,
               cell: _sheet.cells[address],
@@ -156,9 +169,13 @@ class WebworkSheetGridState extends State<WebworkSheetGrid> {
     final plutoRows = <PlutoRow>[
       for (var r = 1; r <= rows; r++)
         PlutoRow(cells: {
-          for (var c = 0; c < _sheet.columns.length; c++)
-            _sheet.columns[c].key:
-                PlutoCell(value: _rawOf(CellAddress(c, r))),
+          for (final column in _sheet.columns)
+            column.key: PlutoCell(
+              value: _rawOf(CellAddress(
+                CellAddress.columnIndexFromLetters(column.key),
+                r,
+              )),
+            ),
         }),
     ];
     // Rebuild the grid from scratch on every edit: cell renderers read the
@@ -169,10 +186,11 @@ class WebworkSheetGridState extends State<WebworkSheetGrid> {
       rows: plutoRows,
       onLoaded: (event) => _stateManager = event.stateManager,
       onChanged: (event) {
-        final column = _sheet.columns
-            .indexWhere((col) => col.key == event.column.field);
         applyRawEdit(
-          CellAddress(column, event.rowIdx + 1),
+          CellAddress(
+            CellAddress.columnIndexFromLetters(event.column.field),
+            event.rowIdx + 1,
+          ),
           event.value?.toString() ?? '',
         );
       },

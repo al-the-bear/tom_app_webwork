@@ -24,6 +24,21 @@ class FormulaError {
   String toString() => code;
 }
 
+/// Sentinel a cell lookup returns for a cell with **no scalar value** — a
+/// section-in-cell. Excel-like semantics: used as a scalar it is `#VALUE!`
+/// (like text in arithmetic); inside an aggregate range it is skipped (like
+/// text in `SUM`). The sentinel keeps that case distinguishable from a real
+/// `#VALUE!` computed by a formula cell, which must propagate everywhere.
+class OpaqueCellValue {
+  const OpaqueCellValue();
+
+  @override
+  String toString() => '#OPAQUE';
+}
+
+/// The shared [OpaqueCellValue] instance.
+const opaqueCellValue = OpaqueCellValue();
+
 // ---------------------------------------------------------------------------
 // AST
 // ---------------------------------------------------------------------------
@@ -356,7 +371,10 @@ class FormulaEvaluator {
       case BoolLiteral(:final value):
         return value;
       case CellReference(:final address):
-        return lookup(address);
+        final value = lookup(address);
+        // A section cell used as a scalar is #VALUE! (like text in
+        // arithmetic).
+        return value is OpaqueCellValue ? FormulaError.value : value;
       case RangeReference():
         return FormulaError.value;
       case UnaryOp(:final op, :final operand):
@@ -502,6 +520,8 @@ class FormulaEvaluator {
       for (final address in argument.expand()) {
         final value = lookup(address);
         if (value is FormulaError) return value;
+        // Section cells in a range are skipped like text cells; only real
+        // error values propagate.
         if (value is num) numbers.add(value);
       }
       return numbers;
@@ -589,8 +609,8 @@ class SheetEngine {
 
   /// The computed value of [address]: literal for value cells, computed
   /// result (or [FormulaError]) for formula cells, `null` for empty cells.
-  /// Section cells have no scalar value ([FormulaError.value] when read
-  /// from a formula).
+  /// Section cells have no scalar value — a formula reading one as a scalar
+  /// sees `#VALUE!`, and aggregates over ranges skip it (like text cells).
   Object? valueOf(CellAddress address) => _computed[address];
 
   /// Direct + transitive formula dependents of [address].
@@ -726,7 +746,7 @@ class SheetEngine {
     final cell = sheet.cells[address];
     if (cell == null) return null; // empty
     return switch (cell.kind) {
-      SheetCellKind.section => FormulaError.value,
+      SheetCellKind.section => opaqueCellValue,
       SheetCellKind.formula => _computed[address],
       SheetCellKind.value => cell.value,
     };

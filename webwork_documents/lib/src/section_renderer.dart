@@ -139,7 +139,11 @@ class WebworkSectionView extends StatelessWidget {
           size: 18,
         ),
         const SizedBox(width: 4),
-        Text(text),
+        // Flexible so narrow host contexts (a spreadsheet cell, a board
+        // card) truncate instead of overflowing the row.
+        Flexible(
+          child: Text(text, overflow: TextOverflow.ellipsis),
+        ),
       ],
     );
   }

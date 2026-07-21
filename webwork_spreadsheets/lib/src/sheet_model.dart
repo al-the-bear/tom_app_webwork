@@ -76,7 +76,7 @@ class WebworkSheetCell {
   /// Embedded section reference (`{ $ref: "#uuid" }`).
   final WebworkRef? ref;
 
-  WebworkSheetCell.value(Object? this.value)
+  WebworkSheetCell.value(this.value)
       : formula = null,
         ref = null;
 
