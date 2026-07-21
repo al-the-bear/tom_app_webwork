@@ -1,0 +1,57 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "webwork-manifest/1.0",
+  "title": "Webwork bundle manifest (webwork.yaml)",
+  "description": "Validates the root manifest of a Webwork plaintext YAML bundle. Normative source: _ai/quests/webwork/specification.webwork.md §5.3.",
+  "type": "object",
+  "required": ["webwork"],
+  "additionalProperties": false,
+  "properties": {
+    "webwork": {
+      "type": "object",
+      "required": ["formatVersion", "version", "root", "sections"],
+      "additionalProperties": false,
+      "properties": {
+        "formatVersion": {
+          "type": "string",
+          "pattern": "^[0-9]+\\.[0-9]+$"
+        },
+        "version": { "type": "integer", "minimum": 0 },
+        "root": { "$ref": "#/$defs/uuid" },
+        "sections": {
+          "type": "object",
+          "propertyNames": { "$ref": "#/$defs/uuid" },
+          "additionalProperties": {
+            "type": "string",
+            "pattern": "^[a-z0-9-]+--[0-9a-f]{8}\\.webwork\\.yaml$"
+          }
+        },
+        "warnings": {
+          "type": "array",
+          "items": { "type": "string" }
+        },
+        "conflicts": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["section", "loser"],
+            "additionalProperties": false,
+            "properties": {
+              "section": { "$ref": "#/$defs/uuid" },
+              "loser": {
+                "type": "string",
+                "pattern": "^\\.history/"
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "$defs": {
+    "uuid": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+    }
+  }
+}
