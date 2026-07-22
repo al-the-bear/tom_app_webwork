@@ -26,6 +26,25 @@
             "pattern": "^[a-z0-9-]+--[0-9a-f]{8}\\.webwork\\.yaml$"
           }
         },
+        "assets": {
+          "type": "object",
+          "description": "Embedded graphics asset store (D21, spec §5.6). Maps the content-hash assetId to its bundle file + metadata. Optional; absent when the document embeds no assets.",
+          "propertyNames": { "$ref": "#/$defs/assetId" },
+          "additionalProperties": {
+            "type": "object",
+            "required": ["file", "mime", "kind", "bytes"],
+            "additionalProperties": false,
+            "properties": {
+              "file": {
+                "type": "string",
+                "pattern": "^assets/[0-9a-f]{64}\\.(png|jpg|gif|bmp|webp|svg)$"
+              },
+              "mime": { "type": "string", "minLength": 1 },
+              "kind": { "enum": ["bitmap", "vector"] },
+              "bytes": { "type": "integer", "minimum": 0 }
+            }
+          }
+        },
         "warnings": {
           "type": "array",
           "items": { "type": "string" }
@@ -52,6 +71,11 @@
     "uuid": {
       "type": "string",
       "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+    },
+    "assetId": {
+      "type": "string",
+      "description": "Lowercase hex SHA-256 of the exact stored asset bytes (D21 §3.1).",
+      "pattern": "^[0-9a-f]{64}$"
     }
   }
 }

@@ -40,7 +40,21 @@
             "required": ["format"],
             "properties": {
               "format": { "type": "string" },
-              "blocks": { "type": "array" }
+              "blocks": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": { "type": { "type": "string" } },
+                  "if": {
+                    "required": ["type"],
+                    "properties": { "type": { "const": "webwork_image" } }
+                  },
+                  "then": {
+                    "required": ["data"],
+                    "properties": { "data": { "$ref": "#/$defs/webworkImageData" } }
+                  }
+                }
+              }
             }
           }
         }
@@ -216,6 +230,35 @@
     "uuid": {
       "type": "string",
       "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+    },
+    "assetId": {
+      "type": "string",
+      "description": "Lowercase hex SHA-256 of the exact stored asset bytes (D21 §3.1).",
+      "pattern": "^[0-9a-f]{64}$"
+    },
+    "webworkImageData": {
+      "type": "object",
+      "description": "Attribute set of a webwork_image block (D21 §2.2). Exactly one of asset/url; a vector kind must be an embedded asset.",
+      "additionalProperties": false,
+      "required": ["kind"],
+      "properties": {
+        "asset": { "$ref": "#/$defs/assetId" },
+        "url": { "type": "string", "pattern": "^https?://" },
+        "kind": { "enum": ["bitmap", "vector"] },
+        "width": { "type": "number", "exclusiveMinimum": 0 },
+        "height": { "type": "number", "exclusiveMinimum": 0 },
+        "align": { "enum": ["left", "center", "right"] },
+        "alt": { "type": "string" }
+      },
+      "oneOf": [
+        { "required": ["asset"], "not": { "required": ["url"] } },
+        { "required": ["url"], "not": { "required": ["asset"] } }
+      ],
+      "if": {
+        "required": ["kind"],
+        "properties": { "kind": { "const": "vector" } }
+      },
+      "then": { "required": ["asset"], "not": { "required": ["url"] } }
     },
     "timestamp": {
       "type": "string",
