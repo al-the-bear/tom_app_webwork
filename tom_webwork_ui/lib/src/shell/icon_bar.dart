@@ -1,0 +1,58 @@
+import 'package:flutter/material.dart';
+
+import 'app_state.dart';
+
+/// The top icon bar of basic editing actions (spec_app_shell §2.4). The
+/// document-lifecycle actions (new/open/save) delegate to the host-supplied
+/// [WebworkShellActions]; when none is set they are disabled.
+class WebworkIconBar extends StatelessWidget {
+  /// When true, renders the reduced icon row used on phones (§3.1).
+  final bool compact;
+
+  const WebworkIconBar({super.key, this.compact = false});
+
+  @override
+  Widget build(BuildContext context) {
+    final app = WebworkAppState.of(context);
+    final actions = app.actions;
+    final hasActive = app.workspace.activeTab != null;
+
+    return SizedBox(
+      height: 40,
+      child: Row(
+        children: [
+          IconButton(
+            key: const Key('webwork-action-new'),
+            tooltip: 'New document',
+            icon: const Icon(Icons.note_add_outlined, size: 18),
+            onPressed:
+                actions == null ? null : () => actions.newDocument(context),
+          ),
+          IconButton(
+            key: const Key('webwork-action-open'),
+            tooltip: 'Open document',
+            icon: const Icon(Icons.folder_open_outlined, size: 18),
+            onPressed:
+                actions == null ? null : () => actions.openDocument(context),
+          ),
+          IconButton(
+            key: const Key('webwork-action-save'),
+            tooltip: 'Save',
+            icon: const Icon(Icons.save_outlined, size: 18),
+            onPressed: (actions == null || !hasActive)
+                ? null
+                : () => actions.saveActiveDocument(context),
+          ),
+          if (!compact) ...[
+            const VerticalDivider(width: 8, indent: 8, endIndent: 8),
+            IconButton(
+              tooltip: 'Split right',
+              icon: const Icon(Icons.splitscreen, size: 18),
+              onPressed: () => app.workspace.splitRight(),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+}

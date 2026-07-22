@@ -1,0 +1,31 @@
+name: tom_webwork_app
+description: >-
+  Webwork standalone desktop/tablet + phone application: the tom_webwork_ui
+  shell hosted over a local-filesystem storage backend, an in-session key
+  store, and the content-view registry (content-type editors wired in as the
+  content packages land). License: GPL-3.0-or-later.
+publish_to: none
+version: 0.1.0
+repository: https://github.com/al-the-bear/tom_app_webwork
+
+environment:
+  sdk: ^3.10.8
+
+dependencies:
+  flutter:
+    sdk: flutter
+  cupertino_icons: ^1.0.8
+  file_selector: ^1.0.3
+  uuid: ^4.5.1
+  tom_webwork_core:
+    path: ../tom_webwork_core
+  tom_webwork_ui:
+    path: ../tom_webwork_ui
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^6.0.0
+
+flutter:
+  uses-material-design: true

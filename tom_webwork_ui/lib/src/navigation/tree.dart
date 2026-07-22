@@ -1,0 +1,181 @@
+import 'package:tom_webwork_core/tom_webwork_core.dart';
+
+/// A node in the Explorer tree (spec_app_shell §5.1). One node per child slot
+/// in the rendered tree: a section reached from its parent through a
+/// [WebworkChild]. The root section is the single top-level node.
+///
+/// The builder walks the document exactly like [WebworkTocVisitor] — depth-first
+/// pre-order, descending into internal and resolved external children alike,
+/// emitting a placeholder for unresolved `$ref`s and cutting cycles at the
+/// closing edge — so the Explorer, the TOC panel and search stay consistent.
+class WebworkTreeNode {
+  /// UUID of the section this node stands for (or the referenced id when the
+  /// node is [unresolved]).
+  final String sectionId;
+
+  /// Verbatim headline, or a placeholder for an unresolved reference.
+  final String headline;
+
+  /// The section type, or `null` when the reference could not be resolved.
+  final WebworkSectionType? type;
+
+  /// Nesting depth; the root node is depth 0.
+  final int depth;
+
+  /// Section ids from the root to this node, inclusive.
+  final List<String> path;
+
+  /// Whether the child slot that produced this node is an *embedded* section
+  /// (extracted-out content that renders inline) versus an ordinary
+  /// sub-section / transclusion. The root node is never embedded.
+  final bool embedded;
+
+  /// Whether this child slot is a cross-document (`<locator>#uuid`) reference.
+  final bool external;
+
+  /// Whether this node stands in for a `$ref` that could not be resolved
+  /// (rendered as a broken-reference placeholder, §5.1).
+  final bool unresolved;
+
+  /// Whether recursion was cut here because the section is already on the
+  /// ancestor path (a cycle's closing edge). Such a node has no children even
+  /// though the underlying section does.
+  final bool cycle;
+
+  final List<WebworkTreeNode> children;
+
+  WebworkTreeNode({
+    required this.sectionId,
+    required this.headline,
+    required this.type,
+    required this.depth,
+    required this.path,
+    this.embedded = false,
+    this.external = false,
+    this.unresolved = false,
+    this.cycle = false,
+    List<WebworkTreeNode>? children,
+  }) : children = children ?? [];
+
+  bool get hasChildren => children.isNotEmpty;
+}
+
+/// Builds [WebworkTreeNode] trees from a [WebworkDocument] for the Explorer and
+/// breadcrumb (spec_app_shell §5).
+class WebworkTreeBuilder {
+  const WebworkTreeBuilder();
+
+  /// Builds the rendered tree rooted at the document's root section. Returns
+  /// `null` when the root section is missing.
+  WebworkTreeNode? build(
+    WebworkDocument document, {
+    Map<String, WebworkDocument> externalDocs = const {},
+  }) {
+    final root = document.sections[document.rootId];
+    if (root == null) return null;
+    return _node(
+      document: document,
+      section: root,
+      depth: 0,
+      path: [root.id],
+      ancestors: {root.id},
+      embedded: false,
+      external: false,
+      externalDocs: externalDocs,
+    );
+  }
+
+  /// The ancestor path from the root to [sectionId] (inclusive), or an empty
+  /// list when the section is unreachable from the root. Drives the breadcrumb
+  /// (§5.2). The first matching primary path wins.
+  List<WebworkTreeNode> pathTo(
+    WebworkDocument document,
+    String sectionId, {
+    Map<String, WebworkDocument> externalDocs = const {},
+  }) {
+    final root = build(document, externalDocs: externalDocs);
+    if (root == null) return const [];
+    final trail = <WebworkTreeNode>[];
+    return _findPath(root, sectionId, trail) ? trail : const [];
+  }
+
+  bool _findPath(
+    WebworkTreeNode node,
+    String sectionId,
+    List<WebworkTreeNode> trail,
+  ) {
+    trail.add(node);
+    if (node.sectionId == sectionId && !node.unresolved) return true;
+    for (final child in node.children) {
+      if (_findPath(child, sectionId, trail)) return true;
+    }
+    trail.removeLast();
+    return false;
+  }
+
+  WebworkTreeNode _node({
+    required WebworkDocument document,
+    required WebworkSection section,
+    required int depth,
+    required List<String> path,
+    required Set<String> ancestors,
+    required bool embedded,
+    required bool external,
+    required Map<String, WebworkDocument> externalDocs,
+  }) {
+    final node = WebworkTreeNode(
+      sectionId: section.id,
+      headline: section.headline,
+      type: section.type,
+      depth: depth,
+      path: List.unmodifiable(path),
+      embedded: embedded,
+      external: external,
+    );
+    for (final child in section.children) {
+      final resolved =
+          document.resolveRef(child.ref, externalDocs: externalDocs);
+      final childDepth = depth + 1;
+      final childPath = [...path, child.ref.sectionId];
+      final childExternal = !child.ref.isInternal;
+
+      if (resolved == null) {
+        node.children.add(WebworkTreeNode(
+          sectionId: child.ref.sectionId,
+          headline: '(unresolved reference: ${child.ref.encode()})',
+          type: null,
+          depth: childDepth,
+          path: List.unmodifiable(childPath),
+          embedded: child.embedded,
+          external: childExternal,
+          unresolved: true,
+        ));
+        continue;
+      }
+      if (ancestors.contains(resolved.id)) {
+        node.children.add(WebworkTreeNode(
+          sectionId: resolved.id,
+          headline: resolved.headline,
+          type: resolved.type,
+          depth: childDepth,
+          path: List.unmodifiable(childPath),
+          embedded: child.embedded,
+          external: childExternal,
+          cycle: true,
+        ));
+        continue;
+      }
+      node.children.add(_node(
+        document: document,
+        section: resolved,
+        depth: childDepth,
+        path: childPath,
+        ancestors: {...ancestors, resolved.id},
+        embedded: child.embedded,
+        external: childExternal,
+        externalDocs: externalDocs,
+      ));
+    }
+    return node;
+  }
+}

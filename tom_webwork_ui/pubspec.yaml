@@ -1,0 +1,28 @@
+name: tom_webwork_ui
+description: >-
+  Webwork standalone application shell (D4): the VS Code / Tom Forge-like
+  desktop/tablet + phone layout — activity panel, 1-4 editor panes with tabs,
+  status line, icon bar, tree/breadcrumb/TOC/search navigation, document
+  lifecycle dialogs, and the P8 key-prompt flow — over the tom_webwork_core
+  model. Content-type editors are injected through a view registry so the
+  heavy content packages never become hard shell dependencies.
+  License: GPL-3.0-or-later.
+publish_to: none
+version: 0.1.0
+repository: https://github.com/al-the-bear/tom_app_webwork
+
+environment:
+  sdk: ^3.10.8
+
+dependencies:
+  flutter:
+    sdk: flutter
+  tom_webwork_core:
+    path: ../tom_webwork_core
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^6.0.0
+
+flutter:

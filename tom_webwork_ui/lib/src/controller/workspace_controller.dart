@@ -1,0 +1,302 @@
+import 'package:flutter/foundation.dart';
+import 'package:tom_webwork_core/tom_webwork_core.dart';
+
+/// Per-tab view mode (spec_app_shell §1.3).
+enum WebworkViewMode { rendered, source }
+
+/// The fixed activity-panel areas (spec_app_shell §2.1). The set is closed in
+/// 1.0 — no plug-in areas.
+enum WebworkActivityArea {
+  explorer,
+  search,
+  categories,
+  boards,
+  collaboration,
+  settings,
+}
+
+/// Layout mode, selected by the shortest window side (spec_app_shell §1.1).
+enum WebworkLayoutMode { desktop, phone }
+
+/// The 600-lp breakpoint between the two layout modes (§1.1).
+const double kWebworkPhoneBreakpoint = 600;
+
+/// An open tab: a section of an open document, with its own view mode. The
+/// same section MAY be open in two panes — each is a distinct tab instance
+/// (identity by reference) that views the one shared model (§2.2).
+class WebworkTab {
+  final String documentLocator;
+  final String sectionId;
+  WebworkViewMode viewMode;
+
+  WebworkTab({
+    required this.documentLocator,
+    required this.sectionId,
+    this.viewMode = WebworkViewMode.rendered,
+  });
+}
+
+/// One editor pane: an ordered tab row with an active tab (§2.2).
+class WebworkPane {
+  final List<WebworkTab> tabs;
+  int activeIndex;
+
+  WebworkPane({List<WebworkTab>? tabs, this.activeIndex = 0})
+      : tabs = tabs ?? [];
+
+  WebworkTab? get activeTab =>
+      (activeIndex >= 0 && activeIndex < tabs.length) ? tabs[activeIndex] : null;
+
+  bool get isEmpty => tabs.isEmpty;
+}
+
+/// The multi-document workspace state model that drives the shell
+/// (spec_app_shell §2). Holds the open documents, the 1–4 editor panes with
+/// their tabs, the active pane, the activity area, and dirty tracking.
+///
+/// This is deliberately UI-framework-light: it extends [ChangeNotifier] but
+/// contains no widgets, so the pane/tab/drag-and-drop logic is unit-testable
+/// without a widget tree.
+class WebworkWorkspaceController extends ChangeNotifier {
+  /// Maximum number of side-by-side panes (§2.2: a 5th split is refused).
+  static const int maxPanes = 4;
+
+  final Map<String, WebworkDocument> _documents = {};
+  final List<WebworkPane> _panes = [WebworkPane()];
+  final Set<String> _dirty = {};
+
+  int _activePaneIndex = 0;
+  WebworkActivityArea _activityArea = WebworkActivityArea.explorer;
+  bool _sidePanelCollapsed = false;
+
+  Map<String, WebworkDocument> get documents => Map.unmodifiable(_documents);
+  List<WebworkPane> get panes => List.unmodifiable(_panes);
+  int get activePaneIndex => _activePaneIndex;
+  WebworkPane get activePane => _panes[_activePaneIndex];
+  WebworkActivityArea get activityArea => _activityArea;
+  bool get sidePanelCollapsed => _sidePanelCollapsed;
+
+  WebworkTab? get activeTab => activePane.activeTab;
+
+  bool isDirty(String locator) => _dirty.contains(locator);
+  Set<String> get dirtyDocuments => Set.unmodifiable(_dirty);
+  bool get hasDirtyDocuments => _dirty.isNotEmpty;
+
+  /// The document a tab views, or `null` if it was closed.
+  WebworkDocument? documentFor(WebworkTab tab) => _documents[tab.documentLocator];
+
+  /// The section a tab views, or `null` if it no longer resolves.
+  WebworkSection? sectionFor(WebworkTab tab) =>
+      _documents[tab.documentLocator]?.sections[tab.sectionId];
+
+  // --- Documents -----------------------------------------------------------
+
+  /// Registers [doc] under [locator] and opens its root section as a tab in the
+  /// active pane. Re-opening an already-open locator replaces the model and
+  /// reveals its root.
+  void openDocument(String locator, WebworkDocument doc) {
+    _documents[locator] = doc;
+    openSection(locator: locator, sectionId: doc.rootId);
+  }
+
+  /// Closes a document: drops the model and every tab referencing it. Empty
+  /// panes collapse (except the last remaining pane).
+  void closeDocument(String locator) {
+    _documents.remove(locator);
+    _dirty.remove(locator);
+    for (final pane in _panes) {
+      pane.tabs.removeWhere((t) => t.documentLocator == locator);
+      pane.activeIndex = pane.tabs.isEmpty ? 0 : pane.activeIndex.clamp(0, pane.tabs.length - 1);
+    }
+    _pruneEmptyPanes();
+    notifyListeners();
+  }
+
+  // --- Tabs ----------------------------------------------------------------
+
+  /// Opens [sectionId] of [locator] as a tab. If a tab for that section already
+  /// exists in the target pane it is revealed instead of duplicated. When
+  /// [split] is true a new pane is created first (subject to [maxPanes]).
+  WebworkTab openSection({
+    required String locator,
+    required String sectionId,
+    int? paneIndex,
+    bool split = false,
+  }) {
+    var targetIndex = paneIndex ?? _activePaneIndex;
+    if (split) {
+      final created = splitRight(sourcePaneIndex: targetIndex);
+      if (created != -1) targetIndex = created;
+    }
+    final pane = _panes[targetIndex];
+    final existing = pane.tabs.indexWhere(
+      (t) => t.documentLocator == locator && t.sectionId == sectionId,
+    );
+    final WebworkTab tab;
+    if (existing != -1) {
+      tab = pane.tabs[existing];
+      pane.activeIndex = existing;
+    } else {
+      tab = WebworkTab(documentLocator: locator, sectionId: sectionId);
+      pane.tabs.add(tab);
+      pane.activeIndex = pane.tabs.length - 1;
+    }
+    _activePaneIndex = targetIndex;
+    notifyListeners();
+    return tab;
+  }
+
+  /// Closes the tab at [tabIndex] of [paneIndex]; closing a pane's last tab
+  /// removes the pane (unless it is the only pane).
+  void closeTab(int paneIndex, int tabIndex) {
+    final pane = _panes[paneIndex];
+    if (tabIndex < 0 || tabIndex >= pane.tabs.length) return;
+    pane.tabs.removeAt(tabIndex);
+    if (pane.activeIndex >= pane.tabs.length) {
+      pane.activeIndex = pane.tabs.length - 1;
+    }
+    _pruneEmptyPanes();
+    notifyListeners();
+  }
+
+  /// Reorders a tab within one pane (drag within a tab row, §2.2).
+  void reorderTab(int paneIndex, int from, int to) {
+    final pane = _panes[paneIndex];
+    if (from < 0 || from >= pane.tabs.length) return;
+    final tab = pane.tabs.removeAt(from);
+    final target = to.clamp(0, pane.tabs.length);
+    pane.tabs.insert(target, tab);
+    pane.activeIndex = target;
+    notifyListeners();
+  }
+
+  /// Moves a tab from one pane to another (drag onto another pane, §2.2). When
+  /// [toPaneIndex] equals [fromPaneIndex] this degrades to [reorderTab]. Moving
+  /// the last tab out of a pane removes that pane.
+  void moveTab({
+    required int fromPaneIndex,
+    required int fromTabIndex,
+    required int toPaneIndex,
+    int? toTabIndex,
+  }) {
+    if (fromPaneIndex == toPaneIndex) {
+      reorderTab(fromPaneIndex, fromTabIndex,
+          toTabIndex ?? _panes[toPaneIndex].tabs.length);
+      return;
+    }
+    final from = _panes[fromPaneIndex];
+    if (fromTabIndex < 0 || fromTabIndex >= from.tabs.length) return;
+    final tab = from.tabs.removeAt(fromTabIndex);
+    if (from.activeIndex >= from.tabs.length) {
+      from.activeIndex = from.tabs.length - 1;
+    }
+    // Removing a pane before the target shifts the target index left by one.
+    var target = toPaneIndex;
+    final removed = _pruneEmptyPanes();
+    if (removed != -1 && removed < target) target -= 1;
+    final to = _panes[target];
+    final insertAt = (toTabIndex ?? to.tabs.length).clamp(0, to.tabs.length);
+    to.tabs.insert(insertAt, tab);
+    to.activeIndex = insertAt;
+    _activePaneIndex = target;
+    notifyListeners();
+  }
+
+  // --- Panes ---------------------------------------------------------------
+
+  /// Splits right of [sourcePaneIndex] (default active), creating an empty pane.
+  /// Returns the new pane index, or -1 when already at [maxPanes].
+  int splitRight({int? sourcePaneIndex}) {
+    if (_panes.length >= maxPanes) return -1;
+    final at = (sourcePaneIndex ?? _activePaneIndex) + 1;
+    final pane = WebworkPane();
+    _panes.insert(at, pane);
+    _activePaneIndex = at;
+    notifyListeners();
+    return at;
+  }
+
+  /// Splits [sourcePaneIndex] right and moves the given tab into the new pane.
+  void splitTabRight({required int fromPaneIndex, required int fromTabIndex}) {
+    final created = splitRight(sourcePaneIndex: fromPaneIndex);
+    if (created == -1) return;
+    moveTab(
+      fromPaneIndex: fromPaneIndex,
+      fromTabIndex: fromTabIndex,
+      toPaneIndex: created,
+      toTabIndex: 0,
+    );
+  }
+
+  /// Closes a pane (and its tabs); the last remaining pane is never removed.
+  void closePane(int paneIndex) {
+    if (_panes.length <= 1) {
+      _panes.first.tabs.clear();
+      _panes.first.activeIndex = 0;
+    } else {
+      _panes.removeAt(paneIndex);
+    }
+    _activePaneIndex = _activePaneIndex.clamp(0, _panes.length - 1);
+    notifyListeners();
+  }
+
+  void setActivePane(int paneIndex) {
+    if (paneIndex < 0 || paneIndex >= _panes.length) return;
+    _activePaneIndex = paneIndex;
+    notifyListeners();
+  }
+
+  void setActiveTab(int paneIndex, int tabIndex) {
+    final pane = _panes[paneIndex];
+    if (tabIndex < 0 || tabIndex >= pane.tabs.length) return;
+    _activePaneIndex = paneIndex;
+    pane.activeIndex = tabIndex;
+    notifyListeners();
+  }
+
+  // --- Activity panel ------------------------------------------------------
+
+  /// Selects an activity area; clicking the active area again collapses the
+  /// side panel (§2.1).
+  void setActivityArea(WebworkActivityArea area) {
+    if (_activityArea == area && !_sidePanelCollapsed) {
+      _sidePanelCollapsed = true;
+    } else {
+      _activityArea = area;
+      _sidePanelCollapsed = false;
+    }
+    notifyListeners();
+  }
+
+  // --- View mode & dirty ---------------------------------------------------
+
+  void setViewMode(WebworkTab tab, WebworkViewMode mode) {
+    tab.viewMode = mode;
+    notifyListeners();
+  }
+
+  void markDirty(String locator) {
+    if (_dirty.add(locator)) notifyListeners();
+  }
+
+  void markClean(String locator) {
+    if (_dirty.remove(locator)) notifyListeners();
+  }
+
+  // --- Internal ------------------------------------------------------------
+
+  /// Removes the first empty pane (never the last pane). Returns its former
+  /// index, or -1 if none was removed. Adjusts [_activePaneIndex].
+  int _pruneEmptyPanes() {
+    if (_panes.length <= 1) return -1;
+    final index = _panes.indexWhere((p) => p.isEmpty);
+    if (index == -1) return -1;
+    _panes.removeAt(index);
+    if (_activePaneIndex >= _panes.length) {
+      _activePaneIndex = _panes.length - 1;
+    } else if (_activePaneIndex > index) {
+      _activePaneIndex -= 1;
+    }
+    return index;
+  }
+}

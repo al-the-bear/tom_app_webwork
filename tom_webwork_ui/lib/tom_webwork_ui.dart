@@ -1,0 +1,42 @@
+/// Webwork standalone application shell (D4): the desktop/tablet + phone
+/// layout, multi-document workspace, tree/TOC/search navigation, document
+/// lifecycle, and the P8 key flow over the `tom_webwork_core` model.
+///
+/// Content-type body editors are injected through
+/// [WebworkContentViewRegistry], so the heavy content packages
+/// (`tom_webwork_documents`, `_spreadsheets`, `_calendars`, …) never become
+/// hard shell dependencies.
+library;
+
+// Controller (workspace state, panes, tabs).
+export 'src/controller/workspace_controller.dart';
+
+// Content-view registry seam.
+export 'src/content/content_view_registry.dart';
+
+// Navigation.
+export 'src/navigation/tree.dart';
+
+// Keys (P8).
+export 'src/keys/key_store.dart';
+export 'src/keys/key_controller.dart';
+
+// Document lifecycle.
+export 'src/lifecycle/document_format.dart';
+export 'src/lifecycle/lifecycle_controller.dart';
+
+// Shell.
+export 'src/shell/app_state.dart';
+export 'src/shell/shell_actions.dart';
+export 'src/shell/webwork_shell.dart';
+export 'src/shell/desktop_shell.dart';
+export 'src/shell/phone_shell.dart';
+export 'src/shell/editor_pane.dart';
+export 'src/shell/section_editor.dart';
+export 'src/shell/icon_bar.dart';
+export 'src/shell/status_line.dart';
+export 'src/shell/overlay_cluster.dart';
+export 'src/shell/dialogs.dart';
+export 'src/shell/panels/explorer_panel.dart';
+export 'src/shell/panels/search_panel.dart';
+export 'src/shell/panels/toc_panel.dart';
