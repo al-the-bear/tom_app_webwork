@@ -6,6 +6,7 @@
 /// keeps the plaintext path kdbx-free (strategy §2.1, constraint 4).
 library;
 
+export 'src/categories/category_resolver.dart';
 export 'src/ical/icalendar.dart';
 export 'src/model/appointment.dart';
 export 'src/model/collaboration.dart';
@@ -15,8 +16,11 @@ export 'src/model/section.dart';
 export 'src/model/slug.dart';
 export 'src/ops/extract.dart';
 export 'src/ops/integrate.dart';
+export 'src/search/search.dart';
+export 'src/search/section_text.dart';
 export 'src/store/bundle_medium.dart';
 export 'src/store/bundle_store.dart';
 export 'src/store/merge.dart';
+export 'src/toc/toc.dart';
 export 'src/yaml/section_codec.dart';
 export 'src/yaml/yaml_writer.dart';
