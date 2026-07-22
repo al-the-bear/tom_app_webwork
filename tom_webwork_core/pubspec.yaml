@@ -1,0 +1,29 @@
+name: tom_webwork_core
+description: >-
+  Webwork core document model with dual serialization: plaintext YAML bundle
+  (directory/ZIP with per-section history) and encrypted KDBX container.
+  License: GPL-3.0-or-later (Webwork product license, see quest constraints).
+publish_to: none
+version: 0.1.0
+repository: https://github.com/al-the-bear/tom_app_webwork
+
+environment:
+  sdk: ^3.10.8
+
+dependencies:
+  archive: ^4.0.0
+  # Fork of authpass/kdbx.dart 2.4.2 that adds a public `assignUuid` API
+  # (KdbxObjectUuidControl), so entry UUID = section UUID can be set at
+  # creation without an implementation_imports src-import. Return to pub.dev
+  # once the export is upstreamed (quest todo swe25).
+  kdbx:
+    git:
+      url: https://github.com/al-the-bear/tom_kdbx.git
+      ref: tom/2.4.2-export-internal
+  path: ^1.9.0
+  uuid: ^4.0.0
+  yaml: ^3.1.0
+
+dev_dependencies:
+  lints: ^6.0.0
+  test: ^1.25.6

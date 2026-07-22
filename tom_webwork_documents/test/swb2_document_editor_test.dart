@@ -1,0 +1,462 @@
+/// swb2 — SP-DOC validation experiment (strategy §2.3 C1, §3.7, §9 item 2).
+///
+/// Confirms the "reuse `appflowy_editor`, own persistence" trial decision:
+///
+/// 1. JSON↔YAML on save — the editor's block JSON round-trips losslessly
+///    through the YAML encoding stored in `content.blocks` (§5.3);
+/// 2. a custom `webwork-embed` block (BlockComponentBuilder +
+///    SelectionMenuItem) whose payload is a `$ref` renders another section
+///    inline — a text section and a non-text (todo) section — scope-aware
+///    per §3.7 (headline levels/indentation rebased to the host);
+/// 3. nested embeds compose via the editor node children;
+/// 4. no hidden Rust/cloud coupling surfaces.
+library;
+
+import 'dart:convert';
+import 'dart:io';
+
+import 'package:appflowy_editor/appflowy_editor.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:tom_webwork_core/tom_webwork_core.dart';
+import 'package:tom_webwork_documents/tom_webwork_documents.dart';
+
+// Fixed UUIDs so refs are deterministic.
+const idHost = '11111111-1111-4111-8111-111111111111';
+const idText = '22222222-2222-4222-8222-222222222222';
+const idTodo = '33333333-3333-4333-8333-333333333333';
+
+final fixedCreated = DateTime.utc(2026, 7, 20, 10);
+
+/// Host `text` section: heading, styled paragraph, an embed of the text
+/// section [idText], and an embed of the (non-text) todo section [idTodo].
+WebworkSection hostSection() => WebworkSection(
+      id: idHost,
+      type: WebworkSectionType.text,
+      headline: 'Host Document',
+      created: fixedCreated,
+      modified: fixedCreated,
+      content: {
+        'format': webworkDocFormat,
+        'blocks': [
+          {
+            'type': 'heading',
+            'data': {
+              'level': 1,
+              'delta': [
+                {'insert': 'Intro'},
+              ],
+            },
+          },
+          {
+            'type': 'paragraph',
+            'data': {
+              'delta': [
+                {'insert': 'Hello '},
+                {
+                  'insert': 'world',
+                  'attributes': {'bold': true},
+                },
+                {'insert': '! 100% "quoted: yes"'},
+              ],
+            },
+          },
+          {
+            'type': 'webwork_embed',
+            'data': {'ref': '#$idText'},
+          },
+          {
+            'type': 'webwork_embed',
+            'data': {'ref': '#$idTodo'},
+          },
+        ],
+      },
+      children: [
+        WebworkChild(ref: WebworkRef.parse('#$idText'), embedded: true),
+        WebworkChild(ref: WebworkRef.parse('#$idTodo'), embedded: true),
+      ],
+    );
+
+/// Embedded `text` section, itself embedding the todo section (nesting).
+WebworkSection embeddedTextSection() => WebworkSection(
+      id: idText,
+      type: WebworkSectionType.text,
+      headline: 'Embedded Text',
+      created: fixedCreated,
+      modified: fixedCreated,
+      content: {
+        'format': webworkDocFormat,
+        'blocks': [
+          {
+            'type': 'heading',
+            'data': {
+              'level': 1,
+              'delta': [
+                {'insert': 'B Head'},
+              ],
+            },
+          },
+          {
+            'type': 'paragraph',
+            'data': {
+              'delta': [
+                {'insert': 'B body'},
+              ],
+            },
+          },
+          {
+            'type': 'webwork_embed',
+            'data': {'ref': '#$idTodo'},
+          },
+        ],
+      },
+      children: [
+        WebworkChild(ref: WebworkRef.parse('#$idTodo'), embedded: true),
+      ],
+    );
+
+/// Embedded non-text (todo) section.
+WebworkSection todoSection() => WebworkSection(
+      id: idTodo,
+      type: WebworkSectionType.todo,
+      headline: 'Tasks',
+      created: fixedCreated,
+      modified: fixedCreated,
+      content: {
+        'items': [
+          {'id': 't1', 'text': 'Draft spec', 'status': 'open'},
+          {'id': 't2', 'text': 'Review spec', 'status': 'done'},
+        ],
+      },
+    );
+
+WebworkDocument sampleDoc() {
+  final doc = WebworkDocument(rootId: idHost);
+  doc.add(hostSection());
+  doc.add(embeddedTextSection());
+  doc.add(todoSection());
+  return doc;
+}
+
+WebworkSectionResolver resolverFor(WebworkDocument doc) =>
+    (ref) => doc.resolveRef(ref);
+
+Widget editorApp(EditorState editorState, WebworkSectionResolver resolver) {
+  return MaterialApp(
+    localizationsDelegates: const [AppFlowyEditorLocalizations.delegate],
+    home: Scaffold(
+      body: AppFlowyEditor(
+        editorState: editorState,
+        blockComponentBuilders: {
+          ...standardBlockComponentBuilderMap,
+          WebworkEmbedBlockKeys.type: WebworkEmbedBlockComponentBuilder(
+            resolver: resolver,
+            hostDepth: 1,
+          ),
+        },
+      ),
+    ),
+  );
+}
+
+void main() {
+  const codec = WebworkBlocksCodec();
+  const sectionCodec = SectionCodec();
+
+  group('swb2 SP-DOC — JSON<->YAML persistence (assertion 1)', () {
+    test('SWB2-01: editor Document loads from a text section [2026-07-20]',
+        () {
+      final document = codec.documentFromSection(hostSection());
+      expect(document.root.type, 'page');
+      expect(document.root.children.length, 4);
+      expect(document.root.children[0].type, 'heading');
+      expect(document.root.children[1].type, 'paragraph');
+      expect(document.root.children[2].type, WebworkEmbedBlockKeys.type);
+      expect(
+        document.root.children[2].attributes[WebworkEmbedBlockKeys.ref],
+        '#$idText',
+      );
+    });
+
+    test('SWB2-02: block JSON -> YAML -> block JSON is lossless [2026-07-20]',
+        () {
+      final section = hostSection();
+      final document = codec.documentFromSection(section);
+
+      // Store back and run through the full section YAML codec.
+      codec.storeDocumentInSection(section, document);
+      final yamlText = sectionCodec.encode(section);
+      final decoded = sectionCodec.decode(yamlText);
+
+      expect(deepEquals(decoded.content, section.content), isTrue,
+          reason: 'content map must survive the YAML round-trip unchanged');
+
+      // And the editor document rebuilt from the decoded YAML is identical.
+      final reloaded = codec.documentFromSection(decoded);
+      expect(
+        deepEquals(reloaded.root.toJson(), document.root.toJson()),
+        isTrue,
+        reason: 'editor document JSON must survive the YAML round-trip',
+      );
+    });
+
+    test('SWB2-03: YAML encoding is deterministic across saves [2026-07-20]',
+        () {
+      final section = hostSection();
+      final first = sectionCodec.encode(section);
+      final second = sectionCodec.encode(sectionCodec.decode(first));
+      expect(second, first,
+          reason: 'byte-identical YAML is required for .history comparison');
+    });
+
+    test('SWB2-04: edit -> save -> reload round-trips the edit [2026-07-20]',
+        () async {
+      final section = hostSection();
+      final editorState = EditorState(
+        document: codec.documentFromSection(section),
+      );
+
+      // Edit: append a paragraph block at the end of the document.
+      final transaction = editorState.transaction
+        ..insertNode(
+          [editorState.document.root.children.length],
+          paragraphNode(text: 'Added line'),
+        );
+      await editorState.apply(transaction);
+
+      codec.storeDocumentInSection(section, editorState.document);
+      final decoded = sectionCodec.decode(sectionCodec.encode(section));
+      final reloaded = codec.documentFromSection(decoded);
+
+      expect(reloaded.root.children.length, 5);
+      expect(
+        deepEquals(
+          reloaded.root.toJson(),
+          editorState.document.root.toJson(),
+        ),
+        isTrue,
+      );
+    });
+
+    test(
+        'SWB2-05: bundle store save/load keeps the blocks content intact '
+        '[2026-07-20]', () async {
+      final doc = sampleDoc();
+      final store = WebworkBundleStore();
+      final medium = MemoryBundleMedium();
+      store.save(doc, medium);
+      final loaded = store.load(medium);
+
+      final reloaded =
+          codec.documentFromSection(loaded.sections[idHost]!);
+      final original = codec.documentFromSection(hostSection());
+      expect(
+        deepEquals(reloaded.root.toJson(), original.root.toJson()),
+        isTrue,
+      );
+    });
+  });
+
+  group('swb2 SP-DOC — webwork-embed rendering (assertions 2+3)', () {
+    testWidgets(
+        'SWB2-06: embedded text section renders inline in the editor '
+        '[2026-07-20]', (tester) async {
+      final doc = sampleDoc();
+      final editorState = EditorState(
+        document: const WebworkBlocksCodec()
+            .documentFromSection(doc.sections[idHost]!),
+      );
+      await tester.pumpWidget(editorApp(editorState, resolverFor(doc)));
+      await tester.pumpAndSettle();
+
+      expect(find.text('B body'), findsOneWidget,
+          reason: 'embedded text section body must render inline');
+      expect(find.text('Embedded Text'), findsOneWidget,
+          reason: 'embedded section headline must render');
+    });
+
+    testWidgets(
+        'SWB2-07: embedded non-text (todo) section renders inline '
+        '[2026-07-20]', (tester) async {
+      final doc = sampleDoc();
+      final editorState = EditorState(
+        document: const WebworkBlocksCodec()
+            .documentFromSection(doc.sections[idHost]!),
+      );
+      await tester.pumpWidget(editorApp(editorState, resolverFor(doc)));
+      await tester.pumpAndSettle();
+
+      // Direct todo embed from the host (and once more via the nested
+      // embed inside the embedded text section).
+      expect(find.text('Draft spec'), findsWidgets);
+      expect(find.byIcon(Icons.check_box), findsWidgets,
+          reason: 'done item renders with checked box');
+      expect(find.byIcon(Icons.check_box_outline_blank), findsWidgets,
+          reason: 'open item renders with unchecked box');
+    });
+
+    testWidgets(
+        'SWB2-08: scope-aware rebasing — headline levels rebased to host '
+        '(§3.7) [2026-07-20]', (tester) async {
+      final doc = sampleDoc();
+      final editorState = EditorState(
+        document: const WebworkBlocksCodec()
+            .documentFromSection(doc.sections[idHost]!),
+      );
+      await tester.pumpWidget(editorApp(editorState, resolverFor(doc)));
+      await tester.pumpAndSettle();
+
+      final headlines = tester
+          .widgetList<WebworkHeadline>(find.byType(WebworkHeadline))
+          .toList();
+      WebworkHeadline byText(String text) =>
+          headlines.singleWhere((h) => h.text == text);
+
+      // Host depth is 1 -> embedded section headline renders at level 2,
+      // its stored H1 body heading at level 3 (stored data unchanged).
+      expect(byText('Embedded Text').level, 2);
+      expect(byText('B Head').level, 3);
+      final storedLevel = (embeddedTextSection().content['blocks']
+          as List)[0] as Map;
+      expect((storedLevel['data'] as Map)['level'], 1,
+          reason: 'stored section keeps its own H1 — only rendering rebases');
+    });
+
+    testWidgets(
+        'SWB2-09: nested embeds compose — todo section embedded via the '
+        'embedded text section renders one level deeper [2026-07-20]',
+        (tester) async {
+      final doc = sampleDoc();
+      final editorState = EditorState(
+        document: const WebworkBlocksCodec()
+            .documentFromSection(doc.sections[idHost]!),
+      );
+      await tester.pumpWidget(editorApp(editorState, resolverFor(doc)));
+      await tester.pumpAndSettle();
+
+      final taskHeadlines = tester
+          .widgetList<WebworkHeadline>(find.byType(WebworkHeadline))
+          .where((h) => h.text == 'Tasks')
+          .map((h) => h.level)
+          .toList()
+        ..sort();
+      // 'Tasks' renders twice: directly under the host (level 2) and nested
+      // inside the embedded text section (level 3).
+      expect(taskHeadlines, [2, 3]);
+    });
+
+    test(
+        'SWB2-10: webwork-embed node children survive the editor JSON '
+        'round-trip [2026-07-20]', () {
+      // The editor node tree carries children, so hierarchical embeds
+      // compose structurally as well.
+      final json = {
+        'document': {
+          'type': 'page',
+          'children': [
+            {
+              'type': 'webwork_embed',
+              'data': {'ref': '#$idText'},
+              'children': [
+                {
+                  'type': 'webwork_embed',
+                  'data': {'ref': '#$idTodo'},
+                },
+              ],
+            },
+          ],
+        },
+      };
+      final document = Document.fromJson(json);
+      final embed = document.root.children.single;
+      expect(embed.children.single.attributes[WebworkEmbedBlockKeys.ref],
+          '#$idTodo');
+      expect(deepEquals(toPlain(document.root.toJson()['children']),
+          toPlain((json['document'] as Map)['children'])),
+          isTrue);
+    });
+  });
+
+  group('swb2 SP-DOC — selection menu insertion (assertion 2)', () {
+    test('SWB2-11: SelectionMenuItem is registrable and named [2026-07-20]',
+        () {
+      final item = webworkEmbedMenuItem(refProvider: () => '#$idTodo');
+      expect(item.name, 'Webwork embed');
+      expect(item.allKeywords, containsAll(['embed', 'webwork', 'section']));
+    });
+
+    test('SWB2-12: insertWebworkEmbed inserts the node at the selection '
+        '[2026-07-20]', () async {
+      final doc = sampleDoc();
+      final editorState = EditorState(
+        document: const WebworkBlocksCodec()
+            .documentFromSection(doc.sections[idHost]!),
+      );
+      editorState.selection = Selection.collapsed(
+        Position(path: [1], offset: 0),
+      );
+      insertWebworkEmbed(editorState, '#$idTodo');
+
+      final node = editorState.document.nodeAtPath([1]);
+      expect(node, isNotNull);
+      expect(node!.type, WebworkEmbedBlockKeys.type);
+      expect(node.attributes[WebworkEmbedBlockKeys.ref], '#$idTodo');
+
+      // The inserted node persists through the YAML round-trip.
+      final section = doc.sections[idHost]!;
+      const codec = WebworkBlocksCodec();
+      codec.storeDocumentInSection(section, editorState.document);
+      const sectionCodec = SectionCodec();
+      final decoded = sectionCodec.decode(sectionCodec.encode(section));
+      final reloaded = codec.documentFromSection(decoded);
+      expect(reloaded.nodeAtPath([1])!.type, WebworkEmbedBlockKeys.type);
+    });
+  });
+
+  group('swb2 SP-DOC — no hidden Rust/cloud coupling (assertion 4)', () {
+    test('SWB2-13: appflowy_editor has no Rust/FFI/collab/cloud deps '
+        '[2026-07-20]', () {
+      final packageConfig = File('.dart_tool/package_config.json');
+      expect(packageConfig.existsSync(), isTrue);
+      final config =
+          jsonDecode(packageConfig.readAsStringSync()) as Map<String, dynamic>;
+      final packages = (config['packages'] as List).cast<Map<String, dynamic>>();
+      final editor = packages.singleWhere((p) => p['name'] == 'appflowy_editor');
+      final rootUri = Uri.parse(editor['rootUri'] as String);
+      final rootDir = rootUri.isScheme('file')
+          ? Directory.fromUri(rootUri)
+          : Directory.fromUri(
+              File('.dart_tool/package_config.json').absolute.parent.uri
+                  .resolveUri(rootUri),
+            );
+      final pubspec =
+          File('${rootDir.path}${Platform.pathSeparator}pubspec.yaml')
+              .readAsStringSync();
+
+      const forbidden = [
+        'flutter_rust_bridge',
+        'appflowy_backend',
+        'appflowy_editor_sync',
+        'dart_ffi',
+        'grpc',
+        'web_socket_channel',
+        'supabase',
+        'amplify',
+        'firebase',
+      ];
+      for (final dep in forbidden) {
+        expect(pubspec.contains('$dep:'), isFalse,
+            reason: 'appflowy_editor must not depend on $dep');
+      }
+      // And no native build hookups shipped with the package.
+      for (final native in ['android', 'ios', 'macos', 'linux', 'windows']) {
+        expect(
+          Directory('${rootDir.path}${Platform.pathSeparator}$native')
+              .existsSync(),
+          isFalse,
+          reason: 'appflowy_editor ships no native platform code ($native)',
+        );
+      }
+    });
+  });
+}

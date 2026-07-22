@@ -1,0 +1,30 @@
+name: tom_webwork_spreadsheets
+description: >-
+  Webwork spreadsheet content type: PlutoGrid over the Webwork §5.3
+  spreadsheet body — Excel-style formula engine with dependency tracking
+  and section-embedded-in-cell rendering.
+  License: GPL-3.0-or-later.
+publish_to: none
+version: 0.1.0
+repository: https://github.com/al-the-bear/tom_app_webwork
+
+environment:
+  sdk: ^3.10.8
+
+dependencies:
+  flutter:
+    sdk: flutter
+  pluto_grid: ^8.1.0
+  tom_webwork_core:
+    path: ../tom_webwork_core
+  # Reused for rendering an embedded section inside a cell with the same
+  # scope-aware renderer that text embeds use (strategy §3: one uniform
+  # embed rendering everywhere).
+  tom_webwork_documents:
+    path: ../tom_webwork_documents
+  yaml: ^3.1.0
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^6.0.0
