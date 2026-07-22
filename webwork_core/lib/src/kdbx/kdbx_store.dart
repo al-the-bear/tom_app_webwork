@@ -1,12 +1,6 @@
 import 'dart:typed_data';
 
 import 'package:kdbx/kdbx.dart';
-// `forceSetUuid` (needed so the KDBX entry UUID *is* the section UUID,
-// strategy §5.1) lives in the `KdbxObjectInternal` extension, which upstream
-// does not export. Deliberate src-import until the export is upstreamed
-// (quest todo swd15); the fallback would be a `webwork.id` custom-data field.
-// ignore: implementation_imports
-import 'package:kdbx/src/kdbx_object.dart' show KdbxObjectInternal;
 
 import '../model/document.dart';
 import '../model/section.dart';
@@ -85,7 +79,7 @@ class WebworkKdbxStore {
       var entry = existing.remove(section.id);
       if (entry == null) {
         entry = KdbxEntry.create(file, group)
-          ..forceSetUuid(kdbxUuidFromCanonical(section.id));
+          ..assignUuid(kdbxUuidFromCanonical(section.id));
         group.addEntry(entry);
       }
       _writeSection(section, entry);
