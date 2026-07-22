@@ -28,7 +28,8 @@
           "embedded": { "const": true }
         }
       }
-    }
+    },
+    "presentation": { "$ref": "#/$defs/presentation" }
   },
   "allOf": [
     {
@@ -223,7 +224,14 @@
     },
     {
       "if": { "properties": { "type": { "const": "password" } } },
-      "then": { "not": { "required": ["content"] } }
+      "then": {
+        "not": {
+          "anyOf": [
+            { "required": ["content"] },
+            { "required": ["presentation"] }
+          ]
+        }
+      }
     }
   ],
   "$defs": {
@@ -259,6 +267,21 @@
         "properties": { "kind": { "const": "vector" } }
       },
       "then": { "required": ["asset"], "not": { "required": ["url"] } }
+    },
+    "presentation": {
+      "type": "object",
+      "description": "Presentation/deck marker (D1 §3.1 field 9, D22 §2.1). All keys optional; omit the whole field when absent (never serialize an empty mapping). MUST NOT appear on a password section (enforced above).",
+      "additionalProperties": false,
+      "minProperties": 1,
+      "properties": {
+        "slide": { "type": "boolean" },
+        "layout": { "enum": ["title", "bullets", "image", "quote", "blank"] },
+        "background": { "type": "string", "minLength": 1 },
+        "notes": { "type": "string" },
+        "deck": { "type": "boolean" },
+        "aspect": { "enum": ["16:9", "4:3"] },
+        "filter": { "enum": ["all", "slides"] }
+      }
     },
     "timestamp": {
       "type": "string",
