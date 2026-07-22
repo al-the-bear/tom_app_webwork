@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:tom_webwork_core/tom_webwork_kdbx.dart';
 import 'package:tom_webwork_ui/tom_webwork_ui.dart';
 
+import 'src/content_views.dart';
 import 'src/local_file_actions.dart';
 
 void main() {
@@ -35,6 +36,9 @@ class _WebworkAppState extends State<WebworkApp> {
     );
     // Wire the local-filesystem lifecycle commands into the shell chrome.
     _app.actions = WebworkLocalFileActions(_app);
+    // Register the production content-type editors (documents / spreadsheets /
+    // calendars) into the shell's content-view registry (swd21).
+    registerWebworkContentViews(_app);
     // Re-hydrate any persisted keys (no-op for the in-memory store today).
     keyController.hydrate();
   }
