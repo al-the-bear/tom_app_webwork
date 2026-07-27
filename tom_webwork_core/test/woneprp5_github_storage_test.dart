@@ -1,0 +1,762 @@
+/// woneprp5 — the live GitHub storage backend (D3 §2.3).
+///
+/// The five requirements of the todo, each with the assertions that make it
+/// checkable:
+///
+/// 1. **AUTH** — the credential comes from the KDBX-backed [WebworkTokenSource],
+///    never from plaintext settings, and is resolved lazily.
+/// 2. **READ** — a document's parts list and read back in *both* serializations:
+///    the single-file `.webwork.kdbx` container and the directory-shaped YAML
+///    bundle with its per-section files, manifest and `.history/`.
+/// 3. **WRITE** — a save is **one commit** carrying every changed part, under
+///    branch-HEAD compare-and-swap.
+/// 4. **RETRY** — a lost race is re-read, re-merged per section UUID by the
+///    existing [mergeDocuments], and retried, bounded at
+///    [WebworkDocumentStore.maxAttempts].
+/// 5. **LIMITS** — rate-limit backoff, and head checks batched so several
+///    documents on one branch cost one read.
+///
+/// Everything here runs against [FakeGitHubServer], an in-memory but genuinely
+/// content-addressed git object store. That is what lets the CAS be *proved*
+/// rather than simulated: a subtree sha moves exactly when its content does,
+/// and a non-fast-forward ref update is refused, both for the same reasons the
+/// real API does it. The live counterpart is
+/// `woneprp5_github_storage_live_test.dart`.
+library;
+
+import 'dart:convert';
+import 'dart:typed_data';
+
+import 'package:test/test.dart';
+import 'package:tom_github_api/tom_github_api.dart';
+import 'package:tom_webwork_core/tom_webwork_core.dart';
+import 'package:tom_webwork_core/tom_webwork_github.dart';
+import 'package:tom_webwork_core/tom_webwork_kdbx.dart';
+
+import 'support/fake_github_server.dart';
+
+const idRoot = '7f3c9e21-1111-4a5b-8c6d-000000000001';
+const idIntro = '7f3c9e21-2222-4a5b-8c6d-000000000002';
+const idTasks = '7f3c9e21-3333-4a5b-8c6d-000000000003';
+
+final t0 = DateTime.utc(2026, 7, 20, 12);
+
+/// A changeset payload. The content is irrelevant to the tests that use it —
+/// they are asserting that the write is *refused*, so what it would have
+/// written only has to be well-formed bytes.
+Uint8List _bytes(String text) => Uint8List.fromList(utf8.encode(text));
+
+WebworkDocument sampleDoc() {
+  final doc = WebworkDocument(rootId: idRoot);
+  doc.add(WebworkSection(
+    id: idRoot,
+    headline: 'Handbook',
+    type: WebworkSectionType.container,
+    created: t0,
+    modified: t0,
+    children: [
+      WebworkChild(ref: WebworkRef(sectionId: idIntro)),
+      WebworkChild(ref: WebworkRef(sectionId: idTasks)),
+    ],
+  ));
+  doc.add(WebworkSection(
+    id: idIntro,
+    headline: 'Introduction',
+    type: WebworkSectionType.text,
+    created: t0,
+    modified: t0,
+    content: {'text': 'Hello world.'},
+  ));
+  doc.add(WebworkSection(
+    id: idTasks,
+    headline: 'Open Tasks',
+    type: WebworkSectionType.todo,
+    created: t0,
+    modified: t0,
+    content: {
+      'items': [
+        {'id': 't1', 'title': 'Write spec', 'status': 'not-started'},
+      ],
+    },
+  ));
+  return doc;
+}
+
+/// Edits one section's body and stamps it [at], which is what the per-UUID
+/// merge orders concurrent versions by.
+WebworkDocument edited(
+  WebworkDocument doc,
+  String sectionId,
+  Map<String, Object?> content, {
+  required DateTime at,
+}) {
+  final clone = doc.clone();
+  final section = clone.sections[sectionId]!;
+  clone.add(WebworkSection(
+    id: section.id,
+    headline: section.headline,
+    type: section.type,
+    categories: section.categories,
+    created: section.created,
+    modified: at,
+    children: section.children,
+    content: content,
+  ));
+  return clone;
+}
+
+/// A backend over the fake server, plus a store that speaks both formats.
+({
+  FakeGitHubServer server,
+  WebworkGitHubStorage storage,
+  WebworkDocumentStore store,
+}) harness({String defaultBranch = 'main'}) {
+  final server = FakeGitHubServer();
+  server.repo('al-the-bear/docs').defaultBranch = defaultBranch;
+  final storage = WebworkGitHubStorage.withClient(GitHubApiClient(
+    token: 'test-token',
+    httpClient: server.client,
+    baseUrl: FakeGitHubServer.baseUrl,
+  ));
+  final store = WebworkDocumentStore(
+    backends: [storage],
+    codecs: [
+      const WebworkBundleDocumentCodec(),
+      WebworkKdbxDocumentCodec(
+        keys: WebworkKeyProvider(
+          defaultKey: Credentials(ProtectedValue.fromString('test-key')),
+        ),
+      ),
+    ],
+  );
+  return (server: server, storage: storage, store: store);
+}
+
+void main() {
+  // ── Requirement 2 (locators) ─────────────────────────────────────────────
+
+  group('woneprp5 locator (D3 §2.2)', () {
+    test(
+        'WONEPRP5-01: a locator without @branch defers to the repository '
+        'default rather than guessing "main" [0727]', () {
+      final loc = WebworkGitHubLocator.parse(
+        'github:al-the-bear/docs/notes/handbook.webwork',
+      );
+      expect(loc.owner, 'al-the-bear');
+      expect(loc.repo, 'docs');
+      expect(loc.path, 'notes/handbook.webwork');
+      expect(loc.branch, isNull);
+      expect(loc.isResolved, isFalse);
+      // Naming a ref without knowing the branch would address the wrong one.
+      expect(() => loc.refName, throwsStateError);
+      expect(() => loc.repoKey, throwsStateError);
+    });
+
+    test('WONEPRP5-02: an explicit branch round-trips through toString [0727]',
+        () {
+      const raw = 'github:al-the-bear/docs@release/handbook.webwork.kdbx';
+      final loc = WebworkGitHubLocator.parse(raw);
+      expect(loc.branch, 'release');
+      expect(loc.refName, 'heads/release');
+      expect(loc.repoKey, 'al-the-bear/docs@release');
+      expect(loc.toString(), raw);
+      expect(WebworkGitHubLocator.parse(loc.toString()), loc);
+    });
+
+    test('WONEPRP5-03: malformed locators are rejected, not guessed at [0727]',
+        () {
+      for (final bad in [
+        'https://github.com/a/b/c.webwork',
+        'github:owner',
+        'github:owner/repo',
+        'github:owner/repo/',
+        'github:/repo/x.webwork',
+        'github:owner/@main/x.webwork',
+        'github:owner/repo@/x.webwork',
+      ]) {
+        expect(
+          () => WebworkGitHubLocator.parse(bad),
+          throwsA(isA<FormatException>()),
+          reason: bad,
+        );
+      }
+    });
+
+    test(
+        'WONEPRP5-04: the backend resolves the repository default branch from '
+        'the API, once per repository [0727]', () async {
+      final h = harness(defaultBranch: 'trunk');
+      h.server.commitFiles(
+        'al-the-bear/docs',
+        {'a.txt': 'on trunk'},
+        branch: 'trunk',
+      );
+      // A bare locator must find the document on `trunk`, not on `main`.
+      final head = await h.storage
+          .headOf('github:al-the-bear/docs/notes/x.webwork.kdbx');
+      expect(head, isNull, reason: 'that path does not exist yet');
+      final repoReads = h.server.requestLog
+          .where((r) => r == 'GET /repos/al-the-bear/docs')
+          .length;
+      expect(repoReads, 1);
+
+      await h.storage.headOf('github:al-the-bear/docs/notes/y.webwork.kdbx');
+      expect(
+        h.server.requestLog
+            .where((r) => r == 'GET /repos/al-the-bear/docs')
+            .length,
+        1,
+        reason: 'the default branch is cached for the session',
+      );
+    });
+  });
+
+  // ── Requirement 1 ────────────────────────────────────────────────────────
+
+  group('woneprp5 auth (requirement 1)', () {
+    test(
+        'WONEPRP5-05: the token is taken from the token source, lazily, and '
+        'its absence is a typed prompt-me error [0727]', () async {
+      final source = InMemoryTokenSource();
+      // Constructing the backend must not require a credential — the app wires
+      // storage up long before the user opens anything from GitHub.
+      final storage = WebworkGitHubStorage(tokens: source);
+      await expectLater(
+        storage.headOf('github:a/b/x.webwork.kdbx'),
+        throwsA(isA<WebworkTokenRequiredException>()),
+      );
+      expect(
+        source.tokenFor(WebworkGitHubStorage.host),
+        completion(isNull),
+      );
+    });
+
+    test('WONEPRP5-06: a token never prints its own secret [0727]', () {
+      const token = WebworkToken(host: 'github.com', secret: 'ghp_supersecret');
+      expect(token.toString(), isNot(contains('ghp_supersecret')));
+    });
+  });
+
+  // ── Requirements 2 + 3, YAML bundle ──────────────────────────────────────
+
+  group('woneprp5 bundle directory round-trip (requirements 2, 3)', () {
+    const locator = 'github:al-the-bear/docs/notes/handbook.webwork';
+
+    test(
+        'WONEPRP5-07: creating a bundle writes every part in ONE commit and '
+        'reads back identical [0727]', () async {
+      final h = harness();
+      // An empty repository has no branch at all: the first save creates it.
+      h.server.repo('al-the-bear/docs');
+
+      final result = await h.store.create(locator, sampleDoc(), now: t0);
+      expect(result.attempts, 1);
+      expect(result.conflicts, isEmpty);
+
+      // One commit — not one per part.
+      expect(h.server.commits.length, 1);
+      final paths = h.server.pathsOn('al-the-bear/docs');
+      expect(
+        paths,
+        containsAll([
+          'notes/handbook.webwork/webwork.yaml',
+          'notes/handbook.webwork/handbook--7f3c9e21.webwork.yaml',
+          'notes/handbook.webwork/introduction--7f3c9e21.webwork.yaml',
+          'notes/handbook.webwork/open-tasks--7f3c9e21.webwork.yaml',
+        ]),
+      );
+
+      final reopened = await h.store.open(locator);
+      expect(reopened.document.rootId, idRoot);
+      expect(reopened.document.sections.keys.toSet(),
+          {idRoot, idIntro, idTasks});
+      expect(reopened.document.sections[idIntro]!.content['text'],
+          'Hello world.');
+      expect(reopened.head, result.head);
+    });
+
+    test(
+        'WONEPRP5-08: list() enumerates the parts with per-part revisions '
+        '[0727]', () async {
+      final h = harness();
+      await h.store.create(locator, sampleDoc(), now: t0);
+
+      final entries = await h.storage.list(locator);
+      expect(entries.map((e) => e.path), contains('webwork.yaml'));
+      expect(entries.every((e) => e.kind == WebworkEntryKind.file), isTrue);
+      expect(entries.every((e) => e.revision != null), isTrue);
+      // Paths are bundle-relative, not repository-relative: the codec reads a
+      // medium, and a medium is rooted at the container.
+      expect(entries.every((e) => !e.path.startsWith('notes/')), isTrue);
+    });
+
+    test(
+        'WONEPRP5-09: the head is the container subtree sha — it moves when a '
+        'part changes and stands still when the rest of the repo does [0727]',
+        () async {
+      final h = harness();
+      final open = await h.store.open(locator).catchError(
+            (_) => WebworkOpenDocument(locator: locator, document: sampleDoc()),
+          );
+      final first = await h.store.save(open, now: t0);
+
+      // Something else in the repository moves. The document did not change,
+      // so its head must not either.
+      h.server.commitFiles('al-the-bear/docs', {'README.md': 'unrelated'});
+      expect(await h.storage.headOf(locator), first.head);
+
+      // Now the document itself changes.
+      open.document = edited(
+        open.document,
+        idIntro,
+        {'text': 'Hello again.'},
+        at: t0.add(const Duration(minutes: 5)),
+      );
+      final second = await h.store.save(open, now: t0);
+      expect(second.head, isNot(first.head));
+      expect(await h.storage.headOf(locator), second.head);
+    });
+
+    test(
+        'WONEPRP5-10: a second save rewrites only what changed and snapshots '
+        'the old part into .history/ [0727]', () async {
+      final h = harness();
+      final open = WebworkOpenDocument(locator: locator, document: sampleDoc());
+      await h.store.save(open, now: t0);
+      final before = h.server.commits.length;
+
+      open.document = edited(
+        open.document,
+        idIntro,
+        {'text': 'Revised.'},
+        at: t0.add(const Duration(minutes: 5)),
+      );
+      await h.store.save(open, now: t0.add(const Duration(minutes: 5)));
+
+      expect(h.server.commits.length, before + 1,
+          reason: 'still one commit per save');
+      final paths = h.server.pathsOn('al-the-bear/docs');
+      expect(
+        paths.where((p) => p.contains('/.history/')),
+        isNotEmpty,
+        reason: 'the superseded part is retained (spec §8, .history/)',
+      );
+      expect(
+        h.server.fileAt(
+          'al-the-bear/docs',
+          'notes/handbook.webwork/introduction--7f3c9e21.webwork.yaml',
+        ),
+        contains('Revised.'),
+      );
+    });
+  });
+
+  // ── Requirements 2 + 3, KDBX ─────────────────────────────────────────────
+
+  group('woneprp5 KDBX single-file round-trip (requirements 2, 3)', () {
+    const locator = 'github:al-the-bear/docs/notes/handbook.webwork.kdbx';
+
+    test(
+        'WONEPRP5-11: an encrypted container round-trips through the same '
+        'backend, unchanged [0727]', () async {
+      final h = harness();
+      final result = await h.store.create(locator, sampleDoc(), now: t0);
+      expect(h.server.commits.length, 1);
+      expect(
+        h.server.pathsOn('al-the-bear/docs'),
+        {'notes/handbook.webwork.kdbx'},
+      );
+
+      final reopened = await h.store.open(locator);
+      expect(reopened.document.sections.keys.toSet(),
+          {idRoot, idIntro, idTasks});
+      expect(reopened.document.sections[idTasks]!.type,
+          WebworkSectionType.todo);
+      expect(reopened.head, result.head);
+    });
+
+    test(
+        'WONEPRP5-12: the container really is encrypted — the plaintext body '
+        'is not in the committed bytes [0727]', () async {
+      final h = harness();
+      await h.store.create(locator, sampleDoc(), now: t0);
+      final raw =
+          h.server.bytesAt('al-the-bear/docs', 'notes/handbook.webwork.kdbx');
+      expect(raw, isNotNull);
+      // latin1 maps every byte to one character, so an ASCII needle survives
+      // the decode byte-for-byte and a plaintext leak anywhere in the
+      // container would show up here. utf8 would simply throw on the
+      // ciphertext and prove nothing.
+      final scannable = latin1.decode(raw!);
+      expect(scannable, isNot(contains('Hello world.')));
+      expect(scannable, isNot(contains('Introduction')));
+    });
+
+    test(
+        'WONEPRP5-13: list() reports a single-file container as one part at '
+        'the container path [0727]', () async {
+      final h = harness();
+      await h.store.create(locator, sampleDoc(), now: t0);
+      final entries = await h.storage.list(locator);
+      expect(entries, hasLength(1));
+      expect(entries.single.path, WebworkChangeset.containerPath);
+      expect(entries.single.name, 'handbook.webwork.kdbx');
+    });
+
+    test('WONEPRP5-14: a missing container is a typed not-found [0727]',
+        () async {
+      final h = harness();
+      h.server.commitFiles('al-the-bear/docs', {'README.md': 'hi'});
+      await expectLater(
+        h.storage.readBytes(locator),
+        throwsA(isA<WebworkContainerNotFoundException>()),
+      );
+      expect(await h.storage.headOf(locator), isNull);
+    });
+  });
+
+  // ── Requirement 4 ────────────────────────────────────────────────────────
+
+  group('woneprp5 compare-and-swap and convergence (requirement 4)', () {
+    const locator = 'github:al-the-bear/docs/notes/handbook.webwork';
+
+    test(
+        'WONEPRP5-15: a stale expectedHead is refused outright — the inner, '
+        'per-document CAS [0727]', () async {
+      final h = harness();
+      final open = WebworkOpenDocument(locator: locator, document: sampleDoc());
+      await h.store.save(open, now: t0);
+
+      await expectLater(
+        h.storage.commit(
+          locator,
+          WebworkChangeset(writes: {'x.webwork.yaml': _bytes('nope')}),
+          expectedHead: 'stale-head-sha',
+        ),
+        throwsA(isA<WebworkCasConflictException>()),
+      );
+      // Nothing was committed.
+      expect(
+        h.server.pathsOn('al-the-bear/docs'),
+        isNot(contains('notes/handbook.webwork/x.webwork.yaml')),
+      );
+    });
+
+    test(
+        'WONEPRP5-16: a deliberately raced save is caught by CAS and '
+        'converges through the existing per-UUID merge [0727]', () async {
+      final h = harness();
+
+      // Writer A and writer B both open the same document.
+      final seed = WebworkOpenDocument(locator: locator, document: sampleDoc());
+      await h.store.save(seed, now: t0);
+      final a = await h.store.open(locator);
+      final b = await h.store.open(locator);
+      expect(a.head, b.head);
+
+      // A edits the intro; B edits the todo list. Disjoint sections, so the
+      // per-UUID merge must settle them without a conflict.
+      a.document = edited(a.document, idIntro, {'text': 'A was here.'},
+          at: t0.add(const Duration(minutes: 1)));
+      b.document = edited(
+        b.document,
+        idTasks,
+        {
+          'items': [
+            {'id': 't1', 'title': 'Write spec', 'status': 'completed'},
+          ],
+        },
+        at: t0.add(const Duration(minutes: 2)),
+      );
+
+      // B lands first. A is still holding the head it opened at, so A's save
+      // is a lost race however the interleaving actually happened — which is
+      // the point: the CAS is decided by the head A carries, not by timing.
+      await h.store.save(b, now: t0.add(const Duration(minutes: 2)));
+
+      // A's save now finds the container moved.
+      final result = await h.store.save(a, now: t0.add(const Duration(minutes: 3)));
+      expect(result.attempts, 2, reason: 'one lost race, then convergence');
+      expect(result.conflicts, isEmpty,
+          reason: 'disjoint sections never conflict');
+
+      // Both edits survived, in the container and in A's in-memory handle.
+      final converged = await h.store.open(locator);
+      expect(converged.document.sections[idIntro]!.content['text'],
+          'A was here.');
+      expect(
+        (converged.document.sections[idTasks]!.content['items']
+            as List)[0]['status'],
+        'completed',
+      );
+      expect(a.document.sections[idTasks]!.content['items'], isNotEmpty);
+    });
+
+    test(
+        'WONEPRP5-17: a same-section race is settled by the merge and the '
+        'loser is recorded, not dropped [0727]', () async {
+      final h = harness();
+      final seed = WebworkOpenDocument(locator: locator, document: sampleDoc());
+      await h.store.save(seed, now: t0);
+      final a = await h.store.open(locator);
+      final b = await h.store.open(locator);
+
+      a.document = edited(a.document, idIntro, {'text': 'A wins (later).'},
+          at: t0.add(const Duration(minutes: 9)));
+      b.document = edited(b.document, idIntro, {'text': 'B loses (earlier).'},
+          at: t0.add(const Duration(minutes: 2)));
+
+      await h.store.save(b, now: t0.add(const Duration(minutes: 2)));
+      final result =
+          await h.store.save(a, now: t0.add(const Duration(minutes: 9)));
+
+      expect(result.attempts, 2);
+      expect(result.hadConflicts, isTrue);
+      expect(result.conflicts.single.sectionId, idIntro);
+
+      final converged = await h.store.open(locator);
+      expect(converged.document.sections[idIntro]!.content['text'],
+          'A wins (later).');
+      // The loser is retained in history rather than discarded.
+      expect(
+        h.server
+            .pathsOn('al-the-bear/docs')
+            .where((p) => p.contains('/.history/')),
+        isNotEmpty,
+      );
+    });
+
+    test(
+        'WONEPRP5-18: an unrelated commit on the branch is an outer-CAS loss '
+        'and still converges [0727]', () async {
+      final h = harness();
+      final open = WebworkOpenDocument(locator: locator, document: sampleDoc());
+      await h.store.save(open, now: t0);
+
+      open.document = edited(open.document, idIntro, {'text': 'Edit.'},
+          at: t0.add(const Duration(minutes: 1)));
+
+      // Someone commits elsewhere in the repository between our tree read and
+      // our ref update. Our document's object sha has not moved (the inner CAS
+      // passes), but the branch has, so GitHub refuses the non-fast-forward.
+      h.server.beforeRefUpdate = () => h.server.commitFiles(
+            'al-the-bear/docs',
+            {'CHANGELOG.md': 'someone else'},
+          );
+
+      final result =
+          await h.store.save(open, now: t0.add(const Duration(minutes: 1)));
+      expect(result.attempts, 2);
+      expect(result.conflicts, isEmpty);
+      // Both changes are on the branch: the retry rebased onto the new head.
+      final paths = h.server.pathsOn('al-the-bear/docs');
+      expect(paths, contains('CHANGELOG.md'));
+      final reopened = await h.store.open(locator);
+      expect(reopened.document.sections[idIntro]!.content['text'], 'Edit.');
+    });
+
+    test(
+        'WONEPRP5-19: retries are bounded — a container that moves on every '
+        'attempt surfaces the merged document instead of looping [0727]',
+        () async {
+      final h = harness();
+      final open = WebworkOpenDocument(locator: locator, document: sampleDoc());
+      await h.store.save(open, now: t0);
+
+      open.document = edited(open.document, idIntro, {'text': 'Mine.'},
+          at: t0.add(const Duration(minutes: 1)));
+
+      // Re-arm the hook after every firing, so every attempt loses.
+      void arm() {
+        h.server.beforeRefUpdate = () {
+          h.server.commitFiles(
+            'al-the-bear/docs',
+            {'noise-${h.server.commits.length}.md': 'again'},
+          );
+          arm();
+        };
+      }
+
+      arm();
+
+      await expectLater(
+        h.store.save(open, now: t0.add(const Duration(minutes: 1))),
+        throwsA(
+          isA<WebworkCasExhaustedException>()
+              .having((e) => e.attempts, 'attempts',
+                  WebworkDocumentStore.maxAttempts)
+              // The user's work is carried out with the exception.
+              .having(
+                (e) => e.document.sections[idIntro]!.content['text'],
+                'merged intro',
+                'Mine.',
+              ),
+        ),
+      );
+    });
+
+    test(
+        'WONEPRP5-20: the retry re-serializes rather than resending the '
+        'rejected bytes, so the version counter tracks the container [0727]',
+        () async {
+      final h = harness();
+      final seed = WebworkOpenDocument(locator: locator, document: sampleDoc());
+      final first = await h.store.save(seed, now: t0);
+      final a = await h.store.open(locator);
+      final b = await h.store.open(locator);
+
+      b.document = edited(b.document, idTasks, {'items': const []},
+          at: t0.add(const Duration(minutes: 2)));
+      final second = await h.store.save(b, now: t0.add(const Duration(minutes: 2)));
+      expect(second.version, first.version + 1);
+
+      a.document = edited(a.document, idIntro, {'text': 'Third.'},
+          at: t0.add(const Duration(minutes: 3)));
+      final third = await h.store.save(a, now: t0.add(const Duration(minutes: 3)));
+      expect(third.attempts, 2);
+      expect(third.version, second.version + 1,
+          reason: 'the re-serialization saw the container B had written');
+    });
+  });
+
+  // ── Requirement 5 ────────────────────────────────────────────────────────
+
+  group('woneprp5 rate limits and batching (requirement 5)', () {
+    test(
+        'WONEPRP5-21: heads for several documents on one branch cost one tree '
+        'read, and are keyed by the caller\'s own locator string [0727]',
+        () async {
+      final h = harness();
+      await h.store.create(
+        'github:al-the-bear/docs/a.webwork.kdbx',
+        sampleDoc(),
+        now: t0,
+      );
+      await h.store.create(
+        'github:al-the-bear/docs/b.webwork.kdbx',
+        sampleDoc(),
+        now: t0,
+      );
+
+      final before = h.server.requestLog
+          .where((r) => r.startsWith('GET /repos/al-the-bear/docs/git/trees'))
+          .length;
+
+      // Deliberately mixed: one locator names the branch, one does not. Both
+      // must come back under exactly the string they were asked with.
+      const bare = 'github:al-the-bear/docs/a.webwork.kdbx';
+      const named = 'github:al-the-bear/docs@main/b.webwork.kdbx';
+      final heads = await h.storage.headsOf([bare, named]);
+
+      expect(heads.keys.toSet(), {bare, named});
+      expect(heads[bare], isNotNull);
+      expect(heads[named], isNotNull);
+
+      final after = h.server.requestLog
+          .where((r) => r.startsWith('GET /repos/al-the-bear/docs/git/trees'))
+          .length;
+      expect(after - before, lessThanOrEqualTo(1),
+          reason: 'one snapshot serves every document on the branch');
+    });
+
+    test(
+        'WONEPRP5-22: an unchanged branch is re-checked with a conditional '
+        'request that costs no quota [0727]', () async {
+      final h = harness();
+      const locator = 'github:al-the-bear/docs/a.webwork.kdbx';
+      await h.store.create(locator, sampleDoc(), now: t0);
+
+      final treeReadsBefore = h.server.requestLog
+          .where((r) => r.startsWith('GET /repos/al-the-bear/docs/git/trees'))
+          .length;
+      final notModifiedBefore = h.server.notModifiedCount;
+
+      await h.storage.headOf(locator);
+      await h.storage.headOf(locator);
+
+      expect(h.server.notModifiedCount, greaterThan(notModifiedBefore),
+          reason: 'the ref poll was answered 304');
+      expect(
+        h.server.requestLog
+            .where((r) => r.startsWith('GET /repos/al-the-bear/docs/git/trees'))
+            .length,
+        treeReadsBefore,
+        reason: 'a 304 means the cached tree is still good',
+      );
+    });
+
+    test(
+        'WONEPRP5-23: a primary rate limit is waited out and the call then '
+        'succeeds [0727]', () async {
+      final server = FakeGitHubServer();
+      server.repo('al-the-bear/docs');
+      server.commitFiles('al-the-bear/docs', {'a.webwork.kdbx': 'x'});
+
+      final slept = <Duration>[];
+      final storage = WebworkGitHubStorage.withClient(GitHubApiClient(
+        token: 'test-token',
+        httpClient: server.client,
+        baseUrl: FakeGitHubServer.baseUrl,
+        retryPolicy: GitHubRetryPolicy(
+          sleep: (d) async => slept.add(d),
+        ),
+      ));
+
+      // The very next request is refused for quota, with a reset one minute
+      // out; the one after it is served normally.
+      server.canned.add(rateLimited(
+        DateTime.now().add(const Duration(seconds: 60)),
+      ));
+
+      final head =
+          await storage.headOf('github:al-the-bear/docs/a.webwork.kdbx');
+      expect(head, isNotNull, reason: 'the retry succeeded');
+      expect(slept, isNotEmpty, reason: 'the policy waited for the reset');
+      expect(slept.first.inSeconds, greaterThan(0));
+    });
+
+    test('WONEPRP5-24: a transient 5xx is retried with backoff [0727]',
+        () async {
+      final server = FakeGitHubServer();
+      server.repo('al-the-bear/docs');
+      server.commitFiles('al-the-bear/docs', {'a.webwork.kdbx': 'x'});
+
+      final slept = <Duration>[];
+      final storage = WebworkGitHubStorage.withClient(GitHubApiClient(
+        token: 'test-token',
+        httpClient: server.client,
+        baseUrl: FakeGitHubServer.baseUrl,
+        retryPolicy: GitHubRetryPolicy(sleep: (d) async => slept.add(d)),
+      ));
+      server.canned.add(serverError());
+
+      expect(
+        await storage.headOf('github:al-the-bear/docs/a.webwork.kdbx'),
+        isNotNull,
+      );
+      expect(slept, hasLength(1));
+    });
+
+    test(
+        'WONEPRP5-25: a refused credential surfaces as a storage error naming '
+        'the operation, not as a raw HTTP failure [0727]', () async {
+      final server = FakeGitHubServer();
+      server.repo('al-the-bear/docs');
+      final storage = WebworkGitHubStorage.withClient(GitHubApiClient(
+        token: 'bad-token',
+        httpClient: server.client,
+        baseUrl: FakeGitHubServer.baseUrl,
+        retryPolicy: GitHubRetryPolicy.none,
+      ));
+      server.canned.add(unauthorized());
+
+      await expectLater(
+        storage.headOf('github:al-the-bear/docs/a.webwork.kdbx'),
+        throwsA(
+          isA<WebworkStorageException>()
+              .having((e) => e.message, 'message', contains('credential')),
+        ),
+      );
+    });
+  });
+}

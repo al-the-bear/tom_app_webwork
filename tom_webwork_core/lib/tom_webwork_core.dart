@@ -1,9 +1,19 @@
 /// Webwork core document model + plaintext YAML bundle serialization.
 ///
-/// This entry point is the **plaintext path**: it must never import
-/// `package:kdbx` (GPL-3.0). The KDBX serializer lives behind the separate
-/// `package:tom_webwork_core/tom_webwork_kdbx.dart` entry point — that seam is what
-/// keeps the plaintext path kdbx-free (strategy §2.1, constraint 4).
+/// This entry point is the **local, plaintext, network-free path**, and it is
+/// kept that way by two seams rather than by two packages:
+///
+/// - it must never import `package:kdbx` (GPL-3.0) — the KDBX serializer lives
+///   behind `package:tom_webwork_core/tom_webwork_kdbx.dart` (strategy §2.1,
+///   constraint 4);
+/// - it must never import `package:tom_github_api` or an HTTP stack — the
+///   GitHub storage backend lives behind
+///   `package:tom_webwork_core/tom_webwork_github.dart` (overarching spec §5,
+///   obligation S26: *core stays network-free*).
+///
+/// Re-exporting either from here would make the seam decorative: every
+/// consumer of the default entry point would link the dependency whether or not
+/// it ever opens a remote or encrypted document.
 library;
 
 export 'src/ai/ai_provider.dart';

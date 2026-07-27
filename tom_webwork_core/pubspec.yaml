@@ -29,5 +29,9 @@ dependencies:
   yaml: ^3.1.0
 
 dev_dependencies:
+  # The fake GitHub git-data server the storage tests run against: `crypto`
+  # for content-addressed object shas, `http` for the injected client.
+  crypto: ^3.0.0
+  http: ^1.2.0
   lints: ^6.0.0
   test: ^1.25.6

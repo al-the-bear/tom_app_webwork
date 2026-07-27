@@ -344,6 +344,9 @@ void main() {
       final base = sampleDoc();
       store.save(base, medium, now: DateTime.utc(2026, 7, 20, 15, 0, 0));
 
+      // Three copies of the same stored document: the two divergent sides and
+      // the untouched ancestor the merge classifies their changes against.
+      final ancestor = store.load(medium);
       final ours = store.load(medium);
       final theirs = store.load(medium);
 
@@ -365,12 +368,14 @@ void main() {
         ..content = {'text': 'their intro edit'}
         ..modified = DateTime.utc(2026, 7, 20, 15, 20, 0);
 
-      final result = mergeDocuments(ours, theirs);
+      final result = mergeDocuments(ours, theirs, base: ancestor);
       expect(result.conflicts, hasLength(1));
       final conflict = result.conflicts.single;
       expect(conflict.sectionId, idIntro);
       expect(conflict.chosen.content['text'], 'their intro edit');
-      expect(conflict.loser.content['text'], 'our intro edit');
+      // Non-null because both sides edited: only a losing *deletion* has no
+      // version to show.
+      expect(conflict.loser!.content['text'], 'our intro edit');
       expect(result.merged.sections.containsKey(idNew), isTrue);
 
       // Save the merge: the losing side goes to history alongside the

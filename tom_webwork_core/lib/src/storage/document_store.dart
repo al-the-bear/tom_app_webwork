@@ -21,11 +21,25 @@ class WebworkOpenDocument {
   /// yet", which is how a new document is created.
   String? head;
 
+  /// The container's content as we last saw it — the common ancestor a merge
+  /// classifies changes against.
+  ///
+  /// Held separately from [document] because editors mutate [document] in
+  /// place: without an untouched snapshot, a merge cannot tell a section *we*
+  /// edited from one *they* edited, and would report both as conflicts. It
+  /// advances on every successful save and on every convergence, always to
+  /// whatever the container holds at that moment.
+  ///
+  /// Empty for a document that does not exist yet — nothing is shared, so
+  /// every section is an addition.
+  WebworkDocument base;
+
   WebworkOpenDocument({
     required this.locator,
     required this.document,
     this.head,
-  });
+    WebworkDocument? base,
+  }) : base = base ?? WebworkDocument(rootId: document.rootId);
 
   WebworkDocumentFormat get format =>
       WebworkDocumentFormat.fromLocator(locator);
@@ -87,7 +101,10 @@ class WebworkCasExhaustedException extends WebworkStorageException {
 /// committed under compare-and-swap**, and a lost race is resolved by
 /// re-reading, merging **per section UUID** with [mergeDocuments] — the
 /// existing D1 §8.3 merge, called and not reimplemented — and retrying, up to
-/// [maxAttempts] times.
+/// [maxAttempts] times. The merge is given
+/// [WebworkOpenDocument.base] as the ancestor, which is what keeps an ordinary
+/// two-writer race conflict-*free* when the two writers touched different
+/// sections.
 ///
 /// Re-serializing on every attempt (rather than resending the rejected bytes)
 /// is what makes the retry correct: the version counter and the `.history/`
@@ -143,6 +160,9 @@ class WebworkDocumentStore {
       locator: locator,
       document: document,
       head: head,
+      // A clone, because editors mutate `document` in place and the ancestor
+      // has to stay as the container had it.
+      base: document.clone(),
     );
   }
 
@@ -190,6 +210,9 @@ class WebworkDocumentStore {
           message: message ?? commitMessage(open.document, change.version),
         );
         open.head = head;
+        // What we just committed is what the container now holds, so it is
+        // the ancestor the *next* save merges against.
+        open.base = open.document.clone();
         return WebworkSaveResult(
           version: change.version,
           head: head,
@@ -223,9 +246,13 @@ class WebworkDocumentStore {
     // Same head-before-content ordering as `open`, and for the same reason.
     final head = await storage.headOf(open.locator);
     final theirs = await codec.read(storage, open.locator);
-    final result = mergeDocuments(open.document, theirs);
+    final result = mergeDocuments(open.document, theirs, base: open.base);
     open.document = result.merged;
     open.head = head;
+    // The container now holds `theirs`, and the merged document is derived
+    // from it — so it is the ancestor for a second lost race. Not cloned: it
+    // was read for this call and nothing else holds it.
+    open.base = theirs;
     conflicts.addAll(result.conflicts);
     extraHistory.addAll(result.losersForHistory);
   }

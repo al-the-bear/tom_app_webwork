@@ -2,15 +2,24 @@ import '../model/document.dart';
 import '../model/section.dart';
 import '../yaml/section_codec.dart';
 
-/// A same-section conflict: both divergent versions are surfaced so the UI
-/// can render a section-scoped three-way merge view (§3.6), and the losing
-/// version is retained in `.history/` on save.
+/// A same-section conflict: **both sides changed the same section, and
+/// differently**. Both divergent versions are surfaced so the UI can render a
+/// section-scoped three-way merge view (§3.6), and the losing version is
+/// retained in `.history/` on save.
+///
+/// [ours] and [theirs] are nullable because a deletion is a change like any
+/// other: one side deleting a section the other side edited is a genuine
+/// conflict, and the deleted side has no version to show. [chosen] is not
+/// nullable — a conflict always has a surviving version, since two sides that
+/// both deleted a section agree and so never conflict.
 class WebworkMergeConflict {
   final String sectionId;
-  final WebworkSection ours;
-  final WebworkSection theirs;
+  final WebworkSection? ours;
+  final WebworkSection? theirs;
 
-  /// Auto-chosen winner (newer `modified` wins; ours on a tie).
+  /// Auto-chosen winner. An edit always beats a deletion — content is never
+  /// dropped silently. Between two edits the newer `modified` wins, ours on a
+  /// tie.
   final WebworkSection chosen;
 
   const WebworkMergeConflict({
@@ -20,7 +29,9 @@ class WebworkMergeConflict {
     required this.chosen,
   });
 
-  WebworkSection get loser => identical(chosen, ours) ? theirs : ours;
+  /// The version that did not survive, or null when the losing side was a
+  /// deletion — a deletion has nothing to snapshot.
+  WebworkSection? get loser => identical(chosen, ours) ? theirs : ours;
 }
 
 /// Result of a per-UUID document merge.
@@ -32,22 +43,35 @@ class WebworkMergeResult {
   /// `WebworkBundleStore.save(extraHistory: …)` so both sides stay
   /// recoverable from `.history/`.
   Map<String, WebworkSection> get losersForHistory =>
-      {for (final c in conflicts) c.sectionId: c.loser};
+      {for (final c in conflicts) c.sectionId: ?c.loser};
 
   const WebworkMergeResult({required this.merged, required this.conflicts});
 }
 
 /// Merges two divergent copies of the same document **per section UUID** —
-/// never line-based:
+/// never line-based — against their common ancestor [base].
 ///
-/// * sections present on only one side are taken as-is;
-/// * identical sections are kept;
-/// * same-UUID sections with different content are a surfaced conflict — the
-///   newer `modified` side wins automatically, the loser is retained for
-///   `.history/`.
+/// The ancestor is what makes the result honest. Without it, every section
+/// that differs between the two sides looks like a conflict, including the
+/// ones only *one* side touched — so an ordinary contended save would raise a
+/// three-way merge view for edits that need no human, and a section one side
+/// deliberately deleted would be silently resurrected by the other side's
+/// untouched copy. With it, each section is classified by who actually changed
+/// it:
+///
+/// * neither side changed it, or only one did → take that side, no conflict;
+/// * both changed it to the same thing → take it, no conflict;
+/// * both changed it differently → a surfaced conflict; an edit beats a
+///   deletion, otherwise the newer `modified` wins and the loser is retained
+///   for `.history/`.
+///
+/// [base] is required rather than optional on purpose: a caller that cannot
+/// name the ancestor is merging blind, and passing an empty document says so
+/// explicitly (everything present is then "added by that side").
 WebworkMergeResult mergeDocuments(
   WebworkDocument ours,
   WebworkDocument theirs, {
+  required WebworkDocument base,
   SectionCodec codec = const SectionCodec(),
 }) {
   final merged = WebworkDocument(
@@ -56,28 +80,62 @@ WebworkMergeResult mergeDocuments(
     version: ours.version > theirs.version ? ours.version : theirs.version,
   );
   final conflicts = <WebworkMergeConflict>[];
-  final allIds = {...ours.sections.keys, ...theirs.sections.keys};
+  final allIds = {
+    ...base.sections.keys,
+    ...ours.sections.keys,
+    ...theirs.sections.keys,
+  };
+
   for (final id in allIds) {
+    final ancestor = base.sections[id];
     final our = ours.sections[id];
     final their = theirs.sections[id];
-    if (our == null) {
-      merged.add(their!.clone());
-    } else if (their == null) {
-      merged.add(our.clone());
-    } else if (deepEquals(codec.toMap(our), codec.toMap(their))) {
-      merged.add(our.clone());
-    } else {
-      final chosen = their.modified.isAfter(our.modified) ? their : our;
-      conflicts.add(
-        WebworkMergeConflict(
-          sectionId: id,
-          ours: our,
-          theirs: their,
-          chosen: chosen,
-        ),
-      );
-      merged.add(chosen.clone());
+
+    final weChanged = !_same(codec, ancestor, our);
+    final theyChanged = !_same(codec, ancestor, their);
+
+    if (!theyChanged) {
+      // Only we touched it (or nobody did). Ours stands — including ours
+      // being a deletion.
+      if (our != null) merged.add(our.clone());
+      continue;
     }
+    if (!weChanged) {
+      if (their != null) merged.add(their.clone());
+      continue;
+    }
+    if (_same(codec, our, their)) {
+      // Both sides made the same edit, or both deleted it. No disagreement.
+      if (our != null) merged.add(our.clone());
+      continue;
+    }
+
+    final chosen = _winner(our, their);
+    conflicts.add(WebworkMergeConflict(
+      sectionId: id,
+      ours: our,
+      theirs: their,
+      chosen: chosen,
+    ));
+    merged.add(chosen.clone());
   }
+
   return WebworkMergeResult(merged: merged, conflicts: conflicts);
+}
+
+/// Whether two versions of a section are the same, treating absence as a
+/// version in its own right so a deletion compares like any other change.
+bool _same(SectionCodec codec, WebworkSection? a, WebworkSection? b) {
+  if (a == null || b == null) return a == null && b == null;
+  return deepEquals(codec.toMap(a), codec.toMap(b));
+}
+
+/// Picks the surviving version of a genuinely conflicting section.
+///
+/// A deletion never beats an edit: the deleting user can delete again, but the
+/// editing user cannot retype what was thrown away.
+WebworkSection _winner(WebworkSection? our, WebworkSection? their) {
+  if (our == null) return their!;
+  if (their == null) return our;
+  return their.modified.isAfter(our.modified) ? their : our;
 }

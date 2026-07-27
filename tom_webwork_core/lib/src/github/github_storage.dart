@@ -34,6 +34,10 @@ class WebworkGitHubStorage extends WebworkStorage {
   /// same branch cost one tree read between them — requirement (5).
   final Map<String, _TreeSnapshot> _snapshots = {};
 
+  /// `owner/repo` → default branch, so a locator that names no branch costs
+  /// one repository read for the whole session rather than one per operation.
+  final Map<String, String> _defaultBranches = {};
+
   WebworkGitHubStorage({required WebworkTokenSource tokens})
       : _tokens = tokens;
 
@@ -48,7 +52,7 @@ class WebworkGitHubStorage extends WebworkStorage {
 
   @override
   Future<List<WebworkStorageEntry>> list(String locator) async {
-    final loc = WebworkGitHubLocator.parse(locator);
+    final loc = await _locate(locator);
     final snapshot = await _snapshot(loc);
     final format = WebworkDocumentFormat.fromLocator(locator);
 
@@ -81,7 +85,7 @@ class WebworkGitHubStorage extends WebworkStorage {
 
   @override
   Future<Uint8List> readBytes(String locator) async {
-    final loc = WebworkGitHubLocator.parse(locator);
+    final loc = await _locate(locator);
     final snapshot = await _snapshot(loc);
     final sha = snapshot?.entryAt(loc.path)?.sha;
     if (sha == null) throw WebworkContainerNotFoundException(locator);
@@ -94,7 +98,7 @@ class WebworkGitHubStorage extends WebworkStorage {
 
   @override
   Future<BundleMedium> readBundle(String locator) async {
-    final loc = WebworkGitHubLocator.parse(locator);
+    final loc = await _locate(locator);
     final snapshot = await _snapshot(loc);
     final blobs = snapshot?.tree.blobsUnder(loc.path) ?? const {};
     if (blobs.isEmpty) throw WebworkContainerNotFoundException(locator);
@@ -121,7 +125,7 @@ class WebworkGitHubStorage extends WebworkStorage {
     String? expectedHead,
     String? message,
   }) async {
-    final loc = WebworkGitHubLocator.parse(locator);
+    final loc = await _locate(locator);
     // Force a refresh: a stale snapshot would let a lost race through.
     _snapshots.remove(loc.repoKey);
     final snapshot = await _snapshot(loc);
@@ -204,7 +208,7 @@ class WebworkGitHubStorage extends WebworkStorage {
 
   @override
   Future<void> delete(String locator) async {
-    final loc = WebworkGitHubLocator.parse(locator);
+    final loc = await _locate(locator);
     _snapshots.remove(loc.repoKey);
     final snapshot = await _snapshot(loc);
     if (snapshot == null) return;
@@ -244,7 +248,7 @@ class WebworkGitHubStorage extends WebworkStorage {
 
   @override
   Future<String?> headOf(String locator) async {
-    final loc = WebworkGitHubLocator.parse(locator);
+    final loc = await _locate(locator);
     return (await _snapshot(loc))?.objectShaFor(loc.path);
   }
 
@@ -253,16 +257,19 @@ class WebworkGitHubStorage extends WebworkStorage {
   /// from a single conditional request that costs no rate-limit quota.
   @override
   Future<Map<String, String?>> headsOf(Iterable<String> locators) async {
-    final byRepo = <String, List<WebworkGitHubLocator>>{};
+    final byRepo = <String, List<_Request>>{};
     final heads = <String, String?>{};
     for (final locator in locators) {
-      final loc = WebworkGitHubLocator.parse(locator);
-      byRepo.putIfAbsent(loc.repoKey, () => []).add(loc);
+      final loc = await _locate(locator);
+      byRepo.putIfAbsent(loc.repoKey, () => []).add(_Request(locator, loc));
     }
     for (final group in byRepo.values) {
-      final snapshot = await _snapshot(group.first);
-      for (final loc in group) {
-        heads[loc.toString()] = snapshot?.objectShaFor(loc.path);
+      final snapshot = await _snapshot(group.first.locator);
+      for (final request in group) {
+        // Keyed by the caller's own string, not by the parsed locator's:
+        // resolving the branch rewrites it, and a caller looking its own
+        // locator up in the result must find it.
+        heads[request.raw] = snapshot?.objectShaFor(request.locator.path);
       }
     }
     return heads;
@@ -273,6 +280,7 @@ class WebworkGitHubStorage extends WebworkStorage {
     _client?.close();
     _client = null;
     _snapshots.clear();
+    _defaultBranches.clear();
   }
 
   // ── Internals ───────────────────────────────────────────────────────────
@@ -298,6 +306,28 @@ class WebworkGitHubStorage extends WebworkStorage {
     final token = await _tokens?.tokenFor(host);
     if (token == null) throw const WebworkTokenRequiredException(host);
     _client = GitHubApiClient(token: token.secret);
+  }
+
+  /// Parses [locator] and gives it a concrete branch.
+  ///
+  /// A locator that names no branch means "the repository's default branch",
+  /// which is not necessarily `main` — a repository may be on `master`, or on
+  /// anything its owner chose. Guessing would address the wrong ref and, on a
+  /// save, create the guessed branch. So the default is read from the API, once
+  /// per repository per session.
+  Future<WebworkGitHubLocator> _locate(String locator) async {
+    final parsed = WebworkGitHubLocator.parse(locator);
+    if (parsed.isResolved) return parsed;
+    await authenticate();
+    final cached = _defaultBranches[parsed.repoSlug];
+    if (cached != null) return parsed.withBranch(cached);
+    final branch = await _wrap(
+      locator,
+      'read the default branch of ${parsed.repoSlug}',
+      () => _api.getDefaultBranch(owner: parsed.owner, repo: parsed.repo),
+    );
+    _defaultBranches[parsed.repoSlug] = branch;
+    return parsed.withBranch(branch);
   }
 
   /// The branch's tree, from cache when the ref has not moved.
@@ -382,6 +412,15 @@ class WebworkGitHubStorage extends WebworkStorage {
     final slash = path.lastIndexOf('/');
     return slash < 0 ? path : path.substring(slash + 1);
   }
+}
+
+/// A caller's locator string paired with its resolved form, so a batched
+/// answer can be keyed by what the caller actually asked with.
+class _Request {
+  final String raw;
+  final WebworkGitHubLocator locator;
+
+  const _Request(this.raw, this.locator);
 }
 
 /// One branch's commit and fully-expanded tree, plus the ETag that lets the
