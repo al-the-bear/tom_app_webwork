@@ -47,13 +47,19 @@ enum WebworkTodoPriority {
 
 /// One todo item.
 ///
-/// [due] is **date-only** (D8 §2.1): it is stored as UTC midnight and any
-/// time-of-day handed in is truncated, so a provider that sends a timed VTODO
-/// `DUE` cannot smuggle a wall-clock into the model.
+/// [due] is **date-only** (D8 §2.1). The two boundaries treat that differently
+/// on purpose: [fromMap] — the *wire* boundary — rejects anything that is not
+/// exactly `YYYY-MM-DD`, because a stored time-of-day means the file is wrong
+/// and silently dropping it would hide that. The constructor — the *API*
+/// boundary — truncates instead, because a Dart `DateTime` always carries a
+/// time and callers such as the VTODO import (D9 §6.3) legitimately hand one
+/// in for coercion.
 ///
-/// [estimate] is a **verbatim ISO-8601 duration string** (`PT2H`, `P1D`). It
-/// is not parsed here: D8 keeps the authored text so a round-trip through any
-/// store is byte-stable, and only the DeepWork adapter interprets it.
+/// [estimate] is a **verbatim ISO-8601 duration string** (`PT2H`, `P1D`). Its
+/// form is validated but its value is never round-tripped through a Dart
+/// `Duration`: `P1D` and `PT24H` denote the same span but are different
+/// authored text, and D8 keeps the text so a save is byte-stable. Only the
+/// DeepWork adapter interprets it, at consumption.
 class WebworkTodo {
   /// Stable todo id (becomes the iCalendar `UID` on export).
   final String id;
@@ -80,12 +86,19 @@ class WebworkTodo {
     List<String> dependencies = const [],
   })  : tags = List.of(tags),
         dependencies = List.of(dependencies),
-        _due = _canonicalDue(due);
+        _due = _canonicalDue(due) {
+    if (estimate != null) checkEstimate(estimate!);
+  }
 
   /// Due date, always UTC midnight.
   DateTime? get due => _due;
 
   set due(DateTime? value) => _due = _canonicalDue(value);
+
+  /// True for the **done group** (D8 §2.2): `completed` and `cancelled`.
+  bool get isDone =>
+      status == WebworkTodoStatus.completed ||
+      status == WebworkTodoStatus.cancelled;
 
   static DateTime? _canonicalDue(DateTime? value) {
     if (value == null) return null;
@@ -98,6 +111,33 @@ class WebworkTodo {
     final u = date.toUtc();
     String p2(int v) => v.toString().padLeft(2, '0');
     return '${u.year.toString().padLeft(4, '0')}-${p2(u.month)}-${p2(u.day)}';
+  }
+
+  static final RegExp _dateRe = RegExp(r'^\d{4}-\d{2}-\d{2}$');
+
+  /// Parses a stored `due`, rejecting anything that is not date-only.
+  static DateTime decodeDate(Object value) {
+    final text = value.toString();
+    if (!_dateRe.hasMatch(text)) {
+      throw FormatException(
+          'Todo "due" must be date-only "yyyy-MM-dd": "$text"');
+    }
+    return DateTime.parse('${text}T00:00:00Z');
+  }
+
+  /// ISO-8601 durations, `P[nY][nM][nW][nD][T[nH][nM][nS]]`, requiring at
+  /// least one component so bare `P` / `PT` are rejected.
+  static final RegExp _durationRe = RegExp(
+    r'^P(?!$)(\d+Y)?(\d+M)?(\d+W)?(\d+D)?(T(?!$)(\d+H)?(\d+M)?(\d+(\.\d+)?S)?)?$',
+  );
+
+  /// Validates the **form** of an `estimate` without interpreting its value —
+  /// the string is stored exactly as authored (D8 §2.1).
+  static void checkEstimate(String estimate) {
+    if (!_durationRe.hasMatch(estimate)) {
+      throw FormatException(
+          'Todo "estimate" must be an ISO-8601 duration: "$estimate"');
+    }
   }
 
   /// Field order is fixed (D8 §2.2) so every save path yields identical YAML.
@@ -125,6 +165,10 @@ class WebworkTodo {
     'dependencies',
   };
 
+  /// Parses a stored item. The unknown-field gate is what makes the swf9
+  /// `text` → `title` rename **enforced rather than aliased**: a legacy item
+  /// is rejected outright instead of being read through a fallback that would
+  /// keep the old name alive forever.
   static WebworkTodo fromMap(Map<dynamic, dynamic> map) {
     for (final key in map.keys) {
       if (!_fields.contains(key)) {
@@ -149,7 +193,7 @@ class WebworkTodo {
       priority: priority == null
           ? null
           : WebworkTodoPriority.fromWire(priority.toString()),
-      due: due == null ? null : DateTime.parse('${due}T00:00:00Z'),
+      due: due == null ? null : decodeDate(due),
       estimate: map['estimate'] as String?,
       tags: [for (final t in (map['tags'] as List? ?? const [])) t.toString()],
       dependencies: [

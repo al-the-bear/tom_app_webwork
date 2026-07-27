@@ -68,8 +68,8 @@ WebworkSection todoSection() => WebworkSection(
       modified: fixedCreated,
       content: {
         'items': [
-          {'id': 't1', 'text': 'Check numbers', 'status': 'open'},
-          {'id': 't2', 'text': 'File report', 'status': 'done'},
+          {'id': 't1', 'title': 'Check numbers', 'status': 'not-started'},
+          {'id': 't2', 'title': 'File report', 'status': 'completed'},
         ],
       },
     );

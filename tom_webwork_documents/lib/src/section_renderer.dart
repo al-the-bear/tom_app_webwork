@@ -119,14 +119,24 @@ class WebworkSectionView extends StatelessWidget {
     }
   }
 
+  /// Renders the C3 body through [WebworkTodoCodec] rather than reading the
+  /// raw map, so the checkbox follows the shared done group (`completed` /
+  /// `cancelled` — D8 §2.2) instead of a renderer-local guess at a status
+  /// string. A malformed body surfaces as a diagnostic instead of taking down
+  /// the widget tree: the section store decodes `content` as a generic map and
+  /// never runs the todo codec, so the renderer is the first place a bad item
+  /// is seen.
   List<Widget> _todoItems() {
-    final items = (section.content['items'] as List?) ?? const [];
+    const codec = WebworkTodoCodec();
+    final WebworkTodoList list;
+    try {
+      list = codec.listFromContent(section.content);
+    } on FormatException catch (e) {
+      return [Text('[invalid todo body in ${section.id}: ${e.message}]')];
+    }
     return [
-      for (final item in items.cast<Map>())
-        _todoRow(
-          checked: item['status'] == 'done',
-          text: (item['text'] as String?) ?? '',
-        ),
+      for (final item in list.items)
+        _todoRow(checked: item.isDone, text: item.title),
     ];
   }
 

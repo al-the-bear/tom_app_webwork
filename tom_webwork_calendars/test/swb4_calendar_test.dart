@@ -87,7 +87,7 @@ WebworkSection todoSection() => WebworkSection(
       type: WebworkSectionType.todo,
       content: {
         'items': [
-          {'id': 't1', 'text': 'Draft spec', 'status': 'open'},
+          {'id': 't1', 'title': 'Draft spec', 'status': 'not-started'},
         ],
       },
     );

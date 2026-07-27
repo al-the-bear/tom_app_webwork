@@ -59,8 +59,8 @@ WebworkDocument sampleDoc({bool withPassword = false}) {
     created: t0,
     content: {
       'items': [
-        {'title': 'Write spec', 'done': true},
-        {'title': 'Ship it', 'done': false},
+        {'id': 't1', 'title': 'Write spec', 'status': 'completed'},
+        {'id': 't2', 'title': 'Ship it', 'status': 'not-started'},
       ],
     },
   ));
@@ -239,7 +239,7 @@ void main() {
           created: t0,
           content: {
             'items': [
-              {'title': 'From the text', 'done': false},
+              {'id': 'x1', 'title': 'From the text', 'status': 'not-started'},
             ],
           },
         ),

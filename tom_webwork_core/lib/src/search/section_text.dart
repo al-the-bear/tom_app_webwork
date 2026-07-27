@@ -70,14 +70,20 @@ String _extractSpreadsheet(WebworkSection section) {
   return parts.join(' ');
 }
 
-/// Todo: the text of each item (`content.items[].text`).
+/// Todo: the title of each item (`content.items[].title`) — D8 §3.1 indexes
+/// item titles and the section headline, not the other facets.
+///
+/// This reads the raw body rather than going through [WebworkTodoCodec] on
+/// purpose: an indexer must stay lenient. The codec is a validating wire
+/// boundary and throws on a malformed item, which is right on load and wrong
+/// while building a search index over sections that may be mid-edit.
 String _extractTodo(WebworkSection section) {
   final items = section.content['items'];
   if (items is! List) return '';
   final parts = <String>[];
   for (final item in items) {
-    if (item is Map && item['text'] is String) {
-      parts.add(item['text'] as String);
+    if (item is Map && item['title'] is String) {
+      parts.add(item['title'] as String);
     }
   }
   return parts.join(' ');

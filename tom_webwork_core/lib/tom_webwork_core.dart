@@ -18,6 +18,8 @@ export 'src/model/ref.dart';
 export 'src/model/section.dart';
 export 'src/model/slug.dart';
 export 'src/model/todo.dart';
+export 'src/model/todo_index.dart';
+export 'src/model/todo_list.dart';
 export 'src/ops/extract.dart';
 export 'src/ops/integrate.dart';
 export 'src/search/search.dart';

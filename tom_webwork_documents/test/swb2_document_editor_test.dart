@@ -124,8 +124,8 @@ WebworkSection todoSection() => WebworkSection(
       modified: fixedCreated,
       content: {
         'items': [
-          {'id': 't1', 'text': 'Draft spec', 'status': 'open'},
-          {'id': 't2', 'text': 'Review spec', 'status': 'done'},
+          {'id': 't1', 'title': 'Draft spec', 'status': 'not-started'},
+          {'id': 't2', 'title': 'Review spec', 'status': 'completed'},
         ],
       },
     );
