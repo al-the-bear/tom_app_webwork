@@ -15,7 +15,7 @@ dependencies:
   # Fork of authpass/kdbx.dart 2.4.2 that adds a public `assignUuid` API
   # (KdbxObjectUuidControl), so entry UUID = section UUID can be set at
   # creation without an implementation_imports src-import. Return to pub.dev
-  # once the export is upstreamed (quest todo swe25).
+  # once the export is upstreamed.
   kdbx:
     git:
       url: https://github.com/al-the-bear/tom_kdbx.git

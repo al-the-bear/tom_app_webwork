@@ -34,9 +34,10 @@ class WebworkKeyMaterial {
 }
 
 /// Persists KDBX keys across sessions (spec_technical_design §2: the roaming
-/// `settings.webwork.kdbx`). 1.0 ships the in-memory implementation; the
-/// platform secret-store / settings-KDBX backend is productionized in the D3
-/// settings/secret-store work (swe7).
+/// `settings.webwork.kdbx`). Only the in-memory implementation exists so far;
+/// the platform secret-store / settings-KDBX backend is specified in D3 §1.4
+/// (the settings-KDBX master key lives in the platform secret store, its handle
+/// in device settings).
 ///
 /// Keys are opaque bytes here: the store never interprets them, it only holds
 /// the default key and per-file overrides so the [WebworkKeyController] can
@@ -59,7 +60,7 @@ abstract class WebworkKeyStore {
 }
 
 /// Volatile [WebworkKeyStore] — keys live only for the session. Used by tests
-/// and as the default until the secret-store backend lands (swe7).
+/// and as the default until the D3 §1.4 secret-store backend lands.
 class InMemoryWebworkKeyStore implements WebworkKeyStore {
   WebworkKeyMaterial? _defaultKey;
   final Map<String, WebworkKeyMaterial> _overrides = {};

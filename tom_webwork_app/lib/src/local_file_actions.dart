@@ -9,10 +9,10 @@ import 'package:tom_webwork_ui/tom_webwork_ui.dart';
 import 'package:uuid/uuid.dart';
 
 /// The standalone app's [WebworkShellActions] over the local filesystem
-/// (spec_app_shell §4, spec_technical_design §2 local-FS backend). The Direct
-/// GitHub backend, the offline journal, and the platform secret-store are the
-/// D3 storage productionization deferred to swe6 (GitHub backend) and swe7
-/// (settings/secret-store bootstrap).
+/// (spec_app_shell §4, spec_technical_design §2 local-FS backend). The direct
+/// GitHub backend (D3 §2.3), the offline journal (D3 §4), and the platform
+/// secret-store bootstrap (D3 §1.4) are the rest of the wave-1 storage layer;
+/// this class is the local-FS instance of it.
 ///
 /// A locator here is a filesystem path whose extension picks the format
 /// (`…/doc.webwork/`, `…/doc.webwork.zip`, `…/doc.webwork.kdbx`).

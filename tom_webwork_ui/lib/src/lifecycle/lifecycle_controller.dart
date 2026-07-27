@@ -33,8 +33,8 @@ class WebworkSaveOutcome {
 ///
 /// This controller is IO-light: directory operations use the core
 /// [WebworkBundleStore] directly, and byte operations return/accept
-/// [Uint8List] so the caller (the app's file service, or later the D3
-/// storage backends in swe6/swe7) owns the actual read/write.
+/// [Uint8List] so the caller — the app's file service, or a D3 §2 storage
+/// backend — owns the actual read/write.
 class WebworkLifecycleController {
   final WebworkBundleStore bundleStore;
   final WebworkKdbxStore kdbxStore;
