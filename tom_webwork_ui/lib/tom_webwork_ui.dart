@@ -21,8 +21,8 @@ export 'src/navigation/tree.dart';
 export 'src/keys/key_store.dart';
 export 'src/keys/key_controller.dart';
 
-// Document lifecycle.
-export 'src/lifecycle/document_format.dart';
+// Document lifecycle. `WebworkDocumentFormat` now lives in tom_webwork_core,
+// which owns it because the storage backends switch on it.
 export 'src/lifecycle/lifecycle_controller.dart';
 
 // Shell.

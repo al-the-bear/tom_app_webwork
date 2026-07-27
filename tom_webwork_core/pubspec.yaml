@@ -21,6 +21,10 @@ dependencies:
       url: https://github.com/al-the-bear/tom_kdbx.git
       ref: tom/2.4.2-export-internal
   path: ^1.9.0
+  # The GitHub storage backend (D3 §2.3). Workspace path dependency: the git
+  # data API it needs was added there rather than reimplemented here.
+  tom_github_api:
+    path: ../../tom_ai/devops/tom_github_api
   uuid: ^4.0.0
   yaml: ^3.1.0
 

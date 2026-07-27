@@ -1,0 +1,189 @@
+import 'dart:typed_data';
+
+import '../store/bundle_medium.dart';
+
+/// What a path inside a container is.
+enum WebworkEntryKind { file, directory }
+
+/// One entry inside a container, as [WebworkStorage.list] reports it.
+///
+/// [revision] is whatever the backend uses to tell one version of this entry
+/// from another — a git blob sha, an ETag, a size+mtime token. It is opaque:
+/// compare it, never parse it.
+class WebworkStorageEntry {
+  /// Last path segment.
+  final String name;
+
+  /// Path relative to the container, `/`-separated.
+  final String path;
+
+  final WebworkEntryKind kind;
+  final String? revision;
+
+  const WebworkStorageEntry({
+    required this.name,
+    required this.path,
+    required this.kind,
+    this.revision,
+  });
+
+  bool get isFile => kind == WebworkEntryKind.file;
+  bool get isDirectory => kind == WebworkEntryKind.directory;
+
+  @override
+  String toString() => 'WebworkStorageEntry(${kind.name} $path @ $revision)';
+}
+
+/// Every change one save makes to one container, as a single unit.
+///
+/// A *move* — which is what `.history/` snapshotting is — lowers to a write of
+/// the new path plus a delete of the old one, so there is no third operation
+/// kind to implement in every backend.
+///
+/// For a single-file artifact (`.webwork.kdbx`, `.webwork.zip`) the whole
+/// container is one write at [containerPath].
+class WebworkChangeset {
+  /// The path that stands for "the container itself".
+  static const containerPath = '';
+
+  final Map<String, Uint8List> writes;
+  final Set<String> deletes;
+
+  WebworkChangeset({
+    Map<String, Uint8List> writes = const {},
+    Set<String> deletes = const {},
+  })  : writes = Map.unmodifiable(writes),
+        deletes = Set.unmodifiable(deletes);
+
+  /// The whole container replaced by [bytes].
+  factory WebworkChangeset.singleFile(Uint8List bytes) =>
+      WebworkChangeset(writes: {containerPath: bytes});
+
+  bool get isEmpty => writes.isEmpty && deletes.isEmpty;
+  bool get isNotEmpty => !isEmpty;
+
+  /// True when this changeset replaces the container wholesale rather than
+  /// touching paths inside it.
+  bool get isSingleFile =>
+      deletes.isEmpty &&
+      writes.length == 1 &&
+      writes.containsKey(containerPath);
+
+  /// The replacement bytes for a [isSingleFile] changeset.
+  Uint8List get containerBytes => writes[containerPath]!;
+
+  @override
+  String toString() =>
+      'WebworkChangeset(${writes.length} writes, ${deletes.length} deletes)';
+}
+
+/// A storage operation that could not be carried out.
+class WebworkStorageException implements Exception {
+  final String locator;
+  final String message;
+  final Object? cause;
+
+  const WebworkStorageException(this.locator, this.message, {this.cause});
+
+  @override
+  String toString() =>
+      'WebworkStorageException($locator): $message${cause == null ? '' : ' ($cause)'}';
+}
+
+/// Nothing exists at [locator].
+class WebworkContainerNotFoundException extends WebworkStorageException {
+  const WebworkContainerNotFoundException(String locator)
+      : super(locator, 'No container at this locator');
+}
+
+/// The container moved between the head we read and the commit we attempted.
+///
+/// This is not an error to paper over — it is the signal that somebody else
+/// saved. The caller re-reads, merges per section UUID, and retries.
+class WebworkCasConflictException extends WebworkStorageException {
+  /// The head the caller believed was current.
+  final String? expectedHead;
+
+  /// The head the backend actually has, when it could be determined.
+  final String? actualHead;
+
+  const WebworkCasConflictException(
+    String locator, {
+    required this.expectedHead,
+    required this.actualHead,
+  }) : super(
+          locator,
+          'Container moved from $expectedHead to $actualHead before the commit',
+        );
+}
+
+/// Where Webwork documents live (D3 §2).
+///
+/// Two backends ship in 1.0 — the local filesystem and direct GitHub — and the
+/// invariant that keeps them interchangeable is that **every write goes through
+/// [commit]**: one changeset, applied all-or-nothing, guarded by a
+/// compare-and-swap on [headOf]. There is no partial save any reader can
+/// observe, and there is no code path that mutates a container in place.
+///
+/// [readBundle] therefore returns a **detached** medium: mutating it changes
+/// nothing in storage. That is deliberate — it is what lets the same
+/// [WebworkChangeset] recording work identically over a directory on disk and
+/// a tree in a git repository.
+abstract class WebworkStorage {
+  /// The revision of a container that exists but holds nothing.
+  ///
+  /// Committing an empty changeset has to return *some* revision, and a
+  /// backend cannot invent one for a container it never created.
+  static const emptyHead = '0000000000000000';
+
+  const WebworkStorage();
+
+  /// Whether this backend owns [locator]'s scheme.
+  bool handles(String locator);
+
+  /// Entries directly inside the container at [locator].
+  ///
+  /// For a single-file artifact this is the artifact itself, as one entry.
+  Future<List<WebworkStorageEntry>> list(String locator);
+
+  /// The bytes of the single-file artifact at [locator].
+  Future<Uint8List> readBytes(String locator);
+
+  /// The directory-shaped bundle at [locator], as a detached medium.
+  Future<BundleMedium> readBundle(String locator);
+
+  /// Applies [changeset] atomically, refusing the write if the container has
+  /// moved away from [expectedHead].
+  ///
+  /// Pass a null [expectedHead] to create a container that does not exist yet;
+  /// a backend MUST fail with [WebworkCasConflictException] if one does.
+  /// Returns the new head.
+  Future<String> commit(
+    String locator,
+    WebworkChangeset changeset, {
+    String? expectedHead,
+    String? message,
+  });
+
+  /// Removes the whole container.
+  Future<void> delete(String locator);
+
+  /// The current revision of the container, or null when it does not exist.
+  Future<String?> headOf(String locator);
+
+  /// [headOf] for several containers at once.
+  ///
+  /// The default is one call per locator. A backend that can answer many
+  /// locators in one request — as GitHub can for every document in the same
+  /// repository and branch — SHOULD override this, because polling open
+  /// documents one at a time is what exhausts a rate limit.
+  Future<Map<String, String?>> headsOf(Iterable<String> locators) async {
+    final heads = <String, String?>{};
+    for (final locator in locators) {
+      heads[locator] = await headOf(locator);
+    }
+    return heads;
+  }
+
+  void close() {}
+}

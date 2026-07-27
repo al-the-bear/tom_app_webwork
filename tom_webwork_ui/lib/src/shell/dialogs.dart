@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
+import 'package:tom_webwork_core/tom_webwork_core.dart';
 
 import '../keys/key_store.dart';
-import '../lifecycle/document_format.dart';
 
 /// Result of the create-document dialog (spec_app_shell §4.1, W10).
 class WebworkCreateRequest {

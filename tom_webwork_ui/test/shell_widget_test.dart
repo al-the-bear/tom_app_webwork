@@ -30,6 +30,10 @@ WebworkDocument doc() {
   return d;
 }
 
+/// A save handle for a document that has never been written.
+WebworkOpenDocument opened(String locator) =>
+    WebworkOpenDocument(locator: locator, document: doc());
+
 Widget host(WebworkAppState state) => MaterialApp(
       home: WebworkAppScope(
         state: state,
@@ -65,7 +69,7 @@ void main() {
     addTearDown(state.dispose);
     await tester.pumpWidget(host(state));
 
-    state.workspace.openDocument('a.webwork', doc());
+    state.workspace.openDocument(opened('a.webwork'));
     await tester.pump();
 
     // The root headline appears as the tab label (and the welcome pane is gone).

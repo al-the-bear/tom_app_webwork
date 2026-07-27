@@ -1,6 +1,3 @@
-import 'dart:io';
-import 'dart:typed_data';
-
 import 'package:file_selector/file_selector.dart';
 import 'package:flutter/material.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
@@ -10,12 +7,15 @@ import 'package:uuid/uuid.dart';
 
 /// The standalone app's [WebworkShellActions] over the local filesystem
 /// (spec_app_shell §4, spec_technical_design §2 local-FS backend). The direct
-/// GitHub backend (D3 §2.3), the offline journal (D3 §4), and the platform
-/// secret-store bootstrap (D3 §1.4) are the rest of the wave-1 storage layer;
-/// this class is the local-FS instance of it.
+/// GitHub backend (D3 §2.3) is the same lifecycle with another
+/// `WebworkStorage` registered; the offline journal (D3 §4) and the platform
+/// secret-store bootstrap (D3 §1.4) are the rest of the wave-1 storage layer.
 ///
 /// A locator here is a filesystem path whose extension picks the format
-/// (`…/doc.webwork/`, `…/doc.webwork.zip`, `…/doc.webwork.kdbx`).
+/// (`…/doc.webwork/`, `…/doc.webwork.zip`, `…/doc.webwork.kdbx`). This class
+/// performs no IO itself: it picks locators, runs the dialogs, and hands the
+/// work to the lifecycle controller, so a save is one compare-and-swap commit
+/// here exactly as it is on any other backend.
 class WebworkLocalFileActions implements WebworkShellActions {
   final WebworkAppState app;
   final Uuid _uuid;
@@ -31,60 +31,61 @@ class WebworkLocalFileActions implements WebworkShellActions {
     if (request == null || !context.mounted) return;
 
     final locator = await _pickSaveLocation(request.format, request.title);
-    if (locator == null) return;
+    if (locator == null || !context.mounted) return;
 
-    final doc = _lifecycle.createDocument(
+    final document = _lifecycle.newDocument(
       title: request.title,
       rootId: _uuid.v4(),
     );
 
-    // A brand-new KDBX document needs a key before it can be written.
-    if (request.format.isEncrypted &&
-        _lifecycle.keys.provider.keyFor(locator) == null) {
-      if (!context.mounted) return;
-      final granted = await _promptKey(context, locator, 'new encrypted document');
-      if (!granted) return;
-    }
-
-    if (!context.mounted) return;
-    await _persist(context, doc, locator, request.format, existing: null);
-    _ws.openDocument(locator, doc);
+    final open = await _withKeyFlow(
+      context,
+      locator,
+      () => _lifecycle.create(locator, document),
+    );
+    if (open != null && context.mounted) _ws.openDocument(open);
   }
 
   @override
   Future<void> openDocument(BuildContext context) async {
     final locator = await _pickOpenLocation();
-    if (locator == null) return;
-    final format = WebworkDocumentFormat.fromLocator(locator);
+    if (locator == null || !context.mounted) return;
 
-    WebworkDocument? doc;
-    if (format == WebworkDocumentFormat.folderBundle) {
-      doc = _lifecycle.openDirectory(Directory(locator));
-    } else {
-      final bytes = await File(locator).readAsBytes();
-      if (!context.mounted) return;
-      doc = await _openBytesWithKeyFlow(context, locator, bytes);
-    }
-    if (doc != null && context.mounted) _ws.openDocument(locator, doc);
+    final open = await _withKeyFlow(
+      context,
+      locator,
+      () => _lifecycle.open(locator),
+    );
+    if (open != null && context.mounted) _ws.openDocument(open);
   }
 
   @override
   Future<void> saveActiveDocument(BuildContext context) async {
     final tab = _ws.activeTab;
     if (tab == null) return;
-    final locator = tab.documentLocator;
-    final doc = _ws.documentFor(tab);
-    if (doc == null) return;
-    final format = WebworkDocumentFormat.fromLocator(locator);
+    final open = _ws.handleFor(tab.documentLocator);
+    if (open == null) return;
 
-    final existing = (format != WebworkDocumentFormat.folderBundle &&
-            File(locator).existsSync())
-        ? await File(locator).readAsBytes()
-        : null;
-    if (!context.mounted) return;
-    if (await _persist(context, doc, locator, format, existing: existing)) {
-      _ws.markClean(locator);
+    // Warn before a plaintext save that would drop password sections
+    // (P7/W13). The serializer strips them either way and reports it in the
+    // result; asking first is what makes it a choice rather than a surprise.
+    if (!open.format.isEncrypted) {
+      final strip = stripPasswordSections(open.document);
+      if (strip.warnings.isNotEmpty) {
+        if (!context.mounted) return;
+        final proceed = await showWebworkStripWarning(context, strip.warnings);
+        if (!proceed) return;
+      }
     }
+
+    if (!context.mounted) return;
+    final result = await _withKeyFlow(
+      context,
+      open.locator,
+      () => _lifecycle.save(open),
+    );
+    if (result == null) return;
+    _ws.markClean(open.locator);
   }
 
   @override
@@ -116,49 +117,20 @@ class WebworkLocalFileActions implements WebworkShellActions {
 
   // ── Internals ─────────────────────────────────────────────────────────────
 
-  /// Writes [doc] to [locator], showing the password-strip warning (W13) when a
-  /// plaintext save would drop password sections. Returns whether the save went
-  /// through.
-  Future<bool> _persist(
-    BuildContext context,
-    WebworkDocument doc,
-    String locator,
-    WebworkDocumentFormat format, {
-    required Uint8List? existing,
-  }) async {
-    // Warn before a plaintext save that strips passwords (P7/W13).
-    if (!format.isEncrypted) {
-      final strip = stripPasswordSections(doc);
-      if (strip.warnings.isNotEmpty) {
-        if (!context.mounted) return false;
-        final proceed = await showWebworkStripWarning(context, strip.warnings);
-        if (!proceed) return false;
-      }
-    }
-
-    if (format == WebworkDocumentFormat.folderBundle) {
-      final dir = Directory(locator)..createSync(recursive: true);
-      _lifecycle.saveDirectory(doc, dir);
-      return true;
-    }
-    final outcome =
-        await _lifecycle.saveBytes(doc, locator, existing: existing);
-    if (outcome.bytes != null) {
-      await File(locator).writeAsBytes(outcome.bytes!);
-    }
-    return true;
-  }
-
-  /// Opens byte-backed content, running the key prompt on a
-  /// [WebworkKeyRequiredException] and retrying once a key is supplied.
-  Future<WebworkDocument?> _openBytesWithKeyFlow(
+  /// Runs [action], prompting for a key (W11) and retrying whenever the store
+  /// reports that none of the configured keys opens [locator] (P8).
+  ///
+  /// Every KDBX read *and* write can raise it — a new encrypted document has
+  /// no key until the user supplies one — so open, create and save share this
+  /// one loop rather than each guessing when a prompt is due.
+  Future<T?> _withKeyFlow<T>(
     BuildContext context,
     String locator,
-    Uint8List bytes,
+    Future<T> Function() action,
   ) async {
     while (true) {
       try {
-        return await _lifecycle.openBytes(locator, bytes);
+        return await action();
       } on WebworkKeyRequiredException catch (e) {
         if (!context.mounted) return null;
         final granted = await _promptKey(context, locator, e.reason);

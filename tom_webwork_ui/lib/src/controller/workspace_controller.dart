@@ -61,7 +61,13 @@ class WebworkWorkspaceController extends ChangeNotifier {
   /// Maximum number of side-by-side panes (§2.2: a 5th split is refused).
   static const int maxPanes = 4;
 
-  final Map<String, WebworkDocument> _documents = {};
+  /// Open documents by locator, as **handles** rather than bare models.
+  ///
+  /// The handle is what carries the container revision the next save compares
+  /// against, and a merge after a lost race replaces `handle.document` with a
+  /// converged model — so holding the model directly here would leave the shell
+  /// bound to a document that is no longer the one being saved.
+  final Map<String, WebworkOpenDocument> _documents = {};
   final List<WebworkPane> _panes = [WebworkPane()];
   final Set<String> _dirty = {};
 
@@ -69,7 +75,14 @@ class WebworkWorkspaceController extends ChangeNotifier {
   WebworkActivityArea _activityArea = WebworkActivityArea.explorer;
   bool _sidePanelCollapsed = false;
 
-  Map<String, WebworkDocument> get documents => Map.unmodifiable(_documents);
+  /// The open handles by locator.
+  Map<String, WebworkOpenDocument> get openDocuments =>
+      Map.unmodifiable(_documents);
+
+  /// The open document models by locator — what navigation, search and the
+  /// content views read.
+  Map<String, WebworkDocument> get documents =>
+      {for (final e in _documents.entries) e.key: e.value.document};
   List<WebworkPane> get panes => List.unmodifiable(_panes);
   int get activePaneIndex => _activePaneIndex;
   WebworkPane get activePane => _panes[_activePaneIndex];
@@ -83,20 +96,23 @@ class WebworkWorkspaceController extends ChangeNotifier {
   bool get hasDirtyDocuments => _dirty.isNotEmpty;
 
   /// The document a tab views, or `null` if it was closed.
-  WebworkDocument? documentFor(WebworkTab tab) => _documents[tab.documentLocator];
+  WebworkDocument? documentFor(WebworkTab tab) =>
+      _documents[tab.documentLocator]?.document;
+
+  /// The save handle for [locator], or `null` if it is not open.
+  WebworkOpenDocument? handleFor(String locator) => _documents[locator];
 
   /// The section a tab views, or `null` if it no longer resolves.
   WebworkSection? sectionFor(WebworkTab tab) =>
-      _documents[tab.documentLocator]?.sections[tab.sectionId];
+      documentFor(tab)?.sections[tab.sectionId];
 
   // --- Documents -----------------------------------------------------------
 
-  /// Registers [doc] under [locator] and opens its root section as a tab in the
-  /// active pane. Re-opening an already-open locator replaces the model and
-  /// reveals its root.
-  void openDocument(String locator, WebworkDocument doc) {
-    _documents[locator] = doc;
-    openSection(locator: locator, sectionId: doc.rootId);
+  /// Registers [open] and reveals its root section as a tab in the active pane.
+  /// Re-opening an already-open locator replaces the handle.
+  void openDocument(WebworkOpenDocument open) {
+    _documents[open.locator] = open;
+    openSection(locator: open.locator, sectionId: open.document.rootId);
   }
 
   /// Closes a document: drops the model and every tab referencing it. Empty

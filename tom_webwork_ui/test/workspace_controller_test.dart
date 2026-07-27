@@ -26,18 +26,24 @@ WebworkDocument doc({String root = idRoot}) {
   return d;
 }
 
+/// A save handle for a document that has never been written. A null head means
+/// "no container yet", which is exactly what a document these tests never
+/// persist should carry.
+WebworkOpenDocument opened(String locator, [WebworkDocument? document]) =>
+    WebworkOpenDocument(locator: locator, document: document ?? doc());
+
 void main() {
   group('documents', () {
     test('openDocument reveals the root section as a tab', () {
       final c = WebworkWorkspaceController();
-      c.openDocument('a.webwork', doc());
+      c.openDocument(opened('a.webwork'));
       expect(c.documents.keys, ['a.webwork']);
       expect(c.activeTab!.sectionId, idRoot);
     });
 
     test('closeDocument drops model and its tabs, collapsing empty panes', () {
       final c = WebworkWorkspaceController();
-      c.openDocument('a.webwork', doc());
+      c.openDocument(opened('a.webwork'));
       c.openSection(locator: 'a.webwork', sectionId: idA, split: true);
       expect(c.panes, hasLength(2));
       c.closeDocument('a.webwork');
@@ -50,7 +56,7 @@ void main() {
   group('tabs', () {
     test('openSection reveals an existing tab instead of duplicating', () {
       final c = WebworkWorkspaceController();
-      c.openDocument('a.webwork', doc());
+      c.openDocument(opened('a.webwork'));
       c.openSection(locator: 'a.webwork', sectionId: idA);
       c.openSection(locator: 'a.webwork', sectionId: idA);
       expect(c.activePane.tabs, hasLength(2)); // root + A, not root + A + A
@@ -58,7 +64,7 @@ void main() {
 
     test('the same section can be open in two panes as distinct tabs', () {
       final c = WebworkWorkspaceController();
-      c.openDocument('a.webwork', doc());
+      c.openDocument(opened('a.webwork'));
       final first = c.activeTab!;
       final second =
           c.openSection(locator: 'a.webwork', sectionId: idRoot, split: true);
@@ -68,7 +74,7 @@ void main() {
 
     test('closeTab removes the tab and prunes an emptied non-last pane', () {
       final c = WebworkWorkspaceController();
-      c.openDocument('a.webwork', doc());
+      c.openDocument(opened('a.webwork'));
       c.openSection(locator: 'a.webwork', sectionId: idA, split: true);
       c.closeTab(1, 0);
       expect(c.panes, hasLength(1));
@@ -76,7 +82,7 @@ void main() {
 
     test('reorderTab moves within a pane', () {
       final c = WebworkWorkspaceController();
-      c.openDocument('a.webwork', doc());
+      c.openDocument(opened('a.webwork'));
       c.openSection(locator: 'a.webwork', sectionId: idA);
       c.reorderTab(0, 0, 1);
       expect(c.activePane.tabs.first.sectionId, idA);
@@ -84,7 +90,7 @@ void main() {
 
     test('moveTab across panes removes the emptied source pane', () {
       final c = WebworkWorkspaceController();
-      c.openDocument('a.webwork', doc());
+      c.openDocument(opened('a.webwork'));
       c.openSection(locator: 'a.webwork', sectionId: idA, split: true);
       // Pane 1 has one tab (A); move it back to pane 0.
       c.moveTab(fromPaneIndex: 1, fromTabIndex: 0, toPaneIndex: 0);
@@ -96,7 +102,7 @@ void main() {
   group('panes', () {
     test('splitRight refuses a 5th pane', () {
       final c = WebworkWorkspaceController();
-      c.openDocument('a.webwork', doc());
+      c.openDocument(opened('a.webwork'));
       expect(c.splitRight(), 1);
       expect(c.splitRight(), 2);
       expect(c.splitRight(), 3);
@@ -106,7 +112,7 @@ void main() {
 
     test('closePane never removes the last pane; clears it instead', () {
       final c = WebworkWorkspaceController();
-      c.openDocument('a.webwork', doc());
+      c.openDocument(opened('a.webwork'));
       c.closePane(0);
       expect(c.panes, hasLength(1));
       expect(c.panes.first.isEmpty, isTrue);
@@ -129,7 +135,7 @@ void main() {
   group('view mode & dirty', () {
     test('view mode is per tab', () {
       final c = WebworkWorkspaceController();
-      c.openDocument('a.webwork', doc());
+      c.openDocument(opened('a.webwork'));
       final tab = c.activeTab!;
       c.setViewMode(tab, WebworkViewMode.source);
       expect(tab.viewMode, WebworkViewMode.source);
@@ -137,7 +143,7 @@ void main() {
 
     test('dirty tracking is per document', () {
       final c = WebworkWorkspaceController();
-      c.openDocument('a.webwork', doc());
+      c.openDocument(opened('a.webwork'));
       expect(c.hasDirtyDocuments, isFalse);
       c.markDirty('a.webwork');
       expect(c.isDirty('a.webwork'), isTrue);

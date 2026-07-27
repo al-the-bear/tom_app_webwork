@@ -75,6 +75,10 @@ WebworkDocument doc() {
   return d;
 }
 
+/// A save handle for a document that has never been written.
+WebworkOpenDocument opened(String locator) =>
+    WebworkOpenDocument(locator: locator, document: doc());
+
 Widget host(WebworkAppState state) => MaterialApp(
       home: WebworkAppScope(
         state: state,
@@ -98,7 +102,7 @@ void main() {
     final state = buildState();
     addTearDown(state.dispose);
     await tester.pumpWidget(host(state));
-    state.workspace.openDocument('a.webwork', doc());
+    state.workspace.openDocument(opened('a.webwork'));
     state.workspace.openSection(locator: 'a.webwork', sectionId: idText);
     await tester.pump();
 
@@ -111,7 +115,7 @@ void main() {
     final state = buildState();
     addTearDown(state.dispose);
     await tester.pumpWidget(host(state));
-    state.workspace.openDocument('a.webwork', doc());
+    state.workspace.openDocument(opened('a.webwork'));
     state.workspace.openSection(locator: 'a.webwork', sectionId: idSheet);
     await tester.pump();
 
@@ -123,7 +127,7 @@ void main() {
     final state = buildState();
     addTearDown(state.dispose);
     await tester.pumpWidget(host(state));
-    state.workspace.openDocument('a.webwork', doc());
+    state.workspace.openDocument(opened('a.webwork'));
     state.workspace.openSection(locator: 'a.webwork', sectionId: idCalendar);
     await tester.pump();
 
@@ -136,7 +140,7 @@ void main() {
     final state = buildState();
     addTearDown(state.dispose);
     await tester.pumpWidget(host(state));
-    state.workspace.openDocument('a.webwork', doc());
+    state.workspace.openDocument(opened('a.webwork'));
     final tab =
         state.workspace.openSection(locator: 'a.webwork', sectionId: idText);
     state.workspace.setViewMode(tab, WebworkViewMode.source);

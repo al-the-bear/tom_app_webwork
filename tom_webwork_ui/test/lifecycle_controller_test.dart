@@ -1,7 +1,10 @@
-/// swd20 — Document lifecycle (spec_app_shell §4): format detection, create,
-/// byte-backed save/open round-trips for ZIP and KDBX, plaintext password
-/// stripping (P7/W13), and the KDBX key-required flow (P8).
+/// swd20 / woneprp5 — Document lifecycle (spec_app_shell §4) over the D3 §2
+/// storage layer: format detection, create, save/open round-trips for every
+/// serialization, plaintext password stripping (P7/W13), the KDBX key-required
+/// flow (P8), and the compare-and-swap a save now commits under.
 library;
+
+import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
@@ -35,6 +38,13 @@ WebworkDocument docWithPassword() {
 }
 
 void main() {
+  late Directory dir;
+
+  setUp(() => dir = Directory.systemTemp.createTempSync('webwork-lifecycle'));
+  tearDown(() => dir.deleteSync(recursive: true));
+
+  String at(String name) => '${dir.path}/$name';
+
   group('WebworkDocumentFormat.fromLocator', () {
     test('detects kdbx / zip / folder by suffix', () {
       expect(WebworkDocumentFormat.fromLocator('a.webwork.kdbx'),
@@ -57,63 +67,139 @@ void main() {
     });
   });
 
-  group('createDocument', () {
+  group('newDocument', () {
     test('builds a single root container titled as requested', () {
-      final doc = controller().createDocument(title: 'Notes', rootId: idRoot);
+      final doc = controller().newDocument(title: 'Notes', rootId: idRoot);
       expect(doc.rootId, idRoot);
       expect(doc.root.type, WebworkSectionType.container);
       expect(doc.root.headline, 'Notes');
     });
-  });
 
-  group('ZIP save/open', () {
-    test('round-trips a document through a ZIP bundle', () async {
-      final c = controller();
-      final doc = c.createDocument(title: 'Notes', rootId: idRoot);
-      final outcome = await c.saveBytes(doc, 'a.webwork.zip');
-      expect(outcome.bytes, isNotNull);
-      final reopened = await c.openBytes('a.webwork.zip', outcome.bytes!);
-      expect(reopened.root.headline, 'Notes');
-    });
-
-    test('a plaintext ZIP save strips passwords and lists a warning', () async {
-      final c = controller();
-      final outcome = await c.saveBytes(docWithPassword(), 'a.webwork.zip');
-      expect(outcome.warnings, hasLength(1));
-      final reopened = await c.openBytes('a.webwork.zip', outcome.bytes!);
-      expect(reopened.sections.containsKey(idPass), isFalse);
+    test('writes nothing until it is created at a locator', () {
+      controller().newDocument(title: 'Notes', rootId: idRoot);
+      expect(dir.listSync(), isEmpty);
     });
   });
 
-  group('KDBX key flow', () {
-    test('saving KDBX without a configured key throws key-required', () async {
+  group('round-trips', () {
+    test('a folder bundle', () async {
+      final c = controller();
+      final doc = c.newDocument(title: 'Notes', rootId: idRoot);
+      final open = await c.create(at('a.webwork'), doc);
+      expect(open.head, isNotNull);
+
+      final reopened = await c.open(at('a.webwork'));
+      expect(reopened.document.root.headline, 'Notes');
+    });
+
+    test('a ZIP bundle', () async {
+      final c = controller();
+      final doc = c.newDocument(title: 'Notes', rootId: idRoot);
+      await c.create(at('a.webwork.zip'), doc);
+
+      final reopened = await c.open(at('a.webwork.zip'));
+      expect(reopened.document.root.headline, 'Notes');
+    });
+
+    test('a KDBX container, keeping its password sections', () async {
+      final c = controller(
+        defaultKey: Credentials(ProtectedValue.fromString('k')),
+      );
+      final result = await c.store.save(WebworkOpenDocument(
+        locator: at('a.webwork.kdbx'),
+        document: docWithPassword(),
+      ));
+      expect(result.warnings, isEmpty);
+
+      final reopened = await c.open(at('a.webwork.kdbx'));
+      expect(reopened.document.sections.containsKey(idPass), isTrue);
+    });
+  });
+
+  group('password stripping (P7/W13)', () {
+    test('a plaintext save drops passwords and lists a warning', () async {
+      final c = controller();
+      final result = await c.store.save(WebworkOpenDocument(
+        locator: at('a.webwork.zip'),
+        document: docWithPassword(),
+      ));
+      expect(result.warnings, hasLength(1));
+
+      final reopened = await c.open(at('a.webwork.zip'));
+      expect(reopened.document.sections.containsKey(idPass), isFalse);
+    });
+  });
+
+  group('KDBX key flow (P8)', () {
+    test('saving without a configured key throws key-required', () {
       final c = controller(); // no default key
       expect(
-        () => c.saveBytes(docWithPassword(), 'a.webwork.kdbx'),
+        () => c.create(at('a.webwork.kdbx'), docWithPassword()),
         throwsA(isA<WebworkKeyRequiredException>()),
       );
     });
 
-    test('with a default key, KDBX round-trips and keeps passwords', () async {
-      final creds = Credentials(ProtectedValue.fromString('k'));
-      final c = controller(defaultKey: creds);
-      final outcome = await c.saveBytes(docWithPassword(), 'a.webwork.kdbx');
-      expect(outcome.warnings, isEmpty);
-      final reopened = await c.openBytes('a.webwork.kdbx', outcome.bytes!);
-      expect(reopened.sections.containsKey(idPass), isTrue);
-    });
-
-    test('opening a KDBX with no key throws key-required', () async {
-      final creds = Credentials(ProtectedValue.fromString('k'));
-      final withKey = controller(defaultKey: creds);
-      final outcome =
-          await withKey.saveBytes(docWithPassword(), 'a.webwork.kdbx');
+    test('opening with no key throws key-required', () async {
+      final withKey = controller(
+        defaultKey: Credentials(ProtectedValue.fromString('k')),
+      );
+      await withKey.create(at('a.webwork.kdbx'), docWithPassword());
 
       final withoutKey = controller(); // fresh provider, no key
       expect(
-        () => withoutKey.openBytes('a.webwork.kdbx', outcome.bytes!),
+        () => withoutKey.open(at('a.webwork.kdbx')),
         throwsA(isA<WebworkKeyRequiredException>()),
       );
+    });
+  });
+
+  group('compare-and-swap', () {
+    test('a second save from the same handle succeeds', () async {
+      final c = controller();
+      final open = await c.create(
+        at('a.webwork'),
+        c.newDocument(title: 'Notes', rootId: idRoot),
+      );
+      final first = open.head;
+
+      open.document.root.headline = 'Renamed';
+      final result = await c.save(open);
+      expect(result.attempts, 1);
+      expect(result.conflicts, isEmpty);
+      expect(open.head, isNot(first));
+
+      expect((await c.open(at('a.webwork'))).document.root.headline, 'Renamed');
+    });
+
+    test('a stale handle converges rather than clobbering', () async {
+      final c = controller();
+      final locator = at('a.webwork');
+      final mine = await c.create(
+        locator,
+        c.newDocument(title: 'Notes', rootId: idRoot),
+      );
+
+      // Somebody else saves the same document meanwhile.
+      final theirs = await c.open(locator);
+      theirs.document.add(WebworkSection(
+        id: '00000000-0000-4000-8000-00000000000b',
+        headline: 'Theirs',
+        type: WebworkSectionType.text,
+      ));
+      await c.save(theirs);
+
+      // Our handle still points at the pre-race revision.
+      mine.document.add(WebworkSection(
+        id: '00000000-0000-4000-8000-00000000000a',
+        headline: 'Mine',
+        type: WebworkSectionType.text,
+      ));
+      final result = await c.save(mine);
+
+      expect(result.attempts, greaterThan(1));
+      final converged = (await c.open(locator)).document.sections;
+      expect(converged.keys, contains('00000000-0000-4000-8000-00000000000a'));
+      expect(converged.keys, contains('00000000-0000-4000-8000-00000000000b'));
     });
   });
 }

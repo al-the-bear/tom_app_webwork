@@ -1,0 +1,67 @@
+/// One stored credential for a remote host.
+class WebworkToken {
+  /// The host the token authenticates against, e.g. `github.com`.
+  final String host;
+
+  /// The account the token belongs to, when known. Purely informational —
+  /// nothing authenticates on it.
+  final String? account;
+
+  final String secret;
+
+  const WebworkToken({
+    required this.host,
+    required this.secret,
+    this.account,
+  });
+
+  /// Deliberately does not include [secret]: tokens end up in log lines and
+  /// exception messages, and a secret that is never stringified cannot leak
+  /// that way.
+  @override
+  String toString() => 'WebworkToken($host${account == null ? '' : '/$account'})';
+}
+
+/// Where a remote backend's credential comes from (D3 §1.3).
+///
+/// This is an interface rather than a lookup so the secret store can stay on
+/// the far side of it: the real implementation reads the encrypted settings
+/// KDBX, and nothing that talks to the network ever knows that. Secrets are
+/// **never** in plaintext settings.
+abstract class WebworkTokenSource {
+  const WebworkTokenSource();
+
+  /// The token for [host], or null when none is configured.
+  Future<WebworkToken?> tokenFor(String host);
+}
+
+/// A token source holding values supplied directly.
+///
+/// For tests and for a session in which the user pasted a token without
+/// choosing to persist it. It is **not** a settings store: nothing here is
+/// written anywhere.
+class InMemoryTokenSource extends WebworkTokenSource {
+  final Map<String, WebworkToken> _tokens;
+
+  InMemoryTokenSource([Iterable<WebworkToken> tokens = const []])
+      : _tokens = {for (final token in tokens) token.host: token};
+
+  void put(WebworkToken token) => _tokens[token.host] = token;
+
+  void remove(String host) => _tokens.remove(host);
+
+  @override
+  Future<WebworkToken?> tokenFor(String host) async => _tokens[host];
+}
+
+/// No credential is configured for [host].
+class WebworkTokenRequiredException implements Exception {
+  final String host;
+
+  const WebworkTokenRequiredException(this.host);
+
+  @override
+  String toString() =>
+      'WebworkTokenRequiredException($host): no token is configured — sign in '
+      'or add a personal access token in settings.';
+}

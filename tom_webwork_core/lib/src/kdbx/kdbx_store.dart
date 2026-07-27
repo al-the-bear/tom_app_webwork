@@ -61,7 +61,18 @@ class WebworkKdbxStore {
   /// (`KdbxEntry.onBeforeModify` pushes the previous state), giving the same
   /// per-section history the bundle provides via `.history/`. The
   /// `webwork.version` counter is bumped on every write.
-  void writeInto(WebworkDocument doc, KdbxFile file) {
+  ///
+  /// [extraHistory] carries versions that must be *retained* without becoming
+  /// current — merge losers, above all. They are pushed straight into the
+  /// entry's KDBX history, which is this format's `.history/<uuid>/…`: the
+  /// argument, the meaning and the caller are identical to
+  /// `WebworkBundleStore.save(extraHistory: …)`, only the storage mechanism
+  /// differs.
+  void writeInto(
+    WebworkDocument doc,
+    KdbxFile file, {
+    Map<String, WebworkSection> extraHistory = const {},
+  }) {
     final meta = file.body.meta.customData;
     final oldVersion = int.tryParse(meta[keyVersion] ?? '') ?? doc.version;
     final newVersion = oldVersion + 1;
@@ -75,6 +86,7 @@ class WebworkKdbxStore {
       for (final entry in group.entries) canonicalFromKdbxUuid(entry.uuid): entry,
     };
 
+    final live = <String, KdbxEntry>{};
     for (final section in doc.sections.values) {
       var entry = existing.remove(section.id);
       if (entry == null) {
@@ -83,12 +95,37 @@ class WebworkKdbxStore {
         group.addEntry(entry);
       }
       _writeSection(section, entry);
+      live[section.id] = entry;
+    }
+
+    // Retained-but-not-current versions. A section that is no longer in the
+    // document has no entry to hang history off, so its loser is dropped
+    // rather than resurrecting a deleted section.
+    for (final retained in extraHistory.entries) {
+      live[retained.key]?.history.add(
+            _historySnapshot(retained.value, file, group),
+          );
     }
 
     // Sections no longer in the document → recycle bin.
     for (final stale in existing.values) {
       file.deleteEntry(stale);
     }
+  }
+
+  /// A detached history-only entry holding [section].
+  ///
+  /// It is never added to [group] — only to a live entry's `history`, which is
+  /// where KDBX serializes it.
+  KdbxEntry _historySnapshot(
+    WebworkSection section,
+    KdbxFile file,
+    KdbxGroup group,
+  ) {
+    final entry = KdbxEntry.create(file, group, isHistoryEntry: true)
+      ..assignUuid(kdbxUuidFromCanonical(section.id));
+    _writeSection(section, entry);
+    return entry;
   }
 
   void _writeSection(WebworkSection section, KdbxEntry entry) {

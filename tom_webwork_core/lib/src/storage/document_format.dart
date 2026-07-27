@@ -20,6 +20,12 @@ enum WebworkDocumentFormat {
   /// (KDBX only, P7).
   bool get isEncrypted => this == WebworkDocumentFormat.kdbx;
 
+  /// Whether the container is a directory of parts rather than a single file.
+  ///
+  /// This is the distinction storage backends care about: a directory bundle
+  /// commits many paths at once, a single-file artifact commits its whole self.
+  bool get isDirectory => this == WebworkDocumentFormat.folderBundle;
+
   /// Detects the format from a locator's suffix. The longer `.webwork.zip` /
   /// `.webwork.kdbx` suffixes are tested before the bare `.webwork` directory
   /// suffix so they are not misread as folder bundles.
