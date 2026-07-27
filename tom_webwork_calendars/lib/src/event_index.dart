@@ -66,10 +66,16 @@ class WebworkEventIndex {
   WebworkEventIndex._(this.events);
 
   /// Builds the index from the open documents' calendar [sections] and the
-  /// folder's [collaboration] store (if present).
+  /// folder's [annotations] store (if present).
+  ///
+  /// [annotations] is the D11 §3 interface, not a `WebworkCollaboration`: a
+  /// GitHub-Issues-backed folder must aggregate exactly like a sidecar one
+  /// (D11 §8), and the calendar has no business knowing which is in play. The
+  /// store must already be loaded — `allSections()` is read-through and
+  /// synchronous by contract.
   factory WebworkEventIndex.build({
     List<WebworkSection> sections = const [],
-    WebworkCollaboration? collaboration,
+    WebworkAnnotationStore? annotations,
   }) {
     final events = <WebworkCalendarEvent>[
       for (final section in sections)
@@ -79,13 +85,14 @@ class WebworkEventIndex {
             sectionId: section.id,
             source: WebworkEventSource.section,
           ),
-      if (collaboration != null)
-        for (final (sectionId, appointment) in collaboration.allAppointments)
-          WebworkCalendarEvent(
-            appointment: appointment,
-            sectionId: sectionId,
-            source: WebworkEventSource.collaboration,
-          ),
+      if (annotations != null)
+        for (final bucket in annotations.allSections())
+          for (final appointment in bucket.value.appointments)
+            WebworkCalendarEvent(
+              appointment: appointment,
+              sectionId: bucket.key,
+              source: WebworkEventSource.collaboration,
+            ),
     ];
     events.sort(_byStartThenId);
     return WebworkEventIndex._(events);

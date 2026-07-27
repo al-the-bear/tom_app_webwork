@@ -1,0 +1,228 @@
+/// D11 §5 backend selection and the explicit migration between backends.
+///
+/// The two rules this file exists to make unbreakable:
+///
+/// 1. **A folder uses exactly one backend at a time.** The two are never kept
+///    in lock-step, so a folder that answers "GitHub Issues" to one caller and
+///    "sidecar" to another would show each of them half the annotations.
+/// 2. **Selection never silently falls back.** A folder configured for the
+///    Issues backend that cannot reach GitHub is *offline* (D11 §7.3 journals
+///    the writes), not *sidecar*. Falling back would fork the folder's
+///    annotations into two stores that no later reconciliation could tell
+///    apart from a genuine concurrent edit.
+library;
+
+import '../github/github_locator.dart';
+import '../model/annotation.dart';
+import 'annotation_store.dart';
+
+/// The backends D11 wave 1 defines. A later backend is a new value here plus a
+/// new [WebworkAnnotationStore] implementation — never an edit to a consumer.
+enum WebworkAnnotationBackend {
+  /// The folder-scoped collaboration file (D11 §2, §4).
+  sidecar('sidecar'),
+
+  /// One GitHub issue per annotated section (D11 §6).
+  githubIssues('github-issues');
+
+  final String wire;
+
+  const WebworkAnnotationBackend(this.wire);
+
+  static WebworkAnnotationBackend fromWire(String value) =>
+      WebworkAnnotationBackend.values.firstWhere(
+        (b) => b.wire == value,
+        orElse: () => throw FormatException(
+            'Unknown annotation backend "$value"; expected one of '
+            '${WebworkAnnotationBackend.values.map((b) => b.wire).join(', ')}'),
+      );
+}
+
+/// Raised when a scope cannot serve the backend it was configured for.
+///
+/// Deliberately an exception rather than a fallback: see the file header.
+class WebworkAnnotationBackendUnavailable implements Exception {
+  final WebworkAnnotationScope scope;
+  final WebworkAnnotationBackend requested;
+  final String reason;
+
+  const WebworkAnnotationBackendUnavailable({
+    required this.scope,
+    required this.requested,
+    required this.reason,
+  });
+
+  @override
+  String toString() =>
+      'Annotation backend "${requested.wire}" is not available for '
+      '${scope.folder}: $reason';
+}
+
+/// Whether [scope] names a GitHub-hosted folder (D3 §2.3).
+bool isGitHubScope(WebworkAnnotationScope scope) =>
+    WebworkGitHubLocator.matches(scope.folder);
+
+/// The backends [scope] can serve, in preference order.
+///
+/// A GitHub-hosted folder can serve both; the Issues backend leads because it
+/// is the strategy's primary target and gives humans native issue UX. A local
+/// folder can only ever serve the sidecar.
+List<WebworkAnnotationBackend> availableBackends(WebworkAnnotationScope scope) =>
+    isGitHubScope(scope)
+        ? const [
+            WebworkAnnotationBackend.githubIssues,
+            WebworkAnnotationBackend.sidecar,
+          ]
+        : const [WebworkAnnotationBackend.sidecar];
+
+/// Resolves the backend for [scope].
+///
+/// [configured] is the per-storage-location setting (D3 §1); null means "no
+/// preference recorded", which resolves to the scope's default — the first
+/// entry of [availableBackends].
+///
+/// A [configured] backend the scope cannot serve throws. It does **not**
+/// degrade to the default: a user who pinned a folder to GitHub Issues and got
+/// a sidecar instead would not find out until the annotations were in the
+/// wrong place.
+WebworkAnnotationBackend resolveAnnotationBackend(
+  WebworkAnnotationScope scope, {
+  WebworkAnnotationBackend? configured,
+}) {
+  final available = availableBackends(scope);
+  if (configured == null) return available.first;
+  if (!available.contains(configured)) {
+    throw WebworkAnnotationBackendUnavailable(
+      scope: scope,
+      requested: configured,
+      reason: configured == WebworkAnnotationBackend.githubIssues
+          ? 'the folder is not GitHub-hosted (its locator is not a '
+              '"${WebworkGitHubLocator.scheme}" locator)'
+          : 'no sidecar container is reachable',
+    );
+  }
+  return configured;
+}
+
+/// What a completed backend migration moved (D11 §5).
+///
+/// Migration is reported rather than silent because it is the one moment the
+/// folder's annotations exist in two places, and an operator who cannot see
+/// what moved cannot verify that retiring the source is safe.
+class WebworkAnnotationMigrationReport {
+  final WebworkAnnotationBackend from;
+  final WebworkAnnotationBackend to;
+  final int sections;
+  final int comments;
+  final int todos;
+  final int appointments;
+
+  /// Items already present in the target under the same id, left untouched.
+  ///
+  /// A migration into a non-empty target is not an error — re-running an
+  /// interrupted migration must be safe — but it is worth reporting, because
+  /// a large number here means the target was not as empty as expected.
+  final List<String> skipped;
+
+  const WebworkAnnotationMigrationReport({
+    required this.from,
+    required this.to,
+    required this.sections,
+    required this.comments,
+    required this.todos,
+    required this.appointments,
+    required this.skipped,
+  });
+
+  int get total => comments + todos + appointments;
+
+  @override
+  String toString() => 'Migrated $total annotations ($comments comments, '
+      '$todos todos, $appointments appointments) across $sections sections '
+      'from ${from.wire} to ${to.wire}'
+      '${skipped.isEmpty ? '' : ', ${skipped.length} already present'}';
+}
+
+/// Copies every annotation from [from] into [to] (D11 §5).
+///
+/// This is the *whole* migration: it does **not** retire the source. Retiring
+/// is a separate, deliberate step by the caller, so that an operator can read
+/// the returned report — and, if they choose, diff the two stores — before
+/// anything becomes unrecoverable.
+///
+/// Idempotent: an item whose id already exists in the target is skipped, not
+/// overwritten, so an interrupted migration can simply be re-run.
+Future<WebworkAnnotationMigrationReport> migrateAnnotations({
+  required WebworkAnnotationStore from,
+  required WebworkAnnotationBackend fromBackend,
+  required WebworkAnnotationStore to,
+  required WebworkAnnotationBackend toBackend,
+}) async {
+  if (fromBackend == toBackend) {
+    throw ArgumentError('Migration source and target backends are both '
+        '"${fromBackend.wire}"');
+  }
+  await from.load();
+  await to.load();
+
+  var sections = 0;
+  var comments = 0;
+  var todos = 0;
+  var appointments = 0;
+  final skipped = <String>[];
+
+  // Sorted so a migration report reads the same twice, and so a failure part
+  // way through resumes at a predictable point.
+  final buckets = from.allSections().toList()
+    ..sort((a, b) => a.key.compareTo(b.key));
+
+  for (final entry in buckets) {
+    final sectionId = entry.key;
+    if (entry.value.isEmpty) continue;
+    sections++;
+    await to.loadSection(sectionId);
+    final target = to.annotationsFor(sectionId);
+
+    final haveComments = target.comments.map((c) => c.id).toSet();
+    for (final comment in entry.value.comments) {
+      if (haveComments.contains(comment.id)) {
+        skipped.add('comment ${comment.id}');
+        continue;
+      }
+      await to.addComment(sectionId, comment);
+      comments++;
+    }
+
+    final haveTodos = target.todos.map((t) => t.id).toSet();
+    for (final todo in entry.value.todos) {
+      if (haveTodos.contains(todo.id)) {
+        skipped.add('todo ${todo.id}');
+        continue;
+      }
+      await to.addTodo(sectionId, todo);
+      todos++;
+    }
+
+    final haveAppointments = target.appointments.map((a) => a.id).toSet();
+    for (final appointment in entry.value.appointments) {
+      if (haveAppointments.contains(appointment.id)) {
+        skipped.add('appointment ${appointment.id}');
+        continue;
+      }
+      await to.addAppointment(sectionId, appointment);
+      appointments++;
+    }
+  }
+
+  await to.flush();
+
+  return WebworkAnnotationMigrationReport(
+    from: fromBackend,
+    to: toBackend,
+    sections: sections,
+    comments: comments,
+    todos: todos,
+    appointments: appointments,
+    skipped: skipped,
+  );
+}

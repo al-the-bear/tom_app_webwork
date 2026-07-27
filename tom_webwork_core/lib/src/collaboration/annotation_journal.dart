@@ -1,0 +1,283 @@
+/// The D11 §7.3 offline journal for annotation mutations.
+///
+/// The journal is **operation-granular, not bucket-granular**, and that is the
+/// whole design. A queue of "here is what section X's annotations look like
+/// now" would, on replay, overwrite whatever a colleague added to X while we
+/// were offline — the silent drop D11 §7.3 forbids in as many words. A queue of
+/// "add comment c7", "set todo t3 to completed" replays *through* a concurrent
+/// remote edit instead of over it.
+///
+/// Ordering is global rather than per-section: `remove(id)` after `add(id)`
+/// must stay in that order, and a single monotonic sequence gives that for free
+/// while still letting a reader group by section.
+library;
+
+import 'package:yaml/yaml.dart' as yaml;
+
+import '../yaml/yaml_writer.dart';
+import '../store/bundle_medium.dart';
+import '../model/annotation.dart';
+
+/// One queued mutation.
+///
+/// [payload] is the serialized annotation — the same map the codec writes — so
+/// a replay needs nothing from memory and survives a process restart. It is
+/// null for [WebworkAnnotationChangeKind.removed], where the id is the whole
+/// instruction.
+class WebworkAnnotationJournalEntry {
+  /// Monotonic within a journal; the replay order.
+  final int sequence;
+
+  final String sectionId;
+  final WebworkAnnotationKind kind;
+  final WebworkAnnotationChangeKind change;
+  final String id;
+  final Map<String, Object?>? payload;
+
+  /// When the mutation was made locally — reported to the user when a replay
+  /// surfaces a conflict, so "which of these two edits is older" is answerable
+  /// without guessing from the remote's timestamps.
+  final DateTime queuedAt;
+
+  WebworkAnnotationJournalEntry({
+    required this.sequence,
+    required this.sectionId,
+    required this.kind,
+    required this.change,
+    required this.id,
+    required this.queuedAt,
+    this.payload,
+  }) {
+    if ((change == WebworkAnnotationChangeKind.removed) != (payload == null)) {
+      throw ArgumentError(
+        'A journal entry carries a payload iff it is not a removal; '
+        'got change=${change.name} payload=${payload == null ? 'null' : 'set'}',
+      );
+    }
+  }
+
+  Map<String, Object?> toMap() => {
+        'sequence': sequence,
+        'section': sectionId,
+        'kind': kind.name,
+        'change': change.name,
+        'id': id,
+        'queuedAt': encodeAnnotationTime(queuedAt),
+        if (payload != null) 'payload': payload,
+      };
+
+  static WebworkAnnotationJournalEntry fromMap(Map<dynamic, dynamic> map) {
+    final change = _byName(
+      WebworkAnnotationChangeKind.values,
+      map['change'],
+      'change',
+    );
+    final rawPayload = map['payload'];
+    return WebworkAnnotationJournalEntry(
+      sequence: map['sequence'] as int,
+      sectionId: map['section'] as String,
+      kind: _byName(WebworkAnnotationKind.values, map['kind'], 'kind'),
+      change: change,
+      id: map['id'] as String,
+      queuedAt: decodeAnnotationTime(map['queuedAt'], 'queuedAt'),
+      payload: rawPayload == null
+          ? null
+          : {
+              for (final entry in (rawPayload as Map).entries)
+                entry.key.toString(): _plain(entry.value),
+            },
+    );
+  }
+
+  static T _byName<T extends Enum>(List<T> values, Object? raw, String field) {
+    for (final value in values) {
+      if (value.name == raw) return value;
+    }
+    throw FormatException(
+      'Unknown annotation journal $field "$raw"; expected one of '
+      '${values.map((v) => v.name).join(', ')}',
+    );
+  }
+
+  /// Unwraps the `yaml` package's views so a replayed payload is
+  /// indistinguishable from one that never left memory.
+  static Object? _plain(Object? value) => switch (value) {
+        yaml.YamlMap map => {
+            for (final entry in map.entries)
+              entry.key.toString(): _plain(entry.value),
+          },
+        yaml.YamlList list => [for (final item in list) _plain(item)],
+        _ => value,
+      };
+
+  @override
+  String toString() => 'WebworkAnnotationJournalEntry(#$sequence '
+      '${change.name} ${kind.name} $id on $sectionId)';
+}
+
+/// A durable, ordered queue of annotation mutations awaiting a remote.
+abstract interface class WebworkAnnotationJournal {
+  /// Queues [entry]-worth of mutation, returning the stored entry (with the
+  /// sequence the journal assigned).
+  Future<WebworkAnnotationJournalEntry> append({
+    required String sectionId,
+    required WebworkAnnotationKind kind,
+    required WebworkAnnotationChangeKind change,
+    required String id,
+    Map<String, Object?>? payload,
+  });
+
+  /// Everything still awaiting replay, oldest first.
+  Future<List<WebworkAnnotationJournalEntry>> pending();
+
+  /// Drops the entry with [sequence].
+  ///
+  /// Called **only after** the corresponding API call succeeded (D11 §7.3):
+  /// dropping on attempt would lose the mutation the moment the network flaps
+  /// mid-replay.
+  Future<void> complete(int sequence);
+
+  /// Drops everything. For an operator abandoning a queue they have decided
+  /// not to replay — never part of a normal replay.
+  Future<void> clear();
+}
+
+/// Journal held in memory. For tests, and for a session that has explicitly
+/// chosen not to persist a queue across restarts.
+final class WebworkMemoryAnnotationJournal implements WebworkAnnotationJournal {
+  final List<WebworkAnnotationJournalEntry> _entries = [];
+  int _next = 1;
+
+  final DateTime Function() clock;
+
+  WebworkMemoryAnnotationJournal({DateTime Function()? clock})
+      : clock = clock ?? (() => DateTime.now().toUtc());
+
+  @override
+  Future<WebworkAnnotationJournalEntry> append({
+    required String sectionId,
+    required WebworkAnnotationKind kind,
+    required WebworkAnnotationChangeKind change,
+    required String id,
+    Map<String, Object?>? payload,
+  }) async {
+    final entry = WebworkAnnotationJournalEntry(
+      sequence: _next++,
+      sectionId: sectionId,
+      kind: kind,
+      change: change,
+      id: id,
+      queuedAt: clock(),
+      payload: payload,
+    );
+    _entries.add(entry);
+    return entry;
+  }
+
+  @override
+  Future<List<WebworkAnnotationJournalEntry>> pending() async =>
+      List.unmodifiable(_entries);
+
+  @override
+  Future<void> complete(int sequence) async =>
+      _entries.removeWhere((e) => e.sequence == sequence);
+
+  @override
+  Future<void> clear() async => _entries.clear();
+}
+
+/// Journal persisted as one YAML file in a [BundleMedium].
+///
+/// Over the medium rather than `dart:io` for the same reason the sidecar is:
+/// the journal must work over a real folder, an in-memory one, and a remote
+/// one, and none of that is the journal's business.
+final class WebworkMediumAnnotationJournal implements WebworkAnnotationJournal {
+  /// Deliberately dot-prefixed and outside the section-file naming scheme, so
+  /// a bundle load never mistakes a queue for a document part.
+  static const path = '.webwork/annotation-journal.yaml';
+
+  static const formatVersion = '1';
+
+  final BundleMedium medium;
+  final DateTime Function() clock;
+
+  WebworkMediumAnnotationJournal({
+    required this.medium,
+    DateTime Function()? clock,
+  }) : clock = clock ?? (() => DateTime.now().toUtc());
+
+  @override
+  Future<WebworkAnnotationJournalEntry> append({
+    required String sectionId,
+    required WebworkAnnotationKind kind,
+    required WebworkAnnotationChangeKind change,
+    required String id,
+    Map<String, Object?>? payload,
+  }) async {
+    // Re-read rather than cache: a second process (or a second store on the
+    // same folder) may have queued since, and two writers overwriting each
+    // other's queue is exactly the loss the queue exists to prevent.
+    final entries = _read();
+    final sequence =
+        entries.isEmpty ? 1 : entries.map((e) => e.sequence).reduce(_max) + 1;
+    final entry = WebworkAnnotationJournalEntry(
+      sequence: sequence,
+      sectionId: sectionId,
+      kind: kind,
+      change: change,
+      id: id,
+      queuedAt: clock(),
+      payload: payload,
+    );
+    _write([...entries, entry]);
+    return entry;
+  }
+
+  @override
+  Future<List<WebworkAnnotationJournalEntry>> pending() async => _read();
+
+  @override
+  Future<void> complete(int sequence) async {
+    final entries = _read()..removeWhere((e) => e.sequence == sequence);
+    _write(entries);
+  }
+
+  @override
+  Future<void> clear() async => _write(const []);
+
+  List<WebworkAnnotationJournalEntry> _read() {
+    if (!medium.exists(path)) return [];
+    final root = yaml.loadYaml(medium.readString(path));
+    if (root is! Map) return [];
+    final journal = root['journal'];
+    if (journal is! Map) return [];
+    final entries = journal['entries'];
+    if (entries is! List) return [];
+    return [
+      for (final raw in entries)
+        WebworkAnnotationJournalEntry.fromMap(raw as Map),
+    ]..sort((a, b) => a.sequence.compareTo(b.sequence));
+  }
+
+  void _write(List<WebworkAnnotationJournalEntry> entries) {
+    if (entries.isEmpty) {
+      // An empty queue is an absent file, so a drained journal leaves no
+      // artifact behind for a reader to wonder about.
+      medium.delete(path);
+      return;
+    }
+    final sorted = List.of(entries)
+      ..sort((a, b) => a.sequence.compareTo(b.sequence));
+    medium.writeString(
+      path,
+      emitYamlDocument({
+        'journal': {
+          'version': formatVersion,
+          'entries': [for (final entry in sorted) entry.toMap()],
+        },
+      }),
+    );
+  }
+
+  static int _max(int a, int b) => a > b ? a : b;
+}

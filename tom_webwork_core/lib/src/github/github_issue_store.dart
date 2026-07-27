@@ -1,0 +1,1118 @@
+/// The D11 §6 GitHub-Issues annotation backend: one issue thread per annotated
+/// section.
+///
+/// Three decisions carry this file, and each of them is a defence against a
+/// specific way the correspondence can be lost:
+///
+/// 1. **A section is identified by a hidden body marker, not by the issue
+///    number, title or label.** A number changes on transfer, a title is the
+///    first thing a human edits, and GitHub *drops labels the target repository
+///    does not have* when an issue is transferred. Only the body survives all
+///    three verbatim. The label remains the fast query key; the marker is the
+///    truth, and finding an issue by marker re-applies its missing labels.
+/// 2. **The fenced `webwork-collaboration` block is authoritative for todos
+///    and appointments; issue open/closed is a write-only projection.** Reading
+///    state back from a bit would collapse a multi-todo bucket, and reading it
+///    back from checkboxes would lose `estimate`, `tags` and `dependencies`
+///    outright.
+/// 3. **Every write merges before it patches.** GitHub offers no compare-and-
+///    swap on an issue body, so the only defence against overwriting a
+///    colleague is to re-read, three-way merge with the same D11 §7.2 function
+///    the sidecar uses, write, and verify. That is what makes a concurrent
+///    remote edit merge rather than vanish.
+library;
+
+import 'package:tom_github_api/tom_github_api.dart';
+import 'package:uuid/uuid.dart';
+import 'package:yaml/yaml.dart' as yaml;
+
+import '../collaboration/annotation_journal.dart';
+import '../collaboration/annotation_merge.dart';
+import '../collaboration/annotation_store.dart';
+import '../model/annotation.dart';
+import '../model/appointment.dart';
+import '../model/collaboration.dart';
+import '../model/comment.dart';
+import '../yaml/yaml_writer.dart';
+
+/// Raised when GitHub answers, but not in a way the backend can act on.
+class WebworkGitHubAnnotationException implements Exception {
+  final String sectionId;
+  final String operation;
+  final Object? cause;
+
+  const WebworkGitHubAnnotationException(
+    this.sectionId,
+    this.operation, {
+    this.cause,
+  });
+
+  @override
+  String toString() => 'Annotations on section $sectionId: could not '
+      '$operation${cause == null ? '' : ' ($cause)'}';
+}
+
+/// `WebworkAnnotationStore` over GitHub Issues (D11 §6).
+final class WebworkGitHubIssueAnnotationStore extends WebworkAnnotationStoreBase {
+  /// Put on every Webwork-managed issue so one label query finds the whole
+  /// family. Without it, loading a folder would mean either listing every
+  /// issue in the repository or issuing one query per known section.
+  static const familyLabel = 'webwork:annotations';
+
+  /// Deliberately terse. **GitHub caps a label name at 50 characters**, and a
+  /// section id is a 36-character UUID, so the readable `webwork:section:`
+  /// leaves 52 and GitHub answers 422 `resource: Label, code: invalid`. Ten
+  /// characters keeps the *whole* id in the label, which is worth more than
+  /// legibility: a truncated id would make the label ambiguous and turn every
+  /// label hit into a possible mismatch.
+  static const sectionLabelPrefix = 'webwork:s:';
+
+  /// The searchable text of the body marker.
+  ///
+  /// Separate from [sectionLabelPrefix] on purpose: the two used to be the same
+  /// string, which silently coupled the marker's wording to a label-length
+  /// limit that has nothing to do with issue bodies. The body is not capped, so
+  /// the marker stays spelled out.
+  static const _markerKey = 'webwork:section:';
+
+  static const _markerPrefix = '<!-- $_markerKey';
+  static const _markerSuffix = ' -->';
+
+  static const _fenceOpen = '```webwork-collaboration';
+  static const _fenceClose = '```';
+
+  static const _commentMarkerPrefix = '<!-- webwork:comment=';
+
+  /// Bounded like the D3 §2.3 CAS retries: a body race is rare, and a loop
+  /// that never gives up turns a busy issue into a hang.
+  static const _maxBodyAttempts = 3;
+
+  /// The namespace a GitHub-authored comment's Webwork id is derived under.
+  ///
+  /// Derived rather than minted so that two clones — and two runs on one
+  /// clone — agree on the id of a comment Webwork did not write. A random id
+  /// would make the same human comment a different annotation on every host.
+  static final _commentIdNamespace = Namespace.url.value;
+
+  final GitHubApiClient client;
+  final String owner;
+  final String repo;
+
+  @override
+  final WebworkAnnotationScope scope;
+
+  /// Where mutations wait when the transport is unreachable (D11 §7.3).
+  final WebworkAnnotationJournal journal;
+
+  final DateTime Function() clock;
+
+  /// Supplies the human hint an issue is titled with. A hint only — the marker
+  /// is authoritative — so a caller with no headline to hand may omit it.
+  final String Function(String sectionId)? headlineOf;
+
+  /// How long GitHub may take to show a newly created issue in a *list* or
+  /// *search* result.
+  ///
+  /// Measured against a real repository rather than assumed: an issue created
+  /// at t=0 was missing from the label-filtered list at 0.9 s, 2.3 s and 3.5 s
+  /// and present at 4.8 s; a second run put the unfiltered list at 5.3 s and
+  /// the label-filtered one at 5.7 s. `getIssue` by number, by contrast, is
+  /// fresh immediately. So this is a property of GitHub's index, not of one
+  /// endpoint, and querying differently does not escape it.
+  ///
+  /// Ten seconds is roughly double the worst measurement — the cost of being
+  /// wrong is not symmetric (see [_settleIndex]), so the margin is generous on
+  /// purpose. Tests set it to zero to skip the settle entirely.
+  final Duration listConsistencyWindow;
+
+  /// sectionId → issue number (the D3 §3 cache §6.1 calls for).
+  final Map<String, int> _issueNumbers = {};
+
+  /// sectionId → prose outside the fenced block, preserved across rewrites so
+  /// a human's note in the issue body is not collateral damage of a todo edit.
+  final Map<String, String> _issueProse = {};
+
+  /// sectionId → the bucket as last seen on GitHub: the **merge ancestor**.
+  /// Without it an item a colleague added would be indistinguishable from one
+  /// we deleted.
+  final Map<String, WebworkSectionAnnotations> _base = {};
+
+  /// sectionId → (Webwork comment id → GitHub comment id). GitHub owns comment
+  /// identity; this is the only place the two id spaces meet.
+  final Map<String, Map<String, int>> _commentIds = {};
+
+  /// Sections whose native comment thread has been fetched (§3 `loadSection`).
+  final Set<String> _threadsLoaded = {};
+
+  /// Mutations applied in memory but not yet pushed, in order — the journal's
+  /// input if the push turns out to be impossible.
+  final List<_RecordedMutation> _recorded = [];
+
+  /// sectionId → when we last failed to find an issue for it.
+  ///
+  /// Negative results need caching as much as positive ones: without this,
+  /// every flush of a section whose annotations were all deleted would re-run
+  /// the label query *and* the marker search to be told "still nothing".
+  ///
+  /// A *timestamp* rather than a set, because a negative expires. GitHub's
+  /// issue list and search are eventually consistent (see
+  /// [listConsistencyWindow]), so "not found" is only ever a statement about
+  /// the index at that instant — cached forever, it would make a colleague's
+  /// brand-new thread permanently invisible to this store.
+  final Map<String, DateTime> _noIssueSince = {};
+
+  /// Conflicts auto-resolved by the last [flush], for the merge view (D4).
+  final List<WebworkAnnotationConflict> conflicts = [];
+
+  /// Why each section's last [flush] fell back to the journal, by section id.
+  ///
+  /// Kept rather than discarded: "your annotations are queued" is only half an
+  /// answer, and the other half — DNS failure, refused connection, TLS — is
+  /// what tells the user whether waiting will help.
+  final Map<String, Object> offlineFailures = {};
+
+  WebworkGitHubIssueAnnotationStore({
+    required this.client,
+    required this.owner,
+    required this.repo,
+    required this.scope,
+    WebworkAnnotationJournal? journal,
+    DateTime Function()? clock,
+    this.headlineOf,
+    this.listConsistencyWindow = const Duration(seconds: 10),
+  })  : journal = journal ?? WebworkMemoryAnnotationJournal(),
+        clock = clock ?? (() => DateTime.now().toUtc());
+
+  static String sectionLabel(String sectionId) =>
+      '$sectionLabelPrefix$sectionId';
+
+  /// The hidden first line that makes an issue findable after a rename, a
+  /// label edit, or a transfer into another repository.
+  static String sectionMarker(String sectionId) =>
+      '$_markerPrefix$sectionId$_markerSuffix';
+
+  /// The section a body belongs to, or null if it carries no marker.
+  static String? sectionIdOf(String? body) {
+    if (body == null) return null;
+    for (final line in body.split('\n')) {
+      final trimmed = line.trim();
+      if (trimmed.startsWith(_markerPrefix) &&
+          trimmed.endsWith(_markerSuffix)) {
+        return trimmed
+            .substring(_markerPrefix.length, trimmed.length - _markerSuffix.length)
+            .trim();
+      }
+    }
+    return null;
+  }
+
+  /// The issue number currently cached for [sectionId]; for diagnostics and
+  /// for a test that wants to assert the correspondence directly.
+  int? issueNumberFor(String sectionId) => _issueNumbers[sectionId];
+
+  // ── Loading ─────────────────────────────────────────────────────────────
+
+  @override
+  Future<void> loadAll() async {
+    // One paginated label query rather than one query per section: the family
+    // label exists precisely so this is O(pages), not O(sections).
+    final issues = await _guard('*', 'list the annotation issues', () {
+      return client.listAllIssues(
+        owner: owner,
+        repo: repo,
+        state: 'all',
+        labels: const [familyLabel],
+      );
+    });
+
+    for (final issue in issues) {
+      final sectionId = sectionIdOf(issue.body);
+      if (sectionId == null) continue;
+      _issueNumbers[sectionId] = issue.number;
+      _absorbBody(sectionId, issue.body);
+    }
+  }
+
+  /// Fetches [sectionId]'s native comment thread, once.
+  ///
+  /// Deferred out of [loadAll] deliberately: comments are one request per
+  /// issue, so an eager fetch would make opening a folder with 300 annotated
+  /// sections cost 300 requests to show a panel the user may never open.
+  @override
+  Future<void> loadSection(String sectionId) async {
+    await load();
+    if (_threadsLoaded.contains(sectionId)) return;
+
+    final int? number;
+    final List<WebworkComment> remote;
+    try {
+      number = await _resolveIssue(sectionId);
+      remote = number == null
+          ? const []
+          : await _fetchComments(sectionId, number);
+    } on WebworkGitHubAnnotationException {
+      rethrow;
+    } catch (error) {
+      // The request never landed. Every mutation goes through here, so a
+      // strict `loadSection` would make "no network" mean "no annotating" —
+      // exactly the case the journal (§7.3) exists to survive. The section is
+      // deliberately left un-loaded, so the thread is fetched for real once the
+      // transport is back.
+      offlineFailures[sectionId] = error;
+      return;
+    }
+
+    if (number == null) {
+      // Deliberately *not* marked loaded. "No issue" is the one answer here
+      // that can be wrong — GitHub's index lags its writes — and
+      // `_threadsLoaded` never expires, so caching a lagged miss in it would
+      // hide a colleague's brand-new thread from this store for its whole life.
+      // The expiring negative in `_noIssueSince` is what keeps this from
+      // costing a request per keystroke; it just stops costing one *forever*.
+      return;
+    }
+    _threadsLoaded.add(sectionId);
+
+    final bucket = state.bucketFor(sectionId);
+    final have = bucket.comments.map((c) => c.id).toSet();
+    for (final comment in remote) {
+      if (!have.contains(comment.id)) bucket.comments.add(comment);
+    }
+    _base[sectionId] = _baseOf(sectionId).copy()
+      ..comments.clear()
+      ..comments.addAll(remote);
+    state.pruneEmpty();
+  }
+
+  // ── Persisting ──────────────────────────────────────────────────────────
+
+  @override
+  Future<void> persist(Set<String> sections) async {
+    conflicts.clear();
+    offlineFailures.clear();
+    // Sorted so a failure part way through a multi-section flush resumes at a
+    // predictable point and a request log reads the same twice.
+    final ordered = sections.toList()..sort();
+
+    // Two passes. The first writes everything that already has an issue and
+    // collects the sections that would need a new one; the second creates them,
+    // but only after [_settleIndex] has made "not found" mean something.
+    final pending = <String>[];
+    for (final sectionId in ordered) {
+      if (await _push(sectionId, mayCreate: false) ==
+          _SectionOutcome.needsIssue) {
+        pending.add(sectionId);
+      }
+    }
+    if (pending.isEmpty) return;
+
+    await _settleIndex();
+    for (final sectionId in pending) {
+      await _push(sectionId, mayCreate: true);
+    }
+  }
+
+  /// Reconciles one section under the D11 §7.3 offline rule.
+  Future<_SectionOutcome> _push(String sectionId,
+      {required bool mayCreate}) async {
+    try {
+      if (await _reconcile(sectionId, mayCreate: mayCreate)) {
+        // Deliberately *not* clearing `_recorded`: the mutations have not been
+        // pushed yet, and forgetting them here would leave the second pass with
+        // nothing to journal if the transport dies in between.
+        return _SectionOutcome.needsIssue;
+      }
+    } on WebworkGitHubAnnotationException {
+      // GitHub answered and refused — auth, validation, rate limit. Not an
+      // offline condition, and journalling it would hide a request that will
+      // fail identically on replay.
+      rethrow;
+    } catch (error) {
+      // Not a GitHub answer — the request never landed. That is the offline
+      // case D11 §7.3 owns: queue this section's mutations and let the flush
+      // succeed, because the work is now durable in the journal rather than
+      // only in memory.
+      offlineFailures[sectionId] = error;
+      await _journalSection(sectionId);
+      return _SectionOutcome.journalled;
+    }
+    _recorded.removeWhere((m) => m.sectionId == sectionId);
+    return _SectionOutcome.written;
+  }
+
+  /// Re-reads [sectionId]'s issue, merges, and writes the difference back.
+  ///
+  /// Returns true when the section needs an issue that this call declined to
+  /// create, which only ever happens with `mayCreate: false`.
+  Future<bool> _reconcile(String sectionId, {required bool mayCreate}) async {
+    if (mayCreate) {
+      // The negative recorded by the first pass is precisely what must not be
+      // trusted, so it is dropped rather than left to age out: re-asking is the
+      // entire reason for coming back here.
+      _noIssueSince.remove(sectionId);
+    }
+    final resolved = await _resolveIssue(sectionId);
+
+    final int number;
+    if (resolved == null) {
+      final local = state.sections[sectionId] ?? WebworkSectionAnnotations();
+      if (local.isEmpty) return false; // Nothing to say and nowhere to say it.
+      if (!mayCreate) return true;
+      await _createIssue(sectionId, local);
+      return false;
+    } else {
+      number = resolved;
+    }
+
+    for (var attempt = 1;; attempt++) {
+      // Re-read per attempt rather than once: the previous attempt adopted its
+      // merge into `state`, and *that* is what this attempt has to defend.
+      final local = state.sections[sectionId] ?? WebworkSectionAnnotations();
+      final issue = await _guard(
+        sectionId,
+        'read issue #$number',
+        () => client.getIssue(owner: owner, repo: repo, number: number),
+      );
+      _absorbProse(sectionId, issue.body);
+      final remote = _structuredOf(issue.body)
+        ..comments.addAll(await _threadOf(sectionId, number));
+
+      final result = mergeAnnotations(
+        WebworkCollaboration(sections: {sectionId: local}),
+        WebworkCollaboration(sections: {sectionId: remote}),
+        base: WebworkCollaboration(sections: {sectionId: _baseOf(sectionId)}),
+      );
+      conflicts.addAll(result.conflicts);
+      final merged =
+          result.merged.sections[sectionId] ?? WebworkSectionAnnotations();
+
+      await _syncComments(sectionId, number, merged: merged, remote: remote);
+
+      final wroteBody =
+          await _syncBody(sectionId, number, issue: issue, merged: merged);
+
+      // The merge is the store's new truth — including anything the remote
+      // contributed — so the caller's next read sees the colleague's edit.
+      // Adopted before the race check, which reads `state`.
+      adoptBucket(sectionId, merged.copy());
+
+      if (wroteBody &&
+          attempt < _maxBodyAttempts &&
+          await _bodyRaced(sectionId, number)) {
+        // Somebody patched the same body between our read and our write. Loop:
+        // re-read, merge their version in, write again. The ancestor stays
+        // where it was on purpose — an unverified write is not something
+        // GitHub is known to hold, and recording it as the ancestor would make
+        // the next attempt see our own losing edit as "unchanged" and drop it.
+        continue;
+      }
+      _base[sectionId] = merged.copy();
+      return false;
+    }
+  }
+
+  // ── Issue resolution ────────────────────────────────────────────────────
+
+  /// The issue carrying [sectionId]'s annotations, or null if none exists yet.
+  Future<int?> _resolveIssue(String sectionId) async {
+    final cached = _issueNumbers[sectionId];
+    if (cached != null) return cached;
+    final missedAt = _noIssueSince[sectionId];
+    if (missedAt != null &&
+        clock().difference(missedAt) < listConsistencyWindow) {
+      return null;
+    }
+    _noIssueSince.remove(sectionId);
+
+    final byLabel = await _guard(
+      sectionId,
+      'query the section label',
+      () => client.listAllIssues(
+        owner: owner,
+        repo: repo,
+        state: 'all',
+        labels: [sectionLabel(sectionId)],
+      ),
+    );
+    for (final issue in byLabel) {
+      if (sectionIdOf(issue.body) == sectionId) {
+        _issueNumbers[sectionId] = issue.number;
+        _absorbBody(sectionId, issue.body);
+        return issue.number;
+      }
+    }
+
+    // The label found nothing. Either the issue does not exist, or it was
+    // transferred here — in which case GitHub dropped the labels the target
+    // repository did not already have, and the marker is all that is left.
+    final found = await _findByMarker(sectionId);
+    if (found == null) {
+      _noIssueSince[sectionId] = clock();
+      return null;
+    }
+
+    _issueNumbers[sectionId] = found.number;
+    _absorbBody(sectionId, found.body);
+    // Self-healing: put the labels back, so the next lookup is a cheap label
+    // query again instead of another search.
+    await _guard(
+      sectionId,
+      'restore the labels on issue #${found.number}',
+      () => client.addLabelsToIssue(
+        owner: owner,
+        repo: repo,
+        issueNumber: found.number,
+        labels: [familyLabel, sectionLabel(sectionId)],
+      ),
+    );
+    return found.number;
+  }
+
+  /// Waits out [listConsistencyWindow] so that the queries which follow see
+  /// every issue that already existed when this flush began.
+  ///
+  /// Why a create needs this at all: "the query found nothing" and "no issue
+  /// exists" are indistinguishable at the moment of asking, because the index
+  /// lags. The *read* path can live with the ambiguity — a colleague's
+  /// brand-new thread arriving a few seconds late is a delay, and it heals
+  /// itself. The *write* path cannot: creating on a stale negative gives one
+  /// section **two** issues, nothing afterwards merges them, and the
+  /// correspondence is split for good. The damage is asymmetric, so the rule
+  /// is asymmetric.
+  ///
+  /// What makes a negative trustworthy is the gap, not its age. A query issued
+  /// at t + window reflects every write made before t, so a second negative
+  /// after the wait *proves* no issue existed when the flush started — the
+  /// strongest claim available, since a genuinely simultaneous create by
+  /// another clone is a real race that no amount of polling resolves.
+  ///
+  /// One wait serves the whole flush rather than one per section, which is the
+  /// difference between importing fifty freshly annotated sections in one
+  /// window and in fifty.
+  Future<void> _settleIndex() async {
+    if (listConsistencyWindow == Duration.zero) return;
+    await Future<void>.delayed(listConsistencyWindow);
+  }
+
+  Future<GitHubIssue?> _findByMarker(String sectionId) async {
+    final result = await _guard(
+      sectionId,
+      'search for the section marker',
+      () => client.searchIssues(
+        query: 'repo:$owner/$repo "$_markerKey$sectionId" in:body',
+        perPage: 100,
+      ),
+    );
+    for (final issue in result.items) {
+      // Verified rather than trusted: GitHub's code search is fuzzy, and a
+      // near-match would attach a section's annotations to a stranger's issue.
+      if (sectionIdOf(issue.body) == sectionId) return issue;
+    }
+    return null;
+  }
+
+  Future<int> _createIssue(
+      String sectionId, WebworkSectionAnnotations bucket) async {
+    final headline = headlineOf?.call(sectionId);
+    final issue = await _guard(
+      sectionId,
+      'create the annotation issue',
+      () => client.createIssue(
+        owner: owner,
+        repo: repo,
+        title: headline == null || headline.isEmpty
+            ? 'Webwork section $sectionId'
+            : headline,
+        body: _encodeBody(sectionId, _issueProse[sectionId], bucket),
+        labels: [familyLabel, sectionLabel(sectionId)],
+      ),
+    );
+    _issueNumbers[sectionId] = issue.number;
+    _noIssueSince.remove(sectionId);
+    _threadsLoaded.add(sectionId);
+
+    // The body carried todos/appointments; comments still need their thread.
+    final posted = <WebworkComment>[];
+    for (final comment in WebworkComment.sorted(bucket.comments)) {
+      posted.add(await _createComment(sectionId, issue.number, comment));
+    }
+    await _project(sectionId, issue.number, bucket, currentState: issue.state);
+
+    // The ancestor is what GitHub holds, which for comments is the posted form,
+    // not the one we handed over. Adopted too, so a reader of this store sees
+    // the same annotation a second clone would fetch.
+    final stored = bucket.copy()
+      ..comments.clear()
+      ..comments.addAll(posted);
+    adoptBucket(sectionId, stored.copy());
+    _base[sectionId] = stored;
+    return issue.number;
+  }
+
+  // ── Comments (canonical: the native thread) ──────────────────────────────
+
+  Future<List<WebworkComment>> _threadOf(String sectionId, int number) {
+    _threadsLoaded.add(sectionId);
+    return _fetchComments(sectionId, number);
+  }
+
+  Future<List<WebworkComment>> _fetchComments(
+      String sectionId, int number) async {
+    final raw = await _guard(
+      sectionId,
+      'read the comments of issue #$number',
+      () => client.listAllComments(
+        owner: owner,
+        repo: repo,
+        issueNumber: number,
+      ),
+    );
+    final ids = _commentIds.putIfAbsent(sectionId, () => {})..clear();
+    final comments = <WebworkComment>[];
+    for (final gh in raw) {
+      final comment = _decodeComment(gh);
+      ids[comment.id] = gh.id;
+      comments.add(comment);
+    }
+    return comments;
+  }
+
+  Future<void> _syncComments(
+    String sectionId,
+    int number, {
+    required WebworkSectionAnnotations merged,
+    required WebworkSectionAnnotations remote,
+  }) async {
+    final ids = _commentIds.putIfAbsent(sectionId, () => {});
+    final remoteById = {for (final c in remote.comments) c.id: c};
+    final mergedIds = merged.comments.map((c) => c.id).toSet();
+
+    // Iteration is over a fresh sorted list, so replacing entries of
+    // `merged.comments` inside the loop is safe — and necessary: every write
+    // has to leave `merged` holding what GitHub now holds, because `merged`
+    // becomes both the adopted state and the merge ancestor.
+    for (final comment in WebworkComment.sorted(merged.comments)) {
+      final existing = remoteById[comment.id];
+      if (existing == null) {
+        _replaceComment(
+            merged, await _createComment(sectionId, number, comment));
+        continue;
+      }
+      if (existing == comment) continue;
+      // Non-null by construction: `remote` came from `_fetchComments`, which
+      // records a GitHub id for every comment it decoded.
+      final githubId = ids[comment.id]!;
+      final updated = await _guard(
+        sectionId,
+        'edit comment $githubId',
+        () => client.updateComment(
+          owner: owner,
+          repo: repo,
+          commentId: githubId,
+          body: _encodeCommentBody(comment),
+        ),
+      );
+      _replaceComment(merged, _decodeComment(updated));
+    }
+
+    for (final comment in remote.comments) {
+      if (mergedIds.contains(comment.id)) continue;
+      final githubId = ids[comment.id]!;
+      await _guard(
+        sectionId,
+        'delete comment $githubId',
+        () => client.deleteComment(
+          owner: owner,
+          repo: repo,
+          commentId: githubId,
+        ),
+      );
+      ids.remove(comment.id);
+    }
+  }
+
+  /// Swaps the entry sharing [stored]'s annotation id for [stored] itself.
+  static void _replaceComment(
+      WebworkSectionAnnotations bucket, WebworkComment stored) {
+    final index = bucket.comments.indexWhere((c) => c.id == stored.id);
+    if (index < 0) {
+      bucket.comments.add(stored);
+    } else {
+      bucket.comments[index] = stored;
+    }
+  }
+
+  /// Posts [comment] and returns it **as GitHub now holds it**.
+  ///
+  /// The returned form matters: GitHub owns `author`, `created` and `updated`
+  /// (§6.2), so the comment we sent and the comment that exists differ in three
+  /// fields. Recording the sent form as the merge ancestor would make the very
+  /// next reconcile see a phantom remote edit — and, because GitHub's clock is
+  /// the later one, resolve it against us and discard the local edit.
+  Future<WebworkComment> _createComment(
+      String sectionId, int number, WebworkComment comment) async {
+    final created = await _guard(
+      sectionId,
+      'post a comment on issue #$number',
+      () => client.addComment(
+        owner: owner,
+        repo: repo,
+        issueNumber: number,
+        body: _encodeCommentBody(comment),
+      ),
+    );
+    _commentIds.putIfAbsent(sectionId, () => {})[comment.id] = created.id;
+    return _decodeComment(created);
+  }
+
+  /// The comment body as GitHub stores it: the text, then a hidden marker
+  /// carrying what GitHub has no field for.
+  ///
+  /// `author`, `created` and `updated` are **not** in the marker — GitHub owns
+  /// them, and a second copy would be a second truth to keep in step.
+  static String _encodeCommentBody(WebworkComment comment) {
+    final parts = <String>[
+      'webwork:comment=${comment.id}',
+      if (comment.blockId != null) 'block=${comment.blockId}',
+      if (comment.replyTo != null) 'reply=${comment.replyTo}',
+      if (comment.resolved) 'resolved=1',
+    ];
+    return '${comment.body}\n\n<!-- ${parts.join(';')} -->';
+  }
+
+  /// Reads a GitHub comment back, whether or not Webwork wrote it.
+  ///
+  /// A comment authored directly in the GitHub UI has no marker; it is ingested
+  /// as a plain section-level comment (D11 §6.3) under a **derived** id, so
+  /// every clone calls it the same annotation.
+  WebworkComment _decodeComment(GitHubComment gh) {
+    final lines = gh.body.split('\n');
+    var markerIndex = -1;
+    for (var i = lines.length - 1; i >= 0; i--) {
+      final trimmed = lines[i].trim();
+      if (trimmed.isEmpty) continue;
+      if (trimmed.startsWith(_commentMarkerPrefix) &&
+          trimmed.endsWith(_markerSuffix)) {
+        markerIndex = i;
+      }
+      break;
+    }
+
+    if (markerIndex < 0) {
+      return WebworkComment(
+        id: const Uuid().v5(
+          _commentIdNamespace,
+          'webwork:github-comment:$owner/$repo#${gh.id}',
+        ),
+        created: gh.createdAt,
+        updated: gh.updatedAt == gh.createdAt ? null : gh.updatedAt,
+        author: gh.user.login,
+        body: gh.body.trimRight(),
+      );
+    }
+
+    final marker = lines[markerIndex].trim();
+    final fields = <String, String>{};
+    for (final part in marker
+        .substring('<!-- '.length, marker.length - _markerSuffix.length)
+        .split(';')) {
+      final eq = part.indexOf('=');
+      if (eq < 0) continue;
+      fields[part.substring(0, eq).trim()] = part.substring(eq + 1).trim();
+    }
+    return WebworkComment(
+      id: fields['webwork:comment']!,
+      created: gh.createdAt,
+      updated: gh.updatedAt == gh.createdAt ? null : gh.updatedAt,
+      author: gh.user.login,
+      blockId: fields['block'],
+      body: lines.sublist(0, markerIndex).join('\n').trimRight(),
+      replyTo: fields['reply'],
+      resolved: fields['resolved'] == '1',
+    );
+  }
+
+  // ── Body (canonical: the fenced block) ──────────────────────────────────
+
+  /// Rewrites the issue body if the fenced block changed. Returns whether it
+  /// issued a patch.
+  Future<bool> _syncBody(
+    String sectionId,
+    int number, {
+    required GitHubIssue issue,
+    required WebworkSectionAnnotations merged,
+  }) async {
+    final wanted = _encodeBody(sectionId, _issueProse[sectionId], merged);
+    if (wanted == (issue.body ?? '')) {
+      await _project(sectionId, number, merged, currentState: issue.state);
+      return false;
+    }
+    await _guard(
+      sectionId,
+      'rewrite the body of issue #$number',
+      () => client.updateIssue(
+        owner: owner,
+        repo: repo,
+        number: number,
+        body: wanted,
+      ),
+    );
+    await _project(sectionId, number, merged, currentState: issue.state);
+    return true;
+  }
+
+  /// Whether the issue moved under us between the read and the write.
+  ///
+  /// GitHub offers no If-Match on an issue patch, so the only honest check is
+  /// to read the body back and see whether it is the one we sent.
+  Future<bool> _bodyRaced(String sectionId, int number) async {
+    final issue = await _guard(
+      sectionId,
+      'verify the body of issue #$number',
+      () => client.getIssue(owner: owner, repo: repo, number: number),
+    );
+    final merged = state.sections[sectionId] ?? WebworkSectionAnnotations();
+    return _encodeBody(sectionId, _issueProse[sectionId], merged) !=
+        (issue.body ?? '');
+  }
+
+  /// Issue open/closed as a projection of todo state (D11 §6.2).
+  ///
+  /// **Only when the bucket has todos.** A comments-only issue carries no todo
+  /// obligation, so Webwork has no opinion about whether it is open — and a
+  /// store that closed it would be overruling the human who opened it.
+  Future<void> _project(
+    String sectionId,
+    int number,
+    WebworkSectionAnnotations bucket, {
+    required String currentState,
+  }) async {
+    if (bucket.todos.isEmpty) return;
+    final done = bucket.todos.every((t) => t.todo.isDone);
+    final obligated = bucket.appointments.any(_isOutstanding);
+    final wanted = done && !obligated ? 'closed' : 'open';
+    if (wanted == currentState) return;
+    await _guard(
+      sectionId,
+      'set issue #$number to $wanted',
+      () => client.updateIssue(
+        owner: owner,
+        repo: repo,
+        number: number,
+        state: wanted,
+      ),
+    );
+  }
+
+  /// A recurring appointment is outstanding unconditionally: a series with no
+  /// end never stops obliging, and expanding one to prove otherwise would cost
+  /// a full recurrence walk on every write.
+  bool _isOutstanding(WebworkAppointment appointment) =>
+      appointment.recurrence != null || appointment.end.isAfter(clock());
+
+  /// Marker line, then the human prose, then the fenced block.
+  static String _encodeBody(
+    String sectionId,
+    String? prose,
+    WebworkSectionAnnotations bucket,
+  ) {
+    final structured = <String, Object?>{
+      if (bucket.todos.isNotEmpty)
+        'todos': [
+          for (final t in WebworkAnnotatedTodo.sorted(bucket.todos)) t.toMap()
+        ],
+      if (bucket.appointments.isNotEmpty)
+        'appointments': [
+          for (final a
+              in WebworkCalendarCodec.sortedAppointments(bucket.appointments))
+            a.toMap()
+        ],
+    };
+
+    final buffer = StringBuffer(sectionMarker(sectionId))..write('\n');
+    final trimmed = prose?.trim();
+    if (trimmed != null && trimmed.isNotEmpty) {
+      buffer
+        ..write('\n')
+        ..write(trimmed)
+        ..write('\n');
+    }
+    if (structured.isNotEmpty) {
+      buffer
+        ..write('\n')
+        ..write(_fenceOpen)
+        ..write('\n')
+        ..write(emitYamlDocument(structured))
+        ..write(_fenceClose)
+        ..write('\n');
+    }
+    return buffer.toString();
+  }
+
+  void _absorbBody(String sectionId, String? body) {
+    _absorbProse(sectionId, body);
+    final bucket = _structuredOf(body);
+    final existing = state.sections[sectionId];
+    if (existing == null) {
+      if (bucket.isNotEmpty) state.sections[sectionId] = bucket;
+    } else {
+      existing.todos
+        ..clear()
+        ..addAll(bucket.todos);
+      existing.appointments
+        ..clear()
+        ..addAll(bucket.appointments);
+    }
+    final base = _baseOf(sectionId);
+    base.todos
+      ..clear()
+      ..addAll(bucket.todos);
+    base.appointments
+      ..clear()
+      ..addAll(bucket.appointments);
+    _base[sectionId] = base;
+    state.pruneEmpty();
+  }
+
+  /// Keeps whatever a human wrote in the body outside the fence, so a todo
+  /// edit does not silently delete their note.
+  void _absorbProse(String sectionId, String? body) {
+    if (body == null) {
+      _issueProse.remove(sectionId);
+      return;
+    }
+    final lines = body.split('\n');
+    final kept = <String>[];
+    var inFence = false;
+    for (final line in lines) {
+      final trimmed = line.trim();
+      if (!inFence && trimmed == _fenceOpen) {
+        inFence = true;
+        continue;
+      }
+      if (inFence) {
+        if (trimmed == _fenceClose) inFence = false;
+        continue;
+      }
+      if (trimmed.startsWith(_markerPrefix) && trimmed.endsWith(_markerSuffix)) {
+        continue;
+      }
+      kept.add(line);
+    }
+    final prose = kept.join('\n').trim();
+    if (prose.isEmpty) {
+      _issueProse.remove(sectionId);
+    } else {
+      _issueProse[sectionId] = prose;
+    }
+  }
+
+  /// The todos and appointments the fenced block holds. A body with no fence
+  /// yields an empty bucket, which is how a comments-only issue reads.
+  static WebworkSectionAnnotations _structuredOf(String? body) {
+    if (body == null) return WebworkSectionAnnotations();
+    final lines = body.split('\n');
+    final open = lines.indexWhere((l) => l.trim() == _fenceOpen);
+    if (open < 0) return WebworkSectionAnnotations();
+    var close = -1;
+    for (var i = open + 1; i < lines.length; i++) {
+      if (lines[i].trim() == _fenceClose) {
+        close = i;
+        break;
+      }
+    }
+    if (close < 0) return WebworkSectionAnnotations();
+    final text = lines.sublist(open + 1, close).join('\n');
+    final parsed = yaml.loadYaml(text);
+    if (parsed is! Map) return WebworkSectionAnnotations();
+    return WebworkSectionAnnotations.fromMap(parsed);
+  }
+
+  WebworkSectionAnnotations _baseOf(String sectionId) =>
+      _base.putIfAbsent(sectionId, WebworkSectionAnnotations.new);
+
+  // ── Offline (D11 §7.3) ──────────────────────────────────────────────────
+
+  /// Moves [sectionId]'s recorded mutations into the durable queue.
+  Future<void> _journalSection(String sectionId) async {
+    for (final mutation in _recorded.where((m) => m.sectionId == sectionId)) {
+      await journal.append(
+        sectionId: mutation.sectionId,
+        kind: mutation.kind,
+        change: mutation.change,
+        id: mutation.id,
+        payload: mutation.payload,
+      );
+    }
+    _recorded.removeWhere((m) => m.sectionId == sectionId);
+  }
+
+  /// Replays everything the journal holds, then pushes it (D11 §7.3).
+  ///
+  /// Entries are applied into memory first and completed **only after** the
+  /// section's push succeeds, so a network that drops again mid-replay costs a
+  /// repeat, never a loss.
+  Future<void> replayJournal() async {
+    final entries = await journal.pending();
+    if (entries.isEmpty) return;
+    await load();
+
+    final bySection = <String, List<WebworkAnnotationJournalEntry>>{};
+    for (final entry in entries) {
+      bySection.putIfAbsent(entry.sectionId, () => []).add(entry);
+    }
+
+    final ordered = bySection.keys.toList()..sort();
+    for (final sectionId in ordered) {
+      await loadSection(sectionId);
+      for (final entry in bySection[sectionId]!) {
+        _apply(entry);
+      }
+    }
+
+    // The same two passes [persist] uses, for the same reason: a section whose
+    // *first* annotation was authored offline is exactly the one that arrives
+    // here without an issue, and creating it on an unconfirmed negative is how
+    // a replay would duplicate a thread a colleague created meanwhile.
+    final pending = <String>[];
+    for (final sectionId in ordered) {
+      if (await _reconcile(sectionId, mayCreate: false)) {
+        pending.add(sectionId);
+        continue;
+      }
+      await _completeReplay(sectionId, bySection[sectionId]!);
+    }
+    if (pending.isEmpty) return;
+
+    await _settleIndex();
+    for (final sectionId in pending) {
+      await _reconcile(sectionId, mayCreate: true);
+      await _completeReplay(sectionId, bySection[sectionId]!);
+    }
+  }
+
+  Future<void> _completeReplay(
+      String sectionId, List<WebworkAnnotationJournalEntry> entries) async {
+    for (final entry in entries) {
+      await journal.complete(entry.sequence);
+    }
+    dirtySections.remove(sectionId);
+  }
+
+  /// Applies one journal entry into memory.
+  ///
+  /// Upserting rather than validating, unlike the mutation API: a replay is not
+  /// a caller, and an entry whose target was already restored by a load must be
+  /// idempotent rather than an error.
+  void _apply(WebworkAnnotationJournalEntry entry) {
+    final bucket = state.bucketFor(entry.sectionId);
+    switch (entry.kind) {
+      case WebworkAnnotationKind.comment:
+        bucket.comments.removeWhere((c) => c.id == entry.id);
+        if (entry.payload != null) {
+          bucket.comments.add(WebworkComment.fromMap(entry.payload!));
+        }
+      case WebworkAnnotationKind.todo:
+        bucket.todos.removeWhere((t) => t.id == entry.id);
+        if (entry.payload != null) {
+          bucket.todos.add(WebworkAnnotatedTodo.fromMap(entry.payload!));
+        }
+      case WebworkAnnotationKind.appointment:
+        bucket.appointments.removeWhere((a) => a.id == entry.id);
+        if (entry.payload != null) {
+          bucket.appointments.add(WebworkAppointment.fromMap(entry.payload!));
+        }
+    }
+    state.pruneEmpty();
+  }
+
+  @override
+  void onMutation(WebworkAnnotationChange change) {
+    // Captured now, not at flush time: if the flush turns out to be impossible
+    // the state is all we have, and an entry whose payload was resolved later
+    // could have been overwritten by a subsequent edit.
+    _recorded.add(_RecordedMutation(
+      sectionId: change.sectionId,
+      kind: change.kind,
+      change: change.change,
+      id: change.id,
+      payload: change.change == WebworkAnnotationChangeKind.removed
+          ? null
+          : _payloadOf(change),
+    ));
+  }
+
+  Map<String, Object?>? _payloadOf(WebworkAnnotationChange change) {
+    final bucket = state.sections[change.sectionId];
+    if (bucket == null) return null;
+    return switch (change.kind) {
+      WebworkAnnotationKind.comment => bucket.comments
+          .where((c) => c.id == change.id)
+          .map((c) => c.toMap())
+          .firstOrNull,
+      WebworkAnnotationKind.todo => bucket.todos
+          .where((t) => t.id == change.id)
+          .map((t) => t.toMap())
+          .firstOrNull,
+      WebworkAnnotationKind.appointment => bucket.appointments
+          .where((a) => a.id == change.id)
+          .map((a) => a.toMap())
+          .firstOrNull,
+    };
+  }
+
+  @override
+  Future<void> dispose() async {
+    await super.dispose();
+    client.close();
+  }
+
+  /// Adds the section to every GitHub failure, so a caller reading a log knows
+  /// *which* section's annotations are stuck rather than only which endpoint.
+  Future<T> _guard<T>(
+    String sectionId,
+    String operation,
+    Future<T> Function() body,
+  ) async {
+    try {
+      return await body();
+    } on GitHubException catch (error) {
+      throw WebworkGitHubAnnotationException(
+        sectionId,
+        operation,
+        cause: error,
+      );
+    }
+  }
+}
+
+/// How one section fared in one pass of a flush.
+enum _SectionOutcome {
+  /// Reconciled against its issue; the recorded mutations can be forgotten.
+  written,
+
+  /// It has annotations but no issue, and this pass was not allowed to create
+  /// one. Its mutations stay recorded for the second pass.
+  needsIssue,
+
+  /// The transport never landed; the mutations are in the journal.
+  journalled,
+}
+
+/// One mutation held for the journal, payload captured at the moment it was
+/// applied.
+class _RecordedMutation {
+  final String sectionId;
+  final WebworkAnnotationKind kind;
+  final WebworkAnnotationChangeKind change;
+  final String id;
+  final Map<String, Object?>? payload;
+
+  const _RecordedMutation({
+    required this.sectionId,
+    required this.kind,
+    required this.change,
+    required this.id,
+    this.payload,
+  });
+}

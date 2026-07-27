@@ -49,7 +49,7 @@ class WebworkBundleStore {
     Map<String, WebworkSection> extraHistory = const {},
     DateTime? now,
   }) {
-    final timestamp = _timestamp(now ?? DateTime.now().toUtc());
+    final timestamp = historyTimestamp(now ?? DateTime.now().toUtc());
     final strip = stripPasswordSections(doc);
     final stripped = strip.document;
 
@@ -198,7 +198,12 @@ class WebworkBundleStore {
     medium.writeString(path, content);
   }
 
-  static String _timestamp(DateTime time) {
+  /// The `.history/` file-name stamp: `yyyyMMddTHHmmssSSS`, UTC.
+  ///
+  /// Public because the collaboration sidecar snapshots into the same
+  /// `.history/` tree (D11 §2.1) and two spellings of the same stamp would
+  /// make one folder's history sort inconsistently.
+  static String historyTimestamp(DateTime time) {
     String two(int n) => n.toString().padLeft(2, '0');
     String three(int n) => n.toString().padLeft(3, '0');
     return '${time.year}${two(time.month)}${two(time.day)}'

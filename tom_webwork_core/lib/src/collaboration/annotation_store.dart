@@ -1,0 +1,292 @@
+/// The D11 §3 `WebworkAnnotationStore` interface and the read-through,
+/// write-behind machinery both backends share.
+///
+/// Consumers (`WebworkTodoIndex`, `WebworkEventIndex`, the annotation panels)
+/// depend **only** on the interface and never learn which backend is active
+/// (D2 §4.2). That is not politeness — it is the reason a third backend is a
+/// new class plus one selection value rather than an edit to every consumer.
+library;
+
+import 'dart:async';
+
+import '../model/annotation.dart';
+import '../model/appointment.dart';
+import '../model/collaboration.dart';
+import '../model/comment.dart';
+
+/// The store contract (D11 §3).
+///
+/// Two additions to the spec's listing, both recorded as amendments in D11 §3:
+/// [loadSection], which lets a backend defer per-section detail that a bulk
+/// [load] cannot cheaply fetch (the GitHub backend's comment threads are one
+/// request per section — eagerly fetching them would make opening a folder
+/// with 300 annotated sections cost 300 requests), and [dispose], because a
+/// store owns a broadcast [changes] controller and, for the GitHub backend, an
+/// HTTP client; neither closes itself.
+abstract interface class WebworkAnnotationStore {
+  /// The folder / repo scope this store serves.
+  WebworkAnnotationScope get scope;
+
+  /// Load (or lazily open) all buckets. Idempotent.
+  Future<void> load();
+
+  /// Ensure everything anchored on [sectionId] is present in memory.
+  ///
+  /// Idempotent, and implies [load]. A backend whose [load] is already
+  /// complete implements this as a no-op.
+  Future<void> loadSection(String sectionId);
+
+  /// Live snapshot for one section (empty bucket if none). Read-through.
+  WebworkSectionAnnotations annotationsFor(String sectionId);
+
+  /// All buckets (for the aggregators). Read-through.
+  Iterable<MapEntry<String, WebworkSectionAnnotations>> allSections();
+
+  Future<void> addComment(String sectionId, WebworkComment c);
+  Future<void> updateComment(String sectionId, WebworkComment c);
+  Future<void> removeComment(String sectionId, String commentId);
+
+  Future<void> addTodo(String sectionId, WebworkAnnotatedTodo t);
+  Future<void> updateTodo(String sectionId, WebworkAnnotatedTodo t);
+  Future<void> removeTodo(String sectionId, String todoId);
+
+  Future<void> addAppointment(String sectionId, WebworkAppointment a);
+  Future<void> updateAppointment(String sectionId, WebworkAppointment a);
+  Future<void> removeAppointment(String sectionId, String appointmentId);
+
+  /// Change notification for incremental index/UI rebuild (D2 §8.2 pattern).
+  Stream<WebworkAnnotationChange> get changes;
+
+  /// Persist pending mutations to the backend (D11 §7).
+  Future<void> flush();
+
+  /// Release the change stream and any transport the store holds.
+  Future<void> dispose();
+}
+
+/// Raised when a mutation contradicts the store's in-memory state.
+///
+/// Deliberately not silently absorbed: [WebworkAnnotationStore.addComment] with
+/// an id that already exists means two annotations were minted with one UUID,
+/// and an `update` for an id that is gone means state was lost between the read
+/// and the write. Both are bugs in the caller, and a store that quietly
+/// upserted would turn them into a data-loss report weeks later.
+class WebworkAnnotationStateError extends StateError {
+  WebworkAnnotationStateError(super.message);
+}
+
+/// The in-memory half of every backend: state, change events, dirty tracking.
+///
+/// Subclasses supply only the transport — [loadAll] and [persist]. Everything
+/// the nine mutations have in common (validate, apply, mark dirty, emit) lives
+/// here once, so the sidecar and the GitHub backend cannot drift on, say,
+/// whether a removal prunes an emptied bucket.
+abstract base class WebworkAnnotationStoreBase
+    implements WebworkAnnotationStore {
+  /// The read-through state. Subclasses populate it in [loadAll] and read it
+  /// in [persist]; they never hand it out — [annotationsFor] returns an
+  /// unmodifiable view so a consumer cannot mutate past the change event.
+  final WebworkCollaboration state = WebworkCollaboration();
+
+  final StreamController<WebworkAnnotationChange> _changes =
+      StreamController<WebworkAnnotationChange>.broadcast();
+
+  /// Sections mutated since the last successful [flush].
+  final Set<String> dirtySections = {};
+
+  bool _loaded = false;
+
+  /// Whether [load] has completed.
+  bool get isLoaded => _loaded;
+
+  /// Whether anything is waiting for [flush].
+  bool get hasPendingWrites => dirtySections.isNotEmpty;
+
+  /// Fetch every bucket into [state]. Called once, by [load].
+  Future<void> loadAll();
+
+  /// Write the buckets named by [sections] through to the backend.
+  ///
+  /// A section in [sections] with no bucket in [state] was emptied and must be
+  /// cleared remotely. Throwing leaves the sections dirty, which is what makes
+  /// a failed flush retryable.
+  Future<void> persist(Set<String> sections);
+
+  @override
+  Stream<WebworkAnnotationChange> get changes => _changes.stream;
+
+  @override
+  Future<void> load() async {
+    if (_loaded) return;
+    await loadAll();
+    _loaded = true;
+  }
+
+  @override
+  Future<void> loadSection(String sectionId) => load();
+
+  @override
+  WebworkSectionAnnotations annotationsFor(String sectionId) =>
+      (state.sections[sectionId] ?? WebworkSectionAnnotations()).readOnly;
+
+  @override
+  Iterable<MapEntry<String, WebworkSectionAnnotations>> allSections() =>
+      state.sections.entries.map((e) => MapEntry(e.key, e.value.readOnly));
+
+  @override
+  Future<void> addComment(String sectionId, WebworkComment c) async {
+    await loadSection(sectionId);
+    final list = state.bucketFor(sectionId).comments;
+    _requireAbsent(list.map((e) => e.id), c.id, 'comment', sectionId);
+    list.add(c);
+    _touched(sectionId, WebworkAnnotationKind.comment,
+        WebworkAnnotationChangeKind.added, c.id);
+  }
+
+  @override
+  Future<void> updateComment(String sectionId, WebworkComment c) async {
+    await loadSection(sectionId);
+    final list = state.bucketFor(sectionId).comments;
+    list[_requireIndex(list.map((e) => e.id), c.id, 'comment', sectionId)] = c;
+    _touched(sectionId, WebworkAnnotationKind.comment,
+        WebworkAnnotationChangeKind.updated, c.id);
+  }
+
+  @override
+  Future<void> removeComment(String sectionId, String commentId) async {
+    await loadSection(sectionId);
+    final list = state.bucketFor(sectionId).comments;
+    list.removeAt(
+        _requireIndex(list.map((e) => e.id), commentId, 'comment', sectionId));
+    _touched(sectionId, WebworkAnnotationKind.comment,
+        WebworkAnnotationChangeKind.removed, commentId);
+  }
+
+  @override
+  Future<void> addTodo(String sectionId, WebworkAnnotatedTodo t) async {
+    await loadSection(sectionId);
+    final list = state.bucketFor(sectionId).todos;
+    _requireAbsent(list.map((e) => e.id), t.id, 'todo', sectionId);
+    list.add(t);
+    _touched(sectionId, WebworkAnnotationKind.todo,
+        WebworkAnnotationChangeKind.added, t.id);
+  }
+
+  @override
+  Future<void> updateTodo(String sectionId, WebworkAnnotatedTodo t) async {
+    await loadSection(sectionId);
+    final list = state.bucketFor(sectionId).todos;
+    list[_requireIndex(list.map((e) => e.id), t.id, 'todo', sectionId)] = t;
+    _touched(sectionId, WebworkAnnotationKind.todo,
+        WebworkAnnotationChangeKind.updated, t.id);
+  }
+
+  @override
+  Future<void> removeTodo(String sectionId, String todoId) async {
+    await loadSection(sectionId);
+    final list = state.bucketFor(sectionId).todos;
+    list.removeAt(
+        _requireIndex(list.map((e) => e.id), todoId, 'todo', sectionId));
+    _touched(sectionId, WebworkAnnotationKind.todo,
+        WebworkAnnotationChangeKind.removed, todoId);
+  }
+
+  @override
+  Future<void> addAppointment(String sectionId, WebworkAppointment a) async {
+    await loadSection(sectionId);
+    final list = state.bucketFor(sectionId).appointments;
+    _requireAbsent(list.map((e) => e.id), a.id, 'appointment', sectionId);
+    list.add(a);
+    _touched(sectionId, WebworkAnnotationKind.appointment,
+        WebworkAnnotationChangeKind.added, a.id);
+  }
+
+  @override
+  Future<void> updateAppointment(String sectionId, WebworkAppointment a) async {
+    await loadSection(sectionId);
+    final list = state.bucketFor(sectionId).appointments;
+    list[_requireIndex(list.map((e) => e.id), a.id, 'appointment', sectionId)] =
+        a;
+    _touched(sectionId, WebworkAnnotationKind.appointment,
+        WebworkAnnotationChangeKind.updated, a.id);
+  }
+
+  @override
+  Future<void> removeAppointment(String sectionId, String appointmentId) async {
+    await loadSection(sectionId);
+    final list = state.bucketFor(sectionId).appointments;
+    list.removeAt(_requireIndex(
+        list.map((e) => e.id), appointmentId, 'appointment', sectionId));
+    _touched(sectionId, WebworkAnnotationKind.appointment,
+        WebworkAnnotationChangeKind.removed, appointmentId);
+  }
+
+  @override
+  Future<void> flush() async {
+    if (dirtySections.isEmpty) return;
+    final pending = Set.of(dirtySections);
+    await persist(pending);
+    dirtySections.removeAll(pending);
+  }
+
+  @override
+  Future<void> dispose() async {
+    await _changes.close();
+  }
+
+  /// Replaces [sectionId]'s bucket wholesale — how a backend applies a merge
+  /// result or a remote refresh without emitting nine change events.
+  ///
+  /// Does **not** mark the section dirty: the caller is reconciling *from* the
+  /// backend, so writing the result straight back would be a no-op round trip
+  /// that can only lose a concurrent edit.
+  void adoptBucket(String sectionId, WebworkSectionAnnotations bucket) {
+    if (bucket.isEmpty) {
+      state.sections.remove(sectionId);
+    } else {
+      state.sections[sectionId] = bucket;
+    }
+  }
+
+  /// Called synchronously after a mutation has been applied to [state] and
+  /// before the corresponding [changes] event is emitted. No-op by default.
+  ///
+  /// A backend that needs to record a mutation *at the moment it happens*
+  /// hooks here rather than subscribing to [changes]: the stream is broadcast
+  /// and therefore delivers asynchronously, by which time the state has moved
+  /// on and the mutation's payload may already have been overwritten by a
+  /// later edit. The GitHub backend's offline journal depends on this timing.
+  void onMutation(WebworkAnnotationChange change) {}
+
+  void _touched(String sectionId, WebworkAnnotationKind kind,
+      WebworkAnnotationChangeKind change, String id) {
+    state.pruneEmpty();
+    dirtySections.add(sectionId);
+    final event = WebworkAnnotationChange(
+      sectionId: sectionId,
+      kind: kind,
+      change: change,
+      id: id,
+    );
+    onMutation(event);
+    if (!_changes.isClosed) _changes.add(event);
+  }
+
+  void _requireAbsent(
+      Iterable<String> ids, String id, String kind, String sectionId) {
+    if (ids.contains(id)) {
+      throw WebworkAnnotationStateError(
+          'A $kind with id "$id" is already anchored on section "$sectionId"');
+    }
+  }
+
+  int _requireIndex(
+      Iterable<String> ids, String id, String kind, String sectionId) {
+    final index = ids.toList().indexOf(id);
+    if (index < 0) {
+      throw WebworkAnnotationStateError(
+          'No $kind with id "$id" is anchored on section "$sectionId"');
+    }
+    return index;
+  }
+}

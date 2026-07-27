@@ -110,6 +110,27 @@ WebworkCollaboration collaboration() {
   return collab;
 }
 
+/// The §6.1 sidecar as the calendar actually receives it: a loaded
+/// [WebworkAnnotationStore], not a bare [WebworkCollaboration].
+///
+/// The index takes the D11 §3 interface so that a GitHub-Issues-backed folder
+/// aggregates exactly like a sidecar one and the calendar never learns which is
+/// in play; this fixture goes through the real sidecar store for the same
+/// reason, rather than through a stand-in that would only prove the shape.
+Future<WebworkAnnotationStore> annotationStore() async {
+  final medium = MemoryBundleMedium();
+  medium.writeString(
+    WebworkCollaborationFiles.yaml,
+    const WebworkCollaborationCodec().encode(collaboration()),
+  );
+  final store = WebworkSidecarAnnotationStore(
+    medium: medium,
+    scope: WebworkAnnotationScope('memory:swb4'),
+  );
+  await store.load();
+  return store;
+}
+
 WebworkSection? resolve(WebworkRef ref) => switch (ref.sectionId) {
       idCal => calendarSection(),
       idTodo => todoSection(),
@@ -221,7 +242,7 @@ void main() {
         (tester) async {
       final index = WebworkEventIndex.build(
         sections: [calendarSection()],
-        collaboration: collaboration(),
+        annotations: await annotationStore(),
       );
       await tester.pumpWidget(host(index));
       // Section event and sidecar event appear side by side on the same day.
@@ -342,7 +363,7 @@ void main() {
       final opened = <WebworkSection>[];
       final index = WebworkEventIndex.build(
         sections: [calendarSection()],
-        collaboration: collaboration(),
+        annotations: await annotationStore(),
       );
       await tester.pumpWidget(
           host(index, onOpenSection: (s, _) => opened.add(s)));
@@ -359,10 +380,11 @@ void main() {
   });
 
   group('CAL-4 iCalendar (RFC 5545) export round-trip', () {
-    test('CAL-4.1: export → import preserves appointments and anchors', () {
+    test('CAL-4.1: export → import preserves appointments and anchors',
+        () async {
       final index = WebworkEventIndex.build(
         sections: [calendarSection()],
-        collaboration: collaboration(),
+        annotations: await annotationStore(),
       );
       final events = index.toICalEvents();
       final ics = icalCodec.encode(events: events);
@@ -395,10 +417,11 @@ void main() {
       expect(decoded.events.single.appointment, tricky);
     });
 
-    test('CAL-4.3: deterministic export; foreign properties are REPORTED', () {
+    test('CAL-4.3: deterministic export; foreign properties are REPORTED',
+        () async {
       final index = WebworkEventIndex.build(
         sections: [calendarSection()],
-        collaboration: collaboration(),
+        annotations: await annotationStore(),
       );
       final events = index.toICalEvents();
       expect(icalCodec.encode(events: events), icalCodec.encode(events: events));

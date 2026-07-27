@@ -1,3 +1,4 @@
+import '../collaboration/annotation_store.dart';
 import 'collaboration.dart';
 import 'section.dart';
 import 'todo.dart';
@@ -64,10 +65,19 @@ class WebworkTodoIndex {
   WebworkTodoIndex._(this.entries);
 
   /// Builds the index from the open documents' todo [sections] and the
-  /// folder's [collaboration] store (if present).
+  /// folder's [annotations] store (if present).
+  ///
+  /// [annotations] is the D11 §3 interface, not a [WebworkCollaboration]: the
+  /// index must aggregate a GitHub-Issues-backed folder exactly as it does a
+  /// sidecar one (D11 §8), and taking the content type instead would have made
+  /// the backend visible to every consumer.
+  ///
+  /// The store must already be loaded — `allSections()` is read-through and
+  /// synchronous by contract, and an index that awaited a fetch could not be
+  /// rebuilt synchronously from a change event.
   factory WebworkTodoIndex.build({
     List<WebworkSection> sections = const [],
-    WebworkCollaboration? collaboration,
+    WebworkAnnotationStore? annotations,
   }) =>
       WebworkTodoIndex._([
         for (final section in sections)
@@ -78,13 +88,14 @@ class WebworkTodoIndex {
                 sectionId: section.id,
                 source: WebworkTodoSource.section,
               ),
-        if (collaboration != null)
-          for (final (sectionId, todo) in collaboration.allTodos)
-            WebworkTodoEntry(
-              todo: todo,
-              sectionId: sectionId,
-              source: WebworkTodoSource.collaboration,
-            ),
+        if (annotations != null)
+          for (final bucket in annotations.allSections())
+            for (final todo in bucket.value.todos)
+              WebworkTodoEntry(
+                todo: todo.todo,
+                sectionId: bucket.key,
+                source: WebworkTodoSource.collaboration,
+              ),
       ]);
 
   /// Entries in the done group (`completed` / `cancelled`).

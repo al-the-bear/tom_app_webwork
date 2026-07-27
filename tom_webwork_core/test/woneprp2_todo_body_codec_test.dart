@@ -372,7 +372,7 @@ void main() {
   group('WONEPRP2-E WebworkTodoIndex over the shared field set', () {
     test(
         'WONEPRP2-16: the index aggregates section items and sidecar todos '
-        'across documents [0727]', () {
+        'across documents [0727]', () async {
       final other = WebworkSection(
         id: idOther,
         headline: 'More Tasks',
@@ -388,15 +388,24 @@ void main() {
         ]),
       );
 
-      final collaboration = WebworkCollaboration();
-      collaboration.bucketFor(idOther).todos.add(
-            WebworkTodo(
-                id: idItemC, title: 'Anchored note', status: WebworkTodoStatus.notStarted),
-          );
+      final annotations = WebworkSidecarAnnotationStore(
+        medium: MemoryBundleMedium(),
+        scope: const WebworkAnnotationScope('memory://folder'),
+      );
+      await annotations.addTodo(
+        idOther,
+        WebworkAnnotatedTodo(
+          todo: WebworkTodo(
+              id: idItemC,
+              title: 'Anchored note',
+              status: WebworkTodoStatus.notStarted),
+          envelope: WebworkAnnotationEnvelope(created: t0, author: 'alexis'),
+        ),
+      );
 
       final index = WebworkTodoIndex.build(
         sections: [todoSection(), other],
-        collaboration: collaboration,
+        annotations: annotations,
       );
 
       expect(index.entries.length, 5);
