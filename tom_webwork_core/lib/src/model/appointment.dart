@@ -1,57 +1,196 @@
+import 'recurrence.dart';
 import 'section.dart';
 
 /// One appointment — the unit of the §5.3 calendar body and of the §6.1
-/// sidecar-collaboration appointment annotations.
+/// sidecar-collaboration appointment annotations (D9 §2.2).
 ///
-/// Times are **UTC at second precision**: iCalendar (RFC 5545) date-times
-/// carry no milliseconds, and the deterministic YAML form must round-trip
-/// byte-identically through the export path, so the model truncates on
-/// construction rather than losing precision later.
+/// **Time policy (D9 §3).** Timed appointments are **UTC at second
+/// precision**: iCalendar (RFC 5545) date-times carry no milliseconds and the
+/// deterministic YAML form must round-trip byte-identically through the export
+/// path, so the model truncates on construction rather than losing precision
+/// later. All-day appointments are **date-only**, stored as UTC midnight, and
+/// their [end] is the **last included day** — the exclusive `DTEND` of the
+/// wire form is converted on both sides of the codec, never leaked into the
+/// model.
+///
+/// **Recurrence (D9 §4).** [recurrence] holds the RRULE **verbatim** so a rule
+/// Webwork cannot interpret still survives an export→import round-trip
+/// (§4.3, degrade never delete). [recurrenceRule] is the parsed form, `null`
+/// when the rule falls outside the §4.1 subset; the series then renders as its
+/// base occurrence alone.
 class WebworkAppointment {
   /// Stable appointment id (unique within its containing body/annotation
   /// bucket; becomes the iCalendar `UID`).
   final String id;
 
   String title;
-  DateTime start;
-  DateTime end;
   String? description;
   String? location;
+
+  bool _allDay;
+  DateTime _start;
+  DateTime _end;
+  String? _recurrence;
+  WebworkRecurrenceRule? _recurrenceRule;
+  List<DateTime> _exceptions;
 
   WebworkAppointment({
     required this.id,
     required this.title,
     required DateTime start,
     required DateTime end,
+    bool allDay = false,
     this.description,
     this.location,
-  })  : start = _canonical(start),
-        end = _canonical(end);
+    String? recurrence,
+    List<DateTime> exceptions = const [],
+  })  : _allDay = allDay,
+        _start = _canonical(start, allDay),
+        _end = _canonical(end, allDay),
+        _recurrence = recurrence,
+        _recurrenceRule =
+            recurrence == null ? null : WebworkRecurrenceRule.tryParse(recurrence),
+        _exceptions = const [] {
+    _requireForm(start, 'start');
+    _requireForm(end, 'end');
+    if (_end.isBefore(_start)) {
+      throw ArgumentError.value(end, 'end',
+          'Appointment $id ends before it starts (${encodeTime(_start)})');
+    }
+    _exceptions = _sortedExceptions(exceptions);
+  }
 
-  static DateTime _canonical(DateTime t) {
+  /// Whether this is an all-day appointment (date-only start/end).
+  bool get allDay => _allDay;
+
+  set allDay(bool value) {
+    if (value == _allDay) return;
+    _allDay = value;
+    _start = _canonical(_start, value);
+    _end = _canonical(_end, value);
+    _exceptions = _sortedExceptions(_exceptions);
+  }
+
+  /// First occurrence start (UTC midnight when [allDay]).
+  DateTime get start => _start;
+
+  set start(DateTime value) {
+    _requireForm(value, 'start');
+    _start = _canonical(value, _allDay);
+  }
+
+  /// End of the base occurrence; when [allDay], the **last included day**.
+  DateTime get end => _end;
+
+  set end(DateTime value) {
+    _requireForm(value, 'end');
+    _end = _canonical(value, _allDay);
+  }
+
+  /// The RRULE value, verbatim as authored or imported (D9 §4.3).
+  String? get recurrence => _recurrence;
+
+  set recurrence(String? value) {
+    _recurrence = value;
+    _recurrenceRule =
+        value == null ? null : WebworkRecurrenceRule.tryParse(value);
+  }
+
+  /// The parsed [recurrence], or `null` when it is outside the §4.1 subset.
+  WebworkRecurrenceRule? get recurrenceRule => _recurrenceRule;
+
+  /// `EXDATE` starts removed from the series, sorted ascending (D9 §2.3).
+  List<DateTime> get exceptions => List.unmodifiable(_exceptions);
+
+  set exceptions(List<DateTime> value) {
+    _exceptions = _sortedExceptions(value);
+  }
+
+  List<DateTime> _sortedExceptions(List<DateTime> value) {
+    final canonical = <DateTime>[];
+    for (final e in value) {
+      _requireForm(e, 'exception');
+      canonical.add(_canonical(e, _allDay));
+    }
+    canonical.sort();
+    return canonical;
+  }
+
+  /// An all-day appointment may only carry date-only values: silently
+  /// truncating a wall-clock here is exactly the class of quiet corruption
+  /// D9 §3.4 exists to prevent.
+  void _requireForm(DateTime value, String field) {
+    if (!_allDay) return;
+    final u = value.toUtc();
+    if (u.hour != 0 || u.minute != 0 || u.second != 0 || u.millisecond != 0) {
+      throw ArgumentError.value(value, field,
+          'Appointment $id is all-day; $field must be a date, not a timestamp');
+    }
+  }
+
+  static DateTime _canonical(DateTime t, bool allDay) {
     final utc = t.toUtc();
-    return DateTime.utc(
-        utc.year, utc.month, utc.day, utc.hour, utc.minute, utc.second);
+    return allDay
+        ? DateTime.utc(utc.year, utc.month, utc.day)
+        : DateTime.utc(
+            utc.year, utc.month, utc.day, utc.hour, utc.minute, utc.second);
   }
 
   /// Canonical `yyyy-MM-ddTHH:mm:ssZ` form used in the YAML bodies.
   static String encodeTime(DateTime t) {
-    final u = _canonical(t);
+    final u = _canonical(t, false);
     String p2(int v) => v.toString().padLeft(2, '0');
     return '${u.year.toString().padLeft(4, '0')}-${p2(u.month)}-${p2(u.day)}'
         'T${p2(u.hour)}:${p2(u.minute)}:${p2(u.second)}Z';
   }
 
+  /// Canonical `yyyy-MM-dd` form used for all-day values.
+  static String encodeDate(DateTime t) {
+    final u = t.toUtc();
+    String p2(int v) => v.toString().padLeft(2, '0');
+    return '${u.year.toString().padLeft(4, '0')}-${p2(u.month)}-${p2(u.day)}';
+  }
+
+  String _encode(DateTime t) => _allDay ? encodeDate(t) : encodeTime(t);
+
+  /// Field order is fixed (D9 §2.3) so every save path yields identical YAML.
   Map<String, Object?> toMap() => {
         'id': id,
         'title': title,
-        'start': encodeTime(start),
-        'end': encodeTime(end),
+        'start': _encode(_start),
+        'end': _encode(_end),
+        if (_allDay) 'allDay': true,
         if (description != null) 'description': description,
         if (location != null) 'location': location,
+        if (_recurrence != null) 'recurrence': _recurrence,
+        if (_exceptions.isNotEmpty)
+          'exceptions': [for (final e in _exceptions) _encode(e)],
       };
 
+  /// D9 §2.2 is a closed field set — an unknown key is a format error, not an
+  /// extension point.
+  static const Set<String> _fields = {
+    'id',
+    'title',
+    'start',
+    'end',
+    'allDay',
+    'description',
+    'location',
+    'recurrence',
+    'exceptions',
+  };
+
+  static final RegExp _dateOnly = RegExp(r'^\d{4}-\d{2}-\d{2}$');
+  static final RegExp _timestamp =
+      RegExp(r'^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z$');
+
   static WebworkAppointment fromMap(Map<dynamic, dynamic> map) {
+    for (final key in map.keys) {
+      if (!_fields.contains(key)) {
+        throw FormatException('Unknown appointment field: "$key"');
+      }
+    }
     final id = map['id'];
     final title = map['title'];
     final start = map['start'];
@@ -59,22 +198,102 @@ class WebworkAppointment {
     if (id is! String || title is! String || start == null || end == null) {
       throw FormatException('Invalid appointment map: $map');
     }
+    final allDay = map['allDay'] == true;
     return WebworkAppointment(
       id: id,
       title: title,
-      start: DateTime.parse(start.toString()),
-      end: DateTime.parse(end.toString()),
+      allDay: allDay,
+      start: _parseInstant(start.toString(), allDay, 'start'),
+      end: _parseInstant(end.toString(), allDay, 'end'),
       description: map['description'] as String?,
       location: map['location'] as String?,
+      recurrence: map['recurrence'] as String?,
+      exceptions: [
+        for (final e in (map['exceptions'] as List? ?? const []))
+          _parseInstant(e.toString(), allDay, 'exception'),
+      ],
     );
   }
 
-  /// Whether this appointment touches the UTC calendar day of [day].
-  bool occursOn(DateTime day) {
-    final d = DateTime.utc(day.year, day.month, day.day);
-    final firstDay = DateTime.utc(start.year, start.month, start.day);
-    final lastDay = DateTime.utc(end.year, end.month, end.day);
-    return !d.isBefore(firstDay) && !d.isAfter(lastDay);
+  static DateTime _parseInstant(String value, bool allDay, String field) {
+    if (allDay) {
+      if (!_dateOnly.hasMatch(value)) {
+        throw FormatException(
+            'All-day appointment $field must be "yyyy-MM-dd": "$value"');
+      }
+      return DateTime.parse('${value}T00:00:00Z');
+    }
+    if (!_timestamp.hasMatch(value)) {
+      throw FormatException(
+          'Timed appointment $field must be "yyyy-MM-ddTHH:mm:ssZ": "$value"');
+    }
+    return DateTime.parse(value);
+  }
+
+  /// Duration of one occurrence.
+  Duration get duration => _end.difference(_start);
+
+  /// Every occurrence start in `[from, to]`, inclusive, with [exceptions]
+  /// removed (D9 §4.2 — expanded on demand, never materialized).
+  ///
+  /// A rule outside the §4.1 subset degrades to the base occurrence (§4.3).
+  List<DateTime> occurrencesIn(DateTime from, DateTime to) {
+    final rule = _recurrenceRule;
+    final starts = rule == null ? [_start] : rule.expandUpTo(_start, to);
+    return [
+      for (final s in starts)
+        if (!s.isBefore(from) && !s.isAfter(to) && !_exceptions.contains(s)) s,
+    ];
+  }
+
+  /// Every occurrence touching the UTC calendar day of [day], each
+  /// materialized as its own single, non-recurring appointment.
+  ///
+  /// This is what a day list paints: a weekly series shows *that day's*
+  /// start and end, not the series' first ones. Multi-day occurrences appear
+  /// on every day they span.
+  List<WebworkAppointment> occurrencesOn(DateTime day) => [
+        for (final s in _occurrenceStartsOn(day)) occurrenceAt(s),
+      ];
+
+  /// Whether any occurrence touches the UTC calendar day of [day].
+  bool occursOn(DateTime day) => _occurrenceStartsOn(day).isNotEmpty;
+
+  List<DateTime> _occurrenceStartsOn(DateTime day) {
+    final dayStart = DateTime.utc(day.year, day.month, day.day);
+    final dayEnd = dayStart.add(const Duration(days: 1));
+    // A long occurrence can start before the day and still cover it, so the
+    // window opens one full duration early.
+    final from = dayStart.subtract(duration + const Duration(days: 1));
+    return [
+      for (final s in occurrencesIn(from, dayEnd))
+        if (_covers(dayStart, s)) s,
+    ];
+  }
+
+  /// Whether the occurrence starting at [occurrenceStart] spans [dayStart].
+  bool _covers(DateTime dayStart, DateTime occurrenceStart) {
+    final e = occurrenceStart.add(duration);
+    final firstDay = DateTime.utc(
+        occurrenceStart.year, occurrenceStart.month, occurrenceStart.day);
+    final lastDay = DateTime.utc(e.year, e.month, e.day);
+    return !dayStart.isBefore(firstDay) && !dayStart.isAfter(lastDay);
+  }
+
+  /// This appointment as a single, non-recurring occurrence starting at
+  /// [occurrenceStart] — what a calendar view paints and what the D9 §4.4
+  /// occurrence actions edit.
+  WebworkAppointment occurrenceAt(DateTime occurrenceStart) {
+    final s = _canonical(occurrenceStart, _allDay);
+    return WebworkAppointment(
+      id: id,
+      title: title,
+      allDay: _allDay,
+      start: s,
+      end: s.add(duration),
+      description: description,
+      location: location,
+    );
   }
 
   @override
@@ -82,25 +301,38 @@ class WebworkAppointment {
       other is WebworkAppointment &&
       other.id == id &&
       other.title == title &&
-      other.start == start &&
-      other.end == end &&
+      other._allDay == _allDay &&
+      other._start == _start &&
+      other._end == _end &&
       other.description == description &&
-      other.location == location;
+      other.location == location &&
+      other._recurrence == _recurrence &&
+      _sameInstants(other._exceptions, _exceptions);
 
   @override
-  int get hashCode =>
-      Object.hash(id, title, start, end, description, location);
+  int get hashCode => Object.hash(id, title, _allDay, _start, _end, description,
+      location, _recurrence, Object.hashAll(_exceptions));
 
   @override
   String toString() => 'WebworkAppointment($id "$title" '
-      '${encodeTime(start)}..${encodeTime(end)})';
+      '${_encode(_start)}..${_encode(_end)}'
+      '${_recurrence == null ? '' : ' RRULE:$_recurrence'})';
+
+  static bool _sameInstants(List<DateTime> a, List<DateTime> b) {
+    if (a.length != b.length) return false;
+    for (var i = 0; i < a.length; i++) {
+      if (a[i] != b[i]) return false;
+    }
+    return true;
+  }
 }
 
 /// Codec between a calendar section's §5.3 body and [WebworkAppointment]s.
 ///
 /// The body shape is `content: {appointments: [ {id, title, start, end,
-/// description?, location?} ]}`. Serialization is deterministic: appointments
-/// are sorted by (start, id) so every save path yields byte-identical YAML.
+/// allDay?, description?, location?, recurrence?, exceptions?} ]}`.
+/// Serialization is deterministic: appointments are sorted by (start, id) so
+/// every save path yields byte-identical YAML.
 class WebworkCalendarCodec {
   const WebworkCalendarCodec();
 

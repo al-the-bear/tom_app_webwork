@@ -146,7 +146,7 @@ class WebworkCalendarViewState extends State<WebworkCalendarView> {
             children: [
               for (final event in dayEvents)
                 ListTile(
-                  key: ValueKey('event-${event.appointment.id}'),
+                  key: event.key,
                   dense: true,
                   leading: Icon(
                     event.source == WebworkEventSource.collaboration
@@ -154,11 +154,7 @@ class WebworkCalendarViewState extends State<WebworkCalendarView> {
                         : Icons.event,
                   ),
                   title: Text(event.appointment.title),
-                  subtitle: Text(
-                    '${WebworkAppointment.encodeTime(event.appointment.start)}'
-                    ' – '
-                    '${WebworkAppointment.encodeTime(event.appointment.end)}',
-                  ),
+                  subtitle: Text(_when(event.appointment)),
                   onTap: () => openEvent(event),
                 ),
             ],
@@ -166,5 +162,18 @@ class WebworkCalendarViewState extends State<WebworkCalendarView> {
         ),
       ],
     );
+  }
+
+  /// The day-list "when" line. All-day appointments are timezone-free
+  /// calendar dates (D9 §3.3) and their stored `end` is the **inclusive**
+  /// last day, so a one-day event reads as a single date.
+  static String _when(WebworkAppointment a) {
+    if (!a.allDay) {
+      return '${WebworkAppointment.encodeTime(a.start)}'
+          ' – ${WebworkAppointment.encodeTime(a.end)}';
+    }
+    final from = WebworkAppointment.encodeDate(a.start);
+    final to = WebworkAppointment.encodeDate(a.end);
+    return from == to ? '$from (all day)' : '$from – $to (all day)';
   }
 }

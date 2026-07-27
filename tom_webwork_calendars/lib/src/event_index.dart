@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 
 /// Where a calendar event came from.
@@ -25,6 +26,20 @@ class WebworkCalendarEvent {
     required this.sectionId,
     required this.source,
   });
+
+  /// Stable widget key for this *occurrence*.
+  ///
+  /// Two occurrences of one recurring series can land on the same day, so the
+  /// appointment id alone does not identify a row in a day list.
+  ValueKey<String> get key => keyFor(appointment.id, appointment.start);
+
+  /// The [key] an occurrence of [appointmentId] starting at
+  /// [occurrenceStart] carries — the one definition, shared by the view and
+  /// by anything looking a row up.
+  static ValueKey<String> keyFor(
+          String appointmentId, DateTime occurrenceStart) =>
+      ValueKey('event-$appointmentId@'
+          '${occurrenceStart.toUtc().toIso8601String()}');
 
   @override
   bool operator ==(Object other) =>
@@ -72,18 +87,34 @@ class WebworkEventIndex {
             source: WebworkEventSource.collaboration,
           ),
     ];
-    events.sort((a, b) {
-      final byStart = a.appointment.start.compareTo(b.appointment.start);
-      if (byStart != 0) return byStart;
-      return a.appointment.id.compareTo(b.appointment.id);
-    });
+    events.sort(_byStartThenId);
     return WebworkEventIndex._(events);
   }
 
-  /// Events touching the UTC calendar day of [day] (multi-day appointments
-  /// appear on every day they span).
-  List<WebworkCalendarEvent> eventsOn(DateTime day) =>
-      [for (final e in events) if (e.appointment.occursOn(day)) e];
+  /// Events occurring on the UTC calendar day of [day].
+  ///
+  /// Recurring series are expanded live (D9 §4.2) and each occurrence is
+  /// materialized as its own event carrying *that occurrence's* start and
+  /// end — otherwise a weekly meeting would paint its first start on every
+  /// day it recurs. Multi-day appointments appear on every day they span.
+  List<WebworkCalendarEvent> eventsOn(DateTime day) {
+    final result = <WebworkCalendarEvent>[
+      for (final e in events)
+        for (final occurrence in e.appointment.occurrencesOn(day))
+          WebworkCalendarEvent(
+            appointment: occurrence,
+            sectionId: e.sectionId,
+            source: e.source,
+          ),
+    ];
+    result.sort(_byStartThenId);
+    return result;
+  }
+
+  static int _byStartThenId(WebworkCalendarEvent a, WebworkCalendarEvent b) {
+    final byStart = a.appointment.start.compareTo(b.appointment.start);
+    return byStart != 0 ? byStart : a.appointment.id.compareTo(b.appointment.id);
+  }
 
   /// The events as iCalendar export entries (section anchor preserved).
   List<WebworkICalEvent> toICalEvents() => [

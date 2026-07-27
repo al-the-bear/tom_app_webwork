@@ -28,9 +28,11 @@ WebworkSection calendarSection() => WebworkSection(
           {
             'id': 'a1',
             'title': 'Review',
-            // The §5.3 strategy-example shorthand (no seconds) must parse.
-            'start': '2026-07-22T09:00Z',
-            'end': '2026-07-22T10:00Z',
+            // D9 §2.2 fixes the timed form at second precision — there is no
+            // no-seconds shorthand, so that the §2.3 byte-identical
+            // round-trip has exactly one input form.
+            'start': '2026-07-22T09:00:00Z',
+            'end': '2026-07-22T10:00:00Z',
           },
           {
             'id': 'a2',
@@ -38,6 +40,42 @@ WebworkSection calendarSection() => WebworkSection(
             'start': '2026-07-23T08:00:00Z',
             'end': '2026-07-24T17:00:00Z',
             'location': 'Berlin',
+          },
+        ],
+      },
+    );
+
+/// A weekly series whose second occurrence is cancelled (D9 §4.1 + §4.2).
+WebworkSection recurringSection() => WebworkSection(
+      id: idCal,
+      headline: 'Team calendar',
+      type: WebworkSectionType.calendar,
+      content: {
+        'appointments': [
+          {
+            'id': 'r1',
+            'title': 'Weekly sync',
+            'start': '2026-07-22T09:00:00Z',
+            'end': '2026-07-22T10:00:00Z',
+            'recurrence': 'FREQ=WEEKLY;COUNT=4',
+            'exceptions': ['2026-07-29T09:00:00Z'],
+          },
+        ],
+      },
+    );
+
+WebworkSection allDaySection() => WebworkSection(
+      id: idCal,
+      headline: 'Team calendar',
+      type: WebworkSectionType.calendar,
+      content: {
+        'appointments': [
+          {
+            'id': 'd1',
+            'title': 'Company holiday',
+            'start': '2026-07-22',
+            'end': '2026-07-22',
+            'allDay': true,
           },
         ],
       },
@@ -80,18 +118,28 @@ WebworkSection? resolve(WebworkRef ref) => switch (ref.sectionId) {
     };
 
 Widget host(WebworkEventIndex index,
-    {void Function(WebworkSection, WebworkCalendarEvent)? onOpenSection}) {
+    {void Function(WebworkSection, WebworkCalendarEvent)? onOpenSection,
+    DateTime? focusedDay}) {
   return MaterialApp(
     home: Scaffold(
       body: WebworkCalendarView(
         index: index,
         resolver: resolve,
         onOpenSection: onOpenSection,
-        initialFocusedDay: DateTime.utc(2026, 7, 22),
+        initialFocusedDay: focusedDay ?? DateTime.utc(2026, 7, 22),
       ),
     ),
   );
 }
+
+/// The day-list row key for one *occurrence* — a recurring series can put
+/// two rows on one day, so a row is named by (appointment, start).
+Finder row(String appointmentId, DateTime occurrenceStart) =>
+    find.byKey(WebworkCalendarEvent.keyFor(appointmentId, occurrenceStart));
+
+final a1Start = DateTime.utc(2026, 7, 22, 9);
+final a2Start = DateTime.utc(2026, 7, 23, 8);
+final c1Start = DateTime.utc(2026, 7, 22, 14);
 
 void main() {
   const calendarCodec = WebworkCalendarCodec();
@@ -99,8 +147,7 @@ void main() {
   const icalCodec = WebworkICalendarCodec();
 
   group('CAL-1 appointment model + §5.3 body', () {
-    test('CAL-1.1: §5.3 calendar body parses (incl. no-seconds shorthand)',
-        () {
+    test('CAL-1.1: §5.3 calendar body parses at the §2.2 field forms', () {
       final appointments =
           calendarCodec.appointmentsFromSection(calendarSection());
       expect(appointments, hasLength(2));
@@ -157,11 +204,11 @@ void main() {
           WebworkEventIndex.build(sections: [calendarSection()]);
       await tester.pumpWidget(host(index));
       // The focused/selected day (2026-07-22) lists its section events.
-      expect(find.byKey(const ValueKey('event-a1')), findsOneWidget);
+      expect(row('a1', a1Start), findsOneWidget);
       expect(find.text('Review'), findsOneWidget);
       // Multi-day appointment spans onto the 22nd? No — a2 starts on the
       // 23rd; it must NOT be listed on the 22nd…
-      expect(find.byKey(const ValueKey('event-a2')), findsNothing);
+      expect(row('a2', a2Start), findsNothing);
       // …but occurs on every day it spans (23rd and 24th).
       expect(index.eventsOn(DateTime.utc(2026, 7, 23)).map((e) => e.appointment.id),
           contains('a2'));
@@ -178,8 +225,8 @@ void main() {
       );
       await tester.pumpWidget(host(index));
       // Section event and sidecar event appear side by side on the same day.
-      expect(find.byKey(const ValueKey('event-a1')), findsOneWidget);
-      expect(find.byKey(const ValueKey('event-c1')), findsOneWidget);
+      expect(row('a1', a1Start), findsOneWidget);
+      expect(row('c1', c1Start), findsOneWidget);
       final collabEvents = index
           .eventsOn(DateTime.utc(2026, 7, 22))
           .where((e) => e.source == WebworkEventSource.collaboration);
@@ -229,8 +276,38 @@ void main() {
       await tester.tap(find.text('23'));
       await tester.pumpAndSettle();
       expect(state.selectedDay, DateTime.utc(2026, 7, 23));
-      expect(find.byKey(const ValueKey('event-a2')), findsOneWidget);
-      expect(find.byKey(const ValueKey('event-a1')), findsNothing);
+      expect(row('a2', a2Start), findsOneWidget);
+      expect(row('a1', a1Start), findsNothing);
+    });
+
+    testWidgets(
+        'CAL-2.5: a recurring series paints THAT day\'s occurrence (D9 §4.2)',
+        (tester) async {
+      final index = WebworkEventIndex.build(sections: [recurringSection()]);
+      // Week 1: the series start itself.
+      expect(index.eventsOn(DateTime.utc(2026, 7, 22)).single.appointment.start,
+          DateTime.utc(2026, 7, 22, 9));
+      // Week 3: the occurrence carries its own start/end, not the series'.
+      final third =
+          index.eventsOn(DateTime.utc(2026, 8, 5)).single.appointment;
+      expect(third.start, DateTime.utc(2026, 8, 5, 9));
+      expect(third.end, DateTime.utc(2026, 8, 5, 10));
+      expect(third.id, 'r1', reason: 'occurrences keep the series identity');
+      // Week 2 is an EXDATE — the series does not occur at all.
+      expect(index.eventsOn(DateTime.utc(2026, 7, 29)), isEmpty);
+
+      // And the day list shows the occurrence, keyed by its own start.
+      await tester.pumpWidget(host(index, focusedDay: DateTime.utc(2026, 8, 5)));
+      expect(row('r1', DateTime.utc(2026, 8, 5, 9)), findsOneWidget);
+      expect(row('r1', DateTime.utc(2026, 7, 22, 9)), findsNothing);
+    });
+
+    testWidgets('CAL-2.6: an all-day event reads as a date, not a timestamp',
+        (tester) async {
+      final index = WebworkEventIndex.build(sections: [allDaySection()]);
+      await tester.pumpWidget(host(index, focusedDay: DateTime.utc(2026, 7, 22)));
+      expect(find.text('2026-07-22 (all day)'), findsOneWidget);
+      expect(find.textContaining('T00:00:00Z'), findsNothing);
     });
   });
 
@@ -243,7 +320,7 @@ void main() {
       await tester.pumpWidget(
           host(index, onOpenSection: (s, e) => opened.add((s, e))));
 
-      await tester.tap(find.byKey(const ValueKey('event-a1')));
+      await tester.tap(row('a1', a1Start));
       await tester.pumpAndSettle();
 
       expect(opened, hasLength(1));
@@ -256,7 +333,7 @@ void main() {
       await tester.tap(find.byKey(const ValueKey('overlay-close')));
       await tester.pumpAndSettle();
       expect(find.byKey(const ValueKey('overlay-a1')), findsNothing);
-      expect(find.byKey(const ValueKey('event-a1')), findsOneWidget);
+      expect(row('a1', a1Start), findsOneWidget);
     });
 
     testWidgets(
@@ -270,7 +347,7 @@ void main() {
       await tester.pumpWidget(
           host(index, onOpenSection: (s, _) => opened.add(s)));
 
-      await tester.tap(find.byKey(const ValueKey('event-c1')));
+      await tester.tap(row('c1', c1Start));
       await tester.pumpAndSettle();
 
       // The anchored (todo) section opens, rendered by Webwork's renderer.
@@ -288,13 +365,14 @@ void main() {
         collaboration: collaboration(),
       );
       final events = index.toICalEvents();
-      final ics = icalCodec.encode(events);
+      final ics = icalCodec.encode(events: events);
       expect(ics, startsWith('BEGIN:VCALENDAR\r\n'));
       final decoded = icalCodec.decode(ics);
-      expect(decoded, events);
+      expect(decoded.events, events);
+      expect(decoded.warnings, isEmpty);
       // The section anchors survive the round-trip.
-      expect(
-          decoded.map((e) => e.sectionId), containsAll([idCal, idTodo]));
+      expect(decoded.events.map((e) => e.sectionId),
+          containsAll([idCal, idTodo]));
     });
 
     test('CAL-4.2: TEXT escaping and 75-octet line folding round-trip', () {
@@ -307,23 +385,23 @@ void main() {
         end: DateTime.utc(2026, 7, 25, 10),
         description: r'Back\slash and, commas; semicolons',
       );
-      final ics = icalCodec
-          .encode([WebworkICalEvent(appointment: tricky, sectionId: idCal)]);
+      final ics = icalCodec.encode(
+          events: [WebworkICalEvent(appointment: tricky, sectionId: idCal)]);
       // Every physical line respects the 75-octet limit.
       for (final line in ics.split('\r\n')) {
         expect(line.length, lessThanOrEqualTo(75), reason: 'line: "$line"');
       }
       final decoded = icalCodec.decode(ics);
-      expect(decoded.single.appointment, tricky);
+      expect(decoded.events.single.appointment, tricky);
     });
 
-    test('CAL-4.3: deterministic export; foreign properties are ignored', () {
+    test('CAL-4.3: deterministic export; foreign properties are REPORTED', () {
       final index = WebworkEventIndex.build(
         sections: [calendarSection()],
         collaboration: collaboration(),
       );
       final events = index.toICalEvents();
-      expect(icalCodec.encode(events), icalCodec.encode(events));
+      expect(icalCodec.encode(events: events), icalCodec.encode(events: events));
       // A foreign file with parameters and unknown properties still decodes.
       const foreign = 'BEGIN:VCALENDAR\r\nVERSION:2.0\r\n'
           'PRODID:-//Other//EN\r\nBEGIN:VEVENT\r\nUID:f1\r\n'
@@ -332,10 +410,16 @@ void main() {
           'DTEND:20260726T100000Z\r\nSUMMARY:Fore\r\n ign event\r\n'
           'SEQUENCE:0\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n';
       final decoded = icalCodec.decode(foreign);
-      expect(decoded.single.appointment.title, 'Foreign event');
-      expect(decoded.single.appointment.start,
+      expect(decoded.events.single.appointment.title, 'Foreign event');
+      expect(decoded.events.single.appointment.start,
           DateTime.utc(2026, 7, 26, 9));
-      expect(decoded.single.sectionId, isNull);
+      expect(decoded.events.single.sectionId, isNull);
+      // D9 §6.2: unmapped material is never silently discarded.
+      expect(
+          decoded.warnings.where((w) =>
+              w.kind == WebworkICalWarningKind.droppedProperty &&
+              w.message.contains('SEQUENCE')),
+          hasLength(1));
     });
   });
 }

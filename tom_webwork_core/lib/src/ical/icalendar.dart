@@ -1,20 +1,29 @@
-/// Minimal iCalendar (RFC 5545) codec for Webwork appointments.
+/// iCalendar (RFC 5545) codec for Webwork appointments and todos
+/// (D9 §6.1 export / §6.2 import).
 ///
 /// Own implementation for the same reason as the YAML emitter: output must be
-/// **deterministic** (events sorted, stable property order) so exports can be
-/// compared byte-wise, and the surface Webwork needs (VEVENT with
-/// UID/DTSTART/DTEND/SUMMARY/DESCRIPTION/LOCATION plus the section anchor) is
-/// a fraction of any general-purpose package.
+/// **deterministic** (components sorted, stable property order) so exports can
+/// be compared byte-wise.
 ///
 /// The section anchor travels as the non-standard `X-WEBWORK-SECTION`
-/// property (RFC 5545 §3.8.8.2 explicitly reserves `X-` names for this), so
-/// an export→import round-trip preserves which section an appointment
-/// belongs to while any standard calendar app still reads the events.
+/// property (RFC 5545 §3.8.8.2 explicitly reserves `X-` names for this), so an
+/// export→import round-trip preserves which section a component belongs to
+/// while any standard calendar app still reads it.
+///
+/// **Import never loses anything silently.** Webwork 1.0 has no timezone
+/// database (D9 §3.4) and maps only a subset of RFC 5545, so every value it
+/// reinterprets and every property it drops is reported in
+/// [WebworkICalImport.warnings]. That report — not the mapping itself — is
+/// what makes a lossy import honest.
 library;
 
 import 'dart:convert';
 
+import 'package:uuid/uuid.dart';
+
 import '../model/appointment.dart';
+import '../model/recurrence.dart';
+import '../model/todo.dart';
 
 /// One exported/imported event: an appointment plus its section anchor.
 class WebworkICalEvent {
@@ -34,32 +43,156 @@ class WebworkICalEvent {
 
   @override
   int get hashCode => Object.hash(appointment, sectionId);
+
+  @override
+  String toString() => 'WebworkICalEvent($appointment @$sectionId)';
 }
 
-/// Encoder/decoder between [WebworkICalEvent]s and an `.ics` document.
+/// One exported/imported VTODO: a todo plus its section anchor (D16 §4.2).
+class WebworkICalTodo {
+  final WebworkTodo todo;
+  final String? sectionId;
+
+  const WebworkICalTodo({required this.todo, this.sectionId});
+
+  @override
+  bool operator ==(Object other) =>
+      other is WebworkICalTodo &&
+      other.todo == todo &&
+      other.sectionId == sectionId;
+
+  @override
+  int get hashCode => Object.hash(todo, sectionId);
+
+  @override
+  String toString() => 'WebworkICalTodo($todo @$sectionId)';
+}
+
+/// Why an import had to reinterpret or discard something (D9 §6.2).
+enum WebworkICalWarningKind {
+  /// A component carried no `UID`, so one was minted.
+  mintedUid,
+
+  /// A date-time was not in UTC (`TZID=` or floating) and — Webwork 1.0
+  /// having no timezone database — was taken as UTC.
+  assumedUtc,
+
+  /// An `RRULE` outside the D9 §4.1 subset. It is stored verbatim but
+  /// renders as its base occurrence only.
+  unsupportedRecurrence,
+
+  /// A property or sub-component Webwork does not model was discarded.
+  droppedProperty,
+
+  /// A whole component was unusable (no `DTSTART`/`SUMMARY`) and skipped.
+  skippedComponent,
+}
+
+/// One entry of the import warnings report.
+class WebworkICalWarning {
+  final WebworkICalWarningKind kind;
+
+  /// `UID` of the component the warning came from, when there was one.
+  final String? uid;
+
+  final String message;
+
+  const WebworkICalWarning({
+    required this.kind,
+    required this.message,
+    this.uid,
+  });
+
+  @override
+  String toString() => '[${kind.name}]${uid == null ? '' : ' $uid:'} $message';
+}
+
+/// The result of decoding an `.ics` document (D9 §6.2).
+class WebworkICalImport {
+  final List<WebworkICalEvent> events;
+  final List<WebworkICalTodo> todos;
+
+  /// Everything the import reinterpreted or discarded, deduplicated so a
+  /// 500-event file that drops `CATEGORIES` yields one entry, not 500.
+  final List<WebworkICalWarning> warnings;
+
+  const WebworkICalImport({
+    this.events = const [],
+    this.todos = const [],
+    this.warnings = const [],
+  });
+}
+
+/// Encoder/decoder between Webwork components and an `.ics` document.
 class WebworkICalendarCodec {
   const WebworkICalendarCodec();
 
-  static const String _prodId = '-//Webwork//tom_webwork_core//EN';
+  static const String prodId = '-//Webwork//tom_webwork_core//EN';
 
-  /// Encodes [events] as a VCALENDAR document.
+  /// Properties [decode] maps onto the model — everything else in a VEVENT is
+  /// reported as dropped.
+  static const Set<String> _eventProperties = {
+    'UID',
+    'DTSTAMP',
+    'DTSTART',
+    'DTEND',
+    'DURATION',
+    'SUMMARY',
+    'DESCRIPTION',
+    'LOCATION',
+    'RRULE',
+    'EXDATE',
+    'X-WEBWORK-SECTION',
+  };
+
+  static const Set<String> _todoProperties = {
+    'UID',
+    'DTSTAMP',
+    'SUMMARY',
+    'DESCRIPTION',
+    'STATUS',
+    'PERCENT-COMPLETE',
+    'DUE',
+    'PRIORITY',
+    'X-WEBWORK-SECTION',
+    'X-WEBWORK-DEPENDS',
+    'X-WEBWORK-ESTIMATE',
+    'X-WEBWORK-TAGS',
+  };
+
+  // ---------------------------------------------------------------- encode
+
+  /// Encodes [events] and [todos] as one VCALENDAR document.
   ///
-  /// [dtStamp] becomes every VEVENT's required `DTSTAMP`. It defaults to the
-  /// Unix epoch so output is deterministic; pass `DateTime.now()` when
+  /// [dtStamp] becomes every component's required `DTSTAMP`. It defaults to
+  /// the Unix epoch so output is deterministic; pass `DateTime.now()` when
   /// exporting for real interchange.
-  String encode(List<WebworkICalEvent> events, {DateTime? dtStamp}) {
-    final stamp = _encodeTime(dtStamp ?? DateTime.utc(1970));
-    final sorted = List.of(events)
+  String encode({
+    List<WebworkICalEvent> events = const [],
+    List<WebworkICalTodo> todos = const [],
+    DateTime? dtStamp,
+  }) {
+    final stamp = _encodeDateTime(dtStamp ?? DateTime.utc(1970));
+    final sortedEvents = List.of(events)
       ..sort((a, b) {
         final byStart = a.appointment.start.compareTo(b.appointment.start);
-        if (byStart != 0) return byStart;
-        return a.appointment.id.compareTo(b.appointment.id);
+        return byStart != 0 ? byStart : a.appointment.id.compareTo(b.appointment.id);
+      });
+    final sortedTodos = List.of(todos)
+      ..sort((a, b) {
+        // Undated todos sort last; ties break on id, so the order is total.
+        final ad = a.todo.due, bd = b.todo.due;
+        if (ad != null && bd != null && ad != bd) return ad.compareTo(bd);
+        if (ad == null && bd != null) return 1;
+        if (ad != null && bd == null) return -1;
+        return a.todo.id.compareTo(b.todo.id);
       });
     final lines = <String>[
       'BEGIN:VCALENDAR',
       'VERSION:2.0',
-      'PRODID:$_prodId',
-      for (final event in sorted) ..._eventLines(event, stamp),
+      'PRODID:$prodId',
+      for (final event in sortedEvents) ..._eventLines(event, stamp),
+      for (final todo in sortedTodos) ..._todoLines(todo, stamp),
       'END:VCALENDAR',
     ];
     return lines.map(_fold).map((l) => '$l\r\n').join();
@@ -67,91 +200,406 @@ class WebworkICalendarCodec {
 
   List<String> _eventLines(WebworkICalEvent event, String stamp) {
     final a = event.appointment;
+    final dateParam = a.allDay ? ';VALUE=DATE' : '';
     return [
       'BEGIN:VEVENT',
       'UID:${_escape(a.id)}',
       'DTSTAMP:$stamp',
-      'DTSTART:${_encodeTime(a.start)}',
-      'DTEND:${_encodeTime(a.end)}',
+      'DTSTART$dateParam:${_encodeInstant(a.start, a.allDay)}',
+      // The wire DTEND of an all-day event is exclusive (RFC 5545 §3.6.1);
+      // the model stores the last included day.
+      'DTEND$dateParam:${_encodeInstant(a.allDay ? a.end.add(const Duration(days: 1)) : a.end, a.allDay)}',
       'SUMMARY:${_escape(a.title)}',
       if (a.description != null) 'DESCRIPTION:${_escape(a.description!)}',
       if (a.location != null) 'LOCATION:${_escape(a.location!)}',
+      if (a.recurrence != null) 'RRULE:${a.recurrence}',
+      if (a.exceptions.isNotEmpty)
+        'EXDATE$dateParam:'
+            '${a.exceptions.map((e) => _encodeInstant(e, a.allDay)).join(',')}',
       if (event.sectionId != null)
         'X-WEBWORK-SECTION:${_escape(event.sectionId!)}',
       'END:VEVENT',
     ];
   }
 
-  /// Decodes the VEVENTs of an `.ics` document.
-  List<WebworkICalEvent> decode(String ics) {
-    final lines = _unfold(ics);
-    final events = <WebworkICalEvent>[];
-    Map<String, String>? current;
-    for (final line in lines) {
-      if (line == 'BEGIN:VEVENT') {
-        current = {};
-        continue;
-      }
-      if (line == 'END:VEVENT') {
-        if (current != null) events.add(_eventFromProps(current));
-        current = null;
-        continue;
-      }
-      if (current == null) continue;
-      final colon = line.indexOf(':');
-      if (colon < 0) continue;
-      var name = line.substring(0, colon);
-      // Strip property parameters (e.g. `DTSTART;TZID=...`); Webwork emits
-      // none, but foreign files may.
-      final semi = name.indexOf(';');
-      if (semi >= 0) name = name.substring(0, semi);
-      current[name.toUpperCase()] = line.substring(colon + 1);
-    }
-    return events;
+  List<String> _todoLines(WebworkICalTodo entry, String stamp) {
+    final t = entry.todo;
+    return [
+      'BEGIN:VTODO',
+      'UID:${_escape(t.id)}',
+      'DTSTAMP:$stamp',
+      'SUMMARY:${_escape(t.title)}',
+      if (t.description != null) 'DESCRIPTION:${_escape(t.description!)}',
+      'STATUS:${_statusToWire(t.status)}',
+      if (t.due != null) 'DUE;VALUE=DATE:${_encodeDate(t.due!)}',
+      if (t.priority != null) 'PRIORITY:${_priorityToWire(t.priority!)}',
+      // The D8 facets RFC 5545 has no home for. Emitting them keeps export
+      // lossless instead of quietly halving the model on the way out.
+      if (t.dependencies.isNotEmpty)
+        'X-WEBWORK-DEPENDS:${t.dependencies.map(_escape).join(',')}',
+      if (t.estimate != null) 'X-WEBWORK-ESTIMATE:${_escape(t.estimate!)}',
+      if (entry.sectionId != null)
+        'X-WEBWORK-SECTION:${_escape(entry.sectionId!)}',
+      if (t.tags.isNotEmpty) 'X-WEBWORK-TAGS:${t.tags.map(_escape).join(',')}',
+      'END:VTODO',
+    ];
   }
 
-  WebworkICalEvent _eventFromProps(Map<String, String> props) {
-    final uid = props['UID'];
-    final start = props['DTSTART'];
-    final end = props['DTEND'];
-    final summary = props['SUMMARY'];
-    if (uid == null || start == null || end == null || summary == null) {
-      throw FormatException(
-          'VEVENT missing UID/DTSTART/DTEND/SUMMARY: $props');
+  // ---------------------------------------------------------------- decode
+
+  /// Decodes the VEVENTs and VTODOs of an `.ics` document.
+  ///
+  /// Never throws on foreign input: an unusable component is skipped and
+  /// reported rather than aborting the whole import.
+  WebworkICalImport decode(String ics) {
+    final report = _WarningReport();
+    final events = <WebworkICalEvent>[];
+    final todos = <WebworkICalTodo>[];
+
+    final lines = _unfold(ics);
+    String? component;
+    var properties = <_Property>[];
+    var nested = <String>[];
+
+    for (final line in lines) {
+      final upper = line.toUpperCase();
+      if (nested.isNotEmpty) {
+        if (upper.startsWith('BEGIN:')) {
+          nested.add(upper.substring('BEGIN:'.length));
+        } else if (upper.startsWith('END:')) {
+          nested.removeLast();
+        }
+        continue;
+      }
+      if (upper == 'BEGIN:VEVENT' || upper == 'BEGIN:VTODO') {
+        component = upper.substring('BEGIN:'.length);
+        properties = [];
+        continue;
+      }
+      if (component != null && upper == 'END:$component') {
+        if (component == 'VEVENT') {
+          final event = _eventFrom(properties, report);
+          if (event != null) events.add(event);
+        } else {
+          final todo = _todoFrom(properties, report);
+          if (todo != null) todos.add(todo);
+        }
+        component = null;
+        continue;
+      }
+      if (component == null) continue;
+      if (upper.startsWith('BEGIN:')) {
+        // A sub-component (VALARM, …) Webwork does not model.
+        final name = upper.substring('BEGIN:'.length);
+        nested.add(name);
+        report.dropped(name, 'the $name sub-component is not modelled');
+        continue;
+      }
+      final property = _Property.parse(line);
+      if (property != null) properties.add(property);
     }
-    final description = props['DESCRIPTION'];
-    final location = props['LOCATION'];
-    final sectionId = props['X-WEBWORK-SECTION'];
+
+    return WebworkICalImport(
+      events: events,
+      todos: todos,
+      warnings: report.warnings,
+    );
+  }
+
+  WebworkICalEvent? _eventFrom(
+      List<_Property> properties, _WarningReport report) {
+    final byName = <String, List<_Property>>{};
+    for (final p in properties) {
+      (byName[p.name] ??= []).add(p);
+    }
+
+    final rawUid = byName['UID']?.first.value;
+    final dtStart = byName['DTSTART']?.first;
+    final summary = byName['SUMMARY']?.first.value;
+    if (dtStart == null || summary == null) {
+      report.add(
+        WebworkICalWarningKind.skippedComponent,
+        'VEVENT ${rawUid ?? '(no UID)'} has no '
+            '${dtStart == null ? 'DTSTART' : 'SUMMARY'} and was skipped',
+        uid: rawUid,
+        dedupe: 'skipped|VEVENT|${rawUid ?? properties.length}',
+      );
+      return null;
+    }
+
+    final uid = rawUid == null ? _mintUid(report) : _unescape(rawUid);
+    for (final name in byName.keys) {
+      if (!_eventProperties.contains(name)) {
+        report.dropped(name, 'the $name property is not modelled');
+      }
+    }
+
+    final allDay = dtStart.isDate;
+    final start = _decodeInstant(dtStart, uid, report);
+    if (start == null) {
+      report.add(WebworkICalWarningKind.skippedComponent,
+          'VEVENT $uid has an unreadable DTSTART "${dtStart.value}"',
+          uid: uid, dedupe: 'skipped|VEVENT|$uid');
+      return null;
+    }
+
+    var end = start;
+    final dtEnd = byName['DTEND']?.first;
+    if (dtEnd != null) {
+      final decoded = _decodeInstant(dtEnd, uid, report);
+      if (decoded != null) {
+        // An all-day DTEND is exclusive on the wire; the model keeps the last
+        // included day.
+        end = allDay ? decoded.subtract(const Duration(days: 1)) : decoded;
+      }
+    } else {
+      final duration = byName['DURATION']?.first.value;
+      if (duration != null) {
+        final parsed = _parseDuration(duration);
+        if (parsed != null) end = start.add(parsed);
+      }
+    }
+    if (end.isBefore(start)) end = start;
+
+    final recurrence = byName['RRULE']?.first.value;
+    if (recurrence != null &&
+        WebworkRecurrenceRule.tryParse(recurrence) == null) {
+      report.add(
+          WebworkICalWarningKind.unsupportedRecurrence,
+          'RRULE "$recurrence" is outside the supported subset; it is kept '
+              'verbatim but renders as a single occurrence',
+          uid: uid,
+          dedupe: 'rrule|$uid');
+    }
+
+    final exceptions = <DateTime>[];
+    for (final exdate in byName['EXDATE'] ?? const <_Property>[]) {
+      for (final value in exdate.value.split(',')) {
+        final decoded =
+            _decodeInstant(exdate.withValue(value), uid, report);
+        if (decoded != null) exceptions.add(decoded);
+      }
+    }
+
+    final description = byName['DESCRIPTION']?.first.value;
+    final location = byName['LOCATION']?.first.value;
+    final sectionId = byName['X-WEBWORK-SECTION']?.first.value;
+
     return WebworkICalEvent(
       appointment: WebworkAppointment(
-        id: _unescape(uid),
+        id: uid,
         title: _unescape(summary),
-        start: _decodeTime(start),
-        end: _decodeTime(end),
+        allDay: allDay,
+        start: start,
+        end: end,
         description: description == null ? null : _unescape(description),
         location: location == null ? null : _unescape(location),
+        recurrence: recurrence,
+        exceptions: exceptions,
       ),
       sectionId: sectionId == null ? null : _unescape(sectionId),
     );
   }
 
-  // --- date-time (RFC 5545 §3.3.5, UTC form) -------------------------------
+  WebworkICalTodo? _todoFrom(
+      List<_Property> properties, _WarningReport report) {
+    final byName = <String, List<_Property>>{};
+    for (final p in properties) {
+      (byName[p.name] ??= []).add(p);
+    }
 
-  static String _encodeTime(DateTime t) {
+    final rawUid = byName['UID']?.first.value;
+    final summary = byName['SUMMARY']?.first.value;
+    if (summary == null) {
+      report.add(WebworkICalWarningKind.skippedComponent,
+          'VTODO ${rawUid ?? '(no UID)'} has no SUMMARY and was skipped',
+          uid: rawUid, dedupe: 'skipped|VTODO|${rawUid ?? properties.length}');
+      return null;
+    }
+
+    final uid = rawUid == null ? _mintUid(report) : _unescape(rawUid);
+    for (final name in byName.keys) {
+      if (!_todoProperties.contains(name)) {
+        report.dropped(name, 'the $name property is not modelled');
+      }
+    }
+
+    final percent = int.tryParse(byName['PERCENT-COMPLETE']?.first.value ?? '');
+    var status = WebworkTodoStatus.notStarted;
+    final rawStatus = byName['STATUS']?.first.value.toUpperCase();
+    if (rawStatus != null) {
+      final mapped = _statusFromWire(rawStatus);
+      if (mapped == null) {
+        report.dropped('STATUS',
+            'the VTODO status "$rawStatus" is not recognised; treated as '
+                'not-started');
+      } else {
+        status = mapped;
+      }
+    } else if (percent != null) {
+      // PERCENT-COMPLETE is an import-only inference: RFC 5545 lets a client
+      // send progress without STATUS.
+      status = percent >= 100
+          ? WebworkTodoStatus.completed
+          : percent > 0
+              ? WebworkTodoStatus.inProgress
+              : WebworkTodoStatus.notStarted;
+    }
+
+    DateTime? due;
+    final rawDue = byName['DUE']?.first;
+    if (rawDue != null) {
+      final decoded = _decodeInstant(rawDue, uid, report);
+      // D8 §2.1: `due` is date-only, so a timed DUE keeps only its date.
+      if (decoded != null) {
+        due = DateTime.utc(decoded.year, decoded.month, decoded.day);
+      }
+    }
+
+    final description = byName['DESCRIPTION']?.first.value;
+    final sectionId = byName['X-WEBWORK-SECTION']?.first.value;
+    final estimate = byName['X-WEBWORK-ESTIMATE']?.first.value;
+
+    return WebworkICalTodo(
+      todo: WebworkTodo(
+        id: uid,
+        title: _unescape(summary),
+        description: description == null ? null : _unescape(description),
+        status: status,
+        priority:
+            _priorityFromWire(int.tryParse(byName['PRIORITY']?.first.value ?? '')),
+        due: due,
+        estimate: estimate == null ? null : _unescape(estimate),
+        tags: _splitList(byName['X-WEBWORK-TAGS']?.first.value),
+        dependencies: _splitList(byName['X-WEBWORK-DEPENDS']?.first.value),
+      ),
+      sectionId: sectionId == null ? null : _unescape(sectionId),
+    );
+  }
+
+  static List<String> _splitList(String? value) => value == null || value.isEmpty
+      ? const []
+      : [for (final v in value.split(',')) _unescape(v)];
+
+  String _mintUid(_WarningReport report) {
+    final uid = const Uuid().v4();
+    report.add(WebworkICalWarningKind.mintedUid,
+        'a component carried no UID; "$uid" was minted for it',
+        uid: uid, dedupe: 'minted|$uid');
+    return uid;
+  }
+
+  // --- VTODO field mapping (D16 §4.2) --------------------------------------
+
+  static String _statusToWire(WebworkTodoStatus status) => switch (status) {
+        // `blocked` has no RFC 5545 form; D16 §4.2 projects it onto
+        // NEEDS-ACTION and restores the exact level from the connector's
+        // correspondence facet.
+        WebworkTodoStatus.notStarted || WebworkTodoStatus.blocked =>
+          'NEEDS-ACTION',
+        WebworkTodoStatus.inProgress => 'IN-PROCESS',
+        WebworkTodoStatus.completed => 'COMPLETED',
+        WebworkTodoStatus.cancelled => 'CANCELLED',
+      };
+
+  static WebworkTodoStatus? _statusFromWire(String wire) => switch (wire) {
+        'NEEDS-ACTION' => WebworkTodoStatus.notStarted,
+        'IN-PROCESS' => WebworkTodoStatus.inProgress,
+        'COMPLETED' => WebworkTodoStatus.completed,
+        'CANCELLED' => WebworkTodoStatus.cancelled,
+        _ => null,
+      };
+
+  /// The RFC 5545 §3.8.1.9 1–9 scale. The chosen representatives make the
+  /// band projection **its own inverse**, so a Webwork→wire→Webwork trip is
+  /// lossless without needing a correspondence facet.
+  static int _priorityToWire(WebworkTodoPriority priority) =>
+      switch (priority) {
+        WebworkTodoPriority.critical => 1,
+        WebworkTodoPriority.high => 3,
+        WebworkTodoPriority.medium => 5,
+        WebworkTodoPriority.low => 7,
+      };
+
+  static WebworkTodoPriority? _priorityFromWire(int? value) {
+    if (value == null || value == 0) return null; // 0 = "undefined"
+    if (value <= 2) return WebworkTodoPriority.critical;
+    if (value <= 4) return WebworkTodoPriority.high;
+    if (value == 5) return WebworkTodoPriority.medium;
+    return WebworkTodoPriority.low;
+  }
+
+  // --- date-time (RFC 5545 §3.3.4/§3.3.5) ----------------------------------
+
+  static String _encodeDateTime(DateTime t) {
     final u = t.toUtc();
     String p2(int v) => v.toString().padLeft(2, '0');
     return '${u.year.toString().padLeft(4, '0')}${p2(u.month)}${p2(u.day)}'
         'T${p2(u.hour)}${p2(u.minute)}${p2(u.second)}Z';
   }
 
-  static DateTime _decodeTime(String s) {
-    final match =
-        RegExp(r'^(\d{4})(\d{2})(\d{2})T(\d{2})(\d{2})(\d{2})Z?$').firstMatch(s);
-    if (match == null) {
-      throw FormatException('Invalid iCalendar date-time: "$s"');
+  static String _encodeDate(DateTime t) {
+    final u = t.toUtc();
+    String p2(int v) => v.toString().padLeft(2, '0');
+    return '${u.year.toString().padLeft(4, '0')}${p2(u.month)}${p2(u.day)}';
+  }
+
+  static String _encodeInstant(DateTime t, bool asDate) =>
+      asDate ? _encodeDate(t) : _encodeDateTime(t);
+
+  static final RegExp _wireDateTime =
+      RegExp(r'^(\d{4})(\d{2})(\d{2})T(\d{2})(\d{2})(\d{2})(Z?)$');
+  static final RegExp _wireDate = RegExp(r'^(\d{4})(\d{2})(\d{2})$');
+
+  /// Decodes one date/date-time property value.
+  ///
+  /// A value that is not already UTC — carrying `TZID=` or floating — is
+  /// **taken as UTC and always reported**. D9 §3.4 permits the
+  /// reinterpretation (there is no timezone database in 1.0); §6.2 forbids
+  /// doing it quietly, which is the defect this codec was rebuilt to remove.
+  DateTime? _decodeInstant(
+      _Property property, String? uid, _WarningReport report) {
+    final value = property.value.trim();
+    final date = _wireDate.firstMatch(value);
+    if (date != null) {
+      int g(int i) => int.parse(date.group(i)!);
+      return DateTime.utc(g(1), g(2), g(3));
+    }
+    final match = _wireDateTime.firstMatch(value);
+    if (match == null) return null;
+    if (match.group(7) != 'Z') {
+      final tzid = property.parameters['TZID'];
+      report.add(
+        WebworkICalWarningKind.assumedUtc,
+        tzid == null
+            ? '${property.name} "$value" carries no timezone (floating time); '
+                'Webwork 1.0 has no timezone database and took it as UTC'
+            : '${property.name} "$value" is in TZID=$tzid; Webwork 1.0 has no '
+                'timezone database and took it as UTC',
+        uid: uid,
+        dedupe: 'tz|$uid',
+      );
     }
     int g(int i) => int.parse(match.group(i)!);
     return DateTime.utc(g(1), g(2), g(3), g(4), g(5), g(6));
+  }
+
+  static final RegExp _wireDuration = RegExp(
+      r'^([+-])?P(?:(\d+)W)?(?:(\d+)D)?(?:T(?:(\d+)H)?(?:(\d+)M)?(?:(\d+)S)?)?$');
+
+  /// RFC 5545 §3.3.6 duration, used when a VEVENT sends `DURATION` instead of
+  /// `DTEND`.
+  static Duration? _parseDuration(String value) {
+    final match = _wireDuration.firstMatch(value.trim());
+    if (match == null) return null;
+    int g(int i) => int.tryParse(match.group(i) ?? '') ?? 0;
+    final duration = Duration(
+      days: g(2) * 7 + g(3),
+      hours: g(4),
+      minutes: g(5),
+      seconds: g(6),
+    );
+    return match.group(1) == '-' ? -duration : duration;
   }
 
   // --- TEXT escaping (RFC 5545 §3.3.11) ------------------------------------
@@ -208,8 +656,7 @@ class WebworkICalendarCodec {
     final lines = <String>[];
     for (final line in raw) {
       if (line.isEmpty) continue;
-      if ((line.startsWith(' ') || line.startsWith('\t')) &&
-          lines.isNotEmpty) {
+      if ((line.startsWith(' ') || line.startsWith('\t')) && lines.isNotEmpty) {
         lines[lines.length - 1] = lines.last + line.substring(1);
       } else {
         lines.add(line);
@@ -217,4 +664,65 @@ class WebworkICalendarCodec {
     }
     return lines;
   }
+}
+
+/// One content line: `NAME[;PARAM=VALUE]*:VALUE`.
+class _Property {
+  final String name;
+  final Map<String, String> parameters;
+  final String value;
+
+  const _Property(this.name, this.parameters, this.value);
+
+  _Property withValue(String other) => _Property(name, parameters, other);
+
+  /// Whether the value is a date rather than a date-time (`VALUE=DATE`).
+  bool get isDate =>
+      parameters['VALUE']?.toUpperCase() == 'DATE' ||
+      (parameters['VALUE'] == null &&
+          WebworkICalendarCodec._wireDate.hasMatch(value.trim()));
+
+  static _Property? parse(String line) {
+    final colon = line.indexOf(':');
+    if (colon < 0) return null;
+    final head = line.substring(0, colon);
+    final value = line.substring(colon + 1);
+    final segments = head.split(';');
+    final parameters = <String, String>{};
+    for (final segment in segments.skip(1)) {
+      final eq = segment.indexOf('=');
+      if (eq < 0) continue;
+      parameters[segment.substring(0, eq).toUpperCase()] =
+          _stripQuotes(segment.substring(eq + 1));
+    }
+    return _Property(segments.first.toUpperCase(), parameters, value);
+  }
+
+  static String _stripQuotes(String s) =>
+      s.length >= 2 && s.startsWith('"') && s.endsWith('"')
+          ? s.substring(1, s.length - 1)
+          : s;
+}
+
+/// Collects warnings, deduplicated, in first-seen order.
+///
+/// Deduplication is what makes the report usable: a dropped property is
+/// reported **once per name per import** (D9 §6.2), not once per component,
+/// and a timezone assumption once per component rather than once per date
+/// field.
+class _WarningReport {
+  final _seen = <String>{};
+  final warnings = <WebworkICalWarning>[];
+
+  void add(WebworkICalWarningKind kind, String message,
+      {String? uid, required String dedupe}) {
+    if (!_seen.add('${kind.name}|$dedupe')) return;
+    warnings.add(WebworkICalWarning(kind: kind, message: message, uid: uid));
+  }
+
+  void dropped(String name, String message) => add(
+        WebworkICalWarningKind.droppedProperty,
+        message,
+        dedupe: 'name|$name',
+      );
 }
