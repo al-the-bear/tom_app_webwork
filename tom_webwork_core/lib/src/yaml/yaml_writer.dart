@@ -13,6 +13,29 @@ String emitYamlDocument(Object? value) {
   return buffer.toString();
 }
 
+/// Recursively re-orders every mapping in [value] by key.
+///
+/// A section fragment gets its determinism from a *fixed* key order the schema
+/// prescribes (format spec §3.4 rule 1), so it needs none of this. Structures
+/// with an **open** key set — document preferences (§5.7) and the settings
+/// fragments they resolve against — have no such schema to appeal to, and
+/// sorting is the only ordering that stays deterministic when a later
+/// specification adds a key this build has never heard of.
+Object? deepSortKeys(Object? value) {
+  if (value is Map) {
+    final keys = value.keys.map((k) => k.toString()).toList()..sort();
+    return <String, Object?>{
+      for (final key in keys) key: deepSortKeys(value[key]),
+    };
+  }
+  if (value is List) return [for (final item in value) deepSortKeys(item)];
+  return value;
+}
+
+/// Emits [value] as a **canonical fragment** (§3.4) with sorted keys.
+String emitCanonicalFragment(Object? value) =>
+    emitYamlDocument(deepSortKeys(value));
+
 final _plainScalarRe = RegExp(r'^[A-Za-z0-9][A-Za-z0-9 _.\/@-]*$');
 final _plainKeyRe = RegExp(r'^[A-Za-z0-9_$][A-Za-z0-9_.$-]*$');
 const _reservedWords = {'true', 'false', 'null', 'yes', 'no', 'on', 'off'};

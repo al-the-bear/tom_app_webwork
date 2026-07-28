@@ -1,3 +1,8 @@
+import 'dart:async';
+
+import 'change_event.dart';
+import 'errors.dart';
+import 'preferences.dart';
 import 'ref.dart';
 import 'section.dart';
 
@@ -19,18 +24,103 @@ class WebworkDocument {
   /// All sections of this document, keyed by UUID.
   final Map<String, WebworkSection> sections;
 
+  /// Document-scoped preferences (format spec §5.7 / §6.7).
+  ///
+  /// Read-only from outside: the one write path is [updatePreferences], so
+  /// that every change to them is a mutation on the change stream rather than
+  /// a side channel (S8).
+  WebworkPreferences get preferences => _preferences;
+  WebworkPreferences _preferences;
+
+  final StreamController<WebworkChangeEvent> _changes =
+      StreamController<WebworkChangeEvent>.broadcast(sync: true);
+
+  /// Broadcast change stream (spec_core_model §8.2). Events are emitted after
+  /// the mutation is applied, synchronously in mutation order.
+  Stream<WebworkChangeEvent> get changes => _changes.stream;
+
+  /// Whether the in-memory document differs from the last loaded/saved state.
+  bool get dirty => _dirty;
+  bool _dirty = false;
+
   WebworkDocument({
     required this.rootId,
     Map<String, WebworkSection>? sections,
+    WebworkPreferences preferences = WebworkPreferences.empty,
     this.formatVersion = currentFormatVersion,
     this.version = 0,
-  }) : sections = sections ?? {};
+  })  : sections = sections ?? {},
+        _preferences = preferences;
 
   WebworkSection get root =>
       sections[rootId] ??
       (throw StateError('Root section $rootId is missing from the document'));
 
   void add(WebworkSection section) => sections[section.id] = section;
+
+  /// Records that the in-memory state now matches what is stored. Called by
+  /// the stores after a load and after a successful save.
+  void markClean() => _dirty = false;
+
+  /// Replaces one group of [preferences] wholesale — the D2 §2.3 mutation, and
+  /// the **only** write path to document preferences.
+  ///
+  /// Whole-group rather than key-by-key because a half-authored permission set
+  /// is a set nobody authored. Passing null for [mapping] removes the group.
+  ///
+  /// Only groups this build knows ([WebworkPreferences.knownGroups]) may be
+  /// written or removed: an unknown group is preserved verbatim on rewrite
+  /// (§5.7), and a build that cannot validate a group must not be able to
+  /// destroy it either.
+  ///
+  /// Emits a [WebworkChangeKind.preferencesChanged] event with a **null**
+  /// `sectionId` and does not touch any section's `modified`.
+  void updatePreferences(
+    String group,
+    Map<String, Object?>? mapping, {
+    WebworkChangeOrigin origin = WebworkChangeOrigin.user,
+  }) {
+    if (!WebworkPreferences.knownGroups.contains(group)) {
+      throw WebworkFormatException(
+        'preference group "$group" is not known to this build. Unknown groups '
+        'are preserved verbatim and cannot be written or removed through '
+        'updatePreferences.',
+      );
+    }
+    final next = _preferences.withGroup(group, mapping);
+    if (next == _preferences) return;
+    _preferences = next;
+    _dirty = true;
+    _emit(WebworkChangeEvent(
+      kind: WebworkChangeKind.preferencesChanged,
+      origin: origin,
+      group: group,
+    ));
+  }
+
+  /// Adopts [preferences] as the stored state — used by the stores on load and
+  /// by merge, neither of which is a user mutation. Emits a `load`/`merge`
+  /// event so incremental consumers still see the transition.
+  void adoptPreferences(
+    WebworkPreferences preferences, {
+    WebworkChangeOrigin origin = WebworkChangeOrigin.load,
+  }) {
+    _preferences = preferences;
+    for (final group in preferences.groupNames) {
+      _emit(WebworkChangeEvent(
+        kind: WebworkChangeKind.preferencesChanged,
+        origin: origin,
+        group: group,
+      ));
+    }
+  }
+
+  void _emit(WebworkChangeEvent event) {
+    if (!_changes.isClosed) _changes.add(event);
+  }
+
+  /// Releases the change stream. A document that is closed emits nothing more.
+  Future<void> dispose() => _changes.close();
 
   /// Resolves a `$ref`: internal refs against this document, external refs
   /// against [externalDocs] (keyed by document locator). Returns `null` when
@@ -48,6 +138,7 @@ class WebworkDocument {
         rootId: rootId,
         formatVersion: formatVersion,
         version: version,
+        preferences: _preferences.clone(),
         sections: {
           for (final e in sections.entries) e.key: e.value.clone(),
         },

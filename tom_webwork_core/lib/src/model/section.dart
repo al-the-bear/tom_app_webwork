@@ -10,11 +10,21 @@ enum WebworkSectionType {
   password,
   container;
 
-  static WebworkSectionType parse(String name) => values.firstWhere(
-        (v) => v.name == name,
-        orElse: () =>
-            throw FormatException('Unknown webwork section type: "$name"'),
-      );
+  static WebworkSectionType parse(String name) =>
+      tryParse(name) ??
+      (throw FormatException('Unknown webwork section type: "$name"'));
+
+  /// The type named by [name], or null when no section type has that name.
+  ///
+  /// The nullable form is what lets a reader distinguish a **reserved** KDBX
+  /// entry (format spec §6.4 — document-scoped data such as preferences or the
+  /// asset store) from a corrupt section, without knowing the reserved set.
+  static WebworkSectionType? tryParse(String name) {
+    for (final value in values) {
+      if (value.name == name) return value;
+    }
+    return null;
+  }
 }
 
 /// A child slot of a section: a `$ref` entry, optionally marked as embedded.

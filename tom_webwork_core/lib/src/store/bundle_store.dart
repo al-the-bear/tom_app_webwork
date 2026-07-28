@@ -4,6 +4,7 @@ import 'dart:typed_data';
 import 'package:yaml/yaml.dart' as yaml;
 
 import '../model/document.dart';
+import '../model/preferences.dart';
 import '../model/section.dart';
 import '../model/slug.dart';
 import '../yaml/section_codec.dart';
@@ -100,10 +101,16 @@ class WebworkBundleStore {
           'version': newVersion,
           'root': stripped.rootId,
           'sections': newFiles,
+          // §5.7: an empty mapping is written as an *absent* key, so a document
+          // that never touches preferences stays byte-identical to one written
+          // before the key existed.
+          if (stripped.preferences.isNotEmpty)
+            'preferences': stripped.preferences.toMap(),
           if (strip.warnings.isNotEmpty) 'warnings': strip.warnings,
         },
       }),
     );
+    doc.markClean();
     return BundleSaveResult(version: newVersion, warnings: strip.warnings);
   }
 
@@ -118,6 +125,7 @@ class WebworkBundleStore {
       rootId: manifest.root,
       formatVersion: manifest.formatVersion,
       version: manifest.version,
+      preferences: manifest.preferences,
     );
     for (final entry in manifest.sections.entries) {
       final section = codec.decode(medium.readString(entry.value));
@@ -129,6 +137,7 @@ class WebworkBundleStore {
       }
       doc.add(section);
     }
+    doc.markClean();
     return doc;
   }
 
@@ -222,6 +231,12 @@ class WebworkBundleStore {
       root: body['root'] as String,
       sections: ((body['sections'] as Map<String, Object?>?) ?? {})
           .map((k, v) => MapEntry(k, v as String)),
+      preferences: body['preferences'] == null
+          ? WebworkPreferences.empty
+          : WebworkPreferences.fromMap(
+              (body['preferences'] as Map).cast<String, Object?>(),
+              location: manifestFileName,
+            ),
       warnings: [...((body['warnings'] as List?) ?? const []).cast<String>()],
     );
   }
@@ -232,6 +247,7 @@ class _Manifest {
   final int version;
   final String root;
   final Map<String, String> sections;
+  final WebworkPreferences preferences;
   final List<String> warnings;
 
   const _Manifest({
@@ -239,6 +255,7 @@ class _Manifest {
     required this.version,
     required this.root,
     required this.sections,
+    required this.preferences,
     required this.warnings,
   });
 }

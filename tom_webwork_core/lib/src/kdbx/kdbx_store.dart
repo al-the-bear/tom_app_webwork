@@ -3,6 +3,7 @@ import 'dart:typed_data';
 import 'package:kdbx/kdbx.dart';
 
 import '../model/document.dart';
+import '../model/preferences.dart';
 import '../model/section.dart';
 import '../yaml/section_codec.dart';
 import 'uuid_convert.dart';
@@ -34,6 +35,45 @@ class WebworkKdbxStore {
   static const keyRootEntry = 'webwork.rootEntry';
   static const keyFormatVersion = 'webwork.formatVersion';
   static const keyVersion = 'webwork.version';
+
+  /// The reserved asset-store entry (§6.6, D21). Not built in wave 1, but the
+  /// read algorithm must already skip it — a wave-2 container opened by a
+  /// wave-1 build must not grow a bogus section, and must not lose its assets.
+  static const assetsEntryUuid = '00000000-0000-4000-8000-000000000021';
+
+  /// The reserved preferences entry (§6.7). Its `webwork.content` is the
+  /// document's `preferences:` mapping as a canonical fragment — byte-identical
+  /// with the bundle manifest block's value.
+  static const preferencesEntryUuid = '00000000-0000-4000-8000-000000000032';
+
+  /// Title of the reserved preferences entry (§6.7). The Title of a section
+  /// entry is its headline; a reserved entry has no headline, so the fixed
+  /// string is there purely so a KDBX browser shows something meaningful.
+  static const preferencesEntryTitle = 'Webwork Preferences';
+
+  /// `webwork.type` values that mark a **reserved** entry: document-scoped data
+  /// rather than a section (§6.4).
+  static const preferencesEntryType = 'preferences';
+  static const assetsEntryType = 'assets';
+  static const reservedEntryTypes = <String>{
+    preferencesEntryType,
+    assetsEntryType,
+  };
+
+  /// Whether [entry] is **not** a Webwork section — a reserved document-scoped
+  /// entry (§6.4/§6.6/§6.7) or a foreign entry some other KDBX application put
+  /// in the file.
+  ///
+  /// The discriminator is deliberately *the absence of a section type*, not
+  /// membership of [reservedEntryTypes]: a wave-1 build must skip a wave-2
+  /// asset store, and a TomPass entry, without having been told they exist.
+  /// Everything this returns true for is read-skipped **and write-untouched** —
+  /// a build that cannot interpret an entry must not be able to destroy it.
+  static bool isNonSectionEntry(KdbxEntry entry) {
+    final typeName = entry.getString(keyType)?.getText();
+    if (typeName == null || typeName.isEmpty) return true;
+    return WebworkSectionType.tryParse(typeName) == null;
+  }
 
   final KdbxFormat format;
   final SectionCodec codec;
@@ -82,9 +122,18 @@ class WebworkKdbxStore {
     doc.version = newVersion;
 
     final group = file.body.rootGroup;
-    final existing = <String, KdbxEntry>{
-      for (final entry in group.entries) canonicalFromKdbxUuid(entry.uuid): entry,
-    };
+    final existing = <String, KdbxEntry>{};
+    KdbxEntry? preferencesEntry;
+    for (final entry in group.entries) {
+      final entryId = canonicalFromKdbxUuid(entry.uuid);
+      if (isNonSectionEntry(entry)) {
+        // The one reserved entry this build owns; every other non-section entry
+        // is left exactly where it is, and so survives the stale sweep below.
+        if (entryId == preferencesEntryUuid) preferencesEntry = entry;
+        continue;
+      }
+      existing[entryId] = entry;
+    }
 
     final live = <String, KdbxEntry>{};
     for (final section in doc.sections.values) {
@@ -107,10 +156,45 @@ class WebworkKdbxStore {
           );
     }
 
-    // Sections no longer in the document → recycle bin.
+    _writePreferences(doc, file, group, preferencesEntry);
+
+    // Sections no longer in the document → recycle bin. Non-section entries
+    // never entered [existing], so they cannot be swept.
     for (final stale in existing.values) {
       file.deleteEntry(stale);
     }
+    doc.markClean();
+  }
+
+  /// Writes the §6.7 reserved preferences entry from [doc]'s preferences.
+  ///
+  /// The entry carries **only** `webwork.type` / `webwork.content` and a fixed
+  /// Title: it is not a section, so it has no categories, no times worth
+  /// tracking and no protected values. An empty mapping removes the entry
+  /// entirely — the exact counterpart of the bundle's absent `preferences:`
+  /// key, so the two modes agree on "states nothing" as well as on content.
+  void _writePreferences(
+    WebworkDocument doc,
+    KdbxFile file,
+    KdbxGroup group,
+    KdbxEntry? existing,
+  ) {
+    final fragment = doc.preferences.encode();
+    if (fragment.isEmpty) {
+      if (existing != null) file.deleteEntry(existing);
+      return;
+    }
+    var entry = existing;
+    if (entry == null) {
+      entry = KdbxEntry.create(file, group)
+        ..assignUuid(kdbxUuidFromCanonical(preferencesEntryUuid));
+      group.addEntry(entry);
+    } else if (entry.getString(keyContent)?.getText() == fragment) {
+      return; // Untouched — no spurious history snapshot.
+    }
+    entry.setString(KdbxKeyCommon.TITLE, PlainValue(preferencesEntryTitle));
+    entry.setString(keyType, PlainValue(preferencesEntryType));
+    entry.setString(keyContent, PlainValue(fragment));
   }
 
   /// A detached history-only entry holding [section].
@@ -177,8 +261,20 @@ class WebworkKdbxStore {
       version: int.tryParse(meta[keyVersion] ?? '') ?? 0,
     );
     for (final entry in file.body.rootGroup.entries) {
+      if (isNonSectionEntry(entry)) {
+        if (canonicalFromKdbxUuid(entry.uuid) == preferencesEntryUuid) {
+          doc.adoptPreferences(WebworkPreferences.decode(
+            entry.getString(keyContent)?.getText() ?? '',
+            location: 'KDBX entry $preferencesEntryUuid',
+          ));
+        }
+        // Any other non-section entry is skipped, not dropped: it stays in the
+        // file untouched (see [writeInto]) and simply never becomes a section.
+        continue;
+      }
       doc.add(_readSection(entry));
     }
+    doc.markClean();
     return doc;
   }
 

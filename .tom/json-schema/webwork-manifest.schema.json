@@ -45,6 +45,29 @@
             }
           }
         },
+        "preferences": {
+          "type": "object",
+          "description": "Document-scoped preferences (D1 §5.7). Group name -> mapping. An OPEN REGISTRY: format 1.0 defines only `scripting`, and a reader that does not know a group preserves it verbatim -- so unknown group names are permitted here by design, and the constraints below apply only to the group this format version defines. Optional; absent when the document states nothing.",
+          "minProperties": 1,
+          "additionalProperties": { "type": "object" },
+          "properties": {
+            "scripting": {
+              "type": "object",
+              "description": "Per-profile narrowing of the app's scripting permission ceiling (D32 §4.3.2). A document may only WITHHOLD a capability, never grant one -- which is a property of the resolver, not of this schema; the schema's job is to reject keys that could not narrow anything.",
+              "propertyNames": { "enum": ["full", "agent"] },
+              "additionalProperties": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "dcliBridges": { "type": "boolean" },
+                  "agentsApi": { "type": "boolean" },
+                  "allowSave": { "type": "boolean" },
+                  "timeoutMs": { "type": "integer", "minimum": 0 }
+                }
+              }
+            }
+          }
+        },
         "warnings": {
           "type": "array",
           "items": { "type": "string" }

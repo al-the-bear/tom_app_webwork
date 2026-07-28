@@ -74,10 +74,17 @@ WebworkMergeResult mergeDocuments(
   required WebworkDocument base,
   SectionCodec codec = const SectionCodec(),
 }) {
+  // Preferences are document-scoped, not section-scoped, so they have no UUID
+  // to merge by — §5.7 settles it by taking the winning manifest's block
+  // *whole*. A key-by-key blend could compose a permission set neither side
+  // authored, which is the one thing a narrowing-only model must not produce.
+  final oursWins = ours.version >= theirs.version;
+  final winner = oursWins ? ours : theirs;
   final merged = WebworkDocument(
     rootId: ours.rootId,
     formatVersion: ours.formatVersion,
-    version: ours.version > theirs.version ? ours.version : theirs.version,
+    version: oursWins ? ours.version : theirs.version,
+    preferences: winner.preferences.clone(),
   );
   final conflicts = <WebworkMergeConflict>[];
   final allIds = {

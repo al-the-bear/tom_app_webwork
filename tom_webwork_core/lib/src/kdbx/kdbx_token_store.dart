@@ -1,8 +1,10 @@
 import 'package:kdbx/kdbx.dart';
 
 import '../storage/token_source.dart';
+import 'kdbx_settings_store.dart';
 
-/// Remote credentials kept in the settings KDBX container (D3 §1.3).
+/// Remote credentials kept in the settings KDBX container (D3 §1.2, group
+/// `tokens`).
 ///
 /// A token is a secret, so it lives where secrets live: a KDBX entry with the
 /// value in the `Password` field, which `package:kdbx` holds as a
@@ -13,17 +15,25 @@ import '../storage/token_source.dart';
 /// a password manager shows, so a user who opens the settings container in
 /// TomPass sees their GitHub token as an ordinary entry rather than as opaque
 /// custom data.
+///
+/// Structurally this class is **just a consumer** of
+/// [WebworkKdbxSettingsStore]: `tokens` is one row of the §1.2 registry and
+/// gets no privileged access to the container.
 class WebworkKdbxTokenStore extends WebworkTokenSource {
   /// The group tokens live in, created on first write.
   static const groupName = 'tokens';
 
-  final KdbxFile file;
+  final WebworkKdbxSettingsStore settings;
 
-  WebworkKdbxTokenStore(this.file);
+  WebworkKdbxTokenStore(this.settings);
+
+  /// Convenience for callers that hold a raw [KdbxFile].
+  WebworkKdbxTokenStore.forFile(KdbxFile file)
+      : settings = WebworkKdbxSettingsStore(file);
 
   @override
   Future<WebworkToken?> tokenFor(String host) async {
-    final entry = _entryFor(host);
+    final entry = settings.entryByTitle(groupName, host);
     final secret = entry?.getString(KdbxKeyCommon.PASSWORD)?.getText();
     if (entry == null || secret == null || secret.isEmpty) return null;
     return WebworkToken(
@@ -39,13 +49,7 @@ class WebworkKdbxTokenStore extends WebworkTokenSource {
   /// in-memory file, so a token obtained during a failed sign-in flow can be
   /// discarded by simply not saving.
   void put(WebworkToken token) {
-    var entry = _entryFor(token.host);
-    if (entry == null) {
-      final group = _group();
-      entry = KdbxEntry.create(file, group);
-      group.addEntry(entry);
-    }
-    entry.setString(KdbxKeyCommon.TITLE, PlainValue(token.host));
+    final entry = settings.requireEntryByTitle(groupName, token.host);
     entry.setString(
       KdbxKeyCommon.USER_NAME,
       token.account == null ? null : PlainValue(token.account!),
@@ -57,32 +61,12 @@ class WebworkKdbxTokenStore extends WebworkTokenSource {
   }
 
   /// Forgets the credential for [host], if any. Sign-out.
-  void remove(String host) {
-    final entry = _entryFor(host);
-    if (entry != null) file.deleteEntry(entry);
-  }
+  void remove(String host) => settings.removeEntryByTitle(groupName, host);
 
   /// Hosts a credential is held for. Values are never returned — this is for
   /// a settings screen that lists connected accounts.
   List<String> get hosts => [
-        for (final entry in _group().entries)
+        for (final entry in settings.entries(groupName))
           entry.getString(KdbxKeyCommon.TITLE)?.getText() ?? '',
       ]..removeWhere((host) => host.isEmpty);
-
-  // ── Internals ───────────────────────────────────────────────────────────
-
-  KdbxEntry? _entryFor(String host) {
-    for (final entry in _group().entries) {
-      if (entry.getString(KdbxKeyCommon.TITLE)?.getText() == host) return entry;
-    }
-    return null;
-  }
-
-  KdbxGroup _group() {
-    final root = file.body.rootGroup;
-    for (final group in root.groups) {
-      if (group.name.get() == groupName) return group;
-    }
-    return file.createGroup(parent: root, name: groupName);
-  }
 }
