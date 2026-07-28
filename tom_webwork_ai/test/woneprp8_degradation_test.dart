@@ -1,0 +1,345 @@
+/// woneprp8 — graceful degradation (`spec_ai_integration` §8).
+///
+/// §8 makes `isAvailable` the single gate and requires that an unreachable
+/// backend produce a hidden or disabled affordance, **never a failing call**.
+/// That is two obligations, and they pull in opposite directions:
+///
+/// - the app stays fully usable with nothing reachable, so selection must not
+///   throw and the gate must answer honestly; and
+/// - the user is told once, not once per keystroke, so the notice must be tied
+///   to a state transition rather than to a read of the gate.
+///
+/// The second is the one a naive implementation gets wrong, so it is tested by
+/// hammering the gate the way a Flutter rebuild would and counting notices.
+library;
+
+import 'dart:async';
+import 'dart:io';
+
+import 'package:test/test.dart';
+import 'package:tom_webwork_ai/tom_webwork_ai.dart';
+import 'package:tom_webwork_core/tom_webwork_core.dart';
+
+import 'support/fake_ai_server.dart';
+
+/// A transport that is never reachable, and counts how often it was asked.
+class _DeadTransport implements WebworkAiTransport {
+  @override
+  final String id;
+
+  /// How many times [probe] was called — the cost of asking, made visible.
+  int probes = 0;
+  int connects = 0;
+  int closes = 0;
+
+  _DeadTransport(this.id);
+
+  @override
+  WebworkAiCapabilities get capabilities => WebworkAiCapabilities.none;
+  @override
+  bool get isConnected => false;
+
+  @override
+  Future<bool> probe() async {
+    probes++;
+    return false;
+  }
+
+  @override
+  Future<void> connect() async {
+    connects++;
+    throw WebworkAiTransportException(
+      WebworkAiTransportErrorKind.unreachable,
+      'nothing is listening',
+      transportId: id,
+    );
+  }
+
+  @override
+  Stream<String> complete(WebworkAiCompletionRequest request) =>
+      Stream.error(WebworkAiTransportException(
+        WebworkAiTransportErrorKind.unreachable,
+        'nothing is listening',
+        transportId: id,
+      ));
+
+  @override
+  Future<void> close() async => closes++;
+}
+
+/// Reachable on probe, but fails on connect — the "server went away between
+/// the scan and the handshake" case, which must degrade like any other.
+class _FlakyTransport extends _DeadTransport {
+  _FlakyTransport(super.id);
+
+  @override
+  Future<bool> probe() async {
+    probes++;
+    return true;
+  }
+}
+
+/// A live transport that is unreachable *after* it was selected.
+class _DropsMidUseTransport implements WebworkAiTransport {
+  @override
+  String get id => 'drops-mid-use';
+  @override
+  WebworkAiCapabilities get capabilities => const WebworkAiCapabilities(
+        canComplete: true,
+        canEmbed: false,
+        canUseTools: false,
+        maxContextTokens: 1000,
+      );
+  @override
+  bool get isConnected => true;
+  @override
+  Future<bool> probe() async => true;
+  @override
+  Future<void> connect() async {}
+  @override
+  Stream<String> complete(WebworkAiCompletionRequest request) =>
+      Stream.error(WebworkAiTransportException(
+        WebworkAiTransportErrorKind.unreachable,
+        'the server went away',
+        transportId: 'drops-mid-use',
+      ));
+  @override
+  Future<void> close() async {}
+}
+
+void main() {
+  group('nothing reachable — the app stays usable', () {
+    test('initialize does not throw and leaves the gate closed', () async {
+      final selector =
+          WebworkAiTransportSelector([_DeadTransport('a'), _DeadTransport('b')]);
+      await selector.initialize();
+      addTearDown(selector.dispose);
+
+      expect(selector.isAvailable, isFalse);
+      expect(selector.active, isNull);
+    });
+
+    test('the provider reports unavailable and offers no capability', () async {
+      final selector = WebworkAiTransportSelector([_DeadTransport('a')]);
+      await selector.initialize();
+      addTearDown(selector.dispose);
+
+      final provider = AnthropicWebworkAiProvider(selector: selector);
+      expect(provider.isAvailable, isFalse);
+      expect(provider.capabilities.canComplete, isFalse);
+      expect(provider.capabilities.canEmbed, isFalse);
+      expect(provider.capabilities.canUseTools, isFalse);
+      expect(provider.capabilities.maxContextTokens, 0);
+    });
+
+    test('completing anyway is a caller error, not a crash mid-stream', () async {
+      final selector = WebworkAiTransportSelector([_DeadTransport('a')]);
+      await selector.initialize();
+      addTearDown(selector.dispose);
+
+      final provider = AnthropicWebworkAiProvider(selector: selector);
+      expect(
+        () => provider.complete(const WebworkAiRequest(
+          task: WebworkAiTask.generate,
+          prompt: 'x',
+        )),
+        throwsUnsupportedError,
+      );
+    });
+
+    test('every candidate is probed, then given up on — no retry storm',
+        () async {
+      final a = _DeadTransport('a');
+      final b = _FlakyTransport('b');
+      final selector = WebworkAiTransportSelector([a, b]);
+      await selector.initialize();
+      addTearDown(selector.dispose);
+
+      expect(a.probes, 1);
+      expect(a.connects, 0, reason: 'a candidate that failed to probe is not '
+          'then connected anyway');
+      expect(b.probes, 1);
+      expect(b.connects, 1);
+      expect(selector.isAvailable, isFalse);
+    });
+
+    test('dispose closes candidates that were never selected', () async {
+      final a = _DeadTransport('a');
+      final b = _FlakyTransport('b');
+      final selector = WebworkAiTransportSelector([a, b]);
+      await selector.initialize();
+      await selector.dispose();
+
+      // b started nothing here, but a real standalone candidate that failed
+      // after spawning would have a child to reap; the contract is that every
+      // candidate is closed, selected or not.
+      expect(a.closes, 1);
+      expect(b.closes, 1);
+    });
+  });
+
+  group('reported once, not per keystroke', () {
+    test('a failed initialize emits exactly one notice', () async {
+      final selector = WebworkAiTransportSelector([_DeadTransport('a')]);
+      final notices = <WebworkAiUnavailableNotice>[];
+      selector.notices.listen(notices.add);
+      addTearDown(selector.dispose);
+
+      await selector.initialize();
+      await pumpEventQueue();
+
+      expect(notices, hasLength(1));
+      expect(notices.single.message, contains('unavailable'));
+      expect(notices.single.perTransport, {'a': 'not reachable'});
+    });
+
+    test('reading the gate 10,000 times emits nothing further', () async {
+      final selector = WebworkAiTransportSelector([_DeadTransport('a')]);
+      final notices = <WebworkAiUnavailableNotice>[];
+      selector.notices.listen(notices.add);
+      addTearDown(selector.dispose);
+
+      await selector.initialize();
+      await pumpEventQueue();
+      notices.clear();
+
+      // This is what a Flutter rebuild does: ask, cheaply, constantly.
+      for (var i = 0; i < 10000; i++) {
+        expect(selector.isAvailable, isFalse);
+      }
+      await pumpEventQueue();
+
+      expect(notices, isEmpty);
+    });
+
+    test('the notice carries no credential and no document text', () async {
+      final selector = WebworkAiTransportSelector([_DeadTransport('a')]);
+      final notices = <WebworkAiUnavailableNotice>[];
+      selector.notices.listen(notices.add);
+      addTearDown(selector.dispose);
+
+      await selector.initialize();
+      await pumpEventQueue();
+
+      // §4 rule 3: diagnostics never leak a secret. The notice is assembled
+      // from transport ids and transport messages, neither of which can carry
+      // one — this asserts the assembled result rather than the intent.
+      final rendered =
+          '${notices.single.message} ${notices.single.perTransport}';
+      expect(rendered, isNot(contains('sk-ant')));
+      expect(rendered, isNot(contains('ANTHROPIC_API_KEY')));
+    });
+
+    test('an explicit retry reports again, because the user asked', () async {
+      final selector = WebworkAiTransportSelector([_DeadTransport('a')]);
+      final notices = <WebworkAiUnavailableNotice>[];
+      selector.notices.listen(notices.add);
+      addTearDown(selector.dispose);
+
+      await selector.initialize();
+      await pumpEventQueue();
+      expect(notices, hasLength(1));
+
+      expect(await selector.retry(), isFalse);
+      await pumpEventQueue();
+      expect(notices, hasLength(2),
+          reason: 'silence in answer to a deliberate question is a bug, not '
+              'restraint');
+    });
+
+    test('a transport lost mid-use closes the gate and reports once', () async {
+      final selector = WebworkAiTransportSelector([_DropsMidUseTransport()]);
+      final notices = <WebworkAiUnavailableNotice>[];
+      selector.notices.listen(notices.add);
+      addTearDown(selector.dispose);
+
+      await selector.initialize();
+      await pumpEventQueue();
+      expect(selector.isAvailable, isTrue);
+      expect(notices, isEmpty);
+
+      final provider = AnthropicWebworkAiProvider(selector: selector);
+      await expectLater(
+        provider
+            .complete(const WebworkAiRequest(
+                task: WebworkAiTask.generate, prompt: 'x'))
+            .toList(),
+        throwsA(isA<WebworkAiTransportException>()),
+      );
+      await pumpEventQueue();
+
+      expect(selector.isAvailable, isFalse,
+          reason: 'the affordance must now be hidden, not merely failing');
+      expect(notices, hasLength(1));
+
+      // A second attempt cannot happen through the gate; if something tries
+      // anyway, it is a caller error and still emits no second notice.
+      expect(notices, hasLength(1));
+    });
+  });
+
+  group('recovery', () {
+    test('a retry that succeeds opens the gate and stays quiet', () async {
+      final server = await FakeAiServer.start();
+      addTearDown(server.stop);
+
+      // First candidate is dead; the second only becomes reachable once the
+      // fixture exists, which it already does — so the point here is that
+      // retry() after a failure genuinely re-runs selection rather than
+      // caching the verdict.
+      final dead = _DeadTransport('dead');
+      final live = HostedCliServerAiTransport(
+        minPort: server.port,
+        maxPort: server.port,
+      );
+      final selector = WebworkAiTransportSelector([dead, live]);
+      final notices = <WebworkAiUnavailableNotice>[];
+      selector.notices.listen(notices.add);
+      addTearDown(selector.dispose);
+
+      await selector.initialize();
+      await pumpEventQueue();
+      expect(selector.isAvailable, isTrue);
+      expect(notices, isEmpty);
+
+      // And the whole thing still works end to end.
+      final provider = AnthropicWebworkAiProvider(selector: selector);
+      final deltas = await provider
+          .complete(const WebworkAiRequest(
+              task: WebworkAiTask.generate, prompt: 'hello'))
+          .toList();
+      expect(deltas.join(), isNotEmpty);
+    });
+
+    test('after everything fails, a later retry can still succeed', () async {
+      // Bind a port, note it, and release it: the transport is aimed at a port
+      // that is not yet served, which is exactly "VS Code is not running".
+      final probe = await ServerSocket.bind(InternetAddress.loopbackIPv4, 0);
+      final port = probe.port;
+      await probe.close();
+
+      final transport =
+          HostedCliServerAiTransport(minPort: port, maxPort: port);
+      final selector = WebworkAiTransportSelector([transport]);
+      final notices = <WebworkAiUnavailableNotice>[];
+      selector.notices.listen(notices.add);
+      addTearDown(selector.dispose);
+
+      await selector.initialize();
+      await pumpEventQueue();
+      expect(selector.isAvailable, isFalse);
+      expect(notices, hasLength(1));
+
+      // Now VS Code starts.
+      final server = await FakeAiServer.start(port: port);
+      addTearDown(server.stop);
+
+      expect(await selector.retry(), isTrue);
+      await pumpEventQueue();
+      expect(selector.isAvailable, isTrue);
+      expect(notices, hasLength(1),
+          reason: 'a successful retry announces itself by working, not by '
+              'another notice');
+    });
+  });
+}

@@ -1,0 +1,285 @@
+/// woneprp8 — a **real Anthropic completion** through each transport.
+///
+/// The offline suites prove the mechanics against fixtures that do exactly what
+/// we told them to. This proves the *assumptions*: that the Agent SDK really
+/// does stream assistant text blocks the way the mirror expects, that a real
+/// server's `done` really does terminate the stream, and that the standalone
+/// child really does start, hold a credential, and answer. A fixture cannot
+/// establish any of that — it can only encode what we believe.
+///
+/// Each half is gated separately, because the two halves need different things
+/// present, and a developer usually has one of them:
+///
+/// **Standalone** — needs Node, the installed server, and a key:
+///
+/// ```bash
+/// cd tom_webwork_ai/node && npm install
+/// export ANTHROPIC_API_KEY=sk-ant-…
+/// export WEBWORK_AI_LIVE=1
+/// dart test test/woneprp8_anthropic_live_test.dart
+/// ```
+///
+/// **Hosted** — needs a running VS Code with the Tom extension, which is
+/// already holding its own credential:
+///
+/// ```bash
+/// export WEBWORK_AI_LIVE_HOSTED=1
+/// dart test test/woneprp8_anthropic_live_test.dart
+/// ```
+///
+/// A plain `dart test` runs neither, so the default run needs no network, no
+/// credential, and no editor.
+///
+/// A third group sits between the two: it spawns the **real**
+/// `webwork_ai_server.js` with a deliberately invalid key. That needs Node and
+/// `npm install`, but no credential and no network round-trip worth the name,
+/// and it establishes the half of the standalone assumption that a fixture
+/// genuinely cannot — that the shipped server starts, announces its port in the
+/// agreed form, accepts a framed request, and routes a terminal chunk back on
+/// the right stream id. Only the model's *answer* needs a real key; everything
+/// under it is provable without one.
+library;
+
+import 'dart:io';
+
+import 'package:test/test.dart';
+import 'package:tom_webwork_ai/tom_webwork_ai.dart';
+import 'package:tom_webwork_core/tom_webwork_core.dart';
+
+const _liveVar = 'WEBWORK_AI_LIVE';
+const _liveHostedVar = 'WEBWORK_AI_LIVE_HOSTED';
+const _keyVar = 'ANTHROPIC_API_KEY';
+const _workspaceVar = 'WEBWORK_AI_LIVE_WORKSPACE';
+
+/// A prompt whose correct answer is one unmistakable token, so the assertion
+/// is about the pipeline rather than about the model's prose.
+const _prompt =
+    'Reply with exactly the word WEBWORK and nothing else. No punctuation.';
+
+bool _enabled(String name) {
+  final value = Platform.environment[name];
+  return value != null && value.isNotEmpty;
+}
+
+/// A Node ≥ 20 (the server's declared engine), or null when there is none.
+///
+/// `node` on PATH is often an older default, so an nvm install is consulted
+/// before giving up — the point is to run the real server when the machine can
+/// run it at all, not to make the developer re-shim their shell first.
+String? _findNode() {
+  final candidates = <String>[
+    if (Platform.environment['WEBWORK_AI_NODE'] case final n?
+        when n.isNotEmpty)
+      n,
+    'node',
+  ];
+
+  final nvm = Directory('${Platform.environment['HOME']}/.nvm/versions/node');
+  if (nvm.existsSync()) {
+    final versions = nvm
+        .listSync()
+        .whereType<Directory>()
+        .map((d) => d.path.split(Platform.pathSeparator).last)
+        .where((v) => (int.tryParse(v.replaceFirst('v', '').split('.').first) ??
+                0) >=
+            20)
+        .toList()
+      ..sort();
+    candidates.addAll(versions.reversed.map((v) => '${nvm.path}/$v/bin/node'));
+  }
+
+  for (final candidate in candidates) {
+    try {
+      final result = Process.runSync(candidate, const ['--version']);
+      if (result.exitCode != 0) continue;
+      final major = int.tryParse(
+          (result.stdout as String).trim().replaceFirst('v', '').split('.')
+              .first);
+      if (major != null && major >= 20) return candidate;
+    } on ProcessException {
+      continue;
+    }
+  }
+  return null;
+}
+
+/// Runs a completion through [transport] and asserts it is a real answer.
+Future<void> _expectRealCompletion(WebworkAiTransport transport) async {
+  final selector = WebworkAiTransportSelector([transport]);
+  await selector.initialize();
+  expect(selector.isAvailable, isTrue,
+      reason: 'the live transport did not become available');
+
+  final provider = AnthropicWebworkAiProvider(selector: selector);
+  expect(provider.capabilities.canComplete, isTrue);
+
+  final deltas = await provider
+      .complete(const WebworkAiRequest(
+        task: WebworkAiTask.generate,
+        prompt: _prompt,
+      ))
+      .toList();
+
+  final answer = deltas.join().trim();
+  expect(answer, isNotEmpty, reason: 'a live completion returned no text');
+  expect(answer.toUpperCase(), contains('WEBWORK'),
+      reason: 'the model answered "$answer", which suggests the prompt did not '
+          'arrive intact');
+
+  await selector.dispose();
+}
+
+void main() {
+  group('the shipped server speaks the wire (no credential needed)', () {
+    final node = _findNode();
+    final script = resolveDefaultServerScript();
+    final installed =
+        Directory('${File(script).parent.path}/node_modules').existsSync();
+
+    if (node == null || !installed) {
+      test(
+        'WONEPRP8-LIVE-SERVER: skipped — needs Node >= 20 and `npm install` in '
+        'tom_webwork_ai/node [0728]',
+        () {},
+        skip: node == null
+            ? 'no Node >= 20 found'
+            : 'run `npm install` in tom_webwork_ai/node',
+      );
+      return;
+    }
+
+    /// The real server, held to the contract the Dart fixture only imitates.
+    ///
+    /// The key is syntactically plausible and certainly invalid, so the run
+    /// reaches the SDK and fails there. That failure is the assertion: to
+    /// report it the server had to accept the framed request, find the stream
+    /// id, and emit a terminal chunk against it — the whole transport path
+    /// except the model's opinion.
+    test('starts, accepts a query, and reports a terminal error', () async {
+      final transport = StandaloneNodeAiTransport(
+        nodeExecutable: node,
+        serverScript: script,
+        apiKey: 'sk-ant-invalid-key-for-a-wire-test',
+        startupTimeout: const Duration(seconds: 60),
+        onStderr: (line) => printOnFailure('[server] $line'),
+      );
+
+      // Starting at all proves the ready line was printed in the agreed shape
+      // and parsed — a server that never announced a port could not connect.
+      await transport.connect();
+      addTearDown(transport.close);
+      expect(transport.isConnected, isTrue);
+
+      await expectLater(
+        transport
+            .complete(const WebworkAiCompletionRequest(prompt: 'ping'))
+            .toList(),
+        throwsA(isA<WebworkAiTransportException>()),
+        reason: 'an invalid credential must surface as a transport exception, '
+            'not as an empty but successful completion',
+      );
+    }, timeout: const Timeout(Duration(minutes: 2)));
+
+    test('an invalid credential does not read as "backend unreachable"',
+        () async {
+      // The distinction is load-bearing: §8 closes the availability gate only
+      // for `unreachable`. If a rejected key were reported that way, one bad
+      // key would hide every AI affordance until restart, and the user would
+      // be told the server is down when it is running and answering.
+      final transport = StandaloneNodeAiTransport(
+        nodeExecutable: node,
+        serverScript: script,
+        apiKey: 'sk-ant-invalid-key-for-a-wire-test',
+        startupTimeout: const Duration(seconds: 60),
+      );
+      await transport.connect();
+      addTearDown(transport.close);
+
+      try {
+        await transport
+            .complete(const WebworkAiCompletionRequest(prompt: 'ping'))
+            .toList();
+        fail('an invalid credential must not produce a successful completion');
+      } on WebworkAiTransportException catch (e) {
+        expect(e.kind, isNot(WebworkAiTransportErrorKind.unreachable));
+        expect(e.toString(), isNot(contains('sk-ant')),
+            reason: '§4 rule 3: the credential must not survive into a '
+                'diagnostic message');
+      }
+    }, timeout: const Timeout(Duration(minutes: 2)));
+  });
+
+  group('standalone (own Node process)', () {
+    if (!_enabled(_liveVar) || !_enabled(_keyVar)) {
+      test(
+        'WONEPRP8-LIVE-STANDALONE: skipped — set $_liveVar and $_keyVar to run '
+        'a real Anthropic completion through the standalone server [0727]',
+        () {},
+        skip: 'set $_liveVar=1 and $_keyVar to enable',
+      );
+      return;
+    }
+
+    test('returns a real Anthropic completion', () async {
+      final script = resolveDefaultServerScript();
+      expect(File(script).existsSync(), isTrue,
+          reason: 'the standalone server was not found at "$script"; run '
+              '`npm install` in tom_webwork_ai/node');
+
+      await _expectRealCompletion(StandaloneNodeAiTransport(
+        serverScript: script,
+        apiKey: Platform.environment[_keyVar],
+        startupTimeout: const Duration(seconds: 60),
+        onStderr: (line) => printOnFailure('[server] $line'),
+      ));
+    }, timeout: const Timeout(Duration(minutes: 3)));
+
+    test('the credential never reaches the child\'s command line', () async {
+      // The key travels in the environment precisely so it cannot be read out
+      // of the process table by any local process. Asserting on the argument
+      // vector is the cheap, direct way to keep that true.
+      final transport = StandaloneNodeAiTransport(
+        serverScript: resolveDefaultServerScript(),
+        apiKey: Platform.environment[_keyVar],
+      );
+      await transport.connect();
+      addTearDown(transport.close);
+
+      final ps = await Process.run('ps', ['-o', 'args=', '-ax']);
+      expect(ps.stdout.toString(), isNot(contains('sk-ant')));
+    }, timeout: const Timeout(Duration(minutes: 2)));
+  });
+
+  group('hosted (VS Code CLI server)', () {
+    if (!_enabled(_liveHostedVar)) {
+      test(
+        'WONEPRP8-LIVE-HOSTED: skipped — set $_liveHostedVar with VS Code '
+        'running to run a real Anthropic completion through the CLI server '
+        '[0727]',
+        () {},
+        skip: 'set $_liveHostedVar=1 with VS Code running to enable',
+      );
+      return;
+    }
+
+    test('returns a real Anthropic completion', () async {
+      await _expectRealCompletion(HostedCliServerAiTransport(
+        // Optional: pin the scan to one workspace when several VS Code windows
+        // are open, so the test does not talk to whichever answered first.
+        workspaceName: Platform.environment[_workspaceVar],
+      ));
+    }, timeout: const Timeout(Duration(minutes: 3)));
+
+    test('Webwork never learns the hosted credential', () async {
+      // §2.3: on the hosted path the editor owns the key and Webwork must not
+      // copy it. The structural proof is that the transport has nowhere to put
+      // one — there is no apiKey to pass.
+      final transport = HostedCliServerAiTransport(
+        workspaceName: Platform.environment[_workspaceVar],
+      );
+      await transport.connect();
+      addTearDown(transport.close);
+      expect(transport.isConnected, isTrue);
+    }, timeout: const Timeout(Duration(minutes: 2)));
+  });
+}

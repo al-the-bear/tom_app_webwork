@@ -1,0 +1,369 @@
+/// The **standalone** transport: a Node process Webwork starts and owns
+/// (spec_ai_integration §2.3, "Standalone").
+///
+/// This is the path that keeps the app from being hostage to an editor. It
+/// speaks the *same* wire as the hosted path — the CLI server's JSON-RPC
+/// framing and its `agentSdk.queryVce` / `agentSdk.cancelVce` /
+/// `agentSdk.chunk` methods — but only the subset the Anthropic binding needs.
+/// It implements none of `workspace.*`, `tom_todo.*`, `executeExpressionVcb`,
+/// or the reverse-RPC tool surface, because a document editor's AI button has
+/// no business reaching any of them.
+///
+/// **Lifecycle.** Unlike the hosted transport, this one *does* start something,
+/// and therefore owns it: [connect] spawns the child, [close] terminates it,
+/// and the child exits on its own if its stdin closes — so an app that crashes
+/// does not leave an orphaned server holding a credential.
+///
+/// **Credential.** Here Webwork owns the key (it is a `tokens`-group secret in
+/// the settings KDBX). It is handed to the child **in its environment**, never
+/// on a command line and never through a shell: [Process.start] is called with
+/// `runInShell: false`, so the key never becomes a shell word, never lands in
+/// a shell history, and never appears in the child's `argv` where any local
+/// process could read it from the process table.
+///
+/// **Port.** The child binds an ephemeral loopback port and announces it on
+/// stdout; nothing is hard-coded and nothing collides with the 19900–19909
+/// range the VS Code server uses, so both can run at once.
+library;
+
+import 'dart:async';
+import 'dart:convert';
+import 'dart:io';
+
+import 'package:tom_vscode_scripting_api/tom_vscode_scripting_api.dart';
+import 'package:tom_webwork_core/tom_webwork_core.dart';
+
+import 'ai_transport.dart';
+import 'cli_server_channel.dart';
+
+/// The line the child prints once it is listening. Anything else on stdout is
+/// diagnostics.
+const standaloneReadyPrefix = 'WEBWORK_AI_SERVER_READY ';
+
+/// Environment variable naming the server script, for deployments that place
+/// it somewhere the default resolution cannot guess.
+const standaloneScriptEnvVar = 'WEBWORK_AI_SERVER_SCRIPT';
+
+/// Reaches Anthropic through a Node server Webwork starts and owns.
+class StandaloneNodeAiTransport implements WebworkAiTransport {
+  /// The Node executable. A name is resolved on `PATH`; an absolute path is
+  /// used as given.
+  final String nodeExecutable;
+
+  /// The server script to run. Defaults to [resolveDefaultServerScript].
+  final String serverScript;
+
+  /// The Anthropic credential, handed to the child in its environment.
+  ///
+  /// Null means "the child inherits whatever is already in the environment",
+  /// which is how a developer machine with `ANTHROPIC_API_KEY` exported
+  /// already works. Webwork never reads the value back out of the child.
+  final String? apiKey;
+
+  /// How long to wait for the child's ready line before giving up.
+  final Duration startupTimeout;
+
+  /// Builds the channel once the port is known. Injected for tests.
+  final CliServerAiChannel Function(int port) _channelFactory;
+
+  Process? _process;
+  CliServerAiChannel? _channel;
+  StreamSubscription<String>? _stderrSub;
+
+  /// The child's stderr lines, for the diagnostics log. Never contains the
+  /// credential: the child is written not to echo it.
+  final void Function(String line)? onStderr;
+
+  StandaloneNodeAiTransport({
+    this.nodeExecutable = 'node',
+    String? serverScript,
+    this.apiKey,
+    this.startupTimeout = const Duration(seconds: 20),
+    this.onStderr,
+    CliServerAiChannel Function(int port)? channelFactory,
+  })  : serverScript = serverScript ?? resolveDefaultServerScript(),
+        _channelFactory = channelFactory ?? _defaultChannelFactory;
+
+  @override
+  String get id => 'standalone-node';
+
+  /// Identical to the hosted transport's, and deliberately so: the same models
+  /// through the same Agent SDK. A user switching paths must not find that the
+  /// feature set moved.
+  @override
+  WebworkAiCapabilities get capabilities => const WebworkAiCapabilities(
+        canComplete: true,
+        canEmbed: false,
+        canUseTools: false,
+        maxContextTokens: 180000,
+      );
+
+  @override
+  bool get isConnected => _channel?.isConnected ?? false;
+
+  /// Checks the preconditions for starting, **without starting**.
+  ///
+  /// Spawning a Node process to answer "is AI available?" would make the
+  /// availability check itself an expensive side effect, run at startup and
+  /// again on every retry. So the probe asks the two questions that actually
+  /// decide the answer — is there a script, and is there a Node — and leaves
+  /// the real failure modes to [connect], which reports them properly.
+  @override
+  Future<bool> probe() async {
+    if (isConnected) return true;
+    if (!File(serverScript).existsSync()) return false;
+    return _nodeIsResolvable();
+  }
+
+  @override
+  Future<void> connect() async {
+    if (isConnected) return;
+
+    if (!File(serverScript).existsSync()) {
+      throw WebworkAiTransportException(
+        WebworkAiTransportErrorKind.unreachable,
+        'The standalone AI server script was not found at "$serverScript". '
+        'Set $standaloneScriptEnvVar or configure the path in settings.',
+        transportId: id,
+      );
+    }
+
+    final Process process;
+    try {
+      process = await Process.start(
+        nodeExecutable,
+        [serverScript],
+        // The credential travels here and nowhere else. `runInShell: false`
+        // is the load-bearing part: with a shell in the way the environment
+        // would be assembled by a command line.
+        environment: {'ANTHROPIC_API_KEY': ?apiKey},
+        includeParentEnvironment: true,
+        runInShell: false,
+      );
+    } on ProcessException catch (e) {
+      throw WebworkAiTransportException(
+        WebworkAiTransportErrorKind.unreachable,
+        'Could not start the standalone AI server: "$nodeExecutable" is not '
+        'runnable. Install Node.js or point the setting at it.',
+        transportId: id,
+        cause: e,
+      );
+    }
+    _process = process;
+
+    _stderrSub = process.stderr
+        .transform(utf8.decoder)
+        .transform(const LineSplitter())
+        .listen((line) => onStderr?.call(line));
+
+    final int port;
+    try {
+      port = await _awaitReadyPort(process);
+    } on Object {
+      await close();
+      rethrow;
+    }
+
+    final channel = _channelFactory(port);
+    try {
+      await channel.connect();
+    } on Object {
+      await close();
+      rethrow;
+    }
+    _channel = channel;
+  }
+
+  /// Returns the channel's stream **directly** — see the hosted transport for
+  /// why a wrapping generator would break cancellation.
+  @override
+  Stream<String> complete(WebworkAiCompletionRequest request) {
+    final channel = _channel;
+    if (channel == null) {
+      return Stream.error(WebworkAiTransportException(
+        WebworkAiTransportErrorKind.unreachable,
+        'The standalone AI transport is not connected.',
+        transportId: id,
+      ));
+    }
+    return channel.complete(request);
+  }
+
+  /// Closes the channel and terminates the child. Idempotent.
+  @override
+  Future<void> close() async {
+    await _channel?.close();
+    _channel = null;
+    await _stderrSub?.cancel();
+    _stderrSub = null;
+    final process = _process;
+    _process = null;
+    if (process != null) {
+      // Closing stdin is the child's own shutdown signal; the kill is the
+      // backstop for a child that ignores it.
+      try {
+        await process.stdin.close();
+      } on Object {
+        // The child may already be gone; that is the outcome we wanted.
+      }
+      process.kill();
+      await process.exitCode.timeout(
+        const Duration(seconds: 5),
+        onTimeout: () {
+          process.kill(ProcessSignal.sigkill);
+          return -1;
+        },
+      );
+    }
+  }
+
+  /// Reads stdout until the ready line arrives, the child exits, or the
+  /// timeout expires.
+  Future<int> _awaitReadyPort(Process process) async {
+    final ready = Completer<int>();
+
+    final stdoutSub = process.stdout
+        .transform(utf8.decoder)
+        .transform(const LineSplitter())
+        .listen((line) {
+      if (ready.isCompleted) return;
+      if (!line.startsWith(standaloneReadyPrefix)) {
+        onStderr?.call(line);
+        return;
+      }
+      try {
+        final payload =
+            jsonDecode(line.substring(standaloneReadyPrefix.length));
+        final port = (payload as Map)['port'];
+        if (port is int) {
+          ready.complete(port);
+        } else {
+          ready.completeError(WebworkAiTransportException(
+            WebworkAiTransportErrorKind.protocol,
+            'The standalone AI server announced no port.',
+            transportId: id,
+          ));
+        }
+      } on Object catch (e) {
+        ready.completeError(WebworkAiTransportException(
+          WebworkAiTransportErrorKind.protocol,
+          'The standalone AI server sent an unreadable ready line.',
+          transportId: id,
+          cause: e,
+        ));
+      }
+    });
+
+    unawaited(process.exitCode.then((code) {
+      if (!ready.isCompleted) {
+        ready.completeError(WebworkAiTransportException(
+          WebworkAiTransportErrorKind.unreachable,
+          'The standalone AI server exited with code $code before it was '
+          'ready.',
+          transportId: id,
+        ));
+      }
+    }));
+
+    try {
+      return await ready.future.timeout(
+        startupTimeout,
+        onTimeout: () => throw WebworkAiTransportException(
+          WebworkAiTransportErrorKind.timeout,
+          'The standalone AI server did not become ready within '
+          '${startupTimeout.inSeconds}s.',
+          transportId: id,
+        ),
+      );
+    } finally {
+      await stdoutSub.cancel();
+    }
+  }
+
+  Future<bool> _nodeIsResolvable() async {
+    if (nodeExecutable.contains(Platform.pathSeparator)) {
+      return File(nodeExecutable).existsSync();
+    }
+    try {
+      final result = await Process.run(
+        nodeExecutable,
+        const ['--version'],
+        runInShell: false,
+      );
+      return result.exitCode == 0;
+    } on ProcessException {
+      return false;
+    }
+  }
+
+  static CliServerAiChannel _defaultChannelFactory(int port) =>
+      CliServerAiChannel(
+        transportId: 'standalone-node',
+        client: VSCodeBridgeClient(host: '127.0.0.1', port: port),
+      );
+}
+
+/// Locates the bundled `webwork_ai_server.js`.
+///
+/// Resolution order — environment override, then the two layouts that actually
+/// occur: a packaged app that ships the script beside its executable, and a
+/// source checkout running from the repository.
+String resolveDefaultServerScript() {
+  final override = Platform.environment[standaloneScriptEnvVar];
+  if (override != null && override.isNotEmpty) return override;
+
+  const scriptName = 'webwork_ai_server.js';
+  final sep = Platform.pathSeparator;
+  final exeDir = File(Platform.resolvedExecutable).parent.path;
+
+  final candidates = <String>[
+    // Packaged: shipped next to the app binary, or under its resources dir.
+    '$exeDir${sep}ai$sep$scriptName',
+    '$exeDir$sep$scriptName',
+    // Source checkout: this package's `node/` folder, reached from the
+    // running script's location.
+    ..._sourceCandidates(scriptName, sep),
+  ];
+
+  for (final candidate in candidates) {
+    if (File(candidate).existsSync()) return candidate;
+  }
+  // Nothing found: return the packaged-layout path so the error message names
+  // a concrete location rather than an empty string.
+  return candidates.first;
+}
+
+List<String> _sourceCandidates(String scriptName, String sep) {
+  final found = <String>[
+    // The working directory, walked first because it is the one signal that
+    // survives every way a source checkout gets run. `Platform.script` points
+    // at a generated stub under `dart test`, so a resolver that trusted only
+    // that would fail to find a script sitting right beside it.
+    ..._walkUpFor(Directory.current, scriptName, sep),
+    ..._walkUpForScriptUri(scriptName, sep),
+  ];
+  return found;
+}
+
+List<String> _walkUpForScriptUri(String scriptName, String sep) {
+  final uri = Platform.script;
+  if (!uri.isScheme('file')) return const [];
+  return _walkUpFor(File.fromUri(uri).parent, scriptName, sep);
+}
+
+List<String> _walkUpFor(Directory start, String scriptName, String sep) {
+  var dir = start;
+  // Walk up looking for a `tom_webwork_ai/node/` sibling; bounded so a script
+  // run from `/` cannot turn this into a filesystem walk.
+  for (var i = 0; i < 6; i++) {
+    final candidate =
+        '${dir.path}${sep}tom_webwork_ai${sep}node$sep$scriptName';
+    if (File(candidate).existsSync()) return [candidate];
+    final node = '${dir.path}${sep}node$sep$scriptName';
+    if (File(node).existsSync()) return [node];
+    final parent = dir.parent;
+    if (parent.path == dir.path) break;
+    dir = parent;
+  }
+  return const [];
+}

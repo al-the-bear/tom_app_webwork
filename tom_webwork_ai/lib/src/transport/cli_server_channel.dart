@@ -1,0 +1,166 @@
+/// The CLI-server wire, shared by both transports.
+///
+/// The hosted and standalone paths differ in **how they obtain an endpoint**
+/// and **what they own** — not in what they say once connected. So the wire
+/// lives here once, as a collaborator both transports hold, rather than in a
+/// base class they extend or (worse) in two parallel copies.
+///
+/// The protocol is the CLI server's existing one, unchanged: JSON-RPC 2.0 in
+/// 4-byte-big-endian-length-prefixed frames over a loopback TCP socket, with
+/// `agentSdk.queryVce` starting a query, `agentSdk.cancelVce` aborting it, and
+/// `agentSdk.chunk` notifications carrying the `SDKMessage`s back. That choice
+/// is deliberate: the standalone server then implements a **subset of a
+/// protocol that already exists and already has a working peer**, so the
+/// hosted path needs no extension change to be exercised, and "the same CLI
+/// server interface" is literal rather than approximate.
+///
+/// Every JSON-RPC and Agent-SDK detail is delegated to
+/// `tom_vscode_scripting_api`, which owns framing, discovery, stream-id
+/// correlation, and the `SDKMessage` mirror. Reimplementing any of it here
+/// would be exactly the downstream duplication the workspace rules forbid.
+library;
+
+import 'dart:async';
+
+import 'package:tom_vscode_scripting_api/tom_vscode_scripting_api.dart';
+
+import 'ai_transport.dart';
+
+/// A connected CLI-server endpoint, reduced to the one operation the AI
+/// adapter needs.
+class CliServerAiChannel {
+  /// The transport id reported in errors raised from this channel.
+  final String transportId;
+
+  /// The JSON-RPC client. Owned by this channel: [close] disconnects it.
+  final VSCodeBridgeClient client;
+
+  late final AgentSdkClient _agent = AgentSdkClient(
+    VSCodeBridgeAgentSdkTransport(client),
+  );
+
+  CliServerAiChannel({required this.transportId, required this.client});
+
+  /// Whether the underlying socket is connected.
+  bool get isConnected => client.isConnected;
+
+  /// Connects the socket, translating failure into the seam's error type.
+  ///
+  /// [VSCodeBridgeClient.connect] answers with a bool rather than throwing, so
+  /// the falsehood is what gets translated here.
+  Future<void> connect() async {
+    if (!await client.connect()) {
+      throw WebworkAiTransportException(
+        WebworkAiTransportErrorKind.unreachable,
+        'Could not connect to the AI server on ${client.host}:${client.port}.',
+        transportId: transportId,
+      );
+    }
+  }
+
+  /// Runs one completion, mapping `SDKMessage`s to text deltas.
+  ///
+  /// Only assistant `text` blocks are emitted. `thinking` blocks are
+  /// deliberately dropped — they are model scratch space, not the completion,
+  /// and forwarding them would put text in the editor the user did not ask
+  /// for. Tool blocks cannot occur: the query disables tools outright.
+  ///
+  /// **Why this is a controller and not an `async*`.** The seam promises that
+  /// cancelling the subscription aborts the remote completion, and an `async*`
+  /// generator cannot keep that promise: while it is suspended at an `await`
+  /// — which is exactly where it sits when the model is still thinking and no
+  /// delta has arrived — cancellation cannot resume it, so `cancel()` waits for
+  /// an event that a cancelled request will never produce. A controller makes
+  /// `onCancel` a first-class hook, so the abort happens the moment it is
+  /// asked for, precisely in the case that matters most: a long completion the
+  /// user has changed their mind about.
+  Stream<String> complete(WebworkAiCompletionRequest request) {
+    final controller = StreamController<String>();
+    StreamSubscription<SdkMessage>? subscription;
+
+    controller.onListen = () {
+      final query = _agent.query(
+        prompt: request.wirePrompt,
+        options: Options(
+          model: request.model,
+          systemPrompt: request.systemPrompt == null
+              ? null
+              : SystemPromptText(request.systemPrompt!),
+          // A completion, not an agent run: no tools, one turn. The D35
+          // document tools are a separate surface with its own gating; this
+          // transport is the plain-completion path and must not be able to act
+          // on anything.
+          tools: const ToolsList([]),
+          allowedTools: const [],
+          maxTurns: 1,
+        ),
+      );
+
+      subscription = query.listen(
+        (message) {
+          if (controller.isClosed) return;
+          switch (message) {
+            case SdkAssistantMessage():
+              for (final block in message.content) {
+                if (block is TextBlock && block.text.isNotEmpty) {
+                  controller.add(block.text);
+                }
+              }
+            case SdkResultMessage(isError: true, :final result):
+              controller.addError(WebworkAiTransportException(
+                WebworkAiTransportErrorKind.remote,
+                result ?? 'The AI server reported a failed run.',
+                transportId: transportId,
+              ));
+            default:
+              // System init, partial-message events, and the success result
+              // carry no completion text of their own.
+              break;
+          }
+        },
+        onError: (Object error, StackTrace stack) {
+          if (controller.isClosed) return;
+          controller.addError(_translate(error), stack);
+        },
+        onDone: () {
+          if (!controller.isClosed) controller.close();
+        },
+      );
+    };
+
+    // Cancelling the underlying query is what sends `agentSdk.cancelVce`. The
+    // controller is not closed here: it is already being torn down by the very
+    // cancel we are servicing.
+    controller.onCancel = () async {
+      final sub = subscription;
+      subscription = null;
+      await sub?.cancel();
+    };
+
+    return controller.stream;
+  }
+
+  /// Maps an error raised by the Agent SDK layer onto the seam's error type.
+  Object _translate(Object error) => switch (error) {
+        WebworkAiTransportException() => error,
+        AgentSdkQueryException() => WebworkAiTransportException(
+            WebworkAiTransportErrorKind.remote,
+            error.message,
+            transportId: transportId,
+            cause: error,
+          ),
+        _ => WebworkAiTransportException(
+            WebworkAiTransportErrorKind.protocol,
+            'The AI server sent something the adapter could not read: $error',
+            transportId: transportId,
+            cause: error,
+          ),
+      };
+
+  /// Disconnects. Idempotent.
+  Future<void> close() async {
+    if (client.isConnected) {
+      await client.disconnect();
+    }
+  }
+}

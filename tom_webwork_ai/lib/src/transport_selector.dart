@@ -1,0 +1,140 @@
+/// Startup transport selection and the availability gate
+/// (spec_ai_integration §2.3, §8).
+///
+/// D13 §8 makes `isAvailable` the single gate for every AI feature, and
+/// requires that an unreachable backend produce **hidden or disabled
+/// affordances, never a failing call**. Two consequences shape this class.
+///
+/// **The gate must be free to read.** The editor asks it on every rebuild — in
+/// effect on every keystroke. So [isAvailable] is a plain field read: it never
+/// probes, never connects, never logs, and never allocates. All the work
+/// happens in [initialize] and [retry], which the app calls deliberately.
+///
+/// **The failure must be reported once.** A user whose VS Code is closed
+/// should be told that once, not once per character typed. Notices are
+/// therefore emitted on *state transitions* and on *explicit retries* only.
+/// Reading the gate a million times in the unavailable state emits nothing.
+library;
+
+import 'dart:async';
+
+import 'transport/ai_transport.dart';
+
+/// Why AI is unavailable, in a form the shell can show once.
+class WebworkAiUnavailableNotice {
+  /// A user-facing explanation. Credential-free and content-free
+  /// (spec_ai_integration §4 rule 3).
+  final String message;
+
+  /// What each candidate transport reported, for the diagnostics log.
+  final Map<String, String> perTransport;
+
+  const WebworkAiUnavailableNotice(this.message, this.perTransport);
+
+  @override
+  String toString() => 'WebworkAiUnavailableNotice: $message';
+}
+
+/// Picks the transport to use and owns the availability verdict.
+///
+/// Candidates are tried **in order**, and the order is the meaningful part:
+/// the hosted transport comes first because when VS Code is already running it
+/// costs nothing and holds the credential itself, and the standalone transport
+/// follows because starting a process is the fallback, not the default.
+class WebworkAiTransportSelector {
+  /// The candidates, in preference order.
+  final List<WebworkAiTransport> candidates;
+
+  final StreamController<WebworkAiUnavailableNotice> _notices =
+      StreamController<WebworkAiUnavailableNotice>.broadcast();
+
+  WebworkAiTransport? _active;
+  bool _reportedUnavailable = false;
+
+  WebworkAiTransportSelector(this.candidates);
+
+  /// The selected transport, or null when none is reachable.
+  WebworkAiTransport? get active => _active;
+
+  /// The §8 gate. A field read — see the library doc for why that matters.
+  bool get isAvailable => _active != null;
+
+  /// Emits **once per unavailability episode**: when selection first fails,
+  /// when a live transport drops, and on each explicit [retry] that fails.
+  /// Never on a read of [isAvailable].
+  Stream<WebworkAiUnavailableNotice> get notices => _notices.stream;
+
+  /// Probes and connects the first reachable candidate.
+  ///
+  /// Safe to call when nothing is reachable: that is the ordinary offline
+  /// case, and it leaves the app fully usable with every AI affordance gated
+  /// off. It does not throw.
+  Future<void> initialize() async {
+    final failures = <String, String>{};
+
+    for (final candidate in candidates) {
+      if (!await candidate.probe()) {
+        failures[candidate.id] = 'not reachable';
+        continue;
+      }
+      try {
+        await candidate.connect();
+        _active = candidate;
+        _reportedUnavailable = false;
+        return;
+      } on WebworkAiTransportException catch (e) {
+        failures[candidate.id] = e.message;
+      } on Object catch (e) {
+        failures[candidate.id] = e.toString();
+      }
+    }
+
+    _active = null;
+    _report(failures);
+  }
+
+  /// An explicit, user-initiated retry. Unlike [initialize] this always
+  /// reports its outcome, because the user asked and is waiting for an answer.
+  Future<bool> retry() async {
+    _reportedUnavailable = false;
+    await initialize();
+    return isAvailable;
+  }
+
+  /// Records that the active transport was lost mid-use.
+  ///
+  /// Called by the provider when a completion fails with
+  /// [WebworkAiTransportErrorKind.unreachable] — the one error kind that means
+  /// "the backend is gone" rather than "this request failed". The gate closes
+  /// and exactly one notice is emitted, so the next thousand keystrokes see a
+  /// disabled button and no further noise.
+  void markLost(WebworkAiTransportException error) {
+    if (_active == null) return;
+    final id = _active!.id;
+    _active = null;
+    _report({id: error.message});
+  }
+
+  /// Closes every candidate, including ones never selected (a candidate that
+  /// failed after starting a child process still has one to reap).
+  Future<void> dispose() async {
+    _active = null;
+    for (final candidate in candidates) {
+      try {
+        await candidate.close();
+      } on Object {
+        // Shutdown is best-effort; a failed close must not mask the others.
+      }
+    }
+    await _notices.close();
+  }
+
+  void _report(Map<String, String> failures) {
+    if (_reportedUnavailable) return;
+    _reportedUnavailable = true;
+    _notices.add(WebworkAiUnavailableNotice(
+      'AI features are unavailable: no AI server could be reached.',
+      Map.unmodifiable(failures),
+    ));
+  }
+}

@@ -1,0 +1,152 @@
+/// The [WebworkAiTransport] seam (spec_ai_integration §2.3).
+///
+/// This file is deliberately host-free: it names nothing about VS Code, about
+/// Node, about sockets or child processes. It is the whole contract the D13
+/// provider is written against, so the hosted and standalone paths are two
+/// implementations of one thing rather than two features that happen to do
+/// something similar.
+///
+/// The surface is the minimum a provider needs:
+///
+///  - **send** a composed prompt (instruction + already-assembled context),
+///  - **stream** the completion back,
+///  - **report errors** in one typed shape with a machine-readable kind,
+///  - **cancel** a running completion,
+///  - **probe** reachability without side effects, so §8's availability gate
+///    can be answered before any feature is offered.
+///
+/// Cancellation is the Dart-idiomatic form: **cancelling the subscription to
+/// the stream returned by [WebworkAiTransport.complete] aborts the remote
+/// completion.** There is no separate `cancel(requestId)` method, because a
+/// request id would be a wire detail leaking into the seam and a second way to
+/// express something `StreamSubscription.cancel` already expresses exactly.
+library;
+
+import 'package:tom_webwork_core/tom_webwork_core.dart';
+
+/// Why a transport call failed. Callers switch on this rather than on message
+/// text; the message is for the user and the diagnostics log, the kind is for
+/// control flow.
+enum WebworkAiTransportErrorKind {
+  /// No server could be reached: nothing listening, discovery found no
+  /// matching endpoint, or the child process refused to start. This is the
+  /// only kind that means "degrade to unavailable" rather than "this request
+  /// failed" (spec_ai_integration §8).
+  unreachable,
+
+  /// A server answered but broke the wire contract (unparseable frame,
+  /// unknown message shape, a chunk for an unknown stream).
+  protocol,
+
+  /// The far end reported a failure of the model call itself — an invalid
+  /// credential, a rate limit, a refused request.
+  remote,
+
+  /// The caller cancelled, or the transport was closed under a live request.
+  cancelled,
+
+  /// The far end accepted the request and then went quiet past the deadline.
+  timeout,
+}
+
+/// The single error type crossing the seam.
+class WebworkAiTransportException implements Exception {
+  /// What went wrong, in machine-readable form.
+  final WebworkAiTransportErrorKind kind;
+
+  /// A human-readable explanation, safe to show and safe to log: it must never
+  /// contain document content or a credential (spec_ai_integration §4 rule 3).
+  final String message;
+
+  /// The id of the transport that failed, for diagnostics.
+  final String transportId;
+
+  /// The underlying error, if any. Not shown to the user.
+  final Object? cause;
+
+  const WebworkAiTransportException(
+    this.kind,
+    this.message, {
+    required this.transportId,
+    this.cause,
+  });
+
+  @override
+  String toString() =>
+      'WebworkAiTransportException($transportId, ${kind.name}): $message';
+}
+
+/// One completion request at the transport layer.
+///
+/// [context] is **already assembled and already password-free** — the
+/// transport receives text, never sections, so it structurally cannot reach a
+/// password field (spec_ai_integration §4 rule 1). Nothing in this class can
+/// hold a [WebworkSection]; that is the point of it existing rather than
+/// passing a [WebworkAiRequest] straight through.
+class WebworkAiCompletionRequest {
+  /// The feature-supplied instruction.
+  final String prompt;
+
+  /// The assembled, password-free document context. Empty when the feature
+  /// sends none.
+  final String context;
+
+  /// An optional system prompt. Feature-supplied, never document-derived.
+  final String? systemPrompt;
+
+  /// An optional model override; null means the far end's default.
+  final String? model;
+
+  const WebworkAiCompletionRequest({
+    required this.prompt,
+    this.context = '',
+    this.systemPrompt,
+    this.model,
+  });
+
+  /// The single string actually put on the wire.
+  ///
+  /// Composition lives here, on the value object, so both transports send
+  /// byte-identical prompts for the same request — the two paths differ in how
+  /// they reach a server, never in what they say to it.
+  String get wirePrompt =>
+      context.isEmpty ? prompt : '$prompt\n\n---\n\n$context';
+}
+
+/// The seam. One contract; the hosted and standalone paths implement it and
+/// are selected at startup (spec_ai_integration §2.3).
+abstract class WebworkAiTransport {
+  /// A stable, human-readable identifier used in diagnostics and in the
+  /// settings UI ("AI: connected via …"). Not a display string.
+  String get id;
+
+  /// What the far end can do. Static per transport rather than a wire
+  /// round-trip: both wave-1 transports reach the same Anthropic models
+  /// through the same Agent SDK, so the answer is known without asking, and a
+  /// capability handshake would invent a question whose answer is fixed.
+  WebworkAiCapabilities get capabilities;
+
+  /// Whether a live connection is currently held.
+  bool get isConnected;
+
+  /// Tests reachability **without side effects and without throwing**.
+  ///
+  /// Returns false rather than raising, because the caller is answering §8's
+  /// availability question, not performing an operation. A probe must not
+  /// leave a connection behind that [connect] would then have to reconcile.
+  Future<bool> probe();
+
+  /// Establishes the connection. Throws [WebworkAiTransportException] with
+  /// [WebworkAiTransportErrorKind.unreachable] when no server can be reached.
+  Future<void> connect();
+
+  /// Streams a completion. The stream emits text deltas in order and closes on
+  /// completion; it emits a [WebworkAiTransportException] as its error.
+  ///
+  /// Cancelling the subscription aborts the remote completion.
+  Stream<String> complete(WebworkAiCompletionRequest request);
+
+  /// Releases the connection and everything the transport owns — for the
+  /// standalone path, that includes terminating the child process it started.
+  Future<void> close();
+}

@@ -1,9 +1,10 @@
 /// The AI provider **port** and its request/capability value types
 /// (spec_ai_integration §2). This layer is pure Dart and lives in
 /// `tom_webwork_core`: it must never pull Flutter, `package:kdbx`, or any
-/// network client. Concrete providers (the Tom AI framework adapter) implement
-/// [WebworkAiProvider] in a separate package (`tom_webwork_ai`); the editor UI
-/// depends only on this port.
+/// network client. The one wave-1 concrete provider (Anthropic, reached
+/// indirectly through a CLI-server transport) implements [WebworkAiProvider] in
+/// a separate package (`tom_webwork_ai`); the editor UI depends only on this
+/// port.
 library;
 
 /// The kind of assistance requested, driving prompt framing and which
@@ -36,6 +37,12 @@ class WebworkAiCapabilities {
   /// Whether [WebworkAiProvider.embed] is supported.
   final bool canEmbed;
 
+  /// Whether the provider can drive the D35 document tools — i.e. whether the
+  /// far end supports tool use at all. The agent surface (D35) reads this
+  /// before offering an agent run; a completion-only provider reports false
+  /// and the agent affordances stay hidden exactly as in §8.
+  final bool canUseTools;
+
   /// Soft budget (in approximate tokens) for the assembled request context.
   /// The context assembler truncates to this, dropping outer-scope material
   /// first (spec_ai_integration §3).
@@ -44,6 +51,7 @@ class WebworkAiCapabilities {
   const WebworkAiCapabilities({
     required this.canComplete,
     required this.canEmbed,
+    required this.canUseTools,
     required this.maxContextTokens,
   });
 
@@ -52,6 +60,7 @@ class WebworkAiCapabilities {
   static const none = WebworkAiCapabilities(
     canComplete: false,
     canEmbed: false,
+    canUseTools: false,
     maxContextTokens: 0,
   );
 }

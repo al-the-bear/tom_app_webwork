@@ -51,6 +51,7 @@ class FakeWebworkAiProvider implements WebworkAiProvider {
     this.capabilities = const WebworkAiCapabilities(
       canComplete: true,
       canEmbed: true,
+      canUseTools: false,
       maxContextTokens: 4000,
     ),
   });
@@ -72,6 +73,7 @@ void main() {
       expect(provider.isAvailable, isFalse);
       expect(provider.capabilities.canComplete, isFalse);
       expect(provider.capabilities.canEmbed, isFalse);
+      expect(provider.capabilities.canUseTools, isFalse);
       expect(() => provider.complete(
             const WebworkAiRequest(task: WebworkAiTask.generate, prompt: 'x'),
           ), throwsUnsupportedError);

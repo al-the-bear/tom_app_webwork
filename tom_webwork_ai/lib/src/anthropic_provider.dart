@@ -1,0 +1,102 @@
+/// The one concrete D13 provider (spec_ai_integration §2.3).
+///
+/// There is exactly one provider implementation in wave 1, and it is thin by
+/// design: it holds no HTTP client, no credential, and no document. Everything
+/// host-specific lives below the [WebworkAiTransport] seam, so "hosted" and
+/// "standalone" are a startup choice rather than two code paths through this
+/// class.
+///
+/// **Privacy is structural here, not procedural** (spec_ai_integration §4).
+/// The provider receives a [WebworkAiRequest] whose `context` is a string the
+/// password-excluding [WebworkAiContextAssembler] produced. It has no reference
+/// to a document, no section accessor, and no way to obtain one — so there is
+/// no code path by which a password field could reach the wire, and the rule
+/// is enforced by the shape of the types rather than by a check someone has to
+/// remember to write.
+///
+/// **Sending is explicit** (§4 rule 4). This class starts no timers, subscribes
+/// to no document stream, and performs no work that is not the direct result of
+/// a caller invoking [complete]. Connecting a transport writes nothing to the
+/// wire; only a completion does.
+library;
+
+import 'package:tom_webwork_core/tom_webwork_core.dart';
+
+import 'transport/ai_transport.dart';
+import 'transport_selector.dart';
+
+/// Anthropic, reached indirectly through whichever transport was selected.
+class AnthropicWebworkAiProvider implements WebworkAiProvider {
+  /// Owns the availability verdict and the active transport.
+  final WebworkAiTransportSelector selector;
+
+  /// An optional system prompt sent with every completion. Feature-supplied
+  /// configuration, never document-derived.
+  final String? systemPrompt;
+
+  /// An optional model override; null means the transport's default.
+  final String? model;
+
+  const AnthropicWebworkAiProvider({
+    required this.selector,
+    this.systemPrompt,
+    this.model,
+  });
+
+  /// The §8 gate, delegated to the selector. Free to read; see
+  /// [WebworkAiTransportSelector].
+  @override
+  bool get isAvailable => selector.isAvailable;
+
+  /// The active transport's capabilities, or [WebworkAiCapabilities.none] when
+  /// there is none — so a UI that reads capabilities before checking
+  /// availability still gets a correct "nothing is offered" answer.
+  @override
+  WebworkAiCapabilities get capabilities =>
+      selector.active?.capabilities ?? WebworkAiCapabilities.none;
+
+  /// Hands the transport's stream through **untouched**, save for one error
+  /// side-effect. A wrapping generator here would break cancellation for the
+  /// same reason it does one layer down, and there is nothing to transform:
+  /// the transport already emits text deltas.
+  @override
+  Stream<String> complete(WebworkAiRequest request) {
+    final transport = selector.active;
+    if (transport == null) {
+      // §8: features are gated off, so reaching here is a caller bug rather
+      // than a runtime condition to recover from.
+      throw UnsupportedError(
+        'No AI transport is available; check isAvailable before completing.',
+      );
+    }
+
+    final completion = WebworkAiCompletionRequest(
+      prompt: request.prompt,
+      context: request.context,
+      systemPrompt: systemPrompt,
+      model: model ?? request.parameters['model'] as String?,
+    );
+
+    return transport.complete(completion).handleError((Object error) {
+      // The backend is gone, not merely unhappy: close the gate and report
+      // once, so the editor hides the affordance instead of failing again on
+      // the next attempt. The error still propagates — `handleError` without a
+      // matching test rethrows, and this one only observes.
+      selector.markLost(error as WebworkAiTransportException);
+      throw error;
+    },
+        test: (error) =>
+            error is WebworkAiTransportException &&
+            error.kind == WebworkAiTransportErrorKind.unreachable);
+  }
+
+  /// Anthropic exposes no embeddings API, so this provider never supports
+  /// embedding and §6 semantic search degrades to lexical for the whole of
+  /// wave 1. Throwing [UnsupportedError] is the port's contract for a
+  /// capability the provider does not have.
+  @override
+  Future<List<double>> embed(String text) => throw UnsupportedError(
+        'The Anthropic provider offers no embeddings; semantic search '
+        'degrades to lexical search (spec_ai_integration §6, §8).',
+      );
+}
