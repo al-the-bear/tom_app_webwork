@@ -58,6 +58,7 @@ export 'src/store/bundle_store.dart';
 export 'src/store/merge.dart';
 export 'src/sync/commit_journal.dart';
 export 'src/sync/sync_engine.dart';
+export 'src/sync/sync_scheduler.dart';
 export 'src/sync/sync_state.dart';
 export 'src/toc/toc.dart';
 export 'src/yaml/section_codec.dart';

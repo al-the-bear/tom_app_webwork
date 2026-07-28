@@ -14,13 +14,13 @@
 /// - Labels named in `createIssue` really are created on demand, so the backend
 ///   does not have to provision a label per section up front.
 ///
-/// The whole file is skipped unless a repository and a token are configured, so
-/// a normal `dart test` run neither touches the network nor needs a credential:
+/// The whole file is skipped unless a token is configured, so a normal
+/// `dart test` run neither touches the network nor needs a credential:
 ///
 /// ```bash
-/// export WEBWORK_GITHUB_TEST_REPO=owner/repo      # a scratch repo you own
-/// export WEBWORK_GITHUB_TOKEN=github_pat_…        # Contents RW + Issues RW
-/// export WEBWORK_GITHUB_TEST_REPO_2=owner/other   # optional: transfer target
+/// export GITHUB_TEST_TOKEN=github_pat_…        # Contents RW + Issues RW
+/// export GITHUB_TEST_REPO=owner/repo           # optional; workspace default
+/// export GITHUB_TEST_REPO_2=owner/other        # optional: transfer target
 /// dart test test/woneprp6_github_issue_store_live_test.dart
 /// ```
 ///
@@ -30,13 +30,11 @@
 /// closes what it opened — issues cannot be deleted through the REST API, so
 /// closing is the tidiest exit available.
 ///
-/// `WEBWORK_GITHUB_TEST_REPO_2` gates only the transfer test (L5). It must be a
-/// second repository **owned by the same account** and writable by the same
-/// token; GitHub refuses a transfer across owners. Without it, L5 skips and the
+/// `GITHUB_TEST_REPO_2` gates only the transfer test (L5). It must be a second
+/// repository **owned by the same account** and writable by the same token;
+/// GitHub refuses a transfer across owners. Without it, L5 skips and the
 /// transfer half of the definition of done stays proven only against the fake.
 library;
-
-import 'dart:io';
 
 import 'package:test/test.dart';
 import 'package:tom_github_api/tom_github_api.dart';
@@ -44,9 +42,7 @@ import 'package:tom_webwork_core/tom_webwork_core.dart';
 import 'package:tom_webwork_core/tom_webwork_github.dart';
 import 'package:uuid/uuid.dart';
 
-const _repoVar = 'WEBWORK_GITHUB_TEST_REPO';
-const _tokenVar = 'WEBWORK_GITHUB_TOKEN';
-const _repo2Var = 'WEBWORK_GITHUB_TEST_REPO_2';
+import 'support/github_live.dart';
 
 final _uuid = const Uuid();
 final t0 = DateTime.utc(2026, 7, 27, 9);
@@ -95,21 +91,16 @@ WebworkAppointment appointment(String id) => WebworkAppointment(
     );
 
 void main() {
-  final repo = Platform.environment[_repoVar];
-  final token = Platform.environment[_tokenVar];
-  final repo2 = Platform.environment[_repo2Var];
-
-  if (repo == null || repo.isEmpty || token == null || token.isEmpty) {
+  final config = GitHubLiveConfig.fromEnvironment();
+  if (config == null) {
     // A skip rather than a failure: the suite is opt-in, and a developer
-    // without a scratch repository must still get a green `dart test`.
-    test(
-      'WONEPRP6-LIVE: skipped — set $_repoVar and $_tokenVar to run the live '
-      'GitHub-Issues round-trip [0727]',
-      () {},
-      skip: 'set $_repoVar (owner/repo) and $_tokenVar to enable',
-    );
+    // without a credential must still get a green `dart test`.
+    registerLiveSkip('WONEPRP6-LIVE', 'the live GitHub-Issues round-trip');
     return;
   }
+  final repo = config.repo;
+  final token = config.token;
+  final repo2 = config.repo2;
 
   final owner = repo.split('/')[0];
   final name = repo.split('/')[1];
@@ -455,9 +446,9 @@ void main() {
       });
     },
         timeout: const Timeout(Duration(minutes: 3)),
-        skip: repo2 == null || repo2.isEmpty
-            ? 'set $_repo2Var (a second repo owned by the same account) to '
-                'exercise the transfer half of the definition of done'
+        skip: repo2 == null
+            ? 'set $githubRepo2Var (a second repo owned by the same account) '
+                'to exercise the transfer half of the definition of done'
             : null);
   });
 }

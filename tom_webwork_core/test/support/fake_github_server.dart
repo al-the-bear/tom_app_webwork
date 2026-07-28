@@ -48,6 +48,15 @@ class FakeGitHubRepo {
 
   int nextIssueNumber = 1;
 
+  /// A repository that has never received a commit.
+  ///
+  /// Modelled explicitly rather than inferred from [refs] being empty, because
+  /// the two are different situations to a writer: a repository whose *branch*
+  /// does not exist yet accepts blobs and trees perfectly well, whereas one
+  /// with no commits at all refuses **every** git-data write with a 409. Only
+  /// the contents API can give it its first commit.
+  bool uninitialized = false;
+
   FakeGitHubRepo({this.defaultBranch = 'main'});
 }
 
@@ -385,7 +394,16 @@ class FakeGitHubServer {
     if (rest.first == 'issues') {
       return _issueRoute(request, slug, r, rest.sublist(1), body);
     }
+    if (rest.first == 'contents' && request.method == 'PUT') {
+      return _writeContents(r, rest.sublist(1).join('/'), body);
+    }
     if (rest.first != 'git') return _json(404, {'message': 'Not Found'});
+    if (r.uninitialized) {
+      // Every git-data endpoint, not just the ref update: with no commits
+      // there is nothing for an object to hang off, so a blob upload fails
+      // just as a ref read does.
+      return _json(409, {'message': 'Git Repository is empty.'});
+    }
 
     switch ((request.method, rest.length > 1 ? rest[1] : '')) {
       case ('GET', 'ref'):
@@ -409,6 +427,31 @@ class FakeGitHubServer {
     }
     return _json(404, {'message': 'Not Found'});
   }
+
+  /// `PUT /repos/{owner}/{repo}/contents/{path}` — the only endpoint that can
+  /// author a repository's first commit, which is the only thing Webwork uses
+  /// it for.
+  http.Response _writeContents(
+    FakeGitHubRepo r,
+    String path,
+    Map<String, dynamic> body,
+  ) {
+    final branch = body['branch'] as String? ?? r.defaultBranch;
+    final sha = commitFiles(
+      _slugOf(r),
+      {path: utf8.decode(base64.decode(body['content'] as String))},
+      branch: branch,
+      message: body['message'] as String? ?? '',
+    );
+    r.uninitialized = false;
+    return _json(201, {
+      'content': {'path': path},
+      'commit': {'sha': sha},
+    });
+  }
+
+  String _slugOf(FakeGitHubRepo r) =>
+      repos.entries.firstWhere((e) => identical(e.value, r)).key;
 
   http.Response _getRef(FakeGitHubRepo r, String ref, http.Request request) {
     final sha = r.refs[ref];

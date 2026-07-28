@@ -279,6 +279,13 @@ class WebworkDocumentStore {
   /// just delays the journal entry by three round-trip timeouts, so a
   /// non-CAS failure is re-thrown immediately — carrying the changeset out,
   /// which is the whole reason this is a separate method.
+  ///
+  /// A quota refusal is the third case and passes straight through unwrapped.
+  /// It is not a delivery failure: the changeset was never accepted *and* is
+  /// reproducible from the working copy, so journaling it would queue a
+  /// duplicate of what the next cycle rebuilds anyway. The caller waits out the
+  /// stated reset instead — the same subsumption argument the journal drain
+  /// makes (D-D28-6).
   Future<String> _commit(
     WebworkStorage storage,
     WebworkOpenDocument open,
@@ -293,6 +300,8 @@ class WebworkDocumentStore {
         message: message,
       );
     } on WebworkCasConflictException {
+      rethrow;
+    } on WebworkRateLimitException {
       rethrow;
     } catch (cause) {
       throw WebworkCommitFailedException(

@@ -74,6 +74,7 @@ class WebworkSyncEngine {
   bool _reDirty = false;
   bool _hasLocalChanges = false;
   bool _offline = false;
+  DateTime? _rateLimitedUntil;
   DateTime? _lastSyncedAt;
   Object? _lastError;
   int _pendingCount = 0;
@@ -110,7 +111,21 @@ class WebworkSyncEngine {
         offline: _offline,
         lastSyncedAt: _lastSyncedAt,
         lastError: _lastError,
+        rateLimitedUntil: _rateLimitedUntil,
       );
+
+  /// Whether a cycle would do anything, given a [remoteHead] somebody else
+  /// already read.
+  ///
+  /// This is the whole point of a batched head check: one request answers "has
+  /// anything moved" for every open document, and the documents that answer no
+  /// — the overwhelming majority on any given tick — cost nothing further.
+  /// Without it, N open documents cost N requests per tick even when the
+  /// workspace is idle, which is how a background loop exhausts a quota.
+  bool needsCycle(String? remoteHead) =>
+      _hasLocalChanges ||
+      _pendingCount > 0 ||
+      (remoteHead != null && remoteHead != open.head);
 
   /// Status after every transition — the one channel the D4 indicator binds to.
   Stream<WebworkSyncStatus> get statuses => _statuses.stream;
@@ -173,8 +188,15 @@ class WebworkSyncEngine {
   /// overlapping cycles would both read the same head and race each other's
   /// commit for no gain, and the second one's work is subsumed by the first
   /// plus the re-dirty flag.
-  Future<WebworkSyncStatus> syncNow() =>
-      _inFlight ??= _cycle().whenComplete(() => _inFlight = null);
+  ///
+  /// [knownRemoteHead] lets a caller that has *just* read the head — the
+  /// scheduler's batched check — hand it over instead of making the cycle read
+  /// it again. It is an optimization and only an optimization: a stale value
+  /// costs an extra cycle, never a wrong merge, because the CAS on the commit
+  /// is what actually guards the write.
+  Future<WebworkSyncStatus> syncNow({String? knownRemoteHead}) =>
+      _inFlight ??= _cycle(knownRemoteHead: knownRemoteHead)
+          .whenComplete(() => _inFlight = null);
 
   void _tick() {
     // A timer tick has no caller to throw to; the status stream is this
@@ -184,16 +206,19 @@ class WebworkSyncEngine {
 
   // ── The cycle (D28 §4) ──────────────────────────────────────────────────
 
-  Future<WebworkSyncStatus> _cycle() async {
+  Future<WebworkSyncStatus> _cycle({String? knownRemoteHead}) async {
     _state = WebworkSyncState.syncing;
     _reDirty = false;
     _publish();
 
     try {
-      await _drainJournal();
-      _conflicts.addAll(await _pull());
+      // A drained journal commits, which moves our head past whatever the
+      // caller read before the drain — so the handed-over value is spent.
+      final drained = await _drainJournal();
+      _conflicts.addAll(await _pull(drained ? null : knownRemoteHead));
       if (_hasLocalChanges) await _push();
       _offline = false;
+      _rateLimitedUntil = null;
       _lastError = null;
       _lastSyncedAt = _clock();
     } on WebworkCasExhaustedException catch (error) {
@@ -204,6 +229,14 @@ class WebworkSyncEngine {
       _lastError = error;
     } on WebworkCommitFailedException catch (error) {
       await _journal(error);
+    } on WebworkRateLimitException catch (error) {
+      // Reachable, healthy, and refusing us until a stated time. Not offline —
+      // and deliberately not journaled either, because nothing was built: the
+      // quota refusal happened on a request, and the working copy still holds
+      // everything. Polling again before the reset is what keeps it refusing,
+      // so the wait is surfaced for the scheduler to honour.
+      _rateLimitedUntil = error.resetAt;
+      _lastError = error;
     } on WebworkStorageException catch (error) {
       // A read failed — we never got as far as a changeset to journal.
       _offline = true;
@@ -223,10 +256,12 @@ class WebworkSyncEngine {
   /// content is already coalesced into the working copy, so the pull and push
   /// that follow carry it. We stop, leave the queue in place, and let the
   /// push subsume it (D-D28-6).
-  Future<void> _drainJournal() async {
+  /// Returns whether any queued commit actually landed.
+  Future<bool> _drainJournal() async {
     final pending = await journal.pending(locator: open.locator);
-    if (pending.isEmpty) return;
+    if (pending.isEmpty) return false;
     final storage = store.storageFor(open.locator);
+    var committed = false;
     for (final entry in pending) {
       try {
         open.head = await storage.commit(
@@ -235,22 +270,24 @@ class WebworkSyncEngine {
           expectedHead: entry.baseHead,
           message: entry.message,
         );
+        committed = true;
       } on WebworkCasConflictException {
-        return;
+        return committed;
       }
       // Only now: an entry dropped on attempt is an edit lost to a network
       // flap (D3 §4).
       await journal.complete(entry.sequence);
     }
+    return committed;
   }
 
   /// Brings the working copy up to the remote, merging any divergence.
   ///
   /// Returns the flagged conflicts — the two-sided divergences of D28 §5.
   /// Every other class resolves silently inside the merge.
-  Future<List<WebworkMergeConflict>> _pull() async {
+  Future<List<WebworkMergeConflict>> _pull(String? knownRemoteHead) async {
     final storage = store.storageFor(open.locator);
-    final remoteHead = await storage.headOf(open.locator);
+    final remoteHead = knownRemoteHead ?? await storage.headOf(open.locator);
 
     // Fast path: nobody else changed the document, so there is nothing to
     // merge and `ours` is already based on what the container holds.

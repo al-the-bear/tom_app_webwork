@@ -117,6 +117,44 @@ class WebworkCasConflictException extends WebworkStorageException {
         );
 }
 
+/// The backend refused the request because the caller is over its request
+/// quota, not because anything is wrong with the request.
+///
+/// This is deliberately **not** the same as "offline". A rate-limited backend
+/// is reachable and healthy; polling it again immediately is what keeps it
+/// refusing. The sync loop therefore treats this as "come back at
+/// [retryAfter]" rather than as a lost connection — which is only possible if
+/// the wait is carried on the exception instead of being flattened into a
+/// generic failure. Transport-level retry (`GitHubRetryPolicy`) already absorbs
+/// waits it can sit out; what reaches here is the one that is too long to
+/// sleep through inside a single request.
+class WebworkRateLimitException extends WebworkStorageException {
+  /// When the quota is expected to be available again, when the backend said.
+  final DateTime? resetAt;
+
+  WebworkRateLimitException(
+    String locator, {
+    this.resetAt,
+    Object? cause,
+  }) : super(
+          locator,
+          resetAt == null
+              ? 'Rate limited by the storage backend'
+              : 'Rate limited by the storage backend until '
+                  '${resetAt.toUtc().toIso8601String()}',
+          cause: cause,
+        );
+
+  /// How long to wait before trying again, or null when the backend did not
+  /// say. Never negative: a reset already in the past means "try now".
+  Duration? retryAfter({DateTime? now}) {
+    final reset = resetAt;
+    if (reset == null) return null;
+    final remaining = reset.difference(now ?? DateTime.now());
+    return remaining.isNegative ? Duration.zero : remaining;
+  }
+}
+
 /// Where Webwork documents live (D3 §2).
 ///
 /// Two backends ship in 1.0 — the local filesystem and direct GitHub — and the

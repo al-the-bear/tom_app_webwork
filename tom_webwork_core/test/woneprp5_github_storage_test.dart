@@ -246,7 +246,7 @@ void main() {
         'WONEPRP5-07: creating a bundle writes every part in ONE commit and '
         'reads back identical [0727]', () async {
       final h = harness();
-      // An empty repository has no branch at all: the first save creates it.
+      // The branch does not exist yet: the first save creates it.
       h.server.repo('al-the-bear/docs');
 
       final result = await h.store.create(locator, sampleDoc(), now: t0);
@@ -666,12 +666,17 @@ void main() {
       const locator = 'github:al-the-bear/docs/a.webwork.kdbx';
       await h.store.create(locator, sampleDoc(), now: t0);
 
+      // Baseline *after* a read, not after the write. A commit caches the tree
+      // it just built rather than re-reading the ref for it, so it has no ETag
+      // to poll against and the first poll after a write is legitimately a
+      // full read. The claim under test is about the poll after that.
+      await h.storage.headOf(locator);
+
       final treeReadsBefore = h.server.requestLog
           .where((r) => r.startsWith('GET /repos/al-the-bear/docs/git/trees'))
           .length;
       final notModifiedBefore = h.server.notModifiedCount;
 
-      await h.storage.headOf(locator);
       await h.storage.headOf(locator);
 
       expect(h.server.notModifiedCount, greaterThan(notModifiedBefore),
@@ -756,6 +761,70 @@ void main() {
           isA<WebworkStorageException>()
               .having((e) => e.message, 'message', contains('credential')),
         ),
+      );
+    });
+  });
+
+  // ── A repository that has never been committed to ────────────────────────
+
+  group('woneprp11 first save into a fresh repository', () {
+    const locator = 'github:al-the-bear/docs/handbook.webwork.kdbx';
+
+    test(
+        'WONEPRP11-01: a repository with no commits reads as "nothing there", '
+        'not as an error [0728]', () async {
+      final h = harness();
+      h.server.repo('al-the-bear/docs').uninitialized = true;
+
+      expect(await h.storage.headOf(locator), isNull);
+    });
+
+    test(
+        'WONEPRP11-02: the first save initializes the repository and then '
+        'commits the document normally [0728]', () async {
+      final h = harness();
+      h.server.repo('al-the-bear/docs').uninitialized = true;
+
+      final result = await h.store.create(locator, sampleDoc(), now: t0);
+      expect(result.head, isNotNull);
+      expect(result.attempts, 1);
+
+      // The bootstrap is one commit and the save is one commit — the document
+      // is *not* smuggled into the initializing commit, so a save is still
+      // exactly one commit whatever state the repository was in.
+      expect(h.server.commits.length, 2);
+      expect(h.server.pathsOn('al-the-bear/docs'),
+          containsAll(['README.md', 'handbook.webwork.kdbx']));
+
+      final reopened = await h.store.open(locator);
+      expect(reopened.document.sections[idIntro]!.content['text'],
+          'Hello world.');
+    });
+
+    test(
+        'WONEPRP11-03: a second save into the now-initialized repository does '
+        'not bootstrap again [0728]', () async {
+      final h = harness();
+      h.server.repo('al-the-bear/docs').uninitialized = true;
+      await h.store.create(locator, sampleDoc(), now: t0);
+
+      final open = await h.store.open(locator);
+      open.document.add(WebworkSection(
+        id: idIntro,
+        headline: 'Introduction',
+        type: WebworkSectionType.text,
+        created: t0,
+        modified: t0.add(const Duration(minutes: 1)),
+        content: {'text': 'Edited.'},
+      ));
+      await h.store.save(open, now: t0.add(const Duration(minutes: 1)));
+
+      // Bootstrap + create + save. A fourth would mean the backend re-ran the
+      // contents-API path on a repository that no longer needs it.
+      expect(h.server.commits.length, 3);
+      expect(
+        h.server.requestLog.where((r) => r.contains('/contents/')),
+        hasLength(1),
       );
     });
   });

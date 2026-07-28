@@ -38,6 +38,10 @@ class WebworkGitHubStorage extends WebworkStorage {
   /// one repository read for the whole session rather than one per operation.
   final Map<String, String> _defaultBranches = {};
 
+  /// Repositories observed to have no commits at all, so a write can bootstrap
+  /// one without first paying a probe to ask.
+  final Set<String> _emptyRepos = {};
+
   WebworkGitHubStorage({required WebworkTokenSource tokens})
       : _tokens = tokens;
 
@@ -128,7 +132,16 @@ class WebworkGitHubStorage extends WebworkStorage {
     final loc = await _locate(locator);
     // Force a refresh: a stale snapshot would let a lost race through.
     _snapshots.remove(loc.repoKey);
-    final snapshot = await _snapshot(loc);
+    var snapshot = await _snapshot(loc);
+
+    if (snapshot == null && _emptyRepos.contains(loc.repoSlug)) {
+      // Give the repository its first commit *before* uploading anything: in a
+      // repository with no commits, every git-data write is refused, so the
+      // save would otherwise fail on its first blob.
+      await _bootstrapRepository(loc);
+      _snapshots.remove(loc.repoKey);
+      snapshot = await _snapshot(loc);
+    }
 
     final actualHead = snapshot?.objectShaFor(loc.path);
     if (actualHead != expectedHead) {
@@ -200,9 +213,45 @@ class WebworkGitHubStorage extends WebworkStorage {
           actualHead: head,
         );
       }
-      _snapshots.remove(loc.repoKey);
-      final refreshed = await _snapshot(loc);
-      return refreshed!.objectShaFor(loc.path)!;
+      // The branch now points at `commit`, and we know both it and the tree
+      // beneath it — so the new head is a fact we hold, not one to go and
+      // fetch. Re-reading the ref would cost three requests *and* make the
+      // answer depend on GitHub serving our own write straight back to us,
+      // which it does not promise: under concurrent traffic on a repository
+      // the ref read can still answer with the commit we just replaced, and a
+      // head that has not moved is indistinguishable from a save that did
+      // nothing. The tree is fetched by sha instead, and a sha is content —
+      // that read cannot be stale.
+      final full = await _api.git.getTree(
+        owner: loc.owner,
+        repo: loc.repo,
+        sha: tree.sha,
+        recursive: true,
+      );
+      if (full.truncated) {
+        throw WebworkStorageException(
+          locator,
+          'The repository tree is too large for a single listing; Webwork '
+          'cannot resolve document paths in it',
+        );
+      }
+      // No ETag, because we never read the ref: the next poll of this branch
+      // pays one full read. That is once per write, against a write that has
+      // just cost several requests anyway.
+      final landed = _TreeSnapshot(
+        commitSha: commit.sha,
+        treeSha: tree.sha,
+        tree: full,
+      );
+      _snapshots[loc.repoKey] = landed;
+      final head = landed.objectShaFor(loc.path);
+      if (head == null) {
+        throw WebworkStorageException(
+          locator,
+          'The commit landed but left nothing at ${loc.path}',
+        );
+      }
+      return head;
     });
   }
 
@@ -330,6 +379,47 @@ class WebworkGitHubStorage extends WebworkStorage {
     return parsed.withBranch(branch);
   }
 
+  /// Gives a repository with no commits its first one.
+  ///
+  /// A repository created and never pushed to has no refs, and GitHub refuses
+  /// **every** git-data write against it — not just the ref update at the end,
+  /// but the very first blob. The contents API is the one endpoint that can
+  /// author an initial commit, so it is used for exactly that and for nothing
+  /// else: documents are still saved through the git data API, so there is
+  /// still one compare-and-swap mechanism (D3 §2.3, woneprp5 amendment).
+  ///
+  /// The commit always lands on the repository's **default** branch, whatever
+  /// branch the document is addressed on. An empty repository's HEAD names a
+  /// branch that does not exist yet, and that is the only branch the contents
+  /// API will create; a document on some other branch then gets its own ref
+  /// from the ordinary create path once blobs are writable.
+  Future<void> _bootstrapRepository(WebworkGitHubLocator loc) async {
+    final locator = loc.toString();
+    final branch = _defaultBranches[loc.repoSlug] ??
+        await _wrap<String>(
+          locator,
+          'read the default branch of ${loc.repoSlug}',
+          () => _api.getDefaultBranch(owner: loc.owner, repo: loc.repo),
+        );
+    _defaultBranches[loc.repoSlug] = branch;
+
+    await _wrap(
+      locator,
+      'initialize ${loc.repoSlug}',
+      () => _api.contents.writeFile(
+        owner: loc.owner,
+        repo: loc.repo,
+        path: 'README.md',
+        message: 'webwork: initialize repository',
+        bytes: Uint8List.fromList(
+          utf8.encode('# ${loc.repo}\n\nWebwork documents.\n'),
+        ),
+        branch: branch,
+      ),
+    );
+    _emptyRepos.remove(loc.repoSlug);
+  }
+
   /// The branch's tree, from cache when the ref has not moved.
   ///
   /// Null means the branch does not exist yet, which is how a document is
@@ -350,6 +440,24 @@ class WebworkGitHubStorage extends WebworkStorage {
         );
       } on GitHubNotFoundException {
         return null;
+      } on GitHubException catch (error) {
+        // 409 "Git Repository is empty." A repository with no commits has no
+        // refs at all, so the ref read fails differently than it does for a
+        // branch that merely has not been created — but to a *reader* the
+        // situation is the same one, and it is the situation a user is in the
+        // moment they make a repository for their documents. Anything other
+        // than null here makes "point Webwork at a fresh repo" fail on the
+        // first read.
+        //
+        // To a *writer* the two are not the same, which is why the fact is
+        // remembered rather than merely absorbed: an empty repository refuses
+        // every git-data write, not just the ref update (see
+        // [_bootstrapRepository]).
+        if (error.statusCode == 409) {
+          _emptyRepos.add(loc.repoSlug);
+          return null;
+        }
+        rethrow;
       }
       if (ref.notModified && cached != null) return cached;
 
@@ -397,6 +505,15 @@ class WebworkGitHubStorage extends WebworkStorage {
       throw WebworkStorageException(
         locator,
         'GitHub refused the credential on $operation',
+        cause: error,
+      );
+    } on GitHubRateLimitException catch (error) {
+      // Ahead of the generic arm on purpose: a quota refusal carries a *when*,
+      // and flattening it into a plain storage failure is what made the sync
+      // loop report a healthy-but-throttled remote as offline.
+      throw WebworkRateLimitException(
+        locator,
+        resetAt: error.rateLimit.resetAt,
         cause: error,
       );
     } on GitHubException catch (error) {

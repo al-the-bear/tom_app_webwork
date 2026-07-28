@@ -7,32 +7,33 @@
 /// conditional ref read with a 304. A fake cannot establish any of that — it
 /// can only encode what we believe.
 ///
-/// The whole file is skipped unless both of these are set, so a normal
+/// The whole file is skipped unless a token is configured, so a normal
 /// `dart test` run neither touches the network nor needs a credential:
 ///
 /// ```bash
-/// export WEBWORK_GITHUB_TEST_REPO=owner/repo   # a scratch repo you own
-/// export WEBWORK_GITHUB_TOKEN=github_pat_…     # fine-grained PAT, Contents: RW
+/// export GITHUB_TEST_TOKEN=github_pat_…        # fine-grained PAT, Contents: RW
+/// export GITHUB_TEST_REPO=owner/repo           # optional; workspace default
 /// dart test test/woneprp5_github_storage_live_test.dart
 /// ```
 ///
 /// **The token needs write access to that repository, and the tests commit to
-/// it.** Point them at a throwaway repo. Every run works under a unique
-/// `webwork-test/<timestamp>-<n>/` prefix on the default branch and deletes it
-/// again, so concurrent runs cannot collide and a crashed run leaves one
-/// abandoned folder rather than a corrupted document.
+/// it.** Point them at a throwaway repo. Every run gets its **own branch**
+/// ([GitHubLiveBranch]) and drops it again at the end. The branch, not the path
+/// prefix, is what keeps runs apart: a path is not the unit a write races on —
+/// every commit rewrites the ref — so two suites sharing a branch spend each
+/// other's compare-and-swap retry budget, and `dart test` runs the live suites
+/// concurrently by default.
 library;
 
 import 'dart:convert';
-import 'dart:io';
 
 import 'package:test/test.dart';
+import 'package:tom_github_api/tom_github_api.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 import 'package:tom_webwork_core/tom_webwork_github.dart';
 import 'package:tom_webwork_core/tom_webwork_kdbx.dart';
 
-const _repoVar = 'WEBWORK_GITHUB_TEST_REPO';
-const _tokenVar = 'WEBWORK_GITHUB_TOKEN';
+import 'support/github_live.dart';
 
 const idRoot = '7f3c9e21-1111-4a5b-8c6d-000000000001';
 const idIntro = '7f3c9e21-2222-4a5b-8c6d-000000000002';
@@ -94,31 +95,38 @@ WebworkDocument withEdit(
 }
 
 void main() {
-  final repo = Platform.environment[_repoVar];
-  final token = Platform.environment[_tokenVar];
-  if (repo == null || repo.isEmpty || token == null || token.isEmpty) {
+  final config = GitHubLiveConfig.fromEnvironment();
+  if (config == null) {
     // A skip rather than a failure: the suite is opt-in, and a developer
-    // without a scratch repository must still get a green `dart test`.
-    test(
-      'WONEPRP5-LIVE: skipped — set $_repoVar and $_tokenVar to run the live '
-      'GitHub round-trip [0727]',
-      () {},
-      skip: 'set $_repoVar (owner/repo) and $_tokenVar to enable',
-    );
+    // without a credential must still get a green `dart test`.
+    registerLiveSkip('WONEPRP5-LIVE', 'the live GitHub round-trip');
     return;
   }
+  final token = config.token;
 
-  // One prefix per run, so two developers (or a developer and CI) can point at
-  // the same scratch repository without racing each other.
-  final prefix =
-      'webwork-test/${DateTime.now().toUtc().millisecondsSinceEpoch}';
+  // One prefix per run *inside* one branch per run: the prefix keeps the
+  // listings readable, the branch keeps the writes from racing.
+  final prefix = liveRunPrefix();
   var counter = 0;
-  String nextLocator(String extension) =>
-      'github:$repo/$prefix/doc${++counter}$extension';
 
+  late GitHubApiClient owner;
+  late GitHubLiveBranch scratchBranch;
   late WebworkGitHubStorage storage;
   late WebworkDocumentStore store;
-  final created = <String>[];
+
+  setUpAll(() async {
+    owner = GitHubApiClient(token: token);
+    scratchBranch = await GitHubLiveBranch.create(
+      owner,
+      repoSlug: config.repo,
+      suite: 'storage',
+    );
+  });
+
+  tearDownAll(() async {
+    await scratchBranch.dispose();
+    owner.close();
+  });
 
   setUp(() {
     storage = WebworkGitHubStorage(
@@ -139,25 +147,15 @@ void main() {
     );
   });
 
-  tearDown(() async {
-    // Leave the scratch repository as we found it, even when a test failed.
-    for (final locator in created) {
-      try {
-        await storage.delete(locator);
-      } on WebworkStorageException {
-        // Best effort: an abandoned folder is untidy, not harmful.
-      }
-    }
-    created.clear();
-    store.close();
-  });
+  tearDown(() => store.close());
 
-  /// Registers [locator] for cleanup and returns it.
-  String scratch(String extension) {
-    final locator = nextLocator(extension);
-    created.add(locator);
-    return locator;
-  }
+  /// A locator on this run's own branch.
+  ///
+  /// Nothing is registered for deletion: the branch goes away whole in
+  /// [tearDownAll], so a per-document cleanup commit would only be one more
+  /// write racing the ones under test.
+  String scratch(String extension) =>
+      scratchBranch.locator('$prefix/doc${++counter}$extension');
 
   group('woneprp5 live GitHub round-trip', () {
     test(

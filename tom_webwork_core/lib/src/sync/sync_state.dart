@@ -53,6 +53,14 @@ class WebworkSyncStatus {
   /// End of the last cycle that completed without a transport failure.
   final DateTime? lastSyncedAt;
 
+  /// When the backend's request quota is expected back, or null when the last
+  /// cycle was not rate limited.
+  ///
+  /// Separate from [offline] for the same reason [offline] is separate from
+  /// [state]: a throttled remote is reachable and the work is not at risk, and
+  /// the honest message is "syncing again at HH:MM", not "you are offline".
+  final DateTime? rateLimitedUntil;
+
   /// Why the last cycle did not fully succeed, or null when it did.
   final Object? lastError;
 
@@ -64,13 +72,17 @@ class WebworkSyncStatus {
     required this.offline,
     required this.lastSyncedAt,
     required this.lastError,
+    this.rateLimitedUntil,
   });
 
   bool get hasConflicts => conflicts.isNotEmpty;
 
+  bool get isRateLimited => rateLimitedUntil != null;
+
   @override
   String toString() => 'WebworkSyncStatus($locator: ${state.name}'
       '${offline ? ', offline' : ''}'
+      '${rateLimitedUntil == null ? '' : ', rate limited until $rateLimitedUntil'}'
       '${pendingCount == 0 ? '' : ', $pendingCount pending'}'
       '${conflicts.isEmpty ? '' : ', ${conflicts.length} conflicts'})';
 }

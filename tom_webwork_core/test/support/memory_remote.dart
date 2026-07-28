@@ -56,6 +56,16 @@ class MemoryStorage extends WebworkStorage {
   bool writesFail = false;
   bool readsFail = false;
 
+  /// When set, every request is refused for quota — the *reachable but
+  /// throttled* case, which is not the same failure as [readsFail].
+  DateTime? rateLimitedUntil;
+
+  /// One-locator head reads, so a test can show what an unbatched loop costs.
+  int headOfCalls = 0;
+
+  /// Batched head reads — the number of *requests* a tick actually spends.
+  int headsOfCalls = 0;
+
   /// Fired just before a commit is applied — the hook the edit-during-sync
   /// test uses to land an edit inside a cycle.
   void Function()? onCommit;
@@ -106,6 +116,10 @@ class MemoryStorage extends WebworkStorage {
     String? expectedHead,
     String? message,
   }) async {
+    final until = rateLimitedUntil;
+    if (until != null) {
+      throw WebworkRateLimitException(locator, resetAt: until);
+    }
     if (writesFail) {
       throw WebworkStorageException(locator, 'device is offline');
     }
@@ -127,14 +141,33 @@ class MemoryStorage extends WebworkStorage {
 
   @override
   Future<String?> headOf(String locator) async {
-    if (readsFail) throw WebworkStorageException(locator, 'device is offline');
+    headOfCalls++;
+    _guardRequest(locator);
     return remote.headOf(locator);
   }
 
+  /// Answers every locator in one request, as the GitHub backend does for the
+  /// documents sharing a repository and branch.
+  @override
+  Future<Map<String, String?>> headsOf(Iterable<String> locators) async {
+    headsOfCalls++;
+    final all = locators.toList();
+    _guardRequest(all.isEmpty ? '' : all.first);
+    return {for (final locator in all) locator: remote.headOf(locator)};
+  }
+
   void _guardRead(String locator) {
-    if (readsFail) throw WebworkStorageException(locator, 'device is offline');
+    _guardRequest(locator);
     if (!remote.exists(locator)) {
       throw WebworkContainerNotFoundException(locator);
     }
+  }
+
+  void _guardRequest(String locator) {
+    final until = rateLimitedUntil;
+    if (until != null) {
+      throw WebworkRateLimitException(locator, resetAt: until);
+    }
+    if (readsFail) throw WebworkStorageException(locator, 'device is offline');
   }
 }
