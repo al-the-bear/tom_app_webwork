@@ -1,0 +1,357 @@
+/// The D28 background sync loop.
+///
+/// The engine owns four things and nothing else: **the state machine** (§3),
+/// **the pull→merge→push cycle** (§4), **edit coalescing** (§6), and **the
+/// offline journal's drain and fill** (D3 §4). Everything it does *to* a
+/// document it does by calling code that already exists — the D1 §8.3
+/// three-way merge, the D3 §2.3 compare-and-swap commit and its 3-attempt
+/// retry inside [WebworkDocumentStore.save], the bundle/KDBX codecs. That is
+/// D-D28-1 stated as an implementation constraint rather than as a preference:
+/// there is no merge in this file, no serialization in this file, and no
+/// second CAS loop in this file.
+library;
+
+import 'dart:async';
+
+import '../model/change_event.dart';
+import '../model/section.dart';
+import '../storage/document_store.dart';
+import '../storage/storage.dart';
+import '../store/merge.dart';
+import 'commit_journal.dart';
+import 'sync_state.dart';
+
+/// Keeps one open document converged with its remote.
+///
+/// One engine per document (D28 §9): each open document — and each
+/// collaboration sidecar — is an independent sync unit with its own state and
+/// cadence, because they are independent containers and a shared cadence would
+/// make a busy document throttle a quiet one.
+///
+/// **The loop is poll-driven by construction** (D-D28-2). A webhook or push
+/// notification, if one is ever wired up, calls [syncNow] and nothing else: it
+/// shortens latency, it never carries data, and correctness does not depend on
+/// it arriving. Everything this class does is reachable from the timer alone.
+class WebworkSyncEngine {
+  /// D3 §1.2 `sync` group default.
+  static const defaultPollInterval = Duration(seconds: 300);
+
+  /// D3 §1.2 `sync` group floor.
+  ///
+  /// A floor rather than a validated range because the constraint it encodes
+  /// is external: GitHub's REST rate limit is what a 5-second poll over a
+  /// workspace of documents actually runs into. A user who asks for less gets
+  /// the floor, and [pollInterval] reports the value in force so the setting
+  /// never quietly lies about its effect.
+  static const minPollInterval = Duration(seconds: 60);
+
+  final WebworkDocumentStore store;
+
+  /// The document this engine syncs. The engine reassigns
+  /// [WebworkOpenDocument.document] when a pull merges, which is why editors
+  /// must read the section through the handle rather than cache the
+  /// [WebworkDocument] instance.
+  final WebworkOpenDocument open;
+
+  final WebworkCommitJournal journal;
+
+  /// The effective poll cadence, already clamped to [minPollInterval].
+  final Duration pollInterval;
+
+  final DateTime Function() _clock;
+
+  final StreamController<WebworkSyncStatus> _statuses =
+      StreamController<WebworkSyncStatus>.broadcast();
+
+  final List<WebworkMergeConflict> _conflicts = [];
+
+  /// Losers from a merge the *pull* phase performed. They have to reach
+  /// `.history/` (D28 §5), and the only write that can put them there is the
+  /// push that follows, so they are held between the two phases.
+  final Map<String, WebworkSection> _pendingHistory = {};
+
+  WebworkSyncState _state = WebworkSyncState.clean;
+  bool _reDirty = false;
+  bool _hasLocalChanges = false;
+  bool _offline = false;
+  DateTime? _lastSyncedAt;
+  Object? _lastError;
+  int _pendingCount = 0;
+
+  Future<WebworkSyncStatus>? _inFlight;
+  Timer? _timer;
+  StreamSubscription<WebworkChangeEvent>? _edits;
+
+  WebworkSyncEngine({
+    required this.store,
+    required this.open,
+    WebworkCommitJournal? journal,
+    Duration pollInterval = defaultPollInterval,
+    DateTime Function()? clock,
+  })  : journal = journal ?? WebworkMemoryCommitJournal(),
+        pollInterval =
+            pollInterval < minPollInterval ? minPollInterval : pollInterval,
+        _clock = clock ?? (() => DateTime.now().toUtc()) {
+    _bind();
+  }
+
+  // ── State ───────────────────────────────────────────────────────────────
+
+  WebworkSyncState get state => _state;
+
+  /// Flagged conflicts awaiting the D5 §5 merge view.
+  List<WebworkMergeConflict> get conflicts => List.unmodifiable(_conflicts);
+
+  WebworkSyncStatus get status => WebworkSyncStatus(
+        locator: open.locator,
+        state: _state,
+        pendingCount: _pendingCount,
+        conflicts: List.unmodifiable(_conflicts),
+        offline: _offline,
+        lastSyncedAt: _lastSyncedAt,
+        lastError: _lastError,
+      );
+
+  /// Status after every transition — the one channel the D4 indicator binds to.
+  Stream<WebworkSyncStatus> get statuses => _statuses.stream;
+
+  /// Records that the working copy now holds changes the remote does not.
+  ///
+  /// Called for you by the document's own change stream (D2 §8.2) for every
+  /// mutation that goes through the model's mutation API, and callable
+  /// directly by anything that mutates a section object in place. Both routes
+  /// land in the same place; there is one notion of "there is local work".
+  ///
+  /// Note what this does **not** do: it does not capture the edit. Edits are
+  /// already in the working copy, and the loop pushes the working copy — so
+  /// ten rapid edits are one push of the final state, not ten pushes
+  /// (D-D28-4).
+  void markEdited() {
+    _hasLocalChanges = true;
+    if (_state == WebworkSyncState.syncing) {
+      // The cycle may already have serialized a slightly older `ours`. The
+      // edit is not lost either way (it is in the working copy), but the
+      // in-flight push might not carry it, so force a follow-up cycle.
+      _reDirty = true;
+    } else if (_state == WebworkSyncState.clean) {
+      _state = WebworkSyncState.dirty;
+    }
+    // A `conflicted` document stays conflicted: unreviewed conflicts outrank
+    // "has unpushed edits" for display, and the next clean cycle clears it.
+    _publish();
+  }
+
+  /// Discards the flagged conflicts once the D5 §5 merge view has resolved
+  /// them, letting the next clean cycle return the document to `clean`.
+  void clearConflicts() {
+    if (_conflicts.isEmpty) return;
+    _conflicts.clear();
+    if (_state == WebworkSyncState.conflicted) {
+      _state = _hasLocalChanges ? WebworkSyncState.dirty : WebworkSyncState.clean;
+    }
+    _publish();
+  }
+
+  // ── Scheduling ──────────────────────────────────────────────────────────
+
+  bool get isRunning => _timer != null;
+
+  /// Starts the poll timer. Idempotent.
+  void start() {
+    _timer ??= Timer.periodic(pollInterval, (_) => _tick());
+  }
+
+  void stop() {
+    _timer?.cancel();
+    _timer = null;
+  }
+
+  /// Runs a cycle now — the manual "Sync now" action, and what a push
+  /// notification would trigger.
+  ///
+  /// Concurrent calls share one cycle rather than queueing a second: two
+  /// overlapping cycles would both read the same head and race each other's
+  /// commit for no gain, and the second one's work is subsumed by the first
+  /// plus the re-dirty flag.
+  Future<WebworkSyncStatus> syncNow() =>
+      _inFlight ??= _cycle().whenComplete(() => _inFlight = null);
+
+  void _tick() {
+    // A timer tick has no caller to throw to; the status stream is this
+    // engine's error surface, and `_cycle` has already put the failure there.
+    unawaited(syncNow());
+  }
+
+  // ── The cycle (D28 §4) ──────────────────────────────────────────────────
+
+  Future<WebworkSyncStatus> _cycle() async {
+    _state = WebworkSyncState.syncing;
+    _reDirty = false;
+    _publish();
+
+    try {
+      await _drainJournal();
+      _conflicts.addAll(await _pull());
+      if (_hasLocalChanges) await _push();
+      _offline = false;
+      _lastError = null;
+      _lastSyncedAt = _clock();
+    } on WebworkCasExhaustedException catch (error) {
+      // The container moved on all three attempts. Everything typed is in the
+      // merged document; the next scheduled cycle picks it up. Convergence
+      // never depended on this cycle succeeding (D-D28-3).
+      _conflicts.addAll(error.conflicts);
+      _lastError = error;
+    } on WebworkCommitFailedException catch (error) {
+      await _journal(error);
+    } on WebworkStorageException catch (error) {
+      // A read failed — we never got as far as a changeset to journal.
+      _offline = true;
+      _lastError = error;
+    }
+
+    await _refreshPendingCount();
+    _finalize();
+    return status;
+  }
+
+  /// Re-attempts commits that were built while the transport was down.
+  ///
+  /// Straight through the ordinary CAS path, in order, exactly as D3 §4
+  /// requires. When one is rejected the remote has moved on since we queued
+  /// it, and the right answer is **not** a bespoke reconciliation: the entry's
+  /// content is already coalesced into the working copy, so the pull and push
+  /// that follow carry it. We stop, leave the queue in place, and let the
+  /// push subsume it (D-D28-6).
+  Future<void> _drainJournal() async {
+    final pending = await journal.pending(locator: open.locator);
+    if (pending.isEmpty) return;
+    final storage = store.storageFor(open.locator);
+    for (final entry in pending) {
+      try {
+        open.head = await storage.commit(
+          open.locator,
+          entry.changeset,
+          expectedHead: entry.baseHead,
+          message: entry.message,
+        );
+      } on WebworkCasConflictException {
+        return;
+      }
+      // Only now: an entry dropped on attempt is an edit lost to a network
+      // flap (D3 §4).
+      await journal.complete(entry.sequence);
+    }
+  }
+
+  /// Brings the working copy up to the remote, merging any divergence.
+  ///
+  /// Returns the flagged conflicts — the two-sided divergences of D28 §5.
+  /// Every other class resolves silently inside the merge.
+  Future<List<WebworkMergeConflict>> _pull() async {
+    final storage = store.storageFor(open.locator);
+    final remoteHead = await storage.headOf(open.locator);
+
+    // Fast path: nobody else changed the document, so there is nothing to
+    // merge and `ours` is already based on what the container holds.
+    if (remoteHead == null || remoteHead == open.head) return const [];
+
+    final theirs = await store.codecFor(open.locator).read(storage, open.locator);
+    final result = mergeDocuments(open.document, theirs, base: open.base);
+    open.document = result.merged;
+    open.head = remoteHead;
+    // The container holds `theirs`, and the merged document is derived from
+    // it — so `theirs` is the ancestor the next merge classifies against.
+    open.base = theirs;
+    _pendingHistory.addAll(result.losersForHistory);
+    // The merge produced a new document object; the edit subscription has to
+    // follow it or the engine goes deaf.
+    _bind();
+    return result.conflicts;
+  }
+
+  /// Publishes the current working copy.
+  ///
+  /// [WebworkDocumentStore.save] owns the CAS retry, the re-merge between
+  /// attempts and the `.history/` snapshotting; this method's only additions
+  /// are handing over the losers the pull phase produced and retiring the
+  /// journal.
+  ///
+  /// Note the conflicts recorded here can only be non-empty when there *were*
+  /// local changes — a conflict needs both sides to have moved off the
+  /// ancestor — which is why the no-local-changes cycle can skip the push
+  /// without stranding a loser in memory.
+  Future<void> _push() async {
+    final result = await store.save(open, extraHistory: _pendingHistory);
+    _pendingHistory.clear();
+    _conflicts.addAll(result.conflicts);
+    _hasLocalChanges = false;
+    // Everything queued for this container is in the working copy we just
+    // pushed — edits coalesce, and nothing ever leaves `ours`. So the queue is
+    // subsumed, not discarded.
+    await journal.completeAll(open.locator);
+  }
+
+  /// Records a commit that never reached the remote, so the work survives a
+  /// restart and the shell can count it.
+  Future<void> _journal(WebworkCommitFailedException error) async {
+    _offline = true;
+    _lastError = error;
+    await journal.append(
+      locator: open.locator,
+      changeset: error.changeset,
+      baseHead: error.baseHead,
+      version: error.version,
+      message: error.commitMessage,
+    );
+  }
+
+  void _finalize() {
+    if (_reDirty) {
+      // An edit arrived mid-cycle. It is in the working copy, but the push may
+      // have serialized before it, so the document still owes the remote a
+      // write.
+      _hasLocalChanges = true;
+    }
+    _state = _conflicts.isNotEmpty
+        ? WebworkSyncState.conflicted
+        : _hasLocalChanges
+            ? WebworkSyncState.dirty
+            : WebworkSyncState.clean;
+    _reDirty = false;
+    _publish();
+  }
+
+  Future<void> _refreshPendingCount() async =>
+      _pendingCount = (await journal.pending(locator: open.locator)).length;
+
+  // ── Plumbing ────────────────────────────────────────────────────────────
+
+  /// Subscribes to the document's change stream (D2 §8.2), which is the only
+  /// change-propagation channel in the model — so the engine learns about an
+  /// edit the same way the search index and the TOC do.
+  ///
+  /// `merge` and `load` events are excluded: those are the engine's own work
+  /// coming back round, and treating them as local edits would make every
+  /// pull re-dirty the document and the loop never settle.
+  void _bind() {
+    _edits?.cancel();
+    _edits = open.document.changes.listen((event) {
+      if (event.origin == WebworkChangeOrigin.user ||
+          event.origin == WebworkChangeOrigin.undo) {
+        markEdited();
+      }
+    });
+  }
+
+  void _publish() {
+    if (!_statuses.isClosed) _statuses.add(status);
+  }
+
+  Future<void> dispose() async {
+    stop();
+    await _edits?.cancel();
+    _edits = null;
+    await _statuses.close();
+  }
+}

@@ -95,6 +95,43 @@ class WebworkCasExhaustedException extends WebworkStorageException {
         );
 }
 
+/// The commit could not be *attempted* — the transport failed, the container
+/// did not move.
+///
+/// This is the offline case, and it is worth its own type because the caller's
+/// response is the opposite of a CAS loss: there is nothing to re-merge and
+/// nothing to retry, so the right move is to journal the work and try again
+/// when the network returns. It carries [changeset] and [baseHead] because
+/// those two values *are* the D3 §4 pending-commit record, and the store is
+/// the only layer that holds both — re-deriving the changeset later is not an
+/// option, since serializing bumps the version counter.
+class WebworkCommitFailedException extends WebworkStorageException {
+  /// Exactly the write that did not land.
+  final WebworkChangeset changeset;
+
+  /// The head [changeset] was built against.
+  final String? baseHead;
+
+  /// The save counter [changeset] writes.
+  final int version;
+
+  final String? commitMessage;
+
+  WebworkCommitFailedException(
+    String locator, {
+    required this.changeset,
+    required this.baseHead,
+    required this.version,
+    required this.commitMessage,
+    required Object cause,
+  }) : super(
+          locator,
+          'The commit could not be delivered; the changeset is intact and can '
+          'be journaled',
+          cause: cause,
+        );
+}
+
 /// Opens and saves documents over any [WebworkStorage] in any serialization.
 ///
 /// This is where requirements (3) and (4) live: a save is **one changeset,
@@ -182,16 +219,20 @@ class WebworkDocumentStore {
   /// On success [open] is advanced to the new revision, so the same handle can
   /// be saved again.
   Future<WebworkSaveResult> save(
-    WebworkOpenDocument open,
-    {DateTime? now,
-    String? message}) async {
+    WebworkOpenDocument open, {
+    DateTime? now,
+    String? message,
+    Map<String, WebworkSection> extraHistory = const {},
+  }) async {
     final storage = storageFor(open.locator);
     final codec = codecFor(open.locator);
 
     // Merge losers accumulate across attempts: a version that lost in round
     // one never reached the container, so it still has to be snapshotted by
-    // the attempt that finally lands.
-    final extraHistory = <String, WebworkSection>{};
+    // the attempt that finally lands. Seeded from [extraHistory] because a
+    // caller that merged *before* calling us — the sync engine's pull phase
+    // (D28 §4) — holds losers this save is the first chance to snapshot.
+    final pendingHistory = Map.of(extraHistory);
     final conflicts = <WebworkMergeConflict>[];
 
     for (var attempt = 1; attempt <= maxAttempts; attempt++) {
@@ -199,16 +240,12 @@ class WebworkDocumentStore {
         storage,
         open.locator,
         open.document,
-        extraHistory: extraHistory,
+        extraHistory: pendingHistory,
         now: now,
       );
+      final text = message ?? commitMessage(open.document, change.version);
       try {
-        final head = await storage.commit(
-          open.locator,
-          change.changeset,
-          expectedHead: open.head,
-          message: message ?? commitMessage(open.document, change.version),
-        );
+        final head = await _commit(storage, open, change, text);
         open.head = head;
         // What we just committed is what the container now holds, so it is
         // the ancestor the *next* save merges against.
@@ -229,10 +266,44 @@ class WebworkDocumentStore {
             attempts: attempt,
           );
         }
-        await _converge(storage, codec, open, extraHistory, conflicts);
+        await _converge(storage, codec, open, pendingHistory, conflicts);
       }
     }
     throw StateError('unreachable: the retry loop always returns or throws');
+  }
+
+  /// Commits one attempt, separating "the container moved" from "the commit
+  /// never arrived".
+  ///
+  /// Only the first is worth retrying. Retrying a dead transport three times
+  /// just delays the journal entry by three round-trip timeouts, so a
+  /// non-CAS failure is re-thrown immediately — carrying the changeset out,
+  /// which is the whole reason this is a separate method.
+  Future<String> _commit(
+    WebworkStorage storage,
+    WebworkOpenDocument open,
+    WebworkSerializedChange change,
+    String message,
+  ) async {
+    try {
+      return await storage.commit(
+        open.locator,
+        change.changeset,
+        expectedHead: open.head,
+        message: message,
+      );
+    } on WebworkCasConflictException {
+      rethrow;
+    } catch (cause) {
+      throw WebworkCommitFailedException(
+        open.locator,
+        changeset: change.changeset,
+        baseHead: open.head,
+        version: change.version,
+        commitMessage: message,
+        cause: cause,
+      );
+    }
   }
 
   /// Re-reads the container and folds it into [open] per section UUID.
