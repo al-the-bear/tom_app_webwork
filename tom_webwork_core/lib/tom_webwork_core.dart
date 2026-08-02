@@ -1,7 +1,7 @@
 /// Webwork core document model + plaintext YAML bundle serialization.
 ///
-/// This entry point is the **local, plaintext, network-free path**, and it is
-/// kept that way by two seams rather than by two packages:
+/// This entry point is the **plaintext, network-free, platform-neutral path**,
+/// and it is kept that way by three seams rather than by three packages:
 ///
 /// - it must never import `package:kdbx` (GPL-3.0) — the KDBX serializer lives
 ///   behind `package:tom_webwork_core/tom_webwork_kdbx.dart` (strategy §2.1,
@@ -9,11 +9,20 @@
 /// - it must never import `package:tom_github_api` or an HTTP stack — the
 ///   GitHub storage backend lives behind
 ///   `package:tom_webwork_core/tom_webwork_github.dart` (overarching spec §5,
-///   obligation S26: *core stays network-free*).
+///   obligation S26: *core stays network-free*);
+/// - it must never import `dart:io` — the local-filesystem backend lives
+///   behind `package:tom_webwork_core/tom_webwork_io.dart`, because D3 §5
+///   gives web a GitHub backend and *no* local filesystem, and because a
+///   single `dart:io` import anywhere in this graph makes the whole of it
+///   unlinkable under dart2js.
 ///
-/// Re-exporting either from here would make the seam decorative: every
+/// Re-exporting any of them from here would make the seam decorative: every
 /// consumer of the default entry point would link the dependency whether or not
-/// it ever opens a remote or encrypted document.
+/// it ever opens a remote, encrypted, or on-disk document — and in the
+/// `dart:io` case, would lose the web platform outright.
+///
+/// `wonecodeprpb3_web_safe_core_test.dart` compiles this library with dart2js
+/// on every run, so the guarantee is executed rather than asserted.
 library;
 
 export 'src/ai/ai_provider.dart';
@@ -50,7 +59,6 @@ export 'src/search/section_text.dart';
 export 'src/storage/document_codec.dart';
 export 'src/storage/document_format.dart';
 export 'src/storage/document_store.dart';
-export 'src/storage/local_storage.dart';
 export 'src/storage/recording_medium.dart';
 export 'src/storage/storage.dart';
 export 'src/storage/token_source.dart';

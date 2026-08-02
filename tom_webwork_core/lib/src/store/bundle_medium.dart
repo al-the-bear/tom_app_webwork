@@ -1,14 +1,17 @@
 import 'dart:convert';
-import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:archive/archive.dart';
-import 'package:path/path.dart' as p;
 
 /// Storage abstraction under a YAML bundle: the same layout (section files,
 /// `webwork.yaml` manifest, `.history/` tree) is backed either by a real
 /// directory (`mydoc.webwork/`) or by an in-memory map that converts to/from
 /// a ZIP archive (`mydoc.webwork.zip`).
+///
+/// The directory-backed implementation is deliberately **not** here — it lives
+/// in `src/store/directory_medium.dart`, behind the `tom_webwork_io.dart`
+/// entry point, because a single `dart:io` import in this file would make the
+/// bundle store, and everything that reaches it, unlinkable on web (D3 §5).
 abstract class BundleMedium {
   bool exists(String path);
   String readString(String path);
@@ -21,46 +24,6 @@ abstract class BundleMedium {
   void move(String from, String to) {
     writeString(to, readString(from));
     delete(from);
-  }
-}
-
-/// Bundle backed by a real directory on disk.
-class DirectoryBundleMedium extends BundleMedium {
-  final Directory root;
-
-  DirectoryBundleMedium(this.root);
-
-  File _file(String path) => File(p.join(root.path, path));
-
-  @override
-  bool exists(String path) => _file(path).existsSync();
-
-  @override
-  String readString(String path) => _file(path).readAsStringSync();
-
-  @override
-  void writeString(String path, String content) {
-    final file = _file(path);
-    file.parent.createSync(recursive: true);
-    file.writeAsStringSync(content);
-  }
-
-  @override
-  void delete(String path) {
-    final file = _file(path);
-    if (file.existsSync()) file.deleteSync();
-  }
-
-  @override
-  List<String> listFiles() {
-    if (!root.existsSync()) return [];
-    return root
-        .listSync(recursive: true)
-        .whereType<File>()
-        .map((f) => p.relative(f.path, from: root.path))
-        .map((rel) => rel.replaceAll(r'\', '/'))
-        .toList()
-      ..sort();
   }
 }
 

@@ -8,6 +8,7 @@ import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
+import 'package:tom_webwork_core/tom_webwork_io.dart';
 import 'package:tom_webwork_core/tom_webwork_kdbx.dart';
 import 'package:tom_webwork_ui/tom_webwork_ui.dart';
 
@@ -21,7 +22,10 @@ WebworkLifecycleController controller({Credentials? defaultKey}) {
     provider: provider,
     store: InMemoryWebworkKeyStore(),
   );
-  return WebworkLifecycleController(keys: keys);
+  return WebworkLifecycleController(
+      keys: keys,
+      backends: const [LocalFileSystemStorage()],
+    );
 }
 
 WebworkDocument docWithPassword() {

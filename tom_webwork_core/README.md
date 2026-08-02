@@ -27,17 +27,37 @@ settings container.
 
 ## Entry points
 
-Three libraries, split by what they force a consumer to link:
+Four libraries, split by what they force a consumer to link:
 
 | Library | Pulls in | For |
 | --- | --- | --- |
-| `package:tom_webwork_core/tom_webwork_core.dart` | nothing beyond `yaml` / `archive` | the model, the bundle store, search/TOC/merge — the plaintext path, **`kdbx`-free** |
+| `package:tom_webwork_core/tom_webwork_core.dart` | nothing beyond `yaml` / `archive` | the model, the bundle store, search/TOC/merge — the plaintext path, **`kdbx`-free, network-free and `dart:io`-free** |
 | `package:tom_webwork_core/tom_webwork_kdbx.dart` | `kdbx` (GPL-3.0) | the KDBX container: `WebworkKdbxStore`, `WebworkKeyProvider`, the settings store |
 | `package:tom_webwork_core/tom_webwork_github.dart` | `tom_github_api` + an HTTP stack | GitHub-backed storage (D3 §2.3) and issue-thread annotations (D11 §6) |
+| `package:tom_webwork_core/tom_webwork_io.dart` | `dart:io` | the local filesystem: `LocalFileSystemStorage`, `DirectoryBundleMedium`, the directory save/load pair |
 
-The split is load-bearing, not cosmetic: importing the first alone is what
+The split is load-bearing, not cosmetic. Importing the first alone is what
 keeps a plaintext-only build free of the GPL `kdbx` dependency and of any
-network code.
+network code — and, in the `dart:io` case, what keeps the **web platform**: a
+library that imports `dart:io` does not link under dart2js at all, so a single
+import in the wrong file would take web away from every consumer, not just the
+one that wanted a file.
+
+D3 §5 is why the io half is *absent* on web rather than present-and-throwing.
+The platform matrix gives web **GitHub only** — there is no local-FS backend
+there — so a stub would convert a link-time guarantee into a runtime surprise
+and would be the per-platform behaviour fork the same section forbids. Which
+backends a build gets is a **composition-root** decision: the desktop app
+imports this library and registers the local filesystem; a web root registers
+GitHub alone and never imports it.
+
+`test/wonecodeprpb3_web_safe_core_test.dart` executes the guarantee rather than
+asserting it, with two guards that catch disjoint failures: a real dart2js
+compile of the default entry point (the only thing that catches 64-bit integer
+literals, which are a hard error there and a silent success on the VM), and a
+static walk of the in-package import closure (needed because `dart compile js`
+from the plain Dart SDK *accepts* `dart:io` — the SDK ships a throwing stub,
+and Flutter's web SDK does not).
 
 ## Example
 
@@ -71,7 +91,9 @@ the `kdbx` / `appflowy_editor` license as the product license).
 
 Quest context: `_ai/quests/webwork/` (D1, D2, D3, D28; strategy §2.1, §5.1).
 
-Status: 0.1.0 — 377 tests, 373 passing, 2 skipped, 2 failing (`testkit :test`).
+Status: 0.1.0 — 405 tests, 403 passing, 2 skipped (`dart test`). The live
+GitHub suites need `GITHUB_TEST_TOKEN`; they are also intermittently affected by
+GitHub's read-after-write consistency (see `wonecodeprpc6`).
 The skipped tests are live GitHub round-trips with no credentials; see
 `testaccounts.webwork.md`. The two failures are also live GitHub —
 `WONEPRP5-L6` and `WONEPRP11-L7`, where a `.webwork.kdbx` locator resolves to a

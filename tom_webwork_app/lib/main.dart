@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
+import 'package:tom_webwork_core/tom_webwork_io.dart';
 import 'package:tom_webwork_core/tom_webwork_kdbx.dart';
 import 'package:tom_webwork_ui/tom_webwork_ui.dart';
 
@@ -49,7 +50,14 @@ class _WebworkAppState extends State<WebworkApp> {
       provider: WebworkKeyProvider(),
       store: InMemoryWebworkKeyStore(),
     );
-    _lifecycle = WebworkLifecycleController(keys: _keys);
+    // The composition root — not the shell — decides which storage backends
+    // exist (D3 §5). This is the desktop build, so it registers the local
+    // filesystem; a web build would register GitHub alone and would not import
+    // `tom_webwork_io.dart` at all.
+    _lifecycle = WebworkLifecycleController(
+      keys: _keys,
+      backends: const [LocalFileSystemStorage()],
+    );
     // The scheduler owns the clock and nothing else (D28 §9): it drives whatever
     // units it is given — documents and collaboration sidecars alike — and asks
     // each for its own backend.

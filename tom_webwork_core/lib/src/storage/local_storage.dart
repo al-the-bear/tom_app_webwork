@@ -195,12 +195,35 @@ class LocalFileSystemStorage extends WebworkStorage {
 
   /// A stable, short token for an arbitrary string. Not a security digest —
   /// the only requirement is that a changed container yields a changed token.
+  ///
+  /// FNV-1a 64, carried as two 32-bit halves. The halves are not an
+  /// optimization: written the obvious way, the offset basis and the mask are
+  /// integer literals above 2^53, which dart2js rejects outright — so the
+  /// obvious spelling makes every library that reaches this one unlinkable on
+  /// web (D3 §5). Split this way, no literal and no intermediate leaves the
+  /// range a double represents exactly, and only `*`, `+`, `%`, `~/` and `^`
+  /// are used, all of which agree across the VM and dart2js.
+  ///
+  /// The 64-bit value is unchanged. The *rendering* is not: the direct version
+  /// masked with `0xFFFFFFFFFFFFFFFF`, which is `-1` in signed 64-bit and
+  /// therefore a no-op, so `toRadixString` emitted a leading `-` whenever the
+  /// top bit was set — a 17-character token that `padLeft(16, '0')` was
+  /// evidently meant to prevent. Tokens are opaque and recomputed on read, so
+  /// the change costs at most one spurious CAS mismatch per directory-backed
+  /// container, which resolves through the ordinary conflict path.
   static String _digest(String input) {
-    var hash = 0xcbf29ce484222325;
+    const wrap = 0x100000000; // 2^32
+    var high = 0xcbf29ce4;
+    var low = 0x84222325;
     for (final byte in utf8.encode(input)) {
-      hash ^= byte;
-      hash = (hash * 0x100000001b3) & 0xFFFFFFFFFFFFFFFF;
+      low ^= byte;
+      // (high:low) * 0x100000001b3, truncated to 64 bits. The prime's halves
+      // are 0x100 and 0x1b3, so the widest intermediate is under 2^42.
+      final product = low * 0x1b3;
+      high = (high * 0x1b3 + low * 0x100 + product ~/ wrap) % wrap;
+      low = product % wrap;
     }
-    return hash.toRadixString(16).padLeft(16, '0');
+    return high.toRadixString(16).padLeft(8, '0') +
+        low.toRadixString(16).padLeft(8, '0');
   }
 }

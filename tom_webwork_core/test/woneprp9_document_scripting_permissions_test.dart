@@ -18,6 +18,7 @@ import 'dart:io';
 import 'package:kdbx/kdbx.dart';
 import 'package:test/test.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
+import 'package:tom_webwork_core/tom_webwork_io.dart';
 import 'package:tom_webwork_core/tom_webwork_kdbx.dart';
 
 const idRoot = '7f3c9e21-1111-4a5b-8c6d-000000000001';

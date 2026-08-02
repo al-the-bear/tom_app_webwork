@@ -1,4 +1,3 @@
-import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:yaml/yaml.dart' as yaml;
@@ -185,17 +184,12 @@ class WebworkBundleStore {
       ];
 
   // ── Convenience wrappers ────────────────────────────────────────────────
-
-  BundleSaveResult saveToDirectory(
-    WebworkDocument doc,
-    Directory dir, {
-    Map<String, WebworkSection> extraHistory = const {},
-    DateTime? now,
-  }) =>
-      save(doc, DirectoryBundleMedium(dir), extraHistory: extraHistory, now: now);
-
-  WebworkDocument loadFromDirectory(Directory dir) =>
-      load(DirectoryBundleMedium(dir));
+  //
+  // The directory-backed pair lives in `bundle_store_io.dart` as an extension,
+  // behind the `tom_webwork_io.dart` entry point. Keeping them here would have
+  // put `dart:io` in the signature of the store itself, and with it every
+  // consumer of the plaintext path — including web, which D3 §5 gives a GitHub
+  // backend and no filesystem. ZIP has no such problem: it is bytes.
 
   /// Saves to a ZIP archive; [existing] preserves prior state (history,
   /// version counter) across saves.

@@ -14,14 +14,20 @@ import '../keys/key_controller.dart';
 /// The shell therefore gets the same conflict semantics on a local folder as
 /// on a shared repository, rather than "last writer wins" on one and a merge on
 /// the other.
+///
+/// It also owns no *choice* of backend. [backends] is required rather than
+/// defaulted, because D3 §5 gives desktop a local filesystem and web GitHub
+/// alone: a default here would be a platform decision taken in the shell, which
+/// is the one place that must not fork per platform. The composition root
+/// decides and the shell is told.
 class WebworkLifecycleController {
   final WebworkDocumentStore store;
   final WebworkKeyController keys;
 
   WebworkLifecycleController({
     required WebworkKeyController keys,
+    required List<WebworkStorage> backends,
     WebworkDocumentStore? store,
-    List<WebworkStorage> backends = const [LocalFileSystemStorage()],
   })  : keys = keys,
         store = store ??
             WebworkDocumentStore(

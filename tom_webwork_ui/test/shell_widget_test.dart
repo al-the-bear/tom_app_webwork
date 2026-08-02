@@ -6,6 +6,7 @@ library;
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
+import 'package:tom_webwork_core/tom_webwork_io.dart';
 import 'package:tom_webwork_core/tom_webwork_kdbx.dart';
 import 'package:tom_webwork_ui/tom_webwork_ui.dart';
 
@@ -18,7 +19,10 @@ WebworkAppState buildState() {
   );
   return WebworkAppState(
     workspace: WebworkWorkspaceController(),
-    lifecycle: WebworkLifecycleController(keys: keys),
+    lifecycle: WebworkLifecycleController(
+      keys: keys,
+      backends: const [LocalFileSystemStorage()],
+    ),
     keys: keys,
   );
 }

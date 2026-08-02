@@ -291,6 +291,24 @@ void main() {
     return ref.sha;
   }
 
+  /// The branch head, once GitHub agrees it has moved past [previous].
+  ///
+  /// `getRef` is read-through a cache that is only eventually consistent with
+  /// the commit that just landed: a read issued immediately after a successful
+  /// push occasionally still returns the pre-push sha, which then reads as "the
+  /// save produced no commit at all". Polling turns that into latency instead
+  /// of a false failure. It is deliberately *not* a general retry — the caller
+  /// has to name the sha it expects to have been superseded, so a genuinely
+  /// missing commit still fails rather than being waited out.
+  Future<String> branchHeadPast(String previous) async {
+    for (var attempt = 0;; attempt++) {
+      final head = await branchHead();
+      if (head != previous) return head;
+      if (attempt >= 9) return head; // let the assertion report the real state
+      await Future<void>.delayed(const Duration(milliseconds: 500));
+    }
+  }
+
   /// How many commits [head] is ahead of [ancestor], walking first parents.
   ///
   /// There is no commit-listing endpoint on the git data API, and there does
@@ -369,7 +387,7 @@ void main() {
       // The whole save — every section file plus the manifest — is one commit
       // on the branch, which is what makes a half-written document
       // unobservable (D28 §9).
-      expect(await commitsBetween(before, await branchHead()), 1);
+      expect(await commitsBetween(before, await branchHeadPast(before)), 1);
 
       final reopened = await device().store.open(locator);
       expect(reopened.document.sections.keys.toSet(), {
@@ -532,7 +550,7 @@ void main() {
 
       // Two commits: C's interference and A's retry. The *retry* is still one
       // commit — losing a race does not leave a partial write behind.
-      expect(await commitsBetween(before, await branchHead()), 2);
+      expect(await commitsBetween(before, await branchHeadPast(before)), 2);
 
       final reopened = await device().store.open(locator);
       expect(textOf(reopened.document, idIntro), 'A was writing');

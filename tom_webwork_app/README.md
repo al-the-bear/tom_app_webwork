@@ -41,12 +41,23 @@ cd tom_webwork_app
 flutter run -d macos     # or: -d linux, -d windows
 ```
 
-**Desktop only today.** `macos/`, `linux/` and `windows/` are configured and
-build. A `web/` scaffold is checked in but `flutter build web` **fails**:
-`tom_webwork_core`'s storage layer uses 64-bit integer literals that dart2js
-cannot represent, and reaches `dart:io` directly. Mobile targets are not
-scaffolded; the phone layout itself is exercised by `tom_webwork_ui`'s widget
-tests.
+**This app is the desktop composition root**, and only that. `macos/`, `linux/`
+and `windows/` are configured and build; there is deliberately **no `web/`
+scaffold**.
+
+That is a design statement, not a gap. D3 §5 gives web *GitHub only* — no
+local-filesystem backend — whereas everything distinctive about this app is the
+local filesystem: `WebworkLocalFileActions` picks filesystem locators, and
+`WebworkAppSettings.local` sits in the platform app-support directory. A web
+build is therefore a **different composition root** over the same
+`tom_webwork_ui` shell, not a build flag on this one, and it is tracked
+separately.
+
+`tom_webwork_core` itself *is* web-safe: its default entry point compiles under
+dart2js on every test run, and the `dart:io` half lives behind
+`package:tom_webwork_core/tom_webwork_io.dart`, which this app imports and a web
+root would not. Mobile targets are not scaffolded; the phone layout itself is
+exercised by `tom_webwork_ui`'s widget tests.
 
 ## Entry point
 
