@@ -126,6 +126,20 @@ class WebworkLocalFileActions implements WebworkShellActions {
     if (doc != null) _ws.openSection(locator: chosen, sectionId: doc.rootId);
   }
 
+  @override
+  Future<void> importICalendar(BuildContext context) async {
+    // The whole flow — review before apply included — lives in the shell,
+    // because the only part of it that needs this host is reaching the file.
+    //
+    // The inverse it returns is dropped here rather than pushed, because there
+    // is no undo stack in this app yet (woneprpb27 owns the D2 §2.3 mutation
+    // API and its composable undo). Dropping it is a *connection* left open,
+    // not a capability missing: the operation already computes its per-step
+    // inverse, so wiring it up is one line at the seam rather than a redesign
+    // of the import.
+    await runWebworkICalendarImport(context, pickFile: _pickICalendarFile);
+  }
+
   // ── Internals ─────────────────────────────────────────────────────────────
 
   /// The shared P8 key flow (`withWebworkKeyFlow`), named locally because every
@@ -145,6 +159,20 @@ class WebworkLocalFileActions implements WebworkShellActions {
     ]);
     if (file != null) return file.path;
     return getDirectoryPath();
+  }
+
+  /// Reads a picked `.ics` as text. `text/calendar` files are UTF-8 by
+  /// convention and the codec parses a string, so the host's job ends at
+  /// turning a picked file into one.
+  Future<String?> _pickICalendarFile() async {
+    final file = await openFile(acceptedTypeGroups: const [
+      XTypeGroup(
+        label: 'iCalendar',
+        extensions: ['ics'],
+        mimeTypes: ['text/calendar'],
+      ),
+    ]);
+    return file?.readAsString();
   }
 
   Future<String?> _pickSaveLocation(

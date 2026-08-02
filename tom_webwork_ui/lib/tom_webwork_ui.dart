@@ -26,6 +26,9 @@ export 'src/sync/sync_indicator.dart';
 // (save-time merge, sync cycle, status line) routes to.
 export 'src/merge/merge_view.dart';
 
+// The D9 §6.2 iCalendar import flow: source → decode → review → apply.
+export 'src/ical/import_flow.dart';
+
 // Keys (P8).
 export 'src/keys/key_store.dart';
 export 'src/keys/key_controller.dart';

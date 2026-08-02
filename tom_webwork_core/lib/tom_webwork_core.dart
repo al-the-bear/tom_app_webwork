@@ -33,6 +33,7 @@ export 'src/collaboration/annotation_merge.dart';
 export 'src/collaboration/annotation_store.dart';
 export 'src/collaboration/backend_selection.dart';
 export 'src/collaboration/sidecar_store.dart';
+export 'src/ical/ical_import.dart';
 export 'src/ical/icalendar.dart';
 export 'src/model/annotation.dart';
 export 'src/model/appointment.dart';

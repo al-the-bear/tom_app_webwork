@@ -198,6 +198,9 @@ class _NoopActions implements WebworkShellActions {
 
   @override
   Future<void> switchDocument(BuildContext context) async {}
+
+  @override
+  Future<void> importICalendar(BuildContext context) async {}
 }
 
 WebworkAppState buildState({bool loud = true}) {
@@ -562,5 +565,69 @@ void main() {
 
       expect(find.byType(WebworkMergeView), findsOneWidget);
     });
+
+    sweep('QR8-18', 'the D9 §6.2 iCalendar source dialog', (tester, size) async {
+      final state = buildState();
+      addTearDown(state.dispose);
+      await tester.pumpWidget(launcher(
+        state,
+        (context) => showWebworkICalSourceDialog(
+          context,
+          pickFile: () async => null,
+        ),
+      ));
+      await tapLauncher(tester);
+
+      expect(find.byKey(const Key('webwork-ical-source-continue')),
+          findsOneWidget);
+    });
+
+    // The tallest legitimate content in the app: the report grows one line per
+    // defect in a file the user did not write, so its height is bounded by
+    // nothing this package controls — which is the case this sweep exists for.
+    sweep('QR8-19', 'the D9 §6.2 iCalendar import review', (tester, size) async {
+      final state = buildState();
+      addTearDown(state.dispose);
+      await tester.pumpWidget(launcher(
+        state,
+        (context) =>
+            showWebworkICalImportReview(context, _noisyImportPlan()),
+      ));
+      await tapLauncher(tester);
+
+      expect(find.byKey(const Key('webwork-ical-review')), findsOneWidget);
+    });
   });
+}
+
+/// A plan over a foreign export defective in every way at once: eight events
+/// that each need a timezone assumption and each carry a property the codec
+/// does not model, plus eight components it could not read at all.
+WebworkICalImportPlan _noisyImportPlan() {
+  final ics = StringBuffer('BEGIN:VCALENDAR\r\nVERSION:2.0\r\n');
+  for (var i = 0; i < 8; i++) {
+    ics
+      ..write('BEGIN:VEVENT\r\n')
+      ..write('UID:recurring-planning-meeting-$i@long.example.com\r\n')
+      ..write('DTSTART;TZID=America/New_York:2026061${i}T090000\r\n')
+      ..write('DTEND;TZID=America/New_York:2026061${i}T100000\r\n')
+      ..write('SUMMARY:Quarterly planning review, session $i\r\n')
+      ..write('ORGANIZER;CN=Alice Example:mailto:alice@long.example.com\r\n')
+      ..write('END:VEVENT\r\n')
+      ..write('BEGIN:VEVENT\r\n')
+      ..write('UID:unreadable-component-$i@long.example.com\r\n')
+      ..write('DESCRIPTION:neither DTSTART nor SUMMARY\r\n')
+      ..write('END:VEVENT\r\n');
+  }
+  ics.write('END:VCALENDAR\r\n');
+
+  final target = WebworkSection(
+    id: idLeaf,
+    headline: 'Team calendar',
+    type: WebworkSectionType.calendar,
+  );
+  return WebworkICalImportPlan.compute(
+    import: const WebworkICalendarCodec().decode(ics.toString()),
+    target: target,
+  );
 }
