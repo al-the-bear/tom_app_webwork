@@ -270,6 +270,34 @@
       }
     },
     {
+      "if": { "properties": { "type": { "const": "dataset" } } },
+      "then": {
+        "required": ["content"],
+        "properties": {
+          "content": {
+            "type": "object",
+            "required": ["schema"],
+            "additionalProperties": false,
+            "description": "§2.2's D25 amendment: a typed property schema, either inline record rows or a section-backed selection query (or both), and saved view descriptors. Normative source: wave2.spec_datasets_views.webwork.md §2/§3/§8/§10.",
+            "properties": {
+              "schema": { "$ref": "#/$defs/datasetSchema" },
+              "records": {
+                "type": "array",
+                "description": "Lightweight record rows, emitted ordered by `id` (D25 §2.2, §10.2). NOT mutually exclusive with `source`: D25 §2.2 permits a mixed dataset when the two record sets are disjoint, and 1.0's one-kind preference is authoring guidance, not a format rule -- so an `oneOf` here would be stricter than the format.",
+                "items": { "$ref": "#/$defs/datasetRecord" }
+              },
+              "source": { "$ref": "#/$defs/datasetSource" },
+              "views": {
+                "type": "array",
+                "description": "Saved view descriptors, emitted ordered by `id` (D25 §8.3, §10.2).",
+                "items": { "$ref": "#/$defs/datasetView" }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
       "if": { "properties": { "type": { "const": "container" } } },
       "then": { "not": { "required": ["content"] } }
     },
@@ -386,8 +414,150 @@
       }
     },
     "sectionType": {
-      "description": "The nine section types of §2.2, in the spec's order. `dataset` (D25) and `script` (D33) were decided by later specifications but belong to the format, so they are enumerated here. No `dataset` body schema is constrained: §7 defines no per-type body for it, and inventing one here would make this schema stricter than the format it publishes.",
+      "description": "The nine section types of §2.2, in the spec's order. `dataset` (D25) and `script` (D33) were decided by later specifications but belong to the format, so they are enumerated here. The `dataset` body is constrained from §2.2's D25 amendment and wave2.spec_datasets_views.webwork.md §2/§3/§8, not from §7 -- §7 has no dataset entry because the normative body lives in the wave-2 document, which is the source this branch mirrors.",
       "enum": ["text", "spreadsheet", "todo", "kanban", "calendar", "password", "container", "dataset", "script"]
+    },
+    "datasetSchema": {
+      "type": "array",
+      "minItems": 1,
+      "description": "Ordered typed property definitions (D25 §2.1/§3.1). Emitted in listed order, and the property keys of every record row follow that order (D25 §10.2). So a dataset body is a SCHEMA-ordered mapping, not one of §3.4 rule 1's open key sets: it is not sorted by code point.",
+      "items": { "$ref": "#/$defs/datasetProperty" }
+    },
+    "datasetPropertyType": {
+      "description": "D25 §3.1. `formula` and `rollup` are COMPUTED: the definition is stored, the per-record value never is.",
+      "enum": ["text", "number", "date", "select", "multiSelect", "relation", "formula", "rollup"]
+    },
+    "datasetProperty": {
+      "type": "object",
+      "required": ["name", "type"],
+      "additionalProperties": false,
+      "description": "One property definition. The key set is closed because D25 §3.1/§3.2/§6.1 enumerates it exhaustively per type -- matching the house treatment of todo items, appointments and spreadsheet cells.",
+      "properties": {
+        "name": { "type": "string", "minLength": 1 },
+        "type": { "$ref": "#/$defs/datasetPropertyType" },
+        "options": {
+          "type": "array",
+          "minItems": 1,
+          "items": { "type": "string", "minLength": 1 },
+          "description": "The option set of a select/multiSelect (§3.1)."
+        },
+        "source": {
+          "const": "categories",
+          "description": "§3.2: a multiSelect over the document category set instead of a fixed `options` list."
+        },
+        "target": {
+          "$ref": "#/$defs/reference",
+          "description": "§6.1: the dataset a relation's `$ref` values point into."
+        },
+        "single": {
+          "const": true,
+          "description": "§6.1 authoring sugar: at most one target. The stored value is still a list (length <= 1)."
+        },
+        "via": { "type": "string", "minLength": 1, "description": "§6.2: the relation property a rollup aggregates through." },
+        "prop": { "type": "string", "minLength": 1, "description": "§6.2: the target property a rollup extracts." },
+        "agg": { "enum": ["count", "sum", "avg", "min", "max"], "description": "§6.2: the aggregation function." },
+        "expr": { "type": "string", "minLength": 1, "description": "§7.1: the record-scope formula, in the C2 §2.1 grammar with property names in place of A1 addresses." }
+      },
+      "allOf": [
+        {
+          "if": { "required": ["type"], "properties": { "type": { "const": "select" } } },
+          "then": { "required": ["options"] }
+        },
+        {
+          "if": { "required": ["type"], "properties": { "type": { "const": "multiSelect" } } },
+          "then": { "oneOf": [{ "required": ["options"] }, { "required": ["source"] }] }
+        },
+        {
+          "if": { "required": ["type"], "properties": { "type": { "const": "relation" } } },
+          "then": { "required": ["target"] }
+        },
+        {
+          "if": { "required": ["type"], "properties": { "type": { "const": "formula" } } },
+          "then": { "required": ["expr"] }
+        },
+        {
+          "if": { "required": ["type"], "properties": { "type": { "const": "rollup" } } },
+          "then": { "required": ["via", "prop", "agg"] }
+        }
+      ]
+    },
+    "datasetRecord": {
+      "type": "object",
+      "required": ["id"],
+      "description": "A lightweight record row: `id` plus one key per STORED property (D25 §2.2/§10.1). Property names are author-chosen, so the key set stays open here; a relation value is a list of §4 `$ref` strings. NOTE: D25 §3.1's rule that a `formula`/`rollup` value is never persisted is a cross-field dependency between `schema[].type` and this row's keys, and JSON Schema 2020-12 has no data reference (`$data` is an Ajv extension) with which to state it. The silence below is a limit of the language, not permission -- the rule is enforced by the conformance suite's own check, and belongs in the D25 codec once that exists.",
+      "properties": {
+        "id": { "$ref": "#/$defs/uuid" }
+      }
+    },
+    "datasetSource": {
+      "type": "object",
+      "required": ["root"],
+      "additionalProperties": false,
+      "description": "Section-backed record selection (D25 §2.3): a §4 `$ref`-scoped `match:`.",
+      "properties": {
+        "root": { "$ref": "#/$defs/reference" },
+        "match": { "$ref": "#/$defs/datasetMatch" }
+      }
+    },
+    "datasetMatch": {
+      "type": "object",
+      "description": "The C4 §5.2 `match:` grammar generalized to arbitrary property keys (D25 §4.1): a conjunction over keys, each value a scalar or a disjunction list; the intrinsic `due` additionally accepts a `{from?, to?}` window. The empty filter is legal. Keys are deliberately NOT narrowed to the C4 facet set -- §4.1 admits any declared property or intrinsic, and a lightweight dataset may legitimately declare `status` with values outside the todo enum, so reusing `kanbanMatch` here would reject conformant documents.",
+      "additionalProperties": {
+        "oneOf": [
+          { "type": ["string", "number", "boolean"] },
+          {
+            "type": "array",
+            "minItems": 1,
+            "items": { "type": ["string", "number", "boolean"] }
+          },
+          {
+            "type": "object",
+            "minProperties": 1,
+            "additionalProperties": false,
+            "properties": {
+              "from": { "$ref": "#/$defs/date" },
+              "to": { "$ref": "#/$defs/date" }
+            }
+          }
+        ]
+      }
+    },
+    "datasetSort": {
+      "type": "array",
+      "minItems": 1,
+      "description": "D25 §4.2: the C4 §5.3 sort keys lifted to any property column. An absent `sort` means source order, so an empty list is not the way to say it.",
+      "items": {
+        "type": "object",
+        "required": ["key"],
+        "additionalProperties": false,
+        "properties": {
+          "key": { "type": "string", "minLength": 1 },
+          "asc": { "type": "boolean" }
+        }
+      }
+    },
+    "datasetView": {
+      "type": "object",
+      "required": ["id", "name", "renderer"],
+      "additionalProperties": false,
+      "description": "A saved view descriptor (D25 §8.3): pure configuration, carrying no computed data. `filter`/`sort`/`groupBy` are marked optional by §8.3's notation; `id`/`name`/`renderer` are not.",
+      "properties": {
+        "id": { "$ref": "#/$defs/uuid" },
+        "name": { "type": "string", "minLength": 1 },
+        "renderer": {
+          "enum": ["table", "board", "calendar", "gallery", "list", "timeline", "form", "chart"],
+          "description": "The 1.0 renderer set (D25 §8.2)."
+        },
+        "filter": { "$ref": "#/$defs/datasetMatch" },
+        "sort": { "$ref": "#/$defs/datasetSort" },
+        "groupBy": { "type": "string", "minLength": 1 }
+      },
+      "if": { "required": ["groupBy"] },
+      "then": {
+        "properties": {
+          "renderer": { "enum": ["board", "chart"] }
+        }
+      }
     },
     "oneOrList-sectionType": {
       "oneOf": [

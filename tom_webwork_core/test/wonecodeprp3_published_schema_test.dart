@@ -201,20 +201,72 @@ Map<WebworkSectionType, WebworkSection> _oneOfEachType() => {
           ),
         ],
       ),
-      // §7 defines no body for `dataset`; the schema deliberately leaves it
-      // open, so the D25 shape must pass without the schema knowing it.
+      // The body is constrained from §2.2's D25 amendment and D25
+      // §2/§3/§8 — §7 has no dataset entry because the normative body lives
+      // in the wave-2 document. The fixture carries one property of each
+      // shape that changes the schema's behaviour (a plain scalar, an
+      // option list, a relation, and both computed kinds), inline records
+      // *and* the section-backed `source` alternative — §2.2 permits both
+      // when the record sets are disjoint — and a fully-populated view.
       WebworkSectionType.dataset: _section(
         idDataset,
         WebworkSectionType.dataset,
         content: {
           'schema': [
-            {'id': 'title', 'kind': 'text'},
+            {'name': 'name', 'type': 'text'},
+            {
+              'name': 'tier',
+              'type': 'select',
+              'options': ['gold', 'silver', 'bronze'],
+            },
+            {'name': 'amount', 'type': 'number'},
+            {'name': 'topics', 'type': 'multiSelect', 'source': 'categories'},
+            {
+              'name': 'invoices',
+              'type': 'relation',
+              'target': '#$idSheet',
+            },
+            {
+              'name': 'total',
+              'type': 'rollup',
+              'via': 'invoices',
+              'prop': 'amount',
+              'agg': 'sum',
+            },
+            {'name': 'vip', 'type': 'formula', 'expr': 'total > 1000'},
           ],
+          // Keys follow the schema's listed order (D25 §10.2), and `total`
+          // and `vip` are absent because they are computed.
           'records': [
-            {'id': idItem, 'title': 'Row one'},
+            {
+              'id': idItem,
+              'name': 'Acme',
+              'tier': 'gold',
+              'amount': 1400,
+              'topics': ['clients'],
+              'invoices': ['#$idTodo', '../ledger.webwork#$idCalendar'],
+            },
           ],
+          'source': {
+            'root': '#$idRoot',
+            'match': {
+              'type': ['todo', 'text'],
+              'tier': 'gold',
+              'due': {'from': '2026-01-01', 'to': '2026-12-31'},
+            },
+          },
           'views': [
-            {'id': idText, 'renderer': 'table'},
+            {
+              'id': idText,
+              'name': 'By tier',
+              'renderer': 'board',
+              'groupBy': 'tier',
+              'filter': {'tier': ['gold', 'silver']},
+              'sort': [
+                {'key': 'total', 'asc': false},
+                {'key': 'name'},
+              ],
+            },
           ],
         },
       ),
@@ -481,11 +533,9 @@ void main() {
 
       expect(files, isNotEmpty);
       for (final file in files) {
-        expectMatchesSchema(
-          sectionSchema,
-          File('${dir.path}/$file').readAsStringSync(),
-          what: 'Section file $file',
-        );
+        final text = File('${dir.path}/$file').readAsStringSync();
+        expectMatchesSchema(sectionSchema, text, what: 'Section file $file');
+        expectNoComputedValuesPersisted(text, what: 'Section file $file');
       }
     });
   });
@@ -569,11 +619,277 @@ void main() {
           fragment!,
           what: 'KDBX entry $id (${entry.label})',
         );
+        expectNoComputedValuesPersisted(fragment,
+            what: 'KDBX entry $id (${entry.label})');
         expect(fragment, codec.encode(doc.sections[id]!),
             reason: '§2.4: the fragment is byte-identical across modes');
         validated++;
       }
       expect(validated, WebworkSectionType.values.length - 1);
+    });
+  });
+
+  group('WONECODEPRPB2: the dataset branch has teeth', () {
+    /// The fixture's body, with [mutate] applied, wrapped back into a fragment.
+    ///
+    /// Mutating the real fixture rather than hand-writing a broken literal
+    /// keeps each negative test one step away from a passing document, so a
+    /// failure names the constraint under test instead of whichever unrelated
+    /// key the literal happened to get wrong.
+    String datasetFragment(void Function(Map<String, Object?> content) mutate) {
+      final section = _oneOfEachType()[WebworkSectionType.dataset]!;
+      final content = Map<String, Object?>.of(section.content);
+      mutate(content);
+      section.content = content;
+      return codec.encode(section);
+    }
+
+    /// Asserts the published schema rejects [fragment].
+    ///
+    /// Deliberately asserts *rejection* and not a JSON pointer: `json_schema`
+    /// reports every failure inside an `if`/`then` branch as one `allOf`
+    /// violation at the document root, so a body error carries no path. That
+    /// is true of all nine per-type branches, not just this one — see the
+    /// WONECODEPRPB2 test below that pins the behaviour down.
+    void expectRejected(String fragment, String constraint) {
+      late Object error;
+      try {
+        expectMatchesSchema(sectionSchema, fragment, what: 'Mutated dataset');
+        fail('the published schema accepted a fragment violating $constraint');
+      } catch (e) {
+        error = e;
+      }
+      expect(error.toString(), contains('published schema'),
+          reason: 'expected a schema rejection for $constraint, not a '
+              'harness failure');
+    }
+
+    test('a computed property value in a record is rejected', () {
+      // D25 §3.1's never-serialized rule is the one constraint here that a
+      // writer can break without breaking anything visible: the file still
+      // validates, still loads, and then serves a stale `total` forever. The
+      // published schema cannot state it (no data reference in 2020-12), so
+      // this is where it is stated.
+      final fragment = datasetFragment((content) {
+        content['records'] = [
+          {
+            ...(content['records']! as List).first as Map<String, Object?>,
+            'total': 1400,
+          },
+        ];
+      });
+      // It passes the schema — which is precisely why the separate check has
+      // to exist rather than being folded into the JSON Schema.
+      expectMatchesSchema(sectionSchema, fragment, what: 'Mutated dataset');
+
+      late Object error;
+      try {
+        expectNoComputedValuesPersisted(fragment, what: 'Mutated dataset');
+        fail('expected the computed-value check to fail');
+      } catch (e) {
+        error = e;
+      }
+      expect(error.toString(), contains('/content/records/0/total'));
+      expect(error.toString(), contains('never serialized'));
+    });
+
+    test('a formula value is caught as well as a rollup value', () {
+      // Both computed kinds share one rule; catching only the one the fixture
+      // happens to exercise first would leave the other unguarded.
+      final fragment = datasetFragment((content) {
+        content['records'] = [
+          {
+            ...(content['records']! as List).first as Map<String, Object?>,
+            'vip': true,
+          },
+        ];
+      });
+      expect(
+        () => expectNoComputedValuesPersisted(fragment, what: 'Mutated'),
+        throwsA(isA<TestFailure>()),
+      );
+    });
+
+    test('a stored property with the same shape is not caught', () {
+      // The check keys on the *declared* type, not on the property name — a
+      // checker that flagged any numeric column would be noise, and a fixture
+      // could not tell the difference.
+      final fragment = datasetFragment((content) {
+        content['records'] = [
+          {
+            ...(content['records']! as List).first as Map<String, Object?>,
+            'amount': 99,
+          },
+        ];
+      });
+      expectNoComputedValuesPersisted(fragment, what: 'Stored value');
+    });
+
+    test('every §3.1 property type requires the keys that give it meaning', () {
+      // One test over the five conditional shapes rather than five: they are
+      // one rule of D25 §3.1 ("a definition without its type-specific keys is
+      // not a definition"), and splitting it would only multiply the fixture.
+      final incomplete = <String, Map<String, Object?>>{
+        'relation without target': {'name': 'invoices', 'type': 'relation'},
+        'rollup without agg': {
+          'name': 'total',
+          'type': 'rollup',
+          'via': 'invoices',
+        },
+        'select without options': {'name': 'tier', 'type': 'select'},
+        'formula without expr': {'name': 'vip', 'type': 'formula'},
+        'multiSelect claiming both options and categories': {
+          'name': 'topics',
+          'type': 'multiSelect',
+          'options': ['a'],
+          'source': 'categories',
+        },
+        'a property type outside §3.1': {'name': 'where', 'type': 'geo'},
+      };
+      for (final entry in incomplete.entries) {
+        expectRejected(
+          datasetFragment((content) {
+            content['schema'] = [entry.value];
+            content
+              ..remove('records')
+              ..remove('views');
+          }),
+          entry.key,
+        );
+      }
+    });
+
+    test('the schema rejects an unknown renderer', () {
+      expectRejected(
+        datasetFragment((content) {
+          content['views'] = [
+            {'id': idText, 'name': 'Gantt', 'renderer': 'gantt'},
+          ];
+        }),
+        'a renderer outside the §8.2 set',
+      );
+    });
+
+    test('the schema rejects groupBy on a renderer that cannot group', () {
+      // §8.3 scopes `groupBy` to board/chart. Left unstated, a table view
+      // carrying a grouping key would round-trip and then be silently ignored
+      // at render time — a setting the user set and the app discards.
+      expectRejected(
+        datasetFragment((content) {
+          content['views'] = [
+            {
+              'id': idText,
+              'name': 'Grouped table',
+              'renderer': 'table',
+              'groupBy': 'tier',
+            },
+          ];
+        }),
+        '§8.3 scoping groupBy to board/chart',
+      );
+
+      final grouped = datasetFragment((content) {
+        content['views'] = [
+          {
+            'id': idText,
+            'name': 'Grouped board',
+            'renderer': 'board',
+            'groupBy': 'tier',
+          },
+        ];
+      });
+      expectMatchesSchema(sectionSchema, grouped, what: 'Grouped board view');
+    });
+
+    test('the schema rejects a record without a UUID id', () {
+      // §2.2: record identity is a UUID in the same space as sections, so a
+      // relation `$ref` can address a row and a section identically. A row
+      // keyed `row-1` breaks that, and nothing downstream would notice until
+      // a reference failed to resolve.
+      expectRejected(
+        datasetFragment((content) {
+          content['records'] = [
+            {'id': 'row-1', 'name': 'Acme'},
+          ];
+        }),
+        '§2.2 UUID record identity',
+      );
+    });
+
+    test('the schema rejects a dataset with no schema, and an unknown '
+        'content key', () {
+      expectRejected(
+        datasetFragment((content) => content.remove('schema')),
+        '§2.1 requiring a schema',
+      );
+      expectRejected(
+        datasetFragment((content) => content['groups'] = <Object?>[]),
+        'the closed §2.1 content key set',
+      );
+    });
+
+    test('a branch violation is reported without a JSON pointer', () {
+      // Pinning down a harness limitation rather than a format rule.
+      // `json_schema` collapses any failure inside an `if`/`then` to a single
+      // `allOf` violation at the root, so WONECODEPRP3-5's promise that the
+      // harness "names the pointer" holds only for top-level `properties`
+      // failures — not for any of the nine per-type bodies. Asserting it here
+      // stops the next reader from concluding, from a pointerless failure,
+      // that the branch did not fire.
+      late Object error;
+      try {
+        expectMatchesSchema(
+          sectionSchema,
+          datasetFragment((content) => content.remove('schema')),
+          what: 'Schemaless dataset',
+        );
+        fail('expected the schema check to fail');
+      } catch (e) {
+        error = e;
+      }
+      expect(error.toString(), contains('allOf'));
+      expect(error.toString(), isNot(contains('/content/schema')));
+    });
+
+    test('records and source coexist — the schema does not force a choice', () {
+      // §2.2 permits a mixed dataset when the two record sets are disjoint and
+      // makes the one-kind preference authoring guidance. An `oneOf` here
+      // would have been stricter than the format it publishes, which is the
+      // exact failure this branch was held back to avoid.
+      final section = _oneOfEachType()[WebworkSectionType.dataset]!;
+      expect(section.content.containsKey('records'), isTrue);
+      expect(section.content.containsKey('source'), isTrue);
+      expectSectionConforms(section);
+    });
+
+    test('§3.4: the body round-trips byte-for-byte in schema order', () {
+      // Two claims in one pass. §3.4 rule 1 orders `content` by the per-type
+      // schema, and D25 §10.2 fixes that order as schema-then-records-then-
+      // views with each row's keys following the schema list. The wave-1 codec
+      // preserves a body verbatim, so what this proves is that preserving it
+      // *is* order-preserving — an emitter that sorted open mappings (the
+      // §3.4 woneprp9 rule for preferences) would silently re-key every
+      // dataset row and break the byte-identity the merge layer compares on.
+      final section = _oneOfEachType()[WebworkSectionType.dataset]!;
+      final fragment = codec.encode(section);
+      expect(codec.encode(codec.decode(fragment)), fragment);
+
+      final content = (toPlain(yaml.loadYaml(fragment))
+          as Map<String, Object?>)['content'] as Map<String, Object?>;
+      expect(content.keys.toList(), ['schema', 'records', 'source', 'views']);
+
+      final declared = [
+        for (final property in (content['schema']! as List).cast<Map>())
+          property['name'] as String,
+      ];
+      final row = (content['records']! as List).first as Map<String, Object?>;
+      expect(row.keys.first, 'id');
+      expect(
+        row.keys.skip(1).toList(),
+        declared.where(row.containsKey).toList(),
+        reason: 'D25 §10.2: property keys follow the schema order, and the '
+            'sorted-key rule for open mappings must not apply here',
+      );
     });
   });
 }

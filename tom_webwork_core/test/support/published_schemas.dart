@@ -90,8 +90,53 @@ void expectMatchesSchema(
 
 /// Validates a section's canonical fragment against the published section
 /// schema, through the real [SectionCodec].
-void expectSectionConforms(WebworkSection section) => expectMatchesSchema(
-      sectionSchema,
-      const SectionCodec().encode(section),
-      what: 'Section "${section.headline}" (${section.type.name})',
-    );
+void expectSectionConforms(WebworkSection section) {
+  final fragment = const SectionCodec().encode(section);
+  final what = 'Section "${section.headline}" (${section.type.name})';
+  expectMatchesSchema(sectionSchema, fragment, what: what);
+  expectNoComputedValuesPersisted(fragment, what: what);
+}
+
+/// Fails if a `dataset` fragment persists a value for a property its own schema
+/// declares `formula` or `rollup` (D25 §3.1/§10.2: computed values are never
+/// written; every load recomputes).
+///
+/// This lives here rather than in `webwork-section.schema.json` because the rule
+/// is a dependency between `schema[].type` and the *keys* of each `records[]`
+/// row, and JSON Schema 2020-12 has no way to reference instance data from
+/// within a constraint (`$data` is an Ajv extension, not part of the draft). The
+/// published schema says so in its `datasetRecord` description; this is the
+/// enforcement that description promises.
+///
+/// It is the rule most worth enforcing separately: violating it costs nothing at
+/// write time and produces a file that validates, loads, and quietly serves a
+/// stale computed value forever after the inputs change.
+void expectNoComputedValuesPersisted(String yamlText, {required String what}) {
+  final fragment = toPlain(yaml.loadYaml(yamlText)) as Map<String, Object?>;
+  if (fragment['type'] != 'dataset') return;
+  final content = fragment['content'] as Map<String, Object?>? ?? const {};
+
+  final computed = <String>{
+    for (final property
+        in (content['schema'] as List? ?? const []).cast<Map<String, Object?>>())
+      if (property['type'] == 'formula' || property['type'] == 'rollup')
+        property['name'] as String,
+  };
+  if (computed.isEmpty) return;
+
+  final offences = <String>[
+    for (final (index, record) in (content['records'] as List? ?? const [])
+        .cast<Map<String, Object?>>()
+        .indexed)
+      for (final key in record.keys.where(computed.contains))
+        '  /content/records/$index/$key: '
+            '"$key" is declared computed, but the row persists ${record[key]}',
+  ];
+  if (offences.isEmpty) return;
+
+  fail(
+    '$what persists a computed property value (D25 §3.1: `formula` and '
+    '`rollup` values are never serialized):\n${offences.join('\n')}\n\n'
+    '--- instance ---\n$yamlText',
+  );
+}
