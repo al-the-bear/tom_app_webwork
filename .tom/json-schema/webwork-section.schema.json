@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "webwork-section/1.0",
   "title": "Webwork section fragment",
-  "description": "Validates a Webwork section file (*.webwork.yaml) or a KDBX webwork.content fragment. Normative source: _ai/quests/webwork/specification.webwork.md §3, §7.",
+  "description": "Validates a Webwork section file (*.webwork.yaml) or a KDBX webwork.content fragment. Normative source: _ai/quests/webwork/wave1.specification.webwork.md §3 (common fields) and §7 (per-type bodies).",
   "type": "object",
   "required": ["id", "type", "headline", "created", "modified"],
   "additionalProperties": false,
@@ -25,11 +25,20 @@
         "additionalProperties": false,
         "properties": {
           "$ref": { "$ref": "#/$defs/reference" },
-          "embedded": { "const": true }
+          "embedded": { "const": true },
+          "alias": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Wikilink-style display label for this reference slot (§3.2, D26). Purely presentational: not part of the reference string, never affects resolution or identity. Per slot, not per target."
+          }
         }
       }
     },
-    "presentation": { "$ref": "#/$defs/presentation" }
+    "presentation": { "$ref": "#/$defs/presentation" },
+    "template": {
+      "const": true,
+      "description": "Template marker (§3.1 field 10, D27). Only ever `true` -- the flag is omitted when false, never serialized as `template: false`. Not inherited. MUST NOT appear on a password section (enforced below)."
+    }
   },
   "allOf": [
     {
@@ -121,15 +130,33 @@
             "properties": {
               "items": {
                 "type": "array",
+                "description": "The shared todo field set (§7.3): the same nine keys as the workspace *.todo.yaml schema and the DeepWork task model. There is no `text` key -- the item's name is `title`.",
                 "items": {
                   "type": "object",
-                  "required": ["id", "text", "status"],
+                  "required": ["id", "title", "status"],
+                  "additionalProperties": false,
                   "properties": {
                     "id": { "$ref": "#/$defs/uuid" },
-                    "text": { "type": "string" },
+                    "title": { "type": "string" },
+                    "description": { "type": "string" },
                     "status": { "$ref": "#/$defs/todoStatus" },
                     "priority": { "$ref": "#/$defs/todoPriority" },
-                    "due": { "$ref": "#/$defs/date" }
+                    "due": { "$ref": "#/$defs/date" },
+                    "estimate": {
+                      "type": "string",
+                      "minLength": 1,
+                      "description": "ISO-8601 duration, stored as the authored string and never renormalized (§7.3): P1D and PT24H denote the same span but are different text."
+                    },
+                    "tags": {
+                      "type": "array",
+                      "minItems": 1,
+                      "items": { "type": "string", "minLength": 1 }
+                    },
+                    "dependencies": {
+                      "type": "array",
+                      "minItems": 1,
+                      "items": { "$ref": "#/$defs/uuid" }
+                    }
                   }
                 }
               }
@@ -219,6 +246,30 @@
       }
     },
     {
+      "if": { "properties": { "type": { "const": "script" } } },
+      "then": {
+        "required": ["content"],
+        "properties": {
+          "content": {
+            "type": "object",
+            "required": ["language", "source"],
+            "additionalProperties": false,
+            "properties": {
+              "language": {
+                "type": "string",
+                "minLength": 1,
+                "description": "The source language. `dart` is the only 1.0 value, but any other value MUST still load with its body preserved verbatim (§7.7, §10) -- so this is not an enum."
+              },
+              "source": {
+                "type": "string",
+                "description": "Opaque to the format layer: never parsed, tokenized, reformatted, or validated as Dart. A section whose source does not compile is a valid section. MAY be empty. The one designated block-scalar key of §3.4 rule 4."
+              }
+            }
+          }
+        }
+      }
+    },
+    {
       "if": { "properties": { "type": { "const": "container" } } },
       "then": { "not": { "required": ["content"] } }
     },
@@ -228,7 +279,8 @@
         "not": {
           "anyOf": [
             { "required": ["content"] },
-            { "required": ["presentation"] }
+            { "required": ["presentation"] },
+            { "required": ["template"] }
           ]
         }
       }
@@ -334,7 +386,8 @@
       }
     },
     "sectionType": {
-      "enum": ["text", "spreadsheet", "todo", "kanban", "calendar", "password", "container"]
+      "description": "The nine section types of §2.2, in the spec's order. `dataset` (D25) and `script` (D33) were decided by later specifications but belong to the format, so they are enumerated here. No `dataset` body schema is constrained: §7 defines no per-type body for it, and inventing one here would make this schema stricter than the format it publishes.",
+      "enum": ["text", "spreadsheet", "todo", "kanban", "calendar", "password", "container", "dataset", "script"]
     },
     "oneOrList-sectionType": {
       "oneOf": [

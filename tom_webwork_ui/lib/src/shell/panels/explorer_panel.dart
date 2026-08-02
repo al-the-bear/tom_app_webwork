@@ -139,6 +139,10 @@ class _TreeRow extends StatelessWidget {
         return Icons.calendar_month_outlined;
       case WebworkSectionType.password:
         return Icons.lock_outline;
+      case WebworkSectionType.dataset:
+        return Icons.table_chart_outlined;
+      case WebworkSectionType.script:
+        return Icons.code_outlined;
       case null:
         return Icons.help_outline;
     }
