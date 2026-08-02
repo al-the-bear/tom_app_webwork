@@ -528,8 +528,28 @@ class _MergeDetail extends StatelessWidget {
     required this.onConfirm,
   });
 
+  /// The shortest the detail column may be laid out at; below this it scrolls.
+  ///
+  /// The column divides what it is given between two panes and a decision bar,
+  /// so a short viewport does not make the panes small — it makes them
+  /// *degenerate*. At a phone landscape's 312 px of dialog the sides ended up
+  /// 31 px tall: not a cramped comparison, no comparison at all. Fixing the
+  /// column's floor and scrolling past it keeps every part legible and moves
+  /// the cost to a gesture the user already expects.
+  static const double _minDetailHeight = 420;
+
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => LayoutBuilder(
+        builder: (context, constraints) {
+          final column = _column(context);
+          if (constraints.maxHeight >= _minDetailHeight) return column;
+          return SingleChildScrollView(
+            child: SizedBox(height: _minDetailHeight, child: column),
+          );
+        },
+      );
+
+  Widget _column(BuildContext context) {
     final app = WebworkAppState.of(context);
     final document = app.workspace.documents[row.locator];
     final sides = row.sides;

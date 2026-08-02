@@ -99,10 +99,18 @@ class WebworkFallbackSectionBody extends StatelessWidget {
     final section = data.section;
     final theme = Theme.of(context);
     final isPassword = section.type == WebworkSectionType.password;
-    return Padding(
+    // Everything scrolls, including the notice — a pinned header above an
+    // `Expanded` body is an irreducible ~70 px this body does not always have.
+    // The D5 §5 merge view stacks three of these plus a decision bar in one
+    // column, so a side pane can legitimately be 30 px tall; a body that
+    // demands a floor there overflows rather than degrades. Losing the pinned
+    // header is the cheaper trade: the notice is read once, the content is
+    // read repeatedly.
+    return SingleChildScrollView(
       padding: const EdgeInsets.all(16),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
+        mainAxisSize: MainAxisSize.min,
         children: [
           Text(
             'No editor registered for "${section.type.name}" sections.',
@@ -116,14 +124,10 @@ class WebworkFallbackSectionBody extends StatelessWidget {
               'editor and are never shown in the fallback view.',
             )
           else
-            Expanded(
-              child: SingleChildScrollView(
-                child: SelectableText(
-                  _preview(section),
-                  style: theme.textTheme.bodyMedium
-                      ?.copyWith(fontFamily: 'monospace'),
-                ),
-              ),
+            SelectableText(
+              _preview(section),
+              style:
+                  theme.textTheme.bodyMedium?.copyWith(fontFamily: 'monospace'),
             ),
         ],
       ),

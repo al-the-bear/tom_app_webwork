@@ -42,6 +42,15 @@ class WebworkStatusLine extends StatelessWidget {
       // is the field a reader can most afford to see truncated (the tab title
       // carries it too), whereas "3 conflicts" truncated to "3 con…" is a
       // sentence with its verb missing.
+      //
+      // Within each half the rule is absolute: **no text field is load-bearing
+      // on its natural width.** Every one is `Flexible` and ellipsizes, because
+      // a single non-flex `Text` re-creates the flat-row bug inside the half —
+      // it consumes its natural width first and leaves the flexible siblings
+      // whatever is left, which can be nothing. The text metrics that decide
+      // "natural" are not ours to predict either: font, locale and the user's
+      // text-scale setting all move them, so a bar that fits only under the
+      // narrowest metrics is one accessibility setting away from overflowing.
       child: Row(
         children: [
           Expanded(
@@ -57,22 +66,25 @@ class WebworkStatusLine extends StatelessWidget {
                   ),
                   const SizedBox(width: 6),
                   Flexible(
-                    child: Text(
+                    flex: 3,
+                    child: _Field(
                       '${tab.documentLocator}  ›  '
                       '${section?.headline ?? tab.sectionId}',
-                      overflow: TextOverflow.ellipsis,
                       style: style,
                     ),
                   ),
                   const SizedBox(width: 12),
-                  Text(
-                    section?.type == WebworkSectionType.password
-                        ? 'rendered'
-                        : tab.viewMode.name,
-                    style: style,
+                  Flexible(
+                    flex: 2,
+                    child: _Field(
+                      section?.type == WebworkSectionType.password
+                          ? 'rendered'
+                          : tab.viewMode.name,
+                      style: style,
+                    ),
                   ),
                 ] else
-                  Text('No active section', style: style),
+                  Flexible(child: _Field('No active section', style: style)),
               ],
             ),
           ),
@@ -93,9 +105,11 @@ class WebworkStatusLine extends StatelessWidget {
                   ),
                 const Flexible(child: WebworkSyncIndicator()),
                 const SizedBox(width: 8),
-                Text(
-                  '${ws.documents.length} docs · ${ws.panes.length} pane(s)',
-                  style: style,
+                Flexible(
+                  child: _Field(
+                    '${ws.documents.length} docs · ${ws.panes.length} pane(s)',
+                    style: style,
+                  ),
                 ),
               ],
             ),
@@ -104,4 +118,26 @@ class WebworkStatusLine extends StatelessWidget {
       ),
     );
   }
+}
+
+/// One status-line text field: single line, ellipsized, never wrapping.
+///
+/// The bar is a fixed 24 px high, so a field that wraps to a second line
+/// overflows vertically just as surely as a wide one overflows horizontally —
+/// and `overflow: ellipsis` alone does not prevent wrapping. Both are pinned
+/// here so no call site can forget one of them.
+class _Field extends StatelessWidget {
+  final String text;
+  final TextStyle? style;
+
+  const _Field(this.text, {this.style});
+
+  @override
+  Widget build(BuildContext context) => Text(
+        text,
+        style: style,
+        maxLines: 1,
+        softWrap: false,
+        overflow: TextOverflow.ellipsis,
+      );
 }

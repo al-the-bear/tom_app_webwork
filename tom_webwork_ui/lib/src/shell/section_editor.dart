@@ -3,6 +3,7 @@ import 'package:tom_webwork_core/tom_webwork_core.dart';
 
 import '../content/content_view_registry.dart';
 import '../controller/workspace_controller.dart';
+import '../navigation/tree.dart';
 import 'app_state.dart';
 
 /// The common section-editor frame (spec_app_shell §1.2, Option C): breadcrumb
@@ -63,54 +64,122 @@ class _FrameBar extends StatelessWidget {
     required this.showToggle,
   });
 
+  /// Below this the labelled two-segment toggle cannot be drawn without eating
+  /// the whole bar, so the icon form takes over. Measured against the widest
+  /// segment pair ("Rendered"/"Source") plus a breadcrumb rung worth seeing —
+  /// a toggle that leaves no room for the path it belongs to is chrome about
+  /// chrome.
+  static const double _labelledToggleFloor = 320;
+
   @override
   Widget build(BuildContext context) {
     final app = WebworkAppState.of(context);
     final trail = app.treeBuilder.pathTo(doc, section.id);
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+      // The bar has to survive a pane one quarter of a 660 px window wide, so
+      // neither half may be load-bearing on its natural width. The breadcrumb
+      // scrolls instead of wrapping — a `Wrap` here is unbounded *vertically*,
+      // which is the same bug turned ninety degrees: it grows a second line
+      // rather than overflow, starving the editor body below it. The toggle
+      // drops its labels rather than push the row past its constraint.
+      child: LayoutBuilder(
+        builder: (context, constraints) => Row(
+          children: [
+            Expanded(
+              child: _Breadcrumb(tab: tab, trail: trail),
+            ),
+            if (showToggle)
+              constraints.maxWidth < _labelledToggleFloor
+                  ? _CompactViewModeToggle(tab: tab)
+                  : SegmentedButton<WebworkViewMode>(
+                      key: const Key('webwork-view-mode'),
+                      showSelectedIcon: false,
+                      style: const ButtonStyle(
+                        visualDensity: VisualDensity.compact,
+                      ),
+                      segments: const [
+                        ButtonSegment(
+                          value: WebworkViewMode.rendered,
+                          label: Text('Rendered'),
+                        ),
+                        ButtonSegment(
+                          value: WebworkViewMode.source,
+                          label: Text('Source'),
+                        ),
+                      ],
+                      selected: {tab.viewMode},
+                      onSelectionChanged: (s) =>
+                          app.workspace.setViewMode(tab, s.first),
+                    ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// The section path as one scrollable line.
+///
+/// Scrolled [reverse]d so the *tail* — the section actually open — stays in
+/// view when the trail is longer than the pane. The rungs a reader can afford
+/// to lose are the ancestors, not the place they are standing.
+class _Breadcrumb extends StatelessWidget {
+  final WebworkTab tab;
+  final List<WebworkTreeNode> trail;
+
+  const _Breadcrumb({required this.tab, required this.trail});
+
+  @override
+  Widget build(BuildContext context) {
+    final app = WebworkAppState.of(context);
+    return SingleChildScrollView(
+      scrollDirection: Axis.horizontal,
+      reverse: true,
       child: Row(
         children: [
-          Expanded(
-            child: Wrap(
-              crossAxisAlignment: WrapCrossAlignment.center,
-              children: [
-                for (var i = 0; i < trail.length; i++) ...[
-                  if (i > 0) const Icon(Icons.chevron_right, size: 14),
-                  InkWell(
-                    onTap: () => app.workspace.openSection(
-                      locator: tab.documentLocator,
-                      sectionId: trail[i].sectionId,
-                    ),
-                    child: Text(
-                      trail[i].headline,
-                      style: Theme.of(context).textTheme.labelMedium,
-                    ),
-                  ),
-                ],
-              ],
+          for (var i = 0; i < trail.length; i++) ...[
+            if (i > 0) const Icon(Icons.chevron_right, size: 14),
+            InkWell(
+              onTap: () => app.workspace.openSection(
+                locator: tab.documentLocator,
+                sectionId: trail[i].sectionId,
+              ),
+              child: Text(
+                trail[i].headline,
+                maxLines: 1,
+                softWrap: false,
+                style: Theme.of(context).textTheme.labelMedium,
+              ),
             ),
-          ),
-          if (showToggle)
-            SegmentedButton<WebworkViewMode>(
-              key: const Key('webwork-view-mode'),
-              showSelectedIcon: false,
-              style: const ButtonStyle(visualDensity: VisualDensity.compact),
-              segments: const [
-                ButtonSegment(
-                  value: WebworkViewMode.rendered,
-                  label: Text('Rendered'),
-                ),
-                ButtonSegment(
-                  value: WebworkViewMode.source,
-                  label: Text('Source'),
-                ),
-              ],
-              selected: {tab.viewMode},
-              onSelectionChanged: (s) =>
-                  app.workspace.setViewMode(tab, s.first),
-            ),
+          ],
         ],
+      ),
+    );
+  }
+}
+
+/// The view-mode toggle for panes too narrow for labels: one icon that flips
+/// the mode, carrying the same key so the toggle is one contract at every
+/// width rather than two widgets a caller has to know about.
+class _CompactViewModeToggle extends StatelessWidget {
+  final WebworkTab tab;
+
+  const _CompactViewModeToggle({required this.tab});
+
+  @override
+  Widget build(BuildContext context) {
+    final app = WebworkAppState.of(context);
+    final source = tab.viewMode == WebworkViewMode.source;
+    return IconButton(
+      key: const Key('webwork-view-mode'),
+      visualDensity: VisualDensity.compact,
+      isSelected: source,
+      tooltip: source ? 'Show rendered view' : 'Show source view',
+      icon: Icon(source ? Icons.code : Icons.article_outlined, size: 18),
+      onPressed: () => app.workspace.setViewMode(
+        tab,
+        source ? WebworkViewMode.rendered : WebworkViewMode.source,
       ),
     );
   }

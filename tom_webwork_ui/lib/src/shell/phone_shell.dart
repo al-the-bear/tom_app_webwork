@@ -154,7 +154,12 @@ class _DetailsSheet extends StatelessWidget {
   Widget build(BuildContext context) {
     final app = WebworkAppState.of(context);
     final status = app.sync.statusFor(locator);
-    return Padding(
+    // Scrolls, because a modal sheet is capped at 9/16 of the screen and the
+    // screen this one lives on can be 360 px tall in landscape — less than the
+    // five tiles below need. `mainAxisSize: min` sizes the column to its
+    // content, which is not the same as fitting: it still overflows when the
+    // content is taller than the cap.
+    return SingleChildScrollView(
       padding: const EdgeInsets.all(16),
       child: Column(
         mainAxisSize: MainAxisSize.min,

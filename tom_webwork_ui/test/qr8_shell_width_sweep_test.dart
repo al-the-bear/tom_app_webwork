@@ -1,0 +1,562 @@
+/// qr8 — the D4 shell chrome, laid out across the width range it claims to
+/// support.
+///
+/// Three overflow-class bugs shipped in already-written chrome and were found
+/// by accident, while writing woneprp12's tests for a *different* surface. They
+/// survived because every widget test in this package had pumped the shell at
+/// exactly one size, and because `dart analyze` cannot see a layout.
+///
+/// The failure has a shape worth naming: **the widest single field is never the
+/// problem — the combination is.** A bar that ellipsizes its locator correctly,
+/// ellipsizes its headline correctly, and ellipsizes its sync label correctly
+/// can still overflow when all three are wide at once, because each test only
+/// ever made one of them wide. The same applies down the vertical axis: a
+/// column whose header is fixed and whose body is `Expanded` is correct at
+/// every height a test ever gave it and broken at the height a phone in
+/// landscape actually has.
+///
+/// So this file does one thing: it pumps every D4 surface at each of a handful
+/// of representative window sizes, feeds it the widest and tallest content the
+/// presentation layer can legitimately produce, and fails if Flutter reports an
+/// overflow. `tester.takeException()` is the whole assertion.
+///
+/// **No goldens, deliberately.** A golden would catch these too, and would also
+/// turn every legitimate padding or type-scale change into a batch of images to
+/// re-approve — which is how a suite stops being run. What is being asserted
+/// here is not "this looks like it did yesterday" but "this fits", and that is
+/// exactly one bit per pump.
+///
+/// The dialogs are opened through their real `show*` helpers, driven by a tap,
+/// never by pumping the view directly. woneprp12's group-F tests pumped
+/// `WebworkMergeView` and passed while `showWebworkMergeView` was broken — the
+/// route mounts under the *root* navigator's overlay, above the
+/// `WebworkAppScope` the shell installs inside `MaterialApp.home`, so the
+/// lookup from inside the route asserted. **A dialog's route is part of its
+/// contract**, and a test that skips the route cannot see the route break.
+library;
+
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:tom_webwork_core/tom_webwork_core.dart';
+import 'package:tom_webwork_core/tom_webwork_kdbx.dart';
+import 'package:tom_webwork_ui/tom_webwork_ui.dart';
+
+// ── The sizes ──────────────────────────────────────────────────────────────
+
+/// The window sizes every surface is pumped at.
+///
+/// Five rather than four: the listed set (phone portrait/landscape, tablet,
+/// wide desktop) skips over 600–720 logical pixels entirely, and that band is
+/// where two shipped decisions collide — it is wide enough for the *desktop*
+/// shell (shortest side ≥ 600) but narrow enough for the merge view's *narrow*
+/// branch (< 720). One of the three woneprp12 bugs was found at ~660. A range
+/// no size in the sweep lands in is a range the sweep does not cover.
+const _sizes = <String, Size>{
+  'phone portrait': Size(360, 800),
+  'phone landscape': Size(800, 360),
+  'narrow desktop': Size(660, 720),
+  'tablet portrait': Size(768, 1024),
+  'wide desktop': Size(1920, 1080),
+};
+
+// ── The widest plausible content ───────────────────────────────────────────
+
+/// A locator as long as a real GitHub-backed workspace produces.
+const longLocator = 'github:al-the-bear/second-brain/library/2026/q3/'
+    'engineering/handbooks/distributed-systems-second-edition.webwork.kdbx';
+
+const otherLocator = 'github:al-the-bear/second-brain/library/2026/q3/'
+    'operations/runbooks/incident-response-and-escalation.webwork.kdbx';
+
+const longHeadline = 'Chapter 12 — Conflict-aware merge across partitioned '
+    'replicas, with worked examples';
+
+const idRoot = '00000000-0000-4000-8000-000000000001';
+const idPart = '00000000-0000-4000-8000-000000000002';
+const idChapter = '00000000-0000-4000-8000-000000000003';
+const idLeaf = '00000000-0000-4000-8000-000000000004';
+
+/// The longest label `WebworkSyncPresentation` can emit.
+///
+/// `'Offline — $pending'` is the only branch that concatenates two variable
+/// parts, and the count is unbounded, so it beats `'N files need a key'`,
+/// `'Paused until HH:MM'` and every fixed string. Three digits is not a
+/// contrivance: the D3 §4 journal length is however many commits a long
+/// offline stretch produced.
+final loudStatus = WebworkSyncStatus(
+  locator: longLocator,
+  state: WebworkSyncState.dirty,
+  pendingCount: 128,
+  conflicts: const [],
+  offline: true,
+  lastSyncedAt: DateTime.utc(2026, 8, 2, 9, 30),
+  lastError: null,
+);
+
+final loudAggregate = WebworkAggregateSyncStatus(
+  documentCount: 2,
+  state: WebworkSyncState.dirty,
+  dirtyDocuments: 2,
+  conflictedDocuments: 0,
+  conflictCount: 0,
+  pendingCount: 128,
+  offline: true,
+  keyRequiredDocuments: 0,
+  rateLimitedUntil: null,
+  lastSyncedAt: DateTime.utc(2026, 8, 2, 9, 30),
+);
+
+// ── Fixtures ───────────────────────────────────────────────────────────────
+
+/// A document deep enough that the section frame's breadcrumb has four rungs,
+/// each with a headline long enough to matter.
+WebworkDocument deepDocument() {
+  final d = WebworkDocument(rootId: idRoot);
+  d.add(WebworkSection(
+    id: idRoot,
+    headline: 'The Distributed Systems Handbook, Second Edition',
+    type: WebworkSectionType.container,
+    children: [WebworkChild(ref: const WebworkRef(sectionId: idPart))],
+  ));
+  d.add(WebworkSection(
+    id: idPart,
+    headline: 'Part III — Replication, Consistency and Recovery',
+    type: WebworkSectionType.container,
+    children: [WebworkChild(ref: const WebworkRef(sectionId: idChapter))],
+  ));
+  d.add(WebworkSection(
+    id: idChapter,
+    headline: longHeadline,
+    type: WebworkSectionType.container,
+    children: [WebworkChild(ref: const WebworkRef(sectionId: idLeaf))],
+  ));
+  d.add(WebworkSection(
+    id: idLeaf,
+    headline: 'Worked example — a three-way merge over a partitioned replica',
+    type: WebworkSectionType.text,
+    content: {'text': 'The body of the section.'},
+  ));
+  return d;
+}
+
+WebworkOpenDocument opened(String locator, [WebworkDocument? document]) =>
+    WebworkOpenDocument(locator: locator, document: document ?? deepDocument());
+
+WebworkSection text(String id, String headline, String body) => WebworkSection(
+      id: id,
+      headline: headline,
+      type: WebworkSectionType.text,
+      content: {'text': body},
+    );
+
+WebworkMergeConflict conflict({String sectionId = idChapter}) =>
+    WebworkMergeConflict(
+      sectionId: sectionId,
+      base: text(sectionId, longHeadline, 'base'),
+      ours: text(sectionId, longHeadline, 'ours'),
+      theirs: text(sectionId, longHeadline, 'theirs'),
+      chosen: text(sectionId, longHeadline, 'theirs'),
+    );
+
+/// A controller pinned to the loudest state the presentation layer can reach.
+///
+/// Only [statusFor] and [aggregate] are overridden — everything the widgets
+/// read goes through those two, and standing up a real engine to *arrive* at
+/// this state would make the test about the loop rather than about the layout.
+/// A scheduler is still supplied, because `isSyncing` is what decides whether
+/// the indicator renders at all.
+class _LoudSyncController extends WebworkSyncController {
+  _LoudSyncController() : super(scheduler: WebworkSyncScheduler());
+
+  @override
+  WebworkSyncStatus? statusFor(String locator) => WebworkSyncStatus(
+        locator: locator,
+        state: loudStatus.state,
+        pendingCount: loudStatus.pendingCount,
+        conflicts: const [],
+        offline: loudStatus.offline,
+        lastSyncedAt: loudStatus.lastSyncedAt,
+        lastError: null,
+      );
+
+  @override
+  WebworkAggregateSyncStatus get aggregate => loudAggregate;
+}
+
+/// The lifecycle commands, present so the icon bar and overlay cluster render
+/// enabled rather than in their (narrower) disabled state.
+class _NoopActions implements WebworkShellActions {
+  @override
+  Future<void> newDocument(BuildContext context) async {}
+
+  @override
+  Future<void> openDocument(BuildContext context) async {}
+
+  @override
+  Future<void> saveActiveDocument(BuildContext context) async {}
+
+  @override
+  Future<void> switchDocument(BuildContext context) async {}
+}
+
+WebworkAppState buildState({bool loud = true}) {
+  final keys = WebworkKeyController(
+    provider: WebworkKeyProvider(),
+    store: InMemoryWebworkKeyStore(),
+  );
+  return WebworkAppState(
+    workspace: WebworkWorkspaceController(),
+    lifecycle: WebworkLifecycleController(keys: keys),
+    keys: keys,
+    actions: _NoopActions(),
+    sync: loud
+        ? _LoudSyncController()
+        : WebworkSyncController(scheduler: WebworkSyncScheduler()),
+  );
+}
+
+/// Hosts [child] exactly the way `tom_webwork_app` hosts the shell.
+///
+/// `Scaffold(body: SafeArea(…))` is not decoration: the shell's chrome is full
+/// of `InkWell`s and `Tooltip`s, and those assert without a `Material`
+/// ancestor. A harness that omits it is not testing the app's composition, and
+/// the resulting error widgets are unbounded — which then reads as a layout
+/// overflow of six figures and buries the real finding.
+Widget host(WebworkAppState state, [Widget child = const WebworkShell()]) =>
+    MaterialApp(
+      home: WebworkAppScope(
+        state: state,
+        child: Scaffold(body: SafeArea(child: child)),
+      ),
+    );
+
+// ── The sweep ──────────────────────────────────────────────────────────────
+
+/// Registers one `testWidgets` per size, so a failure names both the surface
+/// and the width it broke at rather than just the first one that did.
+void sweep(
+  String id,
+  String description,
+  Future<void> Function(WidgetTester tester, Size size) body,
+) {
+  for (final entry in _sizes.entries) {
+    testWidgets('$id: $description @ ${entry.key}', (tester) async {
+      final size = entry.value;
+      tester.view.physicalSize = size;
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.reset);
+
+      await body(tester, size);
+
+      expect(
+        tester.takeException(),
+        isNull,
+        reason: 'overflowed at ${entry.key} '
+            '(${size.width.toInt()}×${size.height.toInt()})',
+      );
+    });
+  }
+}
+
+/// Opens both documents and reveals a deep leaf section, which is the state
+/// that makes every field of the chrome simultaneously wide.
+void populate(WebworkAppState state) {
+  state.workspace.openDocument(opened(longLocator));
+  state.workspace.openDocument(opened(otherLocator));
+  state.workspace.openSection(locator: longLocator, sectionId: idLeaf);
+}
+
+/// Hosts a button that opens [open] — the only honest way to exercise a dialog
+/// helper, because the helper's first act is a scope lookup from the *calling*
+/// context and its second is to mount a route above that scope.
+Widget launcher(
+  WebworkAppState state,
+  Future<void> Function(BuildContext context) open,
+) =>
+    MaterialApp(
+      home: WebworkAppScope(
+        state: state,
+        child: Scaffold(
+          body: Builder(
+            builder: (context) => Center(
+              child: ElevatedButton(
+                key: const Key('qr8-launch'),
+                onPressed: () => open(context),
+                child: const Text('open'),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+
+Future<void> tapLauncher(WidgetTester tester) async {
+  await tester.tap(find.byKey(const Key('qr8-launch')));
+  await tester.pumpAndSettle();
+}
+
+void main() {
+  setUp(() => TestWidgetsFlutterBinding.ensureInitialized());
+
+  // ───────────────────────────────────────────────────────────────────────
+  group('A the three woneprp12 regressions', () {
+    sweep(
+      'QR8-1',
+      'the status line survives a long locator, a long headline and the '
+          'longest sync label at once',
+      (tester, size) async {
+        final state = buildState();
+        addTearDown(state.dispose);
+        await tester.pumpWidget(host(state, const WebworkStatusLine()));
+        populate(state);
+        await tester.pump();
+
+        expect(find.byType(WebworkStatusLine), findsOneWidget);
+      },
+    );
+
+    sweep(
+      'QR8-2',
+      'the merge view decision bar fits however narrow the detail column is',
+      (tester, size) async {
+        final state = buildState(loud: false);
+        addTearDown(state.dispose);
+        await tester.pumpWidget(
+          launcher(state, (context) => showWebworkMergeView(context)),
+        );
+        state.workspace.openDocument(opened(longLocator));
+        state.sync.recordConflicts(longLocator, [conflict()]);
+        await tester.pump();
+        await tapLauncher(tester);
+
+        expect(find.byKey(const Key('webwork-merge-confirm')), findsOneWidget);
+      },
+    );
+
+    sweep(
+      'QR8-3',
+      'clicking a conflicted indicator opens the merge view, which resolves '
+          'the app scope from its own route',
+      (tester, size) async {
+        final state = buildState(loud: false);
+        addTearDown(state.dispose);
+        await tester.pumpWidget(host(state));
+        state.workspace.openDocument(opened(longLocator));
+        state.sync.recordConflicts(longLocator, [conflict()]);
+        await tester.pump();
+
+        // The per-document indicator lives in the status line on desktop and
+        // is icon-only on the phone strip; either way it is the same widget
+        // with the same key, and tapping it is the whole point.
+        final indicator = find.byKey(const Key('webwork-sync-indicator'));
+        expect(indicator, findsWidgets);
+        await tester.tap(indicator.first, warnIfMissed: false);
+        await tester.pumpAndSettle();
+
+        expect(find.byType(WebworkMergeView), findsOneWidget);
+      },
+    );
+  });
+
+  // ───────────────────────────────────────────────────────────────────────
+  group('B the shell surfaces', () {
+    sweep('QR8-4', 'the populated shell lays out', (tester, size) async {
+      final state = buildState();
+      addTearDown(state.dispose);
+      await tester.pumpWidget(host(state));
+      populate(state);
+      await tester.pump();
+    });
+
+    sweep('QR8-5', 'the populated shell with two panes lays out',
+        (tester, size) async {
+      final state = buildState();
+      addTearDown(state.dispose);
+      await tester.pumpWidget(host(state));
+      populate(state);
+      state.workspace.openSection(
+        locator: otherLocator,
+        sectionId: idChapter,
+        split: true,
+      );
+      await tester.pump();
+    });
+
+    for (final area in WebworkActivityArea.values) {
+      sweep('QR8-6-${area.name}', 'the ${area.name} activity area lays out',
+          (tester, size) async {
+        final state = buildState();
+        addTearDown(state.dispose);
+        await tester.pumpWidget(host(state));
+        populate(state);
+        state.workspace.setActivityArea(area);
+        await tester.pump();
+      });
+    }
+
+    sweep('QR8-7', 'the icon bar lays out in both densities',
+        (tester, size) async {
+      final state = buildState();
+      addTearDown(state.dispose);
+      await tester.pumpWidget(host(
+        state,
+        const Column(
+          children: [
+            WebworkIconBar(),
+            Divider(height: 1),
+            WebworkIconBar(compact: true),
+          ],
+        ),
+      ));
+      populate(state);
+      await tester.pump();
+    });
+
+    sweep('QR8-8', 'the section editor lays out over a four-rung breadcrumb',
+        (tester, size) async {
+      final state = buildState();
+      addTearDown(state.dispose);
+      await tester.pumpWidget(host(state));
+      populate(state);
+      await tester.pump();
+
+      expect(find.byType(WebworkSectionEditor), findsWidgets);
+    });
+
+    sweep('QR8-9', 'the explorer, search and TOC panels lay out at drawer width',
+        (tester, size) async {
+      final state = buildState();
+      addTearDown(state.dispose);
+      await tester.pumpWidget(host(
+        state,
+        const Row(
+          children: [
+            Expanded(child: WebworkExplorerPanel()),
+            Expanded(child: WebworkSearchPanel()),
+            Expanded(child: WebworkTocPanel()),
+          ],
+        ),
+      ));
+      populate(state);
+      await tester.pump();
+    });
+
+    sweep('QR8-10', 'the settings panel lays out', (tester, size) async {
+      final state = buildState();
+      addTearDown(state.dispose);
+      await tester.pumpWidget(host(state, const WebworkSettingsPanel()));
+      populate(state);
+      await tester.pump();
+    });
+  });
+
+  // ───────────────────────────────────────────────────────────────────────
+  group('C the phone-only surfaces, opened the way a user opens them', () {
+    /// Phone-only: the drawer and the details sheet exist in the phone shell
+    /// alone, so they are swept at the phone sizes and skipped elsewhere. A
+    /// forced pump at desktop width would be testing a configuration that
+    /// cannot ship.
+    bool isPhone(Size size) =>
+        WebworkShell.layoutFor(size) == WebworkLayoutMode.phone;
+
+    sweep('QR8-11', 'the hamburger drawer lays out', (tester, size) async {
+      final state = buildState();
+      addTearDown(state.dispose);
+      await tester.pumpWidget(host(state));
+      populate(state);
+      await tester.pump();
+      if (!isPhone(size)) return;
+
+      await tester.tap(find.byIcon(Icons.menu));
+      await tester.pumpAndSettle();
+      expect(find.byType(Drawer), findsOneWidget);
+    });
+
+    sweep('QR8-12', 'the details sheet lays out', (tester, size) async {
+      final state = buildState();
+      addTearDown(state.dispose);
+      await tester.pumpWidget(host(state));
+      populate(state);
+      await tester.pump();
+      if (!isPhone(size)) return;
+
+      await tester.tap(find.byTooltip('Details'));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('webwork-details-sync')), findsOneWidget);
+    });
+  });
+
+  // ───────────────────────────────────────────────────────────────────────
+  group('D the W10–W13 dialogs, through their real entry points', () {
+    sweep('QR8-13', 'W10 create-document', (tester, size) async {
+      final state = buildState();
+      addTearDown(state.dispose);
+      await tester.pumpWidget(
+        launcher(state, (context) => showWebworkCreateDialog(context)),
+      );
+      await tapLauncher(tester);
+
+      expect(find.byKey(const Key('webwork-create-confirm')), findsOneWidget);
+    });
+
+    sweep('QR8-14', 'W11 key prompt', (tester, size) async {
+      final state = buildState();
+      addTearDown(state.dispose);
+      await tester.pumpWidget(launcher(
+        state,
+        (context) => showWebworkKeyDialog(
+          context,
+          locator: longLocator,
+          reason: 'None of the configured keys opens this container, so the '
+              'sync cycle is paused before merge.',
+        ),
+      ));
+      await tapLauncher(tester);
+
+      expect(find.byKey(const Key('webwork-key-confirm')), findsOneWidget);
+    });
+
+    sweep('QR8-15', 'W12 dirty-document choice', (tester, size) async {
+      final state = buildState();
+      addTearDown(state.dispose);
+      await tester.pumpWidget(
+        launcher(state, (context) => showWebworkDirtyDialog(context, longLocator)),
+      );
+      await tapLauncher(tester);
+
+      expect(find.text('Cancel'), findsOneWidget);
+    });
+
+    sweep('QR8-16', 'W13 strip-on-export warning', (tester, size) async {
+      final state = buildState();
+      addTearDown(state.dispose);
+      await tester.pumpWidget(launcher(
+        state,
+        (context) => showWebworkStripWarning(context, [
+          for (var i = 0; i < 8; i++)
+            'Password section "Production database credentials for the '
+                'replicated cluster #$i" will not be written to the bundle.',
+        ]),
+      ));
+      await tapLauncher(tester);
+    });
+
+    sweep('QR8-17', 'the D5 §5 merge view over an annotation conflict',
+        (tester, size) async {
+      final state = buildState(loud: false);
+      addTearDown(state.dispose);
+      await tester.pumpWidget(
+        launcher(state, (context) => showWebworkMergeView(context)),
+      );
+      state.workspace.openDocument(opened(longLocator));
+      state.sync.recordConflicts(longLocator, [
+        conflict(),
+        conflict(sectionId: idLeaf),
+      ]);
+      await tester.pump();
+      await tapLauncher(tester);
+
+      expect(find.byType(WebworkMergeView), findsOneWidget);
+    });
+  });
+}

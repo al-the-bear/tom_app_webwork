@@ -1,3 +1,15 @@
+/// Every dialog here is built [AlertDialog.scrollable].
+///
+/// D4 §2.4 makes a phone a supported configuration, and a phone in landscape
+/// gives a dialog about 260 px of content height. None of these contents is
+/// bounded by anything the dialog controls — a locator is as long as the user's
+/// repository path, the strip warning lists one line per password section, a
+/// text field grows with the platform's text scale. `scrollable` is what makes
+/// "taller than the viewport" a scroll instead of an overflow, and it is set on
+/// all of them rather than on the ones that happened to fail, because which one
+/// overflows next is a property of the user's data, not of this file.
+library;
+
 import 'package:flutter/material.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 
@@ -52,6 +64,7 @@ class _CreateDialogState extends State<_CreateDialog> {
   @override
   Widget build(BuildContext context) {
     return AlertDialog(
+      scrollable: true,
       title: const Text('New document'),
       content: Column(
         mainAxisSize: MainAxisSize.min,
@@ -144,6 +157,7 @@ class _KeyDialogState extends State<_KeyDialog> {
   @override
   Widget build(BuildContext context) {
     return AlertDialog(
+      scrollable: true,
       title: const Text('Enter key'),
       content: Column(
         mainAxisSize: MainAxisSize.min,
@@ -212,6 +226,7 @@ Future<bool> showWebworkStripWarning(
   final proceed = await showDialog<bool>(
     context: context,
     builder: (context) => AlertDialog(
+      scrollable: true,
       title: const Text('Password sections will be stripped'),
       content: SizedBox(
         width: 420,
@@ -256,6 +271,7 @@ Future<WebworkDirtyChoice> showWebworkDirtyDialog(
   final choice = await showDialog<WebworkDirtyChoice>(
     context: context,
     builder: (context) => AlertDialog(
+      scrollable: true,
       title: const Text('Unsaved changes'),
       content: Text('"$locator" has unsaved changes.'),
       actions: [
