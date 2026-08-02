@@ -826,4 +826,93 @@ void main() {
       );
     });
   });
+
+  // ── A ref read that has not caught up with our own write ─────────────────
+
+  group('wonecodeprpb5 a lagging ref read never lowers a landed head', () {
+    const one = 'github:al-the-bear/docs/first.webwork';
+    const two = 'github:al-the-bear/docs/second.webwork.kdbx';
+
+    test(
+        'WONECODEPRPB5-01: a document that was just written still has a head '
+        'when the next ref read is served by a stale replica [0802]', () async {
+      final h = harness();
+      final first = await h.store.create(one, sampleDoc(), now: t0);
+
+      // Every ref read from here on is answered once with the sha the ref held
+      // *before* its most recent write — the branch as it was before `two`
+      // existed. Nothing about the write failed; only the reader is behind.
+      h.server.staleRefReads = 1;
+      final second = await h.store.create(two, sampleDoc(), now: t0);
+
+      final heads = await h.storage.headsOf([one, two]);
+      expect(
+        heads[two],
+        second.head,
+        reason: 'a head is a fact established by the write that landed it; a '
+            'replica that has not caught up must not be allowed to retract it',
+      );
+      expect(heads[one], first.head,
+          reason: 'the neighbouring document was never in question');
+    });
+
+    test(
+        'WONECODEPRPB5-02: the very first write onto a branch survives a '
+        'replica that still answers 404 [0802]', () async {
+      final h = harness();
+      h.server.staleRefReads = 1;
+
+      // A create, not an update: the replica has not seen the ref exist at
+      // all, so it answers 404 — which reads as "nothing is there", the exact
+      // shape of a document that was never saved.
+      final result = await h.store.create(one, sampleDoc(), now: t0);
+      expect(await h.storage.headOf(one), result.head);
+    });
+
+    test(
+        'WONECODEPRPB5-03: a save on a stale-reading branch is one commit, not '
+        'a compare-and-swap retry [0802]', () async {
+      final h = harness();
+      await h.store.create(one, sampleDoc(), now: t0);
+      final before = h.server.commits.length;
+
+      h.server.staleRefReads = 1;
+      final open = await h.store.open(one);
+      open.document = edited(open.document, idIntro, {'text': 'Edited.'},
+          at: t0.add(const Duration(minutes: 1)));
+      final saved =
+          await h.store.save(open, now: t0.add(const Duration(minutes: 1)));
+
+      expect(saved.attempts, 1,
+          reason: 'the stale read is recognised, so the save does not have to '
+              'lose a race and merge its way out of one');
+      expect(h.server.commits.length, before + 1);
+      expect(await h.storage.headOf(one), saved.head);
+    });
+
+    test(
+        'WONECODEPRPB5-04: a genuinely rewound branch is honoured, so the '
+        'discriminator cannot pin a head forever [0802]', () async {
+      final h = harness();
+      h.storage.refReplicaWindow = const Duration(milliseconds: 50);
+      final first = await h.store.create(one, sampleDoc(), now: t0);
+      final rewindTo = h.server.repo('al-the-bear/docs').refs['heads/main']!;
+
+      final open = await h.store.open(one);
+      open.document = edited(open.document, idIntro, {'text': 'Edited.'},
+          at: t0.add(const Duration(minutes: 1)));
+      final second =
+          await h.store.save(open, now: t0.add(const Duration(minutes: 1)));
+      expect(second.head, isNot(first.head));
+
+      // Somebody force-pushed the branch back. The sha the ref now names is
+      // exactly the one our own save superseded — indistinguishable from a
+      // stale replica by inspection, and separated from it only by time.
+      h.server.repo('al-the-bear/docs').refs['heads/main'] = rewindTo;
+      await Future<void>.delayed(const Duration(milliseconds: 80));
+
+      expect(await h.storage.headOf(one), first.head,
+          reason: 'once the window closes the ref is the truth again');
+    });
+  });
 }

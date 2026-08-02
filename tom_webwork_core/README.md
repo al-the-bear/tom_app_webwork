@@ -95,10 +95,14 @@ Status: 0.1.0 — green under `dart test`, with the live GitHub round-trips
 skipped for want of credentials (`GITHUB_TEST_TOKEN`); see
 `testaccounts.webwork.md`.
 
-Two caveats apply to the live GitHub suites when they *are* credentialed, and
-neither is a logic defect. They are intermittently affected by GitHub's
-read-after-write consistency — a ref read immediately after a successful push
-occasionally still returns the pre-push sha (quest todo `wonecodeprpc7`). And
-`WONEPRP5-L6` / `WONEPRP11-L7` fail against the shared live repo namespace,
-where a `.webwork.kdbx` locator resolves to a null head while a `.webwork`
-bundle on the same branch resolves (quest todo `wonecodeprpb5`).
+One caveat applies to the live GitHub suites when they *are* credentialed.
+GitHub serves ref reads from replicas and gives no read-after-write guarantee,
+so a poll issued moments after a push can still be answered with the pre-push
+sha. The backend handles this: an accepted ref write is compare-and-swapped
+against the primary, so `WebworkGitHubStorage` records what that write
+established and, for a bounded `refReplicaWindow`, declines the two answers it
+knows are behind — the superseded commit, and a 404 after its own create. What
+it cannot compensate for is *another device's* write, which is simply not
+readable yet; the poll loop converges on a later tick, which is D28 §4's
+invariant that push only shortens latency. Whether any intermittency survives
+under concurrent load is tracked as quest todo `wonecodeprpc7`.

@@ -695,6 +695,7 @@ void main() {
 
       // A second machine moves exactly one of the three.
       final b = device();
+      final beforeB = await branchHead();
       final openB = await b.store.open(locators[1]);
       editInPlace(
         openB.document,
@@ -704,27 +705,48 @@ void main() {
       );
       await b.store.save(openB);
 
-      a.storage.headOfCalls = 0;
-      a.storage.headsOfCalls = 0;
-      await scheduler.tick();
+      // Wait for B's commit to be *readable* before asking A to notice it.
+      // A single tick that fires the instant B's push returns is asking GitHub
+      // for read-after-write consistency across two clients, which it does not
+      // offer: the ref read is served from a replica, and under load it can
+      // still answer with the pre-push sha for a second or two. That is a fact
+      // about the remote, not a defect in the scheduler — but it makes "A
+      // noticed nothing" the *expected* outcome often enough to turn this test
+      // into a coin flip. [branchHeadPast] is the bounded, name-the-superseded-
+      // sha poll that turns it back into latency; it runs on the observer's own
+      // client, so it does not touch the request counters below.
+      await branchHeadPast(beforeB);
 
-      expect(
-        a.storage.headsOfCalls,
-        1,
-        reason: 'three documents, one batched head check',
-      );
-      expect(
-        a.storage.headOfCalls,
-        0,
-        reason: 'no engine reads its own head once the tick handed one over',
-      );
-      expect(scheduler.deferredUntil, isNull);
-      expect(scheduler.lastError, isNull);
+      final moved = engines[locators[1]]!;
+      // One batched head check per tick is a claim about *each* tick, so it is
+      // asserted on each one. How many ticks it takes A's own replica to serve
+      // B's commit is not a claim this test makes — bounding it is what keeps
+      // the remote's eventual consistency out of the assertion.
+      for (var tick = 0; tick < 10 && moved.status.lastSyncedAt == null; tick++) {
+        a.storage.headOfCalls = 0;
+        a.storage.headsOfCalls = 0;
+        await scheduler.tick();
+
+        expect(
+          a.storage.headsOfCalls,
+          1,
+          reason: 'three documents, one batched head check',
+        );
+        expect(
+          a.storage.headOfCalls,
+          0,
+          reason: 'no engine reads its own head once the tick handed one over',
+        );
+        expect(scheduler.deferredUntil, isNull);
+        expect(scheduler.lastError, isNull);
+        if (moved.status.lastSyncedAt == null) {
+          await Future<void>.delayed(const Duration(milliseconds: 500));
+        }
+      }
 
       // An unmoved document with no local work has no reason to spend a cycle.
       expect(engines[locators[0]]!.status.lastSyncedAt, isNull);
       expect(engines[locators[2]]!.status.lastSyncedAt, isNull);
-      final moved = engines[locators[1]]!;
       expect(moved.status.lastSyncedAt, isNotNull);
       expect(moved.status.state, WebworkSyncState.clean);
       expect(textOf(moved.open.document, idIntro), 'B moved the middle one');

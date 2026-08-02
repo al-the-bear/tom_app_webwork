@@ -35,8 +35,19 @@ import 'package:http/http.dart' as http;
 class FakeGitHubRepo {
   String defaultBranch;
 
-  /// `heads/<branch>` → commit sha.
+  /// `heads/<branch>` → commit sha. The **primary**: every write lands here,
+  /// and every write is compare-and-swapped against it.
   final Map<String, String> refs = {};
+
+  /// `heads/<branch>` → the sha this ref held *before* its most recent write,
+  /// which a lagging read replica may still be serving. Null when the ref did
+  /// not exist yet, because a replica that has not seen the create answers 404.
+  final Map<String, String?> supersededRefs = {};
+
+  /// How many more reads of `heads/<branch>` are answered from
+  /// [supersededRefs] instead of [refs]. Fed by
+  /// [FakeGitHubServer.staleRefReads] on every ref write.
+  final Map<String, int> staleRefBudget = {};
 
   /// Issues by number, in creation order.
   final Map<int, FakeIssue> issues = {};
@@ -202,6 +213,29 @@ class FakeGitHubServer {
 
   /// Whether [issue] has reached the index yet.
   bool _indexed(FakeIssue issue) => !DateTime.now().isBefore(issue.visibleFrom);
+
+  /// How many reads of a ref answer with the sha it held *before* its most
+  /// recent write — a read replica that has not caught up.
+  ///
+  /// Zero by default, because a fake that lags on every read would make every
+  /// other test slow and non-obvious. Set it to model what GitHub actually
+  /// does: a ref write goes to the primary, but `GET /git/ref/…` is served
+  /// from a replica and carries **no read-after-write guarantee**, so a reader
+  /// can be handed the commit it just replaced. That is not a rare pathology —
+  /// it is the documented contract, and a fake that pretends the ref is
+  /// linearizable lets a backend ship a head that silently reads back null
+  /// after a successful save.
+  ///
+  /// Only ref *reads* lag. Objects are content-addressed, so a read by sha
+  /// cannot be stale and is never delayed here.
+  int staleRefReads = 0;
+
+  /// Arms the replica lag for [ref] after a write moved it off [previous].
+  void _markRefStale(FakeGitHubRepo r, String ref, String? previous) {
+    if (staleRefReads <= 0) return;
+    r.supersededRefs[ref] = previous;
+    r.staleRefBudget[ref] = staleRefReads;
+  }
 
   int _nextCommentId = 1000;
   DateTime _clock = DateTime.utc(2026, 7, 27, 12);
@@ -454,7 +488,15 @@ class FakeGitHubServer {
       repos.entries.firstWhere((e) => identical(e.value, r)).key;
 
   http.Response _getRef(FakeGitHubRepo r, String ref, http.Request request) {
-    final sha = r.refs[ref];
+    var sha = r.refs[ref];
+    final budget = r.staleRefBudget[ref] ?? 0;
+    if (budget > 0) {
+      // A replica that has not caught up. It answers with the sha it still
+      // holds — and with *that* sha's ETag, because a replica is consistent
+      // with itself even when it is behind the primary.
+      r.staleRefBudget[ref] = budget - 1;
+      sha = r.supersededRefs[ref];
+    }
     if (sha == null) return _json(404, {'message': 'Not Found'});
     final etag = 'W/"$sha"';
     if (request.headers['If-None-Match'] == etag) {
@@ -477,6 +519,7 @@ class FakeGitHubServer {
       return _json(422, {'message': 'Reference already exists'});
     }
     r.refs[ref] = body['sha'] as String;
+    _markRefStale(r, ref, null);
     return _json(201, {
       'ref': 'refs/$ref',
       'object': {'sha': r.refs[ref], 'type': 'commit'},
@@ -500,7 +543,9 @@ class FakeGitHubServer {
         'message': 'Update is not a fast forward',
       });
     }
+    final previous = r.refs[ref];
     r.refs[ref] = sha;
+    _markRefStale(r, ref, previous);
     return _json(200, {
       'ref': 'refs/$ref',
       'object': {'sha': sha, 'type': 'commit'},

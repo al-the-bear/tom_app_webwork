@@ -42,6 +42,22 @@ class WebworkGitHubStorage extends WebworkStorage {
   /// one without first paying a probe to ask.
   final Set<String> _emptyRepos = {};
 
+  /// One record per `owner/repo@branch` of the last ref write **this session**
+  /// landed, so a later ref read that answers with the commit we superseded can
+  /// be recognised as a replica that has not caught up rather than believed.
+  final Map<String, _WriteAuthority> _authorities = {};
+
+  /// How long a landed write out-ranks a ref read that contradicts it.
+  ///
+  /// GitHub serves ref reads from replicas and promises no read-after-write
+  /// consistency, so for a short time after a save the ref can still name the
+  /// commit the save replaced. Inside this window that answer is treated as
+  /// stale; outside it, the ref is believed again — which is what keeps a
+  /// genuine force-push rewind from being pinned out of sight forever. Ten
+  /// seconds is generously past the lag observed against a real repository and
+  /// short enough that a rewind is noticed on the next poll but one.
+  Duration refReplicaWindow = const Duration(seconds: 10);
+
   WebworkGitHubStorage({required WebworkTokenSource tokens})
       : _tokens = tokens;
 
@@ -200,6 +216,7 @@ class WebworkGitHubStorage extends WebworkStorage {
             sha: commit.sha,
           );
         }
+        _recordAuthority(loc, commit.sha, tree.sha, snapshot?.commitSha);
       } on GitHubValidationException {
         // The branch moved between our read and this update — GitHub refused
         // the non-fast-forward. Not necessarily *our* document (the object-sha
@@ -237,7 +254,9 @@ class WebworkGitHubStorage extends WebworkStorage {
       }
       // No ETag, because we never read the ref: the next poll of this branch
       // pays one full read. That is once per write, against a write that has
-      // just cost several requests anyway.
+      // just cost several requests anyway — and that read is exactly the one
+      // a replica can answer with the commit we just replaced, which is why
+      // the write is also recorded as an authority above.
       final landed = _TreeSnapshot(
         commitSha: commit.sha,
         treeSha: tree.sha,
@@ -291,6 +310,9 @@ class WebworkGitHubStorage extends WebworkStorage {
         ref: loc.refName,
         sha: commit.sha,
       );
+      // Same reason as on a save: without this, a replica still serving the
+      // pre-delete commit would report the document as present again.
+      _recordAuthority(loc, commit.sha, tree.sha, snapshot.commitSha);
       _snapshots.remove(loc.repoKey);
     });
   }
@@ -330,6 +352,7 @@ class WebworkGitHubStorage extends WebworkStorage {
     _client = null;
     _snapshots.clear();
     _defaultBranches.clear();
+    _authorities.clear();
   }
 
   // ── Internals ───────────────────────────────────────────────────────────
@@ -439,7 +462,10 @@ class WebworkGitHubStorage extends WebworkStorage {
           ifNoneMatch: cached?.refEtag,
         );
       } on GitHubNotFoundException {
-        return null;
+        // "No such branch" is the same answer a replica gives when it has not
+        // seen the ref we ourselves created moments ago — and believing it
+        // would retract a document that demonstrably exists.
+        return _authoritative(loc, null);
       } on GitHubException catch (error) {
         // 409 "Git Repository is empty." A repository with no commits has no
         // refs at all, so the ref read fails differently than it does for a
@@ -460,6 +486,9 @@ class WebworkGitHubStorage extends WebworkStorage {
         rethrow;
       }
       if (ref.notModified && cached != null) return cached;
+
+      final overridden = await _authoritative(loc, ref.value!.sha);
+      if (overridden != null) return overridden;
 
       final commit = await _api.git.getCommit(
         owner: loc.owner,
@@ -488,6 +517,83 @@ class WebworkGitHubStorage extends WebworkStorage {
       _snapshots[loc.repoKey] = snapshot;
       return snapshot;
     });
+  }
+
+  /// Remembers that we moved this branch from [superseded] to [commitSha].
+  ///
+  /// A ref write is compare-and-swapped against the primary, so once it is
+  /// accepted the branch is at [commitSha] and [superseded] is history. That is
+  /// knowledge a subsequent *read* cannot improve on and can only contradict.
+  void _recordAuthority(
+    WebworkGitHubLocator loc,
+    String commitSha,
+    String treeSha,
+    String? superseded,
+  ) {
+    _authorities[loc.repoKey] = _WriteAuthority(
+      commitSha: commitSha,
+      treeSha: treeSha,
+      supersededCommitSha: superseded,
+      landedAt: DateTime.now(),
+    );
+  }
+
+  /// The snapshot to serve instead of a ref answer we can prove is historical,
+  /// or null when [refSha] should simply be believed.
+  ///
+  /// [refSha] is null for a 404 — the shape a replica takes when it has not
+  /// seen a ref *create* yet.
+  ///
+  /// The proof is narrow on purpose. Only two answers are refused: the exact
+  /// commit our own accepted write superseded, and "no branch" after our own
+  /// write created one. Git moves a ref forward, and the primary accepted our
+  /// update from that parent, so neither answer can describe the current
+  /// branch. Anything else — including a third party's commit landing on top
+  /// of ours — is believed immediately, so this narrows what we trust rather
+  /// than widening it, and it expires ([refReplicaWindow]) so that a genuine
+  /// force-push rewind is honoured rather than pinned out of sight.
+  Future<_TreeSnapshot?> _authoritative(
+    WebworkGitHubLocator loc,
+    String? refSha,
+  ) async {
+    final authority = _authorities[loc.repoKey];
+    if (authority == null) return null;
+    if (DateTime.now().difference(authority.landedAt) >= refReplicaWindow) {
+      _authorities.remove(loc.repoKey);
+      return null;
+    }
+    final historical = refSha == null
+        ? authority.supersededCommitSha == null
+        : refSha == authority.supersededCommitSha;
+    if (!historical) return null;
+
+    final cached = _snapshots[loc.repoKey];
+    if (cached != null && cached.commitSha == authority.commitSha) return cached;
+
+    // The cache was dropped (a save clears it before re-reading), so the tree
+    // is fetched again — but *by sha*, and a sha is content, so this read
+    // cannot be stale in the way the ref read just was.
+    final tree = await _api.git.getTree(
+      owner: loc.owner,
+      repo: loc.repo,
+      sha: authority.treeSha,
+      recursive: true,
+    );
+    if (tree.truncated) {
+      throw WebworkStorageException(
+        loc.toString(),
+        'The repository tree is too large for a single listing; Webwork '
+        'cannot resolve document paths in it',
+      );
+    }
+    // No ETag: we never validated the ref, so the next call must ask again.
+    final snapshot = _TreeSnapshot(
+      commitSha: authority.commitSha,
+      treeSha: authority.treeSha,
+      tree: tree,
+    );
+    _snapshots[loc.repoKey] = snapshot;
+    return snapshot;
   }
 
   /// Turns a GitHub-shaped failure into a storage-shaped one, so callers
@@ -538,6 +644,29 @@ class _Request {
   final WebworkGitHubLocator locator;
 
   const _Request(this.raw, this.locator);
+}
+
+/// What one accepted ref write established about a branch.
+///
+/// Not a cache — a fact. The primary refused to move the ref unless our commit
+/// descended from [supersededCommitSha], so afterwards the branch *is* at
+/// [commitSha]; a read that says otherwise is behind, not newer.
+class _WriteAuthority {
+  final String commitSha;
+  final String treeSha;
+
+  /// What the ref held before. Null when our write **created** it, which is the
+  /// case a stale replica reports as a 404.
+  final String? supersededCommitSha;
+
+  final DateTime landedAt;
+
+  const _WriteAuthority({
+    required this.commitSha,
+    required this.treeSha,
+    required this.supersededCommitSha,
+    required this.landedAt,
+  });
 }
 
 /// One branch's commit and fully-expanded tree, plus the ETag that lets the
