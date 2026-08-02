@@ -676,6 +676,55 @@ void main() {
       expect(dropped, contains('CATEGORIES'));
     });
 
+    // woneprpb1: found by the real corpus, not by a spec reading. A CalDAV
+    // collection GET hoists a VTIMEZONE per distinct TZID to the top of the
+    // export, beside the events rather than inside one. The decoder skipped
+    // every top-level line it did not recognise, so those blocks — and a
+    // VJOURNAL or VFREEBUSY with them — vanished without a word, while a
+    // VALARM *inside* an event was correctly reported. D9 §6.2 admits no
+    // such asymmetry: what the import discards, the report names.
+    test('a top-level component the codec does not model is REPORTED', () {
+      final result = _codec.decode(_ics('BEGIN:VTIMEZONE\r\n'
+          'TZID:Europe/Berlin\r\n'
+          'BEGIN:DAYLIGHT\r\n'
+          'DTSTART:20000326T020000\r\n'
+          'TZOFFSETFROM:+0100\r\n'
+          'TZOFFSETTO:+0200\r\n'
+          'END:DAYLIGHT\r\n'
+          'END:VTIMEZONE\r\n'
+          'BEGIN:VEVENT\r\n'
+          'UID:after-the-timezone\r\n'
+          'DTSTART:20260101T090000Z\r\n'
+          'DTEND:20260101T100000Z\r\n'
+          'SUMMARY:Still parsed\r\n'
+          'END:VEVENT'));
+      // The nested STANDARD/DAYLIGHT blocks must not desynchronise the
+      // parser: the event after the VTIMEZONE still arrives.
+      expect(result.events.single.appointment.id, 'after-the-timezone');
+      final dropped = result.warnings
+          .where((w) => w.kind == WebworkICalWarningKind.droppedProperty)
+          .map((w) => w.message)
+          .toList();
+      expect(dropped, contains(contains('VTIMEZONE')));
+      expect(dropped, isNot(contains(contains('DAYLIGHT'))),
+          reason: 'the inner blocks are part of the one component skipped, '
+              'not six further findings');
+    });
+
+    test('two VTIMEZONE blocks report once, like a repeated property', () {
+      const tz = 'BEGIN:VTIMEZONE\r\nTZID:x\r\nEND:VTIMEZONE\r\n';
+      final result = _codec.decode(_ics('$tz$tz'
+          'BEGIN:VEVENT\r\n'
+          'UID:u\r\n'
+          'DTSTART:20260101T090000Z\r\n'
+          'DTEND:20260101T100000Z\r\n'
+          'SUMMARY:s\r\n'
+          'END:VEVENT'));
+      expect(
+          result.warnings.where((w) => w.message.contains('VTIMEZONE')),
+          hasLength(1));
+    });
+
     test('properties the codec DOES map are not reported as dropped', () {
       final result = _codec.decode(_ics('BEGIN:VEVENT\r\n'
           'UID:clean\r\n'
@@ -886,5 +935,152 @@ void main() {
         expect(twice, once);
       });
     }
+  });
+
+  // ---------------------------------------------------------------------
+  // What the two landed fixtures specifically prove (woneprpb1).
+  //
+  // The group above is generic on purpose — it takes whatever .ics files
+  // exist. That makes it robust but shallow: it would stay green against a
+  // fixture someone had quietly re-serialized into tidy, spec-shaped bytes,
+  // which is precisely the thing the corpus exists to prevent. So each
+  // landed fixture also gets named assertions about the construct it was
+  // collected *for*. If a re-scrub flattens the folding, normalises the
+  // line endings or drops the VTIMEZONE blocks, this fails loudly.
+  // ---------------------------------------------------------------------
+  group('landed fixtures — the constructs they were collected for', () {
+    String read(String name) =>
+        File('test/fixtures/provider_ics/$name').readAsStringSync();
+
+    group('caldav_radicale.ics (self-hosted Radicale, collection GET)', () {
+      late final String raw = read('caldav_radicale.ics');
+
+      test('the export is bare-LF, not the CRLF RFC 5545 §3.1 mandates', () {
+        expect(raw.contains('\r\n'), isFalse,
+            reason: 'a real generic CalDAV server emits LF here; the decoder '
+                'has to accept it, so the fixture must keep it');
+        expect(raw, contains('\n'));
+      });
+
+      test('the server hoisted a VTIMEZONE per TZID above the events', () {
+        expect('BEGIN:VTIMEZONE'.allMatches(raw), hasLength(2));
+        expect(raw.indexOf('BEGIN:VTIMEZONE'),
+            lessThan(raw.indexOf('BEGIN:VEVENT')));
+      });
+
+      test('it decodes to the five components the client wrote', () {
+        final r = _codec.decode(raw);
+        expect(r.events, hasLength(4));
+        expect(r.todos, hasLength(1));
+        expect(
+            r.events.map((e) => e.appointment.title),
+            containsAll(<String>[
+              'Floating slot',
+              'Design review',
+              'Daily standup',
+              'Conference week',
+            ]));
+      });
+
+      test('the TZID and floating events are taken as UTC — each warned', () {
+        final assumed = _codec
+            .decode(raw)
+            .warnings
+            .where((w) => w.kind == WebworkICalWarningKind.assumedUtc)
+            .toList();
+        // Two TZID events (New York, Berlin) and one floating: three
+        // reinterpretations, three entries. D9 §3.4 permits the assumption;
+        // §6.2 forbids making it quietly.
+        expect(assumed, hasLength(3));
+      });
+
+      test('the weekly series and its EXDATE survive the round trip', () {
+        final standup = _codec
+            .decode(raw)
+            .events
+            .map((e) => e.appointment)
+            .firstWhere((a) => a.title == 'Daily standup');
+        expect(standup.recurrence, 'FREQ=WEEKLY;BYDAY=MO,TU,WE,TH,FR');
+        expect(standup.exceptions, hasLength(1));
+        // 5 June 2026 is a Friday; the series would otherwise cover it.
+        expect(standup.occursOn(DateTime.utc(2026, 6, 5)), isFalse);
+        expect(standup.occursOn(DateTime.utc(2026, 6, 4)), isTrue);
+      });
+
+      test('the all-day span converts exclusive wire end to inclusive', () {
+        final week = _codec
+            .decode(raw)
+            .events
+            .map((e) => e.appointment)
+            .firstWhere((a) => a.title == 'Conference week');
+        expect(week.allDay, isTrue);
+        expect(week.start, DateTime.utc(2026, 9, 14));
+        // DTEND;VALUE=DATE:20260917 on the wire — the 17th is not part of it.
+        expect(week.end, DateTime.utc(2026, 9, 16));
+      });
+
+      test('the VTIMEZONE blocks are reported, not silently swallowed', () {
+        expect(
+            _codec.decode(raw).warnings.map((w) => w.message),
+            contains(contains('VTIMEZONE')));
+      });
+    });
+
+    group('google_holidays_public.ics (Google Calendar public feed)', () {
+      late final String raw = read('google_holidays_public.ics');
+
+      test('it is Google-serialized CRLF with real mid-word folding', () {
+        expect(raw, contains('PRODID:-//Google Inc//Google Calendar'));
+        expect(raw, contains('\r\n'));
+        // Google folds at octet 75 wherever that lands — including inside a
+        // word. Unfolding by "join lines starting with a space" is only
+        // correct if the leading space is removed, and this proves it.
+        expect(raw, contains('Google Calendar Setting\r\n s > Holidays'));
+      });
+
+      test('the fold is rejoined without the continuation space', () {
+        final first = _codec.decode(raw).events.first.appointment;
+        expect(first.description,
+            contains('go to Google Calendar Settings > Holidays'));
+      });
+
+      test('escaped commas and newlines are unescaped, once', () {
+        final first = _codec.decode(raw).events.first.appointment;
+        expect(first.description, startsWith('Observance\n'));
+        expect(first.description, isNot(contains(r'\,')));
+        expect(first.description, contains('observances, go to'));
+      });
+
+      test('a foreign @google.com UID is kept verbatim', () {
+        final ids = _codec.decode(raw).events.map((e) => e.appointment.id);
+        expect(ids, everyElement(endsWith('@google.com')));
+        expect(ids, contains('20210314_eut7bu0kn9gl5458v3anfjb1hc@google.com'));
+      });
+
+      test('a one-day VALUE=DATE event ends on the day it starts', () {
+        final a = _codec
+            .decode(raw)
+            .events
+            .map((e) => e.appointment)
+            .firstWhere((a) => a.title == 'Flag Day');
+        expect(a.allDay, isTrue);
+        // DTSTART 20210614 / DTEND 20210615 on the wire; inclusive in model.
+        expect(a.start, DateTime.utc(2021, 6, 14));
+        expect(a.end, DateTime.utc(2021, 6, 14));
+      });
+
+      test('Google metadata is dropped WITH a report, once per name', () {
+        final dropped = _codec
+            .decode(raw)
+            .warnings
+            .where((w) => w.kind == WebworkICalWarningKind.droppedProperty)
+            .map((w) => w.message)
+            .toList();
+        for (final name in ['CLASS', 'CREATED', 'LAST-MODIFIED', 'SEQUENCE']) {
+          expect(dropped.where((m) => m.contains(name)), hasLength(1),
+              reason: '10 events carry $name; the report names it once');
+        }
+      });
+    });
   });
 }

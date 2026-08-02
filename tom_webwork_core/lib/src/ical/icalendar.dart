@@ -260,9 +260,20 @@ class WebworkICalendarCodec {
     String? component;
     var properties = <_Property>[];
     var nested = <String>[];
+    // A top-level component Webwork does not model, being skipped whole.
+    // `VTIMEZONE` nests `STANDARD`/`DAYLIGHT`, so this is a depth, not a flag.
+    final skipping = <String>[];
 
     for (final line in lines) {
       final upper = line.toUpperCase();
+      if (skipping.isNotEmpty) {
+        if (upper.startsWith('BEGIN:')) {
+          skipping.add(upper.substring('BEGIN:'.length));
+        } else if (upper.startsWith('END:')) {
+          skipping.removeLast();
+        }
+        continue;
+      }
       if (nested.isNotEmpty) {
         if (upper.startsWith('BEGIN:')) {
           nested.add(upper.substring('BEGIN:'.length));
@@ -287,12 +298,24 @@ class WebworkICalendarCodec {
         component = null;
         continue;
       }
-      if (component == null) continue;
+      if (component == null) {
+        // Top level. `VCALENDAR`'s own properties carry nothing Webwork
+        // models, but a whole component beside the events — the `VTIMEZONE`
+        // blocks a CalDAV server hoists into a collection export, a
+        // `VJOURNAL`, a `VFREEBUSY` — is discarded, and D9 §6.2 requires the
+        // report to say so rather than let it vanish.
+        if (upper.startsWith('BEGIN:') && upper != 'BEGIN:VCALENDAR') {
+          final name = upper.substring('BEGIN:'.length);
+          skipping.add(name);
+          report.droppedComponent(name);
+        }
+        continue;
+      }
       if (upper.startsWith('BEGIN:')) {
         // A sub-component (VALARM, …) Webwork does not model.
         final name = upper.substring('BEGIN:'.length);
         nested.add(name);
-        report.dropped(name, 'the $name sub-component is not modelled');
+        report.droppedComponent(name);
         continue;
       }
       final property = _Property.parse(line);
@@ -724,5 +747,14 @@ class _WarningReport {
         WebworkICalWarningKind.droppedProperty,
         message,
         dedupe: 'name|$name',
+      );
+
+  /// A whole component Webwork does not model — `VALARM` inside an event,
+  /// `VTIMEZONE`/`VJOURNAL`/`VFREEBUSY` beside one. Namespaced apart from
+  /// [dropped] so a component and a property of the same name each report.
+  void droppedComponent(String name) => add(
+        WebworkICalWarningKind.droppedProperty,
+        'the $name component is not modelled',
+        dedupe: 'component|$name',
       );
 }

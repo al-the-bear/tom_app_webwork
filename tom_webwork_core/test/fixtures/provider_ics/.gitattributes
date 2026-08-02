@@ -1,0 +1,3 @@
+# The bytes of these exports are the fixture. Never let git touch line
+# endings, or the CRLF / folding / structure under test is silently rewritten.
+*.ics -text
