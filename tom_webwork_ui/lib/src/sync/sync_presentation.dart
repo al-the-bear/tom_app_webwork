@@ -1,0 +1,179 @@
+/// How a sync state reads to a person (D28 §8, shell §2.3 "Storage state" and
+/// "Merge state").
+///
+/// A pure value, computed by a pure function, deliberately separate from the
+/// widget that shows it. Every line here is a claim the user will act on —
+/// "offline", "3 pending changes", "2 conflicts" — and a claim that can be
+/// wrong should be testable without pumping a frame.
+library;
+
+import 'package:flutter/material.dart';
+import 'package:tom_webwork_core/tom_webwork_core.dart';
+
+import 'sync_controller.dart';
+
+/// How much the state wants from the user, which is what the colour encodes.
+enum WebworkSyncTone {
+  /// Nothing to do.
+  idle,
+
+  /// Something is moving on its own.
+  working,
+
+  /// Not converged, and it will not converge unaided.
+  attention,
+
+  /// Needs a person.
+  problem,
+}
+
+/// The icon, label and tooltip for one sync state.
+class WebworkSyncPresentation {
+  final IconData icon;
+
+  /// The short form for the status line.
+  final String label;
+
+  /// The long form, with the detail the short form had to drop.
+  final String tooltip;
+
+  final WebworkSyncTone tone;
+
+  /// Whether activating the indicator should open the D5 §5 merge view.
+  final bool opensMergeView;
+
+  const WebworkSyncPresentation({
+    required this.icon,
+    required this.label,
+    required this.tooltip,
+    required this.tone,
+    this.opensMergeView = false,
+  });
+
+  /// The presentation for one open document.
+  factory WebworkSyncPresentation.forDocument(WebworkSyncStatus status) =>
+      WebworkSyncPresentation._of(
+        state: status.state,
+        offline: status.offline,
+        pendingCount: status.pendingCount,
+        conflictCount: status.conflicts.length,
+        rateLimitedUntil: status.rateLimitedUntil,
+        lastSyncedAt: status.lastSyncedAt,
+        scope: 'This document',
+      );
+
+  /// The presentation for the workspace rollup.
+  factory WebworkSyncPresentation.forWorkspace(
+    WebworkAggregateSyncStatus aggregate,
+  ) =>
+      WebworkSyncPresentation._of(
+        state: aggregate.state,
+        offline: aggregate.offline,
+        pendingCount: aggregate.pendingCount,
+        conflictCount: aggregate.conflictCount,
+        rateLimitedUntil: aggregate.rateLimitedUntil,
+        lastSyncedAt: aggregate.lastSyncedAt,
+        scope: aggregate.documentCount == 1
+            ? '1 document'
+            : '${aggregate.documentCount} documents',
+      );
+
+  /// The one mapping, shared by both scopes.
+  ///
+  /// The order of the branches *is* the design. `conflicted` comes first
+  /// because it is the only state that will not resolve itself. `syncing` comes
+  /// before `offline` because a cycle in flight has not yet reported, and the
+  /// `offline` flag on it is the *previous* cycle's verdict — showing it would
+  /// be telling the user about a failure that may already be over.
+  factory WebworkSyncPresentation._of({
+    required WebworkSyncState state,
+    required bool offline,
+    required int pendingCount,
+    required int conflictCount,
+    required DateTime? rateLimitedUntil,
+    required DateTime? lastSyncedAt,
+    required String scope,
+  }) {
+    final since = lastSyncedAt == null
+        ? 'never synced'
+        : 'last synced ${_stamp(lastSyncedAt)}';
+    final pending = pendingCount == 1
+        ? '1 pending change'
+        : '$pendingCount pending changes';
+
+    if (state == WebworkSyncState.conflicted) {
+      final conflicts =
+          conflictCount == 1 ? '1 conflict' : '$conflictCount conflicts';
+      return WebworkSyncPresentation(
+        icon: Icons.merge_type,
+        label: conflicts,
+        tooltip: '$scope: $conflicts to resolve. Click to open the merge view.',
+        tone: WebworkSyncTone.problem,
+        opensMergeView: true,
+      );
+    }
+
+    if (state == WebworkSyncState.syncing) {
+      return WebworkSyncPresentation(
+        icon: Icons.sync,
+        label: 'Syncing…',
+        tooltip: '$scope: sync in progress. $since.',
+        tone: WebworkSyncTone.working,
+      );
+    }
+
+    if (offline) {
+      return WebworkSyncPresentation(
+        icon: Icons.cloud_off_outlined,
+        label: pendingCount > 0 ? 'Offline — $pending' : 'Offline',
+        tooltip: '$scope: the remote is unreachable. '
+            '${pendingCount > 0 ? '$pending queued. ' : ''}$since.',
+        tone: WebworkSyncTone.attention,
+      );
+    }
+
+    if (rateLimitedUntil != null) {
+      return WebworkSyncPresentation(
+        icon: Icons.hourglass_bottom,
+        label: 'Paused until ${_stamp(rateLimitedUntil)}',
+        tooltip: '$scope: the remote is rate-limiting us; polling resumes at '
+            '${_stamp(rateLimitedUntil)}. $since.',
+        tone: WebworkSyncTone.attention,
+      );
+    }
+
+    if (state == WebworkSyncState.dirty) {
+      return WebworkSyncPresentation(
+        icon: Icons.cloud_upload_outlined,
+        label: pendingCount > 0 ? pending : 'Unsynced changes',
+        tooltip: '$scope: changes are waiting for the next cycle. $since.',
+        tone: WebworkSyncTone.idle,
+      );
+    }
+
+    return WebworkSyncPresentation(
+      icon: Icons.cloud_done_outlined,
+      label: 'Synced',
+      tooltip: '$scope: up to date. $since.',
+      tone: WebworkSyncTone.idle,
+    );
+  }
+
+  /// Resolves [tone] against a theme.
+  Color color(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    return switch (tone) {
+      WebworkSyncTone.idle => scheme.onSurfaceVariant,
+      WebworkSyncTone.working => scheme.primary,
+      WebworkSyncTone.attention => scheme.tertiary,
+      WebworkSyncTone.problem => scheme.error,
+    };
+  }
+
+  static String _stamp(DateTime at) {
+    final local = at.toLocal();
+    final h = local.hour.toString().padLeft(2, '0');
+    final m = local.minute.toString().padLeft(2, '0');
+    return '$h:$m';
+  }
+}

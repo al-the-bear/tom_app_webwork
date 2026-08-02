@@ -19,6 +19,12 @@ export 'src/navigation/tree.dart';
 
 // Sync (D28 §8): status surface, aggregate, conflict routing.
 export 'src/sync/sync_controller.dart';
+export 'src/sync/sync_presentation.dart';
+export 'src/sync/sync_indicator.dart';
+
+// The D5 §5 three-way merge view — the single conflict surface every producer
+// (save-time merge, sync cycle, status line) routes to.
+export 'src/merge/merge_view.dart';
 
 // Keys (P8).
 export 'src/keys/key_store.dart';
@@ -42,4 +48,5 @@ export 'src/shell/overlay_cluster.dart';
 export 'src/shell/dialogs.dart';
 export 'src/shell/panels/explorer_panel.dart';
 export 'src/shell/panels/search_panel.dart';
+export 'src/shell/panels/settings_panel.dart';
 export 'src/shell/panels/toc_panel.dart';

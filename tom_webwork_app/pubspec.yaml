@@ -16,6 +16,7 @@ dependencies:
     sdk: flutter
   cupertino_icons: ^1.0.8
   file_selector: ^1.0.3
+  path_provider: ^2.1.5
   uuid: ^4.5.1
   tom_webwork_core:
     path: ../tom_webwork_core

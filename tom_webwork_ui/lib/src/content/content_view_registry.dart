@@ -22,11 +22,25 @@ class WebworkContentViewContext {
   /// document dirty and reindexes it.
   final VoidCallback onChanged;
 
+  /// Renders the section without any editing affordance.
+  ///
+  /// The D5 §5 merge view shows three *versions* of one section, each in the
+  /// section's own content type, and none of them is editable — base and
+  /// theirs are history, ours is what the merge already rejected. Rather than
+  /// grow a second, read-only renderer per content type (which would drift
+  /// from the real one and be wrong exactly where it matters — in a conflict),
+  /// the one registered builder takes a flag. A builder that ignores it is a
+  /// bug in that builder, not a reason for a parallel hierarchy.
+  ///
+  /// [onChanged] is never called when this is true.
+  final bool readOnly;
+
   const WebworkContentViewContext({
     required this.document,
     required this.section,
     required this.mode,
     required this.onChanged,
+    this.readOnly = false,
   });
 }
 

@@ -86,6 +86,18 @@ class WebworkLocalFileActions implements WebworkShellActions {
     );
     if (result == null) return;
     _ws.markClean(open.locator);
+
+    // A save that lost a CAS race converged automatically, and D1 §8.4 records
+    // whatever the merge could not settle. Those records go to the same place
+    // a sync cycle's do — the engine's flagged set — so the status line shows
+    // one conflict count and the D5 §5 view is reached by one route, whichever
+    // produced it (D28 §8: "adds no new conflict UI").
+    if (result.conflicts.isNotEmpty) {
+      app.sync.recordConflicts(open.locator, result.conflicts);
+      if (context.mounted) {
+        await showWebworkMergeView(context, locator: open.locator);
+      }
+    }
   }
 
   @override

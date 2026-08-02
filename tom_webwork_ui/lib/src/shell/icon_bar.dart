@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../sync/sync_indicator.dart';
 import 'app_state.dart';
 
 /// The top icon bar of basic editing actions (spec_app_shell §2.4). The
@@ -43,6 +44,12 @@ class WebworkIconBar extends StatelessWidget {
                 ? null
                 : () => actions.saveActiveDocument(context),
           ),
+          // Renders nothing at all in a local-only workspace, so the divider
+          // that introduces it is conditional on the same fact.
+          if (app.sync.isSyncing) ...[
+            const VerticalDivider(width: 8, indent: 8, endIndent: 8),
+            const WebworkSyncNowButton(),
+          ],
           if (!compact) ...[
             const VerticalDivider(width: 8, indent: 8, endIndent: 8),
             IconButton(

@@ -6,6 +6,7 @@ import 'editor_pane.dart';
 import 'icon_bar.dart';
 import 'panels/explorer_panel.dart';
 import 'panels/search_panel.dart';
+import 'panels/settings_panel.dart';
 import 'panels/toc_panel.dart';
 import 'status_line.dart';
 
@@ -98,7 +99,7 @@ class _SidePanel extends StatelessWidget {
       case WebworkActivityArea.collaboration:
         return const _Placeholder('Collaboration');
       case WebworkActivityArea.settings:
-        return const _Placeholder('Settings');
+        return const WebworkSettingsPanel();
     }
   }
 }

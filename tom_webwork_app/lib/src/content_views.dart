@@ -23,7 +23,10 @@ import 'package:tom_webwork_ui/tom_webwork_ui.dart';
 /// their dedicated editors land (see the swe follow-ups queued by swd21).
 ///
 /// In every case a `source` view mode renders a read-only content dump; the
-/// per-type widgets own the `rendered` surface. `$ref`s resolve against the
+/// per-type widgets own the `rendered` surface. A `readOnly` context — what the
+/// D5 §5 merge view hands in for its base/ours/theirs panes — reaches the one
+/// registered body that has an editing mode, the spreadsheet grid; the other
+/// two render only and are read-only already. `$ref`s resolve against the
 /// open document *and* every other open document (cross-document embeds) via
 /// [WebworkDocument.resolveRef].
 void registerWebworkContentViews(WebworkAppState app) {
@@ -63,6 +66,10 @@ void registerWebworkContentViews(WebworkAppState app) {
           key: ValueKey(data.section.id),
           section: data.section,
           resolver: resolverFor(data.document),
+          // The grid is the one registered body with an editing mode, so it is
+          // the one that has to honour the flag. `WebworkSectionView` and
+          // `WebworkCalendarView` render only.
+          readOnly: data.readOnly,
           onContentChanged: (_) => data.onChanged(),
         ),
       ),

@@ -20,4 +20,6 @@ export 'src/kdbx/kdbx_settings_store.dart';
 export 'src/kdbx/kdbx_store.dart';
 export 'src/kdbx/kdbx_token_store.dart';
 export 'src/kdbx/key_provider.dart';
+export 'src/kdbx/settings_container.dart';
+export 'src/kdbx/settings_groups.dart';
 export 'src/kdbx/uuid_convert.dart';

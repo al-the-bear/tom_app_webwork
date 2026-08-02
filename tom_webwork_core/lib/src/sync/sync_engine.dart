@@ -178,6 +178,27 @@ class WebworkSyncEngine {
     _publish();
   }
 
+  /// Flags conflicts a save made **outside** the loop produced.
+  ///
+  /// The shell's Save action calls [WebworkDocumentStore.save] directly, and a
+  /// contended save merges and returns its conflicts in
+  /// [WebworkSaveResult.conflicts] just as a cycle's push does. Without this
+  /// they would reach the caller and stop there, so the same race would raise
+  /// the merge view when the timer noticed it and not when the user pressed
+  /// Save — one conflict path, two behaviours. There is one queue of flagged
+  /// conflicts per document and this is how work that bypassed the loop joins
+  /// it.
+  void recordConflicts(Iterable<WebworkMergeConflict> conflicts) {
+    if (conflicts.isEmpty) return;
+    _conflicts.addAll(conflicts);
+    // Mid-cycle, `_finalize` derives the state from the same list; overwriting
+    // `syncing` here would only hide the activity indicator for a moment.
+    if (_state != WebworkSyncState.syncing) {
+      _state = WebworkSyncState.conflicted;
+    }
+    _publish();
+  }
+
   /// Discards the flagged conflicts once the D5 §5 merge view has resolved
   /// them, letting the next clean cycle return the document to `clean`.
   void clearConflicts() {

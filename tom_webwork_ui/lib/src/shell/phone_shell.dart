@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import '../sync/sync_indicator.dart';
+import '../sync/sync_presentation.dart';
 import 'app_state.dart';
 import 'icon_bar.dart';
 import 'overlay_cluster.dart';
@@ -104,6 +106,9 @@ class _CompactStatus extends StatelessWidget {
                 style: Theme.of(context).textTheme.labelSmall,
               ),
             ),
+            // Icon only: the phone strip has no room for "Offline — 3 pending
+            // changes", and the details sheet below carries the full line.
+            const WebworkSyncIndicator(iconOnly: true),
             IconButton(
               tooltip: 'Details',
               icon: const Icon(Icons.info_outline, size: 18),
@@ -111,11 +116,17 @@ class _CompactStatus extends StatelessWidget {
                   ? null
                   : () => showModalBottomSheet<void>(
                         context: context,
-                        builder: (context) => _DetailsSheet(
-                          locator: tab.documentLocator,
-                          headline: section?.headline ?? tab.sectionId,
-                          type: section?.type.name ?? '?',
-                          dirty: app.workspace.isDirty(tab.documentLocator),
+                        builder: (sheetContext) => WebworkAppScope(
+                          // The sheet is a separate route, so it needs the app
+                          // scope handed to it explicitly to reach the sync
+                          // state.
+                          state: app,
+                          child: _DetailsSheet(
+                            locator: tab.documentLocator,
+                            headline: section?.headline ?? tab.sectionId,
+                            type: section?.type.name ?? '?',
+                            dirty: app.workspace.isDirty(tab.documentLocator),
+                          ),
                         ),
                       ),
             ),
@@ -140,20 +151,33 @@ class _DetailsSheet extends StatelessWidget {
   });
 
   @override
-  Widget build(BuildContext context) => Padding(
-        padding: const EdgeInsets.all(16),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            ListTile(title: const Text('Document'), subtitle: Text(locator)),
-            ListTile(title: const Text('Section'), subtitle: Text(headline)),
-            ListTile(title: const Text('Type'), subtitle: Text(type)),
+  Widget build(BuildContext context) {
+    final app = WebworkAppState.of(context);
+    final status = app.sync.statusFor(locator);
+    return Padding(
+      padding: const EdgeInsets.all(16),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          ListTile(title: const Text('Document'), subtitle: Text(locator)),
+          ListTile(title: const Text('Section'), subtitle: Text(headline)),
+          ListTile(title: const Text('Type'), subtitle: Text(type)),
+          ListTile(
+            title: const Text('Unsaved changes'),
+            subtitle: Text(dirty ? 'Yes' : 'No'),
+          ),
+          if (status != null)
             ListTile(
-              title: const Text('Unsaved changes'),
-              subtitle: Text(dirty ? 'Yes' : 'No'),
+              key: const Key('webwork-details-sync'),
+              title: const Text('Sync'),
+              subtitle: Text(
+                WebworkSyncPresentation.forDocument(status).tooltip,
+              ),
+              trailing: WebworkSyncNowButton(locator: locator),
             ),
-          ],
-        ),
-      );
+        ],
+      ),
+    );
+  }
 }
