@@ -84,4 +84,6 @@ License: GPL-3.0-or-later (all `tom_webwork_*` packages adopt the
 
 Quest context: `_ai/quests/webwork/` (D4, D5 §5, D28 §8; strategy §3.9).
 
-Status: 0.1.0 — 98 tests passing (`flutter test`).
+Status: 0.1.0 — 208 tests passing (`flutter test`). 110 of those are the width
+sweep, which pumps 22 shell surfaces at five widths and fails on any overflow —
+narrow is a supported configuration (D4 §2.4), not a degraded one.

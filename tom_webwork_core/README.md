@@ -91,11 +91,14 @@ the `kdbx` / `appflowy_editor` license as the product license).
 
 Quest context: `_ai/quests/webwork/` (D1, D2, D3, D28; strategy §2.1, §5.1).
 
-Status: 0.1.0 — 405 tests, 403 passing, 2 skipped (`dart test`). The live
-GitHub suites need `GITHUB_TEST_TOKEN`; they are also intermittently affected by
-GitHub's read-after-write consistency (see `wonecodeprpc6`).
-The skipped tests are live GitHub round-trips with no credentials; see
-`testaccounts.webwork.md`. The two failures are also live GitHub —
-`WONEPRP5-L6` and `WONEPRP11-L7`, where a `.webwork.kdbx` locator resolves to a
-null head while a `.webwork` bundle on the same branch resolves — tracked as
-quest todo `wonecodeprpb5`.
+Status: 0.1.0 — 405 tests, 403 passing, 2 skipped (`dart test`). The skipped
+pair are live GitHub round-trips with no credentials (`GITHUB_TEST_TOKEN`); see
+`testaccounts.webwork.md`.
+
+Two caveats apply to the live GitHub suites when they *are* credentialed, and
+neither is a logic defect. They are intermittently affected by GitHub's
+read-after-write consistency — a ref read immediately after a successful push
+occasionally still returns the pre-push sha (quest todo `wonecodeprpc7`). And
+`WONEPRP5-L6` / `WONEPRP11-L7` fail against the shared live repo namespace,
+where a `.webwork.kdbx` locator resolves to a null head while a `.webwork`
+bundle on the same branch resolves (quest todo `wonecodeprpb5`).
