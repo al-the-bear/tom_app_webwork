@@ -105,8 +105,22 @@ class _DeadStorage extends WebworkStorage {
   }
 }
 
-WebworkSyncScheduler newScheduler() =>
-    WebworkSyncScheduler(store: WebworkDocumentStore(backends: [_DeadStorage()]));
+WebworkSyncScheduler newScheduler() => WebworkSyncScheduler();
+
+/// A controller that can [WebworkSyncController.track] documents.
+///
+/// The document store hangs off the *controller* now, not the scheduler: a
+/// D28 §9 sync unit is a document or a collaboration sidecar, and the scheduler
+/// drives both, so it asks each unit for its own backend instead of holding one.
+WebworkSyncController newController(
+  WebworkSyncScheduler scheduler, {
+  WebworkStorage? storage,
+}) =>
+    WebworkSyncController(
+      scheduler: scheduler,
+      documentStore:
+          WebworkDocumentStore(backends: [storage ?? _DeadStorage()]),
+    );
 
 void main() {
   // ─────────────────────────────────────────────────────────────────────────
@@ -238,7 +252,7 @@ void main() {
     test('W12-34: tracking a document publishes its status', () async {
       final scheduler = newScheduler();
       addTearDown(scheduler.dispose);
-      final controller = WebworkSyncController(scheduler: scheduler);
+      final controller = newController(scheduler);
       addTearDown(controller.dispose);
 
       final engine = controller.track(opened(locA));
@@ -251,7 +265,7 @@ void main() {
     test('W12-35: tracking the same locator twice reuses the one engine', () {
       final scheduler = newScheduler();
       addTearDown(scheduler.dispose);
-      final controller = WebworkSyncController(scheduler: scheduler);
+      final controller = newController(scheduler);
       addTearDown(controller.dispose);
 
       final first = controller.track(opened(locA));
@@ -263,7 +277,7 @@ void main() {
     test('W12-36: an edit re-reads as dirty through the controller', () async {
       final scheduler = newScheduler();
       addTearDown(scheduler.dispose);
-      final controller = WebworkSyncController(scheduler: scheduler);
+      final controller = newController(scheduler);
       addTearDown(controller.dispose);
 
       final engine = controller.track(opened(locA))!;
@@ -281,7 +295,7 @@ void main() {
     test('W12-37: untracking drops the status and the engine', () async {
       final scheduler = newScheduler();
       addTearDown(scheduler.dispose);
-      final controller = WebworkSyncController(scheduler: scheduler);
+      final controller = newController(scheduler);
       addTearDown(controller.dispose);
 
       controller.track(opened(locA));
@@ -295,10 +309,9 @@ void main() {
     test('W12-38: "Sync now" for one document reaches that engine only',
         () async {
       final storage = _DeadStorage();
-      final scheduler = WebworkSyncScheduler(
-          store: WebworkDocumentStore(backends: [storage]));
+      final scheduler = newScheduler();
       addTearDown(scheduler.dispose);
-      final controller = WebworkSyncController(scheduler: scheduler);
+      final controller = newController(scheduler, storage: storage);
       addTearDown(controller.dispose);
 
       controller.track(opened(locA))!.markEdited();
@@ -315,7 +328,7 @@ void main() {
     test('W12-39: "Sync now" with no locator is the whole workspace', () async {
       final scheduler = newScheduler();
       addTearDown(scheduler.dispose);
-      final controller = WebworkSyncController(scheduler: scheduler);
+      final controller = newController(scheduler);
       addTearDown(controller.dispose);
 
       controller.track(opened(locA))!.markEdited();
@@ -331,7 +344,7 @@ void main() {
     test('W12-40: settings apply live and reach the engines', () {
       final scheduler = newScheduler();
       addTearDown(scheduler.dispose);
-      final controller = WebworkSyncController(scheduler: scheduler);
+      final controller = newController(scheduler);
       addTearDown(controller.dispose);
 
       final engine = controller.track(opened(locA))!;
@@ -348,7 +361,7 @@ void main() {
         () {
       final scheduler = newScheduler();
       addTearDown(scheduler.dispose);
-      final controller = WebworkSyncController(scheduler: scheduler);
+      final controller = newController(scheduler);
       addTearDown(controller.dispose);
 
       scheduler.start();
@@ -368,7 +381,7 @@ void main() {
     test('W12-42: conflicts group by document but read as one queue', () {
       final scheduler = newScheduler();
       addTearDown(scheduler.dispose);
-      final controller = WebworkSyncController(scheduler: scheduler);
+      final controller = newController(scheduler);
       addTearDown(controller.dispose);
 
       expect(controller.conflicts, isEmpty);
@@ -377,7 +390,7 @@ void main() {
     test('W12-43: resolving one section clears only that row', () async {
       final scheduler = newScheduler();
       addTearDown(scheduler.dispose);
-      final controller = WebworkSyncController(scheduler: scheduler);
+      final controller = newController(scheduler);
       addTearDown(controller.dispose);
 
       final engine = controller.track(opened(locA))!;
@@ -401,7 +414,7 @@ void main() {
     test('W12-44: resolving a whole document clears every row at once', () async {
       final scheduler = newScheduler();
       addTearDown(scheduler.dispose);
-      final controller = WebworkSyncController(scheduler: scheduler);
+      final controller = newController(scheduler);
       addTearDown(controller.dispose);
 
       final engine = controller.track(opened(locA))!;

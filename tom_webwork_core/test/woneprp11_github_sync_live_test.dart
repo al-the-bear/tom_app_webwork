@@ -217,16 +217,33 @@ class Device {
   /// An engine over a document that does not exist yet — the create path.
   WebworkSyncEngine engineForNew(String locator, WebworkDocument document) =>
       WebworkSyncEngine(
-        store: store,
-        open: WebworkOpenDocument(locator: locator, document: document),
+        unit: WebworkDocumentSyncUnit(
+          store: store,
+          open: WebworkOpenDocument(locator: locator, document: document),
+        ),
       );
 
   /// An engine over a document read fresh from the remote — the second-clone
   /// path.
   Future<WebworkSyncEngine> engineForExisting(String locator) async =>
-      WebworkSyncEngine(store: store, open: await store.open(locator));
+      WebworkSyncEngine(
+        unit: WebworkDocumentSyncUnit(
+          store: store,
+          open: await store.open(locator),
+        ),
+      );
 
   void close() => store.close();
+}
+
+/// The open document behind a document-flavoured engine.
+///
+/// Test-local, and a cast on purpose. The engine drives a `WebworkSyncUnit`,
+/// which under D28 §9 may equally be a collaboration sidecar with no open
+/// document behind it — so this is a fact about *these* engines, asserted here,
+/// rather than an accessor the engine could honestly offer.
+extension on WebworkSyncEngine {
+  WebworkOpenDocument get open => (unit as WebworkDocumentSyncUnit).open;
 }
 
 void main() {
@@ -650,7 +667,7 @@ void main() {
         await seed.dispose();
       }
 
-      final scheduler = WebworkSyncScheduler(store: a.store);
+      final scheduler = WebworkSyncScheduler();
       final engines = <String, WebworkSyncEngine>{};
       for (final locator in locators) {
         final engine = await a.engineForExisting(locator);

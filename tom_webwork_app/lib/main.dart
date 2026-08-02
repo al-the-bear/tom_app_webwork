@@ -50,16 +50,19 @@ class _WebworkAppState extends State<WebworkApp> {
       store: InMemoryWebworkKeyStore(),
     );
     _lifecycle = WebworkLifecycleController(keys: _keys);
-    // One scheduler over the lifecycle's own store: sync and save must see the
-    // same container through the same backend, or a synced change and a saved
-    // change would be reconciling different files.
-    _scheduler = WebworkSyncScheduler(store: _lifecycle.store);
+    // The scheduler owns the clock and nothing else (D28 §9): it drives whatever
+    // units it is given — documents and collaboration sidecars alike — and asks
+    // each for its own backend.
+    _scheduler = WebworkSyncScheduler();
     _app = WebworkAppState(
       workspace: WebworkWorkspaceController(),
       lifecycle: _lifecycle,
       keys: _keys,
       sync: WebworkSyncController(
         scheduler: _scheduler,
+        // The lifecycle's own store, so sync and save see the same container
+        // through the same backend; two stores would reconcile different files.
+        documentStore: _lifecycle.store,
         // The shell does not decide where user settings live (D3 §1.1); this
         // app puts them in the platform app-support directory, and says so
         // here rather than making the shell assume it.

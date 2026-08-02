@@ -60,6 +60,11 @@ class Workspace {
   final WebworkSyncScheduler scheduler;
   final List<WebworkSyncEngine> engines;
 
+  /// The open handles, held here because the engine no longer exposes one: a
+  /// D28 §9 unit is a document *or* a collaboration sidecar, and only the
+  /// document flavour has an open document behind it.
+  final List<WebworkOpenDocument> opens;
+
   static DateTime now = t0;
 
   Workspace._(
@@ -68,6 +73,7 @@ class Workspace {
     this.store,
     this.scheduler,
     this.engines,
+    this.opens,
   );
 
   static Future<Workspace> of(int documents) async {
@@ -75,26 +81,32 @@ class Workspace {
     final remote = MemoryRemote();
     final storage = MemoryStorage(remote);
     final store = WebworkDocumentStore(backends: [storage]);
-    final scheduler = WebworkSyncScheduler(store: store, clock: () => now);
+    final scheduler = WebworkSyncScheduler(clock: () => now);
     final engines = <WebworkSyncEngine>[];
+    final opens = <WebworkOpenDocument>[];
     for (var n = 1; n <= documents; n++) {
       final open =
           WebworkOpenDocument(locator: locatorFor(n), document: seedDoc());
       await store.save(open, now: t0);
-      final engine = WebworkSyncEngine(store: store, open: open);
+      final engine = WebworkSyncEngine(
+        unit: WebworkDocumentSyncUnit(store: store, open: open),
+      );
+      opens.add(open);
       engines.add(engine);
       scheduler.add(engine);
     }
     // Only the ticks under test should count.
     storage.headOfCalls = 0;
     storage.headsOfCalls = 0;
-    return Workspace._(remote, storage, store, scheduler, engines);
+    return Workspace._(remote, storage, store, scheduler, engines, opens);
   }
 
   WebworkSyncEngine engine(int n) => engines[n - 1];
 
+  WebworkOpenDocument open(int n) => opens[n - 1];
+
   void edit(int n, String body, {required DateTime when}) {
-    final open = engine(n).open;
+    final open = this.open(n);
     final section = open.document.sections[idIntro]!;
     section.content['text'] = body;
     section.modified = when;
@@ -172,9 +184,9 @@ void main() {
       expect(ws.storage.headsOfCalls, 1);
       expect(ws.storage.headOfCalls, 0,
           reason: 'the cycle used the head the scheduler handed it');
-      expect(ws.engine(2).open.document.sections[idIntro]!.content['text'],
+      expect(ws.open(2).document.sections[idIntro]!.content['text'],
           'from elsewhere');
-      expect(ws.engine(1).open.document.sections[idIntro]!.content['text'],
+      expect(ws.open(1).document.sections[idIntro]!.content['text'],
           'original');
     });
 
@@ -201,7 +213,7 @@ void main() {
       addTearDown(ws.dispose);
       final engine = ws.engine(1);
 
-      expect(engine.needsCycle(engine.open.head), isFalse,
+      expect(engine.needsCycle(engine.unit.head), isFalse,
           reason: 'agreed heads, no local work');
       expect(engine.needsCycle('h-somewhere-else'), isTrue,
           reason: 'the remote moved');
@@ -209,7 +221,7 @@ void main() {
           reason: 'an unknown head is not by itself a reason to write');
 
       ws.edit(1, 'local', when: at(1));
-      expect(engine.needsCycle(engine.open.head), isTrue,
+      expect(engine.needsCycle(engine.unit.head), isTrue,
           reason: 'local work must be pushed regardless of the head');
     });
   });

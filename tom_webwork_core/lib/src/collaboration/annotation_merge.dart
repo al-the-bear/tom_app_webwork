@@ -12,6 +12,7 @@ import '../model/annotation.dart';
 import '../model/appointment.dart';
 import '../model/collaboration.dart';
 import '../model/comment.dart';
+import '../model/conflict.dart';
 import '../yaml/section_codec.dart';
 import '../yaml/yaml_writer.dart';
 
@@ -26,7 +27,8 @@ enum WebworkAnnotationSide { ours, theirs }
 /// so a conflict record could hold "an annotation" would put a type into the
 /// model whose only purpose is this list. The map is what a three-way merge
 /// view renders anyway, and the *merged* store keeps the winner fully typed.
-class WebworkAnnotationConflict {
+class WebworkAnnotationConflict implements WebworkSyncConflict {
+  @override
   final String sectionId;
   final WebworkAnnotationKind kind;
 

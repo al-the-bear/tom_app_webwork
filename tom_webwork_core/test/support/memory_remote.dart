@@ -60,6 +60,18 @@ class MemoryStorage extends WebworkStorage {
   /// throttled* case, which is not the same failure as [readsFail].
   DateTime? rateLimitedUntil;
 
+  /// When set, the container's bytes arrive but do not open (D28 §9,
+  /// constraint 7).
+  ///
+  /// Injected at the read rather than inside a codec because that is the shape
+  /// the cycle sees: `WebworkKeyRequiredException` is a
+  /// [WebworkStorageException] precisely so a loop that cannot name the KDBX
+  /// side can still catch it, and a harness that raised it from somewhere the
+  /// engine reaches only through a codec would be testing a narrower path than
+  /// production has. Writes are unaffected: a locked container is one we cannot
+  /// *read*, and the cycle must stop before the merge that needs plaintext.
+  String? keyRequiredReason;
+
   /// One-locator head reads, so a test can show what an unbatched loop costs.
   int headOfCalls = 0;
 
@@ -97,10 +109,24 @@ class MemoryStorage extends WebworkStorage {
     ];
   }
 
+  /// The whole container, for the single-file kind.
+  ///
+  /// A single-file container is stored under [WebworkChangeset.containerPath] —
+  /// the same key [WebworkChangeset.singleFile] writes — so the sidecar's
+  /// read and its commit address one thing, and a bundle locator asked for its
+  /// bytes fails loudly rather than answering with one arbitrary member file.
   @override
   Future<Uint8List> readBytes(String locator) async {
     _guardRead(locator);
-    throw UnsupportedError('MemoryStorage serves folder bundles only');
+    final text = remote.snapshot(locator)[WebworkChangeset.containerPath];
+    if (text == null) {
+      throw WebworkStorageException(
+        locator,
+        'not a single-file container — it holds '
+        '${remote.snapshot(locator).length} member files',
+      );
+    }
+    return Uint8List.fromList(utf8.encode(text));
   }
 
   @override
@@ -161,6 +187,10 @@ class MemoryStorage extends WebworkStorage {
     if (!remote.exists(locator)) {
       throw WebworkContainerNotFoundException(locator);
     }
+    // After existence, before content: the bytes are there, they just will not
+    // open.
+    final reason = keyRequiredReason;
+    if (reason != null) throw WebworkKeyRequiredException(locator, reason);
   }
 
   void _guardRequest(String locator) {

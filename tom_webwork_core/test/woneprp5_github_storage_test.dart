@@ -557,7 +557,7 @@ void main() {
 
     test(
         'WONEPRP5-19: retries are bounded — a container that moves on every '
-        'attempt surfaces the merged document instead of looping [0727]',
+        'attempt gives up with the merged work intact in the caller [0727]',
         () async {
       final h = harness();
       final open = WebworkOpenDocument(locator: locator, document: sampleDoc());
@@ -582,17 +582,15 @@ void main() {
       await expectLater(
         h.store.save(open, now: t0.add(const Duration(minutes: 1))),
         throwsA(
-          isA<WebworkCasExhaustedException>()
-              .having((e) => e.attempts, 'attempts',
-                  WebworkDocumentStore.maxAttempts)
-              // The user's work is carried out with the exception.
-              .having(
-                (e) => e.document.sections[idIntro]!.content['text'],
-                'merged intro',
-                'Mine.',
-              ),
+          isA<WebworkCasExhaustedException>().having(
+              (e) => e.attempts, 'attempts', WebworkDocumentStore.maxAttempts),
         ),
       );
+
+      // Nothing was lost: the user's work is in the caller's own open document,
+      // where it always was. The exception carries no copy of it — a second
+      // reference would only invite a caller to read the stale one.
+      expect(open.document.sections[idIntro]!.content['text'], 'Mine.');
     });
 
     test(

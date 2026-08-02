@@ -1,3 +1,4 @@
+import '../model/conflict.dart';
 import '../model/document.dart';
 import '../model/section.dart';
 import '../store/merge.dart';
@@ -75,17 +76,27 @@ class WebworkSaveResult {
 
 /// The container kept moving faster than we could merge and re-commit.
 ///
-/// The converged [document] is carried out with the exception: everything the
-/// user typed is in it, plus every concurrent change we managed to merge, so
-/// the caller can offer "save as" or simply retry without losing work.
+/// **Nothing is lost.** Every attempt merged before it retried, so the working
+/// copy the caller already holds — the open document, or the annotation store —
+/// contains everything the user did plus every concurrent change we folded in.
+/// The caller can retry, or offer "save as", with no further recovery step.
+///
+/// The converged state is deliberately *not* carried on the exception. It is
+/// the caller's own object, reached the same way it always is; a second
+/// reference here would only invite a caller to use the stale one. What the
+/// exception does carry is the part the caller cannot otherwise see: the
+/// conflicts the abandoned attempts settled.
+///
+/// [conflicts] is typed on [WebworkSyncConflict] rather than on section
+/// conflicts because a D28 §9 sync unit may be a document (D1 §8.3) or a
+/// collaboration sidecar (D11 §7.2), and both exhaust their retries the same
+/// way.
 class WebworkCasExhaustedException extends WebworkStorageException {
-  final WebworkDocument document;
-  final List<WebworkMergeConflict> conflicts;
+  final List<WebworkSyncConflict> conflicts;
   final int attempts;
 
   WebworkCasExhaustedException(
     String locator, {
-    required this.document,
     required this.conflicts,
     required this.attempts,
   }) : super(
@@ -261,7 +272,6 @@ class WebworkDocumentStore {
         if (attempt == maxAttempts) {
           throw WebworkCasExhaustedException(
             open.locator,
-            document: open.document,
             conflicts: List.unmodifiable(conflicts),
             attempts: attempt,
           );

@@ -1,7 +1,7 @@
 /// The per-document sync state (D28 §3) and the status the shell renders.
 library;
 
-import '../store/merge.dart';
+import '../model/conflict.dart';
 
 /// One open document's position in the D28 §3 state machine.
 ///
@@ -41,7 +41,11 @@ class WebworkSyncStatus {
   final int pendingCount;
 
   /// Flagged conflicts awaiting the D5 §5 merge view, in the order found.
-  final List<WebworkMergeConflict> conflicts;
+  ///
+  /// Typed on the anchor rather than on section conflicts, because a D28 §9
+  /// sync unit may be a document or a collaboration sidecar and both feed this
+  /// one queue — which is what "D28 adds no new conflict UI" requires.
+  final List<WebworkSyncConflict> conflicts;
 
   /// Whether the last cycle failed to reach the transport.
   ///
@@ -61,6 +65,20 @@ class WebworkSyncStatus {
   /// the honest message is "syncing again at HH:MM", not "you are offline".
   final DateTime? rateLimitedUntil;
 
+  /// Why the container did not open, or null when a key is not what is missing
+  /// (D28 §9 "per-file KDBX keys", constraint 7).
+  ///
+  /// A **field, not a fifth state**, for the same reason [offline] and
+  /// [rateLimitedUntil] are fields: the four states answer *is my work saved*
+  /// and *does something need me*, and a locked container does not change
+  /// either answer — the working copy is intact and the document is `dirty` or
+  /// `clean` exactly as before. What it changes is what the shell should say
+  /// and what pressing the indicator should do.
+  ///
+  /// It is a string rather than the exception because it crosses into the UI,
+  /// and what a prompt needs is a sentence — never key material.
+  final String? keyRequiredReason;
+
   /// Why the last cycle did not fully succeed, or null when it did.
   final Object? lastError;
 
@@ -73,15 +91,20 @@ class WebworkSyncStatus {
     required this.lastSyncedAt,
     required this.lastError,
     this.rateLimitedUntil,
+    this.keyRequiredReason,
   });
 
   bool get hasConflicts => conflicts.isNotEmpty;
 
   bool get isRateLimited => rateLimitedUntil != null;
 
+  /// Whether the loop is blocked waiting for this file's key.
+  bool get needsKey => keyRequiredReason != null;
+
   @override
   String toString() => 'WebworkSyncStatus($locator: ${state.name}'
       '${offline ? ', offline' : ''}'
+      '${keyRequiredReason == null ? '' : ', key required'}'
       '${rateLimitedUntil == null ? '' : ', rate limited until $rateLimitedUntil'}'
       '${pendingCount == 0 ? '' : ', $pendingCount pending'}'
       '${conflicts.isEmpty ? '' : ', ${conflicts.length} conflicts'})';

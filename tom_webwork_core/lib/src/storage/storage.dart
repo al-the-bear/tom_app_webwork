@@ -117,6 +117,43 @@ class WebworkCasConflictException extends WebworkStorageException {
         );
 }
 
+/// The container at [locator] is encrypted and no configured key opens it
+/// (constraint 7, D28 §9 "per-file KDBX keys").
+///
+/// **A storage failure, not a KDBX failure.** It lives here — beside the
+/// offline and rate-limit cases — rather than beside the key provider that
+/// raises it, for three reasons that all point the same way:
+///
+///  1. It is exactly a transport outcome: the bytes arrived, the container did
+///     not open, and nothing can proceed until a person supplies something.
+///     The sync loop has to treat it as such, and a loop that catches
+///     `WebworkStorageException` must not have this one slip past into an
+///     unhandled async error on a timer tick.
+///  2. `sync_engine.dart` is on the kdbx-free side of the seam (constraint 4)
+///     and so cannot import the key provider's library at all. A type it
+///     cannot name is a type it cannot catch.
+///  3. The plaintext path raises it too — the settings container and any
+///     future encrypted backend hit the same wall.
+///
+/// It carries no key material and no `kdbx` type: two strings, which is all a
+/// prompt needs.
+class WebworkKeyRequiredException extends WebworkStorageException {
+  const WebworkKeyRequiredException(super.locator, super.message);
+
+  /// Why the container did not open, phrased for a person: whether there was
+  /// no key at all, or the one we had was rejected.
+  ///
+  /// An alias for [message], because at this call site the string is not a
+  /// diagnostic — it is the sentence the W11 prompt shows above the passphrase
+  /// field, and reading it as `e.reason` is what says so.
+  String get reason => message;
+
+  @override
+  String toString() =>
+      'WebworkKeyRequiredException($locator): $reason — prompt the user for '
+      "this file's key (P8)";
+}
+
 /// The backend refused the request because the caller is over its request
 /// quota, not because anything is wrong with the request.
 ///

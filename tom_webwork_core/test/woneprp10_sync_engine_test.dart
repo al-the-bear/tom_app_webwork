@@ -117,7 +117,10 @@ class Device {
       documentStore,
       open,
       journal,
-      WebworkSyncEngine(store: documentStore, open: open, journal: journal),
+      WebworkSyncEngine(
+        unit: WebworkDocumentSyncUnit(store: documentStore, open: open),
+        journal: journal,
+      ),
     );
   }
 
@@ -556,7 +559,10 @@ void main() {
       b.edit(idIntro, 'b intro', when: at(5));
       await b.engine.syncNow();
 
-      final conflict = b.engine.conflicts.single;
+      // A document unit only ever flags section conflicts; the queue is typed
+      // to the D28 §9 union because a *sidecar* unit fills the same queue with
+      // annotation conflicts instead.
+      final conflict = b.engine.conflicts.single as WebworkMergeConflict;
       expect(conflict.sectionId, idIntro);
       expect(conflict.ours!.content['text'], 'b intro');
       expect(conflict.theirs!.content['text'], 'a intro');
@@ -721,8 +727,7 @@ void main() {
     addTearDown(device.engine.dispose);
 
     final engine = WebworkSyncEngine(
-      store: device.store,
-      open: device.open,
+      unit: WebworkDocumentSyncUnit(store: device.store, open: device.open),
       pollInterval: const Duration(seconds: 5),
     );
     addTearDown(engine.dispose);

@@ -29,6 +29,7 @@ export 'src/merge/merge_view.dart';
 // Keys (P8).
 export 'src/keys/key_store.dart';
 export 'src/keys/key_controller.dart';
+export 'src/keys/key_prompt.dart';
 
 // Document lifecycle. `WebworkDocumentFormat` now lives in tom_webwork_core,
 // which owns it because the storage backends switch on it.

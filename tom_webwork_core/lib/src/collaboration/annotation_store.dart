@@ -248,6 +248,23 @@ abstract base class WebworkAnnotationStoreBase
     }
   }
 
+  /// Replaces **every** bucket — how a backend adopts the result of a whole-
+  /// store merge (D11 §7.2), as the D28 §9 sidecar sync unit does on each pull.
+  ///
+  /// Distinct from [adoptBucket] because the two answer different questions: a
+  /// bucket adoption reconciles one section and leaves the rest alone, while a
+  /// merge result *is* the new state and a section absent from it was deleted
+  /// on the winning side. Adopting a merge one bucket at a time would therefore
+  /// resurrect exactly the sections the merge removed.
+  ///
+  /// Like [adoptBucket] it does **not** mark anything dirty: the caller is
+  /// reconciling *from* the backend.
+  void adoptMerged(WebworkCollaboration merged) {
+    state.sections
+      ..clear()
+      ..addAll(merged.sections);
+  }
+
   /// Called synchronously after a mutation has been applied to [state] and
   /// before the corresponding [changes] event is emitted. No-op by default.
   ///

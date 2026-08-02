@@ -1,3 +1,4 @@
+import '../model/conflict.dart';
 import '../model/document.dart';
 import '../model/section.dart';
 import '../yaml/section_codec.dart';
@@ -12,7 +13,8 @@ import '../yaml/section_codec.dart';
 /// conflict, and the deleted side has no version to show. [chosen] is not
 /// nullable — a conflict always has a surviving version, since two sides that
 /// both deleted a section agree and so never conflict.
-class WebworkMergeConflict {
+class WebworkMergeConflict implements WebworkSyncConflict {
+  @override
   final String sectionId;
   final WebworkSection? ours;
   final WebworkSection? theirs;

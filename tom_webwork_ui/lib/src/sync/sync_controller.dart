@@ -13,15 +13,20 @@ import 'dart:async';
 import 'package:flutter/foundation.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 
-/// One document's conflicts, with the locator that identifies them.
+/// One sync unit's conflicts, with the locator that identifies them.
 ///
 /// The merge view is section-scoped but the conflict *list* is not — a user
 /// with two conflicted documents has one queue of work, not two — so the
 /// locator has to travel with the conflict or the view cannot say which
-/// document it is resolving.
+/// container it is resolving.
+///
+/// Typed on [WebworkSyncConflict] rather than on section conflicts because a
+/// D28 §9 unit is a document *or* a collaboration sidecar, and both feed this
+/// one queue. That is what makes "D28 adds no new conflict UI" structural: the
+/// heterogeneity stops at the row renderer, not at the queue.
 class WebworkDocumentConflicts {
   final String locator;
-  final List<WebworkMergeConflict> conflicts;
+  final List<WebworkSyncConflict> conflicts;
 
   const WebworkDocumentConflicts({
     required this.locator,
@@ -56,6 +61,14 @@ class WebworkAggregateSyncStatus {
   /// believe.
   final bool offline;
 
+  /// Containers whose loop is blocked waiting for a per-file key (D28 §9,
+  /// constraint 7).
+  ///
+  /// A count rather than a flag because the action is per file: three locked
+  /// documents need three prompts, and a workspace-level "needs a key" that
+  /// cannot say how many would be a badge with no next step.
+  final int keyRequiredDocuments;
+
   /// When polling resumes, or null when nothing is throttled.
   final DateTime? rateLimitedUntil;
 
@@ -74,6 +87,7 @@ class WebworkAggregateSyncStatus {
     required this.conflictCount,
     required this.pendingCount,
     required this.offline,
+    required this.keyRequiredDocuments,
     required this.rateLimitedUntil,
     required this.lastSyncedAt,
   });
@@ -86,6 +100,7 @@ class WebworkAggregateSyncStatus {
     conflictCount: 0,
     pendingCount: 0,
     offline: false,
+    keyRequiredDocuments: 0,
     rateLimitedUntil: null,
     lastSyncedAt: null,
   );
@@ -112,6 +127,7 @@ class WebworkAggregateSyncStatus {
     var conflictCount = 0;
     var pending = 0;
     var offline = false;
+    var keyRequired = 0;
     DateTime? resumeAt = schedulerDeferredUntil;
     DateTime? oldestSync;
     var everySynced = true;
@@ -126,6 +142,7 @@ class WebworkAggregateSyncStatus {
       }
       pending += status.pendingCount;
       offline = offline || status.offline;
+      if (status.needsKey) keyRequired++;
 
       final until = status.rateLimitedUntil;
       if (until != null && (resumeAt == null || until.isAfter(resumeAt))) {
@@ -150,6 +167,7 @@ class WebworkAggregateSyncStatus {
       conflictCount: conflictCount,
       pendingCount: pending,
       offline: offline,
+      keyRequiredDocuments: keyRequired,
       rateLimitedUntil: resumeAt,
       lastSyncedAt: everySynced ? oldestSync : null,
     );
@@ -157,6 +175,9 @@ class WebworkAggregateSyncStatus {
 
   bool get hasConflicts => conflictCount > 0;
   bool get isRateLimited => rateLimitedUntil != null;
+
+  /// Whether any container in the workspace is waiting for a key.
+  bool get needsKey => keyRequiredDocuments > 0;
 
   /// The rollup's precedence order.
   ///
@@ -182,6 +203,16 @@ class WebworkAggregateSyncStatus {
 class WebworkSyncController extends ChangeNotifier {
   final WebworkSyncScheduler? scheduler;
 
+  /// The store [track] builds a [WebworkDocumentSyncUnit] over.
+  ///
+  /// Held here rather than on the scheduler because a D28 §9 unit is not always
+  /// a document: the scheduler drives collaboration sidecars too, and those have
+  /// no document store to be built from. Pushing the store down to the one place
+  /// that constructs a *document* unit is what lets the scheduler stay
+  /// unit-shaped — it asks each unit for its own backend rather than resolving
+  /// one for everybody.
+  final WebworkDocumentStore? documentStore;
+
   /// Where an edited D3 §1.2 `sync` group is written.
   ///
   /// A callback rather than a settings store, because **where user settings
@@ -203,11 +234,15 @@ class WebworkSyncController extends ChangeNotifier {
   final Map<String, WebworkSyncStatus> _statuses = {};
   StreamSubscription<WebworkSyncStatus>? _feed;
 
-  WebworkSyncController({this.scheduler, this.persistSettings}) {
+  WebworkSyncController({
+    this.scheduler,
+    this.documentStore,
+    this.persistSettings,
+  }) {
     final source = scheduler;
     if (source == null) return;
     for (final engine in source.engines) {
-      _statuses[engine.open.locator] = engine.status;
+      _statuses[engine.locator] = engine.status;
     }
     _feed = source.statuses.listen((status) {
       _statuses[status.locator] = status;
@@ -237,28 +272,58 @@ class WebworkSyncController extends ChangeNotifier {
   /// read stale, so an action that returns has already published its result.
   void _absorb(WebworkSyncEngine? engine) {
     if (engine == null) return;
-    _statuses[engine.open.locator] = engine.status;
+    _statuses[engine.locator] = engine.status;
   }
 
   // ── Membership ──────────────────────────────────────────────────────────
 
   /// Puts an open document under the loop.
   ///
-  /// The engine is built here rather than by the caller so that the direction
-  /// and the journal come from one place; a caller that builds its own engine
-  /// and hands it to the scheduler is also welcome to, since
-  /// [WebworkSyncScheduler.add] applies the settings either way.
+  /// Returns null without a [documentStore] as well as without a scheduler:
+  /// there is nothing to build the unit over, and silently tracking a document
+  /// that can never cycle would be worse than not tracking it.
   WebworkSyncEngine? track(
     WebworkOpenDocument open, {
     WebworkCommitJournal? journal,
   }) {
+    final store = documentStore;
+    if (store == null) return null;
+    return trackUnit(
+      WebworkDocumentSyncUnit(store: store, open: open),
+      journal: journal,
+    );
+  }
+
+  /// Puts any D28 §9 sync unit under the loop — a document, or a folder's
+  /// collaboration sidecar (D11).
+  ///
+  /// The one entrance, which is what makes "the collaboration file syncs by the
+  /// same loop" structural: a sidecar is not a special case here, it is the same
+  /// call with a different unit. The engine is built here rather than by the
+  /// caller so the journal and the cadence come from one place; a caller that
+  /// builds its own engine may still hand it to [WebworkSyncScheduler.add],
+  /// which applies the settings either way.
+  ///
+  /// A unit whose locator is already tracked is **disposed** rather than
+  /// adopted. It was constructed speculatively by the caller and never
+  /// subscribed to anything the tracked one is not; leaking its edit stream
+  /// would leave a controller listening to a store nobody syncs.
+  WebworkSyncEngine? trackUnit(
+    WebworkSyncUnit unit, {
+    WebworkCommitJournal? journal,
+  }) {
     final source = scheduler;
-    if (source == null) return null;
-    final existing = source.engineFor(open.locator);
-    if (existing != null) return existing;
+    if (source == null) {
+      unawaited(unit.dispose());
+      return null;
+    }
+    final existing = source.engineFor(unit.locator);
+    if (existing != null) {
+      unawaited(unit.dispose());
+      return existing;
+    }
     final engine = WebworkSyncEngine(
-      store: source.store,
-      open: open,
+      unit: unit,
       journal: journal,
       pollInterval: source.pollInterval,
     );
@@ -306,7 +371,7 @@ class WebworkSyncController extends ChangeNotifier {
   /// is what makes D28 §8's "adds no new conflict UI" structural rather than a
   /// convention: there is one flagged set, one count in the status line, and
   /// one D5 §5 view.
-  void recordConflicts(String locator, Iterable<WebworkMergeConflict> found) {
+  void recordConflicts(String locator, Iterable<WebworkSyncConflict> found) {
     if (found.isEmpty) return;
     final engine = scheduler?.engineFor(locator);
     if (engine != null) {
@@ -326,6 +391,7 @@ class WebworkSyncController extends ChangeNotifier {
         offline: false,
         lastSyncedAt: prior?.lastSyncedAt,
         lastError: null,
+        keyRequiredReason: prior?.keyRequiredReason,
       );
     }
     notifyListeners();
@@ -372,17 +438,79 @@ class WebworkSyncController extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// Discards exactly one flagged conflict, by identity.
+  ///
+  /// The row-level counterpart to [resolved], and necessary because a section
+  /// anchor is not unique for every unit: a sidecar merge (D11 §7.2) flags one
+  /// conflict per annotation *item*, and several can share a section. Retiring
+  /// by anchor there would discard the comments the user has not reviewed yet.
+  void resolvedRecord(String locator, WebworkSyncConflict conflict) {
+    final engine = scheduler?.engineFor(locator);
+    if (engine != null) {
+      engine.clearConflictRecord(conflict);
+      _absorb(engine);
+    } else {
+      _retireSynthesizedRecord(locator, conflict);
+    }
+    notifyListeners();
+  }
+
+  /// Writes the merge view's decision for one sidecar conflict (D11 §7.2) and
+  /// retires it.
+  ///
+  /// Unlike a section resolution — which the view writes into the open document
+  /// itself, so [resolvedRecord] alone suffices — an annotation lives in the
+  /// collaboration store, which the view has no handle on and must not acquire:
+  /// decoding a chosen map back into a comment/todo/appointment is a core
+  /// concern, and the unit already owns the store. So the view hands over the
+  /// map it is showing and this routes it to the unit that produced the
+  /// conflict.
+  Future<void> resolveAnnotation(
+    String locator,
+    WebworkAnnotationConflict conflict,
+    Map<String, Object?>? chosen,
+  ) async {
+    final unit = scheduler?.engineFor(locator)?.unit;
+    if (unit is WebworkCollaborationSyncUnit) {
+      await unit.applyResolution(conflict, chosen);
+    }
+    resolvedRecord(locator, conflict);
+  }
+
   /// Clears flags from a status this controller synthesized in
   /// [recordConflicts] because no engine owns the document.
   void _retireSynthesized(String locator, String? sectionId) {
     final prior = _statuses[locator];
     if (prior == null) return;
-    final remaining = sectionId == null
-        ? const <WebworkMergeConflict>[]
-        : [
-            for (final conflict in prior.conflicts)
-              if (conflict.sectionId != sectionId) conflict,
-          ];
+    _rewriteSynthesized(
+      prior,
+      sectionId == null
+          ? const <WebworkSyncConflict>[]
+          : [
+              for (final conflict in prior.conflicts)
+                if (conflict.sectionId != sectionId) conflict,
+            ],
+    );
+  }
+
+  /// [_retireSynthesized] for one record rather than one anchor.
+  void _retireSynthesizedRecord(
+    String locator,
+    WebworkSyncConflict resolved,
+  ) {
+    final prior = _statuses[locator];
+    if (prior == null) return;
+    _rewriteSynthesized(prior, [
+      for (final conflict in prior.conflicts)
+        if (!identical(conflict, resolved)) conflict,
+    ]);
+  }
+
+  void _rewriteSynthesized(
+    WebworkSyncStatus prior,
+    List<WebworkSyncConflict> remaining,
+  ) {
+    final locator = prior.locator;
     if (remaining.isEmpty) {
       // Nothing left to say about a document with no loop: drop the row rather
       // than leave a permanent `clean` status implying a remote it never had.
@@ -397,7 +525,42 @@ class WebworkSyncController extends ChangeNotifier {
       offline: prior.offline,
       lastSyncedAt: prior.lastSyncedAt,
       lastError: prior.lastError,
+      keyRequiredReason: prior.keyRequiredReason,
     );
+  }
+
+  // ── Per-file keys (D28 §9, constraint 7) ────────────────────────────────
+
+  /// Whether any tracked container is waiting for its key.
+  bool get needsKey =>
+      _statuses.values.any((status) => status.needsKey);
+
+  /// Why [locator] did not open, or null when a key is not what is missing.
+  String? keyRequiredFor(String locator) =>
+      _statuses[locator]?.keyRequiredReason;
+
+  /// Every container currently waiting for a key, in tracking order.
+  ///
+  /// A list rather than a flag because the remedy is per file: constraint 7
+  /// allows every KDBX file its own key, so a workspace with three locked
+  /// containers needs three prompts and the shell has to know which.
+  List<String> get keyRequiredLocators => [
+        for (final status in _statuses.values)
+          if (status.needsKey) status.locator,
+      ];
+
+  /// Releases [locator]'s loop once the W11 prompt has registered its key with
+  /// the `WebworkKeyProvider`, and cycles immediately.
+  ///
+  /// The controller does not take the key: it never sees one. D28 §9 keeps key
+  /// material out of everything that talks to a remote, and the only thing the
+  /// loop needs to be told is that the *provider* can now open the file.
+  Future<void> keySupplied(String locator) async {
+    final engine = scheduler?.engineFor(locator);
+    if (engine == null) return;
+    await engine.keySupplied();
+    _absorb(engine);
+    notifyListeners();
   }
 
   // ── Settings ────────────────────────────────────────────────────────────

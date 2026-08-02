@@ -10,6 +10,7 @@ library;
 
 import 'package:flutter/material.dart';
 
+import '../keys/key_prompt.dart';
 import '../merge/merge_view.dart';
 import '../shell/app_state.dart';
 import 'sync_presentation.dart';
@@ -18,11 +19,13 @@ import 'sync_presentation.dart';
 /// [locator] is null.
 ///
 /// Renders **nothing** when the workspace has no sync loop *and* nothing is
-/// conflicted. A local bundle has no remote to converge with, and an indicator
-/// that can never move is worse than no indicator: it invites the user to wait
-/// for something that will not happen. A conflict is the exception — a save
-/// that had to merge produces D1 §8.4 records with or without a loop, and that
-/// is precisely the state that will not clear itself.
+/// conflicted or key-blocked. A local bundle has no remote to converge with,
+/// and an indicator that can never move is worse than no indicator: it invites
+/// the user to wait for something that will not happen. The two exceptions are
+/// the two states that will not clear themselves — a conflict, which a save
+/// produces as D1 §8.4 records with or without a loop, and a container the
+/// configured keys do not open (D28 §9), whose loop has stopped and will not
+/// restart until a person supplies the key.
 class WebworkSyncIndicator extends StatelessWidget {
   /// The document to report on; null for the workspace aggregate.
   final String? locator;
@@ -35,7 +38,7 @@ class WebworkSyncIndicator extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final app = WebworkAppState.of(context);
-    if (!app.sync.isSyncing && !app.sync.hasConflicts) {
+    if (!app.sync.isSyncing && !app.sync.hasConflicts && !app.sync.needsKey) {
       return const SizedBox.shrink();
     }
 
@@ -82,9 +85,17 @@ class WebworkSyncIndicator extends StatelessWidget {
       message: presentation.tooltip,
       child: InkWell(
         key: Key('webwork-sync-indicator${locator == null ? '' : '-$locator'}'),
-        onTap: presentation.opensMergeView
-            ? () => showWebworkMergeView(context, locator: locator)
-            : null,
+        onTap: switch (presentation) {
+          // The key prompt before the merge view, in the same order and for the
+          // same reason as D28 §9 puts them: a container that will not open has
+          // no plaintext sections to merge, so offering the merge view first
+          // would offer the step that cannot run.
+          WebworkSyncPresentation(opensKeyPrompt: true) => () =>
+              resolveWebworkKeyBlocks(context, locator: locator),
+          WebworkSyncPresentation(opensMergeView: true) => () =>
+              showWebworkMergeView(context, locator: locator),
+          _ => null,
+        },
         child: Padding(
           padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
           child: row,

@@ -16,7 +16,6 @@ library;
 
 import 'dart:async';
 
-import '../storage/document_store.dart';
 import '../storage/storage.dart';
 import 'sync_engine.dart';
 import 'sync_settings.dart';
@@ -39,8 +38,6 @@ import 'sync_state.dart';
 /// - [WebworkSyncSettings.directions] is pushed onto the engines, because the
 ///   engine is where a phase is skipped.
 class WebworkSyncScheduler {
-  final WebworkDocumentStore store;
-
   WebworkSyncSettings _settings;
 
   final DateTime Function() _clock;
@@ -57,7 +54,6 @@ class WebworkSyncScheduler {
   Object? _lastError;
 
   WebworkSyncScheduler({
-    required this.store,
     WebworkSyncSettings? settings,
     DateTime Function()? clock,
   })  : _settings = settings ?? WebworkSyncSettings.defaults,
@@ -105,9 +101,9 @@ class WebworkSyncScheduler {
   /// each read the head the other just read.
   void add(WebworkSyncEngine engine) {
     engine.stop();
-    engine.direction = _settings.directionFor(engine.open.locator);
-    _engines[engine.open.locator] = engine;
-    _forwards[engine.open.locator] = engine.statuses.listen((status) {
+    engine.direction = _settings.directionFor(engine.locator);
+    _engines[engine.locator] = engine;
+    _forwards[engine.locator] = engine.statuses.listen((status) {
       if (!_statuses.isClosed) _statuses.add(status);
     });
   }
@@ -204,10 +200,15 @@ class WebworkSyncScheduler {
     final heads = <String, String?>{};
     final throttled = <String>{};
 
-    // One request per backend, not per document — the whole point.
+    // One request per backend, not per document — the whole point. The backend
+    // is asked of the unit rather than looked up in a document store, because
+    // a collaboration sidecar (D28 §9) is a unit with a backend and no document
+    // format for a store to resolve.
     final byBackend = <WebworkStorage, List<String>>{};
     for (final locator in due) {
-      byBackend.putIfAbsent(store.storageFor(locator), () => []).add(locator);
+      final engine = _engines[locator];
+      if (engine == null) continue;
+      byBackend.putIfAbsent(engine.unit.storage, () => []).add(locator);
     }
 
     for (final group in byBackend.entries) {

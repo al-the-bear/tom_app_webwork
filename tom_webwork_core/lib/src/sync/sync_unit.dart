@@ -1,0 +1,429 @@
+/// What the D28 §9 loop actually converges: a **sync unit**, not a document.
+///
+/// §9 says it in one sentence — *"Each open document (and each collaboration
+/// sidecar, D11) is an independent sync unit with its own state and cadence.
+/// The collaboration file syncs by the **same loop**"* — and the word doing the
+/// work is *same*. A second loop for annotations would have to grow its own
+/// state machine, its own offline journal, its own rate-limit handling and its
+/// own conflict queue, and every one of those would then be a place the two
+/// could drift.
+///
+/// So the engine is re-pointed at this interface instead. Everything §9 asks
+/// for is a consequence: a unit is one container, so it has one head and one
+/// compare-and-swap; a unit is independent, so one engine per unit gives each
+/// its own state and cadence for free; and a unit's merge is per UUID either
+/// way — sections for a document (D1 §8.3), annotation items for a sidecar
+/// (D11 §7.2) — so both produce [WebworkSyncConflict]s and share one queue and
+/// one merge view.
+///
+/// The interface is deliberately transport-shaped rather than document-shaped.
+/// It names a container, a revision, and the two halves of a cycle. It does not
+/// name a `WebworkDocument`, which is precisely why a sidecar can implement it
+/// without pretending to be one.
+library;
+
+import 'dart:async';
+import 'dart:convert';
+import 'dart:typed_data';
+
+import '../collaboration/annotation_merge.dart';
+import '../collaboration/annotation_store.dart';
+import '../collaboration/sidecar_store.dart';
+import '../model/annotation.dart';
+import '../model/appointment.dart';
+import '../model/change_event.dart';
+import '../model/collaboration.dart';
+import '../model/comment.dart';
+import '../model/conflict.dart';
+import '../model/section.dart';
+import '../storage/document_store.dart';
+import '../storage/storage.dart';
+import '../store/merge.dart';
+
+/// One container the loop keeps converged, on its own cadence.
+///
+/// Implementations own their serialization and their merge; the engine owns
+/// the state machine, the journal and the schedule. That split is what keeps
+/// D-D28-1 ("no merge in the engine, no serialization in the engine") true now
+/// that there are two kinds of thing to merge.
+abstract interface class WebworkSyncUnit {
+  /// The container this unit converges — the journal key, the status key, and
+  /// the key the scheduler batches head reads by.
+  String get locator;
+
+  /// The revision [locator] held when we last read or wrote it. Null means the
+  /// container does not exist yet.
+  ///
+  /// Settable because the journal drain commits outside [push] and must record
+  /// where it landed; nothing else writes it.
+  String? head;
+
+  /// Where [locator] lives.
+  WebworkStorage get storage;
+
+  /// Fires once per local change. The payload is deliberately nothing: the
+  /// engine pushes the working copy, never an individual edit (D-D28-4), so
+  /// what it needs to know is *that* something changed and no more.
+  Stream<void> get edits;
+
+  /// Whether local work is waiting for a push that has not happened yet.
+  ///
+  /// Asked at construction so an engine adopted over an already-dirty unit does
+  /// not sit `clean` until the next keystroke.
+  bool get hasLocalChanges;
+
+  /// Converges the working copy with the container as of [remoteHead], which
+  /// the caller has already established differs from [head].
+  ///
+  /// Returns the two-sided divergences of D28 §5. Everything else the merge
+  /// settles silently.
+  Future<List<WebworkSyncConflict>> pull(String remoteHead);
+
+  /// Publishes the working copy under compare-and-swap.
+  ///
+  /// Throws [WebworkCasExhaustedException] when the container outran the retry
+  /// budget, and [WebworkCommitFailedException] when the commit never reached
+  /// the transport — the engine journals the second and waits out the first.
+  Future<List<WebworkSyncConflict>> push();
+
+  Future<void> dispose();
+}
+
+/// A document (D1) as a sync unit.
+///
+/// A thin adapter, and thin on purpose: [WebworkDocumentStore.save] already
+/// owns the CAS retry, the re-merge between attempts and the `.history/`
+/// snapshotting, so this class adds exactly two things the store cannot know —
+/// the losers a *pull* produced, which only the following push can snapshot,
+/// and the re-subscription that keeps the edit stream attached after a merge
+/// replaces [WebworkOpenDocument.document] with a new object.
+final class WebworkDocumentSyncUnit implements WebworkSyncUnit {
+  final WebworkDocumentStore store;
+
+  /// The open document. The engine reassigns [WebworkOpenDocument.document] on
+  /// a merge, which is why editors must read sections through the handle rather
+  /// than cache the [WebworkDocument] instance.
+  final WebworkOpenDocument open;
+
+  /// Losers from a merge the *pull* phase performed. They have to reach
+  /// `.history/` (D28 §5), and the only write that can put them there is the
+  /// push that follows, so they are held between the two phases.
+  final Map<String, WebworkSection> _pendingHistory = {};
+
+  final StreamController<void> _edits = StreamController<void>.broadcast();
+  StreamSubscription<WebworkChangeEvent>? _source;
+  bool _hasLocalChanges = false;
+
+  WebworkDocumentSyncUnit({required this.store, required this.open}) {
+    _bind();
+  }
+
+  @override
+  String get locator => open.locator;
+
+  @override
+  String? get head => open.head;
+
+  @override
+  set head(String? value) => open.head = value;
+
+  @override
+  WebworkStorage get storage => store.storageFor(open.locator);
+
+  @override
+  Stream<void> get edits => _edits.stream;
+
+  @override
+  bool get hasLocalChanges => _hasLocalChanges;
+
+  @override
+  Future<List<WebworkSyncConflict>> pull(String remoteHead) async {
+    final theirs = await store.codecFor(locator).read(storage, locator);
+    final result = mergeDocuments(open.document, theirs, base: open.base);
+    open.document = result.merged;
+    open.head = remoteHead;
+    // The container holds `theirs`, and the merged document is derived from it
+    // — so `theirs` is the ancestor the next merge classifies against.
+    open.base = theirs;
+    _pendingHistory.addAll(result.losersForHistory);
+    // The merge produced a new document object; the edit subscription has to
+    // follow it or the unit goes deaf.
+    _bind();
+    return result.conflicts;
+  }
+
+  @override
+  Future<List<WebworkSyncConflict>> push() async {
+    final result = await store.save(open, extraHistory: _pendingHistory);
+    _pendingHistory.clear();
+    _hasLocalChanges = false;
+    return result.conflicts;
+  }
+
+  /// Subscribes to the document's change stream (D2 §8.2), which is the only
+  /// change-propagation channel in the model — so the loop learns about an edit
+  /// the same way the search index and the TOC do.
+  ///
+  /// `merge` and `load` events are excluded: those are the loop's own work
+  /// coming back round, and treating them as local edits would make every pull
+  /// re-dirty the document and the loop never settle.
+  void _bind() {
+    _source?.cancel();
+    _source = open.document.changes.listen((event) {
+      if (event.origin == WebworkChangeOrigin.user ||
+          event.origin == WebworkChangeOrigin.undo) {
+        _hasLocalChanges = true;
+        if (!_edits.isClosed) _edits.add(null);
+      }
+    });
+  }
+
+  @override
+  Future<void> dispose() async {
+    await _source?.cancel();
+    _source = null;
+    await _edits.close();
+  }
+}
+
+/// A folder's collaboration sidecar (D11 §2.1) as a sync unit.
+///
+/// **The unit is the sidecar file, not the folder.** A folder locator would
+/// make every document save in that folder move the sidecar's head, so the two
+/// units would fight over one compare-and-swap and the sidecar would pull on
+/// every unrelated document save. Addressing the file directly gives it the
+/// independent revision the woneprp11 §9 amendment already established for
+/// documents — a head is the object sha of a *path*, which is exactly what
+/// makes many containers on one branch independent units.
+///
+/// The merge is [mergeAnnotations] — the existing D11 §7.2 per-`(section, kind,
+/// id)` three-way, called and not reimplemented, for the same reason the
+/// document unit calls [mergeDocuments].
+///
+/// **No `.history/` write on this path, by decision.** The medium-backed
+/// [WebworkSidecarAnnotationStore.persist] snapshots the replaced file because
+/// a plain directory forgets; a synced sidecar is versioned by the backend it
+/// syncs to — for the wave-1 GitHub tier the commit *is* the history — and
+/// writing a second copy into the same container would put a growing pile of
+/// snapshots into every push. The losing version is not dropped: it travels on
+/// [WebworkAnnotationConflict.loser] into the same conflict queue the merge
+/// view reads.
+final class WebworkCollaborationSyncUnit implements WebworkSyncUnit {
+  static const _codec = WebworkCollaborationCodec();
+
+  /// Attempt budget for a contended push — the same three as
+  /// [WebworkDocumentStore.maxAttempts], and the same argument: enough that a
+  /// genuine two-writer race converges, few enough that a pathologically busy
+  /// container surfaces as an error rather than an infinite loop.
+  static const maxAttempts = WebworkDocumentStore.maxAttempts;
+
+  final WebworkAnnotationStoreBase annotations;
+
+  @override
+  final String locator;
+
+  @override
+  final WebworkStorage storage;
+
+  @override
+  String? head;
+
+  /// The content the container held when we last read or wrote it — the merge
+  /// ancestor. Without it every item the other side added would look like one
+  /// we deleted.
+  WebworkCollaboration _base = WebworkCollaboration();
+
+  final StreamController<void> _edits = StreamController<void>.broadcast();
+  StreamSubscription<WebworkAnnotationChange>? _source;
+
+  WebworkCollaborationSyncUnit({
+    required this.annotations,
+    required this.storage,
+    required this.locator,
+    this.head,
+    WebworkCollaboration? base,
+  }) : _base = base ?? WebworkCollaboration() {
+    _source = annotations.changes.listen((_) {
+      if (!_edits.isClosed) _edits.add(null);
+    });
+  }
+
+  /// The sidecar file inside [folder], as this unit addresses it.
+  static String locatorFor(String folder) => folder.isEmpty
+      ? WebworkCollaborationFiles.yaml
+      : '${folder.endsWith('/') ? folder.substring(0, folder.length - 1) : folder}'
+          '/${WebworkCollaborationFiles.yaml}';
+
+  @override
+  Stream<void> get edits => _edits.stream;
+
+  /// Dirty sections are the sidecar's unpushed work — the same signal
+  /// [WebworkAnnotationStore.flush] acts on, read rather than acted on.
+  @override
+  bool get hasLocalChanges => annotations.hasPendingWrites;
+
+  @override
+  Future<List<WebworkSyncConflict>> pull(String remoteHead) async {
+    final theirs = await _read();
+    final result = mergeAnnotations(annotations.state, theirs, base: _base);
+    annotations.adoptMerged(result.merged);
+    head = remoteHead;
+    // The container holds `theirs`; the merged state is derived from it, so it
+    // is the ancestor the next merge classifies against.
+    _base = theirs;
+    return result.conflicts;
+  }
+
+  @override
+  Future<List<WebworkSyncConflict>> push() async {
+    final conflicts = <WebworkAnnotationConflict>[];
+
+    for (var attempt = 1; attempt <= maxAttempts; attempt++) {
+      final text = _codec.encode(annotations.state);
+      try {
+        head = await _commit(text);
+        _base = annotations.state.copy();
+        // Everything dirty is in the bytes that just landed.
+        annotations.dirtySections.clear();
+        return List.unmodifiable(conflicts);
+      } on WebworkCasConflictException {
+        if (attempt == maxAttempts) {
+          throw WebworkCasExhaustedException(
+            locator,
+            conflicts: List.unmodifiable(conflicts),
+            attempts: attempt,
+          );
+        }
+        await _converge(conflicts);
+      }
+    }
+    throw StateError('unreachable: the retry loop always returns or throws');
+  }
+
+  /// Commits one attempt, separating "the container moved" from "the commit
+  /// never arrived" — the same three-way split
+  /// [WebworkDocumentStore] makes, and for the same reasons: only a CAS loss is
+  /// worth retrying, a quota refusal is reproducible from the working copy and
+  /// so must not be journaled, and a dead transport must carry its changeset
+  /// out so the engine can journal it.
+  Future<String> _commit(String text) async {
+    final changeset = WebworkChangeset.singleFile(
+      Uint8List.fromList(utf8.encode(text)),
+    );
+    try {
+      return await storage.commit(
+        locator,
+        changeset,
+        expectedHead: head,
+        message: 'webwork: save annotations',
+      );
+    } on WebworkCasConflictException {
+      rethrow;
+    } on WebworkRateLimitException {
+      rethrow;
+    } catch (cause) {
+      throw WebworkCommitFailedException(
+        locator,
+        changeset: changeset,
+        baseHead: head,
+        // The sidecar carries no save counter — it is one file with no
+        // manifest — so the journal records the absence rather than inventing
+        // a number that nothing reads back.
+        version: 0,
+        commitMessage: 'webwork: save annotations',
+        cause: cause,
+      );
+    }
+  }
+
+  /// Writes the merge view's decision for one annotation item back into the
+  /// store, so a sidecar conflict is resolved the same way a section conflict
+  /// is: by editing the working copy and letting the next cycle publish it.
+  ///
+  /// [chosen] is one of [WebworkAnnotationConflict.ours] /
+  /// [WebworkAnnotationConflict.theirs] — or null to accept the deletion. It is
+  /// the serialized map rather than a typed annotation because that is what the
+  /// conflict record carries (the three kinds share no supertype), and decoding
+  /// it here keeps the one place that knows which kind maps to which model in
+  /// core rather than in the view.
+  ///
+  /// Applied through the store's ordinary mutations, never by reaching into
+  /// `state`: those are what mark the section dirty and emit the change event,
+  /// which is in turn what re-dirties this unit and wakes the loop. A resolution
+  /// that bypassed them would be a resolution the remote never hears about.
+  Future<void> applyResolution(
+    WebworkAnnotationConflict conflict,
+    Map<String, Object?>? chosen,
+  ) async {
+    final sectionId = conflict.sectionId;
+    final id = conflict.id;
+    final bucket = annotations.annotationsFor(sectionId);
+
+    switch (conflict.kind) {
+      case WebworkAnnotationKind.comment:
+        final present = bucket.comments.any((c) => c.id == id);
+        if (chosen == null) {
+          if (present) await annotations.removeComment(sectionId, id);
+          return;
+        }
+        final value = WebworkComment.fromMap(chosen);
+        await (present
+            ? annotations.updateComment(sectionId, value)
+            : annotations.addComment(sectionId, value));
+      case WebworkAnnotationKind.todo:
+        final present = bucket.todos.any((t) => t.id == id);
+        if (chosen == null) {
+          if (present) await annotations.removeTodo(sectionId, id);
+          return;
+        }
+        final value = WebworkAnnotatedTodo.fromMap(chosen);
+        await (present
+            ? annotations.updateTodo(sectionId, value)
+            : annotations.addTodo(sectionId, value));
+      case WebworkAnnotationKind.appointment:
+        final present = bucket.appointments.any((a) => a.id == id);
+        if (chosen == null) {
+          if (present) await annotations.removeAppointment(sectionId, id);
+          return;
+        }
+        final value = WebworkAppointment.fromMap(chosen);
+        await (present
+            ? annotations.updateAppointment(sectionId, value)
+            : annotations.addAppointment(sectionId, value));
+    }
+  }
+
+  /// Re-reads the container and folds it in per `(section, kind, id)`.
+  Future<void> _converge(List<WebworkAnnotationConflict> conflicts) async {
+    // Same head-before-content ordering as the document store's converge, and
+    // for the same reason: read the other way round, a save landing between the
+    // two calls leaves us holding old content stamped with the new revision.
+    final remoteHead = await storage.headOf(locator);
+    final theirs = await _read();
+    final result = mergeAnnotations(annotations.state, theirs, base: _base);
+    annotations.adoptMerged(result.merged);
+    head = remoteHead;
+    _base = theirs;
+    conflicts.addAll(result.conflicts);
+  }
+
+  /// The container's current content, or an empty collaboration when nothing is
+  /// there yet — a folder with no sidecar is the ordinary starting state, not
+  /// an error.
+  Future<WebworkCollaboration> _read() async {
+    try {
+      final bytes = await storage.readBytes(locator);
+      if (bytes.isEmpty) return WebworkCollaboration();
+      return _codec.decode(utf8.decode(bytes));
+    } on WebworkContainerNotFoundException {
+      return WebworkCollaboration();
+    }
+  }
+
+  @override
+  Future<void> dispose() async {
+    await _source?.cancel();
+    _source = null;
+    await _edits.close();
+  }
+}

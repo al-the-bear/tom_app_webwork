@@ -2,20 +2,7 @@ import 'dart:typed_data';
 
 import 'package:kdbx/kdbx.dart';
 
-/// Thrown when no configured key opens a KDBX file — the application should
-/// prompt the user for that file's key and register it via
-/// [WebworkKeyProvider.setKeyFor].
-class WebworkKeyRequiredException implements Exception {
-  final String locator;
-  final String reason;
-
-  const WebworkKeyRequiredException(this.locator, this.reason);
-
-  @override
-  String toString() =>
-      'WebworkKeyRequiredException($locator): $reason — prompt the user for '
-      'this file\'s key.';
-}
+import '../storage/storage.dart';
 
 /// Per-file KDBX key management (P8).
 ///

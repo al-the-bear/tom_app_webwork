@@ -107,18 +107,17 @@ WebworkAppState buildState({
     provider: WebworkKeyProvider(),
     store: InMemoryWebworkKeyStore(),
   );
-  WebworkSyncScheduler? scheduler;
-  if (syncing) {
-    scheduler = WebworkSyncScheduler(
-      store: WebworkDocumentStore(backends: [_DeadStorage()]),
-    );
-  }
+  final scheduler = syncing ? WebworkSyncScheduler() : null;
   return WebworkAppState(
     workspace: WebworkWorkspaceController(),
     lifecycle: WebworkLifecycleController(keys: keys),
     keys: keys,
     sync: WebworkSyncController(
       scheduler: scheduler,
+      // The store belongs to the controller, not the scheduler: the scheduler
+      // drives collaboration sidecars too (D28 §9) and those have no document
+      // store to be built from, so it asks each unit for its own backend.
+      documentStore: WebworkDocumentStore(backends: [_DeadStorage()]),
       persistSettings: persistSettings,
     ),
   );

@@ -42,12 +42,20 @@ class WebworkSyncPresentation {
   /// Whether activating the indicator should open the D5 §5 merge view.
   final bool opensMergeView;
 
+  /// Whether activating the indicator should open the W11 key prompt.
+  ///
+  /// Mutually exclusive with [opensMergeView] by construction — the branch
+  /// order below picks exactly one — so the indicator never has to decide which
+  /// of two offered actions it meant.
+  final bool opensKeyPrompt;
+
   const WebworkSyncPresentation({
     required this.icon,
     required this.label,
     required this.tooltip,
     required this.tone,
     this.opensMergeView = false,
+    this.opensKeyPrompt = false,
   });
 
   /// The presentation for one open document.
@@ -57,6 +65,7 @@ class WebworkSyncPresentation {
         offline: status.offline,
         pendingCount: status.pendingCount,
         conflictCount: status.conflicts.length,
+        keyRequiredCount: status.needsKey ? 1 : 0,
         rateLimitedUntil: status.rateLimitedUntil,
         lastSyncedAt: status.lastSyncedAt,
         scope: 'This document',
@@ -71,6 +80,7 @@ class WebworkSyncPresentation {
         offline: aggregate.offline,
         pendingCount: aggregate.pendingCount,
         conflictCount: aggregate.conflictCount,
+        keyRequiredCount: aggregate.keyRequiredDocuments,
         rateLimitedUntil: aggregate.rateLimitedUntil,
         lastSyncedAt: aggregate.lastSyncedAt,
         scope: aggregate.documentCount == 1
@@ -80,16 +90,21 @@ class WebworkSyncPresentation {
 
   /// The one mapping, shared by both scopes.
   ///
-  /// The order of the branches *is* the design. `conflicted` comes first
-  /// because it is the only state that will not resolve itself. `syncing` comes
-  /// before `offline` because a cycle in flight has not yet reported, and the
-  /// `offline` flag on it is the *previous* cycle's verdict — showing it would
-  /// be telling the user about a failure that may already be over.
+  /// The order of the branches *is* the design. A key-blocked container comes
+  /// first because it is the only state in which the loop has *stopped*: D28 §9
+  /// suspends the cycle before merge, so nothing else the indicator could say
+  /// about that container is still being updated, and every other claim would
+  /// be a stale one. `conflicted` comes next because it is the only remaining
+  /// state that will not resolve itself. `syncing` comes before `offline`
+  /// because a cycle in flight has not yet reported, and the `offline` flag on
+  /// it is the *previous* cycle's verdict — showing it would be telling the
+  /// user about a failure that may already be over.
   factory WebworkSyncPresentation._of({
     required WebworkSyncState state,
     required bool offline,
     required int pendingCount,
     required int conflictCount,
+    required int keyRequiredCount,
     required DateTime? rateLimitedUntil,
     required DateTime? lastSyncedAt,
     required String scope,
@@ -100,6 +115,22 @@ class WebworkSyncPresentation {
     final pending = pendingCount == 1
         ? '1 pending change'
         : '$pendingCount pending changes';
+
+    if (keyRequiredCount > 0) {
+      // Counted, not flagged: constraint 7 gives every KDBX file its own key,
+      // so the workspace rollup has to say how many prompts the user is in for
+      // rather than imply one will do.
+      final files =
+          keyRequiredCount == 1 ? '1 file' : '$keyRequiredCount files';
+      return WebworkSyncPresentation(
+        icon: Icons.key_off_outlined,
+        label: keyRequiredCount == 1 ? 'Key required' : '$files need a key',
+        tooltip: '$scope: $files cannot be opened with the configured keys, so '
+            'syncing is paused before merge. Click to supply the key.',
+        tone: WebworkSyncTone.problem,
+        opensKeyPrompt: true,
+      );
+    }
 
     if (state == WebworkSyncState.conflicted) {
       final conflicts =

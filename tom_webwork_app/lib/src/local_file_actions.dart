@@ -1,7 +1,6 @@
 import 'package:file_selector/file_selector.dart';
 import 'package:flutter/material.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
-import 'package:tom_webwork_core/tom_webwork_kdbx.dart';
 import 'package:tom_webwork_ui/tom_webwork_ui.dart';
 import 'package:uuid/uuid.dart';
 
@@ -129,45 +128,15 @@ class WebworkLocalFileActions implements WebworkShellActions {
 
   // ── Internals ─────────────────────────────────────────────────────────────
 
-  /// Runs [action], prompting for a key (W11) and retrying whenever the store
-  /// reports that none of the configured keys opens [locator] (P8).
-  ///
-  /// Every KDBX read *and* write can raise it — a new encrypted document has
-  /// no key until the user supplies one — so open, create and save share this
-  /// one loop rather than each guessing when a prompt is due.
+  /// The shared P8 key flow (`withWebworkKeyFlow`), named locally because every
+  /// lifecycle command needs it and the shell owns it: a key-blocked sync cycle
+  /// prompts through the same helper, so the two paths cannot drift.
   Future<T?> _withKeyFlow<T>(
     BuildContext context,
     String locator,
     Future<T> Function() action,
-  ) async {
-    while (true) {
-      try {
-        return await action();
-      } on WebworkKeyRequiredException catch (e) {
-        if (!context.mounted) return null;
-        final granted = await _promptKey(context, locator, e.reason);
-        if (!granted) return null;
-      }
-    }
-  }
-
-  /// Shows the key prompt (W11) and registers the supplied key. Returns whether
-  /// a key was provided.
-  Future<bool> _promptKey(
-    BuildContext context,
-    String locator,
-    String reason,
-  ) async {
-    final request = await showWebworkKeyDialog(
-      context,
-      locator: locator,
-      reason: reason,
-    );
-    if (request == null) return false;
-    await _lifecycle.keys
-        .registerOverride(locator, request.material, remember: request.remember);
-    return true;
-  }
+  ) =>
+      withWebworkKeyFlow(context, locator, action);
 
   Future<String?> _pickOpenLocation() async {
     // Try a file first (zip/kdbx); fall back to a directory (folder bundle).
