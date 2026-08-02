@@ -1,0 +1,87 @@
+# tom_webwork_ui
+
+Webwork's **application shell** (D4) — the VS Code / Tom Forge-like
+desktop/tablet and phone layouts over the `tom_webwork_core` model, hosting
+more than one document at once:
+
+- **`WebworkShell` / `WebworkAppState` / `WebworkAppScope`** — the shell picks
+  its layout by the window's **shortest side** against the 600-lp breakpoint
+  (§1.1), so a rotated tablet stays on the desktop shell but a phone gets the
+  phone shell in either orientation. `WebworkAppState` is the composition root
+  the widgets read: workspace, lifecycle, keys, registry, search, tree, sync.
+- **`WebworkWorkspaceController`** — panes and tabs. Up to **four** side-by-side
+  panes (a fifth split is refused, §2.2), each with its own tabs, tabs draggable
+  between panes. Documents are held as **`WebworkOpenDocument` handles**, not
+  bare models, because the handle carries the container revision the next save
+  compares against.
+- **`WebworkContentViewRegistry`** — the seam that keeps this package on
+  `tom_webwork_core` alone. A content package registers a body builder per
+  `WebworkSectionType`; the shell owns the section frame (headline, breadcrumb,
+  view-mode toggle) and never hard-depends on `appflowy_editor`, `pluto_grid`
+  or `table_calendar`. Unregistered types get a read-only fallback, so the
+  shell is functional before anything is wired in.
+- **Sync status surface (D28 §8)** — `WebworkSyncController` →
+  `WebworkSyncIndicator` / `WebworkSyncNowButton`, per-document and
+  workspace-aggregate, including the "N pending changes" offline state. The
+  controller is always present and simply empty for a local-only workspace, so
+  no call site null-checks it.
+- **Three-way merge view (D5 §5)** — `showWebworkMergeView` renders base / ours
+  / theirs through this same content-view registry with `readOnly: true`, and
+  degrades to two panes when the base is missing. It is joined to sync by
+  design: `recordConflicts` is the **one** entry for a conflict and
+  `showWebworkMergeView` the one exit, so save-time and sync-cycle conflicts
+  share a single queue — which is what makes "D28 adds no new conflict UI"
+  structural rather than a convention.
+- **Keys (P8)** — `WebworkKeyController` over a `WebworkKeyStore`
+  (`InMemoryWebworkKeyStore` in wave 1): a configurable default key, with a
+  per-file prompt when it fails to open a specific container.
+
+Settings reach the shell through a **callback**, not a store the shell owns,
+because D3 §1.1 makes the settings location a deployment decision.
+
+## Entry point
+
+`package:tom_webwork_ui/tom_webwork_ui.dart` — the only one. It depends on
+Flutter and `tom_webwork_core`, and on nothing else.
+
+## Example
+
+```dart
+import 'package:flutter/material.dart';
+import 'package:tom_webwork_core/tom_webwork_core.dart';
+import 'package:tom_webwork_core/tom_webwork_kdbx.dart';
+import 'package:tom_webwork_ui/tom_webwork_ui.dart';
+
+void main() {
+  final keys = WebworkKeyController(
+    provider: WebworkKeyProvider(),
+    store: InMemoryWebworkKeyStore(),
+  );
+  final state = WebworkAppState(
+    workspace: WebworkWorkspaceController(),
+    lifecycle: WebworkLifecycleController(keys: keys),
+    keys: keys,
+  );
+
+  // A content package registers its body editor here; without one, the
+  // section renders through the built-in read-only fallback.
+  state.registry.register(
+    WebworkSectionType.text,
+    (context, data) => Text(data.section.headline),
+  );
+
+  runApp(MaterialApp(
+    home: WebworkAppScope(
+      state: state,
+      child: const Scaffold(body: SafeArea(child: WebworkShell())),
+    ),
+  ));
+}
+```
+
+License: GPL-3.0-or-later (all `tom_webwork_*` packages adopt the
+`kdbx` / `appflowy_editor` license as the product license).
+
+Quest context: `_ai/quests/webwork/` (D4, D5 §5, D28 §8; strategy §3.9).
+
+Status: 0.1.0 — 98 tests passing (`flutter test`).

@@ -3,23 +3,73 @@
 Core document model of **Webwork** — a universal, hierarchical, multi-type
 document format ("second brain") — with **dual serialization** over one model:
 
-- **Plaintext YAML bundle** (`package:webwork_core/webwork_core.dart`) —
-  one YAML file per section (`<headline-slug>--<short-id>.webwork.yaml`), a
-  `webwork.yaml` root manifest, per-section history under
-  `.history/<uuid>/<timestamp>.webwork.yaml`, and per-UUID conflict-aware
-  merge. Backed by a directory (`mydoc.webwork/`) or a ZIP archive
-  (`mydoc.webwork.zip`). This entry point carries **no `kdbx` dependency**.
-- **KDBX container** (`package:webwork_core/webwork_kdbx.dart`,
-  `mydoc.webwork.kdbx`, AuthPass on-disk format) — one KDBX entry per
-  section (entry UUID = section UUID), native entry history, encryption at
-  rest, native password sections (KDBX-only; stripped with a listed warning
-  when exporting to a plaintext bundle), and per-file keys via
+- **Plaintext YAML bundle** — one YAML file per section
+  (`<headline-slug>--<short-id>.webwork.yaml`), a `webwork.yaml` root manifest,
+  per-section history under `.history/<uuid>/<timestamp>.webwork.yaml`, and
+  per-UUID conflict-aware merge. Backed by a directory (`mydoc.webwork/`) or a
+  ZIP archive (`mydoc.webwork.zip`).
+- **KDBX container** (`mydoc.webwork.kdbx`, AuthPass on-disk format) — one KDBX
+  entry per section (entry UUID = section UUID), native entry history,
+  encryption at rest, native password sections (KDBX-only; stripped with a
+  listed warning when exporting to a plaintext bundle), and per-file keys via
   `WebworkKeyProvider`.
 
 Section references use the unified `[<document-locator>]#<section-uuid>`
-format, byte-identical across all three container formats.
+format, byte-identical across all three container formats — and so is a
+section's serialized fragment, which is what lets the same document move
+between modes without rewriting anything.
+
+The package also carries the cross-cutting services that must not depend on
+Flutter or on a content package: categories, search, TOC, the appointment /
+todo / collaboration models and their codecs, the iCalendar codec, the D3 §4
+commit journal, the D28 sync engine over the `WebworkStorage` CAS port, and the
+settings container.
+
+## Entry points
+
+Three libraries, split by what they force a consumer to link:
+
+| Library | Pulls in | For |
+| --- | --- | --- |
+| `package:tom_webwork_core/tom_webwork_core.dart` | nothing beyond `yaml` / `archive` | the model, the bundle store, search/TOC/merge — the plaintext path, **`kdbx`-free** |
+| `package:tom_webwork_core/tom_webwork_kdbx.dart` | `kdbx` (GPL-3.0) | the KDBX container: `WebworkKdbxStore`, `WebworkKeyProvider`, the settings store |
+| `package:tom_webwork_core/tom_webwork_github.dart` | `tom_github_api` + an HTTP stack | GitHub-backed storage (D3 §2.3) and issue-thread annotations (D11 §6) |
+
+The split is load-bearing, not cosmetic: importing the first alone is what
+keeps a plaintext-only build free of the GPL `kdbx` dependency and of any
+network code.
+
+## Example
+
+```dart
+import 'package:tom_webwork_core/tom_webwork_core.dart';
+
+const idRoot = '00000000-0000-4000-8000-000000000001';
+
+void main() {
+  final doc = WebworkDocument(rootId: idRoot)
+    ..add(WebworkSection(
+      id: idRoot,
+      headline: 'Handbook',
+      type: WebworkSectionType.container,
+      categories: const ['project-alpha'],
+    ));
+
+  const store = WebworkBundleStore();
+  final medium = MemoryBundleMedium();
+  store.save(doc, medium);
+
+  // One file per section, plus the root manifest. The filename carries the
+  // headline so a human can find it; the reference key stays the UUID.
+  print(medium.listFiles()); // [handbook--00000000.webwork.yaml, webwork.yaml]
+  print(store.load(medium).sections[idRoot]!.headline); // Handbook
+}
+```
 
 License: GPL-3.0-or-later (all `tom_webwork_*` packages adopt
 the `kdbx` / `appflowy_editor` license as the product license).
 
-Quest context: `_ai/quests/webwork/` (strategy §2.1, §5.1).
+Quest context: `_ai/quests/webwork/` (D1, D2, D3, D28; strategy §2.1, §5.1).
+
+Status: 0.1.0 — 370 tests passing, 2 skipped (`testkit :test`). The skipped
+tests are the live GitHub round-trips; see `testaccounts.webwork.md`.

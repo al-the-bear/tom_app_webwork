@@ -1,6 +1,48 @@
 # Webwork
 
-Universal document format and UI for hierarchical, multi-type content with AI integration.
+Universal document format and UI for hierarchical, multi-type content with AI
+integration — a "second brain" whose documents hold rich text, spreadsheets,
+todos, kanban boards, calendars, scripts and passwords in one tree, and are
+serialized two ways over **one** in-memory model: a plaintext YAML bundle
+(directory or ZIP) and an encrypted KDBX container.
+
+## Packages
+
+| Package | What it is | Governing spec |
+| --- | --- | --- |
+| [`tom_webwork_core`](tom_webwork_core/) | The document model, dual serialization, merge/history, cross-cutting services (categories, search, TOC, annotations, iCalendar, sync) | D1, D2, D3, D28 |
+| [`tom_webwork_documents`](tom_webwork_documents/) | Rich-text content type — `appflowy_editor` over Webwork's own persistence, plus the `webwork-embed` block | D6 |
+| [`tom_webwork_spreadsheets`](tom_webwork_spreadsheets/) | Spreadsheet content type — PlutoGrid plus Webwork's own Excel-style formula engine | D7, D34 |
+| [`tom_webwork_calendars`](tom_webwork_calendars/) | Calendar content type — `table_calendar` over Webwork's own appointment model | D9 |
+| [`tom_webwork_ai`](tom_webwork_ai/) | The AI adapter — one Anthropic provider over one transport seam | D13 |
+| [`tom_webwork_ui`](tom_webwork_ui/) | The application shell — desktop/tablet and phone layouts, panes and tabs, sync status, merge view | D4, D5, D28 §8 |
+| [`tom_webwork_app`](tom_webwork_app/) | The standalone application — the shell over the local filesystem | D3, D4 |
+
+Still to be built: `tom_webwork_todos` (D8), `tom_webwork_passwords` (D10),
+`tom_webwork_scripts` (D33), `tom_webwork_forge` (D12) and `tom_kdbx_inspect`
+(D14).
+
+Each package's README covers its entry points, its public surface and a
+runnable example; the specifications live in the quest folder.
+
+## Architecture in one paragraph
+
+`tom_webwork_core` owns the format and every model that must work without
+Flutter — which is why a content type's normative model, codec and
+cross-cutting index live there and only its editor lives in the type package.
+The KDBX serializer sits behind its own library entry point, so a plaintext
+build links no `kdbx`. Content editors reach the shell through a registry, so
+`tom_webwork_ui` depends on `tom_webwork_core` and nothing else. The
+composition happens in `tom_webwork_app`.
 
 ## License
-TBD (Likely MIT with some AGPL components depending on architecture choice)
+
+**GPL-3.0-or-later** for every `tom_webwork_*` package — the product adopts the
+license of `kdbx` (GPL-3.0) and `appflowy_editor` (AGPL-3.0). This is a hard
+constraint, not a default: the dependency arrow therefore runs **Webwork →
+Tom Forge and never the reverse**, so that Tom Forge stays
+BSD-3-Clause/proprietary. The Forge integration lives in a Webwork-side
+package (`tom_webwork_forge`), not inside `tom_forge_ui`.
+
+Quest context: `_ai/quests/webwork/` — start with `overview.webwork.md` and
+`specification.webwork.md`.
