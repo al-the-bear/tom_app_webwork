@@ -70,4 +70,5 @@ License: GPL-3.0-or-later (all `tom_webwork_*` packages adopt the
 
 Quest context: `_ai/quests/webwork/` (D9; strategy §2.3 C5, §5.3, §6.1).
 
-Status: 0.1.0 — 16 tests passing (`flutter test`).
+Status: 0.1.0 — green under `flutter test`, with no network, credential or
+device needed.

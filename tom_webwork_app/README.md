@@ -65,9 +65,66 @@ exercised by `tom_webwork_ui`'s widget tests.
 here is meant to be imported by another package. Reusable behaviour belongs one
 level down, in `tom_webwork_ui` or `tom_webwork_core`.
 
+## Example
+
+The worked example *is* the composition root, so what follows is the smallest
+one that stands the shell up — the four decisions this package exists to make.
+A different root (web, Forge) changes these lines and nothing below them.
+
+```dart
+import 'package:flutter/material.dart';
+import 'package:tom_webwork_core/tom_webwork_core.dart';
+import 'package:tom_webwork_core/tom_webwork_io.dart';
+import 'package:tom_webwork_ui/tom_webwork_ui.dart';
+
+// In-package, because an application exports nothing.
+import 'src/content_views.dart';
+import 'src/local_file_actions.dart';
+
+WebworkAppState buildDesktopRoot() {
+  // 1. Which key store — in-session here (P8), so keys never touch the disk.
+  final keys = WebworkKeyController(
+    provider: WebworkKeyProvider(),
+    store: InMemoryWebworkKeyStore(),
+  );
+
+  // 2. Which storage backends exist. This is the desktop root, so: the local
+  //    filesystem. A web root registers GitHub alone and never imports
+  //    `tom_webwork_io.dart` (D3 §5).
+  final lifecycle = WebworkLifecycleController(
+    keys: keys,
+    backends: const [LocalFileSystemStorage()],
+  );
+
+  final app = WebworkAppState(
+    workspace: WebworkWorkspaceController(),
+    lifecycle: lifecycle,
+    keys: keys,
+    sync: WebworkSyncController(
+      scheduler: WebworkSyncScheduler()..start(),
+      // The same store save uses — two stores would reconcile different files.
+      documentStore: lifecycle.store,
+    ),
+  );
+
+  // 3. Which lifecycle commands the chrome runs (open/save locators).
+  app.actions = WebworkLocalFileActions(app);
+  // 4. Which content-type editors exist. Registering them *here* is what keeps
+  //    `tom_webwork_ui` off `appflowy_editor` / `pluto_grid` / `table_calendar`.
+  registerWebworkContentViews(app);
+  return app;
+}
+
+Widget host(WebworkAppState app) => WebworkAppScope(
+      state: app,
+      child: const Scaffold(body: SafeArea(child: WebworkShell())),
+    );
+```
+
 License: GPL-3.0-or-later (all `tom_webwork_*` packages adopt the
 `kdbx` / `appflowy_editor` license as the product license).
 
 Quest context: `_ai/quests/webwork/` (D3 §1, §2; D4; strategy §3.9, P5, P6).
 
-Status: 0.1.0 — 6 tests passing (`flutter test`).
+Status: 0.1.0 — green under `flutter test`, with no network, credential or
+device needed.

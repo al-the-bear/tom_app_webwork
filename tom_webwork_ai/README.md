@@ -100,9 +100,10 @@ License: GPL-3.0-or-later (all `tom_webwork_*` packages adopt the
 
 Quest context: `_ai/quests/webwork/` (D13 §2, §6, §8).
 
-Status: 0.1.0 — 37 tests passing, 2 skipped (`dart test`). The skipped pair are
-the live Anthropic round-trips, gated separately because each needs something
-different present: `WEBWORK_AI_LIVE_HOSTED=1` with VS Code running, or
-`WEBWORK_AI_LIVE=1` with `ANTHROPIC_API_KEY` and the Node server installed
-(`cd node && npm install`). A plain `dart test` needs no network, no
-credential and no editor.
+Status: 0.1.0 — green under `dart test`, which needs no network, no credential
+and no editor.
+
+The live Anthropic round-trips are skipped by default and gated separately,
+because each needs something different present: `WEBWORK_AI_LIVE_HOSTED=1` with
+VS Code running, or `WEBWORK_AI_LIVE=1` with `ANTHROPIC_API_KEY` and the Node
+server installed (`cd node && npm install`).
