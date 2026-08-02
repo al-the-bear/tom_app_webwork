@@ -17,6 +17,9 @@ export 'src/content/content_view_registry.dart';
 // Navigation.
 export 'src/navigation/tree.dart';
 
+// Sync (D28 §8): status surface, aggregate, conflict routing.
+export 'src/sync/sync_controller.dart';
+
 // Keys (P8).
 export 'src/keys/key_store.dart';
 export 'src/keys/key_controller.dart';

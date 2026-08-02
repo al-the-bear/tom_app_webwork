@@ -17,6 +17,17 @@ class WebworkMergeConflict {
   final WebworkSection? ours;
   final WebworkSection? theirs;
 
+  /// The common ancestor, as the D5 §5 view's third pane.
+  ///
+  /// Carried on the record rather than looked up afterwards because it is only
+  /// knowable *here*: the pull that produces a conflict then adopts `theirs` as
+  /// the next ancestor, so by the time the merge view opens, the document's
+  /// `base` is no longer the base this conflict was classified against.
+  ///
+  /// Null when both sides added the section independently — there is no
+  /// ancestor, and the view degrades to two panes rather than inventing one.
+  final WebworkSection? base;
+
   /// Auto-chosen winner. An edit always beats a deletion — content is never
   /// dropped silently. Between two edits the newer `modified` wins, ours on a
   /// tie.
@@ -24,6 +35,7 @@ class WebworkMergeConflict {
 
   const WebworkMergeConflict({
     required this.sectionId,
+    required this.base,
     required this.ours,
     required this.theirs,
     required this.chosen,
@@ -120,6 +132,7 @@ WebworkMergeResult mergeDocuments(
     final chosen = _winner(our, their);
     conflicts.add(WebworkMergeConflict(
       sectionId: id,
+      base: ancestor?.clone(),
       ours: our,
       theirs: their,
       chosen: chosen,

@@ -80,6 +80,7 @@ class WebworkSheetGrid extends StatefulWidget {
     required this.resolver,
     this.rowCount,
     this.onContentChanged,
+    this.readOnly = false,
   });
 
   /// The spreadsheet section (type must be [WebworkSectionType.spreadsheet]).
@@ -93,6 +94,14 @@ class WebworkSheetGrid extends StatefulWidget {
 
   /// Called with the re-serialized §5.3 content after every cell edit.
   final void Function(Map<String, Object?> content)? onContentChanged;
+
+  /// Renders the sheet without cell editing — the D5 §5 merge panes, which
+  /// show a version of a section rather than offer it for editing.
+  ///
+  /// Enforced on the columns rather than by wrapping the widget, so the grid
+  /// keeps scrolling and selection: a merge pane the user cannot scroll is a
+  /// merge pane they cannot read.
+  final bool readOnly;
 
   @override
   State<WebworkSheetGrid> createState() => WebworkSheetGridState();
@@ -152,6 +161,7 @@ class WebworkSheetGridState extends State<WebworkSheetGrid> {
           field: column.key,
           width: column.width ?? PlutoGridSettings.columnWidth,
           type: PlutoColumnType.text(),
+          enableEditingMode: !widget.readOnly,
           renderer: (rendererContext) {
             final address = CellAddress(
               CellAddress.columnIndexFromLetters(column.key),

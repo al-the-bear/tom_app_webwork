@@ -19,6 +19,7 @@ import '../storage/document_store.dart';
 import '../storage/storage.dart';
 import '../store/merge.dart';
 import 'commit_journal.dart';
+import 'sync_settings.dart';
 import 'sync_state.dart';
 
 /// Keeps one open document converged with its remote.
@@ -32,6 +33,11 @@ import 'sync_state.dart';
 /// notification, if one is ever wired up, calls [syncNow] and nothing else: it
 /// shortens latency, it never carries data, and correctness does not depend on
 /// it arriving. Everything this class does is reachable from the timer alone.
+///
+/// [direction] gates which *phases* the cycle initiates, and it is the only
+/// setting that reaches in here. It is not a permission check on the container:
+/// a `pushOnly` document still merges the remote when its compare-and-swap
+/// loses a race, because that merge is what makes the commit legal at all.
 class WebworkSyncEngine {
   /// D3 §1.2 `sync` group default.
   static const defaultPollInterval = Duration(seconds: 300);
@@ -57,6 +63,14 @@ class WebworkSyncEngine {
 
   /// The effective poll cadence, already clamped to [minPollInterval].
   final Duration pollInterval;
+
+  /// Which half of the cycle this engine initiates (D3 §1.2 per-document
+  /// `direction`).
+  ///
+  /// Mutable because it is policy, not identity: changing a document's
+  /// direction in the settings panel must not require tearing down the engine
+  /// and losing its journal, its conflicts and its base document.
+  WebworkSyncDirection direction;
 
   final DateTime Function() _clock;
 
@@ -88,6 +102,7 @@ class WebworkSyncEngine {
     required this.open,
     WebworkCommitJournal? journal,
     Duration pollInterval = defaultPollInterval,
+    this.direction = WebworkSyncDirection.twoWay,
     DateTime Function()? clock,
   })  : journal = journal ?? WebworkMemoryCommitJournal(),
         pollInterval =
@@ -122,10 +137,17 @@ class WebworkSyncEngine {
   /// — the overwhelming majority on any given tick — cost nothing further.
   /// Without it, N open documents cost N requests per tick even when the
   /// workspace is idle, which is how a background loop exhausts a quota.
-  bool needsCycle(String? remoteHead) =>
-      _hasLocalChanges ||
-      _pendingCount > 0 ||
-      (remoteHead != null && remoteHead != open.head);
+  ///
+  /// [direction] is consulted here and not only in the cycle, so a `pullOnly`
+  /// document with unpushed edits does not wake a cycle that would immediately
+  /// decline to push them.
+  bool needsCycle(String? remoteHead) {
+    if (direction.pushes && (_hasLocalChanges || _pendingCount > 0)) return true;
+    if (direction.pulls && remoteHead != null && remoteHead != open.head) {
+      return true;
+    }
+    return false;
+  }
 
   /// Status after every transition — the one channel the D4 indicator binds to.
   Stream<WebworkSyncStatus> get statuses => _statuses.stream;
@@ -161,8 +183,25 @@ class WebworkSyncEngine {
   void clearConflicts() {
     if (_conflicts.isEmpty) return;
     _conflicts.clear();
-    if (_state == WebworkSyncState.conflicted) {
-      _state = _hasLocalChanges ? WebworkSyncState.dirty : WebworkSyncState.clean;
+    _settleAfterClear();
+  }
+
+  /// Discards one flagged conflict.
+  ///
+  /// The D5 §5 view confirms row by row and clears each resolved row
+  /// immediately, so closing it half-way must leave exactly the *unreviewed*
+  /// conflicts flagged — not all of them, and not none.
+  void clearConflict(String sectionId) {
+    final before = _conflicts.length;
+    _conflicts.removeWhere((conflict) => conflict.sectionId == sectionId);
+    if (_conflicts.length == before) return;
+    _settleAfterClear();
+  }
+
+  void _settleAfterClear() {
+    if (_conflicts.isEmpty && _state == WebworkSyncState.conflicted) {
+      _state =
+          _hasLocalChanges ? WebworkSyncState.dirty : WebworkSyncState.clean;
     }
     _publish();
   }
@@ -214,9 +253,11 @@ class WebworkSyncEngine {
     try {
       // A drained journal commits, which moves our head past whatever the
       // caller read before the drain — so the handed-over value is spent.
-      final drained = await _drainJournal();
-      _conflicts.addAll(await _pull(drained ? null : knownRemoteHead));
-      if (_hasLocalChanges) await _push();
+      final drained = direction.pushes && await _drainJournal();
+      if (direction.pulls) {
+        _conflicts.addAll(await _pull(drained ? null : knownRemoteHead));
+      }
+      if (direction.pushes && _hasLocalChanges) await _push();
       _offline = false;
       _rateLimitedUntil = null;
       _lastError = null;

@@ -19,14 +19,29 @@ import 'dart:async';
 import '../storage/document_store.dart';
 import '../storage/storage.dart';
 import 'sync_engine.dart';
+import 'sync_settings.dart';
 import 'sync_state.dart';
 
 /// Drives many [WebworkSyncEngine]s off one timer and one head check per tick.
+///
+/// This is also where the D3 §1.2 `sync` group is *applied*. The settings do
+/// not reach into the engines one by one — they are held here and read on each
+/// tick, so changing them takes effect on the next tick without rebuilding
+/// anything. The three fields divide cleanly:
+///
+/// - [WebworkSyncSettings.enabled] gates the **timer**, not the engines. A
+///   disabled workspace never polls, and "Sync now" still works — which is what
+///   D28 §8 asks for, since a manual sync is a user action and not a background
+///   one.
+/// - [WebworkSyncSettings.targets] gates which documents a **tick** touches.
+///   Again not the engines: a document outside the enabled targets is still
+///   syncable by hand, it simply costs no automatic requests.
+/// - [WebworkSyncSettings.directions] is pushed onto the engines, because the
+///   engine is where a phase is skipped.
 class WebworkSyncScheduler {
   final WebworkDocumentStore store;
 
-  /// The shared cadence, clamped to [WebworkSyncEngine.minPollInterval].
-  final Duration pollInterval;
+  WebworkSyncSettings _settings;
 
   final DateTime Function() _clock;
 
@@ -43,12 +58,31 @@ class WebworkSyncScheduler {
 
   WebworkSyncScheduler({
     required this.store,
-    Duration pollInterval = WebworkSyncEngine.defaultPollInterval,
+    WebworkSyncSettings? settings,
     DateTime Function()? clock,
-  })  : pollInterval = pollInterval < WebworkSyncEngine.minPollInterval
-            ? WebworkSyncEngine.minPollInterval
-            : pollInterval,
+  })  : _settings = settings ?? WebworkSyncSettings.defaults,
         _clock = clock ?? (() => DateTime.now().toUtc());
+
+  // ── Settings ────────────────────────────────────────────────────────────
+
+  WebworkSyncSettings get settings => _settings;
+
+  /// The shared cadence in force — already clamped by [WebworkSyncSettings].
+  Duration get pollInterval => _settings.pollInterval;
+
+  /// Adopts a new `sync` group.
+  ///
+  /// Applied to the running loop rather than requiring a restart, because the
+  /// settings panel edits these values live and a cadence change that only took
+  /// effect on the next app launch would be indistinguishable from one that did
+  /// not take effect at all.
+  void applySettings(WebworkSyncSettings settings) {
+    _settings = settings;
+    for (final engine in _engines.entries) {
+      engine.value.direction = settings.directionFor(engine.key);
+    }
+    _reschedule();
+  }
 
   // ── Membership ──────────────────────────────────────────────────────────
 
@@ -71,6 +105,7 @@ class WebworkSyncScheduler {
   /// each read the head the other just read.
   void add(WebworkSyncEngine engine) {
     engine.stop();
+    engine.direction = _settings.directionFor(engine.open.locator);
     _engines[engine.open.locator] = engine;
     _forwards[engine.open.locator] = engine.statuses.listen((status) {
       if (!_statuses.isClosed) _statuses.add(status);
@@ -86,12 +121,22 @@ class WebworkSyncScheduler {
 
   // ── Scheduling ──────────────────────────────────────────────────────────
 
+  /// Whether the shell wants the loop running.
   bool get isRunning => _running;
+
+  /// Whether the timer is actually armed.
+  ///
+  /// Distinct from [isRunning] because the two answer different questions:
+  /// the shell asks for the loop once at startup, and `sync.enabled` decides
+  /// whether that request currently arms a timer. Collapsing them would make
+  /// disabling sync also *forget* that the loop was wanted, so re-enabling it
+  /// would silently do nothing.
+  bool get isPolling => _timer != null;
 
   void start() {
     if (_running) return;
     _running = true;
-    _schedule(pollInterval);
+    _reschedule();
   }
 
   void stop() {
@@ -100,14 +145,19 @@ class WebworkSyncScheduler {
     _timer = null;
   }
 
+  void _reschedule() {
+    _timer?.cancel();
+    _timer = null;
+    if (!_running || !_settings.enabled) return;
+    _schedule(_nextDelay());
+  }
+
   void _schedule(Duration delay) {
     _timer?.cancel();
     _timer = Timer(delay, () {
       // A timer tick has no caller to throw to; every failure is already on
       // the status stream or in [lastError].
-      unawaited(tick().whenComplete(() {
-        if (_running) _schedule(_nextDelay());
-      }));
+      unawaited(tick().whenComplete(_reschedule));
     });
   }
 
@@ -123,19 +173,40 @@ class WebworkSyncScheduler {
         _inFlight = null;
       });
 
+  /// The D28 §8 manual "Sync now", across the whole workspace.
+  ///
+  /// Deliberately ignores [WebworkSyncSettings.enabled] and
+  /// [WebworkSyncSettings.targets]: both describe what happens *automatically*,
+  /// and a user who presses the button has said what they want more clearly
+  /// than a background policy can. Sequential for the same reason [_tick] is —
+  /// twenty simultaneous cycles is the burst a secondary rate limit exists to
+  /// punish.
+  Future<void> syncAll() async {
+    for (final engine in _engines.values.toList()) {
+      await engine.syncNow();
+      _defer(engine.status.rateLimitedUntil);
+    }
+  }
+
   Future<void> _tick() async {
-    if (_engines.isEmpty) return;
+    if (_engines.isEmpty || !_settings.enabled) return;
 
     final until = _deferUntil;
     if (until != null && until.isAfter(_clock())) return;
     _deferUntil = null;
+
+    // Documents outside the enabled targets are filtered here rather than at
+    // the cycle, so they cost no head read either — a target the user turned
+    // off must stop spending requests, not merely stop merging.
+    final due = _engines.keys.where(_settings.syncsLocator).toList();
+    if (due.isEmpty) return;
 
     final heads = <String, String?>{};
     final throttled = <String>{};
 
     // One request per backend, not per document — the whole point.
     final byBackend = <WebworkStorage, List<String>>{};
-    for (final locator in _engines.keys) {
+    for (final locator in due) {
       byBackend.putIfAbsent(store.storageFor(locator), () => []).add(locator);
     }
 
@@ -160,10 +231,11 @@ class WebworkSyncScheduler {
     // Sequentially, on purpose: firing every due document's cycle at once is
     // precisely the burst that trips a secondary rate limit, and the work is
     // not latency-critical.
-    for (final entry in _engines.entries.toList()) {
-      if (throttled.contains(entry.key)) continue;
-      final engine = entry.value;
-      final head = heads[entry.key];
+    for (final locator in due) {
+      if (throttled.contains(locator)) continue;
+      final engine = _engines[locator];
+      if (engine == null) continue; // Closed while the heads were in flight.
+      final head = heads[locator];
       if (!engine.needsCycle(head)) continue;
       await engine.syncNow(knownRemoteHead: head);
       _defer(engine.status.rateLimitedUntil);

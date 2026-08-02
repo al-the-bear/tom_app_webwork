@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/widgets.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 
@@ -6,6 +8,7 @@ import '../controller/workspace_controller.dart';
 import '../keys/key_controller.dart';
 import '../lifecycle/lifecycle_controller.dart';
 import '../navigation/tree.dart';
+import '../sync/sync_controller.dart';
 import 'shell_actions.dart';
 
 /// The composition root the shell widgets read from: the workspace state, the
@@ -24,6 +27,13 @@ class WebworkAppState extends ChangeNotifier {
   final WebworkSearch search;
   final WebworkTreeBuilder treeBuilder;
 
+  /// The D28 §8 sync surface.
+  ///
+  /// Always present, and empty rather than absent for a local-only workspace —
+  /// the shell asks it whether to render an indicator instead of every call
+  /// site null-checking a controller.
+  final WebworkSyncController sync;
+
   /// The document-lifecycle command handlers (icon bar / overlay cluster). The
   /// standalone app sets these; when `null` the corresponding buttons disable.
   WebworkShellActions? actions;
@@ -38,10 +48,13 @@ class WebworkAppState extends ChangeNotifier {
     WebworkContentViewRegistry? registry,
     WebworkSearch? search,
     WebworkTreeBuilder? treeBuilder,
+    WebworkSyncController? sync,
   })  : registry = registry ?? WebworkContentViewRegistry(),
         search = search ?? WebworkSearch(),
-        treeBuilder = treeBuilder ?? const WebworkTreeBuilder() {
+        treeBuilder = treeBuilder ?? const WebworkTreeBuilder(),
+        sync = sync ?? WebworkSyncController() {
     workspace.addListener(_onWorkspaceChanged);
+    this.sync.addListener(_onSyncChanged);
     _syncIndex();
   }
 
@@ -58,17 +71,27 @@ class WebworkAppState extends ChangeNotifier {
     notifyListeners();
   }
 
-  /// Adds newly opened documents to the index and drops closed ones.
+  void _onSyncChanged() => notifyListeners();
+
+  /// Mirrors the open set into the derived services: the search index and the
+  /// sync loop.
+  ///
+  /// Both are driven from the same place because both answer the same
+  /// question — *which documents are open right now* — and letting them drift
+  /// is how a closed document keeps costing sync requests.
   void _syncIndex() {
     final open = workspace.documents;
     for (final entry in open.entries) {
       if (_indexed.add(entry.key)) {
         search.addDocument(entry.key, entry.value);
+        final handle = workspace.handleFor(entry.key);
+        if (handle != null) sync.track(handle);
       }
     }
     _indexed.removeWhere((locator) {
       if (open.containsKey(locator)) return false;
       search.removeDocument(locator);
+      unawaited(sync.untrack(locator));
       return true;
     });
   }
@@ -76,6 +99,7 @@ class WebworkAppState extends ChangeNotifier {
   @override
   void dispose() {
     workspace.removeListener(_onWorkspaceChanged);
+    sync.removeListener(_onSyncChanged);
     super.dispose();
   }
 
