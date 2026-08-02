@@ -419,10 +419,18 @@ class FakeGitHubServer {
     if (r == null) return _json(404, {'message': 'Not Found'});
 
     if (rest.isEmpty) {
+      // `full_name` is echoed from the slug that was *asked for*, which is the
+      // honest fake: this server has no rename redirects, so every name it
+      // knows is its own. A fake that omitted the field would let a caller
+      // that depends on it pass here and fail against GitHub.
       return _json(200, {
+        'id': slug.hashCode.abs(),
+        'full_name': slug,
         'name': segments[2],
+        'owner': {'login': segments[1]},
         'node_id': _repoNodeId(slug),
         'default_branch': r.defaultBranch,
+        'fork': false,
       });
     }
     if (rest.first == 'issues') {
