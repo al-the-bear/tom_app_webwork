@@ -1,11 +1,14 @@
 import 'dart:typed_data';
 
 import 'package:kdbx/kdbx.dart';
+import 'package:yaml/yaml.dart' as yaml;
 
+import '../model/conflict.dart';
 import '../model/document.dart';
 import '../model/preferences.dart';
 import '../model/section.dart';
 import '../yaml/section_codec.dart';
+import '../yaml/yaml_writer.dart';
 import 'uuid_convert.dart';
 
 /// KDBX container serializer (`mydoc.webwork.kdbx`, AuthPass on-disk format).
@@ -25,7 +28,7 @@ import 'uuid_convert.dart';
 ///   the KDBX side the same per-section history the bundle's `.history/`
 ///   provides — entry custom-data writes would bypass history;
 /// * meta custom-data: `webwork.rootEntry`, `webwork.formatVersion`,
-///   `webwork.version`.
+///   `webwork.version`, `webwork.conflicts` (§8.4).
 ///
 /// This library entry point (`tom_webwork_kdbx.dart`) is the only place `kdbx`
 /// (GPL-3.0) is imported — the plaintext path stays kdbx-free.
@@ -35,6 +38,14 @@ class WebworkKdbxStore {
   static const keyRootEntry = 'webwork.rootEntry';
   static const keyFormatVersion = 'webwork.formatVersion';
   static const keyVersion = 'webwork.version';
+
+  /// The §8.4 unresolved-conflict list, as a canonical YAML fragment.
+  ///
+  /// Meta custom-data, not an entry: the list is document-scoped, like the
+  /// three keys above it. §6.2's "`webwork.*` must be entry *string* fields"
+  /// rule exists so that per-entry writes push a history snapshot, and this
+  /// value belongs to no entry — it is the index *into* those histories.
+  static const keyConflicts = 'webwork.conflicts';
 
   /// The reserved asset-store entry (§6.6, D21). Not built in wave 1, but the
   /// read algorithm must already skip it — a wave-2 container opened by a
@@ -150,12 +161,15 @@ class WebworkKdbxStore {
     // Retained-but-not-current versions. A section that is no longer in the
     // document has no entry to hang history off, so its loser is dropped
     // rather than resurrecting a deleted section.
+    final retainedIndexes = <String, int>{};
     for (final retained in extraHistory.entries) {
-      live[retained.key]?.history.add(
-            _historySnapshot(retained.value, file, group),
-          );
+      final entry = live[retained.key];
+      if (entry == null) continue;
+      entry.history.add(_historySnapshot(retained.value, file, group));
+      retainedIndexes[retained.key] = entry.history.length - 1;
     }
 
+    _writeConflicts(doc, file, group, live, retainedIndexes);
     _writePreferences(doc, file, group, preferencesEntry);
 
     // Sections no longer in the document → recycle bin. Non-section entries
@@ -164,6 +178,65 @@ class WebworkKdbxStore {
       file.deleteEntry(stale);
     }
     doc.markClean();
+  }
+
+  /// Brings [doc]'s §8.4 records up to date against this file, and writes them
+  /// to [keyConflicts].
+  ///
+  /// The mode-b `loser` is the **entry-history index** rather than a path,
+  /// because that is how a KDBX entry addresses its own past. The three ways a
+  /// record gets one mirror the bundle's exactly — a snapshot this write
+  /// already pushed ([retainedIndexes]), the index the record already names if
+  /// it still resolves, or the loser the record carries, pushed now. The third
+  /// is what carries a record through a §9 conversion from mode a, where the
+  /// same loser was named by path.
+  ///
+  /// Indexes stay valid across writes because `KdbxEntry.history` is
+  /// append-only; a build that trims history simply falls through to case
+  /// three and re-pushes.
+  void _writeConflicts(
+    WebworkDocument doc,
+    KdbxFile file,
+    KdbxGroup group,
+    Map<String, KdbxEntry> live,
+    Map<String, int> retainedIndexes,
+  ) {
+    final records = <Map<String, Object?>>[];
+    for (final record in doc.conflicts) {
+      final entry = live[record.sectionId];
+      // No entry, no history to name — the same reason the bundle skips a
+      // record for a section its manifest does not list.
+      if (entry == null) continue;
+      var index = retainedIndexes[record.sectionId] ??
+          _storedLoserIndex(record.loser, entry);
+      if (index == null) {
+        final retained = record.retained;
+        if (retained == null) continue;
+        entry.history.add(_historySnapshot(retained, file, group));
+        index = entry.history.length - 1;
+      }
+      record.loser = index.toString();
+      records.add({'section': record.sectionId, 'loser': index});
+    }
+
+    final meta = file.body.meta.customData;
+    if (records.isNotEmpty) {
+      meta[keyConflicts] = emitCanonicalFragment(records);
+      return;
+    }
+    // `KdbxCustomData` has no delete, so "nothing unresolved" is spelled as the
+    // **blank fragment** — the same spelling §6.7 preferences already use for
+    // an empty mapping, and the one the reader treats as no records. The key is
+    // only written when it is already there with content, so a document that
+    // never conflicted never grows it.
+    if ((meta[keyConflicts] ?? '').trim().isNotEmpty) meta[keyConflicts] = '';
+  }
+
+  /// The record's own index, if it still addresses a snapshot on [entry].
+  static int? _storedLoserIndex(String? loser, KdbxEntry entry) {
+    final index = int.tryParse(loser ?? '');
+    if (index == null || index < 0 || index >= entry.history.length) return null;
+    return index;
   }
 
   /// Writes the §6.7 reserved preferences entry from [doc]'s preferences.
@@ -260,6 +333,7 @@ class WebworkKdbxStore {
           meta[keyFormatVersion] ?? WebworkDocument.currentFormatVersion,
       version: int.tryParse(meta[keyVersion] ?? '') ?? 0,
     );
+    final sectionEntries = <String, KdbxEntry>{};
     for (final entry in file.body.rootGroup.entries) {
       if (isNonSectionEntry(entry)) {
         if (canonicalFromKdbxUuid(entry.uuid) == preferencesEntryUuid) {
@@ -272,10 +346,44 @@ class WebworkKdbxStore {
         // file untouched (see [writeInto]) and simply never becomes a section.
         continue;
       }
-      doc.add(_readSection(entry));
+      final section = _readSection(entry);
+      sectionEntries[section.id] = entry;
+      doc.add(section);
     }
+    doc.adoptConflicts(_readConflicts(meta[keyConflicts], sectionEntries));
     doc.markClean();
     return doc;
+  }
+
+  /// Parses [keyConflicts] and rehydrates each record's losing state out of the
+  /// entry history index it names (§8.4).
+  ///
+  /// A record whose section or history index no longer resolves is dropped
+  /// rather than kept as a dangling pointer: §8.4's record *is* the pairing of
+  /// a section with a retained state, so half of one records nothing.
+  List<WebworkConflictRecord> _readConflicts(
+    String? fragment,
+    Map<String, KdbxEntry> sectionEntries,
+  ) {
+    if (fragment == null || fragment.trim().isEmpty) return const [];
+    final decoded = toPlain(yaml.loadYaml(fragment));
+    if (decoded is! List) {
+      throw StateError('$keyConflicts must be a list, found '
+          '${decoded.runtimeType} — not a conforming §8.4 record');
+    }
+    final records = <WebworkConflictRecord>[];
+    for (final raw in decoded.cast<Map<String, Object?>>()) {
+      final sectionId = raw['section'] as String;
+      final index = raw['loser'] as int;
+      final entry = sectionEntries[sectionId];
+      if (entry == null || index < 0 || index >= entry.history.length) continue;
+      records.add(WebworkConflictRecord(
+        sectionId: sectionId,
+        loser: index.toString(),
+        retained: _readSection(entry.history[index]),
+      ));
+    }
+    return records;
   }
 
   WebworkSection _readSection(KdbxEntry entry) {

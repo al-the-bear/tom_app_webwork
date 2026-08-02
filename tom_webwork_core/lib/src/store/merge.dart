@@ -82,6 +82,10 @@ class WebworkMergeResult {
 /// [base] is required rather than optional on purpose: a caller that cannot
 /// name the ancestor is merging blind, and passing an empty document says so
 /// explicitly (everything present is then "added by that side").
+///
+/// Every surfaced conflict is also stamped onto
+/// [WebworkMergeResult.merged] as a §8.4 [WebworkConflictRecord], so the
+/// document that gets saved is the document that remembers what is unsettled.
 WebworkMergeResult mergeDocuments(
   WebworkDocument ours,
   WebworkDocument theirs, {
@@ -132,14 +136,43 @@ WebworkMergeResult mergeDocuments(
     }
 
     final chosen = _winner(our, their);
-    conflicts.add(WebworkMergeConflict(
+    final conflict = WebworkMergeConflict(
       sectionId: id,
       base: ancestor?.clone(),
       ours: our,
       theirs: their,
       chosen: chosen,
-    ));
+    );
+    conflicts.add(conflict);
     merged.add(chosen.clone());
+
+    // §8.4: the merged document itself remembers what is unsettled, so the
+    // record reaches storage without a caller step to forget. Recorded here
+    // rather than by the caller because this is the only place that knows
+    // which side lost.
+    //
+    // A losing *deletion* gets no record: §8.4 defines the record's `loser` as
+    // the place the losing snapshot was retained, and a deletion has no state
+    // to retain (§8.3). The edit stands, whole, with nothing a three-way view
+    // could show on the other side.
+    final loser = conflict.loser;
+    if (loser != null) {
+      merged.recordConflict(
+        WebworkConflictRecord(sectionId: id, retained: loser.clone()),
+      );
+    }
+  }
+
+  // Conflict records the winning manifest already carried. Like preferences,
+  // they are document-scoped and so have no UUID to merge by — §5.7's rule
+  // applies unchanged: take the winning manifest's set **whole**. A union would
+  // resurrect a record the winner deliberately resolved, and resolving is the
+  // one thing §8.4 says makes a record go away. This round's own conflicts were
+  // recorded above and are not overwritten.
+  for (final record in winner.conflicts) {
+    if (merged.conflictFor(record.sectionId) != null) continue;
+    if (!merged.sections.containsKey(record.sectionId)) continue;
+    merged.recordConflict(record.clone());
   }
 
   return WebworkMergeResult(merged: merged, conflicts: conflicts);

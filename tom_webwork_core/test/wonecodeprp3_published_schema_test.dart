@@ -428,6 +428,46 @@ void main() {
       expect(body['warnings'], isNotEmpty);
     });
 
+    test('the optional conflicts: key validates in place, against a manifest '
+        'that actually carries one', () {
+      // The schema marks `conflicts` optional — correctly, since a clean
+      // document has none — which is exactly why a store that never wrote it
+      // validated perfectly for as long as it never wrote it. The key is only
+      // guarded once an instance carries it, so this test manufactures a real
+      // §8.4 conflict rather than asserting over an absent key.
+      bundleStore.saveToDirectory(documentOfEachType(), dir);
+
+      final ancestor = bundleStore.loadFromDirectory(dir);
+      final ours = bundleStore.loadFromDirectory(dir);
+      final theirs = bundleStore.loadFromDirectory(dir);
+      ours.sections[idText]!
+        ..content = {'blocks': <Object?>[]}
+        ..modified = t0.add(const Duration(minutes: 10));
+      theirs.sections[idText]!
+        ..content = {'blocks': <Object?>[], 'version': 2}
+        ..modified = t0.add(const Duration(minutes: 20));
+
+      final result = mergeDocuments(ours, theirs, base: ancestor);
+      expect(result.conflicts, hasLength(1));
+      bundleStore.saveToDirectory(result.merged, dir,
+          extraHistory: result.losersForHistory);
+
+      final manifest = File('${dir.path}/webwork.yaml').readAsStringSync();
+      expectMatchesSchema(manifestSchema, manifest, what: 'Bundle manifest');
+
+      final body = (toPlain(yaml.loadYaml(manifest))
+          as Map<String, Object?>)['webwork'] as Map<String, Object?>;
+      final conflicts = (body['conflicts'] as List).cast<Map<String, Object?>>();
+      expect(conflicts, hasLength(1));
+      expect(conflicts.single['section'], idText);
+      // The schema constrains `loser` to a `.history/` path; asserting it here
+      // too keeps the failure legible when the store stops honouring it.
+      expect(conflicts.single['loser'],
+          startsWith('${WebworkBundleStore.historyDirName}/'));
+      expect(File('${dir.path}/${conflicts.single['loser']}').existsSync(),
+          isTrue);
+    });
+
     test('every section file in the bundle validates against the section '
         'schema', () {
       // The manifest names the files; validating what it names closes the

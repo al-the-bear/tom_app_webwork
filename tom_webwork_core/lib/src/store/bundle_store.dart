@@ -3,6 +3,7 @@ import 'dart:typed_data';
 
 import 'package:yaml/yaml.dart' as yaml;
 
+import '../model/conflict.dart';
 import '../model/document.dart';
 import '../model/preferences.dart';
 import '../model/section.dart';
@@ -44,6 +45,8 @@ class WebworkBundleStore {
   /// * The manifest version is bumped on every save.
   /// * [extraHistory] entries (e.g. merge losers) are written directly into
   ///   `.history/` without touching the live files.
+  /// * [doc]'s unresolved §8.4 conflicts are listed under `conflicts:`, each
+  ///   naming the `.history/` snapshot that holds the auto-losing state.
   BundleSaveResult save(
     WebworkDocument doc,
     BundleMedium medium, {
@@ -88,9 +91,19 @@ class WebworkBundleStore {
     }
 
     // Extra history (merge losers etc.).
+    final retainedPaths = <String, String>{};
     for (final entry in extraHistory.entries) {
-      _writeHistory(medium, entry.key, timestamp, codec.encode(entry.value));
+      retainedPaths[entry.key] =
+          _writeHistory(medium, entry.key, timestamp, codec.encode(entry.value));
     }
+
+    final conflicts = _storeConflicts(
+      doc,
+      stripped,
+      medium,
+      timestamp,
+      retainedPaths,
+    );
 
     doc.version = newVersion;
     medium.writeString(
@@ -107,6 +120,7 @@ class WebworkBundleStore {
           if (stripped.preferences.isNotEmpty)
             'preferences': stripped.preferences.toMap(),
           if (strip.warnings.isNotEmpty) 'warnings': strip.warnings,
+          if (conflicts.isNotEmpty) 'conflicts': conflicts,
         },
       }),
     );
@@ -137,6 +151,17 @@ class WebworkBundleStore {
       }
       doc.add(section);
     }
+    // §8.4: a document with unresolved conflicts stays fully loadable, and the
+    // records come back with it. The losing state is read out of the snapshot
+    // the record names, so a reopened document can render the three-way view —
+    // and can be written to the other mode (§9) — without a second lookup.
+    for (final record in manifest.conflicts) {
+      final path = record.loser;
+      if (path != null && medium.exists(path)) {
+        record.retained = codec.decode(medium.readString(path));
+      }
+    }
+    doc.adoptConflicts(manifest.conflicts);
     doc.markClean();
     return doc;
   }
@@ -192,7 +217,13 @@ class WebworkBundleStore {
 
   // ── Internals ───────────────────────────────────────────────────────────
 
-  void _writeHistory(
+  /// Writes one `.history/` snapshot and returns the path it landed on.
+  ///
+  /// The path is returned rather than recomputed by the caller because this is
+  /// the only place that knows it: a same-stamp collision is disambiguated with
+  /// a `_1`, `_2`… suffix, and a §8.4 conflict record has to name the file that
+  /// was actually written.
+  String _writeHistory(
     BundleMedium medium,
     String sectionId,
     String timestamp,
@@ -205,6 +236,68 @@ class WebworkBundleStore {
       counter++;
     }
     medium.writeString(path, content);
+    return path;
+  }
+
+  /// Brings [doc]'s §8.4 records up to date against what is actually stored,
+  /// and returns the manifest `conflicts:` list.
+  ///
+  /// A record can only be emitted once its losing state is genuinely in
+  /// `.history/`, because the record's whole content is the section plus the
+  /// path of that snapshot. So each record is satisfied by the first of three
+  /// that applies:
+  ///
+  /// 1. a snapshot this save already wrote for that section ([retainedPaths]) —
+  ///    the ordinary case, where the caller passed the merge losers;
+  /// 2. the path the record already names, if it is still there — a re-save of
+  ///    an unresolved conflict must not duplicate the snapshot;
+  /// 3. the loser the record carries, written now — which is what makes the
+  ///    record survive a caller that merged without passing `extraHistory`, and
+  ///    what carries a record across a §9 conversion from the other mode.
+  ///
+  /// A record naming a section this bundle does not contain is skipped, not
+  /// dropped from the document: a stripped password section (P7) is absent from
+  /// the plaintext bundle, so a manifest entry for it would point at nothing.
+  List<Map<String, Object?>> _storeConflicts(
+    WebworkDocument doc,
+    WebworkDocument stripped,
+    BundleMedium medium,
+    String timestamp,
+    Map<String, String> retainedPaths,
+  ) {
+    final emitted = <Map<String, Object?>>[];
+    for (final record in doc.conflicts) {
+      if (!stripped.sections.containsKey(record.sectionId)) continue;
+      final path = retainedPaths[record.sectionId] ??
+          _storedLoserPath(medium, record) ??
+          _retainLoser(medium, record, timestamp);
+      if (path == null) continue;
+      record.loser = path;
+      emitted.add({'section': record.sectionId, 'loser': path});
+    }
+    return emitted;
+  }
+
+  /// The record's own path, if it names one that is still on disk.
+  String? _storedLoserPath(BundleMedium medium, WebworkConflictRecord record) {
+    final path = record.loser;
+    if (path == null || !path.startsWith('$historyDirName/')) return null;
+    return medium.exists(path) ? path : null;
+  }
+
+  String? _retainLoser(
+    BundleMedium medium,
+    WebworkConflictRecord record,
+    String timestamp,
+  ) {
+    final retained = record.retained;
+    if (retained == null) return null;
+    return _writeHistory(
+      medium,
+      record.sectionId,
+      timestamp,
+      codec.encode(retained),
+    );
   }
 
   /// The `.history/` file-name stamp: `yyyyMMddTHHmmssSSS`, UTC.
@@ -238,6 +331,13 @@ class WebworkBundleStore {
               location: manifestFileName,
             ),
       warnings: [...((body['warnings'] as List?) ?? const []).cast<String>()],
+      conflicts: [
+        for (final raw in (body['conflicts'] as List?) ?? const [])
+          WebworkConflictRecord(
+            sectionId: (raw as Map)['section'] as String,
+            loser: raw['loser'] as String,
+          ),
+      ],
     );
   }
 }
@@ -249,6 +349,7 @@ class _Manifest {
   final Map<String, String> sections;
   final WebworkPreferences preferences;
   final List<String> warnings;
+  final List<WebworkConflictRecord> conflicts;
 
   const _Manifest({
     required this.formatVersion,
@@ -257,5 +358,6 @@ class _Manifest {
     required this.sections,
     required this.preferences,
     required this.warnings,
+    required this.conflicts,
   });
 }

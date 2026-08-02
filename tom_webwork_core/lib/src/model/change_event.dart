@@ -12,16 +12,26 @@ enum WebworkChangeKind {
   metaChanged,
   childrenChanged,
 
-  /// The one **document-scoped** kind: preferences belong to the document, not
-  /// to a section, so the event carries a null [WebworkChangeEvent.sectionId]
-  /// and names the affected group instead. Indexes ignore it.
+  /// Preferences belong to the document, not to a section, so the event
+  /// carries a null [WebworkChangeEvent.sectionId] and names the affected
+  /// group instead. Indexes ignore it.
   preferencesChanged,
+
+  /// A §8.4 conflict record was added or resolved.
+  ///
+  /// It carries the section it is anchored on, but **no section changed** — a
+  /// record is the document's memory of an unsettled merge, not content. So
+  /// indexes ignore it exactly as they ignore [preferencesChanged], while the
+  /// shell's conflict queue listens for it.
+  conflictsChanged,
 }
 
 enum WebworkChangeOrigin { user, undo, merge, load }
 
 class WebworkChangeEvent {
   /// Null for [WebworkChangeKind.preferencesChanged], and only for that kind.
+  /// [WebworkChangeKind.conflictsChanged] does carry one — a conflict is always
+  /// anchored on a section — even though no section content changed.
   final String? sectionId;
 
   final WebworkChangeKind kind;
@@ -38,10 +48,12 @@ class WebworkChangeEvent {
     this.group,
   });
 
-  /// Whether an incremental index should look at this event at all. A
-  /// document-scoped event touches no section, so there is nothing for a
-  /// section index to reindex.
-  bool get isSectionScoped => kind != WebworkChangeKind.preferencesChanged;
+  /// Whether an incremental index should look at this event at all — i.e.
+  /// whether some section's content or structure actually changed. Neither
+  /// document-scoped kind changes a section, so there is nothing to reindex.
+  bool get isSectionScoped =>
+      kind != WebworkChangeKind.preferencesChanged &&
+      kind != WebworkChangeKind.conflictsChanged;
 
   @override
   String toString() => 'WebworkChangeEvent(${kind.name}, origin: ${origin.name}'

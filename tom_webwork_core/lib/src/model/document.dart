@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'change_event.dart';
+import 'conflict.dart';
 import 'errors.dart';
 import 'preferences.dart';
 import 'ref.dart';
@@ -31,6 +32,13 @@ class WebworkDocument {
   /// a side channel (S8).
   WebworkPreferences get preferences => _preferences;
   WebworkPreferences _preferences;
+
+  /// §8.4 records of conflicts nobody has resolved yet, keyed by section.
+  ///
+  /// One record per section: a second unresolved conflict on the same section
+  /// supersedes the first, because the live section already holds the newer
+  /// auto-chosen winner and the older loser is history in its own right.
+  final Map<String, WebworkConflictRecord> _conflicts = {};
 
   final StreamController<WebworkChangeEvent> _changes =
       StreamController<WebworkChangeEvent>.broadcast(sync: true);
@@ -98,6 +106,75 @@ class WebworkDocument {
     ));
   }
 
+  // ── §8.4 conflict records ───────────────────────────────────────────────
+
+  /// The unresolved conflicts this document carries, in the order they were
+  /// recorded. Read-only: the write paths are [recordConflict],
+  /// [resolveConflict] and [adoptConflicts], so that the queue cannot diverge
+  /// from the change stream (S8).
+  List<WebworkConflictRecord> get conflicts =>
+      List.unmodifiable(_conflicts.values);
+
+  bool get hasConflicts => _conflicts.isNotEmpty;
+
+  WebworkConflictRecord? conflictFor(String sectionId) =>
+      _conflicts[sectionId];
+
+  /// Records that [sectionId] was settled automatically and still needs a
+  /// person — §8.4. Called by the merge, which is the only thing that can know
+  /// it; [retained] is the losing state, which the next save stores and names.
+  void recordConflict(
+    WebworkConflictRecord record, {
+    WebworkChangeOrigin origin = WebworkChangeOrigin.merge,
+  }) {
+    _conflicts[record.sectionId] = record;
+    _dirty = true;
+    _emit(WebworkChangeEvent(
+      sectionId: record.sectionId,
+      kind: WebworkChangeKind.conflictsChanged,
+      origin: origin,
+    ));
+  }
+
+  /// Removes the record for [sectionId] — §8.4's "resolving a conflict removes
+  /// its record; the superseded states remain in history".
+  ///
+  /// Deliberately does **not** touch history or the live section: accepting a
+  /// side is an ordinary section mutation the caller makes first, and this
+  /// records only that nobody has to look at it again. Returns whether there
+  /// was anything to resolve.
+  bool resolveConflict(
+    String sectionId, {
+    WebworkChangeOrigin origin = WebworkChangeOrigin.user,
+  }) {
+    if (_conflicts.remove(sectionId) == null) return false;
+    _dirty = true;
+    _emit(WebworkChangeEvent(
+      sectionId: sectionId,
+      kind: WebworkChangeKind.conflictsChanged,
+      origin: origin,
+    ));
+    return true;
+  }
+
+  /// Adopts [records] as the stored set — the stores' load path, which is not
+  /// a user mutation and so leaves [dirty] alone.
+  void adoptConflicts(
+    Iterable<WebworkConflictRecord> records, {
+    WebworkChangeOrigin origin = WebworkChangeOrigin.load,
+  }) {
+    _conflicts
+      ..clear()
+      ..addEntries(records.map((r) => MapEntry(r.sectionId, r)));
+    for (final record in _conflicts.values) {
+      _emit(WebworkChangeEvent(
+        sectionId: record.sectionId,
+        kind: WebworkChangeKind.conflictsChanged,
+        origin: origin,
+      ));
+    }
+  }
+
   /// Adopts [preferences] as the stored state — used by the stores on load and
   /// by merge, neither of which is a user mutation. Emits a `load`/`merge`
   /// event so incremental consumers still see the transition.
@@ -134,15 +211,23 @@ class WebworkDocument {
   }
 
   /// Deep copy of the whole document.
-  WebworkDocument clone() => WebworkDocument(
-        rootId: rootId,
-        formatVersion: formatVersion,
-        version: version,
-        preferences: _preferences.clone(),
-        sections: {
-          for (final e in sections.entries) e.key: e.value.clone(),
-        },
-      );
+  WebworkDocument clone() {
+    final copy = WebworkDocument(
+      rootId: rootId,
+      formatVersion: formatVersion,
+      version: version,
+      preferences: _preferences.clone(),
+      sections: {
+        for (final e in sections.entries) e.key: e.value.clone(),
+      },
+    );
+    // Copied silently rather than through [adoptConflicts]: a clone has no
+    // listeners yet, and a copy is not a transition anyone observed.
+    for (final record in _conflicts.values) {
+      copy._conflicts[record.sectionId] = record.clone();
+    }
+    return copy;
+  }
 }
 
 /// Result of stripping password sections for a plaintext (YAML) save.
