@@ -16,6 +16,12 @@ dependencies:
   # (KdbxObjectUuidControl), so entry UUID = section UUID can be set at
   # creation without an implementation_imports src-import. Return to pub.dev
   # once the export is upstreamed.
+  #
+  # The repository is named `tom_kdbx`, NOT `tom_kdbx.dart`. Both URLs resolve,
+  # because GitHub keeps a rename redirect — but only this spelling is the
+  # repository's own name, and a redirect stops working the day someone creates
+  # a new repo under the freed-up name. Do not "correct" it to match upstream's
+  # `kdbx.dart`. `wonecodeprp5_kdbx_supply_chain_test.dart` enforces this.
   kdbx:
     git:
       url: https://github.com/al-the-bear/tom_kdbx.git

@@ -71,5 +71,9 @@ the `kdbx` / `appflowy_editor` license as the product license).
 
 Quest context: `_ai/quests/webwork/` (D1, D2, D3, D28; strategy §2.1, §5.1).
 
-Status: 0.1.0 — 370 tests passing, 2 skipped (`testkit :test`). The skipped
-tests are the live GitHub round-trips; see `testaccounts.webwork.md`.
+Status: 0.1.0 — 377 tests, 373 passing, 2 skipped, 2 failing (`testkit :test`).
+The skipped tests are live GitHub round-trips with no credentials; see
+`testaccounts.webwork.md`. The two failures are also live GitHub —
+`WONEPRP5-L6` and `WONEPRP11-L7`, where a `.webwork.kdbx` locator resolves to a
+null head while a `.webwork` bundle on the same branch resolves — tracked as
+quest todo `wonecodeprpb5`.
