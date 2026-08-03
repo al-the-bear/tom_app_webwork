@@ -35,7 +35,13 @@ is scoped to exactly what needs a widget tree.
   `WebworkBoardDrop.plan` first: single-valued `status:`/`priority:` facets
   become the derived edit, every other facet is a precondition, and a drop that
   would still not match is **refused before anything is written** — the user
-  gets the reason and the item is untouched. Dragging onto a **manual** column
+  gets the reason and the item is untouched. A plan that *is* applicable is
+  applied through the **D8 §3.3 write-through**: the board asks
+  `WebworkTodoIndex` to change the todo by id and never touches a section body
+  itself, which is what will let the same gesture reach an anchored todo once
+  the projection can carry one (`woneprpc17`). That makes the drop
+  asynchronous — the card is unpinned and the board repainted only after the
+  write lands. Dragging onto a **manual** column
   pins the card by inserting its `#<uuid>[!<item-uuid>]` anchor, and un-pins it
   from every condition column of the same board (§6.4). Unresolvable anchors
   render as placeholder cards and are never silently removed (§5.4).
@@ -51,8 +57,10 @@ is scoped to exactly what needs a widget tree.
 - **`WebworkContentEdit`** — the inverse of one write to a section body. Both
   editors *return* it rather than pushing it, because the D2 §2.3 mutation API
   does not exist yet (`woneprpb27`); when it lands, pushing is a one-line
-  change rather than a redesign. This follows the precedent set by the
-  iCalendar import flow.
+  change rather than a redesign (`woneprpc19`). This follows the precedent set
+  by the iCalendar import flow. A board drop returns the same type, since the
+  `WebworkTodoEdit` the index hands back carries a `WebworkContentEdit` for a
+  section-item origin.
 
 ## Entry point
 

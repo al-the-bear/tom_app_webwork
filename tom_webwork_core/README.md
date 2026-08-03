@@ -25,6 +25,15 @@ todo / collaboration models and their codecs, the iCalendar codec, the D3 §4
 commit journal, the D28 sync engine over the `WebworkStorage` CAS port, and the
 settings container.
 
+One of those indexes is also a **write path**, not just an aggregation.
+`WebworkTodoIndex` (D8 §3.3) knows which store each todo came from, so it is
+where a write belongs: a caller changes a todo by id and the index routes it —
+a C3 section item back into its section body, an anchored todo through
+`WebworkAnnotationStore` — returning a `WebworkTodoEdit` whose variant carries
+the right inverse for that origin. The index itself stays derived: a write
+never patches the entry list, and `rebuild()` returns a fresh index rather than
+invalidating a cached one.
+
 ## Entry points
 
 Four libraries, split by what they force a consumer to link:
