@@ -19,8 +19,8 @@ dependencies:
   # The §7.2 overlay editor opens a card's underlying section over the board,
   # rendered by the same scope-aware §3.7 renderer used everywhere else
   # (strategy §3: one uniform embed/section rendering).
-  tom_webwork_documents:
-    path: ../tom_webwork_documents
+  tom_webwork_ui:
+    path: ../tom_webwork_ui
   # Fresh item / column ids. Core keeps `uuid` an implementation detail rather
   # than re-exporting a minter, so each composition site depends on it directly
   # — the same call the app's document-creation flow makes.

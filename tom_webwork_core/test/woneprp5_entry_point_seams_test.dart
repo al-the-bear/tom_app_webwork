@@ -1,109 +1,76 @@
-/// woneprp5 — the default entry point's dependency seams, enforced.
+/// woneprp5 — the core entry points' dependency seams, enforced.
 ///
-/// `tom_webwork_core` carries three dependencies its default entry point must
-/// not link: `kdbx` (GPL-3.0 — strategy §2.1 constraint 4) and
-/// `tom_github_api` + an HTTP stack (overarching spec §5, obligation **S26**:
-/// *core stays network-free*). Each lives behind its own entry point —
-/// `tom_webwork_kdbx.dart`, `tom_webwork_github.dart`.
+/// `tom_webwork_core` carries dependencies its default entry point must not
+/// link: `kdbx` (GPL-3.0 — strategy §2.1 constraint 4), `tom_github_api` + an
+/// HTTP stack (overarching spec §5, obligation **S26**: *core stays
+/// network-free*), and `dart:io` (D3 §5 — a library that imports it does not
+/// link under dart2js at all, so the web platform depends on its absence).
+/// Each lives behind its own entry point — `tom_webwork_kdbx.dart`,
+/// `tom_webwork_github.dart`, `tom_webwork_io.dart`.
 ///
-/// Both seams are one `export` line away from being decorative, and prose in a
-/// library doc comment does not stop anyone from adding that line: the GitHub
-/// backend *was* re-exported from the default barrel, which linked an HTTP
-/// client into every consumer that only ever opens local files. Nothing failed,
-/// because nothing was watching. This test watches.
+/// Every one of those seams is one `export` line away from being decorative,
+/// and prose in a library doc comment does not stop anyone from adding that
+/// line: the GitHub backend *was* re-exported from the default barrel, which
+/// linked an HTTP client into every consumer that only ever opens local files.
+/// Nothing failed, because nothing was watching. This test watches.
 ///
-/// It works on the source rather than on a resolved package graph on purpose —
-/// a `pubspec.yaml` cannot express "this dependency is reachable from one entry
-/// point only", so the constraint is a property of the import graph and has to
-/// be checked there.
+/// **What is asserted lives in `tool/package_seams.dart`, not here.** The rule
+/// table is shared with the CI check and with the other three package seams
+/// (woneprpb16), because the technique had been written three separate times
+/// and three copies of a boundary check drift exactly the way the boundaries
+/// they check do. This file is one of the two things that consume it: *the
+/// real tree obeys the rules*. Its sibling `woneprpb16_package_seams_test.dart`
+/// is the other: *the checker notices when a tree does not*.
 library;
 
-import 'dart:convert';
 import 'dart:io';
 
 import 'package:path/path.dart' as p;
 import 'package:test/test.dart';
 
-/// Package-qualified imports reachable from [entryPoint], following `import`
-/// and `export` through this package's own `lib/` only.
-///
-/// Relative directives are traversed; `package:` and `dart:` directives are
-/// recorded as leaves. That is exactly the boundary the seam is about: what
-/// *this* package pulls in from outside itself.
-Set<String> _externalImportsOf(String entryPoint) {
-  // Deliberately stops at the URI: `show` / `hide` clauses and the trailing
-  // `as` alias are irrelevant here, and a stricter pattern that silently
-  // matched nothing would make this test pass for the wrong reason.
-  final directive = RegExp(r'''^\s*(?:import|export)\s+['"]([^'"]+)['"]''');
-
-  final external = <String>{};
-  final visited = <String>{};
-  final queue = <String>[p.normalize(entryPoint)];
-
-  while (queue.isNotEmpty) {
-    final file = queue.removeLast();
-    if (!visited.add(file)) continue;
-    final source = File(file).readAsStringSync();
-    for (final line in const LineSplitter().convert(source)) {
-      final match = directive.firstMatch(line);
-      if (match == null) continue;
-      final uri = match.group(1)!;
-      if (uri.startsWith('dart:') || uri.startsWith('package:')) {
-        external.add(uri);
-      } else {
-        queue.add(p.normalize(p.join(p.dirname(file), uri)));
-      }
-    }
-  }
-  return external;
-}
-
-/// The package name of a `package:foo/bar.dart` URI.
-String _packageOf(String uri) => uri.substring('package:'.length).split('/')[0];
+import '../tool/package_seams.dart';
 
 void main() {
   // Resolved from the package root so the test does not depend on the
   // directory `dart test` happened to be invoked from.
-  final lib = p.join(Directory.current.path, 'lib');
+  final webworkRoot = resolveWebworkRoot(Directory.current.path);
+  final lib = p.join(webworkRoot, 'tom_webwork_core', 'lib');
 
   group('woneprp5 entry-point dependency seams', () {
     test(
-        'WONEPRP5-34: the default entry point links neither kdbx nor an HTTP '
-        'stack — S26, core stays network-free [0727]', () {
-      final imports = _externalImportsOf(p.join(lib, 'tom_webwork_core.dart'));
-      final packages =
-          imports.where((u) => u.startsWith('package:')).map(_packageOf).toSet();
+        'WONEPRP5-34: no core entry point reaches what its role forbids — S26 '
+        '[0727]', () {
+      for (final rule in entryPointRules) {
+        final entryPoint = p.join(webworkRoot, rule.package, rule.entryPoint);
+        expect(File(entryPoint).existsSync(), isTrue,
+            reason: '${rule.entryPoint} was renamed or deleted; a rule with '
+                'nothing to walk passes for the wrong reason');
 
-      expect(packages, isNot(contains('kdbx')),
-          reason: 'the KDBX serializer belongs behind tom_webwork_kdbx.dart');
-      expect(packages, isNot(contains('tom_github_api')),
-          reason: 'the GitHub backend belongs behind tom_webwork_github.dart');
-      expect(packages, isNot(contains('http')),
-          reason: 'S26: core stays network-free');
-
-      // `dart:io` is deliberately *not* asserted against. S26 says
-      // network-free, not I/O-free, and the D3 §2 local-filesystem backend is
-      // a wave-1 core deliverable that necessarily reads and writes files. A
-      // ban here would be a stricter rule than the spec states, which would
-      // make the next legitimate local backend look like a violation.
+        final reachable = reachableNamesOf(entryPoint);
+        for (final banned in rule.banned) {
+          expect(reachable, isNot(contains(banned)),
+              reason: '${rule.package}/${rule.entryPoint} reaches "$banned". '
+                  'Move it behind the entry point that exists to isolate it.');
+        }
+      }
     });
 
     test(
         'WONEPRP5-35: each seam entry point really does reach the dependency '
         'it exists to isolate [0727]', () {
-      // The mirror image of -34. Without it, deleting the backend outright
-      // would satisfy -34 perfectly.
-      final kdbx = _externalImportsOf(p.join(lib, 'tom_webwork_kdbx.dart'))
-          .where((u) => u.startsWith('package:'))
-          .map(_packageOf)
-          .toSet();
-      expect(kdbx, contains('kdbx'));
-
-      final github = _externalImportsOf(p.join(lib, 'tom_webwork_github.dart'))
-          .where((u) => u.startsWith('package:'))
-          .map(_packageOf)
-          .toSet();
-      expect(github, contains('tom_github_api'));
+      // The mirror image of -34, and not decoration: deleting the GitHub
+      // backend outright would satisfy every ban perfectly, so a rule that
+      // only bans is a rule that passes hardest when the feature is gone.
+      for (final rule in entryPointRules.where((r) => r.required.isNotEmpty)) {
+        final reachable =
+            reachableNamesOf(p.join(webworkRoot, rule.package, rule.entryPoint));
+        for (final needed in rule.required) {
+          expect(reachable, contains(needed),
+              reason: '${rule.package}/${rule.entryPoint} no longer reaches '
+                  '"$needed" — the seam it exists to expose is gone, so the '
+                  'matching ban in -34 now passes vacuously.');
+        }
+      }
     });
 
     test(
@@ -120,26 +87,16 @@ void main() {
       // build can say "this folder's annotations are encrypted" instead of
       // being unable to name the situation. The moment one file here imports
       // `kdbx`, that capability is gone and nothing else notices.
-      final directory = Directory(p.join(lib, 'src', 'collaboration'));
-      final sources = directory
-          .listSync()
-          .whereType<File>()
-          .where((f) => f.path.endsWith('.dart'))
-          .toList();
-      expect(sources, isNotEmpty,
+      final directory = p.join(lib, 'src', 'collaboration');
+      expect(Directory(directory).existsSync(), isTrue,
           reason: 'a moved or renamed folder must fail here, not pass '
               'vacuously');
 
-      for (final source in sources) {
-        final packages = _externalImportsOf(source.path)
-            .where((u) => u.startsWith('package:'))
-            .map(_packageOf)
-            .toSet();
-        expect(packages, isNot(contains('kdbx')),
-            reason: '${p.basename(source.path)} reaches package:kdbx — the '
-                'encrypted store belongs in lib/src/kdbx/, behind '
-                'tom_webwork_kdbx.dart');
-      }
+      final importers = packageImportsUnder(directory)['kdbx'];
+      expect(importers, isNull,
+          reason: '${importers?.map(p.basename).toSet().join(', ')} reaches '
+              'package:kdbx — the encrypted store belongs in lib/src/kdbx/, '
+              'behind tom_webwork_kdbx.dart');
     });
   });
 }

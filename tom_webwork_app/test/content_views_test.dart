@@ -15,7 +15,6 @@ import 'package:tom_webwork_calendars/tom_webwork_calendars.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 import 'package:tom_webwork_core/tom_webwork_io.dart';
 import 'package:tom_webwork_core/tom_webwork_kdbx.dart';
-import 'package:tom_webwork_documents/tom_webwork_documents.dart';
 import 'package:tom_webwork_spreadsheets/tom_webwork_spreadsheets.dart';
 import 'package:tom_webwork_todos/tom_webwork_todos.dart';
 import 'package:tom_webwork_ui/tom_webwork_ui.dart';

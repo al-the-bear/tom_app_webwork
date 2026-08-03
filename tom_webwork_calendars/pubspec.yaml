@@ -20,8 +20,8 @@ dependencies:
   # Reused for the overlay-editor pattern: a selected event opens its section
   # rendered with the same scope-aware renderer used everywhere else
   # (strategy §3: one uniform embed/section rendering).
-  tom_webwork_documents:
-    path: ../tom_webwork_documents
+  tom_webwork_ui:
+    path: ../tom_webwork_ui
   # Mints the UUID of a created or detached appointment (D9 §4.4).
   uuid: ^4.0.0
 

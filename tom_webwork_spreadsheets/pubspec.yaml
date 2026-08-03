@@ -20,8 +20,8 @@ dependencies:
   # Reused for rendering an embedded section inside a cell with the same
   # scope-aware renderer that text embeds use (strategy §3: one uniform
   # embed rendering everywhere).
-  tom_webwork_documents:
-    path: ../tom_webwork_documents
+  tom_webwork_ui:
+    path: ../tom_webwork_ui
   yaml: ^3.1.0
 
 dev_dependencies:

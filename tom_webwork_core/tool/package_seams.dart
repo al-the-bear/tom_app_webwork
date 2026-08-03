@@ -1,0 +1,684 @@
+/// The package-boundary audit (woneprpb16).
+///
+/// The arc states four package boundaries in prose (`specification.webwork.md`
+/// §5 and obligation S26; `wave1.spec_forge_integration.webwork.md` §8). Prose
+/// is how the first one was lost: the GitHub backend was exported from the
+/// default core barrel as well as its own entry point, which linked
+/// `tom_github_api` and an HTTP stack into every consumer of a package that is
+/// required to be network-free. Nothing failed, because nothing was watching.
+///
+/// So all four are checked here, by one mechanism, against the source:
+///
+/// | Seam | Rule | Source |
+/// | --- | --- | --- |
+/// | [auditEntryPoints] | An entry point reaches only what its role permits | §5 + S26 |
+/// | [auditContentTypeIndependence] | Content types depend on core, never on each other | §5 |
+/// | [auditInterpreterConfinement] | `tom_d4rt` is reachable from exactly one package | §5 rule 4 |
+/// | [auditLicenceDirection] | No `tom_forge_*` → `tom_webwork_*` edge | D12 §8 |
+///
+/// **Why source-level and not a package-graph check.** A `pubspec.yaml` cannot
+/// say "this dependency is reachable from one entry point only" — the whole
+/// point of the core seams is that `kdbx` and `tom_github_api` *are* legitimate
+/// dependencies of `tom_webwork_core`, just not of its default barrel. The
+/// constraint is a property of the import graph, so it has to be checked there.
+/// The pubspec is still read where the rule genuinely is about declarations
+/// (the licence direction, the interpreter confinement), because a declared
+/// edge is a licence fact whether or not any file imports it yet.
+library;
+
+import 'dart:convert';
+import 'dart:io';
+
+import 'package:path/path.dart' as p;
+import 'package:yaml/yaml.dart';
+
+/// One boundary crossing, named by the seam it belongs to.
+class SeamViolation {
+  const SeamViolation(this.seam, this.message);
+
+  /// The seam identifier used in test names and CI output (`S26`, `ARC5-CT`,
+  /// `ARC5-R4`, `D12-CI-1`…).
+  final String seam;
+  final String message;
+
+  @override
+  String toString() => '[$seam] $message';
+}
+
+/// The six content-type packages of the arc §5 row. Listed rather than
+/// discovered, so that a package added under a *new* name is a spec decision
+/// (it changes this list) instead of silently escaping the rule.
+const contentTypePackages = <String>{
+  'tom_webwork_documents',
+  'tom_webwork_spreadsheets',
+  'tom_webwork_calendars',
+  'tom_webwork_todos',
+  'tom_webwork_passwords',
+  'tom_webwork_scripts',
+};
+
+/// The one package permitted to depend on an interpreter (arc §5 rule 4).
+const interpreterHostPackage = 'tom_webwork_scripts';
+
+/// Packages that *are* the interpreter — an implementation, never a contract.
+const interpreterPackages = <String>{'tom_d4rt', 'tom_d4rt_dcli', 'dcli'};
+
+/// The GPL/AGPL dependencies that must stay on the Webwork side of the licence
+/// boundary (D12 §8 check CI-3).
+const copyleftPackages = <String>{'kdbx', 'appflowy_editor'};
+
+/// The adapter symbols that may only exist inside `tom_webwork_forge`
+/// (D12 §8 check CI-2).
+const forgeAdapterSymbols = <String>{
+  'ForgeWebworkEditor',
+  'WebworkForgeModule',
+};
+
+// ---------------------------------------------------------------------------
+// Primitives
+// ---------------------------------------------------------------------------
+
+final _directive = RegExp(r'''^\s*(?:import|export)\s+['"]([^'"]+)['"]''');
+
+/// Every `import` / `export` URI in [source], directives only.
+///
+/// Comment-aware, and it stops at the first real declaration — a `dart:io`
+/// named in a doc comment or a string literal is not a dependency, and a rule
+/// that counted one would be unfixable without rewording prose.
+///
+/// It deliberately stops at the URI itself: `show` / `hide` clauses and the
+/// trailing `as` alias are irrelevant to every question asked here, and a
+/// stricter pattern that silently matched nothing would make each caller pass
+/// for the wrong reason.
+Iterable<String> directiveUris(String source) sync* {
+  var inBlockComment = false;
+  for (final rawLine in const LineSplitter().convert(source)) {
+    var line = rawLine;
+    if (inBlockComment) {
+      final end = line.indexOf('*/');
+      if (end < 0) continue;
+      inBlockComment = false;
+      line = line.substring(end + 2);
+    }
+    final blockStart = line.indexOf('/*');
+    if (blockStart >= 0 && !line.substring(blockStart).contains('*/')) {
+      inBlockComment = true;
+      line = line.substring(0, blockStart);
+    }
+    final trimmed = line.trim();
+    if (trimmed.isEmpty || trimmed.startsWith('//')) continue;
+    final match = _directive.firstMatch(line);
+    if (match != null) {
+      yield match.group(1)!;
+      continue;
+    }
+    if (trimmed.startsWith('library') ||
+        trimmed.startsWith('part') ||
+        trimmed.startsWith('@')) {
+      continue;
+    }
+    return; // first real declaration — directives are done
+  }
+}
+
+/// The import closure of [entryPoint] **within its own package**: every file
+/// reached, mapped to the `dart:` and `package:` URIs it directly names.
+///
+/// This is the one walk the whole audit is built on, and the reason it is here
+/// rather than in a test: it had already been written three times — once for
+/// the woneprp5 entry-point seams, once for the wonecodeprpb3 web-safety guard,
+/// and once more for this audit — and three copies of a boundary check drift
+/// exactly the way the boundaries they check do.
+///
+/// Traversal follows relative directives **and** self-referential
+/// `package:<own package>/…` ones, so a barrel that imports itself by package
+/// URI does not silently end the walk. Every other `package:` URI is a leaf:
+/// what a package pulls in from outside itself is precisely the boundary in
+/// question. A third-party package's own transitive `dart:io` is a dependency
+/// decision rather than a slip, and is caught by a real compile instead.
+Map<String, Set<String>> importClosureOf(String entryPoint) {
+  final context = _PackageContext.of(entryPoint);
+  final closure = <String, Set<String>>{};
+  final queue = <String>[p.normalize(p.absolute(entryPoint))];
+  while (queue.isNotEmpty) {
+    final file = queue.removeLast();
+    if (closure.containsKey(file)) continue;
+    final handle = File(file);
+    if (!handle.existsSync()) continue;
+    final external = <String>{};
+    for (final uri in directiveUris(handle.readAsStringSync())) {
+      final selfPrefix = context == null ? null : 'package:${context.name}/';
+      if (selfPrefix != null && uri.startsWith(selfPrefix)) {
+        queue.add(p.normalize(
+          p.join(context!.libDirectory, uri.substring(selfPrefix.length)),
+        ));
+      } else if (uri.startsWith('dart:') || uri.startsWith('package:')) {
+        external.add(uri);
+      } else if (!uri.contains(':')) {
+        queue.add(p.normalize(p.join(p.dirname(file), uri)));
+      }
+    }
+    closure[file] = external;
+  }
+  return closure;
+}
+
+/// The union of [importClosureOf] — what [entryPoint] links, in one set.
+Set<String> externalImportsOf(String entryPoint) =>
+    importClosureOf(entryPoint).values.expand((uris) => uris).toSet();
+
+/// The package a source file belongs to, found by the nearest `pubspec.yaml`.
+class _PackageContext {
+  const _PackageContext(this.name, this.root);
+
+  final String name;
+  final String root;
+
+  String get libDirectory => p.join(root, 'lib');
+
+  static _PackageContext? of(String file) {
+    var dir = p.dirname(p.normalize(p.absolute(file)));
+    while (true) {
+      final pubspec = File(p.join(dir, 'pubspec.yaml'));
+      if (pubspec.existsSync()) {
+        final doc = loadYaml(pubspec.readAsStringSync());
+        if (doc is YamlMap && doc['name'] != null) {
+          return _PackageContext(doc['name'].toString(), dir);
+        }
+        return null;
+      }
+      final parent = p.dirname(dir);
+      if (parent == dir) return null;
+      dir = parent;
+    }
+  }
+}
+
+/// The package name of a `package:` URI (`package:kdbx/kdbx.dart` → `kdbx`).
+String packageOf(String uri) => uri.substring('package:'.length).split('/')[0];
+
+/// What [entryPoint] links, named the way a rule names it: a package name for
+/// `package:` URIs, the bare library for `dart:` ones (`dart:io`).
+///
+/// The two live in one set because a seam rule does not care which kind of
+/// boundary it is guarding — `dart:io` and `tom_github_api` are both "something
+/// this entry point must not reach", and splitting them would mean two rule
+/// fields that are always written together.
+Set<String> reachableNamesOf(String entryPoint) => {
+      for (final uri in externalImportsOf(entryPoint))
+        uri.startsWith('dart:') ? uri.split('/')[0] : packageOf(uri),
+    };
+
+/// Every `package:` import appearing anywhere under [directory], mapped to the
+/// files that carry it.
+///
+/// Unlike [externalImportsOf] this walks files rather than the reachable
+/// closure — which is the stricter question, and the one that matters for a
+/// rule about what a *package* may touch. woneprp5 learnt the difference the
+/// expensive way: a barrel walk only proves that nothing exported today
+/// reaches the banned dependency, and says nothing about a file that is clean
+/// by accident because no one has exported it yet.
+Map<String, List<String>> packageImportsUnder(String directory) {
+  final byPackage = <String, List<String>>{};
+  final dir = Directory(directory);
+  if (!dir.existsSync()) return byPackage;
+  for (final entity in dir.listSync(recursive: true).whereType<File>()) {
+    if (!entity.path.endsWith('.dart')) continue;
+    for (final line in const LineSplitter().convert(entity.readAsStringSync())) {
+      final match = _directive.firstMatch(line);
+      if (match == null) continue;
+      final uri = match.group(1)!;
+      if (!uri.startsWith('package:')) continue;
+      byPackage.putIfAbsent(packageOf(uri), () => []).add(entity.path);
+    }
+  }
+  return byPackage;
+}
+
+/// A parsed `pubspec.yaml`: the package name plus every declared dependency,
+/// across all three blocks.
+class Pubspec {
+  Pubspec._(this.name, this.directory, this.dependencies, this.pathDependencies);
+
+  final String name;
+  final String directory;
+
+  /// Names declared under `dependencies`, `dev_dependencies` **and**
+  /// `dependency_overrides`. D12 §8 names all three: an override is as much a
+  /// licence edge as a dependency.
+  final Set<String> dependencies;
+
+  /// The subset declared with a `path:`, mapped to the absolute directory —
+  /// the edges a transitive walk can actually follow without a resolved
+  /// package graph.
+  final Map<String, String> pathDependencies;
+
+  static Pubspec? read(String packageDir) {
+    final file = File(p.join(packageDir, 'pubspec.yaml'));
+    if (!file.existsSync()) return null;
+    final doc = loadYaml(file.readAsStringSync());
+    if (doc is! YamlMap) return null;
+    final names = <String>{};
+    final paths = <String, String>{};
+    for (final block in const [
+      'dependencies',
+      'dev_dependencies',
+      'dependency_overrides',
+    ]) {
+      final section = doc[block];
+      if (section is! YamlMap) continue;
+      for (final entry in section.entries) {
+        final name = entry.key.toString();
+        names.add(name);
+        final spec = entry.value;
+        if (spec is YamlMap && spec['path'] != null) {
+          paths[name] = p.normalize(
+            p.join(packageDir, spec['path'].toString()),
+          );
+        }
+      }
+    }
+    return Pubspec._(doc['name'].toString(), packageDir, names, paths);
+  }
+}
+
+/// Every package directory directly under [root] that carries a `pubspec.yaml`.
+List<Pubspec> packagesIn(String root) {
+  final dir = Directory(root);
+  if (!dir.existsSync()) return const [];
+  final found = <Pubspec>[];
+  for (final entity in dir.listSync().whereType<Directory>()) {
+    final pubspec = Pubspec.read(entity.path);
+    if (pubspec != null) found.add(pubspec);
+  }
+  found.sort((a, b) => a.name.compareTo(b.name));
+  return found;
+}
+
+// ---------------------------------------------------------------------------
+// Seam 1 — entry-point confinement (arc §5, obligation S26)
+// ---------------------------------------------------------------------------
+
+/// What a single entry point may **not** reach.
+class EntryPointRule {
+  const EntryPointRule({
+    required this.package,
+    required this.entryPoint,
+    required this.banned,
+    this.required = const {},
+  });
+
+  final String package;
+
+  /// Path of the entry point relative to the package directory.
+  final String entryPoint;
+
+  /// Packages the closure must not contain.
+  final Set<String> banned;
+
+  /// Packages the closure **must** contain.
+  ///
+  /// This half is not decoration. Deleting the GitHub backend outright would
+  /// satisfy every ban perfectly, so a rule that only bans is a rule that
+  /// passes hardest when the feature is gone.
+  final Set<String> required;
+}
+
+/// The declared entry-point confinements of the arc §5 table.
+///
+/// Core's default barrel is the operative one: it is the entry point every
+/// consumer gets by writing the package name, so anything it reaches is
+/// something the whole product links. `kdbx` is GPL and app-only, the GitHub
+/// tier is network, and `dart:io` does not compile under dart2js at all — the
+/// last is why the web platform survives, since a library that imports it
+/// cannot be linked by a web build regardless of whether the code runs.
+const entryPointRules = <EntryPointRule>[
+  EntryPointRule(
+    package: 'tom_webwork_core',
+    entryPoint: 'lib/tom_webwork_core.dart',
+    banned: {
+      'kdbx',
+      'tom_github_api',
+      'http',
+      'tom_d4rt',
+      'dcli',
+      'flutter',
+      'dart:io',
+    },
+  ),
+  EntryPointRule(
+    package: 'tom_webwork_core',
+    entryPoint: 'lib/tom_webwork_kdbx.dart',
+    banned: {'tom_github_api', 'http'},
+    required: {'kdbx'},
+  ),
+  EntryPointRule(
+    package: 'tom_webwork_core',
+    entryPoint: 'lib/tom_webwork_github.dart',
+    banned: {'kdbx'},
+    required: {'tom_github_api'},
+  ),
+  EntryPointRule(
+    package: 'tom_webwork_core',
+    entryPoint: 'lib/tom_webwork_io.dart',
+    banned: {'kdbx', 'tom_github_api'},
+    required: {'dart:io'},
+  ),
+];
+
+/// Checks every rule in [entryPointRules] against the tree at [webworkRoot].
+List<SeamViolation> auditEntryPoints(String webworkRoot) {
+  final violations = <SeamViolation>[];
+  for (final rule in entryPointRules) {
+    final file = p.join(webworkRoot, rule.package, rule.entryPoint);
+    if (!File(file).existsSync()) {
+      // A renamed or deleted entry point must fail here rather than pass by
+      // having nothing to walk.
+      violations.add(SeamViolation(
+        'S26',
+        '${rule.package}: declared entry point ${rule.entryPoint} does not '
+            'exist — the rule cannot be checked, so it is a violation.',
+      ));
+      continue;
+    }
+    final names = reachableNamesOf(file);
+    for (final banned in rule.banned) {
+      if (names.contains(banned)) {
+        violations.add(SeamViolation(
+          'S26',
+          '${rule.package}/${rule.entryPoint} reaches "$banned", which that '
+              'entry point must not link.',
+        ));
+      }
+    }
+    for (final needed in rule.required) {
+      if (!names.contains(needed)) {
+        violations.add(SeamViolation(
+          'S26',
+          '${rule.package}/${rule.entryPoint} no longer reaches "$needed" — '
+              'the seam it exists to expose is gone, so the matching ban '
+              'elsewhere now passes vacuously.',
+        ));
+      }
+    }
+  }
+  return violations;
+}
+
+// ---------------------------------------------------------------------------
+// Seam 2 — content types depend on core, never on each other (arc §5)
+// ---------------------------------------------------------------------------
+
+/// Checks that no content-type package declares or imports another.
+///
+/// The §3.7 scope-aware renderer is why this rule needed a check: it dispatches
+/// over every section type, so it belongs to none of them, but it was born in
+/// `tom_webwork_documents` next to the first block that called it. Three
+/// sibling content packages then imported a content-type package to draw an
+/// embed — and each of them pulled `appflowy_editor` in to do it.
+List<SeamViolation> auditContentTypeIndependence(String webworkRoot) {
+  final violations = <SeamViolation>[];
+  var checked = 0;
+  for (final name in contentTypePackages) {
+    final dir = p.join(webworkRoot, name);
+    final pubspec = Pubspec.read(dir);
+    if (pubspec == null) continue; // Not built yet — later waves add these.
+    checked++;
+    for (final other in contentTypePackages) {
+      if (other == name) continue;
+      if (pubspec.dependencies.contains(other)) {
+        violations.add(SeamViolation(
+          'ARC5-CT',
+          '$name declares a dependency on $other; content types depend on '
+              'tom_webwork_core, never on each other.',
+        ));
+      }
+      for (final sub in const ['lib', 'test']) {
+        final importers = packageImportsUnder(p.join(dir, sub))[other];
+        if (importers == null) continue;
+        violations.add(SeamViolation(
+          'ARC5-CT',
+          '$name/$sub imports package:$other in '
+              '${importers.toSet().map(p.basename).join(', ')}.',
+        ));
+      }
+    }
+  }
+  if (checked == 0) {
+    violations.add(const SeamViolation(
+      'ARC5-CT',
+      'no content-type package was found — the rule cannot pass vacuously.',
+    ));
+  }
+  return violations;
+}
+
+// ---------------------------------------------------------------------------
+// Seam 3 — an interpreter is an implementation, never a contract (§5 rule 4)
+// ---------------------------------------------------------------------------
+
+/// Checks that `tom_d4rt` / `dcli` are reachable from at most one package, and
+/// that the one package is [interpreterHostPackage].
+///
+/// `tom_webwork_scripts` does not exist yet, so today this seam is a *guard on
+/// a boundary that has not been crossed* rather than a repair — which is the
+/// cheap moment to install it. Its non-vacuity is established by the synthetic
+/// fixture in the test suite, not by finding a real dependant.
+List<SeamViolation> auditInterpreterConfinement(String webworkRoot) {
+  final violations = <SeamViolation>[];
+  for (final pubspec in packagesIn(webworkRoot)) {
+    final offending =
+        pubspec.dependencies.intersection(interpreterPackages).toList()..sort();
+    if (offending.isEmpty) continue;
+    if (pubspec.name == interpreterHostPackage) continue;
+    violations.add(SeamViolation(
+      'ARC5-R4',
+      '${pubspec.name} declares ${offending.join(', ')}; only '
+          '$interpreterHostPackage may depend on an interpreter. Everything '
+          'else names the ScriptHost / FormulaEvaluationBackend port.',
+    ));
+  }
+  // The port declarer is held to the stricter, source-level form of the rule:
+  // core must not so much as import the interpreter from a file no one exports.
+  final coreImports = packageImportsUnder(
+    p.join(webworkRoot, 'tom_webwork_core', 'lib'),
+  );
+  for (final banned in interpreterPackages) {
+    final importers = coreImports[banned];
+    if (importers == null) continue;
+    violations.add(SeamViolation(
+      'ARC5-R4',
+      'tom_webwork_core imports package:$banned in '
+          '${importers.toSet().map(p.basename).join(', ')}; core declares the '
+          'port, it never reaches the interpreter.',
+    ));
+  }
+  return violations;
+}
+
+// ---------------------------------------------------------------------------
+// Seam 4 — the licence direction (D12 §8, quest constraint 3)
+// ---------------------------------------------------------------------------
+
+/// Every `tom_forge_*` package under [workspaceRoot], searched to a shallow
+/// depth so a moved Forge repo is found without walking the whole workspace.
+List<Pubspec> forgePackagesIn(String workspaceRoot, {int maxDepth = 3}) {
+  final found = <Pubspec>[];
+  void walk(Directory dir, int depth) {
+    if (depth > maxDepth) return;
+    List<FileSystemEntity> children;
+    try {
+      children = dir.listSync();
+    } on FileSystemException {
+      return;
+    }
+    for (final entity in children.whereType<Directory>()) {
+      final name = p.basename(entity.path);
+      if (name.startsWith('.') || name == 'node_modules') continue;
+      if (name.startsWith('tom_forge_')) {
+        final pubspec = Pubspec.read(entity.path);
+        if (pubspec != null) {
+          found.add(pubspec);
+          continue;
+        }
+      }
+      walk(entity, depth + 1);
+    }
+  }
+
+  walk(Directory(workspaceRoot), 0);
+  found.sort((a, b) => a.name.compareTo(b.name));
+  return found;
+}
+
+/// D12 §8 checks CI-1, CI-2 and CI-3, in one pass over the Forge packages.
+///
+/// This is the one seam that is a licence boundary rather than an architectural
+/// preference: Forge is BSD-3-Clause and every `tom_webwork_*` package is
+/// GPL/AGPL, so a single edge in the wrong direction relicenses Forge. It is
+/// therefore also the one that fails when it finds **nothing** to check — a
+/// silent pass on a missing checkout is exactly how a licence guard stops
+/// guarding.
+List<SeamViolation> auditLicenceDirection(String workspaceRoot) {
+  final violations = <SeamViolation>[];
+  final forge = forgePackagesIn(workspaceRoot);
+  if (forge.isEmpty) {
+    return [
+      SeamViolation(
+        'D12-CI-1',
+        'no tom_forge_* package found under $workspaceRoot; the licence '
+            'direction cannot be verified, and an unverified licence boundary '
+            'is a failure, not a skip.',
+      ),
+    ];
+  }
+  for (final pubspec in forge) {
+    // CI-1 — no declared Forge → Webwork edge, in any of the three blocks.
+    for (final dependency in pubspec.dependencies) {
+      if (dependency.startsWith('tom_webwork_')) {
+        violations.add(SeamViolation(
+          'D12-CI-1',
+          '${pubspec.name} declares $dependency. Every tom_webwork_* package '
+              'is GPL/AGPL; Forge is BSD-3-Clause. The arrow runs '
+              'Webwork -> Forge only.',
+        ));
+      }
+    }
+    // CI-1 (source form) — a declared edge is the usual way in, but an import
+    // without a declaration is the same licence fact and a resolvable build.
+    final imports = packageImportsUnder(p.join(pubspec.directory, 'lib'));
+    for (final imported in imports.keys) {
+      if (imported.startsWith('tom_webwork_')) {
+        violations.add(SeamViolation(
+          'D12-CI-1',
+          '${pubspec.name}/lib imports package:$imported in '
+              '${imports[imported]!.toSet().map(p.basename).join(', ')}.',
+        ));
+      }
+    }
+    // CI-2 — the adapter symbols resolve only inside tom_webwork_forge.
+    for (final symbol in _declaredSymbolsUnder(p.join(pubspec.directory, 'lib'))
+        .intersection(forgeAdapterSymbols)) {
+      violations.add(SeamViolation(
+        'D12-CI-2',
+        '${pubspec.name} declares $symbol; the Webwork adapter lives in '
+            'tom_webwork_forge, on the Webwork side of the boundary.',
+      ));
+    }
+    // CI-3 — neither copyleft dependency is transitively reachable. Only path
+    // dependencies are followed: a hosted package cannot introduce a
+    // tom_webwork_* edge, and the copyleft names are checked directly at every
+    // hop, so the closure that matters is the local one.
+    for (final entry in _copyleftReachableFrom(pubspec).entries) {
+      violations.add(SeamViolation(
+        'D12-CI-3',
+        '${pubspec.name} transitively reaches ${entry.key} via '
+            '${entry.value.join(' -> ')}.',
+      ));
+    }
+  }
+  return violations;
+}
+
+Set<String> _declaredSymbolsUnder(String directory) {
+  final declaration = RegExp(
+    r'^\s*(?:abstract\s+|base\s+|final\s+|sealed\s+|mixin\s+)*'
+    r'(?:class|mixin|enum|extension|typedef)\s+(\w+)',
+  );
+  final symbols = <String>{};
+  final dir = Directory(directory);
+  if (!dir.existsSync()) return symbols;
+  for (final entity in dir.listSync(recursive: true).whereType<File>()) {
+    if (!entity.path.endsWith('.dart')) continue;
+    for (final line in const LineSplitter().convert(entity.readAsStringSync())) {
+      final match = declaration.firstMatch(line);
+      if (match != null) symbols.add(match.group(1)!);
+    }
+  }
+  return symbols;
+}
+
+/// Copyleft package → the path-dependency chain that reaches it.
+Map<String, List<String>> _copyleftReachableFrom(Pubspec root) {
+  final reached = <String, List<String>>{};
+  final seen = <String>{};
+  void walk(Pubspec node, List<String> chain) {
+    if (!seen.add(node.directory)) return;
+    for (final dependency in node.dependencies) {
+      if (copyleftPackages.contains(dependency)) {
+        reached.putIfAbsent(dependency, () => [...chain, node.name]);
+      }
+    }
+    for (final entry in node.pathDependencies.entries) {
+      final next = Pubspec.read(entry.value);
+      if (next != null) walk(next, [...chain, node.name]);
+    }
+  }
+
+  walk(root, const []);
+  return reached;
+}
+
+// ---------------------------------------------------------------------------
+// Driver
+// ---------------------------------------------------------------------------
+
+/// Runs all four seams. [webworkRoot] is the `app_webwork` directory;
+/// [workspaceRoot] is the container that also holds `tom_forge`.
+List<SeamViolation> auditAllSeams({
+  required String webworkRoot,
+  required String workspaceRoot,
+}) =>
+    [
+      ...auditEntryPoints(webworkRoot),
+      ...auditContentTypeIndependence(webworkRoot),
+      ...auditInterpreterConfinement(webworkRoot),
+      ...auditLicenceDirection(workspaceRoot),
+    ];
+
+/// The `app_webwork` directory, resolved from a file inside `tom_webwork_core`.
+String resolveWebworkRoot(String fromDirectory) {
+  var dir = p.normalize(p.absolute(fromDirectory));
+  while (p.basename(dir) != 'tom_webwork_core') {
+    final parent = p.dirname(dir);
+    if (parent == dir) {
+      throw StateError('not inside tom_webwork_core: $fromDirectory');
+    }
+    dir = parent;
+  }
+  return p.dirname(dir);
+}
+
+/// The workspace container: the nearest ancestor of [webworkRoot] holding a
+/// `.tom_metadata` directory, which is what makes it the workspace.
+String resolveWorkspaceRoot(String webworkRoot) {
+  var dir = p.normalize(p.absolute(webworkRoot));
+  while (!Directory(p.join(dir, '.tom_metadata')).existsSync()) {
+    final parent = p.dirname(dir);
+    if (parent == dir) {
+      throw StateError('no .tom_metadata above $webworkRoot');
+    }
+    dir = parent;
+  }
+  return dir;
+}

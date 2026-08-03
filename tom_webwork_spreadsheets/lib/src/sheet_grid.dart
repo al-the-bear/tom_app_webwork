@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:pluto_grid/pluto_grid.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
-import 'package:tom_webwork_documents/tom_webwork_documents.dart';
+import 'package:tom_webwork_ui/tom_webwork_ui.dart';
 
 /// Renders one Webwork spreadsheet cell.
 ///

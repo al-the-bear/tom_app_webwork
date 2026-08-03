@@ -24,6 +24,8 @@ dependencies:
     sdk: flutter
   tom_webwork_core:
     path: ../tom_webwork_core
+  tom_webwork_ui:
+    path: ../tom_webwork_ui
   yaml: ^3.1.0
 
 dev_dependencies:

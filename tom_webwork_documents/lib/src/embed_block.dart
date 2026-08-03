@@ -1,9 +1,7 @@
 import 'package:appflowy_editor/appflowy_editor.dart';
 import 'package:flutter/material.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
-
-import 'embed_ref.dart';
-import 'section_renderer.dart';
+import 'package:tom_webwork_ui/tom_webwork_ui.dart';
 
 /// Creates a `webwork-embed` editor node whose payload is an encoded
 /// section reference (`[<document-locator>]#<section-uuid>`).

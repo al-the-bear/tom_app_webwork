@@ -1,3 +1,21 @@
+/// The §3.7 scope-aware read-only renderer for a section of **any** type.
+///
+/// It lives beside `WebworkContentViewRegistry` rather than in a content-type
+/// package because of what it does, not where it was first needed: it switches
+/// on [WebworkSection.type] and renders whatever it is handed. A renderer that
+/// dispatches over the whole type set cannot belong to one member of that set —
+/// and while it did (it started in `tom_webwork_documents`, next to the
+/// `webwork-embed` block that first called it), three sibling content packages
+/// had to import a content-type package to draw an embed, which the package arc
+/// forbids outright ("depend on core, never on each other").
+///
+/// Both directions of that edge are now correct: the shell owns the section
+/// frame (D4 §1.2) and the content packages are plug-ins that may reuse it, so
+/// `tom_webwork_calendars`, `_spreadsheets` and `_todos` reach the renderer
+/// without linking `appflowy_editor`, and `tom_webwork_ui` still depends on
+/// `tom_webwork_core` alone.
+library;
+
 import 'package:flutter/material.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 
