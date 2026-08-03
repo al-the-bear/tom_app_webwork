@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 
+import '../lifecycle/save_flow.dart';
 import '../sync/sync_indicator.dart';
 import 'app_state.dart';
 
@@ -48,9 +49,10 @@ class WebworkIconBar extends StatelessWidget {
             key: const Key('webwork-action-save'),
             tooltip: 'Save',
             icon: const Icon(Icons.save_outlined, size: 18),
-            onPressed: (actions == null || !hasActive)
-                ? null
-                : () => actions.saveActiveDocument(context),
+            // Enabled on an active tab alone, unlike its neighbours: saving
+            // needs no host, so a shell with no [WebworkShellActions] can still
+            // save what it has open.
+            onPressed: !hasActive ? null : () => runWebworkSave(context),
           ),
           if (actions != null && onCalendar)
             IconButton(

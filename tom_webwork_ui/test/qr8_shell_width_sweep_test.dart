@@ -194,9 +194,6 @@ class _NoopActions implements WebworkShellActions {
   Future<void> openDocument(BuildContext context) async {}
 
   @override
-  Future<void> saveActiveDocument(BuildContext context) async {}
-
-  @override
   Future<void> switchDocument(BuildContext context) async {}
 
   @override

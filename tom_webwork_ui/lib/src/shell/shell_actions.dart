@@ -8,12 +8,21 @@ import 'package:flutter/widgets.dart';
 /// Membership here is decided by *what a command needs*, not by what it is
 /// about: everything below reaches a file the shell cannot reach on its own.
 /// That is why the D9 §6.2 iCalendar import belongs alongside the
-/// document-lifecycle four despite being a content operation — the picker is
+/// document-lifecycle three despite being a content operation — the picker is
 /// the only part of it the shell cannot do.
 ///
-/// Implementations own the UI flow (pickers, the create dialog W10, the key
-/// prompt W11, the strip warning W13, the close-dirty dialog) — the shell only
-/// triggers the command with the current [BuildContext].
+/// By the same rule, **saving is not here**. A save writes to a locator the
+/// open document already carries, through backends the shell's own lifecycle
+/// controller holds, so there is no part of it a host is the only one able to
+/// do. It lives in `runWebworkSave` instead, which is what makes "every save
+/// reports its D1 §8.4 conflicts" a property of the shell rather than a promise
+/// each host has to remember to keep — a host could otherwise implement this
+/// interface correctly by every visible measure and still never tell the user
+/// that a save had overwritten a colleague's section.
+///
+/// Implementations own the UI flow of the commands that remain (pickers, the
+/// create dialog W10, the key prompt W11, the close-dirty dialog) — the shell
+/// only triggers the command with the current [BuildContext].
 abstract class WebworkShellActions {
   /// New document: run the create dialog, then create + open it.
   Future<void> newDocument(BuildContext context);
@@ -21,9 +30,6 @@ abstract class WebworkShellActions {
   /// Open document: pick a locator, then open it (running the key flow for
   /// KDBX targets).
   Future<void> openDocument(BuildContext context);
-
-  /// Save the active document to its current locator/format.
-  Future<void> saveActiveDocument(BuildContext context);
 
   /// Switch/close between open documents (phone overlay: switch-document).
   Future<void> switchDocument(BuildContext context);

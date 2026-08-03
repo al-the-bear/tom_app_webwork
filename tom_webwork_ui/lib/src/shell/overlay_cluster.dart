@@ -1,6 +1,7 @@
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 
+import '../lifecycle/save_flow.dart';
 import 'app_state.dart';
 
 /// The four corners the phone overlay cluster can snap to (§3.2).
@@ -102,9 +103,11 @@ class _Buttons extends StatelessWidget {
         key: const Key('webwork-overlay-save'),
         heroTag: 'webwork-overlay-save',
         tooltip: 'Save',
-        onPressed: (actions == null || app.workspace.activeTab == null)
+        // Enabled on an active tab alone: saving needs no host (see
+        // [WebworkShellActions]).
+        onPressed: app.workspace.activeTab == null
             ? null
-            : () => actions.saveActiveDocument(context),
+            : () => runWebworkSave(context),
         child: const Icon(Icons.save),
       ),
     ];

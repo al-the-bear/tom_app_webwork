@@ -58,46 +58,10 @@ class WebworkLocalFileActions implements WebworkShellActions {
     if (open != null && context.mounted) _ws.openDocument(open);
   }
 
-  @override
-  Future<void> saveActiveDocument(BuildContext context) async {
-    final tab = _ws.activeTab;
-    if (tab == null) return;
-    final open = _ws.handleFor(tab.documentLocator);
-    if (open == null) return;
-
-    // Warn before a plaintext save that would drop password sections
-    // (P7/W13). The serializer strips them either way and reports it in the
-    // result; asking first is what makes it a choice rather than a surprise.
-    if (!open.format.isEncrypted) {
-      final strip = stripPasswordSections(open.document);
-      if (strip.warnings.isNotEmpty) {
-        if (!context.mounted) return;
-        final proceed = await showWebworkStripWarning(context, strip.warnings);
-        if (!proceed) return;
-      }
-    }
-
-    if (!context.mounted) return;
-    final result = await _withKeyFlow(
-      context,
-      open.locator,
-      () => _lifecycle.save(open),
-    );
-    if (result == null) return;
-    _ws.markClean(open.locator);
-
-    // A save that lost a CAS race converged automatically, and D1 §8.4 records
-    // whatever the merge could not settle. Those records go to the same place
-    // a sync cycle's do — the engine's flagged set — so the status line shows
-    // one conflict count and the D5 §5 view is reached by one route, whichever
-    // produced it (D28 §8: "adds no new conflict UI").
-    if (result.conflicts.isNotEmpty) {
-      app.sync.recordConflicts(open.locator, result.conflicts);
-      if (context.mounted) {
-        await showWebworkMergeView(context, locator: open.locator);
-      }
-    }
-  }
+  // There is deliberately no `saveActiveDocument` here. A save writes to a
+  // locator the document already carries, through backends the lifecycle
+  // controller already holds, so no part of it needs this host — it is
+  // `runWebworkSave` in the shell, invoked by the shell's own save affordances.
 
   @override
   Future<void> switchDocument(BuildContext context) async {
