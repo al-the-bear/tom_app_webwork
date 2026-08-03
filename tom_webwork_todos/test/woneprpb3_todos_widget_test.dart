@@ -13,7 +13,9 @@
 ///  (4) `readOnly` removes the editing affordances rather than disabling them;
 ///  (5) a board projects the right cards, pinning removes a card from every
 ///      condition column, and a condition-directed drop applies the derived
-///      edit — while a **refused** drop leaves the item byte-identical;
+///      edit **through the D8 §3.3 write-through** (so the drop is async, and
+///      the gesture has to survive that) — while a **refused** drop leaves the
+///      item byte-identical;
 ///  (6) manual `order` and pinning survive a save/load round-trip.
 library;
 
@@ -450,6 +452,131 @@ void main() {
       // would also hold for a board that never renders a drag handle at all.
       await tester.pumpWidget(boardHost(document, board));
       expect(draggables, findsWidgets);
+    });
+
+    // ── §7.1 condition-directed drop, over the §3.3 write-through ─────────
+    //
+    // The drop no longer writes the item's body itself: it routes through
+    // `WebworkTodoIndex`, so the write is asynchronous. These drive the real
+    // gesture rather than the planner, because the planner is already proved
+    // in `woneprpb3_board_model_test.dart` and what a widget adds is precisely
+    // the part that broke when the write became a future.
+
+    /// Drags [card] onto [onto] and settles — the whole gesture, including the
+    /// await the drop handler now performs.
+    Future<void> dragCardOnto(
+      WidgetTester tester,
+      Finder card,
+      Finder onto,
+    ) async {
+      final gesture = await tester.startGesture(tester.getCenter(card));
+      await tester.pump(const Duration(milliseconds: 100));
+      await gesture.moveTo(tester.getCenter(onto));
+      await tester.pump();
+      await gesture.up();
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets(
+        'a condition-directed drop applies the derived edit through the §3.3 '
+        'write-through [0803]', (tester) async {
+      final todos = todoSection();
+      final board = boardSection();
+      final edits = <WebworkContentEdit>[];
+      var changes = 0;
+      final document = documentWith([todos, board]);
+      await tester.pumpWidget(host(WebworkBoardView(
+        document: document,
+        section: board,
+        resolver: (ref) => document.resolveRef(ref),
+        onEdit: edits.add,
+        onChanged: () => changes++,
+      )));
+
+      // 'Write the spec' is not-started (column "Open"); 'Celebrate' is
+      // completed and therefore sits in "Done", which is the drop target.
+      await dragCardOnto(
+          tester, find.text('Write the spec'), find.text('Celebrate'));
+
+      expect(itemsOf(todos).first.status, WebworkTodoStatus.completed,
+          reason: 'the derived facet edit reached the *item*, not the board');
+      expect(changes, greaterThan(0));
+      expect(edits, isNotEmpty);
+
+      // The inverse the drop emitted is the item's body, so undoing it puts
+      // the card back where it came from.
+      edits.first.undo(todos);
+      expect(itemsOf(todos).first.status, WebworkTodoStatus.notStarted);
+    });
+
+    testWidgets(
+        'a refused drop reports the reason and leaves the item untouched '
+        '[0803]', (tester) async {
+      final todos = todoSection();
+      // The status facet is derivable; the category one is a precondition the
+      // item cannot satisfy, so the column would still not match it.
+      final board = boardSection(columns: [
+        {
+          'name': 'Open',
+          'match': {'status': 'not-started'},
+        },
+        {
+          'name': 'Ops done',
+          'match': {'status': 'completed', 'category': 'ops'},
+        },
+      ]);
+      final before = itemsOf(todos).map((i) => i.toMap()).toList();
+      final document = documentWith([todos, board]);
+      await tester.pumpWidget(host(WebworkBoardView(
+        document: document,
+        section: board,
+        resolver: (ref) => document.resolveRef(ref),
+      )));
+
+      // The target column is *empty* — no card matches it — so the drop lands
+      // on the column's own body. That is the second `ListView` in the tree:
+      // the first is the board's horizontal column strip.
+      await dragCardOnto(
+          tester, find.text('Write the spec'), find.byType(ListView).at(2));
+
+      expect(find.byType(SnackBar), findsOneWidget);
+      expect(find.textContaining('Ops done'), findsWidgets);
+      expect(itemsOf(todos).map((i) => i.toMap()), before,
+          reason: 'a refusal is decided before any mutation (§7.1)');
+    });
+
+    testWidgets(
+        'dropping into a manual column pins rather than editing the item '
+        '[0803]', (tester) async {
+      final todos = todoSection();
+      final board = boardSection(columns: [
+        {
+          'name': 'Open',
+          'match': {'status': 'not-started'},
+        },
+        {'name': 'Focus', 'manual': true, 'order': <String>['#$idTodos!i3']},
+      ]);
+      final document = documentWith([todos, board]);
+      await tester.pumpWidget(host(WebworkBoardView(
+        document: document,
+        section: board,
+        resolver: (ref) => document.resolveRef(ref),
+      )));
+
+      await dragCardOnto(
+          tester, find.text('Write the spec'), find.text('Celebrate'));
+
+      // The anchor is pinned; the item's facets are the user's to change, not
+      // the column's.
+      expect(
+        boardCodec
+            .boardFromSection(board)
+            .columns[1]
+            .order
+            .map((a) => a.encode()),
+        containsAll(<String>['#$idTodos!i1', '#$idTodos!i3']),
+      );
+      expect(itemsOf(todos).first.status, WebworkTodoStatus.notStarted);
     });
   });
 

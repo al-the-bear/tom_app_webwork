@@ -88,17 +88,9 @@ abstract final class WebworkBoardDrop {
     );
 
     // Evaluate against the item *as it would be*, without touching it.
-    final candidate = WebworkTodo(
-      id: item.id,
-      title: item.title,
-      description: item.description,
-      status: status ?? item.status,
-      priority: priority ?? item.priority,
-      due: item.due,
-      estimate: item.estimate,
-      tags: item.tags,
-      dependencies: item.dependencies,
-    );
+    final candidate = item.copy()
+      ..status = status ?? item.status
+      ..priority = priority ?? item.priority;
 
     if (!query.matches(
       WebworkBoardProjection.itemLookup(section, candidate, categories),

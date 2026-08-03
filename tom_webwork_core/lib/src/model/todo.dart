@@ -100,6 +100,25 @@ class WebworkTodo {
       status == WebworkTodoStatus.completed ||
       status == WebworkTodoStatus.cancelled;
 
+  /// A detached copy carrying the same id.
+  ///
+  /// Needed wherever a candidate value has to be evaluated or edited *without*
+  /// touching the stored item: the §7.1 drop planner tests "the item as it
+  /// would be" before deciding, and the D8 §3.3 write-through has to keep the
+  /// pre-write value intact to serve as the edit's inverse. Both would
+  /// otherwise hand-roll the same nine-field clone.
+  WebworkTodo copy() => WebworkTodo(
+        id: id,
+        title: title,
+        description: description,
+        status: status,
+        priority: priority,
+        due: _due,
+        estimate: estimate,
+        tags: tags,
+        dependencies: dependencies,
+      );
+
   static DateTime? _canonicalDue(DateTime? value) {
     if (value == null) return null;
     final u = value.toUtc();

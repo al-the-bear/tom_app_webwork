@@ -6,6 +6,8 @@
 /// refresh step (§6).
 library;
 
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 import 'package:tom_webwork_documents/tom_webwork_documents.dart';
@@ -55,7 +57,6 @@ class WebworkBoardView extends StatefulWidget {
 
 class _WebworkBoardViewState extends State<WebworkBoardView> {
   static const _boardCodec = WebworkBoardCodec();
-  static const _todoCodec = WebworkTodoCodec();
 
   WebworkBoard get _board => _boardCodec.boardFromSection(widget.section);
 
@@ -86,7 +87,10 @@ class _WebworkBoardViewState extends State<WebworkBoardView> {
       return;
     }
     if (drag.fromColumn == target) return; // A condition column has no order.
-    _applyDrop(drag, target);
+    // Unawaited on purpose: the drop is a fire-and-forget gesture handler, and
+    // the write it starts reports its own outcome (a refusal snackbar, or a
+    // rebuild). There is nothing for the gesture to do with the future.
+    unawaited(_applyDrop(drag, target));
   }
 
   /// Pins a card into a manual column (§5.4/§7.1) — an anchor insert, not an
@@ -107,7 +111,7 @@ class _WebworkBoardViewState extends State<WebworkBoardView> {
   ///
   /// The plan is computed before anything is written; a refusal reaches the
   /// user as a message and leaves the item exactly as it was.
-  void _applyDrop(_CardDrag drag, int target) {
+  Future<void> _applyDrop(_CardDrag drag, int target) async {
     if (widget.readOnly) return;
     final board = _board;
     final column = board.columns[target];
@@ -136,20 +140,29 @@ class _WebworkBoardViewState extends State<WebworkBoardView> {
       return;
     }
 
-    // Two sections change: the item's own section (the facet edit) and the
-    // board's (the un-pin). They are separate bodies, so they yield separate
-    // inverses — the undo stack groups them when it lands (woneprpb27).
-    final itemUndo =
-        WebworkContentEdit.capture(section: section, label: 'Move card');
-    final list = _todoCodec.listFromSection(section);
-    final item = list.byId(card.itemId!);
-    if (item == null) {
+    // The facet edit goes through the D8 §3.3 write-through, not straight into
+    // the body: a todo has **one** write path, and only the index knows whether
+    // the item behind a card lives in a section body or in the folder's
+    // collaboration file. A drop and a checklist row therefore cannot drift.
+    final index = WebworkTodoIndex.build(
+      sections: widget.document.sections.values.toList(),
+    );
+    if (index.byId(card.itemId!) == null) {
       _refuse('The card\'s item is no longer in its section.');
       return;
     }
-    plan.applyTo(item);
-    _todoCodec.storeListInSection(section, list);
-    widget.onEdit?.call(itemUndo);
+    // Two sections change: the item's own section (the facet edit) and the
+    // board's (the un-pin). They are separate bodies, so they yield separate
+    // inverses — the undo stack groups them when it lands (woneprpb27).
+    final edit =
+        await index.apply(card.itemId!, plan.applyTo, label: 'Move card');
+    // A projected card always resolves to a section item today (§6.2 walks the
+    // document, not the sidecar), so this is never null in practice; when the
+    // projection learns to carry anchored todos the sink widens rather than
+    // this line crashing.
+    final itemUndo = edit.contentEdit;
+    if (itemUndo != null) widget.onEdit?.call(itemUndo);
+    if (!mounted) return;
 
     _mutateBoard('Unpin card', (b) {
       for (final c in b.columns) {

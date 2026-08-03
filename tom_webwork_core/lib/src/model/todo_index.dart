@@ -1,5 +1,7 @@
 import '../collaboration/annotation_store.dart';
+import 'annotation.dart';
 import 'collaboration.dart';
+import 'content_edit.dart';
 import 'section.dart';
 import 'todo.dart';
 import 'todo_list.dart';
@@ -44,6 +46,96 @@ class WebworkTodoEntry {
   String toString() => 'WebworkTodoEntry(${source.name} $sectionId ${todo.id})';
 }
 
+/// The inverse of one write through [WebworkTodoIndex] (D8 §3.3).
+///
+/// Two origins mean two inverses, and there is no honest way to collapse them
+/// into one. A section item's inverse is a **section body** — the existing
+/// [WebworkContentEdit], which is the single encoding every in-place editor
+/// already emits — while a collaboration todo has no body at all: its inverse
+/// is the previous annotation, restored through the store. So this is a union
+/// *over* the existing encoding rather than a replacement for it, and
+/// [contentEdit] hands the section variant's [WebworkContentEdit] straight
+/// back, so a caller already feeding a [WebworkContentEditSink] keeps feeding
+/// it exactly what it fed before.
+sealed class WebworkTodoEdit {
+  /// A short, user-facing label — one per undo group.
+  final String label;
+
+  /// The todo that was written.
+  final String todoId;
+
+  /// The section the todo lives in (C3 body) or is anchored on (sidecar).
+  final String sectionId;
+
+  const WebworkTodoEdit({
+    required this.label,
+    required this.todoId,
+    required this.sectionId,
+  });
+
+  WebworkTodoSource get source;
+
+  /// The section-body inverse, or null when the write touched no body.
+  WebworkContentEdit? get contentEdit => null;
+
+  /// Restores the todo to its pre-write value **in its own origin store**.
+  ///
+  /// Deliberately not "restore the index": the index is derived, so undoing a
+  /// write means undoing it where the write landed and rebuilding from there.
+  Future<void> undo();
+
+  @override
+  String toString() => 'WebworkTodoEdit($label on ${source.name} $todoId)';
+}
+
+/// The inverse of a write to a C3 section body.
+final class WebworkSectionTodoEdit extends WebworkTodoEdit {
+  /// The section that was written — held because [WebworkContentEdit.undo]
+  /// restores *into* a section and the index's own entries are snapshots.
+  final WebworkSection section;
+
+  @override
+  final WebworkContentEdit contentEdit;
+
+  WebworkSectionTodoEdit({
+    required this.section,
+    required this.contentEdit,
+    required super.todoId,
+  }) : super(label: contentEdit.label, sectionId: section.id);
+
+  @override
+  WebworkTodoSource get source => WebworkTodoSource.section;
+
+  @override
+  Future<void> undo() async => contentEdit.undo(section);
+}
+
+/// The inverse of a write to a collaboration bucket.
+final class WebworkCollaborationTodoEdit extends WebworkTodoEdit {
+  final WebworkAnnotationStore store;
+
+  /// The annotation exactly as it was — payload **and** envelope.
+  ///
+  /// Both, because [WebworkAnnotationEnvelope.editedAt] moves `updated` on
+  /// every write and D11 §7.2 merges on that stamp: restoring the payload
+  /// while leaving a newer `updated` behind would make an undone edit win a
+  /// later merge against the value it was undone back to.
+  final WebworkAnnotatedTodo previous;
+
+  WebworkCollaborationTodoEdit({
+    required this.store,
+    required this.previous,
+    required super.sectionId,
+    required super.label,
+  }) : super(todoId: previous.id);
+
+  @override
+  WebworkTodoSource get source => WebworkTodoSource.collaboration;
+
+  @override
+  Future<void> undo() => store.updateTodo(sectionId, previous);
+}
+
 /// Aggregates C3 `todo` sections and the §6.1 collaboration sidecar into one
 /// queryable set (D8 §3.3) — the model behind the Boards-panel todo list.
 ///
@@ -57,12 +149,38 @@ class WebworkTodoEntry {
 /// anchored todos — because the C3 body order is the user's display order and
 /// the index must not silently re-rank it. Callers that want a different
 /// ranking sort the result themselves.
+///
+/// ## Writing through (§3.3)
+///
+/// The index is also the **one write path** for a todo whose origin the caller
+/// should not have to know: [apply] (and the [setStatus] / [setPriority] /
+/// [toggleDone] conveniences built on it) route by [WebworkTodoEntry.source] —
+/// a section item through the section body, an anchored todo through
+/// [WebworkAnnotationStore] — and return the matching [WebworkTodoEdit].
+///
+/// The index itself stays **derived**. A write goes to the origin store and
+/// [entries] is never touched; the caller takes a fresh snapshot with
+/// [rebuild]. That is not fastidiousness — patching the snapshot too would
+/// give two representations of the same fact, and the moment one write path
+/// forgot to patch, the panel and the file would disagree with nothing to say
+/// which was right.
 class WebworkTodoIndex {
   static const _codec = WebworkTodoCodec();
 
   final List<WebworkTodoEntry> entries;
 
-  WebworkTodoIndex._(this.entries);
+  final List<WebworkSection> _sections;
+  final WebworkAnnotationStore? _annotations;
+  final String? _author;
+  final DateTime Function() _clock;
+
+  WebworkTodoIndex._(
+    this.entries,
+    this._sections,
+    this._annotations,
+    this._author,
+    this._clock,
+  );
 
   /// Builds the index from the open documents' todo [sections] and the
   /// folder's [annotations] store (if present).
@@ -75,28 +193,52 @@ class WebworkTodoIndex {
   /// The store must already be loaded — `allSections()` is read-through and
   /// synchronous by contract, and an index that awaited a fetch could not be
   /// rebuilt synchronously from a change event.
+  ///
+  /// [author] and [clock] are the **write-side** inputs: the D11 §1.3 envelope
+  /// records who edited an anchored todo and when. A null [author] keeps the
+  /// annotation's existing author, which is the honest default while the shell
+  /// has no signed-in identity to offer.
   factory WebworkTodoIndex.build({
     List<WebworkSection> sections = const [],
     WebworkAnnotationStore? annotations,
+    String? author,
+    DateTime Function()? clock,
   }) =>
-      WebworkTodoIndex._([
-        for (final section in sections)
-          if (section.type == WebworkSectionType.todo)
-            for (final item in _codec.listFromSection(section).items)
-              WebworkTodoEntry(
-                todo: item,
-                sectionId: section.id,
-                source: WebworkTodoSource.section,
-              ),
-        if (annotations != null)
-          for (final bucket in annotations.allSections())
-            for (final todo in bucket.value.todos)
-              WebworkTodoEntry(
-                todo: todo.todo,
-                sectionId: bucket.key,
-                source: WebworkTodoSource.collaboration,
-              ),
-      ]);
+      WebworkTodoIndex._(
+        [
+          for (final section in sections)
+            if (section.type == WebworkSectionType.todo)
+              for (final item in _codec.listFromSection(section).items)
+                WebworkTodoEntry(
+                  todo: item,
+                  sectionId: section.id,
+                  source: WebworkTodoSource.section,
+                ),
+          if (annotations != null)
+            for (final bucket in annotations.allSections())
+              for (final todo in bucket.value.todos)
+                WebworkTodoEntry(
+                  todo: todo.todo,
+                  sectionId: bucket.key,
+                  source: WebworkTodoSource.collaboration,
+                ),
+        ],
+        sections,
+        annotations,
+        author,
+        clock ?? DateTime.now,
+      );
+
+  /// A fresh snapshot over the same origins.
+  ///
+  /// This is how a write becomes visible: never by patching [entries], always
+  /// by re-reading the sections and the store that were just written.
+  WebworkTodoIndex rebuild() => WebworkTodoIndex.build(
+        sections: _sections,
+        annotations: _annotations,
+        author: _author,
+        clock: _clock,
+      );
 
   /// Entries in the done group (`completed` / `cancelled`).
   Iterable<WebworkTodoEntry> get done => entries.where((e) => e.todo.isDone);
@@ -115,5 +257,137 @@ class WebworkTodoIndex {
       if (entry.todo.id == id) return entry;
     }
     return null;
+  }
+
+  // ── §3.3 write-through ──────────────────────────────────────────────────
+
+  /// Applies [mutate] to todo [todoId] in **its own origin store**, returning
+  /// the inverse as one undo group.
+  ///
+  /// [mutate] receives a draft that is already detached from the store, so it
+  /// may edit freely; whether that draft is a freshly parsed body item or a
+  /// copy of an annotation payload is the routing's business, not the
+  /// caller's. A caller that wants two facets changed by one user action
+  /// (the §7.1 drop derives both `status` and `priority`) sets both in one
+  /// closure — one call is one group.
+  ///
+  /// Throws [StateError] when [todoId] is not in this index, or when the entry
+  /// names an origin the index can no longer reach.
+  Future<WebworkTodoEdit> apply(
+    String todoId,
+    void Function(WebworkTodo draft) mutate, {
+    required String label,
+  }) {
+    final entry = _requireEntry(todoId);
+    return switch (entry.source) {
+      WebworkTodoSource.section => _writeSection(entry, mutate, label),
+      WebworkTodoSource.collaboration =>
+        _writeCollaboration(entry, mutate, label),
+    };
+  }
+
+  /// Sets [todoId]'s status, wherever it is stored.
+  Future<WebworkTodoEdit> setStatus(String todoId, WebworkTodoStatus status) =>
+      apply(todoId, (draft) => draft.status = status, label: 'Set status');
+
+  /// Sets [todoId]'s priority (null clears it), wherever it is stored.
+  Future<WebworkTodoEdit> setPriority(
+    String todoId,
+    WebworkTodoPriority? priority,
+  ) =>
+      apply(todoId, (draft) => draft.priority = priority,
+          label: 'Set priority');
+
+  /// The D8 §4 checkbox action: `not-started` ↔ `completed`, and nothing else.
+  ///
+  /// Ticking a `blocked` item completes it; un-ticking any done item reopens it
+  /// as `not-started`. The other three statuses are reached from the row menu,
+  /// which is why this is a named operation rather than a `setStatus` call the
+  /// checkbox has to spell out — and why its labels read as the user's action.
+  Future<WebworkTodoEdit> toggleDone(String todoId) {
+    final done = _requireEntry(todoId).todo.isDone;
+    return apply(
+      todoId,
+      (draft) => draft.status = done
+          ? WebworkTodoStatus.notStarted
+          : WebworkTodoStatus.completed,
+      label: done ? 'Reopen todo' : 'Complete todo',
+    );
+  }
+
+  WebworkTodoEntry _requireEntry(String todoId) {
+    final entry = byId(todoId);
+    if (entry == null) {
+      throw StateError('No todo "$todoId" in this index');
+    }
+    return entry;
+  }
+
+  Future<WebworkTodoEdit> _writeSection(
+    WebworkTodoEntry entry,
+    void Function(WebworkTodo draft) mutate,
+    String label,
+  ) async {
+    final section = _sections.where((s) => s.id == entry.sectionId).firstOrNull;
+    if (section == null) {
+      throw StateError(
+          'Section "${entry.sectionId}" is no longer among the indexed '
+          'sections, so todo "${entry.todo.id}" cannot be written');
+    }
+    // Captured before anything is parsed, so the inverse is the body as it was
+    // even if the write below throws half-way.
+    final undo = WebworkContentEdit.capture(section: section, label: label);
+    final list = _codec.listFromSection(section);
+    final item = list.byId(entry.todo.id);
+    if (item == null) {
+      throw StateError(
+          'Todo "${entry.todo.id}" is no longer in section "${section.id}"');
+    }
+    mutate(item);
+    _codec.storeListInSection(section, list);
+    return WebworkSectionTodoEdit(
+      section: section,
+      contentEdit: undo,
+      todoId: entry.todo.id,
+    );
+  }
+
+  Future<WebworkTodoEdit> _writeCollaboration(
+    WebworkTodoEntry entry,
+    void Function(WebworkTodo draft) mutate,
+    String label,
+  ) async {
+    final store = _annotations;
+    if (store == null) {
+      throw StateError('This index was built without an annotation store, so '
+          'collaboration todo "${entry.todo.id}" cannot be written');
+    }
+    await store.loadSection(entry.sectionId);
+    final previous = store
+        .annotationsFor(entry.sectionId)
+        .todos
+        .where((t) => t.id == entry.todo.id)
+        .firstOrNull;
+    if (previous == null) {
+      throw StateError('Todo "${entry.todo.id}" is no longer anchored on '
+          'section "${entry.sectionId}"');
+    }
+    // A copy, not the stored payload: `annotationsFor` freezes the *lists*, not
+    // the items in them, so editing in place would destroy the very value the
+    // inverse is made of — and would skip the store's change event besides.
+    final draft = previous.todo.copy();
+    mutate(draft);
+    await store.updateTodo(
+      entry.sectionId,
+      previous
+          .withTodo(draft)
+          .withEnvelope(previous.envelope.editedAt(_clock(), author: _author)),
+    );
+    return WebworkCollaborationTodoEdit(
+      store: store,
+      previous: previous,
+      sectionId: entry.sectionId,
+      label: label,
+    );
   }
 }
