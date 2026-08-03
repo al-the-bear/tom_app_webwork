@@ -216,6 +216,24 @@ abstract class WebworkStorage {
   /// Whether this backend owns [locator]'s scheme.
   bool handles(String locator);
 
+  /// The largest a **single** path in a [WebworkChangeset] may be, or null when
+  /// the backend imposes no limit of its own.
+  ///
+  /// This exists because of the ordering it fixes, not because a number is
+  /// interesting. The D21 asset store lets a user embed image bytes, and a
+  /// backend that refuses those bytes refuses them **at save time** — after the
+  /// paste was accepted, the block inserted and the editing done. Asking the
+  /// backend first turns that into a refusal at ingest, which is the only point
+  /// at which the user has lost nothing.
+  ///
+  /// It is deliberately a limit on **one object, not on a save**: measurement
+  /// against real GitHub (woneprpb15) found the ceiling is per blob and that a
+  /// single commit carrying 96 MiB across twelve blobs lands fine, so "one save
+  /// = one atomic commit" (D3 §2.3) survives an asset-bearing document
+  /// unchanged. A backend that ever needed a *whole-save* budget would be
+  /// giving up that invariant, and that is a spec decision, not a field.
+  int? get maxObjectBytes => null;
+
   /// Entries directly inside the container at [locator].
   ///
   /// For a single-file artifact this is the artifact itself, as one entry.
