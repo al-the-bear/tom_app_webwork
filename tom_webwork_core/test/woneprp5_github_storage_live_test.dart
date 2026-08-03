@@ -293,9 +293,18 @@ void main() {
           reason: "keyed by the caller's own locator strings");
       expect(heads.values, everyElement(isNotNull));
 
-      // The second read is served from the conditional-request cache. We
-      // cannot see GitHub's counter from here, so this asserts the observable
-      // consequence: the answer is stable and cheap enough to poll.
+      // The second read is served from the conditional-request cache, and this
+      // asserts its observable consequence: the answer is stable.
+      //
+      // It deliberately stops short of asserting the *quota* claim, which was
+      // measured separately (woneprpb13) and holds — ten idle `headsOf` polls
+      // over an unchanged branch consumed zero rate-limit, and GitHub answers a
+      // conditional ref read 304 at no cost. The reason it is not pinned here
+      // is coupling, not visibility: quota is counted per TOKEN, so a shared
+      // counter is exactly the cross-suite entanglement the per-run branch was
+      // introduced to remove, and `dart test` runs the live suites
+      // concurrently. Pinning it needs a per-instance request count on the
+      // backend, not a global.
       expect(await storage.headsOf([one, two]), heads);
     }, timeout: const Timeout(Duration(minutes: 3)));
   });

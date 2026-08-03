@@ -891,6 +891,50 @@ void main() {
     });
 
     test(
+        'WONEPRPB13-01: a lost race still converges once the replica window '
+        'has closed [0803]', () async {
+      // Found while running the live suite (woneprpb13). The live L4 races two
+      // writers seconds apart, so the winner's write authority is always still
+      // open and absorbs any lag. A background poll cycle (D28 §4) is the
+      // opposite case: minutes pass between cycles, so the window has *always*
+      // expired by the time the next save reads the ref, and the only thing
+      // standing between a lagging replica and the merge is the CAS itself.
+      //
+      // Two consecutive stale reads are enough to lose an edit outright: the
+      // save reports success — `attempts: 2`, no conflicts — while the section
+      // it was called to write is left at its previous value. A silent loss is
+      // worse than a refusal, because the caller has been told it landed.
+      final h = harness();
+      await h.store.create(one, sampleDoc(), now: t0);
+      final a = await h.store.open(one);
+      final b = await h.store.open(one);
+      a.document = edited(a.document, idIntro, {'text': 'A was here'},
+          at: t0.add(const Duration(minutes: 1)));
+      b.document = edited(b.document, idTasks, {'text': 'B was here'},
+          at: t0.add(const Duration(minutes: 2)));
+      await h.store.save(b, now: t0.add(const Duration(minutes: 2)));
+
+      h.storage.refReplicaWindow = Duration.zero;
+      h.server.staleRefReads = 2;
+      final result =
+          await h.store.save(a, now: t0.add(const Duration(minutes: 3)));
+
+      final converged = await h.store.open(one);
+      expect(
+        converged.document.sections[idIntro]!.content['text'],
+        'A was here',
+        reason: 'the save returned ${result.attempts} attempts and '
+            '${result.conflicts.length} conflicts — i.e. reported success — so '
+            'the edit it was given must be in the container',
+      );
+      expect(converged.document.sections[idTasks]!.content['text'],
+          'B was here');
+    }, skip: 'Known defect, tracked as woneprpc44: once refReplicaWindow has '
+        'expired, two consecutive stale ref reads make save() report success '
+        'while dropping the caller\'s edit. Asserts the correct behaviour, so '
+        'it turns green when the defect is fixed.');
+
+    test(
         'WONECODEPRPB5-04: a genuinely rewound branch is honoured, so the '
         'discriminator cannot pin a head forever [0802]', () async {
       final h = harness();
