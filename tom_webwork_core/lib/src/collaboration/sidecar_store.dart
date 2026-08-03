@@ -8,22 +8,7 @@ import '../store/bundle_medium.dart';
 import '../store/bundle_store.dart';
 import 'annotation_merge.dart';
 import 'annotation_store.dart';
-
-/// The canonical file names D11 §4.1 discovers, in precedence order.
-class WebworkCollaborationFiles {
-  /// The encrypted form (D11 §2.2). Wins discovery when both exist —
-  /// encryption is the stronger guarantee.
-  static const kdbx = 'collaboration.webwork.kdbx';
-
-  /// The plaintext form (D11 §2.1).
-  static const yaml = 'collaboration.webwork.yaml';
-
-  /// Where a replaced sidecar is snapshotted, mirroring the bundle convention
-  /// (D1 §5.5).
-  static const historyDir = '.history/collaboration';
-
-  const WebworkCollaborationFiles._();
-}
+import 'collaboration_container.dart';
 
 /// `WebworkAnnotationStore` over the folder's plaintext collaboration file.
 ///

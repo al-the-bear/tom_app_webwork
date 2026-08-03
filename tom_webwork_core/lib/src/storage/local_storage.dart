@@ -31,10 +31,24 @@ class LocalFileSystemStorage extends WebworkStorage {
   bool handles(String locator) =>
       !RegExp(r'^[a-zA-Z][a-zA-Z0-9+.\-]+:').hasMatch(locator);
 
+  /// Whether [locator] addresses a directory rather than a single file.
+  ///
+  /// The filesystem is asked first and the suffix consulted only for a path
+  /// that does not exist yet. A backend must address more than documents — a
+  /// folder holding a collaboration sidecar (D11 §4.1) and the sidecar itself
+  /// carry no `WebworkDocumentFormat` suffix at all, so deriving the answer
+  /// from the name alone made every one of those calls a `FormatException`.
+  static bool _isDirectoryLocator(String locator) {
+    if (Directory(locator).existsSync()) return true;
+    if (File(locator).existsSync()) return false;
+    return locator
+        .toLowerCase()
+        .endsWith(WebworkDocumentFormat.folderBundle.extension);
+  }
+
   @override
   Future<List<WebworkStorageEntry>> list(String locator) async {
-    final format = WebworkDocumentFormat.fromLocator(locator);
-    if (!format.isDirectory) {
+    if (!_isDirectoryLocator(locator)) {
       final file = File(locator);
       if (!file.existsSync()) {
         throw WebworkContainerNotFoundException(locator);
@@ -130,8 +144,7 @@ class LocalFileSystemStorage extends WebworkStorage {
 
   @override
   Future<void> delete(String locator) async {
-    final format = WebworkDocumentFormat.fromLocator(locator);
-    if (format.isDirectory) {
+    if (_isDirectoryLocator(locator)) {
       final dir = Directory(locator);
       if (dir.existsSync()) dir.deleteSync(recursive: true);
       return;
@@ -142,8 +155,7 @@ class LocalFileSystemStorage extends WebworkStorage {
 
   @override
   Future<String?> headOf(String locator) async {
-    final format = WebworkDocumentFormat.fromLocator(locator);
-    if (!format.isDirectory) {
+    if (!_isDirectoryLocator(locator)) {
       final file = File(locator);
       return file.existsSync() ? _fileToken(file) : null;
     }

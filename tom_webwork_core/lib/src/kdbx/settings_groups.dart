@@ -12,6 +12,7 @@
 /// this adds is where the fragment is parked.
 library;
 
+import '../collaboration/collaboration_settings.dart';
 import '../sync/sync_settings.dart';
 import 'kdbx_settings_store.dart';
 
@@ -29,4 +30,15 @@ extension WebworkSettingsGroups on WebworkKdbxSettingsStore {
   /// on-disk representation rather than two.
   set syncSettings(WebworkSyncSettings settings) =>
       writeFragment(WebworkSyncSettings.groupName, settings.encode());
+
+  /// The D3 §1.2 `collaboration` group (D11 §4.2) — which container form a
+  /// folder's collaboration file takes when one is first created.
+  WebworkCollaborationSettings get collaborationSettings =>
+      WebworkCollaborationSettings.decode(
+        readFragment(WebworkCollaborationSettings.groupName),
+        location: 'settings.${WebworkCollaborationSettings.groupName}',
+      );
+
+  set collaborationSettings(WebworkCollaborationSettings settings) =>
+      writeFragment(WebworkCollaborationSettings.groupName, settings.encode());
 }

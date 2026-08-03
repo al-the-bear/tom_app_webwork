@@ -189,6 +189,31 @@ class WebworkCollaborationCodec {
     });
   }
 
+  /// One bucket's YAML fragment — what a KDBX entry's `webwork.content` holds
+  /// (§2.2), and what §6.2's fenced block carries.
+  ///
+  /// Deliberately **not** `emitCanonicalFragment`: that sorts keys, which would
+  /// give `appointments, comments, todos` and break the §1.5 field order. The
+  /// order comes from [WebworkSectionAnnotations.toMap], so a bucket's bytes
+  /// here are the same bytes the plaintext sidecar writes under that section's
+  /// key — which is what makes the yaml↔kdbx conversion a re-container rather
+  /// than a re-serialization.
+  String encodeBucket(WebworkSectionAnnotations bucket) =>
+      emitYamlDocument(bucket.toMap());
+
+  /// The inverse of [encodeBucket]. An empty or blank fragment is an empty
+  /// bucket — a bucket that states nothing and one that is absent must not
+  /// decode differently.
+  WebworkSectionAnnotations decodeBucket(String fragment) {
+    if (fragment.trim().isEmpty) return WebworkSectionAnnotations();
+    final doc = yaml.loadYaml(fragment);
+    if (doc == null) return WebworkSectionAnnotations();
+    if (doc is! Map) {
+      throw const FormatException('Collaboration bucket is not a YAML map');
+    }
+    return WebworkSectionAnnotations.fromMap(doc);
+  }
+
   WebworkCollaboration decode(String text) {
     final doc = yaml.loadYaml(text);
     if (doc is! Map) {

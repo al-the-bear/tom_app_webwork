@@ -15,6 +15,7 @@ export 'package:kdbx/kdbx.dart'
         MergeContext,
         ProtectedValue;
 
+export 'src/kdbx/kdbx_collaboration_store.dart';
 export 'src/kdbx/kdbx_document_codec.dart';
 export 'src/kdbx/kdbx_settings_store.dart';
 export 'src/kdbx/kdbx_store.dart';

@@ -105,5 +105,41 @@ void main() {
           .toSet();
       expect(github, contains('tom_github_api'));
     });
+
+    test(
+        'WONEPRP5-36: the collaboration layer is kdbx-free file by file, not '
+        'merely as a whole [0803]', () {
+      // -34 checks the barrel, which only proves that *nothing exported today*
+      // reaches `kdbx`. It says nothing about a file that is kdbx-free by
+      // accident because no one has exported it yet.
+      //
+      // `lib/src/collaboration/` is the one place the distinction bites. D11
+      // §4.1 discovery names and reports the **encrypted** sidecar, so the
+      // obvious way to write it is to reach for `KdbxFile` — and the whole
+      // point of keeping discovery on this side of S26 is that a plaintext-only
+      // build can say "this folder's annotations are encrypted" instead of
+      // being unable to name the situation. The moment one file here imports
+      // `kdbx`, that capability is gone and nothing else notices.
+      final directory = Directory(p.join(lib, 'src', 'collaboration'));
+      final sources = directory
+          .listSync()
+          .whereType<File>()
+          .where((f) => f.path.endsWith('.dart'))
+          .toList();
+      expect(sources, isNotEmpty,
+          reason: 'a moved or renamed folder must fail here, not pass '
+              'vacuously');
+
+      for (final source in sources) {
+        final packages = _externalImportsOf(source.path)
+            .where((u) => u.startsWith('package:'))
+            .map(_packageOf)
+            .toSet();
+        expect(packages, isNot(contains('kdbx')),
+            reason: '${p.basename(source.path)} reaches package:kdbx — the '
+                'encrypted store belongs in lib/src/kdbx/, behind '
+                'tom_webwork_kdbx.dart');
+      }
+    });
   });
 }

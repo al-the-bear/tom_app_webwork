@@ -28,6 +28,7 @@ import 'dart:typed_data';
 
 import '../collaboration/annotation_merge.dart';
 import '../collaboration/annotation_store.dart';
+import '../collaboration/collaboration_container.dart';
 import '../collaboration/sidecar_store.dart';
 import '../model/annotation.dart';
 import '../model/appointment.dart';
@@ -248,11 +249,14 @@ final class WebworkCollaborationSyncUnit implements WebworkSyncUnit {
     });
   }
 
-  /// The sidecar file inside [folder], as this unit addresses it.
-  static String locatorFor(String folder) => folder.isEmpty
-      ? WebworkCollaborationFiles.yaml
-      : '${folder.endsWith('/') ? folder.substring(0, folder.length - 1) : folder}'
-          '/${WebworkCollaborationFiles.yaml}';
+  /// The plaintext sidecar inside [folder], as this unit addresses it.
+  ///
+  /// Only the plaintext form: this unit encodes and commits **text**, so it can
+  /// converge a `collaboration.webwork.yaml` and nothing else. A folder whose
+  /// collaboration file is encrypted has no sync unit yet — see
+  /// `WebworkKdbxAnnotationStore`, which does its own compare-and-swap.
+  static String locatorFor(String folder) =>
+      WebworkCollaborationForm.yaml.locatorIn(folder);
 
   @override
   Stream<void> get edits => _edits.stream;
