@@ -3,6 +3,7 @@ import 'package:tom_webwork_calendars/tom_webwork_calendars.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 import 'package:tom_webwork_documents/tom_webwork_documents.dart';
 import 'package:tom_webwork_spreadsheets/tom_webwork_spreadsheets.dart';
+import 'package:tom_webwork_todos/tom_webwork_todos.dart';
 import 'package:tom_webwork_ui/tom_webwork_ui.dart';
 
 /// Wires the production content-type editors (swd21) into the shell's
@@ -13,22 +14,30 @@ import 'package:tom_webwork_ui/tom_webwork_ui.dart';
 ///
 /// Registered types:
 ///
-/// * `text` / `todo` → [WebworkSectionView], the scope-aware §3.7 renderer;
+/// * `text` → [WebworkSectionView], the scope-aware §3.7 renderer;
 /// * `spreadsheet` → [WebworkSheetGrid], the editing PlutoGrid (edits recalc
 ///   and write back through the section body);
 /// * `calendar` → [WebworkCalendarView] over a [WebworkEventIndex] built from
-///   the section's own §5.3 appointments.
+///   the section's own §5.3 appointments;
+/// * `todo` → [WebworkTodoChecklist], the D8 §4 checklist editor;
+/// * `kanban` → [WebworkBoardView], the D8 §7 board.
 ///
-/// `container`, `kanban`, and `password` keep the read-only fallback until
-/// their dedicated editors land (see the swe follow-ups queued by swd21).
+/// `container` and `password` keep the read-only fallback until their
+/// dedicated editors land (C8 is `woneprpb4`).
 ///
 /// In every case a `source` view mode renders a read-only content dump; the
 /// per-type widgets own the `rendered` surface. A `readOnly` context — what the
-/// D5 §5 merge view hands in for its base/ours/theirs panes — reaches the one
-/// registered body that has an editing mode, the spreadsheet grid; the other
-/// two render only and are read-only already. `$ref`s resolve against the
-/// open document *and* every other open document (cross-document embeds) via
+/// D5 §5 merge view hands in for its base/ours/theirs panes — is passed to
+/// every registered body that has an editing mode: the spreadsheet grid, the
+/// checklist and the board. [WebworkSectionView] and [WebworkCalendarView]
+/// render only and are read-only already. `$ref`s resolve against the open
+/// document *and* every other open document (cross-document embeds) via
 /// [WebworkDocument.resolveRef].
+///
+/// The editing bodies also emit a [WebworkContentEdit] — the inverse of each
+/// write — which nothing consumes yet: the D2 §2.3 undo stack is outstanding
+/// (`woneprpb27`), so this composition root deliberately drops the inverse
+/// rather than growing a private stack that would have to be unwound later.
 void registerWebworkContentViews(WebworkAppState app) {
   WebworkSectionResolver resolverFor(WebworkDocument document) =>
       (ref) => document.resolveRef(ref, externalDocs: app.workspace.documents);
@@ -56,7 +65,32 @@ void registerWebworkContentViews(WebworkAppState app) {
 
   app.registry
     ..register(WebworkSectionType.text, documentBody)
-    ..register(WebworkSectionType.todo, documentBody)
+    ..register(
+      WebworkSectionType.todo,
+      (context, data) => renderedOrSource(
+        data,
+        () => WebworkTodoChecklist(
+          key: ValueKey(data.section.id),
+          section: data.section,
+          readOnly: data.readOnly,
+          onChanged: data.onChanged,
+        ),
+      ),
+    )
+    ..register(
+      WebworkSectionType.kanban,
+      (context, data) => renderedOrSource(
+        data,
+        () => WebworkBoardView(
+          key: ValueKey(data.section.id),
+          document: data.document,
+          section: data.section,
+          resolver: resolverFor(data.document),
+          readOnly: data.readOnly,
+          onChanged: data.onChanged,
+        ),
+      ),
+    )
     ..register(
       WebworkSectionType.spreadsheet,
       (context, data) => renderedOrSource(

@@ -1,0 +1,128 @@
+# tom_webwork_todos
+
+Webwork's **todo (C3) and kanban (C4) content types** — the Flutter half of D8.
+
+The model half is not here, and that is the point. `WebworkTodo`,
+`WebworkTodoCodec`, `WebworkTodoIndex`, `WebworkBoard`,
+`WebworkBoardProjection` and `WebworkBoardDrop` all live in `tom_webwork_core`,
+because core's own collaboration codec and search extractor read them and
+cannot depend on Flutter, and because the D19/D20 planners that consume the
+board grammar are plain Dart (D8 §3.3, decision `D-WONEPRP2-1`). This package
+is scoped to exactly what needs a widget tree.
+
+## What is here
+
+- **`WebworkTodoChecklist`** — the §4 checklist editor. One row per item:
+  checkbox, inline title field, facet badges, row menu, drag handle. The
+  checkbox is the `not-started` ↔ `completed` control *only*; the other three
+  statuses come from the row menu and render as badges, so a blocked item's box
+  is unchecked and stays that way. **Enter** commits a row and inserts a fresh
+  one below it; an emptied row is removed. The done group renders
+  struck-through behind a collapse toggle that is **device-local state, never
+  written to the body** (§4).
+
+  The widget keeps no second model of the list: it re-reads the section on
+  every build and writes through `WebworkTodoCodec.storeListInSection`, so the
+  open document, the `WebworkTodoIndex`, search and print all see the same body
+  the editor sees.
+
+- **`WebworkBoardView`** — the §7 board. Columns render a
+  `WebworkBoardProjection` recomputed on every build, which is what makes a
+  relative `due` window and a condition-directed drop both correct with no
+  refresh step (§6).
+
+  Dragging a card onto a **condition** column goes through
+  `WebworkBoardDrop.plan` first: single-valued `status:`/`priority:` facets
+  become the derived edit, every other facet is a precondition, and a drop that
+  would still not match is **refused before anything is written** — the user
+  gets the reason and the item is untouched. Dragging onto a **manual** column
+  pins the card by inserting its `#<uuid>[!<item-uuid>]` anchor, and un-pins it
+  from every condition column of the same board (§6.4). Unresolvable anchors
+  render as placeholder cards and are never silently removed (§5.4).
+
+  Column headers carry the reorder gesture and the §7.3 menu — rename, delete,
+  per-column sort, and the manual↔condition conversion with its warning.
+  Tapping a card opens its section over the board in the §7.2 overlay.
+
+- **`WebworkTodoBadges`** — the priority / due / estimate / tag badges, defined
+  once and worn by both a checklist row and a board card. Two renderings of one
+  fact drift.
+
+- **`WebworkContentEdit`** — the inverse of one write to a section body. Both
+  editors *return* it rather than pushing it, because the D2 §2.3 mutation API
+  does not exist yet (`woneprpb27`); when it lands, pushing is a one-line
+  change rather than a redesign. This follows the precedent set by the
+  iCalendar import flow.
+
+## Entry point
+
+`package:tom_webwork_todos/tom_webwork_todos.dart` — the only one. It pulls in
+Flutter and `tom_webwork_documents` (for the overlay's section renderer); the
+todo model, the board model, the projection and the drop planner are all in
+`tom_webwork_core` and need neither.
+
+## Registration
+
+The editors are registered into the shell's `WebworkContentViewRegistry` by the
+**composition root** (`tom_webwork_app`), not by `tom_webwork_ui` — that seam is
+what keeps the shell on `tom_webwork_core` alone.
+
+## Example
+
+Both editors read and write one section body, so hosting either is a matter of
+handing it the section — there is no separate list or board object to keep in
+step:
+
+```dart
+import 'package:flutter/material.dart';
+import 'package:tom_webwork_core/tom_webwork_core.dart';
+import 'package:tom_webwork_todos/tom_webwork_todos.dart';
+
+void main() {
+  final tasks = WebworkSection(
+    id: '11111111-1111-4111-8111-111111111111',
+    headline: 'Sprint',
+    type: WebworkSectionType.todo,
+    content: {
+      'items': [
+        {'id': 'i1', 'title': 'Write the spec', 'status': 'not-started'},
+        {'id': 'i2', 'title': 'Ship it', 'status': 'blocked', 'priority': 'high'},
+      ],
+    },
+  );
+
+  runApp(MaterialApp(
+    home: Scaffold(
+      body: WebworkTodoChecklist(
+        section: tasks,
+        // The inverse of each write, ready for the D2 §2.3 undo stack. Until
+        // that lands (`woneprpb27`) a host may simply drop it.
+        onEdit: (edit) => debugPrint('undoable: ${edit.label}'),
+      ),
+    ),
+  ));
+
+  // Every edit lands in the section body, so the index, search and print all
+  // observe it without a refresh step:
+  // const WebworkTodoCodec().listFromSection(tasks).items.length; // 2
+}
+```
+
+A board is the same shape plus the document it projects over, since a column
+matches sections and items the board section does not itself contain:
+
+```dart
+WebworkBoardView(
+  document: document,
+  section: boardSection,
+  resolver: (ref) => document.resolveRef(ref),
+);
+```
+
+License: GPL-3.0-or-later (all `tom_webwork_*` packages adopt the
+`kdbx` / `appflowy_editor` license as the product license).
+
+Quest context: `_ai/quests/webwork/` (D8 §4 and §7; strategy §2.3 C3/C4).
+
+Status: 0.1.0 — green under `flutter test`, with no network, credential or
+device needed.

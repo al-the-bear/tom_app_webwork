@@ -1,6 +1,7 @@
 import '../categories/category_resolver.dart';
 import '../model/document.dart';
 import '../model/section.dart';
+import '../query/property_query.dart';
 import 'section_text.dart';
 
 /// One index entry per section (spec_core_model §5.1).
@@ -172,12 +173,8 @@ class WebworkSearch {
 
   /// A category filter matches a section whose effective set contains the
   /// queried category **or any descendant** of it (`docs` matches `docs/api`).
-  bool _matchesCategory(Set<String> effective, String category) {
-    for (final c in effective) {
-      if (c == category || c.startsWith('$category/')) return true;
-    }
-    return false;
-  }
+  bool _matchesCategory(Set<String> effective, String category) =>
+      effective.any((c) => webworkCoversPath(category, c));
 
   /// Returns a relevance score, or `null` when the entry does not match all
   /// text tokens. Score 2 = every token present in the headline; 1 = all

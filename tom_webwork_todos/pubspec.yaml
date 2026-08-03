@@ -1,0 +1,32 @@
+name: tom_webwork_todos
+description: >-
+  Webwork todo + kanban content types: the D8 §4 checklist editor and the §7
+  board, over the todo and board models that live in tom_webwork_core.
+  This package is exactly the part that needs Flutter.
+  License: GPL-3.0-or-later.
+publish_to: none
+version: 0.1.0
+repository: https://github.com/al-the-bear/tom_app_webwork
+
+environment:
+  sdk: ^3.10.8
+
+dependencies:
+  flutter:
+    sdk: flutter
+  tom_webwork_core:
+    path: ../tom_webwork_core
+  # The §7.2 overlay editor opens a card's underlying section over the board,
+  # rendered by the same scope-aware §3.7 renderer used everywhere else
+  # (strategy §3: one uniform embed/section rendering).
+  tom_webwork_documents:
+    path: ../tom_webwork_documents
+  # Fresh item / column ids. Core keeps `uuid` an implementation detail rather
+  # than re-exporting a minter, so each composition site depends on it directly
+  # — the same call the app's document-creation flow makes.
+  uuid: ^4.0.0
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^6.0.0

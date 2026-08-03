@@ -2,8 +2,8 @@ name: tom_webwork_app
 description: >-
   Webwork standalone desktop/tablet + phone application: the tom_webwork_ui
   shell hosted over a local-filesystem storage backend, an in-session key
-  store, and the content-view registry with the document, spreadsheet, and
-  calendar editors wired in. License: GPL-3.0-or-later.
+  store, and the content-view registry with the document, spreadsheet,
+  calendar, todo and kanban editors wired in. License: GPL-3.0-or-later.
 publish_to: none
 version: 0.1.0
 repository: https://github.com/al-the-bear/tom_app_webwork
@@ -28,6 +28,8 @@ dependencies:
     path: ../tom_webwork_spreadsheets
   tom_webwork_calendars:
     path: ../tom_webwork_calendars
+  tom_webwork_todos:
+    path: ../tom_webwork_todos
 
 dev_dependencies:
   flutter_test:
