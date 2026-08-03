@@ -47,7 +47,7 @@ const _foreignIcs = 'BEGIN:VCALENDAR\r\n'
 /// so a test can assert the operation is reversible.
 class _ImportActions implements WebworkShellActions {
   final String ics;
-  WebworkICalImportUndo? undo;
+  WebworkContentEdit? undo;
   int runs = 0;
 
   _ImportActions(this.ics);
@@ -227,7 +227,8 @@ void main() {
     await t.pumpAndSettle();
 
     expect(actions.undo, isNotNull);
-    actions.undo!.revert();
+    actions.undo!.undo(
+        state.workspace.documents[_locator]!.sections[_idCalendar]!);
 
     expect(storedIn(state), isEmpty);
     expect(

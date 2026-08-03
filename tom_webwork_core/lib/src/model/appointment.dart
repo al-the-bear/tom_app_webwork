@@ -27,7 +27,7 @@ class WebworkAppointment {
   String? description;
   String? location;
 
-  bool _allDay;
+  final bool _allDay;
   DateTime _start;
   DateTime _end;
   String? _recurrence;
@@ -61,15 +61,13 @@ class WebworkAppointment {
   }
 
   /// Whether this is an all-day appointment (date-only start/end).
+  ///
+  /// The form is fixed at construction. Flipping it is not a canonicalization
+  /// — the timed direction has to *invent* a wall clock — so it belongs to
+  /// [WebworkAppointmentEditing.setAllDay], which makes that choice once and
+  /// visibly. A setter here would have had to pick midnight, quietly turning a
+  /// three-day event into a zero-length one.
   bool get allDay => _allDay;
-
-  set allDay(bool value) {
-    if (value == _allDay) return;
-    _allDay = value;
-    _start = _canonical(_start, value);
-    _end = _canonical(_end, value);
-    _exceptions = _sortedExceptions(_exceptions);
-  }
 
   /// First occurrence start (UTC midnight when [allDay]).
   DateTime get start => _start;

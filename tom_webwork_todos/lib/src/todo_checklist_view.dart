@@ -5,7 +5,6 @@ import 'package:flutter/material.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 import 'package:uuid/uuid.dart';
 
-import 'content_edit.dart';
 import 'todo_badges.dart';
 
 /// One row per item: checkbox, title field, badges, drag handle.
@@ -74,15 +73,12 @@ class _WebworkTodoChecklistState extends State<WebworkTodoChecklist> {
   /// the editor rather than of each call site.
   void _mutate(String label, void Function(WebworkTodoList list) mutate) {
     if (widget.readOnly) return;
-    final previous = Map<String, Object?>.of(widget.section.content);
+    final undo =
+        WebworkContentEdit.capture(section: widget.section, label: label);
     final list = _list;
     mutate(list);
     _codec.storeListInSection(widget.section, list);
-    widget.onEdit?.call(WebworkContentEdit(
-      sectionId: widget.section.id,
-      label: label,
-      previousContent: previous,
-    ));
+    widget.onEdit?.call(undo);
     widget.onChanged?.call();
     setState(() {});
   }

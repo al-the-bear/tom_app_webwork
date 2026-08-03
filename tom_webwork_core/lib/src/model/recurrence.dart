@@ -151,6 +151,48 @@ class WebworkRecurrenceRule {
     );
   }
 
+  /// The RRULE value for this rule — the inverse of [tryParse].
+  ///
+  /// The part order is fixed (`FREQ;INTERVAL;COUNT;UNTIL;BYDAY;BYMONTHDAY`)
+  /// for the same reason the appointment field order is (D9 §2.3): two edits
+  /// that produce the same rule must produce the same bytes, or a save that
+  /// changed nothing still shows up as a diff.
+  ///
+  /// `INTERVAL=1` is omitted — it is the RFC 5545 default, and writing it
+  /// would make a rule Webwork emitted differ textually from the same rule
+  /// imported from another calendar.
+  ///
+  /// [allDay] selects the `UNTIL` form: RFC 5545 requires it to match the
+  /// value type of `DTSTART`, so an all-day series bounds on a date and a
+  /// timed one on a UTC timestamp.
+  String format({bool allDay = false}) {
+    final parts = <String>['FREQ=${freq.name.toUpperCase()}'];
+    if (interval != 1) parts.add('INTERVAL=$interval');
+    if (count != null) parts.add('COUNT=$count');
+    if (until != null) parts.add('UNTIL=${_formatUntil(until!, allDay)}');
+    if (byDay.isNotEmpty) {
+      parts.add('BYDAY=${byDay.map(_formatByDay).join(',')}');
+    }
+    if (byMonthDay.isNotEmpty) {
+      parts.add('BYMONTHDAY=${byMonthDay.join(',')}');
+    }
+    return parts.join(';');
+  }
+
+  static String _formatByDay(WebworkByDay day) {
+    final code = _weekdays.entries.firstWhere((e) => e.value == day.weekday).key;
+    return day.ordinal == null ? code : '${day.ordinal}$code';
+  }
+
+  static String _formatUntil(DateTime until, bool allDay) {
+    final u = until.toUtc();
+    String p2(int v) => v.toString().padLeft(2, '0');
+    final date = '${u.year.toString().padLeft(4, '0')}${p2(u.month)}'
+        '${p2(u.day)}';
+    if (allDay) return date;
+    return '${date}T${p2(u.hour)}${p2(u.minute)}${p2(u.second)}Z';
+  }
+
   static WebworkByDay? _parseByDay(String entry) {
     final match = RegExp(r'^([+-]?\d+)?(MO|TU|WE|TH|FR|SA|SU)$').firstMatch(entry);
     if (match == null) return null;

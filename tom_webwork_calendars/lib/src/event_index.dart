@@ -63,7 +63,21 @@ class WebworkEventIndex {
 
   final List<WebworkCalendarEvent> events;
 
-  WebworkEventIndex._(this.events);
+  /// The inputs this index projects, kept so it can [rebuild].
+  final List<WebworkSection> _sections;
+  final WebworkAnnotationStore? _annotations;
+
+  WebworkEventIndex._(this.events, this._sections, this._annotations);
+
+  /// Re-projects the same inputs.
+  ///
+  /// Sections are mutable, so an edit that writes back through
+  /// [WebworkCalendarCodec] changes what the inputs hold without changing
+  /// *which* inputs they are. Re-projecting is therefore the whole refresh —
+  /// the same recompute-don't-patch shape the D8 board projection uses, and the
+  /// reason an edit and a reload cannot drift apart.
+  WebworkEventIndex rebuild() =>
+      WebworkEventIndex.build(sections: _sections, annotations: _annotations);
 
   /// Builds the index from the open documents' calendar [sections] and the
   /// folder's [annotations] store (if present).
@@ -95,7 +109,20 @@ class WebworkEventIndex {
             ),
     ];
     events.sort(_byStartThenId);
-    return WebworkEventIndex._(events);
+    return WebworkEventIndex._(events, sections, annotations);
+  }
+
+  /// The **stored** appointment behind [appointmentId] — the series, with its
+  /// recurrence and exceptions, not the occurrence a day list paints.
+  ///
+  /// [eventsOn] materializes each occurrence as a standalone appointment
+  /// (D9 §4.2), so a row alone cannot answer "does this repeat?". The §4.4
+  /// occurrence actions all need the series, and this is where they get it.
+  WebworkAppointment? seriesOf(String appointmentId) {
+    for (final e in events) {
+      if (e.appointment.id == appointmentId) return e.appointment;
+    }
+    return null;
   }
 
   /// Events occurring on the UTC calendar day of [day].

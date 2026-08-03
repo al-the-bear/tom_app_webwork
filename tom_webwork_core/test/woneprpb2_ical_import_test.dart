@@ -220,7 +220,7 @@ void main() {
       expect(const WebworkCalendarCodec().appointmentsFromSection(target),
           hasLength(2));
 
-      undo.revert();
+      undo.undo(target);
 
       expect(target.content, equals(contentBefore),
           reason: 'the inverse of a single updateContent is the previous '
@@ -233,7 +233,7 @@ void main() {
     test('revert is what makes apply safe to offer behind one button', () {
       final target = calendarSection();
       final undo = planFor(_foreignIcs, target).applyTo(target);
-      undo.revert();
+      undo.undo(target);
 
       expect(const WebworkCalendarCodec().appointmentsFromSection(target),
           isEmpty);

@@ -19,13 +19,15 @@
 ///   and the §7.2 overlay editor.
 /// - [WebworkTodoBadges] — the priority/due/estimate/tag badges both surfaces
 ///   show, defined once.
-/// - [WebworkContentEdit] — the per-step inverse each editor returns while the
-///   D2 §2.3 undo stack is still outstanding (woneprpb27).
+///
+/// Both editors return the per-step inverse of every mutation as a
+/// `WebworkContentEdit` from `tom_webwork_core` — the one shape every in-place
+/// section editor uses while the D2 §2.3 undo stack is still outstanding
+/// (woneprpb27).
 ///
 /// License: GPL-3.0-or-later.
 library;
 
 export 'src/board_view.dart';
-export 'src/content_edit.dart';
 export 'src/todo_badges.dart';
 export 'src/todo_checklist_view.dart';

@@ -18,20 +18,20 @@ import 'package:tom_webwork_ui/tom_webwork_ui.dart';
 /// * `spreadsheet` → [WebworkSheetGrid], the editing PlutoGrid (edits recalc
 ///   and write back through the section body);
 /// * `calendar` → [WebworkCalendarView] over a [WebworkEventIndex] built from
-///   the section's own §5.3 appointments;
+///   the section's own §5.3 appointments, with the D9 §7 editing surface;
 /// * `todo` → [WebworkTodoChecklist], the D8 §4 checklist editor;
 /// * `kanban` → [WebworkBoardView], the D8 §7 board.
 ///
 /// `container` and `password` keep the read-only fallback until their
-/// dedicated editors land (C8 is `woneprpb4`).
+/// dedicated editors land (C8 is D10).
 ///
 /// In every case a `source` view mode renders a read-only content dump; the
 /// per-type widgets own the `rendered` surface. A `readOnly` context — what the
 /// D5 §5 merge view hands in for its base/ours/theirs panes — is passed to
 /// every registered body that has an editing mode: the spreadsheet grid, the
-/// checklist and the board. [WebworkSectionView] and [WebworkCalendarView]
-/// render only and are read-only already. `$ref`s resolve against the open
-/// document *and* every other open document (cross-document embeds) via
+/// checklist, the board and the calendar. [WebworkSectionView] renders only
+/// and is read-only already. `$ref`s resolve against the open document *and*
+/// every other open document (cross-document embeds) via
 /// [WebworkDocument.resolveRef].
 ///
 /// The editing bodies also emit a [WebworkContentEdit] — the inverse of each
@@ -116,6 +116,9 @@ void registerWebworkContentViews(WebworkAppState app) {
           key: ValueKey(data.section.id),
           index: WebworkEventIndex.build(sections: [data.section]),
           resolver: resolverFor(data.document),
+          section: data.section,
+          readOnly: data.readOnly,
+          onChanged: data.onChanged,
         ),
       ),
     );

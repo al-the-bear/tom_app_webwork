@@ -44,7 +44,7 @@ String webworkICalWarningKindLabel(WebworkICalWarningKind kind) =>
 /// [pickFile] is the host's native picker; when omitted the source dialog
 /// offers pasting alone, which is also what makes the flow testable and what
 /// keeps a web build working without a file API.
-Future<WebworkICalImportUndo?> runWebworkICalendarImport(
+Future<WebworkContentEdit?> runWebworkICalendarImport(
   BuildContext context, {
   Future<String?> Function()? pickFile,
 }) async {

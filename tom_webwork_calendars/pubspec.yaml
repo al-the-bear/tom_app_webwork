@@ -22,6 +22,8 @@ dependencies:
   # (strategy §3: one uniform embed/section rendering).
   tom_webwork_documents:
     path: ../tom_webwork_documents
+  # Mints the UUID of a created or detached appointment (D9 §4.4).
+  uuid: ^4.0.0
 
 dev_dependencies:
   flutter_test:

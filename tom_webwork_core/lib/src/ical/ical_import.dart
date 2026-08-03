@@ -14,30 +14,9 @@
 library;
 
 import '../model/appointment.dart';
+import '../model/content_edit.dart';
 import '../model/section.dart';
 import 'icalendar.dart';
-
-/// The inverse of one [WebworkICalImportPlan.applyTo] — a single step, undone.
-///
-/// D2 §7 builds composable undo on per-step inverses rather than on document
-/// snapshots, because a snapshot does not survive the multi-thousand-step
-/// sequences a script can produce. An import is not such a sequence: it is
-/// **one** field mutation on **one** section, so its per-step inverse simply
-/// *is* the section's previous body. That is why applying an `.ics` is a single
-/// undo step and not a group — there is nothing to group.
-class WebworkICalImportUndo {
-  final WebworkSection _section;
-  final Map<String, Object?> _content;
-  final DateTime _modified;
-
-  WebworkICalImportUndo._(this._section, this._content, this._modified);
-
-  /// Restores the section to its exact pre-apply body and timestamp.
-  void revert() {
-    _section.content = _content;
-    _section.modified = _modified;
-  }
-}
 
 /// What importing a decoded `.ics` would do to one calendar section.
 ///
@@ -139,15 +118,18 @@ class WebworkICalImportPlan {
   /// Writes the plan into [target] and returns the inverse.
   ///
   /// One `content` replacement, one `modified` bump — the single mutation that
-  /// makes the whole import one undo step.
-  WebworkICalImportUndo applyTo(WebworkSection target) {
+  /// makes the whole import one undo step. D2 §7 builds composable undo on
+  /// per-step inverses rather than on document snapshots, because a snapshot
+  /// does not survive the multi-thousand-step sequences a script can produce.
+  /// An import is not such a sequence, so there is nothing to group.
+  WebworkContentEdit applyTo(WebworkSection target) {
     if (target.id != targetId) {
       throw ArgumentError(
           'plan was computed for section $targetId, not ${target.id}');
     }
     const codec = WebworkCalendarCodec();
     final undo =
-        WebworkICalImportUndo._(target, target.content, target.modified);
+        WebworkContentEdit.capture(section: target, label: 'Import calendar');
 
     final incoming = {for (final a in [...updated, ...added]) a.id: a};
     final merged = <WebworkAppointment>[

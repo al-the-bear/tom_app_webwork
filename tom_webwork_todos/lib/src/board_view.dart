@@ -10,7 +10,6 @@ import 'package:flutter/material.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 import 'package:tom_webwork_documents/tom_webwork_documents.dart';
 
-import 'content_edit.dart';
 import 'todo_badges.dart';
 
 /// What a drag carries: the card, plus the column it came from.
@@ -65,15 +64,12 @@ class _WebworkBoardViewState extends State<WebworkBoardView> {
   /// see [_applyDrop].
   void _mutateBoard(String label, void Function(WebworkBoard board) mutate) {
     if (widget.readOnly) return;
-    final previous = Map<String, Object?>.of(widget.section.content);
+    final undo =
+        WebworkContentEdit.capture(section: widget.section, label: label);
     final board = _board;
     mutate(board);
     _boardCodec.storeBoardInSection(widget.section, board);
-    widget.onEdit?.call(WebworkContentEdit(
-      sectionId: widget.section.id,
-      label: label,
-      previousContent: previous,
-    ));
+    widget.onEdit?.call(undo);
     widget.onChanged?.call();
     setState(() {});
   }
@@ -143,7 +139,8 @@ class _WebworkBoardViewState extends State<WebworkBoardView> {
     // Two sections change: the item's own section (the facet edit) and the
     // board's (the un-pin). They are separate bodies, so they yield separate
     // inverses — the undo stack groups them when it lands (woneprpb27).
-    final itemBefore = Map<String, Object?>.of(section.content);
+    final itemUndo =
+        WebworkContentEdit.capture(section: section, label: 'Move card');
     final list = _todoCodec.listFromSection(section);
     final item = list.byId(card.itemId!);
     if (item == null) {
@@ -152,11 +149,7 @@ class _WebworkBoardViewState extends State<WebworkBoardView> {
     }
     plan.applyTo(item);
     _todoCodec.storeListInSection(section, list);
-    widget.onEdit?.call(WebworkContentEdit(
-      sectionId: section.id,
-      label: 'Move card',
-      previousContent: itemBefore,
-    ));
+    widget.onEdit?.call(itemUndo);
 
     _mutateBoard('Unpin card', (b) {
       for (final c in b.columns) {
