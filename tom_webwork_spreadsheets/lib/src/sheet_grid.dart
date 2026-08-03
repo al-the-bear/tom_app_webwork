@@ -3,9 +3,6 @@ import 'package:pluto_grid/pluto_grid.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 import 'package:tom_webwork_documents/tom_webwork_documents.dart';
 
-import 'formula_engine.dart';
-import 'sheet_model.dart';
-
 /// Renders one Webwork spreadsheet cell.
 ///
 /// This is the *cell*-level renderer: PlutoGrid's `renderer` hook is

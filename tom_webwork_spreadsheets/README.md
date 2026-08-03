@@ -1,37 +1,42 @@
 # tom_webwork_spreadsheets
 
-Webwork's **spreadsheet content type** — PlutoGrid over the §5.3 spreadsheet
-body, with Webwork's own Excel-style formula engine (D7, strategy §2.3 C2):
+The **Flutter half of Webwork's spreadsheet content type**, and only that half
+(D7, strategy §2.3 C2):
 
-- **`WebworkSheet` / `WebworkSheetCodec`** — the §5.3 body model. A cell holds
-  **exactly one** of a literal value, a formula, or a `$ref` to an embedded
-  section; the codec enforces that rule on read and emits deterministically, so
-  re-encoding an untouched sheet is byte-identical.
-- **`FormulaParser` / `FormulaEvaluator` / `SheetEngine`** — Excel-style
-  formulas (`=A1*2`, `=SUM(A1:B3)`, `IF`, comparisons, `&` concatenation) with
-  cell-reference dependency tracking, exact transitive recalculation on edit,
-  and `#DIV/0!` / `#VALUE!` / `#CYCLE!` / `#NAME?` error propagation (D7 §3,
-  §4).
 - **`WebworkSheetGrid` / `WebworkSheetCellView`** — the PlutoGrid wiring. The
   per-cell view renders computed formula results, and a `$ref` cell renders the
   referenced **section in place** through `WebworkSectionView` — the same
   scope-aware renderer text embeds use, not a second one (§3.7).
 
-**D34 (formula lowering)** governs the path from a parsed formula to Dart
-behind a `FormulaEvaluationBackend` port. That port is not built yet: the
-shipped engine is the native evaluator D34 names as the 1.0 default, and the
+The **model** (`WebworkSheet` / `WebworkSheetCodec`) and the **formula engine**
+(`FormulaParser` / `FormulaEvaluator` / `SheetEngine`) live in
+`tom_webwork_core`, per `D-WONEPRP2-1`: a type's normative model, codec and
+cross-cutting index belong to core, and only the Flutter-bearing editor belongs
+to the type package.
+
+For the spreadsheet that rule is load-bearing rather than tidy. D5 §7 requires
+the serialize visitor to project a sheet as **computed values, not formulas**,
+and that visitor runs headless — in export backends, print jobs and D35 agent
+tools. An evaluator parked behind a widget package could not be reached from any
+of them. D34's "one function library, three callers" (the sheet catalog, the
+script `formula` namespace, the lowering targets) needs the identical reach.
+
+**D34 (formula lowering)** governs the path from a parsed formula to Dart behind
+a `FormulaEvaluationBackend` port. That port is not built yet: the shipped
+engine is the native evaluator D34 names as the 1.0 default, and the
 `D4rtFormulaBackend` sits behind D34's numbered gates G1–G5.
 
 ## Entry point
 
-`package:tom_webwork_spreadsheets/tom_webwork_spreadsheets.dart` — the only
-one. It pulls in `pluto_grid` and Flutter; a consumer that just wants the model
-should stay on `tom_webwork_core`.
+`package:tom_webwork_spreadsheets/tom_webwork_spreadsheets.dart` — the only one,
+and it exports the grid alone. It pulls in `pluto_grid` and Flutter; anything
+that wants the sheet model or the formula engine imports `tom_webwork_core`
+directly, on any platform, with no Flutter in reach.
 
 ## Example
 
 ```dart
-import 'package:tom_webwork_spreadsheets/tom_webwork_spreadsheets.dart';
+import 'package:tom_webwork_core/tom_webwork_core.dart';
 
 void main() {
   final sheet = WebworkSheet(
@@ -55,6 +60,10 @@ void main() {
   print(engine.lastRecalculated); // [A1, B1] — the edit and its dependents
 }
 ```
+
+Rendering that sheet — into a printed page, a PDF, an HTML file or the
+clipboard — goes through `WebworkSerializeVisitor` in core, which prints `42`,
+never `=SUM(A1:A2)`.
 
 License: GPL-3.0-or-later (all `tom_webwork_*` packages adopt the
 `kdbx` / `appflowy_editor` license as the product license).

@@ -1,5 +1,6 @@
 import 'package:appflowy_editor/appflowy_editor.dart';
 import 'package:flutter/material.dart';
+import 'package:tom_webwork_core/tom_webwork_core.dart';
 
 import 'embed_ref.dart';
 import 'section_renderer.dart';
@@ -7,13 +8,13 @@ import 'section_renderer.dart';
 /// Creates a `webwork-embed` editor node whose payload is an encoded
 /// section reference (`[<document-locator>]#<section-uuid>`).
 Node webworkEmbedNode({required String ref}) => Node(
-      type: WebworkEmbedBlockKeys.type,
-      attributes: {WebworkEmbedBlockKeys.ref: ref},
+      type: webworkEmbedBlockType,
+      attributes: {webworkEmbedRefKey: ref},
     );
 
 /// Block component builder for the custom `webwork-embed` block
 /// (strategy §2.3 C1, point s): registered under
-/// [WebworkEmbedBlockKeys.type] in the editor's `blockComponentBuilders`,
+/// [webworkEmbedBlockType] in the editor's `blockComponentBuilders`,
 /// it renders the referenced section — of any type — inline through
 /// Webwork's own renderer ([WebworkSectionView]), scope-aware per §3.7.
 class WebworkEmbedBlockComponentBuilder extends BlockComponentBuilder {
@@ -53,7 +54,7 @@ class WebworkEmbedBlockComponentBuilder extends BlockComponentBuilder {
 
   @override
   BlockComponentValidate get validate =>
-      (node) => node.attributes[WebworkEmbedBlockKeys.ref] is String;
+      (node) => node.attributes[webworkEmbedRefKey] is String;
 }
 
 class WebworkEmbedBlockComponentWidget extends BlockComponentStatefulWidget {
@@ -92,7 +93,7 @@ class _WebworkEmbedBlockComponentWidgetState
   @override
   Widget build(BuildContext context) {
     final refString =
-        node.attributes[WebworkEmbedBlockKeys.ref] as String? ?? '';
+        node.attributes[webworkEmbedRefKey] as String? ?? '';
     Widget child = WebworkEmbedView(
       refString: refString,
       resolver: widget.resolver,

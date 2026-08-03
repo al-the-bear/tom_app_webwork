@@ -1,4 +1,4 @@
-import 'sheet_model.dart';
+import '../model/sheet.dart';
 
 /// An Excel-style error value (`#DIV/0!`, `#VALUE!`, `#REF!`, `#CYCLE!`,
 /// `#NAME?`, `#ERROR!`). Errors propagate through dependent formulas.

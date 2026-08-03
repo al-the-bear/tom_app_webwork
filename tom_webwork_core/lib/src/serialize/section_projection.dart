@@ -1,0 +1,88 @@
+import '../model/appointment.dart';
+import '../model/board_projection.dart';
+import '../model/document.dart';
+import '../model/password.dart';
+import '../model/rich_text.dart';
+import '../model/script.dart';
+import '../model/section.dart';
+import '../model/sheet.dart';
+import '../model/todo_list.dart';
+import 'serialized_block.dart';
+
+/// Everything a content type may need to project one section's body.
+///
+/// A section is not always enough: a kanban body stores *conditions*, and the
+/// cards it renders are recomputed from the whole document (D8 §6). Passing
+/// the document to every projection rather than to the one that needs it keeps
+/// the registry a single uniform table — the alternative is two kinds of
+/// projection and a visitor that knows which is which, which is the switch
+/// this design exists to avoid.
+class WebworkProjectionContext {
+  final WebworkSection section;
+  final WebworkDocument document;
+
+  /// Open external documents, keyed by locator — for the same lazy resolution
+  /// the visitor uses (D3 cache; §7 permits no other I/O).
+  final Map<String, WebworkDocument> externalDocs;
+
+  /// Reference date for anything relative (board `due` windows, §5.2).
+  final DateTime? today;
+
+  const WebworkProjectionContext({
+    required this.section,
+    required this.document,
+    this.externalDocs = const {},
+    this.today,
+  });
+}
+
+/// A content type's own rendering of a section **body** into the D5 §7 IR.
+///
+/// The headline is not part of it: the visitor emits the headline, because
+/// only the visitor knows the §6 host level it has to be rebased to.
+///
+/// Projections are **scope-free** — they emit *local* heading levels and
+/// *local* indents, and the visitor composes them with the host's. A
+/// projection that already knew its host level could not be reused at a
+/// different one, which is precisely what an embed needs.
+typedef WebworkSectionProjection = List<WebworkSerializedBlock> Function(
+    WebworkProjectionContext context);
+
+/// The per-type body projections the §7 visitor delegates to — the table that
+/// makes "the visitor owns no per-type formatting" structural rather than a
+/// convention. The visitor holds function references; it cannot switch on a
+/// type because it never sees one.
+///
+/// Mirrors `defaultSectionTextExtractors` deliberately: same shape, same
+/// override story, one more reason a content type has exactly one place to put
+/// its rendering.
+///
+/// **Totality is the point.** The map covers all nine [WebworkSectionType]
+/// values. A missing entry would not be a compile error — it would be a
+/// section that silently prints as nothing — so the visitor treats a lookup
+/// miss as a programming error rather than as an empty body.
+Map<WebworkSectionType, WebworkSectionProjection> defaultSectionProjections() =>
+    {
+      WebworkSectionType.text: const WebworkRichTextCodec().projectBody,
+      WebworkSectionType.spreadsheet: const WebworkSheetCodec().projectBody,
+      WebworkSectionType.todo: const WebworkTodoCodec().projectBody,
+      WebworkSectionType.kanban: projectBoardBody,
+      WebworkSectionType.calendar: const WebworkCalendarCodec().projectBody,
+      WebworkSectionType.password: const WebworkPasswordCodec().projectBody,
+      WebworkSectionType.script: const WebworkScriptCodec().projectBody,
+      WebworkSectionType.container: _projectContainer,
+      WebworkSectionType.dataset: _projectDataset,
+    };
+
+/// §7: "container → its children". A container has no body of its own; its
+/// children are the visitor's traversal, not a projection.
+List<WebworkSerializedBlock> _projectContainer(
+        WebworkProjectionContext context) =>
+    const [];
+
+/// The `dataset` type's body is defined by D25 (`wave2.spec_datasets_views`),
+/// which wave 1 does not build — a wave-1 document cannot contain one. The
+/// entry exists so the map stays total; filling it is `woneprpc21`.
+List<WebworkSerializedBlock> _projectDataset(
+        WebworkProjectionContext context) =>
+    const [];

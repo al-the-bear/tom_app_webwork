@@ -1007,10 +1007,14 @@ void main() {
         today: today,
       ).plainTextLines();
 
+      // §7: "kanban → one heading per column with card lists". The column name
+      // is a *heading*, not a bare line — so the plain-text flavor is Markdown
+      // `##`, exactly as the §7 visitor renders it. Both come from the one
+      // projection, so they cannot disagree.
       expect(lines, [
-        'Open',
+        '## Open',
         '- [ ] Open one',
-        'Done',
+        '## Done',
         '- [x] Closed one',
       ]);
     });

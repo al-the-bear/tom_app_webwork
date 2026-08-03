@@ -34,6 +34,35 @@ the right inverse for that origin. The index itself stays derived: a write
 never patches the entry list, and `rebuild()` returns a fresh index rather than
 invalidating a cached one.
 
+## Serialize / flatten (D5 §7–§8)
+
+`WebworkSerializeVisitor` is the **one** thing in Webwork that turns a section
+subtree into a single formatted stream. Copy-with-formatting, print, PDF/HTML
+export and the D23 office backends all consume it; none of them walks the tree
+itself, because none of them is handed a tree — they are handed the visitor's
+sealed block list, and the plain-text (Markdown-structured) and HTML flavors are
+**emitters over that list**, not second walks.
+
+The visitor owns the traversal, the §6 heading/indent rebasing, the §8 tree cut
+(subtree vs this-page) and the assembly. It owns **no per-type formatting at
+all**: how a todo line, a sheet row or a fenced script region looks belongs to
+the type, next to the type, bound through a registry that is total over the nine
+section types. So adding a section type adds a projection beside that type and
+changes nothing here — and print output cannot drift from clipboard output,
+because there is only one rendering of each.
+
+That negative claim is enforced rather than documented:
+`test/woneprpb7_serialize_visitor_test.dart` asserts line-for-line equality
+against each type's own projection, substitutes a sentinel projection to prove
+there is no second path, and guards the visitor's **source text** against any
+mention of `WebworkSectionType` — so a `switch (section.type)` fails CI.
+
+This is also why the **sheet model and the formula engine live here** rather
+than in `tom_webwork_spreadsheets`: §7 requires a sheet to project computed
+values, not formulas, and the visitor runs headless in export backends, print
+jobs and D35 agent tools, none of which can reach an evaluator parked behind a
+Flutter widget package.
+
 ## Entry points
 
 Four libraries, split by what they force a consumer to link:

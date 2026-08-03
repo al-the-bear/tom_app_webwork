@@ -1,11 +1,6 @@
 import 'package:appflowy_editor/appflowy_editor.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 
-/// Rich-text content schema identifier stored in `content.format` (§5.3):
-/// the body of a `text` section is the `appflowy_editor` document JSON,
-/// YAML-encoded on save.
-const String webworkDocFormat = 'appflowy-doc/1';
-
 /// Converts between the `appflowy_editor` in-memory [Document] and the
 /// `content` map of a Webwork `text` section (strategy §2.3 C1, point s).
 ///

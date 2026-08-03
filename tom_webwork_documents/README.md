@@ -16,6 +16,19 @@ from Webwork's own persistence (strategy §2.3 C1):
   rebase headline levels and indentation to the host context; the stored
   section is unchanged.
 
+The **names** those pieces agree on — the `appflowy-doc/1` format tag and the
+`webwork-embed` block type / `$ref` attribute key — are declared once, in
+`tom_webwork_core`, and imported here. They are not this package's to own: the
+D5 §7 serialize visitor has to recognise an embed block to expand it in place,
+and it runs headless, with no `appflowy_editor` in reach. Two declarations of
+one constant is the shape in which a rename lands in the editor and not in the
+exporter.
+
+The same split puts the **projection** of a text section — what §7 emits for
+print, PDF, HTML and the clipboard — in core beside the model, while this
+package keeps the on-screen editor. There is one rendering of a paragraph, not
+a visible one and a printed one.
+
 The `appflowy_editor` dependency is the published 6.2.0 plus a one-line
 Flutter ≥ 3.44 compatibility fix, consumed from the
 `al-the-bear/tom_appflowy_editor` fork

@@ -1,4 +1,9 @@
-import 'package:tom_webwork_core/tom_webwork_core.dart';
+import '../formula/formula_engine.dart';
+import '../serialize/plain_text_emitter.dart';
+import '../serialize/section_projection.dart';
+import '../serialize/serialized_block.dart';
+import 'ref.dart';
+import 'section.dart';
 
 /// The §5.3 spreadsheet body format identifier semantics: each cell is
 /// exactly one of **value / formula / embedded section** (requirement r).
@@ -203,5 +208,56 @@ class WebworkSheetCodec {
       );
     }
     section.content = contentFromSheet(sheet);
+  }
+
+  /// The D5 §7 projection: a table of **computed values, not formulas**.
+  ///
+  /// Computing them is the whole reason the formula engine lives in
+  /// `tom_webwork_core` rather than in the Flutter spreadsheet package. §7's
+  /// single serializer runs headless — in an export backend, in a print job,
+  /// in an agent tool — and a serializer that could not evaluate would have had
+  /// to emit `=A1*2` and call it a table.
+  ///
+  /// A cell holding an embedded section renders as its `$ref` marker: §7
+  /// expands embeds "in place at their `$ref` positions", and only the visitor
+  /// can do that (it owns the depth budget and the ancestor path), so the
+  /// projection names the position and stops. Formula errors print as their
+  /// Excel code (`#DIV/0!`), because a printed sheet that silently blanks its
+  /// broken cells is worse than one that admits them.
+  List<WebworkSerializedBlock> project(WebworkSheet sheet) {
+    if (sheet.cells.isEmpty) return const [];
+    final engine = SheetEngine(sheet);
+    final maxColumn = sheet.cells.keys
+        .map((a) => a.column)
+        .reduce((a, b) => a > b ? a : b);
+    final rows = <List<String>>[];
+    for (var row = 1; row <= sheet.maxRow; row++) {
+      rows.add([
+        for (var column = 0; column <= maxColumn; column++)
+          _cellText(sheet, engine, CellAddress(column, row)),
+      ]);
+    }
+    return [WebworkTableBlock(rows)];
+  }
+
+  /// [project] over a `spreadsheet` section — the [WebworkSectionProjection]
+  /// the §7 registry binds.
+  List<WebworkSerializedBlock> projectBody(WebworkProjectionContext context) =>
+      project(sheetFromSection(context.section));
+
+  /// The plain-text flavor of [project] — derived, never written twice.
+  List<String> plainTextLines(WebworkSheet sheet) =>
+      const WebworkPlainTextEmitter().emit(project(sheet));
+
+  static String _cellText(
+    WebworkSheet sheet,
+    SheetEngine engine,
+    CellAddress address,
+  ) {
+    final cell = sheet.cells[address];
+    if (cell == null) return '';
+    if (cell.kind == SheetCellKind.section) return cell.ref!.encode();
+    final value = engine.valueOf(address);
+    return value == null ? '' : '$value';
   }
 }

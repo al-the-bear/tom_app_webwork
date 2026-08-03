@@ -1,3 +1,6 @@
+import '../serialize/plain_text_emitter.dart';
+import '../serialize/section_projection.dart';
+import '../serialize/serialized_block.dart';
 import 'recurrence.dart';
 import 'section.dart';
 
@@ -368,6 +371,44 @@ class WebworkCalendarCodec {
           'Section ${section.id} is ${section.type.name}, not calendar');
     }
     section.content = contentFromAppointments(appointments);
+  }
+
+  /// The D5 §7 projection: a **date-ordered appointment list**, one list item
+  /// per appointment, `start[–end] — title` with location and description
+  /// appended when set.
+  ///
+  /// The **base** appointments, not their expanded occurrences: printing a
+  /// recurring series as one entry plus its rule is the lossy-but-honest
+  /// rendering; expanding it would make the length of a printed calendar
+  /// depend on how far the reader happened to scroll. The rule itself travels
+  /// verbatim (§4.3, degrade never delete).
+  List<WebworkSerializedBlock> project(List<WebworkAppointment> appointments) =>
+      [
+        for (final a in sortedAppointments(appointments))
+          WebworkListItemBlock(_line(a)),
+      ];
+
+  /// [project] over a `calendar` section's stored body — the
+  /// `WebworkSectionProjection` the §7 registry binds.
+  List<WebworkSerializedBlock> projectBody(WebworkProjectionContext context) =>
+      project(appointmentsFromSection(context.section));
+
+  /// The plain-text flavor of [project] — derived, never written twice.
+  List<String> plainTextLines(List<WebworkAppointment> appointments) =>
+      const WebworkPlainTextEmitter().emit(project(appointments));
+
+  static String _line(WebworkAppointment a) {
+    final when = a.start == a.end
+        ? a._encode(a.start)
+        : '${a._encode(a.start)}–${a._encode(a.end)}';
+    final tail = <String>[
+      if (a.location != null) '@ ${a.location}',
+      if (a.recurrence != null) 'repeats ${a.recurrence}',
+      if (a.description != null) a.description!,
+    ];
+    return tail.isEmpty
+        ? '$when — ${a.title}'
+        : '$when — ${a.title} (${tail.join('; ')})';
   }
 
   /// Deterministic order: by start time, then id.

@@ -9,6 +9,9 @@ library;
 import '../categories/category_resolver.dart';
 import '../query/property_query.dart';
 import '../query/property_sort.dart';
+import '../serialize/plain_text_emitter.dart';
+import '../serialize/section_projection.dart';
+import '../serialize/serialized_block.dart';
 import 'board.dart';
 import 'document.dart';
 import 'section.dart';
@@ -302,16 +305,41 @@ class WebworkBoardProjection {
         rawReference: anchor.encode(),
       );
 
-  /// The D8 §8.1 print projection: one heading per column, then the card
-  /// **titles** as a list. Cards do not expand — printing a projection prints
-  /// the projection, not copies of what it projects.
-  List<String> plainTextLines() => [
+  /// The D8 §8.1 / D5 §7 projection: **one heading per column** at local level
+  /// 2 (the section headline is 1), then the card **titles** as a list. Cards
+  /// do not expand — printing a projection prints the projection, not copies
+  /// of what it projects.
+  ///
+  /// The heading level is local and un-rebased; §6 rebasing happens in the
+  /// visitor, which is the only thing that knows the host level.
+  List<WebworkSerializedBlock> project() => [
         for (final column in columns) ...[
-          column.column.name,
+          WebworkHeadingBlock(2, column.column.name),
           for (final card in column.cards)
-            card.kind == WebworkCardKind.item
-                ? '- [${card.item!.isDone ? 'x' : ' '}] ${card.title}'
-                : '- ${card.title}',
+            WebworkListItemBlock(
+              card.title,
+              // Only item cards carry a status; a section or placeholder card
+              // is a plain bullet, not an unchecked box.
+              checked:
+                  card.kind == WebworkCardKind.item ? card.item!.isDone : null,
+            ),
         ],
       ];
+
+  /// The plain-text flavor of [project] — derived, never written twice.
+  List<String> plainTextLines() =>
+      const WebworkPlainTextEmitter().emit(project());
 }
+
+/// The [WebworkSectionProjection] the §7 registry binds for `kanban`.
+///
+/// Lives here rather than in the registry because a board's rendering is the
+/// board's business: the registry only says *which* function, never *what* it
+/// emits.
+List<WebworkSerializedBlock> projectBoardBody(
+        WebworkProjectionContext context) =>
+    WebworkBoardProjection.build(
+      document: context.document,
+      boardSection: context.section,
+      today: context.today,
+    ).project();

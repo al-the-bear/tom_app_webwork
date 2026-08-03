@@ -1,3 +1,6 @@
+import '../serialize/plain_text_emitter.dart';
+import '../serialize/section_projection.dart';
+import '../serialize/serialized_block.dart';
 import 'section.dart';
 import 'todo.dart';
 
@@ -68,23 +71,43 @@ class WebworkTodoCodec {
     section.content = contentFromList(list);
   }
 
-  /// The D8 §3.1 plain-text projection: one line per item,
-  /// `- [ ] title (priority, due YYYY-MM-DD, estimate)`, with `[x]` for the
-  /// done group and parenthesized facets only when set.
+  /// The D8 §3.1 / D5 §7 projection: one checkbox list item per todo, whose
+  /// text is `title (priority, due YYYY-MM-DD, estimate)` with parenthesized
+  /// facets only when set, and whose box is checked for the done group.
   ///
-  /// This is the normative lossy path for serialize/print (D5 §7).
-  List<String> plainTextLines(WebworkTodoList list) =>
-      [for (final item in list.items) plainTextLine(item)];
+  /// This is the **single** place a todo's rendering is decided. The §7
+  /// serialize visitor delegates here rather than formatting a todo itself —
+  /// the copy in a visitor would be the one nobody's type tests cover, so
+  /// print output would drift from copy-paste output unnoticed.
+  List<WebworkSerializedBlock> project(WebworkTodoList list) =>
+      [for (final item in list.items) projectItem(item)];
 
-  String plainTextLine(WebworkTodo item) {
+  /// [project] over a `todo` section's stored body — the
+  /// [WebworkSectionProjection] the §7 registry binds.
+  List<WebworkSerializedBlock> projectBody(WebworkProjectionContext context) =>
+      project(listFromSection(context.section));
+
+  WebworkListItemBlock projectItem(WebworkTodo item) {
     final facets = <String>[
       if (item.priority != null) item.priority!.wire,
       if (item.due != null) 'due ${WebworkTodo.encodeDate(item.due!)}',
       if (item.estimate != null) item.estimate!,
     ];
-    final box = item.isDone ? '[x]' : '[ ]';
-    return facets.isEmpty
-        ? '- $box ${item.title}'
-        : '- $box ${item.title} (${facets.join(', ')})';
+    return WebworkListItemBlock(
+      facets.isEmpty ? item.title : '${item.title} (${facets.join(', ')})',
+      checked: item.isDone,
+    );
   }
+
+  /// The plain-text flavor of [project] — `- [ ] title (…)`, `- [x] …` for the
+  /// done group.
+  ///
+  /// Derived, not written twice: the bullet and the box are Markdown syntax and
+  /// belong to [WebworkPlainTextEmitter], which is also what turns the same
+  /// projection into an HTML checkbox.
+  List<String> plainTextLines(WebworkTodoList list) =>
+      const WebworkPlainTextEmitter().emit(project(list));
+
+  String plainTextLine(WebworkTodo item) =>
+      const WebworkPlainTextEmitter().emit([projectItem(item)]).single;
 }

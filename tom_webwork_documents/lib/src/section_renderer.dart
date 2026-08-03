@@ -103,8 +103,8 @@ class WebworkSectionView extends StatelessWidget {
           checked: (data['checked'] as bool?) ?? false,
           text: _deltaText(data),
         );
-      case WebworkEmbedBlockKeys.type:
-        final refString = data[WebworkEmbedBlockKeys.ref] as String?;
+      case webworkEmbedBlockType:
+        final refString = data[webworkEmbedRefKey] as String?;
         if (refString == null) {
           return const Text('[webwork-embed without ref]');
         }

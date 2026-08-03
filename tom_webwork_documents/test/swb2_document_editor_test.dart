@@ -149,7 +149,7 @@ Widget editorApp(EditorState editorState, WebworkSectionResolver resolver) {
         editorState: editorState,
         blockComponentBuilders: {
           ...standardBlockComponentBuilderMap,
-          WebworkEmbedBlockKeys.type: WebworkEmbedBlockComponentBuilder(
+          webworkEmbedBlockType: WebworkEmbedBlockComponentBuilder(
             resolver: resolver,
             hostDepth: 1,
           ),
@@ -171,9 +171,9 @@ void main() {
       expect(document.root.children.length, 4);
       expect(document.root.children[0].type, 'heading');
       expect(document.root.children[1].type, 'paragraph');
-      expect(document.root.children[2].type, WebworkEmbedBlockKeys.type);
+      expect(document.root.children[2].type, webworkEmbedBlockType);
       expect(
-        document.root.children[2].attributes[WebworkEmbedBlockKeys.ref],
+        document.root.children[2].attributes[webworkEmbedRefKey],
         '#$idText',
       );
     });
@@ -369,7 +369,7 @@ void main() {
       };
       final document = Document.fromJson(json);
       final embed = document.root.children.single;
-      expect(embed.children.single.attributes[WebworkEmbedBlockKeys.ref],
+      expect(embed.children.single.attributes[webworkEmbedRefKey],
           '#$idTodo');
       expect(deepEquals(toPlain(document.root.toJson()['children']),
           toPlain((json['document'] as Map)['children'])),
@@ -399,8 +399,8 @@ void main() {
 
       final node = editorState.document.nodeAtPath([1]);
       expect(node, isNotNull);
-      expect(node!.type, WebworkEmbedBlockKeys.type);
-      expect(node.attributes[WebworkEmbedBlockKeys.ref], '#$idTodo');
+      expect(node!.type, webworkEmbedBlockType);
+      expect(node.attributes[webworkEmbedRefKey], '#$idTodo');
 
       // The inserted node persists through the YAML round-trip.
       final section = doc.sections[idHost]!;
@@ -409,7 +409,7 @@ void main() {
       const sectionCodec = SectionCodec();
       final decoded = sectionCodec.decode(sectionCodec.encode(section));
       final reloaded = codec.documentFromSection(decoded);
-      expect(reloaded.nodeAtPath([1])!.type, WebworkEmbedBlockKeys.type);
+      expect(reloaded.nodeAtPath([1])!.type, webworkEmbedBlockType);
     });
   });
 

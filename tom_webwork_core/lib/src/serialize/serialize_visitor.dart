@@ -1,0 +1,462 @@
+import '../model/document.dart';
+import '../model/password.dart';
+import '../model/ref.dart';
+import '../model/section.dart';
+import 'section_projection.dart';
+import 'serialized_block.dart';
+
+/// The §8 tree cut — an **explicit parameter**, per seam S10.
+enum WebworkSerializeScope {
+  /// The selected section plus its embedded sections *and* all child
+  /// sections, one continuous document.
+  subtree,
+
+  /// The selected section **with its embedded sections** (transclusions are
+  /// part of the page) **but not its child sections**.
+  thisPage,
+}
+
+/// What the stream is being produced for. Backends differ in chrome, not in
+/// content: every one of them consumes the same walk (§7, "backends MUST NOT
+/// re-implement the walk").
+enum WebworkSerializeTarget {
+  /// "Copy with formatting" — both flavors always.
+  clipboard,
+
+  /// Printer / PDF / HTML file (§8).
+  print,
+
+  /// DOCX/XLSX/ODT/ODS backends (D23).
+  office,
+
+  /// Slide output (D22's presentation profile).
+  presentation,
+
+  /// Static-site generation (D29).
+  htmlSite,
+}
+
+/// The knobs §7/§8 expose to a caller.
+class WebworkSerializeProfile {
+  final WebworkSerializeScope scope;
+  final WebworkSerializeTarget target;
+
+  /// §6 nesting limit. Embeds deeper than this render as collapsed markers.
+  final int maxEmbedDepth;
+
+  /// Reference date for anything relative in a projection (board `due`
+  /// windows). Null means the projection's own default.
+  final DateTime? today;
+
+  const WebworkSerializeProfile({
+    this.scope = WebworkSerializeScope.subtree,
+    this.target = WebworkSerializeTarget.clipboard,
+    this.maxEmbedDepth = 8,
+    this.today,
+  });
+}
+
+/// One "page" of the §8 pages hierarchy: a section rendered at a known
+/// heading level, with the reference that brought it here.
+///
+/// A **published intermediate** (seam S21): a backend this document never
+/// anticipated must be able to consume it, so the page keeps the section id,
+/// the path that reached it, and the rewritable [ref].
+class WebworkSerializedPage {
+  final String sectionId;
+
+  /// The reference that pulled this page in; null for the run's root.
+  final WebworkRef? ref;
+
+  /// Section ids from the run's root to this page, inclusive.
+  final List<String> path;
+
+  /// The §6-rebased heading level of this page's headline.
+  final int headingLevel;
+
+  /// Headline + body, already rebased.
+  final List<WebworkSerializedBlock> blocks;
+
+  const WebworkSerializedPage({
+    required this.sectionId,
+    required this.path,
+    required this.headingLevel,
+    required this.blocks,
+    this.ref,
+  });
+}
+
+/// The result of one serialize run.
+class WebworkSerializedStream {
+  final List<WebworkSerializedPage> pages;
+
+  /// Human-readable notes a backend surfaces to the user — a truncated embed,
+  /// a cycle, an unresolved reference, an excluded password.
+  final List<String> warnings;
+
+  const WebworkSerializedStream({
+    required this.pages,
+    this.warnings = const [],
+  });
+
+  /// Every block of every page, in walk order — what a flat backend
+  /// (clipboard, HTML fragment) consumes.
+  List<WebworkSerializedBlock> get blocks =>
+      [for (final page in pages) ...page.blocks];
+}
+
+/// The D5 §7 serialize visitor — **the** single source for clipboard, export
+/// and print.
+///
+/// It owns exactly three things: the **traversal** (§7 walk order), the **§6
+/// scope rebasing**, and the **assembly** into pages. It owns no per-type
+/// formatting whatsoever — not as a matter of style, but structurally: it
+/// holds a [WebworkSectionProjection] table and never sees a
+/// [WebworkSectionType] it could switch on. Adding a tenth content type
+/// changes the table, not this file.
+///
+/// That split is the point of the whole design. The tempting shape — a switch
+/// over section types with the formatting written inline — would make every
+/// projection exist twice, and the copy in the visitor would be the one that
+/// drifts, because it is the one no type's tests cover. Print output silently
+/// diverging from copy-paste output is never noticed until a user compares
+/// them.
+class WebworkSerializeVisitor {
+  /// Per-type body projections. Defaults to [defaultSectionProjections]; a
+  /// consumer MAY override an entry, exactly as with the search extractors.
+  final Map<WebworkSectionType, WebworkSectionProjection> projections;
+
+  WebworkSerializeVisitor({
+    Map<WebworkSectionType, WebworkSectionProjection>? projections,
+  }) : projections = projections ?? defaultSectionProjections();
+
+  /// Serializes the subtree rooted at [rootId] of [document].
+  WebworkSerializedStream serialize(
+    WebworkDocument document,
+    String rootId, {
+    WebworkSerializeProfile profile = const WebworkSerializeProfile(),
+    Map<String, WebworkDocument> externalDocs = const {},
+  }) {
+    final root = document.sections[rootId];
+    final run = _Run(
+      visitor: this,
+      document: document,
+      externalDocs: externalDocs,
+      profile: profile,
+    );
+    if (root == null) {
+      return WebworkSerializedStream(
+        pages: const [],
+        warnings: ['Root section $rootId is not in the document'],
+      );
+    }
+    run.page(
+      section: root,
+      ref: null,
+      hostLevel: 0,
+      path: [root.id],
+      ancestors: {root.id},
+      isRoot: true,
+    );
+    return WebworkSerializedStream(pages: run.pages, warnings: run.warnings);
+  }
+}
+
+/// One serialize run's mutable state. Separate from the visitor so a visitor
+/// instance is safe to share and reuse.
+class _Run {
+  final WebworkSerializeVisitor visitor;
+  final WebworkDocument document;
+  final Map<String, WebworkDocument> externalDocs;
+  final WebworkSerializeProfile profile;
+
+  final List<WebworkSerializedPage> pages = [];
+  final List<String> warnings = [];
+
+  _Run({
+    required this.visitor,
+    required this.document,
+    required this.externalDocs,
+    required this.profile,
+  });
+
+  /// Emits one page — §7 walk order: headline, then body with embeds expanded
+  /// in place, then (scope permitting) child sections.
+  void page({
+    required WebworkSection section,
+    required WebworkRef? ref,
+    required int hostLevel,
+    required List<String> path,
+    required Set<String> ancestors,
+    required bool isRoot,
+  }) {
+    // §8: a password section reached by traversal is excluded outright; one
+    // that *is* the root renders its Title and nothing else (S9).
+    if (WebworkPasswordCodec.reachedByTraversal(section, isRoot: isRoot)) {
+      warnings.add('Password section "${section.headline}" was excluded from '
+          'the output; password sections are included only when explicitly '
+          'selected.');
+      pages.add(WebworkSerializedPage(
+        sectionId: section.id,
+        ref: ref,
+        path: List.unmodifiable(path),
+        headingLevel: _level(hostLevel, 1),
+        blocks: [
+          WebworkMarkerBlock(
+            WebworkMarkerKind.passwordExcluded,
+            '[password section excluded]',
+            ref: ref,
+          ),
+        ],
+      ));
+      return;
+    }
+
+    final level = _level(hostLevel, 1);
+    final blocks = <WebworkSerializedBlock>[
+      _heading(hostLevel, 1, section.headline),
+      ..._body(
+        section: section,
+        hostLevel: hostLevel,
+        depth: 0,
+        ancestors: ancestors,
+      ),
+    ];
+
+    pages.add(WebworkSerializedPage(
+      sectionId: section.id,
+      ref: ref,
+      path: List.unmodifiable(path),
+      headingLevel: level,
+      blocks: blocks,
+    ));
+
+    // §8: children only in subtree scope; embedded children already travelled
+    // with the body above.
+    if (profile.scope != WebworkSerializeScope.subtree) return;
+    for (final child in section.children) {
+      if (child.embedded) continue;
+      final resolved = _resolve(child.ref);
+      final childPath = [...path, child.ref.sectionId];
+      if (resolved == null) {
+        pages.add(_unresolvedPage(child.ref, hostLevel + 1, childPath));
+        continue;
+      }
+      if (ancestors.contains(resolved.id)) {
+        pages.add(_cyclePage(child.ref, resolved, hostLevel + 1, childPath));
+        continue;
+      }
+      page(
+        section: resolved,
+        ref: child.ref,
+        hostLevel: hostLevel + 1,
+        path: childPath,
+        ancestors: {...ancestors, resolved.id},
+        isRoot: false,
+      );
+    }
+  }
+
+  /// A section's body: the type's own projection, with every
+  /// [WebworkEmbedBlock] the projection marked expanded in place, and every
+  /// heading rebased onto [hostLevel].
+  List<WebworkSerializedBlock> _body({
+    required WebworkSection section,
+    required int hostLevel,
+    required int depth,
+    required Set<String> ancestors,
+  }) {
+    final projection = visitor.projections[section.type];
+    if (projection == null) {
+      throw StateError(
+        'No §7 projection registered for section type ${section.type.name}. '
+        'The projection table must be total over WebworkSectionType — a '
+        'missing entry is a section that prints as nothing.',
+      );
+    }
+    final projected = projection(WebworkProjectionContext(
+      section: section,
+      document: document,
+      externalDocs: externalDocs,
+      today: profile.today,
+    ));
+
+    // §7: a container's children are the traversal, but an *embedded* child of
+    // any section is part of its page and must travel with it (§8).
+    final embedded = [
+      for (final child in section.children)
+        if (child.embedded) child.ref,
+    ];
+
+    return [
+      for (final block in projected)
+        ..._rebase(block, hostLevel, depth, ancestors),
+      for (final ref in embedded)
+        ..._expand(ref, hostLevel, depth, ancestors),
+    ];
+  }
+
+  /// Applies §6 to one projected block: headings rebase onto [hostLevel],
+  /// embeds expand, everything else passes through unchanged.
+  List<WebworkSerializedBlock> _rebase(
+    WebworkSerializedBlock block,
+    int hostLevel,
+    int depth,
+    Set<String> ancestors,
+  ) {
+    switch (block) {
+      case WebworkHeadingBlock(:final level, :final text):
+        return [_heading(hostLevel, level, text)];
+      case WebworkEmbedBlock(:final ref):
+        return _expand(ref, hostLevel, depth, ancestors);
+      default:
+        return [block];
+    }
+  }
+
+  /// Expands one embedded `$ref` in place (§7 walk order), one §6 level below
+  /// its host.
+  List<WebworkSerializedBlock> _expand(
+    WebworkRef ref,
+    int hostLevel,
+    int depth,
+    Set<String> ancestors,
+  ) {
+    final resolved = _resolve(ref);
+    if (resolved == null) {
+      warnings.add('Unresolved reference ${ref.encode()}');
+      return [
+        WebworkMarkerBlock(
+          WebworkMarkerKind.unresolvedReference,
+          '[unresolved reference: ${ref.encode()}]',
+          ref: ref,
+        ),
+      ];
+    }
+    if (ancestors.contains(resolved.id)) {
+      warnings.add('Reference cycle at ${ref.encode()}');
+      return [
+        WebworkMarkerBlock(
+          WebworkMarkerKind.cycle,
+          '[cycle: ${resolved.headline}]',
+          ref: ref,
+        ),
+      ];
+    }
+    if (depth + 1 > profile.maxEmbedDepth) {
+      warnings.add('Embed nesting limit (${profile.maxEmbedDepth}) reached at '
+          '${ref.encode()}');
+      return [
+        WebworkMarkerBlock(
+          WebworkMarkerKind.depthLimit,
+          '[embedded section: ${resolved.headline}]',
+          ref: ref,
+        ),
+      ];
+    }
+    // §8: an embedded password section is still reached by traversal.
+    if (WebworkPasswordCodec.reachedByTraversal(resolved, isRoot: false)) {
+      warnings.add('Password section "${resolved.headline}" was excluded from '
+          'the output; password sections are included only when explicitly '
+          'selected.');
+      return [
+        WebworkMarkerBlock(
+          WebworkMarkerKind.passwordExcluded,
+          '[password section excluded]',
+          ref: ref,
+        ),
+      ];
+    }
+
+    // §6: the embed's host position is *inside the host's body*, so its
+    // effective host level H is the host's own headline level — `hostLevel + 1`
+    // — and the embedded headline (local level 1) lands one below that. Using
+    // `hostLevel` here would render the embedded section as a sibling of its
+    // host rather than as part of it.
+    return [
+      WebworkEmbedBlock(
+        ref: ref,
+        sectionId: resolved.id,
+        headline: resolved.headline,
+        blocks: [
+          _heading(hostLevel + 1, 1, resolved.headline),
+          ..._body(
+            section: resolved,
+            hostLevel: hostLevel + 1,
+            depth: depth + 1,
+            ancestors: {...ancestors, resolved.id},
+          ),
+        ],
+      ),
+    ];
+  }
+
+  WebworkSerializedPage _unresolvedPage(
+    WebworkRef ref,
+    int hostLevel,
+    List<String> path,
+  ) {
+    warnings.add('Unresolved reference ${ref.encode()}');
+    return WebworkSerializedPage(
+      sectionId: ref.sectionId,
+      ref: ref,
+      path: List.unmodifiable(path),
+      headingLevel: _level(hostLevel, 1),
+      blocks: [
+        WebworkMarkerBlock(
+          WebworkMarkerKind.unresolvedReference,
+          '[unresolved reference: ${ref.encode()}]',
+          ref: ref,
+        ),
+      ],
+    );
+  }
+
+  WebworkSerializedPage _cyclePage(
+    WebworkRef ref,
+    WebworkSection resolved,
+    int hostLevel,
+    List<String> path,
+  ) {
+    warnings.add('Reference cycle at ${ref.encode()}');
+    return WebworkSerializedPage(
+      sectionId: resolved.id,
+      ref: ref,
+      path: List.unmodifiable(path),
+      headingLevel: _level(hostLevel, 1),
+      blocks: [
+        WebworkMarkerBlock(
+          WebworkMarkerKind.cycle,
+          '[cycle: ${resolved.headline}]',
+          ref: ref,
+        ),
+      ],
+    );
+  }
+
+  WebworkSection? _resolve(WebworkRef ref) =>
+      document.resolveRef(ref, externalDocs: externalDocs);
+
+  /// §6 normative arithmetic: `min(H + n, 6)`.
+  static int _level(int hostLevel, int localLevel) {
+    final sum = hostLevel + localLevel;
+    return sum < 6 ? sum : 6;
+  }
+
+  /// One heading, rebased by §6 — **the only place** a heading level is
+  /// decided.
+  ///
+  /// §6 has two clauses and they are one rule: the render level is
+  /// `min(H + n, 6)`, and a level that had to be clamped renders as a *level-6
+  /// bold paragraph* rather than as a heading. Section headlines, embedded
+  /// headlines and body headings all go through here, so a document cannot
+  /// clamp one of them and deepen another.
+  static WebworkSerializedBlock _heading(
+    int hostLevel,
+    int localLevel,
+    String text,
+  ) =>
+      hostLevel + localLevel <= 6
+          ? WebworkHeadingBlock(_level(hostLevel, localLevel), text)
+          : WebworkParagraphBlock(text, strong: true);
+}
