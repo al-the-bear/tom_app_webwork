@@ -54,6 +54,21 @@ more than one document at once:
   opened is **reported** (`WebworkShell` raises the dialog) and never swapped
   for the other one — §5 admits no fallback. Which backends exist is a
   composition-root decision: the controller takes a store **factory**.
+- **Backend switch (D11 §5)** — `beginMigration` + `WebworkBackendMigrationPanel`,
+  offered per **folder** from the Collaboration area's folder header, since the
+  folder is the unit §5 switches. Two properties carry the design. The folder
+  becomes the target's **at copy time**, not at retirement time: §5 mandates a
+  gap between the report and the verdict, and a live folder writes into gaps —
+  swapping late would mean the longer an operator verified, the more annotations
+  landed in the store they were about to retire. And the migration **writes the
+  D3 §1.2 `collaboration` pin itself** (through the host's `persistSettings`),
+  because selection reads that pin at every open, so a switch that skipped it
+  would be undone by the next launch and resolve the folder back to a store that
+  had just been retired; when the pin cannot be written the report says so.
+  Retirement is a second, separately confirmed step and leaves the source
+  loadable-as-zero rather than destroyed. The pending migration lives on the
+  controller, not in the panel, so a rebuild cannot strand a source nobody can
+  retire any more.
 - **Annotation panel (D11 §8.1)** — `WebworkSectionAnnotationPanel`, the surface
   the three annotation kinds are authored from, and the **only** one a comment
   can be written from at all. It lives here rather than in a content package

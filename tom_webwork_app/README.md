@@ -57,7 +57,11 @@ implementations the shell's seams ask for.
   `sync` and `collaboration` groups but deliberately **not** tokens:
   `tokenFor(host)` re-reads the container on every call, because a token is read
   once per backend authentication and a stale copy is a session that keeps using
-  a credential the user just revoked.
+  a credential the user just revoked. `persistCollaboration` is the write half:
+  it is what lets a **completed** D11 §5 migration pin the folder's new backend,
+  and it is the one writer of that group — which is why `isWritable` matters
+  here too, since a migration whose pin could not be saved must say so rather
+  than look complete.
 
 ## Running it
 

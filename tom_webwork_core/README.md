@@ -56,6 +56,21 @@ convention: a password section has no text extractor, so this yields `''` no
 matter what is asked of it. An unresolvable block id likewise yields `''` — not
 the whole section, which would quote text the user never selected.
 
+The D11 §5 backend switch has its two primitives here, because both are
+transports-and-model work rather than UI: `migrateAnnotations` copies one store
+into another and returns a report (including the count it **skipped** because
+the target already held it — so re-running an interrupted migration is safe),
+and `WebworkAnnotationStoreBase.retireSource()` makes the source
+undiscoverable. Retirement is defined as an **observable**, not a mechanism,
+because the three media share nothing: after it, a *freshly constructed* store
+on the same folder loads **zero buckets**, and no annotation content was
+destroyed. The sidecar renames aside, the KDBX store moves to its recycle bin,
+and the issue store neutralises each body marker and drops the family + section
+labels. No backend deletes — §5 asks an operator to verify a report, and a
+verification whose only outcome is irreversible is not a verification. An
+un-retired source is simply **inert**, since a folder's backend comes from the
+§5 pin rather than from §4.1 discovery.
+
 ## Serialize / flatten (D5 §7–§8)
 
 `WebworkSerializeVisitor` is the **one** thing in Webwork that turns a section
