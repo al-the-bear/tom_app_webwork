@@ -14,7 +14,7 @@
 library;
 
 import '../model/appointment.dart';
-import '../model/content_edit.dart';
+import '../model/section_edit.dart';
 import '../model/section.dart';
 import 'icalendar.dart';
 
@@ -122,14 +122,14 @@ class WebworkICalImportPlan {
   /// per-step inverses rather than on document snapshots, because a snapshot
   /// does not survive the multi-thousand-step sequences a script can produce.
   /// An import is not such a sequence, so there is nothing to group.
-  WebworkContentEdit applyTo(WebworkSection target) {
+  WebworkSectionEdit applyTo(WebworkSection target) {
     if (target.id != targetId) {
       throw ArgumentError(
           'plan was computed for section $targetId, not ${target.id}');
     }
     const codec = WebworkCalendarCodec();
     final undo =
-        WebworkContentEdit.capture(section: target, label: 'Import calendar');
+        WebworkSectionEdit.capture(section: target, label: 'Import calendar');
 
     final incoming = {for (final a in [...updated, ...added]) a.id: a};
     final merged = <WebworkAppointment>[

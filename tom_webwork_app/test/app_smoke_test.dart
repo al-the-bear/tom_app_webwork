@@ -7,7 +7,11 @@ import 'package:tom_webwork_app/main.dart';
 
 void main() {
   testWidgets('WebworkApp boots into the shell welcome pane', (tester) async {
-    await tester.pumpWidget(const WebworkApp());
+    // No AI transports: probing one is a port scan, and a boot test that scans
+    // ports asserts something about the machine it runs on rather than about
+    // the root. With none configured the shell boots with AI absent — which is
+    // the same shape a build without an AI provider has.
+    await tester.pumpWidget(const WebworkApp(aiTransports: []));
     await tester.pumpAndSettle();
     expect(find.text('Open or create a document to begin.'), findsOneWidget);
   });

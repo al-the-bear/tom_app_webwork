@@ -20,6 +20,14 @@ import 'phone_shell.dart';
 /// rather than silently swapped for the other backend, and the failure happens
 /// inside an async open the user did not initiate from a button — there is no
 /// call site with a `BuildContext` to raise it from.
+///
+/// The D13 §8 AI unavailability notice arrives the same way and is surfaced
+/// here for the same reason: a transport drops while nobody is looking at it.
+/// It is a *snack bar* rather than a dialog because the two failures differ in
+/// what they ask of the user — an unopenable annotation store means work is
+/// not being saved and must be acknowledged, whereas an unreachable model
+/// means an affordance has quietly disabled itself, which is worth saying once
+/// and never worth blocking on.
 class WebworkShell extends StatefulWidget {
   const WebworkShell({super.key});
 
@@ -47,8 +55,15 @@ class _WebworkShellState extends State<WebworkShell> {
     final app = WebworkAppState.of(context);
     if (identical(app, _app)) return;
     _app?.annotations?.removeListener(_onAnnotationsChanged);
+    _app?.ai.removeListener(_onAiChanged);
     _app = app;
     app.annotations?.addListener(_onAnnotationsChanged);
+    app.ai.addListener(_onAiChanged);
+    // A notice can arrive before this widget first mounts — the selector probes
+    // its transports at start-up, and start-up is exactly when none is
+    // reachable. Draining once here is what makes "the shell shows it" true of
+    // the whole session rather than only of its second half.
+    _onAiChanged();
   }
 
   /// Reports whatever the controller could not open.
@@ -73,9 +88,33 @@ class _WebworkShellState extends State<WebworkShell> {
     });
   }
 
+  /// Surfaces the outstanding D13 §8 notice, then consumes it.
+  ///
+  /// Consuming it *here* is what makes "once per episode" hold across
+  /// rebuilds: the selector already collapses an unavailability episode to a
+  /// single notice, so the only way to show one twice is to keep re-reading a
+  /// value nobody cleared. Clearing on display leaves the controller with
+  /// nothing to re-offer.
+  void _onAiChanged() {
+    final ai = _app?.ai;
+    final message = ai?.pendingNotice;
+    if (ai == null || message == null) return;
+    // Same deferral as `_onAnnotationsChanged`, and additionally because this
+    // is called from `didChangeDependencies`, where the messenger's own tree is
+    // still building.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted || ai.pendingNotice != message) return;
+      ScaffoldMessenger.maybeOf(context)?.showSnackBar(
+        SnackBar(key: const Key('webwork-ai-notice'), content: Text(message)),
+      );
+      ai.clearNotice();
+    });
+  }
+
   @override
   void dispose() {
     _app?.annotations?.removeListener(_onAnnotationsChanged);
+    _app?.ai.removeListener(_onAiChanged);
     super.dispose();
   }
 

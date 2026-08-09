@@ -126,7 +126,7 @@ void main() {
 
     test(
         'WONEPRPB6-02: the section write is undoable, and its inverse is the '
-        'same WebworkContentEdit every in-place editor emits [0803]', () async {
+        'same WebworkSectionEdit every in-place editor emits [0803]', () async {
       final section = todoSection();
       final before = codec.listFromSection(section).items.map((i) => i.toMap());
       final index = WebworkTodoIndex.build(sections: [section]);
@@ -136,9 +136,9 @@ void main() {
           WebworkTodoPriority.critical);
 
       // The union hands the existing encoding straight back, so a caller
-      // already feeding a WebworkContentEditSink keeps feeding it what it fed
+      // already feeding a WebworkSectionEditSink keeps feeding it what it fed
       // before.
-      expect(edit.contentEdit, isA<WebworkContentEdit>());
+      expect(edit.contentEdit, isA<WebworkSectionEdit>());
       expect(edit.contentEdit!.label, 'Set priority');
 
       await edit.undo();

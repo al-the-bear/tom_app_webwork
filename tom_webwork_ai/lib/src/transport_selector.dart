@@ -70,6 +70,16 @@ class WebworkAiTransportSelector {
   /// case, and it leaves the app fully usable with every AI affordance gated
   /// off. It does not throw.
   Future<void> initialize() async {
+    // A root that configured no transports has not *failed* to reach one — it
+    // ships without AI, which is a build decision and not an episode to report.
+    // Saying "no AI server could be reached" here would be untrue, and it would
+    // put a notice on every launch of a build that never intended to have one.
+    // The gate is shut either way, which is all §8 asks.
+    if (candidates.isEmpty) {
+      _active = null;
+      return;
+    }
+
     final failures = <String, String>{};
 
     for (final candidate in candidates) {

@@ -193,6 +193,23 @@ void main() {
       expect(notices.single.perTransport, {'a': 'not reachable'});
     });
 
+    test('a root with no transports is silent, not unreachable', () async {
+      // Configuring none is a build decision, not an episode: the message
+      // "no AI server could be reached" would be false, and a notice on every
+      // launch of an AI-less build is noise about something nobody can fix.
+      // The gate is shut either way, which is all §8 asks for.
+      final selector = WebworkAiTransportSelector(const []);
+      final notices = <WebworkAiUnavailableNotice>[];
+      selector.notices.listen(notices.add);
+      addTearDown(selector.dispose);
+
+      await selector.initialize();
+      await pumpEventQueue();
+
+      expect(selector.isAvailable, isFalse);
+      expect(notices, isEmpty);
+    });
+
     test('reading the gate 10,000 times emits nothing further', () async {
       final selector = WebworkAiTransportSelector([_DeadTransport('a')]);
       final notices = <WebworkAiUnavailableNotice>[];

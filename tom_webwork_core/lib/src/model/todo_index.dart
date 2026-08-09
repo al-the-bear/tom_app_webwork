@@ -1,7 +1,7 @@
 import '../collaboration/annotation_store.dart';
 import 'annotation.dart';
 import 'collaboration.dart';
-import 'content_edit.dart';
+import 'section_edit.dart';
 import 'section.dart';
 import 'todo.dart';
 import 'todo_list.dart';
@@ -50,12 +50,12 @@ class WebworkTodoEntry {
 ///
 /// Two origins mean two inverses, and there is no honest way to collapse them
 /// into one. A section item's inverse is a **section body** — the existing
-/// [WebworkContentEdit], which is the single encoding every in-place editor
+/// [WebworkSectionEdit], which is the single encoding every in-place editor
 /// already emits — while a collaboration todo has no body at all: its inverse
 /// is the previous annotation, restored through the store. So this is a union
 /// *over* the existing encoding rather than a replacement for it, and
-/// [contentEdit] hands the section variant's [WebworkContentEdit] straight
-/// back, so a caller already feeding a [WebworkContentEditSink] keeps feeding
+/// [contentEdit] hands the section variant's [WebworkSectionEdit] straight
+/// back, so a caller already feeding a [WebworkSectionEditSink] keeps feeding
 /// it exactly what it fed before.
 sealed class WebworkTodoEdit {
   /// A short, user-facing label — one per undo group.
@@ -76,7 +76,7 @@ sealed class WebworkTodoEdit {
   WebworkTodoSource get source;
 
   /// The section-body inverse, or null when the write touched no body.
-  WebworkContentEdit? get contentEdit => null;
+  WebworkSectionEdit? get contentEdit => null;
 
   /// Restores the todo to its pre-write value **in its own origin store**.
   ///
@@ -90,12 +90,12 @@ sealed class WebworkTodoEdit {
 
 /// The inverse of a write to a C3 section body.
 final class WebworkSectionTodoEdit extends WebworkTodoEdit {
-  /// The section that was written — held because [WebworkContentEdit.undo]
+  /// The section that was written — held because [WebworkSectionEdit.undo]
   /// restores *into* a section and the index's own entries are snapshots.
   final WebworkSection section;
 
   @override
-  final WebworkContentEdit contentEdit;
+  final WebworkSectionEdit contentEdit;
 
   WebworkSectionTodoEdit({
     required this.section,
@@ -336,7 +336,7 @@ class WebworkTodoIndex {
     }
     // Captured before anything is parsed, so the inverse is the body as it was
     // even if the write below throws half-way.
-    final undo = WebworkContentEdit.capture(section: section, label: label);
+    final undo = WebworkSectionEdit.capture(section: section, label: label);
     final list = _codec.listFromSection(section);
     final item = list.byId(entry.todo.id);
     if (item == null) {

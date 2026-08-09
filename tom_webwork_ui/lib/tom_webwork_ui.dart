@@ -21,6 +21,13 @@ export 'src/content/section_renderer.dart';
 // Navigation.
 export 'src/navigation/tree.dart';
 
+// AI (D13): the shell's gate over the core provider port, and the §5
+// integration points as editor actions. The concrete provider lives in
+// `tom_webwork_ai`, which the shell may not name (S26) — the composition root
+// injects it.
+export 'src/ai/ai_controller.dart';
+export 'src/ai/ai_actions.dart';
+
 // Collaboration (D11): the folder-scoped annotation store registry, its status
 // surface, the read-only activity panel, and the §8 per-section annotation
 // panel with the editor seam its todo and appointment kinds are injected

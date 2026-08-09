@@ -220,7 +220,7 @@ void main() {
     testWidgets('each mutation yields the inverse of exactly that write [0803]',
         (tester) async {
       final section = todoSection();
-      final edits = <WebworkContentEdit>[];
+      final edits = <WebworkSectionEdit>[];
       await tester.pumpWidget(host(WebworkTodoChecklist(
         section: section,
         onEdit: edits.add,
@@ -243,7 +243,7 @@ void main() {
       // body twice and yield two inverses — which an undo stack would replay
       // as two steps for one user action. Only `onSubmitted` commits here.
       final section = todoSection();
-      final edits = <WebworkContentEdit>[];
+      final edits = <WebworkSectionEdit>[];
       await tester.pumpWidget(host(WebworkTodoChecklist(
         section: section,
         onEdit: edits.add,
@@ -482,7 +482,7 @@ void main() {
         'write-through [0803]', (tester) async {
       final todos = todoSection();
       final board = boardSection();
-      final edits = <WebworkContentEdit>[];
+      final edits = <WebworkSectionEdit>[];
       var changes = 0;
       final document = documentWith([todos, board]);
       await tester.pumpWidget(host(WebworkBoardView(

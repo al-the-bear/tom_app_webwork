@@ -57,7 +57,7 @@ class WebworkCalendarView extends StatefulWidget {
   final VoidCallback? onChanged;
 
   /// Receives the inverse of each write, for the D2 §2.3 undo stack.
-  final WebworkContentEditSink? onEdit;
+  final WebworkSectionEditSink? onEdit;
 
   /// Mints the UUID for a created or detached appointment.
   ///
@@ -178,7 +178,7 @@ class WebworkCalendarViewState extends State<WebworkCalendarView> {
     List<WebworkAppointment> Function(List<WebworkAppointment> current)
         transform,
   ) {
-    final undo = WebworkContentEdit.capture(section: section, label: label);
+    final undo = WebworkSectionEdit.capture(section: section, label: label);
     final next = transform(_codec.appointmentsFromSection(section));
     _codec.storeAppointmentsInSection(section, next);
     section.modified = DateTime.now().toUtc();

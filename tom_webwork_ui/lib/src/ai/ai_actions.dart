@@ -1,0 +1,441 @@
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:tom_webwork_core/tom_webwork_core.dart';
+
+import '../controller/workspace_controller.dart';
+import '../shell/app_state.dart';
+
+/// The D13 §5 integration points wave 1 ships.
+///
+/// **Semantic search is deliberately not a member.** §6's no-embed branch is
+/// the wave-1 branch rather than a fallback (D-WONEPRP8-5), so the affordance
+/// must be absent — and absent is expressed by there being no enum value to
+/// build a menu item from, not by a runtime `if` that a later edit could flip.
+enum WebworkAiAction {
+  /// §5.1 — generate or expand the section's text-bearing body.
+  generate,
+
+  /// §5.2 — "help complete this task" over one todo item.
+  todoExecution,
+
+  /// §5.3 — suggest categories from the document's existing vocabulary.
+  categorize,
+
+  /// §5.5 — summarize the subtree. Previewed and copied out, never written.
+  summarize,
+}
+
+extension on WebworkAiAction {
+  String get label => switch (this) {
+        WebworkAiAction.generate => 'Generate content…',
+        WebworkAiAction.todoExecution => 'Help complete task…',
+        WebworkAiAction.categorize => 'Suggest categories…',
+        WebworkAiAction.summarize => 'Summarize…',
+      };
+
+  String get menuKey => switch (this) {
+        WebworkAiAction.generate => 'webwork-ai-generate',
+        WebworkAiAction.todoExecution => 'webwork-ai-todo',
+        WebworkAiAction.categorize => 'webwork-ai-categorize',
+        WebworkAiAction.summarize => 'webwork-ai-summarize',
+      };
+
+  WebworkAiTask get task => switch (this) {
+        WebworkAiAction.generate => WebworkAiTask.generate,
+        WebworkAiAction.todoExecution => WebworkAiTask.todoExecution,
+        WebworkAiAction.categorize => WebworkAiTask.categorize,
+        WebworkAiAction.summarize => WebworkAiTask.summarize,
+      };
+
+  /// Whether accepting the answer writes anything.
+  ///
+  /// False for §5.5 alone, and by the spec's own wording: the summary "is
+  /// **not** auto-written". Inserting it as a section is a *structural* change,
+  /// which no section-scoped inverse can express — that belongs to the D2 §2.3
+  /// mutation API (woneprpb27).
+  bool get isApplicable => this != WebworkAiAction.summarize;
+
+  String prompt(WebworkSection section) => switch (this) {
+        WebworkAiAction.generate =>
+          'Write the next paragraphs of the section "${section.headline}". '
+              'Answer with prose only, one paragraph per line.',
+        WebworkAiAction.todoExecution =>
+          'Draft the content this task asks for. Answer with the draft only.',
+        WebworkAiAction.categorize =>
+          'Suggest up to five categories for this section. Answer with a '
+              'single comma-separated line of plain names. Never use the "+" '
+              'or "-" inheritance prefixes.',
+        WebworkAiAction.summarize =>
+          'Summarize this section and everything beneath it.',
+      };
+}
+
+/// The §5 actions for the section a tab has open, as one menu.
+///
+/// Two different kinds of "not offered" live here, and keeping them distinct is
+/// the whole §8 discipline:
+///
+///  * **Disabled** — the gate is shut but may open. The button stays, so the
+///    user learns the capability exists and that something is currently wrong
+///    with it.
+///  * **Absent** — the action could never apply to this section. A password
+///    section drops the entire menu (§4 is structural: there is no surface from
+///    which a secret could be sent), and a type with no text-bearing body drops
+///    the generate item alone.
+///
+/// What never happens is the third thing: an enabled action that fails when
+/// pressed.
+class WebworkAiActionButton extends StatelessWidget {
+  final WebworkTab tab;
+
+  const WebworkAiActionButton({super.key, required this.tab});
+
+  @override
+  Widget build(BuildContext context) {
+    final app = WebworkAppState.of(context);
+    final doc = app.workspace.documentFor(tab);
+    final section = app.workspace.sectionFor(tab);
+    if (doc == null || section == null) return const SizedBox.shrink();
+    if (section.type == WebworkSectionType.password) {
+      return const SizedBox.shrink();
+    }
+
+    final actions = <WebworkAiAction>[
+      if (webworkSectionAcceptsGeneratedText(section.type))
+        WebworkAiAction.generate,
+      if (section.type == WebworkSectionType.todo)
+        WebworkAiAction.todoExecution,
+      WebworkAiAction.categorize,
+      WebworkAiAction.summarize,
+    ];
+
+    final ai = app.ai;
+    return PopupMenuButton<WebworkAiAction>(
+      key: const Key('webwork-action-ai'),
+      enabled: ai.isAvailable,
+      tooltip: ai.isAvailable
+          ? 'AI actions'
+          : 'AI is unavailable — no provider is reachable',
+      icon: const Icon(Icons.auto_awesome_outlined, size: 18),
+      // Compact, because the frame bar's height is the editor body's loss: an
+      // icon button at its default 48 px tap target is taller than the compact
+      // segmented toggle beside it, so it would raise the bar and take those
+      // pixels off every content view below — which is exactly what a 3 px
+      // calendar overflow was.
+      padding: EdgeInsets.zero,
+      style: IconButton.styleFrom(
+        visualDensity: VisualDensity.compact,
+        minimumSize: const Size(32, 32),
+        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+      ),
+      itemBuilder: (context) => [
+        for (final action in actions)
+          PopupMenuItem(
+            key: Key(action.menuKey),
+            value: action,
+            child: Text(action.label),
+          ),
+      ],
+      onSelected: (action) => showWebworkAiAction(
+        context,
+        locator: tab.documentLocator,
+        sectionId: section.id,
+        action: action,
+      ),
+    );
+  }
+}
+
+/// Runs [action] over a section and previews the answer before anything is
+/// written (§7: nothing mutates until the user accepts).
+///
+/// The app state is read **here** and re-provided inside the route, for the
+/// reason [showWebworkMergeView] documents: `showDialog` mounts its subtree
+/// under the root navigator's overlay, which sits *above* the
+/// [WebworkAppScope] the shell installs inside `MaterialApp.home`, so a lookup
+/// from inside the route finds nothing. Re-providing also keeps the dialog
+/// listening to the same state, which is what lets the preview reflect an edit
+/// that landed underneath it.
+Future<void> showWebworkAiAction(
+  BuildContext context, {
+  required String locator,
+  required String sectionId,
+  required WebworkAiAction action,
+}) {
+  final state = WebworkAppState.of(context);
+  return showDialog<void>(
+    context: context,
+    builder: (_) => WebworkAppScope(
+      state: state,
+      child: _AiActionDialog(
+        locator: locator,
+        sectionId: sectionId,
+        action: action,
+      ),
+    ),
+  );
+}
+
+class _AiActionDialog extends StatefulWidget {
+  final String locator;
+  final String sectionId;
+  final WebworkAiAction action;
+
+  const _AiActionDialog({
+    required this.locator,
+    required this.sectionId,
+    required this.action,
+  });
+
+  @override
+  State<_AiActionDialog> createState() => _AiActionDialogState();
+}
+
+class _AiActionDialogState extends State<_AiActionDialog> {
+  WebworkAppState? _app;
+  String? _answer;
+  Object? _error;
+
+  /// §5.2 only: which todo item the request is about.
+  String? _targetItemId;
+
+  /// §5.3 only: the suggested names the user has kept.
+  final Set<String> _acceptedCategories = {};
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (_app != null) return;
+    _app = WebworkAppState.of(context);
+    _targetItemId = _defaultTarget();
+    _run();
+  }
+
+  WebworkSection? get _section =>
+      _app?.workspace.documents[widget.locator]?.sections[widget.sectionId];
+
+  WebworkTodoList? get _todos {
+    final section = _section;
+    if (section == null || section.type != WebworkSectionType.todo) return null;
+    return const WebworkTodoCodec().listFromSection(section);
+  }
+
+  /// The item §5.2 defaults to: the first that is not finished, because "help
+  /// complete this task" about a completed task is not a thing a user means.
+  String? _defaultTarget() {
+    if (widget.action != WebworkAiAction.todoExecution) return null;
+    final items = _todos?.items ?? const <WebworkTodo>[];
+    if (items.isEmpty) return null;
+    return items.firstWhere((t) => !t.isDone, orElse: () => items.first).id;
+  }
+
+  Future<void> _run() async {
+    final app = _app;
+    final section = _section;
+    final document = app?.workspace.documents[widget.locator];
+    if (app == null || section == null || document == null) return;
+
+    final assembled = WebworkAiContextAssembler().assemble(
+      document,
+      section.id,
+      maxContextTokens: app.ai.provider.capabilities.maxContextTokens,
+    );
+    var prompt = widget.action.prompt(section);
+    if (widget.action == WebworkAiAction.todoExecution) {
+      final target = _targetOf(_targetItemId);
+      prompt = target == null
+          ? prompt
+          : '$prompt\n\nTask: ${target.title}';
+    }
+    if (widget.action == WebworkAiAction.categorize) {
+      final vocabulary = <String>{
+        for (final s in document.sections.values) ...s.categories,
+      }..removeWhere((c) => c.startsWith('+') || c.startsWith('-'));
+      if (vocabulary.isNotEmpty) {
+        prompt = '$prompt\n\nExisting categories: ${vocabulary.join(', ')}';
+      }
+    }
+
+    try {
+      final answer = await app.ai.run(WebworkAiRequest(
+        task: widget.action.task,
+        prompt: prompt,
+        context: assembled.text,
+      ));
+      if (!mounted) return;
+      setState(() {
+        _answer = answer;
+        if (widget.action == WebworkAiAction.categorize) {
+          _acceptedCategories
+            ..clear()
+            ..addAll(_parseCategories(answer));
+        }
+      });
+    } catch (error) {
+      if (!mounted) return;
+      setState(() => _error = error);
+    }
+  }
+
+  WebworkTodo? _targetOf(String? id) {
+    if (id == null) return null;
+    for (final todo in _todos?.items ?? const <WebworkTodo>[]) {
+      if (todo.id == id) return todo;
+    }
+    return null;
+  }
+
+  /// Splits a suggestion line into plain names.
+  ///
+  /// The `+`/`-` inheritance operators are stripped rather than rejected: §5.3
+  /// says suggestions never invent them, and a model that does anyway has
+  /// suggested a *name*, not an inheritance decision — that decision is the
+  /// user's to make where they place the category (D2 §3).
+  static List<String> _parseCategories(String answer) {
+    final out = <String>[];
+    for (final raw in answer.split(RegExp(r'[,\n]'))) {
+      final name = raw.trim().replaceFirst(RegExp(r'^[+-]'), '').trim();
+      if (name.isNotEmpty && !out.contains(name)) out.add(name);
+    }
+    return out;
+  }
+
+  void _apply() {
+    final app = _app;
+    final section = _section;
+    final answer = _answer;
+    if (app == null || section == null || answer == null) return;
+
+    // Captured *before* the write, so the inverse describes the state the user
+    // is entitled to get back — one edit for the whole acceptance (§7).
+    final edit = WebworkSectionEdit.capture(
+      section: section,
+      label: widget.action.label,
+    );
+
+    switch (widget.action) {
+      case WebworkAiAction.generate:
+        webworkApplyGeneratedText(section, answer);
+      case WebworkAiAction.todoExecution:
+        final target = _targetOf(_targetItemId);
+        if (target == null) return;
+        const codec = WebworkTodoCodec();
+        final list = codec.listFromSection(section);
+        for (final todo in list.items) {
+          if (todo.id != target.id) continue;
+          final existing = todo.description;
+          todo.description = existing == null || existing.isEmpty
+              ? answer
+              : '$existing\n$answer';
+        }
+        codec.storeListInSection(section, list);
+      case WebworkAiAction.categorize:
+        section.categories = [
+          ...section.categories,
+          for (final name in _acceptedCategories)
+            if (!section.categories.contains(name)) name,
+        ];
+      case WebworkAiAction.summarize:
+        return;
+    }
+
+    section.modified = DateTime.now().toUtc();
+    app.ai.record(edit);
+    app.workspace.markDirty(widget.locator);
+    app.reindexDocument(widget.locator);
+    Navigator.of(context).pop();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final answer = _answer;
+    final canApply = widget.action.isApplicable && answer != null;
+    return AlertDialog(
+      title: Text(widget.action.label),
+      content: SizedBox(
+        width: 480,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            if (widget.action == WebworkAiAction.todoExecution) _targetPicker(),
+            if (_error != null)
+              Text('$_error')
+            else if (answer == null)
+              const Center(child: CircularProgressIndicator())
+            else if (widget.action == WebworkAiAction.categorize)
+              _categoryChips(answer)
+            else
+              SingleChildScrollView(
+                child: Text(answer, key: const Key('webwork-ai-result')),
+              ),
+          ],
+        ),
+      ),
+      actions: [
+        if (answer != null)
+          TextButton(
+            key: const Key('webwork-ai-copy'),
+            onPressed: () => Clipboard.setData(ClipboardData(text: answer)),
+            child: const Text('Copy'),
+          ),
+        TextButton(
+          key: const Key('webwork-ai-cancel'),
+          onPressed: () => Navigator.of(context).pop(),
+          child: const Text('Close'),
+        ),
+        if (canApply)
+          FilledButton(
+            key: const Key('webwork-ai-apply'),
+            onPressed: _apply,
+            child: const Text('Apply'),
+          ),
+      ],
+    );
+  }
+
+  Widget _targetPicker() {
+    final items = _todos?.items ?? const <WebworkTodo>[];
+    if (items.isEmpty) return const SizedBox.shrink();
+    return DropdownButton<String>(
+      key: const Key('webwork-ai-todo-target'),
+      isExpanded: true,
+      value: _targetItemId,
+      items: [
+        for (final todo in items)
+          DropdownMenuItem(value: todo.id, child: Text(todo.title)),
+      ],
+      onChanged: (id) {
+        setState(() {
+          _targetItemId = id;
+          _answer = null;
+        });
+        _run();
+      },
+    );
+  }
+
+  /// The suggestions as toggles rather than a block of text.
+  ///
+  /// §5.3 returns candidates, not a decision — a list the user cannot edit
+  /// before accepting would make "suggestion" a euphemism.
+  Widget _categoryChips(String answer) => Wrap(
+        key: const Key('webwork-ai-result'),
+        spacing: 6,
+        children: [
+          for (final name in _parseCategories(answer))
+            FilterChip(
+              key: Key('webwork-ai-category-$name'),
+              label: Text(name),
+              selected: _acceptedCategories.contains(name),
+              onSelected: (on) => setState(() {
+                if (on) {
+                  _acceptedCategories.add(name);
+                } else {
+                  _acceptedCategories.remove(name);
+                }
+              }),
+            ),
+        ],
+      );
+}

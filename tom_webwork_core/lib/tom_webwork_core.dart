@@ -27,6 +27,7 @@ library;
 
 export 'src/ai/ai_provider.dart';
 export 'src/ai/context_assembler.dart';
+export 'src/ai/generated_text.dart';
 export 'src/categories/category_resolver.dart';
 export 'src/collaboration/annotation_journal.dart';
 export 'src/collaboration/annotation_merge.dart';
@@ -48,7 +49,7 @@ export 'src/model/change_event.dart';
 export 'src/model/collaboration.dart';
 export 'src/model/comment.dart';
 export 'src/model/conflict.dart';
-export 'src/model/content_edit.dart';
+export 'src/model/section_edit.dart';
 export 'src/model/document.dart';
 export 'src/model/errors.dart';
 export 'src/model/password.dart';

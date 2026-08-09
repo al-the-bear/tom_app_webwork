@@ -10,7 +10,7 @@
 ///
 /// Every operation here is **pure**: it takes the appointment list a calendar
 /// body holds and returns a new one. The caller writes the result back through
-/// [WebworkCalendarCodec] and keeps a [WebworkContentEdit] as its inverse.
+/// [WebworkCalendarCodec] and keeps a [WebworkSectionEdit] as its inverse.
 library;
 
 import 'appointment.dart';

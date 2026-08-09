@@ -2,8 +2,9 @@ name: tom_webwork_app
 description: >-
   Webwork standalone desktop/tablet + phone application: the tom_webwork_ui
   shell hosted over a local-filesystem storage backend, an in-session key
-  store, and the content-view registry with the document, spreadsheet,
-  calendar, todo and kanban editors wired in. License: GPL-3.0-or-later.
+  store, the content-view registry with the document, spreadsheet, calendar,
+  todo and kanban editors wired in, and the D13 Anthropic AI provider.
+  License: GPL-3.0-or-later.
 publish_to: none
 version: 0.1.0
 repository: https://github.com/al-the-bear/tom_app_webwork
@@ -36,6 +37,12 @@ dependencies:
     path: ../tom_webwork_calendars
   tom_webwork_todos:
     path: ../tom_webwork_todos
+  # The D13 provider, named here and nowhere else: `tom_webwork_ui` consumes
+  # the port from `tom_webwork_core` (S26), so the concrete Anthropic adapter
+  # and its transports are a composition-root decision like the storage
+  # backends and the annotation stores.
+  tom_webwork_ai:
+    path: ../tom_webwork_ai
 
 dev_dependencies:
   flutter_test:

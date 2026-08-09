@@ -350,7 +350,7 @@ void main() {
     });
   });
 
-  group('WebworkContentEdit — one inverse type, three call sites', () {
+  group('WebworkSectionEdit — one inverse type, three call sites', () {
     test('restores content and the modified stamp together [0803]', () {
       final section = WebworkSection(
         id: idCal,
@@ -359,7 +359,7 @@ void main() {
         content: {'appointments': <Object?>[]},
         modified: DateTime.utc(2026, 7, 1),
       );
-      final edit = WebworkContentEdit.capture(
+      final edit = WebworkSectionEdit.capture(
           section: section, label: 'Add appointment');
 
       const WebworkCalendarCodec()
@@ -380,7 +380,7 @@ void main() {
           id: '22222222-2222-4222-8222-222222222222',
           headline: 'B',
           type: WebworkSectionType.calendar);
-      final edit = WebworkContentEdit.capture(section: a, label: 'x');
+      final edit = WebworkSectionEdit.capture(section: a, label: 'x');
       expect(() => edit.undo(b), throwsStateError);
     });
   });

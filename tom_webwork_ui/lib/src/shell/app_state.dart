@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/widgets.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 
+import '../ai/ai_controller.dart';
 import '../collaboration/annotation_controller.dart';
 import '../collaboration/annotation_editors.dart';
 import '../content/content_view_registry.dart';
@@ -35,6 +36,15 @@ class WebworkAppState extends ChangeNotifier {
   /// the shell asks it whether to render an indicator instead of every call
   /// site null-checking a controller.
   final WebworkSyncController sync;
+
+  /// The D13 AI surface: the §8 gate every AI affordance reads, and the one
+  /// place a model answer is asked for.
+  ///
+  /// Non-null for the same reason [sync] is, and unavailable by default: "no AI
+  /// is wired" is a state the surface can describe truthfully — the action
+  /// disables — whereas a nullable controller would push a null check into
+  /// every call site on the way to the same answer.
+  final WebworkAiController ai;
 
   /// The D11 collaboration registry, or null when the composition root wired no
   /// annotation backend.
@@ -78,15 +88,18 @@ class WebworkAppState extends ChangeNotifier {
     WebworkSearch? search,
     WebworkTreeBuilder? treeBuilder,
     WebworkSyncController? sync,
+    WebworkAiController? ai,
   })  : registry = registry ?? WebworkContentViewRegistry(),
         annotationEditors =
             annotationEditors ?? WebworkAnnotationEditorRegistry(),
         search = search ?? WebworkSearch(),
         treeBuilder = treeBuilder ?? const WebworkTreeBuilder(),
-        sync = sync ?? WebworkSyncController() {
+        sync = sync ?? WebworkSyncController(),
+        ai = ai ?? WebworkAiController() {
     workspace.addListener(_onWorkspaceChanged);
     this.sync.addListener(_onSyncChanged);
     annotations?.addListener(_onSyncChanged);
+    this.ai.addListener(_onSyncChanged);
     _syncIndex();
   }
 
@@ -159,6 +172,7 @@ class WebworkAppState extends ChangeNotifier {
     workspace.removeListener(_onWorkspaceChanged);
     sync.removeListener(_onSyncChanged);
     annotations?.removeListener(_onSyncChanged);
+    ai.removeListener(_onSyncChanged);
     super.dispose();
   }
 

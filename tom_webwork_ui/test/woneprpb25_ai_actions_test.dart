@@ -1,0 +1,404 @@
+/// woneprpb25 — the D13 §5 integration points, wired to the D4 shell.
+///
+/// woneprp8 delivered the provider and its two transports. Nothing consumed
+/// them: the §8 discipline ("affordances hidden or disabled, never a failing
+/// call") is a statement about widgets, and no widget read the gate. These
+/// tests are the missing half.
+///
+/// They are written against three rules a plausible implementation gets wrong
+/// in the same three ways:
+///
+///  1. **Unavailable is disabled, not broken.** The temptation is to leave the
+///     action live and let the call fail with a message. §8 forbids that, so
+///     the tests tap the action while unavailable and assert the provider was
+///     never asked.
+///  2. **Meaningless is absent, not disabled.** A generate action on a
+///     spreadsheet, or any AI action on a password section, is not a temporary
+///     condition — it never becomes available, so it is not shown at all. The
+///     distinction matters: a permanently disabled control teaches nothing
+///     about when it would work.
+///  3. **Semantic search is an absence.** The only wave-1 provider reports
+///     `canEmbed = false` (D-WONEPRP8-5), and the §6 amendment makes the
+///     no-embed branch *the* wave-1 branch rather than a fallback. So the
+///     affordance must not exist — not exist-and-degrade.
+///
+/// The fourth rule is §7: an accepted result is one undo unit. The mutation
+/// API does not exist yet (woneprpb27), so acceptance emits exactly one
+/// [WebworkSectionEdit] to the same sink the other six editors already emit to.
+library;
+
+import 'dart:async';
+
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:tom_webwork_core/tom_webwork_core.dart';
+import 'package:tom_webwork_core/tom_webwork_io.dart';
+// The key controller is built over the kdbx-side `WebworkKeyProvider`; the
+// lifecycle controller wants one whether or not this test opens a kdbx file.
+import 'package:tom_webwork_core/tom_webwork_kdbx.dart';
+import 'package:tom_webwork_ui/tom_webwork_ui.dart';
+
+const idRoot = '00000000-0000-4000-8000-000000000001';
+const idText = '00000000-0000-4000-8000-000000000002';
+const idPassword = '00000000-0000-4000-8000-000000000003';
+const idSheet = '00000000-0000-4000-8000-000000000004';
+const idTodo = '00000000-0000-4000-8000-000000000005';
+const locator = '/docs/handbook.webwork';
+
+/// A provider that records what it was asked, so "never a failing call" can be
+/// asserted as "never a call".
+class _FakeProvider implements WebworkAiProvider {
+  _FakeProvider({this.available = true});
+
+  bool available;
+
+  /// False for every wave-1 provider (D-WONEPRP8-5), so the fake is faithful
+  /// only if it says so too — a fake that could embed would let the §6
+  /// affordance pass a test the real product would fail.
+  final bool canEmbed = false;
+
+  String reply = 'generated line one\ngenerated line two';
+
+  final List<WebworkAiRequest> requests = [];
+
+  @override
+  bool get isAvailable => available;
+
+  @override
+  WebworkAiCapabilities get capabilities => WebworkAiCapabilities(
+        canComplete: available,
+        canEmbed: canEmbed,
+        canUseTools: false,
+        maxContextTokens: 8000,
+      );
+
+  @override
+  Stream<String> complete(WebworkAiRequest request) {
+    requests.add(request);
+    if (!available) {
+      throw UnsupportedError('complete() on an unavailable provider');
+    }
+    return Stream.value(reply);
+  }
+
+  @override
+  Future<List<double>> embed(String text) =>
+      throw UnsupportedError('embed() is not offered in wave 1');
+}
+
+WebworkDocument _doc() {
+  final d = WebworkDocument(rootId: idRoot);
+  d.add(WebworkSection(
+    id: idRoot,
+    headline: 'Root',
+    type: WebworkSectionType.container,
+    children: const [
+      WebworkChild(ref: WebworkRef(sectionId: idText)),
+      WebworkChild(ref: WebworkRef(sectionId: idPassword)),
+      WebworkChild(ref: WebworkRef(sectionId: idSheet)),
+      WebworkChild(ref: WebworkRef(sectionId: idTodo)),
+    ],
+  ));
+  d.add(WebworkSection(
+    id: idText,
+    headline: 'Chapter 1',
+    type: WebworkSectionType.text,
+    categories: ['handbook'],
+    content: {'format': webworkDocFormat, 'blocks': <Object?>[]},
+  ));
+  d.add(WebworkSection(
+    id: idPassword,
+    headline: 'Router login',
+    type: WebworkSectionType.password,
+    content: {'username': 'admin', 'password': 'hunter2-not-for-a-model'},
+  ));
+  d.add(WebworkSection(
+    id: idSheet,
+    headline: 'Budget',
+    type: WebworkSectionType.spreadsheet,
+    content: {'cells': <String, Object?>{}},
+  ));
+  d.add(WebworkSection(
+    id: idTodo,
+    headline: 'Tasks',
+    type: WebworkSectionType.todo,
+    content: {
+      'items': [
+        {'id': 'item-1', 'title': 'Draft the release note'},
+      ],
+    },
+  ));
+  return d;
+}
+
+({WebworkAppState app, _FakeProvider provider, List<WebworkSectionEdit> edits})
+    _harness({bool available = true, Stream<String>? notices}) {
+  final provider = _FakeProvider(available: available);
+  final edits = <WebworkSectionEdit>[];
+  final keys = WebworkKeyController(
+    provider: WebworkKeyProvider(),
+    store: InMemoryWebworkKeyStore(),
+  );
+  final app = WebworkAppState(
+    workspace: WebworkWorkspaceController(),
+    lifecycle: WebworkLifecycleController(
+      keys: keys,
+      backends: const [LocalFileSystemStorage()],
+    ),
+    keys: keys,
+    ai: WebworkAiController(
+      provider: provider,
+      notices: notices,
+      onEdit: edits.add,
+    ),
+  );
+  app.workspace.openDocument(
+    WebworkOpenDocument(locator: locator, document: _doc()),
+  );
+  return (app: app, provider: provider, edits: edits);
+}
+
+Widget _host(WebworkAppState state) => MaterialApp(
+      home: WebworkAppScope(
+        state: state,
+        child: const Scaffold(body: SafeArea(child: _ActiveEditor())),
+      ),
+    );
+
+/// The full shell, for the notice tests: the §8 notice is reported by
+/// [WebworkShell] rather than by an editor, because a transport drops while
+/// nobody is looking at a section.
+Widget _shellHost(WebworkAppState state) => MaterialApp(
+      home: WebworkAppScope(
+        state: state,
+        child: const Scaffold(body: SafeArea(child: WebworkShell())),
+      ),
+    );
+
+class _ActiveEditor extends StatelessWidget {
+  const _ActiveEditor();
+
+  @override
+  Widget build(BuildContext context) {
+    final app = WebworkAppState.of(context);
+    final tab = app.workspace.activeTab;
+    if (tab == null) return const SizedBox.shrink();
+    return WebworkSectionEditor(tab: tab);
+  }
+}
+
+Future<void> _open(
+  WidgetTester tester,
+  WebworkAppState app,
+  String sectionId,
+) async {
+  app.workspace.openSection(locator: locator, sectionId: sectionId);
+  await tester.pumpWidget(_host(app));
+  await tester.pumpAndSettle();
+}
+
+Future<void> _openMenu(WidgetTester tester) async {
+  await tester.tap(find.byKey(const Key('webwork-action-ai')));
+  await tester.pumpAndSettle();
+}
+
+void main() {
+  group('woneprpb25 §8 gate — the affordance never fails', () {
+    testWidgets('available: the action is offered and enabled', (tester) async {
+      final h = _harness();
+      await _open(tester, h.app, idText);
+
+      final button = find.byKey(const Key('webwork-action-ai'));
+      expect(button, findsOneWidget);
+      await _openMenu(tester);
+      expect(find.byKey(const Key('webwork-ai-generate')), findsOneWidget);
+    });
+
+    testWidgets('unavailable: offered, disabled, and never called',
+        (tester) async {
+      final h = _harness(available: false);
+      await _open(tester, h.app, idText);
+
+      final button = find.byKey(const Key('webwork-action-ai'));
+      expect(button, findsOneWidget,
+          reason: 'a transport that may come back is a disabled control, not '
+              'an absent one');
+
+      await tester.tap(button);
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('webwork-ai-generate')), findsNothing,
+          reason: 'the menu does not open while the gate is shut');
+      expect(h.provider.requests, isEmpty,
+          reason: '§8: hidden or disabled, never a failing call');
+    });
+
+    testWidgets('password sections offer no AI at all', (tester) async {
+      final h = _harness();
+      await _open(tester, h.app, idPassword);
+
+      expect(find.byKey(const Key('webwork-action-ai')), findsNothing,
+          reason: '§4 is structural: there is no surface from which a secret '
+              'could be sent, not merely a disabled one');
+    });
+
+    testWidgets('semantic search is absent, not degrading', (tester) async {
+      final h = _harness();
+      await _open(tester, h.app, idText);
+      await _openMenu(tester);
+
+      expect(find.byKey(const Key('webwork-ai-semantic-search')), findsNothing);
+    });
+  });
+
+  group('woneprpb25 §5 points — offered where they mean something', () {
+    testWidgets('generation is hidden on a type with no text-bearing body',
+        (tester) async {
+      final h = _harness();
+      await _open(tester, h.app, idSheet);
+      await _openMenu(tester);
+
+      expect(find.byKey(const Key('webwork-ai-generate')), findsNothing);
+      expect(find.byKey(const Key('webwork-ai-categorize')), findsOneWidget,
+          reason: 'categorization is type-independent');
+    });
+
+    testWidgets('todo execution is offered on a todo section only',
+        (tester) async {
+      final h = _harness();
+      await _open(tester, h.app, idTodo);
+      await _openMenu(tester);
+      expect(find.byKey(const Key('webwork-ai-todo')), findsOneWidget);
+
+      await tester.tapAt(const Offset(5, 5));
+      await tester.pumpAndSettle();
+      await _open(tester, h.app, idText);
+      await _openMenu(tester);
+      expect(find.byKey(const Key('webwork-ai-todo')), findsNothing);
+    });
+
+    testWidgets('summarization previews but never auto-writes', (tester) async {
+      final h = _harness();
+      await _open(tester, h.app, idText);
+      await _openMenu(tester);
+      await tester.tap(find.byKey(const Key('webwork-ai-summarize')));
+      await tester.pumpAndSettle();
+
+      expect(find.byKey(const Key('webwork-ai-result')), findsOneWidget);
+      expect(find.byKey(const Key('webwork-ai-copy')), findsOneWidget);
+      expect(find.byKey(const Key('webwork-ai-apply')), findsNothing,
+          reason: '§5.5: the summary is not auto-written; the user copies it '
+              'out. Insertion as a section needs a structural inverse the '
+              'mutation API owns (woneprpb27).');
+      expect(h.edits, isEmpty);
+    });
+  });
+
+  group('woneprpb25 §7 application — one undo unit per acceptance', () {
+    testWidgets('nothing mutates until the result is accepted', (tester) async {
+      final h = _harness();
+      await _open(tester, h.app, idText);
+      await _openMenu(tester);
+      await tester.tap(find.byKey(const Key('webwork-ai-generate')));
+      await tester.pumpAndSettle();
+
+      final section = h.app.workspace.documents[locator]!.sections[idText]!;
+      expect(section.content['blocks'], isEmpty);
+      expect(h.edits, isEmpty);
+
+      await tester.tap(find.byKey(const Key('webwork-ai-apply')));
+      await tester.pumpAndSettle();
+
+      expect((section.content['blocks'] as List), hasLength(2));
+      expect(h.edits, hasLength(1));
+    });
+
+    testWidgets('an accepted categorization is one reversible edit',
+        (tester) async {
+      final h = _harness();
+      h.provider.reply = 'api-docs, project-alpha';
+      await _open(tester, h.app, idText);
+      await _openMenu(tester);
+      await tester.tap(find.byKey(const Key('webwork-ai-categorize')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('webwork-ai-apply')));
+      await tester.pumpAndSettle();
+
+      final section = h.app.workspace.documents[locator]!.sections[idText]!;
+      expect(section.categories, containsAll(['api-docs', 'project-alpha']));
+      expect(h.edits, hasLength(1));
+
+      h.edits.single.undo(section);
+      expect(section.categories, ['handbook'],
+          reason: 'the inverse must cover categories, or §5.3 is not undoable');
+    });
+
+    testWidgets('a password body is never in the assembled context',
+        (tester) async {
+      // Summarize the *root* container, so the password section is genuinely
+      // inside the assembler's walk. Focusing a leaf would pass by accident.
+      final h = _harness();
+      await _open(tester, h.app, idRoot);
+      await _openMenu(tester);
+      await tester.tap(find.byKey(const Key('webwork-ai-summarize')));
+      await tester.pumpAndSettle();
+
+      expect(h.provider.requests, hasLength(1));
+      final context = h.provider.requests.single.context;
+      expect(context, contains('Router login'),
+          reason: 'a headline is a label, not a secret — eliding it would '
+              'misdescribe the shape of the document being summarized');
+      expect(context, isNot(contains('hunter2')),
+          reason: '§4 is structural: no field value reaches a model, however '
+              'the context was asked for');
+      expect(context, isNot(contains('admin')));
+    });
+  });
+
+  group('woneprpb25 notices — once per episode, not per rebuild', () {
+    testWidgets('the shell shows a notice once and does not repeat it',
+        (tester) async {
+      final notices = StreamController<String>.broadcast();
+      final h = _harness(available: false, notices: notices.stream);
+      addTearDown(notices.close);
+
+      await tester.pumpWidget(_shellHost(h.app));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('webwork-ai-notice')), findsNothing);
+
+      notices.add('No AI transport is reachable.');
+      await tester.pumpAndSettle();
+      expect(find.text('No AI transport is reachable.'), findsOneWidget);
+      expect(h.app.ai.pendingNotice, isNull,
+          reason: 'consumed on display — a notice nobody clears is a notice '
+              'that reappears on the next rebuild');
+
+      // Dismiss and force rebuilds. An episode reported twice is the exact
+      // failure §8 warns about, and it is invisible until something else makes
+      // the shell rebuild.
+      ScaffoldMessenger.of(
+        tester.element(find.byType(WebworkShell)),
+      ).removeCurrentSnackBar();
+      await tester.pumpAndSettle();
+      h.app.workspace.openSection(locator: locator, sectionId: idText);
+      await tester.pumpAndSettle();
+      expect(find.text('No AI transport is reachable.'), findsNothing);
+    });
+
+    testWidgets('a notice raised before the shell mounts is still shown',
+        (tester) async {
+      // The selector probes at start-up, which is exactly when no transport is
+      // reachable — so the first notice of a session routinely predates the
+      // widget that reports it.
+      final notices = StreamController<String>.broadcast();
+      final h = _harness(available: false, notices: notices.stream);
+      addTearDown(notices.close);
+
+      notices.add('No AI transport is reachable.');
+      await tester.pumpAndSettle();
+      await tester.pumpWidget(_shellHost(h.app));
+      await tester.pumpAndSettle();
+
+      expect(find.text('No AI transport is reachable.'), findsOneWidget);
+    });
+  });
+}

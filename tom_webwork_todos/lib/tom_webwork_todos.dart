@@ -29,7 +29,7 @@
 ///   show, defined once.
 ///
 /// Both editors return the per-step inverse of every mutation as a
-/// `WebworkContentEdit` from `tom_webwork_core` — the one shape every in-place
+/// `WebworkSectionEdit` from `tom_webwork_core` — the one shape every in-place
 /// section editor uses while the D2 §2.3 undo stack is still outstanding
 /// (woneprpb27).
 ///

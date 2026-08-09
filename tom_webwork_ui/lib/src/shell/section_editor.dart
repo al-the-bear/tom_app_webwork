@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 
+import '../ai/ai_actions.dart';
 import '../content/content_view_registry.dart';
 import '../controller/workspace_controller.dart';
 import '../navigation/tree.dart';
@@ -113,6 +114,10 @@ class _FrameBar extends StatelessWidget {
                       onSelectionChanged: (s) =>
                           app.workspace.setViewMode(tab, s.first),
                     ),
+            // The D13 §5 points, section-scoped because that is what they act
+            // on. Hides itself where AI can never apply (§4 password sections),
+            // disables itself where it merely cannot right now (§8).
+            WebworkAiActionButton(tab: tab),
           ],
         ),
       ),

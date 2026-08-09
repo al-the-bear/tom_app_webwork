@@ -33,8 +33,8 @@ class WebworkTodoChecklist extends StatefulWidget {
   /// Called after every applied mutation; the shell marks the document dirty.
   final VoidCallback? onChanged;
 
-  /// Receives the per-step inverse of each mutation (see [WebworkContentEdit]).
-  final WebworkContentEditSink? onEdit;
+  /// Receives the per-step inverse of each mutation (see [WebworkSectionEdit]).
+  final WebworkSectionEditSink? onEdit;
 
   @override
   State<WebworkTodoChecklist> createState() => _WebworkTodoChecklistState();
@@ -74,7 +74,7 @@ class _WebworkTodoChecklistState extends State<WebworkTodoChecklist> {
   void _mutate(String label, void Function(WebworkTodoList list) mutate) {
     if (widget.readOnly) return;
     final undo =
-        WebworkContentEdit.capture(section: widget.section, label: label);
+        WebworkSectionEdit.capture(section: widget.section, label: label);
     final list = _list;
     mutate(list);
     _codec.storeListInSection(widget.section, list);

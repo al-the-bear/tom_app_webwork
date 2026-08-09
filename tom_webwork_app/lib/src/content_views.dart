@@ -48,7 +48,7 @@ import 'package:tom_webwork_ui/tom_webwork_ui.dart';
 /// every other open document (cross-document embeds) via
 /// [WebworkDocument.resolveRef].
 ///
-/// The editing bodies also emit a [WebworkContentEdit] — the inverse of each
+/// The editing bodies also emit a [WebworkSectionEdit] — the inverse of each
 /// write — which nothing consumes yet: the D2 §2.3 undo stack is outstanding
 /// (`woneprpb27`), so this composition root deliberately drops the inverse
 /// rather than growing a private stack that would have to be unwound later.

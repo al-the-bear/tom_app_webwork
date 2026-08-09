@@ -47,7 +47,7 @@ const _foreignIcs = 'BEGIN:VCALENDAR\r\n'
 /// so a test can assert the operation is reversible.
 class _ImportActions implements WebworkShellActions {
   final String ics;
-  WebworkContentEdit? undo;
+  WebworkSectionEdit? undo;
   int runs = 0;
 
   _ImportActions(this.ics);

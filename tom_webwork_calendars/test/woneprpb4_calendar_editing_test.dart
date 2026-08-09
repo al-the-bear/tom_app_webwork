@@ -92,7 +92,7 @@ Widget host(
   WebworkSection section, {
   bool readOnly = false,
   DateTime? focusedDay,
-  void Function(WebworkContentEdit)? onEdit,
+  void Function(WebworkSectionEdit)? onEdit,
   VoidCallback? onChanged,
 }) =>
     MaterialApp(
@@ -527,7 +527,7 @@ void main() {
         (tester) async {
       final section = weeklySection();
       final before = Map<String, Object?>.of(section.content);
-      final edits = <WebworkContentEdit>[];
+      final edits = <WebworkSectionEdit>[];
       var changes = 0;
       await tester.pumpWidget(host(section,
           onEdit: edits.add, onChanged: () => changes++));

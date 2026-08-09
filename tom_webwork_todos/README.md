@@ -69,12 +69,12 @@ is scoped to exactly what needs a widget tree.
   once and worn by both a checklist row and a board card. Two renderings of one
   fact drift.
 
-- **`WebworkContentEdit`** — the inverse of one write to a section body. Both
+- **`WebworkSectionEdit`** — the inverse of one write to a section body. Both
   editors *return* it rather than pushing it, because the D2 §2.3 mutation API
   does not exist yet (`woneprpb27`); when it lands, pushing is a one-line
   change rather than a redesign (`woneprpc19`). This follows the precedent set
   by the iCalendar import flow. A board drop returns the same type, since the
-  `WebworkTodoEdit` the index hands back carries a `WebworkContentEdit` for a
+  `WebworkTodoEdit` the index hands back carries a `WebworkSectionEdit` for a
   section-item origin.
 
 ## Entry point

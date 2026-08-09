@@ -5,6 +5,7 @@ import 'package:tom_webwork_core/tom_webwork_core.dart';
 import 'package:tom_webwork_core/tom_webwork_github.dart';
 import 'package:tom_webwork_core/tom_webwork_io.dart';
 import 'package:tom_webwork_core/tom_webwork_kdbx.dart';
+import 'package:tom_webwork_ai/tom_webwork_ai.dart';
 import 'package:tom_webwork_ui/tom_webwork_ui.dart';
 
 import 'src/annotation_stores.dart';
@@ -31,7 +32,18 @@ void main() {
 /// brief period of default settings for a splash screen on every launch,
 /// including the many launches where there is nothing to read.
 class WebworkApp extends StatefulWidget {
-  const WebworkApp({super.key});
+  /// The D13 §2.3 transports, or null for the production pair.
+  ///
+  /// The only edge of this root that reaches outside the process *at start-up*:
+  /// probing a transport scans ports, and a widget test cannot control a socket
+  /// — a boot test would either hang on a machine with no VS Code or connect to
+  /// one on a machine that has it. So the list is a parameter rather than a
+  /// literal, on the same principle that puts the storage backends in a
+  /// composition root: which transports exist is a decision, and a decision has
+  /// to be expressible. Passing `const []` boots with AI absent and silent.
+  final List<WebworkAiTransport>? aiTransports;
+
+  const WebworkApp({super.key, this.aiTransports});
 
   @override
   State<WebworkApp> createState() => _WebworkAppState();
@@ -42,6 +54,7 @@ class _WebworkAppState extends State<WebworkApp> {
   late final WebworkTokenSource _tokens;
   late final WebworkLifecycleController _lifecycle;
   late final WebworkSyncScheduler _scheduler;
+  late final WebworkAiTransportSelector _aiTransports;
   late final WebworkAppState _app;
 
   WebworkAppSettings? _settings;
@@ -78,6 +91,21 @@ class _WebworkAppState extends State<WebworkApp> {
     // units it is given — documents and collaboration sidecars alike — and asks
     // each for its own backend.
     _scheduler = WebworkSyncScheduler();
+    // The D13 §2.3 transports, in preference order: a running VS Code first
+    // (it costs nothing and holds the credential itself), our own Node child
+    // second. Neither is given a key here — the hosted path never sees one,
+    // and the standalone child inherits `ANTHROPIC_API_KEY` from the
+    // environment, so this composition root stores no credential at all.
+    //
+    // Constructed unconnected: `initialize()` probes, and probing is IO that
+    // must not gate the first frame. Until it resolves the controller reports
+    // unavailable, which is the truthful answer rather than a placeholder —
+    // every §5 affordance is simply disabled for the moment it takes.
+    _aiTransports = WebworkAiTransportSelector(widget.aiTransports ??
+        [
+          HostedCliServerAiTransport(),
+          StandaloneNodeAiTransport(),
+        ]);
     _app = WebworkAppState(
       workspace: WebworkWorkspaceController(),
       lifecycle: _lifecycle,
@@ -113,6 +141,15 @@ class _WebworkAppState extends State<WebworkApp> {
         persistSettings: (settings) async =>
             await _settings?.persistCollaboration(settings) ?? false,
       ),
+      // D13: the shell gets the provider and a plain message stream. The
+      // notice type and its per-transport diagnostics stay in
+      // `tom_webwork_ai`, which the shell may not name (S26) — mapping it down
+      // to the sentence the user is shown is this root's job, and it is the
+      // only place that can do it.
+      ai: WebworkAiController(
+        provider: AnthropicWebworkAiProvider(selector: _aiTransports),
+        notices: _aiTransports.notices.map((notice) => notice.message),
+      ),
     );
     // Wire the local-filesystem lifecycle commands into the shell chrome.
     _app.actions = WebworkLocalFileActions(_app);
@@ -121,6 +158,12 @@ class _WebworkAppState extends State<WebworkApp> {
     registerWebworkContentViews(_app);
     _scheduler.start();
     unawaited(_hydrate());
+    // Probed independently of `_hydrate`, because it depends on nothing the
+    // settings container holds and waiting on a KDBX read would keep every AI
+    // affordance disabled for no reason. `initialize` never throws — an
+    // unreachable transport is the ordinary offline case and reports itself
+    // through the notice stream.
+    unawaited(_probeAi());
   }
 
   /// Loads the persisted keys, then the settings those keys unlock, and hands
@@ -145,9 +188,21 @@ class _WebworkAppState extends State<WebworkApp> {
     _app.annotations?.adoptSettings(settings.collaboration);
   }
 
+  /// Selects a transport, then tells the controller the verdict changed.
+  ///
+  /// The second half is not optional: the §8 gate reads the provider live, so
+  /// the affordances that are disabled right now only re-enable when something
+  /// notifies. This is that something.
+  Future<void> _probeAi() async {
+    await _aiTransports.initialize();
+    if (!mounted) return;
+    _app.ai.refresh();
+  }
+
   @override
   void dispose() {
     unawaited(_scheduler.dispose());
+    unawaited(_aiTransports.dispose());
     _app.dispose();
     super.dispose();
   }

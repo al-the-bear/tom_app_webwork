@@ -61,7 +61,7 @@ class WebworkBoardView extends StatefulWidget {
   final DateTime? today;
 
   final VoidCallback? onChanged;
-  final WebworkContentEditSink? onEdit;
+  final WebworkSectionEditSink? onEdit;
 
   @override
   State<WebworkBoardView> createState() => _WebworkBoardViewState();
@@ -78,7 +78,7 @@ class _WebworkBoardViewState extends State<WebworkBoardView> {
   void _mutateBoard(String label, void Function(WebworkBoard board) mutate) {
     if (widget.readOnly) return;
     final undo =
-        WebworkContentEdit.capture(section: widget.section, label: label);
+        WebworkSectionEdit.capture(section: widget.section, label: label);
     final board = _board;
     mutate(board);
     _boardCodec.storeBoardInSection(widget.section, board);
@@ -171,7 +171,7 @@ class _WebworkBoardViewState extends State<WebworkBoardView> {
         await index.apply(card.itemId!, plan.applyTo, label: 'Move card');
     // Null for an anchored todo: the store has already written the change and
     // owns its own undo, so there is nothing for the document's edit sink to
-    // hold. Only a body edit yields a `WebworkContentEdit`.
+    // hold. Only a body edit yields a `WebworkSectionEdit`.
     final itemUndo = edit.contentEdit;
     if (itemUndo != null) widget.onEdit?.call(itemUndo);
     if (!mounted) return;
