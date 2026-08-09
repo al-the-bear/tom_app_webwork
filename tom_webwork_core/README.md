@@ -166,8 +166,8 @@ the `kdbx` / `appflowy_editor` license as the product license).
 
 Quest context: `_ai/quests/webwork/` (D1, D2, D3, D28; strategy §2.1, §5.1).
 
-Status: 0.1.0 — green under `dart test`, with the live GitHub round-trips
-skipped for want of credentials (`GITHUB_TEST_TOKEN`); see
+Status: 0.1.0 — green under `dart test`. The live GitHub suites run when
+`GITHUB_TEST_TOKEN` is set and skip cleanly when it is not; see
 `testaccounts.webwork.md`.
 
 One caveat applies to the live GitHub suites when they *are* credentialed.
