@@ -20,6 +20,14 @@ more than one document at once:
   view-mode toggle) and never hard-depends on `appflowy_editor`, `pluto_grid`
   or `table_calendar`. Unregistered types get a read-only fallback, so the
   shell is functional before anything is wired in.
+- **`WebworkSectionView` / `WebworkHeadline` / `WebworkSectionResolver`** — the
+  §3.7 scope-aware renderer, beside the registry above for the same reason: it
+  switches on `WebworkSection.type` and renders whatever it is handed, so it
+  belongs to no single content-type package. It rebases headline levels and
+  indentation to the host context and leaves the stored section unchanged. Every
+  content package that draws an embedded or referenced section — documents,
+  spreadsheets, calendars, todos — reaches it here, which is what lets three of
+  them do so without linking `appflowy_editor`.
 - **Sync status surface (D28 §8)** — `WebworkSyncController` →
   `WebworkSyncIndicator` / `WebworkSyncNowButton`, per-document and
   workspace-aggregate, including the "N pending changes" offline state. The
