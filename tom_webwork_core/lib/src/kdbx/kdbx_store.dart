@@ -149,6 +149,13 @@ class WebworkKdbxStore {
     final live = <String, KdbxEntry>{};
     for (final section in doc.sections.values) {
       var entry = existing.remove(section.id);
+      // A section can come *back*: §8.3 rule 3 makes an edit beat a deletion,
+      // so a device that deleted a section and then merged the other side's
+      // edit must find the entry it recycled. Minting a fresh one instead would
+      // leave two entries sharing a UUID — a malformed file, visible to every
+      // other reader of the format — and would sever the section's history at
+      // the deletion.
+      entry ??= _restoreFromRecycleBin(file, group, section.id);
       if (entry == null) {
         entry = KdbxEntry.create(file, group)
           ..assignUuid(kdbxUuidFromCanonical(section.id));
@@ -178,6 +185,33 @@ class WebworkKdbxStore {
       file.deleteEntry(stale);
     }
     doc.markClean();
+  }
+
+  /// The entry for [sectionId] that exists in [file] but is not a live section
+  /// — recycled by an earlier write, or moved out of the root group — brought
+  /// back to [group].
+  ///
+  /// A Webwork section is an entry **of the root group**: that is what [read]
+  /// walks, and an entry anywhere else is not a section however it got there.
+  /// So one rule covers both cases, and covers them the same way `deleteEntry`
+  /// created them — by moving. The alternative, creating a second entry with
+  /// the same UUID, produces a file that is malformed for every reader of the
+  /// format, not merely for this one, and drops the section's history at the
+  /// point it was removed.
+  ///
+  /// Returns null when the UUID is genuinely new to this file.
+  KdbxEntry? _restoreFromRecycleBin(
+    KdbxFile file,
+    KdbxGroup group,
+    String sectionId,
+  ) {
+    for (final entry in group.getAllEntries()) {
+      if (entry.parent == group) continue; // already a live section
+      if (canonicalFromKdbxUuid(entry.uuid) != sectionId) continue;
+      file.move(entry, group);
+      return entry;
+    }
+    return null;
   }
 
   /// Brings [doc]'s §8.4 records up to date against this file, and writes them
@@ -430,11 +464,21 @@ class WebworkKdbxStore {
   Future<KdbxFile> load(Uint8List bytes, Credentials credentials) =>
       format.read(bytes, credentials);
 
-  /// Merges [other] into [into] using the kdbx-native per-entry merge.
-  ///
-  /// Both files must share the same root-group UUID (i.e. be divergent
-  /// copies of the same document). Note: `KdbxFile.merge` is marked
-  /// "not yet finished" upstream but works for divergent copies; the
-  /// Webwork-side per-UUID merge (`mergeDocuments`) is the fallback.
-  MergeContext merge(KdbxFile into, KdbxFile other) => into.merge(other);
+  // There is deliberately **no** container-level merge here. Two divergent
+  // `.webwork.kdbx` copies reconcile the way two divergent bundles do — read
+  // both, `mergeDocuments` against the common ancestor, [writeInto] the result
+  // — which is what makes §8.3 one contract rather than a rule for mode a and a
+  // library call for mode b.
+  //
+  // `KdbxFile.merge` is not that contract, and the gap is measured rather than
+  // assumed (woneprpb17): it is two-way, so it cannot tell a deletion from an
+  // absence and lets a deletion outrank an edit (§8.3 rule 3 forbids that
+  // outright); it settles genuine disagreements silently, leaving no §8.4
+  // record and never raising the D5 §5 view; and it reconciles *entries*, so
+  // the document-scoped meta custom-data — `webwork.version` (rule 4) and
+  // `webwork.conflicts` — does not merge at all.
+  //
+  // This is the same conclusion D11 §7.2 reached for the collaboration sidecar,
+  // for the same reason: KDBX entries supply per-section **history**, not merge
+  // semantics.
 }

@@ -439,7 +439,7 @@ void main() {
       device.engine.markEdited();
       await device.engine.syncNow();
 
-      expect(remote.snapshot(locator)['webwork.yaml'], contains(idIntro));
+      expect(remote.textSnapshot(locator)['webwork.yaml'], contains(idIntro));
     });
 
     test('WONEPRP10-21: an edit landing mid-cycle re-dirties the document, '
@@ -459,7 +459,7 @@ void main() {
       final second = await device.engine.syncNow();
 
       expect(second.state, WebworkSyncState.clean);
-      expect(remote.snapshot(locator).values.join(), contains('late'));
+      expect(remote.textSnapshot(locator).values.join(), contains('late'));
     });
   });
 
@@ -714,7 +714,7 @@ void main() {
 
     expect(status.state, WebworkSyncState.clean);
     expect(status.pendingCount, 0);
-    expect(remote.snapshot(locator).values.join(),
+    expect(remote.textSnapshot(locator).values.join(),
         contains('written while offline'));
   });
 

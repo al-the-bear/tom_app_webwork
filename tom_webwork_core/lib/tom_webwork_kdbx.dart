@@ -6,13 +6,16 @@
 /// plaintext path, kdbx-free.
 library;
 
+// `MergeContext` is deliberately absent: mode b has no container-level merge to
+// report a context for. Two divergent `.webwork.kdbx` copies reconcile through
+// the one D1 §8.3 contract, `mergeDocuments`, exactly as two bundles do — see
+// the note at the foot of `WebworkKdbxStore`.
 export 'package:kdbx/kdbx.dart'
     show
         Credentials,
         KdbxFile,
         KdbxFormat,
         KdbxInvalidKeyException,
-        MergeContext,
         ProtectedValue;
 
 export 'src/kdbx/kdbx_collaboration_store.dart';

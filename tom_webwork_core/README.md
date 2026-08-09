@@ -5,14 +5,25 @@ document format ("second brain") — with **dual serialization** over one model:
 
 - **Plaintext YAML bundle** — one YAML file per section
   (`<headline-slug>--<short-id>.webwork.yaml`), a `webwork.yaml` root manifest,
-  per-section history under `.history/<uuid>/<timestamp>.webwork.yaml`, and
-  per-UUID conflict-aware merge. Backed by a directory (`mydoc.webwork/`) or a
-  ZIP archive (`mydoc.webwork.zip`).
+  and per-section history under `.history/<uuid>/<timestamp>.webwork.yaml`.
+  Backed by a directory (`mydoc.webwork/`) or a ZIP archive
+  (`mydoc.webwork.zip`).
 - **KDBX container** (`mydoc.webwork.kdbx`, AuthPass on-disk format) — one KDBX
-  entry per section (entry UUID = section UUID), native entry history,
-  encryption at rest, native password sections (KDBX-only; stripped with a
-  listed warning when exporting to a plaintext bundle), and per-file keys via
-  `WebworkKeyProvider`.
+  entry per section (entry UUID = section UUID), native entry history plus a
+  recycle-bin move for a removed section, encryption at rest, native password
+  sections (KDBX-only; stripped with a listed warning when exporting to a
+  plaintext bundle), and per-file keys via `WebworkKeyProvider`.
+
+**Merging is one contract, not one per format.** `mergeDocuments` (D1 §8.3) is
+the only document merge: both serializations read into the shared model,
+classify per section UUID against the common ancestor, and write the result
+back. The kdbx-native `KdbxFile.merge` is deliberately unused — it is two-way
+(so a deletion can outrank an edit, which §8.3 rule 3 forbids), it settles
+genuine disagreements silently (no conflict record, no merge view), and it
+reconciles *entries*, so document-scoped meta custom-data does not merge at all.
+`MergeContext` is therefore not re-exported from `tom_webwork_kdbx.dart`. What
+each mode contributes is *retention* of the losing version: `.history/` in mode
+a, entry history (or the recycle bin, for a deletion) in mode b.
 
 Section references use the unified `[<document-locator>]#<section-uuid>`
 format, byte-identical across all three container formats — and so is a

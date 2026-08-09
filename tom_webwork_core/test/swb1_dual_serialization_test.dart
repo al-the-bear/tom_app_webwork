@@ -393,12 +393,15 @@ void main() {
     });
 
     test(
-        'SWB1-11: kdbx-native KdbxFile.merge merges divergent copies and '
-        'tracks changes (upstream FIXME validation) [0720]', () async {
+        'SWB1-11: divergent kdbx copies reconcile through the one §8.3 '
+        'contract, not through a container merge [0720]', () async {
       final kdbxStore = WebworkKdbxStore();
       final creds = Credentials(ProtectedValue.fromString('merge-key'));
-      final baseBytes =
-          await kdbxStore.saveBytes(kdbxStore.create(sampleDoc(), creds));
+      final baseDoc = sampleDoc();
+      final baseBytes = await kdbxStore.saveBytes(kdbxStore.create(
+        baseDoc,
+        creds,
+      ));
 
       final fileA = await kdbxStore.load(baseBytes, creds);
       final fileB = await kdbxStore.load(baseBytes, creds);
@@ -415,8 +418,20 @@ void main() {
         ..modified = DateTime.utc(2026, 7, 20, 16, 5, 0);
       kdbxStore.writeInto(docB, fileB);
 
-      final context = kdbxStore.merge(fileA, fileB);
-      expect(context.changes, isNotEmpty);
+      // Mode b has no container-level merge to call. Two divergent copies
+      // reconcile the way two divergent bundles do — read both, classify per
+      // UUID against the common ancestor, write the result back — which is
+      // what makes §8.3 one contract instead of a rule for mode a and a
+      // library call for mode b. woneprpb17 measures why the kdbx-native
+      // merge is not that contract.
+      final result = mergeDocuments(
+        kdbxStore.read(fileA),
+        kdbxStore.read(fileB),
+        base: baseDoc,
+      );
+      expect(result.conflicts, isEmpty, reason: 'the two sides touched '
+          'different sections — nothing for a human to settle');
+      kdbxStore.writeInto(result.merged, fileA);
 
       final merged = kdbxStore.read(fileA);
       expect(merged.sections[idIntro]!.content['text'], 'A-side edit');

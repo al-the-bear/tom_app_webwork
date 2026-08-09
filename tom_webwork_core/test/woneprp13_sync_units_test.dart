@@ -152,7 +152,7 @@ Future<void> otherDeviceAnnotates(
 ) async {
   const codec = WebworkCollaborationCodec();
   final storage = MemoryStorage(remote);
-  final existing = remote.snapshot(sidecarLocator)[
+  final existing = remote.textSnapshot(sidecarLocator)[
       WebworkChangeset.containerPath];
   final state =
       existing == null ? WebworkCollaboration() : codec.decode(existing);
@@ -499,7 +499,7 @@ void main() {
 
       const codec = WebworkCollaborationCodec();
       final landed = codec.decode(
-        remote.snapshot(sidecarLocator)[WebworkChangeset.containerPath]!,
+        remote.textSnapshot(sidecarLocator)[WebworkChangeset.containerPath]!,
       );
       expect(landed.sections[idIntro]!.comments.single.body, 'first note');
     });
@@ -585,7 +585,7 @@ void main() {
 
       const codec = WebworkCollaborationCodec();
       final landed = codec.decode(
-        remote.snapshot(sidecarLocator)[WebworkChangeset.containerPath]!,
+        remote.textSnapshot(sidecarLocator)[WebworkChangeset.containerPath]!,
       );
       expect(landed.sections[idIntro]!.comments.single.body, 'their edit');
       expect(engine.state, WebworkSyncState.clean);
@@ -651,7 +651,7 @@ void main() {
       expect(recovered.state, WebworkSyncState.clean);
       const codec = WebworkCollaborationCodec();
       final landed = codec.decode(
-        remote.snapshot(sidecarLocator)[WebworkChangeset.containerPath]!,
+        remote.textSnapshot(sidecarLocator)[WebworkChangeset.containerPath]!,
       );
       expect(landed.sections[idIntro]!.comments.single.body, 'written offline');
     });

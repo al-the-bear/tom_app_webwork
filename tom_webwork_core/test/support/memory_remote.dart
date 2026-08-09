@@ -11,8 +11,15 @@ import 'dart:typed_data';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 
 /// The shared container store. Head-guarded exactly as D3 §2.3 requires.
+///
+/// Files are held as **bytes**, not text, because half the containers this
+/// harness carries are not text: a `.webwork.kdbx` is an encrypted binary blob,
+/// and a store that decoded it on the way in would corrupt every mode-b
+/// container before the test could open it. Bundle members happen to be YAML,
+/// so [textSnapshot] decodes on the way out for the callers that want to read
+/// one.
 class MemoryRemote {
-  final Map<String, Map<String, String>> _files = {};
+  final Map<String, Map<String, Uint8List>> _files = {};
   final Map<String, int> _revisions = {};
 
   /// Every commit that landed, in order — the "one atomic commit per save"
@@ -26,13 +33,20 @@ class MemoryRemote {
     return revision == null ? null : 'h$revision';
   }
 
-  Map<String, String> snapshot(String locator) =>
+  Map<String, Uint8List> snapshot(String locator) =>
       Map.of(_files[locator] ?? const {});
+
+  /// The same snapshot with every member decoded as UTF-8 — valid for a
+  /// plaintext bundle, and meaningless for a KDBX container.
+  Map<String, String> textSnapshot(String locator) => {
+        for (final entry in snapshot(locator).entries)
+          entry.key: utf8.decode(entry.value),
+      };
 
   String apply(String locator, WebworkChangeset changeset, String? message) {
     final files = _files.putIfAbsent(locator, () => {});
     for (final entry in changeset.writes.entries) {
-      files[entry.key] = utf8.decode(entry.value);
+      files[entry.key] = entry.value;
     }
     files.removeWhere((path, _) => changeset.deletes.contains(path));
     final revision = (_revisions[locator] ?? 0) + 1;
@@ -118,21 +132,21 @@ class MemoryStorage extends WebworkStorage {
   @override
   Future<Uint8List> readBytes(String locator) async {
     _guardRead(locator);
-    final text = remote.snapshot(locator)[WebworkChangeset.containerPath];
-    if (text == null) {
+    final bytes = remote.snapshot(locator)[WebworkChangeset.containerPath];
+    if (bytes == null) {
       throw WebworkStorageException(
         locator,
         'not a single-file container — it holds '
         '${remote.snapshot(locator).length} member files',
       );
     }
-    return Uint8List.fromList(utf8.encode(text));
+    return bytes;
   }
 
   @override
   Future<BundleMedium> readBundle(String locator) async {
     _guardRead(locator);
-    return MemoryBundleMedium(remote.snapshot(locator));
+    return MemoryBundleMedium(remote.textSnapshot(locator));
   }
 
   @override
