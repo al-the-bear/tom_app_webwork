@@ -10,14 +10,22 @@
 /// Each half is gated separately, because the two halves need different things
 /// present, and a developer usually has one of them:
 ///
-/// **Standalone** — needs Node, the installed server, and a key:
+/// **Standalone** — needs Node ≥ 20, the installed server, and a credential the
+/// Agent SDK can reach:
 ///
 /// ```bash
 /// cd tom_webwork_ai/node && npm install
-/// export ANTHROPIC_API_KEY=sk-ant-…
+/// export ANTHROPIC_API_KEY=sk-ant-…   # optional — see below
 /// export WEBWORK_AI_LIVE=1
 /// dart test test/woneprp8_anthropic_live_test.dart
 /// ```
+///
+/// The key is optional because it is not the only credential the SDK accepts:
+/// with none set it falls back to the ambient Claude Code login, and the
+/// completion then reports `apiKeySource: "none"` and succeeds anyway. The gate
+/// is therefore [_liveVar] alone — the opt-in to spend real tokens — and the
+/// key, when present, is simply passed through. Gating on the key would have
+/// made this suite unrunnable on a machine that can in fact run it.
 ///
 /// **Hosted** — needs a running VS Code with the Tom extension, which is
 /// already holding its own credential:
@@ -207,40 +215,25 @@ void main() {
                 'diagnostic message');
       }
     }, timeout: const Timeout(Duration(minutes: 2)));
-  });
-
-  group('standalone (own Node process)', () {
-    if (!_enabled(_liveVar) || !_enabled(_keyVar)) {
-      test(
-        'WONEPRP8-LIVE-STANDALONE: skipped — set $_liveVar and $_keyVar to run '
-        'a real Anthropic completion through the standalone server [0727]',
-        () {},
-        skip: 'set $_liveVar=1 and $_keyVar to enable',
-      );
-      return;
-    }
-
-    test('returns a real Anthropic completion', () async {
-      final script = resolveDefaultServerScript();
-      expect(File(script).existsSync(), isTrue,
-          reason: 'the standalone server was not found at "$script"; run '
-              '`npm install` in tom_webwork_ai/node');
-
-      await _expectRealCompletion(StandaloneNodeAiTransport(
-        serverScript: script,
-        apiKey: Platform.environment[_keyVar],
-        startupTimeout: const Duration(seconds: 60),
-        onStderr: (line) => printOnFailure('[server] $line'),
-      ));
-    }, timeout: const Timeout(Duration(minutes: 3)));
 
     test('the credential never reaches the child\'s command line', () async {
       // The key travels in the environment precisely so it cannot be read out
       // of the process table by any local process. Asserting on the argument
       // vector is the cheap, direct way to keep that true.
+      //
+      // A sentinel is used rather than a real key, and it belongs here rather
+      // than in the credentialled group for two reasons. The code path cannot
+      // tell the two apart — whatever string arrives as `apiKey` goes to the
+      // same place — so the sentinel proves the same property; and putting a
+      // *real* key into a machine's process table in order to check that it is
+      // not in the process table is precisely the exposure the rule forbids.
+      // Sitting here, it also runs on every machine that can run the server
+      // instead of only on one that has exported a key.
       final transport = StandaloneNodeAiTransport(
-        serverScript: resolveDefaultServerScript(),
-        apiKey: Platform.environment[_keyVar],
+        nodeExecutable: node,
+        serverScript: script,
+        apiKey: 'sk-ant-hygiene-sentinel-never-a-real-key',
+        startupTimeout: const Duration(seconds: 60),
       );
       await transport.connect();
       addTearDown(transport.close);
@@ -248,6 +241,55 @@ void main() {
       final ps = await Process.run('ps', ['-o', 'args=', '-ax']);
       expect(ps.stdout.toString(), isNot(contains('sk-ant')));
     }, timeout: const Timeout(Duration(minutes: 2)));
+  });
+
+  group('standalone (own Node process)', () {
+    // Only the live opt-in gates this: see the library doc for why the key does
+    // not. A credential that the SDK cannot find surfaces as a failing test,
+    // which is the right outcome — a run asked for with $_liveVar and unable to
+    // authenticate is a finding, not a reason to skip.
+    if (!_enabled(_liveVar)) {
+      test(
+        'WONEPRP8-LIVE-STANDALONE: skipped — set $_liveVar to run a real '
+        'Anthropic completion through the standalone server [0727]',
+        () {},
+        skip: 'set $_liveVar=1 to enable',
+      );
+      return;
+    }
+
+    // The Agent SDK's grandchild resolves `node` from PATH, so the transport
+    // must be given an interpreter it can hand on; the default bare `node` is
+    // frequently an older one. Picking it here is the same choice the
+    // credential-free group makes, for the same reason.
+    final node = _findNode();
+    final script = resolveDefaultServerScript();
+
+    if (node == null) {
+      test(
+        'WONEPRP8-LIVE-STANDALONE: skipped — needs Node >= 20 [0727]',
+        () {},
+        skip: 'no Node >= 20 found',
+      );
+      return;
+    }
+
+    test('returns a real Anthropic completion', () async {
+      expect(File(script).existsSync(), isTrue,
+          reason: 'the standalone server was not found at "$script"; run '
+              '`npm install` in tom_webwork_ai/node');
+
+      await _expectRealCompletion(StandaloneNodeAiTransport(
+        nodeExecutable: node,
+        serverScript: script,
+        // Null when no key is exported, which is not a hole: the child then
+        // inherits the environment and the SDK authenticates from the ambient
+        // Claude Code login.
+        apiKey: Platform.environment[_keyVar],
+        startupTimeout: const Duration(seconds: 60),
+        onStderr: (line) => printOnFailure('[server] $line'),
+      ));
+    }, timeout: const Timeout(Duration(minutes: 3)));
   });
 
   group('hosted (VS Code CLI server)', () {

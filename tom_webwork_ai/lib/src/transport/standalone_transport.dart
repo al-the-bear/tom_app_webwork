@@ -24,6 +24,12 @@
 /// **Port.** The child binds an ephemeral loopback port and announces it on
 /// stdout; nothing is hard-coded and nothing collides with the 19900–19909
 /// range the VS Code server uses, so both can run at once.
+///
+/// **Node.** [nodeExecutable] governs the whole subtree, not just the server:
+/// the Agent SDK spawns the Claude Code CLI as a grandchild under the bare name
+/// `node`, so the chosen interpreter's directory is put at the front of the
+/// child's `PATH` — see [StandaloneNodeAiTransport._nodeOnPath] for what goes
+/// wrong when it is not.
 library;
 
 import 'dart:async';
@@ -136,7 +142,10 @@ class StandaloneNodeAiTransport implements WebworkAiTransport {
         // The credential travels here and nowhere else. `runInShell: false`
         // is the load-bearing part: with a shell in the way the environment
         // would be assembled by a command line.
-        environment: {'ANTHROPIC_API_KEY': ?apiKey},
+        environment: {
+          'ANTHROPIC_API_KEY': ?apiKey,
+          ..._nodeOnPath(),
+        },
         includeParentEnvironment: true,
         runInShell: false,
       );
@@ -278,6 +287,34 @@ class StandaloneNodeAiTransport implements WebworkAiTransport {
     } finally {
       await stdoutSub.cancel();
     }
+  }
+
+  /// Puts [nodeExecutable]'s own directory at the front of the child's `PATH`.
+  ///
+  /// **Why this is not cosmetic.** The Agent SDK does not run in the server
+  /// process: it spawns the Claude Code CLI as a *grandchild*, and it spawns it
+  /// as the bare name `node`. So the grandchild resolves its interpreter from
+  /// `PATH`, not from the Node that Webwork chose. On a machine whose `PATH`
+  /// still points at an older Node — an nvm default of v16 is the case this was
+  /// measured on — the grandchild fails to parse the CLI bundle and dies with a
+  /// syntax error, while the server it was launched from is running happily on
+  /// the Node 20 it was given. The symptom is a completion that reports "the
+  /// Claude Code process exited with code 1" and names no cause.
+  ///
+  /// Prepending rather than replacing keeps everything else the SDK looks up on
+  /// `PATH` reachable, and prepending rather than appending is what makes it
+  /// win over the stale entry that caused the problem.
+  ///
+  /// A bare executable name is left alone: it was itself resolved through
+  /// `PATH`, so the grandchild would find the same one anyway.
+  Map<String, String> _nodeOnPath() {
+    if (!nodeExecutable.contains(Platform.pathSeparator)) return const {};
+    final nodeDir = File(nodeExecutable).parent.path;
+    final separator = Platform.isWindows ? ';' : ':';
+    final inherited = Platform.environment['PATH'] ?? '';
+    return {
+      'PATH': inherited.isEmpty ? nodeDir : '$nodeDir$separator$inherited',
+    };
   }
 
   Future<bool> _nodeIsResolvable() async {

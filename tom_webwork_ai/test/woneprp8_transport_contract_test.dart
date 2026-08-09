@@ -16,6 +16,7 @@ import 'package:tom_vscode_scripting_api/tom_vscode_scripting_api.dart';
 import 'package:tom_webwork_ai/tom_webwork_ai.dart';
 
 import 'support/fake_ai_server.dart';
+import 'support/path_ai_server.dart' show pathReportPrefix;
 
 /// Builds a transport bound to an already-running fixture, plus a name.
 typedef TransportUnderTest = ({
@@ -214,6 +215,59 @@ void main() {
           WebworkAiTransportErrorKind.unreachable,
         )),
       );
+    });
+
+    test('the chosen runtime leads the child\'s PATH', () async {
+      // Load-bearing rather than tidy: the Agent SDK spawns the Claude Code CLI
+      // as a *grandchild* under the bare name `node`, so the grandchild's
+      // interpreter comes from PATH and not from `nodeExecutable`. On a machine
+      // whose PATH node predates the CLI bundle's syntax the grandchild dies
+      // with a parse error while the server it was launched from runs fine —
+      // measured, and reported only as "exited with code 1".
+      final reported = <String>[];
+      final transport = StandaloneNodeAiTransport(
+        nodeExecutable: Platform.resolvedExecutable,
+        serverScript: 'test/support/path_ai_server.dart',
+        startupTimeout: const Duration(seconds: 30),
+        onStderr: reported.add,
+      );
+      await transport.connect();
+      addTearDown(transport.close);
+
+      final line = reported.firstWhere(
+        (l) => l.startsWith(pathReportPrefix),
+        orElse: () => '',
+      );
+      expect(line, isNotEmpty, reason: 'the child did not report its PATH');
+
+      final childPath = line.substring(pathReportPrefix.length);
+      final runtimeDir = File(Platform.resolvedExecutable).parent.path;
+      final separator = Platform.isWindows ? ';' : ':';
+      expect(childPath.split(separator).first, runtimeDir,
+          reason: 'the chosen runtime must win over whatever PATH already had');
+      // Prepended, not replaced: everything else the SDK looks up must stay
+      // reachable.
+      expect(childPath, contains(Platform.environment['PATH'] ?? ''));
+    });
+
+    test('a bare runtime name leaves PATH untouched', () async {
+      // A name was itself resolved through PATH, so the grandchild would find
+      // the same one anyway; rewriting PATH there would be a change with no
+      // effect but a real chance of surprising someone reading the environment.
+      final reported = <String>[];
+      // `dart` is on PATH wherever this suite runs — it is what ran it.
+      final transport = StandaloneNodeAiTransport(
+        nodeExecutable: 'dart',
+        serverScript: 'test/support/path_ai_server.dart',
+        startupTimeout: const Duration(seconds: 30),
+        onStderr: reported.add,
+      );
+      await transport.connect();
+      addTearDown(transport.close);
+
+      final line = reported.firstWhere((l) => l.startsWith(pathReportPrefix));
+      expect(line.substring(pathReportPrefix.length),
+          Platform.environment['PATH'] ?? '');
     });
 
     test('close terminates the child process it started', () async {
