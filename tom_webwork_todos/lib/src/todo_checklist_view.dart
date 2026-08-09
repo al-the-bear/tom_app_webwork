@@ -5,7 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 import 'package:uuid/uuid.dart';
 
-import 'todo_badges.dart';
+import 'todo_row.dart';
 
 /// One row per item: checkbox, title field, badges, drag handle.
 ///
@@ -238,7 +238,7 @@ class _WebworkTodoChecklistState extends State<WebworkTodoChecklist> {
             },
             itemBuilder: (context, index) {
               final item = visible[index];
-              return _TodoRow(
+              return WebworkTodoRow(
                 key: ValueKey(item.id),
                 index: index,
                 item: item,
@@ -297,187 +297,5 @@ class _Header extends StatelessWidget {
               ),
           ],
         ),
-      );
-}
-
-class _TodoRow extends StatelessWidget {
-  const _TodoRow({
-    super.key,
-    required this.index,
-    required this.item,
-    required this.readOnly,
-    required this.controller,
-    required this.focusNode,
-    required this.onToggleDone,
-    required this.onCommitTitle,
-    required this.onSubmitted,
-    required this.onStatus,
-    required this.onPriority,
-    required this.onDue,
-  });
-
-  final int index;
-  final WebworkTodo item;
-  final bool readOnly;
-  final TextEditingController controller;
-  final FocusNode focusNode;
-  final VoidCallback onToggleDone;
-  final ValueChanged<String> onCommitTitle;
-  final VoidCallback onSubmitted;
-  final ValueChanged<WebworkTodoStatus> onStatus;
-  final ValueChanged<WebworkTodoPriority?> onPriority;
-  final ValueChanged<DateTime?> onDue;
-
-  @override
-  Widget build(BuildContext context) {
-    final title = Text(
-      item.title,
-      style: item.isDone
-          ? const TextStyle(decoration: TextDecoration.lineThrough)
-          : null,
-    );
-
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.center,
-        children: [
-          Checkbox(
-            value: item.isDone,
-            // The checkbox is the `not-started` ↔ `completed` control only
-            // (§4); the other three statuses come from the row menu, so a
-            // blocked item's box is unchecked and stays that way when clicked
-            // into `completed`.
-            onChanged: readOnly ? null : (_) => onToggleDone(),
-          ),
-          Expanded(
-            child: readOnly
-                ? title
-                : TextField(
-                    controller: controller,
-                    focusNode: focusNode,
-                    decoration: const InputDecoration(
-                      isDense: true,
-                      border: InputBorder.none,
-                      hintText: 'Todo',
-                    ),
-                    style: item.isDone
-                        ? const TextStyle(
-                            decoration: TextDecoration.lineThrough)
-                        : null,
-                    // No rich-text toolbar binds to a title (§2.1) — it is a
-                    // plain single-line string, and this is the whole editor
-                    // for it.
-                    // Exactly two commit paths, and they are disjoint: Enter
-                    // commits and inserts below, losing focus commits in
-                    // place. There is deliberately no `onEditingComplete` —
-                    // it fires *in addition to* `onSubmitted` on a done
-                    // action, so one keypress would run two writes and yield
-                    // two inverses for a single user action.
-                    onSubmitted: (_) => onSubmitted(),
-                    onTapOutside: (_) {
-                      focusNode.unfocus();
-                      onCommitTitle(controller.text);
-                    },
-                  ),
-          ),
-          WebworkTodoBadges(item: item),
-          if (!readOnly)
-            _RowMenu(
-              item: item,
-              onStatus: onStatus,
-              onPriority: onPriority,
-              onDue: onDue,
-            ),
-          if (!readOnly)
-            ReorderableDragStartListener(
-              index: index,
-              child: const Padding(
-                padding: EdgeInsets.symmetric(horizontal: 4),
-                child: Icon(Icons.drag_handle, size: 18),
-              ),
-            ),
-        ],
-      ),
-    );
-  }
-}
-
-/// The row's status / priority / due control (§4: "context menu / detail
-/// popover"). One menu rather than three inline pickers, because a checklist
-/// row is read far more often than its facets are changed.
-class _RowMenu extends StatelessWidget {
-  const _RowMenu({
-    required this.item,
-    required this.onStatus,
-    required this.onPriority,
-    required this.onDue,
-  });
-
-  final WebworkTodo item;
-  final ValueChanged<WebworkTodoStatus> onStatus;
-  final ValueChanged<WebworkTodoPriority?> onPriority;
-  final ValueChanged<DateTime?> onDue;
-
-  @override
-  Widget build(BuildContext context) => PopupMenuButton<void>(
-        icon: const Icon(Icons.more_horiz, size: 18),
-        tooltip: 'Todo options',
-        itemBuilder: (context) => [
-          for (final status in WebworkTodoStatus.values)
-            PopupMenuItem<void>(
-              value: null,
-              onTap: () => onStatus(status),
-              child: Row(
-                children: [
-                  Icon(
-                    status == item.status
-                        ? Icons.radio_button_checked
-                        : Icons.radio_button_unchecked,
-                    size: 16,
-                  ),
-                  const SizedBox(width: 8),
-                  Text(status.wire),
-                ],
-              ),
-            ),
-          const PopupMenuDivider(),
-          for (final priority in WebworkTodoPriority.values)
-            PopupMenuItem<void>(
-              onTap: () => onPriority(
-                priority == item.priority ? null : priority,
-              ),
-              child: Row(
-                children: [
-                  Icon(
-                    priority == item.priority
-                        ? Icons.check_box
-                        : Icons.check_box_outline_blank,
-                    size: 16,
-                  ),
-                  const SizedBox(width: 8),
-                  Text(priority.wire),
-                ],
-              ),
-            ),
-          const PopupMenuDivider(),
-          PopupMenuItem<void>(
-            onTap: () async {
-              final picked = await showDatePicker(
-                context: context,
-                initialDate: item.due ?? DateTime.now(),
-                firstDate: DateTime.utc(2000),
-                lastDate: DateTime.utc(2100),
-              );
-              if (picked != null) onDue(picked);
-            },
-            child: const Text('Set due date…'),
-          ),
-          if (item.due != null)
-            PopupMenuItem<void>(
-              onTap: () => onDue(null),
-              child: const Text('Clear due date'),
-            ),
-        ],
       );
 }

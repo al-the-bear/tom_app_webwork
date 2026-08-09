@@ -1,20 +1,50 @@
 import 'package:flutter/material.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 
+import '../../collaboration/section_annotation_panel.dart';
 import '../app_state.dart';
 
-/// The Collaboration activity area (spec_app_shell §5): a read-only index of
-/// every D11 annotation the open folders hold, grouped by folder and listed by
-/// the section each is anchored on.
+/// The Collaboration activity area (spec_app_shell §5): the D11 §8 authoring
+/// panel for the **active section**, over a read-only index of every annotation
+/// the open folders hold.
 ///
-/// Read-only on purpose. The authoring surfaces for the three annotation kinds
-/// already exist where the anchor is — a comment is written beside the block it
-/// comments on, an anchored todo through the checklist or the board, a sidecar
-/// appointment through the calendar. A second authoring path here would be a
-/// fourth place to keep those in step, for a gesture nobody performs from a
-/// 260 px panel. What is genuinely missing without this panel is the *inverse*
-/// question — "what in this folder has annotations at all?" — which no anchored
-/// surface can answer, because each of them only ever shows one section.
+/// Two panels rather than one because they answer two different questions, and
+/// only one of them is section-scoped. [WebworkSectionAnnotationPanel] answers
+/// "what does *this* section carry, and let me add to it"; the index below
+/// answers "what in this folder has annotations at all?" — which no anchored
+/// surface can answer, because each of them only ever shows one section. The
+/// index therefore stays read-only: every write in this area goes through the
+/// section panel, so there is exactly one authoring path.
+///
+/// The section panel is omitted, not disabled, when no section is active. There
+/// is nothing to annotate and nothing to say about it that the empty index does
+/// not already say.
+class WebworkCollaborationArea extends StatelessWidget {
+  const WebworkCollaborationArea({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final app = WebworkAppState.of(context);
+    final tab = app.workspace.activeTab;
+    if (tab == null) return const WebworkCollaborationPanel();
+
+    return Column(
+      children: [
+        Expanded(
+          flex: 3,
+          child: WebworkSectionAnnotationPanel(
+            documentLocator: tab.documentLocator,
+            sectionId: tab.sectionId,
+          ),
+        ),
+        const Divider(height: 1),
+        const Expanded(flex: 2, child: WebworkCollaborationPanel()),
+      ],
+    );
+  }
+}
+
+/// The folder-wide annotation index.
 ///
 /// It lists sections whose annotations sit in a document that is not open, too.
 /// The store is folder-scoped (D11 §1.1), so its buckets outlive any one

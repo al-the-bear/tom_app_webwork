@@ -26,6 +26,21 @@ is scoped to exactly what needs a widget tree.
   open document, the `WebworkTodoIndex`, search and print all see the same body
   the editor sees.
 
+- **`WebworkTodoRow`** — one todo, as the checklist renders it, factored out so
+  it has exactly one implementation. It is deliberately **controlled**: it owns
+  no state and reports every change, which is what lets the same widget serve a
+  C3 section body (where a write is a body mutation) and a D11 collaboration
+  bucket (where it is a store call).
+
+- **`WebworkAnnotationTodoRow`** — the adapter that puts that row into the D11
+  §8.1 annotation panel's todo slot. The panel lives in `tom_webwork_ui`, which
+  seam S26 forbids from naming this package, so the arrow runs the other way:
+  the content package fills a slot the shell declared, and the composition root
+  registers it. The one behavioural difference from the checklist host is that
+  this row reports an **edited copy** and an emptied title does *not* delete —
+  an anchored todo is one annotation with its own envelope, and D11 §7.2 keeps
+  deletion an explicit act that the panel owns.
+
 - **`WebworkBoardView`** — the §7 board. Columns render a
   `WebworkBoardProjection` recomputed on every build, which is what makes a
   relative `due` window and a condition-directed drop both correct with no

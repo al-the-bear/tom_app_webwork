@@ -32,6 +32,13 @@ import 'package:tom_webwork_ui/tom_webwork_ui.dart';
 /// `container` and `password` keep the read-only fallback until their
 /// dedicated editors land (C8 is D10).
 ///
+/// It also fills the D11 §8 annotation panel's two editor slots
+/// ([WebworkAnnotationEditorRegistry]) — the todo row and the appointment
+/// dialog — for the same reason and through the same kind of seam. A panel with
+/// empty slots degrades quietly (its add buttons are simply disabled), so the
+/// registration is asserted in
+/// `test/woneprpb19_annotation_editor_wiring_test.dart` rather than trusted.
+///
 /// In every case a `source` view mode renders a read-only content dump; the
 /// per-type widgets own the `rendered` surface. A `readOnly` context — what the
 /// D5 §5 merge view hands in for its base/ours/theirs panes — is passed to
@@ -136,6 +143,26 @@ void registerWebworkContentViews(WebworkAppState app) {
         ),
       ),
     );
+
+  // The D11 §8 annotation panel's two injected slots. Same seam, same reason:
+  // the panel edits a todo and an appointment, and both editors live in
+  // packages `tom_webwork_ui` may not name. They are separately shaped because
+  // the two surfaces are — a todo is a row inside a 260 px panel, an
+  // appointment is a form too large for one, so it is a dialog that returns a
+  // value.
+  // Two statements, not a cascade: a trailing `..` after an arrow body binds to
+  // the expression the arrow returns, so the second assignment would land on
+  // the widget instead of the registry.
+  app.annotationEditors.todoBuilder = (context, data) => WebworkAnnotationTodoRow(
+        key: ValueKey(data.todo.id),
+        data: data,
+      );
+  app.annotationEditors.appointmentEditor =
+      (context, initial) => showWebworkAppointmentEditor(
+            context,
+            initial: initial,
+            heading: 'Appointment',
+          );
 }
 
 /// The read-only `source` view shared by every registered type: the section's

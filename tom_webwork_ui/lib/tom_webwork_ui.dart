@@ -22,9 +22,13 @@ export 'src/content/section_renderer.dart';
 export 'src/navigation/tree.dart';
 
 // Collaboration (D11): the folder-scoped annotation store registry, its status
-// surface, and the read-only activity panel.
+// surface, the read-only activity panel, and the §8 per-section annotation
+// panel with the editor seam its todo and appointment kinds are injected
+// through (the D8/D9 editors live in packages the shell may not depend on).
 export 'src/collaboration/annotation_controller.dart';
+export 'src/collaboration/annotation_editors.dart';
 export 'src/collaboration/annotation_indicator.dart';
+export 'src/collaboration/section_annotation_panel.dart';
 
 // Sync (D28 §8): status surface, aggregate, conflict routing.
 export 'src/sync/sync_controller.dart';

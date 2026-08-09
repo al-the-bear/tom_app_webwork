@@ -112,9 +112,21 @@ class WebworkAnnotationController extends ChangeNotifier {
   /// folder closes (the next open is a fresh attempt).
   final Set<WebworkAnnotationScope> _failed = {};
 
+  /// The `author` stamped on every annotation this shell writes (D11 §1.2,
+  /// §1.3).
+  ///
+  /// Here rather than in the D3 `collaboration` settings group because it is
+  /// not a preference about a *folder* — it is who this installation is, and
+  /// the GitHub backend overwrites it with the authenticated login anyway. The
+  /// composition root sets it (a desktop build reads the OS user; a web build
+  /// cannot), so the default has to be truthful about knowing nothing rather
+  /// than guess a plausible name.
+  String author;
+
   WebworkAnnotationController({
     required this.settings,
     required WebworkAnnotationStoreFactory createStore,
+    this.author = 'unknown',
   }) : _createStore = createStore;
 
   /// Folders that could not be opened, newest last. Never auto-cleared: a

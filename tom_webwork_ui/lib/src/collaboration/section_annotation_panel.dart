@@ -1,0 +1,796 @@
+/// The D11 §8 annotation panel: comments, anchored todos and sidecar
+/// appointments on **one** section, and the only surface from which a comment
+/// can be written at all.
+///
+/// woneprp6 and woneprpb18 made annotations storable, mergeable, shareable and
+/// listable. None of that made them writable by a human, and the gap fell
+/// hardest on comments: an anchored todo has the checklist and the board, a
+/// sidecar appointment has the calendar, a comment has nothing else anywhere.
+/// Until this panel existed the GitHub-Issues backend's whole round trip was
+/// reachable only from a test.
+///
+/// **Two rules here are the ones a plausible implementation gets wrong**, and
+/// both are about refusing to tidy:
+///
+/// * §1.2 — resolving a comment collapses it. It is still stored, still
+///   listed, still reachable. A panel is exactly where someone would be
+///   tempted to make "resolve" mean "remove", and the difference matters
+///   because resolution is a claim about a conversation, not about whether the
+///   conversation happened.
+/// * §7.2 / D2 §4.2 — an annotation whose anchor no longer resolves degrades
+///   in **presentation only**. A block that was deleted does not authorise
+///   deleting the comment about it; the comment is the more valuable of the
+///   two, and the block may come back through an undo or a merge.
+///
+/// Passwords are restricted rather than unsupported (D10 §7, D11 §8): a
+/// password section takes **section-level** annotations, offers no block
+/// anchor, and never offers its field contents for quoting.
+library;
+
+import 'package:flutter/material.dart';
+import 'package:tom_webwork_core/tom_webwork_core.dart';
+import 'package:uuid/uuid.dart';
+
+import '../shell/app_state.dart';
+import 'annotation_editors.dart';
+
+/// Which composer is open, if any.
+enum _DraftKind { comment, reply, edit }
+
+class _Draft {
+  final _DraftKind kind;
+
+  /// The comment being replied to (reply) or edited (edit).
+  final String? targetId;
+
+  const _Draft(this.kind, {this.targetId});
+}
+
+/// The annotations of [sectionId] in the document at [documentLocator].
+class WebworkSectionAnnotationPanel extends StatefulWidget {
+  final String documentLocator;
+  final String sectionId;
+
+  /// Renders without any write affordance — what the D5 §5 merge view passes.
+  final bool readOnly;
+
+  const WebworkSectionAnnotationPanel({
+    super.key,
+    required this.documentLocator,
+    required this.sectionId,
+    this.readOnly = false,
+  });
+
+  @override
+  State<WebworkSectionAnnotationPanel> createState() =>
+      _WebworkSectionAnnotationPanelState();
+}
+
+class _WebworkSectionAnnotationPanelState
+    extends State<WebworkSectionAnnotationPanel> {
+  static const _uuid = Uuid();
+
+  final TextEditingController _body = TextEditingController();
+  _Draft? _draft;
+  bool _showResolved = false;
+
+  @override
+  void dispose() {
+    _body.dispose();
+    super.dispose();
+  }
+
+  @override
+  void didUpdateWidget(WebworkSectionAnnotationPanel old) {
+    super.didUpdateWidget(old);
+    // A composer belongs to the section it was opened on. Carrying a half
+    // written comment across a section switch would file it against the wrong
+    // anchor, which is the one mistake this panel cannot let a user make.
+    if (old.sectionId != widget.sectionId ||
+        old.documentLocator != widget.documentLocator) {
+      _closeDraft();
+    }
+  }
+
+  // ── state helpers ────────────────────────────────────────────────────────
+
+  WebworkAppState get _app => WebworkAppState.of(context);
+
+  WebworkSection? get _section =>
+      _app.workspace.documents[widget.documentLocator]?.sections[widget.sectionId];
+
+  bool get _isPassword => _section?.type == WebworkSectionType.password;
+
+  /// The block a new annotation on this section anchors to (D2 §4.1), or null
+  /// for a section-level anchor.
+  ///
+  /// Always null on a password section: D11 §8 gives passwords section-level
+  /// annotations only, and honouring a stray selection would be the one way a
+  /// field id could end up written into a collaboration file.
+  String? get _anchorBlockId {
+    if (_isPassword) return null;
+    final selection = _app.blockSelection;
+    if (selection == null) return null;
+    return selection.appliesTo(widget.documentLocator, widget.sectionId)
+        ? selection.blockId
+        : null;
+  }
+
+  void _closeDraft() {
+    _body.clear();
+    _draft = null;
+  }
+
+  DateTime get _now => DateTime.now().toUtc();
+
+  /// Applies [write] and pushes it through to the backend.
+  ///
+  /// The flush is not optional. The store's mutators are write-behind: they
+  /// mark the section dirty and emit, and nothing else. A comment that only
+  /// ever reached memory is a comment the user believes they filed and nobody
+  /// will ever see — and §7.3 is explicit that an undeliverable write is
+  /// *journalled*, not dropped, so flushing is what gets it as far as the
+  /// journal on a bad network too.
+  Future<void> _write(
+    WebworkAnnotationStore store,
+    Future<void> Function() write,
+  ) async {
+    await write();
+    await store.flush();
+    if (mounted) setState(() {});
+  }
+
+  // ── build ────────────────────────────────────────────────────────────────
+
+  @override
+  Widget build(BuildContext context) {
+    final app = _app;
+    final theme = Theme.of(context);
+    final store = app.annotationsFor(widget.documentLocator);
+    if (store == null) {
+      return _notice(theme, 'Collaboration is not configured for this folder.');
+    }
+
+    final bucket = store.annotationsFor(widget.sectionId);
+    final anchors =
+        _section == null ? const <String>{} : webworkSectionAnchors(_section!);
+
+    return Column(
+      key: const Key('webwork-section-annotations'),
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        _header(theme, store, app),
+        Expanded(
+          child: ListView(
+            padding: const EdgeInsets.symmetric(horizontal: 8),
+            children: [
+              if (_draft != null) _composer(theme, store),
+              ..._comments(theme, store, bucket, anchors),
+              ..._todos(theme, store, bucket, app.annotationEditors, anchors),
+              ..._appointments(theme, store, bucket, app.annotationEditors),
+              if (bucket.isEmpty && _draft == null)
+                Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 12),
+                  child: Text(
+                    'No annotations on this section.',
+                    style: theme.textTheme.bodySmall
+                        ?.copyWith(fontStyle: FontStyle.italic),
+                  ),
+                ),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _notice(ThemeData theme, String text) => Center(
+        child: Padding(
+          padding: const EdgeInsets.all(12),
+          child: Text(
+            text,
+            textAlign: TextAlign.center,
+            style: theme.textTheme.bodySmall
+                ?.copyWith(fontStyle: FontStyle.italic),
+          ),
+        ),
+      );
+
+  Widget _header(
+    ThemeData theme,
+    WebworkAnnotationStore store,
+    WebworkAppState app,
+  ) {
+    final editors = app.annotationEditors;
+    final blockId = _anchorBlockId;
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(8, 8, 4, 0),
+      child: Row(
+        children: [
+          Expanded(
+            child: Text(
+              blockId == null ? 'Section' : 'Block',
+              style: theme.textTheme.labelSmall,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+            ),
+          ),
+          IconButton(
+            key: const Key('webwork-annotation-add-comment'),
+            tooltip: 'Add a comment',
+            iconSize: 18,
+            icon: const Icon(Icons.add_comment_outlined),
+            onPressed: widget.readOnly
+                ? null
+                : () => setState(() {
+                      _body.clear();
+                      _draft = const _Draft(_DraftKind.comment);
+                    }),
+          ),
+          IconButton(
+            key: const Key('webwork-annotation-add-todo'),
+            tooltip: 'Add a todo',
+            iconSize: 18,
+            icon: const Icon(Icons.add_task),
+            // Disabled with no editor registered: a todo created here would be
+            // one nothing in this build can edit.
+            onPressed: widget.readOnly || editors.todoBuilder == null
+                ? null
+                : () => _addTodo(store),
+          ),
+          IconButton(
+            key: const Key('webwork-annotation-add-appointment'),
+            tooltip: 'Add an appointment',
+            iconSize: 18,
+            icon: const Icon(Icons.event_outlined),
+            onPressed: widget.readOnly || editors.appointmentEditor == null
+                ? null
+                : () => _addAppointment(store, editors.appointmentEditor!),
+          ),
+        ],
+      ),
+    );
+  }
+
+  // ── comments (§1.2) ──────────────────────────────────────────────────────
+
+  Widget _composer(ThemeData theme, WebworkAnnotationStore store) {
+    final draft = _draft!;
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 8),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          TextField(
+            key: const Key('webwork-comment-draft'),
+            controller: _body,
+            autofocus: true,
+            minLines: 2,
+            maxLines: 6,
+            decoration: InputDecoration(
+              isDense: true,
+              border: const OutlineInputBorder(),
+              hintText: switch (draft.kind) {
+                _DraftKind.comment => 'Comment…',
+                _DraftKind.reply => 'Reply…',
+                _DraftKind.edit => 'Edit comment…',
+              },
+            ),
+          ),
+          const SizedBox(height: 4),
+          Row(
+            children: [
+              // The quote affordance is offered on the *type*, not on whether
+              // something happens to be selected. Making it conditional on a
+              // selection would let the password restriction pass by accident
+              // on any section nobody had clicked into.
+              if (!_isPassword)
+                TextButton.icon(
+                  key: const Key('webwork-annotation-quote'),
+                  icon: const Icon(Icons.format_quote, size: 16),
+                  label: const Text('Quote'),
+                  onPressed: () => _quote(),
+                ),
+              const Spacer(),
+              TextButton(
+                onPressed: () => setState(_closeDraft),
+                child: const Text('Cancel'),
+              ),
+              FilledButton(
+                key: const Key('webwork-comment-submit'),
+                onPressed: () => _submitComment(store),
+                child: const Text('Save'),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+
+  /// Inserts the anchored text into the draft as a quotation.
+  ///
+  /// Never reachable on a password section — the button does not exist there —
+  /// so there is no path by which a `Password` or `UserName` value can be
+  /// copied into a comment body and from there into a collaboration file
+  /// (D10 §7).
+  void _quote() {
+    final section = _section;
+    if (section == null || _isPassword) return;
+    final blockId = _anchorBlockId;
+    final quoted = blockId == null
+        ? section.headline
+        : webworkSectionPlainText(section, blockId: blockId);
+    if (quoted.isEmpty) return;
+    final prefix = quoted.split('\n').map((line) => '> $line').join('\n');
+    _body.text = _body.text.isEmpty ? '$prefix\n' : '$prefix\n${_body.text}';
+    setState(() {});
+  }
+
+  Future<void> _submitComment(WebworkAnnotationStore store) async {
+    final draft = _draft;
+    final body = _body.text.trim();
+    if (draft == null || body.isEmpty) return;
+    final author = _app.annotations?.author ?? 'unknown';
+
+    setState(_closeDraft);
+    await _write(store, () async {
+      switch (draft.kind) {
+        case _DraftKind.edit:
+          final existing = store
+              .annotationsFor(widget.sectionId)
+              .comments
+              .where((c) => c.id == draft.targetId)
+              .firstOrNull;
+          if (existing == null) return;
+          await store.updateComment(
+            widget.sectionId,
+            existing.copyWith(body: body, updated: _now),
+          );
+        case _DraftKind.comment:
+        case _DraftKind.reply:
+          await store.addComment(
+            widget.sectionId,
+            WebworkComment(
+              id: _uuid.v4(),
+              created: _now,
+              author: author,
+              blockId: _anchorBlockId,
+              body: body,
+              replyTo: draft.targetId,
+            ),
+          );
+      }
+    });
+  }
+
+  List<Widget> _comments(
+    ThemeData theme,
+    WebworkAnnotationStore store,
+    WebworkSectionAnnotations bucket,
+    Set<String> anchors,
+  ) {
+    final all = WebworkComment.sorted(bucket.comments);
+    if (all.isEmpty) return const [];
+    final byId = {for (final c in all) c.id: c};
+    final open = all.where((c) => !c.resolved).toList();
+    final resolved = all.where((c) => c.resolved).toList();
+
+    /// The **thread root** of [c]: the first ancestor with no `replyTo`.
+    ///
+    /// §1.2 makes the thread flat and one level deep, so a reply to a reply is
+    /// not a second level — it is a reply to the same thread, and is walked up
+    /// to that thread's root rather than being nested further. A `replyTo`
+    /// that does not resolve stops the walk, which is what makes an orphaned
+    /// reply degrade to a top-level comment instead of vanishing.
+    String rootOf(WebworkComment c) {
+      var current = c;
+      final seen = <String>{current.id};
+      while (current.replyTo != null) {
+        final parent = byId[current.replyTo];
+        // Unresolvable parent, or a cycle a hostile file could contain: this
+        // is as far up as the thread goes.
+        if (parent == null || !seen.add(parent.id)) break;
+        current = parent;
+      }
+      return current.id;
+    }
+
+    final roots = open.where((c) => rootOf(c) == c.id).toList();
+    final repliesByRoot = <String, List<WebworkComment>>{};
+    for (final c in open) {
+      if (rootOf(c) == c.id) continue;
+      repliesByRoot.putIfAbsent(rootOf(c), () => []).add(c);
+    }
+
+    return [
+      Padding(
+        padding: const EdgeInsets.only(top: 8, bottom: 2),
+        child: Text('Comments', style: theme.textTheme.labelSmall),
+      ),
+      for (final root in roots) ...[
+        _CommentTile(
+          comment: root,
+          isReply: false,
+          orphanedAnchor: _isOrphaned(root, anchors),
+          readOnly: widget.readOnly,
+          onEdit: () => setState(() {
+            _body.text = root.body;
+            _draft = _Draft(_DraftKind.edit, targetId: root.id);
+          }),
+          onReply: () => setState(() {
+            _body.clear();
+            _draft = _Draft(_DraftKind.reply, targetId: root.id);
+          }),
+          onResolve: () => _write(
+            store,
+            () => store.updateComment(widget.sectionId,
+                root.copyWith(resolved: !root.resolved, updated: _now)),
+          ),
+          onDelete: () => _write(
+            store,
+            () => store.removeComment(widget.sectionId, root.id),
+          ),
+        ),
+        for (final reply in repliesByRoot[root.id] ?? const <WebworkComment>[])
+          _CommentTile(
+            comment: reply,
+            isReply: true,
+            orphanedAnchor: _isOrphaned(reply, anchors),
+            readOnly: widget.readOnly,
+            onEdit: () => setState(() {
+              _body.text = reply.body;
+              _draft = _Draft(_DraftKind.edit, targetId: reply.id);
+            }),
+            onReply: null,
+            onResolve: () => _write(
+              store,
+              () => store.updateComment(widget.sectionId,
+                  reply.copyWith(resolved: !reply.resolved, updated: _now)),
+            ),
+            onDelete: () => _write(
+              store,
+              () => store.removeComment(widget.sectionId, reply.id),
+            ),
+          ),
+      ],
+      if (resolved.isNotEmpty)
+        // Collapsed, never removed (§1.2). Expanding has to bring it back, or
+        // "collapsed" is indistinguishable from a deletion the user cannot
+        // undo.
+        ExpansionTile(
+          key: const Key('webwork-resolved-comments'),
+          initiallyExpanded: _showResolved,
+          onExpansionChanged: (value) => _showResolved = value,
+          tilePadding: EdgeInsets.zero,
+          title: Text(
+            '${resolved.length} resolved',
+            style: theme.textTheme.labelSmall,
+          ),
+          children: [
+            for (final c in resolved)
+              _CommentTile(
+                comment: c,
+                isReply: false,
+                orphanedAnchor: _isOrphaned(c, anchors),
+                readOnly: widget.readOnly,
+                onEdit: null,
+                onReply: null,
+                onResolve: () => _write(
+                  store,
+                  () => store.updateComment(widget.sectionId,
+                      c.copyWith(resolved: false, updated: _now)),
+                ),
+                onDelete: () => _write(
+                  store,
+                  () => store.removeComment(widget.sectionId, c.id),
+                ),
+              ),
+          ],
+        ),
+    ];
+  }
+
+  static bool _isOrphaned(WebworkComment c, Set<String> anchors) =>
+      c.blockId != null && !anchors.contains(c.blockId);
+
+  // ── todos (§1.3) ─────────────────────────────────────────────────────────
+
+  Future<void> _addTodo(WebworkAnnotationStore store) => _write(store, () {
+        final author = _app.annotations?.author ?? 'unknown';
+        return store.addTodo(
+          widget.sectionId,
+          WebworkAnnotatedTodo(
+            todo: WebworkTodo(id: _uuid.v4(), title: ''),
+            envelope: WebworkAnnotationEnvelope(
+              created: _now,
+              author: author,
+              blockId: _anchorBlockId,
+            ),
+          ),
+        );
+      });
+
+  List<Widget> _todos(
+    ThemeData theme,
+    WebworkAnnotationStore store,
+    WebworkSectionAnnotations bucket,
+    WebworkAnnotationEditorRegistry editors,
+    Set<String> anchors,
+  ) {
+    final todos = WebworkAnnotatedTodo.sorted(bucket.todos);
+    if (todos.isEmpty) return const [];
+    final builder = editors.todoBuilder;
+
+    return [
+      Padding(
+        padding: const EdgeInsets.only(top: 12, bottom: 2),
+        child: Text('Todos', style: theme.textTheme.labelSmall),
+      ),
+      for (final annotated in todos)
+        Row(
+          children: [
+            if (annotated.envelope.blockId != null &&
+                !anchors.contains(annotated.envelope.blockId))
+              _OrphanBadge(id: annotated.id),
+            Expanded(
+              // A build with no registered editor still *shows* the todo:
+              // hiding an annotation is the one thing §7.2 rules out, and an
+              // unwired editor is a build decision, not a reason to pretend
+              // the annotation is not there.
+              child: builder == null
+                  ? Text(
+                      annotated.todo.title.isEmpty
+                          ? '(untitled)'
+                          : annotated.todo.title,
+                      style: theme.textTheme.bodySmall,
+                    )
+                  : builder(
+                      context,
+                      WebworkAnnotationTodoContext(
+                        todo: annotated.todo,
+                        readOnly: widget.readOnly,
+                        onChanged: (edited) => _write(
+                          store,
+                          () => store.updateTodo(
+                            widget.sectionId,
+                            annotated
+                                .withTodo(edited)
+                                .withEnvelope(annotated.envelope.editedAt(_now)),
+                          ),
+                        ),
+                      ),
+                    ),
+            ),
+            // Deletion is the panel's, not the editor's: the injected row
+            // edits a todo *value*, while removing an annotation is a store
+            // mutation the editor has no business being able to perform.
+            IconButton(
+              key: Key('webwork-annotated-todo-delete-${annotated.id}'),
+              tooltip: 'Remove this todo',
+              iconSize: 16,
+              icon: const Icon(Icons.close),
+              onPressed: widget.readOnly
+                  ? null
+                  : () => _write(
+                        store,
+                        () => store.removeTodo(widget.sectionId, annotated.id),
+                      ),
+            ),
+          ],
+        ),
+    ];
+  }
+
+  // ── appointments (§1.4) ──────────────────────────────────────────────────
+
+  Future<void> _addAppointment(
+    WebworkAnnotationStore store,
+    WebworkAnnotationAppointmentEditor edit,
+  ) async {
+    final now = _now;
+    final start = DateTime.utc(now.year, now.month, now.day, now.hour);
+    final draft = WebworkAppointment(
+      id: _uuid.v4(),
+      title: '',
+      start: start,
+      end: start.add(const Duration(hours: 1)),
+    );
+    final result = await edit(context, draft);
+    if (result == null) return;
+    await _write(store, () => store.addAppointment(widget.sectionId, result));
+  }
+
+  List<Widget> _appointments(
+    ThemeData theme,
+    WebworkAnnotationStore store,
+    WebworkSectionAnnotations bucket,
+    WebworkAnnotationEditorRegistry editors,
+  ) {
+    final appointments = List.of(bucket.appointments)
+      ..sort((a, b) {
+        final byStart = a.start.compareTo(b.start);
+        return byStart != 0 ? byStart : a.id.compareTo(b.id);
+      });
+    if (appointments.isEmpty) return const [];
+    final edit = editors.appointmentEditor;
+
+    return [
+      Padding(
+        padding: const EdgeInsets.only(top: 12, bottom: 2),
+        child: Text('Appointments', style: theme.textTheme.labelSmall),
+      ),
+      for (final appointment in appointments)
+        ListTile(
+          dense: true,
+          contentPadding: EdgeInsets.zero,
+          title: Text(
+            appointment.title.isEmpty ? '(untitled)' : appointment.title,
+            style: theme.textTheme.bodySmall,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+          ),
+          subtitle: Text(
+            WebworkAppointment.encodeTime(appointment.start),
+            style: theme.textTheme.labelSmall,
+          ),
+          onTap: widget.readOnly || edit == null
+              ? null
+              : () => _editAppointment(store, edit, appointment),
+          trailing: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              IconButton(
+                key: Key('webwork-appointment-edit-${appointment.id}'),
+                tooltip: 'Edit',
+                iconSize: 16,
+                icon: const Icon(Icons.edit_outlined),
+                onPressed: widget.readOnly || edit == null
+                    ? null
+                    : () => _editAppointment(store, edit, appointment),
+              ),
+              IconButton(
+                key: Key('webwork-appointment-delete-${appointment.id}'),
+                tooltip: 'Remove',
+                iconSize: 16,
+                icon: const Icon(Icons.close),
+                onPressed: widget.readOnly
+                    ? null
+                    : () => _write(
+                          store,
+                          () => store.removeAppointment(
+                              widget.sectionId, appointment.id),
+                        ),
+              ),
+            ],
+          ),
+        ),
+    ];
+  }
+
+  Future<void> _editAppointment(
+    WebworkAnnotationStore store,
+    WebworkAnnotationAppointmentEditor edit,
+    WebworkAppointment appointment,
+  ) async {
+    // A detached copy, so a cancelled edit has changed nothing. The model is
+    // mutable and the id is the store's update key: handing over the live
+    // instance would apply the edit before the user pressed Save.
+    final result = await edit(context, appointment.copy());
+    if (result == null) return;
+    await _write(
+        store, () => store.updateAppointment(widget.sectionId, result));
+  }
+}
+
+/// One comment: body, provenance, and the four actions §1.2 defines.
+class _CommentTile extends StatelessWidget {
+  final WebworkComment comment;
+  final bool isReply;
+  final bool orphanedAnchor;
+  final bool readOnly;
+  final VoidCallback? onEdit;
+  final VoidCallback? onReply;
+  final VoidCallback onResolve;
+  final VoidCallback onDelete;
+
+  const _CommentTile({
+    required this.comment,
+    required this.isReply,
+    required this.orphanedAnchor,
+    required this.readOnly,
+    required this.onEdit,
+    required this.onReply,
+    required this.onResolve,
+    required this.onDelete,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Padding(
+      key: Key('webwork-comment-${isReply ? 'reply-' : ''}${comment.id}'),
+      padding: EdgeInsets.fromLTRB(isReply ? 16 : 0, 4, 0, 4),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              if (orphanedAnchor) _OrphanBadge(id: comment.id),
+              Expanded(
+                child: Text(
+                  comment.author,
+                  style: theme.textTheme.labelSmall,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
+              ),
+              if (!readOnly) ...[
+                if (onReply != null)
+                  IconButton(
+                    key: Key('webwork-comment-reply-to-${comment.id}'),
+                    tooltip: 'Reply',
+                    iconSize: 14,
+                    visualDensity: VisualDensity.compact,
+                    icon: const Icon(Icons.reply),
+                    onPressed: onReply,
+                  ),
+                if (onEdit != null)
+                  IconButton(
+                    key: Key('webwork-comment-edit-${comment.id}'),
+                    tooltip: 'Edit',
+                    iconSize: 14,
+                    visualDensity: VisualDensity.compact,
+                    icon: const Icon(Icons.edit_outlined),
+                    onPressed: onEdit,
+                  ),
+                IconButton(
+                  key: Key('webwork-comment-resolve-${comment.id}'),
+                  tooltip: comment.resolved ? 'Reopen' : 'Resolve',
+                  iconSize: 14,
+                  visualDensity: VisualDensity.compact,
+                  icon: Icon(comment.resolved
+                      ? Icons.check_circle
+                      : Icons.check_circle_outline),
+                  onPressed: onResolve,
+                ),
+                IconButton(
+                  key: Key('webwork-comment-delete-${comment.id}'),
+                  tooltip: 'Delete',
+                  iconSize: 14,
+                  visualDensity: VisualDensity.compact,
+                  icon: const Icon(Icons.close),
+                  onPressed: onDelete,
+                ),
+              ],
+            ],
+          ),
+          Text(comment.body, style: theme.textTheme.bodySmall),
+        ],
+      ),
+    );
+  }
+}
+
+/// Marks an annotation whose block anchor no longer resolves.
+///
+/// A badge, not a filter: the annotation is rendered in full beside it. §7.2
+/// and D2 §4.2 make degradation a *presentation* concern, and a panel that
+/// hid the orphans would be indistinguishable, to the user, from one that had
+/// deleted them.
+class _OrphanBadge extends StatelessWidget {
+  final String id;
+
+  const _OrphanBadge({required this.id});
+
+  @override
+  Widget build(BuildContext context) => Tooltip(
+        key: Key('webwork-anchor-orphaned-$id'),
+        message: 'The block this was anchored on no longer exists.',
+        child: Icon(
+          Icons.link_off,
+          size: 14,
+          color: Theme.of(context).colorScheme.tertiary,
+        ),
+      );
+}

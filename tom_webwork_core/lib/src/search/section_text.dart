@@ -28,6 +28,102 @@ Map<WebworkSectionType, WebworkSectionTextExtractor>
 
 String _extractNone(WebworkSection section) => '';
 
+/// The plain text of a section body, or of the single anchorable sub-unit named
+/// by [blockId] (D2 §4.1).
+///
+/// This is the projection the D11 §8 annotation panel quotes from, and it is
+/// here rather than in the panel for the reason the extractors above are here:
+/// reading the raw `content` maps is the only way to project *any* section type
+/// from a package that may not depend on the content-type packages.
+///
+/// It also makes the D10 §7 rule structural rather than presentational. A
+/// password section's extractor is [_extractNone], so this returns the empty
+/// string for one no matter what is asked of it — hiding the quote affordance in
+/// the panel is then the second guarantee, not the only one.
+///
+/// An unresolvable [blockId] yields the empty string rather than falling back to
+/// the whole section: quoting the entire body when the quoted block has been
+/// deleted would put text in a comment that the user never selected.
+String webworkSectionPlainText(WebworkSection section, {String? blockId}) {
+  if (blockId == null) {
+    final extractor = defaultSectionTextExtractors()[section.type];
+    return extractor == null ? '' : extractor(section);
+  }
+  return switch (section.type) {
+    WebworkSectionType.text => _textBlockRun(section, blockId),
+    WebworkSectionType.spreadsheet => _cellText(section, blockId),
+    WebworkSectionType.todo => _listEntryText(section, 'items', blockId,
+        const ['title', 'description']),
+    WebworkSectionType.calendar => _listEntryText(section, 'appointments',
+        blockId, const ['title', 'description', 'location']),
+    _ => '',
+  };
+}
+
+/// Text: the delta runs of the block with [blockId] and of its descendants.
+String _textBlockRun(WebworkSection section, String blockId) {
+  Object? find(Object? node) {
+    if (node is Map) {
+      if (node['id'] == blockId) return node;
+      return find(node['children']);
+    }
+    if (node is List) {
+      for (final item in node) {
+        final hit = find(item);
+        if (hit != null) return hit;
+      }
+    }
+    return null;
+  }
+
+  final block = find(section.content['blocks']);
+  if (block == null) return '';
+  final runs = <String>[];
+  void walk(Object? node) {
+    if (node is Map) {
+      for (final entry in node.entries) {
+        if (entry.key == 'insert' && entry.value is String) {
+          runs.add(entry.value as String);
+        } else {
+          walk(entry.value);
+        }
+      }
+    } else if (node is List) {
+      for (final item in node) {
+        walk(item);
+      }
+    }
+  }
+
+  walk(block);
+  return runs.join(' ');
+}
+
+String _cellText(WebworkSection section, String cellRef) {
+  final cells = section.content['cells'];
+  if (cells is! Map) return '';
+  final cell = cells[cellRef];
+  if (cell is! Map) return '';
+  final value = cell['value'];
+  if (value != null) return '$value';
+  final formula = cell['formula'];
+  return formula is String ? formula : '';
+}
+
+String _listEntryText(
+    WebworkSection section, String key, String id, List<String> fields) {
+  final list = section.content[key];
+  if (list is! List) return '';
+  for (final entry in list) {
+    if (entry is! Map || entry['id'] != id) continue;
+    return [
+      for (final field in fields)
+        if (entry[field] is String) entry[field] as String,
+    ].join(' ');
+  }
+  return '';
+}
+
 /// Text: all delta text runs of all blocks (`content.blocks` in the
 /// `appflowy-doc/1` dialect). Collects every string `insert` value found
 /// anywhere in the block tree; embed/object inserts (non-string) are skipped.

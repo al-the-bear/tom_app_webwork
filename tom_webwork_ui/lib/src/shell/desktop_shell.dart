@@ -98,7 +98,7 @@ class _SidePanel extends StatelessWidget {
       case WebworkActivityArea.boards:
         return const _Placeholder('Boards');
       case WebworkActivityArea.collaboration:
-        return const WebworkCollaborationPanel();
+        return const WebworkCollaborationArea();
       case WebworkActivityArea.settings:
         return const WebworkSettingsPanel();
     }

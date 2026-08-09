@@ -117,6 +117,25 @@ class WebworkAppointment {
     return canonical;
   }
 
+  /// A detached clone — same id, same values, no shared mutable state.
+  ///
+  /// Every surface that hands an appointment to an editor needs this, because
+  /// the model is mutable and the id is the store's update key: passing the
+  /// live instance means a cancelled edit has already been applied. The
+  /// D9 §7 editor and the D11 §8 annotation panel are two such surfaces, which
+  /// is why it lives on the model rather than privately in either.
+  WebworkAppointment copy() => WebworkAppointment(
+        id: id,
+        title: title,
+        allDay: _allDay,
+        start: _start,
+        end: _end,
+        description: description,
+        location: location,
+        recurrence: _recurrence,
+        exceptions: _exceptions,
+      );
+
   /// An all-day appointment may only carry date-only values: silently
   /// truncating a wall-clock here is exactly the class of quiet corruption
   /// D9 §3.4 exists to prevent.

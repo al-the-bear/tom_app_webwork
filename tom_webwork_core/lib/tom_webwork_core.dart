@@ -58,6 +58,7 @@ export 'src/model/ref.dart';
 export 'src/model/rich_text.dart';
 export 'src/model/script.dart';
 export 'src/model/section.dart';
+export 'src/model/section_anchors.dart';
 export 'src/model/sheet.dart';
 export 'src/model/slug.dart';
 export 'src/model/todo.dart';

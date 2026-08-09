@@ -4,6 +4,7 @@ import 'package:flutter/widgets.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 
 import '../collaboration/annotation_controller.dart';
+import '../collaboration/annotation_editors.dart';
 import '../content/content_view_registry.dart';
 import '../controller/workspace_controller.dart';
 import '../keys/key_controller.dart';
@@ -45,9 +46,24 @@ class WebworkAppState extends ChangeNotifier {
   /// has not wired collaboration says so by having none.
   final WebworkAnnotationController? annotations;
 
+  /// The two editors the D11 §8 annotation panel borrows from the content-type
+  /// packages (S26).
+  ///
+  /// Non-nullable where [annotations] is nullable, and the asymmetry is the
+  /// same one [sync] already has: an empty registry is a truthful description
+  /// of a build that wired no editors, and the panel degrades per slot. A null
+  /// registry would only force every call site to null-check its way to the
+  /// same answer.
+  final WebworkAnnotationEditorRegistry annotationEditors;
+
   /// The document-lifecycle command handlers (icon bar / overlay cluster). The
   /// standalone app sets these; when `null` the corresponding buttons disable.
   WebworkShellActions? actions;
+
+  /// The block a content-type editor last reported as selected (D2 §4.1), or
+  /// null for a section-level anchor. See [setBlockSelection].
+  WebworkBlockSelection? get blockSelection => _blockSelection;
+  WebworkBlockSelection? _blockSelection;
 
   final Set<String> _indexed = {};
 
@@ -58,10 +74,13 @@ class WebworkAppState extends ChangeNotifier {
     this.actions,
     this.annotations,
     WebworkContentViewRegistry? registry,
+    WebworkAnnotationEditorRegistry? annotationEditors,
     WebworkSearch? search,
     WebworkTreeBuilder? treeBuilder,
     WebworkSyncController? sync,
   })  : registry = registry ?? WebworkContentViewRegistry(),
+        annotationEditors =
+            annotationEditors ?? WebworkAnnotationEditorRegistry(),
         search = search ?? WebworkSearch(),
         treeBuilder = treeBuilder ?? const WebworkTreeBuilder(),
         sync = sync ?? WebworkSyncController() {
@@ -77,6 +96,22 @@ class WebworkAppState extends ChangeNotifier {
   /// views, the panels and the status line all read the same answer.
   WebworkAnnotationStore? annotationsFor(String locator) =>
       annotations?.storeFor(locator);
+
+  /// Reports the block a content-type editor has selected, or clears the
+  /// selection with null.
+  ///
+  /// The shell keeps exactly **one** selection rather than one per open
+  /// document, because there is exactly one focused editor: a selection in a
+  /// background tab is not a selection the user is annotating against. Callers
+  /// therefore do not have to clear a stale entry when a tab loses focus —
+  /// the next report overwrites it, and [WebworkBlockSelection.appliesTo]
+  /// makes a selection from elsewhere invisible to a panel it does not belong
+  /// to.
+  void setBlockSelection(WebworkBlockSelection? selection) {
+    if (_blockSelection == selection) return;
+    _blockSelection = selection;
+    notifyListeners();
+  }
 
   /// Re-indexes a document after an in-place edit (a body editor mutated a
   /// section). Call after marking the document dirty.

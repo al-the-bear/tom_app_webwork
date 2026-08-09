@@ -54,6 +54,23 @@ more than one document at once:
   opened is **reported** (`WebworkShell` raises the dialog) and never swapped
   for the other one — §5 admits no fallback. Which backends exist is a
   composition-root decision: the controller takes a store **factory**.
+- **Annotation panel (D11 §8.1)** — `WebworkSectionAnnotationPanel`, the surface
+  the three annotation kinds are authored from, and the **only** one a comment
+  can be written from at all. It lives here rather than in a content package
+  because it dispatches over any section type; the D8 §4 todo control and the
+  D9 §7 appointment editor are therefore **injected** through
+  `WebworkAnnotationEditorRegistry`, exactly as section bodies are through
+  `WebworkContentViewRegistry` — the alternative was a second todo form and a
+  second appointment form. Every mutation writes through the store *and*
+  flushes, because §7.3 makes an undeliverable write a journalled one rather
+  than a lost one. Two behaviours are load-bearing and both are refusals to
+  tidy: resolving a comment **collapses** it (it stays stored and listed), and
+  an annotation whose anchor stopped resolving degrades in **presentation
+  only** (§7.2, D2 §4.2). A password section takes section-level annotations
+  only and never offers its field contents for quoting (D10 §7) — structurally,
+  since `webworkSectionPlainText` yields nothing for a password section however
+  it is called. The shell's Collaboration area stacks this panel over the
+  read-only folder-wide index, so there is exactly one authoring path.
 - **Keys (P8)** — `WebworkKeyController` over a `WebworkKeyStore`
   (`InMemoryWebworkKeyStore` in wave 1): a configurable default key, with a
   per-file prompt when it fails to open a specific container.

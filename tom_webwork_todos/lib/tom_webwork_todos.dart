@@ -17,6 +17,14 @@
 ///   [WebworkBoardDrop] (planned, then applied — a refused drop mutates
 ///   nothing), manual-column pinning, column reorder/rename/delete/convert,
 ///   and the §7.2 overlay editor.
+/// - [WebworkTodoRow] — the one todo row every surface that shows a todo as a
+///   line draws, extracted from the checklist when the D11 §8 annotation panel
+///   needed the same row rather than a second todo form.
+/// - [WebworkAnnotationTodoRow] — the thin adapter that satisfies the shell's
+///   `WebworkAnnotationTodoBuilder` slot. It differs from a checklist row in
+///   exactly one respect, and only because its host differs: it reports an
+///   edited *copy* for `WebworkAnnotationStore.updateTodo` to write, instead of
+///   editing a section body in place.
 /// - [WebworkTodoBadges] — the priority/due/estimate/tag badges both surfaces
 ///   show, defined once.
 ///
@@ -28,6 +36,8 @@
 /// License: GPL-3.0-or-later.
 library;
 
+export 'src/annotation_todo_row.dart';
 export 'src/board_view.dart';
 export 'src/todo_badges.dart';
 export 'src/todo_checklist_view.dart';
+export 'src/todo_row.dart';

@@ -5,6 +5,7 @@ import '../sync/sync_presentation.dart';
 import 'app_state.dart';
 import 'icon_bar.dart';
 import 'overlay_cluster.dart';
+import 'panels/collaboration_panel.dart';
 import 'panels/explorer_panel.dart';
 import 'panels/search_panel.dart';
 import 'panels/toc_panel.dart';
@@ -58,7 +59,7 @@ class _PhoneDrawer extends StatelessWidget {
   Widget build(BuildContext context) => Drawer(
         child: SafeArea(
           child: DefaultTabController(
-            length: 3,
+            length: 4,
             child: Column(
               children: [
                 const TabBar(
@@ -66,6 +67,7 @@ class _PhoneDrawer extends StatelessWidget {
                     Tab(icon: Icon(Icons.folder_outlined)),
                     Tab(icon: Icon(Icons.search)),
                     Tab(icon: Icon(Icons.list_alt_outlined)),
+                    Tab(icon: Icon(Icons.forum_outlined)),
                   ],
                 ),
                 const Expanded(
@@ -74,6 +76,10 @@ class _PhoneDrawer extends StatelessWidget {
                       WebworkExplorerPanel(),
                       WebworkSearchPanel(),
                       WebworkTocPanel(),
+                      // §3.9 puts the advanced surfaces in the hamburger on a
+                      // phone; annotations are the same area as on the desktop,
+                      // not a reduced variant of it.
+                      WebworkCollaborationArea(),
                     ],
                   ),
                 ),

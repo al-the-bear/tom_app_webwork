@@ -62,7 +62,7 @@ class _WebworkAppointmentEditorState extends State<WebworkAppointmentEditor> {
   @override
   void initState() {
     super.initState();
-    _draft = _copy(widget.initial);
+    _draft = widget.initial.copy();
     _title = TextEditingController(text: _draft.title);
     _location = TextEditingController(text: _draft.location ?? '');
     _description = TextEditingController(text: _draft.description ?? '');
@@ -75,18 +75,6 @@ class _WebworkAppointmentEditorState extends State<WebworkAppointmentEditor> {
     _description.dispose();
     super.dispose();
   }
-
-  static WebworkAppointment _copy(WebworkAppointment a) => WebworkAppointment(
-        id: a.id,
-        title: a.title,
-        allDay: a.allDay,
-        start: a.start,
-        end: a.end,
-        description: a.description,
-        location: a.location,
-        recurrence: a.recurrence,
-        exceptions: a.exceptions,
-      );
 
   void _setAllDay(bool allDay) => setState(() {
         _draft = WebworkAppointmentEditing.setAllDay(_draft, allDay);

@@ -45,6 +45,17 @@ the right inverse for that origin. The index itself stays derived: a write
 never patches the entry list, and `rebuild()` returns a fresh index rather than
 invalidating a cached one.
 
+`webworkSectionPlainText` sits beside the search extractors and shares them: it
+projects a section — or one **block** of it, addressed by the content type's own
+block id — as plain text, for surfaces that quote rather than search (the D11
+§8.1 annotation panel is the first). It is here rather than in a UI package
+because reading raw format-defined `content` maps (D1 §7) is the only way to
+project *every* type from somewhere that cannot depend on the content-type
+packages. It is also what makes the D10 §7 rule structural rather than a UI
+convention: a password section has no text extractor, so this yields `''` no
+matter what is asked of it. An unresolvable block id likewise yields `''` — not
+the whole section, which would quote text the user never selected.
+
 ## Serialize / flatten (D5 §7–§8)
 
 `WebworkSerializeVisitor` is the **one** thing in Webwork that turns a section
