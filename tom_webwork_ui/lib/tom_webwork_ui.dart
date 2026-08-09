@@ -25,9 +25,13 @@ export 'src/navigation/tree.dart';
 // surface, the read-only activity panel, and the §8 per-section annotation
 // panel with the editor seam its todo and appointment kinds are injected
 // through (the D8/D9 editors live in packages the shell may not depend on).
+// Plus the §5 backend-switch action: the one surface from which a folder's
+// annotation backend can change, and the only place the migration report is
+// read before the source is retired.
 export 'src/collaboration/annotation_controller.dart';
 export 'src/collaboration/annotation_editors.dart';
 export 'src/collaboration/annotation_indicator.dart';
+export 'src/collaboration/backend_migration_panel.dart';
 export 'src/collaboration/section_annotation_panel.dart';
 
 // Sync (D28 §8): status surface, aggregate, conflict routing.

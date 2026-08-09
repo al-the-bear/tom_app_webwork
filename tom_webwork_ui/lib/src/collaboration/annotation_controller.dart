@@ -74,6 +74,85 @@ class WebworkAnnotationError {
   String toString() => 'WebworkAnnotationError(${scope.folder}: $error)';
 }
 
+/// A copy that has happened and a source that has not yet been judged (D11 §5).
+///
+/// §5 splits a backend switch into two acts on purpose: the copy is **reported**,
+/// and retiring the source is **separate**, because the report is what makes the
+/// retirement verifiable. So there has to be a gap the operator reads across —
+/// and this object is that gap, held by the controller so that a rebuild, a pane
+/// move or a closed dialog cannot lose the handle and strand a source nobody can
+/// retire any more.
+///
+/// The folder has **already switched** by the time this exists. That is forced:
+/// annotations are live, and anything written into the gap has to land in the
+/// backend the folder is moving *to*. Swapping at retirement instead would make
+/// the interval a trap — the longer the operator verified, the more writes it
+/// would swallow.
+///
+/// The un-retired source is inert in the meantime, because the backend a folder
+/// resolves to comes from the §5 settings pin and not from §4.1 discovery.
+/// Nothing reads it; that is what makes [abandon] safe and retirement unhurried.
+class WebworkBackendMigration {
+  final WebworkAnnotationScope scope;
+  final WebworkAnnotationBackend from;
+  final WebworkAnnotationBackend to;
+  final WebworkAnnotationMigrationReport report;
+
+  /// Whether the §5 backend pin reached the settings container.
+  ///
+  /// A plain `bool`, not `bool?`, although there are two ways to fail: there was
+  /// no settings binding at all, or the write was refused. The two differ in
+  /// cause and not at all in consequence — either way the folder opens on the
+  /// old backend after a restart — and it is the consequence the panel has to
+  /// warn about. Two names for one warning is noise.
+  final bool pinPersisted;
+
+  final WebworkAnnotationStore _source;
+  final Future<void> Function(WebworkBackendMigration) _settle;
+  bool _settled = false;
+
+  WebworkBackendMigration._({
+    required this.scope,
+    required this.from,
+    required this.to,
+    required this.report,
+    required this.pinPersisted,
+    required WebworkAnnotationStore source,
+    required Future<void> Function(WebworkBackendMigration) settle,
+  })  : _source = source,
+        _settle = settle;
+
+  /// True once the source has been retired or abandoned.
+  bool get isSettled => _settled;
+
+  /// The second act: retire the source (D11 §5).
+  ///
+  /// Idempotent, because the panel's confirmation and a stale rebuild can both
+  /// reach it, and a second retirement of a spent store is not a second fact.
+  Future<void> retireSource() async {
+    if (_settled) return;
+    _settled = true;
+    await retireMigrationSource(
+      source: _source,
+      sourceBackend: from,
+      report: report,
+    );
+    await _settle(this);
+  }
+
+  /// Leave the source alone and stop tracking the migration.
+  ///
+  /// Not a rollback — the folder stays on the new backend, because it has been
+  /// serving it. What is abandoned is the *verdict*, which the operator can
+  /// reach again by re-running the migration: the id-keyed skip makes a re-run
+  /// report the overlap and change nothing.
+  Future<void> abandon() async {
+    if (_settled) return;
+    _settled = true;
+    await _settle(this);
+  }
+}
+
 /// One [WebworkAnnotationStore] per folder, retained by document locator.
 class WebworkAnnotationController extends ChangeNotifier {
   /// The D3 §1.2 `collaboration` group — read for its per-location backend
@@ -123,9 +202,30 @@ class WebworkAnnotationController extends ChangeNotifier {
   /// than guess a plausible name.
   String author;
 
+  /// Writes the D3 §1.2 `collaboration` group back to the settings container,
+  /// answering whether the write landed.
+  ///
+  /// This controller has exactly one reason to *edit* settings — [beginMigration]
+  /// moves the §5 backend pin — and it is not optional bookkeeping. The pin is
+  /// what `resolveAnnotationBackend` reads, so a switch that does not write it
+  /// is undone by the next launch, which would then re-resolve the folder to a
+  /// backend whose store had just been retired. It reports whether the write
+  /// landed because it legitimately may not (D3 §1.3 allows no plaintext
+  /// settings copy, so before a P8 key exists there is nowhere to put one), and
+  /// a switch that is live but will not survive a restart is a different promise
+  /// from a saved one.
+  final Future<bool> Function(WebworkCollaborationSettings settings)?
+      persistSettings;
+
+  /// Copies that have not yet been retired or abandoned, one per folder.
+  final Map<WebworkAnnotationScope, WebworkBackendMigration> _migrations = {};
+
+  bool _disposed = false;
+
   WebworkAnnotationController({
     required this.settings,
     required WebworkAnnotationStoreFactory createStore,
+    this.persistSettings,
     this.author = 'unknown',
   }) : _createStore = createStore;
 
@@ -274,6 +374,12 @@ class WebworkAnnotationController extends ChangeNotifier {
 
     _folders.remove(scope);
     await entry.close();
+    // A pending migration outlives neither the folder nor the session, and
+    // closing a document is not a judgement about one — so it is **abandoned**,
+    // never retired. The source keeps its annotations, the pin keeps pointing at
+    // the target, and re-opening the folder gets the operator back to the same
+    // decision with the same evidence.
+    await _migrations[scope]?.abandon();
     notifyListeners();
   }
 
@@ -294,6 +400,119 @@ class WebworkAnnotationController extends ChangeNotifier {
   /// True while any open document still lives in [scope].
   bool _holdsFolder(WebworkAnnotationScope scope) => _documents.keys
       .any((locator) => WebworkAnnotationScope.forDocument(locator) == scope);
+
+  // ── D11 §5 backend switching ────────────────────────────────────────────
+
+  /// The backend [scope] is being served by right now, or null if it is closed.
+  ///
+  /// The one place the active backend is *named*. Every other consumer takes the
+  /// [WebworkAnnotationStore] interface and never learns which backend is behind
+  /// it (D2 §4.2); the §5 switch is the sole surface that has to, because it is
+  /// the surface that changes it.
+  WebworkAnnotationBackend? backendOf(WebworkAnnotationScope scope) =>
+      _folders[scope]?.backend;
+
+  /// The backends [scope] could serve, in preference order.
+  ///
+  /// A property of the locator, so it is answerable for a folder that is not
+  /// open — which is why it is not `null` alongside a null [backendOf].
+  List<WebworkAnnotationBackend> backendsAvailableTo(
+          WebworkAnnotationScope scope) =>
+      availableBackends(scope);
+
+  /// The copy awaiting a verdict for [scope], if there is one.
+  WebworkBackendMigration? pendingMigration(WebworkAnnotationScope scope) =>
+      _migrations[scope];
+
+  /// Copies [scope]'s annotations onto [to] and makes it the folder's live
+  /// store, returning the report (D11 §5, first half).
+  ///
+  /// Retires nothing — that is [WebworkBackendMigration.retireSource], and §5
+  /// requires the report to have been readable in between.
+  ///
+  /// Refuses a second pending migration for one folder rather than queueing it:
+  /// a second `beginMigration` would drop the first migration's handle, and that
+  /// handle is the only thing that can retire its source.
+  Future<WebworkBackendMigration> beginMigration({
+    required WebworkAnnotationScope scope,
+    required WebworkAnnotationBackend to,
+  }) async {
+    final entry = _folders[scope];
+    if (entry == null) {
+      throw StateError(
+        'Cannot migrate ${scope.folder}: no annotation store is open for it. '
+        'A migration copies from the live store, so the folder has to be open.',
+      );
+    }
+    if (_migrations.containsKey(scope)) {
+      throw StateError(
+        'A migration of ${scope.folder} is already awaiting a verdict; retire '
+        'or abandon it before starting another.',
+      );
+    }
+    if (entry.backend == to) {
+      throw ArgumentError(
+        '${scope.folder} already uses the "${to.wire}" backend',
+      );
+    }
+    if (!availableBackends(scope).contains(to)) {
+      throw WebworkAnnotationBackendUnavailable(
+        scope: scope,
+        requested: to,
+        reason: 'the folder cannot serve it',
+      );
+    }
+
+    final target = await _createStore(scope, to);
+    try {
+      await target.load();
+      final report = await migrateAnnotations(
+        from: entry.store,
+        fromBackend: entry.backend,
+        to: target,
+        toBackend: to,
+      );
+
+      // The swap. Everything up to here left the folder untouched, so a failure
+      // above is a folder still on its old backend with a discarded target —
+      // which is the only failure mode that loses nothing.
+      await entry.subscription?.cancel();
+      entry.subscription = null;
+      _folders[scope] = _FolderEntry(store: target, backend: to)
+        ..holders = entry.holders
+        ..subscription = target.changes.listen((_) => notifyListeners());
+
+      settings = settings.withBackend(scope.folder, to);
+      final persist = persistSettings;
+      final pinned = persist == null ? false : await persist(settings);
+
+      final migration = WebworkBackendMigration._(
+        scope: scope,
+        from: entry.backend,
+        to: to,
+        report: report,
+        pinPersisted: pinned,
+        source: entry.store,
+        settle: _settleMigration,
+      );
+      _migrations[scope] = migration;
+      notifyListeners();
+      return migration;
+    } catch (_) {
+      // Disposed for the same reason a failed open disposes: it holds a
+      // broadcast controller and possibly an HTTP client, and it is not in any
+      // map for a later teardown to find.
+      await target.dispose();
+      rethrow;
+    }
+  }
+
+  /// Drops a settled migration and releases the source it was holding open.
+  Future<void> _settleMigration(WebworkBackendMigration migration) async {
+    _migrations.remove(migration.scope);
+    await migration._source.dispose();
+    if (!_disposed) notifyListeners();
+  }
 
   // ── D11 §7.3 offline surfacing ──────────────────────────────────────────
 
@@ -321,13 +540,24 @@ class WebworkAnnotationController extends ChangeNotifier {
 
   @override
   void dispose() {
+    _disposed = true;
     final entries = _folders.values.toList();
+    final pending = _migrations.values.toList();
     _folders.clear();
+    _migrations.clear();
     _documents.clear();
     // Fire-and-forget: `ChangeNotifier.dispose` is synchronous and the shell
     // has nothing left to await on. Each `close` still runs to completion.
     for (final entry in entries) {
       entry.close();
+    }
+    // Abandoned, never retired, for the same reason a close abandons: shutting
+    // down is not a verdict on a migration. Settled by hand rather than through
+    // `abandon`, because that would call back into a map we have just cleared
+    // and notify a disposed listener.
+    for (final migration in pending) {
+      migration._settled = true;
+      migration._source.dispose();
     }
     super.dispose();
   }
