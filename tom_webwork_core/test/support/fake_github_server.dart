@@ -1037,6 +1037,33 @@ http.Response serverError() => http.Response(
       headers: const {'content-type': 'application/json'},
     );
 
+/// A **secondary** rate-limit refusal — GitHub saying "too fast", not "not
+/// allowed".
+///
+/// Deliberately carries a healthy `x-ratelimit-remaining`: that is the whole
+/// difficulty, since the headers are then byte-for-byte an authorization
+/// failure and only the body says otherwise. [blocked] switches between the
+/// ordinary throttle (clears in about a minute) and the abuse-detection block
+/// (measured still in force fifteen minutes on), which are recovered from
+/// differently.
+http.Response secondaryRateLimited({bool blocked = false}) => http.Response(
+      jsonEncode({
+        'message': blocked
+            ? 'You have exceeded a secondary rate limit and have been '
+                'temporarily blocked from content creation. Please retry your '
+                'request again later.'
+            : 'You have exceeded a secondary rate limit. Please wait a few '
+                'minutes before trying again.',
+        'documentation_url':
+            'https://docs.github.com/rest/overview/rate-limits-for-the-rest-api',
+      }),
+      403,
+      headers: const {
+        'content-type': 'application/json',
+        'x-ratelimit-remaining': '4321',
+      },
+    );
+
 /// A refused credential. Never retried: waiting cannot make a bad token good.
 http.Response unauthorized() => http.Response(
       jsonEncode({'message': 'Bad credentials'}),

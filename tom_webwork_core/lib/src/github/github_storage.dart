@@ -638,6 +638,18 @@ class WebworkGitHubStorage extends WebworkStorage {
         'GitHub refused the credential on $operation',
         cause: error,
       );
+    } on GitHubSecondaryRateLimitException catch (error) {
+      // A secondary limit is rate limiting even though its headers say
+      // otherwise — the primary quota is untouched, so the response is
+      // byte-for-byte an authorization failure and only the body disagrees.
+      // Reported as rate limiting because that is what the sync loop must do
+      // about it: back off and retry, not go and check the token.
+      throw WebworkRateLimitException(
+        locator,
+        // Deliberately absent: a secondary limit carries no reset time, and
+        // inventing one would be a promise the backend never made.
+        cause: error,
+      );
     } on GitHubRateLimitException catch (error) {
       // Ahead of the generic arm on purpose: a quota refusal carries a *when*,
       // and flattening it into a plain storage failure is what made the sync

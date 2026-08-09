@@ -120,10 +120,26 @@ final class WebworkGitHubIssueAnnotationStore extends WebworkAnnotationStoreBase
   /// fresh immediately. So this is a property of GitHub's index, not of one
   /// endpoint, and querying differently does not escape it.
   ///
-  /// Ten seconds is roughly double the worst measurement — the cost of being
-  /// wrong is not symmetric (see [_settleIndex]), so the margin is generous on
-  /// purpose. Tests set it to zero to skip the settle entirely.
+  /// The lag also **grows with the repository**: re-measured against the same
+  /// repository once it held ~340 annotated issues, the three samples were
+  /// 4.2 s, 5.1 s and 6.1 s. That is not alarming in itself, but it moved the
+  /// worst case from 5.7 s to 6.1 s while the default stood still, and the
+  /// direction is the one that matters — a bigger repository is the case a
+  /// product meets later, not earlier.
+  ///
+  /// Fifteen seconds is roughly double the worst measurement *at that size*,
+  /// which is the margin the design intends: the cost of being wrong is not
+  /// symmetric (see [_settleIndex]). Too long costs one extra wait per flush
+  /// that creates anything — five seconds, once, and never per section. Too
+  /// short costs a section a **second issue**, which nothing afterwards merges
+  /// and no user can see happening. Tests set it to zero to skip the settle
+  /// entirely.
   final Duration listConsistencyWindow;
+
+  /// The shipped default for [listConsistencyWindow], named so that a caller
+  /// reasoning about the margin — a scale test, say — can compare against the
+  /// value that actually ships rather than restating it.
+  static const defaultListConsistencyWindow = Duration(seconds: 15);
 
   /// sectionId → issue number (the D3 §3 cache §6.1 calls for).
   final Map<String, int> _issueNumbers = {};
@@ -172,7 +188,7 @@ final class WebworkGitHubIssueAnnotationStore extends WebworkAnnotationStoreBase
     WebworkAnnotationJournal? journal,
     DateTime Function()? clock,
     this.headlineOf,
-    this.listConsistencyWindow = const Duration(seconds: 10),
+    this.listConsistencyWindow = defaultListConsistencyWindow,
   })  : journal = journal ?? WebworkMemoryAnnotationJournal(),
         clock = clock ?? (() => DateTime.now().toUtc());
 
@@ -516,7 +532,7 @@ final class WebworkGitHubIssueAnnotationStore extends WebworkAnnotationStoreBase
         title: headline == null || headline.isEmpty
             ? 'Webwork section $sectionId'
             : headline,
-        body: _encodeBody(sectionId, _issueProse[sectionId], bucket),
+        body: encodeIssueBody(sectionId, _issueProse[sectionId], bucket),
         labels: [familyLabel, sectionLabel(sectionId)],
       ),
     );
@@ -735,7 +751,7 @@ final class WebworkGitHubIssueAnnotationStore extends WebworkAnnotationStoreBase
     required GitHubIssue issue,
     required WebworkSectionAnnotations merged,
   }) async {
-    final wanted = _encodeBody(sectionId, _issueProse[sectionId], merged);
+    final wanted = encodeIssueBody(sectionId, _issueProse[sectionId], merged);
     if (wanted == (issue.body ?? '')) {
       await _project(sectionId, number, merged, currentState: issue.state);
       return false;
@@ -765,7 +781,7 @@ final class WebworkGitHubIssueAnnotationStore extends WebworkAnnotationStoreBase
       () => client.getIssue(owner: owner, repo: repo, number: number),
     );
     final merged = state.sections[sectionId] ?? WebworkSectionAnnotations();
-    return _encodeBody(sectionId, _issueProse[sectionId], merged) !=
+    return encodeIssueBody(sectionId, _issueProse[sectionId], merged) !=
         (issue.body ?? '');
   }
 
@@ -804,7 +820,15 @@ final class WebworkGitHubIssueAnnotationStore extends WebworkAnnotationStoreBase
       appointment.recurrence != null || appointment.end.isAfter(clock());
 
   /// Marker line, then the human prose, then the fenced block.
-  static String _encodeBody(
+  /// The issue body for [sectionId]: the marker line, whatever prose a human
+  /// put outside the fence, and the §6.2 fenced block holding the structured
+  /// half of [bucket].
+  ///
+  /// Public because it is the canonical section-bucket → issue-body encoding,
+  /// and a caller that has to *produce* one without driving a whole flush —
+  /// a fixture seeding a repository, a migration, a diagnostic — would
+  /// otherwise reimplement it, and a second encoding is a second format.
+  static String encodeIssueBody(
     String sectionId,
     String? prose,
     WebworkSectionAnnotations bucket,

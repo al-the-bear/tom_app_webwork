@@ -117,6 +117,7 @@ WebworkDocument edited(
     token: 'test-token',
     httpClient: server.client,
     baseUrl: FakeGitHubServer.baseUrl,
+    minMutativeInterval: Duration.zero,
   ));
   final store = WebworkDocumentStore(
     backends: [storage],
@@ -758,6 +759,36 @@ void main() {
         throwsA(
           isA<WebworkStorageException>()
               .having((e) => e.message, 'message', contains('credential')),
+        ),
+      );
+    });
+
+    test(
+        'WONEPRPB20-01: a secondary rate limit surfaces as rate limiting, not '
+        'as a refused credential [0809]', () async {
+      // The trap woneprpb20 walked into live: a secondary limit leaves the
+      // primary quota untouched, so its headers are byte-for-byte an
+      // authorization failure and the old mapping told the user their token
+      // had been refused. It had not — the account was going too fast. The
+      // sync loop cares about the difference too: a throttled remote is
+      // healthy and should be retried, a refused credential is not.
+      final server = FakeGitHubServer();
+      server.repo('al-the-bear/docs');
+      final storage = WebworkGitHubStorage.withClient(GitHubApiClient(
+        token: 'test-token',
+        httpClient: server.client,
+        baseUrl: FakeGitHubServer.baseUrl,
+        retryPolicy: GitHubRetryPolicy.none,
+      ));
+      server.canned.add(secondaryRateLimited());
+
+      await expectLater(
+        storage.headOf('github:al-the-bear/docs/a.webwork.kdbx'),
+        throwsA(
+          isA<WebworkRateLimitException>()
+              // No reset time: a secondary limit does not carry one, and
+              // inventing one would be a promise the backend never made.
+              .having((e) => e.resetAt, 'resetAt', isNull),
         ),
       );
     });

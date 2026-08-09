@@ -12,6 +12,7 @@ library;
 import 'dart:io';
 import 'dart:typed_data';
 
+import 'package:http/http.dart' as http;
 import 'package:test/test.dart';
 import 'package:tom_github_api/tom_github_api.dart';
 
@@ -66,6 +67,115 @@ void registerLiveSkip(String id, String what) {
     skip: 'set $githubTokenVar (and optionally $githubRepoVar, '
         'default $defaultGitHubTestRepo) to enable',
   );
+}
+
+/// One request as the counting client saw it.
+class GitHubRequestRecord {
+  final String method;
+
+  /// The path with the numeric segments folded to `#`, so
+  /// `/repos/o/r/issues/412` and `/repos/o/r/issues/9` are one bucket. Counting
+  /// *shapes* is the point: "how many issue reads did that flush cost" is the
+  /// question, not which issues they were.
+  final String shape;
+
+  final int status;
+  final Duration elapsed;
+
+  const GitHubRequestRecord({
+    required this.method,
+    required this.shape,
+    required this.status,
+    required this.elapsed,
+  });
+
+  @override
+  String toString() => '$method $shape → $status (${elapsed.inMilliseconds} ms)';
+}
+
+/// An [http.Client] that records every request the API client makes.
+///
+/// A store's request cost is not readable from its source: one `listAllIssues`
+/// is one request or four depending on how many issues the repository holds,
+/// and a retry is invisible above the HTTP layer entirely. Both are exactly
+/// what a quota measurement is about, so the count has to be taken here — below
+/// the pagination loop and below the retry policy — rather than by counting API
+/// calls in the store.
+class CountingHttpClient extends http.BaseClient {
+  final http.Client _inner;
+  final List<GitHubRequestRecord> requests = [];
+
+  CountingHttpClient([http.Client? inner]) : _inner = inner ?? http.Client();
+
+  /// Requests recorded since the last [reset].
+  int get count => requests.length;
+
+  /// How many requests answered `403`/`429` — the rate-limit pushback the
+  /// retry policy then waited out. A non-zero count with a passing test *is*
+  /// the proof that backoff works; zero means the exercise never provoked one.
+  int get throttled =>
+      requests.where((r) => r.status == 403 || r.status == 429).length;
+
+  /// Requests grouped by `METHOD shape`, highest count first.
+  Map<String, int> get byShape {
+    final counts = <String, int>{};
+    for (final r in requests) {
+      counts['${r.method} ${r.shape}'] = (counts['${r.method} ${r.shape}'] ?? 0) + 1;
+    }
+    final sorted = counts.entries.toList()
+      ..sort((a, b) => b.value.compareTo(a.value));
+    return {for (final e in sorted) e.key: e.value};
+  }
+
+  void reset() => requests.clear();
+
+  /// A view of this client whose `close()` does nothing.
+  ///
+  /// The instrument is owned by the suite, but a `GitHubApiClient` closes the
+  /// HTTP client it was handed — and `WebworkGitHubIssueAnnotationStore.dispose`
+  /// closes its API client in turn. So a suite that measures several stores
+  /// must lend the counter rather than give it away: without this, disposing
+  /// the first store under test tears the instrument out from under every
+  /// measurement after it, and the failure surfaces as a `Client is already
+  /// closed` several tests downstream from its cause.
+  http.Client get shared => _NonClosingClient(this);
+
+  @override
+  Future<http.StreamedResponse> send(http.BaseRequest request) async {
+    final started = DateTime.now();
+    final response = await _inner.send(request);
+    requests.add(GitHubRequestRecord(
+      method: request.method,
+      shape: _shapeOf(request.url.path),
+      status: response.statusCode,
+      elapsed: DateTime.now().difference(started),
+    ));
+    return response;
+  }
+
+  @override
+  void close() => _inner.close();
+
+  static String _shapeOf(String path) => path
+      .split('/')
+      .map((s) => int.tryParse(s) == null ? s : '#')
+      .join('/');
+}
+
+/// Delegates everything but ownership. See [CountingHttpClient.shared].
+class _NonClosingClient extends http.BaseClient {
+  final http.Client _inner;
+
+  _NonClosingClient(this._inner);
+
+  @override
+  Future<http.StreamedResponse> send(http.BaseRequest request) =>
+      _inner.send(request);
+
+  @override
+  void close() {
+    // Deliberately nothing: the borrower does not own the instrument.
+  }
 }
 
 /// A prefix unique to this run, so two developers — or a developer and CI —

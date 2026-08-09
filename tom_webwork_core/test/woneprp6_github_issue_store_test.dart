@@ -154,6 +154,9 @@ GitHubApiClient apiClient(
       httpClient: httpClient ?? server.client,
       baseUrl: FakeGitHubServer.baseUrl,
       retryPolicy: retryPolicy ?? GitHubRetryPolicy.none,
+      // The fake has no secondary rate limit to earn, so the second-per-
+      // mutation the real client paces itself by would only buy wall time.
+      minMutativeInterval: Duration.zero,
     );
 
 /// A store over [server]. `repoSlug` is separate from the scope so a test can
