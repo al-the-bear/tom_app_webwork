@@ -42,6 +42,22 @@ abstract interface class WebworkAnnotationStore {
   /// All buckets (for the aggregators). Read-through.
   Iterable<MapEntry<String, WebworkSectionAnnotations>> allSections();
 
+  /// Every section this store knows of, whether or not its annotations have
+  /// been fetched yet.
+  ///
+  /// Deliberately a different question from [allSections], which reports what
+  /// is *in memory*. A backend may know a section exists long before it knows
+  /// what is on it: the Issues backend learns the whole folder from one
+  /// label query but fetches each native comment thread on demand (§6), so a
+  /// section whose only annotations are comments is known and absent from
+  /// [allSections] at the same time.
+  ///
+  /// Aggregators want [allSections] — listing a section with nothing to show is
+  /// worse than not listing it. The one caller that must not miss a section is
+  /// the §5 migration, because the source is retired straight afterwards and a
+  /// section it skipped is a section whose annotations are gone.
+  Iterable<String> knownSections();
+
   Future<void> addComment(String sectionId, WebworkComment c);
   Future<void> updateComment(String sectionId, WebworkComment c);
   Future<void> removeComment(String sectionId, String commentId);
@@ -71,6 +87,28 @@ abstract interface class WebworkAnnotationStore {
   /// break the moment a third backend arrived. Empty for backends that write
   /// locally and therefore have no "never landed" failure mode.
   Map<String, Object> get offlineFailures;
+
+  /// Retire this store as the folder's annotation source (D11 §5).
+  ///
+  /// The second half of a backend migration, and deliberately a separate act
+  /// from the copy: §5 requires the report to be read *before* anything is
+  /// retired, so the copy cannot perform it.
+  ///
+  /// The contract is one sentence, and every backend answers it its own way:
+  /// **make the durable state undiscoverable as this folder's annotation
+  /// source, without destroying it.** A folder that is retired must look, to
+  /// §4.1 discovery and to a freshly constructed store, exactly like a folder
+  /// that never had annotations — while the content itself survives somewhere
+  /// a human can still reach (a `.history/collaboration/` snapshot; an issue
+  /// thread that keeps its prose and its comments).
+  ///
+  /// Destroying is not an option: a migration that deleted the source would
+  /// make the report unverifiable in the one direction that matters, and a
+  /// mis-targeted migration unrecoverable.
+  ///
+  /// After this the store is **spent** — it holds no buckets and must not be
+  /// written to again. The caller disposes it.
+  Future<void> retire();
 
   /// Release the change stream and any transport the store holds.
   Future<void> dispose();
@@ -130,6 +168,17 @@ abstract base class WebworkAnnotationStoreBase
   /// a failed flush retryable.
   Future<void> persist(Set<String> sections);
 
+  /// Make the durable state undiscoverable as this folder's annotation source,
+  /// **without destroying it** — see [WebworkAnnotationStore.retire].
+  ///
+  /// Abstract rather than a no-op default. A default here would be inherited
+  /// silently by the next backend somebody adds, and the failure mode of an
+  /// inherited "retirement" that retires nothing is a folder that still
+  /// answers §4.1 discovery after a migration — two live sources, which §5
+  /// exists to forbid. Every backend states its answer, including the answer
+  /// "nothing, I have no durable source".
+  Future<void> retireSource();
+
   @override
   Stream<WebworkAnnotationChange> get changes => _changes.stream;
 
@@ -150,6 +199,11 @@ abstract base class WebworkAnnotationStoreBase
   @override
   Iterable<MapEntry<String, WebworkSectionAnnotations>> allSections() =>
       state.sections.entries.map((e) => MapEntry(e.key, e.value.readOnly));
+
+  /// The loaded buckets — correct for every backend that loads a folder in one
+  /// act, which is all of them except the Issues one.
+  @override
+  Iterable<String> knownSections() => state.sections.keys;
 
   @override
   Future<void> addComment(String sectionId, WebworkComment c) async {
@@ -245,6 +299,19 @@ abstract base class WebworkAnnotationStoreBase
     final pending = Set.of(dirtySections);
     await persist(pending);
     dirtySections.removeAll(pending);
+  }
+
+  @override
+  Future<void> retire() async {
+    await retireSource();
+    // Dropping the in-memory state here, once, rather than in each backend: a
+    // retired store that still held its buckets would resurrect them the next
+    // time anything called [flush], and "anything" includes the panel's
+    // flush-on-every-mutation. Clearing the dirty set is the same guard from
+    // the other side — a pending write must not outlive the source it was
+    // written against.
+    state.sections.clear();
+    dirtySections.clear();
   }
 
   @override

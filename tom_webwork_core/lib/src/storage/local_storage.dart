@@ -100,9 +100,27 @@ class LocalFileSystemStorage extends WebworkStorage {
     if (!dir.existsSync()) throw WebworkContainerNotFoundException(locator);
     // Detached on purpose: the caller mutates a copy, and only `commit` puts
     // anything back on disk.
+    //
+    // Binary files are **skipped, not fatal**. A `BundleMedium` is a keyed
+    // *text* medium, so bytes have no representation in it at all — and a
+    // folder is entitled to hold them: D11 §2.2 puts `collaboration.webwork.kdbx`
+    // in the document's own folder, and a §5 retirement puts a second one under
+    // `.history/collaboration/`. Decoding blind therefore made a perfectly legal
+    // folder unopenable, and the failure surfaced as a `FileSystemException`
+    // about UTF-8 several layers away from anything the user did.
+    //
+    // Skipping loses nothing: `commit` writes a changeset, never the medium, so
+    // an omitted file is not an erased one — and no bundle consumer addresses a
+    // file it cannot read as text.
     final files = <String, String>{};
     for (final entity in dir.listSync(recursive: true).whereType<File>()) {
-      files[_relative(dir, entity.path)] = entity.readAsStringSync();
+      final String text;
+      try {
+        text = entity.readAsStringSync();
+      } on FileSystemException {
+        continue;
+      }
+      files[_relative(dir, entity.path)] = text;
     }
     return MemoryBundleMedium(files);
   }

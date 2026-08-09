@@ -99,12 +99,19 @@ final class WebworkKdbxAnnotationStore extends WebworkAnnotationStoreBase {
   /// exist yet.
   String? _head;
 
+  /// Clock for the `.history/collaboration/` stamp a retirement writes;
+  /// injectable so a test can assert the exact snapshot path rather than glob
+  /// for it. Same contract as the sidecar's.
+  final DateTime Function() clock;
+
   WebworkKdbxAnnotationStore({
     required this.storage,
     required this.scope,
     required this.keys,
     KdbxFormat? format,
-  }) : format = format ?? KdbxFormat();
+    DateTime Function()? clock,
+  })  : format = format ?? KdbxFormat(),
+        clock = clock ?? (() => DateTime.now().toUtc());
 
   /// Where this folder's encrypted collaboration file lives.
   String get locator => WebworkCollaborationForm.kdbx.locatorIn(scope.folder);
@@ -171,6 +178,51 @@ final class WebworkKdbxAnnotationStore extends WebworkAnnotationStoreBase {
       _base = state.copy();
       return;
     }
+  }
+
+  /// D11 §5 retirement: snapshot the container into `.history/collaboration/`,
+  /// then delete it.
+  ///
+  /// The exact symmetry of the sidecar's retirement, and deliberately so —
+  /// retirement is a §5 act, not a container feature, so the two forms must be
+  /// recoverable the same way. The snapshot keeps the container's **bytes**
+  /// rather than its decoded content, so the per-bucket KDBX history inside it
+  /// survives the retirement too; a decoded snapshot would keep only the newest
+  /// version of every bucket.
+  ///
+  /// Recycling the entries in place was the obvious alternative and is wrong:
+  /// the file would still exist, so §4.1 discovery would still find it and §4.2
+  /// would still call the folder encrypted — a retired folder that still claims
+  /// a backend.
+  @override
+  Future<void> retireSource() async {
+    final head = await storage.headOf(locator);
+    if (head == null) return;
+    final Uint8List bytes;
+    try {
+      bytes = await storage.readBytes(locator);
+    } on WebworkContainerNotFoundException {
+      return;
+    }
+
+    final stamp = WebworkBundleStore.historyTimestamp(clock());
+    var path = '${WebworkCollaborationFiles.historyDir}/$stamp.webwork.kdbx';
+    var counter = 1;
+    while (await storage.headOf(_join(scope.folder, path)) != null) {
+      path = '${WebworkCollaborationFiles.historyDir}/'
+          '${stamp}_$counter.webwork.kdbx';
+      counter++;
+    }
+    await storage.commit(
+      _join(scope.folder, path),
+      WebworkChangeset.singleFile(bytes),
+      expectedHead: null,
+      message: 'Snapshot the collaboration file before retiring it',
+    );
+
+    await storage.delete(locator);
+    _head = null;
+    _base = WebworkCollaboration();
   }
 
   // ── Container ───────────────────────────────────────────────────────────
@@ -359,11 +411,18 @@ Future<WebworkCollaborationForm> convertCollaborationContainer({
 
 const _codec = WebworkCollaborationCodec();
 
-/// The `.history/collaboration/` snapshots in [folder], oldest first.
+/// The **plaintext** `.history/collaboration/` snapshots in [folder], oldest
+/// first.
 ///
 /// The stamp sorts lexicographically in chronological order by construction
 /// (`WebworkBundleStore.historyTimestamp`), so sorting paths *is* sorting by
 /// time and no parsing is needed.
+///
+/// Filtered on the `.webwork.yaml` suffix, not just the folder prefix: the same
+/// history folder also holds the `.webwork.kdbx` snapshots a §5 retirement
+/// writes, and the only caller feeds every path it returns to the YAML codec.
+/// A prefix-only filter therefore turns "this folder was once encrypted" into a
+/// crash in the next conversion.
 Future<List<String>> _historyPaths(
   WebworkStorage storage,
   String folder,
@@ -376,7 +435,10 @@ Future<List<String>> _historyPaths(
     return const [];
   }
   return entries
-      .where((entry) => entry.isFile && entry.path.startsWith(prefix))
+      .where((entry) =>
+          entry.isFile &&
+          entry.path.startsWith(prefix) &&
+          entry.path.endsWith('.webwork.yaml'))
       .map((entry) => entry.path)
       .toList()
     ..sort();

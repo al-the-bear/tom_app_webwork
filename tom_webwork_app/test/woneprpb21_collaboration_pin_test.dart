@@ -1,0 +1,113 @@
+/// woneprpb21 — the app end of the D11 §5 switch: the pin has to be **written**.
+///
+/// The migration itself lives in `tom_webwork_ui`, and it is complete without
+/// this: it copies, it swaps the live store, it reports. What it cannot do is
+/// decide where user settings live — D3 §1.1 makes that a deployment decision,
+/// so the shell asks its host through a callback and this app answers with the
+/// app-support container.
+///
+/// Which makes the wiring load-bearing rather than incidental. Without it every
+/// migration is silently temporary: `resolveAnnotationBackend` reads the
+/// `collaboration` group at each open, so the next launch would put the folder
+/// back on the backend it migrated *away* from — and the operator may by then
+/// have retired that store, which is the one act of the whole flow that is not
+/// reversible.
+library;
+
+import 'dart:io';
+
+import 'package:flutter_test/flutter_test.dart';
+import 'package:tom_webwork_app/src/app_settings.dart';
+import 'package:tom_webwork_core/tom_webwork_core.dart';
+import 'package:tom_webwork_core/tom_webwork_io.dart';
+import 'package:tom_webwork_core/tom_webwork_kdbx.dart';
+
+const _folder = 'github:al-the-bear/docs';
+
+void main() {
+  late Directory dir;
+  late String locator;
+
+  setUp(() async {
+    dir = await Directory.systemTemp.createTemp('woneprpb21_pin');
+    locator = '${dir.path}/${WebworkSettingsContainer.fileName}';
+  });
+
+  tearDown(() async {
+    if (dir.existsSync()) await dir.delete(recursive: true);
+  });
+
+  WebworkAppSettings settingsWith(WebworkKeyProvider keys) => WebworkAppSettings(
+        WebworkSettingsContainer(
+          locator: locator,
+          storage: const LocalFileSystemStorage(),
+          keys: keys,
+        ),
+      );
+
+  WebworkKeyProvider keyed() => WebworkKeyProvider(
+        defaultKey: Credentials(ProtectedValue.fromString('open sesame')),
+      );
+
+  test('a pinned backend survives a restart', () async {
+    final keys = keyed();
+    final written = settingsWith(keys);
+    expect(
+      await written.persistCollaboration(
+        WebworkCollaborationSettings()
+            .withBackend(_folder, WebworkAnnotationBackend.githubIssues),
+      ),
+      isTrue,
+    );
+
+    // A second object over the same locator — the next launch, as far as the
+    // container is concerned.
+    final reopened = settingsWith(keys);
+    await reopened.hydrate();
+    expect(
+      reopened.collaboration.backendFor(_folder),
+      WebworkAnnotationBackend.githubIssues,
+    );
+  });
+
+  test('the sync group is not clobbered by a collaboration write', () async {
+    // Both groups share one container, and each `persist*` writes the whole
+    // file. A write that rebuilt the store instead of amending it would drop
+    // the other group — which nothing would notice until a cadence silently
+    // reverted to the default days later.
+    final keys = keyed();
+    final settings = settingsWith(keys);
+    await settings.persistSync(
+      WebworkSyncSettings.defaults.copyWith(pollInterval: const Duration(minutes: 7)),
+    );
+    await settings.persistCollaboration(
+      WebworkCollaborationSettings()
+          .withBackend(_folder, WebworkAnnotationBackend.sidecar),
+    );
+
+    final reopened = settingsWith(keys);
+    await reopened.hydrate();
+    expect(reopened.sync.pollInterval, const Duration(minutes: 7));
+    expect(
+      reopened.collaboration.backendFor(_folder),
+      WebworkAnnotationBackend.sidecar,
+    );
+  });
+
+  test('with no key there is nowhere to write it, and it says so', () async {
+    // D3 §1.3 forbids a plaintext copy of the container, so before a P8 key
+    // exists the pin genuinely cannot be stored. The migration is still live —
+    // refusing it would strand the folder — so the in-memory value moves and
+    // the *return* is what the panel turns into "will not survive a restart".
+    final settings = settingsWith(WebworkKeyProvider());
+    final next = WebworkCollaborationSettings()
+        .withBackend(_folder, WebworkAnnotationBackend.sidecar);
+
+    expect(await settings.persistCollaboration(next), isFalse);
+    expect(
+      settings.collaboration.backendFor(_folder),
+      WebworkAnnotationBackend.sidecar,
+    );
+    expect(File(locator).existsSync(), isFalse);
+  });
+}

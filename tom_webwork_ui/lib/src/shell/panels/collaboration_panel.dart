@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 
+import '../../collaboration/backend_migration_panel.dart';
 import '../../collaboration/section_annotation_panel.dart';
 import '../app_state.dart';
 
@@ -94,13 +95,30 @@ class WebworkCollaborationPanel extends StatelessWidget {
 
     return [
       Padding(
-        padding: const EdgeInsets.fromLTRB(8, 12, 8, 4),
-        child: Text(
-          store.scope.folder,
-          style: theme.textTheme.labelSmall
-              ?.copyWith(fontWeight: FontWeight.bold),
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
+        padding: const EdgeInsets.fromLTRB(8, 12, 4, 4),
+        child: Row(
+          children: [
+            Expanded(
+              child: Text(
+                store.scope.folder,
+                style: theme.textTheme.labelSmall
+                    ?.copyWith(fontWeight: FontWeight.bold),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+              ),
+            ),
+            // The D11 §5 switch hangs off the *folder* row, because the folder
+            // is the unit §5 switches. A per-document control would let two
+            // documents in one folder disagree about what it did.
+            IconButton(
+              key: Key('webwork-migrate-open|${store.scope.folder}'),
+              icon: const Icon(Icons.swap_horiz, size: 18),
+              iconSize: 18,
+              visualDensity: VisualDensity.compact,
+              tooltip: 'Where these annotations are stored',
+              onPressed: () => _openMigration(context, app, store.scope),
+            ),
+          ],
         ),
       ),
       if (offline.isNotEmpty)
@@ -125,6 +143,44 @@ class WebworkCollaborationPanel extends StatelessWidget {
         for (final entry in sections)
           _SectionRow(sectionId: entry.key, annotations: entry.value),
     ];
+  }
+
+  /// Opens the §5 switch for [scope].
+  ///
+  /// A dialog rather than an inline expansion, and one that does **not** close
+  /// itself when the copy finishes: the report is the thing §5 asks the operator
+  /// to read, and a surface that dismissed on success would take it away at the
+  /// exact moment it became worth reading. Dismissal stays the operator's act —
+  /// which is safe, because the pending migration lives on the controller, so
+  /// re-opening this dialog finds the report still waiting for a verdict.
+  static void _openMigration(
+    BuildContext context,
+    WebworkAppState app,
+    WebworkAnnotationScope scope,
+  ) {
+    final controller = app.annotations;
+    if (controller == null) return;
+    showDialog<void>(
+      context: context,
+      builder: (context) => AlertDialog(
+        scrollable: true,
+        contentPadding: EdgeInsets.zero,
+        content: SizedBox(
+          width: 420,
+          child: WebworkBackendMigrationPanel(
+            controller: controller,
+            scope: scope,
+          ),
+        ),
+        actions: [
+          TextButton(
+            key: const Key('webwork-migrate-close'),
+            onPressed: () => Navigator.of(context).pop(),
+            child: const Text('Close'),
+          ),
+        ],
+      ),
+    );
   }
 }
 

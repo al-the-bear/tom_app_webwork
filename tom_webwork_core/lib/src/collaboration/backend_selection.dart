@@ -203,18 +203,31 @@ Future<WebworkAnnotationMigrationReport> migrateAnnotations({
 
   // Sorted so a migration report reads the same twice, and so a failure part
   // way through resumes at a predictable point.
-  final buckets = from.allSections().toList()
-    ..sort((a, b) => a.key.compareTo(b.key));
+  final sectionIds = from.knownSections().toList()..sort();
 
-  for (final entry in buckets) {
-    final sectionId = entry.key;
-    if (entry.value.isEmpty) continue;
+  for (final sectionId in sectionIds) {
+    // `load()` is not enough on the source. A backend may load a section's
+    // annotations in more than one act — the Issues backend gets todos and
+    // appointments from the issue *body*, which the family query already
+    // returned, but comments from the native thread, which §6 fetches lazily
+    // per section so that opening a 300-section folder does not cost 300
+    // requests. Reading the bucket after `load()` alone therefore carries every
+    // todo across and silently drops every comment, and the source is retired
+    // straight afterwards.
+    //
+    // On an eagerly-loading backend this is free: `loadSection` there is
+    // `load()`, which has already run.
+    await from.loadSection(sectionId);
+    final source = from.annotationsFor(sectionId);
+    // Checked *after* the load, not before: a section whose only annotations
+    // are comments looks empty until its thread arrives.
+    if (source.isEmpty) continue;
     sections++;
     await to.loadSection(sectionId);
     final target = to.annotationsFor(sectionId);
 
     final haveComments = target.comments.map((c) => c.id).toSet();
-    for (final comment in entry.value.comments) {
+    for (final comment in source.comments) {
       if (haveComments.contains(comment.id)) {
         skipped.add('comment ${comment.id}');
         continue;
@@ -224,7 +237,7 @@ Future<WebworkAnnotationMigrationReport> migrateAnnotations({
     }
 
     final haveTodos = target.todos.map((t) => t.id).toSet();
-    for (final todo in entry.value.todos) {
+    for (final todo in source.todos) {
       if (haveTodos.contains(todo.id)) {
         skipped.add('todo ${todo.id}');
         continue;
@@ -234,7 +247,7 @@ Future<WebworkAnnotationMigrationReport> migrateAnnotations({
     }
 
     final haveAppointments = target.appointments.map((a) => a.id).toSet();
-    for (final appointment in entry.value.appointments) {
+    for (final appointment in source.appointments) {
       if (haveAppointments.contains(appointment.id)) {
         skipped.add('appointment ${appointment.id}');
         continue;
@@ -255,4 +268,29 @@ Future<WebworkAnnotationMigrationReport> migrateAnnotations({
     appointments: appointments,
     skipped: skipped,
   );
+}
+
+/// Retires the source of a completed migration (D11 §5, second half).
+///
+/// Takes the [report] it is retiring against, and refuses when that report did
+/// not come from [source]. The parameter is not ceremony: §5 makes the report
+/// "what makes it verifiable", and an API that let you retire a store without
+/// one lets you retire a store you never copied. The likeliest form of that
+/// mistake — running the migration one way and then retiring the *other* end,
+/// the store now holding the only copy — is exactly what the check catches.
+///
+/// Delegates the how to [WebworkAnnotationStore.retire]; what "retire" means
+/// differs per backend and is the backend's business, not the caller's.
+Future<void> retireMigrationSource({
+  required WebworkAnnotationStore source,
+  required WebworkAnnotationBackend sourceBackend,
+  required WebworkAnnotationMigrationReport report,
+}) async {
+  if (report.from != sourceBackend) {
+    throw ArgumentError(
+        'Refusing to retire the "${sourceBackend.wire}" backend against a '
+        'report that migrated from "${report.from.wire}" to '
+        '"${report.to.wire}"');
+  }
+  await source.retire();
 }

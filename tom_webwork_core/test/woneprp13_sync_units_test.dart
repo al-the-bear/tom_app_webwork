@@ -134,6 +134,11 @@ final class InMemoryAnnotationStore extends WebworkAnnotationStoreBase {
 
   @override
   Future<void> persist(Set<String> sections) async {}
+
+  /// Nothing to retire: the sync unit owns the container, so this store has no
+  /// durable source of its own to make undiscoverable.
+  @override
+  Future<void> retireSource() async {}
 }
 
 WebworkComment comment(String id, String body, {DateTime? updated}) =>

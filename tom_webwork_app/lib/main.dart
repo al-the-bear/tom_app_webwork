@@ -105,6 +105,13 @@ class _WebworkAppState extends State<WebworkApp> {
           tokens: _tokens,
           settings: () => _settings,
         ),
+        // The D11 §5 pin, on the same terms as the sync group above: the shell
+        // does not decide where settings live, so it asks. Without this a
+        // migration would copy the annotations and then forget where it put
+        // them — the next launch would resolve the folder back to the backend
+        // whose store the operator had just retired.
+        persistSettings: (settings) async =>
+            await _settings?.persistCollaboration(settings) ?? false,
       ),
     );
     // Wire the local-filesystem lifecycle commands into the shell chrome.

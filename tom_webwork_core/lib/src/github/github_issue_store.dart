@@ -78,6 +78,19 @@ final class WebworkGitHubIssueAnnotationStore extends WebworkAnnotationStoreBase
   static const _markerPrefix = '<!-- $_markerKey';
   static const _markerSuffix = ' -->';
 
+  /// What a D11 §5 retirement rewrites the marker key to.
+  ///
+  /// Retirement cannot delete anything on this backend — the annotations live
+  /// in issue threads a team is reading — so it has to make the issues
+  /// *undiscoverable* instead, and the marker is what makes them discoverable
+  /// after a label edit or a transfer. Neutralising the key rather than the
+  /// whole line keeps the fact legible in the body ("this issue was a Webwork
+  /// section, and Webwork let it go") and makes un-retiring a mechanical
+  /// reverse rather than a reconstruction.
+  static const _retiredMarkerKey = 'webwork:retired-section:';
+
+  static const _retiredMarkerPrefix = '<!-- $_retiredMarkerKey';
+
   static const _fenceOpen = '```webwork-collaboration';
   static const _fenceClose = '```';
 
@@ -201,23 +214,71 @@ final class WebworkGitHubIssueAnnotationStore extends WebworkAnnotationStoreBase
       '$_markerPrefix$sectionId$_markerSuffix';
 
   /// The section a body belongs to, or null if it carries no marker.
-  static String? sectionIdOf(String? body) {
+  static String? sectionIdOf(String? body) => _markedSectionIdOf(
+        body,
+        _markerPrefix,
+      );
+
+  /// The marker a retired issue carries in place of [sectionMarker].
+  static String retiredSectionMarker(String sectionId) =>
+      '$_retiredMarkerPrefix$sectionId$_markerSuffix';
+
+  /// The section a **retired** body once belonged to, or null.
+  ///
+  /// The inverse of [sectionIdOf] across a retirement, and the reason the
+  /// retired marker keeps the id at all: without it a retirement would be
+  /// indistinguishable from a human having deleted the marker line, and there
+  /// would be nothing to un-retire against.
+  static String? retiredSectionIdOf(String? body) => _markedSectionIdOf(
+        body,
+        _retiredMarkerPrefix,
+      );
+
+  static String? _markedSectionIdOf(String? body, String prefix) {
     if (body == null) return null;
     for (final line in body.split('\n')) {
       final trimmed = line.trim();
-      if (trimmed.startsWith(_markerPrefix) &&
-          trimmed.endsWith(_markerSuffix)) {
+      if (trimmed.startsWith(prefix) && trimmed.endsWith(_markerSuffix)) {
         return trimmed
-            .substring(_markerPrefix.length, trimmed.length - _markerSuffix.length)
+            .substring(prefix.length, trimmed.length - _markerSuffix.length)
             .trim();
       }
     }
     return null;
   }
 
+  /// [body] with its live section marker replaced by the retired one.
+  ///
+  /// Only the marker line is touched: the prose, the §6.2 fenced block and the
+  /// comment thread are the annotations themselves, and retirement is required
+  /// not to destroy them.
+  static String retireIssueBody(String body, String sectionId) {
+    final lines = body.split('\n');
+    for (var i = 0; i < lines.length; i++) {
+      final trimmed = lines[i].trim();
+      if (trimmed.startsWith(_markerPrefix) &&
+          trimmed.endsWith(_markerSuffix)) {
+        lines[i] = retiredSectionMarker(sectionId);
+        break;
+      }
+    }
+    return lines.join('\n');
+  }
+
   /// The issue number currently cached for [sectionId]; for diagnostics and
   /// for a test that wants to assert the correspondence directly.
   int? issueNumberFor(String sectionId) => _issueNumbers[sectionId];
+
+  /// Every section with an annotation issue, plus anything already in memory.
+  ///
+  /// The correspondence cache, not the buckets, is what this backend knows: a
+  /// section whose only annotations are comments has an issue and no bucket
+  /// until its thread is fetched. Falling back to the inherited
+  /// `state.sections.keys` would make such a section invisible to the §5
+  /// migration — which retires this store immediately afterwards.
+  @override
+  Iterable<String> knownSections() =>
+      {..._issueNumbers.keys, ...state.sections.keys};
 
   // ── Loading ─────────────────────────────────────────────────────────────
 
@@ -418,6 +479,90 @@ final class WebworkGitHubIssueAnnotationStore extends WebworkAnnotationStoreBase
       _base[sectionId] = merged.copy();
       return false;
     }
+  }
+
+  // ── Retirement (D11 §5) ─────────────────────────────────────────────────
+
+  /// Retires every annotation issue this folder owns: neutralise the marker,
+  /// then drop the two Webwork labels.
+  ///
+  /// The other two backends retire by moving a file into `.history/`. This one
+  /// cannot: the annotations are issue threads a team is reading and GitHub is
+  /// the system of record for them, so "without destroying it" here means
+  /// **touch nothing but the two things that make the issue ours** — the body
+  /// marker and the labels. Prose, the §6.2 fenced block, the comment thread
+  /// and the open/closed state are left exactly as they are.
+  ///
+  /// **Marker first, labels second**, and the order is load-bearing in one
+  /// direction only. Interrupted after the marker, the issue still carries the
+  /// labels but every resolution path verifies `sectionIdOf` before accepting a
+  /// hit, so it is already invisible; the retirement simply resumes. Interrupted
+  /// the other way round, the labels are gone but the marker is intact — and
+  /// [_resolveIssue]'s marker path *restores the labels* as self-healing, so
+  /// the folder would put itself straight back into discovery.
+  ///
+  /// Stripping the labels alone would be self-undoing for exactly that reason,
+  /// which is why the marker is the part that matters.
+  @override
+  Future<void> retireSource() async {
+    // Load first: `_issueNumbers` is what we retire, and a store retired
+    // without loading would leave every issue it never resolved discoverable.
+    await load();
+
+    // Sorted so an interrupted retirement resumes at a predictable point and a
+    // request log reads the same twice.
+    final ordered = _issueNumbers.keys.toList()..sort();
+    for (final sectionId in ordered) {
+      final number = _issueNumbers[sectionId]!;
+      final issue = await _guard(
+        sectionId,
+        'read issue #$number before retiring it',
+        () => client.getIssue(owner: owner, repo: repo, number: number),
+      );
+
+      final body = issue.body ?? '';
+      if (sectionIdOf(body) == sectionId) {
+        await _guard(
+          sectionId,
+          'neutralise the section marker on issue #$number',
+          () => client.updateIssue(
+            owner: owner,
+            repo: repo,
+            number: number,
+            body: retireIssueBody(body, sectionId),
+          ),
+        );
+      }
+
+      // Only the labels the issue actually carries: GitHub answers 404 for a
+      // label that is not on the issue, so removing blind would turn a resumed
+      // retirement into a failure.
+      final present = issue.labels.map((l) => l.name).toSet();
+      for (final label in [familyLabel, sectionLabel(sectionId)]) {
+        if (!present.contains(label)) continue;
+        await _guard(
+          sectionId,
+          'remove the label "$label" from issue #$number',
+          () => client.removeLabelFromIssue(
+            owner: owner,
+            repo: repo,
+            issueNumber: number,
+            label: label,
+          ),
+        );
+      }
+    }
+
+    // Every cache keyed by section is now a claim about a folder this store no
+    // longer serves. Left behind, `_issueNumbers` alone would let a stray
+    // `flush` write annotations back into issues we just retired.
+    _issueNumbers.clear();
+    _issueProse.clear();
+    _base.clear();
+    _commentIds.clear();
+    _threadsLoaded.clear();
+    _noIssueSince.clear();
+    _recorded.clear();
   }
 
   // ── Issue resolution ────────────────────────────────────────────────────

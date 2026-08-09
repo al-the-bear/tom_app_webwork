@@ -33,6 +33,7 @@ library;
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
+import 'package:tom_webwork_core/tom_webwork_kdbx.dart';
 import 'package:tom_webwork_ui/tom_webwork_ui.dart';
 
 const _doc = 'github:al-the-bear/docs/handbook.webwork.kdbx';
@@ -642,7 +643,82 @@ void main() {
       controller.dispose();
     });
   });
+
+  group('woneprpb21 reaching the action', () {
+    // The panel is only an action if a user can get to it, and the Collaboration
+    // area is the one surface in the shell that already enumerates **folders** —
+    // which is the unit §5 switches. Anywhere else (a document menu, the status
+    // line) would offer a per-document control for a per-folder act, and the
+    // first two documents in one folder would disagree about what it did.
+    testWidgets('every open folder offers the switch from the Collaboration area',
+        (tester) async {
+      final controller = controllerFor();
+      await controller.retain(_doc);
+      final app = _appState(controller);
+      await tester.pumpWidget(_collaborationHost(app));
+      await tester.pumpAndSettle();
+
+      expect(
+        find.byKey(const Key('webwork-migrate-open|$_folder')),
+        findsOneWidget,
+      );
+
+      await tester.tap(find.byKey(const Key('webwork-migrate-open|$_folder')));
+      await tester.pumpAndSettle();
+
+      // The same panel, not a second implementation of it.
+      expect(find.byType(WebworkBackendMigrationPanel), findsOneWidget);
+      expect(find.byKey(const Key('webwork-migrate-run')), findsOneWidget);
+      app.dispose();
+    });
+
+    testWidgets('and it survives the migration it starts', (tester) async {
+      // The dialog holds the panel, and `pendingMigration` lives on the
+      // controller rather than in the panel's state precisely so that the report
+      // is still there to read. Closing the dialog on completion would strand a
+      // source nobody could retire.
+      final controller = controllerFor();
+      await controller.retain(_doc);
+      await live(controller).addComment(_idIntro, _comment('c-1', 'first'));
+      final app = _appState(controller);
+      await tester.pumpWidget(_collaborationHost(app));
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.byKey(const Key('webwork-migrate-open|$_folder')));
+      await tester.pumpAndSettle();
+      await _press(tester, 'webwork-migrate-run');
+
+      // Matched on the report's own sentence, not on "1 comment": the index
+      // behind the dialog says "1 comment(s)" about the same annotation, and a
+      // finder that could not tell them apart would pass on the wrong one.
+      expect(find.textContaining('Copied to'), findsOneWidget);
+      expect(find.textContaining('1 comment,'), findsOneWidget);
+      expect(find.byKey(const Key('webwork-migrate-retire')), findsOneWidget);
+      app.dispose();
+    });
+  });
 }
+
+/// A shell state carrying [controller], for the Collaboration-area tests.
+WebworkAppState _appState(WebworkAnnotationController controller) {
+  final keys = WebworkKeyController(
+    provider: WebworkKeyProvider(),
+    store: InMemoryWebworkKeyStore(),
+  );
+  return WebworkAppState(
+    workspace: WebworkWorkspaceController(),
+    lifecycle: WebworkLifecycleController(keys: keys, backends: const []),
+    keys: keys,
+    annotations: controller,
+  );
+}
+
+Widget _collaborationHost(WebworkAppState app) => MaterialApp(
+      home: WebworkAppScope(
+        state: app,
+        child: const Scaffold(body: WebworkCollaborationPanel()),
+      ),
+    );
 
 Widget _host(
   WebworkAnnotationController controller, {

@@ -708,10 +708,30 @@ class FakeGitHubServer {
       ('GET', '') => _json(200, issue.toJson()),
       ('PATCH', '') => _patchIssue(r, issue, body),
       ('POST', 'labels') => _addLabels(r, issue, body),
+      // `DELETE /issues/{n}/labels/{name}` — the label is in the path, not the
+      // body, so this one needs `rest[2]` and cannot be keyed on `tail` alone.
+      ('DELETE', 'labels') =>
+        _removeLabel(issue, rest.length > 2 ? rest.sublist(2).join('/') : ''),
       ('GET', 'comments') => _listComments(issue),
       ('POST', 'comments') => _addComment(issue, body['body'] as String),
       _ => _json(404, {'message': 'Not Found'}),
     };
+  }
+
+  /// Removes one label, answering 404 for a label the issue does not carry.
+  ///
+  /// GitHub really does 404 there, and the D11 §5 retirement is written to
+  /// avoid it by consulting `issue.labels` first — so a fake that answered 200
+  /// unconditionally would leave that check untested and let it rot.
+  http.Response _removeLabel(FakeIssue issue, String label) {
+    final name = Uri.decodeComponent(label);
+    if (name.isEmpty || !issue.labels.remove(name)) {
+      return _json(404, {'message': 'Label does not exist'});
+    }
+    issue.updatedAt = _now;
+    return _jsonList(200, [
+      for (final l in issue.labels) {'name': l},
+    ]);
   }
 
   http.Response _listIssues(

@@ -33,6 +33,7 @@ final class _RecordingStore extends WebworkAnnotationStoreBase {
 
   int loads = 0;
   int disposals = 0;
+  int retirements = 0;
 
   /// Set to have [loadAll] fail — the "the folder is there but unreadable"
   /// case, which must not be confused with a backend the scope cannot serve.
@@ -47,6 +48,13 @@ final class _RecordingStore extends WebworkAnnotationStoreBase {
 
   @override
   Future<void> persist(Set<String> sections) async {}
+
+  /// Nothing to retire — but counted, because the D11 §5 migration tests
+  /// assert that retirement is a *second*, separate act.
+  @override
+  Future<void> retireSource() async {
+    retirements++;
+  }
 
   @override
   Future<void> dispose() async {

@@ -34,6 +34,10 @@ final class _EmptyStore extends WebworkAnnotationStoreBase {
 
   @override
   Future<void> persist(Set<String> sections) async {}
+
+  /// Nothing to retire: an in-memory store has no durable source.
+  @override
+  Future<void> retireSource() async {}
 }
 
 WebworkDocument _doc() {

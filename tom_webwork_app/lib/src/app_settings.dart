@@ -42,9 +42,10 @@ class WebworkAppSettings {
   /// The D3 §1.2 `collaboration` group — the per-location backend and container
   /// form the D11 store factory selects on (§4.2, §5).
   ///
-  /// Read-only here, unlike [sync]: the shell's annotation controller adopts
-  /// this value but never edits it, because a backend change is a §5 migration
-  /// that copies annotations, not a setting the user flips.
+  /// Written only by a completed §5 migration, never by a settings toggle: the
+  /// pin says which backend a folder's annotations *are in*, so flipping it on
+  /// its own would point the folder at a store holding none of them. The
+  /// migration copies first and pins second — see [persistCollaboration].
   WebworkCollaborationSettings collaboration = WebworkCollaborationSettings();
 
   WebworkAppSettings(this.container);
@@ -105,6 +106,34 @@ class WebworkAppSettings {
       final store = container.store ?? await container.load();
       store.syncSettings = settings;
       await container.save(message: 'Update sync settings');
+      return true;
+    } on WebworkKeyRequiredException {
+      return false;
+    } on WebworkStorageException {
+      return false;
+    }
+  }
+
+  /// Writes the D3 §1.2 `collaboration` group.
+  ///
+  /// Called by the D11 §5 migration once the copy has landed, and it is the
+  /// half of the switch that makes it outlast the session: the store factory
+  /// resolves a folder's backend from this pin, so a migration that copied but
+  /// did not pin would come back on the old backend at next launch — and read
+  /// a store the operator may since have retired.
+  ///
+  /// Returns whether it landed, for the same reason [persistSync] does: before
+  /// a P8 key exists there is nowhere to write it (D3 §1.3 forbids a plaintext
+  /// copy), and the migration panel reports that rather than pretending. The
+  /// in-memory value is updated either way, so the running session stays on the
+  /// backend that now holds the annotations.
+  Future<bool> persistCollaboration(WebworkCollaborationSettings settings) async {
+    collaboration = settings;
+    if (!isWritable) return false;
+    try {
+      final store = container.store ?? await container.load();
+      store.collaborationSettings = settings;
+      await container.save(message: 'Update collaboration settings');
       return true;
     } on WebworkKeyRequiredException {
       return false;

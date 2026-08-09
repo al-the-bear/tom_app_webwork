@@ -121,19 +121,29 @@ class _WebworkBackendMigrationPanelState
       Row(
         children: [
           const Text('Move to: '),
-          DropdownButton<WebworkAnnotationBackend>(
-            key: const Key('webwork-migrate-target'),
-            value: target,
-            onChanged: _running
-                ? null
-                : (value) => setState(() => _target = value),
-            items: [
-              for (final backend in destinations)
-                DropdownMenuItem(
-                  value: backend,
-                  child: Text(webworkBackendLabel(backend)),
-                ),
-            ],
+          // Expanded + isExpanded because the panel is hosted at whatever width
+          // the surface offering it has — a dialog on the desktop, an activity
+          // panel on a phone — and a backend label is prose, not a token. An
+          // intrinsically-sized dropdown overflows the narrow case.
+          Expanded(
+            child: DropdownButton<WebworkAnnotationBackend>(
+              key: const Key('webwork-migrate-target'),
+              value: target,
+              isExpanded: true,
+              onChanged: _running
+                  ? null
+                  : (value) => setState(() => _target = value),
+              items: [
+                for (final backend in destinations)
+                  DropdownMenuItem(
+                    value: backend,
+                    child: Text(
+                      webworkBackendLabel(backend),
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ),
+              ],
+            ),
           ),
         ],
       ),
@@ -187,14 +197,19 @@ class _WebworkBackendMigrationPanelState
         style: text.bodySmall,
       ),
       const SizedBox(height: 8),
-      Row(
+      // Wrapped rather than a Row: the retire button's label names a backend, so
+      // its width is prose, and the two buttons together do not fit a panel-width
+      // surface. They stack instead of being clipped — and a clipped "Keep it
+      // for now" is the worst possible one to lose, since it is the way out.
+      Wrap(
+        spacing: 8,
+        runSpacing: 4,
         children: [
           FilledButton(
             key: const Key('webwork-migrate-retire'),
             onPressed: _running ? null : () => _retire(pending),
             child: Text('Retire the ${webworkBackendLabel(pending.from)} copy'),
           ),
-          const SizedBox(width: 8),
           TextButton(
             key: const Key('webwork-migrate-keep'),
             onPressed: _running ? null : () => _abandon(pending),
