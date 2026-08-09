@@ -14,6 +14,13 @@
 /// single-window machine and an honest one for a multi-window machine, because
 /// every such server reaches the same Anthropic account.
 ///
+/// The name a window answers with is the basename of its open `.code-workspace`
+/// file with the extension removed, falling back to the workspace's reported
+/// name and then to the root folder's basename. It is therefore frequently
+/// *not* the folder name a user would guess, and two windows on the same
+/// workspace answer identically — a pin distinguishes windows by what they have
+/// open, not by which window they are.
+///
 /// **Lifecycle.** This transport **never starts anything**. If VS Code is not
 /// running there is no server, [probe] answers false, and the provider is
 /// unavailable — which is the correct outcome, not a failure to paper over.
@@ -132,9 +139,13 @@ class HostedCliServerAiTransport implements WebworkAiTransport {
         WebworkAiTransportErrorKind.unreachable,
         workspaceName == null
             ? 'No VS Code CLI server is listening on $host:$minPort–$maxPort. '
-                'Is VS Code running with the Tom extension active?'
-            : 'No VS Code CLI server on $host:$minPort–$maxPort has the '
-                'workspace "$workspaceName" open.',
+                'The server does not start with the editor: run the Tom '
+                'extension\'s "Start CLI Server" command in the window you '
+                'want to use.'
+            : 'No VS Code CLI server on $host:$minPort–$maxPort reports the '
+                'workspace "$workspaceName". A window reports the name of its '
+                '.code-workspace file without the extension, which is often '
+                'not the name of its folder.',
         transportId: id,
       );
     }

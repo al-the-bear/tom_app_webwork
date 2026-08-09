@@ -104,6 +104,13 @@ Status: 0.1.0 — green under `dart test`, which needs no network, no credential
 and no editor.
 
 The live Anthropic round-trips are skipped by default and gated separately,
-because each needs something different present: `WEBWORK_AI_LIVE_HOSTED=1` with
-VS Code running, or `WEBWORK_AI_LIVE=1` with `ANTHROPIC_API_KEY` and the Node
-server installed (`cd node && npm install`).
+because each needs something different present:
+
+- `WEBWORK_AI_LIVE_HOSTED=1`, with VS Code running **and its CLI server
+  started** — the server does not come up with the editor; start it with the
+  "Start CLI Server" command (`tomAi.cliServer.start`), whose autostart is off
+  by default.
+- `WEBWORK_AI_LIVE=1`, with the Node server installed (`cd node && npm
+  install`). No `ANTHROPIC_API_KEY` is required: with none set the Agent SDK
+  authenticates from the ambient Claude Code login and reports
+  `apiKeySource: "none"`. Export one only to use a different credential.

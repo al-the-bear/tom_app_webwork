@@ -35,6 +35,12 @@
 /// dart test test/woneprp8_anthropic_live_test.dart
 /// ```
 ///
+/// The CLI server is **not** running merely because VS Code is: start it with
+/// the extension's "Start CLI Server" command (`tomAi.cliServer.start`), whose
+/// autostart is off by default. `WEBWORK_AI_LIVE_WORKSPACE` is optional and,
+/// when given, must be the identity the *server* reports rather than the folder
+/// name — see [_workspaceVar].
+///
 /// A plain `dart test` runs neither, so the default run needs no network, no
 /// credential, and no editor.
 ///
@@ -51,13 +57,27 @@ library;
 import 'dart:io';
 
 import 'package:test/test.dart';
+import 'package:tom_vscode_scripting_api/tom_vscode_scripting_api.dart';
 import 'package:tom_webwork_ai/tom_webwork_ai.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
+
+import 'support/fake_ai_server.dart';
 
 const _liveVar = 'WEBWORK_AI_LIVE';
 const _liveHostedVar = 'WEBWORK_AI_LIVE_HOSTED';
 const _keyVar = 'ANTHROPIC_API_KEY';
+
+/// Pins the hosted scan to one workspace. The value is the **normalized**
+/// identity a server reports — for a window that has a `.code-workspace` file
+/// open that is the file's basename without its extension (so `webwork`, not
+/// the containing folder's name), which is rarely the same string a developer
+/// would guess from the path.
 const _workspaceVar = 'WEBWORK_AI_LIVE_WORKSPACE';
+
+/// The identity the second responder claims, and the line only it can answer
+/// with — the evidence that discovery reached past the editor.
+const _secondWindowName = 'webwork-second-window';
+const _fixtureAnswer = 'ANSWERED-BY-THE-SECOND-WINDOW';
 
 /// A prompt whose correct answer is one unmistakable token, so the assertion
 /// is about the pipeline rather than about the model's prose.
@@ -322,6 +342,123 @@ void main() {
       await transport.connect();
       addTearDown(transport.close);
       expect(transport.isConnected, isTrue);
+    }, timeout: const Timeout(Duration(minutes: 2)));
+  });
+
+  group('hosted discovery with more than one server answering', () {
+    // The reason `workspaceName` exists (D-WONEPRP8-2) is the case a
+    // single-window developer never reaches: several servers answer, and the
+    // right one is not necessarily the first. Unpinned discovery takes the
+    // lowest port, so the only way to prove the pin *does* something is to make
+    // the wanted server the one that is NOT lowest.
+    //
+    // The real VS Code CLI server supplies the server that must be **skipped**,
+    // which is the harder half and the half a fixture cannot fake: the scan
+    // really does connect to it, really does ask it who it is, and really does
+    // move on. The second responder is a fixture rather than a second editor
+    // window because a second window would not start a CLI server on its own
+    // (autostart is off by default) and cannot be driven to start one from
+    // outside — and because what it would add, that VS Code names two windows
+    // differently, is a property of VS Code, not of this discovery code.
+    if (!_enabled(_liveHostedVar)) {
+      test(
+        'WONEPRP8-LIVE-MULTI: skipped — set $_liveHostedVar with VS Code '
+        'running to exercise multi-server discovery [0809]',
+        () {},
+        skip: 'set $_liveHostedVar=1 with VS Code running to enable',
+      );
+      return;
+    }
+
+    late int realPort;
+    late String realName;
+    late FakeAiServer second;
+
+    setUp(() async {
+      final responders = await scanBridgePorts();
+      expect(responders, isNotEmpty,
+          reason: 'no VS Code CLI server is listening on '
+              '$defaultVSCodeBridgePort–$maxVSCodeBridgePort; start one with '
+              'the "Tom AI: Start CLI Server" command');
+      realPort = (responders.keys.toList()..sort()).first;
+      realName = normalizeWorkspaceName(responders[realPort]!);
+
+      // Somewhere above the real server, still inside the scan range, so the
+      // scan must pass over the real one to reach it.
+      FakeAiServer? bound;
+      for (var port = realPort + 1; port <= maxVSCodeBridgePort; port++) {
+        try {
+          bound = await FakeAiServer.start(
+            port: port,
+            workspaceName: _secondWindowName,
+            replies: const [_fixtureAnswer],
+          );
+          break;
+        } on SocketException {
+          continue;
+        }
+      }
+      expect(bound, isNotNull,
+          reason: 'no free port above $realPort in the scan range');
+      second = bound!;
+    });
+
+    tearDown(() => second.stop());
+
+    test('a pin selects by identity, not by port order', () async {
+      final transport =
+          HostedCliServerAiTransport(workspaceName: _secondWindowName);
+      await transport.connect();
+      addTearDown(transport.close);
+
+      final answer = (await transport
+              .complete(const WebworkAiCompletionRequest(prompt: 'ping'))
+              .toList())
+          .join();
+
+      // The fixture's scripted reply is the evidence: only the second server
+      // could have produced it, so the scan reached it past the real one.
+      expect(answer, contains(_fixtureAnswer));
+      expect(second.requests.any((r) => r['method'] == 'agentSdk.queryVce'),
+          isTrue);
+    }, timeout: const Timeout(Duration(minutes: 2)));
+
+    test('a pin on the editor still reaches the editor', () async {
+      // The mirror image, and not redundant: it would also pass if the pin were
+      // ignored, so it is asserted together with the case above rather than on
+      // its own. What it rules out is a pin that matches too eagerly.
+      await _expectRealCompletion(
+          HostedCliServerAiTransport(workspaceName: realName));
+    }, timeout: const Timeout(Duration(minutes: 3)));
+
+    test('an unpinned scan takes the lowest responder', () async {
+      final transport = HostedCliServerAiTransport();
+      await transport.connect();
+      addTearDown(transport.close);
+      // Whatever the editor answers, it is not the fixture's line — and the
+      // fixture was never asked to run a query.
+      final answer = (await transport
+              .complete(const WebworkAiCompletionRequest(prompt: _prompt))
+              .toList())
+          .join();
+      expect(answer, isNot(contains(_fixtureAnswer)));
+      expect(second.requests.any((r) => r['method'] == 'agentSdk.queryVce'),
+          isFalse);
+    }, timeout: const Timeout(Duration(minutes: 3)));
+
+    test('a pin that matches nothing is unreachable, not the first responder',
+        () async {
+      // The failure mode this forbids is the dangerous one: silently answering
+      // from *some* workspace when the requested one is absent. Two servers are
+      // answering, so a transport that fell back to the scan would connect.
+      final transport = HostedCliServerAiTransport(
+          workspaceName: 'no-window-is-called-this-woneprpb24');
+      await expectLater(
+        transport.connect(),
+        throwsA(isA<WebworkAiTransportException>().having(
+            (e) => e.kind, 'kind', WebworkAiTransportErrorKind.unreachable)),
+      );
+      expect(transport.isConnected, isFalse);
     }, timeout: const Timeout(Duration(minutes: 2)));
   });
 }

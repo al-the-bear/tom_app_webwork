@@ -163,7 +163,10 @@ void main() {
         throwsA(isA<WebworkAiTransportException>().having(
           (e) => e.message,
           'message',
-          contains('Is VS Code running'),
+          // The message must name the remedy, not just the symptom: the server
+          // is a separate thing from the editor, so "VS Code is running" is
+          // exactly the wrong conclusion for a user to draw here.
+          contains('Start CLI Server'),
         )),
       );
     });
