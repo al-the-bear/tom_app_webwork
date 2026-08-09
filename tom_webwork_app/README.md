@@ -2,22 +2,43 @@
 
 The **standalone Webwork application** — the `tom_webwork_ui` shell (D4) hosted
 over the local-filesystem storage backend (D3 §2). This package is a
-composition root and almost nothing else: four files that pick the concrete
+composition root and almost nothing else: five files that pick the concrete
 implementations the shell's seams ask for.
 
 - **`main.dart`** — assembles `WebworkAppState` from a
   `WebworkWorkspaceController`, a `WebworkLifecycleController`, a
   `WebworkKeyController` over an `InMemoryWebworkKeyStore` (P8: an in-session
-  key store), and a `WebworkSyncController` driven by a
-  `WebworkSyncScheduler`.
+  key store), a `WebworkSyncController` driven by a `WebworkSyncScheduler`, and
+  a `WebworkAnnotationController` (D11). It registers **both** wave-1 storage
+  backends — the local filesystem and GitHub (D3 §2.3) — because which backends
+  exist is a composition-root decision, not a shell one. GitHub is registered
+  even when no token is configured yet: the backend authenticates lazily and
+  raises `WebworkTokenRequiredException`, which is the accurate answer, whereas
+  leaving it out would make a `github:` locator look like an unrecognised
+  address.
+- **`webworkAnnotationStores`** — the D11 store factory, and the one function
+  that has to know all three backends. It lives here for the reason seam S26
+  exists: the backends take three unrelated transports (a `BundleMedium`; a
+  `WebworkStorage` plus a `WebworkKeyProvider`; a `GitHubApiClient`), and two of
+  them sit behind non-default `tom_webwork_core` entry points — a shell that
+  built them would drag `kdbx` and an HTTP stack into every build, including the
+  web one that cannot link either. It never *chooses* a backend
+  (`resolveAnnotationBackend` already did, inside the controller, from the
+  settings); it builds what was chosen and **refuses** when it cannot, raising
+  `WebworkAnnotationBackendUnavailable` rather than falling back to a sidecar —
+  which would write a user's review comments to a file beside the document while
+  they believed they were filing issues. This is also why this package is the
+  one Webwork package outside `tom_webwork_core` that names `tom_github_api`
+  directly: the §6 issue store *owns* its client (it closes it on dispose), so
+  it cannot share the storage backend's.
 - **`WebworkLocalFileActions`** — the shell's `WebworkShellActions` over the
   local filesystem (D3 §2). A locator is a path whose extension picks the
   format: `…/doc.webwork/` (bundle directory), `…/doc.webwork.zip`,
   `…/doc.webwork.kdbx`. It performs no IO itself — it picks locators, runs the
   dialogs, and hands the work to the lifecycle controller, so a save is one
-  compare-and-swap commit here exactly as on any other backend. Registering the
-  direct GitHub backend (D3 §2.3) is a change of `WebworkStorage`, not of this
-  class.
+  compare-and-swap commit here exactly as on any other backend — which is why
+  registering the direct GitHub backend (D3 §2.3) changed `main.dart`'s backend
+  list and not a line of this class.
 - **`registerWebworkContentViews`** — wires the production content editors into
   the shell's `WebworkContentViewRegistry`. This lives in the **app**, not in
   `tom_webwork_ui`, which is why the shell stays on `tom_webwork_core` alone
@@ -32,7 +53,11 @@ implementations the shell's seams ask for.
   **callback**. There is no plaintext fallback by design: the container holds
   tokens and P8 keys, so D3 §1.3 forbids an unencrypted copy — until a key
   exists, user settings cannot be stored at all, and `isWritable` is how the
-  settings UI says so instead of silently discarding an edit.
+  settings UI says so instead of silently discarding an edit. It caches the
+  `sync` and `collaboration` groups but deliberately **not** tokens:
+  `tokenFor(host)` re-reads the container on every call, because a token is read
+  once per backend authentication and a stale copy is a session that keeps using
+  a credential the user just revoked.
 
 ## Running it
 
@@ -68,16 +93,19 @@ level down, in `tom_webwork_ui` or `tom_webwork_core`.
 ## Example
 
 The worked example *is* the composition root, so what follows is the smallest
-one that stands the shell up — the four decisions this package exists to make.
+one that stands the shell up — the five decisions this package exists to make.
 A different root (web, Forge) changes these lines and nothing below them.
 
 ```dart
 import 'package:flutter/material.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
+import 'package:tom_webwork_core/tom_webwork_github.dart';
 import 'package:tom_webwork_core/tom_webwork_io.dart';
 import 'package:tom_webwork_ui/tom_webwork_ui.dart';
 
 // In-package, because an application exports nothing.
+import 'src/annotation_stores.dart';
+import 'src/app_settings.dart';
 import 'src/content_views.dart';
 import 'src/local_file_actions.dart';
 
@@ -88,12 +116,16 @@ WebworkAppState buildDesktopRoot() {
     store: InMemoryWebworkKeyStore(),
   );
 
-  // 2. Which storage backends exist. This is the desktop root, so: the local
-  //    filesystem. A web root registers GitHub alone and never imports
+  // 2. Which storage backends exist. This is the desktop root, so both wave-1
+  //    tiers. A web root registers GitHub alone and never imports
   //    `tom_webwork_io.dart` (D3 §5).
+  final tokens = WebworkAppTokenSource(() => settings);
   final lifecycle = WebworkLifecycleController(
     keys: keys,
-    backends: const [LocalFileSystemStorage()],
+    backends: [
+      const LocalFileSystemStorage(),
+      WebworkGitHubStorage(tokens: tokens),
+    ],
   );
 
   final app = WebworkAppState(
@@ -105,11 +137,21 @@ WebworkAppState buildDesktopRoot() {
       // The same store save uses — two stores would reconcile different files.
       documentStore: lifecycle.store,
     ),
+    // 3. Which D11 collaboration backends exist. The controller does the folder
+    //    scoping and the refcounting; only the factory knows the transports.
+    annotations: WebworkAnnotationController(
+      settings: WebworkCollaborationSettings(),
+      createStore: webworkAnnotationStores(
+        keys: keys.provider,
+        tokens: tokens,
+        settings: () => settings,
+      ),
+    ),
   );
 
-  // 3. Which lifecycle commands the chrome runs (open/save locators).
+  // 4. Which lifecycle commands the chrome runs (open/save locators).
   app.actions = WebworkLocalFileActions(app);
-  // 4. Which content-type editors exist. Registering them *here* is what keeps
+  // 5. Which content-type editors exist. Registering them *here* is what keeps
   //    `tom_webwork_ui` off `appflowy_editor` / `pluto_grid` / `table_calendar`.
   registerWebworkContentViews(app);
   return app;

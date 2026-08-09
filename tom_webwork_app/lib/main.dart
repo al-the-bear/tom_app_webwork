@@ -2,10 +2,12 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
+import 'package:tom_webwork_core/tom_webwork_github.dart';
 import 'package:tom_webwork_core/tom_webwork_io.dart';
 import 'package:tom_webwork_core/tom_webwork_kdbx.dart';
 import 'package:tom_webwork_ui/tom_webwork_ui.dart';
 
+import 'src/annotation_stores.dart';
 import 'src/app_settings.dart';
 import 'src/content_views.dart';
 import 'src/local_file_actions.dart';
@@ -37,6 +39,7 @@ class WebworkApp extends StatefulWidget {
 
 class _WebworkAppState extends State<WebworkApp> {
   late final WebworkKeyController _keys;
+  late final WebworkTokenSource _tokens;
   late final WebworkLifecycleController _lifecycle;
   late final WebworkSyncScheduler _scheduler;
   late final WebworkAppState _app;
@@ -50,13 +53,26 @@ class _WebworkAppState extends State<WebworkApp> {
       provider: WebworkKeyProvider(),
       store: InMemoryWebworkKeyStore(),
     );
+    // Credentials come from the settings container, which is hydrated after the
+    // first frame — so the source is indirect. Every consumer resolves a token
+    // lazily, on first use of the backend that needs it, which is long after
+    // start-up in practice and never at all in a local-only session.
+    _tokens = WebworkAppTokenSource(() => _settings);
     // The composition root — not the shell — decides which storage backends
-    // exist (D3 §5). This is the desktop build, so it registers the local
-    // filesystem; a web build would register GitHub alone and would not import
-    // `tom_webwork_io.dart` at all.
+    // exist (D3 §5). This is the desktop build, so it registers both wave-1
+    // tiers: the local filesystem and GitHub (D3 §2.3). A web build would
+    // register GitHub alone and would not import `tom_webwork_io.dart` at all.
+    //
+    // GitHub is registered even though no token may be configured yet: the
+    // backend authenticates lazily and raises `WebworkTokenRequiredException`
+    // when it cannot, which is the accurate answer. Leaving it unregistered
+    // would instead make a `github:` locator look like an unrecognised address.
     _lifecycle = WebworkLifecycleController(
       keys: _keys,
-      backends: const [LocalFileSystemStorage()],
+      backends: [
+        const LocalFileSystemStorage(),
+        WebworkGitHubStorage(tokens: _tokens),
+      ],
     );
     // The scheduler owns the clock and nothing else (D28 §9): it drives whatever
     // units it is given — documents and collaboration sidecars alike — and asks
@@ -76,6 +92,19 @@ class _WebworkAppState extends State<WebworkApp> {
         // here rather than making the shell assume it.
         persistSettings: (settings) async =>
             await _settings?.persistSync(settings) ?? false,
+      ),
+      // D11 §1.1: one collaboration store per **folder**, shared by every
+      // document in it. The controller does the scoping and the refcounting;
+      // the factory below is the only part that has to know the three
+      // backends, and it lives here because two of them sit behind non-default
+      // `tom_webwork_core` entry points (seam S26).
+      annotations: WebworkAnnotationController(
+        settings: WebworkCollaborationSettings(),
+        createStore: webworkAnnotationStores(
+          keys: _keys.provider,
+          tokens: _tokens,
+          settings: () => _settings,
+        ),
       ),
     );
     // Wire the local-filesystem lifecycle commands into the shell chrome.
@@ -103,6 +132,10 @@ class _WebworkAppState extends State<WebworkApp> {
     // rebuilds on the values it is showing — and by the *adopting* path, so
     // reading the container does not immediately commit it back.
     _app.sync.adoptSettings(settings.sync);
+    // Adopted, never applied: a backend change is a D11 §5 migration that
+    // copies annotations, so the controller deliberately leaves folders that
+    // are already open on the store they were opened with.
+    _app.annotations?.adoptSettings(settings.collaboration);
   }
 
   @override

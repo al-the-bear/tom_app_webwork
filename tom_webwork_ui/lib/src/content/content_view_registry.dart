@@ -35,12 +35,35 @@ class WebworkContentViewContext {
   /// [onChanged] is never called when this is true.
   final bool readOnly;
 
+  /// The D11 store for the folder this document lives in, or null when the
+  /// composition root wired no collaboration backend.
+  ///
+  /// On the context rather than fetched per content type, because two of them
+  /// need it for two different reasons — the calendar for §6.1 sidecar
+  /// appointments, the board for anchored todos — and a type that reached for
+  /// it itself would have to know how the shell holds it. Null-tolerant by
+  /// design: `WebworkEventIndex` and `WebworkTodoIndex` both take a nullable
+  /// store, so a type passes this straight through.
+  ///
+  /// The D8 §4 checklist deliberately does **not** take it. A checklist is the
+  /// editor for one section's *body* list; an anchored todo is attached to a
+  /// section from outside and is not a member of that list. Rendering the two
+  /// in one column would make "delete this row" mean two different writes
+  /// depending on which row it was — which is exactly the distinction the board
+  /// makes explicit by routing every write through `WebworkTodoIndex`.
+  ///
+  /// Always null when [readOnly]: the merge view shows three *historical*
+  /// versions of a section, and annotations are anchored on the section's
+  /// present, not on any of them.
+  final WebworkAnnotationStore? annotations;
+
   const WebworkContentViewContext({
     required this.document,
     required this.section,
     required this.mode,
     required this.onChanged,
     this.readOnly = false,
+    this.annotations,
   });
 }
 

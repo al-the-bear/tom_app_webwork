@@ -21,6 +21,11 @@ export 'src/content/section_renderer.dart';
 // Navigation.
 export 'src/navigation/tree.dart';
 
+// Collaboration (D11): the folder-scoped annotation store registry, its status
+// surface, and the read-only activity panel.
+export 'src/collaboration/annotation_controller.dart';
+export 'src/collaboration/annotation_indicator.dart';
+
 // Sync (D28 §8): status surface, aggregate, conflict routing.
 export 'src/sync/sync_controller.dart';
 export 'src/sync/sync_presentation.dart';
@@ -55,6 +60,7 @@ export 'src/shell/icon_bar.dart';
 export 'src/shell/status_line.dart';
 export 'src/shell/overlay_cluster.dart';
 export 'src/shell/dialogs.dart';
+export 'src/shell/panels/collaboration_panel.dart';
 export 'src/shell/panels/explorer_panel.dart';
 export 'src/shell/panels/search_panel.dart';
 export 'src/shell/panels/settings_panel.dart';

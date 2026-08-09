@@ -60,6 +60,18 @@ abstract interface class WebworkAnnotationStore {
   /// Persist pending mutations to the backend (D11 §7).
   Future<void> flush();
 
+  /// Sections whose last write reached the offline journal instead of the
+  /// backend, by section id, with the transport failure that sent it there.
+  ///
+  /// On the interface rather than on the one backend that populates it, because
+  /// D11 §7.3 deliberately lets [flush] **succeed** once a write is journalled —
+  /// the work is durable, it simply has not been delivered. That leaves the
+  /// status line as the only place a user can find out, and a status line that
+  /// had to name a concrete backend class to ask would violate D2 §4.2 and
+  /// break the moment a third backend arrived. Empty for backends that write
+  /// locally and therefore have no "never landed" failure mode.
+  Map<String, Object> get offlineFailures;
+
   /// Release the change stream and any transport the store holds.
   Future<void> dispose();
 }
@@ -93,6 +105,12 @@ abstract base class WebworkAnnotationStoreBase
 
   /// Sections mutated since the last successful [flush].
   final Set<String> dirtySections = {};
+
+  /// See [WebworkAnnotationStore.offlineFailures]. Stays empty unless a
+  /// subclass journals; a subclass that does records here and clears the entry
+  /// when the replay lands.
+  @override
+  final Map<String, Object> offlineFailures = {};
 
   bool _loaded = false;
 

@@ -164,13 +164,6 @@ final class WebworkGitHubIssueAnnotationStore extends WebworkAnnotationStoreBase
   /// Conflicts auto-resolved by the last [flush], for the merge view (D4).
   final List<WebworkAnnotationConflict> conflicts = [];
 
-  /// Why each section's last [flush] fell back to the journal, by section id.
-  ///
-  /// Kept rather than discarded: "your annotations are queued" is only half an
-  /// answer, and the other half — DNS failure, refused connection, TLS — is
-  /// what tells the user whether waiting will help.
-  final Map<String, Object> offlineFailures = {};
-
   WebworkGitHubIssueAnnotationStore({
     required this.client,
     required this.owner,

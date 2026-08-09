@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 
+import '../collaboration/annotation_indicator.dart';
 import '../sync/sync_indicator.dart';
 import 'app_state.dart';
 
@@ -104,6 +105,15 @@ class WebworkStatusLine extends StatelessWidget {
                     ),
                   ),
                 const Flexible(child: WebworkSyncIndicator()),
+                // D11 §7.3: annotation writes that reached the offline journal
+                // instead of the backend. Beside the sync indicator rather than
+                // inside it — a folder whose annotations are undelivered may
+                // hold a document that is perfectly in sync, and one indicator
+                // cannot state both without picking a winner.
+                if (app.annotations case final annotations?)
+                  Flexible(
+                    child: WebworkAnnotationIndicator(controller: annotations),
+                  ),
                 const SizedBox(width: 8),
                 Flexible(
                   child: _Field(

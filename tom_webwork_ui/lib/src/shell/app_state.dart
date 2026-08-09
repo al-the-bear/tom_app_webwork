@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/widgets.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 
+import '../collaboration/annotation_controller.dart';
 import '../content/content_view_registry.dart';
 import '../controller/workspace_controller.dart';
 import '../keys/key_controller.dart';
@@ -34,6 +35,16 @@ class WebworkAppState extends ChangeNotifier {
   /// site null-checking a controller.
   final WebworkSyncController sync;
 
+  /// The D11 collaboration registry, or null when the composition root wired no
+  /// annotation backend.
+  ///
+  /// Nullable where [sync] is not, and the difference is real rather than
+  /// stylistic: an empty sync controller is a truthful description of a
+  /// local-only workspace, whereas an annotation controller with no store
+  /// factory could only ever fail every folder it was asked for. A build that
+  /// has not wired collaboration says so by having none.
+  final WebworkAnnotationController? annotations;
+
   /// The document-lifecycle command handlers (icon bar / overlay cluster). The
   /// standalone app sets these; when `null` the corresponding buttons disable.
   WebworkShellActions? actions;
@@ -45,6 +56,7 @@ class WebworkAppState extends ChangeNotifier {
     required this.lifecycle,
     required this.keys,
     this.actions,
+    this.annotations,
     WebworkContentViewRegistry? registry,
     WebworkSearch? search,
     WebworkTreeBuilder? treeBuilder,
@@ -55,8 +67,16 @@ class WebworkAppState extends ChangeNotifier {
         sync = sync ?? WebworkSyncController() {
     workspace.addListener(_onWorkspaceChanged);
     this.sync.addListener(_onSyncChanged);
+    annotations?.addListener(_onSyncChanged);
     _syncIndex();
   }
+
+  /// The annotation store serving [locator]'s folder, if one is open.
+  ///
+  /// The one place the shell resolves a document to its store, so the content
+  /// views, the panels and the status line all read the same answer.
+  WebworkAnnotationStore? annotationsFor(String locator) =>
+      annotations?.storeFor(locator);
 
   /// Re-indexes a document after an in-place edit (a body editor mutated a
   /// section). Call after marking the document dirty.
@@ -73,12 +93,13 @@ class WebworkAppState extends ChangeNotifier {
 
   void _onSyncChanged() => notifyListeners();
 
-  /// Mirrors the open set into the derived services: the search index and the
-  /// sync loop.
+  /// Mirrors the open set into the derived services: the search index, the sync
+  /// loop and the D11 collaboration registry.
   ///
-  /// Both are driven from the same place because both answer the same
+  /// All three are driven from the same place because all three answer the same
   /// question — *which documents are open right now* — and letting them drift
-  /// is how a closed document keeps costing sync requests.
+  /// is how a closed document keeps costing sync requests, or how a folder's
+  /// store outlives the last document that needed it.
   void _syncIndex() {
     final open = workspace.documents;
     for (final entry in open.entries) {
@@ -86,12 +107,14 @@ class WebworkAppState extends ChangeNotifier {
         search.addDocument(entry.key, entry.value);
         final handle = workspace.handleFor(entry.key);
         if (handle != null) sync.track(handle);
+        unawaited(annotations?.retain(entry.key) ?? Future.value());
       }
     }
     _indexed.removeWhere((locator) {
       if (open.containsKey(locator)) return false;
       search.removeDocument(locator);
       unawaited(sync.untrack(locator));
+      unawaited(annotations?.release(locator) ?? Future.value());
       return true;
     });
   }
@@ -100,6 +123,7 @@ class WebworkAppState extends ChangeNotifier {
   void dispose() {
     workspace.removeListener(_onWorkspaceChanged);
     sync.removeListener(_onSyncChanged);
+    annotations?.removeListener(_onSyncChanged);
     super.dispose();
   }
 

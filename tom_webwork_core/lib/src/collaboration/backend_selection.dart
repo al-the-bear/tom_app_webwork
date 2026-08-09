@@ -62,6 +62,36 @@ class WebworkAnnotationBackendUnavailable implements Exception {
 bool isGitHubScope(WebworkAnnotationScope scope) =>
     WebworkGitHubLocator.matches(scope.folder);
 
+/// The repository [scope] lives in, or null when it is not GitHub-hosted.
+///
+/// Separate from [WebworkGitHubLocator.parse] because that parses a *document*
+/// locator and rightly insists on a non-empty path: `github:owner/repo` names no
+/// file. A scope is exactly that shape — the folder left after D11 §4.1 drops
+/// the document — so the issue backend, whose whole need is `owner`/`repo`, has
+/// nothing to parse with. It lives here rather than beside the locator because
+/// this file already owns what is GitHub-shaped *about a scope*, which is the
+/// one place a consumer is allowed to ask.
+({String owner, String repo, String? branch})? gitHubRepoOf(
+  WebworkAnnotationScope scope,
+) {
+  if (!isGitHubScope(scope)) return null;
+  final rest = scope.folder.substring(WebworkGitHubLocator.scheme.length);
+  final segments = rest.split('/').where((s) => s.isNotEmpty).toList();
+  if (segments.length < 2) return null;
+
+  final owner = segments[0];
+  var repo = segments[1];
+  String? branch;
+  final at = repo.indexOf('@');
+  if (at >= 0) {
+    branch = repo.substring(at + 1);
+    repo = repo.substring(0, at);
+    if (branch.isEmpty) branch = null;
+  }
+  if (owner.isEmpty || repo.isEmpty) return null;
+  return (owner: owner, repo: repo, branch: branch);
+}
+
 /// The backends [scope] can serve, in preference order.
 ///
 /// A GitHub-hosted folder can serve both; the Issues backend leads because it

@@ -39,6 +39,14 @@ class WebworkAppSettings {
   /// the clock.
   WebworkSyncSettings sync = WebworkSyncSettings.defaults;
 
+  /// The D3 §1.2 `collaboration` group — the per-location backend and container
+  /// form the D11 store factory selects on (§4.2, §5).
+  ///
+  /// Read-only here, unlike [sync]: the shell's annotation controller adopts
+  /// this value but never edits it, because a backend change is a §5 migration
+  /// that copies annotations, not a setting the user flips.
+  WebworkCollaborationSettings collaboration = WebworkCollaborationSettings();
+
   WebworkAppSettings(this.container);
 
   /// Builds the container over the local filesystem in the app-support
@@ -77,6 +85,7 @@ class WebworkAppSettings {
     try {
       final store = await container.load();
       sync = store.syncSettings;
+      collaboration = store.collaborationSettings;
     } on WebworkKeyRequiredException {
       // Configured but rejected: same outcome as absent, for the same reason.
     } on WebworkStorageException {
@@ -103,4 +112,50 @@ class WebworkAppSettings {
       return false;
     }
   }
+
+  /// The credential for [host], read from the container's `tokens` group.
+  ///
+  /// Never cached, unlike [sync] and [collaboration]: those are read on the
+  /// sync clock and a stale copy costs a late cadence change, whereas a token
+  /// is read once per backend authentication and a stale copy is a session
+  /// that keeps using a credential the user just revoked.
+  ///
+  /// Null — never an exception — when the container is unreadable. The caller
+  /// is a backend that is about to raise its own, better-placed
+  /// [WebworkTokenRequiredException]; a second exception here would only
+  /// obscure it.
+  Future<WebworkToken?> tokenFor(String host) async {
+    if (!isWritable) return null;
+    try {
+      final store = container.store ?? await container.load();
+      return await WebworkKdbxTokenStore(store).tokenFor(host);
+    } on WebworkKeyRequiredException {
+      return null;
+    } on WebworkStorageException {
+      return null;
+    }
+  }
+}
+
+/// The app's [WebworkTokenSource], deferring to the settings container once it
+/// has been hydrated.
+///
+/// Indirect through a callback because the container is built asynchronously
+/// while the storage backends are registered synchronously in `initState` —
+/// and the backends need a token source at *construction*, not at first use.
+/// Resolving the settings lazily is what lets the two live on different
+/// clocks; the alternative is a `FutureBuilder` gate over the whole shell for
+/// the benefit of a credential most sessions never ask for.
+///
+/// A null settings object answers null, which every consumer already treats as
+/// "no credential configured" — the same answer a container with no `tokens`
+/// entry gives.
+class WebworkAppTokenSource extends WebworkTokenSource {
+  final WebworkAppSettings? Function() _settings;
+
+  const WebworkAppTokenSource(this._settings);
+
+  @override
+  Future<WebworkToken?> tokenFor(String host) async =>
+      await _settings()?.tokenFor(host);
 }

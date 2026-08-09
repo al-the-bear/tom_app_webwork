@@ -7,6 +7,7 @@
 library;
 
 import '../categories/category_resolver.dart';
+import '../collaboration/annotation_store.dart';
 import '../query/property_query.dart';
 import '../query/property_sort.dart';
 import '../serialize/plain_text_emitter.dart';
@@ -99,6 +100,12 @@ class WebworkBoardProjection {
   ///
   /// [today] fixes the reference date for relative `due` windows; it defaults
   /// to the viewer's local date, per §5.2.
+  ///
+  /// [annotations] adds the folder's D11 collaboration todos to the candidate
+  /// set. Optional because a board is a pure projection of the document and
+  /// must still project without a store — a serialize/print pass has no shell
+  /// to get one from — but a board rendered *in the shell* without it silently
+  /// omits every anchored todo, which is why the shell always passes one.
   static WebworkBoardProjection build({
     required WebworkDocument document,
     required WebworkSection boardSection,
@@ -106,6 +113,7 @@ class WebworkBoardProjection {
     DateTime? today,
     WebworkCategoryResolver resolver = const WebworkCategoryResolver(),
     Set<String> documentDefaults = const {},
+    WebworkAnnotationStore? annotations,
   }) {
     final model = board ?? _boardCodec.boardFromSection(boardSection);
     final now = today ?? DateTime.now();
@@ -133,7 +141,7 @@ class WebworkBoardProjection {
       projected.add(WebworkBoardColumnProjection(
         column: column,
         cards: column.manual
-            ? _manualCards(document, column, effective)
+            ? _manualCards(document, column, effective, annotations)
             : _conditionCards(
                 scope: scope,
                 column: column,
@@ -141,6 +149,7 @@ class WebworkBoardProjection {
                 effective: effective,
                 pinned: pinned,
                 today: day,
+                annotations: annotations,
               ),
       ));
     }
@@ -152,6 +161,7 @@ class WebworkBoardProjection {
     WebworkDocument document,
     WebworkBoardColumn column,
     Map<String, Set<String>> effective,
+    WebworkAnnotationStore? annotations,
   ) {
     // Manual columns are never sorted — the `order` list *is* the order.
     final cards = <WebworkBoardCard>[];
@@ -166,9 +176,13 @@ class WebworkBoardProjection {
         cards.add(_sectionCard(section, categories));
         continue;
       }
-      final item = section.type == WebworkSectionType.todo
-          ? _todoCodec.listFromSection(section).byId(anchor.itemId!)
-          : null;
+      // A pinned item anchor may name a body item *or* an anchored one, and the
+      // anchor form is the same either way (§5.4) — so both stores have to be
+      // consulted before the anchor is declared unresolvable. Resolving only
+      // the body would degrade every anchored todo the user pinned into a
+      // placeholder, which reads as "this card is gone".
+      final item = _bodyItem(section, anchor.itemId!) ??
+          _anchoredItem(annotations, section.id, anchor.itemId!);
       if (item == null) {
         cards.add(_placeholder(anchor));
         continue;
@@ -178,6 +192,28 @@ class WebworkBoardProjection {
     return cards;
   }
 
+  /// The body item [itemId] names, or null when the section has no body items.
+  static WebworkTodo? _bodyItem(WebworkSection section, String itemId) =>
+      section.type == WebworkSectionType.todo
+          ? _todoCodec.listFromSection(section).byId(itemId)
+          : null;
+
+  /// The D11 collaboration todo [itemId] names on [sectionId], if the store
+  /// holds one. Reads the loaded state only — the projection is synchronous by
+  /// contract, so a bucket the store has not fetched yet simply is not there
+  /// and reappears on the rebuild the store's change event triggers.
+  static WebworkTodo? _anchoredItem(
+    WebworkAnnotationStore? annotations,
+    String sectionId,
+    String itemId,
+  ) {
+    if (annotations == null) return null;
+    for (final annotated in annotations.annotationsFor(sectionId).todos) {
+      if (annotated.id == itemId) return annotated.todo;
+    }
+    return null;
+  }
+
   static List<WebworkBoardCard> _conditionCards({
     required List<WebworkSection> scope,
     required WebworkBoardColumn column,
@@ -185,6 +221,7 @@ class WebworkBoardProjection {
     required Map<String, Set<String>> effective,
     required Set<WebworkCardAnchor> pinned,
     required DateTime today,
+    required WebworkAnnotationStore? annotations,
   }) {
     final condition = column.match!;
     final query = condition.lower(today: today);
@@ -201,10 +238,18 @@ class WebworkBoardProjection {
         continue;
       }
 
-      // §6.2: item facets on a column whose section facets select non-todo
-      // sections match nothing — an item facet has nothing to read there.
-      if (section.type != WebworkSectionType.todo) continue;
-      for (final item in _todoCodec.listFromSection(section).items) {
+      // §6.2's "a non-todo section has no items" is a statement about *body*
+      // items: a text section's content genuinely holds none. A D11 todo is
+      // anchored on the section from outside and hangs off any type at all, so
+      // applying the body rule to it would hide every collaboration todo on
+      // every section that is not itself a todo list — which is most of them.
+      for (final item in [
+        if (section.type == WebworkSectionType.todo)
+          ..._todoCodec.listFromSection(section).items,
+        if (annotations != null)
+          for (final annotated in annotations.annotationsFor(section.id).todos)
+            annotated.todo,
+      ]) {
         if (!query.matches(itemLookup(section, item, categories))) continue;
         final card = _itemCard(section, item, categories);
         if (pinned.contains(card.anchor)) continue;

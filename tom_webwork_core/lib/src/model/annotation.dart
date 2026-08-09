@@ -245,6 +245,31 @@ class WebworkAnnotationScope {
 
   const WebworkAnnotationScope(this.folder);
 
+  /// The scope serving the document at [documentLocator] (D11 §4.1).
+  ///
+  /// One rule covers all four container shapes, because in every one of them
+  /// the *document* is the last path segment: a `.webwork.kdbx` / `.webwork.zip`
+  /// file, and equally a `.webwork/` bundle **directory** — the directory is not
+  /// the folder the store serves, it *is* the document, and its siblings live
+  /// beside it.
+  ///
+  /// A trailing separator is therefore stripped before the segment is dropped;
+  /// otherwise `…/handbook.webwork/` would scope to itself and a bundle would
+  /// never share a store with the plain files next to it.
+  factory WebworkAnnotationScope.forDocument(String documentLocator) {
+    var locator = documentLocator;
+    while (locator.length > 1 && locator.endsWith('/')) {
+      locator = locator.substring(0, locator.length - 1);
+    }
+    final cut = locator.lastIndexOf('/');
+    // No separator at all: a bare filename in the working directory, whose
+    // folder is that directory. '.' keeps it a valid key rather than ''.
+    if (cut < 0) return const WebworkAnnotationScope('.');
+    // A root-relative document keeps the root itself as its folder.
+    if (cut == 0) return const WebworkAnnotationScope('/');
+    return WebworkAnnotationScope(locator.substring(0, cut));
+  }
+
   @override
   bool operator ==(Object other) =>
       other is WebworkAnnotationScope && other.folder == folder;

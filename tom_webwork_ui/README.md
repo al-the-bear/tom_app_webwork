@@ -40,6 +40,20 @@ more than one document at once:
   `showWebworkMergeView` the one exit, so save-time and sync-cycle conflicts
   share a single queue — which is what makes "D28 adds no new conflict UI"
   structural rather than a convention.
+- **Collaboration stores (D11)** — `WebworkAnnotationController` holds one
+  `WebworkAnnotationStore` per **folder**, refcounted by the documents that need
+  it, because §1.1 scopes a collaboration file to a folder while the shell opens
+  *documents*. Two documents in one repository therefore share one store, one
+  issue cache and one merge state; the last close in a folder disposes exactly
+  one store, which matters because this is the only object in the shell that
+  genuinely needs disposing (a broadcast controller, and an HTTP client on the
+  GitHub backend). The store feeds `WebworkTodoIndex` and `WebworkEventIndex`,
+  so §6.1 sidecar appointments and anchored todos reach the calendar and the
+  board; `offlineFailures` reaches the status line, because §7.3 deliberately
+  lets `flush()` succeed once a write is journalled. A backend that cannot be
+  opened is **reported** (`WebworkShell` raises the dialog) and never swapped
+  for the other one — §5 admits no fallback. Which backends exist is a
+  composition-root decision: the controller takes a store **factory**.
 - **Keys (P8)** — `WebworkKeyController` over a `WebworkKeyStore`
   (`InMemoryWebworkKeyStore` in wave 1): a configurable default key, with a
   per-file prompt when it fails to open a specific container.

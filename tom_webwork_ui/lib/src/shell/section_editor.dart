@@ -38,6 +38,7 @@ class WebworkSectionEditor extends StatelessWidget {
               document: doc,
               section: section,
               mode: mode,
+              annotations: app.annotationsFor(tab.documentLocator),
               onChanged: () {
                 section.modified = DateTime.now().toUtc();
                 app.workspace.markDirty(tab.documentLocator);

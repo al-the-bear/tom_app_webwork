@@ -29,6 +29,7 @@ class WebworkBoardView extends StatefulWidget {
     required this.document,
     required this.section,
     required this.resolver,
+    this.annotations,
     this.readOnly = false,
     this.today,
     this.onChanged,
@@ -36,6 +37,17 @@ class WebworkBoardView extends StatefulWidget {
   });
 
   final WebworkDocument document;
+
+  /// The folder's D11 store, so the board can project — and edit — the
+  /// collaboration todos anchored on this document's sections as well as the
+  /// ones in section bodies.
+  ///
+  /// The **same** store reaches the projection and the index, which is what
+  /// makes a drop on an anchored card work: the projection is what put the card
+  /// on the board, and the index is what routes the write back to the store it
+  /// came from. Passing it to one and not the other would produce cards that
+  /// cannot be dropped.
+  final WebworkAnnotationStore? annotations;
 
   /// The `kanban` section holding the board body.
   final WebworkSection section;
@@ -146,6 +158,7 @@ class _WebworkBoardViewState extends State<WebworkBoardView> {
     // collaboration file. A drop and a checklist row therefore cannot drift.
     final index = WebworkTodoIndex.build(
       sections: widget.document.sections.values.toList(),
+      annotations: widget.annotations,
     );
     if (index.byId(card.itemId!) == null) {
       _refuse('The card\'s item is no longer in its section.');
@@ -156,10 +169,9 @@ class _WebworkBoardViewState extends State<WebworkBoardView> {
     // inverses — the undo stack groups them when it lands (woneprpb27).
     final edit =
         await index.apply(card.itemId!, plan.applyTo, label: 'Move card');
-    // A projected card always resolves to a section item today (§6.2 walks the
-    // document, not the sidecar), so this is never null in practice; when the
-    // projection learns to carry anchored todos the sink widens rather than
-    // this line crashing.
+    // Null for an anchored todo: the store has already written the change and
+    // owns its own undo, so there is nothing for the document's edit sink to
+    // hold. Only a body edit yields a `WebworkContentEdit`.
     final itemUndo = edit.contentEdit;
     if (itemUndo != null) widget.onEdit?.call(itemUndo);
     if (!mounted) return;
@@ -340,6 +352,7 @@ class _WebworkBoardViewState extends State<WebworkBoardView> {
     final projection = WebworkBoardProjection.build(
       document: widget.document,
       boardSection: widget.section,
+      annotations: widget.annotations,
       today: widget.today,
     );
 
