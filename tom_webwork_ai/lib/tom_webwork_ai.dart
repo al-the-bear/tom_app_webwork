@@ -28,6 +28,7 @@
 library;
 
 export 'src/anthropic_provider.dart';
+export 'src/bundle_server.dart';
 export 'src/transport/ai_transport.dart';
 export 'src/transport/cli_server_channel.dart';
 export 'src/transport/hosted_transport.dart';

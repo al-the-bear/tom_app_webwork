@@ -39,6 +39,11 @@ class _DeadTransport implements WebworkAiTransport {
   @override
   bool get isConnected => false;
 
+  /// Deliberately silent: this double exercises the selector's fallback for a
+  /// transport that records no reason of its own.
+  @override
+  String? get unavailableReason => null;
+
   @override
   Future<bool> probe() async {
     probes++;
@@ -92,6 +97,8 @@ class _DropsMidUseTransport implements WebworkAiTransport {
       );
   @override
   bool get isConnected => true;
+  @override
+  String? get unavailableReason => null;
   @override
   Future<bool> probe() async => true;
   @override

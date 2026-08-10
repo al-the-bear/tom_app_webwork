@@ -73,6 +73,7 @@ class HostedCliServerAiTransport implements WebworkAiTransport {
       String? workspaceName) _resolvePort;
 
   CliServerAiChannel? _channel;
+  String? _unavailableReason;
 
   HostedCliServerAiTransport({
     this.host = '127.0.0.1',
@@ -120,15 +121,39 @@ class HostedCliServerAiTransport implements WebworkAiTransport {
   @override
   bool get isConnected => _channel?.isConnected ?? false;
 
+  /// Why the last [probe] answered false — the same remedy text [connect]
+  /// raises, so a user sees it in the ordinary "the server is off" case and
+  /// not only in the race where it disappears between the scan and the
+  /// handshake.
+  @override
+  String? get unavailableReason => _unavailableReason;
+
   @override
   Future<bool> probe() async {
     try {
-      return await _resolvePort(host, minPort, maxPort, workspaceName) != null;
+      final reachable =
+          await _resolvePort(host, minPort, maxPort, workspaceName) != null;
+      _unavailableReason = reachable ? null : _noServerMessage;
+      return reachable;
     } on Object {
       // A probe answers a question; it does not raise one.
+      _unavailableReason = _noServerMessage;
       return false;
     }
   }
+
+  /// The one explanation of "no server answered", shared by [probe] and
+  /// [connect] so the two can never drift into telling the user different
+  /// things about the same situation.
+  String get _noServerMessage => workspaceName == null
+      ? 'No VS Code CLI server is listening on $host:$minPort–$maxPort. '
+          'The server does not start with the editor: run the Tom '
+          'extension\'s "Start CLI Server" command in the window you '
+          'want to use.'
+      : 'No VS Code CLI server on $host:$minPort–$maxPort reports the '
+          'workspace "$workspaceName". A window reports the name of its '
+          '.code-workspace file without the extension, which is often '
+          'not the name of its folder.';
 
   @override
   Future<void> connect() async {
@@ -137,15 +162,7 @@ class HostedCliServerAiTransport implements WebworkAiTransport {
     if (port == null) {
       throw WebworkAiTransportException(
         WebworkAiTransportErrorKind.unreachable,
-        workspaceName == null
-            ? 'No VS Code CLI server is listening on $host:$minPort–$maxPort. '
-                'The server does not start with the editor: run the Tom '
-                'extension\'s "Start CLI Server" command in the window you '
-                'want to use.'
-            : 'No VS Code CLI server on $host:$minPort–$maxPort reports the '
-                'workspace "$workspaceName". A window reports the name of its '
-                '.code-workspace file without the extension, which is often '
-                'not the name of its folder.',
+        _noServerMessage,
         transportId: id,
       );
     }

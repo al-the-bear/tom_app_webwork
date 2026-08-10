@@ -84,7 +84,11 @@ class WebworkAiTransportSelector {
 
     for (final candidate in candidates) {
       if (!await candidate.probe()) {
-        failures[candidate.id] = 'not reachable';
+        // The transport's own reason when it has one. "Not reachable" is the
+        // honest answer only when nothing more specific was recorded; a
+        // missing Node runtime and a stopped CLI server are both "not
+        // reachable" and neither is fixable from that sentence.
+        failures[candidate.id] = candidate.unavailableReason ?? 'not reachable';
         continue;
       }
       try {
@@ -143,8 +147,26 @@ class WebworkAiTransportSelector {
     if (_reportedUnavailable) return;
     _reportedUnavailable = true;
     _notices.add(WebworkAiUnavailableNotice(
-      'AI features are unavailable: no AI server could be reached.',
+      _messageFor(failures),
       Map.unmodifiable(failures),
     ));
+  }
+
+  /// The sentence a user is shown.
+  ///
+  /// The transports' reasons are the message, not a diagnostics appendix. "No
+  /// AI server could be reached" is true of a missing Node runtime, an
+  /// uninstalled server payload and an editor whose CLI server was never
+  /// started — and it is actionable for none of them, which is the whole
+  /// reason [WebworkAiTransport.unavailableReason] exists. A transport that
+  /// recorded nothing still contributes its id, so the list never claims to be
+  /// shorter than the set of things that were tried.
+  static String _messageFor(Map<String, String> failures) {
+    const lead = 'AI features are unavailable';
+    if (failures.isEmpty) return '$lead: no AI server could be reached.';
+    if (failures.length == 1) return '$lead: ${failures.values.single}.';
+    final lines =
+        failures.entries.map((e) => '• ${e.key}: ${e.value}').join('\n');
+    return '$lead:\n$lines';
   }
 }

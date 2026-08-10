@@ -50,6 +50,24 @@ const standaloneReadyPrefix = 'WEBWORK_AI_SERVER_READY ';
 /// it somewhere the default resolution cannot guess.
 const standaloneScriptEnvVar = 'WEBWORK_AI_SERVER_SCRIPT';
 
+/// The file a packaged app ships and this transport runs.
+const webworkAiServerScriptName = 'webwork_ai_server.js';
+
+/// The subdirectory of the app-executable directory that a packaged app puts
+/// the server payload in — the script, its `package.json`, and the installed
+/// `node_modules` tree beside them.
+///
+/// A subdirectory rather than the executable directory itself, because the
+/// payload is ~30 MB across several thousand files and scattering it beside
+/// the binary would make "what is the app and what is the AI server" a
+/// question nobody can answer from a directory listing.
+const webworkAiServerPayloadDir = 'ai';
+
+/// The lowest Node major version the shipped server and the Agent SDK accept
+/// (`node/package.json` `engines`). Named here because the *user* supplies the
+/// runtime, so the number has to reach a user-facing message.
+const requiredNodeMajorVersion = 20;
+
 /// Reaches Anthropic through a Node server Webwork starts and owns.
 class StandaloneNodeAiTransport implements WebworkAiTransport {
   /// The Node executable. A name is resolved on `PATH`; an absolute path is
@@ -75,6 +93,7 @@ class StandaloneNodeAiTransport implements WebworkAiTransport {
   Process? _process;
   CliServerAiChannel? _channel;
   StreamSubscription<String>? _stderrSub;
+  String? _unavailableReason;
 
   /// The child's stderr lines, for the diagnostics log. Never contains the
   /// credential: the child is written not to echo it.
@@ -107,6 +126,16 @@ class StandaloneNodeAiTransport implements WebworkAiTransport {
   @override
   bool get isConnected => _channel?.isConnected ?? false;
 
+  /// Why this transport is unavailable, as a sentence naming the remedy.
+  ///
+  /// The two false-probe cases are the two halves of the packaging decision
+  /// (spec_ai_integration §2.3, woneprpb26): the script is shipped with the
+  /// app, so its absence is a build defect; the Node runtime is **supplied by
+  /// the user**, so its absence is the expected state on a machine that has
+  /// none, and the message has to say what to install.
+  @override
+  String? get unavailableReason => _unavailableReason;
+
   /// Checks the preconditions for starting, **without starting**.
   ///
   /// Spawning a Node process to answer "is AI available?" would make the
@@ -114,11 +143,32 @@ class StandaloneNodeAiTransport implements WebworkAiTransport {
   /// again on every retry. So the probe asks the two questions that actually
   /// decide the answer — is there a script, and is there a Node — and leaves
   /// the real failure modes to [connect], which reports them properly.
+  ///
+  /// A false answer is never an error: Node is a prerequisite the user
+  /// supplies (§2.3), so "no Node on this machine" is an ordinary state that
+  /// closes the §8 gate and is reported once, not an install prompt and not a
+  /// throw.
   @override
   Future<bool> probe() async {
-    if (isConnected) return true;
-    if (!File(serverScript).existsSync()) return false;
-    return _nodeIsResolvable();
+    if (isConnected) {
+      _unavailableReason = null;
+      return true;
+    }
+    if (!File(serverScript).existsSync()) {
+      _unavailableReason =
+          'the AI server script was not found at "$serverScript" — set '
+          '$standaloneScriptEnvVar to its location';
+      return false;
+    }
+    if (!await _nodeIsResolvable()) {
+      _unavailableReason =
+          'no Node.js runtime — "$nodeExecutable" could not be run. Install '
+          'Node.js $requiredNodeMajorVersion or newer, or point the setting at '
+          'an existing installation';
+      return false;
+    }
+    _unavailableReason = null;
+    return true;
   }
 
   @override
@@ -348,26 +398,48 @@ class StandaloneNodeAiTransport implements WebworkAiTransport {
 String resolveDefaultServerScript() {
   final override = Platform.environment[standaloneScriptEnvVar];
   if (override != null && override.isNotEmpty) return override;
+  return resolveServerScriptFor(
+    executableDir: File(Platform.resolvedExecutable).parent.path,
+  );
+}
 
-  const scriptName = 'webwork_ai_server.js';
-  final sep = Platform.pathSeparator;
-  final exeDir = File(Platform.resolvedExecutable).parent.path;
-
-  final candidates = <String>[
-    // Packaged: shipped next to the app binary, or under its resources dir.
-    '$exeDir${sep}ai$sep$scriptName',
-    '$exeDir$sep$scriptName',
-    // Source checkout: this package's `node/` folder, reached from the
-    // running script's location.
-    ..._sourceCandidates(scriptName, sep),
-  ];
-
+/// The resolution proper, with the one unmockable input passed in.
+///
+/// Split out from [resolveDefaultServerScript] so the packaged layout is
+/// testable: a test can lay out a real directory and ask for it, whereas
+/// `Platform.resolvedExecutable` under `dart test` is the Dart VM and cannot
+/// be moved.
+String resolveServerScriptFor({required String executableDir}) {
+  final candidates = webworkAiServerScriptCandidates(
+    executableDir: executableDir,
+  );
   for (final candidate in candidates) {
     if (File(candidate).existsSync()) return candidate;
   }
   // Nothing found: return the packaged-layout path so the error message names
   // a concrete location rather than an empty string.
   return candidates.first;
+}
+
+/// Every place the server script is looked for, in order.
+///
+/// The packaged layout comes first and the source checkout second, so a
+/// shipped app never picks up a developer's working tree that happens to sit
+/// above it on disk.
+List<String> webworkAiServerScriptCandidates({
+  required String executableDir,
+}) {
+  const scriptName = webworkAiServerScriptName;
+  final sep = Platform.pathSeparator;
+  return <String>[
+    // Packaged: the payload directory beside the app binary, then the binary's
+    // own directory for layouts that flatten it.
+    '$executableDir$sep$webworkAiServerPayloadDir$sep$scriptName',
+    '$executableDir$sep$scriptName',
+    // Source checkout: this package's `node/` folder, reached from the
+    // running script's location.
+    ..._sourceCandidates(scriptName, sep),
+  ];
 }
 
 List<String> _sourceCandidates(String scriptName, String sep) {

@@ -74,6 +74,36 @@ flutter run -d macos     # or: -d linux, -d windows
 and `windows/` are configured and build; there is deliberately **no `web/`
 scaffold**.
 
+## Packaging a release
+
+```bash
+cd tom_webwork_app
+dart run tool/package_app.dart          # this host's platform
+```
+
+`flutter build … --release` alone produces an app whose **AI button is
+permanently grey**, because the D13 §2.3 standalone transport runs a Node
+server that has to be shipped beside the executable. This step runs the Flutter
+build and then `tom_webwork_ai`'s bundler into `<app-executable-dir>/ai/`,
+which is the one place the transport looks. Pass `--no-flutter-build` to
+refresh only the payload.
+
+The failure it exists to prevent is quiet: a payload copied to the wrong place
+is a **closed §8 gate**, not an error, so nothing complains — the AI
+affordances simply never appear. The per-platform executable directory is
+therefore encoded once, in the script, rather than in a README line that each
+release re-derives.
+
+**Node is not shipped.** It is a prerequisite the user supplies (D13 §2.3): the
+standalone transport's other prerequisite is an Anthropic credential, and there
+is no population of users holding one of those and no Node. A machine without
+one gets the same closed gate, which is the specified degradation — never an
+install prompt.
+
+Cross-building is refused: the payload is pruned to the host's vendored
+`ripgrep` triple, so a macOS-built Linux payload would ship a binary that
+cannot execute.
+
 That is a design statement, not a gap. D3 §5 gives web *GitHub only* — no
 local-filesystem backend — whereas everything distinctive about this app is the
 local filesystem: `WebworkLocalFileActions` picks filesystem locators, and

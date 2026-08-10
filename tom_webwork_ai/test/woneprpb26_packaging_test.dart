@@ -1,0 +1,473 @@
+/// woneprpb26 — how the standalone Node server is shipped
+/// (`spec_ai_integration` §2.3, "Packaging").
+///
+/// Three decisions are under test here, and each is testable in a different
+/// way, which is why they are one file rather than three:
+///
+///  1. **Node is a prerequisite the user supplies, not something the app
+///     bundles.** The consequence that matters is behavioural: a machine
+///     without Node must reach the §8 gate, not an error and not a prompt.
+///     That is asserted directly, by pointing the transport at an interpreter
+///     that does not exist.
+///  2. **`node_modules` ships expanded and host-pruned**, produced at build
+///     time rather than on first run. Asserted through the bundler: given a
+///     source tree it produces a payload the transport can resolve, and it
+///     drops the four platform triples that cannot execute here.
+///  3. **The packaged layout is `<app-executable-dir>/ai/`.** Asserted by
+///     laying out a real directory and resolving against it — which is why
+///     resolution takes the executable directory as a parameter instead of
+///     reading `Platform.resolvedExecutable`, a value a test cannot move.
+///
+/// Nothing here runs Node. That is deliberate: a test that needs the very
+/// prerequisite whose absence it is characterising can only ever be skipped on
+/// the machines where the answer matters most.
+library;
+
+import 'dart:io';
+
+import 'package:test/test.dart';
+import 'package:tom_webwork_ai/tom_webwork_ai.dart';
+
+/// A path that cannot resolve to an executable on any platform.
+const _absentNode = '/nonexistent/webwork/node-that-is-not-installed';
+
+Directory _tempDir(String prefix) {
+  final dir = Directory.systemTemp.createTempSync(prefix);
+  addTearDown(() {
+    if (dir.existsSync()) dir.deleteSync(recursive: true);
+  });
+  return dir;
+}
+
+/// The repository's own `node/` folder, or null when it cannot be found.
+Directory? _sourceNodeDir() {
+  final sep = Platform.pathSeparator;
+  var dir = Directory.current;
+  for (var i = 0; i < 6; i++) {
+    final candidate = Directory('${dir.path}${sep}node');
+    if (File('${candidate.path}${sep}webwork_ai_server.js').existsSync()) {
+      return candidate;
+    }
+    final nested = Directory('${dir.path}${sep}tom_webwork_ai${sep}node');
+    if (File('${nested.path}${sep}webwork_ai_server.js').existsSync()) {
+      return nested;
+    }
+    final parent = dir.parent;
+    if (parent.path == dir.path) break;
+    dir = parent;
+  }
+  return null;
+}
+
+void main() {
+  group('no Node on this machine — the §8 gate, not an error', () {
+    test('probe answers false rather than throwing', () async {
+      final script = _tempDir('webwork_ai_script');
+      File('${script.path}${Platform.pathSeparator}webwork_ai_server.js')
+          .writeAsStringSync('// present, but there is nothing to run it with');
+
+      final transport = StandaloneNodeAiTransport(
+        nodeExecutable: _absentNode,
+        serverScript:
+            '${script.path}${Platform.pathSeparator}webwork_ai_server.js',
+      );
+      addTearDown(transport.close);
+
+      // The question "is AI available?" must be answerable on a machine that
+      // cannot answer it in the affirmative.
+      expect(await transport.probe(), isFalse);
+    });
+
+    test('the selector leaves the gate shut and never throws', () async {
+      final script = _tempDir('webwork_ai_script');
+      File('${script.path}${Platform.pathSeparator}webwork_ai_server.js')
+          .writeAsStringSync('// present');
+
+      final selector = WebworkAiTransportSelector([
+        StandaloneNodeAiTransport(
+          nodeExecutable: _absentNode,
+          serverScript:
+              '${script.path}${Platform.pathSeparator}webwork_ai_server.js',
+        ),
+      ]);
+      addTearDown(selector.dispose);
+
+      await selector.initialize();
+
+      expect(selector.isAvailable, isFalse);
+      expect(selector.active, isNull);
+      // The provider is the thing the editor asks, so assert the gate where
+      // the editor reads it and not only where the selector holds it.
+      expect(
+        AnthropicWebworkAiProvider(selector: selector).isAvailable,
+        isFalse,
+      );
+    });
+
+    test('the child process is never started', () async {
+      final script = _tempDir('webwork_ai_script');
+      File('${script.path}${Platform.pathSeparator}webwork_ai_server.js')
+          .writeAsStringSync('// present');
+
+      final transport = StandaloneNodeAiTransport(
+        nodeExecutable: _absentNode,
+        serverScript:
+            '${script.path}${Platform.pathSeparator}webwork_ai_server.js',
+        // A short timeout so a regression that *does* spawn something fails
+        // fast rather than hanging the suite for twenty seconds.
+        startupTimeout: const Duration(seconds: 2),
+      );
+      addTearDown(transport.close);
+
+      expect(await transport.probe(), isFalse);
+      expect(transport.isConnected, isFalse);
+    });
+
+    test('the notice names the remedy, not just the symptom', () async {
+      final script = _tempDir('webwork_ai_script');
+      File('${script.path}${Platform.pathSeparator}webwork_ai_server.js')
+          .writeAsStringSync('// present');
+
+      final selector = WebworkAiTransportSelector([
+        StandaloneNodeAiTransport(
+          nodeExecutable: _absentNode,
+          serverScript:
+              '${script.path}${Platform.pathSeparator}webwork_ai_server.js',
+        ),
+      ]);
+      final notices = <WebworkAiUnavailableNotice>[];
+      selector.notices.listen(notices.add);
+      addTearDown(selector.dispose);
+
+      await selector.initialize();
+      await pumpEventQueue();
+
+      expect(notices, hasLength(1));
+      final reported = notices.single.perTransport['standalone-node'];
+      // "Not reachable" is true of a missing runtime, a missing script and a
+      // stopped editor alike, and is actionable for none of them. Node is the
+      // user's to supply, so the message has to say so.
+      expect(reported, isNot('not reachable'));
+      expect(reported, contains('Node.js'));
+      expect(reported, contains('$requiredNodeMajorVersion'));
+    });
+
+    test('a missing script is a different sentence from a missing runtime',
+        () async {
+      // The script ships with the app and the runtime does not, so their
+      // absences have different causes and different remedies. Collapsing them
+      // into one message would tell a user to install Node when the actual
+      // fault is a broken build.
+      final transport = StandaloneNodeAiTransport(
+        serverScript: '${_tempDir('webwork_ai_missing').path}'
+            '${Platform.pathSeparator}absent.js',
+      );
+      addTearDown(transport.close);
+
+      expect(await transport.probe(), isFalse);
+      expect(transport.unavailableReason, contains('was not found'));
+      expect(transport.unavailableReason, contains(standaloneScriptEnvVar));
+      expect(transport.unavailableReason, isNot(contains('Node.js')));
+    });
+
+    test('connect, if called anyway, is a typed unreachable — not a crash',
+        () async {
+      final script = _tempDir('webwork_ai_script');
+      File('${script.path}${Platform.pathSeparator}webwork_ai_server.js')
+          .writeAsStringSync('// present');
+
+      final transport = StandaloneNodeAiTransport(
+        nodeExecutable: _absentNode,
+        serverScript:
+            '${script.path}${Platform.pathSeparator}webwork_ai_server.js',
+      );
+      addTearDown(transport.close);
+
+      await expectLater(
+        transport.connect(),
+        throwsA(isA<WebworkAiTransportException>()
+            .having((e) => e.kind, 'kind',
+                WebworkAiTransportErrorKind.unreachable)
+            .having((e) => e.message, 'message', contains('Node'))),
+      );
+    });
+  });
+
+  group('the packaged layout', () {
+    test('resolves the payload folder beside the app executable', () {
+      final exeDir = _tempDir('webwork_app_exe');
+      final sep = Platform.pathSeparator;
+      final payload = Directory('${exeDir.path}$sep$webworkAiServerPayloadDir')
+        ..createSync();
+      final script = File('${payload.path}$sep$webworkAiServerScriptName')
+        ..writeAsStringSync('// shipped');
+
+      expect(
+        resolveServerScriptFor(executableDir: exeDir.path),
+        script.path,
+      );
+    });
+
+    test('accepts a flattened layout with the script beside the binary', () {
+      final exeDir = _tempDir('webwork_app_exe');
+      final sep = Platform.pathSeparator;
+      final script = File('${exeDir.path}$sep$webworkAiServerScriptName')
+        ..writeAsStringSync('// shipped, flat');
+
+      expect(
+        resolveServerScriptFor(executableDir: exeDir.path),
+        script.path,
+      );
+    });
+
+    test('the packaged payload outranks any source checkout', () {
+      // A developer runs the built app from inside the repository often enough
+      // that this ordering is load-bearing: the shipped payload is the one the
+      // build verified, and a working tree above it on disk is not.
+      final exeDir = _tempDir('webwork_app_exe');
+      final sep = Platform.pathSeparator;
+      Directory('${exeDir.path}$sep$webworkAiServerPayloadDir').createSync();
+      File('${exeDir.path}$sep$webworkAiServerPayloadDir'
+              '$sep$webworkAiServerScriptName')
+          .writeAsStringSync('// shipped');
+
+      final candidates =
+          webworkAiServerScriptCandidates(executableDir: exeDir.path);
+      expect(candidates.first,
+          '${exeDir.path}$sep$webworkAiServerPayloadDir$sep$webworkAiServerScriptName');
+      expect(candidates[1], '${exeDir.path}$sep$webworkAiServerScriptName');
+      // Whatever the source candidates are on this machine, they come after.
+      expect(candidates.length, greaterThanOrEqualTo(2));
+    });
+
+    test('names a concrete location when nothing is installed', () {
+      // An empty string here would produce "the script was not found at ''",
+      // which tells a user nothing about where to put it.
+      final exeDir = _tempDir('webwork_app_exe');
+      final resolved = resolveServerScriptFor(executableDir: exeDir.path);
+      expect(resolved, isNotEmpty);
+      expect(resolved, contains(webworkAiServerScriptName));
+    });
+  });
+
+  group('the ripgrep triple', () {
+    test('maps the platforms the SDK vendors for', () {
+      expect(
+        webworkRipgrepTripleFor(operatingSystem: 'macos', isArm64: true),
+        'arm64-darwin',
+      );
+      expect(
+        webworkRipgrepTripleFor(operatingSystem: 'macos', isArm64: false),
+        'x64-darwin',
+      );
+      expect(
+        webworkRipgrepTripleFor(operatingSystem: 'linux', isArm64: true),
+        'arm64-linux',
+      );
+      expect(
+        webworkRipgrepTripleFor(operatingSystem: 'linux', isArm64: false),
+        'x64-linux',
+      );
+    });
+
+    test('Windows is x64 either way, because the SDK vendors no arm64 build',
+        () {
+      expect(
+        webworkRipgrepTripleFor(operatingSystem: 'windows', isArm64: true),
+        'x64-win32',
+      );
+    });
+
+    test('an unvendored platform yields null rather than a guess', () {
+      // Pruning on a guess would leave a payload with no usable binary at all,
+      // which is strictly worse than shipping all five.
+      expect(
+        webworkRipgrepTripleFor(operatingSystem: 'android', isArm64: true),
+        isNull,
+      );
+    });
+
+    test('this host has a triple', () {
+      // Every platform `tom_webwork_app` scaffolds (macOS, Linux, Windows) is
+      // one the SDK vendors for; if that stops being true the payload silently
+      // stops being pruned, so it is asserted rather than assumed.
+      expect(webworkHostRipgrepTriple, isNotNull);
+    });
+  });
+
+  group('the bundler', () {
+    test('refuses a source folder that is not one', () async {
+      await expectLater(
+        bundleWebworkAiServer(
+          nodeSourceDir: '${_tempDir('webwork_absent').path}/nope',
+          destination: _tempDir('webwork_dest').path,
+          runInstall: false,
+        ),
+        throwsA(isA<WebworkAiBundleException>()),
+      );
+    });
+
+    test('refuses a source folder with no installed tree', () async {
+      final source = _tempDir('webwork_ai_src');
+      File('${source.path}${Platform.pathSeparator}webwork_ai_server.js')
+          .writeAsStringSync('// present');
+      File('${source.path}${Platform.pathSeparator}package.json')
+          .writeAsStringSync('{}');
+
+      await expectLater(
+        bundleWebworkAiServer(
+          nodeSourceDir: source.path,
+          destination: _tempDir('webwork_dest').path,
+          runInstall: false,
+        ),
+        throwsA(isA<WebworkAiBundleException>().having(
+          (e) => e.message,
+          'message',
+          contains('package-lock.json'),
+        )),
+      );
+    });
+
+    test('produces a payload the transport resolves, and prunes foreign '
+        'platforms', () async {
+      final source = _tempDir('webwork_ai_src');
+      final sep = Platform.pathSeparator;
+      File('${source.path}${sep}webwork_ai_server.js')
+          .writeAsStringSync('// the server');
+      File('${source.path}${sep}package.json').writeAsStringSync('{}');
+      // Not copied: a build input, not a runtime one.
+      File('${source.path}${sep}package-lock.json').writeAsStringSync('{}');
+
+      final vendor = Directory(
+          '${source.path}${sep}node_modules$sep@anthropic-ai'
+          '${sep}claude-agent-sdk${sep}vendor${sep}ripgrep')
+        ..createSync(recursive: true);
+      for (final triple in const [
+        'arm64-darwin',
+        'x64-darwin',
+        'arm64-linux',
+        'x64-linux',
+        'x64-win32',
+      ]) {
+        Directory('${vendor.path}$sep$triple').createSync();
+        File('${vendor.path}$sep$triple${sep}rg').writeAsStringSync('binary');
+      }
+      File('${source.path}${sep}node_modules$sep@anthropic-ai'
+              '${sep}claude-agent-sdk${sep}sdk.mjs')
+          .writeAsStringSync('export {};');
+
+      final dest = _tempDir('webwork_ai_payload');
+      final report = await bundleWebworkAiServer(
+        nodeSourceDir: source.path,
+        destination: '${dest.path}${sep}ai',
+        runInstall: false,
+      );
+
+      // The three things the server needs, and only those.
+      expect(File('${dest.path}${sep}ai${sep}webwork_ai_server.js').existsSync(),
+          isTrue);
+      expect(File('${dest.path}${sep}ai${sep}package.json').existsSync(), isTrue);
+      expect(
+        File('${dest.path}${sep}ai${sep}node_modules$sep@anthropic-ai'
+                '${sep}claude-agent-sdk${sep}sdk.mjs')
+            .existsSync(),
+        isTrue,
+      );
+      expect(
+        File('${dest.path}${sep}ai${sep}package-lock.json').existsSync(),
+        isFalse,
+        reason: 'the lockfile reproduces the tree; it is not part of running it',
+      );
+
+      // Exactly one triple survives, and it is this host's.
+      final kept = Directory('${dest.path}${sep}ai${sep}node_modules'
+              '$sep@anthropic-ai${sep}claude-agent-sdk${sep}vendor${sep}ripgrep')
+          .listSync()
+          .map((e) => e.path.split(sep).last)
+          .toList();
+      expect(kept, [webworkHostRipgrepTriple]);
+      expect(report.keptTriple, webworkHostRipgrepTriple);
+      expect(report.prunedTriples, hasLength(4));
+
+      // And the whole point: an app whose executable sits beside this payload
+      // finds the server without an environment variable and without npm.
+      expect(
+        resolveServerScriptFor(executableDir: dest.path),
+        '${dest.path}${sep}ai${sep}webwork_ai_server.js',
+      );
+    });
+
+    test('replaces a stale payload rather than merging into it', () async {
+      final source = _tempDir('webwork_ai_src');
+      final sep = Platform.pathSeparator;
+      File('${source.path}${sep}webwork_ai_server.js').writeAsStringSync('v2');
+      File('${source.path}${sep}package.json').writeAsStringSync('{}');
+      Directory('${source.path}${sep}node_modules').createSync();
+      File('${source.path}${sep}node_modules${sep}keep.js')
+          .writeAsStringSync('v2');
+
+      final dest = _tempDir('webwork_ai_payload');
+      final payload = Directory('${dest.path}${sep}ai')..createSync();
+      // A file from an older SDK that no longer exists upstream. Merging would
+      // leave it in the shipped payload, where it can be imported.
+      File('${payload.path}${sep}node_modules${sep}gone.js')
+        ..createSync(recursive: true)
+        ..writeAsStringSync('v1');
+
+      await bundleWebworkAiServer(
+        nodeSourceDir: source.path,
+        destination: payload.path,
+        runInstall: false,
+      );
+
+      expect(File('${payload.path}${sep}node_modules${sep}gone.js').existsSync(),
+          isFalse);
+      expect(File('${payload.path}${sep}node_modules${sep}keep.js').existsSync(),
+          isTrue);
+    });
+
+    test('bundles the real node/ tree when it is installed', () async {
+      // The proof that the *shipped* payload works, as opposed to a fixture.
+      // Skipped rather than failed when the tree is absent: `npm ci` needs a
+      // network, and a test that needs a network is testing the network.
+      final source = _sourceNodeDir();
+      if (source == null) {
+        markTestSkipped('the node/ source folder was not found');
+        return;
+      }
+      final sep = Platform.pathSeparator;
+      if (!Directory('${source.path}${sep}node_modules').existsSync()) {
+        markTestSkipped('run `npm ci` in ${source.path} to exercise this');
+        return;
+      }
+
+      final dest = _tempDir('webwork_ai_real');
+      final report = await bundleWebworkAiServer(
+        nodeSourceDir: source.path,
+        destination: '${dest.path}${sep}ai',
+        runInstall: false,
+      );
+
+      // The SDK's own entry point and the CLI it spawns as a grandchild — the
+      // two files that make "vendor it into one bundle" impossible, and so the
+      // two whose presence proves the expanded payload is the right shape.
+      final sdk = '${dest.path}${sep}ai${sep}node_modules$sep@anthropic-ai'
+          '${sep}claude-agent-sdk';
+      expect(File('$sdk${sep}sdk.mjs').existsSync(), isTrue);
+      expect(File('$sdk${sep}cli.js').existsSync(), isTrue);
+
+      final rg = '$sdk${sep}vendor${sep}ripgrep$sep$webworkHostRipgrepTriple';
+      expect(Directory(rg).existsSync(), isTrue,
+          reason: 'the payload must carry a ripgrep this host can execute');
+      expect(report.prunedTriples, isNotEmpty);
+
+      // Pruned, and by a margin that matters: the unpruned tree is ~90 MB.
+      expect(report.byteCount, lessThan(64 * 1024 * 1024));
+
+      expect(
+        resolveServerScriptFor(executableDir: dest.path),
+        '${dest.path}${sep}ai${sep}webwork_ai_server.js',
+      );
+    }, timeout: const Timeout(Duration(minutes: 3)));
+  });
+}
