@@ -77,6 +77,13 @@ class WebworkAppState extends ChangeNotifier {
 
   final Set<String> _indexed = {};
 
+  /// The D2 §7 undo history, one per open document.
+  ///
+  /// Per document rather than per workspace because §7 scopes the history to a
+  /// document and D4 opens several at once: a shared stack would let Ctrl-Z in
+  /// one tab undo an edit in another, which is not an undo but a surprise.
+  final Map<String, WebworkUndoStack> _undo = {};
+
   WebworkAppState({
     required this.workspace,
     required this.lifecycle,
@@ -101,6 +108,38 @@ class WebworkAppState extends ChangeNotifier {
     annotations?.addListener(_onSyncChanged);
     this.ai.addListener(_onSyncChanged);
     _syncIndex();
+  }
+
+  /// The D2 §7 undo history for [locator], or null when it is not open.
+  ///
+  /// The history is bound to a *model*, not a locator, and [_syncIndex] drops
+  /// it when the model is replaced: a merge (§8.3) hands the handle a converged
+  /// document, and inverses captured against the model it replaced may name
+  /// sections that converged document does not have. An empty history after a
+  /// merge is a truthful one; a stale history is a crash waiting for a keypress.
+  WebworkUndoStack? undoFor(String locator) => _undo[locator];
+
+  /// Undoes the newest entry of [locator]'s history and reports the result to
+  /// the shell.
+  ///
+  /// The re-dirty is the §8.1 half of §7 — undoing past a save makes the
+  /// document unsaved again. The document already knows (every mutation, undo
+  /// included, sets `dirty`); this mirrors it into the shell's own set, which
+  /// is still maintained by hand.
+  Future<void> undo(String locator) => _reverse(locator, (s) => s.undo());
+
+  /// Re-applies the newest undone entry of [locator]'s history.
+  Future<void> redo(String locator) => _reverse(locator, (s) => s.redo());
+
+  Future<void> _reverse(
+    String locator,
+    Future<void> Function(WebworkUndoStack stack) act,
+  ) async {
+    final stack = _undo[locator];
+    if (stack == null) return;
+    await act(stack);
+    if (stack.document.dirty) workspace.markDirty(locator);
+    reindexDocument(locator);
   }
 
   /// The annotation store serving [locator]'s folder, if one is open.
@@ -139,7 +178,19 @@ class WebworkAppState extends ChangeNotifier {
     notifyListeners();
   }
 
-  void _onSyncChanged() => notifyListeners();
+  /// Runs the same mirror pass a workspace change runs.
+  ///
+  /// Not merely a `notifyListeners()`, because a sync cycle is the one thing
+  /// that replaces an open document's *model* without going through the
+  /// workspace: D28's engine reassigns `WebworkOpenDocument.document` after a
+  /// §8.3 merge. Everything keyed on model identity — the undo history and the
+  /// search index — is stale from that moment, and this is the only
+  /// notification that says so. The pass is idempotent, so running it for the
+  /// annotation and AI controllers too costs nothing.
+  void _onSyncChanged() {
+    _syncIndex();
+    notifyListeners();
+  }
 
   /// Mirrors the open set into the derived services: the search index, the sync
   /// loop and the D11 collaboration registry.
@@ -152,19 +203,37 @@ class WebworkAppState extends ChangeNotifier {
     final open = workspace.documents;
     for (final entry in open.entries) {
       if (_indexed.add(entry.key)) {
-        search.addDocument(entry.key, entry.value);
         final handle = workspace.handleFor(entry.key);
         if (handle != null) sync.track(handle);
         unawaited(annotations?.retain(entry.key) ?? Future.value());
       }
+      _bindModel(entry.key, entry.value);
     }
     _indexed.removeWhere((locator) {
       if (open.containsKey(locator)) return false;
       search.removeDocument(locator);
       unawaited(sync.untrack(locator));
       unawaited(annotations?.release(locator) ?? Future.value());
+      _undo.remove(locator)?.dispose();
       return true;
     });
+  }
+
+  /// Binds the two services that are keyed on *model identity* — the undo
+  /// history and the search index — to [locator]'s current [document].
+  ///
+  /// Runs on every pass rather than only on first sight, because a document can
+  /// be *replaced* without being closed: that is what a §8.3 merge does, from
+  /// a save or from a D28 sync cycle. Both services are wrong the moment it
+  /// happens, and in different ways — a surviving history holds inverses
+  /// against a model nobody is editing any more, and a surviving index answers
+  /// searches from text the converged document may no longer contain.
+  void _bindModel(String locator, WebworkDocument document) {
+    final existing = _undo[locator];
+    if (existing != null && identical(existing.document, document)) return;
+    existing?.dispose();
+    _undo[locator] = WebworkUndoStack(document);
+    search.addDocument(locator, document);
   }
 
   @override
@@ -173,6 +242,10 @@ class WebworkAppState extends ChangeNotifier {
     sync.removeListener(_onSyncChanged);
     annotations?.removeListener(_onSyncChanged);
     ai.removeListener(_onSyncChanged);
+    for (final stack in _undo.values) {
+      stack.dispose();
+    }
+    _undo.clear();
     super.dispose();
   }
 

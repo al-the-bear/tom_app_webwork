@@ -185,7 +185,49 @@ class WebworkDocument {
 
   int _silenced = 0;
 
+  /// Collects the inverses [body] produces into a group of their own, instead
+  /// of sending them to [recorder] — the operation that turns an undo into a
+  /// redo.
+  ///
+  /// The paragraph above [withoutRecording] explains why a restoration's own
+  /// inverses must not reach the undo stack: they would make the history a
+  /// two-cycle. But they are exactly the redo, and something has to catch them.
+  /// This does — for the one caller that is entitled to, the D2 §7 stack, which
+  /// runs `captureInverses(label, () => entry.undo(this))` and keeps the result
+  /// as the entry to re-apply.
+  ///
+  /// The capture deliberately **outranks the silence**: [WebworkMutation.undo]
+  /// wraps itself in [withoutRecording], so a capture that respected `_silenced`
+  /// would catch nothing at all. A rollback stays silent because it captures
+  /// nothing — [runGroup] never opens a capture — so the two are distinguished
+  /// by intent at the call site rather than by a flag threaded through the
+  /// mutation API.
+  ///
+  /// Order works out without a reversal step: the steps are collected in the
+  /// order they were applied, and [WebworkMutationGroup] replays **newest-
+  /// first**, so undoing the captured group re-applies them oldest-first, which
+  /// is forward order. Undo and redo are therefore the same call on the same
+  /// shape, which is what keeps a redo of a redo honest.
+  WebworkMutationGroup captureInverses(String label, void Function() body) {
+    final group = WebworkMutationGroup(label);
+    final previous = _capture;
+    _capture = group;
+    try {
+      body();
+    } finally {
+      _capture = previous;
+    }
+    return group;
+  }
+
+  WebworkMutationGroup? _capture;
+
   void _record(WebworkMutation mutation) {
+    final capture = _capture;
+    if (capture != null) {
+      capture.add(mutation);
+      return;
+    }
     if (_silenced > 0) return;
     if (_openGroups.isNotEmpty) {
       _openGroups.last.add(mutation);
@@ -539,35 +581,54 @@ class WebworkDocument {
   ///
   /// Restores the *stamp* too: a body put back under a fresh `modified` is a
   /// section that still looks edited, and the next merge would believe it.
-  void restoreSectionFields(
+  ///
+  /// It produces an inverse of its own, exactly as [_updateFields] does, and
+  /// for the same reason the inverse of an inverse exists at all: that value
+  /// *is* the redo, and [captureInverses] is what collects it. Which of the
+  /// three destinations it reaches — a capture, nowhere (an ordinary
+  /// [WebworkMutation.undo]), or the recorder (a restoration performed as a
+  /// user act, e.g. from the §5 merge view) — is [_record]'s decision, not
+  /// this method's.
+  WebworkSectionEdit? restoreSectionFields(
     WebworkSectionEdit edit, {
     WebworkChangeOrigin origin = WebworkChangeOrigin.undo,
   }) {
     final section = _requireSection(edit.sectionId);
+    final inverse =
+        WebworkSectionEdit.capture(section: section, label: edit.label);
     _applySectionFields(section, edit);
+    if (inverse.matches(section)) return null;
     _dirty = true;
+    _record(inverse);
     _emit(WebworkChangeEvent(
       sectionId: section.id,
       kind: WebworkChangeKind.contentChanged,
       origin: origin,
     ));
+    return inverse;
   }
 
   /// Restores a captured child-slot list — the body of
-  /// [WebworkChildrenEdit.undo].
-  void restoreChildren(
+  /// [WebworkChildrenEdit.undo]. Produces its own inverse, per
+  /// [restoreSectionFields].
+  WebworkChildrenEdit? restoreChildren(
     WebworkChildrenEdit edit, {
     WebworkChangeOrigin origin = WebworkChangeOrigin.undo,
   }) {
     final parent = _requireSection(edit.parentId);
+    final inverse =
+        WebworkChildrenEdit.capture(parent: parent, label: edit.label);
     parent.applyChildren = edit.previousChildren;
     parent.applyModified = edit.previousModified;
+    if (inverse.matches(parent)) return null;
     _dirty = true;
+    _record(inverse);
     _emit(WebworkChangeEvent(
       sectionId: parent.id,
       kind: WebworkChangeKind.childrenChanged,
       origin: origin,
     ));
+    return inverse;
   }
 
   WebworkSectionEdit? _updateFields(

@@ -12,17 +12,26 @@
 ///   obligation S26: *core stays network-free*);
 /// - it must never import `dart:io` — the local-filesystem backend lives
 ///   behind `package:tom_webwork_core/tom_webwork_io.dart`, because D3 §5
-///   gives web a GitHub backend and *no* local filesystem, and because a
-///   single `dart:io` import anywhere in this graph makes the whole of it
-///   unlinkable under dart2js.
+///   gives web a GitHub backend and *no* local filesystem.
 ///
 /// Re-exporting any of them from here would make the seam decorative: every
 /// consumer of the default entry point would link the dependency whether or not
 /// it ever opens a remote, encrypted, or on-disk document — and in the
 /// `dart:io` case, would lose the web platform outright.
 ///
-/// `wonecodeprpb3_web_safe_core_test.dart` compiles this library with dart2js
-/// on every run, so the guarantee is executed rather than asserted.
+/// The `dart:io` seam is the one that needs a real guard rather than a
+/// convention, and the guard is the **import audit**, not the compiler:
+/// dart2js *accepts* `dart:io`, linking web stubs that throw when called, so a
+/// leak surfaces as a browser crash on an unexercised path rather than as a
+/// failed build. `tool/package_seams.dart` walks this library's in-package
+/// import closure on every CI run — file by file through
+/// `lib/src/collaboration/`, since a barrel walk only proves that nothing
+/// exported *today* reaches the banned side — and bans
+/// `package:tom_forge_core/tom_forge_core.dart` by URI, because the closure
+/// walk stops at package boundaries and that barrel's file-system libraries
+/// import `dart:io` behind it. `wonecodeprpb3_web_safe_core_test.dart`
+/// additionally compiles this library with dart2js, which catches the errors
+/// dart2js *does* raise (`dart:ffi`, `dart:mirrors`, unsupported constructs).
 library;
 
 export 'src/ai/ai_provider.dart';
@@ -65,6 +74,7 @@ export 'src/model/slug.dart';
 export 'src/model/todo.dart';
 export 'src/model/todo_index.dart';
 export 'src/model/todo_list.dart';
+export 'src/model/undo.dart';
 export 'src/ops/extract.dart';
 export 'src/ops/integrate.dart';
 export 'src/query/property_query.dart';

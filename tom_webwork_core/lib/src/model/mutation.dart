@@ -160,6 +160,15 @@ class WebworkChildrenEdit extends WebworkMutation {
         previousModified: parent.modified,
       );
 
+  /// True when nothing actually differs — see [WebworkSectionEdit.matches].
+  bool matches(WebworkSection parent) {
+    if (parent.children.length != previousChildren.length) return false;
+    for (var i = 0; i < previousChildren.length; i++) {
+      if (parent.children[i] != previousChildren[i]) return false;
+    }
+    return true;
+  }
+
   @override
   void _applyInverse(WebworkDocument document) =>
       document.restoreChildren(this, origin: WebworkChangeOrigin.undo);

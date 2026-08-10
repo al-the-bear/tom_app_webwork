@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import '../collaboration/annotation_indicator.dart';
 import '../controller/workspace_controller.dart';
@@ -118,14 +119,50 @@ class _WebworkShellState extends State<WebworkShell> {
     super.dispose();
   }
 
+  /// Runs [act] against the active tab's document, if there is one.
+  ///
+  /// The shortcut and the icon-bar button reach the same method on the same
+  /// history; the keyboard is not a second undo path, only a second way to ask
+  /// for the one that exists.
+  void _reverseActive(Future<void> Function(WebworkAppState, String) act) {
+    final app = _app;
+    final tab = app?.workspace.activeTab;
+    if (app == null || tab == null) return;
+    act(app, tab.documentLocator);
+  }
+
   @override
-  Widget build(BuildContext context) => LayoutBuilder(
-        builder: (context, constraints) {
-          final size = Size(constraints.maxWidth, constraints.maxHeight);
-          return switch (WebworkShell.layoutFor(size)) {
-            WebworkLayoutMode.desktop => const WebworkDesktopShell(),
-            WebworkLayoutMode.phone => const WebworkPhoneShell(),
-          };
+  Widget build(BuildContext context) => CallbackShortcuts(
+        // The D2 §7 history is reachable by keyboard, not only from the icon
+        // bar: an undo a user has to aim at with a mouse is one they will not
+        // use, and D32 §4.3.2's "a permission narrowing you cannot take back"
+        // is exactly the case where they are already unsettled. Both platform
+        // conventions are bound, because the shell is one build across macOS,
+        // Linux, Windows and web — and both redo spellings, since Ctrl-Y and
+        // Ctrl/Cmd-Shift-Z each own a platform.
+        bindings: {
+          const SingleActivator(LogicalKeyboardKey.keyZ, control: true):
+              () => _reverseActive((a, l) => a.undo(l)),
+          const SingleActivator(LogicalKeyboardKey.keyZ, meta: true):
+              () => _reverseActive((a, l) => a.undo(l)),
+          const SingleActivator(LogicalKeyboardKey.keyZ,
+              control: true, shift: true): () => _reverseActive((a, l) => a.redo(l)),
+          const SingleActivator(LogicalKeyboardKey.keyZ,
+              meta: true, shift: true): () => _reverseActive((a, l) => a.redo(l)),
+          const SingleActivator(LogicalKeyboardKey.keyY, control: true):
+              () => _reverseActive((a, l) => a.redo(l)),
         },
+        child: Focus(
+          autofocus: true,
+          child: LayoutBuilder(
+            builder: (context, constraints) {
+              final size = Size(constraints.maxWidth, constraints.maxHeight);
+              return switch (WebworkShell.layoutFor(size)) {
+                WebworkLayoutMode.desktop => const WebworkDesktopShell(),
+                WebworkLayoutMode.phone => const WebworkPhoneShell(),
+              };
+            },
+          ),
+        ),
       );
 }

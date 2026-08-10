@@ -26,18 +26,25 @@ class WebworkIconBar extends StatelessWidget {
     // teaches nothing about when it would be.
     final onCalendar = tab != null &&
         app.workspace.sectionFor(tab)?.type == WebworkSectionType.calendar;
+    final undo = tab == null ? null : app.undoFor(tab.documentLocator);
 
     return SizedBox(
       height: 40,
       child: Row(
         children: [
-          IconButton(
-            key: const Key('webwork-action-new'),
-            tooltip: 'New document',
-            icon: const Icon(Icons.note_add_outlined, size: 18),
-            onPressed:
-                actions == null ? null : () => actions.newDocument(context),
-          ),
+          // Dropped from the §3.1 reduced phone row, and it is the right one to
+          // drop: the §3.2 overlay cluster carries create-document, so this is
+          // the only button here with a second phone affordance. `Open` has
+          // none — the overlay's switch-document moves between documents that
+          // are *already* open — so it stays.
+          if (!compact)
+            IconButton(
+              key: const Key('webwork-action-new'),
+              tooltip: 'New document',
+              icon: const Icon(Icons.note_add_outlined, size: 18),
+              onPressed:
+                  actions == null ? null : () => actions.newDocument(context),
+            ),
           IconButton(
             key: const Key('webwork-action-open'),
             tooltip: 'Open document',
@@ -53,6 +60,27 @@ class WebworkIconBar extends StatelessWidget {
             // needs no host, so a shell with no [WebworkShellActions] can still
             // save what it has open.
             onPressed: !hasActive ? null : () => runWebworkSave(context),
+          ),
+          const VerticalDivider(width: 8, indent: 8, endIndent: 8),
+          // Present-but-disabled rather than hidden, unlike the iCalendar
+          // import below: undo applies to every document and every section
+          // type, so an empty history is a state of *this* document rather
+          // than a statement that the action does not apply here.
+          IconButton(
+            key: const Key('webwork-action-undo'),
+            tooltip: 'Undo',
+            icon: const Icon(Icons.undo, size: 18),
+            onPressed: tab == null || undo == null || !undo.canUndo
+                ? null
+                : () => app.undo(tab.documentLocator),
+          ),
+          IconButton(
+            key: const Key('webwork-action-redo'),
+            tooltip: 'Redo',
+            icon: const Icon(Icons.redo, size: 18),
+            onPressed: tab == null || undo == null || !undo.canRedo
+                ? null
+                : () => app.redo(tab.documentLocator),
           ),
           if (actions != null && onCalendar)
             IconButton(

@@ -334,6 +334,7 @@ class EntryPointRule {
     required this.package,
     required this.entryPoint,
     required this.banned,
+    this.bannedUris = const {},
     this.required = const {},
   });
 
@@ -344,6 +345,22 @@ class EntryPointRule {
 
   /// Packages the closure must not contain.
   final Set<String> banned;
+
+  /// Individual library URIs the closure must not contain, where the *package*
+  /// is legitimate but one of its entry points is not.
+  ///
+  /// [banned] cannot express this, because it collapses a URI to its package
+  /// name. `tom_forge_core` is the case that needed it: D2 §7 makes core reuse
+  /// Forge's undo contract, so the package is a required dependency — but
+  /// Forge's default barrel exports three libraries that import `dart:io`, and
+  /// the closure walk stops at the package boundary, so the resulting web
+  /// breakage would be invisible to the `dart:io` ban one line above.
+  ///
+  /// Nothing else would catch it either. dart2js **accepts** `dart:io`,
+  /// linking web stubs that throw when called, so the breakage arrives as a
+  /// runtime crash in a browser rather than a failed build. This check is the
+  /// only place it surfaces early.
+  final Set<String> bannedUris;
 
   /// Packages the closure **must** contain.
   ///
@@ -358,9 +375,10 @@ class EntryPointRule {
 /// Core's default barrel is the operative one: it is the entry point every
 /// consumer gets by writing the package name, so anything it reaches is
 /// something the whole product links. `kdbx` is GPL and app-only, the GitHub
-/// tier is network, and `dart:io` does not compile under dart2js at all — the
-/// last is why the web platform survives, since a library that imports it
-/// cannot be linked by a web build regardless of whether the code runs.
+/// tier is network, and `dart:io` is what a web build cannot honour — the last
+/// is why the web platform survives this audit rather than a compile. dart2js
+/// links `dart:io` against stubs that throw when called, so the failure would
+/// otherwise be a browser crash on a code path nobody exercised in CI.
 const entryPointRules = <EntryPointRule>[
   EntryPointRule(
     package: 'tom_webwork_core',
@@ -373,6 +391,13 @@ const entryPointRules = <EntryPointRule>[
       'dcli',
       'flutter',
       'dart:io',
+    },
+    bannedUris: {
+      // D2 §7's reuse is the undo contract, not the Forge shell: the default
+      // barrel exports `forge_file_system`, `memory_file_system` and
+      // `gitignore_matcher`, all of which import `dart:io`. Only
+      // `tom_forge_undo.dart` may be reached from here.
+      'package:tom_forge_core/tom_forge_core.dart',
     },
   ),
   EntryPointRule(
@@ -409,6 +434,16 @@ List<SeamViolation> auditEntryPoints(String webworkRoot) {
             'exist — the rule cannot be checked, so it is a violation.',
       ));
       continue;
+    }
+    final uris = externalImportsOf(file);
+    for (final banned in rule.bannedUris) {
+      if (uris.contains(banned)) {
+        violations.add(SeamViolation(
+          'S26',
+          '${rule.package}/${rule.entryPoint} reaches "$banned". The package '
+              'is permitted; that entry point of it is not.',
+        ));
+      }
     }
     final names = reachableNamesOf(file);
     for (final banned in rule.banned) {
