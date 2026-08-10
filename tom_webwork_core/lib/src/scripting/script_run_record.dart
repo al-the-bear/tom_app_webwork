@@ -2,7 +2,10 @@ import 'script_permissions.dart';
 
 /// How a run ended (D32 §6.2/§7.6).
 enum ScriptRunStatus {
-  succeeded,
+  /// Spelled `ok` because D32 §4.5 spells it `ok`. The name is part of the
+  /// diagnostic wire form (`toDiagnostics` emits `status.name`), so a synonym
+  /// here would be a second spelling of a value the spec already named.
+  ok,
   failed,
   cancelled,
   timedOut,

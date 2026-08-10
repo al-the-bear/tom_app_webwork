@@ -143,17 +143,41 @@ class WebworkDocument {
       endGroup();
       return result;
     } catch (_) {
-      // Pop *this* group and everything it opened and did not close, so a body
-      // that threw mid-group cannot leave the stack unbalanced.
-      final index = _openGroups.indexOf(group);
-      if (index >= 0) _openGroups.removeRange(index, _openGroups.length);
-      // Leaves no entry behind: the replay runs through
-      // [WebworkMutation.undo], which suppresses recording. Without that the
-      // rollback's own inverses would land on the undo stack — a failed run
-      // would push an entry whose undo *re-applies* the run it just discarded.
-      group.undo(this);
+      _rollbackGroup(group);
       rethrow;
     }
+  }
+
+  /// The asynchronous form of [runGroup], with identical semantics.
+  ///
+  /// It exists because a script run is asynchronous *by construction*: D32 §6.2
+  /// puts the interpreter in a worker isolate, so the group that spans the run
+  /// has to outlive a synchronous call. The two cannot be one method — `async`
+  /// is a colour, not an option — but the part that is easy to get wrong, the
+  /// rollback, is shared ([_rollbackGroup]) rather than written twice.
+  Future<T> runGroupAsync<T>(String label, Future<T> Function() body) async {
+    final group = beginGroup(label);
+    try {
+      final result = await body();
+      endGroup();
+      return result;
+    } catch (_) {
+      _rollbackGroup(group);
+      rethrow;
+    }
+  }
+
+  /// Discards [group] and everything it applied, newest-first.
+  void _rollbackGroup(WebworkMutationGroup group) {
+    // Pop *this* group and everything it opened and did not close, so a body
+    // that threw mid-group cannot leave the stack unbalanced.
+    final index = _openGroups.indexOf(group);
+    if (index >= 0) _openGroups.removeRange(index, _openGroups.length);
+    // Leaves no entry behind: the replay runs through [WebworkMutation.undo],
+    // which suppresses recording. Without that the rollback's own inverses
+    // would land on the undo stack — a failed run would push an entry whose
+    // undo *re-applies* the run it just discarded.
+    group.undo(this);
   }
 
   /// Runs [body] with inverse-recording suppressed — the one thing a mutation

@@ -1,0 +1,189 @@
+import '../model/change_event.dart';
+import '../model/document.dart';
+import '../model/ref.dart';
+import '../model/section.dart';
+
+/// The closed set of writes a script can make (D32 §3.1).
+///
+/// It is closed on purpose, and it is **narrower than the D2 §2.3 mutation
+/// API**. Two absences are load-bearing:
+///
+/// * There is no `updatePreferences`. A script that could write
+///   `preferences.scripting` would widen its own ceiling for the next run,
+///   which D32 §4.3 forbids by construction — "narrowing-only, with no widening
+///   mode, trust flag or bypass". A permission model a program can edit is a
+///   suggestion.
+/// * There is no `attachSection` / `detachSection`. Both move sections between
+///   documents, and a run is scoped to one document.
+///
+/// Every other §2.3 call has a member here, so the omissions are decisions
+/// rather than gaps.
+enum WebworkDomCommandKind {
+  createSection,
+  deleteSection,
+  updateHeadline,
+  updateContent,
+  updateCategories,
+  updateType,
+  updateTemplate,
+  insertChild,
+  removeChild,
+  moveChild;
+
+  static WebworkDomCommandKind parse(String name) =>
+      values.firstWhere(
+        (v) => v.name == name,
+        orElse: () =>
+            throw FormatException('Unknown DOM command kind: "$name"'),
+      );
+}
+
+/// One write, as a value.
+///
+/// A script's writes are values rather than direct calls because a run happens
+/// in a worker isolate (D32 §6.2) and a `WebworkDocument` cannot cross an
+/// isolate boundary — it owns a broadcast `StreamController`. So the worker
+/// emits commands, the owner applies them, and [applyWebworkDomCommand] is the
+/// single place a script write becomes a §2.3 call. That is exactly seam S27:
+/// the DOM is a façade over the mutation API, never a second write path.
+///
+/// [args] holds primitives only (strings, ints, bools, lists and maps of
+/// those), which is what makes a command sendable and, incidentally, loggable.
+class WebworkDomCommand {
+  final WebworkDomCommandKind kind;
+  final Map<String, Object?> args;
+
+  const WebworkDomCommand(this.kind, this.args);
+
+  /// Wire form — `{kind, args}`. Sent across the isolate port and used by the
+  /// diagnostics that report what a run did.
+  Map<String, Object?> toMap() => {'kind': kind.name, 'args': args};
+
+  static WebworkDomCommand fromMap(Map<Object?, Object?> map) =>
+      WebworkDomCommand(
+        WebworkDomCommandKind.parse(map['kind']! as String),
+        Map<String, Object?>.from(map['args']! as Map),
+      );
+
+  @override
+  String toString() => '${kind.name}($args)';
+}
+
+/// Applies one script write through the D2 §2.3 mutation API (seam S27).
+///
+/// It is a free function rather than a method on the DOM because both sides of
+/// the isolate boundary run it: the worker against its replica so that a script
+/// reads back what it just wrote, and the owner against the real document so
+/// that the write lands on the change stream and inside the run's undo group.
+/// One implementation, applied twice, is what makes the replica and the
+/// document agree.
+void applyWebworkDomCommand(
+  WebworkDocument document,
+  WebworkDomCommand command, {
+  WebworkChangeOrigin origin = WebworkChangeOrigin.user,
+}) {
+  final args = command.args;
+  String str(String key) => args[key]! as String;
+  String? strOrNull(String key) => args[key] as String?;
+  int intOf(String key) => args[key]! as int;
+  int? intOrNull(String key) => args[key] as int?;
+  bool boolOf(String key) => (args[key] as bool?) ?? false;
+  List<String>? stringList(String key) {
+    final value = args[key];
+    if (value == null) return null;
+    return (value as List).map((v) => v! as String).toList();
+  }
+
+  Map<String, Object?>? mapOf(String key) {
+    final value = args[key];
+    if (value == null) return null;
+    return Map<String, Object?>.from(value as Map);
+  }
+
+  switch (command.kind) {
+    case WebworkDomCommandKind.createSection:
+      document.createSection(
+        id: str('id'),
+        type: WebworkSectionType.parse(str('type')),
+        headline: strOrNull('headline') ?? '',
+        categories: stringList('categories'),
+        content: mapOf('content'),
+        parentId: strOrNull('parentId'),
+        index: intOrNull('index'),
+        embedded: boolOf('embedded'),
+        alias: strOrNull('alias'),
+        label: 'Script: create section',
+        origin: origin,
+      );
+    case WebworkDomCommandKind.deleteSection:
+      document.deleteSection(
+        str('id'),
+        label: 'Script: delete section',
+        origin: origin,
+      );
+    case WebworkDomCommandKind.updateHeadline:
+      document.updateHeadline(
+        str('id'),
+        str('headline'),
+        label: 'Script: rename section',
+        origin: origin,
+      );
+    case WebworkDomCommandKind.updateContent:
+      document.updateContent(
+        str('id'),
+        mapOf('content') ?? const {},
+        label: 'Script: edit content',
+        origin: origin,
+      );
+    case WebworkDomCommandKind.updateCategories:
+      document.updateCategories(
+        str('id'),
+        stringList('categories') ?? const [],
+        label: 'Script: edit categories',
+        origin: origin,
+      );
+    case WebworkDomCommandKind.updateType:
+      document.updateType(
+        str('id'),
+        WebworkSectionType.parse(str('type')),
+        label: 'Script: change section type',
+        origin: origin,
+      );
+    case WebworkDomCommandKind.updateTemplate:
+      document.updateTemplate(
+        str('id'),
+        boolOf('template'),
+        label: 'Script: edit template flag',
+        origin: origin,
+      );
+    case WebworkDomCommandKind.insertChild:
+      document.insertChild(
+        str('parentId'),
+        intOrNull('index'),
+        WebworkRef(
+          documentLocator: strOrNull('documentLocator'),
+          sectionId: str('sectionId'),
+        ),
+        embedded: boolOf('embedded'),
+        alias: strOrNull('alias'),
+        label: 'Script: insert child',
+        origin: origin,
+      );
+    case WebworkDomCommandKind.removeChild:
+      document.removeChild(
+        str('parentId'),
+        intOf('index'),
+        label: 'Script: remove child',
+        origin: origin,
+      );
+    case WebworkDomCommandKind.moveChild:
+      document.moveChild(
+        str('fromParentId'),
+        intOf('fromIndex'),
+        str('toParentId'),
+        intOf('toIndex'),
+        label: 'Script: move child',
+        origin: origin,
+      );
+  }
+}

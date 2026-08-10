@@ -1,0 +1,39 @@
+name: tom_webwork_scripts
+description: >-
+  The D32 §4.1 ScriptHost, implemented over the D4rt interpreter: the one
+  package in the product that may name an interpreter (arc §5 rule 4). Runs a
+  D33 script section in a worker isolate against a document replica and streams
+  its writes back through the D2 §2.3 mutation API.
+  License: GPL-3.0-or-later.
+publish_to: none
+version: 0.1.0
+repository: https://github.com/al-the-bear/tom_app_webwork
+
+environment:
+  sdk: ^3.10.8
+
+dependencies:
+  # `ScriptHost.analyze`'s syntactic gate (`parseString`). Already a transitive
+  # dependency through `tom_d4rt`, named directly because this package calls it.
+  analyzer: ^10.0.0
+  # Fresh run ids, and the section ids a script mints.
+  uuid: ^4.0.0
+  # `sha256` over a script's source: the §6.1 AST-cache key and the §7.6 audit
+  # record's `sourceHash`. Core stays crypto-free and takes the hash as given.
+  crypto: ^3.0.0
+  # The interpreter. Resolved from **pub.dev, not by path**, and deliberately:
+  # `tom_d4rt_dcli` depends on hosted `tom_d4rt`, and pub refuses to unify a
+  # hosted dependency with a path one. Pinning both to the published versions
+  # is the only resolution that admits the dcli bridge corpus at all.
+  tom_d4rt: ^1.29.0
+  # The dcli bridge corpus — the thing a `full` profile grants and an `agent`
+  # profile does not. Registered only when the *resolved* permissions say
+  # `dcliBridges`, which is what makes that flag a fact about a program rather
+  # than about a data structure.
+  tom_d4rt_dcli: ^1.2.0
+  tom_webwork_core:
+    path: ../tom_webwork_core
+
+dev_dependencies:
+  lints: ^6.0.0
+  test: ^1.25.6

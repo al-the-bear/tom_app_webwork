@@ -1,0 +1,203 @@
+import 'dart:async';
+
+import '../model/document.dart';
+import 'cancellation.dart';
+import 'script_permissions.dart';
+import 'script_run_record.dart';
+
+/// A program, plus enough identity to cache and audit it (D32 §4.2).
+///
+/// [id] is the D33 `script` section's UUID when the source came from one, and
+/// null for a program the host synthesized. [sourceHash] is what the §6.1 AST
+/// cache and the §7.6 audit record key on — the record identifies *which*
+/// program without storing the program.
+class WebworkScriptSource {
+  final String source;
+  final String? sectionId;
+
+  /// Content hash of [source]. Supplied rather than computed because core is
+  /// deliberately free of a crypto dependency, and because a caller that
+  /// already has the D33 section's hash should not pay to recompute it.
+  final String sourceHash;
+
+  /// The top-level function to invoke. `main` unless a caller says otherwise.
+  final String entryPoint;
+
+  const WebworkScriptSource({
+    required this.source,
+    required this.sourceHash,
+    this.sectionId,
+    this.entryPoint = 'main',
+  });
+}
+
+/// What a run is asked to do, in one value (D32 §4.1).
+///
+/// Bundled rather than passed as eight parameters because the host resolves
+/// permissions from three of them at once, and a signature that let a caller
+/// supply the profile without the settings would make the ceiling silently
+/// wider than D3 §1.2 says it is.
+class WebworkScriptRun {
+  /// The document the run reads and writes. The run is scoped to exactly one.
+  final WebworkDocument document;
+
+  final WebworkScriptSource source;
+
+  /// Which capability profile the caller is running under. `full` for a user
+  /// running a D33 section; `agent` for anything reached through D35 — the
+  /// distinction that blocks agent → script → agent recursion.
+  final ScriptProfile profile;
+
+  /// The D3 §1.2 `scripting` settings group, already decoded. Together with the
+  /// built-in defaults this is the **ceiling**; the document narrows it further.
+  final ScriptingPermissionSet settings;
+
+  /// Positional arguments handed to the entry point.
+  final List<Object?> arguments;
+
+  /// A cancellation the caller can trip. The host installs the resolved
+  /// timeout on top of it, so a run stops at whichever comes first.
+  final WebworkCancellationToken cancellation;
+
+  WebworkScriptRun({
+    required this.document,
+    required this.source,
+    this.profile = ScriptProfile.full,
+    this.settings = ScriptingPermissionSet.empty,
+    this.arguments = const [],
+    WebworkCancellationToken? cancellation,
+  }) : cancellation = cancellation ?? WebworkCancellationToken.none;
+}
+
+/// Where a run went wrong (D32 §6.4).
+class WebworkScriptError {
+  final String message;
+
+  /// Line in the script's own source, when the interpreter reported one.
+  final int? line;
+
+  /// The interpreter's exception type name, for a diagnostic that wants to
+  /// distinguish a syntax error from a runtime one without parsing prose.
+  final String? kind;
+
+  const WebworkScriptError(this.message, {this.line, this.kind});
+
+  Map<String, Object?> toDiagnostics() => {
+        'message': message,
+        if (line != null) 'line': line,
+        if (kind != null) 'kind': kind,
+      };
+
+  @override
+  String toString() =>
+      line == null ? message : '$message (line $line)';
+}
+
+/// The outcome of a run (D32 §4.5).
+///
+/// A failure is a **value**, not a throw: §3.3 rule 4 requires it, and the
+/// reason is that a caller has to be able to report a failed run without
+/// discovering that its own error handling now owns the rollback decision. The
+/// rollback already happened, inside the group, before this value existed.
+class WebworkScriptResult {
+  final ScriptRunRecord record;
+
+  /// What the entry point returned, when it returned normally. Primitives and
+  /// collections of primitives only — anything richer would be a handle into a
+  /// replica that no longer exists.
+  final Object? value;
+
+  final WebworkScriptError? error;
+
+  const WebworkScriptResult({required this.record, this.value, this.error});
+
+  ScriptRunStatus get status => record.status;
+  bool get ok => record.status == ScriptRunStatus.ok;
+
+  Map<String, Object?> toDiagnostics() => {
+        ...record.toDiagnostics(),
+        if (error != null) 'error': error!.toDiagnostics(),
+      };
+}
+
+/// A static check of a program, without running it (D32 §4.5).
+class WebworkScriptAnalysis {
+  final List<WebworkScriptError> errors;
+
+  const WebworkScriptAnalysis(this.errors);
+
+  static const clean = WebworkScriptAnalysis([]);
+
+  bool get ok => errors.isEmpty;
+}
+
+/// The seam S30 port: something that can run a Webwork script.
+///
+/// Core **declares** this and never reaches an interpreter — the arc §5 rule 4
+/// confinement that `tool/package_seams.dart` enforces at source level, not
+/// just at the pubspec. The implementation lives in `tom_webwork_scripts`.
+///
+/// [isAvailable] is a plain field read, for the same reason D13's AI gate is:
+/// the D32 §1.2 affordance is consulted on every rebuild, and a gate that costs
+/// a probe is a gate nobody may ask.
+abstract interface class WebworkScriptHost {
+  /// Whether a script can run at all in this build. False means no host is
+  /// linked, and §1.2 says the affordance is hidden rather than disabled.
+  bool get isAvailable;
+
+  /// Runs [run] to completion, or to its deadline.
+  ///
+  /// Never throws for a script's own failure — see [WebworkScriptResult].
+  Future<WebworkScriptResult> run(WebworkScriptRun run);
+
+  /// Checks [source] without running it.
+  Future<WebworkScriptAnalysis> analyze(WebworkScriptSource source);
+}
+
+/// The host a build without an interpreter gets (D32 §1.2).
+///
+/// It exists so that "no scripting in this build" is a value a caller can hold
+/// rather than a null it must test for, and so that the [ScriptRunStatus]
+/// `unavailable` branch has exactly one producer. A record with that status is
+/// a wiring bug — the affordance should have been hidden — so the run it
+/// describes is one nobody should have been able to ask for.
+class WebworkUnavailableScriptHost implements WebworkScriptHost {
+  const WebworkUnavailableScriptHost();
+
+  @override
+  bool get isAvailable => false;
+
+  @override
+  Future<WebworkScriptResult> run(WebworkScriptRun run) async {
+    final resolution = resolveScriptPermissions(
+      profile: run.profile,
+      settings: run.settings,
+      document: run.document.scriptingPermissions,
+    );
+    return WebworkScriptResult(
+      record: ScriptRunRecord.fromResolution(
+        resolution,
+        runId: 'unavailable',
+        startedAt: DateTime.now().toUtc(),
+        sourceHash: run.source.sourceHash,
+        status: ScriptRunStatus.unavailable,
+        elapsed: Duration.zero,
+        sectionId: run.source.sectionId,
+        failureReason: 'No script host is linked into this build.',
+      ),
+      error: const WebworkScriptError(
+        'No script host is linked into this build.',
+        kind: 'unavailable',
+      ),
+    );
+  }
+
+  @override
+  Future<WebworkScriptAnalysis> analyze(WebworkScriptSource source) async =>
+      const WebworkScriptAnalysis([
+        WebworkScriptError(
+          'No script host is linked into this build.',
+          kind: 'unavailable',
+        ),
+      ]);
+}
