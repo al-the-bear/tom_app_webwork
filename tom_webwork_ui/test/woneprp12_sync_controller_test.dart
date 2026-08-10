@@ -29,7 +29,7 @@ final t0 = DateTime.utc(2026, 8, 2, 9);
 
 WebworkDocument doc() {
   final d = WebworkDocument(rootId: idRoot);
-  d.add(WebworkSection(
+  d.adoptSection(WebworkSection(
       id: idRoot, headline: 'Root', type: WebworkSectionType.container));
   return d;
 }

@@ -1,8 +1,10 @@
 import 'dart:async';
+import 'dart:collection';
 
 import 'change_event.dart';
 import 'conflict.dart';
 import 'errors.dart';
+import 'mutation.dart';
 import 'preferences.dart';
 import 'ref.dart';
 import 'section.dart';
@@ -10,6 +12,25 @@ import 'section.dart';
 /// The in-memory Webwork document: a set of sections keyed by UUID plus a
 /// root pointer. Both serializations (YAML bundle and KDBX container) target
 /// this one model.
+///
+/// **This class is the one write path (seam S8).** Every D2 §2.3 operation
+/// lives here; nothing else in the product writes a section map, a child list
+/// or a `content` map. That is not a convention — [WebworkSection] hands its
+/// state out deeply unmodifiable and marks its apply-hand `@internal`, and
+/// `tool/package_seams.dart` names the two files allowed to use it. The reason
+/// is §8.2: every consumer specified as reacting to change (the §5 search
+/// index, the §6 TOC, `WebworkEventIndex`, `WebworkTodoIndex`, the D26
+/// backlink index, the shell's dirty indicator) is a subscriber to [changes],
+/// and a second write path would make each of them wrong in a way that only
+/// shows up as a stale view.
+///
+/// Each operation does four things, always together: it applies, it bumps
+/// [WebworkSection.modified] when a section's own state changed, it emits the
+/// matching §8.2 event, and it contributes a **per-step inverse** (§7). The
+/// inverses go to the innermost open group, or to [recorder] when none is
+/// open. The document keeps no undo *stack*: §7 assigns that to
+/// `tom_forge_core`'s `ForgeUndoManager`, and holding one here would mean two
+/// answers to "what is undoable".
 class WebworkDocument {
   /// Current format version of the on-disk representation.
   static const currentFormatVersion = '1.0';
@@ -22,8 +43,13 @@ class WebworkDocument {
   /// UUID of the root section.
   String rootId;
 
-  /// All sections of this document, keyed by UUID.
-  final Map<String, WebworkSection> sections;
+  final Map<String, WebworkSection> _sections;
+
+  /// All sections of this document, keyed by UUID — **read-only**. The write
+  /// paths are [createSection], [attachSection], [detachSection],
+  /// [deleteSection] and [adoptSection].
+  late final Map<String, WebworkSection> sections =
+      UnmodifiableMapView(_sections);
 
   /// Document-scoped preferences (format spec §5.7 / §6.7).
   ///
@@ -32,6 +58,13 @@ class WebworkDocument {
   /// a side channel (S8).
   WebworkPreferences get preferences => _preferences;
   WebworkPreferences _preferences;
+
+  /// Where completed top-level inverses go — the seam the D2 §7 undo stack
+  /// occupies. Null means nobody is recording, which is the right state for a
+  /// document being loaded, merged or exported.
+  WebworkMutationRecorder? recorder;
+
+  final List<WebworkMutationGroup> _openGroups = [];
 
   /// §8.4 records of conflicts nobody has resolved yet, keyed by section.
   ///
@@ -57,18 +90,509 @@ class WebworkDocument {
     WebworkPreferences preferences = WebworkPreferences.empty,
     this.formatVersion = currentFormatVersion,
     this.version = 0,
-  })  : sections = sections ?? {},
-        _preferences = preferences;
+  })  : _sections = sections ?? {},
+        _preferences = preferences {
+    for (final section in _sections.values) {
+      section.applyOwner(this);
+    }
+  }
 
   WebworkSection get root =>
-      sections[rootId] ??
+      _sections[rootId] ??
       (throw StateError('Root section $rootId is missing from the document'));
-
-  void add(WebworkSection section) => sections[section.id] = section;
 
   /// Records that the in-memory state now matches what is stored. Called by
   /// the stores after a load and after a successful save.
   void markClean() => _dirty = false;
+
+  // ── §7 grouping ─────────────────────────────────────────────────────────
+
+  /// Opens a composite group; every inverse produced until the matching
+  /// [endGroup] becomes a step of it. Groups nest.
+  WebworkMutationGroup beginGroup(String label) {
+    final group = WebworkMutationGroup(label);
+    _openGroups.add(group);
+    return group;
+  }
+
+  /// Closes the innermost group and hands it to its parent, or to [recorder]
+  /// when it was the outermost. An empty group is dropped: an undo entry that
+  /// undoes nothing is worse than no entry, because the user spends a keypress
+  /// discovering it.
+  WebworkMutationGroup endGroup() {
+    if (_openGroups.isEmpty) {
+      throw StateError('endGroup() with no group open');
+    }
+    final group = _openGroups.removeLast();
+    if (group.isNotEmpty) _record(group);
+    return group;
+  }
+
+  /// Runs [body] as one group (§7), rolling it back **newest-first** and
+  /// recording nothing if it throws.
+  ///
+  /// This is the D32 §3.1 script-run and D35 §3 agent-run contract: a run that
+  /// fails, times out or is cancelled leaves the document exactly as it found
+  /// it and pushes no undo entry. The rollback is a reverse replay of the
+  /// inverses rather than a restored snapshot, because a snapshot per step
+  /// would not survive the sequences those runs produce.
+  T runGroup<T>(String label, T Function() body) {
+    final group = beginGroup(label);
+    try {
+      final result = body();
+      endGroup();
+      return result;
+    } catch (_) {
+      // Pop *this* group and everything it opened and did not close, so a body
+      // that threw mid-group cannot leave the stack unbalanced.
+      final index = _openGroups.indexOf(group);
+      if (index >= 0) _openGroups.removeRange(index, _openGroups.length);
+      // Leaves no entry behind: the replay runs through
+      // [WebworkMutation.undo], which suppresses recording. Without that the
+      // rollback's own inverses would land on the undo stack — a failed run
+      // would push an entry whose undo *re-applies* the run it just discarded.
+      group.undo(this);
+      rethrow;
+    }
+  }
+
+  /// Runs [body] with inverse-recording suppressed — the one thing a mutation
+  /// can do that the change stream still reports and the undo history does not.
+  ///
+  /// There is exactly one caller, [WebworkMutation.undo], and exactly one
+  /// reason. A restoration is performed *through* the §2.3 API, so each of its
+  /// steps computes an inverse of its own: the inverse of the inverse, which is
+  /// the redo. §7 assigns redo to the undo stack, which already holds the
+  /// mutation being undone — so recording it here would mean the first undo
+  /// deposits an entry whose undo re-applies the edit, and the history becomes
+  /// a two-cycle the user cannot get past.
+  ///
+  /// It is a counter rather than a flag because a group's replay re-enters it
+  /// once per step, and the outermost frame is the one that owns the state.
+  ///
+  /// The suppression stops at recording. Events still fire, `modified` is still
+  /// restored, [dirty] is still set: an undo *is* a mutation, and a consumer
+  /// that had to know the difference would be a consumer with a second code
+  /// path.
+  T withoutRecording<T>(T Function() body) {
+    _silenced++;
+    try {
+      return body();
+    } finally {
+      _silenced--;
+    }
+  }
+
+  int _silenced = 0;
+
+  void _record(WebworkMutation mutation) {
+    if (_silenced > 0) return;
+    if (_openGroups.isNotEmpty) {
+      _openGroups.last.add(mutation);
+      return;
+    }
+    recorder?.record(mutation);
+  }
+
+  // ── §2.3 structure ──────────────────────────────────────────────────────
+
+  /// Adopts [section] as stored state — the stores' load path and the merge's
+  /// assembly path. Not a user mutation, so it leaves [dirty] alone and
+  /// produces no inverse: there is no pre-state to return to, and a load that
+  /// dirtied the document would make every open look unsaved.
+  void adoptSection(
+    WebworkSection section, {
+    WebworkChangeOrigin origin = WebworkChangeOrigin.load,
+  }) {
+    section.applyOwner(this);
+    _sections[section.id] = section;
+    _emit(WebworkChangeEvent(
+      sectionId: section.id,
+      kind: WebworkChangeKind.added,
+      origin: origin,
+    ));
+  }
+
+  /// Creates a section, optionally inserting an internal child slot for it at
+  /// `(parentId, index)` — §2.3 `createSection`.
+  ///
+  /// Returns the new section. `created`/`modified` are now (UTC).
+  WebworkSection createSection({
+    required String id,
+    required WebworkSectionType type,
+    String headline = '',
+    List<String>? categories,
+    Map<String, Object?>? content,
+    String? parentId,
+    int? index,
+    bool embedded = false,
+    String? alias,
+    String label = 'Create section',
+    WebworkChangeOrigin origin = WebworkChangeOrigin.user,
+  }) {
+    if (_sections.containsKey(id)) {
+      throw WebworkFormatException(
+          'Cannot create section $id: the document already has one.');
+    }
+    final section = WebworkSection(
+      id: id,
+      headline: headline,
+      type: type,
+      categories: categories,
+      content: content,
+    );
+    if (parentId == null) {
+      attachSection(section, label: label, origin: origin);
+      return section;
+    }
+    beginGroup(label);
+    try {
+      attachSection(section, label: label, origin: origin);
+      insertChild(
+        parentId,
+        index,
+        WebworkRef(sectionId: id),
+        embedded: embedded,
+        alias: alias,
+        label: label,
+        origin: origin,
+      );
+    } finally {
+      endGroup();
+    }
+    return section;
+  }
+
+  /// Adds a detached [section] to this document — §2.3's other creation path,
+  /// used by integrate (§3.5), by merge, and by the undo of a deletion.
+  ///
+  /// Does **not** create a child slot: whether the new section is reachable is
+  /// the caller's structural decision, and a slot invented here would be a
+  /// slot no inverse accounted for.
+  void attachSection(
+    WebworkSection section, {
+    String label = 'Add section',
+    WebworkChangeOrigin origin = WebworkChangeOrigin.user,
+  }) {
+    section.applyOwner(this);
+    _sections[section.id] = section;
+    _dirty = true;
+    _record(WebworkSectionAdded(sectionId: section.id, label: label));
+    _emit(WebworkChangeEvent(
+      sectionId: section.id,
+      kind: WebworkChangeKind.added,
+      origin: origin,
+    ));
+  }
+
+  /// Removes [id] from the section map and detaches it, leaving child slots
+  /// that reference it untouched — the exact inverse of [attachSection].
+  ///
+  /// [deleteSection] is the operation users invoke; this is its structural
+  /// half, and the one an undo of a creation needs.
+  WebworkSection? detachSection(
+    String id, {
+    String label = 'Remove section',
+    WebworkChangeOrigin origin = WebworkChangeOrigin.user,
+  }) {
+    final section = _sections.remove(id);
+    if (section == null) return null;
+    section.applyOwner(null);
+    _dirty = true;
+    _record(WebworkSectionRemoved(section: section, label: label));
+    _emit(WebworkChangeEvent(
+      sectionId: id,
+      kind: WebworkChangeKind.removed,
+      origin: origin,
+    ));
+    return section;
+  }
+
+  /// §2.3 `deleteSection`: removes the section **and every internal child slot
+  /// referencing it**. External documents' refs to it become broken — they are
+  /// theirs to keep (format spec §4.3).
+  ///
+  /// One group, so undo restores the section and every slot that pointed at it
+  /// in a single step.
+  void deleteSection(
+    String id, {
+    String label = 'Delete section',
+    WebworkChangeOrigin origin = WebworkChangeOrigin.user,
+  }) {
+    if (!_sections.containsKey(id)) return;
+    beginGroup(label);
+    try {
+      for (final parent in _sections.values.toList()) {
+        if (parent.id == id) continue;
+        if (!parent.children
+            .any((c) => c.ref.isInternal && c.ref.sectionId == id)) {
+          continue;
+        }
+        setChildren(
+          parent.id,
+          [
+            for (final child in parent.children)
+              if (!(child.ref.isInternal && child.ref.sectionId == id)) child,
+          ],
+          label: label,
+          origin: origin,
+        );
+      }
+      detachSection(id, label: label, origin: origin);
+    } finally {
+      endGroup();
+    }
+  }
+
+  /// §2.3 `insertChild`. A null [index] appends; an index past the end is
+  /// clamped to the end rather than throwing, because "insert at the position
+  /// I dropped on" is routinely one past a list that shrank under the gesture.
+  void insertChild(
+    String parentId,
+    int? index,
+    WebworkRef ref, {
+    bool embedded = false,
+    String? alias,
+    String label = 'Insert child',
+    WebworkChangeOrigin origin = WebworkChangeOrigin.user,
+  }) {
+    final parent = _requireSection(parentId);
+    final next = [...parent.children];
+    final at = index == null || index > next.length
+        ? next.length
+        : (index < 0 ? 0 : index);
+    next.insert(at, WebworkChild(ref: ref, embedded: embedded, alias: alias));
+    setChildren(parentId, next, label: label, origin: origin);
+  }
+
+  /// §2.3 `removeChild`.
+  void removeChild(
+    String parentId,
+    int index, {
+    String label = 'Remove child',
+    WebworkChangeOrigin origin = WebworkChangeOrigin.user,
+  }) {
+    final parent = _requireSection(parentId);
+    if (index < 0 || index >= parent.children.length) {
+      throw RangeError.index(index, parent.children, 'index');
+    }
+    final next = [...parent.children]..removeAt(index);
+    setChildren(parentId, next, label: label, origin: origin);
+  }
+
+  /// §2.3 `moveChild`. Within one parent this is one edit; across two it is a
+  /// group, so undo puts the slot back in one step rather than two.
+  void moveChild(
+    String fromParentId,
+    int fromIndex,
+    String toParentId,
+    int toIndex, {
+    String label = 'Move child',
+    WebworkChangeOrigin origin = WebworkChangeOrigin.user,
+  }) {
+    final from = _requireSection(fromParentId);
+    if (fromIndex < 0 || fromIndex >= from.children.length) {
+      throw RangeError.index(fromIndex, from.children, 'fromIndex');
+    }
+    if (fromParentId == toParentId) {
+      final next = [...from.children];
+      final moved = next.removeAt(fromIndex);
+      next.insert(toIndex.clamp(0, next.length), moved);
+      setChildren(fromParentId, next, label: label, origin: origin);
+      return;
+    }
+    _requireSection(toParentId);
+    beginGroup(label);
+    try {
+      final moved = from.children[fromIndex];
+      removeChild(fromParentId, fromIndex, label: label, origin: origin);
+      final to = _requireSection(toParentId);
+      final next = [...to.children]
+        ..insert(toIndex.clamp(0, to.children.length), moved);
+      setChildren(toParentId, next, label: label, origin: origin);
+    } finally {
+      endGroup();
+    }
+  }
+
+  /// Replaces a parent's whole child-slot list — the primitive the three
+  /// positional operations above are expressed in, and the shape integrate
+  /// (§3.5) and the merge need directly since both rewrite a list rather than
+  /// edit a position.
+  void setChildren(
+    String parentId,
+    List<WebworkChild> children, {
+    String label = 'Edit children',
+    WebworkChangeOrigin origin = WebworkChangeOrigin.user,
+  }) {
+    final parent = _requireSection(parentId);
+    if (_sameChildren(parent.children, children)) return;
+    final inverse = WebworkChildrenEdit.capture(parent: parent, label: label);
+    parent.applyChildren = children;
+    parent.applyModified = DateTime.now();
+    _dirty = true;
+    _record(inverse);
+    _emit(WebworkChangeEvent(
+      sectionId: parentId,
+      kind: WebworkChangeKind.childrenChanged,
+      origin: origin,
+    ));
+  }
+
+  // ── §2.3 field mutations ────────────────────────────────────────────────
+
+  /// §2.3 `updateContent`. Returns the inverse it recorded, or null when the
+  /// body was already what it is being set to — the caller has nothing to
+  /// report and the document has nothing to undo.
+  WebworkSectionEdit? updateContent(
+    String id,
+    Map<String, Object?> content, {
+    String label = 'Edit content',
+    WebworkChangeOrigin origin = WebworkChangeOrigin.user,
+  }) =>
+      _updateFields(
+        id,
+        label,
+        origin,
+        WebworkChangeKind.contentChanged,
+        (section) => section.applyContent = content,
+      );
+
+  /// §2.3 `updateHeadline`.
+  WebworkSectionEdit? updateHeadline(
+    String id,
+    String headline, {
+    String label = 'Rename section',
+    WebworkChangeOrigin origin = WebworkChangeOrigin.user,
+  }) =>
+      _updateFields(
+        id,
+        label,
+        origin,
+        WebworkChangeKind.metaChanged,
+        (section) => section.applyHeadline = headline,
+      );
+
+  /// §2.3 `updateCategories` (§3 syntax is the caller's; this stores the list
+  /// as written, prefixes and all).
+  WebworkSectionEdit? updateCategories(
+    String id,
+    List<String> categories, {
+    String label = 'Edit categories',
+    WebworkChangeOrigin origin = WebworkChangeOrigin.user,
+  }) =>
+      _updateFields(
+        id,
+        label,
+        origin,
+        WebworkChangeKind.metaChanged,
+        (section) => section.applyCategories = categories,
+      );
+
+  /// Changes a section's content type — the mutation §2.3
+  /// `extractToSection`'s "MAY change type" and the merge both need.
+  WebworkSectionEdit? updateType(
+    String id,
+    WebworkSectionType type, {
+    String label = 'Change section type',
+    WebworkChangeOrigin origin = WebworkChangeOrigin.user,
+  }) =>
+      _updateFields(
+        id,
+        label,
+        origin,
+        WebworkChangeKind.metaChanged,
+        (section) => section.applyType = type,
+      );
+
+  /// Sets §3.1 field 9 (D22 slide/deck metadata). Null clears it.
+  WebworkSectionEdit? updatePresentation(
+    String id,
+    WebworkPresentation? presentation, {
+    String label = 'Edit presentation',
+    WebworkChangeOrigin origin = WebworkChangeOrigin.user,
+  }) =>
+      _updateFields(
+        id,
+        label,
+        origin,
+        WebworkChangeKind.metaChanged,
+        (section) => section.applyPresentation = presentation,
+      );
+
+  /// Sets §3.1 field 10 (D27 template flag).
+  WebworkSectionEdit? updateTemplate(
+    String id,
+    bool template, {
+    String label = 'Edit template flag',
+    WebworkChangeOrigin origin = WebworkChangeOrigin.user,
+  }) =>
+      _updateFields(
+        id,
+        label,
+        origin,
+        WebworkChangeKind.metaChanged,
+        (section) => section.applyTemplate = template,
+      );
+
+  /// Restores a captured field state — the body of [WebworkSectionEdit.undo].
+  ///
+  /// Restores the *stamp* too: a body put back under a fresh `modified` is a
+  /// section that still looks edited, and the next merge would believe it.
+  void restoreSectionFields(
+    WebworkSectionEdit edit, {
+    WebworkChangeOrigin origin = WebworkChangeOrigin.undo,
+  }) {
+    final section = _requireSection(edit.sectionId);
+    _applySectionFields(section, edit);
+    _dirty = true;
+    _emit(WebworkChangeEvent(
+      sectionId: section.id,
+      kind: WebworkChangeKind.contentChanged,
+      origin: origin,
+    ));
+  }
+
+  /// Restores a captured child-slot list — the body of
+  /// [WebworkChildrenEdit.undo].
+  void restoreChildren(
+    WebworkChildrenEdit edit, {
+    WebworkChangeOrigin origin = WebworkChangeOrigin.undo,
+  }) {
+    final parent = _requireSection(edit.parentId);
+    parent.applyChildren = edit.previousChildren;
+    parent.applyModified = edit.previousModified;
+    _dirty = true;
+    _emit(WebworkChangeEvent(
+      sectionId: parent.id,
+      kind: WebworkChangeKind.childrenChanged,
+      origin: origin,
+    ));
+  }
+
+  WebworkSectionEdit? _updateFields(
+    String id,
+    String label,
+    WebworkChangeOrigin origin,
+    WebworkChangeKind kind,
+    void Function(WebworkSection section) apply,
+  ) {
+    final section = _requireSection(id);
+    final inverse = WebworkSectionEdit.capture(section: section, label: label);
+    apply(section);
+    if (inverse.matches(section)) return null;
+    section.applyModified = DateTime.now();
+    _dirty = true;
+    _record(inverse);
+    _emit(WebworkChangeEvent(sectionId: id, kind: kind, origin: origin));
+    return inverse;
+  }
+
+  WebworkSection _requireSection(String id) =>
+      _sections[id] ??
+      (throw WebworkFormatException('No section $id in this document'));
+
+  // ── preferences ─────────────────────────────────────────────────────────
 
   /// Replaces one group of [preferences] wholesale — the D2 §2.3 mutation, and
   /// the **only** write path to document preferences.
@@ -83,9 +607,10 @@ class WebworkDocument {
   ///
   /// Emits a [WebworkChangeKind.preferencesChanged] event with a **null**
   /// `sectionId` and does not touch any section's `modified`.
-  void updatePreferences(
+  WebworkPreferencesEdit? updatePreferences(
     String group,
     Map<String, Object?>? mapping, {
+    String label = 'Edit preferences',
     WebworkChangeOrigin origin = WebworkChangeOrigin.user,
   }) {
     if (!WebworkPreferences.knownGroups.contains(group)) {
@@ -96,14 +621,21 @@ class WebworkDocument {
       );
     }
     final next = _preferences.withGroup(group, mapping);
-    if (next == _preferences) return;
+    if (next == _preferences) return null;
+    final inverse = WebworkPreferencesEdit(
+      group: group,
+      label: label,
+      previousMapping: _preferences[group],
+    );
     _preferences = next;
     _dirty = true;
+    _record(inverse);
     _emit(WebworkChangeEvent(
       kind: WebworkChangeKind.preferencesChanged,
       origin: origin,
       group: group,
     ));
+    return inverse;
   }
 
   // ── §8.4 conflict records ───────────────────────────────────────────────
@@ -206,11 +738,12 @@ class WebworkDocument {
     WebworkRef ref, {
     Map<String, WebworkDocument> externalDocs = const {},
   }) {
-    if (ref.isInternal) return sections[ref.sectionId];
-    return externalDocs[ref.documentLocator]?.sections[ref.sectionId];
+    if (ref.isInternal) return _sections[ref.sectionId];
+    return externalDocs[ref.documentLocator]?._sections[ref.sectionId];
   }
 
-  /// Deep copy of the whole document.
+  /// Deep copy of the whole document. The copy owns its own sections and has
+  /// no recorder — a clone is a value, not a session.
   WebworkDocument clone() {
     final copy = WebworkDocument(
       rootId: rootId,
@@ -218,7 +751,7 @@ class WebworkDocument {
       version: version,
       preferences: _preferences.clone(),
       sections: {
-        for (final e in sections.entries) e.key: e.value.clone(),
+        for (final e in _sections.entries) e.key: e.value.clone(),
       },
     );
     // Copied silently rather than through [adoptConflicts]: a clone has no
@@ -228,6 +761,140 @@ class WebworkDocument {
     }
     return copy;
   }
+}
+
+// ── the draft path ────────────────────────────────────────────────────────
+//
+// Three free functions, one per field a content codec or an editor writes.
+// Each routes to the owning document's §2.3 operation when the section has an
+// owner, and writes the section directly when it does not.
+//
+// **The second branch is the seam's boundary, not a hole in it.** A section
+// with no owner is a *draft*: no index holds it, no view renders it, no undo
+// stack can reach it, and there is no stream on which an event could be
+// missed. Building a section and then filling its body through the type's own
+// codec is the normal construction idiom — `WebworkSection(...)` followed by
+// `codec.storeListInSection(...)` — and forcing those callers to attach first
+// would mean publishing a half-built section to every subscriber, which is the
+// opposite of what seam S8 exists for.
+//
+// Keeping the choice **here** is the point. It is one decision in one place
+// rather than a rule that each of the nine content codecs, the two AI
+// appliers and the iCalendar importer re-derives — and it is what lets
+// `tool/package_seams.dart` keep the apply-hand's allow-list at two files.
+
+/// Writes [content] into [section]'s body (§2.3 `updateContent`).
+///
+/// Returns the inverse, or null when the body was already what it is being set
+/// to. See the note above for the owner/draft split.
+WebworkSectionEdit? webworkWriteContent(
+  WebworkSection section,
+  Map<String, Object?> content, {
+  String label = 'Edit content',
+  WebworkChangeOrigin origin = WebworkChangeOrigin.user,
+}) {
+  final document = section.document;
+  if (document != null) {
+    return document.updateContent(
+      section.id,
+      content,
+      label: label,
+      origin: origin,
+    );
+  }
+  return _writeDraftFields(
+    section,
+    label,
+    (draft) => draft.applyContent = content,
+  );
+}
+
+/// Writes [categories] onto [section] (§2.3 `updateCategories`).
+WebworkSectionEdit? webworkWriteCategories(
+  WebworkSection section,
+  List<String> categories, {
+  String label = 'Edit categories',
+  WebworkChangeOrigin origin = WebworkChangeOrigin.user,
+}) {
+  final document = section.document;
+  if (document != null) {
+    return document.updateCategories(
+      section.id,
+      categories,
+      label: label,
+      origin: origin,
+    );
+  }
+  return _writeDraftFields(
+    section,
+    label,
+    (draft) => draft.applyCategories = categories,
+  );
+}
+
+/// Replaces [section]'s child-slot list (§2.3 `setChildren`).
+///
+/// Returns the inverse, or null when the list was already equal. Unlike the
+/// two field writers this yields a [WebworkChildrenEdit], because structure
+/// and fields have separate inverses (see [WebworkMutation]).
+WebworkChildrenEdit? webworkWriteChildren(
+  WebworkSection section,
+  List<WebworkChild> children, {
+  String label = 'Edit children',
+  WebworkChangeOrigin origin = WebworkChangeOrigin.user,
+}) {
+  if (_sameChildren(section.children, children)) return null;
+  final inverse = WebworkChildrenEdit.capture(parent: section, label: label);
+  final document = section.document;
+  if (document != null) {
+    document.setChildren(section.id, children, label: label, origin: origin);
+    return inverse;
+  }
+  section.applyChildren = children;
+  section.applyModified = DateTime.now();
+  return inverse;
+}
+
+/// Restores a captured field state onto [section] — the read of the two field
+/// writers above, and the one undo path a holder of a bare section can use.
+///
+/// The owner/draft split is the same one the writers make, and for the same
+/// reason: a draft's inverse has no document to be restored *into*, and
+/// [WebworkSectionEdit.undo] resolves its target by id.
+void webworkUndoSectionEdit(WebworkSection section, WebworkSectionEdit edit) {
+  final document = section.document;
+  if (document != null) {
+    edit.undo(document);
+    return;
+  }
+  _applySectionFields(section, edit);
+}
+
+WebworkSectionEdit? _writeDraftFields(
+  WebworkSection section,
+  String label,
+  void Function(WebworkSection section) apply,
+) {
+  final inverse = WebworkSectionEdit.capture(section: section, label: label);
+  apply(section);
+  if (inverse.matches(section)) return null;
+  section.applyModified = DateTime.now();
+  return inverse;
+}
+
+/// Puts a captured field state back onto [section], stamp included.
+///
+/// Unconditional, even when the fields already match: a stamp bump with no
+/// field change is exactly what an aborted write leaves behind, and the caller
+/// restoring a captured state is entitled to the stamp back too.
+void _applySectionFields(WebworkSection section, WebworkSectionEdit edit) {
+  section.applyHeadline = edit.previousHeadline;
+  section.applyType = edit.previousType;
+  section.applyCategories = edit.previousCategories;
+  section.applyContent = edit.previousContent;
+  section.applyPresentation = edit.previousPresentation;
+  section.applyTemplate = edit.previousTemplate;
+  section.applyModified = edit.previousModified;
 }
 
 /// Result of stripping password sections for a plaintext (YAML) save.
@@ -244,22 +911,47 @@ class PasswordStripResult {
 /// Removes all [WebworkSectionType.password] sections (P7: passwords are
 /// KDBX-only) and every child reference to them, returning the cleaned
 /// document plus one listed warning per stripped section.
+///
+/// Built by construction rather than by mutation: the result is an export
+/// artefact nobody edits, and running it through the §2.3 API would produce a
+/// stream of events and inverses for a document that has no consumers and no
+/// undo stack.
 PasswordStripResult stripPasswordSections(WebworkDocument doc) {
-  final stripped = doc.clone();
-  final removedIds = <String>{};
-  stripped.sections.removeWhere((id, section) {
-    if (section.type == WebworkSectionType.password) {
-      removedIds.add(id);
-      return true;
-    }
-    return false;
-  });
-  for (final section in stripped.sections.values) {
-    section.children.removeWhere(
-      (child) =>
-          child.ref.isInternal && removedIds.contains(child.ref.sectionId),
-    );
+  final removedIds = {
+    for (final section in doc.sections.values)
+      if (section.type == WebworkSectionType.password) section.id,
+  };
+  final kept = <String, WebworkSection>{};
+  for (final section in doc.sections.values) {
+    if (removedIds.contains(section.id)) continue;
+    final copy = section.clone();
+    final survivors = [
+      for (final child in copy.children)
+        if (!(child.ref.isInternal && removedIds.contains(child.ref.sectionId)))
+          child,
+    ];
+    kept[copy.id] = survivors.length == copy.children.length
+        ? copy
+        : WebworkSection(
+            id: copy.id,
+            headline: copy.headline,
+            type: copy.type,
+            categories: copy.categories,
+            content: copy.content,
+            children: survivors,
+            created: copy.created,
+            modified: copy.modified,
+            presentation: copy.presentation,
+            template: copy.template,
+          );
   }
+  final stripped = WebworkDocument(
+    rootId: doc.rootId,
+    formatVersion: doc.formatVersion,
+    version: doc.version,
+    preferences: doc.preferences.clone(),
+    sections: kept,
+  );
   final warnings = [
     for (final id in removedIds)
       'Password section $id ("${doc.sections[id]!.headline}") was stripped: '
@@ -267,4 +959,12 @@ PasswordStripResult stripPasswordSections(WebworkDocument doc) {
           'plaintext YAML bundle.',
   ];
   return PasswordStripResult(document: stripped, warnings: warnings);
+}
+
+bool _sameChildren(List<WebworkChild> a, List<WebworkChild> b) {
+  if (a.length != b.length) return false;
+  for (var i = 0; i < a.length; i++) {
+    if (a[i] != b[i]) return false;
+  }
+  return true;
 }

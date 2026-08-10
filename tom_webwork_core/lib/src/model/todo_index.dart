@@ -1,7 +1,8 @@
 import '../collaboration/annotation_store.dart';
 import 'annotation.dart';
 import 'collaboration.dart';
-import 'section_edit.dart';
+import 'document.dart';
+import 'mutation.dart';
 import 'section.dart';
 import 'todo.dart';
 import 'todo_list.dart';
@@ -55,7 +56,7 @@ class WebworkTodoEntry {
 /// is the previous annotation, restored through the store. So this is a union
 /// *over* the existing encoding rather than a replacement for it, and
 /// [contentEdit] hands the section variant's [WebworkSectionEdit] straight
-/// back, so a caller already feeding a [WebworkSectionEditSink] keeps feeding
+/// back, so a caller already feeding a [WebworkMutationSink] keeps feeding
 /// it exactly what it fed before.
 sealed class WebworkTodoEdit {
   /// A short, user-facing label — one per undo group.
@@ -107,7 +108,7 @@ final class WebworkSectionTodoEdit extends WebworkTodoEdit {
   WebworkTodoSource get source => WebworkTodoSource.section;
 
   @override
-  Future<void> undo() async => contentEdit.undo(section);
+  Future<void> undo() async => webworkUndoSectionEdit(section, contentEdit);
 }
 
 /// The inverse of a write to a collaboration bucket.
@@ -334,9 +335,6 @@ class WebworkTodoIndex {
           'Section "${entry.sectionId}" is no longer among the indexed '
           'sections, so todo "${entry.todo.id}" cannot be written');
     }
-    // Captured before anything is parsed, so the inverse is the body as it was
-    // even if the write below throws half-way.
-    final undo = WebworkSectionEdit.capture(section: section, label: label);
     final list = _codec.listFromSection(section);
     final item = list.byId(entry.todo.id);
     if (item == null) {
@@ -344,7 +342,19 @@ class WebworkTodoIndex {
           'Todo "${entry.todo.id}" is no longer in section "${section.id}"');
     }
     mutate(item);
-    _codec.storeListInSection(section, list);
+    // The inverse comes back **from the write**, rather than being captured
+    // here beforehand. Capturing it here would be a second piece of undo
+    // bookkeeping for the same write, and the moment the codec's own capture
+    // and this one disagreed, only one of them would be the truth.
+    //
+    // A null return means the write changed nothing — setting a status to the
+    // status it already had, which a UI does routinely. The caller still gets
+    // an edit, because §3.3 promises one per call; it is simply the body as it
+    // stands, which is what "undo a write that did nothing" has to mean. The
+    // capture is taken *after* precisely because a no-op write leaves the
+    // stamp alone, so before and after are the same state.
+    final undo = _codec.storeListInSection(section, list, label: label) ??
+        WebworkSectionEdit.capture(section: section, label: label);
     return WebworkSectionTodoEdit(
       section: section,
       contentEdit: undo,

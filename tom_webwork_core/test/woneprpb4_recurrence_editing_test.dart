@@ -352,6 +352,7 @@ void main() {
 
   group('WebworkSectionEdit — one inverse type, three call sites', () {
     test('restores content and the modified stamp together [0803]', () {
+      final document = WebworkDocument(rootId: idCal);
       final section = WebworkSection(
         id: idCal,
         headline: 'Team calendar',
@@ -359,29 +360,39 @@ void main() {
         content: {'appointments': <Object?>[]},
         modified: DateTime.utc(2026, 7, 1),
       );
+      document.adoptSection(section);
       final edit = WebworkSectionEdit.capture(
           section: section, label: 'Add appointment');
 
       const WebworkCalendarCodec()
           .storeAppointmentsInSection(section, [standup()]);
-      section.modified = DateTime.utc(2026, 8, 3);
+      // The write bumps the stamp itself — that is the §2.3 mutation doing its
+      // job, and it is what makes the restore below worth asserting. The old
+      // shape of this test set the stamp by hand, so it proved only that a
+      // capture round-trips a value it was handed.
+      expect(section.modified.isAfter(DateTime.utc(2026, 7, 1)), isTrue);
 
-      edit.undo(section);
+      edit.undo(document);
       expect(section.content, {'appointments': <Object?>[]});
       // A restored body with a bumped stamp is a section that still looks
       // edited — the two are one fact and are restored as one.
       expect(section.modified, DateTime.utc(2026, 7, 1));
     });
 
-    test('refuses to undo against a different section [0803]', () {
-      final a = WebworkSection(
+    test('refuses to undo against a document that lacks the section [0803]',
+        () {
+      const idOther = '22222222-2222-4222-8222-222222222222';
+      final orphan = WebworkSection(
           id: idCal, headline: 'A', type: WebworkSectionType.calendar);
-      final b = WebworkSection(
-          id: '22222222-2222-4222-8222-222222222222',
-          headline: 'B',
-          type: WebworkSectionType.calendar);
-      final edit = WebworkSectionEdit.capture(section: a, label: 'x');
-      expect(() => edit.undo(b), throwsStateError);
+      final other = WebworkDocument(rootId: idOther);
+      other.adoptSection(WebworkSection(
+          id: idOther, headline: 'B', type: WebworkSectionType.calendar));
+      final edit = WebworkSectionEdit.capture(section: orphan, label: 'x');
+      // An inverse names its section by id, so replaying it against a document
+      // that has no such section is not a silent no-op — it is the one case
+      // where the undo stack and the document have got out of step, and it has
+      // to say so rather than restore nothing.
+      expect(() => edit.undo(other), throwsA(isA<WebworkFormatException>()));
     });
   });
 }

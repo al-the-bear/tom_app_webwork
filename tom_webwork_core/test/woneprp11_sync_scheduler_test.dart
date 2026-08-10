@@ -18,6 +18,7 @@ import 'package:test/test.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 
 import 'support/memory_remote.dart';
+import 'support/section_fixtures.dart';
 
 const idRoot = '9c2e5a10-0000-4a5b-8c6d-000000000001';
 const idIntro = '9c2e5a10-0000-4a5b-8c6d-000000000002';
@@ -29,7 +30,7 @@ String locatorFor(int n) => 'mem:/library/doc$n.webwork';
 
 WebworkDocument seedDoc() {
   final doc = WebworkDocument(rootId: idRoot);
-  doc.add(WebworkSection(
+  doc.adoptSection(WebworkSection(
     id: idRoot,
     headline: 'Handbook',
     type: WebworkSectionType.container,
@@ -37,7 +38,7 @@ WebworkDocument seedDoc() {
     modified: t0,
     children: [WebworkChild(ref: WebworkRef(sectionId: idIntro))],
   ));
-  doc.add(WebworkSection(
+  doc.adoptSection(WebworkSection(
     id: idIntro,
     headline: 'Introduction',
     type: WebworkSectionType.text,
@@ -106,10 +107,10 @@ class Workspace {
   WebworkOpenDocument open(int n) => opens[n - 1];
 
   void edit(int n, String body, {required DateTime when}) {
-    final open = this.open(n);
-    final section = open.document.sections[idIntro]!;
-    section.content['text'] = body;
-    section.modified = when;
+    final doc = open(n).document;
+    doc.updateContent(
+        idIntro, {...doc.sections[idIntro]!.content, 'text': body});
+    restateSection(doc, idIntro, modified: when);
     engine(n).markEdited();
   }
 
@@ -132,9 +133,9 @@ Future<void> otherDeviceEdits(
   final storage = MemoryStorage(remote);
   final store = WebworkDocumentStore(backends: [storage]);
   final open = await store.open(locator);
-  final section = open.document.sections[idIntro]!;
-  section.content['text'] = body;
-  section.modified = when;
+  final doc = open.document;
+  doc.updateContent(idIntro, {...doc.sections[idIntro]!.content, 'text': body});
+  restateSection(doc, idIntro, modified: when);
   await store.save(open, now: when);
   store.close();
 }

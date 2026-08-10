@@ -57,7 +57,7 @@ class WebworkCalendarView extends StatefulWidget {
   final VoidCallback? onChanged;
 
   /// Receives the inverse of each write, for the D2 §2.3 undo stack.
-  final WebworkSectionEditSink? onEdit;
+  final WebworkMutationSink? onEdit;
 
   /// Mints the UUID for a created or detached appointment.
   ///
@@ -170,18 +170,21 @@ class WebworkCalendarViewState extends State<WebworkCalendarView> {
   /// Applies [transform] to [section]'s appointment list as one edit.
   ///
   /// Every write in this view goes through here, so there is exactly one place
-  /// that captures the inverse, bumps `modified`, and re-projects the index —
-  /// and no path that can do two of the three.
+  /// that reports the inverse and re-projects the index — and no path that can
+  /// do one without the other. The inverse and the `modified` stamp both come
+  /// from the §2.3 mutation the codec performs; this view neither captures nor
+  /// stamps, which is what keeps it on the one write path.
   void _mutate(
     WebworkSection section,
     String label,
     List<WebworkAppointment> Function(List<WebworkAppointment> current)
         transform,
   ) {
-    final undo = WebworkSectionEdit.capture(section: section, label: label);
     final next = transform(_codec.appointmentsFromSection(section));
-    _codec.storeAppointmentsInSection(section, next);
-    section.modified = DateTime.now().toUtc();
+    final undo = _codec.storeAppointmentsInSection(section, next, label: label);
+    // Null means the transform produced the list that was already stored — a
+    // no-op edit, with nothing to undo and nothing for the host to save.
+    if (undo == null) return;
     widget.onEdit?.call(undo);
     widget.onChanged?.call();
     setState(() => _index = _index.rebuild());

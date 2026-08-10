@@ -31,9 +31,9 @@ const locB = 'mem:/library/b.webwork';
 
 WebworkDocument doc() {
   final d = WebworkDocument(rootId: idRoot);
-  d.add(WebworkSection(
+  d.adoptSection(WebworkSection(
       id: idRoot, headline: 'Root', type: WebworkSectionType.container));
-  d.add(WebworkSection(
+  d.adoptSection(WebworkSection(
     id: idIntro,
     headline: 'Intro',
     type: WebworkSectionType.text,

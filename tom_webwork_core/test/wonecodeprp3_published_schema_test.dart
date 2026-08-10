@@ -29,6 +29,7 @@ import 'package:tom_webwork_core/tom_webwork_kdbx.dart';
 import 'package:yaml/yaml.dart' as yaml;
 
 import 'support/published_schemas.dart';
+import 'support/section_fixtures.dart';
 
 const idRoot = 'aa000000-0000-4a5b-8c6d-000000000001';
 const idText = 'aa000000-0000-4a5b-8c6d-000000000002';
@@ -413,12 +414,14 @@ void main() {
     test('decode(encode(s)) restores presentation, template and alias', () {
       for (final section in _oneOfEachType().values) {
         if (section.type == WebworkSectionType.password) continue;
-        final decorated = section
-          ..presentation = const WebworkPresentation(
+        final decorated = sectionWith(
+          section,
+          presentation: const WebworkPresentation(
             slide: true,
             aspect: WebworkDeckAspect.fourThree,
-          )
-          ..template = true;
+          ),
+          template: true,
+        );
         final restored = codec.decode(codec.encode(decorated));
         expect(restored.presentation, decorated.presentation);
         expect(restored.template, isTrue);
@@ -446,7 +449,7 @@ void main() {
     WebworkDocument documentOfEachType() {
       final doc = WebworkDocument(rootId: idRoot);
       for (final section in _oneOfEachType().values) {
-        doc.add(section);
+        doc.adoptSection(section);
       }
       return doc;
     }
@@ -493,12 +496,12 @@ void main() {
       final ancestor = bundleStore.loadFromDirectory(dir);
       final ours = bundleStore.loadFromDirectory(dir);
       final theirs = bundleStore.loadFromDirectory(dir);
-      ours.sections[idText]!
-        ..content = {'blocks': <Object?>[]}
-        ..modified = t0.add(const Duration(minutes: 10));
-      theirs.sections[idText]!
-        ..content = {'blocks': <Object?>[], 'version': 2}
-        ..modified = t0.add(const Duration(minutes: 20));
+      restateSection(ours, idText,
+          content: {'blocks': <Object?>[]},
+          modified: t0.add(const Duration(minutes: 10)));
+      restateSection(theirs, idText,
+          content: {'blocks': <Object?>[], 'version': 2},
+          modified: t0.add(const Duration(minutes: 20)));
 
       final result = mergeDocuments(ours, theirs, base: ancestor);
       expect(result.conflicts, hasLength(1));
@@ -594,7 +597,7 @@ void main() {
         'fragment byte-for-byte', () async {
       final doc = WebworkDocument(rootId: idRoot);
       for (final section in _oneOfEachType().values) {
-        doc.add(section);
+        doc.adoptSection(section);
       }
 
       final kdbxStore = WebworkKdbxStore();
@@ -641,8 +644,7 @@ void main() {
       final section = _oneOfEachType()[WebworkSectionType.dataset]!;
       final content = Map<String, Object?>.of(section.content);
       mutate(content);
-      section.content = content;
-      return codec.encode(section);
+      return codec.encode(sectionWith(section, content: content));
     }
 
     /// Asserts the published schema rejects [fragment].

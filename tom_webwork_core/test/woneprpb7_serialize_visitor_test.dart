@@ -54,7 +54,7 @@ const plain = WebworkPlainTextEmitter();
 WebworkDocument documentWith(List<WebworkSection> sections, {String? rootId}) {
   final document = WebworkDocument(rootId: rootId ?? sections.first.id);
   for (final section in sections) {
-    document.add(section);
+    document.adoptSection(section);
   }
   return document;
 }
@@ -83,12 +83,7 @@ List<String> serializeLines(
 // ---------------------------------------------------------------------------
 
 WebworkSection textSection() {
-  final section = WebworkSection(
-    id: idText,
-    headline: 'Notes',
-    type: WebworkSectionType.text,
-  );
-  section.content = {
+  final content = <String, Object?>{
     'format': webworkDocFormat,
     'blocks': [
       {
@@ -118,7 +113,12 @@ WebworkSection textSection() {
       },
     ],
   };
-  return section;
+  return WebworkSection(
+    id: idText,
+    headline: 'Notes',
+    type: WebworkSectionType.text,
+    content: content,
+  );
 }
 
 WebworkSection todoSection() {
@@ -393,12 +393,7 @@ void main() {
 
   group('§6 scope-aware rebasing', () {
     test('an embedded section rebases onto its host level', () {
-      final embedded = WebworkSection(
-        id: idEmbedded,
-        headline: 'Embedded',
-        type: WebworkSectionType.text,
-      );
-      embedded.content = {
+      final embeddedContent = <String, Object?>{
         'format': webworkDocFormat,
         'blocks': [
           {
@@ -412,6 +407,12 @@ void main() {
           },
         ],
       };
+      final embedded = WebworkSection(
+        id: idEmbedded,
+        headline: 'Embedded',
+        type: WebworkSectionType.text,
+        content: embeddedContent,
+      );
       final host = WebworkSection(
         id: idText,
         headline: 'Host',

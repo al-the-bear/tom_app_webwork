@@ -22,6 +22,7 @@ import 'package:test/test.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 
 import 'support/memory_remote.dart';
+import 'support/section_fixtures.dart';
 
 const idRoot = '4b1d7c60-0000-4a5b-8c6d-000000000001';
 const idIntro = '4b1d7c60-0000-4a5b-8c6d-000000000002';
@@ -60,7 +61,7 @@ WebworkSection text(String id, String body, {DateTime? modified}) =>
 WebworkDocument buildDoc(List<WebworkSection> sections) {
   final doc = WebworkDocument(rootId: idRoot);
   for (final section in sections) {
-    doc.add(section);
+    doc.adoptSection(section);
   }
   return doc;
 }
@@ -126,18 +127,24 @@ class Device {
 
   WebworkDocument get document => open.document;
 
-  /// Edits a section in place — how an editor mutates a wave-1 document — and
-  /// tells the engine, which is what the D2 §8.2 mutation API will do for it
-  /// once sections route through the change stream.
+  /// Edits a section in place — how an editor mutates a document — and tells
+  /// the engine.
+  ///
+  /// The body goes through the D2 §2.3 mutation API, so the §8.2 event carries
+  /// origin `user` and the unit dirties for the real reason. The stamp is then
+  /// pinned through the load path, because §8.3 reconciles on `modified` and a
+  /// sync test that took the wall clock would be asserting against the machine
+  /// it runs on rather than against the ordering contract.
   void edit(String sectionId, String body, {required DateTime when}) {
-    final section = open.document.sections[sectionId]!;
-    section.content['text'] = body;
-    section.modified = when;
+    final doc = open.document;
+    doc.updateContent(
+        sectionId, {...doc.sections[sectionId]!.content, 'text': body});
+    restateSection(doc, sectionId, modified: when);
     engine.markEdited();
   }
 
   void addSection(WebworkSection section) {
-    open.document.add(section);
+    open.document.adoptSection(section);
     engine.markEdited();
   }
 }
@@ -287,9 +294,9 @@ void main() {
         '[0728]', () {
       final base = seedDoc();
       final ours = seedDoc()
-        ..add(text(idIntro, 'our intro', modified: at(1)));
+        ..adoptSection(text(idIntro, 'our intro', modified: at(1)));
       final theirs = seedDoc()
-        ..add(text(idTasks, 'their tasks', modified: at(2)));
+        ..adoptSection(text(idTasks, 'their tasks', modified: at(2)));
 
       final result = mergeDocuments(ours, theirs, base: base);
 
@@ -301,8 +308,8 @@ void main() {
     test('WONEPRP10-11: a two-sided divergence auto-settles to the newer '
         'modified [0728]', () {
       final base = seedDoc();
-      final ours = seedDoc()..add(text(idIntro, 'ours', modified: at(1)));
-      final theirs = seedDoc()..add(text(idIntro, 'theirs', modified: at(5)));
+      final ours = seedDoc()..adoptSection(text(idIntro, 'ours', modified: at(1)));
+      final theirs = seedDoc()..adoptSection(text(idIntro, 'theirs', modified: at(5)));
 
       final result = mergeDocuments(ours, theirs, base: base);
 
@@ -312,8 +319,8 @@ void main() {
     test('WONEPRP10-12: the conflict record carries both divergent versions '
         '[0728]', () {
       final base = seedDoc();
-      final ours = seedDoc()..add(text(idIntro, 'ours', modified: at(1)));
-      final theirs = seedDoc()..add(text(idIntro, 'theirs', modified: at(5)));
+      final ours = seedDoc()..adoptSection(text(idIntro, 'ours', modified: at(1)));
+      final theirs = seedDoc()..adoptSection(text(idIntro, 'theirs', modified: at(5)));
 
       final conflict = mergeDocuments(ours, theirs, base: base).conflicts.single;
 
@@ -325,8 +332,8 @@ void main() {
     test('WONEPRP10-13: the losing version is offered for .history/ [0728]',
         () {
       final base = seedDoc();
-      final ours = seedDoc()..add(text(idIntro, 'ours', modified: at(1)));
-      final theirs = seedDoc()..add(text(idIntro, 'theirs', modified: at(5)));
+      final ours = seedDoc()..adoptSection(text(idIntro, 'ours', modified: at(1)));
+      final theirs = seedDoc()..adoptSection(text(idIntro, 'theirs', modified: at(5)));
 
       final result = mergeDocuments(ours, theirs, base: base);
 
@@ -338,8 +345,8 @@ void main() {
     test('WONEPRP10-14: identical modified timestamps settle to ours [0728]',
         () {
       final base = seedDoc();
-      final ours = seedDoc()..add(text(idIntro, 'ours', modified: at(3)));
-      final theirs = seedDoc()..add(text(idIntro, 'theirs', modified: at(3)));
+      final ours = seedDoc()..adoptSection(text(idIntro, 'ours', modified: at(3)));
+      final theirs = seedDoc()..adoptSection(text(idIntro, 'theirs', modified: at(3)));
 
       final result = mergeDocuments(ours, theirs, base: base);
 
@@ -350,8 +357,8 @@ void main() {
     test('WONEPRP10-15: delete-vs-modify conflicts, and the deleted side has '
         'nothing to snapshot [0728]', () {
       final base = seedDoc();
-      final ours = seedDoc()..sections.remove(idIntro);
-      final theirs = seedDoc()..add(text(idIntro, 'theirs', modified: at(5)));
+      final ours = seedDoc()..detachSection(idIntro);
+      final theirs = seedDoc()..adoptSection(text(idIntro, 'theirs', modified: at(5)));
 
       final result = mergeDocuments(ours, theirs, base: base);
 
@@ -363,9 +370,9 @@ void main() {
         'records at all [0728]', () {
       final base = seedDoc();
       final ours = seedDoc()
-        ..add(text(idIntro, 'our intro', modified: at(1)))
-        ..add(text(idTasks, 'our tasks', modified: at(2)))
-        ..add(text(idNotes, 'our notes', modified: at(3)));
+        ..adoptSection(text(idIntro, 'our intro', modified: at(1)))
+        ..adoptSection(text(idTasks, 'our tasks', modified: at(2)))
+        ..adoptSection(text(idNotes, 'our notes', modified: at(3)));
 
       final result = mergeDocuments(ours, seedDoc(), base: base);
 

@@ -170,12 +170,13 @@ void main() {
 
     setUp(() async {
       document = WebworkDocument(rootId: _sectionA)
-        ..add(WebworkSection(
+        ..adoptSection(WebworkSection(
           id: _sectionA,
           headline: 'Handbook',
           type: WebworkSectionType.text,
+          children: const [WebworkChild(ref: WebworkRef(sectionId: _boardId))],
         ))
-        ..add(WebworkSection(
+        ..adoptSection(WebworkSection(
           id: _boardId,
           headline: 'Board',
           type: WebworkSectionType.kanban,
@@ -188,8 +189,6 @@ void main() {
             ],
           },
         ));
-      document.sections[_sectionA]!.children.add(
-          const WebworkChild(ref: WebworkRef(sectionId: _boardId)));
 
       store = WebworkSidecarAnnotationStore(
         medium: MemoryBundleMedium(),

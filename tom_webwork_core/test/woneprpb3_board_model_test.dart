@@ -981,9 +981,9 @@ void main() {
           ),
         ]),
       );
-      document.add(root);
-      document.add(board);
-      document.add(tasks);
+      document.adoptSection(root);
+      document.adoptSection(board);
+      document.adoptSection(tasks);
 
       boardCodec.storeBoardInSection(
         board,

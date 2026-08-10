@@ -26,18 +26,25 @@ library;
 
 import 'package:uuid/uuid.dart';
 
+import '../model/document.dart';
+import '../model/mutation.dart';
 import '../model/rich_text.dart';
 import '../model/section.dart';
 import '../model/todo.dart';
 import '../model/todo_list.dart';
 
-/// Appends [text] to [section]'s text-bearing body, in the body's own shape.
-typedef WebworkGeneratedTextApplier = void Function(
+/// Appends [text] to [section]'s text-bearing body, in the body's own shape,
+/// returning the D2 §7 inverse the §2.3 write recorded.
+typedef WebworkGeneratedTextApplier = WebworkSectionEdit? Function(
   WebworkSection section,
   String text,
 );
 
 const _uuid = Uuid();
+
+/// The undo-entry label every generation carries. One label, because §5.1 is
+/// one action however many body shapes it has to reach.
+const _label = 'Generate content';
 
 /// The per-type appliers, **total** over [WebworkSectionType.values]. A null
 /// value means the type has no text-bearing body (see the library doc).
@@ -67,19 +74,22 @@ bool webworkSectionAcceptsGeneratedText(WebworkSectionType type) {
   return appliers[type] != null;
 }
 
-/// Appends [text] to [section]'s body.
+/// Appends [text] to [section]'s body, returning the D2 §7 inverse.
 ///
 /// Throws when the type accepts none — callers gate on
 /// [webworkSectionAcceptsGeneratedText] first, and reaching here without it is
 /// a programming error rather than a user-facing condition.
-void webworkApplyGeneratedText(WebworkSection section, String text) {
+WebworkSectionEdit? webworkApplyGeneratedText(
+  WebworkSection section,
+  String text,
+) {
   final applier = defaultGeneratedTextAppliers()[section.type];
   if (applier == null) {
     throw StateError(
       'Section type ${section.type.name} accepts no generated text',
     );
   }
-  applier(section, text);
+  return applier(section, text);
 }
 
 /// Splits a model answer into the units a body appends one at a time.
@@ -98,7 +108,7 @@ List<String> webworkGeneratedTextLines(String text) => [
 /// [WebworkRichTextCodec] reads it directly: the stored tree is the normative
 /// body, and core may not depend on the widget package that bridges it to the
 /// editor.
-void _applyToRichText(WebworkSection section, String text) {
+WebworkSectionEdit? _applyToRichText(WebworkSection section, String text) {
   final blocks = section.content['blocks'];
   final list = blocks is List ? List<Object?>.of(blocks) : <Object?>[];
   for (final line in webworkGeneratedTextLines(text)) {
@@ -112,11 +122,15 @@ void _applyToRichText(WebworkSection section, String text) {
       },
     });
   }
-  section.content = {
-    ...section.content,
-    'format': section.content['format'] ?? webworkDocFormat,
-    'blocks': list,
-  };
+  return webworkWriteContent(
+    section,
+    {
+      ...section.content,
+      'format': section.content['format'] ?? webworkDocFormat,
+      'blocks': list,
+    },
+    label: _label,
+  );
 }
 
 /// C3 `todo` (D8): one item per line, appended to `content.items`.
@@ -124,24 +138,28 @@ void _applyToRichText(WebworkSection section, String text) {
 /// Built through [WebworkTodoCodec] rather than as raw maps so the wire shape
 /// is the codec's — a hand-written item map would be a second encoding of the
 /// D8 §2.1 schema, and the first one to drift.
-void _applyToTodo(WebworkSection section, String text) {
+WebworkSectionEdit? _applyToTodo(WebworkSection section, String text) {
   const codec = WebworkTodoCodec();
   final list = codec.listFromSection(section);
   for (final line in webworkGeneratedTextLines(text)) {
     list.items.add(WebworkTodo(id: _uuid.v4(), title: line));
   }
-  codec.storeListInSection(section, list);
+  return codec.storeListInSection(section, list, label: _label);
 }
 
 /// C9 `script` (D33): appended to `content.source`, verbatim.
 ///
 /// Not line-split: source is one text, and splitting it would lose the blank
 /// lines that separate its declarations.
-void _applyToScript(WebworkSection section, String text) {
+WebworkSectionEdit? _applyToScript(WebworkSection section, String text) {
   final source = section.content['source'];
   final existing = source is String ? source : '';
-  section.content = {
-    ...section.content,
-    'source': existing.isEmpty ? text : '$existing\n$text',
-  };
+  return webworkWriteContent(
+    section,
+    {
+      ...section.content,
+      'source': existing.isEmpty ? text : '$existing\n$text',
+    },
+    label: _label,
+  );
 }

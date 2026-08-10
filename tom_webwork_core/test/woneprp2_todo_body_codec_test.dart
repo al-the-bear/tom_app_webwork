@@ -26,6 +26,8 @@ import 'package:tom_webwork_core/tom_webwork_io.dart';
 import 'package:tom_webwork_core/tom_webwork_kdbx.dart';
 import 'package:yaml/yaml.dart' as yaml;
 
+import 'support/section_fixtures.dart';
+
 const idRoot = 'b1c2d3e4-0000-4a5b-8c6d-000000000001';
 const idTasks = 'b1c2d3e4-1111-4a5b-8c6d-000000000002';
 const idOther = 'b1c2d3e4-2222-4a5b-8c6d-000000000003';
@@ -75,12 +77,17 @@ WebworkSection todoSection({WebworkTodoList? list}) {
     modified: t0,
   );
   codec.storeListInSection(section, list ?? sampleList());
-  return section;
+  // The store is a §2.3 mutation, so it stamps `modified` with now — right for
+  // an edit, wrong here. This fixture describes a todo section *as it sits on
+  // disk*, and WONEPRP2-10 compares a KDBX body against a bundle body built
+  // from a second call: two wall-clock stamps milliseconds apart would make the
+  // fragments differ on the one field the test is not about.
+  return sectionWith(section, modified: t0);
 }
 
 WebworkDocument sampleDoc() {
   final doc = WebworkDocument(rootId: idRoot);
-  doc.add(WebworkSection(
+  doc.adoptSection(WebworkSection(
     id: idRoot,
     headline: 'Plan',
     type: WebworkSectionType.container,
@@ -88,7 +95,7 @@ WebworkDocument sampleDoc() {
     modified: t0,
     children: [WebworkChild(ref: WebworkRef(sectionId: idTasks))],
   ));
-  doc.add(todoSection());
+  doc.adoptSection(todoSection());
   return doc;
 }
 

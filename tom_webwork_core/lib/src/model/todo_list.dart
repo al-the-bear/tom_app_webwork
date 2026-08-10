@@ -1,6 +1,8 @@
 import '../serialize/plain_text_emitter.dart';
 import '../serialize/section_projection.dart';
 import '../serialize/serialized_block.dart';
+import 'document.dart';
+import 'mutation.dart';
 import 'section.dart';
 import 'todo.dart';
 
@@ -63,12 +65,17 @@ class WebworkTodoCodec {
         'items': [for (final item in list.items) item.toMap()],
       };
 
-  /// Replaces [section]'s content with [list]'s serialized body.
-  void storeListInSection(WebworkSection section, WebworkTodoList list) {
+  /// Replaces [section]'s body with [list]'s, through the D2 §2.3 mutation
+  /// API. Returns the inverse, or null when the body was already this.
+  WebworkSectionEdit? storeListInSection(
+    WebworkSection section,
+    WebworkTodoList list, {
+    String label = 'Edit todo list',
+  }) {
     if (section.type != WebworkSectionType.todo) {
       throw StateError('Section ${section.id} is ${section.type.name}, not todo');
     }
-    section.content = contentFromList(list);
+    return webworkWriteContent(section, contentFromList(list), label: label);
   }
 
   /// The D8 §3.1 / D5 §7 projection: one checkbox list item per todo, whose

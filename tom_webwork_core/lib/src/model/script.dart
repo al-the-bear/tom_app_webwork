@@ -1,6 +1,8 @@
 import '../serialize/plain_text_emitter.dart';
 import '../serialize/section_projection.dart';
 import '../serialize/serialized_block.dart';
+import 'document.dart';
+import 'mutation.dart';
 import 'section.dart';
 
 /// The C9 `script` body (D33 §2): `content: {language, source}`, where
@@ -42,12 +44,19 @@ class WebworkScriptCodec {
         'source': script.source,
       };
 
-  void storeScriptInSection(WebworkSection section, WebworkScript script) {
+  /// Replaces [section]'s body with [script]'s, through the D2 §2.3 mutation
+  /// API. Returns the inverse, or null when the body was already this.
+  WebworkSectionEdit? storeScriptInSection(
+    WebworkSection section,
+    WebworkScript script, {
+    String label = 'Edit script',
+  }) {
     if (section.type != WebworkSectionType.script) {
       throw StateError(
           'Section ${section.id} is ${section.type.name}, not script');
     }
-    section.content = contentFromScript(script);
+    return webworkWriteContent(section, contentFromScript(script),
+        label: label);
   }
 
   /// The D5 §7 projection: **a fenced code region**, rendered as code and

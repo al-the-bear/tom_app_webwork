@@ -1,3 +1,4 @@
+import '../model/change_event.dart';
 import '../model/document.dart';
 import '../model/section.dart';
 
@@ -21,10 +22,35 @@ class IntegrationResult {
 /// * **shallow** — copies **only the directly-referenced sections**; their
 ///   onward internal refs are rewritten to new external references
 ///   (`#<uuid>` → `<doc>#<uuid>`).
+///
+/// Runs as **one** D2 §7 group: an integration is a single act to the user,
+/// however many sections and slot lists it rewrites, so undoing it must be one
+/// act too — a half-integrated document has refs pointing at sections that are
+/// no longer there.
 IntegrationResult integrateReferences({
   required WebworkDocument host,
   required Map<String, WebworkDocument> externalDocs,
   required bool deep,
+  String label = 'Integrate references',
+  WebworkChangeOrigin origin = WebworkChangeOrigin.user,
+}) =>
+    host.runGroup(
+      label,
+      () => _integrate(
+        host: host,
+        externalDocs: externalDocs,
+        deep: deep,
+        label: label,
+        origin: origin,
+      ),
+    );
+
+IntegrationResult _integrate({
+  required WebworkDocument host,
+  required Map<String, WebworkDocument> externalDocs,
+  required bool deep,
+  required String label,
+  required WebworkChangeOrigin origin,
 }) {
   final integrated = <String>[];
 
@@ -66,26 +92,39 @@ IntegrationResult integrateReferences({
       } else {
         // Shallow: onward internal refs now point back into the external
         // document — rewrite them to external references.
-        copy.children = [
-          for (final child in copy.children)
-            child.ref.isInternal
-                ? child.withRef(child.ref.toExternal(locator))
-                : child,
-        ];
+        // The copy is still unowned here, so this write is a draft write — it
+        // is the section's *arrival* that the stream reports, not the shape it
+        // arrived in.
+        webworkWriteChildren(
+          copy,
+          [
+            for (final child in copy.children)
+              child.ref.isInternal
+                  ? child.withRef(child.ref.toExternal(locator))
+                  : child,
+          ],
+          label: label,
+          origin: origin,
+        );
       }
-      host.add(copy);
+      host.attachSection(copy, label: label, origin: origin);
       integrated.add(id);
     }
   }
 
   // 3. Rewrite the host's now-satisfied external refs to internal refs.
-  for (final section in host.sections.values) {
-    section.children = [
-      for (final child in section.children)
-        _isSatisfiedExternal(child, directTargets)
-            ? child.withRef(child.ref.toInternal())
-            : child,
-    ];
+  for (final section in host.sections.values.toList()) {
+    host.setChildren(
+      section.id,
+      [
+        for (final child in section.children)
+          _isSatisfiedExternal(child, directTargets)
+              ? child.withRef(child.ref.toInternal())
+              : child,
+      ],
+      label: label,
+      origin: origin,
+    );
   }
 
   integrated.sort();

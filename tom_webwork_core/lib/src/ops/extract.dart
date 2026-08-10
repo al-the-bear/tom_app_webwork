@@ -1,3 +1,4 @@
+import '../model/change_event.dart';
 import '../model/document.dart';
 import '../model/ref.dart';
 import '../model/section.dart';
@@ -8,24 +9,31 @@ import '../model/section.dart';
 ///
 /// The extraction may change type (e.g. text → todo), so the content stays in
 /// the document *and* surfaces in the matching cross-cutting view.
+///
+/// Runs as **one** D2 §7 group: the new section and the host's new slot arrive
+/// together, so an undo removes both in a single step rather than leaving an
+/// orphan section or a slot pointing at nothing.
 WebworkSection extractToEmbedded({
   required WebworkDocument doc,
   required String hostId,
   required WebworkSection extracted,
   int? childIndex,
+  String label = 'Extract to embedded section',
+  WebworkChangeOrigin origin = WebworkChangeOrigin.user,
 }) {
-  final host = doc.sections[hostId] ??
-      (throw StateError('Host section $hostId not found'));
-  doc.add(extracted);
-  final child = WebworkChild(
-    ref: WebworkRef(sectionId: extracted.id),
-    embedded: true,
-  );
-  if (childIndex == null || childIndex >= host.children.length) {
-    host.children.add(child);
-  } else {
-    host.children.insert(childIndex, child);
+  if (!doc.sections.containsKey(hostId)) {
+    throw StateError('Host section $hostId not found');
   }
-  host.modified = DateTime.now().toUtc();
+  doc.runGroup(label, () {
+    doc.attachSection(extracted, label: label, origin: origin);
+    doc.insertChild(
+      hostId,
+      childIndex,
+      WebworkRef(sectionId: extracted.id),
+      embedded: true,
+      label: label,
+      origin: origin,
+    );
+  });
   return extracted;
 }

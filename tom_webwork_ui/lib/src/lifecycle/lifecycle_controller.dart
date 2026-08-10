@@ -49,7 +49,12 @@ class WebworkLifecycleController {
     required String rootId,
   }) {
     final doc = WebworkDocument(rootId: rootId);
-    doc.add(WebworkSection(
+    // `adoptSection`, not `createSection`: the root of a brand-new document is
+    // the document's initial *state*, not a mutation of it. Creating it as a
+    // user edit would leave the document dirty and push an inverse whose undo
+    // would remove the root — an undo step for a document the user has not
+    // edited yet, ending in a document with no root at all.
+    doc.adoptSection(WebworkSection(
       id: rootId,
       headline: title,
       type: WebworkSectionType.container,

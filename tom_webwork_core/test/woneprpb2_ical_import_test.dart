@@ -33,12 +33,22 @@ const _foreignIcs = 'BEGIN:VCALENDAR\r\n'
     'END:VEVENT\r\n'
     'END:VCALENDAR\r\n';
 
+const _idCalendar = 'c0000000-0000-4000-8000-000000000001';
+
+/// A calendar section **owned by a document** — which is what an import target
+/// actually is.
+///
+/// Ownership is load-bearing, not decoration: a §7 inverse is replayed against
+/// the document that recorded it ([WebworkMutation.undo]), so a plan applied to
+/// an orphan section would hand back an inverse nothing could undo.
 WebworkSection calendarSection({List<WebworkAppointment> appointments = const []}) {
+  final document = WebworkDocument(rootId: _idCalendar);
   final section = WebworkSection(
-    id: 'c0000000-0000-4000-8000-000000000001',
+    id: _idCalendar,
     headline: 'Team calendar',
     type: WebworkSectionType.calendar,
   );
+  document.adoptSection(section);
   const WebworkCalendarCodec().storeAppointmentsInSection(section, appointments);
   return section;
 }
@@ -220,7 +230,7 @@ void main() {
       expect(const WebworkCalendarCodec().appointmentsFromSection(target),
           hasLength(2));
 
-      undo.undo(target);
+      undo!.undo(target.document!);
 
       expect(target.content, equals(contentBefore),
           reason: 'the inverse of a single updateContent is the previous '
@@ -233,7 +243,7 @@ void main() {
     test('revert is what makes apply safe to offer behind one button', () {
       final target = calendarSection();
       final undo = planFor(_foreignIcs, target).applyTo(target);
-      undo.undo(target);
+      undo!.undo(target.document!);
 
       expect(const WebworkCalendarCodec().appointmentsFromSection(target),
           isEmpty);

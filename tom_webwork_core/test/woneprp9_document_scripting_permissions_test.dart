@@ -28,14 +28,14 @@ final t0 = DateTime.utc(2026, 7, 28, 9, 0, 0);
 
 WebworkDocument sampleDoc() {
   final doc = WebworkDocument(rootId: idRoot);
-  doc.add(WebworkSection(
+  doc.adoptSection(WebworkSection(
     id: idRoot,
     headline: 'Programmable Handbook',
     type: WebworkSectionType.container,
     created: t0,
     children: [WebworkChild(ref: WebworkRef(sectionId: idNote))],
   ));
-  doc.add(WebworkSection(
+  doc.adoptSection(WebworkSection(
     id: idNote,
     headline: 'Note',
     type: WebworkSectionType.text,

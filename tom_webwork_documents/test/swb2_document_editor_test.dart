@@ -133,9 +133,9 @@ WebworkSection todoSection() => WebworkSection(
 
 WebworkDocument sampleDoc() {
   final doc = WebworkDocument(rootId: idHost);
-  doc.add(hostSection());
-  doc.add(embeddedTextSection());
-  doc.add(todoSection());
+  doc.adoptSection(hostSection());
+  doc.adoptSection(embeddedTextSection());
+  doc.adoptSection(todoSection());
   return doc;
 }
 

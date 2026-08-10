@@ -61,7 +61,7 @@ class WebworkBoardView extends StatefulWidget {
   final DateTime? today;
 
   final VoidCallback? onChanged;
-  final WebworkSectionEditSink? onEdit;
+  final WebworkMutationSink? onEdit;
 
   @override
   State<WebworkBoardView> createState() => _WebworkBoardViewState();
@@ -72,19 +72,34 @@ class _WebworkBoardViewState extends State<WebworkBoardView> {
 
   WebworkBoard get _board => _boardCodec.boardFromSection(widget.section);
 
-  /// Writes the board body back, capturing the inverse. Board-shape edits
-  /// (columns, pinning) live in the kanban section; **item** edits do not —
-  /// see [_applyDrop].
-  void _mutateBoard(String label, void Function(WebworkBoard board) mutate) {
-    if (widget.readOnly) return;
-    final undo =
-        WebworkSectionEdit.capture(section: widget.section, label: label);
+  /// Writes the board body back, reporting the §2.3 inverse the write returns.
+  /// Board-shape edits (columns, pinning) live in the kanban section; **item**
+  /// edits do not — see [_applyDrop].
+  ///
+  /// Returns the inverse (null when the write changed nothing) so a gesture
+  /// that touches two bodies can collect both and report one group. [notify]
+  /// is what lets it: a collecting caller announces the group itself, and one
+  /// gesture must not arrive at the undo stack as two entries.
+  WebworkSectionEdit? _mutateBoard(
+    String label,
+    void Function(WebworkBoard board) mutate, {
+    bool notify = true,
+  }) {
+    if (widget.readOnly) return null;
     final board = _board;
     mutate(board);
-    _boardCodec.storeBoardInSection(widget.section, board);
-    widget.onEdit?.call(undo);
-    widget.onChanged?.call();
+    final undo = _boardCodec.storeBoardInSection(
+      widget.section,
+      board,
+      label: label,
+    );
+    if (undo == null) return null;
+    if (notify) {
+      widget.onEdit?.call(undo);
+      widget.onChanged?.call();
+    }
     setState(() {});
+    return undo;
   }
 
   // ── §7.1 drag ───────────────────────────────────────────────────────────
@@ -166,23 +181,42 @@ class _WebworkBoardViewState extends State<WebworkBoardView> {
     }
     // Two sections change: the item's own section (the facet edit) and the
     // board's (the un-pin). They are separate bodies, so they yield separate
-    // inverses — the undo stack groups them when it lands (woneprpb27).
+    // inverses — collected into **one** [WebworkMutationGroup] here, because a
+    // drop is one gesture and undoing it must not leave the card unpinned with
+    // its facets restored.
+    //
+    // Assembled rather than run inside `WebworkDocument.runGroup`: the facet
+    // write is asynchronous (an anchored todo goes to the annotation store over
+    // the network), and a group left open across an `await` would swallow every
+    // unrelated mutation that landed in the meantime. A group built from the
+    // inverses the two writes return has the same undo semantics with none of
+    // that exposure.
     final edit =
         await index.apply(card.itemId!, plan.applyTo, label: 'Move card');
+    if (!mounted) return;
+
+    final group = WebworkMutationGroup('Move card');
     // Null for an anchored todo: the store has already written the change and
     // owns its own undo, so there is nothing for the document's edit sink to
     // hold. Only a body edit yields a `WebworkSectionEdit`.
     final itemUndo = edit.contentEdit;
-    if (itemUndo != null) widget.onEdit?.call(itemUndo);
-    if (!mounted) return;
+    if (itemUndo != null) group.add(itemUndo);
 
-    _mutateBoard('Unpin card', (b) {
-      for (final c in b.columns) {
-        if (c.manual) c.order.remove(card.anchor);
-      }
-    });
-    // `_mutateBoard` notifies; when the board itself did not change (nothing
-    // was pinned) the item edit still has to be announced.
+    final boardUndo = _mutateBoard(
+      'Unpin card',
+      (b) {
+        for (final c in b.columns) {
+          if (c.manual) c.order.remove(card.anchor);
+        }
+      },
+      notify: false,
+    );
+    if (boardUndo != null) group.add(boardUndo);
+
+    if (group.isNotEmpty) widget.onEdit?.call(group);
+    // Announced even when the group is empty only in the sense that the item
+    // write may have gone to the annotation store, which the document's dirty
+    // flag does not cover — the host still has something to react to.
     widget.onChanged?.call();
     setState(() {});
   }

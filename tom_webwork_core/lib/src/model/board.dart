@@ -8,6 +8,8 @@
 library;
 
 import '../query/property_query.dart';
+import 'document.dart';
+import 'mutation.dart';
 import 'section.dart';
 import 'todo.dart';
 
@@ -511,13 +513,19 @@ class WebworkBoardCodec {
         'columns': board.columns.map((c) => c.toMap()).toList(),
       };
 
-  void storeBoardInSection(WebworkSection section, WebworkBoard board) {
+  /// Replaces [section]'s body with [board]'s, through the D2 §2.3 mutation
+  /// API. Returns the inverse, or null when the body was already this.
+  WebworkSectionEdit? storeBoardInSection(
+    WebworkSection section,
+    WebworkBoard board, {
+    String label = 'Edit board',
+  }) {
     if (section.type != WebworkSectionType.kanban) {
       throw StateError(
         'Cannot store a board in ${section.id}: it is a ${section.type.name} '
         'section.',
       );
     }
-    section.content = contentFromBoard(board);
+    return webworkWriteContent(section, contentFromBoard(board), label: label);
   }
 }

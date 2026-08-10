@@ -70,15 +70,15 @@ void main() {
 
     test('inherits down the tree, applies modify/replace per section', () {
       final doc = WebworkDocument(rootId: idRoot);
-      doc.add(container(idRoot, 'Root',
+      doc.adoptSection(container(idRoot, 'Root',
           categories: ['project-alpha', 'documentation'], children: [
         WebworkChild(ref: WebworkRef(sectionId: idA)),
         WebworkChild(ref: WebworkRef(sectionId: idB)),
       ]));
       // Modify: inherits both, adds api-docs.
-      doc.add(container(idA, 'A', categories: ['+api-docs']));
+      doc.adoptSection(container(idA, 'A', categories: ['+api-docs']));
       // Replace: only project-beta.
-      doc.add(container(idB, 'B', categories: ['project-beta']));
+      doc.adoptSection(container(idB, 'B', categories: ['project-beta']));
 
       final effective = resolver.effectiveByPrimaryPath(doc);
       expect(effective[idRoot], {'project-alpha', 'documentation'});
@@ -89,7 +89,7 @@ void main() {
 
     test('root resolves against document defaults', () {
       final doc = WebworkDocument(rootId: idRoot);
-      doc.add(container(idRoot, 'Root', categories: ['+extra']));
+      doc.adoptSection(container(idRoot, 'Root', categories: ['+extra']));
       final effective =
           resolver.effectiveByPrimaryPath(doc, documentDefaults: {'base'});
       expect(effective[idRoot], {'base', 'extra'});
@@ -97,15 +97,15 @@ void main() {
 
     test('cycles terminate; orphans resolve at root context', () {
       final doc = WebworkDocument(rootId: idRoot);
-      doc.add(container(idRoot, 'Root', categories: ['top'], children: [
+      doc.adoptSection(container(idRoot, 'Root', categories: ['top'], children: [
         WebworkChild(ref: WebworkRef(sectionId: idA)),
       ]));
       // A points back to root -> cycle.
-      doc.add(container(idA, 'A', categories: ['+mid'], children: [
+      doc.adoptSection(container(idA, 'A', categories: ['+mid'], children: [
         WebworkChild(ref: WebworkRef(sectionId: idRoot)),
       ]));
       // Orphan, unreachable from root.
-      doc.add(container(idC, 'Orphan', categories: ['solo']));
+      doc.adoptSection(container(idC, 'Orphan', categories: ['solo']));
 
       final effective = resolver.effectiveByPrimaryPath(doc);
       expect(effective[idRoot], {'top'});
@@ -119,15 +119,15 @@ void main() {
 
     test('depth-first pre-order with nesting depth', () {
       final doc = WebworkDocument(rootId: idRoot);
-      doc.add(container(idRoot, 'Root', children: [
+      doc.adoptSection(container(idRoot, 'Root', children: [
         WebworkChild(ref: WebworkRef(sectionId: idA)),
         WebworkChild(ref: WebworkRef(sectionId: idC)),
       ]));
-      doc.add(container(idA, 'A', children: [
+      doc.adoptSection(container(idA, 'A', children: [
         WebworkChild(ref: WebworkRef(sectionId: idB)),
       ]));
-      doc.add(container(idB, 'B'));
-      doc.add(container(idC, 'C'));
+      doc.adoptSection(container(idB, 'B'));
+      doc.adoptSection(container(idC, 'C'));
 
       final toc = visitor.headlines(doc);
       expect(toc.map((e) => e.headline), ['Root', 'A', 'B', 'C']);
@@ -137,7 +137,7 @@ void main() {
 
     test('unresolved refs yield a placeholder entry', () {
       final doc = WebworkDocument(rootId: idRoot);
-      doc.add(container(idRoot, 'Root', children: [
+      doc.adoptSection(container(idRoot, 'Root', children: [
         WebworkChild(ref: WebworkRef(sectionId: 'missing-uuid')),
       ]));
       final toc = visitor.headlines(doc);
@@ -148,10 +148,10 @@ void main() {
 
     test('cycles are cut at the closing edge', () {
       final doc = WebworkDocument(rootId: idRoot);
-      doc.add(container(idRoot, 'Root', children: [
+      doc.adoptSection(container(idRoot, 'Root', children: [
         WebworkChild(ref: WebworkRef(sectionId: idA)),
       ]));
-      doc.add(container(idA, 'A', children: [
+      doc.adoptSection(container(idA, 'A', children: [
         WebworkChild(ref: WebworkRef(sectionId: idRoot)),
       ]));
       final toc = visitor.headlines(doc);
@@ -163,13 +163,13 @@ void main() {
   group('WebworkSearch (§5)', () {
     WebworkDocument buildDoc() {
       final doc = WebworkDocument(rootId: idRoot);
-      doc.add(container(idRoot, 'Handbook',
+      doc.adoptSection(container(idRoot, 'Handbook',
           categories: ['docs'], children: [
         WebworkChild(ref: WebworkRef(sectionId: idA)),
         WebworkChild(ref: WebworkRef(sectionId: idB)),
         WebworkChild(ref: WebworkRef(sectionId: idC)),
       ]));
-      doc.add(WebworkSection(
+      doc.adoptSection(WebworkSection(
         id: idA,
         headline: 'Intro',
         type: WebworkSectionType.text,
@@ -189,7 +189,7 @@ void main() {
           ],
         },
       ));
-      doc.add(WebworkSection(
+      doc.adoptSection(WebworkSection(
         id: idB,
         headline: 'Budget',
         type: WebworkSectionType.spreadsheet,
@@ -201,7 +201,7 @@ void main() {
           },
         },
       ));
-      doc.add(WebworkSection(
+      doc.adoptSection(WebworkSection(
         id: idC,
         headline: 'Secret Login',
         type: WebworkSectionType.password,
@@ -270,7 +270,7 @@ void main() {
     test('category filter is hierarchy-expanding', () {
       final search = WebworkSearch();
       final doc = WebworkDocument(rootId: idRoot);
-      doc.add(container(idRoot, 'Root', categories: ['docs/api']));
+      doc.adoptSection(container(idRoot, 'Root', categories: ['docs/api']));
       search.addDocument('doc.webwork', doc);
       expect(search.query(const WebworkSearchQuery(category: 'docs')),
           hasLength(1));

@@ -48,7 +48,7 @@ Uint8List _bytes(String text) => Uint8List.fromList(utf8.encode(text));
 
 WebworkDocument sampleDoc() {
   final doc = WebworkDocument(rootId: idRoot);
-  doc.add(WebworkSection(
+  doc.adoptSection(WebworkSection(
     id: idRoot,
     headline: 'Handbook',
     type: WebworkSectionType.container,
@@ -59,7 +59,7 @@ WebworkDocument sampleDoc() {
       WebworkChild(ref: WebworkRef(sectionId: idTasks)),
     ],
   ));
-  doc.add(WebworkSection(
+  doc.adoptSection(WebworkSection(
     id: idIntro,
     headline: 'Introduction',
     type: WebworkSectionType.text,
@@ -67,7 +67,7 @@ WebworkDocument sampleDoc() {
     modified: t0,
     content: {'text': 'Hello world.'},
   ));
-  doc.add(WebworkSection(
+  doc.adoptSection(WebworkSection(
     id: idTasks,
     headline: 'Open Tasks',
     type: WebworkSectionType.todo,
@@ -92,7 +92,7 @@ WebworkDocument edited(
 }) {
   final clone = doc.clone();
   final section = clone.sections[sectionId]!;
-  clone.add(WebworkSection(
+  clone.adoptSection(WebworkSection(
     id: section.id,
     headline: section.headline,
     type: section.type,
@@ -838,7 +838,7 @@ void main() {
       await h.store.create(locator, sampleDoc(), now: t0);
 
       final open = await h.store.open(locator);
-      open.document.add(WebworkSection(
+      open.document.adoptSection(WebworkSection(
         id: idIntro,
         headline: 'Introduction',
         type: WebworkSectionType.text,

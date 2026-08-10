@@ -49,8 +49,21 @@ class WebworkBlocksCodec {
     return documentFromContent(section.content);
   }
 
-  /// Stores the editor [document] into [section] (replacing its content).
-  void storeDocumentInSection(WebworkSection section, Document document) {
-    section.content = contentFromDocument(document);
-  }
+  /// Stores the editor [document] into [section], returning the D2 §7 inverse
+  /// (null when the body was already what it is being set to).
+  ///
+  /// Written through the §2.3 mutation API like every other body write, so an
+  /// edit made in the AppFlowy editor reaches the §8.2 stream — and therefore
+  /// the search index, the TOC and the dirty indicator — by the same route as
+  /// one made anywhere else.
+  WebworkSectionEdit? storeDocumentInSection(
+    WebworkSection section,
+    Document document, {
+    String label = 'Edit document',
+  }) =>
+      webworkWriteContent(
+        section,
+        contentFromDocument(document),
+        label: label,
+      );
 }

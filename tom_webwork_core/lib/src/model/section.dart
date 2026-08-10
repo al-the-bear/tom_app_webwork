@@ -1,3 +1,6 @@
+import 'package:meta/meta.dart';
+
+import 'document.dart';
 import 'ref.dart';
 
 /// The node/content types a Webwork section can have (format spec §2.2).
@@ -185,30 +188,68 @@ class WebworkPresentation {
 /// One section = one part (one bundle file / one KDBX entry).
 ///
 /// Identity is the stable [id] UUID — never the headline or the filename.
+///
+/// **Every mutable part of a section is read-only from here.** The D2 §2.3
+/// mutation API on [WebworkDocument] is the one write path (seam S8): it is
+/// what emits the §8.2 event, bumps [modified], marks the document dirty and
+/// produces the per-step inverse §7 composes. The `apply*` methods below are
+/// that API's hand — `@internal` so a consumer outside `tom_webwork_core`
+/// cannot reach them, and audited by `tool/package_seams.dart` so no file
+/// *inside* core can either, bar the two the mutation API lives in.
+///
+/// The read-only-ness is structural rather than advisory: [content],
+/// [categories] and [children] are handed out **deeply unmodifiable**, so a
+/// second write path fails loudly at the point it is written instead of
+/// silently diverging from the change stream.
 class WebworkSection {
   /// Stable UUID (canonical lowercase `8-4-4-4-12` form). This *is* the KDBX
   /// entry UUID and the key a folder/zip resolves.
   final String id;
 
-  String headline;
-  WebworkSectionType type;
-  List<String> categories;
+  /// The document that owns this section, or null while it is still a draft.
+  ///
+  /// A section belongs to exactly one document — `WebworkDocument.sections` is
+  /// that ownership map — so this back-pointer names a fact the model already
+  /// has rather than adding one. It is what lets a caller holding only a
+  /// section reach the mutation API (the six codec `store*InSection` wrappers,
+  /// `WebworkTodoIndex`'s write-through, the content editors) without every
+  /// one of them being re-plumbed to carry a document it has no other use for.
+  WebworkDocument? get document => _document;
+  WebworkDocument? _document;
+
+  String get headline => _headline;
+  String _headline;
+
+  WebworkSectionType get type => _type;
+  WebworkSectionType _type;
+
+  /// Unmodifiable — write through `WebworkDocument.updateCategories`.
+  List<String> get categories => _categories;
+  List<String> _categories;
 
   /// Type-specific content. For [WebworkSectionType.password] sections this
   /// holds `username` / `password` / `url` keys and is mapped onto native
   /// KDBX fields (KDBX-only; stripped on YAML export).
-  Map<String, Object?> content;
+  ///
+  /// **Deeply unmodifiable** — write through `WebworkDocument.updateContent`.
+  Map<String, Object?> get content => _content;
+  Map<String, Object?> _content;
 
-  List<WebworkChild> children;
+  /// Unmodifiable — write through the document's child-slot operations.
+  List<WebworkChild> get children => _children;
+  List<WebworkChild> _children;
 
-  DateTime created;
-  DateTime modified;
+  final DateTime created;
+
+  DateTime get modified => _modified;
+  DateTime _modified;
 
   /// Slide/deck metadata (§3.1 field 9, D22). Null for ordinary sections.
   ///
   /// MUST stay null on a [WebworkSectionType.password] section — protected
   /// content is never projected onto a slide.
-  WebworkPresentation? presentation;
+  WebworkPresentation? get presentation => _presentation;
+  WebworkPresentation? _presentation;
 
   /// Marks this section as a **template** (§3.1 field 10, D27): a blueprint
   /// stamped into independent copies rather than an ordinary section.
@@ -217,50 +258,119 @@ class WebworkSection {
   /// subtree beneath is the instantiation scope. MUST stay false on a
   /// [WebworkSectionType.password] section: protected content is never
   /// deep-copied by instantiation.
-  bool template;
+  bool get template => _template;
+  bool _template;
 
   WebworkSection({
     required this.id,
-    required this.headline,
-    required this.type,
+    required String headline,
+    required WebworkSectionType type,
     List<String>? categories,
     Map<String, Object?>? content,
     List<WebworkChild>? children,
     DateTime? created,
     DateTime? modified,
-    this.presentation,
-    this.template = false,
-  })  : categories = categories ?? [],
-        content = content ?? {},
-        children = children ?? [],
+    WebworkPresentation? presentation,
+    bool template = false,
+  })  : _headline = headline,
+        _type = type,
+        _categories = webworkFreezeList(categories ?? const []),
+        _content = webworkFreezeMap(content ?? const {}),
+        _children = List.unmodifiable(children ?? const []),
         created = (created ?? DateTime.now()).toUtc(),
-        modified = (modified ?? created ?? DateTime.now()).toUtc();
+        _modified = (modified ?? created ?? DateTime.now()).toUtc(),
+        _presentation = presentation,
+        _template = template;
 
-  /// Deep copy (content map / children list copied; strings immutable).
+  /// Deep copy. Nothing is actually copied: every mutable part is already
+  /// deeply frozen and every mutation replaces it wholesale, so sharing the
+  /// frozen structures is both safe and byte-identical.
+  ///
+  /// The copy is **unowned** — a clone is a draft until some document adopts
+  /// it, which is what makes "one document owns a section" enforceable.
   WebworkSection clone() => WebworkSection(
         id: id,
-        headline: headline,
-        type: type,
-        categories: List.of(categories),
-        content: _deepCopyMap(content),
-        children: List.of(children),
+        headline: _headline,
+        type: _type,
+        categories: _categories,
+        content: _content,
+        children: _children,
         created: created,
-        modified: modified,
-        // Immutable value type — sharing the instance is safe and keeps the
-        // clone byte-identical.
-        presentation: presentation,
-        template: template,
+        modified: _modified,
+        presentation: _presentation,
+        template: _template,
       );
 
-  static Map<String, Object?> _deepCopyMap(Map<String, Object?> map) =>
-      map.map((k, v) => MapEntry(k, _deepCopyValue(v)));
+  // ── the mutation API's hand (D2 §2.3) ───────────────────────────────────
 
-  static Object? _deepCopyValue(Object? v) {
-    if (v is Map<String, Object?>) return _deepCopyMap(v);
-    if (v is Map) {
-      return v.map((k, val) => MapEntry(k.toString(), _deepCopyValue(val)));
+  /// Claims this section for [document], or releases it when null.
+  ///
+  /// Throws when the section is already owned by a *different* document: two
+  /// owners would mean two change streams for one section, which is the seam
+  /// this whole file exists to close.
+  @internal
+  void applyOwner(WebworkDocument? document) {
+    if (document != null && _document != null && !identical(_document, document)) {
+      throw StateError(
+        'Section $id is already owned by another document. Clone it before '
+        'adding it to a second one.',
+      );
     }
-    if (v is List) return v.map(_deepCopyValue).toList();
-    return v;
+    _document = document;
   }
+
+  @internal
+  set applyHeadline(String value) => _headline = value;
+
+  @internal
+  set applyType(WebworkSectionType value) => _type = value;
+
+  @internal
+  set applyCategories(List<String> value) =>
+      _categories = webworkFreezeList(value);
+
+  @internal
+  set applyContent(Map<String, Object?> value) =>
+      _content = webworkFreezeMap(value);
+
+  @internal
+  set applyChildren(List<WebworkChild> value) =>
+      _children = List.unmodifiable(value);
+
+  @internal
+  set applyModified(DateTime value) => _modified = value.toUtc();
+
+  @internal
+  set applyPresentation(WebworkPresentation? value) => _presentation = value;
+
+  @internal
+  set applyTemplate(bool value) => _template = value;
+}
+
+/// Deep-freezes a section body: an unmodifiable copy at every level.
+///
+/// Shallow `Map.unmodifiable` would leave a nested list or map writable, and a
+/// spreadsheet's cells or a document's block tree live exactly there — so a
+/// shallow freeze would close the seam only for the section types that happen
+/// to be flat. The walk costs one pass over a body the codec has just built
+/// anyway, which is the same order, not a new one.
+Map<String, Object?> webworkFreezeMap(Map<String, Object?> map) =>
+    Map.unmodifiable({
+      for (final entry in map.entries) entry.key: _freezeValue(entry.value),
+    });
+
+/// Deep-freezes a list of strings (categories) — no nesting to walk.
+List<String> webworkFreezeList(List<String> list) => List.unmodifiable(list);
+
+Object? _freezeValue(Object? value) {
+  if (value is Map) {
+    return Map<String, Object?>.unmodifiable({
+      for (final entry in value.entries)
+        entry.key.toString(): _freezeValue(entry.value),
+    });
+  }
+  if (value is List) {
+    return List<Object?>.unmodifiable(value.map(_freezeValue));
+  }
+  return value;
 }

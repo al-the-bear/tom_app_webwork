@@ -42,7 +42,7 @@ final class _EmptyStore extends WebworkAnnotationStoreBase {
 
 WebworkDocument _doc() {
   final d = WebworkDocument(rootId: idRoot);
-  d.add(WebworkSection(
+  d.adoptSection(WebworkSection(
     id: idRoot,
     headline: 'Root',
     type: WebworkSectionType.container,

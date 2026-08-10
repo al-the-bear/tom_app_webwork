@@ -49,7 +49,7 @@ export 'src/model/change_event.dart';
 export 'src/model/collaboration.dart';
 export 'src/model/comment.dart';
 export 'src/model/conflict.dart';
-export 'src/model/section_edit.dart';
+export 'src/model/mutation.dart';
 export 'src/model/document.dart';
 export 'src/model/errors.dart';
 export 'src/model/password.dart';

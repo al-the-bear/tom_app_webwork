@@ -43,7 +43,7 @@ class WebworkAiController extends ChangeNotifier {
   /// The same sink the six in-place editors already emit to. AI does not get a
   /// private undo path: a local half-stack would be the second write path seam
   /// S8 forbids, which is precisely why the other six deliberately have none.
-  final WebworkSectionEditSink? onEdit;
+  final WebworkMutationSink? onEdit;
 
   WebworkAiProvider _provider;
   bool _enabled;

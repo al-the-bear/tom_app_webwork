@@ -21,6 +21,7 @@ import 'package:tom_webwork_core/tom_webwork_core.dart';
 import 'package:tom_webwork_core/tom_webwork_kdbx.dart';
 
 import 'support/memory_remote.dart';
+import 'support/section_fixtures.dart';
 
 const idRoot = 'b1700000-1111-4a5b-8c6d-000000000001';
 const idIntro = 'b1700000-2222-4a5b-8c6d-000000000002';
@@ -30,7 +31,7 @@ final t0 = DateTime.utc(2026, 8, 9, 12, 0, 0);
 
 WebworkDocument seedDoc() {
   final doc = WebworkDocument(rootId: idRoot);
-  doc.add(WebworkSection(
+  doc.adoptSection(WebworkSection(
     id: idRoot,
     headline: 'Handbook',
     type: WebworkSectionType.container,
@@ -40,14 +41,14 @@ WebworkDocument seedDoc() {
       WebworkChild(ref: WebworkRef(sectionId: idTasks)),
     ],
   ));
-  doc.add(WebworkSection(
+  doc.adoptSection(WebworkSection(
     id: idIntro,
     headline: 'Introduction',
     type: WebworkSectionType.text,
     created: t0,
     content: {'text': 'base intro'},
   ));
-  doc.add(WebworkSection(
+  doc.adoptSection(WebworkSection(
     id: idTasks,
     headline: 'Open Tasks',
     type: WebworkSectionType.text,
@@ -60,15 +61,13 @@ WebworkDocument seedDoc() {
 /// [seedDoc] with one section edited — the ordinary "this side changed it".
 WebworkDocument edited(String id, String text, DateTime when) {
   final doc = seedDoc();
-  doc.sections[id]!
-    ..content = {'text': text}
-    ..modified = when;
+  restateSection(doc, id, content: {'text': text}, modified: when);
   return doc;
 }
 
 /// [seedDoc] with one section gone — a deletion, which §8.3 rule 1 treats as a
 /// version like any other.
-WebworkDocument deleted(String id) => seedDoc()..sections.remove(id);
+WebworkDocument deleted(String id) => seedDoc()..detachSection(id);
 
 Credentials get testKey =>
     Credentials(ProtectedValue.fromString('woneprpb17-key'));
@@ -122,19 +121,19 @@ Future<Settled> raceOn(String locator) async {
   final deviceTwo = await two.open(locator);
   final deviceOne = await one.open(locator);
 
-  deviceOne.document.sections[idIntro]!
-    ..content = {'text': 'one intro'}
-    ..modified = DateTime.utc(2026, 8, 9, 12, 10);
+  restateSection(deviceOne.document, idIntro,
+      content: {'text': 'one intro'},
+      modified: DateTime.utc(2026, 8, 9, 12, 10));
   await one.save(deviceOne, now: DateTime.utc(2026, 8, 9, 12, 11));
 
   // Device two edits the same section later, and a second section nobody else
   // touched — the case that must stay conflict-free.
-  deviceTwo.document.sections[idIntro]!
-    ..content = {'text': 'two intro'}
-    ..modified = DateTime.utc(2026, 8, 9, 12, 20);
-  deviceTwo.document.sections[idTasks]!
-    ..content = {'text': 'two tasks'}
-    ..modified = DateTime.utc(2026, 8, 9, 12, 21);
+  restateSection(deviceTwo.document, idIntro,
+      content: {'text': 'two intro'},
+      modified: DateTime.utc(2026, 8, 9, 12, 20));
+  restateSection(deviceTwo.document, idTasks,
+      content: {'text': 'two tasks'},
+      modified: DateTime.utc(2026, 8, 9, 12, 21));
   final result =
       await two.save(deviceTwo, now: DateTime.utc(2026, 8, 9, 12, 22));
 

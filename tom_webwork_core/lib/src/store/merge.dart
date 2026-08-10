@@ -1,3 +1,4 @@
+import '../model/change_event.dart';
 import '../model/conflict.dart';
 import '../model/document.dart';
 import '../model/section.dart';
@@ -56,8 +57,9 @@ class WebworkMergeResult {
   /// Losing conflict versions, keyed by section id — pass to
   /// `WebworkBundleStore.save(extraHistory: …)` so both sides stay
   /// recoverable from `.history/`.
-  Map<String, WebworkSection> get losersForHistory =>
-      {for (final c in conflicts) c.sectionId: ?c.loser};
+  Map<String, WebworkSection> get losersForHistory => {
+    for (final c in conflicts) c.sectionId: ?c.loser,
+  };
 
   const WebworkMergeResult({required this.merged, required this.conflicts});
 }
@@ -122,16 +124,22 @@ WebworkMergeResult mergeDocuments(
     if (!theyChanged) {
       // Only we touched it (or nobody did). Ours stands — including ours
       // being a deletion.
-      if (our != null) merged.add(our.clone());
+      if (our != null) {
+        merged.adoptSection(our.clone(), origin: WebworkChangeOrigin.merge);
+      }
       continue;
     }
     if (!weChanged) {
-      if (their != null) merged.add(their.clone());
+      if (their != null) {
+        merged.adoptSection(their.clone(), origin: WebworkChangeOrigin.merge);
+      }
       continue;
     }
     if (_same(codec, our, their)) {
       // Both sides made the same edit, or both deleted it. No disagreement.
-      if (our != null) merged.add(our.clone());
+      if (our != null) {
+        merged.adoptSection(our.clone(), origin: WebworkChangeOrigin.merge);
+      }
       continue;
     }
 
@@ -144,7 +152,7 @@ WebworkMergeResult mergeDocuments(
       chosen: chosen,
     );
     conflicts.add(conflict);
-    merged.add(chosen.clone());
+    merged.adoptSection(chosen.clone(), origin: WebworkChangeOrigin.merge);
 
     // §8.4: the merged document itself remembers what is unsettled, so the
     // record reaches storage without a caller step to forget. Recorded here

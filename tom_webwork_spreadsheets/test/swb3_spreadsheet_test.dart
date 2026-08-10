@@ -29,35 +29,47 @@ final fixedCreated = DateTime.utc(2026, 7, 20, 10);
 
 /// The §5.3 spreadsheet section used across the suite: values, formulas
 /// (chained), and two section-in-cell refs in the same column as a plain
-/// value (per-cell precedence evidence).
-WebworkSection sheetSection() => WebworkSection(
-      id: idSheet,
-      type: WebworkSectionType.spreadsheet,
-      headline: 'Budget',
-      created: fixedCreated,
-      modified: fixedCreated,
-      content: {
-        'columns': [
-          {'key': 'A', 'width': 120.0},
-          {'key': 'B'},
-          {'key': 'C'},
-        ],
-        'cells': {
-          'A1': {'value': 42},
-          'B1': {'formula': '=A1*2'},
-          'C1': {'formula': '=B1+1'},
-          'A2': {r'$ref': '#$idTodo'},
-          'B2': {'value': 'label'},
-          'B3': {r'$ref': '#$idText'},
-          'A3': {'value': 8},
-          'C3': {'formula': '=SUM(A1:A3)'},
-        },
-      },
-      children: [
-        WebworkChild(ref: WebworkRef.parse('#$idTodo'), embedded: true),
-        WebworkChild(ref: WebworkRef.parse('#$idText'), embedded: true),
+/// value (per-cell precedence evidence) — **owned by a document**.
+///
+/// Ownership is load-bearing: since woneprpb27 a cell edit is a D2 §2.3
+/// `updateContent` on the owning document, so an orphan section would not be
+/// editable at all and the §7 inverse the grid reports would have nothing to
+/// replay against. For the same reason [cells] exists rather than a test poking
+/// the body afterwards: `content` is unmodifiable, so a variant sheet is a
+/// *different fixture*, not an edited one.
+WebworkSection sheetSection({Map<String, Object?> cells = const {}}) {
+  final section = WebworkSection(
+    id: idSheet,
+    type: WebworkSectionType.spreadsheet,
+    headline: 'Budget',
+    created: fixedCreated,
+    modified: fixedCreated,
+    content: {
+      'columns': [
+        {'key': 'A', 'width': 120.0},
+        {'key': 'B'},
+        {'key': 'C'},
       ],
-    );
+      'cells': {
+        'A1': {'value': 42},
+        'B1': {'formula': '=A1*2'},
+        'C1': {'formula': '=B1+1'},
+        'A2': {r'$ref': '#$idTodo'},
+        'B2': {'value': 'label'},
+        'B3': {r'$ref': '#$idText'},
+        'A3': {'value': 8},
+        'C3': {'formula': '=SUM(A1:A3)'},
+        ...cells,
+      },
+    },
+    children: [
+      WebworkChild(ref: WebworkRef.parse('#$idTodo'), embedded: true),
+      WebworkChild(ref: WebworkRef.parse('#$idText'), embedded: true),
+    ],
+  );
+  WebworkDocument(rootId: idSheet).adoptSection(section);
+  return section;
+}
 
 /// Non-text section embedded in cell A2.
 WebworkSection todoSection() => WebworkSection(
@@ -250,10 +262,9 @@ void main() {
 
     testWidgets('SHEET-2.3: an unresolvable \$ref shows a placeholder',
         (tester) async {
-      final section = sheetSection();
-      (section.content['cells'] as Map<String, Object?>)['A2'] = {
-        r'$ref': '#99999999-9999-4999-8999-999999999999',
-      };
+      final section = sheetSection(cells: {
+        'A2': {r'$ref': '#99999999-9999-4999-8999-999999999999'},
+      });
       await pumpGrid(tester, section: section);
       expect(find.textContaining('unresolved reference'), findsOneWidget);
     });
@@ -262,7 +273,8 @@ void main() {
         'SHEET-2.4: an edit recalculates dependents and rewrites the '
         'section content', (tester) async {
       final section = sheetSection();
-      Map<String, Object?>? lastContent;
+      final edits = <WebworkMutation>[];
+      var changes = 0;
       final key = GlobalKey<WebworkSheetGridState>();
       await tester.pumpWidget(
         MaterialApp(
@@ -271,7 +283,8 @@ void main() {
               key: key,
               section: section,
               resolver: testResolver,
-              onContentChanged: (content) => lastContent = content,
+              onEdit: edits.add,
+              onChanged: () => changes++,
             ),
           ),
         ),
@@ -286,12 +299,21 @@ void main() {
       expect(find.text('20'), findsOneWidget); // B1 = =A1*2
       expect(find.text('21'), findsOneWidget); // C1 = =B1+1
       expect(find.text('84'), findsNothing);
-      // The §5.3 body was rewritten: new value, formulas + refs intact.
-      final cells = lastContent!['cells'] as Map<String, Object?>;
+      // The §5.3 body was rewritten: new value, formulas + refs intact. Since
+      // woneprpb27 the body the grid wrote *is* the section's body — the write
+      // went through the D2 §2.3 mutation API rather than out through a
+      // content callback the host had to plumb back in.
+      final cells = section.content['cells'] as Map<String, Object?>;
       expect((cells['A1'] as Map)['value'], 10);
       expect((cells['B1'] as Map)['formula'], '=A1*2');
       expect((cells['A2'] as Map)[r'$ref'], '#$idTodo');
-      expect(section.content, same(lastContent));
+      // …and it reported both halves of that write: one §7 inverse for the
+      // undo stack, one change notification for the host.
+      expect(changes, 1);
+      expect(edits, hasLength(1));
+      edits.single.undo(section.document!);
+      expect(
+          ((section.content['cells'] as Map)['A1'] as Map)['value'], 42);
     });
   });
 

@@ -63,12 +63,12 @@ WebworkSection _text(String id, String headline, String body,
 
 /// A document whose focus section has an ordinary child and a password child.
 WebworkDocument _documentWithASecret() => WebworkDocument(rootId: _idFocus)
-  ..add(_text(_idFocus, 'Release notes', 'Ship the thing.', children: [
+  ..adoptSection(_text(_idFocus, 'Release notes', 'Ship the thing.', children: [
     WebworkChild(ref: WebworkRef(sectionId: _idNote)),
     WebworkChild(ref: WebworkRef(sectionId: _idPassword)),
   ]))
-  ..add(_text(_idNote, 'Checklist', 'Tag the release.'))
-  ..add(WebworkSection(
+  ..adoptSection(_text(_idNote, 'Checklist', 'Tag the release.'))
+  ..adoptSection(WebworkSection(
     id: _idPassword,
     headline: 'Deployment vault',
     type: WebworkSectionType.password,

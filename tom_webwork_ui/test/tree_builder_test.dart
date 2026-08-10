@@ -20,7 +20,7 @@ const otherLocator = '../other.webwork';
 /// [back-ref to root (cycle), unresolved #idMissing, external other#idExt].
 WebworkDocument doc() {
   final d = WebworkDocument(rootId: idRoot);
-  d.add(WebworkSection(
+  d.adoptSection(WebworkSection(
     id: idRoot,
     headline: 'Root',
     type: WebworkSectionType.container,
@@ -30,10 +30,10 @@ WebworkDocument doc() {
       WebworkChild(ref: WebworkRef(sectionId: idBranch)),
     ],
   ));
-  d.add(WebworkSection(id: idA, headline: 'A', type: WebworkSectionType.text));
-  d.add(WebworkSection(
+  d.adoptSection(WebworkSection(id: idA, headline: 'A', type: WebworkSectionType.text));
+  d.adoptSection(WebworkSection(
       id: idEmbed, headline: 'Embedded', type: WebworkSectionType.text));
-  d.add(WebworkSection(
+  d.adoptSection(WebworkSection(
     id: idBranch,
     headline: 'Branch',
     type: WebworkSectionType.container,
@@ -49,7 +49,7 @@ WebworkDocument doc() {
 
 Map<String, WebworkDocument> externals() {
   final other = WebworkDocument(rootId: idExt);
-  other.add(WebworkSection(
+  other.adoptSection(WebworkSection(
       id: idExt, headline: 'External', type: WebworkSectionType.text));
   return {otherLocator: other};
 }

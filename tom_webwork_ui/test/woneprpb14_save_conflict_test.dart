@@ -41,13 +41,13 @@ WebworkSection text(String id, String headline, String body) => WebworkSection(
 /// devices can disagree about the same thing.
 WebworkDocument seed() {
   final d = WebworkDocument(rootId: idRoot);
-  d.add(WebworkSection(
+  d.adoptSection(WebworkSection(
     id: idRoot,
     headline: 'Root',
     type: WebworkSectionType.container,
     children: [WebworkChild(ref: WebworkRef(sectionId: idIntro))],
   ));
-  d.add(text(idIntro, 'Intro', 'base'));
+  d.adoptSection(text(idIntro, 'Intro', 'base'));
   return d;
 }
 
@@ -104,10 +104,10 @@ void main() {
     state.workspace.openDocument(mine);
 
     final theirs = await state.lifecycle.open(locator);
-    theirs.document.add(text(idIntro, 'Intro', 'theirs'));
+    theirs.document.adoptSection(text(idIntro, 'Intro', 'theirs'));
     await state.lifecycle.save(theirs);
 
-    mine.document.add(text(idIntro, 'Intro', 'ours'));
+    mine.document.adoptSection(text(idIntro, 'Intro', 'ours'));
     state.workspace.markDirty(locator);
     // The save button enables on the active tab, so the tree has to have seen
     // the document before a tap can mean anything.
@@ -202,7 +202,7 @@ void main() {
     final locator = '${dir.path}/b.webwork';
     final mine = await state.lifecycle.create(locator, seed());
     state.workspace.openDocument(mine);
-    mine.document.add(text(idIntro, 'Intro', 'ours'));
+    mine.document.adoptSection(text(idIntro, 'Intro', 'ours'));
     state.workspace.markDirty(locator);
     await tester.pump();
 

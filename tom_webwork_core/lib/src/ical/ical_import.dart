@@ -14,7 +14,7 @@
 library;
 
 import '../model/appointment.dart';
-import '../model/section_edit.dart';
+import '../model/mutation.dart';
 import '../model/section.dart';
 import 'icalendar.dart';
 
@@ -115,21 +115,20 @@ class WebworkICalImportPlan {
     );
   }
 
-  /// Writes the plan into [target] and returns the inverse.
+  /// Writes the plan into [target] and returns the inverse, or null when the
+  /// import would change nothing.
   ///
-  /// One `content` replacement, one `modified` bump — the single mutation that
-  /// makes the whole import one undo step. D2 §7 builds composable undo on
-  /// per-step inverses rather than on document snapshots, because a snapshot
-  /// does not survive the multi-thousand-step sequences a script can produce.
-  /// An import is not such a sequence, so there is nothing to group.
-  WebworkSectionEdit applyTo(WebworkSection target) {
+  /// One `content` replacement — the single §2.3 mutation that makes the whole
+  /// import one undo step. D2 §7 builds composable undo on per-step inverses
+  /// rather than on document snapshots, because a snapshot does not survive
+  /// the multi-thousand-step sequences a script can produce. An import is not
+  /// such a sequence, so there is nothing to group.
+  WebworkSectionEdit? applyTo(WebworkSection target) {
     if (target.id != targetId) {
       throw ArgumentError(
           'plan was computed for section $targetId, not ${target.id}');
     }
     const codec = WebworkCalendarCodec();
-    final undo =
-        WebworkSectionEdit.capture(section: target, label: 'Import calendar');
 
     final incoming = {for (final a in [...updated, ...added]) a.id: a};
     final merged = <WebworkAppointment>[
@@ -138,8 +137,10 @@ class WebworkICalImportPlan {
       ...incoming.values,
     ];
 
-    codec.storeAppointmentsInSection(target, merged);
-    target.modified = DateTime.now().toUtc();
-    return undo;
+    return codec.storeAppointmentsInSection(
+      target,
+      merged,
+      label: 'Import calendar',
+    );
   }
 }

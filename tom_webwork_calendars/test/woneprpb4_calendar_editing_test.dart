@@ -22,14 +22,25 @@ import 'package:tom_webwork_core/tom_webwork_core.dart';
 const idCal = '11111111-1111-4111-8111-111111111111';
 const mintedId = '99999999-9999-4999-8999-999999999999';
 
-/// A calendar section holding [appointments], as authored YAML.
-WebworkSection sectionWith(List<Map<String, Object?>> appointments) =>
-    WebworkSection(
-      id: idCal,
-      headline: 'Team calendar',
-      type: WebworkSectionType.calendar,
-      content: {'appointments': appointments},
-    );
+/// A calendar section holding [appointments], as authored YAML — **owned by a
+/// document**, which is what an editable section actually is.
+///
+/// Ownership is load-bearing rather than decoration: since woneprpb27 every
+/// write goes through the D2 §2.3 mutation API on the owning document, and the
+/// §7 inverse the editor hands back is replayed against that same document. An
+/// orphan section would be uneditable, and any inverse taken from it would have
+/// nothing to undo against.
+WebworkSection sectionWith(List<Map<String, Object?>> appointments) {
+  final document = WebworkDocument(rootId: idCal);
+  final section = WebworkSection(
+    id: idCal,
+    headline: 'Team calendar',
+    type: WebworkSectionType.calendar,
+    content: {'appointments': appointments},
+  );
+  document.adoptSection(section);
+  return section;
+}
 
 /// One plain timed event.
 WebworkSection plainSection() => sectionWith([
@@ -92,7 +103,7 @@ Widget host(
   WebworkSection section, {
   bool readOnly = false,
   DateTime? focusedDay,
-  void Function(WebworkSectionEdit)? onEdit,
+  WebworkMutationSink? onEdit,
   VoidCallback? onChanged,
 }) =>
     MaterialApp(
@@ -527,7 +538,7 @@ void main() {
         (tester) async {
       final section = weeklySection();
       final before = Map<String, Object?>.of(section.content);
-      final edits = <WebworkSectionEdit>[];
+      final edits = <WebworkMutation>[];
       var changes = 0;
       await tester.pumpWidget(host(section,
           onEdit: edits.add, onChanged: () => changes++));
@@ -539,7 +550,7 @@ void main() {
       expect(edits, hasLength(1));
       expect(changes, 1);
       expect(section.content, isNot(before));
-      edits.single.undo(section);
+      edits.single.undo(section.document!);
       expect(section.content, before);
     });
 

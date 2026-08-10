@@ -14,6 +14,7 @@ import 'package:kdbx/kdbx.dart' show KdbxEntry;
 import 'package:test/test.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 import 'package:tom_webwork_core/tom_webwork_kdbx.dart';
+import 'support/section_fixtures.dart';
 
 const idRoot = 'b1000000-1111-4a5b-8c6d-000000000001';
 const idIntro = 'b1000000-2222-4a5b-8c6d-000000000002';
@@ -23,7 +24,7 @@ final t0 = DateTime.utc(2026, 8, 2, 9, 0, 0);
 
 WebworkDocument sampleDoc() {
   final doc = WebworkDocument(rootId: idRoot);
-  doc.add(WebworkSection(
+  doc.adoptSection(WebworkSection(
     id: idRoot,
     headline: 'Handbook',
     type: WebworkSectionType.container,
@@ -33,14 +34,14 @@ WebworkDocument sampleDoc() {
       WebworkChild(ref: WebworkRef(sectionId: idNotes)),
     ],
   ));
-  doc.add(WebworkSection(
+  doc.adoptSection(WebworkSection(
     id: idIntro,
     headline: 'Introduction',
     type: WebworkSectionType.text,
     created: t0,
     content: {'text': 'base intro'},
   ));
-  doc.add(WebworkSection(
+  doc.adoptSection(WebworkSection(
     id: idNotes,
     headline: 'Notes',
     type: WebworkSectionType.text,
@@ -56,12 +57,12 @@ WebworkMergeResult conflictingMerge(WebworkDocument stored) {
   final ancestor = stored.clone();
   final ours = stored.clone();
   final theirs = stored.clone();
-  ours.sections[idIntro]!
-    ..content = {'text': 'our intro edit'}
-    ..modified = DateTime.utc(2026, 8, 2, 9, 10, 0);
-  theirs.sections[idIntro]!
-    ..content = {'text': 'their intro edit'}
-    ..modified = DateTime.utc(2026, 8, 2, 9, 20, 0);
+  restateSection(ours, idIntro,
+      content: {'text': 'our intro edit'},
+      modified: DateTime.utc(2026, 8, 2, 9, 10, 0));
+  restateSection(theirs, idIntro,
+      content: {'text': 'their intro edit'},
+      modified: DateTime.utc(2026, 8, 2, 9, 20, 0));
   return mergeDocuments(ours, theirs, base: ancestor);
 }
 
@@ -94,10 +95,10 @@ void main() {
       final theirs = stored.clone();
       // We edit; they delete. The edit wins (§8.3), but their side has nothing
       // to retain, so the conflict is surfaced without being recorded.
-      ours.sections[idIntro]!
-        ..content = {'text': 'our intro edit'}
-        ..modified = DateTime.utc(2026, 8, 2, 9, 10, 0);
-      theirs.sections.remove(idIntro);
+      restateSection(ours, idIntro,
+          content: {'text': 'our intro edit'},
+          modified: DateTime.utc(2026, 8, 2, 9, 10, 0));
+      theirs.detachSection(idIntro);
 
       final result = mergeDocuments(ours, theirs, base: ancestor);
       expect(result.conflicts, hasLength(1));

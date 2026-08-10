@@ -51,7 +51,7 @@ DateTime at(int minutes) => t0.add(Duration(minutes: minutes));
 
 WebworkDocument sampleDoc() {
   final doc = WebworkDocument(rootId: idRoot);
-  doc.add(
+  doc.adoptSection(
     WebworkSection(
       id: idRoot,
       headline: 'Sync Handbook',
@@ -64,7 +64,7 @@ WebworkDocument sampleDoc() {
       ],
     ),
   );
-  doc.add(
+  doc.adoptSection(
     WebworkSection(
       id: idIntro,
       headline: 'Introduction',
@@ -74,7 +74,7 @@ WebworkDocument sampleDoc() {
       content: {'text': 'original intro'},
     ),
   );
-  doc.add(
+  doc.adoptSection(
     WebworkSection(
       id: idTasks,
       headline: 'Open Tasks',
@@ -101,7 +101,7 @@ void editInPlace(
   required DateTime when,
 }) {
   final section = doc.sections[sectionId]!;
-  doc.add(
+  doc.adoptSection(
     WebworkSection(
       id: section.id,
       headline: section.headline,

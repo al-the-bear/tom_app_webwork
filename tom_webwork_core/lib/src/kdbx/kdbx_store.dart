@@ -382,7 +382,7 @@ class WebworkKdbxStore {
       }
       final section = _readSection(entry);
       sectionEntries[section.id] = entry;
-      doc.add(section);
+      doc.adoptSection(section);
     }
     doc.adoptConflicts(_readConflicts(meta[keyConflicts], sectionEntries));
     doc.markClean();

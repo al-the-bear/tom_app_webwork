@@ -43,7 +43,7 @@ final t0 = DateTime.utc(2026, 7, 20, 12);
 
 WebworkDocument sampleDoc() {
   final doc = WebworkDocument(rootId: idRoot);
-  doc.add(WebworkSection(
+  doc.adoptSection(WebworkSection(
     id: idRoot,
     headline: 'Live Handbook',
     type: WebworkSectionType.container,
@@ -54,7 +54,7 @@ WebworkDocument sampleDoc() {
       WebworkChild(ref: WebworkRef(sectionId: idTasks)),
     ],
   ));
-  doc.add(WebworkSection(
+  doc.adoptSection(WebworkSection(
     id: idIntro,
     headline: 'Introduction',
     type: WebworkSectionType.text,
@@ -62,7 +62,7 @@ WebworkDocument sampleDoc() {
     modified: t0,
     content: {'text': 'Hello from the live test.'},
   ));
-  doc.add(WebworkSection(
+  doc.adoptSection(WebworkSection(
     id: idTasks,
     headline: 'Open Tasks',
     type: WebworkSectionType.text,
@@ -81,7 +81,7 @@ WebworkDocument withEdit(
 }) {
   final clone = doc.clone();
   final section = clone.sections[sectionId]!;
-  clone.add(WebworkSection(
+  clone.adoptSection(WebworkSection(
     id: section.id,
     headline: section.headline,
     type: section.type,

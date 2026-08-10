@@ -148,7 +148,7 @@ class WebworkBundleStore {
           'manifest maps it to ${entry.key}',
         );
       }
-      doc.add(section);
+      doc.adoptSection(section);
     }
     // §8.4: a document with unresolved conflicts stays fully loadable, and the
     // records come back with it. The losing state is read out of the snapshot

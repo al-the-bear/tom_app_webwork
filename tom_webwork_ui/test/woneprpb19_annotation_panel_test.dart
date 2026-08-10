@@ -58,7 +58,7 @@ final class _MemoryStore extends WebworkAnnotationStoreBase {
 
 WebworkDocument _doc() {
   final d = WebworkDocument(rootId: idRoot);
-  d.add(WebworkSection(
+  d.adoptSection(WebworkSection(
     id: idRoot,
     headline: 'Root',
     type: WebworkSectionType.container,
@@ -67,12 +67,12 @@ WebworkDocument _doc() {
       const WebworkChild(ref: WebworkRef(sectionId: idPassword)),
     ],
   ));
-  d.add(WebworkSection(
+  d.adoptSection(WebworkSection(
     id: idText,
     headline: 'Chapter 1',
     type: WebworkSectionType.text,
   ));
-  d.add(WebworkSection(
+  d.adoptSection(WebworkSection(
     id: idPassword,
     headline: 'Router login',
     type: WebworkSectionType.password,
@@ -552,9 +552,15 @@ void main() {
     testWidgets('a password section never offers field contents for quoting',
         (tester) async {
       final h = _harness();
-      final section = h.app.workspace.documents[locator]!.sections[idPassword]!;
-      section.content['UserName'] = 'admin';
-      section.content['Password'] = 'hunter2';
+      final document = h.app.workspace.documents[locator]!;
+      // Through the D2 §2.3 API rather than into the body map — a section's
+      // `content` is unmodifiable, and giving a password fields is exactly the
+      // kind of write the one-write-path rule exists to route.
+      document.updateContent(idPassword, {
+        ...document.sections[idPassword]!.content,
+        'UserName': 'admin',
+        'Password': 'hunter2',
+      });
       await _open(tester, h.app, sectionId: idPassword);
 
       await tester.tap(find.byKey(const Key('webwork-annotation-add-comment')));

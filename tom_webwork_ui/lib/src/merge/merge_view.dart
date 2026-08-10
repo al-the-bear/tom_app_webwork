@@ -229,12 +229,25 @@ class _WebworkMergeViewState extends State<WebworkMergeView> {
         final document = app.workspace.documents[row.locator];
         if (document != null) {
           final section = resolution.section;
-          if (section == null) {
-            document.sections.remove(conflict.sectionId);
-          } else {
-            section.modified = DateTime.now().toUtc();
-            document.add(section);
-          }
+          // One group: swapping the live version for the chosen one is a single
+          // decision, and an undo that put the old section back without taking
+          // the new one out would leave the document with neither.
+          //
+          // The chosen version keeps **its own** `modified`. Stamping it `now()`
+          // would look like freshness and behave like divergence: the stamp is
+          // part of what §8.3 compares, so a user who picks *theirs* would end
+          // up with a section that differs from the peer's copy in exactly the
+          // field that decides the next merge — re-raising the conflict they
+          // just settled.
+          document.runGroup('Resolve conflict', () {
+            document.detachSection(
+              conflict.sectionId,
+              label: 'Resolve conflict',
+            );
+            if (section != null) {
+              document.attachSection(section, label: 'Resolve conflict');
+            }
+          });
           app.workspace.markDirty(row.locator);
           app.reindexDocument(row.locator);
         }

@@ -89,13 +89,13 @@ WebworkAppState buildState(WebworkShellActions actions) {
 
 WebworkDocument doc() {
   final d = WebworkDocument(rootId: _idRoot);
-  d.add(WebworkSection(
+  d.adoptSection(WebworkSection(
     id: _idRoot,
     headline: 'Root',
     type: WebworkSectionType.container,
     children: [const WebworkChild(ref: WebworkRef(sectionId: _idCalendar))],
   ));
-  d.add(WebworkSection(
+  d.adoptSection(WebworkSection(
     id: _idCalendar,
     headline: 'Team calendar',
     type: WebworkSectionType.calendar,
@@ -224,8 +224,7 @@ void main() {
     await t.pumpAndSettle();
 
     expect(actions.undo, isNotNull);
-    actions.undo!.undo(
-        state.workspace.documents[_locator]!.sections[_idCalendar]!);
+    actions.undo!.undo(state.workspace.documents[_locator]!);
 
     expect(storedIn(state), isEmpty);
     expect(

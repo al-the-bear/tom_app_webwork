@@ -306,16 +306,16 @@ class _AiActionDialogState extends State<_AiActionDialog> {
     final answer = _answer;
     if (app == null || section == null || answer == null) return;
 
-    // Captured *before* the write, so the inverse describes the state the user
-    // is entitled to get back — one edit for the whole acceptance (§7).
-    final edit = WebworkSectionEdit.capture(
-      section: section,
-      label: widget.action.label,
-    );
+    // The inverse comes back **from** the write rather than being captured
+    // before it. Every branch below is one §2.3 mutation, and §2.3 already
+    // returns the state it replaced — capturing a second copy here would be
+    // exactly the parallel undo bookkeeping seam S8 exists to prevent, and the
+    // one that would silently disagree the day a branch grew a second write.
+    final WebworkSectionEdit? edit;
 
     switch (widget.action) {
       case WebworkAiAction.generate:
-        webworkApplyGeneratedText(section, answer);
+        edit = webworkApplyGeneratedText(section, answer);
       case WebworkAiAction.todoExecution:
         final target = _targetOf(_targetItemId);
         if (target == null) return;
@@ -328,21 +328,34 @@ class _AiActionDialogState extends State<_AiActionDialog> {
               ? answer
               : '$existing\n$answer';
         }
-        codec.storeListInSection(section, list);
+        edit = codec.storeListInSection(
+          section,
+          list,
+          label: widget.action.label,
+        );
       case WebworkAiAction.categorize:
-        section.categories = [
-          ...section.categories,
-          for (final name in _acceptedCategories)
-            if (!section.categories.contains(name)) name,
-        ];
+        edit = webworkWriteCategories(
+          section,
+          [
+            ...section.categories,
+            for (final name in _acceptedCategories)
+              if (!section.categories.contains(name)) name,
+          ],
+          label: widget.action.label,
+        );
       case WebworkAiAction.summarize:
         return;
     }
 
-    section.modified = DateTime.now().toUtc();
-    app.ai.record(edit);
-    app.workspace.markDirty(widget.locator);
-    app.reindexDocument(widget.locator);
+    // Null means the accepted answer changed nothing — the model proposed the
+    // categories the section already had, or generated text that was already
+    // there. There is no undo entry for a write that did not happen, and the
+    // document was not dirtied either.
+    if (edit != null) {
+      app.ai.record(edit);
+      app.workspace.markDirty(widget.locator);
+      app.reindexDocument(widget.locator);
+    }
     Navigator.of(context).pop();
   }
 

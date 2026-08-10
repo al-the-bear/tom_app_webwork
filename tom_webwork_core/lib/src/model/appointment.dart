@@ -1,6 +1,8 @@
 import '../serialize/plain_text_emitter.dart';
 import '../serialize/section_projection.dart';
 import '../serialize/serialized_block.dart';
+import 'document.dart';
+import 'mutation.dart';
 import 'recurrence.dart';
 import 'section.dart';
 
@@ -383,13 +385,22 @@ class WebworkCalendarCodec {
     return {'appointments': [for (final a in sorted) a.toMap()]};
   }
 
-  void storeAppointmentsInSection(
-      WebworkSection section, List<WebworkAppointment> appointments) {
+  /// Replaces [section]'s body with [appointments], through the D2 §2.3
+  /// mutation API. Returns the inverse, or null when nothing changed.
+  WebworkSectionEdit? storeAppointmentsInSection(
+    WebworkSection section,
+    List<WebworkAppointment> appointments, {
+    String label = 'Edit appointments',
+  }) {
     if (section.type != WebworkSectionType.calendar) {
       throw ArgumentError(
           'Section ${section.id} is ${section.type.name}, not calendar');
     }
-    section.content = contentFromAppointments(appointments);
+    return webworkWriteContent(
+      section,
+      contentFromAppointments(appointments),
+      label: label,
+    );
   }
 
   /// The D5 §7 projection: a **date-ordered appointment list**, one list item

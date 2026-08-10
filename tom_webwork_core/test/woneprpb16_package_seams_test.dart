@@ -1,8 +1,9 @@
-/// woneprpb16 — the four package boundaries of the arc, checked and *proved to
+/// woneprpb16 — the five package boundaries of the arc, checked and *proved to
 /// be checkable*.
 ///
-/// The arc states four package rules in prose (`specification.webwork.md` §5
-/// and obligation S26; `wave1.spec_forge_integration.webwork.md` §8). One of
+/// The arc states five package rules in prose (`specification.webwork.md` §5
+/// and obligations S26 and S8; `wave1.spec_forge_integration.webwork.md` §8;
+/// `wave1.spec_core_model.webwork.md` §2.3). One of
 /// them was quietly undone by a single `export` line and nobody noticed for a
 /// wave, which is the whole reason `tool/package_seams.dart` exists.
 ///
@@ -71,6 +72,25 @@ void main() {
     }
     return buffer.toString();
   }
+
+  /// The name of one member of the S8 write hand, assembled rather than
+  /// written out.
+  ///
+  /// Not a flourish: [auditWritePath] scans `tom_webwork_core/test` too, and
+  /// this file is in it. A fixture that spelled `s.applyContent = {}` as a
+  /// literal would make the audit report *this* file as a write site — the
+  /// checker would be correct and the test would be unwritable. Composing the
+  /// name keeps the fixture readable without putting the pattern in the source.
+  String apply(String field) => 'apply$field';
+
+  /// A synthetic `section.dart` declaring the whole hand, so a fixture that is
+  /// testing the *ban* does not also trip the anti-vacuity guard.
+  final declarer = [
+    for (final setter in sectionApplySetters)
+      setter == apply('Owner')
+          ? 'void $setter(Object? d) {}'
+          : 'set $setter(Object? v) {}',
+  ].join('\n');
 
   /// The four core entry points, each importing nothing. The baseline every
   /// entry-point fixture starts from, so a test only has to state its own
@@ -273,6 +293,71 @@ void main() {
       // lib/ is walked for the stricter source-level form — is already
       // required to exist by the S26 entry-point rules above.
       expect(auditInterpreterConfinement(empty), isEmpty);
+    });
+
+    test('WONEPRPB16-11: the real tree has exactly one write path [0810]', () {
+      // The half that can be written by inspection — and the half that is
+      // worth almost nothing on its own, which is why -12 and -13 follow.
+      expect(auditWritePath(webworkRoot), isEmpty,
+          reason: 'only lib/src/model/section.dart and document.dart may name '
+              'the @internal apply-hand; every other write goes through the '
+              'D2 §2.3 mutation API');
+    });
+
+    test(
+        'WONEPRPB16-12: a write outside the mutation API fires, in lib and in '
+        'test alike [0810]', () {
+      // Both directories, because the two failure modes are different and only
+      // one of them is a compile-time nuisance. A *downstream* lib write gets
+      // an `@internal` info and builds fine; a write inside core's own test
+      // directory gets nothing at all, since `@internal` is package-scoped —
+      // and a test that sets a field directly is precisely a test that would
+      // keep passing after the mutation API stopped emitting.
+      final offending = fixture({
+        'tom_webwork_core/pubspec.yaml': pubspec('tom_webwork_core'),
+        'tom_webwork_core/lib/src/model/section.dart': declarer,
+        'tom_webwork_todos/pubspec.yaml': pubspec('tom_webwork_todos'),
+        'tom_webwork_todos/lib/src/board_view.dart':
+            'void f(s) { s.${apply('Content')} = {}; }\n',
+        'tom_webwork_core/test/some_test.dart':
+            'void main() { s.${apply('Modified')} = DateTime.now(); }\n',
+        // A doc comment naming the setter is prose about the seam, not a
+        // crossing of it — the mutation API's own documentation has to be able
+        // to say what it wraps.
+        'tom_webwork_ui/pubspec.yaml': pubspec('tom_webwork_ui'),
+        'tom_webwork_ui/lib/src/shell.dart':
+            '/// Never calls [WebworkSection.${apply('Content')}].\n'
+                'class A {}\n',
+      });
+
+      final violations = auditWritePath(offending);
+      final messages = violations.map((v) => v.message).join('\n');
+      expect(violations.every((v) => v.seam == 'S8'), isTrue);
+      expect(violations, hasLength(2));
+      expect(messages, contains('board_view.dart'));
+      expect(messages, contains('some_test.dart'));
+      expect(messages, isNot(contains('shell.dart')));
+    });
+
+    test(
+        'WONEPRPB16-13: a renamed apply-hand fails rather than passing '
+        'vacuously [0810]', () {
+      // The failure this guard exists for: rename the setters and every ban is
+      // satisfied by a tree in which nothing is guarded at all. Same shape as
+      // the `required` half of the S26 entry-point rules and the licence
+      // seam's empty-tree failure.
+      final renamed = fixture({
+        'tom_webwork_core/pubspec.yaml': pubspec('tom_webwork_core'),
+        // One member renamed, the rest intact — the case a wholesale check
+        // would miss, and the realistic one: a hand is renamed a member at a
+        // time, not all at once.
+        'tom_webwork_core/lib/src/model/section.dart':
+            declarer.replaceAll(apply('Content'), 'setContent'),
+      });
+      final violations = auditWritePath(renamed);
+      expect(violations, hasLength(1));
+      expect(violations.single.message,
+          allOf(contains(apply('Content')), contains('passes vacuously')));
     });
   });
 }

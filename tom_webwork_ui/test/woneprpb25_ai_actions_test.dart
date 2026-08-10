@@ -88,7 +88,7 @@ class _FakeProvider implements WebworkAiProvider {
 
 WebworkDocument _doc() {
   final d = WebworkDocument(rootId: idRoot);
-  d.add(WebworkSection(
+  d.adoptSection(WebworkSection(
     id: idRoot,
     headline: 'Root',
     type: WebworkSectionType.container,
@@ -99,26 +99,26 @@ WebworkDocument _doc() {
       WebworkChild(ref: WebworkRef(sectionId: idTodo)),
     ],
   ));
-  d.add(WebworkSection(
+  d.adoptSection(WebworkSection(
     id: idText,
     headline: 'Chapter 1',
     type: WebworkSectionType.text,
     categories: ['handbook'],
     content: {'format': webworkDocFormat, 'blocks': <Object?>[]},
   ));
-  d.add(WebworkSection(
+  d.adoptSection(WebworkSection(
     id: idPassword,
     headline: 'Router login',
     type: WebworkSectionType.password,
     content: {'username': 'admin', 'password': 'hunter2-not-for-a-model'},
   ));
-  d.add(WebworkSection(
+  d.adoptSection(WebworkSection(
     id: idSheet,
     headline: 'Budget',
     type: WebworkSectionType.spreadsheet,
     content: {'cells': <String, Object?>{}},
   ));
-  d.add(WebworkSection(
+  d.adoptSection(WebworkSection(
     id: idTodo,
     headline: 'Tasks',
     type: WebworkSectionType.todo,
@@ -131,10 +131,10 @@ WebworkDocument _doc() {
   return d;
 }
 
-({WebworkAppState app, _FakeProvider provider, List<WebworkSectionEdit> edits})
+({WebworkAppState app, _FakeProvider provider, List<WebworkMutation> edits})
     _harness({bool available = true, Stream<String>? notices}) {
   final provider = _FakeProvider(available: available);
-  final edits = <WebworkSectionEdit>[];
+  final edits = <WebworkMutation>[];
   final keys = WebworkKeyController(
     provider: WebworkKeyProvider(),
     store: InMemoryWebworkKeyStore(),
@@ -327,7 +327,7 @@ void main() {
       expect(section.categories, containsAll(['api-docs', 'project-alpha']));
       expect(h.edits, hasLength(1));
 
-      h.edits.single.undo(section);
+      h.edits.single.undo(section.document!);
       expect(section.categories, ['handbook'],
           reason: 'the inverse must cover categories, or §5.3 is not undoable');
     });

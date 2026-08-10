@@ -32,52 +32,77 @@ const idText = '33333333-3333-4333-8333-333333333333';
 const todoCodec = WebworkTodoCodec();
 const boardCodec = WebworkBoardCodec();
 
-WebworkSection todoSection({List<Map<String, Object?>>? items}) => WebworkSection(
-      id: idTodos,
-      headline: 'Sprint',
-      type: WebworkSectionType.todo,
-      content: {
-        'items': items ??
-            [
-              {'id': 'i1', 'title': 'Write the spec', 'status': 'not-started'},
-              {
-                'id': 'i2',
-                'title': 'Ship it',
-                'status': 'blocked',
-                'priority': 'high',
-                'due': '2026-08-10',
-              },
-              {'id': 'i3', 'title': 'Celebrate', 'status': 'completed'},
-            ],
-      },
-    );
+/// A todo section as authored YAML — **unowned**, because ownership is the
+/// composer's job, not the builder's.
+///
+/// Since woneprpb27 a section is editable only through the D2 §2.3 mutation API
+/// on its owning document, and a section may have exactly one owner. So a
+/// fixture that adopted eagerly could never be handed to [documentWith]
+/// afterwards. The two ways to obtain an owner are therefore explicit: [owned]
+/// for a section under test on its own, [documentWith] for a set of sections
+/// that have to see each other.
+WebworkSection todoSection({List<Map<String, Object?>>? items}) {
+  final section = WebworkSection(
+    id: idTodos,
+    headline: 'Sprint',
+    type: WebworkSectionType.todo,
+    content: {
+      'items':
+          items ??
+          [
+            {'id': 'i1', 'title': 'Write the spec', 'status': 'not-started'},
+            {
+              'id': 'i2',
+              'title': 'Ship it',
+              'status': 'blocked',
+              'priority': 'high',
+              'due': '2026-08-10',
+            },
+            {'id': 'i3', 'title': 'Celebrate', 'status': 'completed'},
+          ],
+    },
+  );
+  return section;
+}
+
+/// [section], owned by a throwaway document that holds only it — an editable
+/// section with no neighbours, which is what a checklist test is describing.
+WebworkSection owned(WebworkSection section) {
+  WebworkDocument(rootId: section.id).adoptSection(section);
+  return section;
+}
 
 WebworkDocument documentWith(List<WebworkSection> sections) {
-  final root = WebworkSection(
-    id: idRoot,
-    headline: 'Root',
-    type: WebworkSectionType.container,
-  );
-  final document = WebworkDocument(rootId: idRoot)..add(root);
+  final document = WebworkDocument(rootId: idRoot)
+    ..adoptSection(
+      WebworkSection(
+        id: idRoot,
+        headline: 'Root',
+        type: WebworkSectionType.container,
+      ),
+    );
   for (final section in sections) {
-    document.add(section);
-    root.children.add(WebworkChild(ref: WebworkRef(sectionId: section.id)));
+    document.adoptSection(section);
+    document.insertChild(idRoot, null, WebworkRef(sectionId: section.id));
   }
   return document;
 }
 
 Widget host(Widget child) => MaterialApp(
-      home: Scaffold(body: SizedBox(width: 1200, height: 800, child: child)),
-    );
+  home: Scaffold(body: SizedBox(width: 1200, height: 800, child: child)),
+);
 
 List<WebworkTodo> itemsOf(WebworkSection section) =>
     todoCodec.listFromSection(section).items;
 
 void main() {
   group('§4 checklist editor', () {
-    testWidgets('renders one row per item with its facet badges [0803]',
-        (tester) async {
-      await tester.pumpWidget(host(WebworkTodoChecklist(section: todoSection())));
+    testWidgets('renders one row per item with its facet badges [0803]', (
+      tester,
+    ) async {
+      await tester.pumpWidget(
+        host(WebworkTodoChecklist(section: owned(todoSection()))),
+      );
 
       expect(find.byType(Checkbox), findsNWidgets(3));
       expect(find.text('Write the spec'), findsOneWidget);
@@ -89,35 +114,39 @@ void main() {
     });
 
     testWidgets(
-        'the checkbox toggles not-started ↔ completed only, even from blocked '
-        '[0803]', (tester) async {
-      final section = todoSection();
-      var changes = 0;
-      await tester.pumpWidget(host(WebworkTodoChecklist(
-        section: section,
-        onChanged: () => changes++,
-      )));
+      'the checkbox toggles not-started ↔ completed only, even from blocked '
+      '[0803]',
+      (tester) async {
+        final section = owned(todoSection());
+        var changes = 0;
+        await tester.pumpWidget(
+          host(
+            WebworkTodoChecklist(section: section, onChanged: () => changes++),
+          ),
+        );
 
-      // The blocked row's box is unchecked — status is not a two-state field.
-      final blockedBox = tester.widget<Checkbox>(find.byType(Checkbox).at(1));
-      expect(blockedBox.value, isFalse);
+        // The blocked row's box is unchecked — status is not a two-state field.
+        final blockedBox = tester.widget<Checkbox>(find.byType(Checkbox).at(1));
+        expect(blockedBox.value, isFalse);
 
-      await tester.tap(find.byType(Checkbox).at(1));
-      await tester.pump();
+        await tester.tap(find.byType(Checkbox).at(1));
+        await tester.pump();
 
-      expect(itemsOf(section)[1].status, WebworkTodoStatus.completed);
-      expect(changes, 1);
+        expect(itemsOf(section)[1].status, WebworkTodoStatus.completed);
+        expect(changes, 1);
 
-      // …and back out of the done group lands on `not-started`, not `blocked`:
-      // the checkbox has two states and restoring a third would be a guess.
-      await tester.tap(find.byType(Checkbox).at(1));
-      await tester.pump();
-      expect(itemsOf(section)[1].status, WebworkTodoStatus.notStarted);
-    });
+        // …and back out of the done group lands on `not-started`, not `blocked`:
+        // the checkbox has two states and restoring a third would be a guess.
+        await tester.tap(find.byType(Checkbox).at(1));
+        await tester.pump();
+        expect(itemsOf(section)[1].status, WebworkTodoStatus.notStarted);
+      },
+    );
 
-    testWidgets('the row menu sets the statuses the checkbox cannot [0803]',
-        (tester) async {
-      final section = todoSection();
+    testWidgets('the row menu sets the statuses the checkbox cannot [0803]', (
+      tester,
+    ) async {
+      final section = owned(todoSection());
       await tester.pumpWidget(host(WebworkTodoChecklist(section: section)));
 
       await tester.tap(find.byIcon(Icons.more_horiz).first);
@@ -128,9 +157,10 @@ void main() {
       expect(itemsOf(section).first.status, WebworkTodoStatus.inProgress);
     });
 
-    testWidgets('Enter commits the row and inserts a new item below [0803]',
-        (tester) async {
-      final section = todoSection();
+    testWidgets('Enter commits the row and inserts a new item below [0803]', (
+      tester,
+    ) async {
+      final section = owned(todoSection());
       await tester.pumpWidget(host(WebworkTodoChecklist(section: section)));
 
       await tester.enterText(find.byType(TextField).first, 'Write the plan');
@@ -147,9 +177,10 @@ void main() {
       expect(items[1].id.length, 36);
     });
 
-    testWidgets('an emptied row is removed when it commits [0803]',
-        (tester) async {
-      final section = todoSection();
+    testWidgets('an emptied row is removed when it commits [0803]', (
+      tester,
+    ) async {
+      final section = owned(todoSection());
       await tester.pumpWidget(host(WebworkTodoChecklist(section: section)));
 
       await tester.enterText(find.byType(TextField).first, '   ');
@@ -162,9 +193,10 @@ void main() {
       expect(items.map((i) => i.title), ['', 'Ship it', 'Celebrate']);
     });
 
-    testWidgets('the done group collapses without touching the body [0803]',
-        (tester) async {
-      final section = todoSection();
+    testWidgets('the done group collapses without touching the body [0803]', (
+      tester,
+    ) async {
+      final section = owned(todoSection());
       final before = Map<String, Object?>.of(section.content);
       await tester.pumpWidget(host(WebworkTodoChecklist(section: section)));
 
@@ -178,9 +210,10 @@ void main() {
       expect(section.content, before);
     });
 
-    testWidgets('reorder persists into the stored item order [0803]',
-        (tester) async {
-      final section = todoSection();
+    testWidgets('reorder persists into the stored item order [0803]', (
+      tester,
+    ) async {
+      final section = owned(todoSection());
       await tester.pumpWidget(host(WebworkTodoChecklist(section: section)));
 
       await tester.drag(
@@ -198,14 +231,19 @@ void main() {
       expect(itemsOf(section).length, 3);
     });
 
-    testWidgets('readOnly removes the editing affordances [0803]',
-        (tester) async {
-      final section = todoSection();
-      await tester.pumpWidget(host(WebworkTodoChecklist(
-        section: section,
-        readOnly: true,
-        onChanged: () => fail('a read-only editor must not report changes'),
-      )));
+    testWidgets('readOnly removes the editing affordances [0803]', (
+      tester,
+    ) async {
+      final section = owned(todoSection());
+      await tester.pumpWidget(
+        host(
+          WebworkTodoChecklist(
+            section: section,
+            readOnly: true,
+            onChanged: () => fail('a read-only editor must not report changes'),
+          ),
+        ),
+      );
 
       expect(find.byType(TextField), findsNothing);
       expect(find.byIcon(Icons.drag_handle), findsNothing);
@@ -217,23 +255,33 @@ void main() {
       expect(box.onChanged, isNull);
     });
 
-    testWidgets('each mutation yields the inverse of exactly that write [0803]',
-        (tester) async {
-      final section = todoSection();
-      final edits = <WebworkSectionEdit>[];
-      await tester.pumpWidget(host(WebworkTodoChecklist(
-        section: section,
-        onEdit: edits.add,
-      )));
+    testWidgets('each mutation yields the inverse of exactly that write [0803]', (
+      tester,
+    ) async {
+      final section = owned(todoSection());
+      final edits = <WebworkMutation>[];
+      await tester.pumpWidget(
+        host(WebworkTodoChecklist(section: section, onEdit: edits.add)),
+      );
 
       await tester.tap(find.byType(Checkbox).first);
       await tester.pump();
 
       expect(edits, hasLength(1));
-      expect(edits.single.sectionId, idTodos);
+      // A checklist write is a body write, so its inverse is the *section-edit*
+      // variant of the sealed family and it names this section — not a
+      // structural or preference variant that happened to arrive on the sink.
+      expect(
+        edits.single,
+        isA<WebworkSectionEdit>().having(
+          (e) => e.sectionId,
+          'sectionId',
+          idTodos,
+        ),
+      );
       expect(itemsOf(section).first.status, WebworkTodoStatus.completed);
 
-      edits.single.undo(section);
+      edits.single.undo(section.document!);
       expect(itemsOf(section).first.status, WebworkTodoStatus.notStarted);
     });
 
@@ -242,12 +290,11 @@ void main() {
       // done action, so wiring a commit to each made a single Enter write the
       // body twice and yield two inverses — which an undo stack would replay
       // as two steps for one user action. Only `onSubmitted` commits here.
-      final section = todoSection();
-      final edits = <WebworkSectionEdit>[];
-      await tester.pumpWidget(host(WebworkTodoChecklist(
-        section: section,
-        onEdit: edits.add,
-      )));
+      final section = owned(todoSection());
+      final edits = <WebworkMutation>[];
+      await tester.pumpWidget(
+        host(WebworkTodoChecklist(section: section, onEdit: edits.add)),
+      );
 
       await tester.enterText(find.byType(TextField).first, 'Write the plan');
       await tester.testTextInput.receiveAction(TextInputAction.done);
@@ -255,9 +302,12 @@ void main() {
 
       expect(edits, hasLength(1));
       // …and the one inverse restores the whole action, insert included.
-      edits.single.undo(section);
-      expect(itemsOf(section).map((i) => i.title),
-          ['Write the spec', 'Ship it', 'Celebrate']);
+      edits.single.undo(section.document!);
+      expect(itemsOf(section).map((i) => i.title), [
+        'Write the spec',
+        'Ship it',
+        'Celebrate',
+      ]);
     });
   });
 
@@ -268,7 +318,8 @@ void main() {
           headline: 'Sprint board',
           type: WebworkSectionType.kanban,
           content: {
-            'columns': columns ??
+            'columns':
+                columns ??
                 [
                   {
                     'name': 'Open',
@@ -284,19 +335,19 @@ void main() {
         );
 
     Widget boardHost(WebworkDocument document, WebworkSection board) => host(
-          WebworkBoardView(
-            document: document,
-            section: board,
-            resolver: (ref) => document.resolveRef(ref),
-          ),
-        );
+      WebworkBoardView(
+        document: document,
+        section: board,
+        resolver: (ref) => document.resolveRef(ref),
+      ),
+    );
 
-    testWidgets('condition columns project the matching item cards [0803]',
-        (tester) async {
+    testWidgets('condition columns project the matching item cards [0803]', (
+      tester,
+    ) async {
       final todos = todoSection();
       final board = boardSection();
-      await tester
-          .pumpWidget(boardHost(documentWith([todos, board]), board));
+      await tester.pumpWidget(boardHost(documentWith([todos, board]), board));
 
       expect(find.text('Open'), findsOneWidget);
       expect(find.text('Write the spec'), findsOneWidget);
@@ -305,47 +356,53 @@ void main() {
       expect(find.text('Ship it'), findsNothing);
     });
 
-    testWidgets('an unresolvable anchor renders a placeholder card [0803]',
-        (tester) async {
-      final board = boardSection(columns: [
-        {
-          'name': 'Focus',
-          'manual': true,
-          'order': ['#$idText'],
-        },
-      ]);
+    testWidgets('an unresolvable anchor renders a placeholder card [0803]', (
+      tester,
+    ) async {
+      final board = boardSection(
+        columns: [
+          {
+            'name': 'Focus',
+            'manual': true,
+            'order': ['#$idText'],
+          },
+        ],
+      );
       await tester.pumpWidget(boardHost(documentWith([board]), board));
 
       expect(find.text('Unresolved card'), findsOneWidget);
       expect(find.text('#$idText'), findsOneWidget);
     });
 
-    testWidgets('a pinned card leaves every condition column [0803]',
-        (tester) async {
+    testWidgets('a pinned card leaves every condition column [0803]', (
+      tester,
+    ) async {
       final todos = todoSection();
-      final board = boardSection(columns: [
-        {
-          'name': 'Open',
-          'match': {'status': 'not-started'},
-        },
-        {
-          'name': 'Focus',
-          'manual': true,
-          'order': ['#$idTodos!i1'],
-        },
-      ]);
+      final board = boardSection(
+        columns: [
+          {
+            'name': 'Open',
+            'match': {'status': 'not-started'},
+          },
+          {
+            'name': 'Focus',
+            'manual': true,
+            'order': ['#$idTodos!i1'],
+          },
+        ],
+      );
       await tester.pumpWidget(boardHost(documentWith([todos, board]), board));
 
       // Exactly one card, in the manual column — not one in each.
       expect(find.text('Write the spec'), findsOneWidget);
     });
 
-    testWidgets('column rename round-trips through the body [0803]',
-        (tester) async {
+    testWidgets('column rename round-trips through the body [0803]', (
+      tester,
+    ) async {
       final todos = todoSection();
       final board = boardSection();
-      await tester
-          .pumpWidget(boardHost(documentWith([todos, board]), board));
+      await tester.pumpWidget(boardHost(documentWith([todos, board]), board));
 
       await tester.tap(find.byIcon(Icons.more_vert).first);
       await tester.pumpAndSettle();
@@ -362,8 +419,7 @@ void main() {
     testWidgets('adding a column appends a manual one [0803]', (tester) async {
       final todos = todoSection();
       final board = boardSection();
-      await tester
-          .pumpWidget(boardHost(documentWith([todos, board]), board));
+      await tester.pumpWidget(boardHost(documentWith([todos, board]), board));
 
       await tester.tap(find.text('Add column'));
       await tester.pumpAndSettle();
@@ -376,12 +432,12 @@ void main() {
       expect(columns.last.manual, isTrue);
     });
 
-    testWidgets('deleting a column asks first and then removes it [0803]',
-        (tester) async {
+    testWidgets('deleting a column asks first and then removes it [0803]', (
+      tester,
+    ) async {
       final todos = todoSection();
       final board = boardSection();
-      await tester
-          .pumpWidget(boardHost(documentWith([todos, board]), board));
+      await tester.pumpWidget(boardHost(documentWith([todos, board]), board));
 
       await tester.tap(find.byIcon(Icons.more_vert).first);
       await tester.pumpAndSettle();
@@ -405,12 +461,12 @@ void main() {
       expect(columns.map((c) => c.name), ['Done', 'Focus']);
     });
 
-    testWidgets('tapping a card opens the §7.2 overlay on its section [0803]',
-        (tester) async {
+    testWidgets('tapping a card opens the §7.2 overlay on its section [0803]', (
+      tester,
+    ) async {
       final todos = todoSection();
       final board = boardSection();
-      await tester
-          .pumpWidget(boardHost(documentWith([todos, board]), board));
+      await tester.pumpWidget(boardHost(documentWith([todos, board]), board));
 
       await tester.tap(find.text('Write the spec'));
       await tester.pumpAndSettle();
@@ -424,17 +480,22 @@ void main() {
       expect(find.byType(Dialog), findsNothing);
     });
 
-    testWidgets('readOnly hides every board editing control [0803]',
-        (tester) async {
+    testWidgets('readOnly hides every board editing control [0803]', (
+      tester,
+    ) async {
       final todos = todoSection();
       final board = boardSection();
       final document = documentWith([todos, board]);
-      await tester.pumpWidget(host(WebworkBoardView(
-        document: document,
-        section: board,
-        resolver: (ref) => document.resolveRef(ref),
-        readOnly: true,
-      )));
+      await tester.pumpWidget(
+        host(
+          WebworkBoardView(
+            document: document,
+            section: board,
+            resolver: (ref) => document.resolveRef(ref),
+            readOnly: true,
+          ),
+        ),
+      );
 
       // Matched by predicate rather than by `byType`, because the drag payload
       // types are private to the board — and a `byType` on a type the widget
@@ -478,111 +539,153 @@ void main() {
     }
 
     testWidgets(
-        'a condition-directed drop applies the derived edit through the §3.3 '
-        'write-through [0803]', (tester) async {
-      final todos = todoSection();
-      final board = boardSection();
-      final edits = <WebworkSectionEdit>[];
-      var changes = 0;
-      final document = documentWith([todos, board]);
-      await tester.pumpWidget(host(WebworkBoardView(
-        document: document,
-        section: board,
-        resolver: (ref) => document.resolveRef(ref),
-        onEdit: edits.add,
-        onChanged: () => changes++,
-      )));
+      'a condition-directed drop applies the derived edit through the §3.3 '
+      'write-through [0803]',
+      (tester) async {
+        final todos = todoSection();
+        final board = boardSection();
+        final edits = <WebworkMutation>[];
+        var changes = 0;
+        final document = documentWith([todos, board]);
+        await tester.pumpWidget(
+          host(
+            WebworkBoardView(
+              document: document,
+              section: board,
+              resolver: (ref) => document.resolveRef(ref),
+              onEdit: edits.add,
+              onChanged: () => changes++,
+            ),
+          ),
+        );
 
-      // 'Write the spec' is not-started (column "Open"); 'Celebrate' is
-      // completed and therefore sits in "Done", which is the drop target.
-      await dragCardOnto(
-          tester, find.text('Write the spec'), find.text('Celebrate'));
+        // 'Write the spec' is not-started (column "Open"); 'Celebrate' is
+        // completed and therefore sits in "Done", which is the drop target.
+        await dragCardOnto(
+          tester,
+          find.text('Write the spec'),
+          find.text('Celebrate'),
+        );
 
-      expect(itemsOf(todos).first.status, WebworkTodoStatus.completed,
-          reason: 'the derived facet edit reached the *item*, not the board');
-      expect(changes, greaterThan(0));
-      expect(edits, isNotEmpty);
+        expect(
+          itemsOf(todos).first.status,
+          WebworkTodoStatus.completed,
+          reason: 'the derived facet edit reached the *item*, not the board',
+        );
+        expect(changes, greaterThan(0));
+        expect(edits, isNotEmpty);
 
-      // The inverse the drop emitted is the item's body, so undoing it puts
-      // the card back where it came from.
-      edits.first.undo(todos);
-      expect(itemsOf(todos).first.status, WebworkTodoStatus.notStarted);
-    });
-
-    testWidgets(
-        'a refused drop reports the reason and leaves the item untouched '
-        '[0803]', (tester) async {
-      final todos = todoSection();
-      // The status facet is derivable; the category one is a precondition the
-      // item cannot satisfy, so the column would still not match it.
-      final board = boardSection(columns: [
-        {
-          'name': 'Open',
-          'match': {'status': 'not-started'},
-        },
-        {
-          'name': 'Ops done',
-          'match': {'status': 'completed', 'category': 'ops'},
-        },
-      ]);
-      final before = itemsOf(todos).map((i) => i.toMap()).toList();
-      final document = documentWith([todos, board]);
-      await tester.pumpWidget(host(WebworkBoardView(
-        document: document,
-        section: board,
-        resolver: (ref) => document.resolveRef(ref),
-      )));
-
-      // The target column is *empty* — no card matches it — so the drop lands
-      // on the column's own body. That is the second `ListView` in the tree:
-      // the first is the board's horizontal column strip.
-      await dragCardOnto(
-          tester, find.text('Write the spec'), find.byType(ListView).at(2));
-
-      expect(find.byType(SnackBar), findsOneWidget);
-      expect(find.textContaining('Ops done'), findsWidgets);
-      expect(itemsOf(todos).map((i) => i.toMap()), before,
-          reason: 'a refusal is decided before any mutation (§7.1)');
-    });
+        // The inverse the drop emitted is the item's body, so undoing it puts
+        // the card back where it came from.
+        edits.first.undo(todos.document!);
+        expect(itemsOf(todos).first.status, WebworkTodoStatus.notStarted);
+      },
+    );
 
     testWidgets(
-        'dropping into a manual column pins rather than editing the item '
-        '[0803]', (tester) async {
-      final todos = todoSection();
-      final board = boardSection(columns: [
-        {
-          'name': 'Open',
-          'match': {'status': 'not-started'},
-        },
-        {'name': 'Focus', 'manual': true, 'order': <String>['#$idTodos!i3']},
-      ]);
-      final document = documentWith([todos, board]);
-      await tester.pumpWidget(host(WebworkBoardView(
-        document: document,
-        section: board,
-        resolver: (ref) => document.resolveRef(ref),
-      )));
+      'a refused drop reports the reason and leaves the item untouched '
+      '[0803]',
+      (tester) async {
+        final todos = todoSection();
+        // The status facet is derivable; the category one is a precondition the
+        // item cannot satisfy, so the column would still not match it.
+        final board = boardSection(
+          columns: [
+            {
+              'name': 'Open',
+              'match': {'status': 'not-started'},
+            },
+            {
+              'name': 'Ops done',
+              'match': {'status': 'completed', 'category': 'ops'},
+            },
+          ],
+        );
+        final before = itemsOf(todos).map((i) => i.toMap()).toList();
+        final document = documentWith([todos, board]);
+        await tester.pumpWidget(
+          host(
+            WebworkBoardView(
+              document: document,
+              section: board,
+              resolver: (ref) => document.resolveRef(ref),
+            ),
+          ),
+        );
 
-      await dragCardOnto(
-          tester, find.text('Write the spec'), find.text('Celebrate'));
+        // The target column is *empty* — no card matches it — so the drop lands
+        // on the column's own body. That is the second `ListView` in the tree:
+        // the first is the board's horizontal column strip.
+        await dragCardOnto(
+          tester,
+          find.text('Write the spec'),
+          find.byType(ListView).at(2),
+        );
 
-      // The anchor is pinned; the item's facets are the user's to change, not
-      // the column's.
-      expect(
-        boardCodec
-            .boardFromSection(board)
-            .columns[1]
-            .order
-            .map((a) => a.encode()),
-        containsAll(<String>['#$idTodos!i1', '#$idTodos!i3']),
-      );
-      expect(itemsOf(todos).first.status, WebworkTodoStatus.notStarted);
-    });
+        expect(find.byType(SnackBar), findsOneWidget);
+        expect(find.textContaining('Ops done'), findsWidgets);
+        expect(
+          itemsOf(todos).map((i) => i.toMap()),
+          before,
+          reason: 'a refusal is decided before any mutation (§7.1)',
+        );
+      },
+    );
+
+    testWidgets(
+      'dropping into a manual column pins rather than editing the item '
+      '[0803]',
+      (tester) async {
+        final todos = todoSection();
+        final board = boardSection(
+          columns: [
+            {
+              'name': 'Open',
+              'match': {'status': 'not-started'},
+            },
+            {
+              'name': 'Focus',
+              'manual': true,
+              'order': <String>['#$idTodos!i3'],
+            },
+          ],
+        );
+        final document = documentWith([todos, board]);
+        await tester.pumpWidget(
+          host(
+            WebworkBoardView(
+              document: document,
+              section: board,
+              resolver: (ref) => document.resolveRef(ref),
+            ),
+          ),
+        );
+
+        await dragCardOnto(
+          tester,
+          find.text('Write the spec'),
+          find.text('Celebrate'),
+        );
+
+        // The anchor is pinned; the item's facets are the user's to change, not
+        // the column's.
+        expect(
+          boardCodec
+              .boardFromSection(board)
+              .columns[1]
+              .order
+              .map((a) => a.encode()),
+          containsAll(<String>['#$idTodos!i1', '#$idTodos!i3']),
+        );
+        expect(itemsOf(todos).first.status, WebworkTodoStatus.notStarted);
+      },
+    );
   });
 
   group('round-trip', () {
-    testWidgets('manual order and pinning survive a save/load cycle [0803]',
-        (tester) async {
+    testWidgets('manual order and pinning survive a save/load cycle [0803]', (
+      tester,
+    ) async {
       final todos = todoSection();
       final board = WebworkSection(
         id: idBoard,
@@ -630,10 +733,10 @@ void main() {
         before.columns.map((c) => c.column.name),
       );
       // The pinned order is the stored order, verbatim and unsorted.
-      expect(
-        after.columns.last.cards.map((c) => c.title),
-        ['Ship it', 'Write the spec'],
-      );
+      expect(after.columns.last.cards.map((c) => c.title), [
+        'Ship it',
+        'Write the spec',
+      ]);
       // …and the pinned cards still do not appear in the condition column.
       expect(after.columns.first.cards, isEmpty);
     });

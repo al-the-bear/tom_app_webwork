@@ -11,6 +11,7 @@ import 'package:kdbx/kdbx.dart' show KdbxEntry;
 import 'package:test/test.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 import 'package:tom_webwork_core/tom_webwork_kdbx.dart';
+import 'support/section_fixtures.dart';
 
 // Fixed UUIDs so filenames / entry UUIDs are deterministic.
 const idRoot = '7f3c9e21-1111-4a5b-8c6d-000000000001';
@@ -25,7 +26,7 @@ final t0 = DateTime.utc(2026, 7, 20, 12, 0, 0);
 
 WebworkDocument sampleDoc({bool withPassword = false}) {
   final doc = WebworkDocument(rootId: idRoot);
-  doc.add(WebworkSection(
+  doc.adoptSection(WebworkSection(
     id: idRoot,
     headline: 'Handbook',
     type: WebworkSectionType.container,
@@ -43,7 +44,7 @@ WebworkDocument sampleDoc({bool withPassword = false}) {
       ),
     ],
   ));
-  doc.add(WebworkSection(
+  doc.adoptSection(WebworkSection(
     id: idIntro,
     headline: 'Introduction',
     type: WebworkSectionType.text,
@@ -52,7 +53,7 @@ WebworkDocument sampleDoc({bool withPassword = false}) {
       'text': 'Hello **world**!\nSecond line: with colons & "quotes".',
     },
   ));
-  doc.add(WebworkSection(
+  doc.adoptSection(WebworkSection(
     id: idTasks,
     headline: 'Open Tasks',
     type: WebworkSectionType.todo,
@@ -65,7 +66,7 @@ WebworkDocument sampleDoc({bool withPassword = false}) {
     },
   ));
   if (withPassword) {
-    doc.add(WebworkSection(
+    doc.adoptSection(WebworkSection(
       id: idLogin,
       headline: 'GitHub Login',
       type: WebworkSectionType.password,
@@ -82,7 +83,7 @@ WebworkDocument sampleDoc({bool withPassword = false}) {
 
 WebworkDocument externalLibraryDoc() {
   final doc = WebworkDocument(rootId: idExtA);
-  doc.add(WebworkSection(
+  doc.adoptSection(WebworkSection(
     id: idExtA,
     headline: 'Shared Chapter',
     type: WebworkSectionType.container,
@@ -94,7 +95,7 @@ WebworkDocument externalLibraryDoc() {
       ),
     ],
   ));
-  doc.add(WebworkSection(
+  doc.adoptSection(WebworkSection(
     id: idExtB,
     headline: 'Shared Detail',
     type: WebworkSectionType.text,
@@ -293,9 +294,9 @@ void main() {
           now: DateTime.utc(2026, 7, 20, 13, 0, 0));
       expect(first.version, 1);
 
-      doc.sections[idIntro]!
-        ..content = {'text': 'Rewritten intro'}
-        ..modified = DateTime.utc(2026, 7, 20, 13, 30);
+      restateSection(doc, idIntro,
+          content: {'text': 'Rewritten intro'},
+          modified: DateTime.utc(2026, 7, 20, 13, 30));
       final second = store.save(doc, medium,
           now: DateTime.utc(2026, 7, 20, 13, 30, 0));
       expect(second.version, 2);
@@ -321,9 +322,9 @@ void main() {
           await kdbxStore.load(await kdbxStore.saveBytes(file), creds);
 
       final edited = kdbxStore.read(reopened);
-      edited.sections[idIntro]!
-        ..content = {'text': 'Edited in kdbx'}
-        ..modified = DateTime.utc(2026, 7, 20, 14, 0, 0);
+      restateSection(edited, idIntro,
+          content: {'text': 'Edited in kdbx'},
+          modified: DateTime.utc(2026, 7, 20, 14, 0, 0));
       kdbxStore.writeInto(edited, reopened);
 
       final entry = reopened.body.rootGroup.entries.singleWhere(
@@ -351,11 +352,11 @@ void main() {
       final theirs = store.load(medium);
 
       // Ours: edit intro (older), add a new section.
-      ours.sections[idIntro]!
-        ..content = {'text': 'our intro edit'}
-        ..modified = DateTime.utc(2026, 7, 20, 15, 10, 0);
+      restateSection(ours, idIntro,
+          content: {'text': 'our intro edit'},
+          modified: DateTime.utc(2026, 7, 20, 15, 10, 0));
       const idNew = '7f3c9e21-6666-4a5b-8c6d-000000000006';
-      ours.add(WebworkSection(
+      ours.adoptSection(WebworkSection(
         id: idNew,
         headline: 'Ours Only',
         type: WebworkSectionType.text,
@@ -364,9 +365,9 @@ void main() {
       ));
       // Theirs: edit intro differently (newer) and edit tasks (no conflict
       // on our side).
-      theirs.sections[idIntro]!
-        ..content = {'text': 'their intro edit'}
-        ..modified = DateTime.utc(2026, 7, 20, 15, 20, 0);
+      restateSection(theirs, idIntro,
+          content: {'text': 'their intro edit'},
+          modified: DateTime.utc(2026, 7, 20, 15, 20, 0));
 
       final result = mergeDocuments(ours, theirs, base: ancestor);
       expect(result.conflicts, hasLength(1));
@@ -407,15 +408,15 @@ void main() {
       final fileB = await kdbxStore.load(baseBytes, creds);
 
       final docA = kdbxStore.read(fileA);
-      docA.sections[idIntro]!
-        ..content = {'text': 'A-side edit'}
-        ..modified = DateTime.utc(2026, 7, 20, 16, 0, 0);
+      restateSection(docA, idIntro,
+          content: {'text': 'A-side edit'},
+          modified: DateTime.utc(2026, 7, 20, 16, 0, 0));
       kdbxStore.writeInto(docA, fileA);
 
       final docB = kdbxStore.read(fileB);
-      docB.sections[idTasks]!
-        ..headline = 'Open Tasks (B)'
-        ..modified = DateTime.utc(2026, 7, 20, 16, 5, 0);
+      restateSection(docB, idTasks,
+          headline: 'Open Tasks (B)',
+          modified: DateTime.utc(2026, 7, 20, 16, 5, 0));
       kdbxStore.writeInto(docB, fileB);
 
       // Mode b has no container-level merge to call. Two divergent copies

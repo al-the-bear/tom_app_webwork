@@ -1,10 +1,10 @@
-/// CI entry point for the four package-boundary seams (woneprpb16).
+/// CI entry point for the five package-boundary seams (woneprpb16, woneprpb27).
 ///
 /// D12 §8 requires the licence direction to be enforced mechanically rather
 /// than by convention, so it needs a command with an exit code — a test suite
 /// is the right place for a developer to meet a violation, but not the right
-/// thing for a build to gate on. The other three seams ride along, because the
-/// audit is one pass and splitting it would mean three commands that drift.
+/// thing for a build to gate on. The other four seams ride along, because the
+/// audit is one pass and splitting it would mean several commands that drift.
 ///
 /// ```bash
 /// dart run tool/check_package_seams.dart          # from tom_webwork_core
@@ -37,6 +37,7 @@ void main(List<String> arguments) {
     'ARC5-R4  interpreter confinement':
         auditInterpreterConfinement(webworkRoot),
     'D12-CI   licence direction': auditLicenceDirection(workspaceRoot),
+    'S8       one write path': auditWritePath(webworkRoot),
   };
 
   var failed = 0;
@@ -56,5 +57,5 @@ void main(List<String> arguments) {
     stderr.writeln('\n$failed package-boundary violation(s).');
     exit(1);
   }
-  if (!quiet) stdout.writeln('\nAll four package boundaries hold.');
+  if (!quiet) stdout.writeln('\nAll five package boundaries hold.');
 }

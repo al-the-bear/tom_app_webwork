@@ -27,6 +27,7 @@ import 'package:test/test.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 
 import 'support/memory_remote.dart';
+import 'support/section_fixtures.dart';
 
 const idRoot = 'c7a41b90-0000-4a5b-8c6d-000000000001';
 const idIntro = 'c7a41b90-0000-4a5b-8c6d-000000000002';
@@ -42,7 +43,7 @@ String locatorFor(int n) => 'mem:/library/doc$n.webwork';
 
 WebworkDocument seedDoc() {
   final doc = WebworkDocument(rootId: idRoot);
-  doc.add(WebworkSection(
+  doc.adoptSection(WebworkSection(
     id: idRoot,
     headline: 'Handbook',
     type: WebworkSectionType.container,
@@ -53,7 +54,7 @@ WebworkDocument seedDoc() {
       WebworkChild(ref: WebworkRef(sectionId: idTasks)),
     ],
   ));
-  doc.add(WebworkSection(
+  doc.adoptSection(WebworkSection(
     id: idIntro,
     headline: 'Introduction',
     type: WebworkSectionType.text,
@@ -61,7 +62,7 @@ WebworkDocument seedDoc() {
     modified: t0,
     content: {'text': 'original intro'},
   ));
-  doc.add(WebworkSection(
+  doc.adoptSection(WebworkSection(
     id: idTasks,
     headline: 'Tasks',
     type: WebworkSectionType.text,
@@ -94,9 +95,10 @@ void editInPlace(
   String body, {
   required DateTime when,
 }) {
-  final section = open.document.sections[sectionId]!;
-  section.content['text'] = body;
-  section.modified = when;
+  final doc = open.document;
+  doc.updateContent(
+      sectionId, {...doc.sections[sectionId]!.content, 'text': body});
+  restateSection(doc, sectionId, modified: when);
 }
 
 /// A second device saving a document behind our back.

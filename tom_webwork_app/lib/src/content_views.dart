@@ -48,10 +48,14 @@ import 'package:tom_webwork_ui/tom_webwork_ui.dart';
 /// every other open document (cross-document embeds) via
 /// [WebworkDocument.resolveRef].
 ///
-/// The editing bodies also emit a [WebworkSectionEdit] — the inverse of each
-/// write — which nothing consumes yet: the D2 §2.3 undo stack is outstanding
-/// (`woneprpb27`), so this composition root deliberately drops the inverse
-/// rather than growing a private stack that would have to be unwound later.
+/// The editing bodies also offer an `onEdit` sink carrying the inverse of each
+/// write, which this root deliberately leaves unbound. It is not the undo path
+/// and never was: every one of those writes goes through the D2 §2.3 mutation
+/// API, which records its own inverse on the owning document, so a stack wired
+/// up here would hold a second copy of the same fact — the double bookkeeping
+/// seam S8 exists to prevent. The sink is for a *holder of a bare section* (a
+/// draft, with no document to record into) and for a widget composing several
+/// writes into one group; neither applies to a registered body editor.
 void registerWebworkContentViews(WebworkAppState app) {
   WebworkSectionResolver resolverFor(WebworkDocument document) =>
       (ref) => document.resolveRef(ref, externalDocs: app.workspace.documents);
@@ -119,7 +123,7 @@ void registerWebworkContentViews(WebworkAppState app) {
           // the one that has to honour the flag. `WebworkSectionView` and
           // `WebworkCalendarView` render only.
           readOnly: data.readOnly,
-          onContentChanged: (_) => data.onChanged(),
+          onChanged: data.onChanged,
         ),
       ),
     )

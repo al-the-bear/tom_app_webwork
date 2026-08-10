@@ -7,7 +7,7 @@
 /// `tom_github_api` and an HTTP stack into every consumer of a package that is
 /// required to be network-free. Nothing failed, because nothing was watching.
 ///
-/// So all four are checked here, by one mechanism, against the source:
+/// So all five are checked here, by one mechanism, against the source:
 ///
 /// | Seam | Rule | Source |
 /// | --- | --- | --- |
@@ -15,6 +15,7 @@
 /// | [auditContentTypeIndependence] | Content types depend on core, never on each other | §5 |
 /// | [auditInterpreterConfinement] | `tom_d4rt` is reachable from exactly one package | §5 rule 4 |
 /// | [auditLicenceDirection] | No `tom_forge_*` → `tom_webwork_*` edge | D12 §8 |
+/// | [auditWritePath] | Only the mutation API writes a section field | S8, D2 §2.3 |
 ///
 /// **Why source-level and not a package-graph check.** A `pubspec.yaml` cannot
 /// say "this dependency is reachable from one entry point only" — the whole
@@ -72,6 +73,34 @@ const copyleftPackages = <String>{'kdbx', 'appflowy_editor'};
 const forgeAdapterSymbols = <String>{
   'ForgeWebworkEditor',
   'WebworkForgeModule',
+};
+
+/// The `@internal` write hand of [WebworkSection] — the setters that put a
+/// value into a section field without emitting, stamping or capturing anything
+/// (seam S8, D2 §2.3).
+const sectionApplySetters = <String>{
+  'applyOwner',
+  'applyHeadline',
+  'applyType',
+  'applyCategories',
+  'applyContent',
+  'applyChildren',
+  'applyModified',
+  'applyPresentation',
+  'applyTemplate',
+};
+
+/// The only two files permitted to name a member of [sectionApplySetters],
+/// relative to `tom_webwork_core`.
+///
+/// `section.dart` declares them; `document.dart` is the mutation API and the
+/// draft path — the one place that decides whether a write goes through the
+/// owning document or onto a bare section. Two files, not one, because a draft
+/// has no document to route through; two and not three, because a third would
+/// be a second write path by definition.
+const sectionApplyAllowList = <String>{
+  'lib/src/model/section.dart',
+  'lib/src/model/document.dart',
 };
 
 // ---------------------------------------------------------------------------
@@ -640,10 +669,95 @@ Map<String, List<String>> _copyleftReachableFrom(Pubspec root) {
 }
 
 // ---------------------------------------------------------------------------
+// Seam 5 — one write path (obligation S8, D2 §2.3)
+// ---------------------------------------------------------------------------
+
+/// Checks that nothing outside [sectionApplyAllowList] names a member of
+/// [sectionApplySetters].
+///
+/// **Why this is not left to `@internal`.** `package:meta`'s `@internal` warns
+/// at *package* granularity, so it says nothing at all about the eleven other
+/// files inside `tom_webwork_core` that used to write a section field directly —
+/// which is exactly where the second write path grew. It is also only a lint:
+/// a downstream package that writes `section.applyContent = …` gets an info,
+/// and the build succeeds.
+///
+/// The rule is a whole-tree text search rather than an import check, because
+/// the boundary being guarded is not "who depends on what" but "who performs a
+/// write". A file that reaches the setter has crossed the seam whether or not
+/// it declared anything to get there.
+///
+/// Like the licence seam it fails on finding **nothing**, and it does so
+/// **per setter**: a hand in which one member has been renamed away leaves the
+/// ban on that member satisfied by a tree in which it is entirely unguarded.
+/// Checking the list wholesale would notice only a total rename.
+List<SeamViolation> auditWritePath(String webworkRoot) {
+  final violations = <SeamViolation>[];
+  final use = RegExp(r'\.(' + sectionApplySetters.join('|') + r')\b');
+  final allowed = {
+    for (final relative in sectionApplyAllowList)
+      p.normalize(p.join(webworkRoot, 'tom_webwork_core', relative)),
+  };
+
+  for (final pubspec in packagesIn(webworkRoot)) {
+    if (!pubspec.name.startsWith('tom_webwork_')) continue;
+    for (final sub in const ['lib', 'test', 'tool', 'example']) {
+      final dir = Directory(p.join(pubspec.directory, sub));
+      if (!dir.existsSync()) continue;
+      for (final file in dir.listSync(recursive: true).whereType<File>()) {
+        if (!file.path.endsWith('.dart')) continue;
+        final path = p.normalize(file.path);
+        if (allowed.contains(path)) continue;
+        final offenders = <String>{};
+        var lineNumber = 0;
+        for (final line
+            in const LineSplitter().convert(file.readAsStringSync())) {
+          lineNumber++;
+          // A doc comment naming the setter is documentation, not a write —
+          // and the mutation API's own prose has to be able to name what it
+          // wraps.
+          if (line.trimLeft().startsWith('//')) continue;
+          final match = use.firstMatch(line);
+          if (match != null) offenders.add('$lineNumber: ${match.group(1)}');
+        }
+        if (offenders.isEmpty) continue;
+        violations.add(SeamViolation(
+          'S8',
+          '${pubspec.name}/${p.relative(path, from: pubspec.directory)} writes '
+              'a section field directly (${offenders.join(', ')}). Every write '
+              'goes through the D2 §2.3 mutation API, which is what makes the '
+              '§8.2 event, the `modified` stamp and the §7 inverse properties '
+              'of the write rather than of each call site.',
+        ));
+      }
+    }
+  }
+
+  // Anti-vacuity: the declarer still declares the whole hand. `applyOwner` is
+  // a method and the rest are setters, so both forms are accepted — the fact
+  // being checked is "this name still exists here", not how it is spelled.
+  final declarer = File(p.join(
+    webworkRoot,
+    'tom_webwork_core',
+    'lib/src/model/section.dart',
+  ));
+  final source = declarer.existsSync() ? declarer.readAsStringSync() : '';
+  for (final setter in sectionApplySetters) {
+    if (RegExp('(?:set|void)\\s+$setter\\s*\\(').hasMatch(source)) continue;
+    violations.add(SeamViolation(
+      'S8',
+      'section.dart no longer declares "$setter"; the write hand has been '
+          'renamed or removed, so the ban above now passes vacuously.',
+    ));
+  }
+  return violations;
+}
+
+// ---------------------------------------------------------------------------
 // Driver
 // ---------------------------------------------------------------------------
 
-/// Runs all four seams. [webworkRoot] is the `app_webwork` directory;
+/// Runs all five seams. [webworkRoot] is the `app_webwork` directory;
 /// [workspaceRoot] is the container that also holds `tom_forge`.
 List<SeamViolation> auditAllSeams({
   required String webworkRoot,
@@ -654,6 +768,7 @@ List<SeamViolation> auditAllSeams({
       ...auditContentTypeIndependence(webworkRoot),
       ...auditInterpreterConfinement(webworkRoot),
       ...auditLicenceDirection(workspaceRoot),
+      ...auditWritePath(webworkRoot),
     ];
 
 /// The `app_webwork` directory, resolved from a file inside `tom_webwork_core`.

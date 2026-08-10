@@ -2,6 +2,8 @@ import '../formula/formula_engine.dart';
 import '../serialize/plain_text_emitter.dart';
 import '../serialize/section_projection.dart';
 import '../serialize/serialized_block.dart';
+import 'document.dart';
+import 'mutation.dart';
 import 'ref.dart';
 import 'section.dart';
 
@@ -200,14 +202,19 @@ class WebworkSheetCodec {
     };
   }
 
-  /// Replaces [section]'s content with [sheet]'s serialized body.
-  void storeSheetInSection(WebworkSection section, WebworkSheet sheet) {
+  /// Replaces [section]'s body with [sheet]'s, through the D2 §2.3 mutation
+  /// API. Returns the inverse, or null when the body was already this.
+  WebworkSectionEdit? storeSheetInSection(
+    WebworkSection section,
+    WebworkSheet sheet, {
+    String label = 'Edit sheet',
+  }) {
     if (section.type != WebworkSectionType.spreadsheet) {
       throw StateError(
         'Section ${section.id} is ${section.type.name}, not spreadsheet',
       );
     }
-    section.content = contentFromSheet(sheet);
+    return webworkWriteContent(section, contentFromSheet(sheet), label: label);
   }
 
   /// The D5 §7 projection: a table of **computed values, not formulas**.

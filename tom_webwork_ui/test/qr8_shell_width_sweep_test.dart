@@ -113,25 +113,25 @@ final loudAggregate = WebworkAggregateSyncStatus(
 /// each with a headline long enough to matter.
 WebworkDocument deepDocument() {
   final d = WebworkDocument(rootId: idRoot);
-  d.add(WebworkSection(
+  d.adoptSection(WebworkSection(
     id: idRoot,
     headline: 'The Distributed Systems Handbook, Second Edition',
     type: WebworkSectionType.container,
     children: [WebworkChild(ref: const WebworkRef(sectionId: idPart))],
   ));
-  d.add(WebworkSection(
+  d.adoptSection(WebworkSection(
     id: idPart,
     headline: 'Part III — Replication, Consistency and Recovery',
     type: WebworkSectionType.container,
     children: [WebworkChild(ref: const WebworkRef(sectionId: idChapter))],
   ));
-  d.add(WebworkSection(
+  d.adoptSection(WebworkSection(
     id: idChapter,
     headline: longHeadline,
     type: WebworkSectionType.container,
     children: [WebworkChild(ref: const WebworkRef(sectionId: idLeaf))],
   ));
-  d.add(WebworkSection(
+  d.adoptSection(WebworkSection(
     id: idLeaf,
     headline: 'Worked example — a three-way merge over a partitioned replica',
     type: WebworkSectionType.text,

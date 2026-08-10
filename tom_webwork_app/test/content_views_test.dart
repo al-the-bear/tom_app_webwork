@@ -46,9 +46,9 @@ WebworkAppState buildState() {
 WebworkDocument doc() {
   final d = WebworkDocument(rootId: idRoot);
   d
-    ..add(WebworkSection(
+    ..adoptSection(WebworkSection(
         id: idRoot, headline: 'Root', type: WebworkSectionType.container))
-    ..add(WebworkSection(
+    ..adoptSection(WebworkSection(
       id: idText,
       headline: 'A note',
       type: WebworkSectionType.text,
@@ -65,7 +65,7 @@ WebworkDocument doc() {
         ],
       },
     ))
-    ..add(WebworkSection(
+    ..adoptSection(WebworkSection(
       id: idSheet,
       headline: 'Numbers',
       type: WebworkSectionType.spreadsheet,
@@ -76,13 +76,13 @@ WebworkDocument doc() {
         'cells': <String, Object?>{},
       },
     ))
-    ..add(WebworkSection(
+    ..adoptSection(WebworkSection(
       id: idCalendar,
       headline: 'Schedule',
       type: WebworkSectionType.calendar,
       content: {'appointments': <Object?>[]},
     ))
-    ..add(WebworkSection(
+    ..adoptSection(WebworkSection(
       id: idTodo,
       headline: 'Sprint',
       type: WebworkSectionType.todo,
@@ -92,7 +92,7 @@ WebworkDocument doc() {
         ],
       },
     ))
-    ..add(WebworkSection(
+    ..adoptSection(WebworkSection(
       id: idBoard,
       headline: 'Sprint board',
       type: WebworkSectionType.kanban,
@@ -105,10 +105,9 @@ WebworkDocument doc() {
         ],
       },
     ));
-  d.sections[idRoot]!.children.addAll([
-    for (final id in [idText, idSheet, idCalendar, idTodo, idBoard])
-      WebworkChild(ref: WebworkRef(sectionId: id)),
-  ]);
+  for (final id in [idText, idSheet, idCalendar, idTodo, idBoard]) {
+    d.insertChild(idRoot, null, WebworkRef(sectionId: id));
+  }
   return d;
 }
 

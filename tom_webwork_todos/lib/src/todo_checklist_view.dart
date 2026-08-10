@@ -34,7 +34,7 @@ class WebworkTodoChecklist extends StatefulWidget {
   final VoidCallback? onChanged;
 
   /// Receives the per-step inverse of each mutation (see [WebworkSectionEdit]).
-  final WebworkSectionEditSink? onEdit;
+  final WebworkMutationSink? onEdit;
 
   @override
   State<WebworkTodoChecklist> createState() => _WebworkTodoChecklistState();
@@ -67,17 +67,21 @@ class _WebworkTodoChecklistState extends State<WebworkTodoChecklist> {
 
   WebworkTodoList get _list => _codec.listFromSection(widget.section);
 
-  /// Applies [mutate] to the section's list, captures the inverse, and
-  /// notifies. Every mutation in this editor goes through here — that is what
-  /// makes "each edit is undoable and marks the document dirty" a property of
-  /// the editor rather than of each call site.
+  /// Applies [mutate] to the section's list and notifies. Every mutation in
+  /// this editor goes through here — that is what makes "each edit is undoable
+  /// and marks the document dirty" a property of the editor rather than of each
+  /// call site.
+  ///
+  /// The inverse is the one the §2.3 write returns, not a second capture taken
+  /// here; the same write owns the `modified` stamp.
   void _mutate(String label, void Function(WebworkTodoList list) mutate) {
     if (widget.readOnly) return;
-    final undo =
-        WebworkSectionEdit.capture(section: widget.section, label: label);
     final list = _list;
     mutate(list);
-    _codec.storeListInSection(widget.section, list);
+    final undo = _codec.storeListInSection(widget.section, list, label: label);
+    // Null means the mutation produced the body that was already there —
+    // re-committing a title unchanged, or ticking a box back to where it was.
+    if (undo == null) return;
     widget.onEdit?.call(undo);
     widget.onChanged?.call();
     setState(() {});

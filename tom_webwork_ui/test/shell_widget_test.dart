@@ -29,7 +29,7 @@ WebworkAppState buildState() {
 
 WebworkDocument doc() {
   final d = WebworkDocument(rootId: idRoot);
-  d.add(WebworkSection(
+  d.adoptSection(WebworkSection(
       id: idRoot, headline: 'Root', type: WebworkSectionType.container));
   return d;
 }
