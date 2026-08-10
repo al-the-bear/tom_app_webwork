@@ -18,15 +18,28 @@
 ///     resolution takes the executable directory as a parameter instead of
 ///     reading `Platform.resolvedExecutable`, a value a test cannot move.
 ///
-/// Nothing here runs Node. That is deliberate: a test that needs the very
-/// prerequisite whose absence it is characterising can only ever be skipped on
-/// the machines where the answer matters most.
+/// The first three groups run no Node. That is deliberate: a test that needs
+/// the very prerequisite whose absence it is characterising can only ever be
+/// skipped on the machines where the answer matters most.
+///
+/// The last group is the exception, and it is the one that closes the todo's
+/// "works on a machine that never ran `npm install`". Everything above it
+/// asserts that the payload has the right *shape*; a payload can have the right
+/// shape and still not run, because copying a tree is not the identity function
+/// — symlinks are resolved, executable bits are set by hand, and a native
+/// `ripgrep` that lost its `+x` fails at a depth no file listing reveals. So it
+/// bundles the real tree into a directory `npm` has never seen and starts a
+/// server out of it. It needs Node, and skips without one, which is the correct
+/// trade here: the property under test is about the *payload*, and there is no
+/// way to observe a payload running without something to run it.
 library;
 
 import 'dart:io';
 
 import 'package:test/test.dart';
 import 'package:tom_webwork_ai/tom_webwork_ai.dart';
+
+import 'support/node_runtime.dart';
 
 /// A path that cannot resolve to an executable on any platform.
 const _absentNode = '/nonexistent/webwork/node-that-is-not-installed';
@@ -461,7 +474,12 @@ void main() {
           reason: 'the payload must carry a ripgrep this host can execute');
       expect(report.prunedTriples, isNotEmpty);
 
-      // Pruned, and by a margin that matters: the unpruned tree is ~90 MB.
+      // Pruned, and by a margin that matters. Measured on macOS/arm64: the
+      // prescribed install (`npm ci --omit=optional`) bundles to 29.6 MiB, a
+      // tree that still carries the optional `@img` binaries to 44.8 MiB, and
+      // an unpruned one to ~83 MiB. The ceiling therefore sits above both
+      // install shapes and below "pruning stopped working", which is the one
+      // regression it exists to catch — it is not a budget for the payload.
       expect(report.byteCount, lessThan(64 * 1024 * 1024));
 
       expect(
@@ -469,5 +487,80 @@ void main() {
         '${dest.path}${sep}ai${sep}webwork_ai_server.js',
       );
     }, timeout: const Timeout(Duration(minutes: 3)));
+  });
+
+  group('the shipped payload runs', () {
+    final node = findNodeForTests();
+    final source = _sourceNodeDir();
+    final installed = source != null &&
+        Directory('${source.path}${Platform.pathSeparator}node_modules')
+            .existsSync();
+
+    if (node == null || !installed) {
+      test(
+        'WONEPRPB26-PAYLOAD: skipped — needs Node >= 20 and `npm ci` in '
+        'tom_webwork_ai/node [0810]',
+        () {},
+        skip: node == null
+            ? 'no Node >= $webworkAiMinimumNodeMajor found'
+            : 'run `npm ci --omit=optional` in tom_webwork_ai/node',
+      );
+      return;
+    }
+
+    test('a payload npm never touched hosts a working server', () async {
+      // The scenario in one directory: an app-executable folder produced by the
+      // build step, on a machine with no source checkout, no `npm`, and no
+      // network. If the transport comes ready out of *this* tree, then the
+      // packaging decision holds — the install ran on the build machine and the
+      // user's machine needs nothing but a Node.
+      final sep = Platform.pathSeparator;
+      final exeDir = _tempDir('webwork_packaged_app');
+      final report = await bundleWebworkAiServer(
+        nodeSourceDir: source.path,
+        destination: '${exeDir.path}$sep$webworkAiServerPayloadDir',
+        runInstall: false,
+      );
+      expect(report.keptTriple, isNotNull);
+
+      // Resolved the way the app resolves it, rather than by naming the file:
+      // a payload in the right place that resolution does not find is the exact
+      // failure the layout constant exists to prevent.
+      final resolved = resolveServerScriptFor(executableDir: exeDir.path);
+      expect(resolved, '${exeDir.path}$sep$webworkAiServerPayloadDir'
+          '${sep}webwork_ai_server.js');
+
+      final transport = StandaloneNodeAiTransport(
+        nodeExecutable: node,
+        serverScript: resolved,
+        // Syntactically plausible and certainly invalid. Starting is the
+        // assertion; the model's opinion is woneprp8's business, not this
+        // suite's, and asking for one would make packaging depend on a
+        // credential.
+        apiKey: 'sk-ant-invalid-key-for-a-packaging-test',
+        startupTimeout: const Duration(seconds: 90),
+        onStderr: (line) => printOnFailure('[payload] $line'),
+      );
+      addTearDown(transport.close);
+
+      expect(await transport.probe(), isTrue);
+      expect(transport.unavailableReason, isNull);
+
+      await transport.connect();
+      expect(transport.isConnected, isTrue,
+          reason: 'the bundled payload did not announce a port — the copy is '
+              'shaped right but does not run');
+
+      // Reaching the SDK proves the *pruned* tree still resolves its imports:
+      // a payload missing a module fails here, at import time, rather than at
+      // startup. The credential is invalid, so a transport exception is the
+      // success condition.
+      await expectLater(
+        transport
+            .complete(const WebworkAiCompletionRequest(prompt: 'ping'))
+            .toList(),
+        throwsA(isA<WebworkAiTransportException>()),
+      );
+    }, timeout: const Timeout(Duration(minutes: 5)));
   });
 }

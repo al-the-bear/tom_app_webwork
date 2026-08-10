@@ -62,6 +62,7 @@ import 'package:tom_webwork_ai/tom_webwork_ai.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 
 import 'support/fake_ai_server.dart';
+import 'support/node_runtime.dart';
 
 const _liveVar = 'WEBWORK_AI_LIVE';
 const _liveHostedVar = 'WEBWORK_AI_LIVE_HOSTED';
@@ -87,48 +88,6 @@ const _prompt =
 bool _enabled(String name) {
   final value = Platform.environment[name];
   return value != null && value.isNotEmpty;
-}
-
-/// A Node ≥ 20 (the server's declared engine), or null when there is none.
-///
-/// `node` on PATH is often an older default, so an nvm install is consulted
-/// before giving up — the point is to run the real server when the machine can
-/// run it at all, not to make the developer re-shim their shell first.
-String? _findNode() {
-  final candidates = <String>[
-    if (Platform.environment['WEBWORK_AI_NODE'] case final n?
-        when n.isNotEmpty)
-      n,
-    'node',
-  ];
-
-  final nvm = Directory('${Platform.environment['HOME']}/.nvm/versions/node');
-  if (nvm.existsSync()) {
-    final versions = nvm
-        .listSync()
-        .whereType<Directory>()
-        .map((d) => d.path.split(Platform.pathSeparator).last)
-        .where((v) => (int.tryParse(v.replaceFirst('v', '').split('.').first) ??
-                0) >=
-            20)
-        .toList()
-      ..sort();
-    candidates.addAll(versions.reversed.map((v) => '${nvm.path}/$v/bin/node'));
-  }
-
-  for (final candidate in candidates) {
-    try {
-      final result = Process.runSync(candidate, const ['--version']);
-      if (result.exitCode != 0) continue;
-      final major = int.tryParse(
-          (result.stdout as String).trim().replaceFirst('v', '').split('.')
-              .first);
-      if (major != null && major >= 20) return candidate;
-    } on ProcessException {
-      continue;
-    }
-  }
-  return null;
 }
 
 /// Runs a completion through [transport] and asserts it is a real answer.
@@ -159,7 +118,7 @@ Future<void> _expectRealCompletion(WebworkAiTransport transport) async {
 
 void main() {
   group('the shipped server speaks the wire (no credential needed)', () {
-    final node = _findNode();
+    final node = findNodeForTests();
     final script = resolveDefaultServerScript();
     final installed =
         Directory('${File(script).parent.path}/node_modules').existsSync();
@@ -282,7 +241,7 @@ void main() {
     // must be given an interpreter it can hand on; the default bare `node` is
     // frequently an older one. Picking it here is the same choice the
     // credential-free group makes, for the same reason.
-    final node = _findNode();
+    final node = findNodeForTests();
     final script = resolveDefaultServerScript();
 
     if (node == null) {

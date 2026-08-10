@@ -35,7 +35,16 @@ npm ci --omit=optional
 be reproducible from the committed `package-lock.json` rather than from
 whatever the registry served that afternoon. `--omit=optional` drops `sharp`'s
 per-platform native image binaries (`@img`, ~15 MB), which nothing on the
-completion path calls.
+completion path calls — measured rather than assumed: a payload built from an
+`--omit=optional` tree starts, announces its port, accepts a framed request and
+reaches the SDK, failing only on the (deliberately invalid) credential.
+
+Install this way even for development. The alternative shapes still *work*, but
+they are not what a release ships, and the packaging suite's end-to-end group
+runs against whatever tree is present — so a differently-installed tree quietly
+turns that group into a test of a configuration nobody will ever download.
+Measured on macOS/arm64, the bundled payload is **29.6 MiB** from this install
+and 44.8 MiB from a plain `npm install`.
 
 **Node ≥ 20 is a prerequisite the user supplies; the app bundles no runtime.**
 The SDK is ESM-only and the server uses `AbortController`, so the floor is real
