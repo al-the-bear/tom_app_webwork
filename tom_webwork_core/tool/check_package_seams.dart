@@ -1,9 +1,10 @@
-/// CI entry point for the five package-boundary seams (woneprpb16, woneprpb27).
+/// CI entry point for the six package-boundary seams (woneprpb16, woneprpb27,
+/// woneprpb30).
 ///
 /// D12 §8 requires the licence direction to be enforced mechanically rather
 /// than by convention, so it needs a command with an exit code — a test suite
 /// is the right place for a developer to meet a violation, but not the right
-/// thing for a build to gate on. The other four seams ride along, because the
+/// thing for a build to gate on. The other five seams ride along, because the
 /// audit is one pass and splitting it would mean several commands that drift.
 ///
 /// ```bash
@@ -38,6 +39,8 @@ void main(List<String> arguments) {
         auditInterpreterConfinement(webworkRoot),
     'D12-CI   licence direction': auditLicenceDirection(workspaceRoot),
     'S8       one write path': auditWritePath(webworkRoot),
+    'D32-4.3.2 narrowing is stated, not framed as containment':
+        auditFramingVocabulary(webworkRoot),
   };
 
   var failed = 0;
@@ -57,5 +60,5 @@ void main(List<String> arguments) {
     stderr.writeln('\n$failed package-boundary violation(s).');
     exit(1);
   }
-  if (!quiet) stdout.writeln('\nAll five package boundaries hold.');
+  if (!quiet) stdout.writeln('\nAll six package boundaries hold.');
 }

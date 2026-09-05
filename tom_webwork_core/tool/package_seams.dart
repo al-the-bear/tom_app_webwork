@@ -7,7 +7,7 @@
 /// `tom_github_api` and an HTTP stack into every consumer of a package that is
 /// required to be network-free. Nothing failed, because nothing was watching.
 ///
-/// So all five are checked here, by one mechanism, against the source:
+/// So all six are checked here, by one mechanism, against the source:
 ///
 /// | Seam | Rule | Source |
 /// | --- | --- | --- |
@@ -16,6 +16,13 @@
 /// | [auditInterpreterConfinement] | `tom_d4rt` is reachable from exactly one package | §5 rule 4 |
 /// | [auditLicenceDirection] | No `tom_forge_*` → `tom_webwork_*` edge | D12 §8 |
 /// | [auditWritePath] | Only the mutation API writes a section field | S8, D2 §2.3 |
+/// | [auditFramingVocabulary] | No scripting message claims containment | D32 §4.3.2 |
+///
+/// The last one is the odd member of the set — it guards a *sentence* rather
+/// than an import — and it is here rather than in a test for the same reason
+/// the others are: it now spans four packages, and it began life as a
+/// three-file list inside one package's test suite (W9-19), which is the shape
+/// a rule takes just before it stops covering the place the temptation moved to.
 ///
 /// **Why source-level and not a package-graph check.** A `pubspec.yaml` cannot
 /// say "this dependency is reachable from one entry point only" — the whole
@@ -789,10 +796,192 @@ List<SeamViolation> auditWritePath(String webworkRoot) {
 }
 
 // ---------------------------------------------------------------------------
+// Seam 6 — a preference is not a sandbox (D32 §4.3.2, D-D32-5)
+// ---------------------------------------------------------------------------
+
+/// Words that claim a script was *prevented* from doing something.
+///
+/// D-D32-5: withholding `dcliBridges` removes an ergonomic path, not a
+/// capability — a script under any resolved set still reaches `dart:io`. So
+/// every word here would name a mechanism that does not exist, and a user shown
+/// one would draw a security conclusion the product cannot support.
+///
+/// Matched case-insensitively, and matched on the stem so that the inflections
+/// come free: `sandbox` covers `sandboxed` and `Sandboxing`.
+const containmentVocabulary = <String>{
+  'sandbox',
+  'restrict',
+  'contained',
+  'containment',
+  'confine',
+  'prohibit',
+};
+
+/// Files exempt from the scripting-path discovery, because they are about
+/// scripting without saying so in their path.
+const framingScopeExtras = <String>{
+  'tom_webwork_core/lib/src/model/preferences.dart',
+};
+
+/// [source] with comments removed and line breaks preserved.
+///
+/// The distinction between prose and product is the whole rule here. Every
+/// legitimate use of [containmentVocabulary] in this tree is an explanation of
+/// why the mechanism is *not* containment — the seam names above talk about
+/// confining *packages*, and the D32 doc comments quote the banned words in
+/// order to ban them. A scan that could not tell a doc comment from a message
+/// would be unfixable without rewording the design notes that justify it.
+///
+/// The scanner tracks string literals rather than cutting at the first `//`,
+/// because `'https://…'` is not a comment.
+String stripDartComments(String source) {
+  final out = StringBuffer();
+  var i = 0;
+  while (i < source.length) {
+    final c = source[i];
+
+    if (c == '/' && i + 1 < source.length) {
+      final next = source[i + 1];
+      if (next == '/') {
+        while (i < source.length && source[i] != '\n') {
+          i++;
+        }
+        continue;
+      }
+      if (next == '*') {
+        i += 2;
+        while (i < source.length &&
+            !(source[i] == '*' && i + 1 < source.length && source[i + 1] == '/')) {
+          // Newlines survive, so a violation's line number still points at the
+          // line it is on.
+          if (source[i] == '\n') out.write('\n');
+          i++;
+        }
+        i += 2;
+        continue;
+      }
+    }
+
+    if (c == "'" || c == '"') {
+      final triple = source.startsWith(c * 3, i);
+      final terminator = triple ? c * 3 : c;
+      // A raw string has no escapes, so a trailing backslash must not swallow
+      // its closing quote.
+      final raw = i > 0 && (source[i - 1] == 'r' || source[i - 1] == 'R');
+      out.write(terminator);
+      i += terminator.length;
+      while (i < source.length && !source.startsWith(terminator, i)) {
+        if (!raw && source[i] == r'\' && i + 1 < source.length) {
+          out.write(source[i]);
+          i++;
+        }
+        out.write(source[i]);
+        i++;
+      }
+      if (i < source.length) {
+        out.write(terminator);
+        i += terminator.length;
+      }
+      continue;
+    }
+
+    out.write(c);
+    i++;
+  }
+  return out.toString();
+}
+
+/// Checks that no scripting **code or string** describes a preference as
+/// containment (D32 §4.3.2, D-D32-5).
+///
+/// Scoped to the scripting surface rather than the whole product, because the
+/// rule is about scripts: "restricted" is a perfectly good word for a password
+/// field, and a product-wide ban would make an unrelated feature's honest
+/// sentence a seam failure. The scope is *discovered* — any `.dart` file under
+/// a `tom_webwork_*` package's `lib/` with `script` in its path — so a new
+/// scripting surface is covered by existing, not by remembering to list it.
+///
+/// This subsumes the W9-19 file list that used to live in the core test suite.
+/// It lives here for the reason every other seam does: it now spans four
+/// packages, and a banned-word list that exists in two places is two lists.
+List<SeamViolation> auditFramingVocabulary(String webworkRoot) {
+  final violations = <SeamViolation>[];
+  final files = <String>[];
+
+  for (final pubspec in packagesIn(webworkRoot)) {
+    if (!pubspec.name.startsWith('tom_webwork_')) continue;
+    final lib = Directory(p.join(pubspec.directory, 'lib'));
+    if (!lib.existsSync()) continue;
+    for (final file in lib.listSync(recursive: true).whereType<File>()) {
+      if (!file.path.endsWith('.dart')) continue;
+      if (!p.relative(file.path, from: lib.path).contains('script')) continue;
+      files.add(p.normalize(file.path));
+    }
+  }
+  for (final extra in framingScopeExtras) {
+    final file = p.normalize(p.join(webworkRoot, extra));
+    if (File(file).existsSync()) files.add(file);
+  }
+  files.sort();
+
+  for (final path in files) {
+    final stripped = stripDartComments(File(path).readAsStringSync());
+    var lineNumber = 0;
+    for (final line in const LineSplitter().convert(stripped)) {
+      lineNumber++;
+      for (final banned in containmentVocabulary) {
+        // "not a sandbox" is the one legitimate use — it denies the claim
+        // rather than making it.
+        if (RegExp('(?<!not a )(?<!not )$banned', caseSensitive: false)
+            .hasMatch(line)) {
+          violations.add(SeamViolation(
+            'D32-4.3.2',
+            '${p.relative(path, from: webworkRoot)}:$lineNumber claims '
+                'containment via "$banned". A preference set is not a sandbox '
+                '(D-D32-5): say which paths were not registered, never that '
+                'the script was prevented from anything.',
+          ));
+        }
+      }
+    }
+  }
+
+  // Anti-vacuity, in two parts, because the rule can stop guarding in two
+  // ways. First: a scope that discovered nothing bans nothing.
+  if (files.length < 2) {
+    violations.add(SeamViolation(
+      'D32-4.3.2',
+      'the scripting scope resolved to ${files.length} file(s); the framing '
+          'ban cannot pass on a scope it did not find.',
+    ));
+  }
+  // Second: the ban is only half the rule. The other half is that a narrowed
+  // run still *says* so — a silent panel would satisfy every word ban
+  // perfectly, and §4.3.2 requires narrowing to be visible.
+  final declarer = File(p.join(
+    webworkRoot,
+    'tom_webwork_core',
+    'lib/src/scripting/script_permissions.dart',
+  ));
+  final source = declarer.existsSync() ? declarer.readAsStringSync() : '';
+  if (!source.contains('String? webworkDocumentNarrowingSummary(') ||
+      !source.contains('withholds')) {
+    violations.add(const SeamViolation(
+      'D32-4.3.2',
+      'script_permissions.dart no longer declares '
+          'webworkDocumentNarrowingSummary returning a "withholds" sentence; '
+          'the narrowing notice has no producer, so the panel has nothing to '
+          'show and the ban above guards an empty surface.',
+    ));
+  }
+  return violations;
+}
+
+// ---------------------------------------------------------------------------
 // Driver
 // ---------------------------------------------------------------------------
 
-/// Runs all five seams. [webworkRoot] is the `app_webwork` directory;
+/// Runs all six seams. [webworkRoot] is the `app_webwork` directory;
 /// [workspaceRoot] is the container that also holds `tom_forge`.
 List<SeamViolation> auditAllSeams({
   required String webworkRoot,
@@ -804,6 +993,7 @@ List<SeamViolation> auditAllSeams({
       ...auditInterpreterConfinement(webworkRoot),
       ...auditLicenceDirection(workspaceRoot),
       ...auditWritePath(webworkRoot),
+      ...auditFramingVocabulary(webworkRoot),
     ];
 
 /// The `app_webwork` directory, resolved from a file inside `tom_webwork_core`.

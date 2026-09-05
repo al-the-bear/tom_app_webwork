@@ -393,13 +393,38 @@ class ScriptPermissionsResolution {
   /// Whether the document narrowed the ceiling at all (§7.6).
   bool get documentNarrowed => documentWithheld.isNotEmpty;
 
-  /// A neutral, one-line account of what the document withheld — phrased as a
-  /// choice about *which paths are registered*, never as containment (§4.3.2).
-  String? get documentNarrowingSummary => documentNarrowed
-      ? 'This document withholds ${documentWithheld.join(', ')} for '
-          '${profile.name} scripts.'
-      : null;
+  /// A neutral, one-line account of what the document withheld (§4.3.2).
+  String? get documentNarrowingSummary =>
+      webworkDocumentNarrowingSummary(profile, documentWithheld);
 }
+
+/// The **one** wording of what a document withheld (D32 §4.3.2, D-D32-5).
+///
+/// A free function rather than a getter on either reader, because there are
+/// two: the resolution knows it at resolve time and the [ScriptRunRecord] has
+/// to repeat it afterwards, and the §5.4 panel is handed the record rather than
+/// the resolution. Two getters would be two sentences, and the framing rule
+/// below is exactly the kind that survives in one copy and rots in the second.
+///
+/// The phrasing is a claim about **which paths were registered**, never about
+/// what the script was prevented from doing. That is not delicacy: withholding
+/// `dcliBridges` removes an ergonomic path and not a capability — a script
+/// under any resolved set still reaches `dart:io` — so "restricted",
+/// "contained" or "sandboxed" would describe a mechanism that does not exist.
+/// `tool/package_seams.dart` scans every `tom_webwork_*` package for that
+/// vocabulary, and this function is the sentence it is guarding.
+///
+/// Returns null when the document withheld nothing, so a caller renders
+/// **nothing** rather than an empty section — "this document withholds
+/// nothing" is a sentence no one needs and a panel row no one should see.
+String? webworkDocumentNarrowingSummary(
+  ScriptProfile profile,
+  List<String> withheld,
+) =>
+    withheld.isEmpty
+        ? null
+        : 'This document withholds ${withheld.join(', ')} for '
+            '${profile.name} scripts.';
 
 /// Resolves the permissions for one run (D32 §4.3.2).
 ///

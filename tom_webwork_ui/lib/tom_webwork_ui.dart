@@ -53,6 +53,13 @@ export 'src/merge/merge_view.dart';
 // The D9 §6.2 iCalendar import flow: source → decode → review → apply.
 export 'src/ical/import_flow.dart';
 
+// Scripting (D33 §5.4): the result panel, and the pure value it renders. Both
+// read a `WebworkScriptResult` from `tom_webwork_core` — the shell may not name
+// `tom_webwork_scripts` (arc §5 rule 4), and has no reason to: a result is a
+// core value, and the panel reports a run rather than starting one.
+export 'src/scripting/script_result_presentation.dart';
+export 'src/scripting/script_result_panel.dart';
+
 // Keys (P8).
 export 'src/keys/key_store.dart';
 export 'src/keys/key_controller.dart';

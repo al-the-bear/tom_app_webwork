@@ -111,6 +111,16 @@ class ScriptRunRecord {
   /// Whether the document's preferences narrowed the ceiling (§4.3.2).
   bool get documentNarrowed => documentWithheld.isNotEmpty;
 
+  /// What the document withheld, in one neutral sentence — or null when it
+  /// withheld nothing.
+  ///
+  /// §4.3.2 requires narrowing to be *visible*, and the §5.4 panel is handed
+  /// the record rather than the resolution that produced it. Delegating to the
+  /// shared function instead of repeating its string is what keeps the panel's
+  /// sentence and the resolver's the same sentence.
+  String? get documentNarrowingSummary =>
+      webworkDocumentNarrowingSummary(profile, documentWithheld);
+
   /// Diagnostic form (D3 §7). Booleans and names only — never the source, and
   /// never a value from the document.
   Map<String, Object?> toDiagnostics() => {

@@ -21,6 +21,8 @@ import 'package:tom_webwork_core/tom_webwork_core.dart';
 import 'package:tom_webwork_core/tom_webwork_io.dart';
 import 'package:tom_webwork_core/tom_webwork_kdbx.dart';
 
+import '../tool/package_seams.dart';
+
 const idRoot = '7f3c9e21-1111-4a5b-8c6d-000000000001';
 const idNote = '7f3c9e21-2222-4a5b-8c6d-000000000002';
 
@@ -475,21 +477,16 @@ void main() {
 
     test('W9-19: STATIC — no message describes a preference as containment',
         () {
-      // D-D32-5: preferences are not a sandbox. The words below would make a
-      // claim the mechanism cannot support.
-      for (final path in [
-        'lib/src/scripting/script_permissions.dart',
-        'lib/src/scripting/script_run_record.dart',
-        'lib/src/model/preferences.dart',
-      ]) {
-        final source = File(path).readAsStringSync();
-        for (final banned in ['sandbox', 'Sandbox', 'contain the', 'confine']) {
-          // "not a sandbox" is the one legitimate use — it denies the claim.
-          final offending = RegExp('(?<!not a )(?<!not )$banned');
-          expect(offending.hasMatch(source), isFalse,
-              reason: '$path claims containment via "$banned"');
-        }
-      }
+      // D-D32-5: preferences are not a sandbox, and no message may say
+      // otherwise. The check itself lives in `tool/package_seams.dart` rather
+      // than here, because woneprpb30 put the sentence on a UI panel and the
+      // rule stopped being about three files in one package. A banned-word
+      // list in two places is two lists, and the one that would have rotted is
+      // the one covering the package the temptation had just moved to.
+      final violations = auditFramingVocabulary(
+        resolveWebworkRoot(Directory.current.path),
+      );
+      expect(violations.map((v) => v.message), isEmpty);
     });
   });
 

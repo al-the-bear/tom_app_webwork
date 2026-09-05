@@ -66,10 +66,24 @@ class WebworkD4rtScriptHost implements WebworkScriptHost {
   /// rest waits on a resident worker (woneprpc103).
   final Map<String, WebworkScriptAnalysis> _analyses = {};
 
+  /// Where the §7.6 audit line goes (D3 §7).
+  ///
+  /// The **host** logs it, not the caller. §7.6 calls the record an audit, and
+  /// an audit that happens only when the caller remembers to ask for it is a
+  /// report rather than an audit. The host is also the only place that holds a
+  /// record before anyone else does, so there is exactly one site to write.
+  ///
+  /// Defaults to the discard sink, so a build that binds no diagnostics needs no
+  /// null check here and no ceremony at its call sites.
+  final WebworkDiagnostics diagnostics;
+
   final Uuid _uuid;
 
-  WebworkD4rtScriptHost({this.mutationBudget = 100000, Uuid? uuid})
-      : _uuid = uuid ?? const Uuid();
+  WebworkD4rtScriptHost({
+    this.mutationBudget = 100000,
+    this.diagnostics = const WebworkNullDiagnostics(),
+    Uuid? uuid,
+  }) : _uuid = uuid ?? const Uuid();
 
   @override
   bool get isAvailable => true;
@@ -109,7 +123,7 @@ class WebworkD4rtScriptHost implements WebworkScriptHost {
     }
     stopwatch.stop();
 
-    return WebworkScriptResult(
+    final result = WebworkScriptResult(
       record: ScriptRunRecord.fromResolution(
         resolution,
         runId: runId,
@@ -131,6 +145,8 @@ class WebworkD4rtScriptHost implements WebworkScriptHost {
       value: value,
       error: error,
     );
+    webworkLogScriptRun(diagnostics, result);
+    return result;
   }
 
   /// Spawns the worker, replays its writes, and stops it at the first of

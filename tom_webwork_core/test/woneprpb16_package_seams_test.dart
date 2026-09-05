@@ -92,6 +92,13 @@ void main() {
           : 'set $setter(Object? v) {}',
   ].join('\n');
 
+  /// A synthetic `script_permissions.dart` that satisfies the framing seam's
+  /// *producer* half, so a fixture testing the word ban does not also trip the
+  /// second anti-vacuity guard. Same role as [declarer], one seam over.
+  const summaryDeclarer = "String? webworkDocumentNarrowingSummary("
+      "Object profile, List<String> withheld) =>\n"
+      "    withheld.isEmpty ? null : 'withholds \${withheld.join(', ')}';\n";
+
   /// The four core entry points, each importing nothing. The baseline every
   /// entry-point fixture starts from, so a test only has to state its own
   /// deviation.
@@ -131,6 +138,15 @@ void main() {
           reason: 'Forge is BSD-3-Clause and every tom_webwork_* package is '
               'GPL/AGPL, so a single edge in this direction relicenses Forge. '
               'The arrow runs Webwork -> Forge only.');
+    });
+
+    test(
+        'WONEPRPB16-3b: no scripting surface describes a preference as '
+        'containment (D32 §4.3.2) [0905]', () {
+      expect(auditFramingVocabulary(webworkRoot), isEmpty,
+          reason: 'D-D32-5: a resolved permission set is not a sandbox. Say '
+              'which paths were not registered, never that the script was '
+              'prevented from anything.');
     });
   });
 
@@ -358,6 +374,94 @@ void main() {
       expect(violations, hasLength(1));
       expect(violations.single.message,
           allOf(contains(apply('Content')), contains('passes vacuously')));
+    });
+
+    test(
+        'WONEPRPB16-14: containment wording fires in code, in any package, and '
+        'only inside the scripting scope [0905]', () {
+      // Three discriminations in one tree, because the seam is worth nothing
+      // if any of them is wrong:
+      //
+      //  * a banned word in a *string* fires — that is the sentence a user
+      //    reads, and the whole subject of D-D32-5;
+      //  * the same word in a doc comment does not — the design notes that
+      //    justify the rule have to be able to quote the thing they forbid,
+      //    which is why the audit strips comments rather than grepping;
+      //  * a `tom_webwork_ui` file fires too. woneprpb30 put the narrowing
+      //    sentence on a Flutter panel, and the shell is where the temptation
+      //    to write "restricted" actually lives; the old W9-19 list covered
+      //    three files in core and would have missed it entirely.
+      final offending = fixture({
+        'tom_webwork_core/pubspec.yaml': pubspec('tom_webwork_core'),
+        'tom_webwork_core/lib/src/scripting/script_permissions.dart':
+            summaryDeclarer,
+        'tom_webwork_core/lib/src/scripting/script_host.dart':
+            '/// Never a sandbox: the host registers bridges, it does not\n'
+                '/// confine anything.\n'
+                "const note = 'This run was restricted by the document.';\n",
+        'tom_webwork_ui/pubspec.yaml': pubspec('tom_webwork_ui'),
+        'tom_webwork_ui/lib/src/scripting/result_panel.dart':
+            "const headline = 'The document sandboxed this script.';\n",
+        // Outside the scope by path, and deliberately so: "restricted" is an
+        // honest word for a password field, and a product-wide ban would make
+        // an unrelated feature's correct sentence a seam failure.
+        'tom_webwork_ui/lib/src/collaboration/annotations.dart':
+            "const hint = 'Password fields are restricted.';\n",
+      });
+
+      final violations = auditFramingVocabulary(offending);
+      final messages = violations.map((v) => v.message).join('\n');
+      expect(violations.every((v) => v.seam == 'D32-4.3.2'), isTrue);
+      expect(violations, hasLength(2));
+      expect(messages, contains('script_host.dart'));
+      expect(messages, contains('result_panel.dart'));
+      expect(messages, isNot(contains('annotations.dart')));
+      // The message has to name the word, not just the file — "this line is
+      // wrong" is not actionable when the line is a paragraph.
+      expect(messages, allOf(contains('"restrict"'), contains('"sandbox"')));
+    });
+
+    test(
+        'WONEPRPB16-15: a scope that found nothing fails rather than reporting '
+        'a clean tree [0905]', () {
+      // Same failure mode as WONEPRPB16-10, one seam over: a renamed folder or
+      // a wrong cwd makes a word ban pass perfectly, because there is nothing
+      // left to read.
+      final thin = fixture({
+        'tom_webwork_core/pubspec.yaml': pubspec('tom_webwork_core'),
+        'tom_webwork_core/lib/src/scripting/script_permissions.dart':
+            summaryDeclarer,
+      });
+
+      final violations = auditFramingVocabulary(thin);
+      expect(violations, hasLength(1));
+      expect(
+          violations.single.message,
+          allOf(contains('resolved to 1 file(s)'),
+              contains('cannot pass on a scope it did not find')));
+    });
+
+    test(
+        'WONEPRPB16-16: a missing narrowing producer fails, because a silent '
+        'panel satisfies every word ban [0905]', () {
+      // The half of §4.3.2 a vocabulary check cannot see. Deleting the
+      // sentence is the cheapest possible way to stop claiming containment,
+      // and it is precisely the outcome the spec forbids: narrowing is
+      // visible, not silent.
+      final mute = fixture({
+        'tom_webwork_core/pubspec.yaml': pubspec('tom_webwork_core'),
+        'tom_webwork_core/lib/src/scripting/script_permissions.dart':
+            summaryDeclarer.replaceAll(
+                'webworkDocumentNarrowingSummary', 'webworkNarrowingSummary'),
+        'tom_webwork_core/lib/src/scripting/script_host.dart': 'class Host {}\n',
+      });
+
+      final violations = auditFramingVocabulary(mute);
+      expect(violations, hasLength(1));
+      expect(
+          violations.single.message,
+          allOf(contains('has no producer'),
+              contains('guards an empty surface')));
     });
   });
 }
