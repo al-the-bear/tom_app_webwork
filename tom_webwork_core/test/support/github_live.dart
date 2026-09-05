@@ -11,12 +11,15 @@
 // declares the shared credential-guard test rather than a suite of its own.
 library;
 
+import 'dart:async';
 import 'dart:io';
+import 'dart:math';
 import 'dart:typed_data';
 
 import 'package:http/http.dart' as http;
 import 'package:test/test.dart';
 import 'package:tom_github_api/tom_github_api.dart';
+import 'package:tom_webwork_core/tom_webwork_core.dart';
 
 /// Fine-grained PAT. Needs Contents: read & write, and — for the annotation
 /// suite — Issues: read & write.
@@ -368,6 +371,345 @@ Future<List<GitHubGitCommit>> gitHubCommitChain(
     sha = commit.parentShas.isEmpty ? null : commit.parentShas.first;
   }
   return chain;
+}
+
+// ── Settling a read after a write ────────────────────────────────────────────
+
+/// How long a live suite waits for GitHub to serve back something it just
+/// wrote, before declaring that the remote has not converged.
+///
+/// **One constant for every settle**, because "settled" is a property of the
+/// remote, not of the caller: two suites disagreeing about how long GitHub is
+/// allowed to take would mean one of them is measuring the other's patience.
+/// Thirty seconds is far beyond anything observed (a replica normally catches
+/// up inside two), so exceeding it is a finding rather than a slow day.
+const liveSettleTimeout = Duration(seconds: 30);
+
+/// The shared poll cadence behind every settle helper.
+///
+/// Backoff rather than a fixed interval so the common case — visible on the
+/// first or second look — costs almost nothing, while a genuinely lagging
+/// replica is not hammered for thirty seconds.
+class _Settle {
+  static const _first = Duration(milliseconds: 200);
+  static const _cap = Duration(seconds: 2);
+
+  final DateTime _deadline;
+  final DateTime _started = DateTime.now();
+  Duration _delay = _first;
+  int attempts = 0;
+
+  _Settle(Duration timeout) : _deadline = DateTime.now().add(timeout);
+
+  Duration get elapsed => DateTime.now().difference(_started);
+
+  bool get expired => !DateTime.now().isBefore(_deadline);
+
+  Future<void> wait() async {
+    attempts++;
+    await Future<void>.delayed(_delay);
+    final next = _delay * 1.5;
+    _delay = next > _cap ? _cap : next;
+  }
+
+  String get spent => '${attempts + 1} reads over '
+      '${(elapsed.inMilliseconds / 1000).toStringAsFixed(1)} s';
+}
+
+/// Waits until [reader] itself can see [expected] as the head of [locator].
+///
+/// **This is the seam helper**: it goes *between* a write and the read that
+/// depends on it, never inside an assertion. GitHub's ref reads are served from
+/// replicas and carry no read-after-write promise — not even for the client that
+/// made the write, and least of all for a second one — so a device opening a
+/// document another has just saved can legitimately not see it yet. That window
+/// is not what the live suites measure; what happens after it is.
+///
+/// It polls through the **reader's own backend** rather than through an observer
+/// client, because "the object is visible" is not a fact about the repository,
+/// it is a fact about the client that is about to look: each backend keeps its
+/// own ETag cache and tree snapshot, and confirming visibility on one client
+/// establishes nothing about another. Polling here also leaves that client's
+/// snapshot warm with the very tree the following read needs, so the settle and
+/// the read cannot disagree.
+///
+/// Two observations are told apart because they are different claims:
+///
+/// * **null** — no object at that path yet. The branch or the commit has not
+///   reached this client's replica; nothing contradicts [expected].
+/// * **a different sha** — an object *is* there and it is not the one written.
+///   Usually the previous revision on a lagging replica, but it can also be a
+///   third party's commit, so the failure names it.
+///
+/// Both keep polling, and both fail loudly at [timeout] with the two shas named.
+/// Nothing here retries an assertion: a settle that times out is a failure, and
+/// a suite that fails after the head is confirmed has found a real bug.
+Future<void> settleObject(
+  WebworkStorage reader,
+  String locator, {
+  required String expected,
+  Duration timeout = liveSettleTimeout,
+}) async {
+  final settle = _Settle(timeout);
+  String? observed;
+  while (true) {
+    observed = await reader.headOf(locator);
+    if (observed == expected) return;
+    if (settle.expired) {
+      fail(
+        'GitHub never served the object this client is about to read.\n'
+        '  locator:  $locator\n'
+        '  expected: $expected\n'
+        '  observed: ${observed == null ? '<nothing at that path yet — the '
+            'commit has not reached this client>' : '$observed <a different '
+            'object is there>'}\n'
+        '  after:    ${settle.spent}',
+      );
+    }
+    await settle.wait();
+  }
+}
+
+/// Waits until [branch] reports a head other than [previous], and returns it.
+///
+/// The branch-level companion to [settleObject], for the claims a live suite
+/// makes about the *history* rather than about a document: "one save is one
+/// commit" is counted by walking the chain, and a chain read that still answers
+/// with the pre-push sha reads as "the save produced no commit at all".
+///
+/// Deliberately not a general retry — the caller names the sha it expects to
+/// have been superseded, so a commit that genuinely never landed still fails
+/// rather than being waited out.
+Future<String> settleBranchPast(
+  GitHubApiClient client, {
+  required String owner,
+  required String repo,
+  required String branch,
+  required String previous,
+  Duration timeout = liveSettleTimeout,
+}) async {
+  final settle = _Settle(timeout);
+  while (true) {
+    final head =
+        await gitHubHeadOrNull(client, owner: owner, repo: repo, branch: branch);
+    if (head != null && head != previous) return head;
+    if (settle.expired) {
+      fail(
+        'GitHub never moved the branch past the commit that was superseded.\n'
+        '  branch:     $owner/$repo@$branch\n'
+        '  superseded: $previous\n'
+        '  observed:   ${head == null ? '<no such branch yet>' : '$head <still '
+            'the superseded commit>'}\n'
+        '  after:      ${settle.spent}',
+      );
+    }
+    await settle.wait();
+  }
+}
+
+/// Waits until [branch]'s first-parent chain is at least [expected] long, and
+/// returns it.
+///
+/// The shape the bootstrap suite needs, where the claim is about how many
+/// commits a history has rather than about which document moved. Same deadline
+/// and same cadence as the other two, so there is one answer to "how long is
+/// GitHub allowed to take".
+Future<List<GitHubGitCommit>> settleCommitCount(
+  GitHubApiClient client, {
+  required String owner,
+  required String repo,
+  required String branch,
+  required int expected,
+  Duration timeout = liveSettleTimeout,
+}) async {
+  final settle = _Settle(timeout);
+  var chain = <GitHubGitCommit>[];
+  while (true) {
+    chain = await gitHubCommitChain(
+      client,
+      owner: owner,
+      repo: repo,
+      branch: branch,
+    );
+    if (chain.length >= expected) return chain;
+    if (settle.expired) {
+      fail(
+        'GitHub never grew the history to the commits that were written.\n'
+        '  branch:   $owner/$repo@$branch\n'
+        '  expected: $expected commits\n'
+        '  observed: ${chain.length} — '
+        '${chain.map((c) => c.message).toList()}\n'
+        '  after:    ${settle.spent}',
+      );
+    }
+    await settle.wait();
+  }
+}
+
+// ── Serialising the live suites ──────────────────────────────────────────────
+
+/// The one lock every live GitHub suite holds while it runs.
+///
+/// The live suites already isolate their *branches*, which removes the write
+/// race. What they cannot isolate is the thing that made them intermittent: two
+/// suites loading one repository at once **widen its read-after-write window**,
+/// so each makes the other's just-written objects take longer to become
+/// visible. Measured at HEAD with all other work stashed — the two suites pass
+/// alone and fail together, in a subset that moves between runs.
+///
+/// `dart test` runs suites concurrently by default and has no per-tag
+/// concurrency, so the serialisation has to be expressed by the suites
+/// themselves. A lock file rather than `RandomAccessFile.lock`, because POSIX
+/// record locks are held per **process** and `dart test` runs its VM suites as
+/// isolates of one process — the OS lock would simply be granted twice and the
+/// suites would run concurrently while appearing to be serialised, which is
+/// worse than not locking at all.
+///
+/// The holder heartbeats the file, and a waiter breaks a lock that has stopped
+/// beating. That is what keeps a killed run from blocking the next one for the
+/// length of a suite timeout, without needing to guess whether a recorded pid is
+/// still alive.
+class LiveGitHubLock {
+  /// How long a lock may go unheartbeated before a waiter breaks it.
+  static const staleAfter = Duration(seconds: 10);
+
+  /// How often the holder touches the file. Comfortably inside [staleAfter], so
+  /// a busy machine missing a beat does not lose the lock.
+  static const heartbeat = Duration(seconds: 2);
+
+  /// How long a waiter waits before giving up. Longer than the longest live
+  /// suite, because the whole point is to queue behind one.
+  static const maxWait = Duration(minutes: 30);
+
+  /// The lock every live GitHub suite takes.
+  static const fileName = 'webwork_live_github.lock';
+
+  final File _file;
+  final String _suite;
+  Timer? _pulse;
+
+  LiveGitHubLock._(this._file, this._suite);
+
+  /// Where the lock with [name] lives. Exposed so the lock's own test can look
+  /// at the file it is manipulating.
+  static File fileFor(String name) => File('${_ztmp().path}/$name');
+
+  /// Takes the lock, waiting for whoever holds it.
+  ///
+  /// Called from `setUpAll`, which is why every live suite carries a
+  /// library-level `@Timeout`: a `setUpAll` otherwise runs under the 30-second
+  /// default and would be killed while queueing.
+  ///
+  /// The three timings are parameters rather than constants **only** so this
+  /// class can be tested: a test of the staleness break that had to wait
+  /// [staleAfter] real seconds, or that used the real lock file, would either be
+  /// slow or would serialise itself against a live suite it knows nothing about.
+  /// Every live suite calls this with the defaults.
+  static Future<LiveGitHubLock> acquire(
+    String suite, {
+    String name = fileName,
+    Duration staleAfter = staleAfter,
+    Duration heartbeat = heartbeat,
+    Duration maxWait = maxWait,
+  }) async {
+    final file = fileFor(name);
+    final jitter = Random();
+    final deadline = DateTime.now().add(maxWait);
+    while (true) {
+      try {
+        await file.create(exclusive: true);
+        final lock = LiveGitHubLock._(file, suite);
+        lock._beat();
+        // Read back once: a waiter that broke a lock in the same instant could
+        // have deleted ours between the create and the write.
+        if (file.readAsStringSync().startsWith(suite)) {
+          lock._pulse = Timer.periodic(heartbeat, (_) => lock._beat());
+          return lock;
+        }
+      } on FileSystemException {
+        _breakIfStale(file, staleAfter);
+      }
+      if (DateTime.now().isAfter(deadline)) {
+        fail(
+          'Waited ${maxWait.inSeconds} s for the live-GitHub lock '
+          '(${file.path}) and never got it. It is held by: '
+          '${_read(file)?.trim() ?? '<unreadable>'}.',
+        );
+      }
+      await Future<void>.delayed(
+        Duration(milliseconds: 100 + jitter.nextInt(200)),
+      );
+    }
+  }
+
+  /// Releases the lock. Safe to call twice.
+  Future<void> release() async {
+    _pulse?.cancel();
+    _pulse = null;
+    // Only our own: a lock we already lost to a staleness break belongs to
+    // whoever took it, and deleting it would hand the repository to a third.
+    if ((_read(_file) ?? '').startsWith(_suite)) {
+      try {
+        _file.deleteSync();
+      } on FileSystemException {
+        // Already gone; nothing to release.
+      }
+    }
+  }
+
+  void _beat() {
+    try {
+      _file.writeAsStringSync(
+        '$_suite pid=$pid at=${DateTime.now().toIso8601String()}\n',
+      );
+    } on FileSystemException {
+      // The file was broken out from under us. The next read-back or release
+      // notices; a heartbeat is not the place to fail a suite.
+    }
+  }
+
+  static void _breakIfStale(File file, Duration staleAfter) {
+    try {
+      final age = DateTime.now().difference(file.statSync().modified);
+      if (age <= staleAfter) return;
+      // ignore: avoid_print — a broken lock is a thing a run must be able to
+      // explain afterwards.
+      print('LiveGitHubLock: breaking a lock last heartbeated '
+          '${age.inSeconds} s ago (${_read(file)?.trim()})');
+      file.deleteSync();
+    } on FileSystemException {
+      // Released while we looked at it — the retry will take it.
+    }
+  }
+
+  static String? _read(File file) {
+    try {
+      return file.readAsStringSync();
+    } on FileSystemException {
+      return null;
+    }
+  }
+
+  /// The workspace's `ztmp`, found by walking up to the `.tom_metadata` that
+  /// marks the workspace root. Temporary files belong there and never in
+  /// `/tmp`, and the lock has to be at a path both suites agree on without
+  /// either of them knowing where the run was started from.
+  static Directory _ztmp() {
+    var dir = Directory.current.absolute;
+    while (true) {
+      if (Directory('${dir.path}/.tom_metadata').existsSync()) {
+        return Directory('${dir.path}/ztmp')..createSync(recursive: true);
+      }
+      final parent = dir.parent;
+      if (parent.path == dir.path) {
+        throw StateError(
+          'No .tom_metadata above ${Directory.current.path}, so the workspace '
+          'ztmp — where the live-GitHub lock lives — cannot be located.',
+        );
+      }
+      dir = parent;
+    }
+  }
 }
 
 /// A repository this run **created**, and will delete again.

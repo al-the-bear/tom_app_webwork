@@ -39,6 +39,14 @@
 /// abandoned repository is permanent clutter in a real account.
 ///
 /// `GITHUB_TEST_REPO` is deliberately unused — the repositories are made here.
+///
+/// It still takes the [LiveGitHubLock] the other live suites hold. Its own
+/// repositories cannot be raced by anyone, but the *token* is shared, and two
+/// live suites hammering one token is what widens GitHub's read-your-writes
+/// window into the intermittent failures woneprpb38 removed. The library
+/// timeout is what lets `setUpAll` queue for the lock rather than failing on
+/// the 30-second default while it waits its turn.
+@Timeout(Duration(minutes: 30))
 library;
 
 import 'package:test/test.dart';
@@ -113,9 +121,16 @@ void main() {
   final token = config.token;
 
   late GitHubApiClient admin;
+  late LiveGitHubLock lock;
 
-  setUpAll(() => admin = GitHubApiClient(token: token));
-  tearDownAll(() => admin.close());
+  setUpAll(() async {
+    lock = await LiveGitHubLock.acquire('woneprpb37-bootstrap');
+    admin = GitHubApiClient(token: token);
+  });
+  tearDownAll(() async {
+    admin.close();
+    await lock.release();
+  });
 
   /// A brand-new empty repository, removed again when the test ends.
   Future<GitHubScratchRepository> freshRepository() async {
@@ -142,37 +157,21 @@ void main() {
 
   /// Waits until [branch] reports [expected] commits, then returns the chain.
   ///
-  /// A settle at the seam between a write and the read that depends on it —
-  /// never inside an assertion. GitHub's ref reads are served from replicas and
-  /// promise no read-after-write consistency, so a *second device* opening a
-  /// document the first has just saved can legitimately not see it yet. That
-  /// window is not what this suite measures; the commit after it is. Failing
-  /// loudly with the observed depth keeps a remote that genuinely never
-  /// converges from being mistaken for a slow one.
-  ///
-  /// Local to this suite on purpose: woneprpb38 is building the general settle
-  /// helper, keyed on a document's object sha rather than on a branch's depth,
-  /// and it should absorb this rather than the two guessing at one shape.
+  /// A thin binding of the shared [settleCommitCount] to this suite's admin
+  /// client and per-test repository — a settle at the seam between a write and
+  /// the read that depends on it, never inside an assertion.
   Future<List<GitHubGitCommit>> settleAt(
     GitHubScratchRepository scratch,
     String branch,
     int expected,
-  ) async {
-    final deadline = DateTime.now().add(const Duration(seconds: 30));
-    var chain = <GitHubGitCommit>[];
-    while (DateTime.now().isBefore(deadline)) {
-      chain = await gitHubCommitChain(
+  ) =>
+      settleCommitCount(
         admin,
         owner: scratch.owner,
         repo: scratch.repo,
         branch: branch,
+        expected: expected,
       );
-      if (chain.length >= expected) return chain;
-      await Future<void>.delayed(const Duration(seconds: 1));
-    }
-    fail('${scratch.slug}@$branch never reached $expected commits; it has '
-        '${chain.length}: ${chain.map((c) => c.message).toList()}');
-  }
 
   group('woneprpb37 first save into a repository that has never been committed to', () {
     test(
@@ -221,6 +220,7 @@ void main() {
         chain.first.sha,
       );
 
+      await settleObject(d.storage, locator, expected: result.head);
       final reopened = await d.store.open(locator);
       expect(reopened.document.sections[idIntro]!.content['text'],
           'The very first save.');
@@ -263,6 +263,7 @@ void main() {
       expect(await d.storage.headOf(scratch.locator('handbook.webwork')), isNull,
           reason: 'the default branch holds the README and nothing else');
 
+      await settleObject(d.storage, locator, expected: result.head);
       final reopened = await d.store.open(locator);
       expect(reopened.document.sections[idIntro]!.content['text'],
           'The very first save.');
@@ -274,14 +275,18 @@ void main() {
       final scratch = await freshRepository();
       final locator = scratch.locator('handbook.webwork');
       final first = device();
-      await first.store.create(locator, sampleDoc(), now: t0);
+      final created = await first.store.create(locator, sampleDoc(), now: t0);
       await settleAt(scratch, scratch.declaredDefaultBranch, 2);
 
       // A *separate* backend instance, which is what makes this a live claim
       // rather than a repeat of WONEPRP11-03: the "this repository was empty"
       // fact is per-instance, so the second device re-probes and must find a
-      // real ref where the first found a 409.
+      // real ref where the first found a 409. Being separate is also why it
+      // needs its own settle: a cold client learns about the commit from a
+      // replica, and the chain depth the admin client just observed says
+      // nothing about what this one can see.
       final second = device();
+      await settleObject(second.storage, locator, expected: created.head);
       final open = await second.store.open(locator);
       final at = t0.add(const Duration(minutes: 1));
       open.document = withIntro(open.document, 'Edited by the second device',
@@ -297,6 +302,7 @@ void main() {
         reason: 'a repository is initialized once, by whoever found it empty',
       );
 
+      await settleObject(first.storage, locator, expected: saved.head);
       final reopened = await first.store.open(locator);
       expect(reopened.document.sections[idIntro]!.content['text'],
           'Edited by the second device');

@@ -30,6 +30,20 @@
 /// ([GitHubLiveBranch]) and drops it again at the end, so two runs — or this
 /// suite and the other live suites `dart test` runs alongside it — never share
 /// the ref their commits race on.
+///
+/// Branch isolation is not sufficient on its own, though, and this suite is the
+/// one that showed why: two live suites loading the same repository at once
+/// widen GitHub's read-your-writes window until a just-pushed commit is
+/// routinely invisible to the client that is about to read it. So the live
+/// suites also hold a [LiveGitHubLock] and run one at a time, and every write
+/// is followed by an explicit [settleObject] / [settleBranchPast] at the seam
+/// before the read that depends on it. Neither is a blanket wait: a settle
+/// names the sha it is waiting for and fails loudly with both shas when the
+/// remote genuinely does not converge.
+///
+/// The library timeout is what lets `setUpAll` queue for that lock — without it
+/// the 30-second default would fail the suite while it was waiting its turn.
+@Timeout(Duration(minutes: 30))
 library;
 
 import 'dart:typed_data';
@@ -262,6 +276,7 @@ void main() {
   // a bug in that backend hide itself.
   late GitHubApiClient observer;
   late GitHubLiveBranch scratchBranch;
+  late LiveGitHubLock lock;
 
   final devices = <Device>[];
 
@@ -291,21 +306,18 @@ void main() {
 
   /// The branch head, once GitHub agrees it has moved past [previous].
   ///
-  /// `getRef` is read-through a cache that is only eventually consistent with
-  /// the commit that just landed: a read issued immediately after a successful
-  /// push occasionally still returns the pre-push sha, which then reads as "the
-  /// save produced no commit at all". Polling turns that into latency instead
-  /// of a false failure. It is deliberately *not* a general retry — the caller
-  /// has to name the sha it expects to have been superseded, so a genuinely
-  /// missing commit still fails rather than being waited out.
-  Future<String> branchHeadPast(String previous) async {
-    for (var attempt = 0;; attempt++) {
-      final head = await branchHead();
-      if (head != previous) return head;
-      if (attempt >= 9) return head; // let the assertion report the real state
-      await Future<void>.delayed(const Duration(milliseconds: 500));
-    }
-  }
+  /// A thin binding of the shared [settleBranchPast] to this suite's observer
+  /// and branch. It used to be a local poll; the shared one is the same idea
+  /// with a loud, sha-naming failure instead of a silent give-up, which matters
+  /// because giving up quietly turned a non-converging remote into whatever the
+  /// following assertion happened to say.
+  Future<String> branchHeadPast(String previous) => settleBranchPast(
+        observer,
+        owner: owner,
+        repo: repoName,
+        branch: scratchBranch.name,
+        previous: previous,
+      );
 
   /// How many commits [head] is ahead of [ancestor], walking first parents.
   ///
@@ -339,6 +351,7 @@ void main() {
   }
 
   setUpAll(() async {
+    lock = await LiveGitHubLock.acquire('woneprp11-sync');
     observer = GitHubApiClient(token: token);
     // Its own branch, bootstrapping the repository if it has no commits yet:
     // an empty scratch repo is not a degenerate case to work around, it is the
@@ -353,6 +366,7 @@ void main() {
   tearDownAll(() async {
     await scratchBranch.dispose();
     observer.close();
+    await lock.release();
   });
 
   tearDown(() {
@@ -386,7 +400,12 @@ void main() {
       // unobservable (D28 §9).
       expect(await commitsBetween(before, await branchHeadPast(before)), 1);
 
-      final reopened = await device().store.open(locator);
+      // A *fresh* device has a cold ETag cache, so it learns about the commit
+      // the way a second machine does — by asking a replica that may not have
+      // it yet. The settle is that wait, made explicit and bounded.
+      final reader = device();
+      await settleObject(reader.storage, locator, expected: engine.open.head!);
+      final reopened = await reader.store.open(locator);
       expect(reopened.document.sections.keys.toSet(), {
         idRoot,
         idIntro,
@@ -401,12 +420,16 @@ void main() {
       final locator = scratch();
       final seed = a.engineForNew(locator, sampleDoc());
       await seed.syncNow();
+      final seedHead = seed.open.head!;
       await seed.dispose();
 
       // Both devices open before either saves — two editors that started from
-      // the same revision.
+      // the same revision. `a` wrote the seed and so already holds the tree it
+      // wrote; `b` has to be told about it, and the assertion that the two
+      // heads agree is only a claim about the *store* once b can see the seed.
       final engineA = await a.engineForExisting(locator);
       final b = device();
+      await settleObject(b.storage, locator, expected: seedHead);
       final engineB = await b.engineForExisting(locator);
       expect(engineA.open.head, engineB.open.head);
 
@@ -424,6 +447,10 @@ void main() {
       );
 
       await engineB.syncNow();
+      // A's pull can only merge B in if A's client can see B's push. Without
+      // this the cycle legitimately finds nothing to pull and the merge below
+      // never happens — the exact shape this suite kept failing in.
+      await settleObject(a.storage, locator, expected: engineB.open.head!);
       final statusA = await engineA.syncNow();
 
       // Disjoint sections are not a disagreement: the pull merges B in, the
@@ -434,7 +461,9 @@ void main() {
       expect(textOf(engineA.open.document, idTasks), 'B wrote the tasks');
 
       // B catches up on its own next cycle — it had no local work left, so the
-      // only reason to cycle is that the head moved.
+      // only reason to cycle is that the head moved. B has to be able to see
+      // that it moved before "the head moved" is a fact about B.
+      await settleObject(b.storage, locator, expected: engineA.open.head!);
       expect(engineB.needsCycle(await a.github.headOf(locator)), isTrue);
       final statusB = await engineB.syncNow();
       expect(statusB.state, WebworkSyncState.clean);
@@ -454,10 +483,12 @@ void main() {
       final locator = scratch();
       final seed = a.engineForNew(locator, sampleDoc());
       await seed.syncNow();
+      final seedHead = seed.open.head!;
       await seed.dispose();
 
       final engineA = await a.engineForExisting(locator);
       final b = device();
+      await settleObject(b.storage, locator, expected: seedHead);
       final engineB = await b.engineForExisting(locator);
 
       // Both touch the same section; A's edit is the later one.
@@ -475,6 +506,8 @@ void main() {
       );
 
       await engineB.syncNow();
+      // As in L2: no divergence to settle until A's client can see B's.
+      await settleObject(a.storage, locator, expected: engineB.open.head!);
       final statusA = await engineA.syncNow();
 
       // The only merge class that surfaces (D28 §5): settled, but flagged.
@@ -504,6 +537,7 @@ void main() {
       final locator = scratch();
       final seed = a.engineForNew(locator, sampleDoc());
       await seed.syncNow();
+      final seedHead = seed.open.head!;
       await seed.dispose();
 
       final engineA = await a.engineForExisting(locator);
@@ -513,6 +547,7 @@ void main() {
       // us and there would be no race left to lose — this is the only way to
       // make GitHub's own non-fast-forward refusal fire deterministically.
       final c = device();
+      await settleObject(c.storage, locator, expected: seedHead);
       final openC = await c.store.open(locator);
       var interfered = false;
       a.storage.beforeCommit = () async {
@@ -541,7 +576,9 @@ void main() {
       // commit — losing a race does not leave a partial write behind.
       expect(await commitsBetween(before, await branchHeadPast(before)), 2);
 
-      final reopened = await device().store.open(locator);
+      final reader = device();
+      await settleObject(reader.storage, locator, expected: engineA.open.head!);
+      final reopened = await reader.store.open(locator);
       expect(textOf(reopened.document, idIntro), 'A was writing');
       expect(textOf(reopened.document, idTasks), 'C slipped in first');
 
@@ -554,6 +591,7 @@ void main() {
       final locator = scratch();
       final seed = a.engineForNew(locator, sampleDoc());
       await seed.syncNow();
+      final seedHead = seed.open.head!;
       await seed.dispose();
 
       final engineA = await a.engineForExisting(locator);
@@ -561,6 +599,7 @@ void main() {
       // Interferes on *every* attempt, so the container genuinely moves faster
       // than we can merge and re-commit.
       final c = device();
+      await settleObject(c.storage, locator, expected: seedHead);
       final openC = await c.store.open(locator);
       var round = 0;
       a.storage.beforeCommit = () async {
@@ -611,7 +650,9 @@ void main() {
       final settled = await engineA.syncNow();
       expect(settled.state, WebworkSyncState.clean);
 
-      final reopened = await device().store.open(locator);
+      final reader = device();
+      await settleObject(reader.storage, locator, expected: engineA.open.head!);
+      final reopened = await reader.store.open(locator);
       expect(textOf(reopened.document, idIntro), 'A kept typing');
       expect(textOf(reopened.document, idTasks), 'C round 3');
 
@@ -653,7 +694,9 @@ void main() {
       expect(online.pendingCount, 0);
       expect(online.state, WebworkSyncState.clean);
 
-      final reopened = await device().store.open(locator);
+      final reader = device();
+      await settleObject(reader.storage, locator, expected: engineA.open.head!);
+      final reopened = await reader.store.open(locator);
       expect(textOf(reopened.document, idIntro), 'written on a train');
 
       await engineA.dispose();
@@ -663,9 +706,11 @@ void main() {
         'per tick, and only the moved one cycles [0728]', () async {
       final a = device();
       final locators = [scratch(), scratch(), scratch()];
+      final seedHeads = <String, String>{};
       for (final locator in locators) {
         final seed = a.engineForNew(locator, sampleDoc());
         await seed.syncNow();
+        seedHeads[locator] = seed.open.head!;
         await seed.dispose();
       }
 
@@ -679,7 +724,8 @@ void main() {
 
       // A second machine moves exactly one of the three.
       final b = device();
-      final beforeB = await branchHead();
+      await settleObject(b.storage, locators[1],
+          expected: seedHeads[locators[1]]!);
       final openB = await b.store.open(locators[1]);
       editInPlace(
         openB.document,
@@ -687,46 +733,43 @@ void main() {
         'B moved the middle one',
         when: at(4),
       );
-      await b.store.save(openB);
+      final savedB = await b.store.save(openB);
 
-      // Wait for B's commit to be *readable* before asking A to notice it.
-      // A single tick that fires the instant B's push returns is asking GitHub
-      // for read-after-write consistency across two clients, which it does not
-      // offer: the ref read is served from a replica, and under load it can
-      // still answer with the pre-push sha for a second or two. That is a fact
-      // about the remote, not a defect in the scheduler — but it makes "A
-      // noticed nothing" the *expected* outcome often enough to turn this test
-      // into a coin flip. [branchHeadPast] is the bounded, name-the-superseded-
-      // sha poll that turns it back into latency; it runs on the observer's own
-      // client, so it does not touch the request counters below.
-      await branchHeadPast(beforeB);
+      // The seam, and the reason this test used to be a coin flip. Asking A to
+      // notice B's push the instant it returns is asking GitHub for
+      // read-after-write consistency *across two clients*, which it does not
+      // offer — so "A noticed nothing" was often the honest outcome of a
+      // correct tick.
+      //
+      // The settle is on A's own backend rather than on the observer's client:
+      // whether the commit is visible is a fact about the client that is about
+      // to look, and A is that client. It also leaves A's snapshot holding the
+      // very tree the tick then reads, so the settle and the tick cannot
+      // disagree. Both `headOf` calls it spends happen *before* the counters
+      // are zeroed, so they do not touch the assertions below.
+      await settleObject(a.storage, locators[1], expected: savedB.head);
 
       final moved = engines[locators[1]]!;
-      // One batched head check per tick is a claim about *each* tick, so it is
-      // asserted on each one. How many ticks it takes A's own replica to serve
-      // B's commit is not a claim this test makes — bounding it is what keeps
-      // the remote's eventual consistency out of the assertion.
-      for (var tick = 0; tick < 10 && moved.status.lastSyncedAt == null; tick++) {
-        a.storage.headOfCalls = 0;
-        a.storage.headsOfCalls = 0;
-        await scheduler.tick();
+      // Exactly one tick. The loop that used to be here made a null
+      // `lastSyncedAt` mean "try again", which is precisely the assertion this
+      // test exists to make — once the head is confirmed visible, a tick that
+      // does not sync the moved document is a bug and must fail.
+      a.storage.headOfCalls = 0;
+      a.storage.headsOfCalls = 0;
+      await scheduler.tick();
 
-        expect(
-          a.storage.headsOfCalls,
-          1,
-          reason: 'three documents, one batched head check',
-        );
-        expect(
-          a.storage.headOfCalls,
-          0,
-          reason: 'no engine reads its own head once the tick handed one over',
-        );
-        expect(scheduler.deferredUntil, isNull);
-        expect(scheduler.lastError, isNull);
-        if (moved.status.lastSyncedAt == null) {
-          await Future<void>.delayed(const Duration(milliseconds: 500));
-        }
-      }
+      expect(
+        a.storage.headsOfCalls,
+        1,
+        reason: 'three documents, one batched head check',
+      );
+      expect(
+        a.storage.headOfCalls,
+        0,
+        reason: 'no engine reads its own head once the tick handed one over',
+      );
+      expect(scheduler.deferredUntil, isNull);
+      expect(scheduler.lastError, isNull);
 
       // An unmoved document with no local work has no reason to spend a cycle.
       expect(engines[locators[0]]!.status.lastSyncedAt, isNull);

@@ -21,8 +21,18 @@
 /// ([GitHubLiveBranch]) and drops it again at the end. The branch, not the path
 /// prefix, is what keeps runs apart: a path is not the unit a write races on —
 /// every commit rewrites the ref — so two suites sharing a branch spend each
-/// other's compare-and-swap retry budget, and `dart test` runs the live suites
-/// concurrently by default.
+/// other's compare-and-swap retry budget.
+///
+/// The suites are also **serialised against one another** ([LiveGitHubLock]):
+/// `dart test` runs them concurrently by default, and two suites loading one
+/// repository at once widen its read-after-write window, which is a different
+/// problem from the write race the branch already solves. Every read that
+/// depends on a write this suite just made is preceded by a [settleObject] at
+/// the seam.
+///
+/// The library timeout is what lets `setUpAll` queue for the lock: it would
+/// otherwise run under the 30-second default and be killed while waiting.
+@Timeout(Duration(minutes: 30))
 library;
 
 import 'dart:convert';
@@ -111,10 +121,12 @@ void main() {
 
   late GitHubApiClient owner;
   late GitHubLiveBranch scratchBranch;
+  late LiveGitHubLock lock;
   late WebworkGitHubStorage storage;
   late WebworkDocumentStore store;
 
   setUpAll(() async {
+    lock = await LiveGitHubLock.acquire('woneprp5-storage');
     owner = GitHubApiClient(token: token);
     scratchBranch = await GitHubLiveBranch.create(
       owner,
@@ -126,6 +138,7 @@ void main() {
   tearDownAll(() async {
     await scratchBranch.dispose();
     owner.close();
+    await lock.release();
   });
 
   setUp(() {
@@ -166,6 +179,10 @@ void main() {
       expect(result.head, isNotNull);
       expect(result.attempts, 1);
 
+      // The seam: the commit has landed, but the replica this backend will read
+      // through has not necessarily caught up with it yet.
+      await settleObject(storage, locator, expected: result.head);
+
       final reopened = await store.open(locator);
       expect(reopened.document.sections.keys.toSet(),
           {idRoot, idIntro, idTasks});
@@ -183,7 +200,8 @@ void main() {
         'WONEPRP5-L2: an encrypted KDBX container round-trips through the '
         'same backend [0727]', () async {
       final locator = scratch('.webwork.kdbx');
-      await store.create(locator, sampleDoc(), now: t0);
+      final created = await store.create(locator, sampleDoc(), now: t0);
+      await settleObject(storage, locator, expected: created.head);
 
       final reopened = await store.open(locator);
       expect(reopened.document.sections[idIntro]!.content['text'],
@@ -206,7 +224,12 @@ void main() {
       // of the per-document CAS, and it is an assumption about GitHub, not
       // about our code.
       final neighbour = scratch('.webwork');
-      await store.create(neighbour, sampleDoc(), now: t0);
+      final neighbourResult = await store.create(neighbour, sampleDoc(), now: t0);
+      // Settling on the *neighbour* is what makes the assertion below a claim
+      // about subtree shas rather than about replica lag: once the tree that
+      // contains the neighbour is visible, whatever it says about our own
+      // document is the current answer and not a stale one.
+      await settleObject(storage, neighbour, expected: neighbourResult.head);
       expect(await storage.headOf(locator), first.head,
           reason: 'a neighbouring document must not move our head');
 
@@ -223,7 +246,8 @@ void main() {
         'WONEPRP5-L4: a deliberately raced save is caught by CAS and '
         'converges through the per-UUID merge [0727]', () async {
       final locator = scratch('.webwork');
-      await store.create(locator, sampleDoc(), now: t0);
+      final created = await store.create(locator, sampleDoc(), now: t0);
+      await settleObject(storage, locator, expected: created.head);
 
       // Two independent handles on the same document, both pinned to the same
       // head — exactly two editors that opened before either saved.
@@ -236,7 +260,11 @@ void main() {
       b.document = withEdit(b.document, idTasks, 'B was here',
           at: t0.add(const Duration(minutes: 2)));
 
-      await store.save(b, now: t0.add(const Duration(minutes: 2)));
+      final savedB = await store.save(b, now: t0.add(const Duration(minutes: 2)));
+      // A must *lose* the race, which it can only do against a head it can see:
+      // a stale read would let its save land on the first attempt and turn the
+      // count below into a coin flip.
+      await settleObject(storage, locator, expected: savedB.head);
       final result =
           await store.save(a, now: t0.add(const Duration(minutes: 3)));
 
@@ -244,6 +272,7 @@ void main() {
       expect(result.conflicts, isEmpty,
           reason: 'disjoint sections are not a disagreement');
 
+      await settleObject(storage, locator, expected: result.head);
       final converged = await store.open(locator);
       expect(converged.document.sections[idIntro]!.content['text'],
           'A was here');
@@ -255,7 +284,9 @@ void main() {
         'WONEPRP5-L5: a same-section race is settled and the loser is kept in '
         '.history/ [0727]', () async {
       final locator = scratch('.webwork');
-      await store.create(locator, sampleDoc(), now: t0);
+      final created = await store.create(locator, sampleDoc(), now: t0);
+      await settleObject(storage, locator, expected: created.head);
+
       final a = await store.open(locator);
       final b = await store.open(locator);
 
@@ -264,13 +295,19 @@ void main() {
       b.document = withEdit(b.document, idIntro, 'B loses (earlier)',
           at: t0.add(const Duration(minutes: 2)));
 
-      await store.save(b, now: t0.add(const Duration(minutes: 2)));
+      final savedB =
+          await store.save(b, now: t0.add(const Duration(minutes: 2)));
+      // As in L4: A can only lose a race it can see. Against a stale head its
+      // save would land first time, and both the attempt count and the
+      // conflict below would become a coin flip.
+      await settleObject(storage, locator, expected: savedB.head);
       final result =
           await store.save(a, now: t0.add(const Duration(minutes: 9)));
 
       expect(result.attempts, 2);
       expect(result.conflicts.single.sectionId, idIntro);
 
+      await settleObject(storage, locator, expected: result.head);
       final converged = await store.open(locator);
       expect(converged.document.sections[idIntro]!.content['text'],
           'A wins (later)');
@@ -285,8 +322,18 @@ void main() {
         'together, and an unchanged branch costs no quota [0727]', () async {
       final one = scratch('.webwork');
       final two = scratch('.webwork.kdbx');
-      await store.create(one, sampleDoc(), now: t0);
-      await store.create(two, sampleDoc(), now: t0);
+      final createdOne = await store.create(one, sampleDoc(), now: t0);
+      final createdTwo = await store.create(two, sampleDoc(), now: t0);
+
+      // The seam this test has actually been seen to fail at: `headsOf`
+      // answering `[<sha>, null]` — a null for a path that had just been
+      // committed. Both settles are needed and they are not redundant: the
+      // second commit's tree contains the first document too, so once `two` is
+      // visible `one` is visible with it, but a replica that has neither would
+      // satisfy neither settle. Settling both states the requirement rather
+      // than relying on that containment.
+      await settleObject(storage, one, expected: createdOne.head);
+      await settleObject(storage, two, expected: createdTwo.head);
 
       final heads = await storage.headsOf([one, two]);
       expect(heads.keys.toSet(), {one, two},
