@@ -1066,7 +1066,16 @@ http.Response serverError() => http.Response(
 /// ordinary throttle (clears in about a minute) and the abuse-detection block
 /// (measured still in force fifteen minutes on), which are recovered from
 /// differently.
-http.Response secondaryRateLimited({bool blocked = false}) => http.Response(
+///
+/// [retryAfter] models the header GitHub sends on *some* secondary refusals and
+/// omits on others. Both cases are real and they are recovered from
+/// differently — a stated wait is the backend's own instruction, an absent one
+/// leaves the caller to choose — so the fake has to be able to produce either.
+http.Response secondaryRateLimited({
+  bool blocked = false,
+  Duration? retryAfter,
+}) =>
+    http.Response(
       jsonEncode({
         'message': blocked
             ? 'You have exceeded a secondary rate limit and have been '
@@ -1078,9 +1087,10 @@ http.Response secondaryRateLimited({bool blocked = false}) => http.Response(
             'https://docs.github.com/rest/overview/rate-limits-for-the-rest-api',
       }),
       403,
-      headers: const {
+      headers: {
         'content-type': 'application/json',
         'x-ratelimit-remaining': '4321',
+        if (retryAfter != null) 'retry-after': '${retryAfter.inSeconds}',
       },
     );
 

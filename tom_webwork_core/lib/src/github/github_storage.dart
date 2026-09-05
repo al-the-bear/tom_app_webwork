@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:math' as math;
 import 'dart:typed_data';
 
 import 'package:tom_github_api/tom_github_api.dart';
@@ -79,6 +80,45 @@ class WebworkGitHubStorage extends WebworkStorage {
   /// seconds is generously past the lag observed against a real repository and
   /// short enough that a rewind is noticed on the next poll but one.
   Duration refReplicaWindow = const Duration(seconds: 10);
+
+  /// How long to hold off after a secondary rate limit GitHub stated no
+  /// `Retry-After` on.
+  ///
+  /// GitHub's own guidance for a secondary limit is "wait at least one
+  /// minute", and that is the whole justification for the number. What the
+  /// field is really for is the *distinction* it makes possible: the sync loop
+  /// only defers a backend it was given a wait for, so without a fallback a
+  /// secondary limit — the one a polling loop actually earns, since it is about
+  /// bursts — produces a refusal that defers nothing, and the loop returns at
+  /// the poll interval to be refused again. That is not "we invented no wait";
+  /// it is a wait invented silently out of the poll cadence. Naming it is the
+  /// honest version of what was happening anyway.
+  Duration secondaryLimitFallback = const Duration(minutes: 1);
+
+  /// The same, for the abuse-detection block rather than the ordinary throttle.
+  ///
+  /// Fifteen minutes because that is where it was measured (woneprpb20): an
+  /// unpaced burst earned a content-creation block that was still in force a
+  /// quarter of an hour later. Treating it as a one-minute throttle costs
+  /// fourteen futile polls, each a request that can only be refused, on exactly
+  /// the account that has just been told it is issuing too many.
+  Duration contentCreationBlockFallback = const Duration(minutes: 15);
+
+  /// Spread added to a secondary-limit wait, as a fraction of it.
+  ///
+  /// Present for the reason [GitHubRetryPolicy.jitterFraction] is, one layer
+  /// out: the in-request retry de-synchronises the attempts inside one call,
+  /// and this de-synchronises the *next poll* of every client that was refused
+  /// together. Without it a fleet sharing an account converges on one instant
+  /// and re-earns the limit at it.
+  static const secondaryLimitJitter = 0.25;
+
+  /// Samples [secondaryLimitJitter], in `[0, 1)`. Injectable for tests.
+  double Function() jitterSource = _defaultJitter;
+
+  static final _random = math.Random();
+
+  static double _defaultJitter() => _random.nextDouble();
 
   WebworkGitHubStorage({required WebworkTokenSource tokens})
       : _tokens = tokens;
@@ -646,8 +686,7 @@ class WebworkGitHubStorage extends WebworkStorage {
       // about it: back off and retry, not go and check the token.
       throw WebworkRateLimitException(
         locator,
-        // Deliberately absent: a secondary limit carries no reset time, and
-        // inventing one would be a promise the backend never made.
+        resetAt: _secondaryResetAt(error),
         cause: error,
       );
     } on GitHubRateLimitException catch (error) {
@@ -666,6 +705,31 @@ class WebworkGitHubStorage extends WebworkStorage {
         cause: error,
       );
     }
+  }
+
+  /// When to try again after a secondary rate limit.
+  ///
+  /// GitHub's `Retry-After` when it stated one, and otherwise the fallback for
+  /// the kind of refusal this is — a throttle and a content-creation block
+  /// clear on different scales (see [contentCreationBlockFallback]). Either way
+  /// the wait is spread by [secondaryLimitJitter], additively, so several
+  /// clients refused by the same limit at the same moment do not return to it
+  /// at the same moment.
+  ///
+  /// The distinction between an instruction and a choice is kept where it
+  /// belongs: [GitHubSecondaryRateLimitException.retryAfter] is null when
+  /// GitHub said nothing, and it is *here* — in the layer that owns the sync
+  /// loop's cadence — that a wait is chosen. The API package invents none.
+  DateTime _secondaryResetAt(GitHubSecondaryRateLimitException error) {
+    final base = error.retryAfter ??
+        (error.blockedFromContentCreation
+            ? contentCreationBlockFallback
+            : secondaryLimitFallback);
+    return DateTime.now().add(GitHubRetryPolicy.jittered(
+      base,
+      fraction: secondaryLimitJitter,
+      sample: jitterSource(),
+    ));
   }
 
   static String _basename(String path) {

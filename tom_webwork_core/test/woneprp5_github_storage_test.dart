@@ -784,14 +784,15 @@ void main() {
 
       await expectLater(
         storage.headOf('github:al-the-bear/docs/a.webwork.kdbx'),
-        throwsA(
-          isA<WebworkRateLimitException>()
-              // No reset time: a secondary limit does not carry one, and
-              // inventing one would be a promise the backend never made.
-              .having((e) => e.resetAt, 'resetAt', isNull),
-        ),
+        throwsA(isA<WebworkRateLimitException>()),
       );
     });
+    // This test once also asserted `resetAt` was null, on the grounds that a
+    // secondary limit carries no reset time and inventing one would be a
+    // promise the backend never made. woneprpb36 changed that premise: what
+    // the *backend* stated is still never invented, but the storage layer now
+    // chooses a wait of its own, because the sync loop defers only a backend it
+    // was given one for. See the B36 group below for what it chooses and why.
   });
 
   // ── A repository that has never been committed to ────────────────────────
