@@ -42,8 +42,16 @@ WebworkDocument doc() {
   return d;
 }
 
+/// A handle for a document that already exists on the remote — see the same
+/// helper in `woneprp12_sync_controller_test.dart` for why the `head` matters.
 WebworkOpenDocument opened(String locator, [WebworkDocument? document]) =>
-    WebworkOpenDocument(locator: locator, document: document ?? doc());
+    WebworkOpenDocument(
+        locator: locator, document: document ?? doc(), head: 'h0');
+
+/// Dirties an open document through the D2 §2.3 mutation API, which is the one
+/// route from an edit to the sync indicator.
+void edit(WebworkOpenDocument open, String headline) =>
+    open.document.updateHeadline(idRoot, headline);
 
 WebworkSection text(String id, String headline, String body) => WebworkSection(
       id: id,
@@ -201,10 +209,11 @@ void main() {
       final state = buildState();
       addTearDown(state.dispose);
       await tester.pumpWidget(host(state));
-      state.workspace.openDocument(opened(locA));
+      final open = opened(locA);
+      state.workspace.openDocument(open);
       await tester.pump();
 
-      state.sync.scheduler!.engineFor(locA)!.markEdited();
+      edit(open, 'edited');
       await tester.pump();
 
       // Deliberately *not* "1 pending change". The D28 §8 count is the D3 §4
@@ -220,10 +229,11 @@ void main() {
       final state = buildState();
       addTearDown(state.dispose);
       await tester.pumpWidget(host(state));
-      state.workspace.openDocument(opened(locA));
+      final open = opened(locA);
+      state.workspace.openDocument(open);
       await tester.pump();
 
-      state.sync.scheduler!.engineFor(locA)!.markEdited();
+      edit(open, 'edited');
       await state.sync.syncNow(locator: locA);
       await tester.pump();
 

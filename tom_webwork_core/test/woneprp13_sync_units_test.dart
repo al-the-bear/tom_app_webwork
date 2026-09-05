@@ -220,7 +220,6 @@ void main() {
     test('WONEPRP13-1: an edit to one document leaves the other two clean '
         '[0802]', () async {
       editInPlace(open(2), idIntro, 'only doc 2 moved', when: at(1));
-      engine(2).markEdited();
 
       expect(engine(1).state, WebworkSyncState.clean);
       expect(engine(2).state, WebworkSyncState.dirty);
@@ -258,7 +257,6 @@ void main() {
       await otherDeviceEdits(remote, locatorFor(2), idIntro, 'theirs',
           when: at(5));
       editInPlace(open(2), idIntro, 'ours', when: at(6));
-      engine(2).markEdited();
 
       await scheduler.tick();
 
@@ -274,9 +272,7 @@ void main() {
         () async {
       // Only doc 1 and doc 3 have work when the transport dies.
       editInPlace(open(1), idIntro, 'doc 1 offline', when: at(3));
-      engine(1).markEdited();
       editInPlace(open(3), idIntro, 'doc 3 offline', when: at(3));
-      engine(3).markEdited();
       storage.goOffline();
 
       await engine(1).syncNow();
@@ -303,9 +299,7 @@ void main() {
       );
 
       editInPlace(open(1), idIntro, 'ours 1', when: at(4));
-      engine(1).markEdited();
       editInPlace(open(2), idIntro, 'ours 2', when: at(4));
-      engine(2).markEdited();
 
       await scheduler.tick();
 
@@ -350,7 +344,6 @@ void main() {
       await otherDeviceEdits(remote, locatorFor(1), idTasks, 'theirs',
           when: at(2));
       editInPlace(open, idIntro, 'ours', when: at(3));
-      engine.markEdited();
       final headBefore = open.head;
       storage.keyRequiredReason = 'no configured key opens this file';
 
@@ -401,7 +394,6 @@ void main() {
       await otherDeviceEdits(remote, locatorFor(1), idTasks, 'theirs',
           when: at(2));
       editInPlace(open, idIntro, 'ours', when: at(3));
-      engine.markEdited();
       storage.keyRequiredReason = 'no configured key opens this file';
       await engine.syncNow();
 
@@ -447,7 +439,6 @@ void main() {
       await engine.syncNow();
 
       editInPlace(otherOpen, idIntro, 'the other document works', when: at(4));
-      otherEngine.markEdited();
       await scheduler.tick();
 
       expect(otherEngine.state, WebworkSyncState.clean);
@@ -625,7 +616,6 @@ void main() {
 
       await annotations.addComment(idIntro, comment('c1', 'a note'));
       editInPlace(open, idIntro, 'and a body edit', when: at(4));
-      documentEngine.markEdited();
       await settle();
 
       storage.headsOfCalls = 0;
@@ -642,7 +632,6 @@ void main() {
 
       final sidecarHead = unit.head;
       editInPlace(open, idIntro, 'another body edit', when: at(5));
-      documentEngine.markEdited();
       await scheduler.tick();
       expect(unit.head, sidecarHead);
     });

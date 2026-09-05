@@ -114,7 +114,7 @@ class WebworkSyncEngine {
         _clock = clock ?? (() => DateTime.now().toUtc()) {
     _hasLocalChanges = unit.hasLocalChanges;
     if (_hasLocalChanges) _state = WebworkSyncState.dirty;
-    _edits = unit.edits.listen((_) => markEdited());
+    _edits = unit.edits.listen((_) => _markEdited());
   }
 
   /// The container this engine converges — the journal, status and scheduler
@@ -178,16 +178,22 @@ class WebworkSyncEngine {
 
   /// Records that the working copy now holds changes the remote does not.
   ///
-  /// Called for you by the unit's edit stream — the document's change stream
-  /// (D2 §8.2) or the annotation store's (D11 §3) — and callable directly by
-  /// anything that mutates state outside them. Both routes land in the same
-  /// place; there is one notion of "there is local work".
+  /// **Private, and with exactly one caller**: the [unit]'s edit stream, bound
+  /// in the constructor. There is one route to "there is local work", and it is
+  /// the D2 §8.2 change stream (for a document) or the D11 §3 store's (for a
+  /// sidecar) — which is seam S8 applied to the sync loop. A public version of
+  /// this existed while the mutation API did not yet emit, and it was already
+  /// the hazard it looked like: an editor that forgot the call produced a
+  /// document dirty in fact and `clean` on screen. What is *not* stream-borne —
+  /// a document that has never been committed — is answered by
+  /// [WebworkSyncUnit.hasLocalChanges] instead, where it is a property of the
+  /// unit rather than something a caller has to remember.
   ///
   /// Note what this does **not** do: it does not capture the edit. Edits are
   /// already in the working copy, and the loop pushes the working copy — so
   /// ten rapid edits are one push of the final state, not ten pushes
   /// (D-D28-4).
-  void markEdited() {
+  void _markEdited() {
     _hasLocalChanges = true;
     if (_state == WebworkSyncState.syncing) {
       // The cycle may already have serialized a slightly older `ours`. The

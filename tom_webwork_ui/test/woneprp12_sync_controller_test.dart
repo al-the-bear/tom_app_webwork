@@ -34,8 +34,19 @@ WebworkDocument doc() {
   return d;
 }
 
+/// A handle for a document that already exists on the remote.
+///
+/// The `head` is what says so, and it is not decoration: a unit with no head
+/// reports the whole working copy as local work (there is no remote revision it
+/// could equal), so an engine over a headless handle starts `dirty` and every
+/// "an edit makes it dirty" test would be vacuous.
 WebworkOpenDocument opened(String locator) =>
-    WebworkOpenDocument(locator: locator, document: doc());
+    WebworkOpenDocument(locator: locator, document: doc(), head: 'h0');
+
+/// Dirties an open document the way an editor does — one D2 §2.3 mutation,
+/// which reaches the engine through the §8.2 change stream and nothing else.
+void edit(WebworkOpenDocument open, String headline) =>
+    open.document.updateHeadline(idRoot, headline);
 
 WebworkSyncStatus status(
   String locator, {
@@ -281,11 +292,12 @@ void main() {
       final controller = newController(scheduler);
       addTearDown(controller.dispose);
 
-      final engine = controller.track(opened(locA))!;
+      final open = opened(locA);
+      controller.track(open);
       var notified = 0;
       controller.addListener(() => notified++);
 
-      engine.markEdited();
+      edit(open, 'edited');
       await Future<void>.delayed(Duration.zero);
 
       expect(controller.statusFor(locA)?.state, WebworkSyncState.dirty);
@@ -315,8 +327,10 @@ void main() {
       final controller = newController(scheduler, storage: storage);
       addTearDown(controller.dispose);
 
-      controller.track(opened(locA))!.markEdited();
+      final openA = opened(locA);
+      controller.track(openA);
       controller.track(opened(locB));
+      edit(openA, 'edited');
 
       await controller.syncNow(locator: locA);
 
@@ -332,8 +346,12 @@ void main() {
       final controller = newController(scheduler);
       addTearDown(controller.dispose);
 
-      controller.track(opened(locA))!.markEdited();
-      controller.track(opened(locB))!.markEdited();
+      final openA = opened(locA);
+      final openB = opened(locB);
+      controller.track(openA);
+      controller.track(openB);
+      edit(openA, 'edited');
+      edit(openB, 'edited');
 
       await controller.syncNow();
 

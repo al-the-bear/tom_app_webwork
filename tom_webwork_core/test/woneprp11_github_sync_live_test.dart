@@ -40,6 +40,7 @@ import 'package:tom_webwork_core/tom_webwork_core.dart';
 import 'package:tom_webwork_core/tom_webwork_github.dart';
 
 import 'support/github_live.dart';
+import 'support/section_fixtures.dart';
 
 const idRoot = '4c1a8b30-1111-4a5b-8c6d-000000000001';
 const idIntro = '4c1a8b30-2222-4a5b-8c6d-000000000002';
@@ -94,25 +95,20 @@ WebworkDocument sampleDoc() {
 /// document's change stream: swapping the object out from under it is a thing
 /// only the merge is allowed to do, and doing it in a test would be testing a
 /// state the loop never reaches.
+///
+/// The text goes through the D2 §2.3 mutation API, which is what dirties the
+/// engine — over a live remote as over a memory one, there is no second route.
+/// The `modified` stamp is then pinned through the load path, because §8.3
+/// reconciles on it and these scenarios need a stated ordering rather than
+/// whichever order two wall-clock reads happened to land in.
 void editInPlace(
   WebworkDocument doc,
   String sectionId,
   String text, {
   required DateTime when,
 }) {
-  final section = doc.sections[sectionId]!;
-  doc.adoptSection(
-    WebworkSection(
-      id: section.id,
-      headline: section.headline,
-      type: section.type,
-      categories: section.categories,
-      created: section.created,
-      modified: when,
-      children: section.children,
-      content: {'text': text},
-    ),
-  );
+  doc.updateContent(sectionId, {'text': text});
+  restateSection(doc, sectionId, modified: when);
 }
 
 String textOf(WebworkDocument doc, String sectionId) =>
@@ -374,7 +370,6 @@ void main() {
       final before = await branchHead();
 
       final engine = a.engineForNew(locator, sampleDoc());
-      engine.markEdited();
       final status = await engine.syncNow();
 
       // The error first: it is what explains every other field, so asserting
@@ -405,7 +400,6 @@ void main() {
       final a = device();
       final locator = scratch();
       final seed = a.engineForNew(locator, sampleDoc());
-      seed.markEdited();
       await seed.syncNow();
       await seed.dispose();
 
@@ -422,14 +416,12 @@ void main() {
         'A wrote the intro',
         when: at(1),
       );
-      engineA.markEdited();
       editInPlace(
         engineB.open.document,
         idTasks,
         'B wrote the tasks',
         when: at(2),
       );
-      engineB.markEdited();
 
       await engineB.syncNow();
       final statusA = await engineA.syncNow();
@@ -461,7 +453,6 @@ void main() {
       final a = device();
       final locator = scratch();
       final seed = a.engineForNew(locator, sampleDoc());
-      seed.markEdited();
       await seed.syncNow();
       await seed.dispose();
 
@@ -476,14 +467,12 @@ void main() {
         'A wins (later)',
         when: at(9),
       );
-      engineA.markEdited();
       editInPlace(
         engineB.open.document,
         idIntro,
         'B loses (earlier)',
         when: at(2),
       );
-      engineB.markEdited();
 
       await engineB.syncNow();
       final statusA = await engineA.syncNow();
@@ -514,7 +503,6 @@ void main() {
       final a = device();
       final locator = scratch();
       final seed = a.engineForNew(locator, sampleDoc());
-      seed.markEdited();
       await seed.syncNow();
       await seed.dispose();
 
@@ -535,7 +523,6 @@ void main() {
       };
 
       editInPlace(engineA.open.document, idIntro, 'A was writing', when: at(6));
-      engineA.markEdited();
       final before = await branchHead();
       final status = await engineA.syncNow();
       a.storage.beforeCommit = null;
@@ -566,7 +553,6 @@ void main() {
       final a = device();
       final locator = scratch();
       final seed = a.engineForNew(locator, sampleDoc());
-      seed.markEdited();
       await seed.syncNow();
       await seed.dispose();
 
@@ -593,7 +579,6 @@ void main() {
         'A kept typing',
         when: at(20),
       );
-      engineA.markEdited();
       final status = await engineA.syncNow();
       a.storage.beforeCommit = null;
 
@@ -638,7 +623,6 @@ void main() {
       final a = device();
       final locator = scratch();
       final seed = a.engineForNew(locator, sampleDoc());
-      seed.markEdited();
       await seed.syncNow();
       await seed.dispose();
 
@@ -651,7 +635,6 @@ void main() {
         'written on a train',
         when: at(3),
       );
-      engineA.markEdited();
       final offline = await engineA.syncNow();
 
       expect(offline.offline, isTrue);
@@ -682,7 +665,6 @@ void main() {
       final locators = [scratch(), scratch(), scratch()];
       for (final locator in locators) {
         final seed = a.engineForNew(locator, sampleDoc());
-        seed.markEdited();
         await seed.syncNow();
         await seed.dispose();
       }

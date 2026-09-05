@@ -111,7 +111,17 @@ final class WebworkDocumentSyncUnit implements WebworkSyncUnit {
   /// push that follows, so they are held between the two phases.
   final Map<String, WebworkSection> _pendingHistory = {};
 
-  final StreamController<void> _edits = StreamController<void>.broadcast();
+  /// Synchronous, because this is a relay and not a queue.
+  ///
+  /// D2 §8.2 delivers change events synchronously, in mutation order. A relay
+  /// that added a microtask would leave the engine's `state` one turn behind
+  /// the document's actual content — so a shell that rebuilds in the same turn
+  /// as the mutation (which is what a Flutter editor does) paints `clean` over
+  /// a document that is already dirty. The engine does no work in the listener
+  /// beyond flipping a flag and publishing a status on its own **async**
+  /// controller, so nothing here re-enters a mutation.
+  final StreamController<void> _edits =
+      StreamController<void>.broadcast(sync: true);
   StreamSubscription<WebworkChangeEvent>? _source;
   bool _hasLocalChanges = false;
 
@@ -134,8 +144,19 @@ final class WebworkDocumentSyncUnit implements WebworkSyncUnit {
   @override
   Stream<void> get edits => _edits.stream;
 
+  /// True once a `user`/`undo` change has arrived — **or** while the document
+  /// has never been committed at all.
+  ///
+  /// The second clause is not a convenience. A document created in memory and
+  /// handed to an engine has no revision on the remote it could be equal to, so
+  /// every byte of it is work the remote does not have; without this it would
+  /// sit `clean`, never satisfy [WebworkSyncEngine.needsCycle], and never
+  /// reach the remote — the silent-loss failure the change stream exists to
+  /// prevent. It used to be papered over by callers reaching for
+  /// `markEdited()` by hand, which is precisely the second write path seam S8
+  /// forbids.
   @override
-  bool get hasLocalChanges => _hasLocalChanges;
+  bool get hasLocalChanges => _hasLocalChanges || open.head == null;
 
   @override
   Future<List<WebworkSyncConflict>> pull(String remoteHead) async {
@@ -234,7 +255,9 @@ final class WebworkCollaborationSyncUnit implements WebworkSyncUnit {
   /// we deleted.
   WebworkCollaboration _base = WebworkCollaboration();
 
-  final StreamController<void> _edits = StreamController<void>.broadcast();
+  /// Synchronous for the reason [WebworkDocumentSyncUnit]'s is.
+  final StreamController<void> _edits =
+      StreamController<void>.broadcast(sync: true);
   StreamSubscription<WebworkAnnotationChange>? _source;
 
   WebworkCollaborationSyncUnit({
@@ -244,6 +267,12 @@ final class WebworkCollaborationSyncUnit implements WebworkSyncUnit {
     this.head,
     WebworkCollaboration? base,
   }) : _base = base ?? WebworkCollaboration() {
+    // No origin filter here, and none is needed: a sidecar change event is
+    // *by construction* a human's write. The store emits only from `_touched`,
+    // which every mutation goes through and which [pull]'s `adoptMerged`
+    // deliberately does not — so the loop's own work never reaches this
+    // stream, and the document unit's `merge`/`load` exclusion has no sidecar
+    // counterpart to state.
     _source = annotations.changes.listen((_) {
       if (!_edits.isClosed) _edits.add(null);
     });

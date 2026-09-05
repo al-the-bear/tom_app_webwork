@@ -282,7 +282,9 @@ void main() {
       );
       addTearDown(device.engine.dispose);
 
-      device.engine.markEdited();
+      // Nothing dirties it by hand: a document with no head has never reached
+      // the remote, so all of it is local work and the unit says so.
+      expect(device.engine.state, WebworkSyncState.dirty);
       final status = await device.engine.syncNow();
 
       expect(status.state, WebworkSyncState.clean);
@@ -304,7 +306,6 @@ void main() {
       );
       addTearDown(device.engine.dispose);
 
-      device.engine.markEdited();
       await device.engine.syncNow();
 
       expect(remote.textSnapshot(locator)['webwork.yaml'], contains(idIntro));
@@ -316,7 +317,7 @@ void main() {
       final device = await seedRemote(remote);
       addTearDown(device.engine.dispose);
 
-      device.engine.markEdited();
+      device.edit(idIntro, 'early', when: at(1));
       // Land the edit inside the cycle, after `ours` was serialized.
       device.storage.onCommit = () => device.edit(idIntro, 'late', when: at(9));
       final first = await device.engine.syncNow();

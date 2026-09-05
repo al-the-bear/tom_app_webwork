@@ -112,7 +112,6 @@ class Workspace {
     doc.updateContent(
         idIntro, {...doc.sections[idIntro]!.content, 'text': body});
     restateSection(doc, idIntro, modified: when);
-    engine(n).markEdited();
   }
 
   Future<void> dispose() async {

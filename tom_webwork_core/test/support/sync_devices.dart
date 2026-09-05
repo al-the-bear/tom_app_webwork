@@ -138,25 +138,34 @@ class Device {
 
   WebworkDocument get document => open.document;
 
-  /// Edits a section in place — how an editor mutates a document — and tells
-  /// the engine.
+  /// Edits a section in place — how an editor mutates a document.
   ///
-  /// The body goes through the D2 §2.3 mutation API, so the §8.2 event carries
-  /// origin `user` and the unit dirties for the real reason. The stamp is then
-  /// pinned through the load path, because §8.3 reconciles on `modified` and a
-  /// sync test that took the wall clock would be asserting against the machine
-  /// it runs on rather than against the ordering contract.
+  /// Nothing tells the engine: the body goes through the D2 §2.3 mutation API,
+  /// the §8.2 event carries origin `user`, and the unit dirties for the real
+  /// reason. That is the point of the harness — a scenario that nudged the
+  /// engine by hand would prove the state machine and not the wiring.
+  ///
+  /// The stamp is then pinned through the load path, because §8.3 reconciles on
+  /// `modified` and a sync test that took the wall clock would be asserting
+  /// against the machine it runs on rather than against the ordering contract.
+  /// That second write is origin `load` and therefore does *not* dirty — the
+  /// `user` event from the line above already did.
   void edit(String sectionId, String body, {required DateTime when}) {
     final doc = open.document;
     doc.updateContent(
         sectionId, {...doc.sections[sectionId]!.content, 'text': body});
     restateSection(doc, sectionId, modified: when);
-    engine.markEdited();
   }
 
+  /// Adds a pre-stamped section through §2.3 `attachSection`, which is the
+  /// creation path an editor uses and which emits origin `user`.
+  ///
+  /// Not `adoptSection`: that is the load path, it emits origin `load`, and a
+  /// section added that way would leave the document dirty in fact and clean to
+  /// the loop. `attachSection` takes the section as given, so the fixture's
+  /// `modified` stamp survives.
   void addSection(WebworkSection section) {
-    open.document.adoptSection(section);
-    engine.markEdited();
+    open.document.attachSection(section);
   }
 }
 
