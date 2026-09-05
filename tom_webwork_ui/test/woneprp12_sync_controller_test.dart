@@ -383,6 +383,13 @@ void main() {
       final controller = newController(scheduler);
       addTearDown(controller.dispose);
 
+      // A document, because membership is one of the three things that decide
+      // whether a timer is wanted (`WebworkSyncScheduler._reschedule`) and this
+      // test is about one of the other two. An empty workspace arms no timer
+      // however loudly the loop is asked for, so without this the assertion
+      // below would pass or fail for a reason it is not about.
+      controller.track(opened(locA));
+
       scheduler.start();
       expect(controller.isPolling, isTrue);
 

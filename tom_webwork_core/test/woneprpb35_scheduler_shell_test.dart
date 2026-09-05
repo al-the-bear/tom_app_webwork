@@ -1,0 +1,461 @@
+/// woneprpb35 — the scheduler as the thing that owns the workspace's clock,
+/// and the two defects that only appear once it does.
+///
+/// `woneprp11_sync_scheduler_test.dart` proves the batched tick. This file
+/// proves what the batching *costs* if nothing else changes, and that it no
+/// longer costs it:
+///
+/// 1. **The timer follows membership.** A workspace with no open documents must
+///    not hold a timer, and the first open must arm one. Expressed as a
+///    property of the scheduler rather than as a pair of calls the shell has to
+///    remember, so a caller cannot get it wrong.
+/// 2. **A refused batched head read reaches the engines.** Batching is what
+///    makes the loop affordable, and it is also what takes the refusal out of
+///    each engine's own reach — on a per-document timer each one would have met
+///    it directly. Without the report, every document on a throttled backend
+///    says `Synced` while nothing syncs.
+/// 3. **The transport verdict is total.** `offline`, `rateLimitedUntil` and
+///    `keyRequired` are three answers to one question, and at most one is true
+///    at a time. Assigned individually, a stale one outlives a fresh one — and
+///    the D28 §8 indicator tests `offline` first, so an outage that ended
+///    minutes ago wins the status line from a remote that has just answered.
+library;
+
+import 'package:test/test.dart';
+import 'package:tom_webwork_core/tom_webwork_core.dart';
+
+import 'support/memory_remote.dart';
+import 'support/section_fixtures.dart';
+
+const idRoot = '5b71d004-0000-4a5b-8c6d-000000000001';
+const idIntro = '5b71d004-0000-4a5b-8c6d-000000000002';
+
+final t0 = DateTime.utc(2026, 9, 5, 9);
+DateTime at(int minutes) => t0.add(Duration(minutes: minutes));
+
+String memLocator(int n) => 'mem:/library/doc$n.webwork';
+String altLocator(int n) => 'alt:/library/alt$n.webwork';
+
+WebworkDocument seedDoc() {
+  final doc = WebworkDocument(rootId: idRoot);
+  doc.adoptSection(WebworkSection(
+    id: idRoot,
+    headline: 'Handbook',
+    type: WebworkSectionType.container,
+    created: t0,
+    modified: t0,
+    children: [WebworkChild(ref: WebworkRef(sectionId: idIntro))],
+  ));
+  doc.adoptSection(WebworkSection(
+    id: idIntro,
+    headline: 'Introduction',
+    type: WebworkSectionType.text,
+    created: t0,
+    modified: t0,
+    content: {'text': 'original'},
+  ));
+  return doc;
+}
+
+/// A backend that remembers which locators each batched read asked about.
+///
+/// The count alone cannot show that a closed document stopped costing
+/// requests: one batch of four and one batch of three are both "one request".
+class RecordingStorage extends MemoryStorage {
+  final List<List<String>> batches = [];
+
+  RecordingStorage(super.remote);
+
+  @override
+  Future<Map<String, String?>> headsOf(Iterable<String> locators) {
+    final all = locators.toList();
+    batches.add(all);
+    return super.headsOf(all);
+  }
+}
+
+/// A second backend, so "one request per backend" can be told apart from "one
+/// request per workspace".
+class AltStorage extends RecordingStorage {
+  AltStorage(super.remote);
+
+  @override
+  bool handles(String locator) => locator.startsWith('alt:');
+}
+
+/// A workspace with one scheduler and (optionally) two backends.
+class Shell {
+  final RecordingStorage mem;
+  final AltStorage alt;
+  final MemoryRemote memRemote;
+  final MemoryRemote altRemote;
+  final WebworkDocumentStore store;
+  final WebworkSyncScheduler scheduler;
+  final Map<String, WebworkSyncEngine> engines = {};
+  final Map<String, WebworkOpenDocument> opens = {};
+
+  static DateTime now = t0;
+
+  Shell._(
+    this.mem,
+    this.alt,
+    this.memRemote,
+    this.altRemote,
+    this.store,
+    this.scheduler,
+  );
+
+  static Future<Shell> of({int documents = 0, int altDocuments = 0}) async {
+    now = t0;
+    final memRemote = MemoryRemote();
+    final altRemote = MemoryRemote();
+    final mem = RecordingStorage(memRemote);
+    final alt = AltStorage(altRemote);
+    final store = WebworkDocumentStore(backends: [mem, alt]);
+    final scheduler = WebworkSyncScheduler(clock: () => now);
+    final shell =
+        Shell._(mem, alt, memRemote, altRemote, store, scheduler);
+    for (var n = 1; n <= documents; n++) {
+      await shell.openDocument(memLocator(n));
+    }
+    for (var n = 1; n <= altDocuments; n++) {
+      await shell.openDocument(altLocator(n));
+    }
+    shell.resetCounts();
+    return shell;
+  }
+
+  /// What the D4 shell does on open: create the unit's engine and hand it to
+  /// the scheduler.
+  Future<WebworkSyncEngine> openDocument(String locator) async {
+    final open = WebworkOpenDocument(locator: locator, document: seedDoc());
+    await store.save(open, now: t0);
+    final engine = WebworkSyncEngine(
+      unit: WebworkDocumentSyncUnit(store: store, open: open),
+      journal: WebworkMemoryCommitJournal(),
+    );
+    opens[locator] = open;
+    engines[locator] = engine;
+    scheduler.add(engine);
+    return engine;
+  }
+
+  /// What the D4 shell does on close.
+  Future<void> closeDocument(String locator) async {
+    await scheduler.remove(locator);
+    await engines.remove(locator)?.dispose();
+    opens.remove(locator);
+  }
+
+  WebworkSyncEngine engine(String locator) => engines[locator]!;
+
+  void edit(String locator, String body, {required DateTime when}) {
+    final doc = opens[locator]!.document;
+    doc.updateContent(
+        idIntro, {...doc.sections[idIntro]!.content, 'text': body});
+    restateSection(doc, idIntro, modified: when);
+  }
+
+  void resetCounts() {
+    mem.headOfCalls = 0;
+    mem.headsOfCalls = 0;
+    mem.batches.clear();
+    alt.headOfCalls = 0;
+    alt.headsOfCalls = 0;
+    alt.batches.clear();
+  }
+
+  Future<void> dispose() async {
+    await scheduler.dispose();
+    for (final engine in engines.values) {
+      await engine.dispose();
+    }
+    store.close();
+  }
+}
+
+/// Edits a container behind the shell's back — a second device saving.
+Future<void> otherDeviceEdits(
+  MemoryRemote remote,
+  String locator,
+  String body, {
+  required DateTime when,
+}) async {
+  final storage = _viewOf(remote, locator);
+  final store = WebworkDocumentStore(backends: [storage]);
+  final open = await store.open(locator);
+  final doc = open.document;
+  doc.updateContent(idIntro, {...doc.sections[idIntro]!.content, 'text': body});
+  restateSection(doc, idIntro, modified: when);
+  await store.save(open, now: when);
+  store.close();
+}
+
+MemoryStorage _viewOf(MemoryRemote remote, String locator) =>
+    locator.startsWith('alt:') ? AltStorage(remote) : MemoryStorage(remote);
+
+void main() {
+  group('A: the timer follows membership', () {
+    test(
+        'B35-1: a started scheduler with no open documents arms no timer '
+        '[0905]', () async {
+      final shell = await Shell.of();
+      addTearDown(shell.dispose);
+
+      shell.scheduler.start();
+
+      expect(shell.scheduler.isRunning, isTrue,
+          reason: 'the shell has asked for the loop');
+      expect(shell.scheduler.isPolling, isFalse,
+          reason: 'an empty workspace would wake up only to find nothing');
+    });
+
+    test('B35-2: the first open arms the timer and the last close disarms it '
+        '[0905]', () async {
+      final shell = await Shell.of();
+      addTearDown(shell.dispose);
+      shell.scheduler.start();
+
+      await shell.openDocument(memLocator(1));
+      expect(shell.scheduler.isPolling, isTrue);
+
+      await shell.openDocument(memLocator(2));
+      expect(shell.scheduler.isPolling, isTrue);
+
+      await shell.closeDocument(memLocator(1));
+      expect(shell.scheduler.isPolling, isTrue,
+          reason: 'one document is still open');
+
+      await shell.closeDocument(memLocator(2));
+      expect(shell.scheduler.isPolling, isFalse,
+          reason: 'nothing left to drive');
+      expect(shell.scheduler.isRunning, isTrue,
+          reason: 'the shell never withdrew its request for the loop — '
+              'reopening a document must arm the timer again');
+    });
+
+    test(
+        'B35-3: twelve open documents are one timer and one request per tick, '
+        'and no engine keeps a clock of its own [0905]', () async {
+      final shell = await Shell.of(documents: 12);
+      addTearDown(shell.dispose);
+      shell.scheduler.start();
+
+      await shell.scheduler.tick();
+
+      expect(shell.mem.headsOfCalls, 1);
+      expect(shell.mem.headOfCalls, 0,
+          reason: 'no engine may fall back to its own head read');
+      expect(shell.mem.batches.single, hasLength(12),
+          reason: 'the one request answers for every open document');
+      for (final engine in shell.engines.values) {
+        expect(engine.isRunning, isFalse);
+      }
+    });
+
+    test(
+        'B35-4: a closed document stops costing requests — the batch shrinks '
+        '[0905]', () async {
+      final shell = await Shell.of(documents: 4);
+      addTearDown(shell.dispose);
+
+      await shell.closeDocument(memLocator(2));
+      await shell.scheduler.tick();
+
+      expect(shell.mem.batches.single, hasLength(3));
+      expect(shell.mem.batches.single, isNot(contains(memLocator(2))));
+    });
+
+    test('B35-5: two backends cost one request each, not one between them '
+        '[0905]', () async {
+      final shell = await Shell.of(documents: 3, altDocuments: 2);
+      addTearDown(shell.dispose);
+
+      await shell.scheduler.tick();
+
+      expect(shell.mem.batches.single, hasLength(3));
+      expect(shell.alt.batches.single, hasLength(2));
+    });
+  });
+
+  group('B: a refused batch reaches the engines it refused', () {
+    test(
+        'B35-6: every document on a throttled backend reports the wait, and '
+        'none reports an outage [0905]', () async {
+      final shell = await Shell.of(documents: 3);
+      addTearDown(shell.dispose);
+      shell.mem.rateLimitedUntil = at(30);
+
+      await shell.scheduler.tick();
+
+      for (final engine in shell.engines.values) {
+        final status = engine.status;
+        expect(status.isRateLimited, isTrue,
+            reason: 'without this it would read "Synced" while nothing syncs');
+        expect(status.rateLimitedUntil, at(30));
+        expect(status.offline, isFalse,
+            reason: 'the remote answered — in words, with a time');
+        expect(status.pendingCount, 0,
+            reason: 'nothing was built, so nothing is journaled');
+      }
+    });
+
+    test(
+        'B35-7: a quiet document that never cycles still has its wait retired '
+        'when the quota returns [0905]', () async {
+      final shell = await Shell.of(documents: 2);
+      addTearDown(shell.dispose);
+      shell.mem.rateLimitedUntil = at(30);
+      await shell.scheduler.tick();
+      expect(shell.engine(memLocator(1)).status.isRateLimited, isTrue);
+
+      shell.mem.rateLimitedUntil = null;
+      Shell.now = at(31);
+      await shell.scheduler.tick();
+
+      final status = shell.engine(memLocator(1)).status;
+      expect(status.isRateLimited, isFalse,
+          reason: 'a clean, unmoved document is never cycled, so the tick is '
+              'the only thing that can retire its wait');
+      expect(status.lastError, isNull);
+      expect(status.state, WebworkSyncState.clean);
+    });
+
+    test(
+        'B35-8: a throttled backend does not touch the engines of a healthy '
+        'one [0905]', () async {
+      final shell = await Shell.of(documents: 2, altDocuments: 2);
+      addTearDown(shell.dispose);
+      shell.mem.rateLimitedUntil = at(30);
+
+      await shell.scheduler.tick();
+
+      expect(shell.engine(memLocator(1)).status.isRateLimited, isTrue);
+      expect(shell.engine(altLocator(1)).status.isRateLimited, isFalse);
+      expect(shell.engine(altLocator(1)).status.offline, isFalse);
+    });
+
+    test(
+        'B35-9: a document already offline is no longer offline once the batch '
+        'is refused for quota [0905]', () async {
+      final shell = await Shell.of(documents: 1);
+      addTearDown(shell.dispose);
+      final locator = memLocator(1);
+      shell.edit(locator, 'work at risk', when: at(1));
+      shell.mem.goOffline();
+      await shell.engine(locator).syncNow();
+      expect(shell.engine(locator).status.offline, isTrue);
+
+      // The transport comes back and immediately refuses us for quota.
+      shell.mem.writesFail = false;
+      shell.mem.rateLimitedUntil = at(30);
+      await shell.scheduler.tick();
+
+      final status = shell.engine(locator).status;
+      expect(status.offline, isFalse,
+          reason: 'the D28 §8 indicator tests offline first — a stale outage '
+              'would hide a remote that has just answered');
+      expect(status.rateLimitedUntil, at(30));
+      expect(status.pendingCount, 1,
+          reason: 'the journaled commit is still owed');
+    });
+  });
+
+  group('C: the transport verdict is total', () {
+    test(
+        'B35-10: an outage followed by a quota refusal leaves exactly one '
+        'verdict standing [0905]', () async {
+      final shell = await Shell.of(documents: 1);
+      addTearDown(shell.dispose);
+      final locator = memLocator(1);
+      shell.edit(locator, 'local edit', when: at(1));
+      shell.mem.readsFail = true;
+      await shell.engine(locator).syncNow();
+      expect(shell.engine(locator).status.offline, isTrue);
+
+      shell.mem.readsFail = false;
+      shell.mem.rateLimitedUntil = at(30);
+      await shell.engine(locator).syncNow();
+
+      final status = shell.engine(locator).status;
+      expect(status.offline, isFalse);
+      expect(status.rateLimitedUntil, at(30));
+      expect(status.needsKey, isFalse);
+    });
+
+    test(
+        'B35-11: a quota refusal followed by a clean cycle clears both the '
+        'wait and its evidence [0905]', () async {
+      final shell = await Shell.of(documents: 1);
+      addTearDown(shell.dispose);
+      final locator = memLocator(1);
+      shell.edit(locator, 'held back', when: at(1));
+      shell.mem.rateLimitedUntil = at(30);
+      await shell.engine(locator).syncNow();
+      expect(shell.engine(locator).status.isRateLimited, isTrue);
+
+      shell.mem.rateLimitedUntil = null;
+      await shell.engine(locator).syncNow();
+
+      final status = shell.engine(locator).status;
+      expect(status.isRateLimited, isFalse);
+      expect(status.offline, isFalse);
+      expect(status.lastError, isNull,
+          reason: 'evidence that outlives its verdict is worse than none');
+      expect(status.state, WebworkSyncState.clean);
+    });
+
+    test(
+        'B35-12: a journaled outage followed by a locked container reports the '
+        'key, not the outage [0905]', () async {
+      final shell = await Shell.of(documents: 1);
+      addTearDown(shell.dispose);
+      final locator = memLocator(1);
+      shell.edit(locator, 'local edit', when: at(1));
+      shell.mem.goOffline();
+      await shell.engine(locator).syncNow();
+      expect(shell.engine(locator).status.offline, isTrue);
+      expect(shell.engine(locator).status.pendingCount, 1);
+
+      // The transport is back, the remote has moved, and now the container
+      // will not open.
+      shell.mem.writesFail = false;
+      await otherDeviceEdits(shell.memRemote, locator, 'from elsewhere',
+          when: at(5));
+      shell.mem.keyRequiredReason = 'no key configured for this file';
+      await shell.engine(locator).syncNow();
+
+      final status = shell.engine(locator).status;
+      expect(status.needsKey, isTrue);
+      expect(status.offline, isFalse,
+          reason: 'the bytes arrived perfectly — telling the user to check '
+              'their network would send them after the wrong problem');
+      expect(status.isRateLimited, isFalse);
+      expect(status.pendingCount, 1,
+          reason: 'D3 §4 — the queued commit outlives the key prompt');
+    });
+
+    test(
+        'B35-13: supplying the key clears the block and the cycle settles '
+        '[0905]', () async {
+      final shell = await Shell.of(documents: 1);
+      addTearDown(shell.dispose);
+      final locator = memLocator(1);
+      await otherDeviceEdits(shell.memRemote, locator, 'from elsewhere',
+          when: at(5));
+      shell.mem.keyRequiredReason = 'no key configured for this file';
+      await shell.engine(locator).syncNow();
+      expect(shell.engine(locator).status.needsKey, isTrue);
+
+      shell.mem.keyRequiredReason = null;
+      await shell.engine(locator).keySupplied();
+
+      final status = shell.engine(locator).status;
+      expect(status.needsKey, isFalse);
+      expect(status.offline, isFalse);
+      expect(status.lastError, isNull);
+      expect(shell.opens[locator]!.document.sections[idIntro]!.content['text'],
+          'from elsewhere');
+    });
+  });
+}

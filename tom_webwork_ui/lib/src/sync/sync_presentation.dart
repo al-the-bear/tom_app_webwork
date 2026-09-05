@@ -99,6 +99,16 @@ class WebworkSyncPresentation {
   /// because a cycle in flight has not yet reported, and the `offline` flag on
   /// it is the *previous* cycle's verdict — showing it would be telling the
   /// user about a failure that may already be over.
+  ///
+  /// `offline` then precedes `rateLimitedUntil`, and that is safe for opposite
+  /// reasons at the two scopes. For **one document** they cannot co-occur: a
+  /// transport verdict is assigned totally (`WebworkSyncEngine._verdict`), so
+  /// a wait always retracts the outage that preceded it, and the branch order
+  /// is never reached with both set. For the **workspace rollup** they can
+  /// co-occur, across different documents — and there the order is the right
+  /// one: an outage on one backend is a problem the user can act on, whereas a
+  /// wait on another is a delay they cannot, so the actionable half wins the
+  /// one line the status bar has.
   factory WebworkSyncPresentation._of({
     required WebworkSyncState state,
     required bool offline,

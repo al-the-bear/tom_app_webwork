@@ -106,6 +106,7 @@ class WebworkSyncScheduler {
     _forwards[engine.locator] = engine.statuses.listen((status) {
       if (!_statuses.isClosed) _statuses.add(status);
     });
+    _reschedule();
   }
 
   /// Stops driving the document at [locator]. The engine itself is not
@@ -113,6 +114,7 @@ class WebworkSyncScheduler {
   Future<void> remove(String locator) async {
     _engines.remove(locator);
     await _forwards.remove(locator)?.cancel();
+    _reschedule();
   }
 
   // ── Scheduling ──────────────────────────────────────────────────────────
@@ -141,10 +143,21 @@ class WebworkSyncScheduler {
     _timer = null;
   }
 
+  /// Arms, re-arms or disarms the timer from the three things that decide
+  /// whether one is wanted: [start]/[stop], `sync.enabled`, and **membership**.
+  ///
+  /// Membership belongs in that list rather than in the caller's hands. The
+  /// shell's job is to say once that it wants the loop; whether a timer is
+  /// armed right now is a property of the scheduler, and a workspace with no
+  /// open documents that keeps a timer wakes up every poll interval to
+  /// discover it has nothing to do. Calling this from [add] and [remove] makes
+  /// "start and stop it with the workspace" true by construction instead of
+  /// true if two call sites remember — the same reasoning seam S8 applies to
+  /// the write path.
   void _reschedule() {
     _timer?.cancel();
     _timer = null;
-    if (!_running || !_settings.enabled) return;
+    if (!_running || !_settings.enabled || _engines.isEmpty) return;
     _schedule(_nextDelay());
   }
 
@@ -215,12 +228,28 @@ class WebworkSyncScheduler {
       try {
         heads.addAll(await group.key.headsOf(group.value));
         _lastError = null;
+        // The quota is back. Nothing else would retire the wait: a quiet
+        // document never cycles on its own, so its indicator would read
+        // "Paused until 14:20" indefinitely.
+        for (final locator in group.value) {
+          _engines[locator]?.recordRateLimit(null);
+        }
       } on WebworkRateLimitException catch (error) {
         // Do not cycle this backend's documents at all: every one of them
         // would spend a request to be refused the same way.
+        //
+        // But do *tell* them. Batching the head read is what makes the loop
+        // affordable, and it is also what takes this refusal out of each
+        // engine's own reach — on a per-document timer every one of them would
+        // have met it directly. Without this the whole backend's documents
+        // report `Synced` while nothing syncs, which is worse than the request
+        // budget the batching saved.
         _defer(error.resetAt);
         _lastError = error;
         throttled.addAll(group.value);
+        for (final locator in group.value) {
+          _engines[locator]?.recordRateLimit(error.resetAt, error: error);
+        }
       } on WebworkStorageException catch (error) {
         // Unreachable. Leave the heads unknown; an engine with local work
         // will cycle, fail its own request and record its own `offline`,

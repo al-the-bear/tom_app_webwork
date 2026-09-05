@@ -113,9 +113,15 @@ class WebworkAggregateSyncStatus {
   /// can honestly claim to be current as of — is a *choice*, and a choice
   /// should be testable without standing up a scheduler to observe it.
   ///
-  /// [schedulerDeferredUntil] covers the one wait no engine can report: the
-  /// batched head read was refused, so no document ever entered a cycle to
-  /// record a wait of its own.
+  /// [schedulerDeferredUntil] is a **backstop**, not the primary route. A
+  /// refused batched head read is now reported to every engine of the backend
+  /// it refused (`WebworkSyncEngine.recordRateLimit`), so the ordinary case
+  /// arrives through the per-document statuses like every other fact — which is
+  /// what lets a *document* indicator say "Paused until 14:20" instead of only
+  /// the workspace one. What is left for this parameter is the residue: a
+  /// document closed between the refusal and this read takes its status with
+  /// it, and the workspace is still waiting. Without it the aggregate would
+  /// briefly claim to be current while the scheduler sits out a quota.
   factory WebworkAggregateSyncStatus.from(
     Iterable<WebworkSyncStatus> statuses, {
     DateTime? schedulerDeferredUntil,

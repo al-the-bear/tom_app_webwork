@@ -271,6 +271,42 @@ class WebworkSyncEngine {
     _publish();
   }
 
+  /// Records that the **batched** head read of D28 §4 was refused by a quota,
+  /// or — with a null [resetAt] — that it has since succeeded.
+  ///
+  /// Public with exactly one caller, the [WebworkSyncScheduler], and justified
+  /// on the same terms as [recordConflicts]: the fact is real, it happened to
+  /// *this* unit, and the only other route to it is the very cycle the
+  /// scheduler exists not to spend. Batching one head read across a workspace
+  /// is what makes the loop affordable (D-WONEPRP11-2), and it is also what
+  /// takes the refusal out of each engine's own reach — so without this, every
+  /// document on a throttled backend reads `Synced` while nothing syncs. That
+  /// is a regression introduced *by* the batching: on a per-document timer each
+  /// engine would have met the refusal itself.
+  ///
+  /// The clear half matters as much as the set half. A quiet document never
+  /// cycles on its own, so nothing else would ever retire the wait, and the
+  /// indicator would read "Paused until 14:20" long after 14:20 — the same
+  /// staleness the wait was introduced to prevent, inverted.
+  ///
+  /// Setting also clears [status.offline]: the remote answered, in words, at a
+  /// stated time. Clearing also drops [status.lastError], which — given that a
+  /// verdict is assigned totally (see [_verdict]) — can only be the refusal
+  /// being retired.
+  void recordRateLimit(DateTime? resetAt, {Object? error}) {
+    if (resetAt == null) {
+      if (_rateLimitedUntil == null) return;
+      _rateLimitedUntil = null;
+      _lastError = null;
+    } else {
+      if (_rateLimitedUntil == resetAt && !_offline) return;
+      _rateLimitedUntil = resetAt;
+      _offline = false;
+      _lastError = error ?? _lastError;
+    }
+    _publish();
+  }
+
   /// Clears the key block and cycles immediately.
   ///
   /// The exit from [needsKey], called once the shell's W11 prompt has
@@ -336,10 +372,7 @@ class WebworkSyncEngine {
         _conflicts.addAll(await _pull(drained ? null : knownRemoteHead));
       }
       if (direction.pushes && _hasLocalChanges) await _push();
-      _offline = false;
-      _rateLimitedUntil = null;
-      _keyRequired = null;
-      _lastError = null;
+      _verdict();
       _lastSyncedAt = _clock();
     } on WebworkKeyRequiredException catch (error) {
       // Caught **before** the generic storage case, and that ordering is the
@@ -348,14 +381,16 @@ class WebworkSyncEngine {
       // ahead of any merge, and asks for the file's key. Degrading it to
       // `offline` would tell the user to check their network for a container
       // that downloaded perfectly.
-      _keyRequired = error.reason;
-      _lastError = error;
+      _verdict(keyRequired: error.reason, error: error);
     } on WebworkCasExhaustedException catch (error) {
       // The container moved on all three attempts. Everything typed is in the
       // merged working copy; the next scheduled cycle picks it up. Convergence
       // never depended on this cycle succeeding (D-D28-3).
+      //
+      // The transport is *fine* — we reached the remote three times to learn
+      // this — so the verdict is clear even though the cycle failed.
       _conflicts.addAll(error.conflicts);
-      _lastError = error;
+      _verdict(error: error);
     } on WebworkCommitFailedException catch (error) {
       await _journal(error);
     } on WebworkRateLimitException catch (error) {
@@ -364,12 +399,10 @@ class WebworkSyncEngine {
       // quota refusal happened on a request, and the working copy still holds
       // everything. Polling again before the reset is what keeps it refusing,
       // so the wait is surfaced for the scheduler to honour.
-      _rateLimitedUntil = error.resetAt;
-      _lastError = error;
+      _verdict(rateLimitedUntil: error.resetAt, error: error);
     } on WebworkStorageException catch (error) {
       // A read failed — we never got as far as a changeset to journal.
-      _offline = true;
-      _lastError = error;
+      _verdict(offline: true, error: error);
     }
 
     await _refreshPendingCount();
@@ -447,8 +480,7 @@ class WebworkSyncEngine {
   /// Records a commit that never reached the remote, so the work survives a
   /// restart and the shell can count it.
   Future<void> _journal(WebworkCommitFailedException error) async {
-    _offline = true;
-    _lastError = error;
+    _verdict(offline: true, error: error);
     await journal.append(
       locator: unit.locator,
       changeset: error.changeset,
@@ -456,6 +488,35 @@ class WebworkSyncEngine {
       version: error.version,
       message: error.commitMessage,
     );
+  }
+
+  /// Assigns **the whole** transport verdict of a cycle, and is the only thing
+  /// that may.
+  ///
+  /// `offline`, `rateLimitedUntil` and `keyRequired` are three answers to one
+  /// question — what did the transport just do — and at most one of them is
+  /// true at a time. Assigning them individually is how a stale one outlives a
+  /// fresh one: a cycle that fails unreachable, and then an interval later is
+  /// politely refused until 14:20, would carry `offline` **and**
+  /// `rateLimitedUntil`, and the D28 §8 indicator (which tests `offline`
+  /// first, because for a *workspace* an outage outranks a wait) would report
+  /// "Offline" for a remote that had just answered. Totality removes the class
+  /// of bug rather than the instance: every branch states the whole verdict, so
+  /// there is no branch that can forget to retract the previous one.
+  ///
+  /// `lastError` travels with the verdict for the same reason — it is the
+  /// evidence *for* it, and evidence that outlives its verdict is worse than no
+  /// evidence at all.
+  void _verdict({
+    bool offline = false,
+    DateTime? rateLimitedUntil,
+    String? keyRequired,
+    Object? error,
+  }) {
+    _offline = offline;
+    _rateLimitedUntil = rateLimitedUntil;
+    _keyRequired = keyRequired;
+    _lastError = error;
   }
 
   void _finalize() {
