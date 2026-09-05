@@ -31,6 +31,24 @@ const githubRepo2Var = 'GITHUB_TEST_REPO_2';
 /// The workspace's shared scratch repository.
 const defaultGitHubTestRepo = 'al-the-bear/tom_github_api_test';
 
+/// The opt-in for suites that **create and delete whole repositories**.
+///
+/// A second gate rather than a wider default, because this is the one thing in
+/// the live suite that needs a permission the rest does not: a fine-grained PAT
+/// needs Administration: write, and a classic PAT needs `delete_repo` on top of
+/// `repo` (which does not imply it — see [GitHubApiClient.deleteRepository]).
+/// A developer who configured [githubTokenVar] for the ordinary round-trip
+/// suites has *not* thereby agreed to let a test create repositories in their
+/// account, so the agreement is asked for separately.
+const githubRepoAdminVar = 'WEBWORK_REPO_ADMIN_TEST';
+
+/// Whether [githubRepoAdminVar] says yes. `0` is a no, so the variable can be
+/// left set-but-off in a shell profile.
+bool get githubRepoAdminEnabled {
+  final value = Platform.environment[githubRepoAdminVar];
+  return value != null && value.isNotEmpty && value != '0';
+}
+
 /// Credentials for a live GitHub suite, or null when none are configured.
 class GitHubLiveConfig {
   final String repo;
@@ -62,12 +80,25 @@ class GitHubLiveConfig {
 
 /// Registers the single placeholder test that explains why a live suite did
 /// not run, so an unconfigured machine reports "skipped", not "passed".
-void registerLiveSkip(String id, String what) {
+///
+/// [extraVars] names any gate beyond the token, and [because] says what the
+/// extra gate is protecting against. Both appear in the skip reason: a suite
+/// that is silently off is indistinguishable from one that passed, and a suite
+/// whose second gate is unexplained gets switched on by whoever reads the name
+/// and guesses.
+void registerLiveSkip(
+  String id,
+  String what, {
+  List<String> extraVars = const [],
+  String? because,
+}) {
+  final gates = [githubTokenVar, ...extraVars].join(' and ');
   test(
-    '$id: skipped — set $githubTokenVar to run $what [0728]',
+    '$id: skipped — set $gates to run $what [0728]',
     () {},
-    skip: 'set $githubTokenVar (and optionally $githubRepoVar, '
-        'default $defaultGitHubTestRepo) to enable',
+    skip: 'set $gates (and optionally $githubRepoVar, '
+        'default $defaultGitHubTestRepo) to enable'
+        '${because == null ? '' : '. $because'}',
   );
 }
 
@@ -235,7 +266,7 @@ class GitHubLiveBranch {
     final repo = repoSlug.substring(slash + 1);
     final base = await client.getDefaultBranch(owner: owner, repo: repo);
 
-    var sha = await _headOf(client, owner, repo, base);
+    var sha = await gitHubHeadOrNull(client, owner: owner, repo: repo, branch: base);
     if (sha == null) {
       await client.contents.writeFile(
         owner: owner,
@@ -247,7 +278,12 @@ class GitHubLiveBranch {
         ),
         branch: base,
       );
-      sha = await _headOf(client, owner, repo, base);
+      sha = await gitHubHeadOrNull(
+        client,
+        owner: owner,
+        repo: repo,
+        branch: base,
+      );
     }
 
     final name = 'webwork-live-$suite-'
@@ -280,23 +316,154 @@ class GitHubLiveBranch {
       // Ignored, deliberately: see above.
     }
   }
+}
 
-  static Future<String?> _headOf(
-    GitHubApiClient client,
-    String owner,
-    String repo,
-    String branch,
-  ) async {
-    try {
-      final ref =
-          await client.git.getRef(owner: owner, repo: repo, ref: 'heads/$branch');
-      return ref.sha;
-    } on GitHubNotFoundException {
-      return null;
-    } on GitHubException catch (error) {
-      // 409 "Git Repository is empty." — no commits, hence no refs.
-      if (error.statusCode == 409) return null;
-      rethrow;
+/// The commit a branch points at, or null when it has none.
+///
+/// "None" arrives in two shapes and both mean the same thing to a reader: a 404
+/// for a branch that does not exist, and a **409** for a repository that has no
+/// commits at all and therefore no refs to look the branch up among. Telling
+/// them apart is a *writer's* problem (an empty repository refuses every
+/// git-data write, not just the ref update), which is why the storage backend
+/// keeps the distinction and this helper does not.
+Future<String?> gitHubHeadOrNull(
+  GitHubApiClient client, {
+  required String owner,
+  required String repo,
+  required String branch,
+}) async {
+  try {
+    final ref =
+        await client.git.getRef(owner: owner, repo: repo, ref: 'heads/$branch');
+    return ref.sha;
+  } on GitHubNotFoundException {
+    return null;
+  } on GitHubException catch (error) {
+    if (error.statusCode == 409) return null;
+    rethrow;
+  }
+}
+
+/// Every commit reachable from [branch] along **first parents**, newest first.
+///
+/// This is how a live test counts commits without a `listCommits` endpoint —
+/// and counting them is not decoration: "a save is one commit" is the claim the
+/// whole backend rests on, and the bootstrap path is the one place a second
+/// commit legitimately appears. A chain rather than a count so a caller can
+/// also say *which* commit is which; [limit] is a runaway guard, and exceeding
+/// it is a bug in the caller's expectation, not a longer history.
+Future<List<GitHubGitCommit>> gitHubCommitChain(
+  GitHubApiClient client, {
+  required String owner,
+  required String repo,
+  required String branch,
+  int limit = 20,
+}) async {
+  var sha =
+      await gitHubHeadOrNull(client, owner: owner, repo: repo, branch: branch);
+  final chain = <GitHubGitCommit>[];
+  while (sha != null && chain.length < limit) {
+    final commit = await client.git.getCommit(owner: owner, repo: repo, sha: sha);
+    chain.add(commit);
+    sha = commit.parentShas.isEmpty ? null : commit.parentShas.first;
+  }
+  return chain;
+}
+
+/// A repository this run **created**, and will delete again.
+///
+/// [GitHubLiveBranch] isolates a run inside a repository that already exists;
+/// this is for the one thing that cannot be tested inside such a repository at
+/// all — the state of having *no commits*. A branch cannot be emptied back into
+/// it, so the fixture has to be a whole repository.
+///
+/// Gated on [githubRepoAdminVar]: see there for why the ordinary live-suite
+/// credential is not enough.
+class GitHubScratchRepository {
+  final GitHubApiClient client;
+  final String owner;
+  final String repo;
+
+  /// The default branch GitHub **declared** for this repository while it still
+  /// had no commits — the account's new-repository default, whatever it is.
+  ///
+  /// Recorded at creation because it is the thing a bootstrap assertion has to
+  /// compare against, and it can only be read before the bootstrap: afterwards
+  /// the branch exists, and "the branch that exists" would be established by
+  /// the write rather than by the declaration.
+  final String declaredDefaultBranch;
+
+  const GitHubScratchRepository({
+    required this.client,
+    required this.owner,
+    required this.repo,
+    required this.declaredDefaultBranch,
+  });
+
+  String get slug => '$owner/$repo';
+
+  /// Creates a **private, uninitialized** repository owned by the token's own
+  /// account, and waits until GitHub answers for it.
+  ///
+  /// `autoInit: false` is the entire point: it leaves the repository with no
+  /// commits and hence no refs, which is the state a first-run bootstrap has to
+  /// survive. The readiness poll is not a workaround for a flaky assertion — it
+  /// is part of "create a repository", because `POST /user/repos` returns
+  /// before every replica can answer `GET /repos/{owner}/{repo}`, and the first
+  /// thing the storage backend does is read the default branch.
+  static Future<GitHubScratchRepository> create(
+    GitHubApiClient client, {
+    required String purpose,
+  }) async {
+    final name = 'webwork-live-$purpose-'
+        '${DateTime.now().toUtc().millisecondsSinceEpoch}';
+    final created = await client.createUserRepository(
+      name: name,
+      description: 'Throwaway repository for a Webwork live test. '
+          'Safe to delete.',
+      private: true,
+      autoInit: false,
+    );
+    final scratch = GitHubScratchRepository(
+      client: client,
+      owner: created.owner,
+      repo: created.name,
+      declaredDefaultBranch: created.defaultBranch,
+    );
+    await scratch._awaitVisible();
+    return scratch;
+  }
+
+  /// `github:<owner>/<repo>[@<branch>]/<path>` for a document in here.
+  String locator(String path, {String? branch}) =>
+      'github:$owner/$repo${branch == null ? '' : '@$branch'}/$path';
+
+  /// Deletes the repository. **Not** best effort.
+  ///
+  /// Unlike [GitHubLiveBranch.dispose], a failure here is raised: an abandoned
+  /// branch on a scratch repository is untidy, but an abandoned *repository* is
+  /// permanent clutter in a real account, and a token that can create them and
+  /// not remove them is a misconfiguration the suite must report rather than
+  /// accumulate. Registered through `addTearDown`, so a raised failure is
+  /// reported alongside the test's own rather than in place of it.
+  Future<void> dispose() =>
+      client.deleteRepository(owner: owner, repo: repo);
+
+  Future<void> _awaitVisible() async {
+    final deadline = DateTime.now().add(const Duration(seconds: 30));
+    Object? last;
+    while (DateTime.now().isBefore(deadline)) {
+      try {
+        await client.getRepository(owner: owner, repo: repo);
+        return;
+      } on GitHubNotFoundException catch (error) {
+        last = error;
+        await Future<void>.delayed(const Duration(seconds: 1));
+      }
     }
+    throw StateError(
+      'GitHub never answered for the repository it said it created ($slug) '
+      'within 30 s; last answer: $last',
+    );
   }
 }

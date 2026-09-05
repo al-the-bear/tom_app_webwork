@@ -1,0 +1,305 @@
+/// woneprpb37 — the fresh-repository bootstrap against a **real, empty**
+/// repository.
+///
+/// `woneprp5_github_storage_test.dart` covers the empty-repository path offline
+/// (WONEPRP11-01..03) against `FakeGitHubServer`, and the 409 the path is built
+/// on was observed on a real repository. Neither establishes the bootstrap
+/// itself: every other live suite points at a scratch repository that already
+/// has commits, and a branch cannot be emptied back into the state that matters
+/// — a repository with **no refs at all**. So the fixture here is a whole
+/// repository, created and deleted per test.
+///
+/// It matters because it is the first thing a new user does: point Webwork at a
+/// repository they just made and press save. Two questions the fake can only
+/// encode, not answer:
+///
+/// 1. Does the contents API create the repository's **declared** default
+///    branch, or `main` regardless? [WONEPRPB37-L1] compares the branch that
+///    appears against the `default_branch` GitHub declared while the repository
+///    still had none.
+/// 2. What happens when the locator names a branch that is **not** the default?
+///    [WONEPRPB37-L2] answers it, and the answer is worth knowing: the
+///    repository ends with two unrelated histories.
+///
+/// ## Running it
+///
+/// Doubly gated. The token alone is not enough, because creating and deleting
+/// repositories is a wider permission than any other live suite needs — a
+/// fine-grained PAT needs **Administration: write** on top of Contents, and a
+/// classic PAT needs `delete_repo`, which `repo` does not imply.
+///
+/// ```bash
+/// export GITHUB_TEST_TOKEN=github_pat_…   # + Administration: write
+/// export WEBWORK_REPO_ADMIN_TEST=1        # the explicit opt-in
+/// dart test test/woneprpb37_fresh_repository_live_test.dart
+/// ```
+///
+/// Every repository is private, named `webwork-live-bootstrap-<epoch-ms>`, and
+/// deleted in `tearDown`. A deletion failure is **raised**, not swallowed: an
+/// abandoned repository is permanent clutter in a real account.
+///
+/// `GITHUB_TEST_REPO` is deliberately unused — the repositories are made here.
+library;
+
+import 'package:test/test.dart';
+import 'package:tom_github_api/tom_github_api.dart';
+import 'package:tom_webwork_core/tom_webwork_core.dart';
+import 'package:tom_webwork_core/tom_webwork_github.dart';
+
+import 'support/github_live.dart';
+
+const idRoot = '7f3c9e21-1111-4a5b-8c6d-0000000000b1';
+const idIntro = '7f3c9e21-2222-4a5b-8c6d-0000000000b2';
+
+final t0 = DateTime.utc(2026, 7, 28, 9);
+
+/// The message [WebworkGitHubStorage] gives the initializing commit.
+///
+/// Pinned as a literal because it is what tells a bootstrap commit from a save
+/// commit in a history that has both, and counting bootstraps is the whole of
+/// [WONEPRPB37-L3].
+const bootstrapMessage = 'webwork: initialize repository';
+
+WebworkDocument sampleDoc() {
+  final doc = WebworkDocument(rootId: idRoot);
+  doc.adoptSection(WebworkSection(
+    id: idRoot,
+    headline: 'Fresh Handbook',
+    type: WebworkSectionType.container,
+    created: t0,
+    modified: t0,
+    children: [WebworkChild(ref: WebworkRef(sectionId: idIntro))],
+  ));
+  doc.adoptSection(WebworkSection(
+    id: idIntro,
+    headline: 'Introduction',
+    type: WebworkSectionType.text,
+    created: t0,
+    modified: t0,
+    content: {'text': 'The very first save.'},
+  ));
+  return doc;
+}
+
+WebworkDocument withIntro(WebworkDocument doc, String text, {required DateTime at}) {
+  final clone = doc.clone();
+  final section = clone.sections[idIntro]!;
+  clone.adoptSection(WebworkSection(
+    id: section.id,
+    headline: section.headline,
+    type: section.type,
+    categories: section.categories,
+    created: section.created,
+    modified: at,
+    children: section.children,
+    content: {'text': text},
+  ));
+  return clone;
+}
+
+void main() {
+  final config = GitHubLiveConfig.fromEnvironment();
+  if (config == null || !githubRepoAdminEnabled) {
+    registerLiveSkip(
+      'WONEPRPB37-BOOTSTRAP',
+      'the fresh-repository bootstrap',
+      extraVars: ['$githubRepoAdminVar=1'],
+      because: 'This suite creates and deletes whole repositories in the '
+          "token's own account, which needs Administration: write on a "
+          'fine-grained PAT (or delete_repo on a classic one)',
+    );
+    return;
+  }
+  final token = config.token;
+
+  late GitHubApiClient admin;
+
+  setUpAll(() => admin = GitHubApiClient(token: token));
+  tearDownAll(() => admin.close());
+
+  /// A brand-new empty repository, removed again when the test ends.
+  Future<GitHubScratchRepository> freshRepository() async {
+    final scratch =
+        await GitHubScratchRepository.create(admin, purpose: 'bootstrap');
+    addTearDown(scratch.dispose);
+    return scratch;
+  }
+
+  /// A backend and a store over their own client, closed with the test.
+  ({WebworkGitHubStorage storage, WebworkDocumentStore store}) device() {
+    final storage = WebworkGitHubStorage(
+      tokens: InMemoryTokenSource([
+        WebworkToken(host: WebworkGitHubStorage.host, secret: token),
+      ]),
+    );
+    final store = WebworkDocumentStore(
+      backends: [storage],
+      codecs: const [WebworkBundleDocumentCodec()],
+    );
+    addTearDown(store.close);
+    return (storage: storage, store: store);
+  }
+
+  /// Waits until [branch] reports [expected] commits, then returns the chain.
+  ///
+  /// A settle at the seam between a write and the read that depends on it —
+  /// never inside an assertion. GitHub's ref reads are served from replicas and
+  /// promise no read-after-write consistency, so a *second device* opening a
+  /// document the first has just saved can legitimately not see it yet. That
+  /// window is not what this suite measures; the commit after it is. Failing
+  /// loudly with the observed depth keeps a remote that genuinely never
+  /// converges from being mistaken for a slow one.
+  ///
+  /// Local to this suite on purpose: woneprpb38 is building the general settle
+  /// helper, keyed on a document's object sha rather than on a branch's depth,
+  /// and it should absorb this rather than the two guessing at one shape.
+  Future<List<GitHubGitCommit>> settleAt(
+    GitHubScratchRepository scratch,
+    String branch,
+    int expected,
+  ) async {
+    final deadline = DateTime.now().add(const Duration(seconds: 30));
+    var chain = <GitHubGitCommit>[];
+    while (DateTime.now().isBefore(deadline)) {
+      chain = await gitHubCommitChain(
+        admin,
+        owner: scratch.owner,
+        repo: scratch.repo,
+        branch: branch,
+      );
+      if (chain.length >= expected) return chain;
+      await Future<void>.delayed(const Duration(seconds: 1));
+    }
+    fail('${scratch.slug}@$branch never reached $expected commits; it has '
+        '${chain.length}: ${chain.map((c) => c.message).toList()}');
+  }
+
+  group('woneprpb37 first save into a repository that has never been committed to', () {
+    test(
+        'WONEPRPB37-L1: a repository with no commits reads as empty, then one '
+        'save initializes it and lands the document [0905]', () async {
+      final scratch = await freshRepository();
+      final locator = scratch.locator('handbook.webwork');
+      final d = device();
+
+      // The read a user's first "open workspace" makes. A repository with no
+      // refs answers the ref read with a 409, not a 404, and anything other
+      // than "nothing there" makes pointing Webwork at a fresh repo fail before
+      // the user has done anything at all.
+      expect(await d.storage.headOf(locator), isNull);
+
+      final result = await d.store.create(locator, sampleDoc(), now: t0);
+      expect(result.head, isNotNull);
+      expect(result.attempts, 1,
+          reason: 'the bootstrap is not a lost race — no retry is spent on it');
+
+      // Two commits, in this order: the document save on top of the
+      // initializing commit. The document is deliberately *not* smuggled into
+      // the initializing commit, so "a save is one commit" survives the one
+      // state in which the backend legitimately makes a second.
+      final chain = await settleAt(scratch, scratch.declaredDefaultBranch, 2);
+      expect(chain, hasLength(2));
+      expect(chain.last.message, bootstrapMessage);
+      expect(chain.first.message, isNot(bootstrapMessage));
+      expect(chain.last.parentShas, isEmpty,
+          reason: 'the initializing commit is the root of the history');
+
+      // The question the fake could only encode: the branch that appears is the
+      // one GitHub *declared*, not `main` by assumption. On an account whose
+      // new-repository default is `main` the two coincide, so the name is
+      // reported to make the run say which case it exercised.
+      // ignore: avoid_print — which branch was observed is the finding.
+      print('WONEPRPB37-L1: declared default branch = '
+          '"${scratch.declaredDefaultBranch}"');
+      expect(
+        await gitHubHeadOrNull(
+          admin,
+          owner: scratch.owner,
+          repo: scratch.repo,
+          branch: scratch.declaredDefaultBranch,
+        ),
+        chain.first.sha,
+      );
+
+      final reopened = await d.store.open(locator);
+      expect(reopened.document.sections[idIntro]!.content['text'],
+          'The very first save.');
+      expect(reopened.head, result.head);
+    }, timeout: const Timeout(Duration(minutes: 4)));
+
+    test(
+        'WONEPRPB37-L2: a locator naming a non-default branch gets its own root '
+        'commit, and the default branch keeps only the initializing one [0905]',
+        () async {
+      final scratch = await freshRepository();
+      const branch = 'documents';
+      final locator = scratch.locator('handbook.webwork', branch: branch);
+      final d = device();
+
+      final result = await d.store.create(locator, sampleDoc(), now: t0);
+      expect(result.attempts, 1);
+
+      // The bootstrap can only land on the default branch — an empty
+      // repository's HEAD names a branch that does not exist yet, and that is
+      // the only branch the contents API will create. So the named branch is
+      // made afterwards by the ordinary create path, off no parent at all.
+      final named = await settleAt(scratch, branch, 1);
+      expect(named, hasLength(1));
+      expect(named.single.message, isNot(bootstrapMessage));
+      expect(named.single.parentShas, isEmpty,
+          reason: 'the document branch is a second, unrelated history');
+
+      final base = await gitHubCommitChain(
+        admin,
+        owner: scratch.owner,
+        repo: scratch.repo,
+        branch: scratch.declaredDefaultBranch,
+      );
+      expect(base, hasLength(1));
+      expect(base.single.message, bootstrapMessage);
+
+      // The consequence a user would notice: the document is on the branch they
+      // named and on no other.
+      expect(await d.storage.headOf(scratch.locator('handbook.webwork')), isNull,
+          reason: 'the default branch holds the README and nothing else');
+
+      final reopened = await d.store.open(locator);
+      expect(reopened.document.sections[idIntro]!.content['text'],
+          'The very first save.');
+    }, timeout: const Timeout(Duration(minutes: 4)));
+
+    test(
+        'WONEPRPB37-L3: a second device saving into the now-initialized '
+        'repository does not bootstrap again [0905]', () async {
+      final scratch = await freshRepository();
+      final locator = scratch.locator('handbook.webwork');
+      final first = device();
+      await first.store.create(locator, sampleDoc(), now: t0);
+      await settleAt(scratch, scratch.declaredDefaultBranch, 2);
+
+      // A *separate* backend instance, which is what makes this a live claim
+      // rather than a repeat of WONEPRP11-03: the "this repository was empty"
+      // fact is per-instance, so the second device re-probes and must find a
+      // real ref where the first found a 409.
+      final second = device();
+      final open = await second.store.open(locator);
+      final at = t0.add(const Duration(minutes: 1));
+      open.document = withIntro(open.document, 'Edited by the second device',
+          at: at);
+      final saved = await second.store.save(open, now: at);
+      expect(saved.attempts, 1);
+
+      final chain = await settleAt(scratch, scratch.declaredDefaultBranch, 3);
+      expect(chain, hasLength(3));
+      expect(
+        chain.where((c) => c.message == bootstrapMessage),
+        hasLength(1),
+        reason: 'a repository is initialized once, by whoever found it empty',
+      );
+
+      final reopened = await first.store.open(locator);
+      expect(reopened.document.sections[idIntro]!.content['text'],
+          'Edited by the second device');
+    }, timeout: const Timeout(Duration(minutes: 4)));
+  });
+}
