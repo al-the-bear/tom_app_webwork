@@ -100,6 +100,83 @@ values, not formulas, and the visitor runs headless in export backends, print
 jobs and D35 agent tools, none of which can reach an evaluator parked behind a
 Flutter widget package.
 
+## One write path (D2 §2.3 and §7)
+
+A section's fields are private. Every change goes through the document's
+mutation API, which returns a `WebworkMutation` — the **inverse** of what it
+just did — and publishes the change on the D2 §8.2 stream. That is not the
+recommended way to write; it is the only one. `WebworkSection`'s setters are an
+`@internal` "apply hand" that exactly two files may name (`model/section.dart`,
+which declares them, and `model/document.dart`, which decides whether a write
+routes through the owning document), and `content` / `children` / `sections` are
+handed out as unmodifiable views. A section also knows its document and may be
+adopted by exactly one, which is what makes "one write path" also mean "one
+stream per section" — the cost being that an orphan section is not editable.
+
+`WebworkMutation` is a **sealed** family (`WebworkSectionEdit`,
+`WebworkChildrenEdit`, `WebworkSectionAdded`, `WebworkSectionRemoved`,
+`WebworkPreferencesEdit`, `WebworkMutationGroup`), because a deletion cannot be
+expressed as "this section, before" — and because sealing makes a seventh
+operation a compile-time hole in every consumer rather than a silently
+unhandled case. A write that changes nothing returns `null`: it emits no event
+and records no history, since an undo entry that undoes nothing costs a keypress
+to discover, and §8.3 reconciles on `modified`, so a stamp bumped by a no-op is
+a merge outcome changed by a no-op.
+
+`WebworkUndoStack` (D2 §7) is a thin adapter over `tom_forge_core`'s
+`DefaultUndoManager` — real reuse, reached through the narrow
+`package:tom_forge_core/tom_forge_undo.dart` entry point so that Forge's
+`dart:io` libraries stay out of this package's web-linkable default barrel.
+**Redo is derived rather than stored**: `captureInverses` collects what applying
+a mutation inverts, so the captured group *is* the redo, and undo and redo are
+literally the same closure. The history is per document and is dropped when the
+model is replaced, because inverses captured against a superseded model may name
+sections a §8.3-converged one does not have.
+
+The seam is audited as **source text** — `tool/package_seams.dart` scans every
+`tom_webwork_*` package's `lib`, `test`, `tool` and `example` for the apply-hand
+names. A pubspec or package-graph check cannot express "these identifiers, from
+these two files only". `tool/check_package_seams.dart` is the command CI runs;
+it reports six boundaries, the other five being entry-point confinement,
+content-type independence, interpreter confinement, the Webwork→Forge licence
+direction, and the scripting framing vocabulary described next.
+
+## Scripting and diagnostics ports (D32, D3 §7)
+
+Core owns the **scripting contract** and none of its implementation: the D32
+§4.1 `ScriptHost` port, the DOM and its command stream, the §4.3 permission
+model (`ScriptProfile`, `ScriptPermissions`, the narrowing-only
+`resolveScriptPermissions`) and the §7.6 `ScriptRunRecord`. All of it describes
+what a run *is*; the D4rt implementation lives in `tom_webwork_scripts`, which is
+the only package in the product that may name an interpreter.
+
+Its one piece of prose, `webworkDocumentNarrowingSummary`, is a free function
+here rather than a string in a widget, so the resolver and the D33 §5.4 result
+panel word a narrowing identically — and so the framing-vocabulary seam has one
+place to guard. That seam bans describing a preference as *restricting*,
+*containing*, *confining* or *sandboxing* a script, because it does none of
+those (D-D32-5): a resolved permission set is a bridge-registration set plus two
+flags and a deadline, and a script under any of them still reaches `dart:io`.
+The audit strips comments (so design notes may quote the words they forbid), is
+scoped by discovery to scripting surfaces rather than product-wide, and carries
+two anti-vacuity guards — a word ban is satisfied perfectly by a scope that
+found no files, and more perfectly still by a panel that says nothing at all.
+
+Beneath it sits the **D3 §7 diagnostics port**: `WebworkDiagnostics` with the
+four §7.1 levels, and `WebworkDiagnosticEvent` carrying a UTC timestamp, a
+dotted operation name and a **structured** field map — structured rather than
+pre-formatted, because §7.1 makes redaction structural and a string that has
+already interpolated its arguments can no longer tell a locator from a password.
+Two sinks ship: `WebworkNullDiagnostics`, a const discard that is the *default*
+rather than a nullable field (so no build carries a null check at a log site,
+and forgetting to bind a sink cannot change what a program does), and a bounded
+oldest-out `WebworkInMemoryDiagnostics` ring, since a diagnostics sink that grows
+without limit is a memory leak wearing a useful name. `webworkLogScriptRun` is
+the one script-run emitter: its level follows the *outcome* and never the
+narrowing, and it carries a `sourceHash` rather than the program, so a run stays
+identifiable in a log that can still be attached to a bug report. The §7.1
+rolling device-local file needs `dart:io` and is therefore not here.
+
 ## Entry points
 
 Four libraries, split by what they force a consumer to link:

@@ -18,7 +18,14 @@ this package is only the Anthropic implementation of that port.
   the candidates in preference order; `initialize()` **never throws**, because
   "nothing reachable" is the ordinary offline case and must leave the app fully
   usable with every AI affordance gated off. `isAvailable` is a field read, and
-  `notices` emits once per unavailability episode rather than per query.
+  `notices` emits once per unavailability episode rather than per query. Each
+  transport also reports an **`unavailableReason`**, phrased as a sentence
+  naming the remedy: no CLI server listening on the scanned port range (and
+  which extension command starts one), the server script missing from where the
+  build put it, or no Node runtime resolvable (and what to install). The three
+  have three different fixes, so collapsing them into one "not reachable" string
+  told the user nothing they could act on; the composition root maps the
+  per-transport reasons down to the one sentence it shows.
 
 The package deliberately holds **no HTTP client and no credential store**. The
 far end owns the Anthropic key in both paths: Webwork either never sees it

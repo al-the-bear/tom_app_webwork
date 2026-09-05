@@ -86,6 +86,42 @@ more than one document at once:
   since `webworkSectionPlainText` yields nothing for a password section however
   it is called. The shell's Collaboration area stacks this panel over the
   read-only folder-wide index, so there is exactly one authoring path.
+- **AI surface (D13 §5)** — `WebworkAiController` holds the provider the
+  composition root injected, because S26 forbids this package to name
+  `tom_webwork_ai`; `WebworkAiActionButton` puts the four shipped points (§5.1
+  generate, §5.2 todo execution, §5.3 categorize, §5.5 summarize) on the section
+  frame bar, which is what §5 literally describes and what `WebworkActivityArea`
+  being a closed D4 §2.1 enum forbids being an area. Two kinds of "not offered"
+  are kept apart deliberately: an action the §8 gate merely has shut is
+  **disabled** and returns when a transport arrives, while an action that can
+  never apply is **absent** — a password section drops the whole menu, a type
+  that accepts no generated text drops the generate item, and §5.4 semantic
+  search is not an enum member at all, so no later edit can flip on a point wave
+  1 does not ship. Every applied result is previewed first and written through
+  the same `WebworkSectionEditSink` the in-place editors use, capturing its
+  inverse before it writes: a private AI undo path would be exactly the second
+  write path seam S8 forbids.
+- **Undo / redo (D2 §7)** — `WebworkAppState.undo` / `.redo` per document
+  locator, surfaced as the icon-bar pair and as a `CallbackShortcuts` layer on
+  `WebworkShell` covering both platform spellings (Ctrl-Z / Cmd-Z, and both
+  Ctrl-Y and Ctrl/Cmd-Shift-Z for redo). The buttons are **present but
+  disabled** when there is nothing to reverse rather than hidden, so the bar's
+  geometry does not shift under the pointer as a document's history grows.
+- **Script result panel (D33 §5.4)** — `WebworkScriptResultPresentation`
+  (what to say) and `WebworkScriptResultPanel` (the widget), below the editor in
+  the section frame, expansion held as **device** state. Three behaviours are
+  load-bearing. A section that has never been run renders **nothing**, not an
+  idle card — §5.4 puts this inside every script section's frame, and a
+  permanently present card costs each of them a block of vertical space to say
+  that nothing has happened. A run in flight keeps the panel but **drops the
+  previous verdict**, so the old outcome is not attributed to the run now going.
+  And the D32 §4.3.2 narrowing notice appears **only when the document withheld
+  something** — the sentence is minted in `tom_webwork_core` by
+  `webworkDocumentNarrowingSummary` and shown unedited, at info level with an
+  info icon rather than a warning one (D-D32-5: withholding a path is a choice
+  the document's author made, not a fault), and an always-present empty row
+  would be the one row §4.3.2 requires the eye to catch and the one the eye
+  would learn to skip.
 - **Keys (P8)** — `WebworkKeyController` over a `WebworkKeyStore`
   (`InMemoryWebworkKeyStore` in wave 1): a configurable default key, with a
   per-file prompt when it fails to open a specific container.

@@ -20,6 +20,20 @@ level rather than at the pubspec, if that ever stops being true.
   structure: an unregistered library does not resolve, so
   `import 'package:dcli/dcli.dart'` fails at load rather than at first use.
 - **The worker isolate** (`script_worker.dart`) — the far side of §6.2.
+- **The §7.6 audit line** — the host takes a `diagnostics:` sink (a core
+  `WebworkDiagnostics`) defaulting to the **discard** sink rather than being
+  nullable, so there is no null check at the log site and no build in which
+  forgetting to bind diagnostics changes what a script does. §7.6 calls the
+  record an audit, and an audit written when the caller remembers to call the
+  logger is a report — present on the path its author was thinking about and
+  absent on the one that actually went wrong. So the host writes it itself, at
+  `run`'s **single** result-construction point, which every ending funnels
+  through: ok, failed, cancelled, timed out, unavailable. The level comes from
+  the outcome; a narrowing document raises `documentWithheld` as a field but
+  **not** the level (D-D32-5 again — it is a fact, not a complaint). The line
+  carries the `sourceHash`, never the program, since a script is arbitrary text
+  somebody pasted into a document and a log that quoted it would be a log that
+  cannot be attached to a bug report.
 
 A script's own failure is a **value**, never a throw (§3.3 rule 4). `run`
 throwing means the *host* failed, which is a different thing.
