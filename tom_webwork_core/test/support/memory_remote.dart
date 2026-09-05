@@ -26,6 +26,14 @@ class MemoryRemote {
   /// trail D28 §9 expects a GitHub history to show.
   final List<String> commits = [];
 
+  /// The changeset each of those commits carried, index-aligned with [commits].
+  ///
+  /// Recorded because "one save is one atomic commit" and "one save writes only
+  /// what changed" are two different claims, and only the second needs to see
+  /// *inside* a commit. On the GitHub tier every entry here is a blob upload,
+  /// so the length of a changeset is the request cost of a save.
+  final List<WebworkChangeset> changesets = [];
+
   bool exists(String locator) => _files.containsKey(locator);
 
   String? headOf(String locator) {
@@ -52,6 +60,7 @@ class MemoryRemote {
     final revision = (_revisions[locator] ?? 0) + 1;
     _revisions[locator] = revision;
     commits.add(message ?? '<no message>');
+    changesets.add(changeset);
     return 'h$revision';
   }
 }

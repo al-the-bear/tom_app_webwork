@@ -39,6 +39,8 @@ class WebworkBundleStore {
   /// Saves [doc] into [medium].
   ///
   /// * Password sections are stripped with listed warnings (P7).
+  /// * **Only sections whose encoded bytes or file name actually differ are
+  ///   touched** — see the comparison in the section loop below.
   /// * Changed/renamed/removed section files are snapshotted to
   ///   `.history/<uuid>/<timestamp>.webwork.yaml` before being replaced.
   /// * The manifest version is bumped on every save.
@@ -69,6 +71,26 @@ class WebworkBundleStore {
       final oldFile = oldFiles[section.id];
       if (oldFile != null && medium.exists(oldFile)) {
         final oldContent = medium.readString(oldFile);
+        // The partial changeset (woneprpb34). A section that encodes to exactly
+        // what the container already holds, under exactly the name it already
+        // has, is not written — so a save costs writes proportional to the
+        // *edit* rather than to the document.
+        //
+        // This is not a micro-optimization, and it is the only thing standing
+        // between a one-word edit and a full rewrite. `RecordingBundleMedium`
+        // turns whatever this loop does into the changeset a `WebworkStorage`
+        // commits, so on the GitHub tier every write here is a blob upload and
+        // every skip is one that does not happen; a 200-section document would
+        // otherwise upload 200 blobs per save and produce a commit history in
+        // which every section is touched every time.
+        //
+        // The comparison is against the **container**, not against any
+        // in-memory ancestor, which is what keeps a CAS retry honest: the
+        // retry re-serializes over the re-read container (see
+        // `WebworkDocumentStore.save`), so the sections the race winner already
+        // stored compare equal and are left alone — including their
+        // `.history/`, which must not gain an entry for a version that was
+        // never displaced.
         if (oldContent == fragment && oldFile == fileName) continue;
         _writeHistory(medium, section.id, timestamp, oldContent);
         medium.delete(oldFile);
