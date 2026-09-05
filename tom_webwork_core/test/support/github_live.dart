@@ -7,6 +7,8 @@
 /// suite has configured them all; before this, a fully credentialed machine
 /// still skipped every Webwork live test, which is the failure mode where a
 /// suite is "green" because it never ran.
+// intentionally-not-discovered: a helper the live-GitHub suites import; it
+// declares the shared credential-guard test rather than a suite of its own.
 library;
 
 import 'dart:io';
