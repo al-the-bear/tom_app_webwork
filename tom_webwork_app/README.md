@@ -7,9 +7,9 @@ implementations the shell's seams ask for.
 
 - **`main.dart`** — assembles `WebworkAppState` from a
   `WebworkWorkspaceController`, a `WebworkLifecycleController`, a
-  `WebworkKeyController` over an `InMemoryWebworkKeyStore` (P8: an in-session
-  key store), a `WebworkSyncController` driven by a `WebworkSyncScheduler`, and
-  a `WebworkAnnotationController` (D11). It registers **both** wave-1 storage
+  `WebworkKeyController`, a `WebworkSyncController` driven by a
+  `WebworkSyncScheduler`, and a `WebworkAnnotationController` (D11). It
+  registers **both** wave-1 storage
   backends — the local filesystem and GitHub (D3 §2.3) — because which backends
   exist is a composition-root decision, not a shell one. GitHub is registered
   even when no token is configured yet: the backend authenticates lazily and
@@ -54,14 +54,44 @@ implementations the shell's seams ask for.
   tokens and P8 keys, so D3 §1.3 forbids an unencrypted copy — until a key
   exists, user settings cannot be stored at all, and `isWritable` is how the
   settings UI says so instead of silently discarding an edit. It caches the
-  `sync` and `collaboration` groups but deliberately **not** tokens:
-  `tokenFor(host)` re-reads the container on every call, because a token is read
-  once per backend authentication and a stale copy is a session that keeps using
-  a credential the user just revoked. `persistCollaboration` is the write half:
-  it is what lets a **completed** D11 §5 migration pin the folder's new backend,
-  and it is the one writer of that group — which is why `isWritable` matters
-  here too, since a migration whose pin could not be saved must say so rather
-  than look complete.
+  `sync`, `collaboration`, `identity` and `preferences` groups but deliberately
+  **not** tokens: `tokenFor(host)` re-reads the container on every call, because
+  a token is read once per backend authentication and a stale copy is a session
+  that keeps using a credential the user just revoked. `persistCollaboration` is
+  the write half: it is what lets a **completed** D11 §5 migration pin the
+  folder's new backend, and it is the one writer of that group — which is why
+  `isWritable` matters here too, since a migration whose pin could not be saved
+  must say so rather than look complete.
+
+  Each group is hydrated **independently**, through a small `_group` helper that
+  falls back to that group's own defaults and logs a `WebworkDiagnosticEvent`.
+  Reading them in one `try` would make a single malformed `preferences` fragment
+  silently reset the sync cadence and the collaboration pin, which is a far
+  larger consequence than the fault that caused it.
+- **`WebworkPlatformSecretStore`** — the D3 §1.4 secret store over
+  `flutter_secure_storage` (BSD-3, so GPL-compatible). The one secret a device
+  holds is the settings-KDBX master key; §1.3 keeps it out of the plaintext
+  device file, which carries only its handle.
+
+## Start-up ordering
+
+Start-up is deliberately two-stage. Everything the first frame needs is built
+synchronously in `initState`; everything that needs IO is hydrated afterwards
+and *applied* to the already-running objects. A `FutureBuilder` gate over the
+whole shell would trade a brief period of default settings for a splash screen
+on every launch, including the many launches with nothing to read.
+
+Within the hydration, the order is dictated by the D3 key hierarchy rather than
+by preference: **container → key store → key hydrate → groups**. The container's
+own key is not a P8 key — §1.4 mints it into the platform secret store precisely
+so the `keys` group can live *inside* the container — so hydrating the key
+controller first would find nothing and then unlock nothing. Three edges of this
+root reach outside the process and are therefore constructor parameters rather
+than literals (`aiTransports`, `secrets`, `settingsDirectory`): probing a
+transport is a port scan, the real secret store is the platform keychain, and
+the app-support directory comes from a platform channel — a test that let any of
+them through would be asserting a property of the machine rather than of the
+composition.
 
 ## Running it
 
@@ -144,9 +174,14 @@ import 'src/content_views.dart';
 import 'src/local_file_actions.dart';
 
 WebworkAppState buildDesktopRoot() {
-  // 1. Which key store — in-session here (P8), so keys never touch the disk.
+  // 1. Which key store (P8). It starts in-session and is replaced with the D3
+  //    §1.2 `keys` group once the settings container is open — that group lives
+  //    *inside* `settings.webwork.kdbx`, so there is nothing to bind until the
+  //    §1.4 bootstrap has minted the key that opens it. Two providers, because
+  //    documents and collaboration sidecars have independent defaults.
   final keys = WebworkKeyController(
     provider: WebworkKeyProvider(),
+    collaborationProvider: WebworkKeyProvider(),
     store: InMemoryWebworkKeyStore(),
   );
 
@@ -176,7 +211,10 @@ WebworkAppState buildDesktopRoot() {
     annotations: WebworkAnnotationController(
       settings: WebworkCollaborationSettings(),
       createStore: webworkAnnotationStores(
-        keys: keys.provider,
+        // The collaboration scope, not the document one: a shared folder's
+        // sidecar is routinely opened by people who cannot open every
+        // document in it.
+        keys: keys.collaborationProvider,
         tokens: tokens,
         settings: () => settings,
       ),

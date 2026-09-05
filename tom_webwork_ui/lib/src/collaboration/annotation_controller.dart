@@ -197,9 +197,9 @@ class WebworkAnnotationController extends ChangeNotifier {
   /// Here rather than in the D3 `collaboration` settings group because it is
   /// not a preference about a *folder* — it is who this installation is, and
   /// the GitHub backend overwrites it with the authenticated login anyway. The
-  /// composition root sets it (a desktop build reads the OS user; a web build
-  /// cannot), so the default has to be truthful about knowing nothing rather
-  /// than guess a plausible name.
+  /// composition root sets it, from the D3 §1.2 `identity` group, which is
+  /// where that answer roams between the user's devices; so the default has to
+  /// be truthful about knowing nothing rather than guess a plausible name.
   String author;
 
   /// Writes the D3 §1.2 `collaboration` group back to the settings container,

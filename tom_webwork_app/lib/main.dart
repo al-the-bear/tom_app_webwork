@@ -12,6 +12,7 @@ import 'src/annotation_stores.dart';
 import 'src/app_settings.dart';
 import 'src/content_views.dart';
 import 'src/local_file_actions.dart';
+import 'src/secret_store.dart';
 
 void main() {
   // path_provider (the settings-container location) needs the binding.
@@ -43,7 +44,29 @@ class WebworkApp extends StatefulWidget {
   /// to be expressible. Passing `const []` boots with AI absent and silent.
   final List<WebworkAiTransport>? aiTransports;
 
-  const WebworkApp({super.key, this.aiTransports});
+  /// The D3 §1.4 secret store, or null for the platform keychain.
+  ///
+  /// A parameter for the same reason [aiTransports] is: reaching the real
+  /// keychain is IO a widget test cannot control, and a boot test that wrote to
+  /// the developer's Keychain would be asserting a property of the machine.
+  final WebworkSecretStore? secrets;
+
+  /// Where the D3 §1.1 settings pair lives, or null for the platform
+  /// app-support directory.
+  ///
+  /// A parameter for the same reason [secrets] is — and for one more: without
+  /// it a widget test would reach `getApplicationSupportDirectory`, a platform
+  /// channel with no implementation under `flutter_test`, and the failure would
+  /// arrive as an unhandled async error out of the unawaited hydration rather
+  /// than as a failing expectation.
+  final String? settingsDirectory;
+
+  const WebworkApp({
+    super.key,
+    this.aiTransports,
+    this.secrets,
+    this.settingsDirectory,
+  });
 
   @override
   State<WebworkApp> createState() => _WebworkAppState();
@@ -59,11 +82,25 @@ class _WebworkAppState extends State<WebworkApp> {
 
   WebworkAppSettings? _settings;
 
+  /// The roaming `preferences` group, applied to the `MaterialApp`. Starts at
+  /// the defaults so the first frame renders before the container is read.
+  WebworkRoamingPreferences _preferences = WebworkRoamingPreferences.defaults;
+
   @override
   void initState() {
     super.initState();
+    // Two providers: P8 gives documents and collaboration sidecars separate
+    // default keys, and the controller copies the document default across when
+    // no collaboration key is configured — which is the ordinary case.
+    //
+    // The store starts in-session and is replaced with the D3 §1.2 `keys` group
+    // once the settings container is open. It cannot start there: the group
+    // lives *inside* `settings.webwork.kdbx`, whose own key comes from the
+    // platform secret store, so the container is read first and the keys it
+    // holds arrive after the first frame.
     _keys = WebworkKeyController(
       provider: WebworkKeyProvider(),
+      collaborationProvider: WebworkKeyProvider(),
       store: InMemoryWebworkKeyStore(),
     );
     // Credentials come from the settings container, which is hydrated after the
@@ -129,7 +166,7 @@ class _WebworkAppState extends State<WebworkApp> {
       annotations: WebworkAnnotationController(
         settings: WebworkCollaborationSettings(),
         createStore: webworkAnnotationStores(
-          keys: _keys.provider,
+          keys: _keys.collaborationProvider,
           tokens: _tokens,
           settings: () => _settings,
         ),
@@ -166,18 +203,41 @@ class _WebworkAppState extends State<WebworkApp> {
     unawaited(_probeAi());
   }
 
-  /// Loads the persisted keys, then the settings those keys unlock, and hands
-  /// the D3 §1.2 `sync` group to the running loop.
+  /// Opens the settings container, then loads the P8 keys it holds, then hands
+  /// each D3 §1.2 group to the object that runs on it.
   ///
-  /// Ordered, not parallel: the settings container is a KDBX file whose key
-  /// comes from the key store, so reading it before the keys reach the provider
-  /// would find none and quietly fall back to the defaults.
+  /// **The container comes first.** Its own key is not a P8 key: D3 §1.4 mints
+  /// it and keeps it in the platform secret store, precisely so the `keys`
+  /// group can live *inside* the container. Hydrating the key controller first
+  /// would therefore find nothing and then unlock nothing — the ordering here
+  /// is the one the spec's key hierarchy dictates, not a preference.
   Future<void> _hydrate() async {
-    await _keys.hydrate();
-    final settings = await WebworkAppSettings.local(keys: _keys.provider);
+    final settings = await WebworkAppSettings.local(
+      keys: _keys.provider,
+      secrets: widget.secrets ?? const WebworkPlatformSecretStore(),
+      directory: widget.settingsDirectory,
+    );
     await settings.hydrate();
+    // The `keys` group exists only once the container has been read; before
+    // then the controller keeps its in-session store, which is the truthful
+    // state rather than a stub that answers null for a key that is on disk.
+    final keyStore = settings.keyStore;
+    if (keyStore != null) {
+      _keys.store = keyStore;
+      await _keys.hydrate();
+    }
     if (!mounted) return;
     _settings = settings;
+    // D3 §1.2 `identity`: who annotations are attributed to. Absent an identity
+    // the controller keeps its `unknown` default, which is a real value — "this
+    // build never asked" — rather than a blank the panel would render as a
+    // nameless author.
+    if (!settings.identity.isUnknown) {
+      _app.annotations?.author = settings.identity.authorId;
+    }
+    // D3 §1.2 roaming `preferences`: the theme follows the user between
+    // devices, so it is read here and applied to the `MaterialApp` below.
+    setState(() => _preferences = settings.preferences);
     // Through the controller rather than the scheduler, so the settings panel
     // rebuilds on the values it is showing — and by the *adopting* path, so
     // reading the container does not immediately commit it back.
@@ -217,6 +277,15 @@ class _WebworkAppState extends State<WebworkApp> {
         brightness: Brightness.dark,
         colorSchemeSeed: Colors.indigo,
       ),
+      // D3 §1.2 roaming `preferences`. `system` is a real choice, not the
+      // absence of one, and maps to Flutter's own `ThemeMode.system` — so
+      // "follow the platform" behaves identically whether the user picked it or
+      // never opened the setting.
+      themeMode: switch (_preferences.themeMode) {
+        WebworkThemeMode.system => ThemeMode.system,
+        WebworkThemeMode.light => ThemeMode.light,
+        WebworkThemeMode.dark => ThemeMode.dark,
+      },
       home: WebworkAppScope(
         state: _app,
         child: const Scaffold(body: SafeArea(child: WebworkShell())),

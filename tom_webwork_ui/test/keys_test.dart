@@ -15,7 +15,21 @@ void main() {
     test('empty material is detected and refuses to build credentials', () {
       const empty = WebworkKeyMaterial();
       expect(empty.isEmpty, isTrue);
-      expect(() => empty.toCredentials(), throwsArgumentError);
+      expect(empty.isResolvable, isFalse);
+      // A `StateError`, not an `ArgumentError`: the call takes no arguments,
+      // and what forbids it is the receiver's own state.
+      expect(() => empty.toCredentials(), throwsStateError);
+    });
+
+    test('a named but unread key file is not empty and not resolvable', () {
+      // The shape the `keys` group reads back: D3 §1.3 stores the *path*, never
+      // the bytes, so material loaded from settings routinely names a key file
+      // it has not opened. Keeping this apart from `isEmpty` is what lets
+      // `hydrate` skip such an entry instead of throwing on it.
+      const named = WebworkKeyMaterial(keyFileLocator: '/keys/doc.key');
+      expect(named.isEmpty, isFalse);
+      expect(named.isResolvable, isFalse);
+      expect(() => named.toCredentials(), throwsStateError);
     });
 
     test('a blank passphrase with no key file counts as empty', () {
@@ -103,7 +117,8 @@ void main() {
       expect(await store.loadOverrides(), isEmpty);
     });
 
-    test('forgetOverride clears the persisted override', () async {
+    test('forgetOverride clears the override in memory and in the store',
+        () async {
       final store = InMemoryWebworkKeyStore();
       final provider = WebworkKeyProvider();
       final controller =
@@ -113,6 +128,72 @@ void main() {
 
       await controller.forgetOverride(locator);
       expect(await store.loadOverrides(), isEmpty);
+      // The in-memory half matters as much as the persisted one: dropping only
+      // the stored copy would keep opening the file for the rest of the session
+      // and look like the forget had done nothing until the next launch.
+      expect(provider.hasOverrideFor(locator), isFalse);
+      expect(controller.collaborationProvider.hasOverrideFor(locator), isFalse);
+    });
+
+    test('hydrate copies the document default across when no collaboration '
+        'key is configured', () async {
+      final store = InMemoryWebworkKeyStore();
+      await store.saveDefaultKey(const WebworkKeyMaterial(passphrase: 'root'));
+
+      final controller = WebworkKeyController(
+          provider: WebworkKeyProvider(), store: store);
+      await controller.hydrate();
+
+      // Splitting the P8 scopes must not make a single-key setup stop opening
+      // its sidecars, so the collaboration scope inherits until it is told
+      // otherwise.
+      expect(controller.collaborationProvider.defaultKey,
+          same(controller.provider.defaultKey));
+    });
+
+    test('a configured collaboration default is kept independent', () async {
+      final store = InMemoryWebworkKeyStore();
+      await store.saveDefaultKey(const WebworkKeyMaterial(passphrase: 'docs'));
+      await store.saveCollaborationDefaultKey(
+          const WebworkKeyMaterial(passphrase: 'shared'));
+
+      final controller = WebworkKeyController(
+          provider: WebworkKeyProvider(), store: store);
+      await controller.hydrate();
+
+      expect(controller.collaborationProvider.defaultKey, isNotNull);
+      expect(controller.collaborationProvider.defaultKey,
+          isNot(same(controller.provider.defaultKey)));
+    });
+
+    test('hydrate skips an override whose key file was never read', () async {
+      final store = InMemoryWebworkKeyStore();
+      // What the `keys` group hands back for a key-file override: a path, no
+      // bytes. Building credentials from it would throw; the flow's answer is
+      // to leave the file without an override so the W11 prompt asks.
+      await store.saveOverride(
+          locator, const WebworkKeyMaterial(keyFileLocator: '/keys/doc.key'));
+
+      final provider = WebworkKeyProvider();
+      final controller =
+          WebworkKeyController(provider: provider, store: store);
+      await controller.hydrate();
+
+      expect(provider.hasOverrideFor(locator), isFalse);
+    });
+
+    test('registerOverride registers in both scopes', () async {
+      final store = InMemoryWebworkKeyStore();
+      final controller = WebworkKeyController(
+          provider: WebworkKeyProvider(), store: store);
+
+      await controller.registerOverride(
+          locator, const WebworkKeyMaterial(passphrase: 'file'));
+
+      // A locator names exactly one file, so there is no ambiguity about which
+      // scope the answer belongs to — it belongs to whichever one asks.
+      expect(controller.provider.hasOverrideFor(locator), isTrue);
+      expect(controller.collaborationProvider.hasOverrideFor(locator), isTrue);
     });
   });
 }

@@ -177,6 +177,63 @@ narrowing, and it carries a `sourceHash` rather than the program, so a run stays
 identifiable in a log that can still be attached to a bug report. The §7.1
 rolling device-local file needs `dart:io` and is therefore not here.
 
+## Settings (D3 §1)
+
+The two D3 §1.1 scopes both live here. **Device settings** are a plain
+`device.webwork.yaml` written through the same `WebworkStorage` port everything
+else uses — never synced, never encrypted, and holding no secret. **User
+settings** are `settings.webwork.kdbx`, a storage location like any document,
+reached through `WebworkSettingsContainer` + `WebworkKdbxSettingsStore`.
+
+**The §1.2 group table is an open registry (seam S23), and the store is not
+where it lives.** The store offers three things and nothing else: access to a
+group, access to an entry within it, and the sole-entry `webwork.content`
+fragment accessor that the YAML-shaped groups are built on. It contains no group
+enum, no group-name literal and no per-group `switch` — a fact
+`test/woneprpb31_settings_groups_test.dart` asserts against the store's own
+source (B31-25..27), because an invariant of this kind is worth exactly as much
+as its check.
+
+Each group is therefore a **consumer** that names itself, and the six shipped
+ones fall into three shapes, which is what makes the seam a real test rather
+than a restatement:
+
+| Group | Shape | Binding |
+| --- | --- | --- |
+| `tokens` | per-host entries, keyed by Title | `WebworkKdbxTokenStore` |
+| `keys` | per-scope protected values + per-file entries keyed by URL | `WebworkKdbxKeyStore` |
+| `identity` | one entry, mapped onto `Title` / `UserName` | `WebworkKdbxIdentityStore` |
+| `locations` | per-location entries, keyed by URL | `WebworkKdbxLocationStore` |
+| `preferences` | one-entry `webwork.content` YAML fragment | `WebworkRoamingPreferences` |
+| `scripting` / `collaboration` / `sync` | one-entry `webwork.content` YAML fragments | the D32 / D11 / D28 settings types |
+
+`WebworkSettingsGroups` is the reader-facing registry — a list of groups has to
+exist somewhere, and the seam's claim is only that the *store* is not that
+place. The two URL-keyed consumers are where the seam could have broken:
+`requireEntryByTitle` is the wrong primitive for them, and the tempting fix is a
+URL-keyed creator on the store. Each instead builds its entry from the store's
+already-generic surface, so adding all four groups cost **zero** edits to
+`kdbx_settings_store.dart`.
+
+**The §1.4 bootstrap** answers how a device comes to hold a key for a container
+that holds all the other keys. Exactly one secret per device: 32 minted random
+bytes in the platform secret store (`WebworkSecretStore`), with only its
+*handle* in the plaintext device file. The key is **minted, not chosen** — a
+first-launch passphrase prompt for a file the user has not heard of teaches them
+to type one without reading — and losing it loses only the settings, because
+documents carry their own P8 keys. `ensure()` is idempotent and writes the
+device file only when the handle changed, so a wiped keychain re-mints the
+secret without orphaning a handle a restored keychain might have brought back.
+
+The **P8 key port** (`WebworkKeyMaterial`, `WebworkKeyStore`) lives here rather
+than in the shell for the same reason: the `keys` group is read by things with
+no widget tree — the bootstrap runs before any UI exists, and a sync loop opens
+a container with no prompt available. `WebworkKeyMaterial` keeps `isEmpty` and
+`isResolvable` apart because a `keys` entry stores a key file's *locator*, never
+its bytes (§1.3), so material read back from settings routinely names a file it
+has not opened; that is what lets a start-up skip such an entry rather than
+throw on it.
+
 ## Entry points
 
 Four libraries, split by what they force a consumer to link:

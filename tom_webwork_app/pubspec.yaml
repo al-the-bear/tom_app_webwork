@@ -17,6 +17,11 @@ dependencies:
     sdk: flutter
   cupertino_icons: ^1.0.8
   file_selector: ^1.0.3
+  # The D3 §1.4 platform secret store. The one secret a device holds is the
+  # settings-KDBX master key, and §1.3 forbids it from sitting in the plaintext
+  # device-settings file — only its *handle* goes there. BSD-3, so
+  # GPL-compatible.
+  flutter_secure_storage: ^10.0.0
   path_provider: ^2.1.5
   uuid: ^4.5.1
   # The composition root is where transports are constructed, so it is the one

@@ -60,8 +60,11 @@ export 'src/ical/import_flow.dart';
 export 'src/scripting/script_result_presentation.dart';
 export 'src/scripting/script_result_panel.dart';
 
-// Keys (P8).
-export 'src/keys/key_store.dart';
+// Keys (P8). `WebworkKeyStore` / `WebworkKeyMaterial` now live in
+// `tom_webwork_core` behind the kdbx entry point, because the D3 §1.2 `keys`
+// group is read by things with no widget tree — the §1.4 bootstrap runs before
+// any UI exists, and a sync loop opens a container with no prompt available.
+// The shell keeps the *flow* (hydrate, prompt, remember), not the port.
 export 'src/keys/key_controller.dart';
 export 'src/keys/key_prompt.dart';
 

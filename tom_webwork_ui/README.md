@@ -122,9 +122,24 @@ more than one document at once:
   the document's author made, not a fault), and an always-present empty row
   would be the one row §4.3.2 requires the eye to catch and the one the eye
   would learn to skip.
-- **Keys (P8)** — `WebworkKeyController` over a `WebworkKeyStore`
-  (`InMemoryWebworkKeyStore` in wave 1): a configurable default key, with a
-  per-file prompt when it fails to open a specific container.
+- **Keys (P8)** — `WebworkKeyController`: the *flow* around a key (hydrate,
+  prompt, remember, forget), over a `WebworkKeyStore` the composition root
+  supplies. The **port itself is not here** — `WebworkKeyStore` and
+  `WebworkKeyMaterial` live in `tom_webwork_core` behind the kdbx entry point,
+  because the D3 §1.2 `keys` group is read by things with no widget tree: the
+  §1.4 bootstrap runs before any UI exists, and a sync loop opens a container
+  with no prompt available. The shell keeps what genuinely needs a shell.
+
+  The controller holds **two** providers, because P8 gives documents and
+  collaboration sidecars independent default keys. The collaboration one
+  inherits the document default whenever no collaboration key is configured, so
+  splitting the scopes cannot make an existing single-key setup stop opening its
+  sidecars. Per-file overrides go into both — a locator names exactly one file,
+  so there is no ambiguity about which scope the answer belongs to. The store is
+  **late-bound** (`keys.store = …`) rather than final, because the `keys` group
+  lives *inside* the settings container: a launch starts on an in-session store,
+  which is the truthful state, and adopts the persisted one once the container
+  has been opened.
 
 Settings reach the shell through a **callback**, not a store the shell owns,
 because D3 §1.1 makes the settings location a deployment decision.

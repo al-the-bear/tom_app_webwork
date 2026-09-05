@@ -12,8 +12,9 @@ library;
 
 import 'package:flutter/material.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
-
-import '../keys/key_store.dart';
+// `WebworkKeyMaterial` is a kdbx-side type: the W11 prompt's whole output is
+// something that becomes `Credentials`.
+import 'package:tom_webwork_core/tom_webwork_kdbx.dart';
 
 /// Result of the create-document dialog (spec_app_shell §4.1, W10).
 class WebworkCreateRequest {

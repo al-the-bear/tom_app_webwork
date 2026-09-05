@@ -20,6 +20,13 @@ class WebworkKeyProvider {
   void setKeyFor(String locator, Credentials credentials) =>
       _overrides[locator] = credentials;
 
+  /// Drops the per-file override for [locator], falling back to [defaultKey].
+  ///
+  /// The in-memory half of "forget this file's key": without it, a forget that
+  /// removed only the persisted copy would keep opening the file for the rest
+  /// of the session and appear to have done nothing until the next launch.
+  void removeKeyFor(String locator) => _overrides.remove(locator);
+
   /// The key that would be tried for [locator]: per-file override first,
   /// then the default key.
   Credentials? keyFor(String locator) => _overrides[locator] ?? defaultKey;

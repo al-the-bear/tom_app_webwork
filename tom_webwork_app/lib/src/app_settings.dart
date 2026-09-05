@@ -48,22 +48,72 @@ class WebworkAppSettings {
   /// migration copies first and pins second — see [persistCollaboration].
   WebworkCollaborationSettings collaboration = WebworkCollaborationSettings();
 
-  WebworkAppSettings(this.container);
+  /// The D3 §1.2 `identity` group — who authored content is attributed to.
+  WebworkIdentity identity = WebworkIdentity.unknown;
+
+  /// The D3 §1.2 roaming `preferences` group — the choices that follow the user
+  /// between devices (theme, default categories).
+  WebworkRoamingPreferences preferences = WebworkRoamingPreferences.defaults;
+
+  /// Where a malformed group is reported. A group this build cannot parse is a
+  /// fact worth logging and never a reason to fail a launch.
+  final WebworkDiagnostics diagnostics;
+
+  WebworkAppSettings(
+    this.container, {
+    this.diagnostics = const WebworkNullDiagnostics(),
+  });
 
   /// Builds the container over the local filesystem in the app-support
-  /// directory.
+  /// directory, minting or recovering its key through the D3 §1.4 bootstrap.
+  ///
+  /// The bootstrap is what makes the container writable on a fresh install:
+  /// §1.3 forbids a plaintext copy, so without a key there is nowhere to put
+  /// user settings at all. The key is *minted*, never chosen — a first-launch
+  /// passphrase prompt for a file the user has not heard of teaches them to
+  /// type one without reading — and its handle goes in device settings while
+  /// the secret itself goes in the platform secret store.
+  ///
+  /// [directory] overrides where the pair of files lives. It exists for the
+  /// same reason [WebworkApp.secrets] does: `getApplicationSupportDirectory`
+  /// is a platform channel, so a test that did not override it would be
+  /// asserting something about the machine rather than about the bootstrap.
   static Future<WebworkAppSettings> local({
     required WebworkKeyProvider keys,
+    required WebworkSecretStore secrets,
     WebworkStorage storage = const LocalFileSystemStorage(),
+    WebworkDiagnostics diagnostics = const WebworkNullDiagnostics(),
+    String? directory,
   }) async {
-    final dir = await getApplicationSupportDirectory();
-    return WebworkAppSettings(
-      WebworkSettingsContainer(
-        locator: '${dir.path}/${WebworkSettingsContainer.fileName}',
+    final dir = directory ?? (await getApplicationSupportDirectory()).path;
+    final bootstrap = WebworkSettingsBootstrap(
+      device: WebworkDeviceSettings(
+        locator: '$dir/${WebworkDeviceSettings.fileName}',
         storage: storage,
-        keys: keys,
       ),
+      secrets: secrets,
+      keys: keys,
+      storage: storage,
+      locator: '$dir/${WebworkSettingsContainer.fileName}',
     );
+    return WebworkAppSettings(await bootstrap.ensure(),
+        diagnostics: diagnostics);
+  }
+
+  /// The D3 §1.2 `keys` group, once the container is open.
+  ///
+  /// Null before then — the group lives *inside* `settings.webwork.kdbx`, so
+  /// there is no key store until the file it is in has been read. Callers hand
+  /// it to [WebworkKeyController.store]; before it exists the controller keeps
+  /// its in-session store, which is the truthful state rather than a stub.
+  /// Key files are resolved through the container's own backend: a `keys` entry
+  /// stores a *locator*, not the bytes, so the bytes come from wherever that
+  /// locator points — the same place documents and settings come from.
+  WebworkKeyStore? get keyStore {
+    final store = container.store;
+    return store == null
+        ? null
+        : WebworkKdbxKeyStore(store, keyFiles: container.storage);
   }
 
   /// Whether an edit made now could actually be persisted.
@@ -81,16 +131,50 @@ class WebworkAppSettings {
   /// file the user has not heard of has taught them to type it without
   /// reading. A locked container simply means the built-in defaults — the
   /// bottom rung of the D3 §1.1 ladder — stay in force.
+  ///
+  /// **Each group is read independently.** A group whose fragment this build
+  /// cannot parse — a newer version's key, a hand-edited file — falls back to
+  /// that group's own defaults and is logged; it does not cost the other five.
+  /// Reading them in one `try` would make a single malformed `preferences`
+  /// fragment silently reset the sync cadence and the collaboration pin, which
+  /// is a far larger consequence than the fault that caused it.
   Future<void> hydrate() async {
     if (!isWritable) return;
+    final WebworkKdbxSettingsStore store;
     try {
-      final store = await container.load();
-      sync = store.syncSettings;
-      collaboration = store.collaborationSettings;
+      store = await container.load();
     } on WebworkKeyRequiredException {
       // Configured but rejected: same outcome as absent, for the same reason.
+      return;
     } on WebworkStorageException {
       // Unreadable location. Settings are advisory; documents are not.
+      return;
+    }
+    sync = _group('sync', () => store.syncSettings, WebworkSyncSettings.defaults);
+    collaboration = _group('collaboration', () => store.collaborationSettings,
+        WebworkCollaborationSettings());
+    identity =
+        _group('identity', () => store.identity, WebworkIdentity.unknown);
+    preferences = _group('preferences', () => store.roamingPreferences,
+        WebworkRoamingPreferences.defaults);
+  }
+
+  /// Reads one D3 §1.2 group, falling back to [fallback] when it cannot be
+  /// parsed.
+  ///
+  /// Only the groups read here reach this path, and none of them holds a secret
+  /// — `tokens` and `keys` are entry-based consumers, not fragments — so the
+  /// parse message is safe to carry as a field (D3 §7.1 redaction).
+  T _group<T>(String name, T Function() read, T fallback) {
+    try {
+      return read();
+    } on WebworkFormatException catch (error) {
+      diagnostics.log(WebworkDiagnosticEvent(
+        operation: 'settings.group.unreadable',
+        level: WebworkDiagnosticLevel.warn,
+        fields: {'group': name, 'reason': error.message},
+      ));
+      return fallback;
     }
   }
 
@@ -101,17 +185,8 @@ class WebworkAppSettings {
   /// `WebworkSyncController.applySettings`) — it is what the panel reports.
   Future<bool> persistSync(WebworkSyncSettings settings) async {
     sync = settings;
-    if (!isWritable) return false;
-    try {
-      final store = container.store ?? await container.load();
-      store.syncSettings = settings;
-      await container.save(message: 'Update sync settings');
-      return true;
-    } on WebworkKeyRequiredException {
-      return false;
-    } on WebworkStorageException {
-      return false;
-    }
+    return _persist(
+        'Update sync settings', (store) => store.syncSettings = settings);
   }
 
   /// Writes the D3 §1.2 `collaboration` group.
@@ -129,11 +204,39 @@ class WebworkAppSettings {
   /// backend that now holds the annotations.
   Future<bool> persistCollaboration(WebworkCollaborationSettings settings) async {
     collaboration = settings;
+    return _persist('Update collaboration settings',
+        (store) => store.collaborationSettings = settings);
+  }
+
+  /// Writes the D3 §1.2 `identity` group.
+  Future<bool> persistIdentity(WebworkIdentity value) async {
+    identity = value;
+    return _persist('Update identity', (store) => store.identity = value);
+  }
+
+  /// Writes the D3 §1.2 roaming `preferences` group.
+  Future<bool> persistPreferences(WebworkRoamingPreferences value) async {
+    preferences = value;
+    return _persist('Update preferences', (store) {
+      store.roamingPreferences = value;
+    });
+  }
+
+  /// Applies [write] to the open container and commits it.
+  ///
+  /// Returns whether it landed, which is a report rather than an error: the
+  /// in-memory value is already updated, so the running session honours the
+  /// change either way. Before a P8 key exists there is nowhere to write it at
+  /// all (§1.3 forbids a plaintext copy), and the settings panel says so rather
+  /// than pretending the edit was saved.
+  Future<bool> _persist(
+    String message,
+    void Function(WebworkKdbxSettingsStore store) write,
+  ) async {
     if (!isWritable) return false;
     try {
-      final store = container.store ?? await container.load();
-      store.collaborationSettings = settings;
-      await container.save(message: 'Update collaboration settings');
+      write(container.store ?? await container.load());
+      await container.save(message: message);
       return true;
     } on WebworkKeyRequiredException {
       return false;

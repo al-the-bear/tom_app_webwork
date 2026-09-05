@@ -1,0 +1,125 @@
+/// woneprpb31 — the D3 §1.4 bootstrap through the *real* composition root.
+///
+/// `tom_webwork_core` already proves the bootstrap in isolation (B31-20..24).
+/// What it cannot prove is the ordering this app depends on: the container's
+/// own key is not a P8 key, so the container has to be opened *before* the
+/// `keys` group inside it can be read, and hydrating the key controller first
+/// would find nothing and then unlock nothing. That ordering lives in
+/// `_WebworkAppState._hydrate`, and this is where it is checked.
+library;
+
+import 'dart:io';
+
+import 'package:flutter_test/flutter_test.dart';
+import 'package:tom_webwork_app/main.dart';
+import 'package:tom_webwork_app/src/app_settings.dart';
+import 'package:tom_webwork_core/tom_webwork_core.dart';
+// `LocalFileSystemStorage` sits behind the io entry point (seam S26).
+import 'package:tom_webwork_core/tom_webwork_io.dart';
+import 'package:tom_webwork_core/tom_webwork_kdbx.dart';
+
+void main() {
+  late Directory dir;
+
+  setUp(() => dir = Directory.systemTemp.createTempSync('webwork-boot-'));
+  tearDown(() => dir.deleteSync(recursive: true));
+
+  testWidgets('B31-28: a first launch mints a key and records only its handle',
+      (tester) async {
+    final secrets = InMemoryWebworkSecretStore();
+
+    await tester.pumpWidget(WebworkApp(
+      aiTransports: const [],
+      secrets: secrets,
+      settingsDirectory: dir.path,
+    ));
+    await tester.pumpAndSettle();
+
+    // The shell came up regardless — settings are advisory, so a launch never
+    // waits on them.
+    expect(find.text('Open or create a document to begin.'), findsOneWidget);
+
+    // The plaintext device file exists, because the handle is what a launch
+    // has to remember. The container does **not** yet: nothing has been
+    // written to it, and minting a key is not a reason to write a file. A
+    // bootstrap that created an empty container on every fresh install would
+    // also be the bootstrap that overwrites a real one whose key was lost.
+    expect(
+        File('${dir.path}/${WebworkDeviceSettings.fileName}').existsSync(),
+        isTrue);
+    expect(
+        File('${dir.path}/${WebworkSettingsContainer.fileName}').existsSync(),
+        isFalse);
+
+    // And the minted key is in the platform store, not in the plaintext file.
+    final device = WebworkDeviceSettings(
+        locator: '${dir.path}/${WebworkDeviceSettings.fileName}',
+        storage: const LocalFileSystemStorage());
+    await device.load();
+    final handle = device.settingsKeyHandle;
+    expect(handle, isNotNull);
+    expect(await secrets.read(handle!), isNotNull);
+    expect(
+        File('${dir.path}/${WebworkDeviceSettings.fileName}')
+            .readAsStringSync(),
+        isNot(contains((await secrets.read(handle))!)));
+  });
+
+  testWidgets('B31-29: a second launch reuses the key rather than replacing '
+      'the file', (tester) async {
+    final secrets = InMemoryWebworkSecretStore();
+
+    // First launch: mint, then write something into a group.
+    final first = await WebworkAppSettings.local(
+      keys: WebworkKeyProvider(),
+      secrets: secrets,
+      directory: dir.path,
+    );
+    expect(await first.persistIdentity(
+        const WebworkIdentity(displayName: 'Ada', authorId: 'ada')),
+        isTrue);
+
+    // Second launch, through the widget this time.
+    await tester.pumpWidget(WebworkApp(
+      aiTransports: const [],
+      secrets: secrets,
+      settingsDirectory: dir.path,
+    ));
+    await tester.pumpAndSettle();
+
+    // The identity survived, which is only possible if the second run opened
+    // the same container with the same key.
+    final second = await WebworkAppSettings.local(
+      keys: WebworkKeyProvider(),
+      secrets: secrets,
+      directory: dir.path,
+    );
+    await second.hydrate();
+    expect(second.identity.authorId, 'ada');
+  });
+
+  testWidgets('B31-30: the key store binds only after the container is open',
+      (tester) async {
+    final secrets = InMemoryWebworkSecretStore();
+    final settings = await WebworkAppSettings.local(
+      keys: WebworkKeyProvider(),
+      secrets: secrets,
+      directory: dir.path,
+    );
+
+    // Before the read there is no `keys` group to bind, and the app says so by
+    // answering null rather than by handing out a store that answers null for
+    // a key that is on disk.
+    expect(settings.keyStore, isNull);
+
+    await settings.hydrate();
+    final store = settings.keyStore;
+    expect(store, isNotNull);
+
+    // And it is a real round-trip, not merely a non-null object.
+    await store!.saveOverride(
+        '/docs/x.webwork.kdbx', const WebworkKeyMaterial(passphrase: 'file'));
+    expect((await store.loadOverrides())['/docs/x.webwork.kdbx']!.passphrase,
+        'file');
+  });
+}

@@ -245,6 +245,14 @@ class ScriptPermissionsNarrowing {
 /// because they do the same thing, and a second spelling would be a second
 /// place for the exclusion rule to be forgotten.
 class ScriptingPermissionSet {
+  /// The group name — the same string at both layers, stated once.
+  ///
+  /// The D3 §1.2 settings group and the D1 §5.7 preference group *are* the same
+  /// name, because they are the same idea at two heights of the resolution
+  /// ladder. Two spellings would let the settings group and the document group
+  /// drift apart silently.
+  static const groupName = WebworkPreferences.scriptingGroup;
+
   final Map<ScriptProfile, ScriptPermissionsNarrowing> _byProfile;
 
   const ScriptingPermissionSet._(this._byProfile);

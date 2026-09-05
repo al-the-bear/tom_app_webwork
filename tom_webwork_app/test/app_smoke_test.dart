@@ -2,16 +2,28 @@
 /// Webwork shell with the welcome pane on an empty workspace.
 library;
 
+import 'dart:io';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:tom_webwork_app/main.dart';
+import 'package:tom_webwork_core/tom_webwork_core.dart';
 
 void main() {
   testWidgets('WebworkApp boots into the shell welcome pane', (tester) async {
-    // No AI transports: probing one is a port scan, and a boot test that scans
-    // ports asserts something about the machine it runs on rather than about
-    // the root. With none configured the shell boots with AI absent — which is
-    // the same shape a build without an AI provider has.
-    await tester.pumpWidget(const WebworkApp(aiTransports: []));
+    // Three overrides, all for the same reason: each is an edge of this root
+    // that reaches outside the process, and a test that let one through would
+    // be asserting a property of the machine rather than of the composition.
+    // No AI transports (probing one is a port scan); an in-memory secret store
+    // (the real one is the platform keychain); a temp settings directory (the
+    // real one comes from a platform channel `flutter_test` does not answer).
+    final dir = Directory.systemTemp.createTempSync('webwork-smoke-');
+    addTearDown(() => dir.deleteSync(recursive: true));
+
+    await tester.pumpWidget(WebworkApp(
+      aiTransports: const [],
+      secrets: InMemoryWebworkSecretStore(),
+      settingsDirectory: dir.path,
+    ));
     await tester.pumpAndSettle();
     expect(find.text('Open or create a document to begin.'), findsOneWidget);
   });

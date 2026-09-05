@@ -1,10 +1,19 @@
 /// Where D3 §1.2 settings groups **bind** to the settings container.
 ///
-/// One extension member per group, each of them two lines over
-/// [WebworkKdbxSettingsStore.readFragment] / `writeFragment`. That shape is the
-/// seam-S23 claim made structural: adding a group is adding a member here (or a
-/// consumer of your own elsewhere), never an edit to the store — which is why
-/// the store carries no group name, no group enum and no validation table.
+/// One member (or get/set pair) per group, each of them two lines over
+/// [WebworkKdbxSettingsStore.readFragment] / `writeFragment`, or a two-line
+/// hand-off to the group's own consumer class. That shape is the seam-S23 claim
+/// made structural: adding a group is adding a member here (or a consumer of
+/// your own elsewhere), never an edit to the store — which is why the store
+/// carries no group name, no group enum and no validation table.
+///
+/// This file is therefore **the registry a reader looks at**, and the store is
+/// not. The distinction matters: a list of groups has to exist somewhere or
+/// nobody can find them, and the seam's claim is only that the *store* is not
+/// that place. A group that skips this file entirely and is used through its
+/// own consumer — `tokens`, `keys`, `locations` — is equally legitimate, which
+/// is why the three of them appear below as accessors returning their consumer
+/// rather than as fragment pairs.
 ///
 /// The group's *meaning* is not here either. [WebworkSyncSettings] is plain
 /// Dart with no `kdbx` import, so a plaintext-only build reads and writes the
@@ -13,10 +22,57 @@
 library;
 
 import '../collaboration/collaboration_settings.dart';
+import '../scripting/script_permissions.dart';
+import '../settings/identity.dart';
+import '../settings/roaming_preferences.dart';
 import '../sync/sync_settings.dart';
+import 'kdbx_identity_store.dart';
+import 'kdbx_key_store.dart';
+import 'kdbx_location_store.dart';
 import 'kdbx_settings_store.dart';
+import 'kdbx_token_store.dart';
 
 extension WebworkSettingsGroups on WebworkKdbxSettingsStore {
+  /// The D3 §1.2 `tokens` group (§1.3 secrets).
+  WebworkKdbxTokenStore get tokenStore => WebworkKdbxTokenStore(this);
+
+  /// The D3 §1.2 `keys` group — P8's default keys and per-file overrides.
+  ///
+  /// Built without a key-file backend, so material naming a key file comes back
+  /// unresolved. A caller that wants the bytes constructs
+  /// [WebworkKdbxKeyStore] with its own storage.
+  WebworkKdbxKeyStore get keyStore => WebworkKdbxKeyStore(this);
+
+  /// The D3 §1.2 `locations` group — the registered storage locations.
+  WebworkKdbxLocationStore get locationStore => WebworkKdbxLocationStore(this);
+
+  /// The D3 §1.2 `identity` group — who authored content is attributed to.
+  WebworkIdentity get identity => WebworkKdbxIdentityStore(this).read();
+
+  set identity(WebworkIdentity value) =>
+      WebworkKdbxIdentityStore(this).write(value);
+
+  /// The D3 §1.2 roaming `preferences` group — the choices that follow the
+  /// user between devices.
+  WebworkRoamingPreferences get roamingPreferences =>
+      WebworkRoamingPreferences.decode(
+        readFragment(WebworkRoamingPreferences.groupName),
+        location: 'settings.${WebworkRoamingPreferences.groupName}',
+      );
+
+  set roamingPreferences(WebworkRoamingPreferences preferences) =>
+      writeFragment(WebworkRoamingPreferences.groupName, preferences.encode());
+
+  /// The D3 §1.2 `scripting` group (D32 §4.3.2) — the settings-layer ceiling
+  /// a document may narrow further, never widen.
+  ScriptingPermissionSet get scriptingSettings => ScriptingPermissionSet.decode(
+        readFragment(ScriptingPermissionSet.groupName),
+        location: 'settings.${ScriptingPermissionSet.groupName}',
+      );
+
+  set scriptingSettings(ScriptingPermissionSet permissions) =>
+      writeFragment(ScriptingPermissionSet.groupName, permissions.encode());
+
   /// The D3 §1.2 `sync` group (D28 §11). An absent group is the defaults —
   /// settings are advisory, and "states nothing" must behave exactly like
   /// "states the defaults".

@@ -1,0 +1,121 @@
+/// The D3 §1.1 **device** settings scope: `device.webwork.yaml`.
+///
+/// The other half of the §1.1 pair. Where the user scope
+/// (`settings.webwork.kdbx`) holds what should follow the person, this holds
+/// what describes the machine — and the three properties §1.1 gives it all
+/// follow from that one fact:
+///
+/// - **Plain YAML**, §3.4-deterministic. It is the file that has to be readable
+///   when nothing else works, including when the settings container will not
+///   open, so it cannot be encrypted by the key it is supposed to help find.
+/// - **Never synced.** A window position is wrong on the other machine by
+///   definition; there is nothing here two devices could usefully agree on.
+/// - **Never a secret** (§1.3). The one device-local secret is the settings
+///   key, and it lives in the platform secret store with only its *handle*
+///   here (§1.4).
+///
+/// Like the §1.2 groups, the key set is an **open registry**: this class offers
+/// map access plus typed accessors for the keys it knows, and [save] writes
+/// back everything it read. A build that predates a key must not delete it —
+/// two Webwork versions on one machine is the ordinary case, not an exotic one.
+///
+/// It reads and writes through [WebworkStorage] rather than `dart:io`, so it
+/// stays inside the default entry point's platform-neutral seam (S26): on the
+/// web the "device" scope is a browser-local store, and a class that named a
+/// file path could not express that.
+library;
+
+import 'dart:convert';
+import 'dart:typed_data';
+
+import 'package:yaml/yaml.dart' as yaml;
+
+import '../storage/storage.dart';
+import '../yaml/section_codec.dart';
+import '../yaml/yaml_writer.dart';
+
+/// The device-scoped settings file at one locator.
+class WebworkDeviceSettings {
+  /// The conventional file name of the device settings file.
+  static const fileName = 'device.webwork.yaml';
+
+  /// D3 §1.4: the handle under which the platform secret store holds this
+  /// device's `settings.webwork.kdbx` master key.
+  static const settingsKeyHandleKey = 'settingsKeyHandle';
+
+  final String locator;
+  final WebworkStorage storage;
+
+  final Map<String, Object?> _values = {};
+  String? _head;
+  bool _loaded = false;
+
+  WebworkDeviceSettings({required this.locator, required this.storage});
+
+  /// Whether [load] has run. Before it has, every read answers with nothing —
+  /// which is the same answer a first run gives, so no caller needs a third
+  /// state.
+  bool get isLoaded => _loaded;
+
+  /// The keys present, including ones this build does not understand.
+  Iterable<String> get keys => _values.keys;
+
+  Object? operator [](String key) => _values[key];
+
+  /// Sets [key], or removes it when [value] is null — so "states nothing" has
+  /// one on-disk representation rather than two.
+  void operator []=(String key, Object? value) {
+    if (value == null) {
+      _values.remove(key);
+    } else {
+      _values[key] = value;
+    }
+  }
+
+  /// D3 §1.4: the secret-store handle for the settings container's key.
+  String? get settingsKeyHandle {
+    final value = _values[settingsKeyHandleKey];
+    return value is String && value.isNotEmpty ? value : null;
+  }
+
+  set settingsKeyHandle(String? handle) =>
+      this[settingsKeyHandleKey] = handle;
+
+  /// Reads the file, treating "no file" as "an empty file".
+  ///
+  /// A malformed file is treated the same way rather than raised. This is the
+  /// file the application reads *before* it can show the user anything, so a
+  /// parse error here would be a launch failure with no surface to report it
+  /// on — and the content is by definition device-local and reconstructible.
+  Future<void> load() async {
+    _values.clear();
+    _loaded = true;
+    Uint8List bytes;
+    try {
+      bytes = await storage.readBytes(locator);
+      _head = await storage.headOf(locator);
+    } on WebworkStorageException {
+      _head = null;
+      return;
+    }
+    final decoded = toPlain(yaml.loadYaml(utf8.decode(bytes)));
+    if (decoded is Map) {
+      _values.addAll(decoded.cast<String, Object?>());
+    }
+  }
+
+  /// Commits the current values, refusing the write if the file moved.
+  Future<String?> save({String? message}) async {
+    final text = _values.isEmpty ? '{}\n' : emitCanonicalFragment(_values);
+    final head = await storage.commit(
+      locator,
+      WebworkChangeset.singleFile(
+        Uint8List.fromList(utf8.encode(text)),
+      ),
+      expectedHead: _head,
+      message: message ?? 'Update Webwork device settings',
+    );
+    _head = head;
+    return head;
+  }
+}
