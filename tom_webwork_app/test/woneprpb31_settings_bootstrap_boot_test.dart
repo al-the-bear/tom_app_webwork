@@ -31,7 +31,7 @@ void main() {
     await tester.pumpWidget(WebworkApp(
       aiTransports: const [],
       secrets: secrets,
-      settingsDirectory: dir.path,
+      dataDirectory: dir.path,
     ));
     await tester.pumpAndSettle();
 
@@ -83,7 +83,7 @@ void main() {
     await tester.pumpWidget(WebworkApp(
       aiTransports: const [],
       secrets: secrets,
-      settingsDirectory: dir.path,
+      dataDirectory: dir.path,
     ));
     await tester.pumpAndSettle();
 

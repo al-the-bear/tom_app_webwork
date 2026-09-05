@@ -18,153 +18,14 @@
 /// D-D28-1..9. These are §12's 31 tests.
 library;
 
+/// The harness (`Device`, `seedRemote`, `joinRemote`, the fixtures) lives in
+/// `support/sync_devices.dart` because woneprpb32 runs these same scenarios
+/// over the durable journal.
 import 'package:test/test.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 
 import 'support/memory_remote.dart';
-import 'support/section_fixtures.dart';
-
-const idRoot = '4b1d7c60-0000-4a5b-8c6d-000000000001';
-const idIntro = '4b1d7c60-0000-4a5b-8c6d-000000000002';
-const idTasks = '4b1d7c60-0000-4a5b-8c6d-000000000003';
-const idNotes = '4b1d7c60-0000-4a5b-8c6d-000000000004';
-const idExtra = '4b1d7c60-0000-4a5b-8c6d-000000000005';
-
-const locator = 'mem:/library/handbook.webwork';
-
-final t0 = DateTime.utc(2026, 7, 28, 9);
-DateTime at(int minutes) => t0.add(Duration(minutes: minutes));
-
-const sectionCodec = SectionCodec();
-
-WebworkSection rootSection([List<String> childIds = const []]) => WebworkSection(
-      id: idRoot,
-      headline: 'Handbook',
-      type: WebworkSectionType.container,
-      created: t0,
-      modified: t0,
-      children: [
-        for (final id in childIds) WebworkChild(ref: WebworkRef(sectionId: id)),
-      ],
-    );
-
-WebworkSection text(String id, String body, {DateTime? modified}) =>
-    WebworkSection(
-      id: id,
-      headline: 'Section ${id.substring(id.length - 1)}',
-      type: WebworkSectionType.text,
-      created: t0,
-      modified: modified ?? t0,
-      content: {'text': body},
-    );
-
-WebworkDocument buildDoc(List<WebworkSection> sections) {
-  final doc = WebworkDocument(rootId: idRoot);
-  for (final section in sections) {
-    doc.adoptSection(section);
-  }
-  return doc;
-}
-
-/// The seed both devices start from: a root plus two text sections.
-///
-/// The root's children are wired once and never touched again, because these
-/// tests are about **section** convergence: if every scenario also rewrote the
-/// root's child list, every scenario would additionally conflict on the root
-/// and the thing under test would be buried under it.
-WebworkDocument seedDoc() => buildDoc([
-      rootSection([idIntro, idTasks]),
-      text(idIntro, 'original intro'),
-      text(idTasks, 'original tasks'),
-    ]);
-
-/// Whether two documents hold the same sections — the convergence claim of
-/// D28 §6, which is about content and not about object identity or revision.
-bool docEquals(WebworkDocument a, WebworkDocument b) {
-  if (a.rootId != b.rootId) return false;
-  if (a.sections.length != b.sections.length) return false;
-  for (final entry in a.sections.entries) {
-    final other = b.sections[entry.key];
-    if (other == null) return false;
-    if (!deepEquals(sectionCodec.toMap(entry.value), sectionCodec.toMap(other))) {
-      return false;
-    }
-  }
-  return true;
-}
-
-/// One device: its own reachability, its own store, its own engine, over a
-/// remote it shares with the other device.
-class Device {
-  final MemoryStorage storage;
-  final WebworkDocumentStore store;
-  final WebworkOpenDocument open;
-  final WebworkCommitJournal journal;
-  final WebworkSyncEngine engine;
-
-  Device._(this.storage, this.store, this.open, this.journal, this.engine);
-
-  static Device over(
-    MemoryRemote remote,
-    WebworkOpenDocument open, {
-    MemoryStorage? storage,
-    WebworkDocumentStore? store,
-  }) {
-    final backend = storage ?? MemoryStorage(remote);
-    final documentStore = store ?? WebworkDocumentStore(backends: [backend]);
-    final journal = WebworkMemoryCommitJournal();
-    return Device._(
-      backend,
-      documentStore,
-      open,
-      journal,
-      WebworkSyncEngine(
-        unit: WebworkDocumentSyncUnit(store: documentStore, open: open),
-        journal: journal,
-      ),
-    );
-  }
-
-  WebworkDocument get document => open.document;
-
-  /// Edits a section in place — how an editor mutates a document — and tells
-  /// the engine.
-  ///
-  /// The body goes through the D2 §2.3 mutation API, so the §8.2 event carries
-  /// origin `user` and the unit dirties for the real reason. The stamp is then
-  /// pinned through the load path, because §8.3 reconciles on `modified` and a
-  /// sync test that took the wall clock would be asserting against the machine
-  /// it runs on rather than against the ordering contract.
-  void edit(String sectionId, String body, {required DateTime when}) {
-    final doc = open.document;
-    doc.updateContent(
-        sectionId, {...doc.sections[sectionId]!.content, 'text': body});
-    restateSection(doc, sectionId, modified: when);
-    engine.markEdited();
-  }
-
-  void addSection(WebworkSection section) {
-    open.document.adoptSection(section);
-    engine.markEdited();
-  }
-}
-
-/// Creates the seed document at [locator] and returns the device that made it.
-Future<Device> seedRemote(MemoryRemote remote) async {
-  final storage = MemoryStorage(remote);
-  final store = WebworkDocumentStore(backends: [storage]);
-  final open = WebworkOpenDocument(locator: locator, document: seedDoc());
-  await store.save(open, now: t0);
-  return Device.over(remote, open, storage: storage, store: store);
-}
-
-/// Opens the existing container as a second, independent device.
-Future<Device> joinRemote(MemoryRemote remote) async {
-  final storage = MemoryStorage(remote);
-  final store = WebworkDocumentStore(backends: [storage]);
-  return Device.over(remote, await store.open(locator),
-      storage: storage, store: store);
-}
+import 'support/sync_devices.dart';
 
 void main() {
   // ── A — per-UUID classification (D28 §5) ────────────────────────────────
@@ -606,19 +467,6 @@ void main() {
   // ── E — offline journal replay (D3 §4) ──────────────────────────────────
 
   group('E: offline journal replay', () {
-    /// A device whose writes fail, holding one edit and one new section.
-    Future<(Device a, Device b)> divergedWithOfflineB(MemoryRemote remote) async {
-      final a = await seedRemote(remote);
-      final b = await joinRemote(remote);
-
-      b.storage.goOffline();
-      b.edit(idTasks, 'b tasks', when: at(2));
-      b.addSection(text(idNotes, 'b notes', modified: at(2)));
-      await b.engine.syncNow();
-
-      return (a, b);
-    }
-
     test('WONEPRP10-28: a save the transport refuses is journaled with its '
         'base head [0728]', () async {
       final remote = MemoryRemote();
@@ -735,6 +583,7 @@ void main() {
 
     final engine = WebworkSyncEngine(
       unit: WebworkDocumentSyncUnit(store: device.store, open: device.open),
+      journal: WebworkMemoryCommitJournal(),
       pollInterval: const Duration(seconds: 5),
     );
     addTearDown(engine.dispose);

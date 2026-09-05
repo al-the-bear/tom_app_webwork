@@ -68,7 +68,7 @@ WebworkAppState buildState() {
       backends: const [LocalFileSystemStorage()],
     ),
     keys: keys,
-    sync: WebworkSyncController(),
+    sync: WebworkSyncController.unsynced(),
   );
 }
 

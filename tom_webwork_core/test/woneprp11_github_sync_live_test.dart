@@ -217,6 +217,7 @@ class Device {
   /// An engine over a document that does not exist yet — the create path.
   WebworkSyncEngine engineForNew(String locator, WebworkDocument document) =>
       WebworkSyncEngine(
+        journal: WebworkMemoryCommitJournal(),
         unit: WebworkDocumentSyncUnit(
           store: store,
           open: WebworkOpenDocument(locator: locator, document: document),
@@ -227,6 +228,7 @@ class Device {
   /// path.
   Future<WebworkSyncEngine> engineForExisting(String locator) async =>
       WebworkSyncEngine(
+        journal: WebworkMemoryCommitJournal(),
         unit: WebworkDocumentSyncUnit(
           store: store,
           open: await store.open(locator),

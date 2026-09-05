@@ -167,7 +167,11 @@ WebworkMergeConflict conflict({String sectionId = idChapter}) =>
 /// A scheduler is still supplied, because `isSyncing` is what decides whether
 /// the indicator renders at all.
 class _LoudSyncController extends WebworkSyncController {
-  _LoudSyncController() : super(scheduler: WebworkSyncScheduler());
+  _LoudSyncController()
+      : super(
+          scheduler: WebworkSyncScheduler(),
+          journal: WebworkMemoryCommitJournal(),
+        );
 
   @override
   WebworkSyncStatus? statusFor(String locator) => WebworkSyncStatus(
@@ -215,7 +219,10 @@ WebworkAppState buildState({bool loud = true}) {
     actions: _NoopActions(),
     sync: loud
         ? _LoudSyncController()
-        : WebworkSyncController(scheduler: WebworkSyncScheduler()),
+        : WebworkSyncController(
+            scheduler: WebworkSyncScheduler(),
+            journal: WebworkMemoryCommitJournal(),
+          ),
   );
 }
 

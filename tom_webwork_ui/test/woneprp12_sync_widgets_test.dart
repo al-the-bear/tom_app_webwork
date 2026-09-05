@@ -108,7 +108,6 @@ WebworkAppState buildState({
     provider: WebworkKeyProvider(),
     store: InMemoryWebworkKeyStore(),
   );
-  final scheduler = syncing ? WebworkSyncScheduler() : null;
   return WebworkAppState(
     workspace: WebworkWorkspaceController(),
     lifecycle: WebworkLifecycleController(
@@ -116,14 +115,21 @@ WebworkAppState buildState({
       backends: const [LocalFileSystemStorage()],
     ),
     keys: keys,
-    sync: WebworkSyncController(
-      scheduler: scheduler,
-      // The store belongs to the controller, not the scheduler: the scheduler
-      // drives collaboration sidecars too (D28 §9) and those have no document
-      // store to be built from, so it asks each unit for its own backend.
-      documentStore: WebworkDocumentStore(backends: [_DeadStorage()]),
-      persistSettings: persistSettings,
-    ),
+    sync: syncing
+        ? WebworkSyncController(
+            scheduler: WebworkSyncScheduler(),
+            journal: WebworkMemoryCommitJournal(),
+            // The store belongs to the controller, not the scheduler: the
+            // scheduler drives collaboration sidecars too (D28 §9) and those
+            // have no document store to be built from, so it asks each unit for
+            // its own backend.
+            documentStore: WebworkDocumentStore(backends: [_DeadStorage()]),
+            persistSettings: persistSettings,
+          )
+        : WebworkSyncController.unsynced(
+            documentStore: WebworkDocumentStore(backends: [_DeadStorage()]),
+            persistSettings: persistSettings,
+          ),
   );
 }
 
@@ -230,13 +236,10 @@ void main() {
         (tester) async {
       final state = buildState();
       addTearDown(state.dispose);
-      final journal = WebworkMemoryCommitJournal();
-      // Tracked before the workspace opens it, because the journal is an engine
-      // construction argument and `_syncIndex`'s auto-track has none to give;
-      // the auto-track then finds this engine and leaves it alone.
-      final open = opened(locA);
-      state.sync.track(open, journal: journal);
-      await journal.append(
+      // The controller's own journal, not one handed to this engine: every unit
+      // in a workspace shares it, which is what makes the workspace-wide
+      // `pending()` the aggregate the indicator reports.
+      await state.sync.journal!.append(
         locator: locA,
         changeset: WebworkChangeset(),
         baseHead: null,
@@ -244,7 +247,7 @@ void main() {
       );
 
       await tester.pumpWidget(host(state));
-      state.workspace.openDocument(open);
+      state.workspace.openDocument(opened(locA));
       await state.sync.syncNow(locator: locA);
       await tester.pump();
 

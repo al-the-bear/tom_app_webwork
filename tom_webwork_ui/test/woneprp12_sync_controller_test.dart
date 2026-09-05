@@ -118,6 +118,7 @@ WebworkSyncController newController(
 }) =>
     WebworkSyncController(
       scheduler: scheduler,
+      journal: WebworkMemoryCommitJournal(),
       documentStore:
           WebworkDocumentStore(backends: [storage ?? _DeadStorage()]),
     );
@@ -239,7 +240,7 @@ void main() {
   // ─────────────────────────────────────────────────────────────────────────
   group('B the controller over a scheduler', () {
     test('W12-33: a local-only workspace has no sync surface at all', () {
-      final controller = WebworkSyncController();
+      final controller = WebworkSyncController.unsynced();
       addTearDown(controller.dispose);
       expect(controller.isSyncing, isFalse);
       expect(controller.isPolling, isFalse);

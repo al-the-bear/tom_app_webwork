@@ -58,6 +58,17 @@ class WebworkSyncEngine {
   /// The container this engine converges.
   final WebworkSyncUnit unit;
 
+  /// Where a commit the transport refused is recorded (D3 §4).
+  ///
+  /// Required, and deliberately without a default. The engine cannot pick one:
+  /// a durable journal needs somewhere device-local to live, and *where* that
+  /// is differs per platform (a folder on desktop, browser storage on web,
+  /// nothing at all for a session that has chosen not to persist a queue) —
+  /// which makes it a composition-root decision, exactly like the storage
+  /// backend set. A default here could only have been the in-memory one, and an
+  /// engine that silently substitutes a volatile queue for a durable one fails
+  /// the single property the journal exists for, in the one configuration
+  /// nobody wrote down.
   final WebworkCommitJournal journal;
 
   /// The effective poll cadence, already clamped to [minPollInterval].
@@ -94,12 +105,11 @@ class WebworkSyncEngine {
 
   WebworkSyncEngine({
     required this.unit,
-    WebworkCommitJournal? journal,
+    required this.journal,
     Duration pollInterval = defaultPollInterval,
     this.direction = WebworkSyncDirection.twoWay,
     DateTime Function()? clock,
-  })  : journal = journal ?? WebworkMemoryCommitJournal(),
-        pollInterval =
+  })  : pollInterval =
             pollInterval < minPollInterval ? minPollInterval : pollInterval,
         _clock = clock ?? (() => DateTime.now().toUtc()) {
     _hasLocalChanges = unit.hasLocalChanges;

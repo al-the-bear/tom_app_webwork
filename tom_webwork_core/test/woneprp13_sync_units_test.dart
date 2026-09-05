@@ -198,6 +198,7 @@ void main() {
         await store.save(open, now: t0);
         final engine = WebworkSyncEngine(
           unit: WebworkDocumentSyncUnit(store: store, open: open),
+          journal: WebworkMemoryCommitJournal(),
         );
         opens.add(open);
         engines.add(engine);
@@ -335,6 +336,7 @@ void main() {
       await store.save(open, now: t0);
       engine = WebworkSyncEngine(
         unit: WebworkDocumentSyncUnit(store: store, open: open),
+        journal: WebworkMemoryCommitJournal(),
       );
     });
 
@@ -426,6 +428,7 @@ void main() {
       final otherOpen = await otherStore.open(locatorFor(2));
       final otherEngine = WebworkSyncEngine(
         unit: WebworkDocumentSyncUnit(store: otherStore, open: otherOpen),
+        journal: WebworkMemoryCommitJournal(),
       );
       final scheduler = WebworkSyncScheduler()
         ..add(engine)
@@ -474,7 +477,10 @@ void main() {
         storage: storage,
         locator: WebworkCollaborationSyncUnit.locatorFor(folder),
       );
-      engine = WebworkSyncEngine(unit: unit);
+      engine = WebworkSyncEngine(
+        unit: unit,
+        journal: WebworkMemoryCommitJournal(),
+      );
     });
 
     tearDown(() async {
@@ -606,6 +612,7 @@ void main() {
       await store.save(open, now: t0);
       final documentEngine = WebworkSyncEngine(
         unit: WebworkDocumentSyncUnit(store: store, open: open),
+        journal: WebworkMemoryCommitJournal(),
       );
       final scheduler = WebworkSyncScheduler()
         ..add(engine)

@@ -14,15 +14,16 @@ void main() {
     // that reaches outside the process, and a test that let one through would
     // be asserting a property of the machine rather than of the composition.
     // No AI transports (probing one is a port scan); an in-memory secret store
-    // (the real one is the platform keychain); a temp settings directory (the
-    // real one comes from a platform channel `flutter_test` does not answer).
+    // (the real one is the platform keychain); a temp data directory (the real
+    // one comes from a platform channel `flutter_test` does not answer, and
+    // this one also holds the D3 §4 journal, which must not be the developer's).
     final dir = Directory.systemTemp.createTempSync('webwork-smoke-');
     addTearDown(() => dir.deleteSync(recursive: true));
 
     await tester.pumpWidget(WebworkApp(
       aiTransports: const [],
       secrets: InMemoryWebworkSecretStore(),
-      settingsDirectory: dir.path,
+      dataDirectory: dir.path,
     ));
     await tester.pumpAndSettle();
     expect(find.text('Open or create a document to begin.'), findsOneWidget);

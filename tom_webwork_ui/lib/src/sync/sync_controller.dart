@@ -195,13 +195,28 @@ class WebworkAggregateSyncStatus {
 
 /// Binds the D4 shell to the D28 loop.
 ///
-/// Constructed **without** a scheduler for a purely local workspace, in which
-/// case [isSyncing] is false and every status is null. That is a real
-/// configuration, not a degenerate one: a bundle on the local filesystem has no
-/// remote to converge with, and the shell must not show a sync indicator that
-/// can never move.
+/// Constructed as [WebworkSyncController.unsynced] for a purely local
+/// workspace, in which case [isSyncing] is false and every status is null. That
+/// is a real configuration, not a degenerate one: a bundle on the local
+/// filesystem has no remote to converge with, and the shell must not show a
+/// sync indicator that can never move.
 class WebworkSyncController extends ChangeNotifier {
   final WebworkSyncScheduler? scheduler;
+
+  /// Where a commit the transport refused is recorded (D3 §4).
+  ///
+  /// Supplied by the composition root together with the scheduler, and non-null
+  /// exactly when it is — a loop that pushes needs somewhere to put a push that
+  /// failed, and a workspace with no loop has nothing to journal.
+  ///
+  /// It arrives from outside for the same reason [persistSettings] does: the
+  /// journal is device-local state on a *storage location*, and which one is a
+  /// deployment decision. D3 §3.1 puts it under the device cache — a folder on
+  /// desktop, browser storage on web, and on a host that has chosen not to
+  /// persist a queue, nowhere at all. The shell cannot pick among those, and a
+  /// shell that defaulted could only default to the volatile one, which is the
+  /// single configuration in which "your offline edit is safe" is false.
+  final WebworkCommitJournal? journal;
 
   /// The store [track] builds a [WebworkDocumentSyncUnit] over.
   ///
@@ -235,12 +250,12 @@ class WebworkSyncController extends ChangeNotifier {
   StreamSubscription<WebworkSyncStatus>? _feed;
 
   WebworkSyncController({
-    this.scheduler,
+    required WebworkSyncScheduler this.scheduler,
+    required WebworkCommitJournal this.journal,
     this.documentStore,
     this.persistSettings,
   }) {
-    final source = scheduler;
-    if (source == null) return;
+    final source = scheduler!;
     for (final engine in source.engines) {
       _statuses[engine.locator] = engine.status;
     }
@@ -249,6 +264,18 @@ class WebworkSyncController extends ChangeNotifier {
       notifyListeners();
     });
   }
+
+  /// A workspace with no sync loop — a purely local one, or the D12 Forge host
+  /// before it has been given a remote.
+  ///
+  /// A named constructor rather than omitted arguments because the scheduler
+  /// and the journal are not independently optional: an engine without a
+  /// journal cannot record a refused push, so "syncing, but with nowhere to put
+  /// the failures" is not a configuration anyone should be able to reach by
+  /// forgetting an argument.
+  WebworkSyncController.unsynced({this.documentStore, this.persistSettings})
+      : scheduler = null,
+        journal = null;
 
   /// Whether this workspace has a sync loop at all.
   bool get isSyncing => scheduler != null;
@@ -282,16 +309,10 @@ class WebworkSyncController extends ChangeNotifier {
   /// Returns null without a [documentStore] as well as without a scheduler:
   /// there is nothing to build the unit over, and silently tracking a document
   /// that can never cycle would be worse than not tracking it.
-  WebworkSyncEngine? track(
-    WebworkOpenDocument open, {
-    WebworkCommitJournal? journal,
-  }) {
+  WebworkSyncEngine? track(WebworkOpenDocument open) {
     final store = documentStore;
     if (store == null) return null;
-    return trackUnit(
-      WebworkDocumentSyncUnit(store: store, open: open),
-      journal: journal,
-    );
+    return trackUnit(WebworkDocumentSyncUnit(store: store, open: open));
   }
 
   /// Puts any D28 §9 sync unit under the loop — a document, or a folder's
@@ -304,14 +325,17 @@ class WebworkSyncController extends ChangeNotifier {
   /// builds its own engine may still hand it to [WebworkSyncScheduler.add],
   /// which applies the settings either way.
   ///
+  /// There is deliberately no per-call journal override. Every unit in a
+  /// workspace shares [journal] — that is what makes `pending()` with no
+  /// locator the workspace-wide queue the D28 §8 indicator aggregates, and a
+  /// caller that could substitute one would be able to strand a document's
+  /// offline edits somewhere nothing else reads.
+  ///
   /// A unit whose locator is already tracked is **disposed** rather than
   /// adopted. It was constructed speculatively by the caller and never
   /// subscribed to anything the tracked one is not; leaking its edit stream
   /// would leave a controller listening to a store nobody syncs.
-  WebworkSyncEngine? trackUnit(
-    WebworkSyncUnit unit, {
-    WebworkCommitJournal? journal,
-  }) {
+  WebworkSyncEngine? trackUnit(WebworkSyncUnit unit) {
     final source = scheduler;
     if (source == null) {
       unawaited(unit.dispose());
@@ -324,7 +348,7 @@ class WebworkSyncController extends ChangeNotifier {
     }
     final engine = WebworkSyncEngine(
       unit: unit,
-      journal: journal,
+      journal: journal!,
       pollInterval: source.pollInterval,
     );
     source.add(engine);

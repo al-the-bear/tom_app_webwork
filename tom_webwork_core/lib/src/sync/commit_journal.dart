@@ -34,11 +34,21 @@ import '../yaml/yaml_writer.dart';
 
 /// One commit that was built but never delivered.
 class WebworkPendingCommit {
-  /// Monotonic across the whole journal; the replay order.
+  /// Increases with every append **for as long as the queue is non-empty**;
+  /// the replay order, and the handle [WebworkCommitJournal.complete] takes.
   ///
-  /// Global rather than per-locator so that a journal serving a workspace has
-  /// one unambiguous ordering, which is also what lets [WebworkCommitJournal.complete]
-  /// take a bare sequence.
+  /// Global across locators rather than per-locator, so a journal serving a
+  /// whole workspace has one unambiguous ordering and `complete` can take a
+  /// bare number.
+  ///
+  /// It is explicitly **not** monotonic across all time: a journal that drains
+  /// to empty restarts at 1. That is not an oversight in one implementation, it
+  /// is the contract both of them keep — a durable journal represents an empty
+  /// queue by having no file at all (there is nothing to persist), so the
+  /// alternative would be keeping a counter file forever to preserve an
+  /// ordering that, by definition, has nothing left to order. Sequences are
+  /// meaningful among the entries a journal is holding, and are never a durable
+  /// identity for a commit.
   final int sequence;
 
   /// Which container this commit was for.
@@ -147,6 +157,12 @@ abstract interface class WebworkCommitJournal {
 
 /// Journal held in memory. For tests, and for a session that has explicitly
 /// chosen not to persist a queue across restarts.
+///
+/// Behaviourally indistinguishable from [WebworkMediumCommitJournal] apart from
+/// the one property that separates them — surviving a restart. That is on
+/// purpose: the sync suite runs the same scenarios over both, and two
+/// implementations that differed in some *other* observable way would let a
+/// scenario pass on one and mean nothing on the other.
 final class WebworkMemoryCommitJournal implements WebworkCommitJournal {
   final List<WebworkPendingCommit> _entries = [];
   int _next = 1;
@@ -184,15 +200,29 @@ final class WebworkMemoryCommitJournal implements WebworkCommitJournal {
       ];
 
   @override
-  Future<void> complete(int sequence) async =>
-      _entries.removeWhere((e) => e.sequence == sequence);
+  Future<void> complete(int sequence) async {
+    _entries.removeWhere((e) => e.sequence == sequence);
+    _resetIfDrained();
+  }
 
   @override
-  Future<void> completeAll(String locator) async =>
-      _entries.removeWhere((e) => e.locator == locator);
+  Future<void> completeAll(String locator) async {
+    _entries.removeWhere((e) => e.locator == locator);
+    _resetIfDrained();
+  }
 
   @override
-  Future<void> clear() async => _entries.clear();
+  Future<void> clear() async {
+    _entries.clear();
+    _resetIfDrained();
+  }
+
+  /// Mirrors the durable journal's "an empty queue is an absent file": with
+  /// nothing left to order, the numbering starts over. See
+  /// [WebworkPendingCommit.sequence].
+  void _resetIfDrained() {
+    if (_entries.isEmpty) _next = 1;
+  }
 }
 
 /// Journal persisted as one YAML file in a [BundleMedium].

@@ -1,6 +1,8 @@
 import 'dart:async';
+import 'dart:io';
 
 import 'package:flutter/material.dart';
+import 'package:path_provider/path_provider.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 import 'package:tom_webwork_core/tom_webwork_github.dart';
 import 'package:tom_webwork_core/tom_webwork_io.dart';
@@ -14,10 +16,18 @@ import 'src/content_views.dart';
 import 'src/local_file_actions.dart';
 import 'src/secret_store.dart';
 
-void main() {
-  // path_provider (the settings-container location) needs the binding.
+Future<void> main() async {
+  // path_provider needs the binding.
   WidgetsFlutterBinding.ensureInitialized();
-  runApp(const WebworkApp());
+  // Resolved here rather than inside the app, because something built in
+  // `initState` needs it *synchronously*: the D3 §4 commit journal has to exist
+  // before the first sync tick can fail a push, and a journal that arrived a
+  // few frames later would be a journal that silently missed the one save it
+  // was there for. One `await` before the first frame is the price; the
+  // alternative is a nullable journal and a window in which offline work is not
+  // durable.
+  final data = await getApplicationSupportDirectory();
+  runApp(WebworkApp(dataDirectory: data.path));
 }
 
 /// The Webwork standalone application: builds the composition root
@@ -51,21 +61,24 @@ class WebworkApp extends StatefulWidget {
   /// the developer's Keychain would be asserting a property of the machine.
   final WebworkSecretStore? secrets;
 
-  /// Where the D3 §1.1 settings pair lives, or null for the platform
-  /// app-support directory.
+  /// The device-local directory this installation owns: the D3 §1.1 settings
+  /// pair and the D3 §4 commit journal both live under it.
   ///
-  /// A parameter for the same reason [secrets] is — and for one more: without
-  /// it a widget test would reach `getApplicationSupportDirectory`, a platform
-  /// channel with no implementation under `flutter_test`, and the failure would
-  /// arrive as an unhandled async error out of the unawaited hydration rather
-  /// than as a failing expectation.
-  final String? settingsDirectory;
+  /// Required, and resolved by [main] rather than defaulted here. It holds
+  /// *device* state — the settings container plus its key handle, the queue of
+  /// undelivered commits — none of which belongs to a document and none of
+  /// which may travel to a remote. Defaulting it inside the widget would also
+  /// put a `getApplicationSupportDirectory` call, a platform channel with no
+  /// implementation under `flutter_test`, on a path a widget test cannot avoid,
+  /// where the failure would arrive as an unhandled async error out of the
+  /// unawaited hydration rather than as a failing expectation.
+  final String dataDirectory;
 
   const WebworkApp({
     super.key,
+    required this.dataDirectory,
     this.aiTransports,
     this.secrets,
-    this.settingsDirectory,
   });
 
   @override
@@ -77,6 +90,7 @@ class _WebworkAppState extends State<WebworkApp> {
   late final WebworkTokenSource _tokens;
   late final WebworkLifecycleController _lifecycle;
   late final WebworkSyncScheduler _scheduler;
+  late final WebworkCommitJournal _journal;
   late final WebworkAiTransportSelector _aiTransports;
   late final WebworkAppState _app;
 
@@ -128,6 +142,21 @@ class _WebworkAppState extends State<WebworkApp> {
     // units it is given — documents and collaboration sidecars alike — and asks
     // each for its own backend.
     _scheduler = WebworkSyncScheduler();
+    // The D3 §4 offline journal, durable because that is the only version of it
+    // that does anything: its whole purpose is that a save made while the
+    // transport is down survives a process restart, and an in-memory queue
+    // cannot fail that property because it cannot be asked about it. Which
+    // medium backs it is a composition-root decision like the storage backends
+    // — a folder on this desktop build, browser storage on a web root — which
+    // is why the engine takes one rather than inventing one.
+    //
+    // Device-local and workspace-wide: rooted at this app's own data directory
+    // and never inside a document bundle, where a queue of undelivered commits
+    // would be pushed to the remote *as part of* the document it is still
+    // waiting to deliver.
+    _journal = WebworkMediumCommitJournal(
+      medium: DirectoryBundleMedium(Directory(widget.dataDirectory)),
+    );
     // The D13 §2.3 transports, in preference order: a running VS Code first
     // (it costs nothing and holds the credential itself), our own Node child
     // second. Neither is given a key here — the hosted path never sees one,
@@ -149,6 +178,7 @@ class _WebworkAppState extends State<WebworkApp> {
       keys: _keys,
       sync: WebworkSyncController(
         scheduler: _scheduler,
+        journal: _journal,
         // The lifecycle's own store, so sync and save see the same container
         // through the same backend; two stores would reconcile different files.
         documentStore: _lifecycle.store,
@@ -215,7 +245,7 @@ class _WebworkAppState extends State<WebworkApp> {
     final settings = await WebworkAppSettings.local(
       keys: _keys.provider,
       secrets: widget.secrets ?? const WebworkPlatformSecretStore(),
-      directory: widget.settingsDirectory,
+      directory: widget.dataDirectory,
     );
     await settings.hydrate();
     // The `keys` group exists only once the container has been read; before

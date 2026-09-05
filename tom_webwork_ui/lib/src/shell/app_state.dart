@@ -101,7 +101,7 @@ class WebworkAppState extends ChangeNotifier {
             annotationEditors ?? WebworkAnnotationEditorRegistry(),
         search = search ?? WebworkSearch(),
         treeBuilder = treeBuilder ?? const WebworkTreeBuilder(),
-        sync = sync ?? WebworkSyncController(),
+        sync = sync ?? WebworkSyncController.unsynced(),
         ai = ai ?? WebworkAiController() {
     workspace.addListener(_onWorkspaceChanged);
     this.sync.addListener(_onSyncChanged);

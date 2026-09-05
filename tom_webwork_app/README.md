@@ -87,11 +87,18 @@ own key is not a P8 key — §1.4 mints it into the platform secret store precis
 so the `keys` group can live *inside* the container — so hydrating the key
 controller first would find nothing and then unlock nothing. Three edges of this
 root reach outside the process and are therefore constructor parameters rather
-than literals (`aiTransports`, `secrets`, `settingsDirectory`): probing a
+than literals (`aiTransports`, `secrets`, `dataDirectory`): probing a
 transport is a port scan, the real secret store is the platform keychain, and
 the app-support directory comes from a platform channel — a test that let any of
 them through would be asserting a property of the machine rather than of the
 composition.
+
+`dataDirectory` is **required, and resolved by `main()` before the first frame**
+rather than defaulted inside the widget. It covers everything device-local: the
+D3 §1.1 settings pair *and* the D3 §4 commit journal. The journal is the reason
+it cannot join the post-frame hydration — it has to exist before the first sync
+tick can fail a push, and a journal that arrived a few frames late would be a
+journal that missed the one save it was there for.
 
 ## Running it
 
@@ -203,6 +210,13 @@ WebworkAppState buildDesktopRoot() {
     keys: keys,
     sync: WebworkSyncController(
       scheduler: WebworkSyncScheduler()..start(),
+      // 2b. Where a refused commit is kept. Durable, because that is the only
+      //     version of the D3 §4 journal that does anything; which medium backs
+      //     it is a root decision like the backends above — a folder here,
+      //     browser storage on a web root.
+      journal: WebworkMediumCommitJournal(
+        medium: DirectoryBundleMedium(Directory(dataDirectory)),
+      ),
       // The same store save uses — two stores would reconcile different files.
       documentStore: lifecycle.store,
     ),

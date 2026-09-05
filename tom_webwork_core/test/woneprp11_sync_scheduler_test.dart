@@ -91,6 +91,7 @@ class Workspace {
       await store.save(open, now: t0);
       final engine = WebworkSyncEngine(
         unit: WebworkDocumentSyncUnit(store: store, open: open),
+        journal: WebworkMemoryCommitJournal(),
       );
       opens.add(open);
       engines.add(engine);

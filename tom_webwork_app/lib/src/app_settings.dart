@@ -16,7 +16,6 @@
 /// silently discarding their edit.
 library;
 
-import 'package:path_provider/path_provider.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 import 'package:tom_webwork_core/tom_webwork_io.dart';
 import 'package:tom_webwork_core/tom_webwork_kdbx.dart';
@@ -74,27 +73,29 @@ class WebworkAppSettings {
   /// type one without reading — and its handle goes in device settings while
   /// the secret itself goes in the platform secret store.
   ///
-  /// [directory] overrides where the pair of files lives. It exists for the
-  /// same reason [WebworkApp.secrets] does: `getApplicationSupportDirectory`
-  /// is a platform channel, so a test that did not override it would be
-  /// asserting something about the machine rather than about the bootstrap.
+  /// [directory] says where the pair of files lives, and is required rather
+  /// than defaulted: resolving the platform app-support path is a
+  /// `path_provider` platform channel, and a channel call buried in a
+  /// constructor is one a test cannot avoid and a caller cannot see. The app
+  /// resolves it once, before the first frame, and hands the same directory to
+  /// everything device-local — the settings pair here, the D3 §4 commit journal
+  /// beside it.
   static Future<WebworkAppSettings> local({
     required WebworkKeyProvider keys,
     required WebworkSecretStore secrets,
+    required String directory,
     WebworkStorage storage = const LocalFileSystemStorage(),
     WebworkDiagnostics diagnostics = const WebworkNullDiagnostics(),
-    String? directory,
   }) async {
-    final dir = directory ?? (await getApplicationSupportDirectory()).path;
     final bootstrap = WebworkSettingsBootstrap(
       device: WebworkDeviceSettings(
-        locator: '$dir/${WebworkDeviceSettings.fileName}',
+        locator: '$directory/${WebworkDeviceSettings.fileName}',
         storage: storage,
       ),
       secrets: secrets,
       keys: keys,
       storage: storage,
-      locator: '$dir/${WebworkSettingsContainer.fileName}',
+      locator: '$directory/${WebworkSettingsContainer.fileName}',
     );
     return WebworkAppSettings(await bootstrap.ensure(),
         diagnostics: diagnostics);
