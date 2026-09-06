@@ -52,6 +52,7 @@ import 'package:test/test.dart';
 import 'package:tom_github_api/tom_github_api.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 import 'package:tom_webwork_core/tom_webwork_github.dart';
+import 'package:tom_webwork_core/tom_webwork_kdbx.dart';
 
 import 'support/github_live.dart';
 import 'support/section_fixtures.dart';
@@ -212,16 +213,37 @@ class Device {
   final ProxyStorage storage;
   final WebworkDocumentStore store;
 
-  Device._(this.github, this.storage, this.store);
+  /// This device's KDBX keys, when it can read encrypted containers at all.
+  ///
+  /// Per device rather than per suite because that is what P8 says a key is:
+  /// something *this* machine holds. Two devices sharing a provider would share
+  /// every override, and "the other device has the key and this one does not"
+  /// — the state constraint 7 is about — could not be expressed.
+  final WebworkKeyProvider? keys;
 
-  factory Device(String token) {
-    final github = WebworkGitHubStorage(
-      tokens: InMemoryTokenSource([
-        WebworkToken(host: WebworkGitHubStorage.host, secret: token),
-      ]),
+  /// Every request this device's backend made, with its full body.
+  ///
+  /// Below the API client so that a retry is a second record, and so that the
+  /// assertion "no request carried the key" is made about bytes on the wire
+  /// rather than about which methods were called.
+  final CountingHttpClient http;
+
+  Device._(this.github, this.storage, this.store, this.keys, this.http);
+
+  factory Device(String token, {WebworkKeyProvider? keys}) {
+    final http = CountingHttpClient();
+    final github = WebworkGitHubStorage.withClient(
+      GitHubApiClient(token: token, httpClient: http.shared),
     );
     final storage = ProxyStorage(github);
-    return Device._(github, storage, WebworkDocumentStore(backends: [storage]));
+    final store = WebworkDocumentStore(
+      backends: [storage],
+      codecs: [
+        const WebworkBundleDocumentCodec(),
+        if (keys != null) WebworkKdbxDocumentCodec(keys: keys),
+      ],
+    );
+    return Device._(github, storage, store, keys, http);
   }
 
   /// An engine over a document that does not exist yet — the create path.
@@ -245,7 +267,10 @@ class Device {
         ),
       );
 
-  void close() => store.close();
+  void close() {
+    store.close();
+    http.close();
+  }
 }
 
 /// The open document behind a document-flavoured engine.
@@ -280,8 +305,8 @@ void main() {
 
   final devices = <Device>[];
 
-  Device device() {
-    final made = Device(token);
+  Device device({WebworkKeyProvider? keys}) {
+    final made = Device(token, keys: keys);
     devices.add(made);
     return made;
   }
@@ -783,5 +808,183 @@ void main() {
         await engine.dispose();
       }
     }, timeout: const Timeout(Duration(minutes: 8)));
+  });
+
+  // ── woneprpb42: key before merge, against a real container ────────────────
+  //
+  // WONEPRP13-6..10 prove the *loop's* shape over a fake that raises
+  // `WebworkKeyRequiredException` at the storage read. This is the case they
+  // cannot make: that a real `.webwork.kdbx`, pulled through the real codec
+  // from a real remote, raises that exception from the point the unit pulls it
+  // — with the KDF actually run and the key actually rejected — and that the
+  // engine's catch is what turns it into "key required" rather than "offline".
+
+  group('woneprpb42 live key before merge', () {
+    // Passphrases that could not occur by chance in a request that did not
+    // carry them, which is what makes "absent from every request" a finding.
+    const rightKey = 'woneprpb42-vault-passphrase-3f9c';
+    const wrongKey = 'woneprpb42-not-the-key-71ab';
+
+    Credentials credentials(String passphrase) =>
+        Credentials(ProtectedValue.fromString(passphrase));
+
+    WebworkKeyProvider provider(String passphrase) =>
+        WebworkKeyProvider(defaultKey: credentials(passphrase));
+
+    test('WONEPRPB42-L1: a real .webwork.kdbx whose key this device does not '
+        'hold stops its cycle before merge — and only its cycle [0906]',
+        () async {
+      // A holds the key and creates the container.
+      final a = device(keys: provider(rightKey));
+      final locator = scratch('.webwork.kdbx');
+      final engineA = a.engineForNew(locator, sampleDoc());
+      final created = await engineA.syncNow();
+      expect(created.lastError, isNull);
+      expect(
+        engineA.open.format.isEncrypted,
+        isTrue,
+        reason: 'the container under test is a KDBX one, not a bundle',
+      );
+      final seedHead = engineA.open.head!;
+
+      // B opens it while it still holds the key — the state every device is
+      // in after a normal open — and then stops holding it: the default key
+      // changes underneath an open document. Constraint 7 arises two ways,
+      // this one and "the container was re-keyed elsewhere"; this is the one
+      // that needs no re-key path the product does not have, and the codec
+      // cannot tell them apart, which is the point.
+      final bKeys = provider(rightKey);
+      final b = device(keys: bKeys);
+      await settleObject(b.storage, locator, expected: seedHead);
+      final engineB = await b.engineForExisting(locator);
+      bKeys.defaultKey = credentials(wrongKey);
+
+      // B has local work of its own, so that "before merge" is observable as
+      // "ours survived and theirs did not arrive" rather than as nothing.
+      editInPlace(
+        engineB.open.document,
+        idIntro,
+        'ours, typed on B',
+        when: at(3),
+      );
+      final headBefore = engineB.open.head;
+
+      // A moves the container, so B has something to pull.
+      editInPlace(
+        engineA.open.document,
+        idTasks,
+        'theirs, typed on A',
+        when: at(2),
+      );
+      final pushed = await engineA.syncNow();
+      expect(pushed.state, WebworkSyncState.clean);
+      await settleObject(b.storage, locator, expected: engineA.open.head!);
+      final branchBefore = await branchHead();
+      final requestsBefore = b.http.count;
+
+      final blocked = await engineB.syncNow();
+
+      // The verdict, from the real codec: the bytes arrived, Argon2 ran, and
+      // the key we held was rejected — a different sentence from "no key
+      // configured", and the one the W11 prompt will show.
+      expect(blocked.lastError, isA<WebworkKeyRequiredException>());
+      expect(
+        (blocked.lastError as WebworkKeyRequiredException).locator,
+        locator,
+      );
+      expect(blocked.keyRequiredReason, 'the default key was rejected');
+      expect(engineB.needsKey, isTrue);
+      expect(
+        blocked.offline,
+        isFalse,
+        reason: 'the container downloaded perfectly',
+      );
+      expect(blocked.isRateLimited, isFalse);
+
+      // Before merge: ours intact, theirs absent, head where it was.
+      expect(textOf(engineB.open.document, idIntro), 'ours, typed on B');
+      expect(textOf(engineB.open.document, idTasks), 'original tasks');
+      expect(engineB.open.head, headBefore);
+
+      // Nothing was pushed — on the wire, and on the branch.
+      expect(
+        b.http.requests.skip(requestsBefore).where((r) => r.method != 'GET'),
+        isEmpty,
+        reason: 'a blocked cycle issues no mutation',
+      );
+      expect(await branchHead(), branchBefore);
+
+      // No further automatic polls for this unit …
+      expect(engineB.needsCycle(await b.github.headOf(locator)), isFalse);
+
+      // … while another document on the same branch keeps cycling.
+      final otherLocator = scratch();
+      final otherSeed = a.engineForNew(otherLocator, sampleDoc());
+      await otherSeed.syncNow();
+      final otherHead = otherSeed.open.head!;
+      await otherSeed.dispose();
+      await settleObject(b.storage, otherLocator, expected: otherHead);
+      final engineOther = await b.engineForExisting(otherLocator);
+      final scheduler = WebworkSyncScheduler()
+        ..add(engineB)
+        ..add(engineOther);
+      editInPlace(
+        engineOther.open.document,
+        idIntro,
+        'the other document works',
+        when: at(4),
+      );
+      await scheduler.tick();
+      expect(engineOther.state, WebworkSyncState.clean);
+      expect(
+        engineB.needsKey,
+        isTrue,
+        reason: 'the locked one stayed locked, and stayed out of the way',
+      );
+      await scheduler.dispose();
+
+      // What the W11 prompt does: a per-file override, then release. The
+      // release cycles immediately and runs the merge the block deferred.
+      bKeys.setKeyFor(locator, credentials(rightKey));
+      final released = await engineB.keySupplied();
+
+      expect(released.lastError, isNull);
+      expect(released.keyRequiredReason, isNull);
+      expect(engineB.needsKey, isFalse);
+      expect(released.conflicts, isEmpty, reason: 'disjoint sections');
+      expect(released.state, WebworkSyncState.clean);
+      expect(textOf(engineB.open.document, idIntro), 'ours, typed on B');
+      expect(textOf(engineB.open.document, idTasks), 'theirs, typed on A');
+
+      // And the merge it deferred is on the remote, readable with the key.
+      final reader = device(keys: provider(rightKey));
+      await settleObject(reader.storage, locator, expected: engineB.open.head!);
+      final reopened = await reader.store.open(locator);
+      expect(textOf(reopened.document, idIntro), 'ours, typed on B');
+      expect(textOf(reopened.document, idTasks), 'theirs, typed on A');
+
+      // D28 §9: keys never leave the device. Neither passphrase — the one that
+      // opened the container nor the one that was rejected — appears in any
+      // request any device made: not in a URL, a header, a body, or inside a
+      // blob once its base64 is peeled off.
+      for (final made in [a, b, reader]) {
+        for (final key in [rightKey, wrongKey]) {
+          expect(
+            made.http.mentioning(key),
+            isEmpty,
+            reason: 'a request carried the key material "$key"',
+          );
+        }
+      }
+      expect(
+        a.http.count + b.http.count + reader.http.count,
+        greaterThan(0),
+        reason: 'the recorder actually saw the traffic it is vouching for',
+      );
+
+      await engineA.dispose();
+      await engineB.dispose();
+      await engineOther.dispose();
+    }, timeout: const Timeout(Duration(minutes: 10)));
   });
 }

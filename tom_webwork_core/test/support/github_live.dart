@@ -12,6 +12,7 @@
 library;
 
 import 'dart:async';
+import 'dart:convert';
 import 'dart:io';
 import 'dart:math';
 import 'dart:typed_data';
@@ -118,12 +119,78 @@ class GitHubRequestRecord {
   final int status;
   final Duration elapsed;
 
+  /// The request as it left the client — the full URL, every header, and the
+  /// body bytes — kept so a suite can assert what a request did **not** carry.
+  ///
+  /// The counting fields above answer "how much did this cost"; these answer
+  /// "what did this say", which is the question D28 §9's "keys never leave the
+  /// device" turns into once it is asked of a wire rather than of a design.
+  final Uri url;
+  final Map<String, String> headers;
+  final Uint8List body;
+
   const GitHubRequestRecord({
     required this.method,
     required this.shape,
     required this.status,
     required this.elapsed,
+    required this.url,
+    required this.headers,
+    required this.body,
   });
+
+  /// Whether [needle] appears anywhere in this request — the URL, a header
+  /// value, the body, **or the decoded form of any base64 `content` field the
+  /// body carries**.
+  ///
+  /// The last clause is what makes the check honest for a storage client: a
+  /// blob is uploaded as `{"content": "<base64>", "encoding": "base64"}`, so a
+  /// secret that had been written into a container would sit in the body
+  /// base64-encoded at an alignment a plain substring search would miss two
+  /// times in three. Decoding the field and searching the bytes is the only
+  /// search that could actually find it.
+  bool mentions(String needle) {
+    if (url.toString().contains(needle)) return true;
+    if (headers.values.any((v) => v.contains(needle))) return true;
+    final text = latin1.decode(body);
+    if (text.contains(needle)) return true;
+    for (final decoded in _base64Contents(text)) {
+      if (latin1.decode(decoded).contains(needle)) return true;
+    }
+    return false;
+  }
+
+  /// Every base64-encoded `content` value in a JSON body, decoded.
+  ///
+  /// Tolerant on purpose: a body that is not JSON, or JSON whose `content` is
+  /// not base64, contributes nothing rather than failing the search — the
+  /// method is a search, and a search that throws on the requests it cannot
+  /// read would report absence for exactly the ones it did not look at.
+  static Iterable<Uint8List> _base64Contents(String text) sync* {
+    final Object? json;
+    try {
+      json = jsonDecode(text);
+    } on FormatException {
+      return;
+    }
+    final queue = <Object?>[json];
+    while (queue.isNotEmpty) {
+      final node = queue.removeLast();
+      if (node is Map) {
+        final content = node['content'];
+        if (content is String && node['encoding'] == 'base64') {
+          try {
+            yield base64.decode(content.replaceAll('\n', ''));
+          } on FormatException {
+            // Not base64 after all; nothing to search.
+          }
+        }
+        queue.addAll(node.values);
+      } else if (node is List) {
+        queue.addAll(node);
+      }
+    }
+  }
 
   @override
   String toString() => '$method $shape → $status (${elapsed.inMilliseconds} ms)';
@@ -176,15 +243,43 @@ class CountingHttpClient extends http.BaseClient {
   /// closed` several tests downstream from its cause.
   http.Client get shared => _NonClosingClient(this);
 
+  /// The records that mention [needle] anywhere — see
+  /// [GitHubRequestRecord.mentions]. Empty is the assertion a secret-handling
+  /// suite wants; non-empty names the offending requests rather than a count.
+  List<GitHubRequestRecord> mentioning(String needle) =>
+      requests.where((r) => r.mentions(needle)).toList();
+
   @override
   Future<http.StreamedResponse> send(http.BaseRequest request) async {
+    // The body has to be read to be recorded, and reading a `BaseRequest`'s
+    // stream spends it — so the request that goes on the wire is a rebuilt
+    // one carrying the same bytes. The common case never pays for that: the
+    // API client only ever issues `http.Request`, whose bytes are readable
+    // without consuming anything.
+    final Uint8List body;
+    final http.BaseRequest forwarded;
+    if (request is http.Request) {
+      body = request.bodyBytes;
+      forwarded = request;
+    } else {
+      body = await request.finalize().toBytes();
+      forwarded = http.Request(request.method, request.url)
+        ..headers.addAll(request.headers)
+        ..bodyBytes = body
+        ..followRedirects = request.followRedirects
+        ..maxRedirects = request.maxRedirects
+        ..persistentConnection = request.persistentConnection;
+    }
     final started = DateTime.now();
-    final response = await _inner.send(request);
+    final response = await _inner.send(forwarded);
     requests.add(GitHubRequestRecord(
       method: request.method,
       shape: _shapeOf(request.url.path),
       status: response.statusCode,
       elapsed: DateTime.now().difference(started),
+      url: request.url,
+      headers: Map.unmodifiable(request.headers),
+      body: body,
     ));
     return response;
   }
