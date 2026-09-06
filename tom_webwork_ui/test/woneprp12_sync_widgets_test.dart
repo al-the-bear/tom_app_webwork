@@ -27,6 +27,16 @@ const idSecret = '00000000-0000-4000-8000-000000000003';
 const locA = 'mem:/library/a.webwork';
 const locB = 'mem:/library/b.webwork';
 
+/// Two **encrypted** containers, because the key flow is only about those:
+/// constraint 7 gives every `.webwork.kdbx` file its own key, and two of them
+/// is the smallest workspace in which "one prompt per container" differs
+/// observably from "one prompt".
+const locVault = 'mem:/library/vault.webwork.kdbx';
+const locNotes = 'mem:/library/notes.webwork.kdbx';
+
+/// The sentence the W11 prompt shows above the passphrase field.
+const keyReason = 'the default key was rejected';
+
 // ── Fixtures ───────────────────────────────────────────────────────────────
 
 WebworkDocument doc() {
@@ -104,17 +114,88 @@ class _DeadStorage extends WebworkStorage {
       throw WebworkStorageException(locator, 'unreachable');
 }
 
+/// A backend whose containers are encrypted and whose keys we do not have —
+/// the D28 §9 constraint-7 state.
+///
+/// Injected where `WONEPRP13-6..10` inject it, at the storage read, so the
+/// exception travels the route the shell actually sees: the real
+/// [WebworkKdbxDocumentCodec] asking for the bytes, the engine catching
+/// [WebworkKeyRequiredException] ahead of every other transport verdict, and
+/// the flag reaching the indicator. (Whether the *real* codec raises it from a
+/// *real* encrypted container is a different question, and woneprpb42's.)
+///
+/// Once the W11 prompt registers an override the container stops being
+/// key-blocked and becomes merely unreachable. That is the point rather than a
+/// shortcut: these tests are about the prompt walk, and "the key block was
+/// released and an ordinary transport failure took its place" is the smallest
+/// post-unlock state that still proves the release — nothing else in the
+/// system clears `keyRequiredReason`.
+class _KeyBlockedStorage extends WebworkStorage {
+  /// Consulted rather than a private flag: the W11 dialog registers the key
+  /// with *this* provider, so asking it is what ties the test's notion of
+  /// "unlocked" to the thing the user actually did.
+  final WebworkKeyProvider keys;
+
+  _KeyBlockedStorage(this.keys);
+
+  @override
+  bool handles(String locator) => locator.startsWith('mem:');
+
+  /// A remote that exists and has moved on, so every cycle reaches the pull.
+  /// Without that the container would never be opened and no key ever asked
+  /// for — the cycle would report `clean` over a file it never touched.
+  @override
+  Future<String?> headOf(String locator) async => 'h1';
+
+  Object _refusal(String locator) => keys.hasOverrideFor(locator)
+      ? WebworkStorageException(locator, 'unreachable')
+      : WebworkKeyRequiredException(locator, keyReason);
+
+  @override
+  Future<Uint8List> readBytes(String locator) async => throw _refusal(locator);
+
+  @override
+  Future<BundleMedium> readBundle(String locator) async =>
+      throw _refusal(locator);
+
+  @override
+  Future<List<WebworkStorageEntry>> list(String locator) async =>
+      throw _refusal(locator);
+
+  @override
+  Future<String> commit(String locator, WebworkChangeset changeset,
+          {String? expectedHead, String? message}) async =>
+      throw _refusal(locator);
+
+  @override
+  Future<void> delete(String locator) async {}
+}
+
 /// Builds an app state, with a sync loop unless [syncing] is false.
 ///
 /// `persistSettings` is injectable because "the write was refused" is a state
 /// the panel renders and the only way to reach it in a test is to refuse.
+///
+/// `keyBlocked` swaps the unreachable backend for an encrypted one we hold no
+/// key to, and registers the KDBX codec so the format resolves — the same
+/// composition-root decision a real build makes, made here for one test group.
 WebworkAppState buildState({
   bool syncing = true,
+  bool keyBlocked = false,
   Future<bool> Function(WebworkSyncSettings)? persistSettings,
 }) {
   final keys = WebworkKeyController(
     provider: WebworkKeyProvider(),
     store: InMemoryWebworkKeyStore(),
+  );
+  final documentStore = WebworkDocumentStore(
+    backends: [keyBlocked ? _KeyBlockedStorage(keys.provider) : _DeadStorage()],
+    codecs: keyBlocked
+        ? [
+            const WebworkBundleDocumentCodec(),
+            WebworkKdbxDocumentCodec(keys: keys.provider),
+          ]
+        : const [],
   );
   return WebworkAppState(
     workspace: WebworkWorkspaceController(),
@@ -131,11 +212,11 @@ WebworkAppState buildState({
             // scheduler drives collaboration sidecars too (D28 §9) and those
             // have no document store to be built from, so it asks each unit for
             // its own backend.
-            documentStore: WebworkDocumentStore(backends: [_DeadStorage()]),
+            documentStore: documentStore,
             persistSettings: persistSettings,
           )
         : WebworkSyncController.unsynced(
-            documentStore: WebworkDocumentStore(backends: [_DeadStorage()]),
+            documentStore: documentStore,
             persistSettings: persistSettings,
           ),
   );
@@ -295,6 +376,187 @@ void main() {
 
       expect(find.byIcon(Icons.cloud_done_outlined), findsOneWidget);
       expect(find.text('Synced'), findsNothing);
+    });
+
+    // ── woneprpb41: the key-required arm and its prompt walk ───────────────
+    //
+    // woneprp13 proves the key-before-merge loop on the core side and wires
+    // the UI side end to end, but nothing pumped a frame over it. These five
+    // cover the half a widget test can see: what the indicator *says* about a
+    // key-blocked container, and what the walk behind it does when the user
+    // answers, declines, or has more than one locked file.
+
+    /// Opens [locators] and cycles each one, leaving every container blocked
+    /// on its key.
+    Future<void> blockOn(
+      WidgetTester tester,
+      WebworkAppState state,
+      List<String> locators,
+    ) async {
+      for (final locator in locators) {
+        state.workspace.openDocument(opened(locator));
+        await state.sync.syncNow(locator: locator);
+      }
+      await tester.pump();
+      for (final locator in locators) {
+        expect(state.sync.keyRequiredFor(locator), keyReason,
+            reason: 'the fixture must actually reach the key-required state');
+      }
+    }
+
+    /// Answers the open W11 dialog, or dismisses it.
+    Future<void> answerKeyPrompt(WidgetTester tester, {bool grant = true}) async {
+      if (grant) {
+        await tester.enterText(
+            find.byKey(const Key('webwork-key-passphrase')), 'hunter2');
+        await tester.tap(find.byKey(const Key('webwork-key-confirm')));
+      } else {
+        await tester.tap(find.text('Cancel'));
+      }
+      await tester.pumpAndSettle();
+    }
+
+    /// The open W11 dialog, identified by the one field it always has.
+    final keyPrompt = find.byKey(const Key('webwork-key-passphrase'));
+
+    /// [text] *inside the dialog* — scoped because the shell also shows a
+    /// locator on its tab, and "the prompt names this file" is a claim about
+    /// the prompt.
+    Finder inPrompt(String text) => find.descendant(
+          of: find.byType(AlertDialog),
+          matching: find.text(text),
+        );
+
+    testWidgets('WONEPRPB41-1: a key-blocked container reads as needing a key, '
+        'and keeps doing so when it is also conflicted [0906]',
+        (tester) async {
+      final state = buildState(keyBlocked: true);
+      addTearDown(state.dispose);
+      await tester.pumpWidget(host(state));
+      await blockOn(tester, state, [locVault]);
+
+      expect(find.text('Key required'), findsWidgets);
+      expect(find.byIcon(Icons.key_off_outlined), findsWidgets);
+      // Not the two verdicts it would otherwise be mistaken for. The bytes
+      // arrived, so this is not an outage; the merge never ran, so there is
+      // nothing to resolve.
+      expect(find.text('Offline'), findsNothing);
+      expect(find.textContaining('conflict'), findsNothing);
+
+      // And the branch order is load-bearing, not incidental: a container can
+      // be both key-blocked and holding conflicts from an earlier cycle, and
+      // D28 §9 stops the loop before merge — so offering the merge view here
+      // would offer the step that cannot run.
+      state.sync.recordConflicts(locVault, [conflict()]);
+      await tester.pump();
+      expect(find.text('Key required'), findsWidgets);
+      expect(find.text('1 conflict'), findsNothing);
+    });
+
+    testWidgets('WONEPRPB41-2: tapping it opens the W11 prompt for that '
+        'container, not the merge view [0906]', (tester) async {
+      final state = buildState(keyBlocked: true);
+      addTearDown(state.dispose);
+      await tester.pumpWidget(host(state));
+      await blockOn(tester, state, [locVault]);
+      state.sync.recordConflicts(locVault, [conflict()]);
+      await tester.pump();
+
+      await tester.tap(find.byKey(const Key('webwork-sync-indicator-$locVault')));
+      await tester.pumpAndSettle();
+
+      expect(keyPrompt, findsOneWidget);
+      expect(find.byType(WebworkMergeView), findsNothing);
+      // The dialog names the file and says why, because with a key per file
+      // neither question is answerable from the other's answer.
+      expect(inPrompt(locVault), findsOneWidget);
+      expect(inPrompt(keyReason), findsOneWidget);
+    });
+
+    testWidgets('WONEPRPB41-3: supplying a key releases that container and '
+        'only that one [0906]', (tester) async {
+      final state = buildState(keyBlocked: true);
+      addTearDown(state.dispose);
+      // Hosted bare rather than through the shell: the status line reports the
+      // *active* document, and this case is specifically about the indicator
+      // of one document among several.
+      await tester.pumpWidget(
+        hostWidget(state, const WebworkSyncIndicator(locator: locVault)),
+      );
+      await blockOn(tester, state, [locVault, locNotes]);
+
+      await tester.tap(find.byKey(const Key('webwork-sync-indicator-$locVault')));
+      await tester.pumpAndSettle();
+      expect(inPrompt(locVault), findsOneWidget);
+      await answerKeyPrompt(tester);
+
+      expect(state.keys.provider.hasOverrideFor(locVault), isTrue);
+      expect(state.keys.provider.hasOverrideFor(locNotes), isFalse);
+      // `keySupplied` ran for this locator: nothing else clears the reason,
+      // and the cycle it triggered has already reported the next verdict.
+      expect(state.sync.keyRequiredFor(locVault), isNull);
+      expect(state.sync.statusFor(locVault)!.offline, isTrue);
+      // The other container was never in scope, so it is untouched — and no
+      // second prompt appeared for it.
+      expect(state.sync.keyRequiredFor(locNotes), keyReason);
+      expect(keyPrompt, findsNothing);
+    });
+
+    testWidgets('WONEPRPB41-4: cancelling the first prompt stops the walk and '
+        'leaves every flag raised [0906]', (tester) async {
+      final state = buildState(keyBlocked: true);
+      addTearDown(state.dispose);
+      await tester.pumpWidget(host(state));
+      await blockOn(tester, state, [locVault, locNotes]);
+
+      expect(find.text('2 files need a key'), findsWidgets);
+
+      await tester.tap(find.byKey(const Key('webwork-sync-indicator')));
+      await tester.pumpAndSettle();
+      expect(inPrompt(locVault), findsOneWidget);
+
+      await answerKeyPrompt(tester, grant: false);
+
+      // Declining to unlock the first file is not evidence the user wants to
+      // be asked about the next one.
+      expect(keyPrompt, findsNothing);
+      expect(state.keys.provider.hasOverrideFor(locVault), isFalse);
+      // Both flags stay raised, so the indicator still offers the action —
+      // a cancelled prompt is a decision to do it later, not a refusal.
+      expect(state.sync.keyRequiredFor(locVault), keyReason);
+      expect(state.sync.keyRequiredFor(locNotes), keyReason);
+      expect(find.text('2 files need a key'), findsWidgets);
+    });
+
+    testWidgets('WONEPRPB41-5: the workspace walk prompts once per blocked '
+        'container, in turn [0906]', (tester) async {
+      final state = buildState(keyBlocked: true);
+      addTearDown(state.dispose);
+      await tester.pumpWidget(host(state));
+      await blockOn(tester, state, [locVault, locNotes]);
+
+      await tester.tap(find.byKey(const Key('webwork-sync-indicator')));
+      await tester.pumpAndSettle();
+
+      // One prompt, naming the first container — never a single "the
+      // workspace needs a key", which constraint 7 makes unanswerable.
+      expect(keyPrompt, findsOneWidget);
+      expect(inPrompt(locVault), findsOneWidget);
+      expect(inPrompt(locNotes), findsNothing);
+      await answerKeyPrompt(tester);
+
+      // The walk carried on by itself, and moved on to the next one.
+      expect(keyPrompt, findsOneWidget);
+      expect(inPrompt(locNotes), findsOneWidget);
+      await answerKeyPrompt(tester);
+
+      expect(keyPrompt, findsNothing);
+      expect(state.sync.keyRequiredFor(locVault), isNull);
+      expect(state.sync.keyRequiredFor(locNotes), isNull);
+      expect(state.sync.needsKey, isFalse);
+      // Both released, so the indicator has moved on to what is actually
+      // wrong now — which is the backend, not the keys.
+      expect(find.text('Offline'), findsWidgets);
     });
   });
 
