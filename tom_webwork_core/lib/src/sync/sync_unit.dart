@@ -222,14 +222,20 @@ final class WebworkDocumentSyncUnit implements WebworkSyncUnit {
 /// id)` three-way, called and not reimplemented, for the same reason the
 /// document unit calls [mergeDocuments].
 ///
-/// **No `.history/` write on this path, by decision.** The medium-backed
-/// [WebworkSidecarAnnotationStore.persist] snapshots the replaced file because
-/// a plain directory forgets; a synced sidecar is versioned by the backend it
-/// syncs to — for the wave-1 GitHub tier the commit *is* the history — and
-/// writing a second copy into the same container would put a growing pile of
-/// snapshots into every push. The losing version is not dropped: it travels on
-/// [WebworkAnnotationConflict.loser] into the same conflict queue the merge
-/// view reads.
+/// **No `.history/` write on this path** — normative, D11 §2.1. The
+/// medium-backed [WebworkSidecarAnnotationStore.persist] snapshots the replaced
+/// file because a plain directory forgets; a synced sidecar is versioned by the
+/// backend it syncs to — for the wave-1 GitHub tier the commit *is* the history
+/// — and writing a second copy into the same container would put a growing pile
+/// of snapshots into every push. The losing version is not dropped: it travels
+/// on [WebworkAnnotationConflict.loser] into the same conflict queue the merge
+/// view reads, which is a slot at the granularity of the item that lost, where
+/// the whole-file snapshot is not.
+///
+/// **One writer per sidecar file** (D11 §9 criterion 17). A folder's sidecar is
+/// owned either by a medium-backed store or by this unit, never both: two
+/// writers over one file keep two independent merge ancestors, so each would
+/// classify the other's writes against a stale base.
 final class WebworkCollaborationSyncUnit implements WebworkSyncUnit {
   static const _codec = WebworkCollaborationCodec();
 

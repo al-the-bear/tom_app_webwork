@@ -21,8 +21,15 @@ class WebworkCollaborationFiles {
   static const yaml = 'collaboration.webwork.yaml';
 
   /// Where a replaced plaintext sidecar is snapshotted, mirroring the bundle
-  /// convention (D1 §5.5). The encrypted form has no counterpart: KDBX keeps a
-  /// bucket's prior versions inside the entry (§2.2).
+  /// convention (D1 §5.5).
+  ///
+  /// Written on exactly two paths, per D11 §2.1: a **medium-backed** save whose
+  /// content actually changed, and §5 **retirement** — which is the one path
+  /// the encrypted form uses too, storing the container's bytes under a
+  /// `.webwork.kdbx` name. The encrypted form has no *per-save* counterpart,
+  /// because KDBX keeps a bucket's prior versions inside the entry (§2.2); the
+  /// D28 sync push has none either, because a synced container is versioned by
+  /// the backend it syncs to.
   static const historyDir = '.history/collaboration';
 
   /// The suffix that marks a KDBX **document** — what §4.2 looks for when it
