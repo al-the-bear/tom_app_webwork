@@ -26,6 +26,21 @@ import 'package:tom_vscode_scripting_api/tom_vscode_scripting_api.dart';
 
 import 'ai_transport.dart';
 
+/// How long a completion may go without hearing anything at all before it is
+/// declared stalled.
+///
+/// A **gap**, not a total budget — see [CliServerAiChannel.stallTimeout] for
+/// why that distinction is the whole design. The value is generous because the
+/// bound is reset by *any* `SdkMessage`, `system/init` and partial-message
+/// events included: a far end that is working says something long before a
+/// minute is out, so anything this quiet has stopped rather than slowed.
+///
+/// That last sentence is only true because the query sets
+/// `includePartialMessages` — without it a thinking model is silent until its
+/// answer is complete, and this constant would be a cap on model latency
+/// wearing the name of a liveness bound.
+const defaultAiStallTimeout = Duration(seconds: 60);
+
 /// A connected CLI-server endpoint, reduced to the one operation the AI
 /// adapter needs.
 class CliServerAiChannel {
@@ -35,11 +50,37 @@ class CliServerAiChannel {
   /// The JSON-RPC client. Owned by this channel: [close] disconnects it.
   final VSCodeBridgeClient client;
 
+  /// The longest silence a completion may contain before it is abandoned as
+  /// [WebworkAiTransportErrorKind.timeout].
+  ///
+  /// **Why a bound exists at all.** The far end can accept a query and then
+  /// never terminate it. That is not hypothetical: with an invalid credential
+  /// the Agent SDK emits `system/init` and then goes quiet indefinitely,
+  /// swallowing an authentication failure that the Anthropic API itself
+  /// reports in a fifth of a second. Without a bound the stream never closes,
+  /// the caller waits forever, and §8's availability gate — which reacts only
+  /// to a *reported* failure — never learns anything is wrong.
+  ///
+  /// **Why a gap and not a total budget.** A total budget would cut off long
+  /// completions, which are exactly the ones worth waiting for; a gap bound
+  /// fires only when nothing at all has arrived, which is the condition we
+  /// actually mean. Every `SdkMessage` resets it, so a model that is thinking
+  /// out loud is never mistaken for one that has died.
+  ///
+  /// **Why it is not `unreachable`.** A stalled completion says nothing about
+  /// the server, which is up and answering; degrading the gate would hide
+  /// every AI affordance in the app because one request went quiet.
+  final Duration stallTimeout;
+
   late final AgentSdkClient _agent = AgentSdkClient(
     VSCodeBridgeAgentSdkTransport(client),
   );
 
-  CliServerAiChannel({required this.transportId, required this.client});
+  CliServerAiChannel({
+    required this.transportId,
+    required this.client,
+    this.stallTimeout = defaultAiStallTimeout,
+  });
 
   /// Whether the underlying socket is connected.
   bool get isConnected => client.isConnected;
@@ -77,6 +118,43 @@ class CliServerAiChannel {
   Stream<String> complete(WebworkAiCompletionRequest request) {
     final controller = StreamController<String>();
     StreamSubscription<SdkMessage>? subscription;
+    Timer? stall;
+
+    /// Ends the completion because nothing has arrived for [stallTimeout].
+    void abandonAsStalled() {
+      stall = null;
+      if (controller.isClosed) return;
+      final sub = subscription;
+      subscription = null;
+
+      controller.addError(WebworkAiTransportException(
+        WebworkAiTransportErrorKind.timeout,
+        'The AI server accepted the request and then sent nothing for '
+        '${stallTimeout.inSeconds}s.',
+        transportId: transportId,
+      ));
+      controller.close();
+
+      // Reported first, cancelled second, and the cancel is not awaited. The
+      // caller already has its answer, and a cancel that itself hung would
+      // reinstate exactly the hang this timer exists to end. Sending it at all
+      // matters: without it every stall leaves a Claude Code grandchild still
+      // thinking for a caller that has stopped listening.
+      if (sub != null) unawaited(sub.cancel());
+    }
+
+    /// Restarts the silence clock. Called for **every** message, not only for
+    /// text: `system/init` and partial-message events are evidence of life
+    /// just as much as a delta is.
+    void noteLiveness() {
+      stall?.cancel();
+      stall = Timer(stallTimeout, abandonAsStalled);
+    }
+
+    void stopStallTimer() {
+      stall?.cancel();
+      stall = null;
+    }
 
     controller.onListen = () {
       final query = _agent.query(
@@ -93,12 +171,23 @@ class CliServerAiChannel {
           tools: const ToolsList([]),
           allowedTools: const [],
           maxTurns: 1,
+          // What makes [stallTimeout] a *gap* bound rather than a disguised
+          // budget on model latency. Without this the only messages in a run
+          // are `system/init`, the finished assistant message, and the result
+          // — so a model that thinks for two minutes before its first token is
+          // indistinguishable on this socket from one that has died, and the
+          // bound would abandon exactly the completions worth waiting for.
+          // The events are counted as liveness and otherwise ignored: text is
+          // emitted from the assembled `SdkAssistantMessage` alone, so nothing
+          // is delivered twice.
+          includePartialMessages: true,
         ),
       );
 
       subscription = query.listen(
         (message) {
           if (controller.isClosed) return;
+          noteLiveness();
           switch (message) {
             case SdkAssistantMessage():
               for (final block in message.content) {
@@ -120,18 +209,25 @@ class CliServerAiChannel {
         },
         onError: (Object error, StackTrace stack) {
           if (controller.isClosed) return;
+          noteLiveness();
           controller.addError(_translate(error), stack);
         },
         onDone: () {
+          stopStallTimer();
           if (!controller.isClosed) controller.close();
         },
       );
+
+      // Armed only once the query is in flight, so the clock measures the far
+      // end's silence rather than our own setup.
+      noteLiveness();
     };
 
     // Cancelling the underlying query is what sends `agentSdk.cancelVce`. The
     // controller is not closed here: it is already being torn down by the very
     // cancel we are servicing.
     controller.onCancel = () async {
+      stopStallTimer();
       final sub = subscription;
       subscription = null;
       await sub?.cancel();

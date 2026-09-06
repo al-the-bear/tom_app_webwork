@@ -138,16 +138,30 @@ void main() {
     /// The real server, held to the contract the Dart fixture only imitates.
     ///
     /// The key is syntactically plausible and certainly invalid, so the run
-    /// reaches the SDK and fails there. That failure is the assertion: to
-    /// report it the server had to accept the framed request, find the stream
-    /// id, and emit a terminal chunk against it — the whole transport path
-    /// except the model's opinion.
-    test('starts, accepts a query, and reports a terminal error', () async {
+    /// reaches the SDK. What comes back is the finding: **nothing**. Measured
+    /// (woneprpb39) the Agent SDK emits `system/init` and then goes quiet
+    /// indefinitely — no result message, no error, no CLI stderr, verified past
+    /// 60s and under a scrubbed `env -i` so it is not an artifact of running
+    /// inside a Claude Code session — while the same key sent to
+    /// `api.anthropic.com` by curl is rejected with HTTP 401 in 0.2s. The SDK
+    /// swallows an authentication failure the API reports at once.
+    ///
+    /// So the assertion is not "the server reports the error" — it cannot,
+    /// because it is never told. It is that the completion **terminates**: our
+    /// own stall bound converts an unbounded silence into a `timeout`. Getting
+    /// that far still exercises the whole transport path except the model's
+    /// opinion: the server accepted the framed request, found the stream id,
+    /// and stayed live enough to be cancelled on the right one.
+    test('starts, accepts a query, and terminates it rather than hanging',
+        () async {
       final transport = StandaloneNodeAiTransport(
         nodeExecutable: node,
         serverScript: script,
         apiKey: 'sk-ant-invalid-key-for-a-wire-test',
         startupTimeout: const Duration(seconds: 60),
+        // Short on purpose: the silence here is permanent, so waiting the
+        // production minute would only spend a minute learning that.
+        stallTimeout: const Duration(seconds: 10),
         onStderr: (line) => printOnFailure('[server] $line'),
       );
 
@@ -163,7 +177,8 @@ void main() {
             .toList(),
         throwsA(isA<WebworkAiTransportException>()),
         reason: 'an invalid credential must surface as a transport exception, '
-            'not as an empty but successful completion',
+            'not as a stream that never ends and not as an empty but '
+            'successful completion',
       );
     }, timeout: const Timeout(Duration(minutes: 2)));
 
@@ -173,11 +188,17 @@ void main() {
       // for `unreachable`. If a rejected key were reported that way, one bad
       // key would hide every AI affordance until restart, and the user would
       // be told the server is down when it is running and answering.
+      //
+      // In practice the kind that arrives is `timeout` rather than `remote`,
+      // because the SDK never reports the rejection (see the test above). That
+      // is still the correct side of the line this test draws — the server is
+      // up, and one stalled completion must not close the gate on it.
       final transport = StandaloneNodeAiTransport(
         nodeExecutable: node,
         serverScript: script,
         apiKey: 'sk-ant-invalid-key-for-a-wire-test',
         startupTimeout: const Duration(seconds: 60),
+        stallTimeout: const Duration(seconds: 10),
       );
       await transport.connect();
       addTearDown(transport.close);

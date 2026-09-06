@@ -63,9 +63,15 @@ class HostedCliServerAiTransport implements WebworkAiTransport {
   final int minPort;
   final int maxPort;
 
+  /// The silence a completion may contain before it is abandoned — see
+  /// [CliServerAiChannel.stallTimeout].
+  final Duration stallTimeout;
+
   /// Builds the channel for a resolved port. Injected so a test can drive the
-  /// discovery-and-connect logic against a fixture server.
-  final CliServerAiChannel Function(String host, int port) _channelFactory;
+  /// discovery-and-connect logic against a fixture server; null means the
+  /// ordinary channel, which is built at the use site so it can carry
+  /// [stallTimeout] (an initializer list cannot reach `this`).
+  final CliServerAiChannel Function(String host, int port)? _channelFactory;
 
   /// Resolves a port, or null when no server matches. Injected for the same
   /// reason as [_channelFactory].
@@ -80,6 +86,7 @@ class HostedCliServerAiTransport implements WebworkAiTransport {
     this.workspaceName,
     this.minPort = defaultVSCodeBridgePort,
     this.maxPort = maxVSCodeBridgePort,
+    this.stallTimeout = defaultAiStallTimeout,
     CliServerAiChannel Function(String host, int port)? channelFactory,
     Future<int?> Function(
       String host,
@@ -87,7 +94,7 @@ class HostedCliServerAiTransport implements WebworkAiTransport {
       int maxPort,
       String? workspaceName,
     )? resolvePort,
-  })  : _channelFactory = channelFactory ?? _defaultChannelFactory,
+  })  : _channelFactory = channelFactory,
         _resolvePort = resolvePort ?? _defaultResolvePort {
     if (!_loopbackHosts.contains(host)) {
       throw ArgumentError.value(
@@ -166,7 +173,7 @@ class HostedCliServerAiTransport implements WebworkAiTransport {
         transportId: id,
       );
     }
-    final channel = _channelFactory(host, port);
+    final channel = _channelFactory?.call(host, port) ?? _buildChannel(port);
     await channel.connect();
     _channel = channel;
   }
@@ -194,10 +201,10 @@ class HostedCliServerAiTransport implements WebworkAiTransport {
     _channel = null;
   }
 
-  static CliServerAiChannel _defaultChannelFactory(String host, int port) =>
-      CliServerAiChannel(
-        transportId: 'vscode-cli-server',
+  CliServerAiChannel _buildChannel(int port) => CliServerAiChannel(
+        transportId: id,
         client: VSCodeBridgeClient(host: host, port: port),
+        stallTimeout: stallTimeout,
       );
 
   /// The default resolver: the upstream discovery scan, reduced to "a port or

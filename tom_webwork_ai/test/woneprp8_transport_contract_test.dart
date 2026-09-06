@@ -220,6 +220,63 @@ void main() {
       );
     });
 
+    test('a Node below the floor is refused by version, not left to fail later',
+        () async {
+      // The failure this forbids is the one woneprpb39 was filed about: a
+      // machine whose PATH `node` is v16 probes *available*, connects happily
+      // (v16 does start the server), and then dies as an unexplained grandchild
+      // — the Agent SDK spawns the Claude Code CLI under the bare name `node`
+      // and v16 cannot parse its bundle. The user is shown "exited with code 1"
+      // for what is really "your Node is too old". The probe's message already
+      // promised Node $requiredNodeMajorVersion or newer; only the check did
+      // not enforce it.
+      final dir =
+          Directory.systemTemp.createTempSync('webwork_ai_node_floor_');
+      addTearDown(() => dir.deleteSync(recursive: true));
+      final shim = File('${dir.path}${Platform.pathSeparator}node')
+        ..writeAsStringSync('#!/bin/sh\necho v16.17.0\n');
+      Process.runSync('chmod', ['+x', shim.path]);
+
+      final transport = StandaloneNodeAiTransport(
+        nodeExecutable: shim.path,
+        serverScript: 'test/support/fake_ai_server.dart',
+      );
+
+      expect(await transport.probe(), isFalse);
+      expect(transport.unavailableReason, contains('16'),
+          reason: 'the reason must name the version found, or the user cannot '
+              'tell which of their several Nodes was chosen');
+      expect(transport.unavailableReason, contains('$requiredNodeMajorVersion'),
+          reason: 'and the floor, or they do not know what to upgrade to');
+
+      // A permanent condition, so `unreachable` — closing the §8 gate is
+      // correct here in a way it is not for a stalled completion.
+      await expectLater(
+        transport.connect(),
+        throwsA(isA<WebworkAiTransportException>().having(
+          (e) => e.kind,
+          'kind',
+          WebworkAiTransportErrorKind.unreachable,
+        )),
+      );
+    }, skip: Platform.isWindows ? 'the shim is a POSIX shell script' : null);
+
+    test('a runtime that reports no Node version is not judged by the floor',
+        () async {
+      // The floor catches a *known-too-old Node*; it does not gatekeep
+      // identity. The contract group above substitutes the Dart VM for Node
+      // precisely because the wire is what is under test, and a check that
+      // refused everything it could not recognise would refuse that too — the
+      // suite would then be testing the check rather than the transport.
+      final transport = StandaloneNodeAiTransport(
+        nodeExecutable: Platform.resolvedExecutable,
+        serverScript: 'test/support/fake_ai_server.dart',
+        startupTimeout: const Duration(seconds: 30),
+      );
+      expect(await transport.probe(), isTrue);
+      expect(transport.unavailableReason, isNull);
+    });
+
     test('the chosen runtime leads the child\'s PATH', () async {
       // Load-bearing rather than tidy: the Agent SDK spawns the Claude Code CLI
       // as a *grandchild* under the bare name `node`, so the grandchild's
@@ -336,6 +393,170 @@ void main() {
 
       expect(server.cancelled, isNotEmpty,
           reason: 'cancelling the subscription must send agentSdk.cancelVce');
+    });
+
+    test('a far end that accepts and then goes quiet is a timeout, not a hang',
+        () async {
+      // Measured against the real Agent SDK (woneprpb39): given a syntactically
+      // plausible but invalid credential it emits `system/init` and then stalls
+      // **indefinitely** — no result, no error, no CLI stderr — while the same
+      // key put to api.anthropic.com by curl is rejected with HTTP 401 in
+      // 0.2s. So the far end can accept a query and never terminate it, and
+      // without a bound of our own the caller waits forever: the stream never
+      // closes, `complete()` never returns, and §8's gate — which reacts only
+      // to a *reported* failure — never learns anything is wrong. The `timeout`
+      // kind exists for exactly this ("the far end accepted the request and
+      // then went quiet past the deadline") and had no way to be raised.
+      final server =
+          await FakeAiServer.start(behaviour: FakeAiServerBehaviour.hang);
+      addTearDown(server.stop);
+
+      final transport = HostedCliServerAiTransport(
+        minPort: server.port,
+        maxPort: server.port,
+        stallTimeout: const Duration(milliseconds: 300),
+      );
+      await transport.connect();
+      addTearDown(transport.close);
+
+      await expectLater(
+        transport
+            .complete(const WebworkAiCompletionRequest(prompt: 'x'))
+            .toList(),
+        throwsA(isA<WebworkAiTransportException>().having(
+          (e) => e.kind,
+          'kind',
+          // Not `unreachable`: the server is up and answering. Degrading the
+          // §8 gate here would hide every AI affordance because one completion
+          // stalled.
+          WebworkAiTransportErrorKind.timeout,
+        )),
+      );
+
+      await Future<void>.delayed(const Duration(milliseconds: 200));
+      expect(server.cancelled, isNotEmpty,
+          reason: 'giving up locally must also abort the query remotely — '
+              'otherwise every stall leaks a CLI grandchild that goes on '
+              'thinking for a caller that has stopped listening');
+    });
+
+    test('the stall bound measures the gap between messages, not the whole run',
+        () async {
+      // The distinction is the design. A total budget would cut off a long but
+      // perfectly healthy completion — exactly the ones worth waiting for —
+      // whereas a gap bound only fires when nothing at all has arrived. Every
+      // SdkMessage counts as liveness, `system/init` included, so a model that
+      // is thinking out loud is never mistaken for one that has died.
+      final server = await FakeAiServer.start(
+        behaviour: FakeAiServerBehaviour.slowDrip,
+        replies: const ['one ', 'two ', 'three ', 'four ', 'five'],
+        dripInterval: const Duration(milliseconds: 200),
+      );
+      addTearDown(server.stop);
+
+      // Comfortably above the 200ms gap and comfortably below the ~1000ms the
+      // whole completion takes, so a total-budget implementation fails here.
+      final transport = HostedCliServerAiTransport(
+        minPort: server.port,
+        maxPort: server.port,
+        stallTimeout: const Duration(milliseconds: 700),
+      );
+      await transport.connect();
+      addTearDown(transport.close);
+
+      final deltas = await transport
+          .complete(const WebworkAiCompletionRequest(prompt: 'x'))
+          .toList();
+      expect(deltas.join(), 'one two three four five');
+    });
+
+    test('the query asks for partial messages, so silence means silence',
+        () async {
+      // The stall bound is a *gap* bound, and a gap bound is only honest if the
+      // far end reports liveness while it works. `SDKPartialAssistantMessage`
+      // is emitted **only** when `includePartialMessages` is set; without it
+      // the sole messages in a run are `system/init`, the finished assistant
+      // message, and the result — so between accepting the query and producing
+      // its first token an extended-thinking model says *nothing*, and a
+      // 60-second bound would abandon it. Requesting partial messages is what
+      // makes "nothing at all for a minute" mean a dead far end rather than a
+      // busy one.
+      final server = await FakeAiServer.start();
+      addTearDown(server.stop);
+
+      final transport = HostedCliServerAiTransport(
+        minPort: server.port,
+        maxPort: server.port,
+      );
+      await transport.connect();
+      addTearDown(transport.close);
+
+      await transport
+          .complete(const WebworkAiCompletionRequest(prompt: 'x'))
+          .toList();
+
+      // Asserted against the bytes that actually crossed the socket, in the
+      // same style as the privacy test: what the adapter intended to send is
+      // not the question.
+      expect(server.receivedText, contains('"includePartialMessages":true'));
+    });
+
+    test('a far end that only thinks aloud is alive, not stalled', () async {
+      // The behavioural half of the test above. Here the fixture produces no
+      // assistant message for five beats — exactly what a thinking model does
+      // — and the run outlasts the stall bound several times over. It must
+      // still complete: partial-message events are evidence of life, and the
+      // channel counts every SdkMessage as such.
+      final server = await FakeAiServer.start(
+        behaviour: FakeAiServerBehaviour.thinkAloudThenAnswer,
+        replies: const ['thought it through.'],
+        dripInterval: const Duration(milliseconds: 200),
+        thinkingBeats: 5,
+      );
+      addTearDown(server.stop);
+
+      final transport = HostedCliServerAiTransport(
+        minPort: server.port,
+        maxPort: server.port,
+        // Below the ~1000ms the run takes, above the 200ms between beats.
+        stallTimeout: const Duration(milliseconds: 700),
+      );
+      await transport.connect();
+      addTearDown(transport.close);
+
+      final deltas = await transport
+          .complete(const WebworkAiCompletionRequest(prompt: 'x'))
+          .toList();
+      expect(deltas.join(), 'thought it through.',
+          reason: 'a thinking model must not be mistaken for a dead one');
+    });
+
+    test('the standalone transport applies its own stall bound too', () async {
+      // The bound lives in the shared channel, but each transport has to hand
+      // its `stallTimeout` to the channel it builds — and the rest of this
+      // group drives the hosted path only. A `_buildChannel` that dropped the
+      // argument would leave this path on the 60s default and nothing here
+      // would notice, which is the wrong place for a silent regression: the
+      // indefinite stall was *measured* on the standalone path, against the
+      // real Agent SDK.
+      final transport = StandaloneNodeAiTransport(
+        nodeExecutable: Platform.resolvedExecutable,
+        serverScript: 'test/support/fake_ai_server_hang.dart',
+        startupTimeout: const Duration(seconds: 30),
+        stallTimeout: const Duration(milliseconds: 300),
+      );
+      await transport.connect();
+      addTearDown(transport.close);
+
+      await expectLater(
+        transport
+            .complete(const WebworkAiCompletionRequest(prompt: 'x'))
+            .toList(),
+        throwsA(isA<WebworkAiTransportException>()
+            .having((e) => e.kind, 'kind',
+                WebworkAiTransportErrorKind.timeout)
+            .having((e) => e.transportId, 'transportId', 'standalone-node')),
+      );
     });
   });
 }

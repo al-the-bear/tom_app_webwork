@@ -502,7 +502,7 @@ void main() {
         'tom_webwork_ai/node [0810]',
         () {},
         skip: node == null
-            ? 'no Node >= $webworkAiMinimumNodeMajor found'
+            ? 'no Node >= $requiredNodeMajorVersion found'
             : 'run `npm ci --omit=optional` in tom_webwork_ai/node',
       );
       return;

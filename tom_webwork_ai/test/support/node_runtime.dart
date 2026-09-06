@@ -9,13 +9,12 @@ library;
 
 import 'dart:io';
 
+import 'package:tom_webwork_ai/tom_webwork_ai.dart';
+
 /// Overrides the search with an explicit interpreter.
 const webworkAiNodeEnvVar = 'WEBWORK_AI_NODE';
 
-/// The lowest major version the server's `engines` field accepts.
-const webworkAiMinimumNodeMajor = 20;
-
-/// A Node ≥ [webworkAiMinimumNodeMajor], or null when the machine has none.
+/// A Node ≥ [requiredNodeMajorVersion], or null when the machine has none.
 ///
 /// `node` on `PATH` is often an older default, so an nvm install is consulted
 /// before giving up: the point is to run the real server on every machine that
@@ -31,7 +30,7 @@ String? findNodeForTests() {
 
   for (final candidate in candidates) {
     if (_majorVersionOf(candidate) case final major?
-        when major >= webworkAiMinimumNodeMajor) {
+        when major >= requiredNodeMajorVersion) {
       return candidate;
     }
   }
@@ -51,7 +50,7 @@ List<String> _nvmCandidates() {
       .map((d) => d.path.split(Platform.pathSeparator).last)
       .where((v) =>
           (int.tryParse(v.replaceFirst('v', '').split('.').first) ?? 0) >=
-          webworkAiMinimumNodeMajor)
+          requiredNodeMajorVersion)
       .toList()
     ..sort();
   return versions.reversed.map((v) => '${nvm.path}/$v/bin/node').toList();

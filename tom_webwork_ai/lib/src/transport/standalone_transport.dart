@@ -87,8 +87,15 @@ class StandaloneNodeAiTransport implements WebworkAiTransport {
   /// How long to wait for the child's ready line before giving up.
   final Duration startupTimeout;
 
-  /// Builds the channel once the port is known. Injected for tests.
-  final CliServerAiChannel Function(int port) _channelFactory;
+  /// The silence a completion may contain before it is abandoned — see
+  /// [CliServerAiChannel.stallTimeout]. Distinct from [startupTimeout], which
+  /// bounds a process that has not started rather than one that has gone quiet.
+  final Duration stallTimeout;
+
+  /// Builds the channel once the port is known. Injected for tests; null means
+  /// the ordinary channel, built at the use site so it can carry
+  /// [stallTimeout].
+  final CliServerAiChannel Function(int port)? _channelFactory;
 
   Process? _process;
   CliServerAiChannel? _channel;
@@ -104,10 +111,11 @@ class StandaloneNodeAiTransport implements WebworkAiTransport {
     String? serverScript,
     this.apiKey,
     this.startupTimeout = const Duration(seconds: 20),
+    this.stallTimeout = defaultAiStallTimeout,
     this.onStderr,
     CliServerAiChannel Function(int port)? channelFactory,
   })  : serverScript = serverScript ?? resolveDefaultServerScript(),
-        _channelFactory = channelFactory ?? _defaultChannelFactory;
+        _channelFactory = channelFactory;
 
   @override
   String get id => 'standalone-node';
@@ -160,11 +168,9 @@ class StandaloneNodeAiTransport implements WebworkAiTransport {
           '$standaloneScriptEnvVar to its location';
       return false;
     }
-    if (!await _nodeIsResolvable()) {
-      _unavailableReason =
-          'no Node.js runtime — "$nodeExecutable" could not be run. Install '
-          'Node.js $requiredNodeMajorVersion or newer, or point the setting at '
-          'an existing installation';
+    final problem = await _nodeProblem();
+    if (problem != null) {
+      _unavailableReason = problem;
       return false;
     }
     _unavailableReason = null;
@@ -180,6 +186,21 @@ class StandaloneNodeAiTransport implements WebworkAiTransport {
         WebworkAiTransportErrorKind.unreachable,
         'The standalone AI server script was not found at "$serverScript". '
         'Set $standaloneScriptEnvVar or configure the path in settings.',
+        transportId: id,
+      );
+    }
+
+    // Before spawning, not after: an under-floor Node starts the server fine
+    // and only fails as a grandchild the user cannot see, so the one moment
+    // this is cheap to explain is now.
+    final nodeProblem = await _nodeProblem();
+    if (nodeProblem != null) {
+      throw WebworkAiTransportException(
+        // Permanent until the machine changes, so closing the §8 gate is the
+        // right consequence — unlike a stalled completion, which says nothing
+        // about whether the backend can be reached.
+        WebworkAiTransportErrorKind.unreachable,
+        'Could not start the standalone AI server: $nodeProblem.',
         transportId: id,
       );
     }
@@ -223,7 +244,7 @@ class StandaloneNodeAiTransport implements WebworkAiTransport {
       rethrow;
     }
 
-    final channel = _channelFactory(port);
+    final channel = _channelFactory?.call(port) ?? _buildChannel(port);
     try {
       await channel.connect();
     } on Object {
@@ -367,26 +388,65 @@ class StandaloneNodeAiTransport implements WebworkAiTransport {
     };
   }
 
-  Future<bool> _nodeIsResolvable() async {
-    if (nodeExecutable.contains(Platform.pathSeparator)) {
-      return File(nodeExecutable).existsSync();
-    }
+  /// Why [nodeExecutable] cannot be used, as a sentence naming the remedy, or
+  /// null when it can.
+  ///
+  /// Shared by [probe] and [connect] so the two can never disagree about the
+  /// same runtime, and so the sentence a user sees in the §8 gate is the same
+  /// one they get if they force a connection anyway.
+  ///
+  /// **Why the version is checked and not only the runnability.** The Agent SDK
+  /// does not run the CLI in the server process: it spawns Claude Code as a
+  /// *grandchild*, which fails to parse its own bundle on an older Node. A
+  /// machine whose `node` is v16 therefore starts the server perfectly well and
+  /// then dies with "exited with code 1" from a process the user never asked
+  /// for. Checking here converts that into the sentence it always was.
+  ///
+  /// **Why an unrecognisable version passes.** The check exists to catch a
+  /// *known-too-old Node*, not to gatekeep identity: refusing everything it
+  /// could not parse would refuse any wrapper, launcher or stand-in that works
+  /// fine. Only a positively identified major below the floor is rejected.
+  Future<String?> _nodeProblem() async {
+    final ProcessResult result;
     try {
-      final result = await Process.run(
+      result = await Process.run(
         nodeExecutable,
         const ['--version'],
         runInShell: false,
       );
-      return result.exitCode == 0;
     } on ProcessException {
-      return false;
+      return _notRunnableReason;
     }
+    if (result.exitCode != 0) return _notRunnableReason;
+
+    final major = _nodeMajorVersionIn('${result.stdout}${result.stderr}');
+    if (major != null && major < requiredNodeMajorVersion) {
+      return '"$nodeExecutable" is Node $major, and the AI server needs Node '
+          '$requiredNodeMajorVersion or newer — the Agent SDK runs the Claude '
+          'Code CLI on it, and older runtimes cannot parse it. Upgrade Node, '
+          'or point the setting at a newer installation';
+    }
+    return null;
   }
 
-  static CliServerAiChannel _defaultChannelFactory(int port) =>
-      CliServerAiChannel(
-        transportId: 'standalone-node',
+  String get _notRunnableReason =>
+      'no Node.js runtime — "$nodeExecutable" could not be run. Install '
+      'Node.js $requiredNodeMajorVersion or newer, or point the setting at '
+      'an existing installation';
+
+  /// The major version in a `node --version` line (`v20.19.6`), or null when
+  /// the output is not that shape — which is the answer for anything that is
+  /// not Node.
+  static int? _nodeMajorVersionIn(String output) {
+    final match = RegExp(r'^v(\d+)\.\d+\.\d+').firstMatch(output.trim());
+    if (match == null) return null;
+    return int.tryParse(match.group(1)!);
+  }
+
+  CliServerAiChannel _buildChannel(int port) => CliServerAiChannel(
+        transportId: id,
         client: VSCodeBridgeClient(host: '127.0.0.1', port: port),
+        stallTimeout: stallTimeout,
       );
 }
 

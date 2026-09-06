@@ -39,6 +39,23 @@ enum FakeAiServerBehaviour {
   /// Send a terminal `error` chunk.
   failWithError,
 
+  /// Stream [FakeAiServer.replies] with [FakeAiServer.dripInterval] between
+  /// them — a slow but *live* far end.
+  ///
+  /// The one behaviour that can distinguish a gap bound from a total budget:
+  /// a completion whose deltas are individually prompt but whose whole run is
+  /// long must not be cut off.
+  slowDrip,
+
+  /// Emit nothing but `stream_event` chunks for [FakeAiServer.thinkingBeats]
+  /// beats of [FakeAiServer.dripInterval], then answer in one block.
+  ///
+  /// This is what a real extended-thinking model looks like: no assistant
+  /// message at all for a long time, and partial-message events as the only
+  /// evidence it is alive. A stall bound that did not count them would kill
+  /// exactly the completions worth waiting for.
+  thinkAloudThenAnswer,
+
   /// Accept the query and never answer, so cancellation can be observed.
   hang,
 }
@@ -55,6 +72,15 @@ class FakeAiServer {
   /// The workspace identity reported to the discovery scan.
   final String workspaceName;
 
+  /// The pause between deltas under [FakeAiServerBehaviour.slowDrip], and
+  /// between thinking beats under
+  /// [FakeAiServerBehaviour.thinkAloudThenAnswer].
+  final Duration dripInterval;
+
+  /// How many `stream_event` beats precede the answer under
+  /// [FakeAiServerBehaviour.thinkAloudThenAnswer].
+  final int thinkingBeats;
+
   /// Every byte received, in order.
   final BytesBuilder receivedBytes = BytesBuilder();
 
@@ -69,6 +95,8 @@ class FakeAiServer {
     required this.replies,
     required this.behaviour,
     required this.workspaceName,
+    required this.dripInterval,
+    required this.thinkingBeats,
   });
 
   int get port => _server.port;
@@ -81,6 +109,8 @@ class FakeAiServer {
     List<String> replies = const ['Hello from the fixture.'],
     FakeAiServerBehaviour behaviour = FakeAiServerBehaviour.succeed,
     String workspaceName = 'webwork-fixture',
+    Duration dripInterval = const Duration(milliseconds: 200),
+    int thinkingBeats = 5,
     int port = 0,
   }) async {
     final socket = await ServerSocket.bind(InternetAddress.loopbackIPv4, port);
@@ -89,6 +119,8 @@ class FakeAiServer {
       replies: replies,
       behaviour: behaviour,
       workspaceName: workspaceName,
+      dripInterval: dripInterval,
+      thinkingBeats: thinkingBeats,
     );
     socket.listen(server._handle);
     return server;
@@ -166,6 +198,10 @@ class FakeAiServer {
               'streamId': streamId,
               'error': 'the fixture was told to fail',
             });
+          case FakeAiServerBehaviour.slowDrip:
+            unawaited(_drip(socket, streamId));
+          case FakeAiServerBehaviour.thinkAloudThenAnswer:
+            unawaited(_thinkAloud(socket, streamId));
           case FakeAiServerBehaviour.hang:
             break;
         }
@@ -175,6 +211,61 @@ class FakeAiServer {
       default:
         _replyError(socket, id, 'Method not found: $method');
     }
+  }
+
+  /// Streams the replies one at a time, pausing [dripInterval] before each.
+  ///
+  /// The pause comes *before* the delta rather than after it, so the very first
+  /// gap — the one a real model spends thinking before it says anything — is
+  /// exercised too. That is the gap a naive total budget and a gap bound both
+  /// have to survive, and the one a first-delta-then-pause fixture would skip.
+  Future<void> _drip(Socket socket, String streamId) async {
+    for (final reply in replies) {
+      await Future<void>.delayed(dripInterval);
+      _notify(socket, {
+        'streamId': streamId,
+        'message': {
+          'type': 'assistant',
+          'message': {
+            'content': [
+              {'type': 'text', 'text': reply},
+            ],
+          },
+        },
+      });
+    }
+    _notify(socket, {'streamId': streamId, 'done': true});
+  }
+
+  /// Emits [thinkingBeats] `stream_event` chunks and only then the answer.
+  ///
+  /// The chunks carry no text the adapter will emit — that is the point. They
+  /// are the shape of `SDKPartialAssistantMessage`, which the Agent SDK sends
+  /// **only** when `includePartialMessages` is set, and they are the sole
+  /// evidence of life a thinking model produces before its first token.
+  Future<void> _thinkAloud(Socket socket, String streamId) async {
+    for (var beat = 0; beat < thinkingBeats; beat++) {
+      await Future<void>.delayed(dripInterval);
+      _notify(socket, {
+        'streamId': streamId,
+        'message': {
+          'type': 'stream_event',
+          'event': {'type': 'ping'},
+        },
+      });
+    }
+    _notify(socket, {
+      'streamId': streamId,
+      'message': {
+        'type': 'assistant',
+        'message': {
+          'content': [
+            {'type': 'text', 'text': replies.join()},
+          ],
+        },
+      },
+    });
+    _notify(socket, {'streamId': streamId, 'done': true});
   }
 
   void _reply(Socket socket, Object? id, Object? result) =>
