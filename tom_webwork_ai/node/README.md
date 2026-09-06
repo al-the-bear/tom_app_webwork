@@ -50,9 +50,14 @@ and 44.8 MiB from a plain `npm install`.
 The SDK is ESM-only and the server uses `AbortController`, so the floor is real
 — but the reason it is a *prerequisite* rather than a payload is that this
 transport's other prerequisite is an Anthropic credential, and there is no
-population of users who hold one of those and no Node. When Node is absent the
-transport simply never becomes available (§8): a shut gate, not an error and
-never an install prompt.
+population of users who hold one of those and no Node. When Node is absent —
+**or present but below the floor**, which the Dart-side probe checks rather than
+merely resolving a binary — the transport simply never becomes available (§8): a
+shut gate, not an error and never an install prompt. The floor is enforced
+because the Agent SDK spawns the Claude Code CLI as a *grandchild* under the bare
+name `node`, so the grandchild inherits the version; a probe that accepted any
+runtime answering `--version` would report available and then fail with an
+unreadable child error.
 
 ## Running
 

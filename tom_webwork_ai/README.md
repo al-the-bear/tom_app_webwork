@@ -13,7 +13,26 @@ this package is only the Anthropic implementation of that port.
   `StandaloneNodeAiTransport`** — Anthropic is reached *indirectly*, either
   through a running VS Code CLI server (port scan plus a
   `workspace.getInfoVce` identity handshake) or through a Node child process
-  speaking the same wire.
+  speaking the same wire. The standalone path enforces a **Node version
+  floor** (currently 20) rather than mere resolvability: the Agent SDK spawns
+  the Claude Code CLI as a *grandchild* that inherits the interpreter, so an
+  older runtime that answers `--version` would probe as available and then fail
+  with an unreadable child error instead of the remedy sentence. A version
+  string the probe cannot parse passes, so a non-Node interpreter standing in
+  for the server in tests is not rejected on a format it never promised.
+- **`CliServerAiChannel`** — the wire both transports hold, rather than a base
+  class they extend. It owns the **stall bound**: a completion that hears
+  nothing at all for `defaultAiStallTimeout` is abandoned as
+  `WebworkAiTransportErrorKind.timeout`. The bound is a *gap*, not a total
+  budget — every message resets it, so a long completion is never cut off while
+  a dead one is — and it exists because the far end can accept a query and never
+  terminate it: with an invalid credential the Agent SDK emits `system/init` and
+  then goes silent indefinitely. That is also why the query sets
+  `includePartialMessages`: without it a thinking model is silent until its
+  answer is complete, and the gap bound would be a cap on model latency wearing
+  a liveness bound's name. Partial messages count as life and are otherwise
+  dropped. A stall is **not** `unreachable` and does not close the §8 gate — the
+  server is up and answering.
 - **`WebworkAiTransportSelector`** — owns the §8 availability gate. It probes
   the candidates in preference order; `initialize()` **never throws**, because
   "nothing reachable" is the ordinary offline case and must leave the app fully
@@ -22,10 +41,10 @@ this package is only the Anthropic implementation of that port.
   transport also reports an **`unavailableReason`**, phrased as a sentence
   naming the remedy: no CLI server listening on the scanned port range (and
   which extension command starts one), the server script missing from where the
-  build put it, or no Node runtime resolvable (and what to install). The three
-  have three different fixes, so collapsing them into one "not reachable" string
-  told the user nothing they could act on; the composition root maps the
-  per-transport reasons down to the one sentence it shows.
+  build put it, or no Node runtime at or above the floor (and what to install).
+  The three have three different fixes, so collapsing them into one "not
+  reachable" string told the user nothing they could act on; the composition
+  root maps the per-transport reasons down to the one sentence it shows.
 
 The package deliberately holds **no HTTP client and no credential store**. The
 far end owns the Anthropic key in both paths: Webwork either never sees it
