@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'dart:math' as math;
 import 'dart:typed_data';
 
+import 'package:meta/meta.dart';
 import 'package:tom_github_api/tom_github_api.dart';
 
 import '../store/bundle_medium.dart';
@@ -53,22 +54,80 @@ class WebworkGitHubStorage extends WebworkStorage {
 
   GitHubApiClient? _client;
 
+  // ── What this client remembers, and for how long ─────────────────────────
+  //
+  // Four caches, in **two** key spaces, which is the thing to know before
+  // changing any of them: `_snapshots` and `_authorities` are keyed by
+  // `owner/repo@branch`, `_defaultBranches` and `_emptyRepos` by `owner/repo`.
+  // A branch is not a repository and the two cannot share an eviction
+  // decision.
+  //
+  // Only one of the four can grow large. A snapshot holds a fully expanded
+  // recursive tree — thousands of entries in a working repository — while the
+  // other three hold a string or two per key. So the bound lives on
+  // `_snapshots` and the others are deliberately unbounded; see each.
+
   /// One snapshot per `owner/repo@branch`, so several open documents on the
   /// same branch cost one tree read between them — requirement (5).
-  final Map<String, _TreeSnapshot> _snapshots = {};
+  ///
+  /// Bounded by [maxCachedTreeEntries], because this is the only cache here
+  /// whose entries are big and the only one a long session can grow without
+  /// limit: a workspace that opens documents from several repositories over
+  /// several hours would otherwise hold every tree it had ever read.
+  late final _SnapshotCache _snapshots = _SnapshotCache(this);
 
   /// `owner/repo` → default branch, so a locator that names no branch costs
   /// one repository read for the whole session rather than one per operation.
+  ///
+  /// Deliberately unbounded. An entry is two short strings, the key space is
+  /// "repositories this session touched", and the whole point of the cache is
+  /// that it lasts the session — evicting one trades a documented request
+  /// saving for a few dozen bytes.
   final Map<String, String> _defaultBranches = {};
 
   /// Repositories observed to have no commits at all, so a write can bootstrap
   /// one without first paying a probe to ask.
+  ///
+  /// Deliberately unbounded, for the same reason as [_defaultBranches], and
+  /// self-limiting besides: an entry leaves the moment the repository is
+  /// bootstrapped, so what remains is repositories that were found empty and
+  /// never written to.
   final Set<String> _emptyRepos = {};
 
   /// One record per `owner/repo@branch` of the last ref write **this session**
   /// landed, so a later ref read that answers with the commit we superseded can
   /// be recognised as a replica that has not caught up rather than believed.
+  ///
+  /// Bounded by *time* rather than by count, and it has to be: evicting a live
+  /// authority to save space is exactly the defect the authority exists to
+  /// prevent. An entry is dead once [refReplicaWindow] has passed, so the live
+  /// population is "branches this client wrote to in the last few seconds" —
+  /// which bounds itself, provided the dead ones actually go. They are swept on
+  /// every write rather than only when a read happens to look at that key.
   final Map<String, _WriteAuthority> _authorities = {};
+
+  /// How much tree [_snapshots] may hold, counted in entries across every
+  /// cached branch.
+  ///
+  /// In entries rather than in snapshots, because snapshots differ by orders
+  /// of magnitude: a bound of "eight branches" is meaningless for a repository
+  /// with sixty thousand files and punishing for a workspace spanning twenty
+  /// small ones. Counting the thing that actually consumes memory lets many
+  /// small repositories coexist and caps one large one.
+  ///
+  /// The floor on the number is eviction's cost rather than memory: a snapshot
+  /// dropped and wanted again costs a commit read and a tree read, and a sync
+  /// tick touches *every* open document's branch — so a budget smaller than the
+  /// working set makes every tick pay for the last one's evictions. A hundred
+  /// thousand entries holds a workspace of twenty repositories of five thousand
+  /// files each without ever evicting a branch that is in use.
+  ///
+  /// The ceiling is memory: an entry is a path, a sha, a mode and a size, so
+  /// with the two strings it is a couple of hundred bytes, and the budget is
+  /// something like twenty megabytes. That is a lot to hold and a little to
+  /// cap — and capping it is the whole point, because the alternative is not a
+  /// smaller cache but every tree the session ever read.
+  int maxCachedTreeEntries = 100000;
 
   /// How long a landed write out-ranks a ref read that contradicts it.
   ///
@@ -447,7 +506,33 @@ class WebworkGitHubStorage extends WebworkStorage {
     _snapshots.clear();
     _defaultBranches.clear();
     _authorities.clear();
+    // `_emptyRepos` was missing here, which is the shape a fourth cache added
+    // to a list of three takes: every other site that touches the group was
+    // updated and this one was not.
+    _emptyRepos.clear();
   }
+
+  /// What this client is currently holding, for the tests that assert it is
+  /// bounded.
+  ///
+  /// A seam rather than an assertion through behaviour, because the property
+  /// is about memory and memory is not observable through the API: a cache
+  /// that never evicted would answer every request exactly as one that did.
+  /// Kept as narrow as that argument justifies — sizes, nothing else.
+  @visibleForTesting
+  ({
+    int snapshots,
+    int treeEntries,
+    int defaultBranches,
+    int emptyRepos,
+    int authorities,
+  }) get cacheSizes => (
+        snapshots: _snapshots.length,
+        treeEntries: _snapshots.heldEntries,
+        defaultBranches: _defaultBranches.length,
+        emptyRepos: _emptyRepos.length,
+        authorities: _authorities.length,
+      );
 
   // ── Internals ───────────────────────────────────────────────────────────
 
@@ -641,6 +726,15 @@ class WebworkGitHubStorage extends WebworkStorage {
     String treeSha,
     String? superseded,
   ) {
+    // Sweep first. An authority is dead once `refReplicaWindow` has passed, but
+    // `_authoritative` only ever retires the key it was asked about — so a
+    // branch written once and never read again kept its record for the life of
+    // the process. Doing it here costs a walk of a map whose live population is
+    // "branches written in the last few seconds".
+    final now = DateTime.now();
+    _authorities.removeWhere(
+      (_, held) => now.difference(held.landedAt) >= refReplicaWindow,
+    );
     _authorities[loc.repoKey] = _WriteAuthority(
       commitSha: commitSha,
       treeSha: treeSha,
@@ -818,6 +912,64 @@ class _WriteAuthority {
 
 /// One branch's commit and fully-expanded tree, plus the ETag that lets the
 /// next poll ask "has this moved?" for free.
+/// The per-branch tree snapshots, bounded by how much tree they hold.
+///
+/// A drop-in for the map it replaced — `[]`, `[]=`, `remove` and `clear` are
+/// the whole surface the backend used — so bounding the cache changed no call
+/// site. Least-recently-used order is the insertion order of a Dart map, kept
+/// current by removing and re-inserting on every read.
+class _SnapshotCache {
+  /// Read for [WebworkGitHubStorage.maxCachedTreeEntries] at eviction time, so
+  /// a test (or a composition root) can set the budget after construction and
+  /// have it apply.
+  final WebworkGitHubStorage _owner;
+
+  final Map<String, _TreeSnapshot> _held = {};
+  int _entries = 0;
+
+  _SnapshotCache(this._owner);
+
+  int get length => _held.length;
+
+  /// Tree entries across every cached branch — the quantity the budget is in.
+  int get heldEntries => _entries;
+
+  _TreeSnapshot? operator [](String key) {
+    final found = _held.remove(key);
+    if (found == null) return null;
+    return _held[key] = found; // Re-inserted, so it is now the newest.
+  }
+
+  void operator []=(String key, _TreeSnapshot value) {
+    _drop(key);
+    _held[key] = value;
+    _entries += value.tree.entries.length;
+    while (_entries > _owner.maxCachedTreeEntries && _held.length > 1) {
+      // Never the last one: a repository whose tree exceeds the whole budget
+      // would otherwise evict itself the instant it was cached, and the client
+      // would re-read it on every single operation. Holding one oversized
+      // snapshot is the lesser failure, and it is still a bound.
+      _drop(_held.keys.first);
+    }
+  }
+
+  _TreeSnapshot? remove(String key) {
+    final gone = _held[key];
+    _drop(key);
+    return gone;
+  }
+
+  void clear() {
+    _held.clear();
+    _entries = 0;
+  }
+
+  void _drop(String key) {
+    final gone = _held.remove(key);
+    if (gone != null) _entries -= gone.tree.entries.length;
+  }
+}
+
 class _TreeSnapshot {
   final String commitSha;
   final String treeSha;

@@ -1007,6 +1007,165 @@ void main() {
     });
   });
 
+  // ── What one client remembers ────────────────────────────────────────────
+
+  group('wonecodeprpc14 the per-repository caches are bounded', () {
+    /// A repository with [files] files on its default branch, so a snapshot of
+    /// it costs that many tree entries.
+    void repoOf(FakeGitHubServer server, String slug, int files) {
+      server.repo(slug);
+      server.commitFiles(slug, {
+        for (var i = 0; i < files; i++) 'f$i.txt': 'x',
+      });
+    }
+
+    ({FakeGitHubServer server, WebworkGitHubStorage storage}) client() {
+      final server = FakeGitHubServer();
+      final storage = WebworkGitHubStorage.withClient(GitHubApiClient(
+        token: 'test-token',
+        httpClient: server.client,
+        baseUrl: FakeGitHubServer.baseUrl,
+        minMutativeInterval: Duration.zero,
+      ));
+      return (server: server, storage: storage);
+    }
+
+    int treeReads(FakeGitHubServer server, int from) =>
+        server.requestLog.skip(from).where((r) => r.contains('/git/trees/')).length;
+
+    test(
+        'WONECODEPRPC14-01: reading from more repositories than the budget '
+        'holds evicts the least recently used one [0802]', () async {
+      final h = client();
+      h.storage.maxCachedTreeEntries = 25;
+      for (final slug in ['o/a', 'o/b', 'o/c']) {
+        repoOf(h.server, slug, 10);
+      }
+
+      // Three repositories, ten entries each: the third pushes the total past
+      // twenty-five and the first — least recently used — is dropped.
+      await h.storage.headOf('github:o/a/f0.txt');
+      await h.storage.headOf('github:o/b/f0.txt');
+      expect(h.storage.cacheSizes.snapshots, 2);
+      await h.storage.headOf('github:o/c/f0.txt');
+
+      expect(h.storage.cacheSizes.snapshots, 2,
+          reason: 'the cache grew to three and evicted back to two');
+      expect(h.storage.cacheSizes.treeEntries, lessThanOrEqualTo(25));
+
+      // And the eviction is observable where it costs something: the dropped
+      // repository is re-read, the one that was kept is not.
+      final from = h.server.requestLog.length;
+      await h.storage.headOf('github:o/c/f0.txt');
+      expect(treeReads(h.server, from), 0,
+          reason: 'the most recent snapshot is still cached');
+      final beforeEvicted = h.server.requestLog.length;
+      await h.storage.headOf('github:o/a/f0.txt');
+      expect(treeReads(h.server, beforeEvicted), 1,
+          reason: 'the evicted snapshot has to be fetched again');
+    });
+
+    test(
+        'WONECODEPRPC14-02: a read renews a snapshot, so the one in constant '
+        'use is not the one evicted [0802]', () async {
+      final h = client();
+      h.storage.maxCachedTreeEntries = 25;
+      for (final slug in ['o/a', 'o/b', 'o/c']) {
+        repoOf(h.server, slug, 10);
+      }
+
+      await h.storage.headOf('github:o/a/f0.txt');
+      await h.storage.headOf('github:o/b/f0.txt');
+      // Touching `a` again makes `b` the oldest — which is the whole point of
+      // least-recently-*used* rather than least-recently-inserted.
+      await h.storage.headOf('github:o/a/f0.txt');
+      await h.storage.headOf('github:o/c/f0.txt');
+
+      final from = h.server.requestLog.length;
+      await h.storage.headOf('github:o/a/f0.txt');
+      expect(treeReads(h.server, from), 0, reason: 'a was renewed by use');
+      final beforeB = h.server.requestLog.length;
+      await h.storage.headOf('github:o/b/f0.txt');
+      expect(treeReads(h.server, beforeB), 1, reason: 'b was the oldest');
+    });
+
+    test(
+        'WONECODEPRPC14-03: a repository whose tree alone exceeds the budget '
+        'is still cached, or every operation would re-read it [0802]', () async {
+      final h = client();
+      h.storage.maxCachedTreeEntries = 5;
+      repoOf(h.server, 'o/monorepo', 40);
+
+      await h.storage.headOf('github:o/monorepo/f0.txt');
+      expect(h.storage.cacheSizes.snapshots, 1,
+          reason: 'evicting the only snapshot would leave the cache unable to '
+              'cache anything at all');
+      expect(h.storage.cacheSizes.treeEntries, greaterThan(5),
+          reason: 'the bound yields to the last snapshot rather than the other '
+              'way round — it is still a bound, just not this one');
+
+      final from = h.server.requestLog.length;
+      await h.storage.headOf('github:o/monorepo/f1.txt');
+      expect(treeReads(h.server, from), 0);
+    });
+
+    test(
+        'WONECODEPRPC14-04: a dead write authority is swept on the next write, '
+        'not left until someone reads that branch [0802]', () async {
+      final h = client();
+      h.storage.refReplicaWindow = Duration.zero;
+      repoOf(h.server, 'o/a', 1);
+      repoOf(h.server, 'o/b', 1);
+
+      final store = WebworkDocumentStore(
+        backends: [h.storage],
+        codecs: const [WebworkBundleDocumentCodec()],
+      );
+      await store.create('github:o/a/one.webwork', sampleDoc(), now: t0);
+      expect(h.storage.cacheSizes.authorities, 1);
+
+      // A second write, to a different branch. With the window at zero the
+      // first authority is already dead — and nothing was ever going to read
+      // `o/a`'s ref again, which is precisely the case that used to keep it.
+      await store.create('github:o/b/two.webwork', sampleDoc(), now: t0);
+      expect(h.storage.cacheSizes.authorities, 1,
+          reason: 'the dead record went when the live one arrived');
+    });
+
+    test(
+        'WONECODEPRPC14-05: close() clears every per-repository cache, '
+        'including the one that was forgotten [0802]', () async {
+      final h = client();
+      repoOf(h.server, 'o/a', 2);
+      h.server.repo('o/empty').uninitialized = true;
+
+      final store = WebworkDocumentStore(
+        backends: [h.storage],
+        codecs: const [WebworkBundleDocumentCodec()],
+      );
+      await store.create('github:o/a/one.webwork', sampleDoc(), now: t0);
+      // The 409 on a repository with no commits is what populates `_emptyRepos`.
+      expect(await h.storage.headOf('github:o/empty/x.webwork'), isNull);
+
+      final before = h.storage.cacheSizes;
+      expect(before.snapshots, greaterThan(0));
+      expect(before.defaultBranches, greaterThan(0));
+      expect(before.emptyRepos, greaterThan(0));
+      expect(before.authorities, greaterThan(0));
+
+      h.storage.close();
+
+      final after = h.storage.cacheSizes;
+      expect(after.snapshots, 0);
+      expect(after.treeEntries, 0);
+      expect(after.defaultBranches, 0);
+      expect(after.authorities, 0);
+      expect(after.emptyRepos, 0,
+          reason: 'the fourth cache was added to a list of three and this site '
+              'was the one nobody updated');
+    });
+  });
+
   // ── The window the discriminator expires on ──────────────────────────────
 
   group('wonecodeprpc13 the replica window has a checkable ceiling', () {
