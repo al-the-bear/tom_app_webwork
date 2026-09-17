@@ -1,0 +1,169 @@
+import 'dart:async';
+
+import 'package:flutter/material.dart';
+import 'package:tom_webwork_core/tom_webwork_core.dart';
+import 'package:tom_webwork_core/tom_webwork_github.dart';
+// Linked, never exercised. `WebworkKeyController` — the shell's own P8 surface,
+// which every root must build — is typed on `WebworkKeyProvider`, and that type
+// lives behind this entry point because it holds `kdbx`'s `Credentials`. So a
+// browser build links `package:kdbx` whether or not it can use it. It can link
+// it: dart2js compiles the library cleanly. What it cannot do is *run* it, and
+// this root never asks it to — no KDBX codec is registered below.
+import 'package:tom_webwork_core/tom_webwork_kdbx.dart';
+import 'package:tom_webwork_ui/tom_webwork_ui.dart';
+
+import 'src/annotation_stores.dart';
+import 'src/content_views.dart';
+import 'src/github_actions.dart';
+import 'src/session_storage.dart';
+
+void main() => runApp(const WebworkWebApp());
+
+/// The Webwork **browser** application: the `tom_webwork_ui` shell over the
+/// GitHub storage backend alone (D3 §5).
+///
+/// A separate composition root from `tom_webwork_app`, not a build flag on it,
+/// because everything a root decides differs here:
+///
+/// * **Backends.** GitHub only. D3 §5 gives web no local-filesystem backend,
+///   and the backend set is a composition-root decision.
+/// * **Formats.** Plaintext bundles only. `package:kdbx` *links* under dart2js
+///   and then throws `Uint64 accessor not supported by dart2js` on the first
+///   container it touches, reading or writing — so the KDBX codec is not
+///   registered, and P7 password sections are unreachable here by consequence
+///   rather than by policy. See the README and the D3 §5 amendment.
+/// * **Settings.** There are none that persist. D3 §1.3 keeps the settings in
+///   `settings.webwork.kdbx`, which is exactly the thing that cannot run — so
+///   this root holds the session's GitHub token in memory, keeps P8 keys in the
+///   in-session store, and persists nothing. §1.4's rule that a web build MUST
+///   NOT write a key to localStorage in plaintext is honoured by there being no
+///   key to write.
+/// * **AI.** Absent. Both D13 §2.3 transports are local processes — a VS Code
+///   server on a port, a Node child — and a browser tab can start neither. The
+///   controller's default provider reports unavailable, which is the truthful
+///   state and disables every §5 affordance rather than offering one that fails.
+///
+/// What is *not* different is the shell, the content views, the sync loop and
+/// the merge view: they are the same objects the desktop root builds, which is
+/// the point of a root being thin.
+class WebworkWebApp extends StatefulWidget {
+  /// The session's GitHub credential, held in memory and nowhere else.
+  ///
+  /// A parameter so a test can supply one; `main` passes none, and the user
+  /// signs in through the settings area. This is the whole of D3 §1.3's
+  /// credential story on web: a token that lives as long as the tab does.
+  final InMemoryTokenSource? tokens;
+
+  /// The durable medium behind the D3 §4 commit journal.
+  ///
+  /// A parameter for the reason the desktop root takes its data directory as
+  /// one: the journal has to exist before the first sync tick can fail a push,
+  /// so it cannot be hydrated late, and a test cannot reach browser storage.
+  /// `main` leaves it null and gets `localStorage`.
+  final BundleMedium? journalMedium;
+
+  const WebworkWebApp({super.key, this.tokens, this.journalMedium});
+
+  @override
+  State<WebworkWebApp> createState() => _WebworkWebAppState();
+}
+
+class _WebworkWebAppState extends State<WebworkWebApp> {
+  late final WebworkKeyController _keys;
+  late final InMemoryTokenSource _tokens;
+  late final WebworkLifecycleController _lifecycle;
+  late final WebworkSyncScheduler _scheduler;
+  late final WebworkCommitJournal _journal;
+  late final WebworkAppState _app;
+
+  @override
+  void initState() {
+    super.initState();
+    // In-session only, and permanently so. The desktop root starts here too and
+    // swaps in the D3 §1.2 `keys` group once the settings container is open;
+    // there is no container to open here, so this *is* the store. A P8 key
+    // supplied through the W11 prompt lasts the session, which is the honest
+    // behaviour for a build that must not persist key material (§1.4).
+    _keys = WebworkKeyController(
+      provider: WebworkKeyProvider(),
+      collaborationProvider: WebworkKeyProvider(),
+      store: InMemoryWebworkKeyStore(),
+    );
+    _tokens = widget.tokens ?? InMemoryTokenSource();
+    // One backend. Not "the desktop list minus one" — D3 §5's web row is a
+    // list of one, and a root says what its build contains.
+    // The store is built here rather than left to the controller's default,
+    // which registers the KDBX codec alongside the bundle one. Plaintext
+    // bundles only: a `.webwork.kdbx` locator then fails at the store instead
+    // of part-way through a read that cannot finish — and the actions refuse it
+    // in front of the dialog, with the reason, so it never gets that far.
+    _lifecycle = WebworkLifecycleController(
+      keys: _keys,
+      backends: const [],
+      store: WebworkDocumentStore(
+        backends: [WebworkGitHubStorage(tokens: _tokens)],
+        codecs: const [WebworkBundleDocumentCodec()],
+      ),
+    );
+    _scheduler = WebworkSyncScheduler();
+    // Durable across reloads, which is the only version of this that does
+    // anything: a tab closed with an undelivered commit must still have it on
+    // the next visit. `localStorage` rather than IndexedDB because
+    // `BundleMedium` is synchronous and IndexedDB is not — see
+    // `session_storage.dart`.
+    _journal = WebworkMediumCommitJournal(
+      medium: widget.journalMedium ?? openBrowserMedium('webwork.journal'),
+    );
+    _app = WebworkAppState(
+      workspace: WebworkWorkspaceController(),
+      lifecycle: _lifecycle,
+      keys: _keys,
+      sync: WebworkSyncController(
+        scheduler: _scheduler,
+        journal: _journal,
+        documentStore: _lifecycle.store,
+        // Nothing to persist to. Reported as `false` rather than silently
+        // swallowed: the settings panel shows the write failed, which is true,
+        // instead of showing a saved value that will not survive the tab.
+        persistSettings: (_) async => false,
+      ),
+      // D11 on web is GitHub Issues or nothing — see `annotation_stores.dart`.
+      annotations: WebworkAnnotationController(
+        settings: WebworkCollaborationSettings(),
+        createStore: webworkWebAnnotationStores(tokens: _tokens),
+        persistSettings: (_) async => false,
+      ),
+      // `ai` is deliberately omitted: the controller's default provider reports
+      // unavailable, and both §2.3 transports are local processes a browser tab
+      // cannot start.
+    );
+    _app.actions = WebworkGitHubActions(_app);
+    registerWebworkWebContentViews(_app);
+    _scheduler.start();
+  }
+
+  @override
+  void dispose() {
+    unawaited(_scheduler.dispose());
+    _app.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => MaterialApp(
+        title: 'Webwork',
+        theme: ThemeData(useMaterial3: true, colorSchemeSeed: Colors.indigo),
+        darkTheme: ThemeData(
+          useMaterial3: true,
+          brightness: Brightness.dark,
+          colorSchemeSeed: Colors.indigo,
+        ),
+        // The desktop root reads the roaming `preferences` group for this; there
+        // is no container to read it from here, so the platform decides.
+        themeMode: ThemeMode.system,
+        home: WebworkAppScope(
+          state: _app,
+          child: const Scaffold(body: SafeArea(child: WebworkShell())),
+        ),
+      );
+}

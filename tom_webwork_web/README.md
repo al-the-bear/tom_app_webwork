@@ -1,0 +1,173 @@
+# tom_webwork_web
+
+The **Webwork browser application** — the `tom_webwork_ui` shell (D4) hosted
+over the GitHub storage backend alone (D3 §5). Like `tom_webwork_app` this
+package is a composition root and almost nothing else: it picks the concrete
+implementations the shell's seams ask for, and everything it picks differs from
+the desktop root's choices.
+
+It is a **separate root rather than a flag** on `tom_webwork_app` because the
+backend set is a composition-root decision and web's is a list of one.
+Everything distinctive about the desktop root is the local filesystem —
+`WebworkLocalFileActions` picks filesystem paths with a native picker,
+`WebworkAppSettings.local` sits in the platform app-support directory — and
+neither has a web meaning. The shell is shared; the root is not.
+
+## What a browser build is
+
+| | Desktop (`tom_webwork_app`) | Browser (this package) |
+| --- | --- | --- |
+| Storage backends | local filesystem + GitHub | **GitHub only** |
+| Document formats | `.webwork`, `.webwork.zip`, `.webwork.kdbx` | **`.webwork`, `.webwork.zip`** |
+| Password sections (P7) | yes, in KDBX | **no** — they live in KDBX |
+| Settings | `settings.webwork.kdbx` + platform keychain | **none persisted** |
+| GitHub credential | settings container | session only, in memory |
+| P8 document keys | persisted `keys` group | in-session only |
+| Annotations (D11) | issues, YAML sidecar, KDBX sidecar | **GitHub Issues only** |
+| AI (D13) | VS Code server / Node child | **absent** |
+| Content views | text, todo, kanban, spreadsheet, calendar | **the same five** |
+
+## Why there is no KDBX here
+
+This is the one limitation that is not a platform convention but a measured
+fact, and it is worth stating exactly because the obvious test gives the wrong
+answer.
+
+`package:kdbx` **links** under dart2js. `dart compile js` over a program that
+imports `tom_webwork_core/tom_webwork_kdbx.dart` succeeds with no diagnostics —
+so a probe that only compiles concludes, wrongly, that KDBX works in a browser.
+
+Running it is where it fails. The first container it touches throws:
+
+```
+Unsupported operation: Uint64 accessor not supported by dart2js.
+```
+
+The KDBX4 header carries its KDF parameters in a variant dictionary whose
+64-bit fields are written with `ByteData.setUint64` and read back with
+`getUint64` (`kdbx/lib/src/utils/byte_utils.dart`). JavaScript has no 64-bit
+integer for either to use, so the accessors are unimplemented on the web
+platform. This was confirmed in **both directions** — creating and saving a new
+container, and reading a container written on the VM — so it is not a
+write-only limitation that a read-only browser build could work around.
+
+The consequence reaches further than documents. D3 §1.3 keeps the settings in
+`settings.webwork.kdbx`, so a browser build has no settings container either:
+this root holds the session's GitHub token in memory, keeps P8 keys in the
+in-session store, and persists nothing. §1.4's rule that a web build MUST NOT
+write a key to browser storage in plaintext is honoured by there being no key
+to write.
+
+`package:kdbx` is nevertheless a **linked** dependency of this package, because
+`WebworkKeyController` — the shell's P8 surface, which every root builds — is
+typed on `WebworkKeyProvider`, and that class holds `kdbx`'s `Credentials`. It
+is linked and never exercised: no KDBX codec is registered, the actions refuse
+an encrypted locator in front of the dialog with the reason, and the store
+refuses it behind.
+
+See the D3 §5 amendment recorded in `wave1.spec_technical_design.webwork.md`.
+
+## The files
+
+- **`main.dart`** — assembles `WebworkAppState`: a `WebworkDocumentStore` built
+  explicitly (the controller's default would register the KDBX codec), the D28
+  sync scheduler, the D3 §4 commit journal over browser storage, and the D11
+  annotation controller. `ai` is omitted, so the controller's default provider
+  reports unavailable — truthful, since both D13 §2.3 transports are local
+  processes a tab cannot start.
+- **`src/github_actions.dart`** — `WebworkShellActions` where every locator is
+  `github:owner/repo[@branch]/path`, validated with the locator parser itself
+  rather than a second grammar of its own. An `.ics` import is a paste box,
+  which is the browser's stand-in for a file picker.
+- **`src/annotation_stores.dart`** — the D11 factory with one backend. The
+  plaintext sidecar needs a `BundleMedium` over a folder, which off a filesystem
+  there is nothing to make; it is **refused** with the reason rather than
+  silently substituted, the rule D11 §5 sets.
+- **`src/session_storage*.dart`** — the D3 §4 journal's medium, over
+  `localStorage`. Not IndexedDB, and the reason is the interface rather than a
+  preference: `BundleMedium` is synchronous and IndexedDB has no synchronous
+  API. The conditional import is what lets the package be tested at all, since
+  a library importing `package:web` does not compile on the VM.
+- **`src/content_views.dart`** — the same five content views the desktop root
+  registers. Deliberately parallel rather than shared: extracting the two would
+  need a package both roots depend on, and the desktop root was out of scope
+  for the change that created this one.
+
+## Building
+
+```bash
+flutter pub get
+flutter test          # the composition root's own claims
+flutter build web --release
+```
+
+`flutter build web` is the finding-detector this root exists to be: the shell
+pulls in `appflowy_editor`, `pluto_grid` and `table_calendar`, and a content
+view that stops linking for the browser shows up here rather than in a release
+nobody can cut. It runs in CI as `.github/workflows/web-build.yaml`.
+
+## Entry point
+
+`package:tom_webwork_web/main.dart` — an application, not a library: nothing
+here is meant to be imported by another package. Reusable behaviour belongs one
+level down, in `tom_webwork_ui` or `tom_webwork_core`.
+
+## Example
+
+The worked example *is* the composition root, so what follows is the smallest
+one that stands the shell up in a browser — the decisions this package exists
+to make. Compare it with `tom_webwork_app`'s: the shell, the content views and
+the sync loop are the same objects; every line below differs.
+
+```dart
+import 'package:flutter/material.dart';
+import 'package:tom_webwork_core/tom_webwork_core.dart';
+import 'package:tom_webwork_core/tom_webwork_github.dart';
+import 'package:tom_webwork_core/tom_webwork_kdbx.dart'; // linked, not exercised
+import 'package:tom_webwork_ui/tom_webwork_ui.dart';
+
+final tokens = InMemoryTokenSource();          // session only — no container
+final keys = WebworkKeyController(
+  provider: WebworkKeyProvider(),
+  store: InMemoryWebworkKeyStore(),            // in-session, permanently
+);
+
+final app = WebworkAppState(
+  workspace: WebworkWorkspaceController(),
+  keys: keys,
+  lifecycle: WebworkLifecycleController(
+    keys: keys,
+    backends: const [],
+    store: WebworkDocumentStore(
+      backends: [WebworkGitHubStorage(tokens: tokens)],   // the only backend
+      codecs: const [WebworkBundleDocumentCodec()],       // no KDBX codec
+    ),
+  ),
+  sync: WebworkSyncController(
+    scheduler: WebworkSyncScheduler(),
+    journal: WebworkMediumCommitJournal(
+      medium: openBrowserMedium('webwork.journal'),       // localStorage
+    ),
+    persistSettings: (_) async => false,                  // nothing to persist
+  ),
+  // `ai` omitted: both D13 transports are local processes a tab cannot start.
+);
+app.actions = WebworkGitHubActions(app);
+registerWebworkWebContentViews(app);
+
+runApp(MaterialApp(
+  home: WebworkAppScope(
+    state: app,
+    child: const Scaffold(body: SafeArea(child: WebworkShell())),
+  ),
+));
+```
+
+License: GPL-3.0-or-later (all `tom_webwork_*` packages adopt the
+`kdbx` / `appflowy_editor` license as the product license).
+
+Quest context: `_ai/quests/webwork/` (D3 §1.3, §1.4, §5 and its
+wonecodeprpc6 amendment; D4; D11 §5, §6; constraint 2).
+
+Status: 0.1.0 — green under `flutter test` and `flutter build web --release`,
+with no network, credential or device needed.

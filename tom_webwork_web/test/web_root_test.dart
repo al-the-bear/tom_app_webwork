@@ -1,0 +1,114 @@
+/// wonecodeprpc6 — the web composition root says what a browser build is.
+///
+/// A composition root's whole job is to pick concrete implementations, so its
+/// tests are about *which* it picked. Three claims matter here, and each is one
+/// D3 §5 sentence made executable:
+///
+/// 1. **GitHub is the only backend.** Web has no local filesystem, so a
+///    filesystem locator must not resolve — and must fail as an address this
+///    build does not handle, not as a file that happens to be missing.
+/// 2. **KDBX is not registered.** `package:kdbx` links under dart2js and then
+///    throws on the first container it touches, in both directions, so a
+///    browser build that offered it would offer a document it cannot open. The
+///    actions refuse it in front of the dialog; the store refuses it behind.
+/// 3. **The same content views as the desktop root.** The todo that asked for
+///    this root said registering them is the point: a content view that does
+///    not build for web is the finding a web build exists to produce.
+///
+/// What these deliberately do **not** do is reach the network. A root test that
+/// needed a GitHub token would assert a property of the machine.
+library;
+
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:tom_webwork_core/tom_webwork_core.dart';
+import 'package:tom_webwork_ui/tom_webwork_ui.dart';
+import 'package:tom_webwork_web/main.dart';
+import 'package:tom_webwork_web/src/github_actions.dart';
+
+/// The app under test, with the two things a browser supplies replaced.
+Widget app() => const WebworkWebApp(journalMedium: null);
+
+/// The composition root's own [WebworkAppState], reached the way the shell
+/// reaches it.
+WebworkAppState stateOf(WidgetTester tester) => WebworkAppState.of(
+      tester.element(find.byType(WebworkShell)),
+    );
+
+void main() {
+  testWidgets('WONECODEPRPC6-1: the shell boots with GitHub as the only '
+      'backend [0917]', (tester) async {
+    await tester.pumpWidget(app());
+    await tester.pump();
+
+    expect(find.byType(WebworkShell), findsOneWidget);
+    final state = stateOf(tester);
+
+    // A filesystem path is not an address this build knows. Asserted through
+    // the store rather than by inspecting a backend list, because "handles it"
+    // is the question a locator actually asks.
+    expect(
+      () => state.lifecycle.store.storageFor('/tmp/doc.webwork'),
+      throwsA(isA<WebworkStorageException>()),
+      reason: 'D3 §5: web has no local-filesystem backend',
+    );
+    // And a GitHub one is.
+    expect(
+      state.lifecycle.store.storageFor('github:owner/repo/doc.webwork'),
+      isNotNull,
+    );
+  });
+
+  testWidgets('WONECODEPRPC6-2: no KDBX codec is registered, so an encrypted '
+      'locator is refused rather than half-read [0917]', (tester) async {
+    await tester.pumpWidget(app());
+    await tester.pump();
+    final state = stateOf(tester);
+
+    expect(
+      () => state.lifecycle.store.codecFor('github:o/r/doc.webwork.kdbx'),
+      throwsA(isA<WebworkStorageException>()),
+      reason: 'package:kdbx links under dart2js but throws Uint64 on the '
+          'first container it touches — a browser build must not offer it',
+    );
+    // The two plaintext bundle forms are the ones that work, and both do.
+    expect(state.lifecycle.store.codecFor('github:o/r/doc.webwork'), isNotNull);
+    expect(
+      state.lifecycle.store.codecFor('github:o/r/doc.webwork.zip'),
+      isNotNull,
+    );
+  });
+
+  testWidgets('WONECODEPRPC6-3: the same content views as the desktop root are '
+      'registered [0917]', (tester) async {
+    await tester.pumpWidget(app());
+    await tester.pump();
+    final registry = stateOf(tester).registry;
+
+    // Named individually rather than as a count: a count passes when a type is
+    // swapped for another, which is the change worth catching.
+    for (final type in const [
+      WebworkSectionType.text,
+      WebworkSectionType.todo,
+      WebworkSectionType.kanban,
+      WebworkSectionType.spreadsheet,
+      WebworkSectionType.calendar,
+    ]) {
+      expect(registry.hasBuilderFor(type), isTrue,
+          reason: '${type.name} must render in the browser build too');
+    }
+  });
+
+  test('WONECODEPRPC6-4: the supported-format set is the plaintext pair, and '
+      'says so in one place [0917]', () {
+    // The actions and the store must agree about what this build carries. This
+    // is the set the actions check before opening a dialog; WONECODEPRPC6-2
+    // asserts the store's half, and a disagreement between them would show up
+    // as a dialog that accepts a document the store then refuses.
+    expect(webSupportedFormats, {
+      WebworkDocumentFormat.folderBundle,
+      WebworkDocumentFormat.zipBundle,
+    });
+    expect(webSupportedFormats.contains(WebworkDocumentFormat.kdbx), isFalse);
+  });
+}
