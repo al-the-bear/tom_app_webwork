@@ -65,6 +65,23 @@ const registryOwnerDir = '_ai/quests/opensource';
 /// was found on, so it is also the case worth pinning.
 const anchorFork = 'al-the-bear/tom_kdbx';
 
+/// Opt-in for the repair: with it set, a detected rename is written back into
+/// the registry instead of only being reported.
+///
+/// Off by default, and that is the property that lets this suite live in a
+/// package that does not own the file it reads: a test which edits the working
+/// tree on every run cannot be trusted to be read-only, and nobody would run it
+/// from a package boundary away. Set it deliberately, review the diff, commit
+/// it yourself.
+const repairEnvVar = 'WEBWORK_FORK_REGISTRY_REPAIR';
+
+/// Whether [repairEnvVar] says yes. `0` is a no, so it can sit set-but-off in a
+/// shell profile — the same shape [githubRepoAdminVar] uses next door.
+bool get repairRequested {
+  final value = Platform.environment[repairEnvVar];
+  return value != null && value.isNotEmpty && value != '0';
+}
+
 /// The fewest forks the registry may list before the parse is suspect.
 ///
 /// A floor, not a count: forks are added far more often than removed, so this
@@ -137,6 +154,84 @@ List<ForkEntry> parseForkRegistry(String markdown) {
   }
   return entries;
 }
+
+/// Rewrites the fork cells named in [corrections] (recorded name → live name),
+/// leaving every other byte of [markdown] alone.
+///
+/// The constraint that shapes this is that a repair nobody trusts is a repair
+/// nobody runs: it edits the one cell it has a correction for, keeps that
+/// cell's existing spelling — bare `owner/name` or `[label](url)` — and
+/// preserves the row's padding, so the diff is one token wide and a reviewer
+/// can see at a glance that nothing else moved.
+///
+/// Returns the rewritten markdown and how many cells changed. A name that
+/// appears in no fork cell changes nothing rather than being an error: the
+/// caller's job is to report, and a correction for a row somebody deleted in
+/// the meantime is not a failure of the repair.
+({String markdown, int repaired}) repairForkRegistry(
+  String markdown,
+  Map<String, String> corrections,
+) {
+  if (corrections.isEmpty) return (markdown: markdown, repaired: 0);
+
+  final lines = markdown.split('\n');
+  var forkColumn = -1;
+  var repaired = 0;
+
+  for (var i = 0; i < lines.length; i++) {
+    final line = lines[i];
+    if (!line.trim().startsWith('|')) {
+      forkColumn = -1;
+      continue;
+    }
+    // Raw cells, padding and all — the parser strips, this one must not.
+    final cells = line.split('|');
+    // A leading `|` makes cells[0] empty; the fork index counts from there.
+    final trimmed = [for (final c in cells) c.trim()];
+    final body = trimmed.sublist(1, trimmed.length - (trimmed.last.isEmpty ? 1 : 0));
+    if (body.isEmpty) continue;
+
+    if (forkColumn < 0) {
+      forkColumn = body.indexWhere((c) => c.toLowerCase() == 'fork');
+      continue;
+    }
+    if (body.every((c) => RegExp(r'^:?-{3,}:?$').hasMatch(c))) continue;
+    if (forkColumn >= body.length) continue;
+
+    // +1 for the empty cell the leading `|` produced.
+    final at = forkColumn + 1;
+    final recorded = _repoName(cells[at]);
+    final live = recorded == null ? null : corrections[recorded];
+    if (live == null) continue;
+
+    cells[at] = _repairCell(cells[at], recorded!, live);
+    lines[i] = cells.join('|');
+    repaired++;
+  }
+  return (markdown: lines.join('\n'), repaired: repaired);
+}
+
+/// One fork cell with [from] replaced by [to], in whichever spelling it uses.
+///
+/// Both spellings fall out of replacing the whole `owner/name` token, which is
+/// worth saying because it looks like an accident otherwise:
+///
+/// * a bare cell *is* the token, so it is rewritten;
+/// * a link's URL ends in the token, so it is rewritten — and it is the half
+///   the parser treats as authoritative;
+/// * a link's label is rewritten only if the label is itself the full
+///   `owner/name`. A label reading `tom_x` or `the kdbx fork` is prose somebody
+///   chose, and a repair that rewrote it would be editing a sentence it was not
+///   asked about.
+///
+/// The match is bounded on the right so a name that is a prefix of another —
+/// `a/b` inside `a/bc` — is not rewritten through. There is no such pair in the
+/// registry today, and there does not need to be for this to be the wrong thing
+/// to leave to luck.
+String _repairCell(String cell, String from, String to) => cell.replaceAllMapped(
+      RegExp('${RegExp.escape(from)}(?![\\w.-])'),
+      (_) => to,
+    );
 
 /// `owner/name` out of one fork cell, or null when the cell records no fork.
 String? _repoName(String cell) {
@@ -216,6 +311,123 @@ Some prose between the tables.
     });
   });
 
+  // The repair runs offline and against markdown written here, for the reason
+  // the parser's own group gives: the registry is the one input that cannot
+  // show a repair doing the wrong thing, because today every correction it
+  // would make is empty.
+  group('WONECODEPRPC15 the fork-registry repair', () {
+    const registryShaped = '''
+# Open Source Forks
+
+| Project | Upstream | Fork | License |
+|---------|----------|------|---------|
+| KDBX | [authpass/kdbx.dart](https://github.com/authpass/kdbx.dart) | al-the-bear/tom_kdbx.dart | GPL-3.0 |
+| Mailer | [dart-mailer/mailer](https://github.com/dart-mailer/mailer) | al-the-bear/tom_mailer | MIT |
+
+## Workspace Paths
+
+| Project | Path |
+|---------|------|
+| tom_kdbx.dart | `opensource/tom_kdbx.dart/` |
+''';
+
+    test('WONECODEPRPC15-01: rewrites the fork cell it has a correction for '
+        'and nothing else [0802]', () {
+      final repair = repairForkRegistry(
+        registryShaped,
+        {'al-the-bear/tom_kdbx.dart': 'al-the-bear/tom_kdbx'},
+      );
+
+      expect(repair.repaired, 1);
+      expect(parseForkRegistry(repair.markdown).map((f) => f.name),
+          ['al-the-bear/tom_kdbx', 'al-the-bear/tom_mailer']);
+
+      // The diff is one token wide. Everything the correction did not name is
+      // byte-identical — including the Workspace Paths row that happens to
+      // contain the same string, because it is not a fork cell and rewriting
+      // it would be this repair editing a table it does not understand.
+      final before = registryShaped.split('\n');
+      final after = repair.markdown.split('\n');
+      expect(after.length, before.length);
+      final changed = [
+        for (var i = 0; i < before.length; i++)
+          if (before[i] != after[i]) before[i],
+      ];
+      expect(changed, hasLength(1));
+      expect(changed.single, contains('KDBX'));
+      expect(repair.markdown, contains('| tom_kdbx.dart | `opensource/tom_kdbx.dart/` |'),
+          reason: 'the paths table is not a fork column');
+    });
+
+    test('WONECODEPRPC15-02: keeps the cell\'s spelling — a link stays a link, '
+        'and its label is only touched when the label IS the name [0802]', () {
+      final repair = repairForkRegistry('''
+| Project | Fork |
+|---------|------|
+| Labelled | [tom_x](https://github.com/al-the-bear/tom_x) |
+| Named | [al-the-bear/tom_y](https://github.com/al-the-bear/tom_y) |
+| Bare | al-the-bear/tom_z |
+''', {
+        'al-the-bear/tom_x': 'al-the-bear/tom_x2',
+        'al-the-bear/tom_y': 'al-the-bear/tom_y2',
+        'al-the-bear/tom_z': 'al-the-bear/tom_z2',
+      });
+
+      expect(repair.repaired, 3);
+      expect(repair.markdown,
+          contains('[tom_x](https://github.com/al-the-bear/tom_x2)'),
+          reason: 'free-text label left alone, URL corrected');
+      expect(
+          repair.markdown,
+          contains('[al-the-bear/tom_y2]'
+              '(https://github.com/al-the-bear/tom_y2)'),
+          reason: 'a label that IS the name is a second recording of it');
+      expect(repair.markdown, contains('| Bare | al-the-bear/tom_z2 |'));
+    });
+
+    test('WONECODEPRPC15-03: preserves the row\'s padding, so the diff is the '
+        'name and not the whitespace [0802]', () {
+      final repair = repairForkRegistry('''
+| Project  | Fork                 |
+|----------|----------------------|
+| Spaced   | al-the-bear/tom_a    |
+''', {'al-the-bear/tom_a': 'al-the-bear/tom_b'});
+
+      expect(repair.markdown, contains('| Spaced   | al-the-bear/tom_b    |'),
+          reason: 'a repair that reformatted rows is a repair nobody runs');
+    });
+
+    test('WONECODEPRPC15-04: a correction for a name the registry no longer '
+        'lists changes nothing [0802]', () {
+      final repair = repairForkRegistry(
+        registryShaped,
+        {'al-the-bear/tom_deleted': 'al-the-bear/tom_whatever'},
+      );
+      expect(repair.repaired, 0);
+      expect(repair.markdown, registryShaped,
+          reason: 'a row somebody removed in the meantime is not a failure of '
+              'the repair');
+    });
+
+    test('WONECODEPRPC15-05: no corrections is a no-op, byte for byte [0802]',
+        () {
+      final repair = repairForkRegistry(registryShaped, const {});
+      expect(repair.repaired, 0);
+      expect(identical(repair.markdown, registryShaped), isTrue,
+          reason: 'the green path must not rewrite the file at all');
+    });
+
+    test('WONECODEPRPC15-06: the repair is off unless asked for [0802]', () {
+      // The property that lets this suite read a file it does not own. Asserted
+      // rather than assumed, because the default is the whole safety argument.
+      expect(Platform.environment[repairEnvVar] ?? '', anyOf('', '0'),
+          reason: 'this run has $repairEnvVar set, so the suite below may '
+              'write to the registry — which is fine deliberately and not by '
+              'accident');
+      expect(repairRequested, isFalse);
+    }, skip: repairRequested ? 'repair deliberately enabled' : null);
+  });
+
   final config = GitHubLiveConfig.fromEnvironment();
   final registry = File(p.join(workspaceRoot.path, registryPath));
   final owner = Directory(p.join(workspaceRoot.path, registryOwnerDir));
@@ -274,10 +486,16 @@ Some prose between the tables.
     test('WONECODEPRPB6-03: every recorded name is the repository\'s own name',
         () async {
       final problems = <String>[];
+      // Recorded name → the name GitHub answers with. Structured beside the
+      // messages rather than parsed back out of them, because this is what the
+      // repair consumes and a repair that scraped its own error text would be
+      // one format change away from silently correcting nothing.
+      final corrections = <String, String>{};
       for (final fork in forks) {
         try {
           final repo = await client.getRepository(repoSlug: fork.name);
           if (repo.fullName != fork.name) {
+            corrections[fork.name] = repo.fullName;
             problems.add(
               '${fork.project}: recorded as ${fork.name}, actually '
               '${repo.fullName} — ${fork.name} survives only as a rename '
@@ -286,12 +504,35 @@ Some prose between the tables.
             );
           }
         } on GitHubNotFoundException {
+          // Deliberately NOT a correction. A name that resolves to nothing
+          // gives no replacement to write, and guessing one is the opposite of
+          // what makes the rename case safe to automate.
           problems.add(
             '${fork.project}: ${fork.name} does not exist (or the token '
             'cannot see it).',
           );
         }
       }
+
+      if (corrections.isNotEmpty && repairRequested) {
+        final repair =
+            repairForkRegistry(registry.readAsStringSync(), corrections);
+        registry.writeAsStringSync(repair.markdown);
+        problems.add(
+          'Rewrote ${repair.repaired} fork cell(s) in $registryPath because '
+          '$repairEnvVar is set. Review the diff and re-run without it.',
+        );
+      } else if (corrections.isNotEmpty) {
+        problems.add(
+          'Set $repairEnvVar=1 to have this suite write the corrections above '
+          'into $registryPath.',
+        );
+      }
+
+      // Still a failure when the repair ran, on purpose. The flag means "fix
+      // it for me", not "ignore it": a run that mutated the working tree and
+      // then reported green is a run whose result nobody can act on, and in CI
+      // it would be a silent edit.
       expect(problems, isEmpty, reason: problems.join('\n'));
     }, timeout: const Timeout(Duration(minutes: 2)));
   });
