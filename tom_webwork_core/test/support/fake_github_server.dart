@@ -305,7 +305,7 @@ class FakeGitHubServer {
   // ── Object store ────────────────────────────────────────────────────────
 
   String _putBlob(List<int> bytes) {
-    final sha = _sha1('blob ${bytes.length} ', bytes);
+    final sha = _sha1('blob ${bytes.length}\x00', bytes);
     blobs[sha] = Uint8List.fromList(bytes);
     return sha;
   }
@@ -326,14 +326,14 @@ class FakeGitHubServer {
   }
 
   /// The sha of the subtree at [prefix] (empty for the root): a hash over the
-  /// sorted `relative-path blob-sha` pairs beneath it. Content-addressed,
+  /// sorted `relative-path\x00blob-sha` pairs beneath it. Content-addressed,
   /// so it is stable across rebuilds and moves only with its content.
   static String _treeShaOf(Map<String, String> flat, String prefix) {
     final root = prefix.isEmpty ? '' : '$prefix/';
     final lines = <String>[];
     for (final entry in flat.entries) {
       if (!entry.key.startsWith(root)) continue;
-      lines.add('${entry.key.substring(root.length)} ${entry.value}');
+      lines.add('${entry.key.substring(root.length)}\x00${entry.value}');
     }
     lines.sort();
     return _sha1('tree ${lines.join('\n')}', const []);
