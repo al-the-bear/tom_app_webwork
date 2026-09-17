@@ -364,13 +364,22 @@ class WebworkSyncController extends ChangeNotifier {
   }
 
   /// Takes a closed document off the loop and drops its status.
+  ///
+  /// The status goes whether or not there is a loop. A workspace with no remote
+  /// still accumulates statuses — [recordConflicts] synthesizes one for every
+  /// save-time conflict — and leaving them behind would keep a closed
+  /// document's conflicts in the workspace count and in the D5 §5 queue, with
+  /// no document open for the view to write a resolution into. It also made
+  /// reopening a document a no-op for the queue, since the flag it was supposed
+  /// to raise was still standing from last time.
   Future<void> untrack(String locator) async {
     final source = scheduler;
-    if (source == null) return;
-    final engine = source.engineFor(locator);
-    await source.remove(locator);
-    await engine?.dispose();
-    _statuses.remove(locator);
+    if (source != null) {
+      final engine = source.engineFor(locator);
+      await source.remove(locator);
+      await engine?.dispose();
+    }
+    if (_statuses.remove(locator) == null && source == null) return;
     notifyListeners();
   }
 
@@ -392,20 +401,26 @@ class WebworkSyncController extends ChangeNotifier {
     notifyListeners();
   }
 
-  /// Flags conflicts a **save** produced, so they reach the same place a sync
-  /// cycle's do.
+  /// Flags conflicts a **save** produced, or a reopened document still carries,
+  /// so they reach the same place a sync cycle's do.
   ///
   /// D1 §8.4 records come out of `WebworkSaveResult.conflicts` whenever a save
   /// lost a CAS race and had to converge — an event that happens on a purely
-  /// local bundle exactly as it does under the loop. Routing both through here
-  /// is what makes D28 §8's "adds no new conflict UI" structural rather than a
-  /// convention: there is one flagged set, one count in the status line, and
-  /// one D5 §5 view.
+  /// local bundle exactly as it does under the loop — and out of
+  /// `WebworkDocument.conflicts` when a document that was closed unsettled is
+  /// opened again. Routing all of them through here is what makes D28 §8's
+  /// "adds no new conflict UI" structural rather than a convention: there is
+  /// one flagged set, one count in the status line, and one D5 §5 view.
   void recordConflicts(String locator, Iterable<WebworkSyncConflict> found) {
     if (found.isEmpty) return;
+    final (:admit, :retire) = _reconcileRecords(locator, found.toList());
+    if (admit.isEmpty) return;
     final engine = scheduler?.engineFor(locator);
     if (engine != null) {
-      engine.recordConflicts(found);
+      for (final stale in retire) {
+        engine.clearConflictRecord(stale);
+      }
+      engine.recordConflicts(admit);
       _absorb(engine);
     } else {
       // No engine — this workspace has no remote to converge with. The status
@@ -417,7 +432,11 @@ class WebworkSyncController extends ChangeNotifier {
         locator: locator,
         state: WebworkSyncState.conflicted,
         pendingCount: prior?.pendingCount ?? 0,
-        conflicts: [...?prior?.conflicts, ...found],
+        conflicts: [
+          for (final held in prior?.conflicts ?? const <WebworkSyncConflict>[])
+            if (!retire.any((stale) => identical(stale, held))) held,
+          ...admit,
+        ],
         offline: false,
         lastSyncedAt: prior?.lastSyncedAt,
         lastError: null,
@@ -425,6 +444,50 @@ class WebworkSyncController extends ChangeNotifier {
       );
     }
     notifyListeners();
+  }
+
+  /// Splits [incoming] into what the queue should gain and what it should drop.
+  ///
+  /// A document-section conflict reaches the queue in two grades. A merge that
+  /// has just run produces a rich conflict with both sides and the ancestor in
+  /// hand; a document reopened from disk produces the §8.4
+  /// [WebworkConflictRecord], which knows only the section and the state that
+  /// lost. They are **the same conflict at different resolutions** — the merge
+  /// writes a record for every conflict it flags — so one section must not
+  /// occupy two rows in the D5 §5 view, and where both exist the richer one
+  /// wins: it can show an ancestor, and a record never can.
+  ///
+  /// The reconciliation is order-independent on purpose. A save records its
+  /// rich conflicts after the merged model is already bound, and a sync cycle
+  /// publishes them before — so whichever arrives second must not duplicate the
+  /// first, in either direction.
+  ///
+  /// Annotation conflicts (D11 §7.2) are exempt: several legitimately share one
+  /// section anchor, and folding them together by anchor would discard comments
+  /// nobody has read.
+  ({List<WebworkSyncConflict> admit, List<WebworkSyncConflict> retire})
+      _reconcileRecords(
+    String locator,
+    List<WebworkSyncConflict> incoming,
+  ) {
+    final flagged = _statuses[locator]?.conflicts ?? const <WebworkSyncConflict>[];
+    bool sectionScoped(WebworkSyncConflict c) => c is! WebworkAnnotationConflict;
+    final admit = <WebworkSyncConflict>[];
+    final retire = <WebworkSyncConflict>[];
+    for (final conflict in incoming) {
+      if (conflict is WebworkConflictRecord) {
+        final covered = flagged.any((held) =>
+            sectionScoped(held) && held.sectionId == conflict.sectionId);
+        if (!covered) admit.add(conflict);
+        continue;
+      }
+      admit.add(conflict);
+      if (!sectionScoped(conflict)) continue;
+      retire.addAll(flagged.whereType<WebworkConflictRecord>().where(
+            (record) => record.sectionId == conflict.sectionId,
+          ));
+    }
+    return (admit: admit, retire: retire);
   }
 
   /// Whether anything anywhere in the workspace needs the merge view.

@@ -129,7 +129,13 @@ class _WebworkMergeViewState extends State<WebworkMergeView> {
         for (final group in app.sync.conflicts)
           if (widget.locator == null || group.locator == widget.locator)
             for (final conflict in group.conflicts)
-              _ConflictRow.of(locator: group.locator, conflict: conflict),
+              _ConflictRow.of(
+                locator: group.locator,
+                conflict: conflict,
+                // A reopened §8.4 record carries only the version that *lost*;
+                // the one that won is whatever the live document holds now.
+                document: app.workspace.documents[group.locator],
+              ),
       ];
 
   @override
@@ -225,7 +231,7 @@ class _WebworkMergeViewState extends State<WebworkMergeView> {
     final resolution = _resolutionFor(row);
 
     switch (row) {
-      case _SectionRow(:final conflict):
+      case _SectionScopedRow(:final sectionId):
         final document = app.workspace.documents[row.locator];
         if (document != null) {
           final section = resolution.section;
@@ -241,17 +247,24 @@ class _WebworkMergeViewState extends State<WebworkMergeView> {
           // just settled.
           document.runGroup('Resolve conflict', () {
             document.detachSection(
-              conflict.sectionId,
+              sectionId,
               label: 'Resolve conflict',
             );
             if (section != null) {
               document.attachSection(section, label: 'Resolve conflict');
             }
           });
+          // §8.4: "resolving a conflict removes its record". After the write,
+          // because the record is the document's memory that nobody has looked
+          // at this section yet — and until the chosen version is in, that is
+          // still true. Without this the queue would empty on screen and stay
+          // full on disk, and the conflict would be waiting again the next time
+          // the document was opened.
+          document.resolveConflict(sectionId);
           app.workspace.markDirty(row.locator);
           app.reindexDocument(row.locator);
         }
-        app.sync.resolved(row.locator, sectionId: conflict.sectionId);
+        app.sync.resolved(row.locator, sectionId: sectionId);
 
       case _AnnotationRow(:final conflict):
         // Retired by identity, not by anchor: a sidecar merge flags one
@@ -294,9 +307,15 @@ sealed class _ConflictRow {
   static _ConflictRow of({
     required String locator,
     required WebworkSyncConflict conflict,
+    WebworkDocument? document,
   }) =>
       switch (conflict) {
         WebworkMergeConflict() => _SectionRow(locator: locator, conflict: conflict),
+        WebworkConflictRecord() => _RecordRow(
+            locator: locator,
+            conflict: conflict,
+            kept: document?.sections[conflict.sectionId],
+          ),
         WebworkAnnotationConflict() =>
           _AnnotationRow(locator: locator, conflict: conflict),
         _ => throw ArgumentError.value(
@@ -329,11 +348,28 @@ sealed class _ConflictRow {
       at == null ? 'unknown' : at.toLocal().toString().split('.').first;
 }
 
-/// A document section conflict (D1 §8.3).
-final class _SectionRow extends _ConflictRow {
+/// A conflict on a document **section**, at either of the two resolutions one
+/// can reach the view in.
+///
+/// Both settle the same way — write the chosen version into the open document,
+/// clear the §8.4 record, retire the flag — so [_MergeViewState._confirm]
+/// matches this rather than each subclass, and adding a third grade of section
+/// conflict would not give it a third branch to forget.
+sealed class _SectionScopedRow extends _ConflictRow {
+  const _SectionScopedRow({required super.locator});
+
+  /// The section this row settles.
+  String get sectionId;
+}
+
+/// A document section conflict (D1 §8.3), as the merge that produced it saw it.
+final class _SectionRow extends _SectionScopedRow {
   final WebworkMergeConflict conflict;
 
   const _SectionRow({required super.locator, required this.conflict});
+
+  @override
+  String get sectionId => conflict.sectionId;
 
   /// The section that still exists on at least one side — what the list row
   /// names. Both sides being deletions is not a conflict, so one is non-null.
@@ -362,6 +398,68 @@ final class _SectionRow extends _ConflictRow {
   @override
   WebworkMergeResolution get seed =>
       WebworkMergeResolution(value: conflict.ours?.clone(), source: 'ours');
+}
+
+/// The §8.4 record of a conflict nobody resolved before the document was
+/// closed (D1 §8.4).
+///
+/// The same conflict a [_SectionRow] shows, minus what only the merge that
+/// produced it could know. A record survives a save because it carries the two
+/// facts a later session cannot re-derive — *which section*, and *where the
+/// losing version was retained* — so this row has two sides: the version that
+/// was kept, which is simply the live section, and the one that was superseded,
+/// read back out of history on load.
+///
+/// **No ancestor, and that is not a gap.** The base a conflict was classified
+/// against is consumed by the merge that produced the record — the pull adopts
+/// the incoming side as the next ancestor — so it is gone before the save that
+/// stores the record. Two panes is the degradation D5 §5 specifies.
+///
+/// The sides are deliberately not labelled `ours` and `theirs`. After a reload
+/// nobody knows which side was which: `retained` is whichever version lost, and
+/// a label that guessed would be read as a fact by the person deciding.
+final class _RecordRow extends _SectionScopedRow {
+  final WebworkConflictRecord conflict;
+
+  /// The live section — the version the merge chose, as it stands now.
+  ///
+  /// Null when the section has since been deleted, which leaves the row with
+  /// one side and makes "keep it deleted" the decision on offer. That is a real
+  /// state, not a broken row: the record outlives the section it anchors on.
+  final WebworkSection? kept;
+
+  const _RecordRow({
+    required super.locator,
+    required this.conflict,
+    required this.kept,
+  });
+
+  @override
+  String get sectionId => conflict.sectionId;
+
+  @override
+  String get key => _ConflictRow._join([locator, conflict.sectionId]);
+
+  @override
+  String get headline =>
+      kept?.headline ?? conflict.retained?.headline ?? conflict.sectionId;
+
+  @override
+  String get subtitle => '${kept?.type.name ?? conflict.retained?.type.name ?? '?'}'
+      ' · ${_ConflictRow._when(kept?.modified)}'
+      ' · unresolved from an earlier session';
+
+  @override
+  List<_Side> get sides => [
+        _Side('kept', kept),
+        _Side('superseded', conflict.retained),
+      ];
+
+  /// Cloned for the reason [_SectionRow.seed] is: the result pane is editable
+  /// and must not write through to the live section the row is rendering.
+  @override
+  WebworkMergeResolution get seed =>
+      WebworkMergeResolution(value: kept?.clone(), source: 'kept');
 }
 
 /// A collaboration-sidecar annotation conflict (D11 §7.2).
@@ -714,6 +812,21 @@ class _MergeBody extends StatelessWidget {
             counterpart: switch (label) {
               'ours' => conflict.theirs,
               'theirs' => conflict.ours,
+              _ => null,
+            },
+          ),
+        _RecordRow(:final conflict, :final kept) => WebworkMergeSectionBody(
+            section: value is WebworkSection ? value! as WebworkSection : null,
+            document: document,
+            readOnly: readOnly,
+            onChanged: onChanged,
+            // The same pane body as a live conflict, because a record's two
+            // sides are two versions of a section like any other; only which
+            // side faces which differs, and it is the row's two labels rather
+            // than ours/theirs.
+            counterpart: switch (label) {
+              'kept' => conflict.retained,
+              'superseded' => kept,
               _ => null,
             },
           ),

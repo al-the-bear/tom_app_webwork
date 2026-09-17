@@ -84,6 +84,11 @@ class WebworkAppState extends ChangeNotifier {
   /// one tab undo an edit in another, which is not an undo but a surprise.
   final Map<String, WebworkUndoStack> _undo = {};
 
+  /// One subscription per open document, relaying its §8.4 conflict records
+  /// into the shell's queue. Keyed on locator and rebuilt whenever the model
+  /// is, for the reason [_bindModel] gives.
+  final Map<String, StreamSubscription<WebworkChangeEvent>> _conflictFeeds = {};
+
   WebworkAppState({
     required this.workspace,
     required this.lifecycle,
@@ -209,14 +214,24 @@ class WebworkAppState extends ChangeNotifier {
       }
       _bindModel(entry.key, entry.value);
     }
-    _indexed.removeWhere((locator) {
-      if (open.containsKey(locator)) return false;
+    // Departed set first, teardown second, rather than a `removeWhere` that
+    // tears down as it goes. Releasing a document notifies — `untrack` drops
+    // its status and says so — and a listener that runs this pass again would
+    // then be mutating `_indexed` while the `removeWhere` was still walking it.
+    // Taking the names before touching anything makes the pass re-entrant
+    // instead of merely usually-safe.
+    final departed = [
+      for (final locator in _indexed)
+        if (!open.containsKey(locator)) locator,
+    ];
+    _indexed.removeAll(departed);
+    for (final locator in departed) {
       search.removeDocument(locator);
       unawaited(sync.untrack(locator));
       unawaited(annotations?.release(locator) ?? Future.value());
       _undo.remove(locator)?.dispose();
-      return true;
-    });
+      unawaited(_conflictFeeds.remove(locator)?.cancel());
+    }
   }
 
   /// Binds the two services that are keyed on *model identity* — the undo
@@ -234,6 +249,41 @@ class WebworkAppState extends ChangeNotifier {
     existing?.dispose();
     _undo[locator] = WebworkUndoStack(document);
     search.addDocument(locator, document);
+    _bindConflicts(locator, document);
+  }
+
+  /// Puts [document]'s §8.4 conflict records into the shell's conflict queue,
+  /// and keeps them there as the document gains and loses them.
+  ///
+  /// D1 §8.4 makes an unresolved conflict survive a save: the record names the
+  /// section and where the losing version was retained, and both stores
+  /// rehydrate it on load. Until this existed the records were durable and
+  /// *invisible* — a user who hit a conflict, closed the document and reopened
+  /// it saw the auto-chosen winner with nothing to say the merge was never
+  /// reviewed, which from their seat is the bug §8.4 set out to close.
+  ///
+  /// The relay goes through `recordConflicts`, the one documented way into the
+  /// queue, rather than a second entry beside it — and it is deliberately
+  /// **additive**. Retiring a flag stays the D5 §5 view's job, because the view
+  /// is the one exit D28 §8 allows; mirroring the document's set here would
+  /// give the queue a second way to empty and put the two out of step the first
+  /// time they disagreed.
+  ///
+  /// The subscription is per model rather than per locator because the model is
+  /// what emits: a §8.3 merge — from a save or a sync cycle — *replaces* the
+  /// open document, and a subscription left on the old one would relay a
+  /// document nobody is editing while the new one's records never arrived.
+  void _bindConflicts(String locator, WebworkDocument document) {
+    unawaited(_conflictFeeds.remove(locator)?.cancel());
+    _conflictFeeds[locator] = document.changes
+        .where((event) => event.kind == WebworkChangeKind.conflictsChanged)
+        .listen((_) => _relayConflicts(locator, document));
+    _relayConflicts(locator, document);
+  }
+
+  void _relayConflicts(String locator, WebworkDocument document) {
+    if (!document.hasConflicts) return;
+    sync.recordConflicts(locator, document.conflicts);
   }
 
   @override
@@ -246,6 +296,10 @@ class WebworkAppState extends ChangeNotifier {
       stack.dispose();
     }
     _undo.clear();
+    for (final feed in _conflictFeeds.values) {
+      unawaited(feed.cancel());
+    }
+    _conflictFeeds.clear();
     super.dispose();
   }
 
