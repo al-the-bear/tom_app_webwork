@@ -61,6 +61,11 @@ void main() {
 }
 ```
 
+The compiled form of this section is
+[`example/readme_example.dart`](example/readme_example.dart): every fence above
+appears there verbatim, so a snippet that drifts from the API fails a test
+rather than a reader.
+
 Rendering that sheet — into a printed page, a PDF, an HTML file or the
 clipboard — goes through `WebworkSerializeVisitor` in core, which prints `42`,
 never `=SUM(A1:A2)`.

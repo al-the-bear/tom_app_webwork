@@ -125,43 +125,53 @@ import 'package:tom_webwork_core/tom_webwork_core.dart';
 import 'package:tom_webwork_core/tom_webwork_github.dart';
 import 'package:tom_webwork_core/tom_webwork_kdbx.dart'; // linked, not exercised
 import 'package:tom_webwork_ui/tom_webwork_ui.dart';
+import 'package:tom_webwork_web/src/content_views.dart';
+import 'package:tom_webwork_web/src/github_actions.dart';
+import 'package:tom_webwork_web/src/session_storage.dart';
 
-final tokens = InMemoryTokenSource();          // session only — no container
-final keys = WebworkKeyController(
-  provider: WebworkKeyProvider(),
-  store: InMemoryWebworkKeyStore(),            // in-session, permanently
-);
+void main() {
+  final tokens = InMemoryTokenSource(); // session only — no container
+  final keys = WebworkKeyController(
+    provider: WebworkKeyProvider(),
+    store: InMemoryWebworkKeyStore(), // in-session, permanently
+  );
 
-final app = WebworkAppState(
-  workspace: WebworkWorkspaceController(),
-  keys: keys,
-  lifecycle: WebworkLifecycleController(
+  final app = WebworkAppState(
+    workspace: WebworkWorkspaceController(),
     keys: keys,
-    backends: const [],
-    store: WebworkDocumentStore(
-      backends: [WebworkGitHubStorage(tokens: tokens)],   // the only backend
-      codecs: const [WebworkBundleDocumentCodec()],       // no KDBX codec
+    lifecycle: WebworkLifecycleController(
+      keys: keys,
+      backends: const [],
+      store: WebworkDocumentStore(
+        backends: [WebworkGitHubStorage(tokens: tokens)], // the only backend
+        codecs: const [WebworkBundleDocumentCodec()], // no KDBX codec
+      ),
     ),
-  ),
-  sync: WebworkSyncController(
-    scheduler: WebworkSyncScheduler(),
-    journal: WebworkMediumCommitJournal(
-      medium: openBrowserMedium('webwork.journal'),       // localStorage
+    sync: WebworkSyncController(
+      scheduler: WebworkSyncScheduler(),
+      journal: WebworkMediumCommitJournal(
+        medium: openBrowserMedium('webwork.journal'), // localStorage
+      ),
+      persistSettings: (_) async => false, // nothing to persist
     ),
-    persistSettings: (_) async => false,                  // nothing to persist
-  ),
-  // `ai` omitted: both D13 transports are local processes a tab cannot start.
-);
-app.actions = WebworkGitHubActions(app);
-registerWebworkWebContentViews(app);
+    // `ai` omitted: both D13 transports are local processes a tab cannot start.
+  );
+  app.actions = WebworkGitHubActions(app);
+  registerWebworkWebContentViews(app);
 
-runApp(MaterialApp(
-  home: WebworkAppScope(
-    state: app,
-    child: const Scaffold(body: SafeArea(child: WebworkShell())),
-  ),
-));
+  runApp(MaterialApp(
+    home: WebworkAppScope(
+      state: app,
+      child: const Scaffold(body: SafeArea(child: WebworkShell())),
+    ),
+  ));
+}
 ```
+
+The compiled form of this section is
+[`example/readme_example.dart`](example/readme_example.dart): every fence above
+appears there verbatim, so a snippet that drifts from the API fails a test
+rather than a reader.
 
 License: GPL-3.0-or-later (all `tom_webwork_*` packages adopt the
 `kdbx` / `appflowy_editor` license as the product license).

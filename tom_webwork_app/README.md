@@ -172,13 +172,19 @@ import 'package:flutter/material.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 import 'package:tom_webwork_core/tom_webwork_github.dart';
 import 'package:tom_webwork_core/tom_webwork_io.dart';
+// `WebworkKeyProvider` holds kdbx's `Credentials`, so the P8 surface every
+// root builds lives behind this entry point (S26).
+import 'package:tom_webwork_core/tom_webwork_kdbx.dart';
 import 'package:tom_webwork_ui/tom_webwork_ui.dart';
 
-// In-package, because an application exports nothing.
-import 'src/annotation_stores.dart';
-import 'src/app_settings.dart';
-import 'src/content_views.dart';
-import 'src/local_file_actions.dart';
+// In-package, because an application exports nothing. A file under `lib/`
+// writes these as relative imports; a file outside it, like this one, says
+// `package:tom_webwork_app/src/…` — the same libraries, addressed from where
+// the reader is standing.
+import 'package:tom_webwork_app/src/annotation_stores.dart';
+import 'package:tom_webwork_app/src/app_settings.dart';
+import 'package:tom_webwork_app/src/content_views.dart';
+import 'package:tom_webwork_app/src/local_file_actions.dart';
 
 WebworkAppState buildDesktopRoot() {
   // 1. Which key store (P8). It starts in-session and is replaced with the D3
@@ -248,6 +254,11 @@ Widget host(WebworkAppState app) => WebworkAppScope(
       child: const Scaffold(body: SafeArea(child: WebworkShell())),
     );
 ```
+
+The compiled form of this section is
+[`example/readme_example.dart`](example/readme_example.dart): every fence above
+appears there verbatim, so a snippet that drifts from the API fails a test
+rather than a reader.
 
 License: GPL-3.0-or-later (all `tom_webwork_*` packages adopt the
 `kdbx` / `appflowy_editor` license as the product license).

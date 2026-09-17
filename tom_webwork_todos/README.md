@@ -135,12 +135,18 @@ A board is the same shape plus the document it projects over, since a column
 matches sections and items the board section does not itself contain:
 
 ```dart
-WebworkBoardView(
-  document: document,
-  section: boardSection,
-  resolver: (ref) => document.resolveRef(ref),
-);
+Widget board(WebworkDocument document, WebworkSection boardSection) =>
+    WebworkBoardView(
+      document: document,
+      section: boardSection,
+      resolver: (ref) => document.resolveRef(ref),
+    );
 ```
+
+The compiled form of this section is
+[`example/readme_example.dart`](example/readme_example.dart): every fence above
+appears there verbatim, so a snippet that drifts from the API fails a test
+rather than a reader.
 
 License: GPL-3.0-or-later (all `tom_webwork_*` packages adopt the
 `kdbx` / `appflowy_editor` license as the product license).

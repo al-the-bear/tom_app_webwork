@@ -117,10 +117,32 @@ List<(String, String)> _packageUris(String text) => [
 
 /// The body of the `## Entry point` / `## Entry points` section, or null.
 String? _entryPointSection(String readme) {
-  final match = RegExp(r'\n## Entry points?\n(.*?)(?=\n## |\$)', dotAll: true)
+  final match = RegExp(r'\n## Entry points?\n(.*?)(?=\n## |$)', dotAll: true)
       .firstMatch(readme);
   return match?.group(1);
 }
+
+/// The body of the `## Example` section, or null.
+String? _exampleSection(String readme) {
+  final match =
+      RegExp(r'\n## Example\n(.*?)(?=\n## |$)', dotAll: true).firstMatch(readme);
+  return match?.group(1);
+}
+
+/// Every fenced `dart` block in [section], in order, with the fence markers
+/// stripped — the text a reader is shown and therefore the text that has to
+/// have been compiled.
+List<String> _dartFences(String section) => [
+      for (final m
+          in RegExp(r'```dart\n(.*?)```', dotAll: true).allMatches(section))
+        m.group(1)!,
+    ];
+
+/// Where a package's compiled example lives. One derived path, not a search:
+/// a new package cannot satisfy the rule by putting its example somewhere the
+/// next reader would not look.
+File _exampleFile(Directory package) =>
+    File(p.join(package.path, 'example', 'readme_example.dart'));
 
 void main() {
   group('WONECODEPRPB4 package README contract', () {
@@ -233,6 +255,82 @@ void main() {
           expect(named, contains(own),
               reason: "$name's Entry point section names $named and not its "
                   'own package ($own).');
+        });
+
+        test('its worked example is compiled, not only displayed', () {
+          // D-WONECODEPRP4-1 makes the Example section mandatory because "a
+          // library whose use is only described has not been shown to be
+          // usable". The same argument applies one level down and is what this
+          // check adds: an example that is only *displayed* has not been shown
+          // to work either. A snippet drifts from the API exactly the way the
+          // test counts this file removed drifted from the suite — silently,
+          // and only in the direction of being wrong.
+          //
+          // The compiled form is a real file under `example/`, which
+          // `dart analyze` / `flutter analyze` already cover, so nothing here
+          // compiles anything: extracting fences and building them in a temp
+          // directory would be a second, weaker build system written to avoid
+          // adding ten files.
+          final example = _exampleFile(package);
+          expect(example.existsSync(), isTrue,
+              reason: "$name's README shows an example that nothing compiles. "
+                  'Put its compiled form at '
+                  '${p.relative(example.path, from: package.path)}.');
+
+          final section = _exampleSection(readmeFile.readAsStringSync());
+          expect(section, isNotNull,
+              reason: "$name has no Example section to check");
+          final fences = _dartFences(section!);
+          expect(fences, isNotEmpty,
+              reason: "$name's Example section contains no dart fence, so the "
+                  'heading promises a worked example and shows none.');
+
+          // Containment rather than equality: the file legitimately carries
+          // what the README elides — a library doc comment, and the
+          // scaffolding a snippet is allowed to assume (a document to open, a
+          // settings container the bootstrap would have supplied). What it may
+          // not do is differ in a line the reader is shown.
+          final source = example.readAsStringSync();
+          for (final fence in fences) {
+            expect(source, contains(fence),
+                reason: "a dart fence in $name's README does not appear "
+                    'verbatim in ${p.relative(example.path, from: package.path)}'
+                    '. The compiled file is the source of truth: bring the '
+                    'README to it, not the other way round.');
+          }
+
+          // And the link is two-way. Without it a reader editing the snippet
+          // has no way to know a second file must move with it, and would
+          // learn it from a red test in a package they were not working in.
+          expect(section, contains('example/readme_example.dart'),
+              reason: "$name's Example section does not say where its "
+                  'compiled form lives, so the file exists and nobody reading '
+                  'the README knows to keep it in step.');
+        });
+
+        test('is analysed under the shared lint set', () {
+          // The example above is a guarantee about *checking*, and a package
+          // with no analyzer configuration is checked less than its siblings:
+          // errors still surface, every lint does not. `tom_webwork_ui` had no
+          // options file at all, which is how its example came to be the one
+          // nobody would have linted — and one package differing silently is
+          // the same shape of defect as the missing LICENSE below, found the
+          // same way.
+          //
+          // Which set is not asserted: a Flutter package includes
+          // `flutter_lints`, a plain one `lints`, and that difference is real.
+          // What is asserted is that some set is included, so the choice was
+          // made rather than skipped.
+          final options =
+              File(p.join(package.path, 'analysis_options.yaml'));
+          expect(options.existsSync(), isTrue,
+              reason: '$name has no analysis_options.yaml, so its lib, test '
+                  'and example trees are analysed without lints while every '
+                  'sibling is analysed with them.');
+          expect(options.readAsStringSync(), contains('include: package:'),
+              reason: "$name's analysis_options.yaml includes no shared lint "
+                  'set, which leaves it configured and unlinted — the same '
+                  'state as having no file, with a file to suggest otherwise.');
         });
 
         test('status line carries the version and no unchecked number', () {

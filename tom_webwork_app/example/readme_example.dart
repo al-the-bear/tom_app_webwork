@@ -1,0 +1,109 @@
+/// The compiled form of the `## Example` section in `../README.md`.
+///
+/// Every `dart` fence in that section appears here verbatim, and
+/// `tom_webwork_core`'s `wonecodeprpb4_package_readme_test.dart` fails if it
+/// stops doing so — a snippet that is only displayed has not been shown to
+/// compile.
+///
+/// The two things the README elides are the two a real `main` supplies before
+/// the first frame: the settings container, which the §1.4 bootstrap opens and
+/// which is therefore null until it has, and the data directory that backs the
+/// D3 §4 journal. Both are declared below.
+library;
+
+import 'dart:io';
+
+import 'package:flutter/material.dart';
+import 'package:tom_webwork_core/tom_webwork_core.dart';
+import 'package:tom_webwork_core/tom_webwork_github.dart';
+import 'package:tom_webwork_core/tom_webwork_io.dart';
+// `WebworkKeyProvider` holds kdbx's `Credentials`, so the P8 surface every
+// root builds lives behind this entry point (S26).
+import 'package:tom_webwork_core/tom_webwork_kdbx.dart';
+import 'package:tom_webwork_ui/tom_webwork_ui.dart';
+
+// In-package, because an application exports nothing. A file under `lib/`
+// writes these as relative imports; a file outside it, like this one, says
+// `package:tom_webwork_app/src/…` — the same libraries, addressed from where
+// the reader is standing.
+import 'package:tom_webwork_app/src/annotation_stores.dart';
+import 'package:tom_webwork_app/src/app_settings.dart';
+import 'package:tom_webwork_app/src/content_views.dart';
+import 'package:tom_webwork_app/src/local_file_actions.dart';
+
+WebworkAppState buildDesktopRoot() {
+  // 1. Which key store (P8). It starts in-session and is replaced with the D3
+  //    §1.2 `keys` group once the settings container is open — that group lives
+  //    *inside* `settings.webwork.kdbx`, so there is nothing to bind until the
+  //    §1.4 bootstrap has minted the key that opens it. Two providers, because
+  //    documents and collaboration sidecars have independent defaults.
+  final keys = WebworkKeyController(
+    provider: WebworkKeyProvider(),
+    collaborationProvider: WebworkKeyProvider(),
+    store: InMemoryWebworkKeyStore(),
+  );
+
+  // 2. Which storage backends exist. This is the desktop root, so both wave-1
+  //    tiers. A web root registers GitHub alone and never imports
+  //    `tom_webwork_io.dart` (D3 §5).
+  final tokens = WebworkAppTokenSource(() => settings);
+  final lifecycle = WebworkLifecycleController(
+    keys: keys,
+    backends: [
+      const LocalFileSystemStorage(),
+      WebworkGitHubStorage(tokens: tokens),
+    ],
+  );
+
+  final app = WebworkAppState(
+    workspace: WebworkWorkspaceController(),
+    lifecycle: lifecycle,
+    keys: keys,
+    sync: WebworkSyncController(
+      scheduler: WebworkSyncScheduler()..start(),
+      // 2b. Where a refused commit is kept. Durable, because that is the only
+      //     version of the D3 §4 journal that does anything; which medium backs
+      //     it is a root decision like the backends above — a folder here,
+      //     browser storage on a web root.
+      journal: WebworkMediumCommitJournal(
+        medium: DirectoryBundleMedium(Directory(dataDirectory)),
+      ),
+      // The same store save uses — two stores would reconcile different files.
+      documentStore: lifecycle.store,
+    ),
+    // 3. Which D11 collaboration backends exist. The controller does the folder
+    //    scoping and the refcounting; only the factory knows the transports.
+    annotations: WebworkAnnotationController(
+      settings: WebworkCollaborationSettings(),
+      createStore: webworkAnnotationStores(
+        // The collaboration scope, not the document one: a shared folder's
+        // sidecar is routinely opened by people who cannot open every
+        // document in it.
+        keys: keys.collaborationProvider,
+        tokens: tokens,
+        settings: () => settings,
+      ),
+    ),
+  );
+
+  // 4. Which lifecycle commands the chrome runs (open/save locators).
+  app.actions = WebworkLocalFileActions(app);
+  // 5. Which content-type editors exist. Registering them *here* is what keeps
+  //    `tom_webwork_ui` off `appflowy_editor` / `pluto_grid` / `table_calendar`.
+  registerWebworkContentViews(app);
+  return app;
+}
+
+Widget host(WebworkAppState app) => WebworkAppScope(
+      state: app,
+      child: const Scaffold(body: SafeArea(child: WebworkShell())),
+    );
+
+/// The settings container, once the §1.4 bootstrap has opened it. Null before
+/// that — which is why `WebworkAppTokenSource` takes a getter and not a value.
+WebworkAppSettings? settings;
+
+/// Device-local and workspace-wide, never inside a document bundle: a queue of
+/// undelivered commits kept *in* the document would be pushed as part of the
+/// document it is still waiting to deliver.
+String dataDirectory = Directory.systemTemp.path;

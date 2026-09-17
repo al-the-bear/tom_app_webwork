@@ -89,6 +89,10 @@ Future<WebworkSectionEdit?> runWebworkICalendarImport(
 
   final plan =
       WebworkICalImportPlan.compute(import: decoded, target: section);
+  // Re-checked rather than carried over from the guard above: the decode's
+  // failure path awaits a notice, so `context` is only provably fresh on the
+  // path that did not take it.
+  if (!context.mounted) return null;
   final proceed = await showWebworkICalImportReview(context, plan);
   if (!proceed || !context.mounted) return null;
 

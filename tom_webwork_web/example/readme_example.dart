@@ -1,0 +1,59 @@
+/// The compiled form of the `## Example` section in `../README.md`.
+///
+/// Every `dart` fence in that section appears here verbatim, and
+/// `tom_webwork_core`'s `wonecodeprpb4_package_readme_test.dart` fails if it
+/// stops doing so — a snippet that is only displayed has not been shown to
+/// compile.
+///
+/// Analysed on the VM like every other example, which is the reason
+/// `openBrowserMedium` is reached through the conditional import in
+/// `src/session_storage.dart` rather than `package:web` directly: a library
+/// that names `package:web` does not resolve off the browser at all.
+library;
+
+import 'package:flutter/material.dart';
+import 'package:tom_webwork_core/tom_webwork_core.dart';
+import 'package:tom_webwork_core/tom_webwork_github.dart';
+import 'package:tom_webwork_core/tom_webwork_kdbx.dart'; // linked, not exercised
+import 'package:tom_webwork_ui/tom_webwork_ui.dart';
+import 'package:tom_webwork_web/src/content_views.dart';
+import 'package:tom_webwork_web/src/github_actions.dart';
+import 'package:tom_webwork_web/src/session_storage.dart';
+
+void main() {
+  final tokens = InMemoryTokenSource(); // session only — no container
+  final keys = WebworkKeyController(
+    provider: WebworkKeyProvider(),
+    store: InMemoryWebworkKeyStore(), // in-session, permanently
+  );
+
+  final app = WebworkAppState(
+    workspace: WebworkWorkspaceController(),
+    keys: keys,
+    lifecycle: WebworkLifecycleController(
+      keys: keys,
+      backends: const [],
+      store: WebworkDocumentStore(
+        backends: [WebworkGitHubStorage(tokens: tokens)], // the only backend
+        codecs: const [WebworkBundleDocumentCodec()], // no KDBX codec
+      ),
+    ),
+    sync: WebworkSyncController(
+      scheduler: WebworkSyncScheduler(),
+      journal: WebworkMediumCommitJournal(
+        medium: openBrowserMedium('webwork.journal'), // localStorage
+      ),
+      persistSettings: (_) async => false, // nothing to persist
+    ),
+    // `ai` omitted: both D13 transports are local processes a tab cannot start.
+  );
+  app.actions = WebworkGitHubActions(app);
+  registerWebworkWebContentViews(app);
+
+  runApp(MaterialApp(
+    home: WebworkAppScope(
+      state: app,
+      child: const Scaffold(body: SafeArea(child: WebworkShell())),
+    ),
+  ));
+}

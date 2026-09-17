@@ -139,6 +139,11 @@ int main() {
 }
 ```
 
+The compiled form of this section is
+[`example/readme_example.dart`](example/readme_example.dart): every fence above
+appears there verbatim, so a snippet that drifts from the API fails a test
+rather than a reader.
+
 ## The script-facing surface
 
 A script imports `package:webwork/webwork.dart` — the *product's* name, not

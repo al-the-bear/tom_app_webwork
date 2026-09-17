@@ -164,7 +164,9 @@ void main() {
   );
   final state = WebworkAppState(
     workspace: WebworkWorkspaceController(),
-    lifecycle: WebworkLifecycleController(keys: keys),
+    // No storage backends: this shell opens no document, and which backends
+    // exist is a composition-root decision (D3 §5).
+    lifecycle: WebworkLifecycleController(keys: keys, backends: const []),
     keys: keys,
   );
 
@@ -183,6 +185,11 @@ void main() {
   ));
 }
 ```
+
+The compiled form of this section is
+[`example/readme_example.dart`](example/readme_example.dart): every fence above
+appears there verbatim, so a snippet that drifts from the API fails a test
+rather than a reader.
 
 License: GPL-3.0-or-later (all `tom_webwork_*` packages adopt the
 `kdbx` / `appflowy_editor` license as the product license).
