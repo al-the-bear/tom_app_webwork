@@ -859,6 +859,154 @@ void main() {
     });
   });
 
+  // ── The bootstrap, read by a replica that has not caught up ──────────────
+
+  group('wonecodeprpc12 the bootstrap is a write we know the result of', () {
+    const locator = 'github:al-the-bear/docs/handbook.webwork.kdbx';
+    const branchRef = 'heads/main';
+
+    ({FakeGitHubServer server, WebworkDocumentStore store}) empty() {
+      final h = harness();
+      h.server.repo('al-the-bear/docs').uninitialized = true;
+      // A replica that has not caught up with the commit the contents API just
+      // made. One read is enough: the backend reads the ref exactly once
+      // between bootstrapping and committing.
+      h.server.staleRefReads = 1;
+      return (server: h.server, store: h.store);
+    }
+
+    test(
+        'WONECODEPRPC12-01: a contents-API write leaves the next ref read '
+        'answering 404 — the precondition the rest of the group rests on '
+        '[0802]', () async {
+      // Asserted against the fake directly, and before any Webwork backend has
+      // looked, because that is the only moment the claim is observable: the
+      // save that follows moves the ref itself, which re-arms the lag with its
+      // own superseded sha and overwrites the evidence.
+      //
+      // Without this, the two tests below would pass just as happily against a
+      // fake that never lagged at all — which is what they did before
+      // `_writeContents` was taught to arm it. GitHub's replicas do not care
+      // which endpoint moved a ref, and a fake that armed the lag only on
+      // `POST`/`PATCH /git/refs` made the bootstrap path look linearizable.
+      final server = FakeGitHubServer();
+      server.repo('al-the-bear/docs').uninitialized = true;
+      server.staleRefReads = 1;
+      final client = GitHubApiClient(
+        token: 'test-token',
+        httpClient: server.client,
+        baseUrl: FakeGitHubServer.baseUrl,
+        minMutativeInterval: Duration.zero,
+      );
+      addTearDown(client.close);
+
+      final created = await client.contents.writeFile(
+        owner: 'al-the-bear',
+        repo: 'docs',
+        path: 'README.md',
+        message: 'webwork: initialize repository',
+        bytes: Uint8List.fromList(utf8.encode('# docs\n')),
+        branch: 'main',
+      );
+
+      expect(server.repo('al-the-bear/docs').staleRefBudget[branchRef], 1,
+          reason: 'the bootstrap moved the branch, so the next reader is '
+              'behind it');
+      expect(server.repo('al-the-bear/docs').supersededRefs[branchRef], isNull,
+          reason: 'the branch did not exist before, so a lagging replica '
+              'answers 404 rather than an older sha — the same shape as after '
+              'a createRef, which is why the same authority fixes both');
+      await expectLater(
+        client.git.getRef(owner: 'al-the-bear', repo: 'docs', ref: branchRef),
+        throwsA(isA<GitHubNotFoundException>()),
+        reason: 'the read really is answered 404, not merely armed to be',
+      );
+
+      // And the write told us what it created, which is what makes believing
+      // the 404 unnecessary rather than merely unwise.
+      expect(created.commitSha, isNotEmpty);
+      expect(created.treeSha, isNotEmpty);
+    });
+
+    test(
+        'WONECODEPRPC12-02: a first save into a fresh repository is ONE '
+        'create-ref, even when the read after the bootstrap is stale [0802]',
+        () async {
+      final h = empty();
+
+      final result = await h.store.create(locator, sampleDoc(), now: t0);
+
+      expect(result.attempts, 1,
+          reason: 'the backend authored the bootstrap commit, so a replica '
+              'answering "no branch" afterwards is describing a moment that '
+              'has already passed — believing it costs a refused create and a '
+              'compare-and-swap retry on a user\'s very first save');
+      expect(result.conflicts, isEmpty);
+      expect(
+        h.server.requestLog.where((r) => r == 'POST /repos/al-the-bear/docs'
+            '/git/refs'),
+        hasLength(0),
+        reason: 'the branch already exists after the bootstrap, so the save '
+            'updates the ref rather than creating it',
+      );
+      expect(
+        h.server.requestLog.where((r) => r == 'PATCH /repos/al-the-bear/docs'
+            '/git/refs/$branchRef'),
+        hasLength(1),
+      );
+    });
+
+    test(
+        'WONECODEPRPC12-03: the commit it writes descends from the bootstrap '
+        'rather than being a second root [0802]', () async {
+      final h = empty();
+
+      final result = await h.store.create(locator, sampleDoc(), now: t0);
+
+      // The consequence that is not merely wasted requests. A save that
+      // believed "no branch" would build its commit with no parent, so the
+      // README the bootstrap wrote would not be reachable from the branch.
+      expect(h.server.commits.length, 2);
+      final head = h.server.repo('al-the-bear/docs').refs[branchRef]!;
+      expect(h.server.commits[head]!.parents, hasLength(1),
+          reason: 'a parentless commit here means the bootstrap was orphaned');
+      expect(h.server.pathsOn('al-the-bear/docs'),
+          containsAll(['README.md', 'handbook.webwork.kdbx']));
+      expect(await h.store.open(locator), isNotNull);
+      expect(result.head, isNotNull);
+    });
+
+    test(
+        'WONECODEPRPC12-04: a document on a NON-default branch is not covered '
+        'by the bootstrap, because the bootstrap never touched its ref [0802]',
+        () async {
+      // The contents API can only author onto the repository's default branch,
+      // so a document addressed elsewhere genuinely has no ref after the
+      // bootstrap and the create path is right for it. An authority recorded
+      // here would be a claim about a branch this write never moved — it would
+      // make a real 404 look historical, and the save would then try to
+      // *update* a ref that does not exist.
+      const onBranch = 'github:al-the-bear/docs@drafts/handbook.webwork.kdbx';
+      final h = harness();
+      h.server.repo('al-the-bear/docs').uninitialized = true;
+      h.server.staleRefReads = 1;
+
+      final result = await h.store.create(onBranch, sampleDoc(), now: t0);
+
+      expect(result.attempts, 1);
+      expect(
+        h.server.requestLog.where((r) => r == 'POST /repos/al-the-bear/docs'
+            '/git/refs'),
+        hasLength(1),
+        reason: 'the drafts branch is created, not updated',
+      );
+      expect(h.server.pathsOn('al-the-bear/docs', branch: 'drafts'),
+          contains('handbook.webwork.kdbx'));
+      expect(h.server.pathsOn('al-the-bear/docs'), ['README.md'],
+          reason: 'the bootstrap landed on the default branch and stayed there');
+    });
+  });
+
   // ── A ref read that has not caught up with our own write ─────────────────
 
   group('wonecodeprpb5 a lagging ref read never lowers a landed head', () {

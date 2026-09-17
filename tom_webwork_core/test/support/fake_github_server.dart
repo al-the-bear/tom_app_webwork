@@ -479,6 +479,7 @@ class FakeGitHubServer {
     Map<String, dynamic> body,
   ) {
     final branch = body['branch'] as String? ?? r.defaultBranch;
+    final parent = r.refs['heads/$branch'];
     final sha = commitFiles(
       _slugOf(r),
       {path: utf8.decode(base64.decode(body['content'] as String))},
@@ -486,9 +487,22 @@ class FakeGitHubServer {
       message: body['message'] as String? ?? '',
     );
     r.uninitialized = false;
+    // A replica lags behind a ref move regardless of which endpoint moved it.
+    // The contents API authors a commit and advances the branch exactly as the
+    // git-data path does, so a fake that armed the lag only on `POST`/`PATCH
+    // /git/refs` would make the bootstrap path look linearizable when it is
+    // not — and that is the one path a first save into a fresh repository
+    // takes.
+    _markRefStale(r, 'heads/$branch', parent);
     return _json(201, {
       'content': {'path': path},
-      'commit': {'sha': sha},
+      // The tree as well as the commit, which is what GitHub answers: a caller
+      // that has just moved a branch here knows the state it created and need
+      // not read the ref back to learn it.
+      'commit': {
+        'sha': sha,
+        'tree': {'sha': commits[sha]!.treeSha},
+      },
     });
   }
 

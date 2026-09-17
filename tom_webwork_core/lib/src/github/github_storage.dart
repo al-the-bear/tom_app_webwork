@@ -491,7 +491,7 @@ class WebworkGitHubStorage extends WebworkStorage {
         );
     _defaultBranches[loc.repoSlug] = branch;
 
-    await _wrap(
+    final created = await _wrap(
       locator,
       'initialize ${loc.repoSlug}',
       () => _api.contents.writeFile(
@@ -506,6 +506,23 @@ class WebworkGitHubStorage extends WebworkStorage {
       ),
     );
     _emptyRepos.remove(loc.repoSlug);
+
+    // A bootstrap is a ref write like any other, so it is knowledge like any
+    // other. Without this the next read — which a replica may answer "no
+    // branch", exactly as it does after a `createRef` — is believed, and the
+    // save that follows builds a **parentless** commit and tries to create a
+    // ref that already exists. GitHub refuses that with 422, the store reads a
+    // container that is not there yet, and a user's first save into a fresh
+    // repository fails outright rather than merely costing a round trip.
+    //
+    // Recorded only when the bootstrap landed on the branch being addressed.
+    // The contents API can only author onto the repository's default branch,
+    // so a document addressed at some other branch genuinely has no ref yet and
+    // the create path below is right for it — an authority recorded here would
+    // be a claim about a branch this write never touched.
+    if (branch == loc.branch) {
+      _recordAuthority(loc, created.commitSha, created.treeSha, null);
+    }
   }
 
   /// The branch's tree, from cache when the ref has not moved.
