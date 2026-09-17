@@ -667,27 +667,61 @@ void main() {
               'harness failure');
     }
 
-    test('a computed property value in a record is rejected', () {
-      // D25 §3.1's never-serialized rule is the one constraint here that a
-      // writer can break without breaking anything visible: the file still
-      // validates, still loads, and then serves a stale `total` forever. The
-      // published schema cannot state it (no data reference in 2020-12), so
-      // this is where it is stated.
-      final fragment = datasetFragment((content) {
-        content['records'] = [
-          {
-            ...(content['records']! as List).first as Map<String, Object?>,
-            'total': 1400,
-          },
-        ];
+    test('§3.1: the encoder withholds a computed value instead of emitting '
+        'it — rollup and formula alike', () {
+      // The never-serialized rule is the one constraint here a writer can
+      // break without breaking anything visible: the file still validates,
+      // still loads, and then serves a stale `total` forever. So it is
+      // enforced where a fragment is *produced* rather than checked after the
+      // fact — [SectionCodec] drops a key the body's own schema declares
+      // computed, on every path that writes a fragment.
+      //
+      // Both kinds in one pass: they share one rule, and guarding only the one
+      // the fixture exercises first would leave the other open.
+      final section = _oneOfEachType()[WebworkSectionType.dataset]!;
+      final polluted = sectionWith(section, content: {
+        ...section.content,
+        'records': [
+          for (final record
+              in (section.content['records']! as List).cast<Map<String, Object?>>())
+            {...record, 'total': 1400, 'vip': true},
+        ],
       });
-      // It passes the schema — which is precisely why the separate check has
-      // to exist rather than being folded into the JSON Schema.
-      expectMatchesSchema(sectionSchema, fragment, what: 'Mutated dataset');
+
+      final fragment = codec.encode(polluted);
+      final row = ((toPlain(yaml.loadYaml(fragment)) as Map<String, Object?>)
+          ['content']! as Map<String, Object?>)['records'] as List;
+      expect(
+        (row.first as Map<String, Object?>).keys,
+        isNot(anyElement(anyOf('total', 'vip'))),
+        reason: 'D25 §3.1: `rollup` and `formula` values are never written',
+      );
+      // Withheld, not rejected — the section still saves, and what it saves
+      // is the body the format requires.
+      expectNoComputedValuesPersisted(fragment, what: 'Encoded dataset');
+      expectMatchesSchema(sectionSchema, fragment, what: 'Encoded dataset');
+      // And the stored values are all still there: the encoder keys on the
+      // *declared* type, so a checker that dropped any numeric column would
+      // fail here rather than being noticed later.
+      expect((row.first as Map<String, Object?>)['amount'], 1400);
+    });
+
+    test('the standalone check still catches a fragment our encoder did not '
+        'write', () {
+      // With the rule at write time, the validator's remaining job is files
+      // from elsewhere — hand-edited, or written by another implementation.
+      // Built as text rather than through [codec] on purpose: routing it
+      // through the encoder is exactly what would strip the violation and
+      // leave this asserting nothing.
+      final fragment = codec.encode(_oneOfEachType()[WebworkSectionType.dataset]!)
+          .replaceFirst('    - clients\n', '    - clients\n      total: 1400\n');
+      expect(fragment, contains('total: 1400'),
+          reason: 'the fixture must actually carry the violation');
+      expectMatchesSchema(sectionSchema, fragment, what: 'Foreign dataset');
 
       late Object error;
       try {
-        expectNoComputedValuesPersisted(fragment, what: 'Mutated dataset');
+        expectNoComputedValuesPersisted(fragment, what: 'Foreign dataset');
         fail('expected the computed-value check to fail');
       } catch (e) {
         error = e;
@@ -696,37 +730,6 @@ void main() {
       expect(error.toString(), contains('never serialized'));
     });
 
-    test('a formula value is caught as well as a rollup value', () {
-      // Both computed kinds share one rule; catching only the one the fixture
-      // happens to exercise first would leave the other unguarded.
-      final fragment = datasetFragment((content) {
-        content['records'] = [
-          {
-            ...(content['records']! as List).first as Map<String, Object?>,
-            'vip': true,
-          },
-        ];
-      });
-      expect(
-        () => expectNoComputedValuesPersisted(fragment, what: 'Mutated'),
-        throwsA(isA<TestFailure>()),
-      );
-    });
-
-    test('a stored property with the same shape is not caught', () {
-      // The check keys on the *declared* type, not on the property name — a
-      // checker that flagged any numeric column would be noise, and a fixture
-      // could not tell the difference.
-      final fragment = datasetFragment((content) {
-        content['records'] = [
-          {
-            ...(content['records']! as List).first as Map<String, Object?>,
-            'amount': 99,
-          },
-        ];
-      });
-      expectNoComputedValuesPersisted(fragment, what: 'Stored value');
-    });
 
     test('every §3.1 property type requires the keys that give it meaning', () {
       // One test over the five conditional shapes rather than five: they are
@@ -865,34 +868,72 @@ void main() {
       expectSectionConforms(section);
     });
 
-    test('§3.4: the body round-trips byte-for-byte in schema order', () {
-      // Two claims in one pass. §3.4 rule 1 orders `content` by the per-type
-      // schema, and D25 §10.2 fixes that order as schema-then-records-then-
-      // views with each row's keys following the schema list. The wave-1 codec
-      // preserves a body verbatim, so what this proves is that preserving it
-      // *is* order-preserving — an emitter that sorted open mappings (the
-      // §3.4 woneprp9 rule for preferences) would silently re-key every
-      // dataset row and break the byte-identity the merge layer compares on.
-      final section = _oneOfEachType()[WebworkSectionType.dataset]!;
-      final fragment = codec.encode(section);
-      expect(codec.encode(codec.decode(fragment)), fragment);
+    test('§3.4: the encoder PRODUCES schema order from a body that is not in '
+        'it, and round-trips byte-for-byte', () {
+      // §3.4 rule 1 orders `content` by the per-type schema, and D25 §10.2
+      // fixes that order as schema-then-records-then-source-then-views with
+      // each row's keys following the schema list. Encoding the fixture proves
+      // only that the fixture was already written that way — so the body here
+      // is deliberately built in the *wrong* order, both at the top level and
+      // inside the row, and the claim is that the emitted bytes come out right
+      // regardless.
+      //
+      // What it guards: an emitter that sorted these keys (the §3.4 woneprp9
+      // rule, which is correct for an OPEN mapping such as `preferences:`)
+      // would put `records` before `schema` and re-key every row into
+      // alphabetical order — a silent rewrite of every dataset on every save,
+      // and the byte-identity the merge layer compares on gone with it.
+      final fixture = _oneOfEachType()[WebworkSectionType.dataset]!;
+      final content = fixture.content;
+      final row =
+          (content['records']! as List).first as Map<String, Object?>;
 
-      final content = (toPlain(yaml.loadYaml(fragment))
+      final scrambled = sectionWith(fixture, content: {
+        // Reverse of §10.2, and none of the four in alphabetical order either,
+        // so neither "kept as given" nor "sorted" can pass by accident.
+        'views': content['views'],
+        'source': content['source'],
+        'records': [
+          {
+            for (final key in row.keys.toList().reversed) key: row[key],
+          },
+        ],
+        'schema': content['schema'],
+      });
+      expect(scrambled.content.keys.toList(),
+          isNot(['schema', 'records', 'source', 'views']),
+          reason: 'the input must actually be out of order');
+
+      final fragment = codec.encode(scrambled);
+      final emitted = (toPlain(yaml.loadYaml(fragment))
           as Map<String, Object?>)['content'] as Map<String, Object?>;
-      expect(content.keys.toList(), ['schema', 'records', 'source', 'views']);
+      expect(emitted.keys.toList(), ['schema', 'records', 'source', 'views']);
 
       final declared = [
-        for (final property in (content['schema']! as List).cast<Map>())
+        for (final property in (emitted['schema']! as List).cast<Map>())
           property['name'] as String,
       ];
-      final row = (content['records']! as List).first as Map<String, Object?>;
-      expect(row.keys.first, 'id');
+      final emittedRow =
+          (emitted['records']! as List).first as Map<String, Object?>;
+      expect(emittedRow.keys.first, 'id');
       expect(
-        row.keys.skip(1).toList(),
-        declared.where(row.containsKey).toList(),
+        emittedRow.keys.skip(1).toList(),
+        declared.where(emittedRow.containsKey).toList(),
         reason: 'D25 §10.2: property keys follow the schema order, and the '
             'sorted-key rule for open mappings must not apply here',
       );
+      expect(
+        emittedRow.keys.toList(),
+        isNot(emittedRow.keys.toList()..sort()),
+        reason: 'schema order and alphabetical order must differ here, or the '
+            'assertion above would hold under a sorting emitter too',
+      );
+
+      // Same bytes as the in-order fixture, and stable under a reload: the
+      // point of imposing an order is that two writers holding the same body
+      // produce one file.
+      expect(fragment, codec.encode(fixture));
+      expect(codec.encode(codec.decode(fragment)), fragment);
     });
   });
 }
