@@ -569,6 +569,105 @@ void main() {
       expect(error.toString(), contains('published schema'));
     });
 
+    test('every per-type branch names a pointer, not just the two the other '
+        'cases exercise', () {
+      // The collapse was a property of `allOf`, so it hid ALL NINE bodies
+      // equally. Each case below is a violation the branch alone catches —
+      // the fragment's `content` is a well-formed object, so the top-level
+      // `properties` constraint passes and only the per-type branch can
+      // object. Without the branch re-run every row here reports `#: allOf
+      // violated` and nothing else.
+      const cases = <({String type, String content, String pointer})>[
+        (type: 'text', content: '{}', pointer: '/content'),
+        (
+          type: 'spreadsheet',
+          content: '{columns: [{}]}',
+          pointer: '/content/columns/0'
+        ),
+        (type: 'todo', content: '{items: [{}]}', pointer: '/content/items/0'),
+        (
+          type: 'kanban',
+          content: '{columns: [{}]}',
+          pointer: '/content/columns/0'
+        ),
+        (
+          type: 'calendar',
+          content: '{appointments: [{}]}',
+          pointer: '/content/appointments/0'
+        ),
+        (type: 'script', content: '{language: dart}', pointer: '/content'),
+        (type: 'dataset', content: '{}', pointer: '/content'),
+        // `container` and `password` forbid a body outright (§7), so their
+        // branch is a `not` and the honest pointer is the section itself:
+        // there is no path inside `content` at fault, the fault is that
+        // `content` is there at all.
+        (type: 'container', content: '{}', pointer: '#'),
+        (type: 'password', content: '{}', pointer: '#'),
+      ];
+
+      expect(cases.length, WebworkSectionType.values.length,
+          reason: 'every per-type branch is covered, or the sweep is a sample '
+              'wearing the name of a proof');
+
+      for (final one in cases) {
+        late Object error;
+        try {
+          expectMatchesSchema(
+            sectionSchema,
+            'id: $idText\n'
+            'type: ${one.type}\n'
+            'headline: Broken\n'
+            'created: 2026-08-02T10:30:00.000Z\n'
+            'modified: 2026-08-02T10:30:00.000Z\n'
+            'content: ${one.content}\n',
+            what: 'Invalid ${one.type} body',
+          );
+          fail('expected the ${one.type} branch to reject its body');
+        } catch (e) {
+          error = e;
+        }
+        expect(error.toString(), contains(one.pointer),
+            reason: '${one.type}: the branch failure must name a pointer');
+        expect(error.toString(), isNot(contains('allOf violated')),
+            reason: '${one.type}: the pathless summary is superseded');
+      }
+    });
+
+    test('a fragment with no type at all keeps the root diagnosis, because '
+        'every branch matches it vacuously', () {
+      // Each `if` is `properties: {type: {const: …}}`, which says nothing
+      // about an instance that has no `type` — so all nine match, and nine
+      // branches' worth of errors would bury the fault the root already names.
+      // The refinement deliberately stands down there.
+      //
+      // The empty `content` is what gives this case teeth: it is a body the
+      // FIRST branch (`text`, which requires `format`) would reject, so a
+      // refinement that took any matching branch instead of insisting on a
+      // unique one would report `/content` here — diagnosing a typeless
+      // fragment as a malformed text section.
+      late Object error;
+      try {
+        expectMatchesSchema(
+          sectionSchema,
+          'id: $idText\n'
+          'headline: Typeless\n'
+          'created: 2026-08-02T10:30:00.000Z\n'
+          'modified: 2026-08-02T10:30:00.000Z\n'
+          'content: {}\n',
+          what: 'Typeless fragment',
+        );
+        fail('expected the schema check to fail');
+      } catch (e) {
+        error = e;
+      }
+      expect(error.toString(), contains('type'));
+      expect(
+        error.toString(),
+        isNot(contains('/content')),
+        reason: 'no branch was singled out, so no branch detail is invented',
+      );
+    });
+
     test('an unknown section type is rejected by the enum', () {
       late Object error;
       try {
@@ -834,14 +933,13 @@ void main() {
       );
     });
 
-    test('a branch violation is reported without a JSON pointer', () {
-      // Pinning down a harness limitation rather than a format rule.
-      // `json_schema` collapses any failure inside an `if`/`then` to a single
-      // `allOf` violation at the root, so WONECODEPRP3-5's promise that the
-      // harness "names the pointer" holds only for top-level `properties`
-      // failures — not for any of the nine per-type bodies. Asserting it here
-      // stops the next reader from concluding, from a pointerless failure,
-      // that the branch did not fire.
+    test('a branch violation names its JSON pointer', () {
+      // `json_schema` collapses any failure inside an `if`/`then` into one
+      // `allOf` violation at the root, with no instance path and the whole
+      // instance inlined — so every per-type body failure used to read the
+      // same, and a reader could not tell a fired branch from an unfired one.
+      // [expectMatchesSchema] now re-runs the selected branch on its own,
+      // which is where the paths survive.
       late Object error;
       try {
         expectMatchesSchema(
@@ -853,8 +951,13 @@ void main() {
       } catch (e) {
         error = e;
       }
-      expect(error.toString(), contains('allOf'));
-      expect(error.toString(), isNot(contains('/content/schema')));
+      expect(error.toString(), contains('/content'));
+      expect(
+        error.toString(),
+        isNot(contains('allOf violated')),
+        reason: 'the pathless summary is superseded, not printed beside its '
+            'own detail',
+      );
     });
 
     test('records and source coexist — the schema does not force a choice', () {

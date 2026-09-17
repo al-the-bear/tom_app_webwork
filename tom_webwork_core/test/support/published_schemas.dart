@@ -78,7 +78,15 @@ void expectMatchesSchema(
   final instance = jsonDecode(jsonEncode(toPlain(yaml.loadYaml(yamlText))));
   final result = schema.validate(instance);
   if (result.isValid) return;
-  final lines = result.errors
+  // A per-type body failure arrives as one pathless `allOf` violation; the
+  // branch re-run below turns it into the pointers it was hiding.
+  final refined = _branchErrors(schema, instance);
+  final reported = <ValidationError>[
+    for (final error in result.errors)
+      if (refined.isEmpty || !error.schemaPath.startsWith('/allOf')) error,
+    ...refined,
+  ];
+  final lines = reported
       .map((e) => '  ${e.instancePath.isEmpty ? '#' : e.instancePath}: '
           '${e.message}  (schema ${e.schemaPath})')
       .join('\n');
@@ -86,6 +94,41 @@ void expectMatchesSchema(
     '$what does not conform to the published schema '
     '(${schema.schemaVersion}):\n$lines\n\n--- instance ---\n$yamlText',
   );
+}
+
+/// The errors of the one per-type branch [instance] selected, or empty.
+///
+/// The published schema states each type's body as an `allOf` of `if`/`then`
+/// pairs keyed on `type`, and `json_schema` reports **every** failure inside
+/// one of them as a single `allOf` violation at the document root, with an
+/// empty instance path and the whole instance inlined into the message. So a
+/// malformed spreadsheet cell, todo item, appointment, script body and dataset
+/// property all failed identically, and WONECODEPRP3-5's promise that the
+/// harness names the pointer held only for top-level `properties` failures.
+///
+/// Re-validating against the selected branch alone recovers the pointer,
+/// because the collapse happens at the `allOf` and not below it: the same
+/// instance against the same sub-schema reports
+/// `/content/views/0/renderer  enum violated`. `$ref`s still resolve — the
+/// branch is a node of the loaded document, not a detached copy — so this costs
+/// nothing but a second validation pass on a test that is already failing.
+///
+/// **Only when exactly one branch matched.** Each `if` is `properties: {type:
+/// {const: …}}`, which a fragment with **no** `type` at all satisfies
+/// vacuously — nine times over — and reporting nine branches' worth of errors
+/// would bury the real fault, which in that case is the missing `type` the root
+/// already names. Zero matches means an unknown `type`, where the root's own
+/// enum error already carries `/type`.
+List<ValidationError> _branchErrors(JsonSchema schema, Object? instance) {
+  final matched = <JsonSchema>[];
+  for (final branch in schema.allOf) {
+    final condition = branch.ifSchema;
+    final consequent = branch.thenSchema;
+    if (condition == null || consequent == null) continue;
+    if (condition.validate(instance).isValid) matched.add(consequent);
+  }
+  if (matched.length != 1) return const [];
+  return matched.single.validate(instance).errors;
 }
 
 /// Validates a section's canonical fragment against the published section
