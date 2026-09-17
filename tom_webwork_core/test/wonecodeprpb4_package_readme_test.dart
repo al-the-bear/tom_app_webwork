@@ -183,7 +183,53 @@ void main() {
                   'suite that owns them. Detail that needs numbers belongs in '
                   'a paragraph below the blank line.');
         });
+
+        test('carries the GPL-3 text, not just the claim', () {
+          // The README line and this file say the same thing at two strengths.
+          // GPL-3 §4/§5 require the licence text to *accompany* the work, so a
+          // package that ships the sentence without the text has made a
+          // copyleft claim it does not grant — and overview constraint 3 makes
+          // GPL/AGPL a hard rule for every `tom_webwork_*` package, not a
+          // preference. Publishing to pub.dev, vendoring, or a source drop
+          // would each carry the claim and not the grant.
+          //
+          // This defect existed in all of them at once, which is what an
+          // unchecked convention looks like from the outside.
+          final license = File(p.join(package.path, 'LICENSE'));
+          expect(license.existsSync(), isTrue,
+              reason: "$name claims GPL-3.0-or-later in its README and ships "
+                  'no LICENSE. Copy the same text every other package carries.');
+
+          final text = license.readAsStringSync();
+          // Length first, because a stub or a one-line SPDX identifier is the
+          // shape this check exists to refuse — the requirement is the
+          // accompanying text, not a machine-readable label.
+          expect(text.length, greaterThan(30000),
+              reason: "$name's LICENSE is too short to be the GPL-3 text. An "
+                  'SPDX identifier or a stub does not satisfy §4/§5.');
+          expect(text, contains('GNU GENERAL PUBLIC LICENSE'));
+          expect(text, contains('Version 3, 29 June 2007'));
+          // The operative half, not just the cover: a file truncated after the
+          // preamble would pass every check above it.
+          expect(text, contains('TERMS AND CONDITIONS'));
+          expect(text, contains('END OF TERMS AND CONDITIONS'));
+        });
       });
     }
+
+    test('every package carries byte-identical licence text', () {
+      // One licence, one text. Divergent copies are how a repo ends up
+      // unable to say which version it grants under — and a per-package
+      // check cannot see it, because each file is individually valid.
+      final texts = {
+        for (final package in packages)
+          p.basename(package.path):
+              File(p.join(package.path, 'LICENSE')).readAsStringSync(),
+      };
+      expect(texts.values.toSet(), hasLength(1),
+          reason: 'the packages carry differing LICENSE texts: '
+              '${texts.entries.map((e) => "${e.key} "
+                  "(${e.value.length} bytes)").join(", ")}');
+    });
   });
 }
