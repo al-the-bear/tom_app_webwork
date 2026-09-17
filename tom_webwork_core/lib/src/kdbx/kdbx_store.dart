@@ -258,12 +258,15 @@ class WebworkKdbxStore {
       meta[keyConflicts] = emitCanonicalFragment(records);
       return;
     }
-    // `KdbxCustomData` has no delete, so "nothing unresolved" is spelled as the
-    // **blank fragment** — the same spelling §6.7 preferences already use for
-    // an empty mapping, and the one the reader treats as no records. The key is
-    // only written when it is already there with content, so a document that
-    // never conflicted never grows it.
-    if ((meta[keyConflicts] ?? '').trim().isNotEmpty) meta[keyConflicts] = '';
+    // Nothing unresolved: the key **goes away**, rather than staying behind
+    // holding a blank. Mode a omits `conflicts:` from the manifest when there
+    // is nothing to say, and §9 asks the two serializations to spell "nothing"
+    // alike — a key reading `webwork.conflicts: ` in a KDBX browser, TomPass or
+    // the D14 inspect app invites the reader to wonder what it means.
+    //
+    // `remove` returns null when the key was not there, so a document that
+    // never conflicted is untouched without asking first.
+    meta.remove(keyConflicts);
   }
 
   /// The record's own index, if it still addresses a snapshot on [entry].

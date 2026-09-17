@@ -37,10 +37,17 @@ import 'package:yaml/yaml.dart' as yaml;
 /// survives only as a redirect (see the library comment).
 const kdbxRepoUrl = 'https://github.com/al-the-bear/tom_kdbx.git';
 
-/// The fork branch carrying the single `KdbxObjectUuidControl` commit on top of
-/// upstream 2.4.2. Pinned, not floating: an unpinned ref would let the one
-/// dependency the product cannot swap change under it silently.
-const kdbxRepoRef = 'tom/2.4.2-export-internal';
+/// The fork branch carrying this product's patch series on upstream 2.4.2 —
+/// `KdbxObjectUuidControl.assignUuid` and `KdbxCustomData.remove`. Pinned, not
+/// floating: an unpinned ref would let the one dependency the product cannot
+/// swap change under it silently.
+///
+/// Named for the series rather than for a patch. It was
+/// `tom/2.4.2-export-internal` while the series was one commit that exported
+/// internal API; `remove` *adds* API, so that name would have become a claim
+/// the branch no longer honoured — and a pin is the one place a reader learns
+/// what the fork does.
+const kdbxRepoRef = 'tom/2.4.2-patches';
 
 /// The repo root — `app_webwork/`, two levels up from this package's test dir.
 Directory get repoRoot =>

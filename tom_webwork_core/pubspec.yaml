@@ -12,10 +12,19 @@ environment:
 
 dependencies:
   archive: ^4.0.0
-  # Fork of authpass/kdbx.dart 2.4.2 that adds a public `assignUuid` API
-  # (KdbxObjectUuidControl), so entry UUID = section UUID can be set at
-  # creation without an implementation_imports src-import. Return to pub.dev
-  # once the export is upstreamed.
+  # Fork of authpass/kdbx.dart 2.4.2 carrying the patches this product needs.
+  # The branch is named for the series rather than for any one patch, so it
+  # stays accurate as the series grows; what is *in* it is listed here:
+  #
+  #   1. `KdbxObjectUuidControl.assignUuid` — a public UUID-assignment API, so
+  #      entry UUID = section UUID can be set at creation without an
+  #      implementation_imports src-import.
+  #   2. `KdbxCustomData.remove` — the map-like surface had no removal, so a
+  #      meta key could only be blanked. §8.4's `webwork.conflicts` must be
+  #      able to disappear, because mode a omits `conflicts:` when there is
+  #      nothing to say and §9 asks the two modes to spell "nothing" alike.
+  #
+  # Return to pub.dev once both are upstreamed.
   #
   # The repository is named `tom_kdbx`, NOT `tom_kdbx.dart`. Both URLs resolve,
   # because GitHub keeps a rename redirect — but only this spelling is the
@@ -25,7 +34,7 @@ dependencies:
   kdbx:
     git:
       url: https://github.com/al-the-bear/tom_kdbx.git
-      ref: tom/2.4.2-export-internal
+      ref: tom/2.4.2-patches
   # `@internal` on `WebworkSection`'s apply-hand: the D2 §2.3 write path is
   # unreachable from outside this package by analyzer warning, and unreachable
   # from inside it by `tool/package_seams.dart`.

@@ -268,7 +268,7 @@ void main() {
     });
 
     test(
-        'WONECODEPRPB1-09: resolving blanks webwork.conflicts and leaves the '
+        'WONECODEPRPB1-09: resolving removes webwork.conflicts and leaves the '
         'history snapshot alone [0802]', () async {
       final kdbxStore = WebworkKdbxStore();
       final creds = Credentials(ProtectedValue.fromString('resolve-key'));
@@ -287,9 +287,11 @@ void main() {
       expect(doc.resolveConflict(idIntro), isTrue);
       kdbxStore.writeInto(doc, file);
 
+      // Gone, not blanked: mode a omits the manifest key when there is nothing
+      // to say, and §9 asks both modes to spell "nothing" the same way.
       expect(
-        file.body.meta.customData[WebworkKdbxStore.keyConflicts]!.trim(),
-        isEmpty,
+        file.body.meta.customData.containsKey(WebworkKdbxStore.keyConflicts),
+        isFalse,
       );
       final reloaded = kdbxStore
           .read(await kdbxStore.load(await kdbxStore.saveBytes(file), creds));
