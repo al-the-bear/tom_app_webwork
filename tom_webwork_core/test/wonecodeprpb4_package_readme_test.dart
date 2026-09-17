@@ -31,22 +31,15 @@ import 'dart:io';
 import 'package:path/path.dart' as p;
 import 'package:test/test.dart';
 
-/// The repo root, found by marker file so the test is invocation-independent.
-final Directory _repoRoot = _findRepoRoot();
+import 'support/workspace_roots.dart';
 
-Directory _findRepoRoot() {
-  var dir = Directory.current;
-  while (!File(p.join(dir.path, 'tom_repository.yaml')).existsSync()) {
-    final parent = dir.parent;
-    if (parent.path == dir.path) {
-      throw StateError(
-          'no tom_repository.yaml above ${Directory.current.path} — the repo '
-          'root marker moved, so this test can no longer find the packages');
-    }
-    dir = parent;
-  }
-  return dir;
-}
+/// The repo root, found by marker file so the test is invocation-independent.
+///
+/// The walk itself is shared (`support/workspace_roots.dart`): this file had
+/// the only correct one for a while, and three other suites were counting `..`
+/// instead — which is the arrangement where the right answer exists and does
+/// not spread.
+final Directory _repoRoot = findWebworkRepoRoot();
 
 /// Every directory under the repo root that declares a Dart/Flutter package.
 ///

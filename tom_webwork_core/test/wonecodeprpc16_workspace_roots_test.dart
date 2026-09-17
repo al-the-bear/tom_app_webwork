@@ -1,0 +1,134 @@
+/// wonecodeprpc16 — the roots are found, not counted.
+///
+/// `wonecodeprpb6` derived the workspace root as `Directory.current` plus
+/// `../..`. The count is right at exactly one depth, and the thing it reaches
+/// for is *optional* — a standalone `app_webwork` checkout genuinely has no
+/// `_ai` mount — so being wrong does not raise. It skips, with a message that
+/// says "standalone checkout" about a checkout that is nothing of the kind.
+///
+/// These tests are about that property and not about the real tree: each builds
+/// a little directory shape under the workspace `ztmp` and walks it, because
+/// the real tree is the one input that cannot show the walk being wrong. It has
+/// the landmarks at the right depth, which is what every `..` count was already
+/// assuming.
+library;
+
+import 'dart:io';
+
+import 'package:path/path.dart' as p;
+import 'package:test/test.dart';
+
+import 'support/workspace_roots.dart';
+
+void main() {
+  late Directory sandbox;
+
+  setUp(() {
+    sandbox = Directory(p.join(workspaceZtmp().path, 'wonecodeprpc16'))
+      ..createSync(recursive: true);
+  });
+  tearDown(() => sandbox.deleteSync(recursive: true));
+
+  /// `<sandbox>/<landmark at root>/a/b/c`, returning the deepest directory.
+  Directory treeWith(String landmark, {required bool file}) {
+    final root = Directory(p.join(sandbox.path, 'root'))..createSync();
+    if (file) {
+      File(p.join(root.path, landmark)).writeAsStringSync('');
+    } else {
+      Directory(p.join(root.path, landmark)).createSync();
+    }
+    return Directory(p.join(root.path, 'a', 'b', 'c'))
+      ..createSync(recursive: true);
+  }
+
+  test('WONECODEPRPC16-01: the workspace root is found from any depth, which '
+      'is the whole point [0802]', () {
+    final deep = treeWith('.tom_metadata', file: false);
+    final root = Directory(p.join(sandbox.path, 'root'));
+
+    // From three levels down and from the root itself: a count would need a
+    // different number for each, and one of the two would be wrong.
+    expect(findWorkspaceRoot(from: deep)?.path, root.absolute.path);
+    expect(findWorkspaceRoot(from: root)?.path, root.absolute.path);
+  });
+
+  test('WONECODEPRPC16-02: no landmark above means null — the condition the '
+      'skip actually claims [0802]', () {
+    // Deliberately NOT under `ztmp`: the sandbox lives inside the real
+    // workspace, so a walk from it finds the real root and would assert
+    // nothing. The system temp directory is the nearest thing to "somewhere
+    // that is not a workspace" a test can reach.
+    //
+    // The old derivation could not express this state at all. It always
+    // produced *a* directory, and the absence of the registry under that
+    // directory was read as "standalone checkout" whether or not it was one.
+    final outside = Directory.systemTemp.createTempSync('wonecodeprpc16');
+    addTearDown(() => outside.deleteSync(recursive: true));
+    final deep = Directory(p.join(outside.path, 'x', 'y'))
+      ..createSync(recursive: true);
+
+    expect(findWorkspaceRoot(from: deep), isNull);
+  });
+
+  test('WONECODEPRPC16-03: the nearest landmark wins, so a nested workspace is '
+      'not mistaken for its parent [0802]', () {
+    final outer = Directory(p.join(sandbox.path, 'outer'))..createSync();
+    Directory(p.join(outer.path, '.tom_metadata')).createSync();
+    final inner = Directory(p.join(outer.path, 'inner'))..createSync();
+    Directory(p.join(inner.path, '.tom_metadata')).createSync();
+    final deep = Directory(p.join(inner.path, 'a', 'b'))
+      ..createSync(recursive: true);
+
+    expect(findWorkspaceRoot(from: deep)?.path, inner.absolute.path,
+        reason: 'the walk stops at the first landmark, which is the one the '
+            'run is actually inside');
+  });
+
+  test('WONECODEPRPC16-04: a missing repository marker throws rather than '
+      'returning a directory [0802]', () {
+    // The asymmetry is deliberate. A missing workspace is a real state to
+    // report; a missing `tom_repository.yaml` above a package in this
+    // repository means the marker moved, and continuing past that quietly
+    // would let a suite answer questions about a repository from outside it.
+    final outside = Directory.systemTemp.createTempSync('wonecodeprpc16');
+    addTearDown(() => outside.deleteSync(recursive: true));
+
+    expect(
+      () => findWebworkRepoRoot(from: outside),
+      throwsA(isA<StateError>().having(
+        (e) => e.message,
+        'message',
+        contains('tom_repository.yaml'),
+      )),
+    );
+  });
+
+  test('WONECODEPRPC16-05: the repository marker is a FILE and the workspace '
+      'marker a DIRECTORY, and neither answers for the other [0802]', () {
+    // They are different kinds on disk, so a walk that tested the wrong kind
+    // would find nothing — a failure mode that looks exactly like "not in a
+    // workspace" and would reintroduce the same untrue skip.
+    final metadataTree = treeWith('.tom_metadata', file: false);
+    expect(findWorkspaceRoot(from: metadataTree), isNotNull);
+    expect(() => findWebworkRepoRoot(from: metadataTree),
+        throwsA(isA<StateError>()),
+        reason: 'a workspace landmark must not satisfy the repository walk');
+  });
+
+  test('WONECODEPRPC16-06: the real tree resolves both, and they are not the '
+      'same directory [0802]', () {
+    // The one assertion against reality, and it is a relationship rather than
+    // a path: the repository sits strictly inside the workspace. A change that
+    // collapsed the two walks into one would pass everything above.
+    final workspace = findWorkspaceRoot();
+    expect(workspace, isNotNull,
+        reason: 'this suite runs inside the workspace');
+    final repo = findWebworkRepoRoot();
+
+    expect(repo.path, isNot(workspace!.path));
+    expect(p.isWithin(workspace.path, repo.path), isTrue,
+        reason: 'app_webwork is a repository inside the workspace, and the two '
+            'landmarks must not be resolving to the same place');
+    expect(p.basename(repo.path), 'app_webwork');
+  });
+}

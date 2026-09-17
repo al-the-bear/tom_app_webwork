@@ -22,6 +22,8 @@ import 'package:test/test.dart';
 import 'package:tom_github_api/tom_github_api.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 
+import 'workspace_roots.dart';
+
 /// Fine-grained PAT. Needs Contents: read & write, and — for the annotation
 /// suite — Issues: read & write.
 const githubTokenVar = 'GITHUB_TEST_TOKEN';
@@ -785,26 +787,12 @@ class LiveGitHubLock {
     }
   }
 
-  /// The workspace's `ztmp`, found by walking up to the `.tom_metadata` that
-  /// marks the workspace root. Temporary files belong there and never in
-  /// `/tmp`, and the lock has to be at a path both suites agree on without
-  /// either of them knowing where the run was started from.
-  static Directory _ztmp() {
-    var dir = Directory.current.absolute;
-    while (true) {
-      if (Directory('${dir.path}/.tom_metadata').existsSync()) {
-        return Directory('${dir.path}/ztmp')..createSync(recursive: true);
-      }
-      final parent = dir.parent;
-      if (parent.path == dir.path) {
-        throw StateError(
-          'No .tom_metadata above ${Directory.current.path}, so the workspace '
-          'ztmp — where the live-GitHub lock lives — cannot be located.',
-        );
-      }
-      dir = parent;
-    }
-  }
+  /// The workspace's `ztmp`, where the live-GitHub lock lives.
+  ///
+  /// The walk that finds it is shared (`workspace_roots.dart`) rather than
+  /// written here, because three suites and this helper all used to derive a
+  /// root and each did it differently.
+  static Directory _ztmp() => workspaceZtmp();
 }
 
 /// A repository this run **created**, and will delete again.

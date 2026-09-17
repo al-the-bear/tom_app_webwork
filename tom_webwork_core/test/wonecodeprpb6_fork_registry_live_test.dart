@@ -51,6 +51,7 @@ import 'package:test/test.dart';
 import 'package:tom_github_api/tom_github_api.dart';
 
 import 'support/github_live.dart';
+import 'support/workspace_roots.dart';
 
 /// Workspace-relative path of the registry, from the workspace root.
 const registryPath = '_ai/quests/opensource/references.opensource.md';
@@ -89,16 +90,17 @@ bool get repairRequested {
 /// that found *some* rows but not the tables it was aimed at.
 const minimumForks = 10;
 
-/// The workspace root — two levels above this package, which `dart test` runs
-/// from (`…/tom_agent_container/app_webwork/tom_webwork_core`).
+/// The workspace root, or null when this run is not inside one.
 ///
 /// This is the one place the suite reaches outside its own repository:
 /// `app_webwork` is a separate repo, and the registry lives in the `_ai` mount
-/// beside it. [main] treats that reach as possibly-absent rather than assuming
-/// the enclosing checkout.
-Directory get workspaceRoot => Directory(
-      p.normalize(p.join(Directory.current.path, '..', '..')),
-    );
+/// beside it. The reach is treated as possibly-absent rather than assuming the
+/// enclosing checkout — and it is found by **landmark** rather than by counting
+/// `..`, which is what makes the absence mean what it says. A count is right
+/// only at the depth it was written at: move this package and `../..` addresses
+/// some unrelated directory, the registry is not under it, and the suite
+/// reports the benign skip below for a reason that is not benign at all.
+Directory? get workspaceRoot => findWorkspaceRoot();
 
 /// One row of the registry's fork column.
 class ForkEntry {
@@ -429,28 +431,43 @@ Some prose between the tables.
   });
 
   final config = GitHubLiveConfig.fromEnvironment();
-  final registry = File(p.join(workspaceRoot.path, registryPath));
-  final owner = Directory(p.join(workspaceRoot.path, registryOwnerDir));
+  final root = workspaceRoot;
+  final registry =
+      root == null ? null : File(p.join(root.path, registryPath));
+  final owner =
+      root == null ? null : Directory(p.join(root.path, registryOwnerDir));
 
   group('WONECODEPRPB6 the fork registry', () {
-    // Two absences that mean different things, and only one is benign. A
-    // standalone `tom_app_webwork` checkout has no `_ai` mount at all and
-    // cannot run this — that is a skip. An `_ai` mount whose opensource quest
-    // has lost its registry is a *finding*: the file this suite exists to
-    // check has moved or been renamed, and silently skipping would hide it.
-    final questPresent = owner.existsSync();
+    // THREE states, not two, and each gets its own sentence. A skip that
+    // covered more than one of them would be the defect this suite is built
+    // against, in the suite itself.
+    //
+    // 1. No workspace root above us at all — `app_webwork` cloned on its own.
+    //    There is no `_ai` mount to reach and nothing is wrong. Skip.
+    // 2. A workspace, but no opensource quest in it. Also a skip, and a
+    //    different sentence, because it says the quest is absent rather than
+    //    the checkout.
+    // 3. The quest is there and the registry is not: a *finding*. The file
+    //    this suite exists to check moved or was renamed, and skipping would
+    //    hide exactly that.
+    final questPresent = owner?.existsSync() ?? false;
+    final absent = root == null
+        ? 'no workspace root above ${Directory.current.path} — standalone '
+            'checkout'
+        : 'no $registryOwnerDir under ${root.path} — workspace without the '
+            'opensource quest';
 
     test('WONECODEPRPB6-01: is present wherever the opensource quest is', () {
       expect(
-        registry.existsSync(),
+        registry!.existsSync(),
         isTrue,
         reason: 'Found $registryOwnerDir but not $registryPath. The registry '
             'moved or was renamed — point this suite at its new home rather '
             'than letting it skip.',
       );
-    }, skip: questPresent ? null : 'no _ai mount — standalone checkout');
+    }, skip: questPresent ? null : absent);
 
-    if (!questPresent || !registry.existsSync()) {
+    if (!questPresent || !registry!.existsSync()) {
       registerLiveSkip('WONECODEPRPB6-02', 'the fork-name resolution check');
       return;
     }

@@ -55,6 +55,8 @@ import 'package:uuid/uuid.dart';
 
 import 'support/github_live.dart';
 
+import 'support/workspace_roots.dart';
+
 /// The opt-in. A token alone is not enough — see the library doc.
 const scaleOptInVar = 'WEBWORK_SCALE_TEST';
 
@@ -171,8 +173,7 @@ void main() {
   final token = config.token;
 
   final report = ScaleReport(
-    File('${Directory.current.path}/../../ztmp/'
-        'woneprpb20_github_scale_report.md'),
+    File('${workspaceZtmp().path}/woneprpb20_github_scale_report.md'),
   );
 
   late CountingHttpClient counter;

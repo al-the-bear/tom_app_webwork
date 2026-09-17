@@ -31,6 +31,8 @@ import 'package:path/path.dart' as p;
 import 'package:test/test.dart';
 import 'package:yaml/yaml.dart' as yaml;
 
+import 'support/workspace_roots.dart';
+
 /// The one repository the product's KDBX implementation comes from.
 ///
 /// `tom_kdbx.dart` is deliberately NOT accepted: it is the pre-rename name and
@@ -49,9 +51,9 @@ const kdbxRepoUrl = 'https://github.com/al-the-bear/tom_kdbx.git';
 /// what the fork does.
 const kdbxRepoRef = 'tom/2.4.2-patches';
 
-/// The repo root — `app_webwork/`, two levels up from this package's test dir.
-Directory get repoRoot =>
-    Directory(p.normalize(p.join(Directory.current.path, '..')));
+/// The repo root — `app_webwork/`, found by its `tom_repository.yaml` rather
+/// than by counting `..` from wherever the runner was started.
+Directory get repoRoot => findWebworkRepoRoot();
 
 /// Every `pubspec.yaml` in the repo, one per package.
 List<File> get packagePubspecs => repoRoot
