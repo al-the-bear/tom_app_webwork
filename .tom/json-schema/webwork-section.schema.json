@@ -484,7 +484,7 @@
     "datasetRecord": {
       "type": "object",
       "required": ["id"],
-      "description": "A lightweight record row: `id` plus one key per STORED property (D25 §2.2/§10.1). Property names are author-chosen, so the key set stays open here; a relation value is a list of §4 `$ref` strings. NOTE: D25 §3.1's rule that a `formula`/`rollup` value is never persisted is a cross-field dependency between `schema[].type` and this row's keys, and JSON Schema 2020-12 has no data reference (`$data` is an Ajv extension) with which to state it. The silence below is a limit of the language, not permission -- the rule is enforced by the conformance suite's own check, and belongs in the D25 codec once that exists.",
+      "description": "A lightweight record row: `id` plus one key per STORED property (D25 §2.2/§10.1). Property names are author-chosen, so the key set stays open here; a relation value is a list of §4 `$ref` strings. NOTE: D25 §3.1's rule that a `formula`/`rollup` value is never persisted is a cross-field dependency between `schema[].type` and this row's keys, and JSON Schema 2020-12 has no data reference (`$data` is an Ajv extension) with which to state it. The silence below is a limit of the language, not permission -- the rule is enforced where the fragment is produced, by `SectionCodec`, which withholds a computed key on every path that writes one.",
       "properties": {
         "id": { "$ref": "#/$defs/uuid" }
       }

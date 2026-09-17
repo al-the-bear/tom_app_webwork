@@ -95,6 +95,124 @@ void expectSectionConforms(WebworkSection section) {
   final what = 'Section "${section.headline}" (${section.type.name})';
   expectMatchesSchema(sectionSchema, fragment, what: what);
   expectNoComputedValuesPersisted(fragment, what: what);
+  expectDatasetNamesResolve(fragment, what: what);
+}
+
+/// The §3.3 intrinsic properties — always readable on a **section-backed**
+/// record without a schema entry.
+///
+/// Exactly the C4 `match:` facets plus identity and timestamps, which is what
+/// lets a legacy board filter re-read unchanged (§9).
+const datasetIntrinsics = <String>{
+  'id',
+  'type',
+  'headline',
+  'status',
+  'priority',
+  'due',
+  'tag',
+  'category',
+  'created',
+  'modified',
+};
+
+/// Fails if a `dataset` fragment names a property that resolves to nothing.
+///
+/// The published schema validates the *shape* of every name-bearing key and can
+/// say nothing about whether the name RESOLVES, because that is a cross-field
+/// dependency between `schema[].name` and keys elsewhere in the body — the same
+/// JSON Schema 2020-12 limit that forced the never-serialized rule out of the
+/// schema. So a `filter` on a column that does not exist validates cleanly and
+/// then renders a view that is silently unfiltered, which is the failure mode
+/// worth catching: there is no error, just a wrong answer.
+///
+/// Four classes, all answerable **from the body alone**:
+///
+/// 1. a `views[].filter` or `source.match` key naming neither a declared
+///    property nor an intrinsic;
+/// 2. a `views[].sort[].key` naming no column;
+/// 3. a `views[].groupBy` naming no column;
+/// 4. a `rollup`'s `via` naming no `relation` property (§6.2).
+///
+/// A rollup's `prop` is **deliberately not checked**: it names a property of the
+/// *target* dataset, which is a different section and possibly a different
+/// document, so resolving it needs `WebworkDatasetIndex` (§5) rather than this
+/// body. Silence here is that boundary, not an oversight.
+///
+/// **Intrinsics resolve only when the dataset can hold section-backed records**
+/// — §3.3 grants them "for section-backed records", and the schema's own
+/// `datasetMatch` note observes that a lightweight dataset may legitimately
+/// declare `status` itself. So a lightweight body must declare every name it
+/// filters on, while a body carrying `source` may use the intrinsic set. `id` is
+/// always resolvable: every record row has one (§2.2).
+///
+/// Lives in test support for the reason [expectNoComputedValuesPersisted]
+/// originally did — there is nothing else to put it in yet. Its home is
+/// `WebworkDatasetIndex`, which is also the only thing that can complete it.
+void expectDatasetNamesResolve(String yamlText, {required String what}) {
+  final fragment = toPlain(yaml.loadYaml(yamlText)) as Map<String, Object?>;
+  if (fragment['type'] != 'dataset') return;
+  final content = fragment['content'] as Map<String, Object?>? ?? const {};
+
+  final properties = (content['schema'] as List? ?? const [])
+      .cast<Map<String, Object?>>();
+  final declared = <String>{
+    for (final property in properties) property['name'] as String,
+  };
+  final relations = <String>{
+    for (final property in properties)
+      if (property['type'] == 'relation') property['name'] as String,
+  };
+  final resolvable = <String>{
+    ...declared,
+    'id',
+    if (content.containsKey('source')) ...datasetIntrinsics,
+  };
+
+  final offences = <String>[];
+  void check(String pointer, String? name, {required String kind}) {
+    if (name == null || resolvable.contains(name)) return;
+    offences.add('  $pointer: "$name" names no $kind');
+  }
+
+  void checkMatch(String pointer, Object? match) {
+    if (match is! Map<String, Object?>) return;
+    for (final key in match.keys) {
+      check('$pointer/$key', key, kind: 'declared property or intrinsic');
+    }
+  }
+
+  checkMatch('/content/source/match',
+      (content['source'] as Map<String, Object?>?)?['match']);
+
+  for (final (index, view)
+      in (content['views'] as List? ?? const []).cast<Map<String, Object?>>().indexed) {
+    final at = '/content/views/$index';
+    checkMatch('$at/filter', view['filter']);
+    check('$at/groupBy', view['groupBy'] as String?,
+        kind: 'declared property or intrinsic');
+    for (final (sortIndex, entry)
+        in (view['sort'] as List? ?? const []).cast<Map<String, Object?>>().indexed) {
+      check('$at/sort/$sortIndex/key', entry['key'] as String?,
+          kind: 'declared property or intrinsic');
+    }
+  }
+
+  for (final (index, property) in properties.indexed) {
+    if (property['type'] != 'rollup') continue;
+    final via = property['via'] as String?;
+    if (via == null || relations.contains(via)) continue;
+    offences.add('  /content/schema/$index/via: "$via" names no `relation` '
+        'property');
+  }
+
+  if (offences.isEmpty) return;
+  fail(
+    '$what names a property that resolves to nothing (D25 §4.1/§4.2/§6.2 — a '
+    'view that filters, sorts or groups on a missing column renders silently '
+    'wrong rather than reporting an error):\n${offences.join('\n')}\n\n'
+    '--- instance ---\n$yamlText',
+  );
 }
 
 /// Fails if a `dataset` fragment persists a value for a property its own schema

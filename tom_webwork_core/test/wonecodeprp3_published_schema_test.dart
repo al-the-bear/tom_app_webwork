@@ -935,5 +935,153 @@ void main() {
       expect(fragment, codec.encode(fixture));
       expect(codec.encode(codec.decode(fragment)), fragment);
     });
+
+    // ── Names that resolve to nothing (D25 §4.1/§4.2/§6.2) ────────────────
+    //
+    // The schema checks the SHAPE of every name-bearing key and can say
+    // nothing about whether the name resolves — a cross-field dependency, the
+    // same 2020-12 limit that forced the never-serialized rule out. Each class
+    // below validates cleanly and then renders a view that is silently
+    // unfiltered, unsorted or ungrouped, which is worse than an error.
+
+    /// Asserts the name check rejects [fragment], naming [pointer].
+    void expectNameRejected(String fragment, String pointer) {
+      // It passes the schema — which is why a separate check has to exist.
+      expectMatchesSchema(sectionSchema, fragment, what: 'Mutated dataset');
+      late Object error;
+      try {
+        expectDatasetNamesResolve(fragment, what: 'Mutated dataset');
+        fail('expected the name check to fail for $pointer');
+      } catch (e) {
+        error = e;
+      }
+      expect(error.toString(), contains(pointer));
+      expect(error.toString(), contains('resolves to nothing'));
+    }
+
+    test('§4.1: a filter key naming no column is caught, in a view and in '
+        'source.match alike', () {
+      expectNameRejected(
+        datasetFragment((content) {
+          content['views'] = [
+            {
+              ...(content['views']! as List).first as Map<String, Object?>,
+              'filter': {'nosuchcolumn': 'x'},
+            },
+          ];
+        }),
+        '/content/views/0/filter/nosuchcolumn',
+      );
+      expectNameRejected(
+        datasetFragment((content) {
+          content['source'] = {
+            ...content['source']! as Map<String, Object?>,
+            'match': {'nosuchfacet': 'x'},
+          };
+        }),
+        '/content/source/match/nosuchfacet',
+      );
+    });
+
+    test('§4.2: a sort key naming no column is caught', () {
+      expectNameRejected(
+        datasetFragment((content) {
+          content['views'] = [
+            {
+              ...(content['views']! as List).first as Map<String, Object?>,
+              'sort': [
+                {'key': 'nosuchcolumn', 'asc': true},
+              ],
+            },
+          ];
+        }),
+        '/content/views/0/sort/0/key',
+      );
+    });
+
+    test('§8.3: a groupBy naming no column is caught', () {
+      expectNameRejected(
+        datasetFragment((content) {
+          content['views'] = [
+            {
+              ...(content['views']! as List).first as Map<String, Object?>,
+              'groupBy': 'nosuchcolumn',
+            },
+          ];
+        }),
+        '/content/views/0/groupBy',
+      );
+    });
+
+    test('§6.2: a rollup via-ing something that is not a relation is caught',
+        () {
+      // Two ways to be wrong, and the schema catches neither: a `via` naming
+      // nothing at all, and one naming a property that exists but cannot be
+      // traversed. The second is the one a reader would miss.
+      expectNameRejected(
+        datasetFragment((content) {
+          content['schema'] = [
+            for (final property
+                in (content['schema']! as List).cast<Map<String, Object?>>())
+              if (property['type'] == 'rollup')
+                {...property, 'via': 'amount'}
+              else
+                property,
+          ];
+        }),
+        '/content/schema/5/via',
+      );
+    });
+
+    test('a rollup\'s prop is deliberately NOT resolved here — that is the '
+        'index boundary, not an oversight', () {
+      // `prop` names a property of the TARGET dataset: a different section,
+      // possibly in a different document. Only `WebworkDatasetIndex` (§5) can
+      // see it. Asserting the silence keeps the boundary a decision rather
+      // than something a later reader has to infer from its absence.
+      final fragment = datasetFragment((content) {
+        content['schema'] = [
+          for (final property
+              in (content['schema']! as List).cast<Map<String, Object?>>())
+            if (property['type'] == 'rollup')
+              {...property, 'prop': 'definitely-not-on-the-target'}
+            else
+              property,
+        ];
+      });
+      expectMatchesSchema(sectionSchema, fragment, what: 'Unresolvable prop');
+      expectDatasetNamesResolve(fragment, what: 'Unresolvable prop');
+    });
+
+    test('§3.3: an intrinsic resolves only where section-backed records can '
+        'reach it', () {
+      // §3.3 grants the intrinsics "for section-backed records". So the same
+      // filter is legal on a body carrying `source` and an unresolvable name
+      // on a purely lightweight one — which must declare `status` itself, as
+      // the schema\'s own datasetMatch note observes.
+      Map<String, Object?> withStatusFilter(Map<String, Object?> content) => {
+            ...content,
+            'views': [
+              {
+                ...(content['views']! as List).first as Map<String, Object?>,
+                'filter': {'status': 'open'},
+              },
+            ],
+          };
+
+      final backed = datasetFragment((content) {
+        content.addAll(withStatusFilter(content));
+      });
+      expectDatasetNamesResolve(backed, what: 'Section-backed dataset');
+
+      expectNameRejected(
+        datasetFragment((content) {
+          content
+            ..addAll(withStatusFilter(content))
+            ..remove('source');
+        }),
+        '/content/views/0/filter/status',
+      );
+    });
   });
 }
