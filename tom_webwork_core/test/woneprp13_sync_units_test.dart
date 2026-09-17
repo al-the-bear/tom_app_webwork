@@ -787,5 +787,41 @@ void main() {
       expect(textOf(elsewhere.document, idIntro),
           'typed while the replica lagged');
     });
+
+    test('WONECODEPRPC7-5: a stale batched head does not make an engine spend '
+        'a second request re-checking [0917]', () async {
+      // The other half of `wonecodeprpc7`'s diagnosis. The live suite's L7
+      // asserts the D-WONEPRP11-2 accounting — one batched `headsOf` per tick,
+      // and no engine reading its own head — and the todo suspected a stale
+      // read would break it by provoking a re-check.
+      //
+      // It does not, and the reason is worth pinning: the scheduler hands the
+      // head it read to `syncNow`, and the cycle *spends* that value rather
+      // than validating it. A stale one therefore costs exactly what a
+      // truthful one costs; it is the following tick that converges. Trusting
+      // the handed-over value is what makes the batching affordable, and the
+      // CAS is what makes trusting it safe (WONECODEPRPC7-3).
+      final scheduler = WebworkSyncScheduler()..add(engine);
+      addTearDown(scheduler.dispose);
+      await otherDeviceEdits(remote, locatorFor(1), idTasks, 'theirs',
+          when: at(2));
+
+      storage.staleHead = const StaleHead(null);
+      storage.headOfCalls = 0;
+      storage.headsOfCalls = 0;
+      await scheduler.tick();
+
+      expect(storage.headsOfCalls, 1,
+          reason: 'one batched head check, stale or not');
+      expect(storage.headOfCalls, 0,
+          reason: 'a stale answer is spent, not re-validated — an engine that '
+              'double-checked would make the batching cost two requests');
+      expect(textOf(open.document, idTasks), 'original tasks');
+
+      // And the next tick, on a truthful read, converges.
+      storage.staleHead = null;
+      await scheduler.tick();
+      expect(textOf(open.document, idTasks), 'theirs');
+    });
   });
 }
