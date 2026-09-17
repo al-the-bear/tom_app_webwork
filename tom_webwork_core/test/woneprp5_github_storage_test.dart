@@ -1007,6 +1007,35 @@ void main() {
     });
   });
 
+  // ── The window the discriminator expires on ──────────────────────────────
+
+  group('wonecodeprpc13 the replica window has a checkable ceiling', () {
+    test(
+        'WONECODEPRPC13-01: it is well inside the shortest poll interval the '
+        'loop allows, so a rewind is seen on the NEXT poll [0802]', () {
+      // The window's floor comes from measurement and is asserted by the live
+      // suite, which has the data. Its ceiling is a relation between two
+      // constants in this repository, so it is checkable with no network: the
+      // window is how long a genuine force-push rewind can stay hidden from the
+      // client that made the write it retracts, and the claim in
+      // `github_storage.dart` is that a rewind is noticed on the next poll.
+      // That claim is only true while the window is shorter than the shortest
+      // interval D28 will poll at — and nothing else in the codebase would
+      // notice if someone raised one of the two numbers.
+      final window = WebworkGitHubStorage(tokens: InMemoryTokenSource())
+          .refReplicaWindow;
+
+      expect(window, lessThan(WebworkSyncSettings.minPollInterval),
+          reason: 'a window at or past the minimum poll interval can hide a '
+              'rewind for a whole cycle, which is the one cost the window '
+              'has — and the comment that justifies it would become false');
+      expect(window * 4, lessThanOrEqualTo(WebworkSyncSettings.minPollInterval),
+          reason: 'not merely shorter: comfortably shorter, so the claim '
+              'survives a poll interval that was clamped up to the floor and a '
+              'cycle that took a while to start');
+    });
+  });
+
   // ── A ref read that has not caught up with our own write ─────────────────
 
   group('wonecodeprpb5 a lagging ref read never lowers a landed head', () {

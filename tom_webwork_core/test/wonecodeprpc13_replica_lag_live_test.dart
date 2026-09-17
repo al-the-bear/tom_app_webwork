@@ -1,0 +1,269 @@
+/// wonecodeprpc13 — measuring the ref-replica lag `refReplicaWindow` exists to
+/// cover, instead of arguing about it.
+///
+/// `WebworkGitHubStorage.refReplicaWindow` is how long a landed write out-ranks
+/// a ref read that contradicts it. The number was reasoned to: "ten seconds is
+/// generously past the lag observed against a real repository". The only
+/// measured datum anywhere near it was the fake server's `indexLag` note —
+/// roughly five seconds for *issue* indexing, a different endpoint with a
+/// different mechanism. Both directions of error cost something: too short and
+/// `wonecodeprpb5`'s defect returns intermittently under load; too long and a
+/// force-push rewind stays invisible for that long.
+///
+/// **What is measured.** The quantity the window actually protects: after our
+/// own ref write is accepted by the primary, how long can a subsequent
+/// `GET /git/ref/heads/<branch>` still answer with the commit we replaced? So
+/// each sample is one full write cycle — blob, tree, commit, `updateRef` — with
+/// the clock started the instant `updateRef` returns, then a tight poll of the
+/// raw ref endpoint until it names the commit we just landed.
+///
+/// **Faithfulness, deliberately, in three places.** The reader is the *same*
+/// client as the writer, because the authority `refReplicaWindow` guards is
+/// per-storage-instance and it is that instance's own read-back that can be
+/// contradicted. The poll uses `getRef` and not `getRefConditional`, because an
+/// ETag answer would measure the cache rather than the replica. And the writes
+/// go to a scratch branch of their own, because a shared branch would put other
+/// suites' commits inside the interval being timed.
+///
+/// **This file is a measurement *and* a guard.** It prints the distribution, so
+/// the number in `github_storage.dart` has a provenance a reader can check; and
+/// it asserts that the slowest sample stayed inside the configured window, so
+/// the constant is re-validated by every live run rather than trusted forever.
+library;
+
+import 'dart:io';
+import 'dart:typed_data';
+
+import 'package:test/test.dart';
+import 'package:tom_github_api/tom_github_api.dart';
+import 'package:tom_webwork_core/tom_webwork_github.dart';
+
+import 'support/github_live.dart';
+
+/// How many write/read cycles to time. Enough to see a tail without spending
+/// an afternoon: the client leaves a second between mutations and a cycle is
+/// four of them, so each sample costs upwards of four seconds.
+int get _samples =>
+    int.tryParse(Platform.environment['WEBWORK_LAG_SAMPLES'] ?? '') ?? 25;
+
+/// The poll cadence, which is also the measurement's resolution.
+///
+/// Fine where the answer is expected to be and coarse afterwards: a lag of a
+/// few hundred milliseconds is worth resolving precisely, and one of eight
+/// seconds is not — while polling the whole window at 50 ms would be a burst
+/// GitHub's secondary limits exist to punish.
+const _fineStep = Duration(milliseconds: 50);
+const _fineFor = Duration(seconds: 2);
+const _coarseStep = Duration(milliseconds: 250);
+
+/// Give up on a sample after this long and report it as the tail it is.
+const _ceiling = Duration(seconds: 30);
+
+/// What one reader saw during one timed cycle.
+class _Seen {
+  /// When the read that came back truthful was *issued*. The lag is at most
+  /// this, and is zero when the first read was already truthful.
+  final Duration upperBound;
+
+  /// Whether any read came back stale — the difference between "the lag is
+  /// under our resolution" and "we never saw lag at all".
+  final bool sawStale;
+
+  const _Seen({required this.upperBound, required this.sawStale});
+}
+
+/// A distribution, printed rather than only asserted: the point of the
+/// exercise is that the next person reads numbers instead of an argument.
+String _report(String what, List<Duration> samples, int sawStale, int lost) {
+  final sorted = [...samples]..sort();
+  Duration at(double q) =>
+      sorted[((sorted.length - 1) * q).round().clamp(0, sorted.length - 1)];
+  return '  $what over ${sorted.length}: '
+      'min ${sorted.first.inMilliseconds}ms, '
+      'p50 ${at(0.50).inMilliseconds}ms, '
+      'p90 ${at(0.90).inMilliseconds}ms, '
+      'p99 ${at(0.99).inMilliseconds}ms, '
+      'max ${sorted.last.inMilliseconds}ms; '
+      'stale at all $sawStale; never caught up $lost';
+}
+
+void main() {
+  final config = GitHubLiveConfig.fromEnvironment();
+  if (config == null) {
+    registerLiveSkip('WONECODEPRPC13-L1', 'the ref-replica lag measurement');
+    return;
+  }
+
+  group('wonecodeprpc13 live ref-replica lag', () {
+    late GitHubApiClient client;
+    late GitHubApiClient observer;
+    late GitHubLiveBranch branch;
+
+    setUpAll(() async {
+      client = GitHubApiClient(token: config.token);
+      // A second client, and therefore a second connection. The two arms
+      // measure different things and only one of them is what
+      // `refReplicaWindow` covers: the window guards *our own* read-back, so
+      // the writer's arm sets it. The observer's arm is the quantity D28 §4
+      // relies on instead — another device cannot be given an authority, so it
+      // waits for the poll loop — and it is here because without it a small
+      // number in the writer's arm cannot be told from a service that is
+      // simply fast today.
+      observer = GitHubApiClient(token: config.token);
+      branch = await GitHubLiveBranch.create(
+        client,
+        repoSlug: config.repo,
+        suite: 'lag',
+      );
+    });
+
+    tearDownAll(() async {
+      await branch.dispose();
+      client.close();
+      observer.close();
+    });
+
+    /// Polls [reader] until it names [target], timing each read at the moment
+    /// it is *issued*.
+    ///
+    /// Issue time, not arrival time. The difference is the whole measurement: a
+    /// round trip to api.github.com is a few hundred milliseconds, so stopping
+    /// the clock on arrival would report that latency as replica lag and
+    /// inflate every sample by it — including the samples where the very first
+    /// read was already truthful and the lag was zero.
+    Future<_Seen?> poll(
+      GitHubApiClient reader,
+      DateTime landed,
+      String target,
+    ) async {
+      var sawStale = false;
+      while (true) {
+        final issuedAt = DateTime.now().difference(landed);
+        final read = await reader.git.getRef(
+          owner: branch.owner,
+          repo: branch.repo,
+          ref: 'heads/${branch.name}',
+        );
+        if (read.sha == target) {
+          return _Seen(upperBound: issuedAt, sawStale: sawStale);
+        }
+        sawStale = true;
+        if (issuedAt >= _ceiling) return null;
+        await Future<void>.delayed(
+          issuedAt < _fineFor ? _fineStep : _coarseStep,
+        );
+      }
+    }
+
+    /// One cycle: move the branch, then time how long the ref takes to say so.
+    ///
+    /// Returns null when the ref never caught up inside [_ceiling], which is a
+    /// datum rather than a failure — it is exactly the tail this exists to find.
+    Future<({_Seen? own, _Seen? other})> sample(int n) async {
+      final before = await client.git.getRef(
+        owner: branch.owner,
+        repo: branch.repo,
+        ref: 'heads/${branch.name}',
+      );
+      final blob = await client.git.createBlob(
+        owner: branch.owner,
+        repo: branch.repo,
+        bytes: Uint8List.fromList('sample $n\n'.codeUnits),
+      );
+      final tree = await client.git.createTree(
+        owner: branch.owner,
+        repo: branch.repo,
+        entries: [GitHubTreeEntry(path: 'lag/$n.txt', sha: blob)],
+        baseTreeSha: before.sha,
+      );
+      final commit = await client.git.createCommit(
+        owner: branch.owner,
+        repo: branch.repo,
+        message: 'wonecodeprpc13: sample $n',
+        treeSha: tree.sha,
+        parentShas: [before.sha],
+      );
+
+      // The clock starts the moment the primary accepted the ref move — the
+      // same instant `_recordAuthority` is called in production.
+      await client.git.updateRef(
+        owner: branch.owner,
+        repo: branch.repo,
+        ref: 'heads/${branch.name}',
+        sha: commit.sha,
+      );
+      final landed = DateTime.now();
+
+      // Both readers polled concurrently, so the two arms are timed against
+      // the same instant and the same write rather than against two writes
+      // that happened to land at different moments.
+      final seen = await Future.wait([
+        poll(client, landed, commit.sha),
+        poll(observer, landed, commit.sha),
+      ]);
+      return (own: seen[0], other: seen[1]);
+    }
+
+    test('WONECODEPRPC13-L1: how long a landed ref write takes to read back '
+        '[0802]', () async {
+      final own = <Duration>[], other = <Duration>[];
+      var ownStale = 0, otherStale = 0, ownLost = 0, otherLost = 0;
+
+      for (var n = 1; n <= _samples; n++) {
+        final result = await sample(n);
+        final a = result.own;
+        if (a == null) {
+          ownLost++;
+        } else {
+          own.add(a.upperBound);
+          if (a.sawStale) ownStale++;
+        }
+        final b = result.other;
+        if (b == null) {
+          otherLost++;
+        } else {
+          other.add(b.upperBound);
+          if (b.sawStale) otherStale++;
+        }
+      }
+
+      expect(own, isNotEmpty,
+          reason: 'every sample timed out, which is a finding about the '
+              'account or the network rather than about replica lag');
+
+      final window = WebworkGitHubStorage(tokens: InMemoryTokenSource())
+          .refReplicaWindow;
+      // ignore: avoid_print
+      print('WONECODEPRPC13 ref-replica lag, ${_fineStep.inMilliseconds}ms '
+          'resolution, configured window ${window.inSeconds}s.\n'
+          'Every figure is an UPPER BOUND: the elapsed time at which a read '
+          'was issued that came back truthful.\n'
+          '${_report("writer reads back  ", own, ownStale, ownLost)}\n'
+          '${_report("second client reads", other, otherStale, otherLost)}');
+
+      expect(ownLost, 0,
+          reason: 'a ref that never caught up inside ${_ceiling.inSeconds}s is '
+              'past any window a correctness argument could justify — the '
+              'backend would be relying on the next poll, not on the '
+              'authority');
+
+      // The arm that sets the constant. The window exists to cover the
+      // writer's own read-back, so it is the writer's tail that has to fit
+      // inside it — re-measured on every live run, so the number cannot
+      // quietly stop matching the service it was measured against.
+      final worst = ([...own]..sort()).last;
+      expect(worst, lessThan(window),
+          reason: 'the slowest read-back sat outside the window the backend is '
+              'configured with, so the window is no longer covering the lag it '
+              'exists for');
+
+      // And the headroom is stated rather than left to be recomputed. A window
+      // that had shrunk to the same order as the measurement would be one bad
+      // afternoon from reintroducing the defect it was written for.
+      expect(worst * 4, lessThan(window),
+          reason: 'the window should be comfortably past the measured tail, '
+              'not level with it: the tail is what is being covered, and a '
+              'measured tail is a sample rather than a bound');
+    }, timeout: const Timeout(Duration(minutes: 30)));
+  });
+}

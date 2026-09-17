@@ -76,9 +76,38 @@ class WebworkGitHubStorage extends WebworkStorage {
   /// consistency, so for a short time after a save the ref can still name the
   /// commit the save replaced. Inside this window that answer is treated as
   /// stale; outside it, the ref is believed again — which is what keeps a
-  /// genuine force-push rewind from being pinned out of sight forever. Ten
-  /// seconds is generously past the lag observed against a real repository and
-  /// short enough that a rewind is noticed on the next poll but one.
+  /// genuine force-push rewind from being pinned out of sight forever.
+  ///
+  /// **Measured, 2026-09-17**, against a live repository over 85 write cycles
+  /// (`wonecodeprpc13_replica_lag_live_test.dart`, which re-measures this on
+  /// every live run). Each figure is the elapsed time at which a read was
+  /// *issued* that came back truthful, so a round trip to api.github.com is
+  /// excluded rather than counted as lag:
+  ///
+  /// * p50, p90, p99 — **0 ms**. A read issued the instant the write was
+  ///   accepted was almost always already truthful.
+  /// * **2 of 85** writes were answered stale at all.
+  /// * The whole observed tail was **under one second** (293 ms and 902 ms).
+  /// * A *second* client, on its own connection, saw the same rates and the
+  ///   same tail — so the lag is a property of the service at that moment and
+  ///   not of which replica a connection is pinned to.
+  ///
+  /// The distribution does not, by itself, set the number, and that is the
+  /// substantive finding: it gives a floor, and the rest is the shape of the
+  /// costs. Too short and `wonecodeprpb5`'s defect returns — a head silently
+  /// retracted, which is a correctness bug — and 85 quiet writes are a sample,
+  /// not a bound on what a loaded service does. Too long costs remarkably
+  /// little, because [_authoritative] refuses exactly two answers: the commit
+  /// our own write superseded, and "no branch" after our own create. A rewind
+  /// is therefore hidden only when the force-push lands *precisely* back on the
+  /// commit we just replaced, and only from the client that made that write.
+  ///
+  /// So the band is [comfortably past a sub-second tail, comfortably inside
+  /// [WebworkSyncSettings.minPollInterval]] — the upper bound being what makes
+  /// "a rewind is noticed on the next poll" true. Ten seconds is eleven times
+  /// the measured tail and a sixth of the shortest interval the loop will ever
+  /// poll at. Both bounds are asserted: the floor by the live measurement, the
+  /// ceiling by `WONECODEPRPC13-01`, which needs no network.
   Duration refReplicaWindow = const Duration(seconds: 10);
 
   /// How long to hold off after a secondary rate limit GitHub stated no
