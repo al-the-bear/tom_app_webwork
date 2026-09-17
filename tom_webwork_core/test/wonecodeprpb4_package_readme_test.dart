@@ -92,6 +92,36 @@ String? _statusParagraph(String readme) {
   return lines.sublist(start, end).join('\n');
 }
 
+/// The package's own declared name, which is what a `package:` URI in its
+/// README has to agree with.
+String _declaredName(Directory package) {
+  final pubspec = File(p.join(package.path, 'pubspec.yaml')).readAsStringSync();
+  final match = RegExp(r'^name:\s*(\S+)', multiLine: true).firstMatch(pubspec);
+  if (match == null) {
+    throw StateError('${p.basename(package.path)}/pubspec.yaml declares no '
+        'name, so its README has nothing to be checked against');
+  }
+  return match.group(1)!;
+}
+
+/// Every `package:<name>/<path>.dart` URI in [text], as `(name, path)` pairs.
+///
+/// Scanned over the whole README, code fences included, because the Example
+/// block is exactly where a rename rots: the prose above it tends to be
+/// re-read, the import line below it does not.
+List<(String, String)> _packageUris(String text) => [
+      for (final m in RegExp(r'package:([a-z0-9_]+)/([A-Za-z0-9_/.]+\.dart)')
+          .allMatches(text))
+        (m.group(1)!, m.group(2)!),
+    ];
+
+/// The body of the `## Entry point` / `## Entry points` section, or null.
+String? _entryPointSection(String readme) {
+  final match = RegExp(r'\n## Entry points?\n(.*?)(?=\n## |\$)', dotAll: true)
+      .firstMatch(readme);
+  return match?.group(1);
+}
+
 void main() {
   group('WONECODEPRPB4 package README contract', () {
     final packages = _packageDirectories();
@@ -159,6 +189,50 @@ void main() {
               reason: "$name's README shows no worked example. The house style "
                   'makes one mandatory because a library whose use is only '
                   'described has not been shown to be usable.');
+        });
+
+        test('every package: URI it claims for itself resolves', () {
+          // The heading check above asserts the section is *there*. This one
+          // asserts what it says is true: a README could name a library that
+          // was renamed, split or deleted and stay green, which is the same
+          // unchecked claim as the stale test count this file was written to
+          // remove, one heading further down.
+          //
+          // Only the package's OWN URIs. Resolving a reference to a sibling
+          // would mean reading that sibling's lib tree, and would make one
+          // package's rename break another package's README test — a coupling
+          // worse than the defect. Cross-package claims stay prose.
+          final readme = readmeFile.readAsStringSync();
+          final own = _declaredName(package);
+          final broken = <String>[
+            for (final (uri, path) in _packageUris(readme))
+              if (uri == own && !File(p.join(package.path, 'lib', path))
+                  .existsSync())
+                'package:$uri/$path',
+          ];
+          expect(broken, isEmpty,
+              reason: "$name's README names libraries of its own that do not "
+                  'exist: ${broken.join(", ")}. Either the file moved and the '
+                  'README did not, or the README never matched.');
+        });
+
+        test('its entry-point section names itself, not a neighbour', () {
+          // The non-circular half. A package whose "what to import" section
+          // points at someone else's library is answering the reader's first
+          // question with another package's answer — which is wrong even when
+          // every URI in it resolves, so no amount of existence-checking finds
+          // it.
+          final section = _entryPointSection(readmeFile.readAsStringSync());
+          expect(section, isNotNull,
+              reason: "$name has no Entry point section to check");
+          final own = _declaredName(package);
+          final named = {for (final (uri, _) in _packageUris(section!)) uri};
+          expect(named, isNotEmpty,
+              reason: "$name's Entry point section names no package: URI at "
+                  'all, so it does not answer what to import.');
+          expect(named, contains(own),
+              reason: "$name's Entry point section names $named and not its "
+                  'own package ($own).');
         });
 
         test('status line carries the version and no unchecked number', () {
