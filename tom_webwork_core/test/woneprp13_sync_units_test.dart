@@ -634,4 +634,158 @@ void main() {
       expect(landed.sections[idIntro]!.comments.single.body, 'written offline');
     });
   });
+
+  // ── D. A stale read is a cost, never a wrong answer (D28 §4) ─────────────
+  //
+  // `wonecodeprpc7` asked whether the live suite's intermittent failures were
+  // the test's problem or the backend's. The answer is both halves of a split.
+  //
+  // The backend already refuses a ref answer it can **prove** is historical —
+  // but only for commits it made itself (`WebworkGitHubStorage._authoritative`,
+  // covered by the `wonecodeprpb5` group in the storage suite). A stale read of
+  // *another* device's commit carries no such proof and must be believed. That
+  // is not a defect to fix; it is what eventual consistency is, and the live
+  // suite's settles are the right answer for a test that needs a specific
+  // cycle to happen.
+  //
+  // What was never asserted is the claim that makes believing it safe: D28 §4's
+  // "polling alone is correct". These four cases are that claim, over a fake
+  // whose head reads lie on demand — which is the one thing a live remote
+  // cannot be asked to do on cue.
+
+  group('wonecodeprpc7 a stale head costs a cycle, never a merge', () {
+    late MemoryRemote remote;
+    late MemoryStorage storage;
+    late WebworkDocumentStore store;
+    late WebworkOpenDocument open;
+    late WebworkSyncEngine engine;
+
+    setUp(() async {
+      remote = MemoryRemote();
+      storage = MemoryStorage(remote);
+      store = WebworkDocumentStore(backends: [storage]);
+      open = WebworkOpenDocument(locator: locatorFor(1), document: seedDoc());
+      await store.save(open, now: t0);
+      engine = WebworkSyncEngine(
+        unit: WebworkDocumentSyncUnit(store: store, open: open),
+        journal: WebworkMemoryCommitJournal(),
+      );
+    });
+
+    tearDown(() async {
+      await engine.dispose();
+      store.close();
+    });
+
+    test('WONECODEPRPC7-1: a head read that answers null while the remote has '
+        'moved makes the cycle a no-op, not an error [0917]', () async {
+      await otherDeviceEdits(remote, locatorFor(1), idTasks, 'theirs',
+          when: at(2));
+      final headBefore = open.head;
+
+      // The 404-shaped answer: a replica that has not seen the ref at all.
+      storage.staleHead = const StaleHead(null);
+      final status = await engine.syncNow();
+
+      // Nothing merged, nothing written, nothing claimed to be wrong. The
+      // engine's `_pull` fast path reads a null head as "nobody else changed
+      // the container", which is the only thing it can read it as.
+      expect(status.lastError, isNull);
+      expect(status.offline, isFalse,
+          reason: 'the remote answered; it just answered stale');
+      expect(status.state, WebworkSyncState.clean);
+      expect(textOf(open.document, idTasks), 'original tasks');
+      expect(open.head, headBefore);
+    });
+
+    test('WONECODEPRPC7-2: the next cycle converges once the read is truthful '
+        '— polling alone is correct [0917]', () async {
+      await otherDeviceEdits(remote, locatorFor(1), idTasks, 'theirs',
+          when: at(2));
+      storage.staleHead = const StaleHead(null);
+      await engine.syncNow();
+      expect(textOf(open.document, idTasks), 'original tasks');
+
+      // The replica catches up. No push, no notification, no retry logic —
+      // the same periodic cycle, run again.
+      storage.staleHead = null;
+      final status = await engine.syncNow();
+
+      expect(status.state, WebworkSyncState.clean);
+      expect(textOf(open.document, idTasks), 'theirs',
+          reason: 'D28 §4: a stale poll delays convergence and does not '
+              'prevent it');
+    });
+
+    test('WONECODEPRPC7-3: a stale head that names an OLDER commit is refused '
+        'by the CAS — it can never be merged against [0917]', () async {
+      // The worse shape: not "nothing there" but a real, superseded sha. A
+      // loop that trusted it would push against an ancestor and could
+      // overwrite the commit it could not see.
+      //
+      // The knob lies for the whole cycle, including every CAS retry, which is
+      // harsher than a real replica — one normally catches up inside three
+      // round trips. That is deliberate: the claim worth having is the
+      // conservative one, that even a read which NEVER catches up cannot
+      // produce a wrong merge. It produces a refused write.
+      final ourHead = open.head;
+      await otherDeviceEdits(remote, locatorFor(1), idTasks, 'theirs',
+          when: at(2));
+      editInPlace(open, idIntro, 'ours', when: at(3));
+
+      storage.staleHead = StaleHead(ourHead);
+      final status = await engine.syncNow();
+
+      // Refused, every attempt, because `expectedHead` names an ancestor and
+      // the container is not there any more. This is the same ending
+      // WONEPRP11-L5 reaches against a genuinely busy container — a stale read
+      // is indistinguishable from contention, and safe for the same reason.
+      expect(status.lastError, isA<WebworkCasExhaustedException>());
+      expect(status.offline, isFalse,
+          reason: 'the remote answered every time; it answered stale');
+      expect(status.isRateLimited, isFalse);
+      expect(status.pendingCount, 0,
+          reason: 'nothing journalled — the changeset was rebuildable');
+      expect(status.state, WebworkSyncState.dirty,
+          reason: 'the document still owes the remote a write');
+
+      // Nothing was lost on either side: ours is in the working copy, theirs
+      // is still on the remote, and neither overwrote the other.
+      expect(textOf(open.document, idIntro), 'ours');
+      final untouched = await store.open(locatorFor(1));
+      expect(textOf(untouched.document, idTasks), 'theirs');
+      expect(textOf(untouched.document, idIntro), 'original intro',
+          reason: 'the refused push wrote nothing');
+
+      // And the next truthful cycle converges, which is the half that makes
+      // the refusal a cost rather than a failure.
+      storage.staleHead = null;
+      final settled = await engine.syncNow();
+      expect(settled.state, WebworkSyncState.clean);
+      expect(settled.lastError, isNull);
+      final landed = await store.open(locatorFor(1));
+      expect(textOf(landed.document, idIntro), 'ours');
+      expect(textOf(landed.document, idTasks), 'theirs');
+    });
+
+    test('WONECODEPRPC7-4: a document with local work is still dirty after a '
+        'stale cycle, so nothing is dropped [0917]', () async {
+      editInPlace(open, idIntro, 'typed while the replica lagged', when: at(3));
+      storage.staleHead = const StaleHead(null);
+
+      // A stale *read* does not stop a push: `_pull` takes the fast path and
+      // `_push` runs on the local changes, so this cycle actually lands. The
+      // claim is that whichever way it goes, the work is still accounted for.
+      final status = await engine.syncNow();
+      expect(status.lastError, isNull);
+      expect(textOf(open.document, idIntro), 'typed while the replica lagged');
+
+      storage.staleHead = null;
+      final settled = await engine.syncNow();
+      expect(settled.state, WebworkSyncState.clean);
+      final elsewhere = await store.open(locatorFor(1));
+      expect(textOf(elsewhere.document, idIntro),
+          'typed while the replica lagged');
+    });
+  });
 }

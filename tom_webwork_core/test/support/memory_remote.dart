@@ -95,6 +95,22 @@ class MemoryStorage extends WebworkStorage {
   /// *read*, and the cycle must stop before the merge that needs plaintext.
   String? keyRequiredReason;
 
+  /// When set, every head read answers with this value instead of the truth —
+  /// the shape a replica takes under eventual consistency.
+  ///
+  /// Set to `const StaleHead(null)` for the 404-shaped answer (a replica that
+  /// has not seen a ref *create*), or `StaleHead(sha)` for a ref that has not
+  /// caught up with a later commit. A wrapper rather than a bare `String?`
+  /// because the interesting case *is* null, and a nullable field cannot
+  /// distinguish "answer null" from "answer truthfully".
+  ///
+  /// This is a fact about the **remote**, not about our own writes: the GitHub
+  /// backend already refuses a ref answer it can prove is historical, but only
+  /// for commits it made itself (`_authoritative`). A stale read of *another*
+  /// device's commit is unprovable and must be believed — which is the state
+  /// this reproduces.
+  StaleHead? staleHead;
+
   /// One-locator head reads, so a test can show what an unbatched loop costs.
   int headOfCalls = 0;
 
@@ -192,7 +208,11 @@ class MemoryStorage extends WebworkStorage {
   Future<String?> headOf(String locator) async {
     headOfCalls++;
     _guardRequest(locator);
-    return remote.headOf(locator);
+    // Not `staleHead?.sha ?? remote.headOf(...)`: that collapses
+    // `StaleHead(null)` back to the truth, which is the one case the
+    // wrapper exists for.
+    final stale = staleHead;
+    return stale != null ? stale.sha : remote.headOf(locator);
   }
 
   /// Answers every locator in one request, as the GitHub backend does for the
@@ -202,7 +222,11 @@ class MemoryStorage extends WebworkStorage {
     headsOfCalls++;
     final all = locators.toList();
     _guardRequest(all.isEmpty ? '' : all.first);
-    return {for (final locator in all) locator: remote.headOf(locator)};
+    final stale = staleHead;
+    return {
+      for (final locator in all)
+        locator: stale == null ? remote.headOf(locator) : stale.sha,
+    };
   }
 
   void _guardRead(String locator) {
@@ -223,4 +247,14 @@ class MemoryStorage extends WebworkStorage {
     }
     if (readsFail) throw WebworkStorageException(locator, 'device is offline');
   }
+}
+
+/// A head value a replica would answer with instead of the truth.
+///
+/// Exists so a test can say "answer null" — which a nullable field cannot
+/// express, because null there already means "answer truthfully".
+class StaleHead {
+  final String? sha;
+
+  const StaleHead(this.sha);
 }
