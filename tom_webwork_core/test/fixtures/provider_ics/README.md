@@ -61,10 +61,32 @@ why both rows said "converted to VTODO" — and the converter would be *ours*.
 
 A file this directory holds is evidence about how a **provider** writes
 iCalendar. A file we generate from JSON is evidence about how *we* write it,
-wearing a provider's name. That is the fabrication the rule above forbids, and
-here it would be worse than merely useless: the reason a second VTODO was wanted
-(`woneprpc3`) is to test the VTODO ↔ D8 mapping "against something other than
-our own client" — which conversion defeats exactly.
+wearing a provider's name.
+
+For `graph_todo.ics` that is the end of it, and the reason is its own: it was
+wanted (`woneprpc3`) to test the VTODO ↔ D8 mapping "against something other
+than our own client", which conversion defeats exactly.
+
+`google_tasks.ics` deserves the longer answer, because its own todo
+(`woneprpc4`) *conceded* the serialization point up front and claimed a
+different value: Google's **field values and vocabulary** — due-date semantics,
+the two-value status enum, notes, parent/child hierarchy — with the assertions
+deliberately scoped away from folding and property order. That value is real.
+It is still the wrong file, for three reasons that survive the concession:
+
+1. The generic group above asserts that **encoding what was decoded is a fixed
+   point**. Over bytes our own writer produced, that is very nearly a tautology
+   — a green assertion that proves nothing, in the one directory built to stop
+   exactly that.
+2. A caveat in a row does not travel. Both task rows *already* said "converted
+   to VTODO", and that wording sat here unread until `woneprpc3` traced it. A
+   sixth file among five real exports reads as a sixth provider covered.
+3. Google's field vocabulary is a **JSON** fact. A JSON capture answers it
+   directly, and the assertions belong next to the mapping that consumes it —
+   which, in wave 1, does not exist: the `google-tasks` connector is D16, wave 3.
+
+So the values question is kept rather than discarded, in the form that can
+actually answer it: `woneprpd2`.
 
 **The route that does work needs no account at all.** `caldav_radicale.ics` came
 from a self-hosted Radicale with no third party involved; a *second* self-hosted
