@@ -48,10 +48,29 @@ Microsoft and Apple serializations.
 | File | Source | Why it is not here |
 | ---- | ------ | ------------------ |
 | `google_recurring.ics` | Google Calendar | Google's **public** feeds are recurrence-expanded and all-day — re-measured 2026-09-18 and the result is not marginal: **five** public calendars (US, UK and German holidays, Week Numbers, and a general public calendar) × **both** `basic.ics` and `full.ics` = 1,427 `VEVENT`s carrying **zero** `RRULE` and **zero** timed `DTSTART`. Neither `?singleevents=false`, `?singleEvents=false`, `?expand=false`, `?futureevents=true` nor the legacy `www.google.com` host changes it. The `RRULE`-bearing export is Settings → *Import & export* → *Export*, which needs a signed-in account (`woneprpd1`). |
-| `google_tasks.ics` | Google Tasks | No `.ics` export at all; needs the Tasks API `tasks.list` under OAuth, converted to VTODO. |
-| `graph_events.ics` | Microsoft 365 / Outlook | Graph `GET /me/events/{id}/$value`, or Outlook web → event → *Save to calendar*. Needs a tenant account. |
-| `graph_todo.ics` | Microsoft To Do | Graph `GET /me/todo/lists/{id}/tasks`, converted to VTODO. Needs a tenant account. |
+| `graph_events.ics` | Microsoft 365 / Outlook | Graph `GET /me/events/{id}/$value`, or Outlook web → event → *Save to calendar*. `$value` returns Outlook's own MIME/iCalendar, so this one is a genuine provider serialization. Needs a tenant account (`woneprpc3`); none on this machine — no `az`, no `~/.azure`, nothing in the environment. |
 | `apple_calendar_timezoned.ics` | Apple Calendar.app | Calendar.app → *File → Export → Export…* on a calendar **not** in UTC. Blocked on a **TCC grant, not an account** — re-checked 2026-09-18: `~/Library/Calendars` still answers `Operation not permitted`, as does `~/Library/Group Containers/group.com.apple.calendar`, and automating the app would raise a consent dialog. What *is* already in place is everything else: Calendar.app is configured, carries a **`Local`** (“On My Mac”) account, and runs in `Europe/Madrid` — so a purely local calendar produces the TZID events this fixture is for, and **no Apple ID is needed**. Renamed from `icloud_timezoned.ics` accordingly: the exporter is Calendar.app either way, and naming a local export after iCloud would misstate the one thing this directory is for. |
+
+### The two task fixtures are not outstanding — they are not obtainable
+
+`graph_todo.ics` and `google_tasks.ics` were listed above as waiting on an
+account. They are not waiting on anything, and removing them from that table is
+the honest correction: **neither service has an `.ics` representation of a
+task.** Graph's `todoTask` and Google's `tasks.list` both answer JSON, which is
+why both rows said "converted to VTODO" — and the converter would be *ours*.
+
+A file this directory holds is evidence about how a **provider** writes
+iCalendar. A file we generate from JSON is evidence about how *we* write it,
+wearing a provider's name. That is the fabrication the rule above forbids, and
+here it would be worse than merely useless: the reason a second VTODO was wanted
+(`woneprpc3`) is to test the VTODO ↔ D8 mapping "against something other than
+our own client" — which conversion defeats exactly.
+
+**The route that does work needs no account at all.** `caldav_radicale.ics` came
+from a self-hosted Radicale with no third party involved; a *second* self-hosted
+CalDAV server — Baïkal, Nextcloud, SOGo, DAViCal — serves real `VTODO` written
+by someone else's code, which is the property that was actually wanted. Tracked
+as `woneprpd1`.
 
 ### What the absence of `apple_calendar_timezoned.ics` actually costs
 
