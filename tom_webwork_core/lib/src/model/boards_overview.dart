@@ -15,6 +15,7 @@ library;
 
 import '../categories/category_resolver.dart';
 import '../collaboration/annotation_store.dart';
+import 'event_index.dart';
 import 'board.dart';
 import 'board_projection.dart';
 import 'document.dart';
@@ -106,7 +107,40 @@ class WebworkWorkspaceTodo {
   String toString() => 'WebworkWorkspaceTodo($documentLocator ${entry.todo.id})';
 }
 
-/// Boards and todos across every open document (D8 §9).
+/// One calendar event in the open set, with the document it opens from.
+///
+/// The D9 §5 "workspace-level calendar view": *"the calendar editor of a
+/// calendar section shows that section's own appointments; the workspace-level
+/// calendar view (D4 activity area) shows the full index."* D8 §9.3 is where
+/// that area lands, since `WebworkActivityArea` is closed and Boards is the
+/// panel §9 gives the cross-cutting views to.
+class WebworkWorkspaceEvent {
+  final String documentLocator;
+  final WebworkCalendarEvent event;
+
+  const WebworkWorkspaceEvent({
+    required this.documentLocator,
+    required this.event,
+  });
+
+  String get sectionId => event.sectionId;
+  WebworkEventSource get source => event.source;
+
+  @override
+  bool operator ==(Object other) =>
+      other is WebworkWorkspaceEvent &&
+      other.documentLocator == documentLocator &&
+      other.event == event;
+
+  @override
+  int get hashCode => Object.hash(documentLocator, event);
+
+  @override
+  String toString() =>
+      'WebworkWorkspaceEvent($documentLocator ${event.appointment.id})';
+}
+
+/// Boards, todos and events across every open document (D8 §9).
 class WebworkBoardsOverview {
   static const _boardCodec = WebworkBoardCodec();
 
@@ -115,6 +149,15 @@ class WebworkBoardsOverview {
 
   /// Todos, ordered by `(documentLocator, sectionId, todo id)`.
   final List<WebworkWorkspaceTodo> todos;
+
+  /// Appointments, ordered by `(start, id)` — the §5.3 bodies of every
+  /// calendar section in the open set plus the folders' §6.1 sidecar
+  /// appointments, attributed like [todos].
+  ///
+  /// **Series, not occurrences.** A recurring appointment appears once; the
+  /// expansion is a calendar grid's business (`eventsOnLocalDay`), and a list
+  /// that expanded would be unbounded for a rule with no `COUNT`.
+  final List<WebworkWorkspaceEvent> events;
 
   /// Anchored todos whose section is in **no** open document.
   ///
@@ -129,11 +172,15 @@ class WebworkBoardsOverview {
   const WebworkBoardsOverview._({
     required this.boards,
     required this.todos,
+    required this.events,
     required this.unreachableAnchoredTodos,
   });
 
   bool get isEmpty =>
-      boards.isEmpty && todos.isEmpty && unreachableAnchoredTodos == 0;
+      boards.isEmpty &&
+      todos.isEmpty &&
+      events.isEmpty &&
+      unreachableAnchoredTodos == 0;
 
   /// [todos] accepted by [condition] — D8 §9.2's "filterable by the §5.2 facet
   /// vocabulary", evaluated through that grammar rather than beside it.
@@ -182,6 +229,7 @@ class WebworkBoardsOverview {
     const resolver = WebworkCategoryResolver();
     final boards = <WebworkBoardListing>[];
     final todos = <WebworkWorkspaceTodo>[];
+    final events = <WebworkWorkspaceEvent>[];
     final sectionOwner = <String, String>{};
     final sectionById = <String, WebworkSection>{};
     final categoriesById = <String, Set<String>>{};
@@ -218,6 +266,22 @@ class WebworkBoardsOverview {
         sections: document.value.sections.values.toList(),
         annotations: annotationsFor?.call(locator),
       );
+      // The §6.1 aggregation, per document and with the same store — so a
+      // sidecar appointment reaches this list exactly as it reaches the
+      // section editor, and by the same code.
+      final eventIndex = WebworkEventIndex.build(
+        sections: [
+          for (final section in document.value.sections.values)
+            if (section.type == WebworkSectionType.calendar) section,
+        ],
+        annotations: annotationsFor?.call(locator),
+      );
+      for (final event in eventIndex.events) {
+        if (sectionOwner[event.sectionId] != locator) continue;
+        events.add(
+            WebworkWorkspaceEvent(documentLocator: locator, event: event));
+      }
+
       for (final todo in index.entries) {
         // A folder's store spans every document in the folder, so the same
         // index reports annotations on sections this document does not hold.
@@ -261,9 +325,18 @@ class WebworkBoardsOverview {
       return bySection != 0 ? bySection : a.entry.todo.id.compareTo(b.entry.todo.id);
     });
 
+    events.sort((a, b) {
+      final byStart =
+          a.event.appointment.start.compareTo(b.event.appointment.start);
+      return byStart != 0
+          ? byStart
+          : a.event.appointment.id.compareTo(b.event.appointment.id);
+    });
+
     return WebworkBoardsOverview._(
       boards: List.unmodifiable(boards),
       todos: List.unmodifiable(todos),
+      events: List.unmodifiable(events),
       unreachableAnchoredTodos: unreachable,
     );
   }

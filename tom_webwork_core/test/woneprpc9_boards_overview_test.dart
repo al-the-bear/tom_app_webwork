@@ -132,6 +132,116 @@ Future<WebworkAnnotationStore> folderStore({
 }
 
 void main() {
+  group('WONEPRPC12 — the workspace-level calendar view (D9 §5)', () {
+    const idCalA = 'a4444444-4444-4444-8444-444444444444';
+    const idCalB = 'b4444444-4444-4444-8444-444444444444';
+
+    WebworkDocument withCalendar(String rootId, String calId, String title) {
+      final d = WebworkDocument(rootId: rootId)
+        ..adoptSection(WebworkSection(
+          id: rootId,
+          headline: 'Root',
+          type: WebworkSectionType.container,
+          children: [WebworkChild(ref: WebworkRef(sectionId: calId))],
+        ))
+        ..adoptSection(WebworkSection(
+          id: calId,
+          headline: 'Calendar',
+          type: WebworkSectionType.calendar,
+          content: {
+            'appointments': [
+              {
+                'id': title,
+                'title': title,
+                'start': '2026-07-22T09:00:00Z',
+                'end': '2026-07-22T10:00:00Z',
+              },
+            ],
+          },
+        ));
+      return d;
+    }
+
+    test('WONEPRPC12-7: it shows appointments from EVERY open document', () {
+      final index = WebworkBoardsOverview.build(documents: {
+        locatorA: withCalendar(idRootA, idCalA, 'Standup'),
+        locatorB: withCalendar(idRootB, idCalB, 'Retro'),
+      });
+
+      expect(index.events.map((e) => e.event.appointment.title),
+          ['Retro', 'Standup'],
+          reason: 'ordered by (start, id) across documents — both start at '
+              '09:00Z, so the id breaks the tie');
+      expect(
+        {for (final e in index.events) e.event.appointment.id: e.documentLocator},
+        {'Standup': locatorA, 'Retro': locatorB},
+        reason: 'D9 §5 gives the workspace view the full index; the locator is '
+            'what lets a row open the right document',
+      );
+    });
+
+    test('WONEPRPC12-8: and the folder\'s §6.1 sidecar appointments beside '
+        'them', () async {
+      final store = await folderStore();
+      await store.addAppointment(
+        idTextA,
+        WebworkAppointment(
+          id: 'anchored',
+          title: 'Chapter review',
+          start: DateTime.utc(2026, 7, 22, 14),
+          end: DateTime.utc(2026, 7, 22, 15),
+        ),
+      );
+
+      final index = WebworkBoardsOverview.build(
+        documents: {locatorA: documentA(), locatorB: documentB()},
+        annotationsFor: (_) => store,
+      );
+
+      final anchored =
+          index.events.where((e) => e.event.appointment.id == 'anchored');
+      expect(anchored, hasLength(1),
+          reason: 'one folder store serving two open documents is claimed once');
+      expect(anchored.single.documentLocator, locatorA);
+      expect(anchored.single.sectionId, idTextA,
+          reason: 'a sidecar event opens the section it is anchored on — the '
+              '§5 open-section pattern');
+      expect(anchored.single.source, WebworkEventSource.collaboration);
+    });
+
+    test('WONEPRPC12-9: a recurring appointment appears ONCE, as its series',
+        () {
+      final document = WebworkDocument(rootId: idRootA)
+        ..adoptSection(WebworkSection(
+          id: idRootA,
+          headline: 'Root',
+          type: WebworkSectionType.container,
+        ))
+        ..adoptSection(WebworkSection(
+          id: idCalA,
+          headline: 'Calendar',
+          type: WebworkSectionType.calendar,
+          content: {
+            'appointments': [
+              {
+                'id': 'weekly',
+                'title': 'Weekly sync',
+                'start': '2026-07-22T09:00:00Z',
+                'end': '2026-07-22T10:00:00Z',
+                'recurrence': 'FREQ=WEEKLY;COUNT=4',
+              },
+            ],
+          },
+        ));
+
+      final index =
+          WebworkBoardsOverview.build(documents: {locatorA: document});
+      expect(index.events, hasLength(1),
+          reason: 'expansion is a grid\'s business; a list that expanded would '
+              'be unbounded for a rule with no COUNT');
+    });
+  });
+
   group('WONEPRPC9 — boards and todos across the open set', () {
     test('WONEPRPC9-1: lists every open document\'s boards, not the active '
         'one\'s', () {

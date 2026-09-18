@@ -210,6 +210,41 @@ class _WebworkBoardsPanelState extends State<WebworkBoardsPanel> {
                     ),
                   ),
               ],
+              // D9 §5's workspace-level calendar view: "the calendar editor of
+              // a calendar *section* shows that section's own appointments; the
+              // workspace-level calendar view shows the full index." D8 §9.3
+              // puts that view here, `WebworkActivityArea` being closed.
+              if (index.events.isNotEmpty) ...[
+                const Divider(height: 1),
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
+                  child: Text('Events', style: theme.textTheme.titleSmall),
+                ),
+                for (final event in index.events)
+                  ListTile(
+                    key: Key('webwork-boards-event-${event.event.appointment.id}'),
+                    dense: true,
+                    leading: Icon(
+                      event.source == WebworkEventSource.collaboration
+                          ? Icons.people_outline
+                          : Icons.event,
+                      size: 18,
+                    ),
+                    title: Text(event.event.appointment.title,
+                        overflow: TextOverflow.ellipsis),
+                    subtitle: Text(
+                      '${event.documentLocator} · ${event.source.name}',
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                    // A sidecar event opens the section it is *anchored on*,
+                    // which is the §5 "open-section pattern" and not a calendar
+                    // section at all — the same rule the day list follows.
+                    onTap: () => app.workspace.openSection(
+                      locator: event.documentLocator,
+                      sectionId: event.sectionId,
+                    ),
+                  ),
+              ],
               if (index.unreachableAnchoredTodos > 0)
                 Padding(
                   padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),

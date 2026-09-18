@@ -114,7 +114,11 @@ more than one document at once:
   priority / due keyword), and **read-only** — selecting a row opens its section
   in the active pane and editing stays in the editors that own it. The
   aggregation is `WebworkBoardsOverview` in `tom_webwork_core`, so this file is
-  rendering and nothing else. An anchored todo names the section it annotates
+  rendering and nothing else. It also hosts the **D9 §5 workspace-level
+  calendar view** — every open document's appointments plus the folders' §6.1
+  sidecar ones — because §5 assigns that view to a D4 activity area and D8 §9.3
+  is the one it lands in. A calendar *section's* editor is deliberately narrower
+  (its own body plus the sidecar); the wide index is this panel's. An anchored todo names the section it annotates
   rather than a todo section, because that is what tapping it opens.
 - **iCalendar import / export (D9 §6.2)** — `runWebworkICalendarImport` and
   `runWebworkICalendarExport`, both driven from the icon bar and both appearing

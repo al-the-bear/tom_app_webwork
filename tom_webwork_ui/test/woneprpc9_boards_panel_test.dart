@@ -20,6 +20,8 @@ const idRootA = 'a0000000-0000-4000-8000-00000000000a';
 const idRootB = 'b0000000-0000-4000-8000-00000000000b';
 const idBoardA = 'a1111111-1111-4111-8111-111111111111';
 const idBoardB = 'b1111111-1111-4111-8111-111111111111';
+const idCalA = 'a4444444-4444-4444-8444-444444444444';
+const idCalB = 'b4444444-4444-4444-8444-444444444444';
 const idTodosA = 'a2222222-2222-4222-8222-222222222222';
 const idTextA = 'a3333333-3333-4333-8333-333333333333';
 
@@ -51,7 +53,23 @@ WebworkDocument _documentA() => WebworkDocument(rootId: idRootA)
       const WebworkChild(ref: WebworkRef(sectionId: idBoardA)),
       const WebworkChild(ref: WebworkRef(sectionId: idTodosA)),
       const WebworkChild(ref: WebworkRef(sectionId: idTextA)),
+      const WebworkChild(ref: WebworkRef(sectionId: idCalA)),
     ],
+  ))
+  ..adoptSection(WebworkSection(
+    id: idCalA,
+    headline: 'A calendar',
+    type: WebworkSectionType.calendar,
+    content: {
+      'appointments': [
+        {
+          'id': 'standup',
+          'title': 'Standup',
+          'start': '2026-07-22T09:00:00Z',
+          'end': '2026-07-22T10:00:00Z',
+        },
+      ],
+    },
   ))
   ..adoptSection(WebworkSection(
     id: idBoardA,
@@ -88,12 +106,30 @@ WebworkDocument _documentB() => WebworkDocument(rootId: idRootB)
     id: idRootB,
     headline: 'Runbook',
     type: WebworkSectionType.container,
-    children: [const WebworkChild(ref: WebworkRef(sectionId: idBoardB))],
+    children: [
+      const WebworkChild(ref: WebworkRef(sectionId: idBoardB)),
+      const WebworkChild(ref: WebworkRef(sectionId: idCalB)),
+    ],
   ))
   ..adoptSection(WebworkSection(
     id: idBoardB,
     headline: 'Ops board',
     type: WebworkSectionType.kanban,
+  ))
+  ..adoptSection(WebworkSection(
+    id: idCalB,
+    headline: 'B calendar',
+    type: WebworkSectionType.calendar,
+    content: {
+      'appointments': [
+        {
+          'id': 'retro',
+          'title': 'Retro',
+          'start': '2026-07-23T09:00:00Z',
+          'end': '2026-07-23T10:00:00Z',
+        },
+      ],
+    },
   ));
 
 ({WebworkAppState app, _MemoryStore? store}) _buildState({
@@ -271,6 +307,24 @@ void main() {
     expect(find.text(locatorA), findsOneWidget);
     expect(find.textContaining('Sprint tasks'), findsWidgets,
         reason: 'the row subtitle names the section the todo lives in');
+  });
+
+  testWidgets('WONEPRPC12-10: the Events group lists appointments from every '
+      'open document, and a row opens its section', (t) async {
+    final app = await openBoth(t);
+
+    expect(find.byKey(const Key('webwork-boards-event-standup')), findsOneWidget,
+        reason: 'document A\'s calendar section');
+    expect(find.byKey(const Key('webwork-boards-event-retro')), findsOneWidget,
+        reason: 'and document B\'s — D9 §5 gives the workspace view the full '
+            'index, which the section editor deliberately does not have');
+
+    await t.tap(find.byKey(const Key('webwork-boards-event-retro')));
+    await t.pumpAndSettle();
+
+    final tab = app.workspace.activeTab!;
+    expect(tab.documentLocator, locatorB);
+    expect(tab.sectionId, idCalB);
   });
 
   testWidgets('WONEPRPC9-15: an empty open set says so rather than drawing '
