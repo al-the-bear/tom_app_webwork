@@ -63,6 +63,7 @@ export 'src/model/collaboration.dart';
 export 'src/model/comment.dart';
 export 'src/model/conflict.dart';
 export 'src/model/mutation.dart';
+export 'src/model/dataset.dart';
 export 'src/model/document.dart';
 export 'src/model/errors.dart';
 export 'src/model/event_index.dart';

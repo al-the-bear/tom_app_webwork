@@ -36,6 +36,7 @@ const idScript = 'f7000000-0000-4a5b-8c6d-000000000006';
 const idPassword = 'f7000000-0000-4a5b-8c6d-000000000007';
 const idBoard = 'f7000000-0000-4a5b-8c6d-000000000008';
 const idTasks = 'f7000000-0000-4a5b-8c6d-000000000009';
+const idDataset = 'f7000000-0000-4a5b-8c6d-00000000000c';
 const idChild = 'f7000000-0000-4a5b-8c6d-00000000000a';
 const idEmbedded = 'f7000000-0000-4a5b-8c6d-00000000000b';
 const idMissing = 'f7000000-0000-4a5b-8c6d-0000000000ff';
@@ -49,6 +50,7 @@ const sheetCodec = WebworkSheetCodec();
 const calendarCodec = WebworkCalendarCodec();
 const scriptCodec = WebworkScriptCodec();
 const richTextCodec = WebworkRichTextCodec();
+const datasetCodec = WebworkDatasetCodec();
 const plain = WebworkPlainTextEmitter();
 
 WebworkDocument documentWith(List<WebworkSection> sections, {String? rootId}) {
@@ -120,6 +122,24 @@ WebworkSection textSection() {
     content: content,
   );
 }
+
+/// A lightweight-row dataset (D25 §2.2 case 2) — the kind a wave-1 build both
+/// stores and renders.
+WebworkSection datasetSection() => WebworkSection(
+      id: idDataset,
+      headline: 'Clients',
+      type: WebworkSectionType.dataset,
+      content: const {
+        'schema': [
+          {'name': 'name', 'type': 'text'},
+          {'name': 'tier', 'type': 'select', 'options': ['gold', 'silver']},
+        ],
+        'records': [
+          {'id': 'r1', 'name': 'Acme', 'tier': 'gold'},
+          {'id': 'r2', 'name': 'Globex', 'tier': 'silver'},
+        ],
+      },
+    );
 
 WebworkSection todoSection() {
   final section = WebworkSection(
@@ -282,6 +302,19 @@ void main() {
       final own = sheetCodec.plainTextLines(sampleSheet());
       expect(own.single, '| 2 | 6 |',
           reason: '§7: a printed sheet shows 6, never "=A1*3"');
+      expectsSameAsType(section, own);
+    });
+
+    test('dataset — its stored rows as a table', () {
+      final section = datasetSection();
+      final own = datasetCodec.plainTextLines(
+        WebworkDataset.fromSection(section),
+        headline: section.headline,
+      );
+      // Guard the table itself, so "equal to the type" cannot be satisfied by
+      // both sides being empty — the state this entry was in until woneprpc21.
+      expect(own.first, '| name | tier |');
+      expect(own.last, '| Globex | silver |');
       expectsSameAsType(section, own);
     });
 

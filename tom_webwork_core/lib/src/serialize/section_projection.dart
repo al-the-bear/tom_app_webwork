@@ -1,5 +1,6 @@
 import '../model/appointment.dart';
 import '../model/board_projection.dart';
+import '../model/dataset.dart';
 import '../model/document.dart';
 import '../model/password.dart';
 import '../model/rich_text.dart';
@@ -28,13 +29,32 @@ class WebworkProjectionContext {
   /// Reference date for anything relative (board `due` windows, §5.2).
   final DateTime? today;
 
+  /// Where a projection reports something the **caller** has to be told.
+  ///
+  /// The visitor already collects warnings and the §8 flows already surface
+  /// them, but until `woneprpc21` only the visitor could produce one — so a
+  /// *type* that had something to say could only say it by emitting content or
+  /// by saying nothing, and saying nothing is what the §7 registry's totality
+  /// exists to prevent. The first caller is the dataset projection, which omits
+  /// computed columns it cannot evaluate; D21's missing-asset placeholder is
+  /// the next.
+  ///
+  /// A const no-op default rather than a nullable field, for the reason
+  /// `WebworkNullDiagnostics` is one: no projection should carry a null check
+  /// at a report site, and forgetting to bind a sink must not change what the
+  /// program does.
+  final void Function(String message) warn;
+
   const WebworkProjectionContext({
     required this.section,
     required this.document,
     this.externalDocs = const {},
     this.today,
+    this.warn = _ignoreProjectionWarning,
   });
 }
+
+void _ignoreProjectionWarning(String message) {}
 
 /// A content type's own rendering of a section **body** into the D5 §7 IR.
 ///
@@ -71,18 +91,11 @@ Map<WebworkSectionType, WebworkSectionProjection> defaultSectionProjections() =>
       WebworkSectionType.password: const WebworkPasswordCodec().projectBody,
       WebworkSectionType.script: const WebworkScriptCodec().projectBody,
       WebworkSectionType.container: _projectContainer,
-      WebworkSectionType.dataset: _projectDataset,
+      WebworkSectionType.dataset: const WebworkDatasetCodec().projectBody,
     };
 
 /// §7: "container → its children". A container has no body of its own; its
 /// children are the visitor's traversal, not a projection.
 List<WebworkSerializedBlock> _projectContainer(
-        WebworkProjectionContext context) =>
-    const [];
-
-/// The `dataset` type's body is defined by D25 (`wave2.spec_datasets_views`),
-/// which wave 1 does not build — a wave-1 document cannot contain one. The
-/// entry exists so the map stays total; filling it is `woneprpc21`.
-List<WebworkSerializedBlock> _projectDataset(
         WebworkProjectionContext context) =>
     const [];

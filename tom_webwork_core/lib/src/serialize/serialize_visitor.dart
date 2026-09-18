@@ -279,6 +279,9 @@ class _Run {
       document: document,
       externalDocs: externalDocs,
       today: profile.today,
+      // A type with something to report reports it on the same stream the
+      // visitor's own exclusions do, so a flow has one list to surface.
+      warn: warnings.add,
     ));
 
     // §7: a container's children are the traversal, but an *embedded* child of

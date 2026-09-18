@@ -1,3 +1,4 @@
+import '../model/dataset.dart';
 import '../model/section.dart';
 
 /// Extracts the plain, searchable text of a section's body (spec_core_model
@@ -15,6 +16,16 @@ typedef WebworkSectionTextExtractor = String Function(WebworkSection section);
 /// The default per-type text extractors. Password and container sections
 /// contribute no body text (only their headline is indexed); passwords MUST
 /// never expose UserName/Password/URL to the index.
+///
+/// **Total over `WebworkSectionType.values`**, and asserted as such, for the
+/// reason the §7 projection registry is: a type absent from the map indexes as
+/// the empty string, which is indistinguishable from a body that genuinely has
+/// no text. `dataset` and `script` were absent exactly that way — D2 §5.2's
+/// table was written before D25 and D33 added their types to the enum, and
+/// neither spec amended it — so a script's source and a dataset's rows were the
+/// two parts of a document that search could not reach. Contributing *nothing*
+/// stays a legitimate answer (`container`, `password`); it is now a decision
+/// spelled `_extractNone` rather than an omission.
 Map<WebworkSectionType, WebworkSectionTextExtractor>
     defaultSectionTextExtractors() => {
           WebworkSectionType.text: _extractText,
@@ -22,11 +33,34 @@ Map<WebworkSectionType, WebworkSectionTextExtractor>
           WebworkSectionType.todo: _extractTodo,
           WebworkSectionType.kanban: _extractKanban,
           WebworkSectionType.calendar: _extractCalendar,
+          WebworkSectionType.dataset: _extractDataset,
+          WebworkSectionType.script: _extractScript,
           WebworkSectionType.container: _extractNone,
           WebworkSectionType.password: _extractNone,
         };
 
 String _extractNone(WebworkSection section) => '';
+
+/// Dataset: the stored table — column names and cell values (D25 §2.1).
+///
+/// Derived from the same table the D5 §7 projection builds, so what a user can
+/// read in a print is what a user can find in a search. A §2.3 section-backed
+/// dataset contributes nothing: its rows live in the sections it selects, which
+/// the index already reaches on their own account, so indexing them here would
+/// return the same text twice under two section ids.
+String _extractDataset(WebworkSection section) =>
+    const WebworkDatasetCodec().searchText(WebworkDataset.fromSection(section));
+
+/// Script: the source (D33 §2).
+///
+/// Indexed like any other body text and for the plain reason — a user looking
+/// for the script that calls `formula.rangeSum` is looking for a string in a
+/// document. There is no secrecy argument here as there is for a password: a
+/// script section's source is displayed in its own editor.
+String _extractScript(WebworkSection section) {
+  final source = section.content['source'];
+  return source is String ? source : '';
+}
 
 /// The plain text of a section body, or of the single anchorable sub-unit named
 /// by [blockId] (D2 §4.1).
@@ -56,6 +90,7 @@ String webworkSectionPlainText(WebworkSection section, {String? blockId}) {
         const ['title', 'description']),
     WebworkSectionType.calendar => _listEntryText(section, 'appointments',
         blockId, const ['title', 'description', 'location']),
+    WebworkSectionType.dataset => _datasetRecordText(section, blockId),
     _ => '',
   };
 }
@@ -108,6 +143,24 @@ String _cellText(WebworkSection section, String cellRef) {
   if (value != null) return '$value';
   final formula = cell['formula'];
   return formula is String ? formula : '';
+}
+
+/// Dataset: one record's stored values, in column order.
+///
+/// Not [_listEntryText], whose field list is fixed per type — a dataset's
+/// fields are whatever its schema declares, so the columns come from the same
+/// place the §7 table's do. That is the point of routing it through the codec
+/// rather than reading `content['records']` here: a quote and a printed row
+/// show the same cells in the same order.
+String _datasetRecordText(WebworkSection section, String recordId) {
+  final dataset = WebworkDataset.fromSection(section);
+  if (!dataset.wellFormed || dataset.sectionBacked) return '';
+  for (final record in dataset.records) {
+    if (record.id == recordId) {
+      return const WebworkDatasetCodec().recordText(record, dataset);
+    }
+  }
+  return '';
 }
 
 String _listEntryText(

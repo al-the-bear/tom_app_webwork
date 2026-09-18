@@ -155,6 +155,34 @@ against each type's own projection, substitutes a sentinel projection to prove
 there is no second path, and guards the visitor's **source text** against any
 mention of `WebworkSectionType` — so a `switch (section.type)` fails CI.
 
+**Totality is not enough on its own**, which is the one thing that registry
+taught. The `dataset` entry was registered, total and returned an empty block
+list, so the assertion passed while a dataset section printed as nothing — the
+exact silent outcome totality exists to prevent, with the guard satisfied. A
+projection that has something to report now has somewhere to report it:
+`WebworkProjectionContext` carries a `warn` sink wired to the same `warnings`
+list the visitor's own exclusions use, so a §8 flow has one list to surface. It
+defaults to a const no-op rather than being nullable, for the reason
+`WebworkNullDiagnostics` does.
+
+The dataset projection is what that sink is for, and the line it reports across
+is **stored vs computed** — D25 §3.1's own line, not a wave boundary. A body
+carrying `records` holds its whole table in the section and prints without an
+index; `formula`/`rollup` columns are **omitted and named in a warning** rather
+than shown blank, because a declared column with empty cells reads as "no
+values", which is false; and a §2.3 section-backed dataset renders a marker,
+because an empty table would assert "no rows" about a dataset that has them.
+
+The §5.2 **search extractors** carry the same totality guard for the same
+reason. D2 §5.2's table predated D25 and D33, so `dataset` and `script` were
+absent from the map and indexed as the empty string — indistinguishable from a
+body with no text. Contributing nothing stays a legitimate answer (`container`,
+`password`); it is now spelled `_extractNone` rather than omitted. The D2 §4.1
+**anchor** path gained the dataset too: a record's id is minted in the one UUID
+space (D25 §2.2), so a D11 annotation quotes `#<section>!<record>` exactly as it
+quotes a checklist row — through the same codec the §7 table uses, so a quote
+and a printed row show the same cells in the same order.
+
 This is also why the **sheet model and the formula engine live here** rather
 than in `tom_webwork_spreadsheets`: §7 requires a sheet to project computed
 values, not formulas, and the visitor runs headless in export backends, print

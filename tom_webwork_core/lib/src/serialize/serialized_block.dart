@@ -135,6 +135,17 @@ enum WebworkMarkerKind {
   /// §8: a password section reached by traversal rather than by explicit
   /// selection.
   passwordExcluded,
+
+  /// Content this build stores but cannot render.
+  ///
+  /// The other four are reasons a *reference* did not expand; this one is a
+  /// reason a *body* did not. Wave 1's case is a D25 §2.3 section-backed
+  /// dataset, whose rows are materialized from the live tree by an index that
+  /// is wave-2 work — rendering an empty table for one would assert "no rows"
+  /// about a dataset that has them, which is the silent wrong a marker exists
+  /// to replace. Every such case also warns on the stream, exactly as the
+  /// password exclusion does.
+  unsupportedContent,
 }
 
 /// A visible marker standing in for content that was deliberately not
