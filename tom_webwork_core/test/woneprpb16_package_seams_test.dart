@@ -110,6 +110,7 @@ void main() {
   /// there to notice.
   Map<String, String> storeDeclarers({
     String base = 'WebworkAnnotationStoreBase',
+    String codecBase = 'WebworkCollaborationContainerCodec',
   }) =>
       {
         'tom_webwork_core/pubspec.yaml': pubspec('tom_webwork_core'),
@@ -119,6 +120,14 @@ void main() {
             'final class WebworkKdbxAnnotationStore extends $base {}\n',
         'tom_webwork_core/lib/src/github/github_issue_store.dart':
             'final class WebworkGitHubIssueAnnotationStore extends $base {}\n',
+        // The codecs are the same rule one level down: they decide which *file*
+        // a folder's annotations converge through (D11 §2).
+        'tom_webwork_core/lib/src/collaboration/container_codec.dart':
+            'final class WebworkYamlCollaborationContainerCodec implements '
+                '$codecBase {}\n',
+        'tom_webwork_core/lib/src/kdbx/kdbx_container_codec.dart':
+            'final class WebworkKdbxCollaborationContainerCodec implements '
+                '$codecBase {}\n',
       };
 
   /// The four core entry points, each importing nothing. The baseline every
@@ -579,7 +588,8 @@ void main() {
         'tom_webwork_app/lib/src/annotation_stores.dart':
             'const a = WebworkSidecarAnnotationStore;\n'
                 'const b = WebworkKdbxAnnotationStore;\n'
-                'const c = WebworkGitHubIssueAnnotationStore;\n',
+                'const c = WebworkGitHubIssueAnnotationStore;\n'
+                'const d = WebworkKdbxCollaborationContainerCodec;\n',
       });
 
       final violations = auditAnnotationBackendChoice(offending);
@@ -614,6 +624,48 @@ void main() {
           violations.single.message,
           allOf(contains('only 0 concrete annotation store(s) found'),
               contains('passes vacuously')));
+    });
+
+    test(
+        'WONEPRPB16-19: a renamed container-codec interface fails the same way '
+        '[0918]', () {
+      // The second discovered family. A codec chooses which *file* a folder
+      // converges through, so an emptied set bans nothing while the hazard —
+      // a shell converging a second collaboration file beside the real one —
+      // is unchanged.
+      final renamed = fixture({
+        ...storeDeclarers(codecBase: 'WebworkContainerSerializer'),
+        'tom_webwork_ui/pubspec.yaml': pubspec('tom_webwork_ui'),
+        'tom_webwork_ui/lib/src/sync/units.dart':
+            'final c = WebworkYamlCollaborationContainerCodec();\n',
+      });
+
+      final violations = auditAnnotationBackendChoice(renamed);
+      expect(violations, hasLength(1));
+      expect(
+          violations.single.message,
+          allOf(contains('only 0 collaboration container codec(s) found'),
+              contains('passes vacuously')));
+    });
+
+    test(
+        'WONEPRPB16-20: a shell that builds a container codec is caught '
+        '(D11 §2) [0918]', () {
+      final offending = fixture({
+        ...storeDeclarers(),
+        'tom_webwork_ui/pubspec.yaml': pubspec('tom_webwork_ui'),
+        'tom_webwork_ui/lib/src/sync/units.dart':
+            'final c = WebworkYamlCollaborationContainerCodec();\n',
+      });
+
+      final violations = auditAnnotationBackendChoice(offending);
+      expect(violations, hasLength(1));
+      expect(
+          violations.single.message,
+          allOf(
+            contains('WebworkYamlCollaborationContainerCodec'),
+            contains('composition-root decision'),
+          ));
     });
   });
 }

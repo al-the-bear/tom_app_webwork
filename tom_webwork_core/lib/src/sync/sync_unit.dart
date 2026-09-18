@@ -23,12 +23,11 @@
 library;
 
 import 'dart:async';
-import 'dart:convert';
 import 'dart:typed_data';
 
 import '../collaboration/annotation_merge.dart';
 import '../collaboration/annotation_store.dart';
-import '../collaboration/collaboration_container.dart';
+import '../collaboration/container_codec.dart';
 import '../collaboration/sidecar_store.dart';
 import '../model/annotation.dart';
 import '../model/appointment.dart';
@@ -232,13 +231,24 @@ final class WebworkDocumentSyncUnit implements WebworkSyncUnit {
 /// view reads, which is a slot at the granularity of the item that lost, where
 /// the whole-file snapshot is not.
 ///
-/// **One writer per sidecar file** (D11 §9 criterion 17). A folder's sidecar is
-/// owned either by a medium-backed store or by this unit, never both: two
-/// writers over one file keep two independent merge ancestors, so each would
-/// classify the other's writes against a stale base.
+/// **One writer per collaboration file** (D11 §9 criterion 17). A folder's
+/// container is owned either by its store's own writer or by this unit, never
+/// both: two writers over one file keep two independent merge ancestors, so
+/// each would classify the other's writes against a stale base.
+///
+/// **Either §4.1 form.** The container's serialization is a
+/// [WebworkCollaborationContainerCodec], so the plaintext and the encrypted
+/// sidecar are the same unit with a different codec rather than two units —
+/// which is what puts an encrypted folder on the D28 §4 scheduler at all. Its
+/// store's internal compare-and-swap was previously the only thing converging
+/// it, and a mechanism the scheduler cannot see never **pulls**: a remote
+/// annotation arrived only when this device happened to write.
+///
+/// The locator is **derived from the codec's form**, never passed alongside it.
+/// The two can therefore not disagree, which matters because a mismatch fails
+/// late and unhelpfully — a YAML reader handed KDBX bytes reports a parse error
+/// about a file the user believes is fine.
 final class WebworkCollaborationSyncUnit implements WebworkSyncUnit {
-  static const _codec = WebworkCollaborationCodec();
-
   /// Attempt budget for a contended push — the same three as
   /// [WebworkDocumentStore.maxAttempts], and the same argument: enough that a
   /// genuine two-writer race converges, few enough that a pathologically busy
@@ -246,6 +256,9 @@ final class WebworkCollaborationSyncUnit implements WebworkSyncUnit {
   static const maxAttempts = WebworkDocumentStore.maxAttempts;
 
   final WebworkAnnotationStoreBase annotations;
+
+  /// How this folder's container serializes (D11 §2).
+  final WebworkCollaborationContainerCodec container;
 
   @override
   final String locator;
@@ -261,6 +274,16 @@ final class WebworkCollaborationSyncUnit implements WebworkSyncUnit {
   /// we deleted.
   WebworkCollaboration _base = WebworkCollaboration();
 
+  /// The **bytes** the container held at [_base], or null when it does not
+  /// exist yet.
+  ///
+  /// Kept beside the decoded ancestor, not instead of it, because the two
+  /// answer different questions: `_base` is what the merge classifies against,
+  /// these are what the next encode writes onto. A form that keeps per-item
+  /// history inside the container — the encrypted one does, one KDBX entry per
+  /// bucket with its own history — loses all of it if encoded from state alone.
+  Uint8List? _currentBytes;
+
   /// Synchronous for the reason [WebworkDocumentSyncUnit]'s is.
   final StreamController<void> _edits =
       StreamController<void>.broadcast(sync: true);
@@ -269,10 +292,16 @@ final class WebworkCollaborationSyncUnit implements WebworkSyncUnit {
   WebworkCollaborationSyncUnit({
     required this.annotations,
     required this.storage,
-    required this.locator,
+    required String folder,
+    WebworkCollaborationContainerCodec container =
+        const WebworkYamlCollaborationContainerCodec(),
     this.head,
     WebworkCollaboration? base,
-  }) : _base = base ?? WebworkCollaboration() {
+    Uint8List? baseBytes,
+  })  : container = container,
+        locator = container.form.locatorIn(folder),
+        _base = base ?? WebworkCollaboration(),
+        _currentBytes = baseBytes {
     // No origin filter here, and none is needed: a sidecar change event is
     // *by construction* a human's write. The store emits only from `_touched`,
     // which every mutation goes through and which [pull]'s `adoptMerged`
@@ -283,15 +312,6 @@ final class WebworkCollaborationSyncUnit implements WebworkSyncUnit {
       if (!_edits.isClosed) _edits.add(null);
     });
   }
-
-  /// The plaintext sidecar inside [folder], as this unit addresses it.
-  ///
-  /// Only the plaintext form: this unit encodes and commits **text**, so it can
-  /// converge a `collaboration.webwork.yaml` and nothing else. A folder whose
-  /// collaboration file is encrypted has no sync unit yet — see
-  /// `WebworkKdbxAnnotationStore`, which does its own compare-and-swap.
-  static String locatorFor(String folder) =>
-      WebworkCollaborationForm.yaml.locatorIn(folder);
 
   @override
   Stream<void> get edits => _edits.stream;
@@ -304,12 +324,15 @@ final class WebworkCollaborationSyncUnit implements WebworkSyncUnit {
   @override
   Future<List<WebworkSyncConflict>> pull(String remoteHead) async {
     final theirs = await _read();
-    final result = mergeAnnotations(annotations.state, theirs, base: _base);
+    final result =
+        mergeAnnotations(annotations.state, theirs.content, base: _base);
     annotations.adoptMerged(result.merged);
     head = remoteHead;
     // The container holds `theirs`; the merged state is derived from it, so it
-    // is the ancestor the next merge classifies against.
-    _base = theirs;
+    // is the ancestor the next merge classifies against — and its bytes are
+    // what the next encode writes onto.
+    _base = theirs.content;
+    _currentBytes = theirs.bytes;
     return result.conflicts;
   }
 
@@ -318,10 +341,13 @@ final class WebworkCollaborationSyncUnit implements WebworkSyncUnit {
     final conflicts = <WebworkAnnotationConflict>[];
 
     for (var attempt = 1; attempt <= maxAttempts; attempt++) {
-      final text = _codec.encode(annotations.state);
+      final bytes =
+          await container.encode(annotations.state, current: _currentBytes);
       try {
-        head = await _commit(text);
+        head = await _commit(bytes);
         _base = annotations.state.copy();
+        // What we just published is what the next encode writes onto.
+        _currentBytes = bytes;
         // Everything dirty is in the bytes that just landed.
         annotations.dirtySections.clear();
         return List.unmodifiable(conflicts);
@@ -345,10 +371,8 @@ final class WebworkCollaborationSyncUnit implements WebworkSyncUnit {
   /// worth retrying, a quota refusal is reproducible from the working copy and
   /// so must not be journaled, and a dead transport must carry its changeset
   /// out so the engine can journal it.
-  Future<String> _commit(String text) async {
-    final changeset = WebworkChangeset.singleFile(
-      Uint8List.fromList(utf8.encode(text)),
-    );
+  Future<String> _commit(Uint8List bytes) async {
+    final changeset = WebworkChangeset.singleFile(bytes);
     try {
       return await storage.commit(
         locator,
@@ -439,23 +463,30 @@ final class WebworkCollaborationSyncUnit implements WebworkSyncUnit {
     // two calls leaves us holding old content stamped with the new revision.
     final remoteHead = await storage.headOf(locator);
     final theirs = await _read();
-    final result = mergeAnnotations(annotations.state, theirs, base: _base);
+    final result =
+        mergeAnnotations(annotations.state, theirs.content, base: _base);
     annotations.adoptMerged(result.merged);
     head = remoteHead;
-    _base = theirs;
+    _base = theirs.content;
+    _currentBytes = theirs.bytes;
     conflicts.addAll(result.conflicts);
   }
 
-  /// The container's current content, or an empty collaboration when nothing is
-  /// there yet — a folder with no sidecar is the ordinary starting state, not
-  /// an error.
-  Future<WebworkCollaboration> _read() async {
+  /// The container's current content **and bytes**, or an empty collaboration
+  /// when nothing is there yet — a folder with no collaboration file is the
+  /// ordinary starting state, not an error.
+  ///
+  /// Both, because the caller needs both: the content is what the merge
+  /// classifies against and the bytes are what the next encode writes onto. A
+  /// null `bytes` therefore means "there is nothing to write onto", which is
+  /// exactly what [WebworkCollaborationContainerCodec.encode] documents.
+  Future<({WebworkCollaboration content, Uint8List? bytes})> _read() async {
     try {
       final bytes = await storage.readBytes(locator);
-      if (bytes.isEmpty) return WebworkCollaboration();
-      return _codec.decode(utf8.decode(bytes));
+      if (bytes.isEmpty) return (content: WebworkCollaboration(), bytes: null);
+      return (content: await container.decode(bytes), bytes: bytes);
     } on WebworkContainerNotFoundException {
-      return WebworkCollaboration();
+      return (content: WebworkCollaboration(), bytes: null);
     }
   }
 

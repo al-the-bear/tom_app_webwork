@@ -44,6 +44,7 @@ export 'src/collaboration/annotation_store.dart';
 export 'src/collaboration/backend_selection.dart';
 export 'src/collaboration/collaboration_container.dart';
 export 'src/collaboration/collaboration_settings.dart';
+export 'src/collaboration/container_codec.dart';
 export 'src/collaboration/sidecar_store.dart';
 export 'src/diagnostics/diagnostics.dart';
 export 'src/diagnostics/script_run_diagnostics.dart';

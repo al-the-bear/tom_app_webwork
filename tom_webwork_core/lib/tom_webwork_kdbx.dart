@@ -25,6 +25,7 @@ export 'package:kdbx/kdbx.dart'
         ProtectedValue;
 
 export 'src/kdbx/kdbx_collaboration_store.dart';
+export 'src/kdbx/kdbx_container_codec.dart';
 export 'src/kdbx/kdbx_document_codec.dart';
 export 'src/kdbx/kdbx_identity_store.dart';
 export 'src/kdbx/kdbx_key_store.dart';

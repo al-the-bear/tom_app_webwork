@@ -18,7 +18,7 @@
 /// | [auditWritePath] | Only the mutation API writes a section field | S8, D2 §2.3 |
 /// | [auditReversalPath] | Only the document's recorder receives an inverse | S8, D2 §7 |
 /// | [auditFramingVocabulary] | No scripting message claims containment | D32 §4.3.2 |
-/// | [auditAnnotationBackendChoice] | Only a composition root builds an annotation store | D11 §5, §4.2 |
+/// | [auditAnnotationBackendChoice] | Only a composition root builds a store or a container codec | D11 §5, §4.2, §2 |
 ///
 /// The last one is the odd member of the set — it guards a *sentence* rather
 /// than an import — and it is here rather than in a test for the same reason
@@ -1084,7 +1084,8 @@ List<SeamViolation> auditFramingVocabulary(String webworkRoot) {
 // Seam 8 — only a composition root builds an annotation store (D11 §5, §4.2)
 // ---------------------------------------------------------------------------
 
-/// No package outside a composition root may name a concrete annotation store.
+/// No package outside a composition root may name a concrete annotation store
+/// **or container codec**.
 ///
 /// D11 §5's promise is that a folder pinned to a backend is **never** silently
 /// served by the other one, and §4.2's is that a folder's container form is
@@ -1104,34 +1105,51 @@ List<SeamViolation> auditFramingVocabulary(String webworkRoot) {
 /// one store a shell could construct being exactly the one §5 names as the
 /// wrong answer.
 ///
-/// The class list is **discovered** from core rather than written down: a
-/// fourth backend added without touching this file is still covered, and the
-/// anti-vacuity check below is what makes the discovery trustworthy.
+/// **Container codecs are the same rule.** `WebworkCollaborationContainerCodec`
+/// decides which *file* a folder's annotations converge through (D11 §2), and a
+/// shell that built the plaintext one for a folder holding an encrypted
+/// container would quietly create a second collaboration file beside the first
+/// — the §4.1 both-present state, manufactured. S26 does not cover it: the
+/// plaintext codec is exported from the default barrel because a plaintext-only
+/// build needs it, exactly as `WebworkSidecarAnnotationStore` is.
+///
+/// The class lists are **discovered** from core rather than written down: a
+/// fourth backend or a third container form added without touching this file is
+/// still covered, and the anti-vacuity checks below are what make the discovery
+/// trustworthy.
 List<SeamViolation> auditAnnotationBackendChoice(String webworkRoot) {
   final violations = <SeamViolation>[];
 
   // Every concrete store core declares. `final class X extends
   // WebworkAnnotationStoreBase` is the shape all three take; an implementation
   // that only `implements` the interface is matched too.
-  final declaration = RegExp(
+  final storeDeclaration = RegExp(
     r'class\s+(\w+)\s+(?:extends\s+WebworkAnnotationStoreBase|'
     r'implements\s+WebworkAnnotationStore)\b',
   );
+  final codecDeclaration = RegExp(
+    r'class\s+(\w+)\s+implements\s+WebworkCollaborationContainerCodec\b',
+  );
   final coreLib = Directory(p.join(webworkRoot, 'tom_webwork_core', 'lib'));
   final stores = <String>{};
+  final codecs = <String>{};
   if (coreLib.existsSync()) {
     for (final file in coreLib.listSync(recursive: true).whereType<File>()) {
       if (!file.path.endsWith('.dart')) continue;
-      for (final match
-          in declaration.allMatches(stripDartComments(file.readAsStringSync()))) {
+      final source = stripDartComments(file.readAsStringSync());
+      for (final match in storeDeclaration.allMatches(source)) {
         stores.add(match.group(1)!);
+      }
+      for (final match in codecDeclaration.allMatches(source)) {
+        codecs.add(match.group(1)!);
       }
     }
   }
 
-  // Anti-vacuity: the stores still exist and are still discoverable by the
-  // shape above. Without this, a refactor that renamed the base class would
-  // empty the set and make the ban pass over a tree it no longer reads.
+  // Anti-vacuity: the two families still exist and are still discoverable by
+  // the shapes above. Without this, a refactor that renamed a base class or an
+  // interface would empty a set and make the ban pass over a tree it no longer
+  // reads.
   if (stores.length < 3) {
     violations.add(SeamViolation(
       'D11-5',
@@ -1140,10 +1158,19 @@ List<SeamViolation> auditAnnotationBackendChoice(String webworkRoot) {
           'Issues ones). The ban below now passes vacuously — check whether '
           'WebworkAnnotationStoreBase was renamed.',
     ));
-    return violations;
   }
+  if (codecs.length < 2) {
+    violations.add(SeamViolation(
+      'D11-5',
+      'only ${codecs.length} collaboration container codec(s) found in '
+          'tom_webwork_core (expected at least the plaintext and the encrypted '
+          'one). The ban below now passes vacuously — check whether '
+          'WebworkCollaborationContainerCodec was renamed.',
+    ));
+  }
+  if (violations.isNotEmpty) return violations;
 
-  final named = RegExp('\\b(${stores.join('|')})\\b');
+  final named = RegExp('\\b(${{...stores, ...codecs}.join('|')})\\b');
 
   for (final pubspec in packagesIn(webworkRoot)) {
     final name = pubspec.name;
@@ -1163,10 +1190,13 @@ List<SeamViolation> auditAnnotationBackendChoice(String webworkRoot) {
       violations.add(SeamViolation(
         'D11-5',
         '$name/${p.relative(p.normalize(file.path), from: pubspec.directory)} '
-            'names ${offenders.join(', ')}. Choosing an annotation backend is '
-            'a composition-root decision (D11 §5): the controller takes a '
-            'factory so that selection happens once and a backend that cannot '
-            'be built is *reported*, never silently replaced by the sidecar.',
+            'names ${offenders.join(', ')}. Choosing which backend holds a '
+            "folder's annotations, and which container they converge through, "
+            'is a composition-root decision (D11 §5, §2): the controller takes '
+            'a factory so that selection happens once and a backend that cannot '
+            'be built is *reported*, never silently replaced by the sidecar — '
+            'and a codec chosen anywhere else can converge a second file beside '
+            'the one the folder actually holds.',
       ));
     }
   }

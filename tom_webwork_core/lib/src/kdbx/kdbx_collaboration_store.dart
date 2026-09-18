@@ -158,7 +158,8 @@ final class WebworkKdbxAnnotationStore extends WebworkAnnotationStoreBase {
           ..addAll(result.merged.sections);
       }
 
-      final file = opened.file ?? _createContainer();
+      final file = opened.file ??
+          createContainer(keys: keys, format: format, locator: locator);
       writeCollaboration(file, state);
       final bytes = await file.save();
 
@@ -236,18 +237,52 @@ final class WebworkKdbxAnnotationStore extends WebworkAnnotationStoreBase {
     } on WebworkContainerNotFoundException {
       return (file: null, head: null);
     }
+    return (
+      file: await openContainer(
+        keys: keys,
+        format: format,
+        locator: locator,
+        bytes: bytes,
+      ),
+      head: head,
+    );
+  }
+
+  /// Opens [bytes] as a collaboration container, refusing a KDBX file that is
+  /// not one.
+  ///
+  /// Static and shared with [WebworkKdbxCollaborationContainerCodec]: the
+  /// encrypted form now has two readers — this store, for a folder that writes
+  /// its own container, and the D28 §9 sync unit, for one the loop converges —
+  /// and two copies of the meta check is how the two would eventually disagree
+  /// about what counts as a collaboration file.
+  ///
+  /// The check is not defensive padding. A KDBX file without
+  /// [keyCollaboration] is somebody else's password database, and opening it as
+  /// a collaboration file would present its entries as annotation buckets and
+  /// then overwrite them on the first write.
+  static Future<KdbxFile> openContainer({
+    required WebworkKeyProvider keys,
+    required KdbxFormat format,
+    required String locator,
+    required Uint8List bytes,
+  }) async {
     final file = await keys.open(format, locator, bytes);
-    final meta = file.body.meta.customData;
-    if (meta[keyCollaboration] == null) {
+    if (file.body.meta.customData[keyCollaboration] == null) {
       throw StateError(
         'KDBX file $locator has no $keyCollaboration meta custom-data — it is '
         'not a Webwork collaboration container',
       );
     }
-    return (file: file, head: head);
+    return file;
   }
 
-  KdbxFile _createContainer() {
+  /// An empty collaboration container, stamped so [openContainer] recognises it.
+  static KdbxFile createContainer({
+    required WebworkKeyProvider keys,
+    required KdbxFormat format,
+    required String locator,
+  }) {
     final credentials = keys.keyFor(locator);
     if (credentials == null) {
       throw WebworkKeyRequiredException(

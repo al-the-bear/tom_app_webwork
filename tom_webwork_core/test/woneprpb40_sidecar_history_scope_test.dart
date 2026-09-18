@@ -169,7 +169,7 @@ void main() {
       unit = WebworkCollaborationSyncUnit(
         annotations: annotations,
         storage: storage,
-        locator: WebworkCollaborationSyncUnit.locatorFor(folder),
+        folder: folder,
       );
       engine = WebworkSyncEngine(
         unit: unit,

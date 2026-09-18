@@ -211,6 +211,49 @@ issues. The store list is discovered from this package rather than written down,
 so a fourth backend is covered on the day it is added, and a renamed base class
 fails the audit instead of emptying it.
 
+The same rule covers `WebworkCollaborationContainerCodec`, one level down: a
+codec decides which *file* a folder's annotations converge through (D11 §2), so
+a shell that built the plaintext one for a folder holding an encrypted container
+would create a second collaboration file beside the first — the §4.1
+both-present state, manufactured. S26 does not reach it either, for the same
+reason: the plaintext codec is in the default barrel because a plaintext-only
+build needs it.
+
+## Sync units and container codecs (D28 §9, D11 §2)
+
+What the D28 loop converges is a **sync unit**, not a document. §9's sentence is
+*"each open document (and each collaboration sidecar) is an independent sync
+unit… the collaboration file syncs by the **same loop**"*, and the word doing the
+work is *same*: a second loop would grow its own state machine, journal,
+rate-limit handling and conflict queue, and each of those is a place the two
+could drift.
+
+A unit's three jobs — pull, §7.2 merge, CAS commit — are **form-independent**.
+Only the bytes are not, so that is the seam:
+`WebworkCollaborationContainerCodec` turns a container's bytes into a
+`WebworkCollaboration` and back. The plaintext and the encrypted sidecar are
+therefore the same unit with a different codec rather than two units, which is
+what puts an encrypted folder on the §4 scheduler at all. Before it, the
+encrypted form was converged only by `WebworkKdbxAnnotationStore`'s own
+compare-and-swap — never broken, but invisible to the scheduler, and a mechanism
+the scheduler cannot see never **pulls**: a remote annotation arrived only when
+this device happened to write.
+
+`encode` is given the bytes it is replacing, and that is the part worth knowing.
+A form may keep per-item history *inside* the container, and the encrypted one
+does — D11 §2.2 puts one KDBX entry per bucket precisely so each carries its own
+`KdbxEntry.history`. Encoding a fresh container from state alone yields a file
+that is byte-correct, decodes to the right annotations, and has silently
+discarded every prior version in it. So the unit remembers the bytes at three
+points — after a pull, after a CAS re-read, and after its own commit — because
+each is a moment at which what the *next* encode must write onto changes. The
+plaintext codec ignores the argument, which is why the plaintext path is
+unchanged by any of it.
+
+The unit derives its locator from the codec's form, so the two cannot disagree:
+a YAML reader handed KDBX bytes reports a parse error about a file the user
+believes is fine.
+
 ## Scripting and diagnostics ports (D32, D3 §7)
 
 Core owns the **scripting contract** and none of its implementation: the D32

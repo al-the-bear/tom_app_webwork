@@ -42,7 +42,7 @@ void main(List<String> arguments) {
     'S8-R     one reversal path': auditReversalPath(webworkRoot),
     'D32-4.3.2 narrowing is stated, not framed as containment':
         auditFramingVocabulary(webworkRoot),
-    'D11-5    only a composition root builds an annotation store':
+    'D11-5    only a composition root builds a store or a container codec':
         auditAnnotationBackendChoice(webworkRoot),
   };
 

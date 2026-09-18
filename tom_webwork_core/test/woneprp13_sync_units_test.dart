@@ -441,7 +441,7 @@ void main() {
       unit = WebworkCollaborationSyncUnit(
         annotations: annotations,
         storage: storage,
-        locator: WebworkCollaborationSyncUnit.locatorFor(folder),
+        folder: folder,
       );
       engine = WebworkSyncEngine(
         unit: unit,
@@ -460,8 +460,16 @@ void main() {
       // A folder locator would make every document save in the folder move the
       // sidecar's head; the file has its own revision.
       expect(unit.locator, isNot(folder));
-      expect(WebworkCollaborationSyncUnit.locatorFor('$folder/'),
-          sidecarLocator);
+      // A trailing separator on the folder must not double the one the form
+      // adds: the unit derives its own locator, so the two cannot disagree.
+      expect(
+        WebworkCollaborationSyncUnit(
+          annotations: annotations,
+          storage: storage,
+          folder: '$folder/',
+        ).locator,
+        sidecarLocator,
+      );
     });
 
     test('WONEPRP13-12: an annotation is published by the same cycle a document '
