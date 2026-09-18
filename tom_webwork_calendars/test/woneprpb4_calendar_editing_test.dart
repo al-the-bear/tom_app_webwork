@@ -103,7 +103,6 @@ Widget host(
   WebworkSection section, {
   bool readOnly = false,
   DateTime? focusedDay,
-  WebworkMutationSink? onEdit,
   VoidCallback? onChanged,
 }) =>
     MaterialApp(
@@ -113,7 +112,6 @@ Widget host(
           resolver: (ref) => ref.sectionId == section.id ? section : null,
           section: readOnly ? null : section,
           readOnly: readOnly,
-          onEdit: onEdit,
           onChanged: onChanged,
           newAppointmentId: () => mintedId,
           initialFocusedDay: focusedDay ?? DateTime.utc(2026, 7, 22),
@@ -534,23 +532,26 @@ void main() {
       expect(created.end, DateTime.utc(2026, 7, 22, 10));
     });
 
-    testWidgets('EDIT-5.2: every write yields an inverse that restores the body',
+    testWidgets('EDIT-5.2: every write is one undo entry that restores the body',
         (tester) async {
       final section = weeklySection();
       final before = Map<String, Object?>.of(section.content);
-      final edits = <WebworkMutation>[];
       var changes = 0;
-      await tester.pumpWidget(host(section,
-          onEdit: edits.add, onChanged: () => changes++));
+      // The editor hands no inverse out (woneprpc8): the write goes through the
+      // §2.3 API, so the document's own recorder is where it lands and where a
+      // test that means "the user can undo this" has to look.
+      final stack = WebworkUndoStack(section.document!);
+      addTearDown(stack.dispose);
+      await tester.pumpWidget(host(section, onChanged: () => changes++));
       await tester.pumpAndSettle();
 
       await pickMenu(tester, 'r1', DateTime.utc(2026, 7, 22, 9),
           'occurrence-delete-one');
 
-      expect(edits, hasLength(1));
+      expect(stack.undoCount, 1);
       expect(changes, 1);
       expect(section.content, isNot(before));
-      edits.single.undo(section.document!);
+      await stack.undo();
       expect(section.content, before);
     });
 

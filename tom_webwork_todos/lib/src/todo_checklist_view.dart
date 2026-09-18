@@ -20,7 +20,6 @@ class WebworkTodoChecklist extends StatefulWidget {
     required this.section,
     this.readOnly = false,
     this.onChanged,
-    this.onEdit,
   });
 
   final WebworkSection section;
@@ -32,9 +31,6 @@ class WebworkTodoChecklist extends StatefulWidget {
 
   /// Called after every applied mutation; the shell marks the document dirty.
   final VoidCallback? onChanged;
-
-  /// Receives the per-step inverse of each mutation (see [WebworkSectionEdit]).
-  final WebworkMutationSink? onEdit;
 
   @override
   State<WebworkTodoChecklist> createState() => _WebworkTodoChecklistState();
@@ -72,8 +68,9 @@ class _WebworkTodoChecklistState extends State<WebworkTodoChecklist> {
   /// and marks the document dirty" a property of the editor rather than of each
   /// call site.
   ///
-  /// The inverse is the one the §2.3 write returns, not a second capture taken
-  /// here; the same write owns the `modified` stamp.
+  /// The inverse the §2.3 write produces reaches the document's recorder on its
+  /// own; this editor neither captures one nor hands one out. The same write
+  /// owns the `modified` stamp.
   void _mutate(String label, void Function(WebworkTodoList list) mutate) {
     if (widget.readOnly) return;
     final list = _list;
@@ -82,7 +79,6 @@ class _WebworkTodoChecklistState extends State<WebworkTodoChecklist> {
     // Null means the mutation produced the body that was already there —
     // re-committing a title unchanged, or ticking a box back to where it was.
     if (undo == null) return;
-    widget.onEdit?.call(undo);
     widget.onChanged?.call();
     setState(() {});
   }

@@ -33,7 +33,6 @@ class WebworkBoardView extends StatefulWidget {
     this.readOnly = false,
     this.today,
     this.onChanged,
-    this.onEdit,
   });
 
   final WebworkDocument document;
@@ -61,7 +60,6 @@ class WebworkBoardView extends StatefulWidget {
   final DateTime? today;
 
   final VoidCallback? onChanged;
-  final WebworkMutationSink? onEdit;
 
   @override
   State<WebworkBoardView> createState() => _WebworkBoardViewState();
@@ -72,20 +70,22 @@ class _WebworkBoardViewState extends State<WebworkBoardView> {
 
   WebworkBoard get _board => _boardCodec.boardFromSection(widget.section);
 
-  /// Writes the board body back, reporting the §2.3 inverse the write returns.
-  /// Board-shape edits (columns, pinning) live in the kanban section; **item**
-  /// edits do not — see [_applyDrop].
+  /// Writes the board body back through the D2 §2.3 mutation API.
   ///
-  /// Returns the inverse (null when the write changed nothing) so a gesture
-  /// that touches two bodies can collect both and report one group. [notify]
-  /// is what lets it: a collecting caller announces the group itself, and one
-  /// gesture must not arrive at the undo stack as two entries.
-  WebworkSectionEdit? _mutateBoard(
+  /// Board-shape edits (columns, pinning) live in the kanban section; **item**
+  /// edits do not — see [_applyDrop]. The write's inverse reaches the
+  /// document's recorder on its own; nothing is returned, because a second
+  /// handle on the same reversal is the parallel mechanism seam S8 forbids.
+  ///
+  /// [notify] exists for the one caller that is inside a group: a grouped write
+  /// must not announce a change of its own half-way through the gesture, since
+  /// the group has not finished happening yet.
+  void _mutateBoard(
     String label,
     void Function(WebworkBoard board) mutate, {
     bool notify = true,
   }) {
-    if (widget.readOnly) return null;
+    if (widget.readOnly) return;
     final board = _board;
     mutate(board);
     final undo = _boardCodec.storeBoardInSection(
@@ -93,13 +93,9 @@ class _WebworkBoardViewState extends State<WebworkBoardView> {
       board,
       label: label,
     );
-    if (undo == null) return null;
-    if (notify) {
-      widget.onEdit?.call(undo);
-      widget.onChanged?.call();
-    }
+    if (undo == null) return;
+    if (notify) widget.onChanged?.call();
     setState(() {});
-    return undo;
   }
 
   // ── §7.1 drag ───────────────────────────────────────────────────────────
@@ -179,44 +175,47 @@ class _WebworkBoardViewState extends State<WebworkBoardView> {
       _refuse('The card\'s item is no longer in its section.');
       return;
     }
+
     // Two sections change: the item's own section (the facet edit) and the
-    // board's (the un-pin). They are separate bodies, so they yield separate
-    // inverses — collected into **one** [WebworkMutationGroup] here, because a
-    // drop is one gesture and undoing it must not leave the card unpinned with
-    // its facets restored.
+    // board's (the un-pin). One gesture, so **one** undo entry — undoing a drop
+    // must not be able to leave the card unpinned with its facets restored.
     //
-    // Assembled rather than run inside `WebworkDocument.runGroup`: the facet
-    // write is asynchronous (an anchored todo goes to the annotation store over
-    // the network), and a group left open across an `await` would swallow every
-    // unrelated mutation that landed in the meantime. A group built from the
-    // inverses the two writes return has the same undo semantics with none of
-    // that exposure.
-    final edit =
-        await index.apply(card.itemId!, plan.applyTo, label: 'Move card');
+    // Run inside the document's own async group rather than assembled from the
+    // inverses the two writes return. The assembled form was the earlier
+    // arrangement and it did not work: both writes go through the §2.3 API, so
+    // each had *already* reached the recorder as a top-level entry by the time
+    // anything could collect it — the assembled group was a third encoding that
+    // only a caller-supplied sink could see, and no production host supplied
+    // one. A group the document holds is the only form the undo stack can
+    // observe.
+    //
+    // The objection to an open group across an `await` is that an unrelated
+    // mutation landing meanwhile would join it. Measured rather than assumed:
+    // the D28 sync loop is the one async mutator in wave 1 and it does **not**
+    // touch a live document — `mergeDocuments` returns a new object and the
+    // handle is repointed at it (`sync_unit.dart`), so its inverses cannot
+    // reach a group opened on the old one. What remains is a script run, which
+    // is a user-initiated interleaving that `runGroupAsync` already exposes for
+    // its own caller.
+    await widget.document.runGroupAsync('Move card', () async {
+      await index.apply(card.itemId!, plan.applyTo, label: 'Move card');
+      if (!mounted) return;
+      _mutateBoard(
+        'Unpin card',
+        (b) {
+          for (final c in b.columns) {
+            if (c.manual) c.order.remove(card.anchor);
+          }
+        },
+        notify: false,
+      );
+    });
     if (!mounted) return;
 
-    final group = WebworkMutationGroup('Move card');
-    // Null for an anchored todo: the store has already written the change and
-    // owns its own undo, so there is nothing for the document's edit sink to
-    // hold. Only a body edit yields a `WebworkSectionEdit`.
-    final itemUndo = edit.contentEdit;
-    if (itemUndo != null) group.add(itemUndo);
-
-    final boardUndo = _mutateBoard(
-      'Unpin card',
-      (b) {
-        for (final c in b.columns) {
-          if (c.manual) c.order.remove(card.anchor);
-        }
-      },
-      notify: false,
-    );
-    if (boardUndo != null) group.add(boardUndo);
-
-    if (group.isNotEmpty) widget.onEdit?.call(group);
-    // Announced even when the group is empty only in the sense that the item
-    // write may have gone to the annotation store, which the document's dirty
-    // flag does not cover — the host still has something to react to.
+    // Announced once, for the whole gesture. It fires even when the document
+    // recorded nothing, because the item write may have gone to the annotation
+    // store instead — which the document's dirty flag does not cover, and the
+    // host still has something to react to.
     widget.onChanged?.call();
     setState(() {});
   }

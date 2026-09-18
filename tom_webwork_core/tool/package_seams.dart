@@ -7,7 +7,7 @@
 /// `tom_github_api` and an HTTP stack into every consumer of a package that is
 /// required to be network-free. Nothing failed, because nothing was watching.
 ///
-/// So all six are checked here, by one mechanism, against the source:
+/// So all seven are checked here, by one mechanism, against the source:
 ///
 /// | Seam | Rule | Source |
 /// | --- | --- | --- |
@@ -16,6 +16,7 @@
 /// | [auditInterpreterConfinement] | `tom_d4rt` is reachable from exactly one package | §5 rule 4 |
 /// | [auditLicenceDirection] | No `tom_forge_*` → `tom_webwork_*` edge | D12 §8 |
 /// | [auditWritePath] | Only the mutation API writes a section field | S8, D2 §2.3 |
+/// | [auditReversalPath] | Only the document's recorder receives an inverse | S8, D2 §7 |
 /// | [auditFramingVocabulary] | No scripting message claims containment | D32 §4.3.2 |
 ///
 /// The last one is the odd member of the set — it guards a *sentence* rather
@@ -796,6 +797,95 @@ List<SeamViolation> auditWritePath(String webworkRoot) {
 }
 
 // ---------------------------------------------------------------------------
+// Seam 6 — one reversal path (obligation S8, D2 §7)
+// ---------------------------------------------------------------------------
+
+/// Checks that no `tom_webwork_*` type declares a callback that hands a
+/// [WebworkMutation] out.
+///
+/// **The companion to [auditWritePath], and it guards the other half of the
+/// same property.** S8 makes the document the only thing that *writes*; D2 §7
+/// makes its `recorder` the only thing that *keeps* what a write reversed. The
+/// two are one rule seen from two ends, and between `woneprpb3` and
+/// `woneprpc8` the second end was open: six editors each declared an `onEdit`
+/// sink carrying the inverse of every write, so an inverse the document had
+/// already recorded was also handed to a caller. No production host supplied
+/// one, which is why nothing failed — and is exactly why a guard is worth
+/// having, because the defect that arrangement *did* produce was invisible:
+/// the board's two-body drop assembled a group nobody could see while its two
+/// writes reached the undo stack as two separate entries.
+///
+/// The rule is stated as "no declaration", not "no use", because a sink is
+/// only a second path once something can be bound to it. A file that *applies*
+/// an inverse (`mutation.undo(document)`) is performing a §2.3 write like any
+/// other and is not what this looks for.
+///
+/// `tom_webwork_core/lib/src/model/` is exempt: `WebworkMutationRecorder`,
+/// `WebworkMutationGroup` and the undo stack are the mechanism, and a rule
+/// that forbade the mechanism from naming its own shape would forbid it from
+/// existing.
+List<SeamViolation> auditReversalPath(String webworkRoot) {
+  final violations = <SeamViolation>[];
+  // A declaration, not a call: `Function(WebworkMutation` as a *type* — the
+  // shape of a sink — rather than an argument that happens to be one.
+  final sink = RegExp(r'\bFunction\s*\(\s*WebworkMutation\w*\s');
+  final exempt = p.normalize(
+      p.join(webworkRoot, 'tom_webwork_core', 'lib', 'src', 'model'));
+
+  for (final pubspec in packagesIn(webworkRoot)) {
+    if (!pubspec.name.startsWith('tom_webwork_')) continue;
+    final lib = Directory(p.join(pubspec.directory, 'lib'));
+    if (!lib.existsSync()) continue;
+    for (final file in lib.listSync(recursive: true).whereType<File>()) {
+      if (!file.path.endsWith('.dart')) continue;
+      final path = p.normalize(file.path);
+      if (p.isWithin(exempt, path)) continue;
+      final stripped = stripDartComments(file.readAsStringSync());
+      var lineNumber = 0;
+      final offenders = <String>[];
+      for (final line in const LineSplitter().convert(stripped)) {
+        lineNumber++;
+        if (sink.hasMatch(line)) offenders.add('$lineNumber');
+      }
+      if (offenders.isEmpty) continue;
+      violations.add(SeamViolation(
+        'S8-R',
+        '${pubspec.name}/${p.relative(path, from: pubspec.directory)} declares '
+            'a callback that hands a mutation out (line(s) '
+            '${offenders.join(', ')}). The inverse of a §2.3 write reaches the '
+            "document's recorder on its own; a second handle on the same "
+            'reversal is the parallel bookkeeping D2 §7 assigns to one place. '
+            'A gesture spanning two writes needs a *group* on the document, '
+            'not a collector in the caller.',
+      ));
+    }
+  }
+
+  // Anti-vacuity: the one legitimate receiver still exists and still takes a
+  // mutation. Without this, deleting the recorder would make the ban above
+  // pass over a tree in which nothing records at all.
+  final declarer = File(p.join(
+    webworkRoot,
+    'tom_webwork_core',
+    'lib/src/model/mutation.dart',
+  ));
+  final source = declarer.existsSync()
+      ? stripDartComments(declarer.readAsStringSync())
+      : '';
+  if (!RegExp(r'abstract\s+interface\s+class\s+WebworkMutationRecorder')
+          .hasMatch(source) ||
+      !RegExp(r'void\s+record\s*\(\s*WebworkMutation\s').hasMatch(source)) {
+    violations.add(SeamViolation(
+      'S8-R',
+      'mutation.dart no longer declares WebworkMutationRecorder.record(...); '
+          'the one legitimate receiver has been renamed or removed, so the ban '
+          'above now passes vacuously.',
+    ));
+  }
+  return violations;
+}
+
+// ---------------------------------------------------------------------------
 // Seam 6 — a preference is not a sandbox (D32 §4.3.2, D-D32-5)
 // ---------------------------------------------------------------------------
 
@@ -981,7 +1071,7 @@ List<SeamViolation> auditFramingVocabulary(String webworkRoot) {
 // Driver
 // ---------------------------------------------------------------------------
 
-/// Runs all six seams. [webworkRoot] is the `app_webwork` directory;
+/// Runs all seven seams. [webworkRoot] is the `app_webwork` directory;
 /// [workspaceRoot] is the container that also holds `tom_forge`.
 List<SeamViolation> auditAllSeams({
   required String webworkRoot,
@@ -993,6 +1083,7 @@ List<SeamViolation> auditAllSeams({
       ...auditInterpreterConfinement(webworkRoot),
       ...auditLicenceDirection(workspaceRoot),
       ...auditWritePath(webworkRoot),
+      ...auditReversalPath(webworkRoot),
       ...auditFramingVocabulary(webworkRoot),
     ];
 

@@ -77,7 +77,6 @@ class WebworkSheetGrid extends StatefulWidget {
     required this.resolver,
     this.rowCount,
     this.onChanged,
-    this.onEdit,
     this.readOnly = false,
   });
 
@@ -92,13 +91,6 @@ class WebworkSheetGrid extends StatefulWidget {
 
   /// Called after every cell edit that actually changed the body.
   final VoidCallback? onChanged;
-
-  /// Receives the per-step inverse of each cell edit (see [WebworkSectionEdit]).
-  ///
-  /// The same pair as the calendar and board editors carry, and for the same
-  /// reason: one shape for "an in-place editor wrote to its section", so the
-  /// shell binds one thing rather than a different callback per content type.
-  final WebworkMutationSink? onEdit;
 
   /// Renders the sheet without cell editing — the D5 §5 merge panes, which
   /// show a version of a section rather than offer it for editing.
@@ -139,13 +131,13 @@ class WebworkSheetGridState extends State<WebworkSheetGrid> {
   }
 
   /// The one write in this view. Neither captures an inverse nor stamps
-  /// `modified` — both come back from the §2.3 mutation the codec performs.
+  /// `modified` — the §2.3 mutation the codec performs owns both, and its
+  /// inverse reaches the document's recorder without passing through here.
   void _persist(String label) {
     final undo = _codec.storeSheetInSection(widget.section, _sheet, label: label);
     // Null means the recalculated sheet serialized to the body that was already
     // stored: retyping a cell's existing value is a keystroke, not an edit.
     if (undo == null) return;
-    widget.onEdit?.call(undo);
     widget.onChanged?.call();
   }
 

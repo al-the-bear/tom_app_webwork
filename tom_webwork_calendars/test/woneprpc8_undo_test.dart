@@ -1,0 +1,152 @@
+/// woneprpc8 — the calendar's two DONE WHEN scenarios, reached through the
+/// D2 §7 history rather than through a handle the test collected itself.
+///
+/// `WebworkCalendarView` used to hand its inverse to an `onEdit` sink that no
+/// production host bound, so "this is undoable" was asserted against a value
+/// only the test could see. The sink is gone: every write goes through the §2.3
+/// API and the owning document's recorder keeps it, which is the same place the
+/// shell's Undo button reads.
+library;
+
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:tom_webwork_calendars/tom_webwork_calendars.dart';
+import 'package:tom_webwork_core/tom_webwork_core.dart';
+
+const idCal = '44444444-4444-4444-8444-444444444444';
+const mintedId = '55555555-5555-4555-8555-555555555555';
+const _codec = WebworkCalendarCodec();
+
+WebworkSection sectionWith(List<Map<String, Object?>> appointments) {
+  final document = WebworkDocument(rootId: idCal);
+  final section = WebworkSection(
+    id: idCal,
+    headline: 'Team calendar',
+    type: WebworkSectionType.calendar,
+    content: {'appointments': appointments},
+  );
+  document.adoptSection(section);
+  return section;
+}
+
+WebworkSection weeklySection() => sectionWith([
+      {
+        'id': 'r1',
+        'title': 'Weekly sync',
+        'start': '2026-07-22T09:00:00Z',
+        'end': '2026-07-22T10:00:00Z',
+        'recurrence': 'FREQ=WEEKLY;COUNT=4',
+      },
+    ]);
+
+List<WebworkAppointment> stored(WebworkSection s) =>
+    _codec.appointmentsFromSection(s);
+
+Widget host(WebworkSection section) => MaterialApp(
+      home: Scaffold(
+        body: WebworkCalendarView(
+          index: WebworkEventIndex.build(sections: [section]),
+          resolver: (ref) => ref.sectionId == section.id ? section : null,
+          section: section,
+          newAppointmentId: () => mintedId,
+          initialFocusedDay: DateTime.utc(2026, 7, 22),
+        ),
+      ),
+    );
+
+Future<void> save(WidgetTester tester) async {
+  await tester.tap(find.byKey(const ValueKey('appointment-save')));
+  await tester.pumpAndSettle();
+}
+
+/// Opens the occurrence row menu for [id] at [start] and picks [itemKey].
+Future<void> pickMenu(
+  WidgetTester tester,
+  String id,
+  DateTime start,
+  String itemKey,
+) async {
+  await tester.tap(find.byKey(ValueKey(
+      'occurrence-menu-${webworkCalendarEventKey(id, start).value}')));
+  await tester.pumpAndSettle();
+  await tester.tap(find.byKey(ValueKey(itemKey)));
+  await tester.pumpAndSettle();
+}
+
+void main() {
+  testWidgets('WONEPRPC8-8: adding an appointment is one undo entry',
+      (t) async {
+    final section = sectionWith(const []);
+    final stack = WebworkUndoStack(section.document!);
+    addTearDown(stack.dispose);
+    final before = Map<String, Object?>.of(section.content);
+
+    await t.pumpWidget(host(section));
+    await t.pumpAndSettle();
+    await t.tap(find.byKey(const ValueKey('calendar-add')));
+    await t.pumpAndSettle();
+    await t.enterText(find.byKey(const ValueKey('appointment-title')), 'Kickoff');
+    await save(t);
+
+    expect(stored(section).map((a) => a.title), ['Kickoff']);
+    expect(stack.undoCount, 1,
+        reason: 'the editor hands nothing out; the document recorded it');
+
+    await stack.undo();
+    expect(section.content, before,
+        reason: 'and the entry restores the body exactly — the stamp with it');
+    expect(stored(section), isEmpty);
+  });
+
+  testWidgets('WONEPRPC8-9: "delete this occurrence" is one undo entry',
+      (t) async {
+    final section = weeklySection();
+    final stack = WebworkUndoStack(section.document!);
+    addTearDown(stack.dispose);
+    final before = Map<String, Object?>.of(section.content);
+
+    await t.pumpWidget(host(section));
+    await t.pumpAndSettle();
+    await pickMenu(
+        t, 'r1', DateTime.utc(2026, 7, 22, 9), 'occurrence-delete-one');
+
+    expect(stored(section).single.exceptions, [DateTime.utc(2026, 7, 22, 9)],
+        reason: '§4.4 detaches the occurrence as an exception rather than '
+            'rewriting the series');
+    expect(stack.undoCount, 1);
+
+    await stack.undo();
+    expect(section.content, before);
+
+    // …and forward again, because a §4.4 action the user cannot reinstate is
+    // an escape hatch rather than an edit.
+    await stack.redo();
+    expect(stored(section).single.exceptions, [DateTime.utc(2026, 7, 22, 9)]);
+  });
+
+  testWidgets('WONEPRPC8-10: two edits are two entries, undone newest first',
+      (t) async {
+    // The complement to the board's grouped drop: a gesture is one entry, and
+    // two gestures are two. Without this, "one entry" could be satisfied by a
+    // recorder that collapsed everything.
+    final section = sectionWith(const []);
+    final stack = WebworkUndoStack(section.document!);
+    addTearDown(stack.dispose);
+
+    await t.pumpWidget(host(section));
+    await t.pumpAndSettle();
+    await t.tap(find.byKey(const ValueKey('calendar-add')));
+    await t.pumpAndSettle();
+    await t.enterText(find.byKey(const ValueKey('appointment-title')), 'First');
+    await save(t);
+    await t.tap(find.byKey(const ValueKey('calendar-add')));
+    await t.pumpAndSettle();
+    await t.enterText(find.byKey(const ValueKey('appointment-title')), 'Second');
+    await save(t);
+
+    expect(stack.undoCount, 2);
+    await stack.undo();
+    expect(stored(section).map((a) => a.title), ['First'],
+        reason: 'newest first — the second add is the one that goes');
+  });
+}

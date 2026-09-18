@@ -26,7 +26,6 @@ class WebworkCalendarView extends StatefulWidget {
     this.section,
     this.readOnly = false,
     this.onChanged,
-    this.onEdit,
     this.newAppointmentId,
     this.onOpenSection,
     this.initialFocusedDay,
@@ -55,9 +54,6 @@ class WebworkCalendarView extends StatefulWidget {
 
   /// Fired after a write, so the host can mark the document dirty.
   final VoidCallback? onChanged;
-
-  /// Receives the inverse of each write, for the D2 §2.3 undo stack.
-  final WebworkMutationSink? onEdit;
 
   /// Mints the UUID for a created or detached appointment.
   ///
@@ -185,7 +181,6 @@ class WebworkCalendarViewState extends State<WebworkCalendarView> {
     // Null means the transform produced the list that was already stored — a
     // no-op edit, with nothing to undo and nothing for the host to save.
     if (undo == null) return;
-    widget.onEdit?.call(undo);
     widget.onChanged?.call();
     setState(() => _index = _index.rebuild());
   }

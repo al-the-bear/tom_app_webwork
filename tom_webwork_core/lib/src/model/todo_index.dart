@@ -56,8 +56,8 @@ class WebworkTodoEntry {
 /// is the previous annotation, restored through the store. So this is a union
 /// *over* the existing encoding rather than a replacement for it, and
 /// [contentEdit] hands the section variant's [WebworkSectionEdit] straight
-/// back, so a caller already feeding a [WebworkMutationSink] keeps feeding
-/// it exactly what it fed before.
+/// back, for the one caller that needs to know whether a write reached a
+/// *body* — the document's recorder already holds it either way.
 sealed class WebworkTodoEdit {
   /// A short, user-facing label — one per undo group.
   final String label;

@@ -25,12 +25,10 @@ void main() {
 
   runApp(MaterialApp(
     home: Scaffold(
-      body: WebworkTodoChecklist(
-        section: tasks,
-        // The inverse of each write, ready for the D2 §2.3 undo stack. Until
-        // that lands (`woneprpb27`) a host may simply drop it.
-        onEdit: (edit) => debugPrint('undoable: ${edit.label}'),
-      ),
+      // No undo wiring here, and none is needed: every write goes through the
+      // D2 §2.3 mutation API, so a `WebworkUndoStack` installed on the owning
+      // document records each one. The editor hands nothing out.
+      body: WebworkTodoChecklist(section: tasks),
     ),
   ));
 

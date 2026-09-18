@@ -296,9 +296,6 @@ abstract interface class WebworkMutationRecorder {
   void record(WebworkMutation mutation);
 }
 
-/// Receives the inverse of an applied mutation — the shape editors report on.
-typedef WebworkMutationSink = void Function(WebworkMutation mutation);
-
 bool _sameStrings(List<String> a, List<String> b) {
   if (a.length != b.length) return false;
   for (var i = 0; i < a.length; i++) {

@@ -72,6 +72,11 @@ WebworkSection owned(WebworkSection section) {
   return section;
 }
 
+/// The D2 §7 history for [section]'s document — the **only** place an editor's
+/// inverse now lands, since no editor hands one out (woneprpc8).
+WebworkUndoStack stackFor(WebworkSection section) =>
+    WebworkUndoStack(section.document!);
+
 WebworkDocument documentWith(List<WebworkSection> sections) {
   final document = WebworkDocument(rootId: idRoot)
     ..adoptSection(
@@ -255,54 +260,43 @@ void main() {
       expect(box.onChanged, isNull);
     });
 
-    testWidgets('each mutation yields the inverse of exactly that write [0803]', (
+    testWidgets('each mutation is exactly one undo entry [0803]', (
       tester,
     ) async {
       final section = owned(todoSection());
-      final edits = <WebworkMutation>[];
-      await tester.pumpWidget(
-        host(WebworkTodoChecklist(section: section, onEdit: edits.add)),
-      );
+      final stack = stackFor(section);
+      addTearDown(stack.dispose);
+      await tester.pumpWidget(host(WebworkTodoChecklist(section: section)));
 
       await tester.tap(find.byType(Checkbox).first);
       await tester.pump();
 
-      expect(edits, hasLength(1));
-      // A checklist write is a body write, so its inverse is the *section-edit*
-      // variant of the sealed family and it names this section — not a
-      // structural or preference variant that happened to arrive on the sink.
-      expect(
-        edits.single,
-        isA<WebworkSectionEdit>().having(
-          (e) => e.sectionId,
-          'sectionId',
-          idTodos,
-        ),
-      );
+      expect(stack.undoCount, 1,
+          reason: 'the write goes through the §2.3 API, so the document\'s '
+              'recorder holds it — the editor hands nothing out');
       expect(itemsOf(section).first.status, WebworkTodoStatus.completed);
 
-      edits.single.undo(section.document!);
+      await stack.undo();
       expect(itemsOf(section).first.status, WebworkTodoStatus.notStarted);
     });
 
     testWidgets('one keypress is one write, not two [0803]', (tester) async {
       // Regression guard. `onEditingComplete` and `onSubmitted` both fire on a
       // done action, so wiring a commit to each made a single Enter write the
-      // body twice and yield two inverses — which an undo stack would replay
-      // as two steps for one user action. Only `onSubmitted` commits here.
+      // body twice — which the undo stack replays as two steps for one user
+      // action. Only `onSubmitted` commits here.
       final section = owned(todoSection());
-      final edits = <WebworkMutation>[];
-      await tester.pumpWidget(
-        host(WebworkTodoChecklist(section: section, onEdit: edits.add)),
-      );
+      final stack = stackFor(section);
+      addTearDown(stack.dispose);
+      await tester.pumpWidget(host(WebworkTodoChecklist(section: section)));
 
       await tester.enterText(find.byType(TextField).first, 'Write the plan');
       await tester.testTextInput.receiveAction(TextInputAction.done);
       await tester.pump();
 
-      expect(edits, hasLength(1));
-      // …and the one inverse restores the whole action, insert included.
-      edits.single.undo(section.document!);
+      expect(stack.undoCount, 1);
+      // …and the one entry restores the whole action, insert included.
+      await stack.undo();
       expect(itemsOf(section).map((i) => i.title), [
         'Write the spec',
         'Ship it',
@@ -544,16 +538,16 @@ void main() {
       (tester) async {
         final todos = todoSection();
         final board = boardSection();
-        final edits = <WebworkMutation>[];
         var changes = 0;
         final document = documentWith([todos, board]);
+        final stack = WebworkUndoStack(document);
+        addTearDown(stack.dispose);
         await tester.pumpWidget(
           host(
             WebworkBoardView(
               document: document,
               section: board,
               resolver: (ref) => document.resolveRef(ref),
-              onEdit: edits.add,
               onChanged: () => changes++,
             ),
           ),
@@ -573,11 +567,11 @@ void main() {
           reason: 'the derived facet edit reached the *item*, not the board',
         );
         expect(changes, greaterThan(0));
-        expect(edits, isNotEmpty);
 
-        // The inverse the drop emitted is the item's body, so undoing it puts
-        // the card back where it came from.
-        edits.first.undo(todos.document!);
+        // One gesture, one entry — and undoing it puts the card back where it
+        // came from.
+        expect(stack.undoCount, 1);
+        await stack.undo();
         expect(itemsOf(todos).first.status, WebworkTodoStatus.notStarted);
       },
     );

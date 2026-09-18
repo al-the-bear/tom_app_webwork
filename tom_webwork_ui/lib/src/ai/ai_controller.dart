@@ -29,7 +29,6 @@ class WebworkAiController extends ChangeNotifier {
   WebworkAiController({
     WebworkAiProvider? provider,
     Stream<String>? notices,
-    this.onEdit,
     bool enabled = true,
   })  : _provider = provider ?? const UnavailableWebworkAiProvider(),
         _enabled = enabled {
@@ -37,13 +36,6 @@ class WebworkAiController extends ChangeNotifier {
       _noticeSubscription = notices.listen(_onNotice);
     }
   }
-
-  /// Receives the inverse of every accepted AI edit (D13 §7).
-  ///
-  /// The same sink the six in-place editors already emit to. AI does not get a
-  /// private undo path: a local half-stack would be the second write path seam
-  /// S8 forbids, which is precisely why the other six deliberately have none.
-  final WebworkMutationSink? onEdit;
 
   WebworkAiProvider _provider;
   bool _enabled;
@@ -116,9 +108,6 @@ class WebworkAiController extends ChangeNotifier {
     }
     return buffer.toString();
   }
-
-  /// Records the inverse of an accepted edit.
-  void record(WebworkSectionEdit edit) => onEdit?.call(edit);
 
   void _onNotice(String message) {
     _pendingNotice = message;

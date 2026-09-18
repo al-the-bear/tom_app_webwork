@@ -48,14 +48,13 @@ import 'package:tom_webwork_ui/tom_webwork_ui.dart';
 /// every other open document (cross-document embeds) via
 /// [WebworkDocument.resolveRef].
 ///
-/// The editing bodies also offer an `onEdit` sink carrying the inverse of each
-/// write, which this root deliberately leaves unbound. It is not the undo path
-/// and never was: every one of those writes goes through the D2 §2.3 mutation
-/// API, which records its own inverse on the owning document, so a stack wired
-/// up here would hold a second copy of the same fact — the double bookkeeping
-/// seam S8 exists to prevent. The sink is for a *holder of a bare section* (a
-/// draft, with no document to record into) and for a widget composing several
-/// writes into one group; neither applies to a registered body editor.
+/// None of the editing bodies hands this root an inverse, and there is nothing
+/// to bind. Every one of those writes goes through the D2 §2.3 mutation API,
+/// which records its own inverse on the owning document, so a sink wired up
+/// here would hold a second copy of the same fact — the double bookkeeping seam
+/// S8 exists to prevent. What a gesture spanning two bodies needs is a *group*
+/// on the document (`runGroupAsync`), not a collector in the host: a group is
+/// the only form the undo stack can observe.
 void registerWebworkContentViews(WebworkAppState app) {
   WebworkSectionResolver resolverFor(WebworkDocument document) =>
       (ref) => document.resolveRef(ref, externalDocs: app.workspace.documents);

@@ -69,13 +69,14 @@ is scoped to exactly what needs a widget tree.
   once and worn by both a checklist row and a board card. Two renderings of one
   fact drift.
 
-- **`WebworkSectionEdit`** — the inverse of one write to a section body. Both
-  editors *return* it rather than pushing it, because the D2 §2.3 mutation API
-  does not exist yet (`woneprpb27`); when it lands, pushing is a one-line
-  change rather than a redesign (`woneprpc19`). This follows the precedent set
-  by the iCalendar import flow. A board drop returns the same type, since the
-  `WebworkTodoEdit` the index hands back carries a `WebworkSectionEdit` for a
-  section-item origin.
+- **Undo is the document's, not the editor's.** Neither editor hands an inverse
+  out. Every write goes through the D2 §2.3 mutation API, so the owning
+  document's recorder — the shell's `WebworkUndoStack` — records it; a second
+  handle on the same reversal is the parallel bookkeeping seam S8-R forbids.
+  The §7.1 condition-directed drop writes **two** bodies (the item's section and
+  the board's) and is still **one** entry, because the board runs both writes
+  inside `WebworkDocument.runGroupAsync`. Undoing it cannot leave the card
+  unpinned with its facets restored — a state the gesture never produced.
 
 ## Entry point
 
@@ -116,12 +117,10 @@ void main() {
 
   runApp(MaterialApp(
     home: Scaffold(
-      body: WebworkTodoChecklist(
-        section: tasks,
-        // The inverse of each write, ready for the D2 §2.3 undo stack. Until
-        // that lands (`woneprpb27`) a host may simply drop it.
-        onEdit: (edit) => debugPrint('undoable: ${edit.label}'),
-      ),
+      // No undo wiring here, and none is needed: every write goes through the
+      // D2 §2.3 mutation API, so a `WebworkUndoStack` installed on the owning
+      // document records each one. The editor hands nothing out.
+      body: WebworkTodoChecklist(section: tasks),
     ),
   ));
 

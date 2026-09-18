@@ -28,10 +28,11 @@
 /// - [WebworkTodoBadges] — the priority/due/estimate/tag badges both surfaces
 ///   show, defined once.
 ///
-/// Both editors return the per-step inverse of every mutation as a
-/// `WebworkSectionEdit` from `tom_webwork_core` — the one shape every in-place
-/// section editor uses while the D2 §2.3 undo stack is still outstanding
-/// (woneprpb27).
+/// Neither editor hands an inverse out. Every write goes through the D2 §2.3
+/// mutation API, so the owning document's recorder — the shell's
+/// `WebworkUndoStack` — already holds it; a §7.1 condition-directed drop, which
+/// writes two bodies, is one entry because the board runs both writes inside
+/// `WebworkDocument.runGroupAsync`.
 ///
 /// License: GPL-3.0-or-later.
 library;

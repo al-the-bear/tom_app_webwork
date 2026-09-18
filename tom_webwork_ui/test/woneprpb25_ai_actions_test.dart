@@ -24,7 +24,8 @@
 ///
 /// The fourth rule is §7: an accepted result is one undo unit. The mutation
 /// API does not exist yet (woneprpb27), so acceptance emits exactly one
-/// [WebworkSectionEdit] to the same sink the other six editors already emit to.
+/// [WebworkSectionEdit] through the same §2.3 write path the other six editors
+/// use, so the document's own recorder holds it and no private undo exists.
 library;
 
 import 'dart:async';
@@ -131,10 +132,9 @@ WebworkDocument _doc() {
   return d;
 }
 
-({WebworkAppState app, _FakeProvider provider, List<WebworkMutation> edits})
+({WebworkAppState app, _FakeProvider provider})
     _harness({bool available = true, Stream<String>? notices}) {
   final provider = _FakeProvider(available: available);
-  final edits = <WebworkMutation>[];
   final keys = WebworkKeyController(
     provider: WebworkKeyProvider(),
     store: InMemoryWebworkKeyStore(),
@@ -146,16 +146,12 @@ WebworkDocument _doc() {
       backends: const [LocalFileSystemStorage()],
     ),
     keys: keys,
-    ai: WebworkAiController(
-      provider: provider,
-      notices: notices,
-      onEdit: edits.add,
-    ),
+    ai: WebworkAiController(provider: provider, notices: notices),
   );
   app.workspace.openDocument(
     WebworkOpenDocument(locator: locator, document: _doc()),
   );
-  return (app: app, provider: provider, edits: edits);
+  return (app: app, provider: provider);
 }
 
 Widget _host(WebworkAppState state) => MaterialApp(
@@ -289,7 +285,7 @@ void main() {
           reason: '§5.5: the summary is not auto-written; the user copies it '
               'out. Insertion as a section needs a structural inverse the '
               'mutation API owns (woneprpb27).');
-      expect(h.edits, isEmpty);
+      expect(h.app.undoFor(locator)!.undoCount, 0);
     });
   });
 
@@ -303,13 +299,15 @@ void main() {
 
       final section = h.app.workspace.documents[locator]!.sections[idText]!;
       expect(section.content['blocks'], isEmpty);
-      expect(h.edits, isEmpty);
+      expect(h.app.undoFor(locator)!.undoCount, 0);
 
       await tester.tap(find.byKey(const Key('webwork-ai-apply')));
       await tester.pumpAndSettle();
 
       expect((section.content['blocks'] as List), hasLength(2));
-      expect(h.edits, hasLength(1));
+      expect(h.app.undoFor(locator)!.undoCount, 1,
+          reason: 'the §2.3 write is recorded by the document itself — the AI '
+              'controller hands nothing out (woneprpc8)');
     });
 
     testWidgets('an accepted categorization is one reversible edit',
@@ -325,11 +323,11 @@ void main() {
 
       final section = h.app.workspace.documents[locator]!.sections[idText]!;
       expect(section.categories, containsAll(['api-docs', 'project-alpha']));
-      expect(h.edits, hasLength(1));
+      expect(h.app.undoFor(locator)!.undoCount, 1);
 
-      h.edits.single.undo(section.document!);
+      await h.app.undo(locator);
       expect(section.categories, ['handbook'],
-          reason: 'the inverse must cover categories, or §5.3 is not undoable');
+          reason: 'the entry must cover categories, or §5.3 is not undoable');
     });
 
     testWidgets('a password body is never in the assembled context',

@@ -136,7 +136,7 @@ void main() {
           WebworkTodoPriority.critical);
 
       // The union hands the existing encoding straight back, so a caller
-      // already feeding a WebworkSectionEditSink keeps feeding it what it fed
+      // that needs to know a write reached a *body* reads exactly what it read
       // before.
       expect(edit.contentEdit, isA<WebworkSectionEdit>());
       expect(edit.contentEdit!.label, 'Set priority');

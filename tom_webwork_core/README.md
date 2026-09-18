@@ -145,10 +145,22 @@ sections a §8.3-converged one does not have.
 The seam is audited as **source text** — `tool/package_seams.dart` scans every
 `tom_webwork_*` package's `lib`, `test`, `tool` and `example` for the apply-hand
 names. A pubspec or package-graph check cannot express "these identifiers, from
-these two files only". `tool/check_package_seams.dart` is the command CI runs;
-it reports six boundaries, the other five being entry-point confinement,
-content-type independence, interpreter confinement, the Webwork→Forge licence
-direction, and the scripting framing vocabulary described next.
+these two files only".
+
+Its companion (S8-R) guards the other end of the same property: S8 makes the
+document the only thing that *writes*, and S8-R makes its recorder the only
+thing that *keeps* what a write reversed. No `tom_webwork_*` type outside this
+package's `model/` may declare a callback handing a `WebworkMutation` out. Six
+editors did until `woneprpc8`, no production host ever bound one, and the defect
+that arrangement concealed was invisible from the outside: the board's two-body
+drop assembled a group nobody could see while its two writes reached the undo
+stack as two separate entries. A gesture spanning two writes needs a **group on
+the document** (`runGroupAsync`), which is the only form the stack can observe.
+
+`tool/check_package_seams.dart` is the command CI runs; it reports seven
+boundaries, the other five being entry-point confinement, content-type
+independence, interpreter confinement, the Webwork→Forge licence direction, and
+the scripting framing vocabulary described next.
 
 ## Scripting and diagnostics ports (D32, D3 §7)
 

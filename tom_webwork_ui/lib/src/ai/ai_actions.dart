@@ -351,8 +351,12 @@ class _AiActionDialogState extends State<_AiActionDialog> {
     // categories the section already had, or generated text that was already
     // there. There is no undo entry for a write that did not happen, and the
     // document was not dirtied either.
+    //
+    // The inverse itself is not handed anywhere: each branch above is a §2.3
+    // mutation, so the document's recorder — the shell's `WebworkUndoStack` —
+    // already holds it. What the non-null value is used for here is the one
+    // thing the recorder does not answer: whether anything happened at all.
     if (edit != null) {
-      app.ai.record(edit);
       app.workspace.markDirty(widget.locator);
       app.reindexDocument(widget.locator);
     }

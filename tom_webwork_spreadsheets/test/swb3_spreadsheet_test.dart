@@ -273,8 +273,11 @@ void main() {
         'SHEET-2.4: an edit recalculates dependents and rewrites the '
         'section content', (tester) async {
       final section = sheetSection();
-      final edits = <WebworkMutation>[];
       var changes = 0;
+      // The grid hands no inverse out (woneprpc8); the document's recorder is
+      // where its §2.3 write lands, so that is where the undo is checked.
+      final stack = WebworkUndoStack(section.document!);
+      addTearDown(stack.dispose);
       final key = GlobalKey<WebworkSheetGridState>();
       await tester.pumpWidget(
         MaterialApp(
@@ -283,7 +286,6 @@ void main() {
               key: key,
               section: section,
               resolver: testResolver,
-              onEdit: edits.add,
               onChanged: () => changes++,
             ),
           ),
@@ -307,11 +309,11 @@ void main() {
       expect((cells['A1'] as Map)['value'], 10);
       expect((cells['B1'] as Map)['formula'], '=A1*2');
       expect((cells['A2'] as Map)[r'$ref'], '#$idTodo');
-      // …and it reported both halves of that write: one §7 inverse for the
-      // undo stack, one change notification for the host.
+      // …and it reported both halves of that write: one §7 entry on the undo
+      // stack, one change notification for the host.
       expect(changes, 1);
-      expect(edits, hasLength(1));
-      edits.single.undo(section.document!);
+      expect(stack.undoCount, 1);
+      await stack.undo();
       expect(
           ((section.content['cells'] as Map)['A1'] as Map)['value'], 42);
     });

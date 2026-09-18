@@ -1,7 +1,7 @@
-/// woneprpb16 — the five package boundaries of the arc, checked and *proved to
-/// be checkable*.
+/// woneprpb16 — the package boundaries of the arc, checked and *proved to be
+/// checkable*.
 ///
-/// The arc states five package rules in prose (`specification.webwork.md` §5
+/// The arc states the package rules in prose (`specification.webwork.md` §5
 /// and obligations S26 and S8; `wave1.spec_forge_integration.webwork.md` §8;
 /// `wave1.spec_core_model.webwork.md` §2.3). One of
 /// them was quietly undone by a single `export` line and nobody noticed for a
@@ -83,6 +83,11 @@ void main() {
   /// name keeps the fixture readable without putting the pattern in the source.
   String apply(String field) => 'apply$field';
 
+  /// A synthetic `mutation.dart` declaring the one legitimate receiver, so a
+  /// fixture testing the S8-R *ban* does not also trip its vacuity guard.
+  const recorderDeclarer = 'abstract interface class WebworkMutationRecorder {'
+      ' void record(WebworkMutation mutation); }';
+
   /// A synthetic `section.dart` declaring the whole hand, so a fixture that is
   /// testing the *ban* does not also trip the anti-vacuity guard.
   final declarer = [
@@ -138,6 +143,15 @@ void main() {
           reason: 'Forge is BSD-3-Clause and every tom_webwork_* package is '
               'GPL/AGPL, so a single edge in this direction relicenses Forge. '
               'The arrow runs Webwork -> Forge only.');
+    });
+
+    test(
+        'WONEPRPB16-3a: no package hands a mutation out (S8-R, D2 §7) [0918]',
+        () {
+      expect(auditReversalPath(webworkRoot), isEmpty,
+          reason: 'the inverse of a §2.3 write reaches the document\'s '
+              'recorder on its own. A gesture spanning two writes needs a '
+              'group on the document, not a collector in the caller.');
     });
 
     test(
@@ -374,6 +388,60 @@ void main() {
       expect(violations, hasLength(1));
       expect(violations.single.message,
           allOf(contains(apply('Content')), contains('passes vacuously')));
+    });
+
+    test(
+        'WONEPRPB16-13a: a declared mutation sink fires, in any package, and '
+        'a mutation *applied* does not [0918]', () {
+      // Two discriminations, and the seam is worth nothing without either.
+      //
+      //  * A **declaration** fires. That is what a second reversal path is:
+      //    a shape a caller can bind to. Six editors carried one between
+      //    woneprpb3 and woneprpc8, and the defect it hid was invisible — the
+      //    board assembled a group nobody could see while its two writes
+      //    reached the undo stack as two entries.
+      //  * *Applying* an inverse does not fire. `mutation.undo(document)` is a
+      //    §2.3 write like any other, and the undo stack is built out of them.
+      final offending = fixture({
+        'tom_webwork_core/pubspec.yaml': pubspec('tom_webwork_core'),
+        'tom_webwork_core/lib/src/model/mutation.dart': recorderDeclarer,
+        // Inside core's own model directory — the mechanism is exempt.
+        'tom_webwork_core/lib/src/model/undo.dart':
+            'typedef Sink = void Function(WebworkMutation m);',
+        'tom_webwork_todos/pubspec.yaml': pubspec('tom_webwork_todos'),
+        'tom_webwork_todos/lib/src/board_view.dart':
+            'class V { final void Function(WebworkMutation m)? onEdit; }',
+        'tom_webwork_ui/pubspec.yaml': pubspec('tom_webwork_ui'),
+        // Applies rather than hands out: not a second path.
+        'tom_webwork_ui/lib/src/shell/undo_button.dart':
+            'void run(WebworkMutation m, WebworkDocument d) => m.undo(d);',
+      });
+
+      final violations = auditReversalPath(offending);
+      final messages = violations.map((v) => v.message).join('\n');
+      expect(violations.every((v) => v.seam == 'S8-R'), isTrue);
+      expect(violations, hasLength(1));
+      expect(messages, contains('board_view.dart'));
+      expect(messages, isNot(contains('undo_button.dart')),
+          reason: 'applying an inverse is a write, not a second handle on one');
+      expect(messages, isNot(contains('undo.dart')),
+          reason: 'the mechanism has to be able to name its own shape');
+    });
+
+    test(
+        'WONEPRPB16-13b: a removed recorder fails rather than passing '
+        'vacuously [0918]', () {
+      // Same shape as -13: delete the one legitimate receiver and every ban is
+      // satisfied by a tree in which nothing records at all.
+      final gutted = fixture({
+        'tom_webwork_core/pubspec.yaml': pubspec('tom_webwork_core'),
+        'tom_webwork_core/lib/src/model/mutation.dart':
+            '// the recorder used to be declared here',
+      });
+      final violations = auditReversalPath(gutted);
+      expect(violations, hasLength(1));
+      expect(violations.single.message,
+          allOf(contains('WebworkMutationRecorder'), contains('vacuously')));
     });
 
     test(

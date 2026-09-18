@@ -98,9 +98,10 @@ more than one document at once:
   that accepts no generated text drops the generate item, and §5.4 semantic
   search is not an enum member at all, so no later edit can flip on a point wave
   1 does not ship. Every applied result is previewed first and written through
-  the same `WebworkSectionEditSink` the in-place editors use, capturing its
-  inverse before it writes: a private AI undo path would be exactly the second
-  write path seam S8 forbids.
+  the same D2 §2.3 mutation API the in-place editors use, so the document's own
+  recorder holds the inverse: a private AI undo path would be exactly the second
+  write path seam S8 forbids, and a sink handing the inverse back would be the
+  second *reversal* path S8-R forbids.
 - **Undo / redo (D2 §7)** — `WebworkAppState.undo` / `.redo` per document
   locator, surfaced as the icon-bar pair and as a `CallbackShortcuts` layer on
   `WebworkShell` covering both platform spellings (Ctrl-Z / Cmd-Z, and both
