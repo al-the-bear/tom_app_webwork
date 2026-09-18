@@ -157,6 +157,26 @@ dart2js on every test run, and the `dart:io` half lives behind
 root would not. Mobile targets are not scaffolded; the phone layout itself is
 exercised by `tom_webwork_ui`'s widget tests.
 
+## What only this package can test
+
+Registering the content views is what makes this root the only place a
+shell-plus-real-editor chain can be driven: `tom_webwork_ui` may not name a
+content-type package (S26), so its own widget tests open panes that render a
+fallback. Two joins live only here.
+
+The **board** one is the sharper of them. The D8 §9 Boards panel lists boards
+across the open set and selecting one opens a section in a document that is
+routinely not the active tab — so the content-view registry has to hand the
+board *that* document, and the undo group the board opens on it has to reach
+this shell's per-document `WebworkUndoStack`. A condition-directed drop writes
+two bodies, the item's section and the board's, and arrives as one entry; the
+test presses the icon bar's undo rather than calling the stack, because the
+claim is that a user can get to it.
+
+The **collaboration** one is its neighbour: a folder's store is created by the
+factory this root supplies, so only here can a sidecar appointment be seen
+reaching a calendar section the shell opened.
+
 ## Entry point
 
 `package:tom_webwork_app/main.dart` — an application, not a library: nothing

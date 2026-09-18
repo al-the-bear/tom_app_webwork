@@ -171,6 +171,15 @@ more than one document at once:
   is the one it lands in. A calendar *section's* editor is deliberately narrower
   (its own body plus the sidecar); the wide index is this panel's. An anchored todo names the section it annotates
   rather than a todo section, because that is what tapping it opens.
+
+  Selecting a **board** row is the one path out of this panel into real editing,
+  and it crosses two joins nothing in this package can test: the content-view
+  registry has to render the board over the document the panel selected from —
+  which is routinely *not* the active tab, that being the whole point — and the
+  group the board opens on that document has to be the one the shell's
+  per-document `WebworkUndoStack` is recording. Both are covered end to end in
+  `tom_webwork_app`, because a test that needs the real board needs a package
+  this one may not name (S26).
 - **iCalendar import / export (D9 §6.2)** — `runWebworkICalendarImport` and
   `runWebworkICalendarExport`, both driven from the icon bar and both appearing
   **with** a calendar section rather than sitting permanently disabled. The host
