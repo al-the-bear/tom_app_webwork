@@ -21,6 +21,125 @@ sealed class WebworkSerializedBlock {
   const WebworkSerializedBlock();
 }
 
+/// One run of text with the D6 §2.3 inline attributes that apply to it.
+///
+/// §7 says "text → rich text **verbatim**", and until `woneprpc24` it was
+/// verbatim in structure only: the projection concatenated a block's delta runs
+/// into one string, so a bold phrase and a link were gone before the IR existed.
+/// "Copy **with formatting**" is the name of the feature, and every other
+/// consumer of this stream — print, PDF, HTML export, D22 slides, the D23
+/// office backends — lost the same thing for the same reason.
+///
+/// The attribute set is D6 §2.3's and is **closed** (seam S20): `bold`,
+/// `italic`, `underline`, `strikethrough`, `code`, `href`, `font_color`,
+/// `bg_color`. Anything else a body carries is kept in [extra] rather than
+/// dropped, because §2.3 also says unknown inline attributes are preserved
+/// verbatim — a run this build cannot render is still a run a later one can.
+class WebworkInlineSpan {
+  final String text;
+  final bool bold;
+  final bool italic;
+  final bool underline;
+  final bool strikethrough;
+
+  /// Inline code. **Innermost** of the marks, and the only one whose content is
+  /// literal — which is why an emitter must not put another mark inside it.
+  final bool code;
+
+  /// A link target. Outermost of the marks: a link wraps its styled label.
+  final String? href;
+
+  /// `#RRGGBB`-style colors, rendered by flavors that have a spelling for them.
+  final String? fontColor;
+  final String? bgColor;
+
+  /// Inline attributes this build does not know, kept verbatim (D6 §2.3).
+  final Map<String, Object?> extra;
+
+  const WebworkInlineSpan(
+    this.text, {
+    this.bold = false,
+    this.italic = false,
+    this.underline = false,
+    this.strikethrough = false,
+    this.code = false,
+    this.href,
+    this.fontColor,
+    this.bgColor,
+    this.extra = const {},
+  });
+
+  /// Whether this run carries no formatting at all.
+  bool get isPlain =>
+      !bold &&
+      !italic &&
+      !underline &&
+      !strikethrough &&
+      !code &&
+      href == null &&
+      fontColor == null &&
+      bgColor == null &&
+      extra.isEmpty;
+
+  /// Whether [other] carries exactly the same marks, so the two runs may merge.
+  ///
+  /// Seam S20 requires adjacent-identical-run merging as part of delta
+  /// normalization: without it a body edited one character at a time acquires a
+  /// run per keystroke, and every flavor emits a tag per run.
+  bool sameMarks(WebworkInlineSpan other) =>
+      bold == other.bold &&
+      italic == other.italic &&
+      underline == other.underline &&
+      strikethrough == other.strikethrough &&
+      code == other.code &&
+      href == other.href &&
+      fontColor == other.fontColor &&
+      bgColor == other.bgColor &&
+      _sameExtra(other.extra);
+
+  WebworkInlineSpan withText(String text) => WebworkInlineSpan(
+        text,
+        bold: bold,
+        italic: italic,
+        underline: underline,
+        strikethrough: strikethrough,
+        code: code,
+        href: href,
+        fontColor: fontColor,
+        bgColor: bgColor,
+        extra: extra,
+      );
+
+  bool _sameExtra(Map<String, Object?> other) {
+    if (extra.length != other.length) return false;
+    for (final entry in extra.entries) {
+      if (!other.containsKey(entry.key) || other[entry.key] != entry.value) {
+        return false;
+      }
+    }
+    return true;
+  }
+}
+
+/// The plain text of [spans], which is what a block's `text` always is.
+String webworkSpanText(List<WebworkInlineSpan> spans) =>
+    spans.map((span) => span.text).join();
+
+/// [spans] with adjacent identically-marked runs merged and empty runs dropped
+/// (seam S20).
+List<WebworkInlineSpan> webworkMergeSpans(List<WebworkInlineSpan> spans) {
+  final out = <WebworkInlineSpan>[];
+  for (final span in spans) {
+    if (span.text.isEmpty) continue;
+    if (out.isNotEmpty && out.last.sameMarks(span)) {
+      out[out.length - 1] = out.last.withText(out.last.text + span.text);
+      continue;
+    }
+    out.add(span);
+  }
+  return out;
+}
+
 /// A heading at **local** level [level] — the section headline itself is 1,
 /// a heading inside its body is 2 or deeper.
 ///
@@ -29,9 +148,31 @@ sealed class WebworkSerializedBlock {
 /// be reused at a different one.
 class WebworkHeadingBlock extends WebworkSerializedBlock {
   final int level;
+
+  /// The plain text — always the concatenation of [spans] when there are any.
   final String text;
 
-  const WebworkHeadingBlock(this.level, this.text);
+  /// Inline runs, or empty when the block carries no inline structure.
+  ///
+  /// Empty is the default so that **no other projection had to change**: a type
+  /// that hands over a string gets one unstyled run from [runs], and `text`
+  /// stays exactly what it always was, which is what keeps the woneprpb7
+  /// equality assertions and the search extractors untouched.
+  final List<WebworkInlineSpan> spans;
+
+  const WebworkHeadingBlock(this.level, this.text) : spans = const [];
+
+  /// A heading whose text carries inline formatting.
+  factory WebworkHeadingBlock.rich(int level, List<WebworkInlineSpan> spans) {
+    final merged = webworkMergeSpans(spans);
+    return WebworkHeadingBlock._(level, webworkSpanText(merged), merged);
+  }
+
+  const WebworkHeadingBlock._(this.level, this.text, this.spans);
+
+  /// The inline runs, always at least one.
+  List<WebworkInlineSpan> get runs =>
+      spans.isEmpty ? [WebworkInlineSpan(text)] : spans;
 }
 
 /// A paragraph. [strong] marks the §6 "deeper than level 6 renders as a
@@ -42,12 +183,44 @@ class WebworkParagraphBlock extends WebworkSerializedBlock {
   final bool strong;
   final bool quote;
 
+  /// Inline runs, or empty when the block carries no inline structure.
+  final List<WebworkInlineSpan> spans;
+
   const WebworkParagraphBlock(
     this.text, {
     this.indent = 0,
     this.strong = false,
     this.quote = false,
-  });
+  }) : spans = const [];
+
+  /// A paragraph whose text carries inline formatting.
+  factory WebworkParagraphBlock.rich(
+    List<WebworkInlineSpan> spans, {
+    int indent = 0,
+    bool strong = false,
+    bool quote = false,
+  }) {
+    final merged = webworkMergeSpans(spans);
+    return WebworkParagraphBlock._(
+      webworkSpanText(merged),
+      merged,
+      indent,
+      strong,
+      quote,
+    );
+  }
+
+  const WebworkParagraphBlock._(
+    this.text,
+    this.spans,
+    this.indent,
+    this.strong,
+    this.quote,
+  );
+
+  /// The inline runs, always at least one.
+  List<WebworkInlineSpan> get runs =>
+      spans.isEmpty ? [WebworkInlineSpan(text)] : spans;
 }
 
 /// One list item. [checked] is `null` for a plain bullet/number, `false` for
@@ -58,12 +231,44 @@ class WebworkListItemBlock extends WebworkSerializedBlock {
   final bool ordered;
   final bool? checked;
 
+  /// Inline runs, or empty when the block carries no inline structure.
+  final List<WebworkInlineSpan> spans;
+
   const WebworkListItemBlock(
     this.text, {
     this.indent = 0,
     this.ordered = false,
     this.checked,
-  });
+  }) : spans = const [];
+
+  /// A list item whose text carries inline formatting.
+  factory WebworkListItemBlock.rich(
+    List<WebworkInlineSpan> spans, {
+    int indent = 0,
+    bool ordered = false,
+    bool? checked,
+  }) {
+    final merged = webworkMergeSpans(spans);
+    return WebworkListItemBlock._(
+      webworkSpanText(merged),
+      merged,
+      indent,
+      ordered,
+      checked,
+    );
+  }
+
+  const WebworkListItemBlock._(
+    this.text,
+    this.spans,
+    this.indent,
+    this.ordered,
+    this.checked,
+  );
+
+  /// The inline runs, always at least one.
+  List<WebworkInlineSpan> get runs =>
+      spans.isEmpty ? [WebworkInlineSpan(text)] : spans;
 }
 
 /// A fenced code region. §7 requires the `script` type to render **as code,

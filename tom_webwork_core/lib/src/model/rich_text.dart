@@ -77,33 +77,51 @@ class WebworkRichTextCodec {
         : (node['attributes'] is Map
             ? (node['attributes'] as Map)
             : const <Object?, Object?>{});
-    final text = _delta(attributes['delta']);
+    final runs = _runs(attributes['delta']);
+    final text = webworkSpanText(runs);
 
     switch (type) {
       case 'heading':
         // Local level: the section headline is 1, so a document-level `h1`
         // inside the body is a level-2 heading of the section.
         final level = (attributes['level'] as num?)?.toInt() ?? 1;
-        out.add(WebworkHeadingBlock(level + 1, text));
+        out.add(WebworkHeadingBlock.rich(level + 1, runs));
       case 'bulleted_list':
-        out.add(WebworkListItemBlock(text, indent: indent));
+        out.add(WebworkListItemBlock.rich(runs, indent: indent));
       case 'numbered_list':
-        out.add(WebworkListItemBlock(text, indent: indent, ordered: true));
+        out.add(WebworkListItemBlock.rich(runs, indent: indent, ordered: true));
       case 'todo_list':
-        out.add(WebworkListItemBlock(
-          text,
+        out.add(WebworkListItemBlock.rich(
+          runs,
           indent: indent,
           checked: attributes['checked'] == true,
         ));
       case 'quote':
-        out.add(WebworkParagraphBlock(text, indent: indent, quote: true));
+        out.add(WebworkParagraphBlock.rich(runs, indent: indent, quote: true));
       case 'code':
+        // Deliberately **not** rich: a code block's content is literal, and an
+        // emitter that put a `<strong>` inside a `<pre>` would be rendering a
+        // mark the reader has to assume is part of the code.
         out.add(WebworkCodeBlock(
           language: (attributes['language'] as String?) ?? '',
           source: text,
         ));
       case 'divider':
         out.add(const WebworkDividerBlock());
+      case 'webwork_page_break':
+        // §2.2 declares it and D5 §8 promises to honour it; until woneprpc24
+        // the projection had no case for it, so the one block whose whole
+        // purpose is to reach the print backend never reached the IR at all.
+        out.add(const WebworkPageBreakBlock());
+      case 'table':
+        // A §2.2 table is a grid of cell nodes held as *children*. Without a
+        // case here it fell to `default`, which emits nothing for a node with
+        // no delta — and then the children walk below rendered every cell as a
+        // loose indented paragraph, so a two-by-two table printed as four
+        // stray lines.
+        out.add(_table(node, attributes));
+        // Explicitly **not** walked below: the cells are the table.
+        return;
       case 'image':
       case 'webwork_image':
         out.add(WebworkImageBlock(
@@ -129,7 +147,7 @@ class WebworkRichTextCodec {
         break;
       default:
         if (text.isNotEmpty) {
-          out.add(WebworkParagraphBlock(text, indent: indent));
+          out.add(WebworkParagraphBlock.rich(runs, indent: indent));
         }
     }
 
@@ -139,17 +157,150 @@ class WebworkRichTextCodec {
     }
   }
 
-  /// Concatenates a delta's text runs. Non-string inserts (embeds, mentions)
-  /// contribute nothing — they are blocks in their own right or, in wave 1,
-  /// not yet modelled.
-  static String _delta(Object? delta) {
-    if (delta is! List) return '';
-    final buffer = StringBuffer();
-    for (final op in delta) {
-      if (op is Map && op['insert'] is String) {
-        buffer.write(op['insert'] as String);
+  /// A §2.2 `table` node as a [WebworkTableBlock].
+  ///
+  /// Cells are the node's children, placed by `rowPosition`/`colPosition` when
+  /// the body carries them and in document order when it does not — the editor
+  /// writes the positions, a hand-written body may not, and a table that lost
+  /// its shape because one attribute was missing would be worse than one laid
+  /// out in reading order.
+  ///
+  /// **Cell text is flattened.** `WebworkTableBlock` holds strings, and giving
+  /// it spans would change the shape the sheet and dataset projections build,
+  /// which is exactly what this change was able to avoid everywhere else.
+  /// A bold word in a table cell therefore prints unbold; closing that is
+  /// `woneprpd27`.
+  static WebworkTableBlock _table(
+    Map<Object?, Object?> node,
+    Map<Object?, Object?> attributes,
+  ) {
+    final children = node['children'];
+    final cells = <Map<Object?, Object?>>[
+      for (final child in children is List ? children : const [])
+        if (child is Map<Object?, Object?>) child,
+    ];
+    if (cells.isEmpty) return const WebworkTableBlock([]);
+
+    final columns = (attributes['colsLen'] as num?)?.toInt() ?? 0;
+    final positioned = cells.every((cell) =>
+        _position(cell, 'rowPosition') != null &&
+        _position(cell, 'colPosition') != null);
+
+    final grid = <int, Map<int, String>>{};
+    for (var index = 0; index < cells.length; index++) {
+      final cell = cells[index];
+      final row = positioned
+          ? _position(cell, 'rowPosition')!
+          : (columns > 0 ? index ~/ columns : 0);
+      final column = positioned
+          ? _position(cell, 'colPosition')!
+          : (columns > 0 ? index % columns : index);
+      (grid[row] ??= {})[column] = _cellText(cell);
+    }
+
+    final rows = grid.keys.toList()..sort();
+    final width = grid.values
+        .expand((row) => row.keys)
+        .fold<int>(0, (a, b) => b + 1 > a ? b + 1 : a);
+    return WebworkTableBlock([
+      for (final row in rows)
+        [for (var column = 0; column < width; column++) grid[row]![column] ?? ''],
+    ]);
+  }
+
+  static int? _position(Map<Object?, Object?> cell, String key) {
+    final data = cell['data'];
+    final value = data is Map ? data[key] : null;
+    return value is num ? value.toInt() : null;
+  }
+
+  /// One cell's text: its own delta plus every descendant's, in order.
+  ///
+  /// A cell in the editor's dialect holds paragraph children rather than a
+  /// delta of its own, so reading only the cell's `delta` would render an empty
+  /// grid.
+  static String _cellText(Map<Object?, Object?> cell) {
+    final parts = <String>[];
+    void walk(Object? node) {
+      if (node is Map) {
+        final data = node['data'];
+        if (data is Map) {
+          final text = webworkSpanText(_runs(data['delta']));
+          if (text.isNotEmpty) parts.add(text);
+        }
+        walk(node['children']);
+      } else if (node is List) {
+        for (final item in node) {
+          walk(item);
+        }
       }
     }
-    return buffer.toString();
+
+    walk(cell);
+    return parts.join(' ');
+  }
+
+  /// A delta's text runs, **with their D6 §2.3 attributes**.
+  ///
+  /// This used to concatenate into one string, which is where inline formatting
+  /// was lost: the IR never saw it, so no flavor could render it and "copy with
+  /// formatting" copied structure only.
+  ///
+  /// Non-string inserts (embeds, mentions) contribute nothing — they are blocks
+  /// in their own right or, in wave 1, not yet modelled. Adjacent identically
+  /// marked runs merge (seam S20), because a body edited one character at a
+  /// time otherwise acquires a run per keystroke and every flavor emits a tag
+  /// per run.
+  static List<WebworkInlineSpan> _runs(Object? delta) {
+    if (delta is! List) return const [];
+    final runs = <WebworkInlineSpan>[];
+    for (final op in delta) {
+      if (op is! Map || op['insert'] is! String) continue;
+      runs.add(_span(op['insert'] as String, op['attributes']));
+    }
+    return webworkMergeSpans(runs);
+  }
+
+  /// One run, reading exactly the §2.3 attribute names.
+  ///
+  /// Everything else the body carries goes to [WebworkInlineSpan.extra] rather
+  /// than being dropped: §2.3 says unknown inline attributes are preserved
+  /// verbatim, and a run this build cannot render is still one a later build
+  /// can.
+  static WebworkInlineSpan _span(String text, Object? attributes) {
+    if (attributes is! Map) return WebworkInlineSpan(text);
+    bool flag(String key) => attributes[key] == true;
+    String? string(String key) {
+      final value = attributes[key];
+      return value is String && value.isNotEmpty ? value : null;
+    }
+
+    const known = {
+      'bold',
+      'italic',
+      'underline',
+      'strikethrough',
+      'code',
+      'href',
+      'font_color',
+      'bg_color',
+    };
+    final extra = <String, Object?>{
+      for (final entry in attributes.entries)
+        if (!known.contains('${entry.key}')) '${entry.key}': entry.value,
+    };
+
+    return WebworkInlineSpan(
+      text,
+      bold: flag('bold'),
+      italic: flag('italic'),
+      underline: flag('underline'),
+      strikethrough: flag('strikethrough'),
+      code: flag('code'),
+      href: string('href'),
+      fontColor: string('font_color'),
+      bgColor: string('bg_color'),
+      extra: extra,
+    );
   }
 }

@@ -155,6 +155,24 @@ against each type's own projection, substitutes a sentinel projection to prove
 there is no second path, and guards the visitor's **source text** against any
 mention of `WebworkSectionType` — so a `switch (section.type)` fails CI.
 
+**The IR carries inline runs, not just block structure.** §7 says "text → rich
+text verbatim"; it was verbatim in structure only, because the projection
+concatenated each block's delta runs into one string and the formatting was gone
+before the IR existed. `WebworkInlineSpan` carries the D6 §2.3 attribute set —
+closed by seam S20, with unknown attributes preserved verbatim — and one nesting
+order serves both flavors, so the HTML and the Markdown cannot disagree about
+which mark wraps which. Code is innermost and nothing goes inside it; underline
+and colours have no CommonMark spelling, so the plain flavor renders their text
+unmarked rather than emitting HTML into the flavor whose purpose is not to be
+HTML.
+
+The reason this cost the other eight content types nothing is one property:
+**`text` is still the plain concatenation and `spans` defaults to empty.** A
+projection that hands over a string gets one unstyled run, and the §5.2
+extractors, the D11 quote projection and the woneprpb7 equality assertions see
+exactly what they always saw. The one place it could not reach is a table cell,
+whose payload is a grid of strings rather than a string (`woneprpd27`).
+
 **A cross-document reference resolves through a port, not a map.** §7 requires
 the visitor to be pure and synchronous *and* calls for lazy ref resolution;
 those fit together only if loading happens outside the walk. The map that used
