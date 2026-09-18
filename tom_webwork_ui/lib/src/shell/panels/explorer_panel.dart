@@ -36,7 +36,10 @@ class _DocumentTree extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final app = WebworkAppState.of(context);
-    final root = app.treeBuilder.build(document);
+    // Resolved against the open documents, not against nothing: a child in
+    // another open document rendered as `unresolved` in the Explorer while
+    // sitting in a tab two panes over.
+    final root = app.treeBuilder.build(document, resolver: app.workspace.resolver);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [

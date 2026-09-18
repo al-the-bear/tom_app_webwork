@@ -56,6 +56,7 @@ export 'src/merge/merge_view.dart';
 // hand the result to a host capability — the only part of either a host is the
 // one able to do.
 export 'src/export/clipboard_flow.dart';
+export 'src/export/reference_loading.dart';
 export 'src/export/print_flow.dart';
 
 export 'src/ical/export_flow.dart';

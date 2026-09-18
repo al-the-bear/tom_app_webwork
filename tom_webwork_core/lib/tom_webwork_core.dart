@@ -71,6 +71,7 @@ export 'src/model/password.dart';
 export 'src/model/preferences.dart';
 export 'src/model/recurrence.dart';
 export 'src/model/ref.dart';
+export 'src/model/ref_resolver.dart';
 export 'src/model/rich_text.dart';
 export 'src/model/script.dart';
 export 'src/model/section.dart';

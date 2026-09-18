@@ -155,6 +155,19 @@ against each type's own projection, substitutes a sentinel projection to prove
 there is no second path, and guards the visitor's **source text** against any
 mention of `WebworkSectionType` — so a `switch (section.type)` fails CI.
 
+**A cross-document reference resolves through a port, not a map.** §7 requires
+the visitor to be pure and synchronous *and* calls for lazy ref resolution;
+those fit together only if loading happens outside the walk. The map that used
+to carry it asked the caller for the transitive closure of the ref graph before
+the walk that computes it — a question nobody can answer, whose wrong answer
+produced a rendering that looked finished with a marker where content should
+have been. `WebworkDocumentResolver` asks one synchronous question instead, and
+the run **reports what it reached for** (`unloadedDocuments`), so a caller
+converges on the closure by rendering, loading what was named, and rendering
+again — no second walk. "Not loaded" and "not there" stay distinct: the first is
+fixable by loading something and is recorded, the second is a broken reference
+that stays broken and is not, because retrying it would loop forever.
+
 **Totality is not enough on its own**, which is the one thing that registry
 taught. The `dataset` entry was registered, total and returned an empty block
 list, so the assertion passed while a dataset section printed as nothing — the

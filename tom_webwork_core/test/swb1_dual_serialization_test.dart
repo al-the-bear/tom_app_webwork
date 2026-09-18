@@ -216,7 +216,8 @@ void main() {
       expect(
         doc
             .resolveRef(crossRef,
-                externalDocs: {'../library.webwork': external})!
+                resolver: WebworkOpenDocuments(
+                    {'../library.webwork': external}))!
             .headline,
         'Shared Chapter',
       );

@@ -63,7 +63,7 @@ void main() {
   });
 
   test('root is depth-0, un-embedded, and lists its children in order', () {
-    final root = builder.build(doc(), externalDocs: externals())!;
+    final root = builder.build(doc(), resolver: WebworkOpenDocuments(externals()))!;
     expect(root.sectionId, idRoot);
     expect(root.depth, 0);
     expect(root.embedded, isFalse);
@@ -72,7 +72,7 @@ void main() {
   });
 
   test('an embedded child slot is flagged embedded', () {
-    final root = builder.build(doc(), externalDocs: externals())!;
+    final root = builder.build(doc(), resolver: WebworkOpenDocuments(externals()))!;
     final embed = root.children.firstWhere((c) => c.sectionId == idEmbed);
     expect(embed.embedded, isTrue);
     expect(root.children.firstWhere((c) => c.sectionId == idA).embedded,
@@ -80,7 +80,7 @@ void main() {
   });
 
   test('an unresolved reference becomes a broken-reference placeholder', () {
-    final root = builder.build(doc(), externalDocs: externals())!;
+    final root = builder.build(doc(), resolver: WebworkOpenDocuments(externals()))!;
     final branch = root.children.firstWhere((c) => c.sectionId == idBranch);
     final broken = branch.children.firstWhere((c) => c.unresolved);
     expect(broken.sectionId, idMissing);
@@ -89,7 +89,7 @@ void main() {
   });
 
   test('a cross-document reference resolves and is flagged external', () {
-    final root = builder.build(doc(), externalDocs: externals())!;
+    final root = builder.build(doc(), resolver: WebworkOpenDocuments(externals()))!;
     final branch = root.children.firstWhere((c) => c.sectionId == idBranch);
     final ext = branch.children.firstWhere((c) => c.sectionId == idExt);
     expect(ext.external, isTrue);
@@ -98,7 +98,7 @@ void main() {
   });
 
   test('an external reference is unresolved when the doc is absent', () {
-    final root = builder.build(doc())!; // no externalDocs supplied
+    final root = builder.build(doc())!; // no resolver supplied
     final branch = root.children.firstWhere((c) => c.sectionId == idBranch);
     final ext = branch.children.firstWhere((c) => c.sectionId == idExt);
     expect(ext.unresolved, isTrue);
@@ -106,7 +106,7 @@ void main() {
   });
 
   test('a cycle is cut at the closing edge with no further children', () {
-    final root = builder.build(doc(), externalDocs: externals())!;
+    final root = builder.build(doc(), resolver: WebworkOpenDocuments(externals()))!;
     final branch = root.children.firstWhere((c) => c.sectionId == idBranch);
     final back = branch.children.firstWhere((c) => c.sectionId == idRoot);
     expect(back.cycle, isTrue);
@@ -115,7 +115,7 @@ void main() {
 
   group('pathTo', () {
     test('returns the ancestor trail to a nested section', () {
-      final trail = builder.pathTo(doc(), idBranch, externalDocs: externals());
+      final trail = builder.pathTo(doc(), idBranch, resolver: WebworkOpenDocuments(externals()));
       expect(trail.map((n) => n.sectionId), [idRoot, idBranch]);
     });
 
@@ -126,7 +126,7 @@ void main() {
 
     test('does not stop on the unresolved placeholder for the same id', () {
       // idMissing only ever appears as an unresolved node, so no real path.
-      final trail = builder.pathTo(doc(), idMissing, externalDocs: externals());
+      final trail = builder.pathTo(doc(), idMissing, resolver: WebworkOpenDocuments(externals()));
       expect(trail, isEmpty);
     });
   });

@@ -14,6 +14,7 @@
 library;
 
 import '../model/document.dart';
+import '../model/ref_resolver.dart';
 import 'html_document_emitter.dart';
 import 'html_emitter.dart';
 import 'plain_text_emitter.dart';
@@ -126,11 +127,20 @@ class WebworkPrintRendering {
   /// `<headline-slug>.html`, for a host that has to name a file.
   final String suggestedFileName;
 
+  /// Documents this rendering reached for and could not see.
+  ///
+  /// A caller that can load them should: load, render again, and the set either
+  /// empties or shrinks. Non-empty output with a non-empty set is a *partial*
+  /// rendering — which is exactly the failure this reporting exists for, since
+  /// the artifact otherwise looks finished.
+  final Set<String> unloadedDocuments;
+
   const WebworkPrintRendering({
     required this.html,
     required this.warnings,
     required this.pageCount,
     required this.suggestedFileName,
+    this.unloadedDocuments = const {},
   });
 }
 
@@ -146,10 +156,15 @@ class WebworkClipboardRendering {
   final String text;
   final List<String> warnings;
 
+  /// Documents this rendering reached for and could not see — see
+  /// [WebworkPrintRendering.unloadedDocuments].
+  final Set<String> unloadedDocuments;
+
   const WebworkClipboardRendering({
     required this.html,
     required this.text,
     required this.warnings,
+    this.unloadedDocuments = const {},
   });
 }
 
@@ -166,7 +181,7 @@ WebworkPrintRendering webworkRenderPrint({
   required String rootId,
   required WebworkPrintRequest request,
   List<String> sectionPath = const [],
-  Map<String, WebworkDocument> externalDocs = const {},
+  WebworkDocumentResolver resolver = const WebworkNoExternalDocuments(),
   DateTime? printedAt,
   WebworkSerializeVisitor? visitor,
 }) {
@@ -177,7 +192,7 @@ WebworkPrintRendering webworkRenderPrint({
       scope: request.scope,
       target: WebworkSerializeTarget.print,
     ),
-    externalDocs: externalDocs,
+    resolver: resolver,
   );
   final html = const WebworkHtmlDocumentEmitter().emit(
     stream,
@@ -195,6 +210,7 @@ WebworkPrintRendering webworkRenderPrint({
     warnings: stream.warnings,
     pageCount: stream.pages.length,
     suggestedFileName: _fileName(document, rootId),
+    unloadedDocuments: stream.unloadedDocuments,
   );
 }
 
@@ -207,7 +223,7 @@ WebworkClipboardRendering webworkRenderClipboard({
   required WebworkDocument document,
   required String rootId,
   WebworkSerializeScope scope = WebworkSerializeScope.subtree,
-  Map<String, WebworkDocument> externalDocs = const {},
+  WebworkDocumentResolver resolver = const WebworkNoExternalDocuments(),
   WebworkSerializeVisitor? visitor,
 }) {
   final stream = (visitor ?? WebworkSerializeVisitor()).serialize(
@@ -217,12 +233,13 @@ WebworkClipboardRendering webworkRenderClipboard({
       scope: scope,
       target: WebworkSerializeTarget.clipboard,
     ),
-    externalDocs: externalDocs,
+    resolver: resolver,
   );
   return WebworkClipboardRendering(
     html: const WebworkHtmlEmitter().emit(stream.blocks),
     text: const WebworkPlainTextEmitter().emitText(stream.blocks),
     warnings: stream.warnings,
+    unloadedDocuments: stream.unloadedDocuments,
   );
 }
 

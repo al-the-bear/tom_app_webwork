@@ -82,7 +82,8 @@ class _FrameBar extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final app = WebworkAppState.of(context);
-    final trail = app.treeBuilder.pathTo(doc, section.id);
+    final trail = app.treeBuilder
+        .pathTo(doc, section.id, resolver: app.workspace.resolver);
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
       // The bar has to survive a pane one quarter of a 660 px window wide, so

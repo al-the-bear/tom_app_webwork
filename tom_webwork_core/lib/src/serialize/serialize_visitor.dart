@@ -1,6 +1,7 @@
 import '../model/document.dart';
 import '../model/password.dart';
 import '../model/ref.dart';
+import '../model/ref_resolver.dart';
 import '../model/section.dart';
 import 'section_projection.dart';
 import 'serialized_block.dart';
@@ -94,9 +95,20 @@ class WebworkSerializedStream {
   /// a cycle, an unresolved reference, an excluded password.
   final List<String> warnings;
 
+  /// Locators this run needed and could not see.
+  ///
+  /// The machine-readable half of the "not loaded" warnings, and the reason a
+  /// caller can do something about them: load these, run again, and the run
+  /// either resolves or reports a smaller set. Empty means the walk saw
+  /// everything it reached for — **not** that every reference resolved, since a
+  /// reference into a document that *is* loaded but has no such section is
+  /// genuinely broken and stays a marker however many times it is retried.
+  final Set<String> unloadedDocuments;
+
   const WebworkSerializedStream({
     required this.pages,
     this.warnings = const [],
+    this.unloadedDocuments = const {},
   });
 
   /// Every block of every page, in walk order — what a flat backend
@@ -135,13 +147,13 @@ class WebworkSerializeVisitor {
     WebworkDocument document,
     String rootId, {
     WebworkSerializeProfile profile = const WebworkSerializeProfile(),
-    Map<String, WebworkDocument> externalDocs = const {},
+    WebworkDocumentResolver resolver = const WebworkNoExternalDocuments(),
   }) {
     final root = document.sections[rootId];
     final run = _Run(
       visitor: this,
       document: document,
-      externalDocs: externalDocs,
+      resolver: resolver,
       profile: profile,
     );
     if (root == null) {
@@ -158,7 +170,11 @@ class WebworkSerializeVisitor {
       ancestors: {root.id},
       isRoot: true,
     );
-    return WebworkSerializedStream(pages: run.pages, warnings: run.warnings);
+    return WebworkSerializedStream(
+      pages: run.pages,
+      warnings: run.warnings,
+      unloadedDocuments: Set.unmodifiable(run.unloaded),
+    );
   }
 }
 
@@ -167,16 +183,19 @@ class WebworkSerializeVisitor {
 class _Run {
   final WebworkSerializeVisitor visitor;
   final WebworkDocument document;
-  final Map<String, WebworkDocument> externalDocs;
+  final WebworkDocumentResolver resolver;
   final WebworkSerializeProfile profile;
 
   final List<WebworkSerializedPage> pages = [];
   final List<String> warnings = [];
 
+  /// Locators reached for and not seen — the caller's cue to load and re-run.
+  final Set<String> unloaded = {};
+
   _Run({
     required this.visitor,
     required this.document,
-    required this.externalDocs,
+    required this.resolver,
     required this.profile,
   });
 
@@ -277,7 +296,7 @@ class _Run {
     final projected = projection(WebworkProjectionContext(
       section: section,
       document: document,
-      externalDocs: externalDocs,
+      resolver: resolver,
       today: profile.today,
       // A type with something to report reports it on the same stream the
       // visitor's own exclusions do, so a flow has one list to surface.
@@ -327,11 +346,14 @@ class _Run {
   ) {
     final resolved = _resolve(ref);
     if (resolved == null) {
-      warnings.add('Unresolved reference ${ref.encode()}');
+      // Order matters: the warning reads the resolver, the text records the
+      // locator. Both ask the same question; only one of them has a side
+      // effect, so it goes second.
+      warnings.add(_missWarning(ref));
       return [
         WebworkMarkerBlock(
           WebworkMarkerKind.unresolvedReference,
-          '[unresolved reference: ${ref.encode()}]',
+          _missText(ref),
           ref: ref,
         ),
       ];
@@ -399,7 +421,7 @@ class _Run {
     int hostLevel,
     List<String> path,
   ) {
-    warnings.add('Unresolved reference ${ref.encode()}');
+    warnings.add(_missWarning(ref));
     return WebworkSerializedPage(
       sectionId: ref.sectionId,
       ref: ref,
@@ -408,7 +430,7 @@ class _Run {
       blocks: [
         WebworkMarkerBlock(
           WebworkMarkerKind.unresolvedReference,
-          '[unresolved reference: ${ref.encode()}]',
+          _missText(ref),
           ref: ref,
         ),
       ],
@@ -438,7 +460,34 @@ class _Run {
   }
 
   WebworkSection? _resolve(WebworkRef ref) =>
-      document.resolveRef(ref, externalDocs: externalDocs);
+      document.resolveRef(ref, resolver: resolver);
+
+  /// Whether [ref] failed because its **document** is not loaded, as opposed to
+  /// because the section is not there.
+  ///
+  /// Two facts a caller has to tell apart and which an empty map could not: one
+  /// is fixable by loading something, the other is a broken reference that will
+  /// stay broken. Recorded on the way past, so the caller gets the locator and
+  /// not just a sentence about it.
+  bool _isUnloaded(WebworkRef ref) {
+    if (ref.isInternal) return false;
+    final locator = ref.documentLocator!;
+    if (resolver.documentAt(locator) != null) return false;
+    unloaded.add(locator);
+    return true;
+  }
+
+  /// The marker text for a reference that did not resolve.
+  String _missText(WebworkRef ref) => _isUnloaded(ref)
+      ? '[reference to an unopened document: ${ref.encode()}]'
+      : '[unresolved reference: ${ref.encode()}]';
+
+  /// The warning for the same, said the way a user can act on.
+  String _missWarning(WebworkRef ref) => ref.isInternal ||
+          resolver.documentAt(ref.documentLocator!) != null
+      ? 'Unresolved reference ${ref.encode()}'
+      : 'Reference ${ref.encode()} points into "${ref.documentLocator}", '
+          'which is not loaded; its content was not included.';
 
   /// §6 normative arithmetic: `min(H + n, 6)`.
   static int _level(int hostLevel, int localLevel) {

@@ -2,6 +2,7 @@ import '../model/appointment.dart';
 import '../model/board_projection.dart';
 import '../model/dataset.dart';
 import '../model/document.dart';
+import '../model/ref_resolver.dart';
 import '../model/password.dart';
 import '../model/rich_text.dart';
 import '../model/script.dart';
@@ -22,9 +23,10 @@ class WebworkProjectionContext {
   final WebworkSection section;
   final WebworkDocument document;
 
-  /// Open external documents, keyed by locator — for the same lazy resolution
-  /// the visitor uses (D3 cache; §7 permits no other I/O).
-  final Map<String, WebworkDocument> externalDocs;
+  /// How a cross-document `$ref` resolves — the same port the visitor uses, so
+  /// a projection that has to follow a reference (a D25 relation column, say)
+  /// asks the one thing that knows, rather than a map somebody assembled.
+  final WebworkDocumentResolver resolver;
 
   /// Reference date for anything relative (board `due` windows, §5.2).
   final DateTime? today;
@@ -48,7 +50,7 @@ class WebworkProjectionContext {
   const WebworkProjectionContext({
     required this.section,
     required this.document,
-    this.externalDocs = const {},
+    this.resolver = const WebworkNoExternalDocuments(),
     this.today,
     this.warn = _ignoreProjectionWarning,
   });

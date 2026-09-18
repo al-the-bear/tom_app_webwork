@@ -17,6 +17,7 @@ import 'package:tom_webwork_core/tom_webwork_core.dart';
 
 import '../shell/app_state.dart';
 import '../shell/host_io.dart';
+import 'reference_loading.dart';
 
 /// The human-readable label for a §8 cut, and the one definition of it.
 String webworkPrintScopeLabel(WebworkSerializeScope scope) => switch (scope) {
@@ -82,12 +83,29 @@ Future<void> runWebworkPrint(
   );
   if (request == null || !context.mounted) return;
 
+  // Before rendering for real: grow a resolver until the walk stops asking for
+  // documents. A transitive cross-document embed (A embeds B, B embeds C) needs
+  // C, and nothing here could have known that without walking the tree it is
+  // about to hand to the visitor.
+  final references = await webworkLoadReferencedDocuments(
+    context,
+    probe: (resolver) => webworkRenderPrint(
+      document: document,
+      rootId: rootId!,
+      request: request,
+      resolver: resolver,
+    ).unloadedDocuments,
+  );
+  if (!context.mounted) return;
+
   final rendering = webworkRenderPrint(
     document: document,
     rootId: rootId!,
     request: request,
+    resolver: references.resolver,
     sectionPath: [
-      for (final rung in app.treeBuilder.pathTo(document, rootId))
+      for (final rung in app.treeBuilder
+          .pathTo(document, rootId, resolver: references.resolver))
         rung.headline,
     ],
   );
@@ -106,16 +124,21 @@ Future<void> runWebworkPrint(
   // produced, not a failure to produce it.
   final produced = '${rendering.pageCount} '
       'section${rendering.pageCount == 1 ? '' : 's'}';
+  final notes = [
+    ...rendering.warnings,
+    // Said once, with the locators, rather than once per reference: a chapter
+    // embedding six sections of an unreachable document is one fact.
+    if (references.unavailable.isNotEmpty)
+      'Could not open ${references.unavailable.join(', ')}; '
+          'content referenced from there was left out.',
+  ];
   ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-    duration: rendering.warnings.isEmpty
+    duration: notes.isEmpty
         ? const Duration(seconds: 4)
         : const Duration(seconds: 8),
     content: Text(
       key: const Key('webwork-print-done'),
-      [
-        '$produced sent to $where.',
-        ...rendering.warnings,
-      ].join('\n'),
+      ['$produced sent to $where.', ...notes].join('\n'),
     ),
   ));
 }

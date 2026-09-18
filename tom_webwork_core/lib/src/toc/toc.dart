@@ -1,3 +1,4 @@
+import '../model/ref_resolver.dart';
 import '../model/document.dart';
 import '../model/ref.dart';
 import '../model/section.dart';
@@ -92,7 +93,7 @@ class WebworkTocVisitor {
   void walk(
     WebworkDocument document,
     WebworkTocGenerator generator, {
-    Map<String, WebworkDocument> externalDocs = const {},
+    WebworkDocumentResolver resolver = const WebworkNoExternalDocuments(),
   }) {
     final root = document.sections[document.rootId];
     if (root == null) return;
@@ -103,17 +104,17 @@ class WebworkTocVisitor {
       path: [root.id],
       ancestors: {root.id},
       generator: generator,
-      externalDocs: externalDocs,
+      resolver: resolver,
     );
   }
 
   /// Convenience: run the shipped headline generator and return its entries.
   List<WebworkTocEntry> headlines(
     WebworkDocument document, {
-    Map<String, WebworkDocument> externalDocs = const {},
+    WebworkDocumentResolver resolver = const WebworkNoExternalDocuments(),
   }) {
     final generator = WebworkHeadlineTocGenerator();
-    walk(document, generator, externalDocs: externalDocs);
+    walk(document, generator, resolver: resolver);
     return generator.entries;
   }
 
@@ -124,12 +125,12 @@ class WebworkTocVisitor {
     required List<String> path,
     required Set<String> ancestors,
     required WebworkTocGenerator generator,
-    required Map<String, WebworkDocument> externalDocs,
+    required WebworkDocumentResolver resolver,
   }) {
     generator.onSection(section, depth, path);
 
     for (final child in section.children) {
-      final resolved = document.resolveRef(child.ref, externalDocs: externalDocs);
+      final resolved = document.resolveRef(child.ref, resolver: resolver);
       final childDepth = depth + 1;
       final childPath = [...path, child.ref.sectionId];
 
@@ -152,7 +153,7 @@ class WebworkTocVisitor {
         path: childPath,
         ancestors: {...ancestors, resolved.id},
         generator: generator,
-        externalDocs: externalDocs,
+        resolver: resolver,
       );
     }
   }

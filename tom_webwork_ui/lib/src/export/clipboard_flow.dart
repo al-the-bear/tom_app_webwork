@@ -16,6 +16,7 @@ import 'package:tom_webwork_core/tom_webwork_core.dart';
 
 import '../shell/app_state.dart';
 import '../shell/host_io.dart';
+import 'reference_loading.dart';
 
 /// Copies [sectionId] (default: the active tab's section) as rich text.
 ///
@@ -48,10 +49,25 @@ Future<void> runWebworkCopyWithFormatting(
     return;
   }
 
+  // The same pre-load the §8 print flow runs, and for the same reason: a copy
+  // of a section that transcludes another document's content should carry that
+  // content, not a marker where it was.
+  final references = await webworkLoadReferencedDocuments(
+    context,
+    probe: (resolver) => webworkRenderClipboard(
+      document: document,
+      rootId: rootId!,
+      scope: scope,
+      resolver: resolver,
+    ).unloadedDocuments,
+  );
+  if (!context.mounted) return;
+
   final rendering = webworkRenderClipboard(
     document: document,
     rootId: rootId!,
     scope: scope,
+    resolver: references.resolver,
   );
   final placement = await placeOnClipboard(
     html: rendering.html,
@@ -69,7 +85,12 @@ Future<void> runWebworkCopyWithFormatting(
         'Copied as plain text — this platform offers no rich-text clipboard.',
       WebworkClipboardPlacement.failed => 'Could not copy to the clipboard.',
     },
-    warnings: rendering.warnings,
+    warnings: [
+      ...rendering.warnings,
+      if (references.unavailable.isNotEmpty)
+        'Could not open ${references.unavailable.join(', ')}; '
+            'content referenced from there was left out.',
+    ],
   );
 }
 

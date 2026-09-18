@@ -83,6 +83,15 @@ class WebworkWorkspaceController extends ChangeNotifier {
   /// content views read.
   Map<String, WebworkDocument> get documents =>
       {for (final e in _documents.entries) e.key: e.value.document};
+
+  /// The open documents as a **resolver**, for anything that follows a
+  /// cross-document `$ref`.
+  ///
+  /// Live rather than a snapshot: [documents] builds a fresh map on every read,
+  /// which is fine for a one-off but wrong in a render path called per frame,
+  /// and wrong again for a resolver held across an `await` while another
+  /// document opens.
+  WebworkDocumentResolver get resolver => _OpenDocumentResolver(_documents);
   List<WebworkPane> get panes => List.unmodifiable(_panes);
   int get activePaneIndex => _activePaneIndex;
   WebworkPane get activePane => _panes[_activePaneIndex];
@@ -315,4 +324,17 @@ class WebworkWorkspaceController extends ChangeNotifier {
     }
     return index;
   }
+}
+
+
+/// The live view behind [WebworkWorkspaceController.resolver]: reads the
+/// controller's own handle map, so a document opened after the resolver was
+/// handed out resolves through it.
+class _OpenDocumentResolver implements WebworkDocumentResolver {
+  final Map<String, WebworkOpenDocument> _documents;
+
+  const _OpenDocumentResolver(this._documents);
+
+  @override
+  WebworkDocument? documentAt(String locator) => _documents[locator]?.document;
 }

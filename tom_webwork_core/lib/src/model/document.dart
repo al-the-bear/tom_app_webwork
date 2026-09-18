@@ -7,6 +7,7 @@ import 'errors.dart';
 import 'mutation.dart';
 import 'preferences.dart';
 import 'ref.dart';
+import 'ref_resolver.dart';
 import 'section.dart';
 
 /// The in-memory Webwork document: a set of sections keyed by UUID plus a
@@ -817,14 +818,14 @@ class WebworkDocument {
   Future<void> dispose() => _changes.close();
 
   /// Resolves a `$ref`: internal refs against this document, external refs
-  /// against [externalDocs] (keyed by document locator). Returns `null` when
+  /// through [resolver]. Returns `null` when
   /// the target is unknown.
   WebworkSection? resolveRef(
     WebworkRef ref, {
-    Map<String, WebworkDocument> externalDocs = const {},
+    WebworkDocumentResolver resolver = const WebworkNoExternalDocuments(),
   }) {
     if (ref.isInternal) return _sections[ref.sectionId];
-    return externalDocs[ref.documentLocator]?._sections[ref.sectionId];
+    return resolver.documentAt(ref.documentLocator!)?._sections[ref.sectionId];
   }
 
   /// Deep copy of the whole document. The copy owns its own sections and has

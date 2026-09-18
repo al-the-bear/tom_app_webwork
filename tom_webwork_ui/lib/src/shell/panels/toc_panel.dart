@@ -27,7 +27,11 @@ class WebworkTocPanel extends StatelessWidget {
         ),
       );
     }
-    final entries = _visitor.headlines(doc);
+    // Resolved against the open documents: a §6 TOC of a document with
+    // cross-document children is as incomplete as a print of one, and for
+    // the same reason — nobody was telling the walk where to look.
+    final entries =
+        _visitor.headlines(doc, resolver: app.workspace.resolver);
     return ListView(
       key: const Key('webwork-toc'),
       children: [

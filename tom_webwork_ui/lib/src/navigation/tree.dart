@@ -69,7 +69,7 @@ class WebworkTreeBuilder {
   /// `null` when the root section is missing.
   WebworkTreeNode? build(
     WebworkDocument document, {
-    Map<String, WebworkDocument> externalDocs = const {},
+    WebworkDocumentResolver resolver = const WebworkNoExternalDocuments(),
   }) {
     final root = document.sections[document.rootId];
     if (root == null) return null;
@@ -81,7 +81,7 @@ class WebworkTreeBuilder {
       ancestors: {root.id},
       embedded: false,
       external: false,
-      externalDocs: externalDocs,
+      resolver: resolver,
     );
   }
 
@@ -91,9 +91,9 @@ class WebworkTreeBuilder {
   List<WebworkTreeNode> pathTo(
     WebworkDocument document,
     String sectionId, {
-    Map<String, WebworkDocument> externalDocs = const {},
+    WebworkDocumentResolver resolver = const WebworkNoExternalDocuments(),
   }) {
-    final root = build(document, externalDocs: externalDocs);
+    final root = build(document, resolver: resolver);
     if (root == null) return const [];
     final trail = <WebworkTreeNode>[];
     return _findPath(root, sectionId, trail) ? trail : const [];
@@ -121,7 +121,7 @@ class WebworkTreeBuilder {
     required Set<String> ancestors,
     required bool embedded,
     required bool external,
-    required Map<String, WebworkDocument> externalDocs,
+    required WebworkDocumentResolver resolver,
   }) {
     final node = WebworkTreeNode(
       sectionId: section.id,
@@ -134,7 +134,7 @@ class WebworkTreeBuilder {
     );
     for (final child in section.children) {
       final resolved =
-          document.resolveRef(child.ref, externalDocs: externalDocs);
+          document.resolveRef(child.ref, resolver: resolver);
       final childDepth = depth + 1;
       final childPath = [...path, child.ref.sectionId];
       final childExternal = !child.ref.isInternal;
@@ -173,7 +173,7 @@ class WebworkTreeBuilder {
         ancestors: {...ancestors, resolved.id},
         embedded: child.embedded,
         external: childExternal,
-        externalDocs: externalDocs,
+        resolver: resolver,
       ));
     }
     return node;

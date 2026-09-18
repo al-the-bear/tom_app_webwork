@@ -57,7 +57,7 @@ import 'package:tom_webwork_ui/tom_webwork_ui.dart';
 /// the only form the undo stack can observe.
 void registerWebworkContentViews(WebworkAppState app) {
   WebworkSectionResolver resolverFor(WebworkDocument document) =>
-      (ref) => document.resolveRef(ref, externalDocs: app.workspace.documents);
+      (ref) => document.resolveRef(ref, resolver: app.workspace.resolver);
 
   Widget renderedOrSource(
     WebworkContentViewContext data,

@@ -27,7 +27,7 @@ import 'package:tom_webwork_ui/tom_webwork_ui.dart';
 
 void registerWebworkWebContentViews(WebworkAppState app) {
   WebworkSectionResolver resolverFor(WebworkDocument document) =>
-      (ref) => document.resolveRef(ref, externalDocs: app.workspace.documents);
+      (ref) => document.resolveRef(ref, resolver: app.workspace.resolver);
 
   Widget renderedOrSource(
     WebworkContentViewContext data,

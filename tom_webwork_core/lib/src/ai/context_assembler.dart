@@ -5,6 +5,7 @@
 /// enforced structurally, at the point that turns sections into text.
 library;
 
+import '../model/ref_resolver.dart';
 import '../model/document.dart';
 import '../model/section.dart';
 import '../search/section_text.dart';
@@ -69,7 +70,7 @@ class WebworkAiContextAssembler {
   WebworkAiAssembledContext assemble(
     WebworkDocument document,
     String focusId, {
-    Map<String, WebworkDocument> externalDocs = const {},
+    WebworkDocumentResolver resolver = const WebworkNoExternalDocuments(),
     int maxContextTokens = 0,
   }) {
     final focus = document.sections[focusId];
@@ -90,7 +91,7 @@ class WebworkAiContextAssembler {
       section: focus,
       level: 1,
       ancestors: {focus.id},
-      externalDocs: externalDocs,
+      resolver: resolver,
       out: blocks,
     );
 
@@ -123,14 +124,14 @@ class WebworkAiContextAssembler {
     required WebworkSection section,
     required int level,
     required Set<String> ancestors,
-    required Map<String, WebworkDocument> externalDocs,
+    required WebworkDocumentResolver resolver,
     required List<_SectionBlock> out,
   }) {
     out.add(_blockFor(section, level));
 
     for (final child in section.children) {
       final resolved =
-          document.resolveRef(child.ref, externalDocs: externalDocs);
+          document.resolveRef(child.ref, resolver: resolver);
       if (resolved == null) continue; // unresolved refs contribute nothing
       if (ancestors.contains(resolved.id)) continue; // cut cycles
       _visit(
@@ -138,7 +139,7 @@ class WebworkAiContextAssembler {
         section: resolved,
         level: level + 1,
         ancestors: {...ancestors, resolved.id},
-        externalDocs: externalDocs,
+        resolver: resolver,
         out: out,
       );
     }
