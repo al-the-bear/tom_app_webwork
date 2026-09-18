@@ -24,8 +24,29 @@ import 'package:tom_webwork_core/tom_webwork_core.dart';
 
 import 'workspace_roots.dart';
 
-/// Fine-grained PAT. Needs Contents: read & write, and — for the annotation
-/// suite — Issues: read & write.
+/// Fine-grained PAT, scoped to the one scratch repository.
+///
+/// **Contents: read & write** covers every git-data call the storage backend
+/// makes (blobs, trees, commits, refs) and the `PUT /contents/{path}` that
+/// authors a repository's first commit; **Issues: read & write** covers the
+/// D11 §6 annotation backend; **Metadata: read** comes with a fine-grained
+/// token mandatorily and is what `GET /repos/{o}/{r}` needs. That is the whole
+/// requirement — derived from the call sites in `woneprpc46`, which found that
+/// nothing had to be widened and only the credential had to be replaced.
+///
+/// Three things need more, and each already has its own gate, so the contract's
+/// structure needed no change: `transferIssue` wants Issues: write on **two**
+/// repositories ([githubRepo2Var]); creating and deleting repositories wants
+/// **account**-level Administration ([githubRepoAdminVar]) — a
+/// repository-scoped token cannot reach `POST /user/repos` at all; and the
+/// Projects v2 GraphQL suite wants user/org-level Projects, which is not a
+/// repository permission.
+///
+/// **This is checked, not assumed** — see
+/// `GitHubLiveBranch._assertCredentialScope`. A classic PAT carrying `repo` is
+/// refused: it can write to every repository the account can reach, and the
+/// `GITHUB_TEST_REPO` convention plus a per-run branch is a convention, not a
+/// boundary.
 const githubTokenVar = 'GITHUB_TEST_TOKEN';
 
 /// `owner/repo` of a scratch repository the token can write to.
@@ -53,6 +74,111 @@ const githubRepoAdminVar = 'WEBWORK_REPO_ADMIN_TEST';
 bool get githubRepoAdminEnabled {
   final value = Platform.environment[githubRepoAdminVar];
   return value != null && value.isNotEmpty && value != '0';
+}
+
+/// The opt-out for a credential wider than the live contract.
+///
+/// Set it and a classic PAT carrying `repo` is accepted with a warning instead
+/// of a refusal. It exists so the refusal below is a *contract*, not a wall: a
+/// developer who has only a classic token can still run the suites, and has to
+/// say so — which is the difference between a boundary and a convention.
+const githubWideTokenVar = 'WEBWORK_ALLOW_WIDE_TOKEN';
+
+bool get githubWideTokenAllowed {
+  final value = Platform.environment[githubWideTokenVar];
+  return value != null && value.isNotEmpty && value != '0';
+}
+
+/// What kind of credential the live suites were handed, and how far it reaches.
+///
+/// GitHub distinguishes the two token families on the wire and nowhere else:
+/// every authenticated REST response carries **`x-oauth-scopes`** for a
+/// **classic** PAT — listing its scopes, possibly as an empty string — and
+/// omits the header entirely for a **fine-grained** one, whose permissions are
+/// per-repository and not expressible as a scope list.
+class GitHubCredentialClass {
+  /// True when no `x-oauth-scopes` header came back.
+  final bool isFineGrained;
+
+  /// The classic token's scopes, lowercased and trimmed. Always empty for a
+  /// fine-grained token — it has permissions, not scopes, and they are not
+  /// reported on the wire.
+  final List<String> scopes;
+
+  const GitHubCredentialClass({
+    required this.isFineGrained,
+    required this.scopes,
+  });
+
+  /// Whether this credential can write to **every repository the account can
+  /// reach**, rather than to the scratch repository alone.
+  ///
+  /// That is the property the live contract is about. `repo` is classic's
+  /// all-or-nothing repository scope: there is no classic scope for "one
+  /// repository", which is the whole reason the fine-grained family exists.
+  /// `public_repo` is narrower but still account-wide across public
+  /// repositories, so it counts too.
+  bool get reachesEveryRepository =>
+      !isFineGrained &&
+      (scopes.contains('repo') || scopes.contains('public_repo'));
+
+  String describe() {
+    if (isFineGrained) {
+      return 'fine-grained PAT (permissions are per-repository and are not '
+          'reported on the wire)';
+    }
+    final listed = scopes.isEmpty ? '(none)' : scopes.join(', ');
+    return 'classic PAT with scopes: $listed';
+  }
+}
+
+/// Classifies a credential from the headers of any authenticated response.
+///
+/// A pure function over headers so it can be tested without a network and
+/// without a token — which matters more than usual here, because the thing it
+/// decides is a *refusal*, and a refusal that has only ever been exercised
+/// against one real token is a refusal nobody can predict.
+GitHubCredentialClass classifyGitHubCredential(Map<String, String> headers) {
+  // Header names arrive lowercased from `package:http`, but a caller may hand
+  // us a map from somewhere else; matching case-insensitively costs nothing and
+  // removes a way to be silently wrong.
+  String? raw;
+  for (final entry in headers.entries) {
+    if (entry.key.toLowerCase() == 'x-oauth-scopes') {
+      raw = entry.value;
+      break;
+    }
+  }
+  if (raw == null) return const GitHubCredentialClass(isFineGrained: true, scopes: []);
+  final scopes = raw
+      .split(',')
+      .map((s) => s.trim().toLowerCase())
+      .where((s) => s.isNotEmpty)
+      .toList(growable: false);
+  return GitHubCredentialClass(isFineGrained: false, scopes: scopes);
+}
+
+/// What a live suite should do when handed [credential].
+///
+/// Returns null when the run may proceed, or the message to fail with. Split
+/// from the enforcement so the DECISION is testable offline: the alternative is
+/// a rule that can only be observed by holding a token of each kind.
+String? gitHubCredentialRefusal(
+  GitHubCredentialClass credential, {
+  required bool wideAllowed,
+}) {
+  if (!credential.reachesEveryRepository) return null;
+  if (wideAllowed) return null;
+  return 'The live suites were handed a ${credential.describe()}.\n'
+      "`repo` is classic's all-or-nothing repository scope, so this token can "
+      'write to EVERY repository the account can reach. The suites are kept to '
+      'the scratch repository by the $githubRepoVar convention and a per-run '
+      'branch — which is a convention, not a boundary: a bug in a locator, or '
+      'a mistaken default, would be free to write anywhere.\n'
+      'Mint a fine-grained PAT scoped to the one scratch repository, with '
+      'Contents: read & write (and Issues: read & write for the annotation '
+      'suite), or set $githubWideTokenVar=1 to accept the wider blast radius '
+      'deliberately.';
 }
 
 /// Credentials for a live GitHub suite, or null when none are configured.
@@ -348,6 +474,66 @@ class GitHubLiveBranch {
     required this.name,
   });
 
+  /// Probes the credential once per process and refuses a token wider than the
+  /// live contract.
+  ///
+  /// Here rather than in each suite's `setUpAll` because this is the one call
+  /// **every** writing live suite makes first — a check each suite has to
+  /// remember is a check the tenth suite will not have.
+  ///
+  /// One extra request per process, to `GET /` (the API root), which is the
+  /// cheapest authenticated endpoint there is: it is not rate-limited against
+  /// the core budget and returns no repository data. The headers are the point,
+  /// not the body.
+  ///
+  /// A probe that FAILS is not a refusal — a network blip, or an endpoint that
+  /// stops echoing the header, must not stop a live run that would otherwise
+  /// work. The contract is enforced on what was learned, never on the absence
+  /// of learning.
+  static Future<void> _assertCredentialScope() async {
+    if (_credentialChecked) return;
+    _credentialChecked = true;
+    // The environment's token rather than the client's: `GitHubApiClient` does
+    // not expose the credential it holds, and the contract this enforces is
+    // about `GITHUB_TEST_TOKEN` specifically — it is the variable a developer
+    // sets, and the one the refusal tells them how to replace.
+    final token = GitHubLiveConfig.fromEnvironment()?.token;
+    if (token == null) return;
+    final http.Client client = http.Client();
+    GitHubCredentialClass credential;
+    try {
+      final response = await client.get(
+        Uri.parse('https://api.github.com/'),
+        headers: {
+          'Authorization': 'Bearer $token',
+          'Accept': 'application/vnd.github+json',
+          'X-GitHub-Api-Version': '2022-11-28',
+        },
+      );
+      if (response.statusCode >= 400) return;
+      credential = classifyGitHubCredential(response.headers);
+    } catch (_) {
+      return;
+    } finally {
+      client.close();
+    }
+    // ignore: avoid_print
+    print('live credential: ${credential.describe()}');
+    final refusal = gitHubCredentialRefusal(
+      credential,
+      wideAllowed: githubWideTokenAllowed,
+    );
+    if (refusal != null) fail(refusal);
+    if (credential.reachesEveryRepository) {
+      // ignore: avoid_print
+      print('live credential: WIDE, accepted because $githubWideTokenVar is '
+          'set — every repository this account can reach is writable by these '
+          'suites.');
+    }
+  }
+
+  static bool _credentialChecked = false;
+
   /// Branches the repository's default branch, creating the repository's very
   /// first commit if it has none.
   ///
@@ -361,6 +547,7 @@ class GitHubLiveBranch {
     required String repoSlug,
     required String suite,
   }) async {
+    await _assertCredentialScope();
     final slash = repoSlug.indexOf('/');
     final owner = repoSlug.substring(0, slash);
     final repo = repoSlug.substring(slash + 1);
