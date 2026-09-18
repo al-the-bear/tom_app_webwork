@@ -1,0 +1,231 @@
+import 'package:flutter/material.dart';
+import 'package:tom_webwork_core/tom_webwork_core.dart';
+
+import '../app_state.dart';
+
+/// The Boards activity area (D8 §9): every kanban section and every todo in the
+/// **open set**, independent of which section is showing.
+///
+/// A board is otherwise reachable only by navigating to the section that
+/// defines it, which makes the cross-document half of the D8 §3 aggregation
+/// invisible — the index has spanned documents since `woneprpb6` and had no
+/// surface. Selecting any row opens its section in the active pane, through the
+/// same `openSection` every other panel uses.
+///
+/// **Read-only.** Editing stays in the editors that own it: a checklist row is
+/// the D8 §4 editor's, a card is the §7 board's, and a panel that offered a
+/// third way to change a todo would be a third place for the rules about
+/// changing one to live. The aggregation itself is
+/// [WebworkBoardsOverview] — in `tom_webwork_core`, so what this file contains is
+/// the rendering and nothing else.
+class WebworkBoardsPanel extends StatefulWidget {
+  const WebworkBoardsPanel({super.key});
+
+  @override
+  State<WebworkBoardsPanel> createState() => _WebworkBoardsPanelState();
+}
+
+class _WebworkBoardsPanelState extends State<WebworkBoardsPanel> {
+  /// Hide the done group. Default **off**: D8 §2.2's done group is part of what
+  /// a board shows, and a panel that opened already filtered would under-report
+  /// its own subject.
+  bool _openOnly = false;
+
+  WebworkTodoStatus? _status;
+  WebworkTodoPriority? _priority;
+  WebworkDueKeyword? _due;
+
+  /// The §5.2 condition the controls describe.
+  ///
+  /// Assembled rather than evaluated here: D8 seam S6 makes the `match:`
+  /// grammar a standalone evaluator, so the panel's job is to *say* what it
+  /// wants in that vocabulary and the index's is to answer.
+  WebworkMatchCondition get _condition => WebworkMatchCondition(
+        statuses: [?_status],
+        priorities: [?_priority],
+        dueKeyword: _due,
+      );
+
+  @override
+  Widget build(BuildContext context) {
+    final app = WebworkAppState.of(context);
+    final index = WebworkBoardsOverview.build(
+      documents: app.workspace.documents,
+      annotationsFor: app.annotationsFor,
+    );
+    final matched = index.todosMatching(_condition);
+    final todos =
+        _openOnly ? matched.where((t) => !t.entry.todo.isDone) : matched;
+    final grouped = index.groupTodos(todos);
+    final theme = Theme.of(context);
+
+    if (index.isEmpty) {
+      return const Padding(
+        padding: EdgeInsets.all(16),
+        child: Text(
+          'No boards or todos in the open documents.',
+          key: Key('webwork-boards-empty'),
+        ),
+      );
+    }
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Padding(
+          padding: const EdgeInsets.fromLTRB(8, 8, 8, 0),
+          child: Row(
+            children: [
+              Expanded(
+                child: Text('Boards', style: theme.textTheme.titleSmall),
+              ),
+              Tooltip(
+                message: 'Hide completed and cancelled',
+                child: Switch(
+                  key: const Key('webwork-boards-open-only'),
+                  value: _openOnly,
+                  onChanged: (value) => setState(() => _openOnly = value),
+                ),
+              ),
+            ],
+          ),
+        ),
+        // The §5.2 facet vocabulary, as three controls. `category` is offered
+        // through the existing Categories area rather than duplicated here:
+        // a second category picker is a second place for the §3 inheritance
+        // rules to be half-implemented.
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 8),
+          child: Row(
+            children: [
+              Expanded(
+                child: DropdownButton<WebworkTodoStatus?>(
+                  key: const Key('webwork-boards-status'),
+                  isExpanded: true,
+                  value: _status,
+                  hint: const Text('Any status'),
+                  items: [
+                    const DropdownMenuItem(
+                        value: null, child: Text('Any status')),
+                    for (final status in WebworkTodoStatus.values)
+                      DropdownMenuItem(
+                          value: status, child: Text(status.wire)),
+                  ],
+                  onChanged: (value) => setState(() => _status = value),
+                ),
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: DropdownButton<WebworkTodoPriority?>(
+                  key: const Key('webwork-boards-priority'),
+                  isExpanded: true,
+                  value: _priority,
+                  hint: const Text('Any priority'),
+                  items: [
+                    const DropdownMenuItem(
+                        value: null, child: Text('Any priority')),
+                    for (final priority in WebworkTodoPriority.values)
+                      DropdownMenuItem(
+                          value: priority, child: Text(priority.wire)),
+                  ],
+                  onChanged: (value) => setState(() => _priority = value),
+                ),
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: DropdownButton<WebworkDueKeyword?>(
+                  key: const Key('webwork-boards-due'),
+                  isExpanded: true,
+                  value: _due,
+                  hint: const Text('Any due'),
+                  items: [
+                    const DropdownMenuItem(value: null, child: Text('Any due')),
+                    for (final keyword in WebworkDueKeyword.values)
+                      DropdownMenuItem(
+                          value: keyword, child: Text(keyword.wire)),
+                  ],
+                  onChanged: (value) => setState(() => _due = value),
+                ),
+              ),
+            ],
+          ),
+        ),
+        Expanded(
+          child: ListView(
+            key: const Key('webwork-boards-list'),
+            children: [
+              for (final board in index.boards)
+                ListTile(
+                  key: Key('webwork-boards-board-${board.sectionId}'),
+                  dense: true,
+                  leading: const Icon(Icons.view_kanban_outlined, size: 18),
+                  title: Text(board.headline, overflow: TextOverflow.ellipsis),
+                  subtitle: Text(
+                    '${board.documentLocator} · ${board.columnCount} column'
+                    '${board.columnCount == 1 ? '' : 's'}',
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                  onTap: () => app.workspace.openSection(
+                    locator: board.documentLocator,
+                    sectionId: board.sectionId,
+                  ),
+                ),
+              if (index.boards.isNotEmpty && grouped.isNotEmpty)
+                const Divider(height: 1),
+              // Grouped by document (§9.2), with the locator as the group
+              // heading — so the row beneath it names its *section* rather than
+              // repeating the document on every line.
+              for (final group in grouped.entries) ...[
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
+                  child: Text(
+                    group.key,
+                    overflow: TextOverflow.ellipsis,
+                    style: theme.textTheme.titleSmall,
+                  ),
+                ),
+                for (final todo in group.value)
+                  ListTile(
+                    key: Key('webwork-boards-todo-${todo.entry.todo.id}'),
+                    dense: true,
+                    leading: Icon(
+                      todo.entry.todo.isDone
+                          ? Icons.check_box_outlined
+                          : Icons.check_box_outline_blank,
+                      size: 18,
+                    ),
+                    title: Text(todo.entry.todo.title,
+                        overflow: TextOverflow.ellipsis),
+                    // The origin is named rather than implied: an anchored todo
+                    // opens the section it is *about*, which is not a todo
+                    // section, and a user who taps one should know that before
+                    // rather than after.
+                    subtitle: Text(
+                      '${todo.section.headline.trim().isEmpty ? todo.sectionId : todo.section.headline} · ${todo.source.name}',
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                    onTap: () => app.workspace.openSection(
+                      locator: todo.documentLocator,
+                      sectionId: todo.sectionId,
+                    ),
+                  ),
+              ],
+              if (index.unreachableAnchoredTodos > 0)
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
+                  child: Text(
+                    key: const Key('webwork-boards-unreachable'),
+                    '${index.unreachableAnchoredTodos} shared todo'
+                    '${index.unreachableAnchoredTodos == 1 ? '' : 's'} in this '
+                    'folder are on sections that are not open. Open their '
+                    'document to see them.',
+                    style: theme.textTheme.bodySmall,
+                  ),
+                ),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+}

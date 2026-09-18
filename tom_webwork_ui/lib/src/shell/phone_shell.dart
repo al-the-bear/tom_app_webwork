@@ -5,6 +5,7 @@ import '../sync/sync_presentation.dart';
 import 'app_state.dart';
 import 'icon_bar.dart';
 import 'overlay_cluster.dart';
+import 'panels/boards_panel.dart';
 import 'panels/collaboration_panel.dart';
 import 'panels/explorer_panel.dart';
 import 'panels/search_panel.dart';
@@ -59,7 +60,7 @@ class _PhoneDrawer extends StatelessWidget {
   Widget build(BuildContext context) => Drawer(
         child: SafeArea(
           child: DefaultTabController(
-            length: 4,
+            length: 5,
             child: Column(
               children: [
                 const TabBar(
@@ -67,6 +68,7 @@ class _PhoneDrawer extends StatelessWidget {
                     Tab(icon: Icon(Icons.folder_outlined)),
                     Tab(icon: Icon(Icons.search)),
                     Tab(icon: Icon(Icons.list_alt_outlined)),
+                    Tab(icon: Icon(Icons.view_kanban_outlined)),
                     Tab(icon: Icon(Icons.forum_outlined)),
                   ],
                 ),
@@ -77,8 +79,11 @@ class _PhoneDrawer extends StatelessWidget {
                       WebworkSearchPanel(),
                       WebworkTocPanel(),
                       // §3.9 puts the advanced surfaces in the hamburger on a
-                      // phone; annotations are the same area as on the desktop,
-                      // not a reduced variant of it.
+                      // phone; boards and annotations are the same areas as on
+                      // the desktop, not reduced variants of them. The D8 §9
+                      // panel is a list either way — there is nothing in it
+                      // that a narrow screen has to drop.
+                      WebworkBoardsPanel(),
                       WebworkCollaborationArea(),
                     ],
                   ),

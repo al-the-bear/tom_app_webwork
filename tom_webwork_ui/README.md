@@ -108,6 +108,14 @@ more than one document at once:
   Ctrl-Y and Ctrl/Cmd-Shift-Z for redo). The buttons are **present but
   disabled** when there is nothing to reverse rather than hidden, so the bar's
   geometry does not shift under the pointer as a document's history grows.
+- **Boards area (D8 §9)** — `WebworkBoardsPanel`, the cross-cutting view: every
+  `kanban` section and every todo in the **open set**, not the active document's.
+  Grouped by document, filterable through the §5.2 facet vocabulary (status /
+  priority / due keyword), and **read-only** — selecting a row opens its section
+  in the active pane and editing stays in the editors that own it. The
+  aggregation is `WebworkBoardsOverview` in `tom_webwork_core`, so this file is
+  rendering and nothing else. An anchored todo names the section it annotates
+  rather than a todo section, because that is what tapping it opens.
 - **iCalendar import / export (D9 §6.2)** — `runWebworkICalendarImport` and
   `runWebworkICalendarExport`, both driven from the icon bar and both appearing
   **with** a calendar section rather than sitting permanently disabled. The host

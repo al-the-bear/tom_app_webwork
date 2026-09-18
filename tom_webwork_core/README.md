@@ -45,6 +45,16 @@ settle the question have no widget tree: the D9 §6.2 iCalendar export is driven
 from `tom_webwork_ui`, which may not name a content-type package, and the
 D19/D20 planners are plain Dart.
 
+`WebworkBoardsOverview` (D8 §9) is **not** a third one, and the distinction is
+seam S5's: it aggregates nothing of its own. The todo half is
+`WebworkTodoIndex` built per document; the §5.2 filtering is that grammar's own
+evaluator (S6). What it adds is the fact a *document-scoped* index cannot carry
+— which document a row opens from — and the two decisions that follow:
+attribution by containment, so a folder store serving two open documents claims
+each anchored todo once, and a **count** rather than a list for annotations on
+sections no open document holds, since their only action is the one thing they
+cannot do.
+
 One of those indexes is also a **write path**, not just an aggregation.
 `WebworkTodoIndex` (D8 §3.3) knows which store each todo came from, so it is
 where a write belongs: a caller changes a todo by id and the index routes it —

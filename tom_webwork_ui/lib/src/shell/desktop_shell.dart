@@ -4,6 +4,7 @@ import '../controller/workspace_controller.dart';
 import 'app_state.dart';
 import 'editor_pane.dart';
 import 'icon_bar.dart';
+import 'panels/boards_panel.dart';
 import 'panels/collaboration_panel.dart';
 import 'panels/explorer_panel.dart';
 import 'panels/search_panel.dart';
@@ -96,7 +97,7 @@ class _SidePanel extends StatelessWidget {
       case WebworkActivityArea.categories:
         return const _Placeholder('Categories');
       case WebworkActivityArea.boards:
-        return const _Placeholder('Boards');
+        return const WebworkBoardsPanel();
       case WebworkActivityArea.collaboration:
         return const WebworkCollaborationArea();
       case WebworkActivityArea.settings:

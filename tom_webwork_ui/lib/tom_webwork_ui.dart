@@ -86,6 +86,7 @@ export 'src/shell/icon_bar.dart';
 export 'src/shell/status_line.dart';
 export 'src/shell/overlay_cluster.dart';
 export 'src/shell/dialogs.dart';
+export 'src/shell/panels/boards_panel.dart';
 export 'src/shell/panels/collaboration_panel.dart';
 export 'src/shell/panels/explorer_panel.dart';
 export 'src/shell/panels/search_panel.dart';
