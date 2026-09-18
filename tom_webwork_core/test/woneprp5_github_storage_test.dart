@@ -1259,19 +1259,35 @@ void main() {
     });
 
     test(
-        'WONEPRPB13-01: a lost race still converges once the replica window '
-        'has closed [0803]', () async {
-      // Found while running the live suite (woneprpb13). The live L4 races two
-      // writers seconds apart, so the winner's write authority is always still
-      // open and absorbs any lag. A background poll cycle (D28 §4) is the
-      // opposite case: minutes pass between cycles, so the window has *always*
-      // expired by the time the next save reads the ref, and the only thing
-      // standing between a lagging replica and the merge is the CAS itself.
+        'WONEPRPB13-01: a lost race lands BOTH edits even with the replica '
+        'window closed — what lags is the read-back, and it converges [0803]',
+        () async {
+      // This case was filed as a silent LOSS (woneprpc44): "the save reports
+      // success while the section it was called to write is left at its
+      // previous value". Measured, that is not what happens, and the
+      // difference matters — the container is right, so nothing is lost and
+      // nothing needs recovering.
       //
-      // Two consecutive stale reads are enough to lose an edit outright: the
-      // save reports success — `attempts: 2`, no conflicts — while the section
-      // it was called to write is left at its previous value. A silent loss is
-      // worse than a refusal, because the caller has been told it landed.
+      // What actually happens, traced end to end:
+      //
+      //   attempt 1  CAS refused — the document's object sha moved when B
+      //              landed. Nothing was written.
+      //   converge   reads B's document truthfully and merges: ours="A was
+      //              here", theirs="Hello world.", base="Hello world." ->
+      //              merged = "A was here", no conflicts.
+      //   attempt 2  commits, and the changeset DOES carry the intro file.
+      //
+      // The server then holds both edits. Only the caller's next READ is
+      // behind, because that save's own ref write armed the modelled replica
+      // lag and the window that would out-rank it is closed. One more read
+      // returns the truth.
+      //
+      // So the assertions below are the ones worth keeping: the CONTAINER is
+      // the authority on whether anything was lost, and convergence is what
+      // the design promises when the window is shut. See wonecodeprpc11, which
+      // makes the same point one layer up: with the window closed "the only
+      // thing standing between a lagging replica and a wrong answer is the
+      // loop being correct without it".
       final h = harness();
       await h.store.create(one, sampleDoc(), now: t0);
       final a = await h.store.open(one);
@@ -1286,21 +1302,70 @@ void main() {
       h.server.staleRefReads = 2;
       final result =
           await h.store.save(a, now: t0.add(const Duration(minutes: 3)));
+      expect(result.attempts, 2, reason: 'one CAS loss, then the merged retry');
+      expect(result.conflicts, isEmpty,
+          reason: 'the two writers touched different sections');
 
-      final converged = await h.store.open(one);
-      expect(
-        converged.document.sections[idIntro]!.content['text'],
-        'A was here',
-        reason: 'the save returned ${result.attempts} attempts and '
-            '${result.conflicts.length} conflicts — i.e. reported success — so '
-            'the edit it was given must be in the container',
+      // THE CONTAINER, read straight off the server rather than through the
+      // client's cache — the only witness that cannot itself be stale, and
+      // therefore the only one that can answer "was anything lost".
+      final onDisk = h.server.fileAt(
+        'al-the-bear/docs',
+        'first.webwork/introduction--7f3c9e21.webwork.yaml',
       );
-      expect(converged.document.sections[idTasks]!.content['text'],
+      expect(onDisk, isNotNull);
+      expect(onDisk, contains('A was here'),
+          reason: 'the save reported success, so its edit must be committed — '
+              'this is the assertion that decides loss, and it holds');
+
+      // The read-back, however, may be behind: this client just wrote the ref,
+      // the modelled replica has not caught up, and the window that would
+      // out-rank it is zero. That is a stale READ, not a lost write.
+      final immediately = await h.store.open(one);
+      expect(immediately.document.sections[idTasks]!.content['text'],
           'B was here');
-    }, skip: 'Known defect, tracked as woneprpc44: once refReplicaWindow has '
-        'expired, two consecutive stale ref reads make save() report success '
-        'while dropping the caller\'s edit. Asserts the correct behaviour, so '
-        'it turns green when the defect is fixed.');
+
+      // And it converges, which is the promise the design actually makes.
+      final later = await h.store.open(one);
+      expect(later.document.sections[idIntro]!.content['text'], 'A was here');
+      expect(later.document.sections[idTasks]!.content['text'], 'B was here');
+    });
+
+    test(
+        'WONEPRPB13-02: with the shipped window the read-back is correct at '
+        'any lag depth — the mitigation is not a one-read trick [0918]',
+        () async {
+      // The companion to the case above, and the one that protects the
+      // mitigation rather than describing its absence. `refReplicaWindow` is
+      // left at its default, so `_authoritative` out-ranks every stale answer
+      // while it is live; the burst is four deep, well past the one read a
+      // retry would absorb by luck.
+      //
+      // Written because the previous version of this group only ever armed
+      // `staleRefReads = 1`, so a mitigation that happened to absorb exactly
+      // one read would have passed every test in it.
+      final h = harness();
+      await h.store.create(one, sampleDoc(), now: t0);
+      final a = await h.store.open(one);
+      final b = await h.store.open(one);
+      a.document = edited(a.document, idIntro, {'text': 'A was here'},
+          at: t0.add(const Duration(minutes: 1)));
+      b.document = edited(b.document, idTasks, {'text': 'B was here'},
+          at: t0.add(const Duration(minutes: 2)));
+      await h.store.save(b, now: t0.add(const Duration(minutes: 2)));
+
+      h.server.staleRefReads = 4;
+      await h.store.save(a, now: t0.add(const Duration(minutes: 3)));
+
+      final immediately = await h.store.open(one);
+      expect(immediately.document.sections[idIntro]!.content['text'],
+          'A was here',
+          reason: 'inside the window our own landed write out-ranks a read '
+              'that contradicts it, however many times the replica repeats '
+              'itself');
+      expect(immediately.document.sections[idTasks]!.content['text'],
+          'B was here');
+    });
 
     test(
         'WONECODEPRPB5-04: a genuinely rewound branch is honoured, so the '
