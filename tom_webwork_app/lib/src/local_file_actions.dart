@@ -95,12 +95,10 @@ class WebworkLocalFileActions implements WebworkShellActions {
     // The whole flow — review before apply included — lives in the shell,
     // because the only part of it that needs this host is reaching the file.
     //
-    // The inverse it returns is dropped here rather than pushed, because there
-    // is no undo stack in this app yet (woneprpb27 owns the D2 §2.3 mutation
-    // API and its composable undo). Dropping it is a *connection* left open,
-    // not a capability missing: the operation already computes its per-step
-    // inverse, so wiring it up is one line at the seam rather than a redesign
-    // of the import.
+    // Nothing is returned to push. The import writes through the D2 §2.3
+    // mutation API, so the document's recorder — the shell's
+    // `WebworkUndoStack` — already holds it as a single entry, and undo
+    // reaches it like any other edit.
     await runWebworkICalendarImport(context, pickFile: _pickICalendarFile);
   }
 

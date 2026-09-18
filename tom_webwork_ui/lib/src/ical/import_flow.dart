@@ -44,7 +44,7 @@ String webworkICalWarningKindLabel(WebworkICalWarningKind kind) =>
 /// [pickFile] is the host's native picker; when omitted the source dialog
 /// offers pasting alone, which is also what makes the flow testable and what
 /// keeps a web build working without a file API.
-Future<WebworkSectionEdit?> runWebworkICalendarImport(
+Future<void> runWebworkICalendarImport(
   BuildContext context, {
   Future<String?> Function()? pickFile,
 }) async {
@@ -66,11 +66,11 @@ Future<WebworkSectionEdit?> runWebworkICalendarImport(
       message: 'Open the calendar section you want to import into, then try '
           'again.',
     );
-    return null;
+    return;
   }
 
   final ics = await showWebworkICalSourceDialog(context, pickFile: pickFile);
-  if (ics == null || !context.mounted) return null;
+  if (ics == null || !context.mounted) return;
 
   final WebworkICalImport decoded;
   try {
@@ -84,7 +84,7 @@ Future<WebworkSectionEdit?> runWebworkICalendarImport(
       title: 'Not an iCalendar file',
       message: e.message,
     );
-    return null;
+    return;
   }
 
   final plan =
@@ -92,14 +92,19 @@ Future<WebworkSectionEdit?> runWebworkICalendarImport(
   // Re-checked rather than carried over from the guard above: the decode's
   // failure path awaits a notice, so `context` is only provably fresh on the
   // path that did not take it.
-  if (!context.mounted) return null;
+  if (!context.mounted) return;
   final proceed = await showWebworkICalImportReview(context, plan);
-  if (!proceed || !context.mounted) return null;
+  if (!proceed || !context.mounted) return;
 
-  final undo = plan.applyTo(section);
+  // The inverse is not returned, and that is the point. `applyTo` writes
+  // through the D2 §2.3 mutation API, so the document's recorder — the shell's
+  // `WebworkUndoStack` — already holds this as one entry. Handing the caller a
+  // second way to reverse the same operation would be two encodings of one
+  // fact, and the one nobody wires up is the one that rots (it did: every call
+  // site dropped it).
+  plan.applyTo(section);
   app.workspace.markDirty(tab!.documentLocator);
   app.reindexDocument(tab.documentLocator);
-  return undo;
 }
 
 /// Where the `.ics` comes from: pasted text, or the host's file picker.

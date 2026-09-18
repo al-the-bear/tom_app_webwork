@@ -43,11 +43,14 @@ const _foreignIcs = 'BEGIN:VCALENDAR\r\n'
     'END:VEVENT\r\n'
     'END:VCALENDAR\r\n';
 
-/// Drives the real flow with a stubbed picker, and keeps the returned inverse
-/// so a test can assert the operation is reversible.
+/// Drives the real flow with a stubbed picker.
+///
+/// It keeps no inverse. The flow returns none: the import writes through the
+/// D2 §2.3 mutation API, so the shell's `WebworkUndoStack` records it like any
+/// other edit, and a second handle on the same reversal would be the thing
+/// nobody wires up.
 class _ImportActions implements WebworkShellActions {
   final String ics;
-  WebworkSectionEdit? undo;
   int runs = 0;
 
   _ImportActions(this.ics);
@@ -55,10 +58,7 @@ class _ImportActions implements WebworkShellActions {
   @override
   Future<void> importICalendar(BuildContext context) async {
     runs++;
-    undo = await runWebworkICalendarImport(
-      context,
-      pickFile: () async => ics,
-    );
+    await runWebworkICalendarImport(context, pickFile: () async => ics);
   }
 
   @override
@@ -193,8 +193,9 @@ void main() {
 
     expect(storedIn(state), isEmpty);
     expect(state.workspace.isDirty(_locator), isFalse);
-    expect(actions.undo, isNull,
-        reason: 'no inverse, because there was no operation');
+    expect(state.undoFor(_locator)!.undoCount, 0,
+        reason: 'a cancelled import writes nothing, so it leaves no undo entry '
+            '— the stack is the only place that answer now lives');
   });
 
   testWidgets('applying writes the appointments and marks the document dirty',
@@ -212,7 +213,7 @@ void main() {
     expect(state.workspace.isDirty(_locator), isTrue);
   });
 
-  testWidgets('applying is one step, and reverting it restores the section',
+  testWidgets('applying is one undo entry, and the stack reverses it',
       (t) async {
     final actions = _ImportActions(_foreignIcs);
     final state = await openCalendar(t, actions);
@@ -223,15 +224,61 @@ void main() {
     await t.tap(find.byKey(const Key('webwork-ical-review-apply')));
     await t.pumpAndSettle();
 
-    expect(actions.undo, isNotNull);
-    actions.undo!.undo(state.workspace.documents[_locator]!);
+    // Through the stack, not through a handle the flow hands back. D9 §6.2
+    // requires the import to be "included in the operation's undo group", and
+    // the only thing that can show it is the group — a returned inverse proves
+    // the operation is reversible in principle, which is the half that was
+    // already true while the user had no way to reach it.
+    final stack = state.undoFor(_locator)!;
+    expect(stack.undoCount, 1,
+        reason: 'one content replacement, so the whole import is one entry');
+
+    await state.undo(_locator);
 
     expect(storedIn(state), isEmpty);
     expect(
       state.workspace.documents[_locator]!.sections[_idCalendar]!.content,
       equals(before),
-      reason: 'one content replacement, so its inverse is the previous body — '
-          'which is what makes the import a single undo step',
+      reason: 'the entry the stack held restores the previous body exactly',
+    );
+
+    // And it is reversible in both directions, which is what makes it an entry
+    // rather than a one-way escape hatch.
+    await state.redo(_locator);
+    expect(storedIn(state).map((a) => a.id), ['standup@example.com']);
+  });
+
+  testWidgets('the icon-bar Undo button is live after an import, and reverses it',
+      (t) async {
+    // D9 §6.2's clause is that the import is "included in the operation's undo
+    // group"; the test above proves the entry exists. This one proves the user
+    // can reach it, which is the half a returned inverse never gave them: the
+    // button is `onPressed: null` unless `canUndo`, so a live button IS the
+    // assertion that the history is not empty.
+    final state = await openCalendar(t, _ImportActions(_foreignIcs));
+    final before = Map<String, Object?>.from(
+        state.workspace.documents[_locator]!.sections[_idCalendar]!.content);
+
+    final undoButton = find.byKey(const Key('webwork-action-undo'));
+    expect(t.widget<IconButton>(undoButton).onPressed, isNull,
+        reason: 'nothing has been edited yet');
+
+    await reachReview(t);
+    await t.tap(find.byKey(const Key('webwork-ical-review-apply')));
+    await t.pumpAndSettle();
+
+    expect(t.widget<IconButton>(undoButton).onPressed, isNotNull,
+        reason: 'the import put an entry on this document history, so the '
+            'affordance that reverses it must be enabled');
+
+    await t.tap(undoButton);
+    await t.pumpAndSettle();
+
+    expect(storedIn(state), isEmpty);
+    expect(
+      state.workspace.documents[_locator]!.sections[_idCalendar]!.content,
+      equals(before),
+      reason: 'pressing Undo in the running shell restores the pre-import body',
     );
   });
 
