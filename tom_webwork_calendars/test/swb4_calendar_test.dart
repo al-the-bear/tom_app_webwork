@@ -147,7 +147,7 @@ Widget host(WebworkEventIndex index,
         index: index,
         resolver: resolve,
         onOpenSection: onOpenSection,
-        initialFocusedDay: focusedDay ?? DateTime.utc(2026, 7, 22),
+        initialFocusedDay: focusedDay ?? DateTime.utc(2026, 7, 22, 9),
       ),
     ),
   );
@@ -318,7 +318,7 @@ void main() {
       expect(index.eventsOn(DateTime.utc(2026, 7, 29)), isEmpty);
 
       // And the day list shows the occurrence, keyed by its own start.
-      await tester.pumpWidget(host(index, focusedDay: DateTime.utc(2026, 8, 5)));
+      await tester.pumpWidget(host(index, focusedDay: DateTime.utc(2026, 8, 5, 9)));
       expect(row('r1', DateTime.utc(2026, 8, 5, 9)), findsOneWidget);
       expect(row('r1', DateTime.utc(2026, 7, 22, 9)), findsNothing);
     });
@@ -326,7 +326,7 @@ void main() {
     testWidgets('CAL-2.6: an all-day event reads as a date, not a timestamp',
         (tester) async {
       final index = WebworkEventIndex.build(sections: [allDaySection()]);
-      await tester.pumpWidget(host(index, focusedDay: DateTime.utc(2026, 7, 22)));
+      await tester.pumpWidget(host(index, focusedDay: DateTime.utc(2026, 7, 22, 9)));
       expect(find.text('2026-07-22 (all day)'), findsOneWidget);
       expect(find.textContaining('T00:00:00Z'), findsNothing);
     });

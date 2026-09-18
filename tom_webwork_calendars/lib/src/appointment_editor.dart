@@ -237,6 +237,10 @@ class _WebworkAppointmentEditorState extends State<WebworkAppointmentEditor> {
                 value: value,
                 onChanged: onChanged,
                 validator: validator,
+                // §3.3: an all-day value is timezone-free, so it is shown
+                // exactly as stored. Everything else is a point in time and is
+                // shown in the device's zone (§3.2).
+                local: !_draft.allDay,
               ),
             ),
             if (!_draft.allDay) ...[

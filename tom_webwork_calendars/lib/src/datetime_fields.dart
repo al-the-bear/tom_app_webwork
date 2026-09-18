@@ -8,10 +8,23 @@
 /// canonical form (D9 §2.2 `yyyy-MM-dd` and `HH:mm:ss`) is what the document
 /// stores, so typing it is exact and lossless; a picker as the source of truth
 /// would make the field a mirror that has to be reconciled.
+///
+/// **This is the timezone boundary (D9 §3.2).** §3 makes UTC at second
+/// precision the *canonical storage* form and local the *display* form: "the
+/// editor converts to the device's local timezone for rendering and converts
+/// user input back to UTC on save". These two fields are where that happens,
+/// and they are the only place it happens — the model, the codec and the §4.2
+/// expander stay UTC-only, which is what keeps a sync job and an agent
+/// deterministic. Before `woneprpc11` both fields worked entirely in UTC, so a
+/// user in UTC+8 who typed 17:00 stored 17:00Z and the event landed eight hours
+/// away.
+///
+/// [WebworkDateField.local] is the exception §3.3 requires: an **all-day**
+/// value is timezone-free, and converting a date-only instant through local
+/// time moves it a day at either end of the world.
 library;
 
 import 'package:flutter/material.dart';
-import 'package:tom_webwork_core/tom_webwork_core.dart';
 
 /// Edits the **date** of [value], preserving its time of day.
 class WebworkDateField extends StatefulWidget {
@@ -21,6 +34,7 @@ class WebworkDateField extends StatefulWidget {
     required this.value,
     required this.onChanged,
     this.validator,
+    this.local = true,
   });
 
   final String label;
@@ -28,8 +42,17 @@ class WebworkDateField extends StatefulWidget {
   /// The instant being edited; only its `yyyy-MM-dd` is shown.
   final DateTime value;
 
-  /// Receives [value] moved to the typed/picked date, same wall clock.
+  /// Receives [value] moved to the typed/picked date, same wall clock —
+  /// **always in UTC**, whatever [local] is.
   final ValueChanged<DateTime> onChanged;
+
+  /// Whether [value] is a point in time to show in the device's zone (D9 §3.2)
+  /// or a **timezone-free date** to show exactly as stored (§3.3).
+  ///
+  /// All-day appointments pass false. A date-only instant is not a moment that
+  /// happens somewhere — shifting it by an offset moves the day itself, which
+  /// is the one conversion §3.3 exists to forbid.
+  final bool local;
 
   /// Additional validation on the composed instant, run after the format check.
   final String? Function(DateTime?)? validator;
@@ -49,7 +72,15 @@ class _WebworkDateFieldState extends State<WebworkDateField> {
     _controller = TextEditingController(text: _text);
   }
 
-  String get _text => WebworkAppointment.encodeDate(widget.value);
+  /// [WebworkDateField.value] in the frame it is shown in.
+  DateTime get _shown =>
+      widget.local ? widget.value.toLocal() : widget.value.toUtc();
+
+  String get _text {
+    final v = _shown;
+    String p2(int n) => n.toString().padLeft(2, '0');
+    return '${v.year.toString().padLeft(4, '0')}-${p2(v.month)}-${p2(v.day)}';
+  }
 
   @override
   void didUpdateWidget(WebworkDateField oldWidget) {
@@ -58,9 +89,24 @@ class _WebworkDateFieldState extends State<WebworkDateField> {
     // now held. Half-typed text is left alone — the validator speaks to that —
     // because rewriting it mid-keystroke would fight the cursor.
     final typed = _parse(_controller.text);
-    if (typed != null && typed != widget.value.toUtc()) {
-      _controller.text = _text;
-    }
+    if (typed != null && typed != widget.value.toUtc()) _syncText();
+  }
+
+  /// Rewrites the controller **after** the frame.
+  ///
+  /// A controller write notifies synchronously, and `didUpdateWidget` runs
+  /// inside the owning `Form`'s build — so writing there marks the form dirty
+  /// mid-build and throws. Latent until `woneprpc11`: the guard above only
+  /// fires when the same text now means a different instant, which before the
+  /// §3.2 conversion needed the *value* to change under a parked field.
+  /// Toggling all-day changes the frame instead, and the same text starts
+  /// meaning something else.
+  void _syncText() {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      final text = _text;
+      if (_controller.text != text) _controller.text = text;
+    });
   }
 
   @override
@@ -75,24 +121,37 @@ class _WebworkDateFieldState extends State<WebworkDateField> {
     if (!_pattern.hasMatch(text)) return null;
     final date = DateTime.tryParse('${text}T00:00:00Z');
     if (date == null) return null;
-    final v = widget.value.toUtc();
-    return DateTime.utc(
-        date.year, date.month, date.day, v.hour, v.minute, v.second);
+    return _compose(date.year, date.month, date.day);
+  }
+
+  /// The shown wall clock moved to `y-m-d`, returned in **UTC**.
+  ///
+  /// The wall clock comes from the same frame the date does, which is what
+  /// makes "change the date, keep the time" mean what a user reading the two
+  /// fields expects — composing a local date onto a UTC time of day would move
+  /// the event by the offset on every date edit.
+  DateTime _compose(int y, int m, int d) {
+    final v = _shown;
+    if (!widget.local) {
+      return DateTime.utc(y, m, d, v.hour, v.minute, v.second);
+    }
+    return DateTime(y, m, d, v.hour, v.minute, v.second).toUtc();
   }
 
   Future<void> _pick() async {
     final picked = await showDatePicker(
       context: context,
-      initialDate: widget.value,
+      // The shown date, not the stored one: the picker opens on the day the
+      // field is displaying, which for a timed event in UTC+8 late in the
+      // evening is not the UTC day.
+      initialDate: _shown,
       firstDate: DateTime.utc(2000),
       lastDate: DateTime.utc(2100),
     );
     if (picked == null) return;
-    final v = widget.value.toUtc();
-    final composed = DateTime.utc(
-        picked.year, picked.month, picked.day, v.hour, v.minute, v.second);
-    _controller.text = WebworkAppointment.encodeDate(composed);
+    final composed = _compose(picked.year, picked.month, picked.day);
     widget.onChanged(composed);
+    setState(() => _controller.text = _text);
   }
 
   @override
@@ -133,6 +192,8 @@ class WebworkTimeField extends StatefulWidget {
 
   final String label;
   final DateTime value;
+
+  /// Receives [value] at the typed/picked time of day, **in UTC** (D9 §3.2).
   final ValueChanged<DateTime> onChanged;
   final String? Function(DateTime?)? validator;
 
@@ -151,8 +212,13 @@ class _WebworkTimeFieldState extends State<WebworkTimeField> {
     _controller = TextEditingController(text: _text);
   }
 
+  /// A time of day is always a point in time, so there is no `local` flag
+  /// here: an all-day appointment has no time field at all (§3.3), which is
+  /// why the exception lives on the date field alone.
+  DateTime get _shown => widget.value.toLocal();
+
   String get _text {
-    final v = widget.value.toUtc();
+    final v = _shown;
     String p2(int n) => n.toString().padLeft(2, '0');
     return '${p2(v.hour)}:${p2(v.minute)}:${p2(v.second)}';
   }
@@ -160,9 +226,16 @@ class _WebworkTimeFieldState extends State<WebworkTimeField> {
   @override
   void didUpdateWidget(WebworkTimeField oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (_parse(_controller.text) != widget.value.toUtc()) {
-      _controller.text = _text;
-    }
+    if (_parse(_controller.text) != widget.value.toUtc()) _syncText();
+  }
+
+  /// See `_WebworkDateFieldState._syncText` — same hazard, same deferral.
+  void _syncText() {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      final text = _text;
+      if (_controller.text != text) _controller.text = text;
+    });
   }
 
   @override
@@ -178,12 +251,17 @@ class _WebworkTimeFieldState extends State<WebworkTimeField> {
     final m = int.parse(match.group(2)!);
     final s = int.parse(match.group(3)!);
     if (h > 23 || m > 59 || s > 59) return null;
-    final v = widget.value.toUtc();
-    return DateTime.utc(v.year, v.month, v.day, h, m, s);
+    return _compose(h, m, s);
+  }
+
+  /// The shown local date at `h:m:s`, returned in **UTC**.
+  DateTime _compose(int h, int m, int s) {
+    final v = _shown;
+    return DateTime(v.year, v.month, v.day, h, m, s).toUtc();
   }
 
   Future<void> _pick() async {
-    final v = widget.value.toUtc();
+    final v = _shown;
     final picked = await showTimePicker(
       context: context,
       initialTime: TimeOfDay(hour: v.hour, minute: v.minute),
@@ -191,8 +269,7 @@ class _WebworkTimeFieldState extends State<WebworkTimeField> {
     if (picked == null) return;
     // The picker has no seconds, so picking a time zeroes them — an explicit
     // consequence of using it, not a silent truncation of what was typed.
-    final composed =
-        DateTime.utc(v.year, v.month, v.day, picked.hour, picked.minute);
+    final composed = _compose(picked.hour, picked.minute, 0);
     String p2(int n) => n.toString().padLeft(2, '0');
     _controller.text = '${p2(picked.hour)}:${p2(picked.minute)}:00';
     widget.onChanged(composed);

@@ -114,7 +114,7 @@ Widget host(
           readOnly: readOnly,
           onChanged: onChanged,
           newAppointmentId: () => mintedId,
-          initialFocusedDay: focusedDay ?? DateTime.utc(2026, 7, 22),
+          initialFocusedDay: focusedDay ?? DateTime.utc(2026, 7, 22, 9),
         ),
       ),
     );
@@ -244,7 +244,7 @@ void main() {
     testWidgets('EDIT-2.1: cancelling one occurrence appends an EXDATE',
         (tester) async {
       final section = weeklySection();
-      await tester.pumpWidget(host(section, focusedDay: DateTime.utc(2026, 7, 29)));
+      await tester.pumpWidget(host(section, focusedDay: DateTime.utc(2026, 7, 29, 9)));
       await tester.pumpAndSettle();
 
       await pickMenu(tester, 'r1', DateTime.utc(2026, 7, 29, 9),
@@ -260,7 +260,7 @@ void main() {
     testWidgets('EDIT-2.2: the cancelled day loses its row, the others keep theirs',
         (tester) async {
       final section = weeklySection();
-      await tester.pumpWidget(host(section, focusedDay: DateTime.utc(2026, 7, 29)));
+      await tester.pumpWidget(host(section, focusedDay: DateTime.utc(2026, 7, 29, 9)));
       await tester.pumpAndSettle();
 
       expect(find.byKey(webworkCalendarEventKey(
@@ -282,7 +282,7 @@ void main() {
     testWidgets('EDIT-2.3: editing one occurrence detaches it and excludes it',
         (tester) async {
       final section = weeklySection();
-      await tester.pumpWidget(host(section, focusedDay: DateTime.utc(2026, 7, 29)));
+      await tester.pumpWidget(host(section, focusedDay: DateTime.utc(2026, 7, 29, 9)));
       await tester.pumpAndSettle();
 
       await pickMenu(
@@ -455,7 +455,7 @@ void main() {
         (tester) async {
       final section = customRuleSection();
       await tester
-          .pumpWidget(host(section, focusedDay: DateTime.utc(2026, 7, 14)));
+          .pumpWidget(host(section, focusedDay: DateTime.utc(2026, 7, 14, 9)));
       await tester.pumpAndSettle();
 
       await pickMenu(tester, 'x1', DateTime.utc(2026, 7, 14, 9),
@@ -475,7 +475,7 @@ void main() {
       expect(before['recurrence'], outOfSubset);
 
       await tester
-          .pumpWidget(host(section, focusedDay: DateTime.utc(2026, 7, 14)));
+          .pumpWidget(host(section, focusedDay: DateTime.utc(2026, 7, 14, 9)));
       await tester.pumpAndSettle();
 
       await pickMenu(tester, 'x1', DateTime.utc(2026, 7, 14, 9),
@@ -496,7 +496,7 @@ void main() {
         (tester) async {
       final section = customRuleSection();
       await tester
-          .pumpWidget(host(section, focusedDay: DateTime.utc(2026, 7, 14)));
+          .pumpWidget(host(section, focusedDay: DateTime.utc(2026, 7, 14, 9)));
       await tester.pumpAndSettle();
 
       // §4.3 renders the base occurrence only, and that occurrence is as
@@ -528,8 +528,13 @@ void main() {
       final created = storedById(section, mintedId);
       expect(created.title, 'Kickoff');
       expect(created.location, 'Room 2');
-      expect(created.start, DateTime.utc(2026, 7, 22, 9));
-      expect(created.end, DateTime.utc(2026, 7, 22, 10));
+      // D9 §3.2: "tap an empty day" means 09:00 **where the user is**, so the
+      // stored instant is that local hour in UTC. Asserted relative to the
+      // running zone rather than as a literal, which is what makes the
+      // assertion true in every zone instead of only in the one it was written
+      // in — the blind spot §3.2 exists to name.
+      expect(created.start, DateTime(2026, 7, 22, 9).toUtc());
+      expect(created.end, DateTime(2026, 7, 22, 10).toUtc());
     });
 
     testWidgets('EDIT-5.2: every write is one undo entry that restores the body',

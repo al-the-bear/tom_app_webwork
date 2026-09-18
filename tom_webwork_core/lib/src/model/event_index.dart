@@ -146,6 +146,72 @@ class WebworkEventIndex {
     return result;
   }
 
+  /// Events occurring on the **local** calendar day of [day] — the D9 §3.2
+  /// display form of [eventsOn].
+  ///
+  /// `eventsOn` answers in UTC days, which is the right answer for storage and
+  /// the wrong one for a calendar grid: an event at 23:00 in UTC+8 is stored on
+  /// the previous UTC day, so a month cell that asked `eventsOn` would paint
+  /// its marker one square to the left. This asks the same question about the
+  /// day the user is looking at.
+  ///
+  /// **All-day events are exempt (§3.3).** They are timezone-free, so they are
+  /// matched against the *stored* date of [day] rather than against a local
+  /// window — converting a date-only instant through an offset moves the day
+  /// itself, which is exactly what §3.3 forbids.
+  ///
+  /// The §4.2 expander is untouched and stays UTC-only: this computes the UTC
+  /// window the local day occupies and asks the expander about that.
+  List<WebworkCalendarEvent> eventsOnLocalDay(DateTime day) {
+    final local = day.isUtc ? day.toLocal() : day;
+    final from = DateTime(local.year, local.month, local.day);
+    final to = from.add(const Duration(days: 1));
+    final utcDay = DateTime.utc(day.year, day.month, day.day);
+
+    final result = <WebworkCalendarEvent>[];
+    for (final e in events) {
+      if (e.appointment.allDay) {
+        for (final occurrence in e.appointment.occurrencesOn(utcDay)) {
+          result.add(WebworkCalendarEvent(
+            appointment: occurrence,
+            sectionId: e.sectionId,
+            source: e.source,
+          ));
+        }
+        continue;
+      }
+      // One duration of slack before the window, for the same reason
+      // `occurrencesOn` opens early: a long occurrence can start before the day
+      // and still cover it.
+      final starts = e.appointment.occurrencesIn(
+        from.toUtc().subtract(e.appointment.duration),
+        to.toUtc(),
+      );
+      for (final start in starts) {
+        final occurrence = e.appointment.occurrenceAt(start);
+        // Half-open interval overlap: `[start, end)` against `[from, to)`.
+        // An occurrence that ends exactly at local midnight belongs to the day
+        // it ran in, not to the next one — so the end must be strictly after
+        // the window opens. The second disjunct is for a **zero-duration**
+        // appointment, whose end is its start: without it a 09:00–09:00 event
+        // would fail its own day's test.
+        final windowFrom = from.toUtc();
+        final windowTo = to.toUtc();
+        final covers = occurrence.start.isBefore(windowTo) &&
+            (occurrence.end.isAfter(windowFrom) ||
+                !occurrence.start.isBefore(windowFrom));
+        if (!covers) continue;
+        result.add(WebworkCalendarEvent(
+          appointment: occurrence,
+          sectionId: e.sectionId,
+          source: e.source,
+        ));
+      }
+    }
+    result.sort(_byStartThenId);
+    return result;
+  }
+
   static int _byStartThenId(WebworkCalendarEvent a, WebworkCalendarEvent b) {
     final byStart = a.appointment.start.compareTo(b.appointment.start);
     return byStart != 0 ? byStart : a.appointment.id.compareTo(b.appointment.id);

@@ -3,6 +3,17 @@
 Webwork's **calendar content type** — `table_calendar` over Webwork's own
 appointment model (D9, strategy §2.3 C5):
 
+- **The timezone boundary (D9 §3.2)** — `WebworkDateField` and
+  `WebworkTimeField` are where UTC storage becomes local display and back:
+  `toLocal()` for what is shown, `toUtc()` for what is emitted. They are the
+  **only** place it happens — the model, the codec and the §4.2 expander stay
+  UTC-only, which is what keeps a sync job and an agent deterministic. The
+  exception is §3.3: an all-day value is timezone-free, so `WebworkDateField`
+  takes `local: false` for it, because putting a date-only instant through an
+  offset moves the day itself. The grid follows: `WebworkCalendarView` holds
+  its focused and selected days as **local** dates and asks
+  `WebworkEventIndex.eventsOnLocalDay`, since a month cell asking the UTC
+  question paints a 23:00 event one square to the left.
 - **`webworkCalendarEventKey`** — the widget key one *occurrence* carries.
   Per-occurrence rather than per-appointment, because a weekly series paints
   several rows in a month and they cannot share a key. It is the only part of

@@ -45,6 +45,14 @@ settle the question have no widget tree: the D9 §6.2 iCalendar export is driven
 from `tom_webwork_ui`, which may not name a content-type package, and the
 D19/D20 planners are plain Dart.
 
+`WebworkEventIndex` answers the same question in two frames, and the split is
+D9 §3's: `eventsOn` partitions by **UTC** day, which is right for storage, and
+`eventsOnLocalDay` by the day a user is looking at (§3.2), which is what a
+calendar grid needs — an event at 23:00 in UTC+8 is stored on the previous UTC
+day. All-day events are exempt (§3.3) and are matched against their stored date
+in both. The §4.2 expander is untouched and stays UTC-only; the local query
+computes the UTC window the local day occupies and asks the expander about that.
+
 `webworkPromoteTodoItems` (D8 §3.4) is the first caller `extractToEmbedded`
 has ever had, and therefore the first row of the D5 §2 type matrix with an
 implementation behind it. `todo → calendar` is where the matrix and the model

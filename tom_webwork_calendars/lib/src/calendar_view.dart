@@ -97,7 +97,11 @@ class WebworkCalendarViewState extends State<WebworkCalendarView> {
   @override
   void initState() {
     super.initState();
-    _focusedDay = widget.initialFocusedDay?.toUtc() ?? DateTime.now().toUtc();
+    // The grid's days are *calendar* days the user reads, so they are held as
+    // local dates (D9 §3.2). Stored instants stay UTC; only the grid's notion
+    // of "which square" is local, and `eventsOnLocalDay` is what bridges them.
+    final initial = widget.initialFocusedDay?.toLocal() ?? DateTime.now();
+    _focusedDay = DateTime(initial.year, initial.month, initial.day);
     _selectedDay = _focusedDay;
     _index = widget.index;
   }
@@ -189,8 +193,11 @@ class WebworkCalendarViewState extends State<WebworkCalendarView> {
   Future<void> createAppointment(DateTime day) async {
     final section = _createTarget();
     if (section == null) return;
-    final start = DateTime.utc(day.year, day.month, day.day,
-        WebworkAppointmentEditing.defaultStartHour);
+    // The tapped square is a local day, and the default hour is a local hour:
+    // "tap an empty day" means 09:00 where the user is, not 09:00Z (§3.2).
+    final start = DateTime(day.year, day.month, day.day,
+            WebworkAppointmentEditing.defaultStartHour)
+        .toUtc();
     final draft = await showWebworkAppointmentEditor(
       context,
       initial: WebworkAppointment(
@@ -304,7 +311,7 @@ class WebworkCalendarViewState extends State<WebworkCalendarView> {
   Widget build(BuildContext context) {
     final dayEvents = _selectedDay == null
         ? const <WebworkCalendarEvent>[]
-        : _index.eventsOn(_selectedDay!);
+        : _index.eventsOnLocalDay(_selectedDay!);
     final canCreate = _createTarget() != null;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -332,7 +339,7 @@ class WebworkCalendarViewState extends State<WebworkCalendarView> {
           calendarFormat: _calendarFormat,
           headerStyle: const HeaderStyle(formatButtonVisible: false),
           selectedDayPredicate: (day) => isSameDay(_selectedDay, day),
-          eventLoader: _index.eventsOn,
+          eventLoader: _index.eventsOnLocalDay,
           onDaySelected: (selectedDay, focusedDay) => setState(() {
             _selectedDay = selectedDay;
             _focusedDay = focusedDay;
