@@ -29,6 +29,7 @@ class WebworkAiController extends ChangeNotifier {
   WebworkAiController({
     WebworkAiProvider? provider,
     Stream<String>? notices,
+    this.diagnostics = const WebworkNullDiagnostics(),
     bool enabled = true,
   })  : _provider = provider ?? const UnavailableWebworkAiProvider(),
         _enabled = enabled {
@@ -36,6 +37,12 @@ class WebworkAiController extends ChangeNotifier {
       _noticeSubscription = notices.listen(_onNotice);
     }
   }
+
+  /// Where a §8 unavailability episode is recorded (D3 §7.1).
+  ///
+  /// The notice itself is consumed on display, so without this an episode that
+  /// happened while nobody was watching the screen leaves no trace at all.
+  final WebworkDiagnostics diagnostics;
 
   WebworkAiProvider _provider;
   bool _enabled;
@@ -110,6 +117,23 @@ class WebworkAiController extends ChangeNotifier {
   }
 
   void _onNotice(String message) {
+    // The message is carried as a field rather than decomposed, and that is the
+    // one place this path differs from the D11 findings, which carry structured
+    // payloads from their producer. The structured facts here live in
+    // `WebworkAiUnavailableNotice.perTransport`, in a package the shell may not
+    // name (S26), and are already flattened to a sentence by the composition
+    // root before they arrive. §7.1's redaction rule still holds by
+    // construction rather than by care: the sentence is about transport
+    // reachability, and no wave-1 transport carries a credential the shell
+    // could interpolate — the hosted one never sees a key and the standalone
+    // child inherits it from the environment. Restoring the structure would
+    // mean widening the port the root maps *through*, which is D13's call and
+    // not this controller's.
+    diagnostics.log(WebworkDiagnosticEvent(
+      operation: 'ai.unavailable',
+      level: WebworkDiagnosticLevel.warn,
+      fields: {'reason': message},
+    ));
     _pendingNotice = message;
     notifyListeners();
   }

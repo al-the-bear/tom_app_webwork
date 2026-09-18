@@ -56,6 +56,51 @@ class WebworkDiagnosticEvent {
       };
 }
 
+/// A finding that has to be **both shown and logged**.
+///
+/// §7.1's redaction rule is that secrets are structurally unable to reach a
+/// log, and that rule only has teeth while the payload is still data. But some
+/// findings are also addressed to a person — the D11 §4.1 both-present case is
+/// one — and a person needs a sentence. Producing the sentence and then handing
+/// *it* to the sink would defeat the rule; producing the sentence somewhere
+/// else and the fields here would let the two drift.
+///
+/// So one producer emits both halves at once. [fields] is what the log keeps;
+/// [message] is what the user reads; neither is derived from the other, and a
+/// caller branches on [operation] or [fields], never on the rendered text.
+class WebworkDiagnosticNotice {
+  final WebworkDiagnosticLevel level;
+
+  /// Dotted operation name, as [WebworkDiagnosticEvent.operation].
+  final String operation;
+
+  /// JSON-shaped payload. Carries locators, never contents (§7.1).
+  final Map<String, Object?> fields;
+
+  /// The sentence, already phrased for a person.
+  final String message;
+
+  WebworkDiagnosticNotice({
+    required this.operation,
+    required this.fields,
+    required this.message,
+    this.level = WebworkDiagnosticLevel.warn,
+  });
+
+  /// The log form. A fresh event each call, so its `at` is the moment it was
+  /// recorded rather than the moment the finding was made — the two differ
+  /// whenever a finding is carried across an await, which is every time one
+  /// travels out of a factory.
+  WebworkDiagnosticEvent get event => WebworkDiagnosticEvent(
+        operation: operation,
+        level: level,
+        fields: fields,
+      );
+
+  @override
+  String toString() => 'WebworkDiagnosticNotice($level $operation: $message)';
+}
+
 /// Where structured events go (D3 §7.1).
 abstract interface class WebworkDiagnostics {
   void log(WebworkDiagnosticEvent event);

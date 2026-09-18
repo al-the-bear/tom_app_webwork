@@ -74,7 +74,14 @@ See the D3 §5 amendment recorded in `wave1.spec_technical_design.webwork.md`.
   sync scheduler, the D3 §4 commit journal over browser storage, and the D11
   annotation controller. `ai` is omitted, so the controller's default provider
   reports unavailable — truthful, since both D13 §2.3 transports are local
-  processes a tab cannot start.
+  processes a tab cannot start. The annotation controller is given a bounded
+  in-memory `WebworkDiagnostics`, and unlike the desktop root that is where it
+  **stays**: §7.1's device-local rolling file wants a filesystem, which a tab
+  does not have, so this is the browser's answer rather than a placeholder. It
+  is given **no** `convertContainer`, for the reason it registers no KDBX codec
+  — and doubly so, since a browser folder is a repository path with no
+  collaboration *file* to convert. The D11 §4.2 control is therefore absent
+  here rather than present and failing.
 - **`src/github_actions.dart`** — `WebworkShellActions` where every locator is
   `github:owner/repo[@branch]/path`, validated with the locator parser itself
   rather than a second grammar of its own. An `.ics` import is a paste box,

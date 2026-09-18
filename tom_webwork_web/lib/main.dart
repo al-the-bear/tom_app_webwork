@@ -73,6 +73,14 @@ class _WebworkWebAppState extends State<WebworkWebApp> {
   late final InMemoryTokenSource _tokens;
   late final WebworkLifecycleController _lifecycle;
   late final WebworkSyncScheduler _scheduler;
+
+  /// The D3 §7.1 sink for the browser build.
+  ///
+  /// In-memory and bounded, and unlike the desktop root that is where it
+  /// *stays*: §7.1's device-local rolling file is a filesystem, which a tab
+  /// does not have. So this is not a placeholder awaiting `woneprpc109` — it is
+  /// the browser's answer, and records here live for the session.
+  final WebworkDiagnostics _diagnostics = WebworkInMemoryDiagnostics();
   late final WebworkCommitJournal _journal;
   late final WebworkAppState _app;
 
@@ -131,6 +139,14 @@ class _WebworkWebAppState extends State<WebworkWebApp> {
       annotations: WebworkAnnotationController(
         settings: WebworkCollaborationSettings(),
         createStore: webworkWebAnnotationStores(tokens: _tokens),
+        // No `convertContainer`, and that is the measured limit rather than an
+        // omission: the D11 §4.2 conversion writes a KDBX container, and
+        // `package:kdbx` throws on `ByteData`'s 64-bit accessors under dart2js.
+        // A converter bound here would compile and then fail on the first
+        // folder. Unbound, the shell does not offer the action at all — which
+        // is also honest, because a browser folder is a repository path with no
+        // collaboration *file* to convert in the first place.
+        diagnostics: _diagnostics,
         persistSettings: (_) async => false,
       ),
       // `ai` is deliberately omitted: the controller's default provider reports

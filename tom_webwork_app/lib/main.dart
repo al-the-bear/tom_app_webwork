@@ -96,6 +96,17 @@ class _WebworkAppState extends State<WebworkApp> {
 
   WebworkAppSettings? _settings;
 
+  /// The D3 §7.1 sink this build logs to, bound once and shared.
+  ///
+  /// Bounded and in-memory, which is what core ships without a platform: a
+  /// record that outlives the snack bar, the dialog and the run that produced
+  /// it, and that a bug report can be built from. §7.1 asks for a device-local
+  /// **rolling file** as well, and that backend needs `dart:io` and its own
+  /// rotation policy — `woneprpc109` lands it behind `tom_webwork_io.dart` and
+  /// swaps it in **here**, at this one binding, which is the whole reason the
+  /// producers take a port rather than reaching for a logger.
+  final WebworkDiagnostics _diagnostics = WebworkInMemoryDiagnostics();
+
   /// The roaming `preferences` group, applied to the `MaterialApp`. Starts at
   /// the defaults so the first frame renders before the container is read.
   WebworkRoamingPreferences _preferences = WebworkRoamingPreferences.defaults;
@@ -195,10 +206,18 @@ class _WebworkAppState extends State<WebworkApp> {
       // `tom_webwork_core` entry points (seam S26).
       annotations: WebworkAnnotationController(
         settings: WebworkCollaborationSettings(),
+        diagnostics: _diagnostics,
         createStore: webworkAnnotationStores(
           keys: _keys.collaborationProvider,
           tokens: _tokens,
           settings: () => _settings,
+        ),
+        // The D11 §4.2 conversion, bound for the same reason the factory is:
+        // it runs over `package:kdbx`, behind an entry point the shell may not
+        // name. A build without KDBX binds none and the action is absent there
+        // rather than present and failing.
+        convertContainer: webworkCollaborationConverter(
+          keys: _keys.collaborationProvider,
         ),
         // The D11 §5 pin, on the same terms as the sync group above: the shell
         // does not decide where settings live, so it asks. Without this a
@@ -216,6 +235,7 @@ class _WebworkAppState extends State<WebworkApp> {
       ai: WebworkAiController(
         provider: AnthropicWebworkAiProvider(selector: _aiTransports),
         notices: _aiTransports.notices.map((notice) => notice.message),
+        diagnostics: _diagnostics,
       ),
     );
     // Wire the local-filesystem lifecycle commands into the shell chrome.
@@ -246,6 +266,7 @@ class _WebworkAppState extends State<WebworkApp> {
       keys: _keys.provider,
       secrets: widget.secrets ?? const WebworkPlatformSecretStore(),
       directory: widget.dataDirectory,
+      diagnostics: _diagnostics,
     );
     await settings.hydrate();
     // The `keys` group exists only once the container has been read; before

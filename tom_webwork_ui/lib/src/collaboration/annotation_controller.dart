@@ -66,15 +66,29 @@ typedef WebworkAnnotationStoreFactory
 class WebworkAnnotationStoreResult {
   final WebworkAnnotationStore store;
 
-  /// Already phrased for a person. The shell shows them verbatim.
-  final List<String> warnings;
+  /// What the folder's collaboration file turned out to be (D11 §4.1/§4.2), or
+  /// null for a backend that has none — the GitHub-Issues one.
+  ///
+  /// Carried rather than re-derived because the §4.2 form is the axis the
+  /// conversion action moves along, and the controller has no other way to
+  /// learn it: naming a concrete store to ask it would cross seam D11-5, and
+  /// reading the folder again would be a second reader of the one thing §4.1
+  /// says has a single answer.
+  final WebworkCollaborationChoice? container;
 
-  WebworkAnnotationStoreResult(this.store, {List<String> warnings = const []})
-      : warnings = List.unmodifiable(warnings);
+  /// Findings from building this store — each one a sentence to show and a
+  /// payload to log (D3 §7.1).
+  final List<WebworkDiagnosticNotice> warnings;
+
+  WebworkAnnotationStoreResult(
+    this.store, {
+    this.container,
+    List<WebworkDiagnosticNotice> warnings = const [],
+  }) : warnings = List.unmodifiable(warnings);
 
   @override
-  String toString() =>
-      'WebworkAnnotationStoreResult(${store.scope.folder}, '
+  String toString() => 'WebworkAnnotationStoreResult(${store.scope.folder}, '
+      '${container?.form.name ?? 'no container'}, '
       '${warnings.length} warning(s))';
 }
 
@@ -88,21 +102,66 @@ class WebworkAnnotationStoreResult {
 @immutable
 class WebworkAnnotationNotice {
   final WebworkAnnotationScope scope;
-  final String message;
 
-  const WebworkAnnotationNotice({required this.scope, required this.message});
+  /// The finding, both halves of it.
+  final WebworkDiagnosticNotice finding;
+
+  const WebworkAnnotationNotice({required this.scope, required this.finding});
+
+  /// What to show. The log half went to the sink when the finding arrived, not
+  /// when it was displayed — which is what makes the record outlive the
+  /// snack bar.
+  String get message => finding.message;
 
   @override
   bool operator ==(Object other) =>
       other is WebworkAnnotationNotice &&
       other.scope == scope &&
-      other.message == message;
+      other.finding == finding;
 
   @override
-  int get hashCode => Object.hash(scope, message);
+  int get hashCode => Object.hash(scope, finding);
 
   @override
   String toString() => 'WebworkAnnotationNotice(${scope.folder}: $message)';
+}
+
+/// Converts [scope]'s collaboration file to the other container form
+/// (D11 §4.2), returning the form it ends up in.
+///
+/// A callback for the reason [WebworkAnnotationStoreFactory] is one: the
+/// conversion is implemented over `package:kdbx`, behind a non-default
+/// `tom_webwork_core` entry point that seam S26 forbids this package to name.
+/// It is also a genuine deployment decision — the browser root has no KDBX at
+/// all, so it supplies none, and the action is simply not offered there rather
+/// than being offered and then failing.
+///
+/// May raise [WebworkKeyRequiredException] when the target form needs a key
+/// nothing has supplied yet; the caller runs it inside the P8 key flow.
+typedef WebworkCollaborationConverter = Future<WebworkCollaborationForm>
+    Function(WebworkAnnotationScope scope, WebworkCollaborationForm target);
+
+/// What a completed §4.2 conversion did.
+///
+/// Reported rather than returned as a bare form because the interesting part is
+/// what is *no longer there*: the source file was removed, which is the one
+/// thing about this action a user cannot undo by running it again.
+@immutable
+class WebworkCollaborationFormChange {
+  final WebworkAnnotationScope scope;
+  final WebworkCollaborationForm from;
+  final WebworkCollaborationForm to;
+
+  const WebworkCollaborationFormChange({
+    required this.scope,
+    required this.from,
+    required this.to,
+  });
+
+  @override
+  String toString() =>
+      'WebworkCollaborationFormChange(${scope.folder}: ${from.name} -> '
+      '${to.name})';
 }
 
 /// A folder whose store could not be opened (D11 §5 / §4).
@@ -280,12 +339,27 @@ class WebworkAnnotationController extends ChangeNotifier {
 
   bool _disposed = false;
 
+  /// Where D3 §7.1 findings are recorded.
+  ///
+  /// A const discard by default rather than a nullable field, for the reason
+  /// core's own producers take one that way: a sink that may be absent grows a
+  /// null check per call site and one of them is eventually missing. A build
+  /// that logs nowhere behaves identically to one that logs, which is what
+  /// makes forgetting to bind a sink a loss of records and never a change of
+  /// behaviour.
+  final WebworkDiagnostics diagnostics;
+
+  final WebworkCollaborationConverter? _convert;
+
   WebworkAnnotationController({
     required this.settings,
     required WebworkAnnotationStoreFactory createStore,
+    WebworkCollaborationConverter? convertContainer,
+    this.diagnostics = const WebworkNullDiagnostics(),
     this.persistSettings,
     this.author = 'unknown',
-  }) : _createStore = createStore;
+  })  : _createStore = createStore,
+        _convert = convertContainer;
 
   /// Folders that could not be opened, newest last. Never auto-cleared: a
   /// dialog the user has not seen must survive the next rebuild.
@@ -304,6 +378,25 @@ class WebworkAnnotationController extends ChangeNotifier {
   /// A warning re-raised on every rebuild is one a user learns to dismiss
   /// unread, which is worse than not showing it.
   List<WebworkAnnotationNotice> get notices => List.unmodifiable(_notices);
+
+  /// Logs [findings] and queues them for display.
+  ///
+  /// The two destinations are filled at the **same** moment and emptied at
+  /// different ones, which is the whole point: `takeNotices` empties the queue
+  /// when the shell has shown them, and nothing ever empties the log. A finding
+  /// recorded here therefore outlives the snack bar that showed it.
+  void _record(
+    WebworkAnnotationScope scope,
+    List<WebworkDiagnosticNotice> findings, {
+    bool display = true,
+  }) {
+    for (final finding in findings) {
+      diagnostics.log(finding.event);
+      if (display) {
+        _notices.add(WebworkAnnotationNotice(scope: scope, finding: finding));
+      }
+    }
+  }
 
   /// Hands the pending notices over and clears them.
   List<WebworkAnnotationNotice> takeNotices() {
@@ -381,12 +474,7 @@ class WebworkAnnotationController extends ChangeNotifier {
       );
       final built = await _createStore(scope, backend);
       final store = built.store;
-      if (built.warnings.isNotEmpty) {
-        _notices.addAll([
-          for (final warning in built.warnings)
-            WebworkAnnotationNotice(scope: scope, message: warning),
-        ]);
-      }
+      _record(scope, built.warnings);
       try {
         await store.load();
       } catch (_) {
@@ -404,7 +492,11 @@ class WebworkAnnotationController extends ChangeNotifier {
         await store.dispose();
         return;
       }
-      _folders[scope] = _FolderEntry(store: store, backend: backend)
+      _folders[scope] = _FolderEntry(
+        store: store,
+        backend: backend,
+        container: built.container,
+      )
         ..holders = open.holders
         ..subscription = store.changes.listen((_) => notifyListeners());
     } catch (error, stack) {
@@ -412,6 +504,20 @@ class WebworkAnnotationController extends ChangeNotifier {
       _errors.add(
         WebworkAnnotationError(scope: scope, error: error, stackTrace: stack),
       );
+      // Logged as well as queued for its dialog, for the reason a notice is:
+      // the dialog is dismissed and the fact is then gone from the process. The
+      // payload is a locator and a reason — never a bucket, a token or a key —
+      // which is D3 §7.1's rule stated as the shape of the map rather than as
+      // care taken at the call site.
+      diagnostics.log(WebworkDiagnosticEvent(
+        operation: 'collaboration.open.failed',
+        level: WebworkDiagnosticLevel.error,
+        fields: {
+          'folder': scope.folder,
+          'error': error.runtimeType.toString(),
+          'reason': '$error',
+        },
+      ));
     } finally {
       _openings.remove(scope);
       notifyListeners();
@@ -545,11 +651,15 @@ class WebworkAnnotationController extends ChangeNotifier {
       );
     }
 
-    // The target's own §4.1 warnings are deliberately dropped: a migration is
-    // a deliberate act with a report of its own, and the operator is looking at
-    // it. Re-raising a folder-shaped notice in the middle of one would say
-    // nothing the report does not.
-    final target = (await _createStore(scope, to)).store;
+    // The target's own §4.1 warnings are logged but **not displayed**: a
+    // migration is a deliberate act with a report of its own and the operator
+    // is looking at it, so a folder-shaped notice in the middle of one says
+    // nothing the report does not. Declining to interrupt is not the same as
+    // declining to record, which is why the two destinations are separable at
+    // all.
+    final built = await _createStore(scope, to);
+    _record(scope, built.warnings, display: false);
+    final target = built.store;
     try {
       await target.load();
       final report = await migrateAnnotations(
@@ -564,7 +674,11 @@ class WebworkAnnotationController extends ChangeNotifier {
       // which is the only failure mode that loses nothing.
       await entry.subscription?.cancel();
       entry.subscription = null;
-      _folders[scope] = _FolderEntry(store: target, backend: to)
+      _folders[scope] = _FolderEntry(
+        store: target,
+        backend: to,
+        container: built.container,
+      )
         ..holders = entry.holders
         ..subscription = target.changes.listen((_) => notifyListeners());
 
@@ -590,6 +704,199 @@ class WebworkAnnotationController extends ChangeNotifier {
       // map for a later teardown to find.
       await target.dispose();
       rethrow;
+    }
+  }
+
+  // ── D11 §4.2 container-form conversion ──────────────────────────────────
+
+  /// Whether this build can convert a folder's collaboration file between
+  /// forms at all.
+  ///
+  /// False in a build with no KDBX — the browser root — where the action is
+  /// **not offered** rather than offered and then refused. The two are not the
+  /// same: a control that is present and always fails teaches the user that the
+  /// feature is broken, when in fact this build does not have it.
+  bool get canConvertCollaborationForm => _convert != null;
+
+  /// The container form [scope]'s annotations are in, or null when the folder
+  /// is closed or its backend keeps no collaboration file.
+  WebworkCollaborationForm? collaborationFormOf(WebworkAnnotationScope scope) =>
+      _folders[scope]?.container?.form;
+
+  /// Whether [scope] holds both collaboration files (§4.1).
+  ///
+  /// Read from the discovery the factory already ran, never from the rendered
+  /// warning — deriving a branch by matching on a sentence is how a diagnostic
+  /// quietly becomes load-bearing.
+  bool collaborationBothPresent(WebworkAnnotationScope scope) =>
+      _folders[scope]?.container?.discovery.bothPresent ?? false;
+
+  /// Converts [scope]'s collaboration file to [target] (D11 §4.2).
+  ///
+  /// §4.2 fixes a folder's form at creation and allows exactly one way out: an
+  /// **explicit** action. This is it, and the sequence is forced by the fact
+  /// that the live store holds the file the conversion is about to delete:
+  ///
+  ///  1. **Flush**, because the converter reads storage and anything still only
+  ///     in memory would be silently dropped. A flush that throws aborts here,
+  ///     with the folder untouched.
+  ///  2. **Dispose the live store**, so nothing holds the source while it is
+  ///     rewritten and removed.
+  ///  3. **Convert.**
+  ///  4. **Re-open**, in a `finally`, so the folder ends with a live store
+  ///     whether or not step 3 succeeded. A failed conversion leaves the source
+  ///     intact, so the re-open finds the folder exactly as it was — which is
+  ///     what makes the failure recoverable rather than a folder nobody can
+  ///     annotate until they restart.
+  ///
+  /// Refuses rather than guesses when the folder holds **both** files: choosing
+  /// one to convert would discard the other's annotations, and which one to
+  /// keep is not a question this code can answer. (The converter refuses too;
+  /// refusing here as well is what lets the surface *disable* the control and
+  /// say why, instead of offering an action that always fails.)
+  Future<WebworkCollaborationFormChange> convertCollaborationForm({
+    required WebworkAnnotationScope scope,
+    required WebworkCollaborationForm target,
+  }) async {
+    final convert = _convert;
+    if (convert == null) {
+      throw StateError(
+        'This build cannot convert collaboration files: no converter is bound.',
+      );
+    }
+    final entry = _folders[scope];
+    if (entry == null) {
+      throw StateError(
+        'Cannot convert the collaboration file in ${scope.folder}: no '
+        'annotation store is open for it.',
+      );
+    }
+    final container = entry.container;
+    if (container == null) {
+      throw StateError(
+        'Cannot convert the collaboration file in ${scope.folder}: its '
+        'annotations are in ${entry.backend.wire}, which keeps no '
+        'collaboration file.',
+      );
+    }
+    if (container.discovery.bothPresent) {
+      throw StateError(
+        'Cannot convert the collaboration file in ${scope.folder}: it holds '
+        'both ${WebworkCollaborationFiles.kdbx} and '
+        '${WebworkCollaborationFiles.yaml}. Remove or rename one first — '
+        'converting would discard the other.',
+      );
+    }
+    final from = container.form;
+    if (from == target) {
+      throw ArgumentError(
+        '${scope.folder} already uses the "${target.name}" container form',
+      );
+    }
+
+    // Before anything is torn down: an unflushed write is only in memory, and
+    // the converter reads the file.
+    await entry.store.flush();
+
+    final holders = entry.holders;
+    // Out of the map and detached, in that order — which is what actually makes
+    // the old store harmless: nothing can route a write to it, and it can no
+    // longer notify anyone.
+    _folders.remove(scope);
+    final retired = entry.store;
+    entry.detach();
+    // Its `dispose` is **not** awaited either, for the same reason and one
+    // more. All it does for these two backends is close a broadcast change
+    // stream — neither the sidecar nor the KDBX store holds an OS handle, both
+    // reading and writing per operation — so ordering the conversion behind a
+    // stream's done event orders two unrelated things. And that await is
+    // unsatisfiable where it would have to run: under `testWidgets`,
+    // `StreamController.broadcast().close()` does not complete, so a
+    // conversion driven from a widget — the only way a user drives one — would
+    // hang in every widget test of it. The one thing that genuinely had to
+    // finish first, the flush, is awaited above.
+    unawaited(retired.dispose());
+
+    try {
+      final reached = await convert(scope, target);
+      diagnostics.log(WebworkDiagnosticEvent(
+        operation: 'collaboration.convert',
+        fields: {
+          'folder': scope.folder,
+          'from': from.name,
+          'to': reached.name,
+        },
+      ));
+      return WebworkCollaborationFormChange(
+        scope: scope,
+        from: from,
+        to: reached,
+      );
+    } catch (error) {
+      diagnostics.log(WebworkDiagnosticEvent(
+        operation: 'collaboration.convert.failed',
+        level: WebworkDiagnosticLevel.error,
+        fields: {
+          'folder': scope.folder,
+          'from': from.name,
+          'to': target.name,
+          'error': error.runtimeType.toString(),
+          'reason': '$error',
+        },
+      ));
+      rethrow;
+    } finally {
+      // Whatever happened, the folder gets a live store back. On the failure
+      // path this re-discovers the untouched source; on the success path it
+      // discovers the new form — which is also how the settings pin and the
+      // §4.1 warning stay honest, since both are re-read rather than assumed.
+      await _reopen(scope, holders);
+      notifyListeners();
+    }
+  }
+
+  /// Rebuilds [scope]'s store after it was torn down for a conversion.
+  ///
+  /// Not a `retain`: the holders already exist and are being carried across, so
+  /// counting them again would leave the folder permanently over-retained. A
+  /// failure here is reported exactly as an open failure is, because that is
+  /// what it is.
+  Future<void> _reopen(WebworkAnnotationScope scope, int holders) async {
+    if (_disposed || holders <= 0) return;
+    try {
+      final backend = resolveAnnotationBackend(
+        scope,
+        configured: settings.backendFor(scope.folder),
+      );
+      final built = await _createStore(scope, backend);
+      _record(scope, built.warnings);
+      try {
+        await built.store.load();
+      } catch (_) {
+        await built.store.dispose();
+        rethrow;
+      }
+      _folders[scope] = _FolderEntry(
+        store: built.store,
+        backend: backend,
+        container: built.container,
+      )
+        ..holders = holders
+        ..subscription = built.store.changes.listen((_) => notifyListeners());
+    } catch (error, stack) {
+      _failed.add(scope);
+      _errors.add(
+        WebworkAnnotationError(scope: scope, error: error, stackTrace: stack),
+      );
+      diagnostics.log(WebworkDiagnosticEvent(
+        operation: 'collaboration.open.failed',
+        level: WebworkDiagnosticLevel.error,
+        fields: {
+          'folder': scope.folder,
+          'error': error.runtimeType.toString(),
+          'reason': '$error',
+        },
+      ));
     }
   }
 
@@ -668,17 +975,35 @@ class _FolderEntry {
   final WebworkAnnotationStore store;
   final WebworkAnnotationBackend backend;
 
+  /// What the folder's collaboration file is, or null for a backend with none.
+  final WebworkCollaborationChoice? container;
+
   /// How many open documents in this folder are using [store].
   int holders = 1;
 
   StreamSubscription<WebworkAnnotationChange>? subscription;
 
-  _FolderEntry({required this.store, required this.backend});
+  _FolderEntry({required this.store, required this.backend, this.container});
 
-  Future<void> close() async {
+  /// Stops listening, so this entry can no longer reach the controller.
+  ///
+  /// **Synchronous, and the cancel is not awaited.** `cancel()` takes effect
+  /// the moment it is called — the subscription stops receiving there and then
+  /// — so the future it returns is about the stream's own teardown and not
+  /// about whether this entry is still live. Nothing here depends on that
+  /// teardown, and awaiting it costs the one thing that matters: under
+  /// `testWidgets` it does not complete, so a flow that awaited it could never
+  /// be driven from a widget in a test.
+  ///
+  /// Split out of [close] because a conversion needs exactly this half.
+  void detach() {
     final sub = subscription;
     subscription = null;
-    await sub?.cancel();
+    unawaited(sub?.cancel());
+  }
+
+  Future<void> close() async {
+    detach();
     await store.dispose();
   }
 }

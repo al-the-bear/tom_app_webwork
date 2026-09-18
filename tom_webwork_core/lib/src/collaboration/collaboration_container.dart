@@ -8,6 +8,7 @@
 /// being unable to name the situation at all.
 library;
 
+import '../diagnostics/diagnostics.dart';
 import '../model/annotation.dart';
 import '../storage/storage.dart';
 
@@ -38,6 +39,9 @@ class WebworkCollaborationFiles {
 
   const WebworkCollaborationFiles._();
 }
+
+/// The operation name a §4.1 discovery finding is logged under.
+const webworkCollaborationDiscoveryOperation = 'collaboration.discover';
 
 /// Which container form a folder's collaboration file takes (D11 §2).
 ///
@@ -97,14 +101,32 @@ class WebworkCollaborationDiscovery {
   /// The locator of the winning file, or null when the folder has none.
   String? get locator => form?.locatorIn(scope.folder);
 
-  /// D3 §7.1 diagnostics, already phrased for a person.
-  List<String> get warnings => bothPresent
+  /// D3 §7.1 findings — the log form and the sentence, from one producer.
+  ///
+  /// Both halves, because this is read by two things that must not disagree: a
+  /// snack bar shows [WebworkDiagnosticNotice.message] and a diagnostics sink
+  /// keeps [WebworkDiagnosticNotice.fields]. Handing the sink the sentence
+  /// instead would put a rendered string where §7.1 requires data.
+  List<WebworkDiagnosticNotice> get warnings => bothPresent
       ? [
-          'Folder ${scope.folder} holds both '
-              '${WebworkCollaborationFiles.kdbx} and '
-              '${WebworkCollaborationFiles.yaml}. The encrypted file is in use; '
-              'the plaintext one is ignored and will not receive new '
-              'annotations. Convert or remove one of them.',
+          WebworkDiagnosticNotice(
+            operation: webworkCollaborationDiscoveryOperation,
+            fields: {
+              'folder': scope.folder,
+              'present': [for (final form in present) form.name]..sort(),
+              'using': form!.name,
+              'ignored': [
+                for (final candidate in WebworkCollaborationForm.values)
+                  if (candidate != form && present.contains(candidate))
+                    candidate.name,
+              ],
+            },
+            message: 'Folder ${scope.folder} holds both '
+                '${WebworkCollaborationFiles.kdbx} and '
+                '${WebworkCollaborationFiles.yaml}. The encrypted file is in '
+                'use; the plaintext one is ignored and will not receive new '
+                'annotations. Convert or remove one of them.',
+          ),
         ]
       : const [];
 
@@ -184,8 +206,9 @@ class WebworkCollaborationChoice {
     required this.discovery,
   });
 
-  /// D3 §7.1 diagnostics for this folder, already phrased for a person.
-  List<String> get warnings => discovery.warnings;
+  /// D3 §7.1 findings for this folder — see
+  /// [WebworkCollaborationDiscovery.warnings].
+  List<WebworkDiagnosticNotice> get warnings => discovery.warnings;
 
   @override
   String toString() => 'WebworkCollaborationChoice(${form.name}, $discovery)';

@@ -142,8 +142,14 @@ void main() {
       expect(built.store, isA<WebworkKdbxAnnotationStore>());
       expect(built.warnings, hasLength(1),
           reason: 'the §4.1 both-present diagnostic must reach the caller');
-      expect(built.warnings.single, contains(WebworkCollaborationFiles.yaml));
-      expect(built.warnings.single, contains(WebworkCollaborationFiles.kdbx));
+      // A finding, not a string (woneprpc14): the sentence names both files so
+      // a person can act, and the payload says which one lost so a caller can
+      // branch without matching on prose.
+      expect(built.warnings.single.message,
+          contains(WebworkCollaborationFiles.yaml));
+      expect(built.warnings.single.message,
+          contains(WebworkCollaborationFiles.kdbx));
+      expect(built.warnings.single.fields['using'], 'kdbx');
     });
 
     test('WONEPRPC13-4: an empty folder gets the §4.2 default', () async {

@@ -66,6 +66,45 @@ more than one document at once:
   are drained when it attaches; errors are not, because raising a modal out of
   `didChangeDependencies` would build a route while the tree that owns the
   navigator is still resolving.
+- **Findings are recorded as well as shown (D3 §7.1)** — the controller takes a
+  `WebworkDiagnostics`, defaulting to core's const discard and bound by the
+  composition root. Every transient surface this controller drives had exactly
+  one destination and every one of them was a widget that goes away: a §4.1
+  finding is a consumed snack bar, an unopenable folder a dismissed dialog, a
+  D13 §8 unavailability a consumed snack bar again. All three were correct as
+  interfaces and useless as records, and a user who says "it stopped showing my
+  annotations" had nothing to attach to a bug report. So both destinations fill
+  at the same moment and empty at different ones — `takeNotices` empties the
+  queue when the shell has shown them, and nothing empties the log. A migration
+  is the case that shows why the two are separable at all: its target's findings
+  are **logged but not displayed**, because an operator reading a §5 report does
+  not need a folder-shaped notice on top of it, and declining to interrupt is
+  not the same as declining to record. `WebworkAiController` takes the same
+  port; its payload carries the flattened sentence as a field, because the
+  structured facts live in `WebworkAiUnavailableNotice.perTransport`, in a
+  package the shell may not name.
+- **Container-form conversion (D11 §4.2)** — the second axis of
+  `WebworkBackendMigrationPanel`, and a genuinely different question about the
+  same folder: §5 asks which backend holds the annotations, §4.2 asks what shape
+  that file is. They share a surface because they share a unit and because a
+  separate panel would be a second place to look for "where do my annotations
+  live". They do not share a shape: a backend switch copies first and retires
+  second, so the operator can check it, while a form conversion rewrites one
+  file into another and **removes the source in the same act** — the content is
+  byte-identical either way, both forms serializing a bucket through the same
+  codec, so there is nothing to compare afterwards. It is therefore confirmed
+  before it runs, and the confirmation names what will be gone. The converter is
+  a **callback** (`convertContainer`), for the reason the store factory is: the
+  implementation is over `package:kdbx`, behind an entry point seam S26 forbids
+  this package to name. Three reasons the control might not be usable are kept
+  apart — no converter bound and a backend with no collaboration file are both
+  **absent**, while the §4.1 both-present folder is **present and refusing**,
+  because that is the one a user can act on. The conversion waits for exactly
+  one thing, the store's flush; the teardown that follows it is fire-and-forget
+  bookkeeping, since `cancel()` takes effect when it is called and closing a
+  broadcast stream releases nothing. A failure re-opens the folder in a
+  `finally`, so a converter that throws leaves a live store over the untouched
+  source rather than a folder nobody can annotate until they restart.
 - **Backend switch (D11 §5)** — `beginMigration` + `WebworkBackendMigrationPanel`,
   offered per **folder** from the Collaboration area's folder header, since the
   folder is the unit §5 switches. Two properties carry the design. The folder

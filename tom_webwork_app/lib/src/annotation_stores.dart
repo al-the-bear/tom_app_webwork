@@ -44,6 +44,11 @@ WebworkAnnotationStoreFactory webworkAnnotationStores({
     (scope, backend) async {
       switch (backend) {
         case WebworkAnnotationBackend.githubIssues:
+          // No `container`: the Issues backend keeps no collaboration file, so
+          // there is no §4.2 form for a conversion action to move along. Stated
+          // as a null rather than as a default form, because "this folder's
+          // annotations are not in a file" is a different fact from "they are
+          // in the plaintext one".
           return WebworkAnnotationStoreResult(
               await _issueStore(scope: scope, tokens: tokens));
         case WebworkAnnotationBackend.sidecar:
@@ -139,6 +144,29 @@ Future<WebworkAnnotationStoreResult> _sidecarStore({
           scope: scope,
         ),
     },
+    container: choice,
     warnings: choice.warnings,
   );
 }
+
+/// The D11 §4.2 container-form conversion, for the desktop app.
+///
+/// Here rather than in the shell for exactly the reason the store factory is:
+/// `convertCollaborationContainer` is implemented over `package:kdbx` and sits
+/// behind `tom_webwork_core/tom_webwork_kdbx.dart`, which seam S26 forbids
+/// `tom_webwork_ui` to import. A build that has no KDBX supplies no converter
+/// and the action is simply absent there.
+///
+/// [storage] is the same backend the sidecar factory reads through, so the
+/// conversion sees the folder the store saw. It is passed rather than defaulted
+/// alongside for the same reason: a test drives both through one fake.
+WebworkCollaborationConverter webworkCollaborationConverter({
+  required WebworkKeyProvider keys,
+  WebworkStorage storage = const LocalFileSystemStorage(),
+}) =>
+    (scope, target) => convertCollaborationContainer(
+          storage: storage,
+          scope: scope,
+          target: target,
+          keys: keys,
+        );

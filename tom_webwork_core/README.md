@@ -247,6 +247,18 @@ narrowing, and it carries a `sourceHash` rather than the program, so a run stays
 identifiable in a log that can still be attached to a bug report. The §7.1
 rolling device-local file needs `dart:io` and is therefore not here.
 
+Beside the event sits `WebworkDiagnosticNotice`, for a finding that has to be
+**both shown and logged**. Some findings are addressed to a person as well as to
+a log — the D11 §4.1 both-present case is the first — and a person needs a
+sentence. Handing the sink that sentence would defeat the structural-redaction
+rule; producing it somewhere else would let the two halves drift until the log
+says one thing and the snack bar another. So one producer emits both at once: a
+field map the sink keeps and a message the user reads, with callers branching on
+`operation` or `fields` and never on the rendered text. That is why
+`WebworkCollaborationDiscovery.warnings` is a list of findings rather than a
+list of strings — its payload says *which* file lost, which is exactly the fact
+a UI needs and a sentence cannot be asked for.
+
 ## Settings (D3 §1)
 
 The two D3 §1.1 scopes both live here. **Device settings** are a plain

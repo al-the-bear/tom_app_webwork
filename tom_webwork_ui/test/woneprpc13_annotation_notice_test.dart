@@ -23,6 +23,14 @@ const _idRoot = '00000000-0000-4000-8000-000000000001';
 const _locator = '/docs/handbook.webwork.kdbx';
 const _warning = 'Folder /docs holds both collaboration files.';
 
+/// A §4.1-shaped finding: a sentence to show and a payload to log.
+WebworkDiagnosticNotice _finding([String message = _warning]) =>
+    WebworkDiagnosticNotice(
+      operation: webworkCollaborationDiscoveryOperation,
+      fields: const {'folder': '/docs', 'using': 'kdbx'},
+      message: message,
+    );
+
 final class _EmptyStore extends WebworkAnnotationStoreBase {
   _EmptyStore(this.scope);
 
@@ -49,9 +57,13 @@ WebworkDocument _doc() {
   return d;
 }
 
-WebworkAnnotationController _controller({List<String> warnings = const []}) =>
+WebworkAnnotationController _controller({
+  List<WebworkDiagnosticNotice> warnings = const [],
+  WebworkDiagnostics? diagnostics,
+}) =>
     WebworkAnnotationController(
       settings: WebworkCollaborationSettings(),
+      diagnostics: diagnostics ?? const WebworkNullDiagnostics(),
       createStore: (scope, backend) =>
           WebworkAnnotationStoreResult(_EmptyStore(scope), warnings: warnings),
     );
@@ -82,7 +94,7 @@ Widget _host(WebworkAppState state) => MaterialApp(
 void main() {
   testWidgets('WONEPRPC13-11: a discovery warning reaches the shell',
       (tester) async {
-    final app = _state(_controller(warnings: const [_warning]));
+    final app = _state(_controller(warnings: [_finding()]));
     await tester.pumpWidget(_host(app));
 
     app.workspace.openDocument(
@@ -99,7 +111,7 @@ void main() {
 
   testWidgets('WONEPRPC13-12: and is consumed, not re-raised on every rebuild',
       (tester) async {
-    final controller = _controller(warnings: const [_warning]);
+    final controller = _controller(warnings: [_finding()]);
     final app = _state(controller);
     await tester.pumpWidget(_host(app));
 
@@ -122,7 +134,7 @@ void main() {
 
   testWidgets('WONEPRPC13-13: a folder opened before the shell mounts is '
       'still reported', (tester) async {
-    final controller = _controller(warnings: const [_warning]);
+    final controller = _controller(warnings: [_finding()]);
     final app = _state(controller);
     // The retain happens with no shell in the tree at all — the case a restored
     // workspace produces, and the one a listener attached in

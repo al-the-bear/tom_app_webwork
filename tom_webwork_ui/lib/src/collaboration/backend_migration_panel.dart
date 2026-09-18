@@ -15,11 +15,31 @@
 /// migration lives on the controller ([WebworkAnnotationController.pendingMigration]),
 /// so a rebuild — a rotation, a pane move, the dialog closing — cannot lose the
 /// report and strand a source nobody can retire any more.
+///
+/// ## Two axes, one folder
+///
+/// The panel carries the D11 §4.2 **container-form** conversion as well, and
+/// the two are genuinely different questions about the same folder: §5 asks
+/// *which backend holds the annotations* (a collaboration file, or GitHub
+/// Issues), §4.2 asks *what shape that file is* (plaintext or encrypted). They
+/// share a surface because they share a unit — a folder — and because a
+/// separate panel for the second would be a second place to look for "where do
+/// my annotations live".
+///
+/// They do not share a shape, and the difference is not cosmetic. A backend
+/// switch copies first and retires second, because the copy is between two
+/// live stores and the operator has to be able to check it. A form conversion
+/// rewrites one file into another and **removes the source in the same act**,
+/// because there is nothing to compare — the content is byte-identical either
+/// way, both forms serializing a bucket through the same codec. So the
+/// conversion is confirmed before it runs rather than reported after, and the
+/// confirmation says what will be gone.
 library;
 
 import 'package:flutter/material.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 
+import '../keys/key_prompt.dart';
 import 'annotation_controller.dart';
 
 /// A human name for a D11 §5 backend.
@@ -32,6 +52,19 @@ String webworkBackendLabel(WebworkAnnotationBackend backend) =>
     switch (backend) {
       WebworkAnnotationBackend.sidecar => 'Collaboration file',
       WebworkAnnotationBackend.githubIssues => 'GitHub Issues',
+    };
+
+/// A human name for a D11 §4.2 container form.
+///
+/// Names the *property the user cares about* and then the file, because the
+/// property is what they are choosing between and the file name is how they
+/// will recognise it on disk.
+String webworkCollaborationFormLabel(WebworkCollaborationForm form) =>
+    switch (form) {
+      WebworkCollaborationForm.kdbx =>
+        'Encrypted (${WebworkCollaborationFiles.kdbx})',
+      WebworkCollaborationForm.yaml =>
+        'Plain text (${WebworkCollaborationFiles.yaml})',
     };
 
 /// Switch one folder's annotation backend (D11 §5).
@@ -55,6 +88,14 @@ class _WebworkBackendMigrationPanelState
   WebworkAnnotationBackend? _target;
   bool _running = false;
   Object? _failure;
+
+  /// The last completed conversion, so the panel can say what it did.
+  ///
+  /// Held here and not on the controller — unlike a pending migration, which
+  /// must survive a rebuild because something is still owed on it. A finished
+  /// conversion owes nothing: the source is already gone, and losing the
+  /// sentence costs a sentence.
+  WebworkCollaborationFormChange? _converted;
 
   @override
   Widget build(BuildContext context) {
@@ -105,6 +146,7 @@ class _WebworkBackendMigrationPanelState
             ..._switchControls(destinations)
           else
             ..._reportControls(pending, text),
+          ..._formControls(controller, scope, text),
           if (_failure != null) ...[
             const SizedBox(height: 12),
             Text('$_failure', style: TextStyle(color: _errorColor(context))),
@@ -112,6 +154,138 @@ class _WebworkBackendMigrationPanelState
         ],
       ),
     );
+  }
+
+  /// The D11 §4.2 container-form section.
+  ///
+  /// Absent entirely — not disabled — when the folder has no collaboration file
+  /// (the Issues backend) or this build has no converter (the browser root).
+  /// A disabled control says "not now"; these two cases are "never here", and
+  /// rendering them as the former invites the user to look for the way to
+  /// enable it.
+  ///
+  /// Present but **refusing** in the §4.1 both-present case, which is the one
+  /// state where the action exists, applies, and still must not run: converting
+  /// would have to pick one of the two files, and discarding the other's
+  /// annotations is not a choice this code may make on the user's behalf.
+  List<Widget> _formControls(
+    WebworkAnnotationController controller,
+    WebworkAnnotationScope scope,
+    TextTheme text,
+  ) {
+    final current = controller.collaborationFormOf(scope);
+    if (current == null || !controller.canConvertCollaborationForm) {
+      return const [];
+    }
+    final target = WebworkCollaborationForm.values
+        .firstWhere((form) => form != current);
+    final bothPresent = controller.collaborationBothPresent(scope);
+    final converted = _converted;
+
+    return [
+      const SizedBox(height: 20),
+      const Divider(height: 1),
+      const SizedBox(height: 12),
+      Text('Container format', style: text.titleSmall),
+      const SizedBox(height: 8),
+      Text('Currently: ${webworkCollaborationFormLabel(current)}'),
+      const SizedBox(height: 8),
+      if (bothPresent)
+        Text(
+          key: const Key('webwork-convert-blocked'),
+          'This folder holds both collaboration files, so converting would '
+          'have to discard one of them. Remove or rename '
+          '${WebworkCollaborationFiles.yaml} first.',
+          style: text.bodySmall?.copyWith(color: _errorColor(context)),
+        )
+      else ...[
+        Text(
+          'Converting rewrites the annotations into '
+          '${webworkCollaborationFormLabel(target)}, carries their history '
+          'across, and removes ${current.fileName}.',
+          style: text.bodySmall,
+        ),
+        const SizedBox(height: 8),
+        FilledButton.tonal(
+          key: const Key('webwork-convert-run'),
+          onPressed: _running ? null : () => _convert(scope, current, target),
+          child: Text('Convert to ${target.isEncrypted ? 'encrypted' : 'plain '
+              'text'}'),
+        ),
+      ],
+      if (converted != null && converted.scope == scope) ...[
+        const SizedBox(height: 8),
+        Text(
+          key: const Key('webwork-convert-done'),
+          'Converted from ${converted.from.fileName} to '
+          '${converted.to.fileName}. The old file is gone.',
+          style: text.bodySmall,
+        ),
+      ],
+    ];
+  }
+
+  /// Confirm, then convert inside the P8 key flow.
+  ///
+  /// Confirmed **before** it runs rather than reported after, because unlike a
+  /// §5 migration there is nothing to check afterwards: the source is removed
+  /// as part of the act. The dialog therefore has to name the removal, which is
+  /// the only part of this that a second run cannot undo.
+  ///
+  /// Wrapped in [withWebworkKeyFlow] because converting *to* the encrypted form
+  /// needs a collaboration key, and a folder that has never held one has none
+  /// configured — so the first attempt raises rather than fails, and the user
+  /// supplies it in the same gesture instead of being told to go and find the
+  /// settings.
+  Future<void> _convert(
+    WebworkAnnotationScope scope,
+    WebworkCollaborationForm from,
+    WebworkCollaborationForm target,
+  ) async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        scrollable: true,
+        title: Text('Convert to ${webworkCollaborationFormLabel(target)}?'),
+        content: Text(
+          'The annotations in ${scope.folder} are rewritten into '
+          '${target.fileName}, with their history. ${from.fileName} is then '
+          'removed.',
+        ),
+        actions: [
+          TextButton(
+            key: const Key('webwork-convert-cancel'),
+            onPressed: () => Navigator.of(context).pop(false),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            key: const Key('webwork-convert-confirm'),
+            onPressed: () => Navigator.of(context).pop(true),
+            child: const Text('Convert'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true || !mounted) return;
+
+    setState(() {
+      _running = true;
+      _failure = null;
+      _converted = null;
+    });
+    try {
+      final change = await withWebworkKeyFlow(
+        context,
+        target.locatorIn(scope.folder),
+        () => widget.controller
+            .convertCollaborationForm(scope: scope, target: target),
+      );
+      if (change != null) _converted = change;
+    } catch (error) {
+      _failure = error;
+    } finally {
+      if (mounted) setState(() => _running = false);
+    }
   }
 
   /// Pick a destination and run the copy.

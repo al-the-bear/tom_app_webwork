@@ -32,6 +32,12 @@ import 'package:tom_webwork_app/src/content_views.dart';
 import 'package:tom_webwork_app/src/local_file_actions.dart';
 
 WebworkAppState buildDesktopRoot() {
+  // 0. Where D3 §7.1 findings go. Bounded and in-memory, which is what core
+  //    ships without a platform; §7.1's device-local rolling file is a
+  //    `dart:io` backend that swaps in at this one binding. Every producer
+  //    takes the port rather than reaching for a logger, which is what makes
+  //    that a one-line change.
+  final diagnostics = WebworkInMemoryDiagnostics();
   // 1. Which key store (P8). It starts in-session and is replaced with the D3
   //    §1.2 `keys` group once the settings container is open — that group lives
   //    *inside* `settings.webwork.kdbx`, so there is nothing to bind until the
@@ -72,9 +78,16 @@ WebworkAppState buildDesktopRoot() {
       documentStore: lifecycle.store,
     ),
     // 3. Which D11 collaboration backends exist. The controller does the folder
-    //    scoping and the refcounting; only the factory knows the transports.
+    //    scoping and the refcounting; only the factory knows the transports —
+    //    and only the factory runs §4.1 discovery, so it also returns whatever
+    //    that discovery found worth reporting.
+    //    It never *chooses* a backend (the controller already resolved that
+    //    from the §5 pin) and it never substitutes one: a missing GitHub token
+    //    raises, which the shell shows, rather than quietly writing review
+    //    comments into a file beside the document.
     annotations: WebworkAnnotationController(
       settings: WebworkCollaborationSettings(),
+      diagnostics: diagnostics,
       createStore: webworkAnnotationStores(
         // The collaboration scope, not the document one: a shared folder's
         // sidecar is routinely opened by people who cannot open every
@@ -82,6 +95,13 @@ WebworkAppState buildDesktopRoot() {
         keys: keys.collaborationProvider,
         tokens: tokens,
         settings: () => settings,
+      ),
+      // The D11 §4.2 container-form conversion, bound on the same terms: it
+      // runs over `package:kdbx`, behind an entry point the shell may not name.
+      // A build without KDBX binds none, and the action is absent there rather
+      // than present and failing.
+      convertContainer: webworkCollaborationConverter(
+        keys: keys.collaborationProvider,
       ),
     ),
   );

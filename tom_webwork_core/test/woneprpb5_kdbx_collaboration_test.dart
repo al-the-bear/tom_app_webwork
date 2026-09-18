@@ -191,8 +191,16 @@ void main() {
       expect(found.locator, path(WebworkCollaborationFiles.kdbx));
       expect(found.bothPresent, isTrue);
       expect(found.warnings, hasLength(1));
-      expect(found.warnings.single, contains(WebworkCollaborationFiles.kdbx));
-      expect(found.warnings.single, contains(WebworkCollaborationFiles.yaml));
+      // The finding carries both halves (woneprpc14): a sentence for a person
+      // and a payload for the D3 §7 sink. The sentence names both files so a
+      // reader can act; the payload says which one lost so a caller can branch
+      // without matching on prose.
+      expect(found.warnings.single.message,
+          contains(WebworkCollaborationFiles.kdbx));
+      expect(found.warnings.single.message,
+          contains(WebworkCollaborationFiles.yaml));
+      expect(found.warnings.single.fields['using'], 'kdbx');
+      expect(found.warnings.single.fields['ignored'], ['yaml']);
 
       // The precedence *is* the enum's declaration order, so nothing else has
       // to be kept in step with it.
