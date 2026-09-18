@@ -35,6 +35,7 @@ class WebworkTodoRow extends StatelessWidget {
     required this.onStatus,
     required this.onPriority,
     required this.onDue,
+    this.onPromote,
   });
 
   /// Position within the enclosing reorderable list, or null when there is
@@ -60,6 +61,14 @@ class WebworkTodoRow extends StatelessWidget {
   final ValueChanged<WebworkTodoStatus> onStatus;
   final ValueChanged<WebworkTodoPriority?> onPriority;
   final ValueChanged<DateTime?> onDue;
+
+  /// D8 §3.4 promotion, offered only where the item is a **section body** item.
+  ///
+  /// Null in the D11 §8 annotation panel, and absent from the menu there
+  /// rather than disabled: an anchored todo lives in the folder's store, not in
+  /// a section's `content.items`, so there is nothing for the D5 §2 extraction
+  /// to move out.
+  final VoidCallback? onPromote;
 
   @override
   Widget build(BuildContext context) {
@@ -122,6 +131,7 @@ class WebworkTodoRow extends StatelessWidget {
               onStatus: onStatus,
               onPriority: onPriority,
               onDue: onDue,
+              onPromote: onPromote,
             ),
           if (!readOnly && index != null)
             ReorderableDragStartListener(
@@ -147,12 +157,14 @@ class WebworkTodoRowMenu extends StatelessWidget {
     required this.onStatus,
     required this.onPriority,
     required this.onDue,
+    this.onPromote,
   });
 
   final WebworkTodo item;
   final ValueChanged<WebworkTodoStatus> onStatus;
   final ValueChanged<WebworkTodoPriority?> onPriority;
   final ValueChanged<DateTime?> onDue;
+  final VoidCallback? onPromote;
 
   @override
   Widget build(BuildContext context) => PopupMenuButton<void>(
@@ -213,6 +225,14 @@ class WebworkTodoRowMenu extends StatelessWidget {
               onTap: () => onDue(null),
               child: const Text('Clear due date'),
             ),
+          if (onPromote != null) ...[
+            const PopupMenuDivider(),
+            PopupMenuItem<void>(
+              key: const Key('webwork-todo-promote'),
+              onTap: onPromote,
+              child: const Text('Promote to section…'),
+            ),
+          ],
         ],
       );
 }

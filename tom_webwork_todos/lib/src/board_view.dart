@@ -12,6 +12,7 @@ import 'package:flutter/material.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 import 'package:tom_webwork_ui/tom_webwork_ui.dart';
 
+import 'promote_flow.dart';
 import 'todo_badges.dart';
 
 /// What a drag carries: the card, plus the column it came from.
@@ -33,6 +34,7 @@ class WebworkBoardView extends StatefulWidget {
     this.readOnly = false,
     this.today,
     this.onChanged,
+    this.newSectionId,
   });
 
   final WebworkDocument document;
@@ -60,6 +62,10 @@ class WebworkBoardView extends StatefulWidget {
   final DateTime? today;
 
   final VoidCallback? onChanged;
+
+  /// Mints the UUID for a §3.4 promotion's new section — injected for the
+  /// reason `WebworkTodoChecklist.newSectionId` is.
+  final String Function()? newSectionId;
 
   @override
   State<WebworkBoardView> createState() => _WebworkBoardViewState();
@@ -220,6 +226,23 @@ class _WebworkBoardViewState extends State<WebworkBoardView> {
     setState(() {});
   }
 
+  /// Promotes [card]'s item out of [section] (D8 §3.4), closing the overlay so
+  /// the board re-projects against a list the item has left.
+  Future<void> _promoteCard(
+    WebworkBoardCard card,
+    WebworkSection section,
+  ) async {
+    Navigator.pop(context);
+    await runWebworkPromoteTodoItems(
+      context,
+      host: section,
+      itemIds: [card.itemId!],
+      onChanged: widget.onChanged,
+      newSectionId: widget.newSectionId,
+    );
+    if (mounted) setState(() {});
+  }
+
   void _refuse(String reason) {
     final messenger = ScaffoldMessenger.maybeOf(context);
     messenger?.showSnackBar(SnackBar(content: Text(reason)));
@@ -351,6 +374,20 @@ class _WebworkBoardViewState extends State<WebworkBoardView> {
                     : section.headline),
                 automaticallyImplyLeading: false,
                 actions: [
+                  // D8 §3.4 from the §7.2 overlay, on the same terms as the
+                  // §4 row: offered only for an **item** card whose section is
+                  // a todo body. A card standing for a whole section has
+                  // nothing to promote *out of*, and an anchored todo lives in
+                  // the D11 store rather than in `content.items`.
+                  if (!widget.readOnly &&
+                      card.kind == WebworkCardKind.item &&
+                      section.type == WebworkSectionType.todo)
+                    IconButton(
+                      key: const Key('webwork-board-promote'),
+                      icon: const Icon(Icons.call_split),
+                      tooltip: 'Promote to section',
+                      onPressed: () => _promoteCard(card, section),
+                    ),
                   IconButton(
                     icon: const Icon(Icons.close),
                     onPressed: () => Navigator.pop(context),

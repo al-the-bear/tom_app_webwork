@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 import 'package:uuid/uuid.dart';
 
+import 'promote_flow.dart';
 import 'todo_row.dart';
 
 /// One row per item: checkbox, title field, badges, drag handle.
@@ -20,6 +21,7 @@ class WebworkTodoChecklist extends StatefulWidget {
     required this.section,
     this.readOnly = false,
     this.onChanged,
+    this.newSectionId,
   });
 
   final WebworkSection section;
@@ -31,6 +33,13 @@ class WebworkTodoChecklist extends StatefulWidget {
 
   /// Called after every applied mutation; the shell marks the document dirty.
   final VoidCallback? onChanged;
+
+  /// Mints the UUID for a §3.4 promotion's new section.
+  ///
+  /// Injected rather than called inline so a test can name the section it is
+  /// about to assert on — the same reason `WebworkCalendarView` takes
+  /// `newAppointmentId`. Production leaves it null and gets a v4.
+  final String Function()? newSectionId;
 
   @override
   State<WebworkTodoChecklist> createState() => _WebworkTodoChecklistState();
@@ -122,6 +131,22 @@ class _WebworkTodoChecklistState extends State<WebworkTodoChecklist> {
 
   void _setDue(WebworkTodo item, DateTime? due) =>
       _mutate('Set due date', (list) => list.byId(item.id)!.due = due);
+
+  /// D8 §3.4: promote [item] into its own section (D5 §2 extraction).
+  ///
+  /// The controllers for the promoted row are pruned on the next build, as they
+  /// are for any removed item — a promotion is a removal from this list plus an
+  /// arrival elsewhere, and this editor only has to know the first half.
+  Future<void> _promote(WebworkTodo item) async {
+    await runWebworkPromoteTodoItems(
+      context,
+      host: widget.section,
+      itemIds: [item.id],
+      onChanged: widget.onChanged,
+      newSectionId: widget.newSectionId,
+    );
+    if (mounted) setState(() {});
+  }
 
   void _commitTitle(WebworkTodo item, String title) {
     final trimmed = title.trim();
@@ -251,6 +276,8 @@ class _WebworkTodoChecklistState extends State<WebworkTodoChecklist> {
                 onStatus: (s) => _setStatus(item, s),
                 onPriority: (p) => _setPriority(item, p),
                 onDue: (d) => _setDue(item, d),
+                onPromote:
+                    widget.readOnly ? null : () => _promote(item),
               );
             },
           ),

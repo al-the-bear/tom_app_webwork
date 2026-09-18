@@ -69,6 +69,17 @@ is scoped to exactly what needs a widget tree.
   once and worn by both a checklist row and a board card. Two renderings of one
   fact drift.
 
+- **Promote to section (D8 §3.4)** — the todo-flavoured entrance to the D5 §2
+  extraction machinery, and its first caller: `extractToEmbedded` had existed
+  with no callers at all, so the §2 type matrix was a table with no
+  implementation behind any row. `webworkPromoteTodoItems` (in
+  `tom_webwork_core`) implements the **todo items** row — `todo → todo`
+  verbatim, `todo → text` as checkbox blocks carrying the §3.1 projection,
+  `todo → calendar` as all-day appointments dated from `due`. The items **move**
+  (ids retained) and the host keeps an embedded `$ref`; it is one undo entry.
+  The gesture is offered from the §4 row menu and the §7.2 card overlay, and is
+  **absent** from the D11 §8 annotation row, where an anchored todo has no
+  `content.items` to be moved out of.
 - **Undo is the document's, not the editor's.** Neither editor hands an inverse
   out. Every write goes through the D2 §2.3 mutation API, so the owning
   document's recorder — the shell's `WebworkUndoStack` — records it; a second

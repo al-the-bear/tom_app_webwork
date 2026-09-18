@@ -45,6 +45,15 @@ settle the question have no widget tree: the D9 §6.2 iCalendar export is driven
 from `tom_webwork_ui`, which may not name a content-type package, and the
 D19/D20 planners are plain Dart.
 
+`webworkPromoteTodoItems` (D8 §3.4) is the first caller `extractToEmbedded`
+has ever had, and therefore the first row of the D5 §2 type matrix with an
+implementation behind it. `todo → calendar` is where the matrix and the model
+disagree: §2 wants an undated item to produce a target whose editor opens for
+completion, and forbids inventing data — but `WebworkAppointment` requires
+`start` and `end`, so there is no appointment to open an editor on. It refuses
+the whole promotion and names the undated items, rather than inventing a date
+(forbidden) or extracting only the dated half (a partial operation).
+
 `WebworkBoardsOverview` (D8 §9) is **not** a third one, and the distinction is
 seam S5's: it aggregates nothing of its own. The todo half is
 `WebworkTodoIndex` built per document; the §5.2 filtering is that grammar's own

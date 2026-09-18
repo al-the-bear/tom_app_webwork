@@ -39,6 +39,7 @@ library;
 
 export 'src/annotation_todo_row.dart';
 export 'src/board_view.dart';
+export 'src/promote_flow.dart';
 export 'src/todo_badges.dart';
 export 'src/todo_checklist_view.dart';
 export 'src/todo_row.dart';

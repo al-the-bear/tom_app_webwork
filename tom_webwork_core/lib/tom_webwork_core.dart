@@ -80,6 +80,7 @@ export 'src/model/todo_index.dart';
 export 'src/model/todo_list.dart';
 export 'src/model/undo.dart';
 export 'src/ops/extract.dart';
+export 'src/ops/promote_todo.dart';
 export 'src/ops/integrate.dart';
 export 'src/query/property_query.dart';
 export 'src/query/property_sort.dart';
