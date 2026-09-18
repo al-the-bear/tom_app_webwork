@@ -14,6 +14,16 @@
 /// the two things most likely to be wrong: that the button is reachable at all,
 /// and that it is wired to the flow rather than to a host that may or may not
 /// have one.
+///
+/// **Both save affordances are driven here, and they are in one file on
+/// purpose** (`woneprpc48`). The shell has two: the §2.4 icon bar on desktop
+/// and the §3.2 floating overlay cluster on the phone. They used to be
+/// identical because both delegated to the same host command; since
+/// `woneprpb14` made saving host-free, each carries **its own enablement
+/// expression** — `!hasActive` in the icon bar, `app.workspace.activeTab ==
+/// null` in the overlay. Two expressions that must agree, in two files, is how
+/// they drift; keeping their tests adjacent is what makes a divergence show up
+/// as a diff rather than as a bug report from a phone.
 library;
 
 import 'dart:io';
@@ -214,5 +224,120 @@ void main() {
     expect(find.byType(WebworkMergeView), findsNothing);
     expect(state.sync.hasConflicts, isFalse);
     expect(state.workspace.isDirty(locator), isFalse);
+  });
+
+  // ── The §3.2 phone overlay, the shell's OTHER save affordance ────────────
+  //
+  // Everything above taps `webwork-action-save`. The phone additionally has a
+  // save in the §3.2 floating overlay cluster, with its OWN enablement
+  // expression — and nothing drove it, so nothing would have noticed it losing
+  // its wiring. The failure would also have been invisible on every machine a
+  // developer tests on, since the cluster is not built above the §3.9
+  // breakpoint at all.
+  //
+  // Worth knowing while reading these, because the first draft of B14-6
+  // asserted the opposite and was caught by its own guard: the phone shell
+  // does NOT drop the icon bar. It renders `WebworkIconBar(compact: true)` in
+  // its AppBar, and Save survives the §3.1 reduction — so on a phone BOTH
+  // affordances are on screen at once, each computing its own answer to the
+  // same question. (Whether Save should be dropped from the compact row, by
+  // that row's own stated criterion, is `woneprpd56`.)
+  //
+  // The overlay's claim is materially different from the icon bar's, too: the
+  // cluster is inside an `Align` inside a `Padding` inside a `Draggable`, and
+  // re-lays-out as a row or a column, so "reachable and wired" is a thing that
+  // can break there for reasons that cannot touch a toolbar button.
+
+  /// A phone-sized surface. 360×800 is the sweep's own "phone portrait", and
+  /// `layoutFor` is asserted rather than assumed — a breakpoint change would
+  /// otherwise leave these three silently testing the desktop shell, which is
+  /// the exact failure mode they exist to prevent one layer up.
+  void phoneSurface(WidgetTester tester) {
+    const size = Size(360, 800);
+    tester.view.physicalSize = size;
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.reset);
+    expect(WebworkShell.layoutFor(size), WebworkLayoutMode.phone,
+        reason: 'these cases are about the phone shell; if the breakpoint '
+            'moves they must fail rather than quietly test the desktop one');
+  }
+
+  testWidgets('B14-6: the phone overlay save opens the merge view too — the '
+      'same race, the other affordance', (tester) async {
+    phoneSurface(tester);
+    final state = buildState();
+    addTearDown(state.dispose);
+    await tester.pumpWidget(host(state));
+    await raceOnIntro(tester, state);
+
+    // Anti-vacuity: without this, a breakpoint change would leave this case
+    // tapping a desktop overlay that does not exist — or, worse, passing for
+    // some other reason while proving nothing about the phone.
+    expect(find.byType(WebworkPhoneShell), findsOneWidget);
+    expect(find.byType(WebworkMergeView), findsNothing);
+
+    await tester.tap(find.byKey(const Key('webwork-overlay-save')));
+    await tester.pumpAndSettle();
+
+    expect(find.byType(WebworkMergeView), findsOneWidget);
+    expect(find.text('Intro'), findsWidgets);
+  });
+
+  testWidgets('B14-7: the overlay save needs no host either — B14-2 at the '
+      'other breakpoint', (tester) async {
+    phoneSurface(tester);
+    final state = buildState();
+    addTearDown(state.dispose);
+    expect(state.actions, isNull);
+
+    await tester.pumpWidget(host(state));
+    await raceOnIntro(tester, state);
+
+    final save = tester.widget<FloatingActionButton>(
+      find.byKey(const Key('webwork-overlay-save')),
+    );
+    expect(save.onPressed, isNotNull);
+
+    // Its neighbours are the control: they DO need a host, so a change that
+    // enabled everything would satisfy the line above while breaking §3.2.
+    final open = tester.widget<FloatingActionButton>(
+      find.byKey(const Key('webwork-overlay-new')),
+    );
+    expect(open.onPressed, isNull);
+  });
+
+  testWidgets('B14-8: with no open tab BOTH affordances are disabled — the '
+      'half that catches a drift the other way', (tester) async {
+    // The two expressions have to agree in both directions. B14-2 and B14-7
+    // pin "enabled without a host"; a change that dropped the active-tab test
+    // would pass both of those and hand the user a Save button with nothing to
+    // save. So this checks each affordance at its own breakpoint, in one case,
+    // because the point is the AGREEMENT rather than either half.
+    final state = buildState();
+    addTearDown(state.dispose);
+    expect(state.workspace.activeTab, isNull);
+
+    phoneSurface(tester);
+    await tester.pumpWidget(host(state));
+    await tester.pump();
+    expect(
+      tester
+          .widget<FloatingActionButton>(
+              find.byKey(const Key('webwork-overlay-save')))
+          .onPressed,
+      isNull,
+      reason: 'the phone overlay offers a save with no document open',
+    );
+
+    tester.view.physicalSize = const Size(1400, 900);
+    await tester.pumpWidget(host(state));
+    await tester.pump();
+    expect(
+      tester
+          .widget<IconButton>(find.byKey(const Key('webwork-action-save')))
+          .onPressed,
+      isNull,
+      reason: 'the icon bar offers a save with no document open',
+    );
   });
 }
