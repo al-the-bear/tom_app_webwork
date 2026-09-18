@@ -134,6 +134,10 @@ WebworkAppState _buildState({bool annotations = false}) {
         ? null
         : WebworkAnnotationController(
             settings: WebworkCollaborationSettings(),
+            identity: const WebworkIdentity(
+              displayName: 'Alexis K',
+              authorId: 'alexis',
+            ),
             createStore: (scope, backend) =>
                 WebworkAnnotationStoreResult(_MemoryStore(scope)),
           ),
@@ -394,5 +398,41 @@ void main() {
     // these two lines.
     expect(app.undoFor(_locatorA)!.undoCount, 0);
     expect(app.workspace.isDirty(_locatorA), isTrue);
+  });
+
+  testWidgets('WONEPRPC18-16: the identity reaches the envelope through the '
+      'shell, not just through the board', (tester) async {
+    final app = await _openWorkspace(tester, annotations: true);
+    final store = app.annotations!.storeFor(_locatorA)!;
+    await store.addTodo(
+      _idTodosA,
+      WebworkAnnotatedTodo(
+        todo: WebworkTodo(id: 'a1', title: 'Chase the vendor'),
+        envelope: WebworkAnnotationEnvelope(
+          author: 'someone-else',
+          created: DateTime.utc(2026, 9, 1),
+        ),
+      ),
+    );
+    await tester.tap(find.byKey(const Key('webwork-boards-board-$_idBoardA')));
+    await tester.pumpAndSettle();
+
+    await _dragOnto(
+      tester,
+      _inBoard('Chase the vendor').first,
+      _inBoard('Celebrate').first,
+    );
+
+    // The chain this asserts is the one no package below can see: the
+    // controller holds the D3 §1.2 identity, the section editor puts it on the
+    // content-view context, the composition root's registration hands it to
+    // the board, and the board gives it to the write-through. Every link is
+    // one line, and dropping any of them writes the edit under whatever author
+    // the annotation already had — `editedAt` keeps the previous one when
+    // handed none, so the failure is a *wrong* name and not a missing one.
+    expect(
+      store.annotationsFor(_idTodosA).todos.single.envelope.author,
+      'alexis',
+    );
   });
 }

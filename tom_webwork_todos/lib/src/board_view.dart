@@ -31,6 +31,7 @@ class WebworkBoardView extends StatefulWidget {
     required this.section,
     required this.resolver,
     this.annotations,
+    this.author = WebworkIdentity.unknownAuthorId,
     this.readOnly = false,
     this.today,
     this.onChanged,
@@ -49,6 +50,20 @@ class WebworkBoardView extends StatefulWidget {
   /// came from. Passing it to one and not the other would produce cards that
   /// cannot be dropped.
   final WebworkAnnotationStore? annotations;
+
+  /// Who a write to an **anchored** todo is attributed to (D11 §1.2).
+  ///
+  /// Beside [annotations] for the reason the two are a pair: a drop on an
+  /// anchored card writes the D11 envelope, and §7.2 merges on the `updated`
+  /// stamp with `author` as the human-readable answer to *who*. A board given
+  /// the store and not the author writes an edit nobody can be attributed with
+  /// — and because [WebworkAnnotationEnvelope.editedAt] keeps the previous
+  /// author when handed none, the edit is silently attributed to whoever
+  /// happened to write it last.
+  ///
+  /// Unused for a **section** card: a C3 body item carries no envelope, which
+  /// is the same asymmetry the card's `WebworkTodoSource` exists for.
+  final String author;
 
   /// The `kanban` section holding the board body.
   final WebworkSection section;
@@ -176,6 +191,7 @@ class _WebworkBoardViewState extends State<WebworkBoardView> {
     final index = WebworkTodoIndex.build(
       sections: widget.document.sections.values.toList(),
       annotations: widget.annotations,
+      author: widget.author,
     );
     if (index.byId(card.itemId!) == null) {
       _refuse('The card\'s item is no longer in its section.');

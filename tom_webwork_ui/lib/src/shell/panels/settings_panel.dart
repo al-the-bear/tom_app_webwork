@@ -5,19 +5,23 @@
 /// shape the settings *container* has (seam S23). Adding a group is adding a
 /// widget to [_groups], never editing this panel's plumbing.
 ///
-/// Wave 1 ships the `sync` group (D28 §11); the rest arrive with the features
-/// that own them.
+/// Wave 1 ships the `sync` group (D28 §11) and the `identity` group (D3 §1.2);
+/// the rest arrive with the features that own them.
 library;
 
 import 'package:flutter/material.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 
+import '../../collaboration/annotation_controller.dart';
 import '../app_state.dart';
 
 class WebworkSettingsPanel extends StatelessWidget {
   const WebworkSettingsPanel({super.key});
 
-  static const _groups = <Widget>[WebworkSyncSettingsSection()];
+  static const _groups = <Widget>[
+    WebworkIdentitySettingsSection(),
+    WebworkSyncSettingsSection(),
+  ];
 
   @override
   Widget build(BuildContext context) => ListView(
@@ -32,6 +36,150 @@ class WebworkSettingsPanel extends StatelessWidget {
           ..._groups,
         ],
       );
+}
+
+/// The D3 §1.2 `identity` group — who authored content is attributed to.
+///
+/// The one place in the product where a person says who they are, and the only
+/// consumer of the group's `displayName`. Both fields are editable because they
+/// are not interchangeable and the difference is invisible anywhere else: the
+/// **id** is what travels into every D11 annotation envelope and what a §7.2
+/// merge shows for *who*, so a rename must not touch it; the **display name**
+/// is local prose. The section says which is which, because a user who renames
+/// the wrong one will not find out until somebody reads a merge view.
+///
+/// Absent when the shell has no annotation controller — there is nothing to
+/// attribute and nowhere to keep the answer.
+class WebworkIdentitySettingsSection extends StatelessWidget {
+  const WebworkIdentitySettingsSection({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final annotations = WebworkAppState.of(context).annotations;
+    if (annotations == null) return const SizedBox.shrink();
+    return _IdentityFields(controller: annotations);
+  }
+}
+
+class _IdentityFields extends StatefulWidget {
+  final WebworkAnnotationController controller;
+
+  const _IdentityFields({required this.controller});
+
+  @override
+  State<_IdentityFields> createState() => _IdentityFieldsState();
+}
+
+class _IdentityFieldsState extends State<_IdentityFields> {
+  late final TextEditingController _id;
+  late final TextEditingController _name;
+
+  /// Null until a write has been attempted — the same three-state rule the
+  /// sync section's warning follows, so "not saved yet" and "refused" are not
+  /// one message.
+  bool? _persisted;
+
+  @override
+  void initState() {
+    super.initState();
+    final identity = widget.controller.identity;
+    _id = TextEditingController(
+      text: identity.isUnknown ? '' : identity.authorId,
+    );
+    _name = TextEditingController(text: identity.displayName);
+  }
+
+  @override
+  void dispose() {
+    _id.dispose();
+    _name.dispose();
+    super.dispose();
+  }
+
+  /// Commits both fields as one identity.
+  ///
+  /// An empty id falls back to the sentinel rather than being stored as `''`:
+  /// D11 §1.2 makes `author` REQUIRED and the group's own default is a
+  /// sentinel, so an empty string would be a second spelling of "unknown" for a
+  /// merge to disagree about.
+  Future<void> _commit() async {
+    final id = _id.text.trim();
+    final landed = await widget.controller.applyIdentity(WebworkIdentity(
+      displayName: _name.text.trim(),
+      authorId: id.isEmpty ? WebworkIdentity.unknownAuthorId : id,
+    ));
+    if (mounted) setState(() => _persisted = landed);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Column(
+      key: const Key('webwork-settings-identity'),
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 12),
+          child: Text('Identity', style: theme.textTheme.labelLarge),
+        ),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(12, 8, 12, 0),
+          child: TextField(
+            key: const Key('webwork-settings-identity-id'),
+            controller: _id,
+            decoration: const InputDecoration(
+              isDense: true,
+              labelText: 'Author id',
+              helperText: 'Stamped on everything you write. Changing it does '
+                  'not rename what you have already written.',
+              helperMaxLines: 3,
+            ),
+            onSubmitted: (_) => _commit(),
+          ),
+        ),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(12, 8, 12, 0),
+          child: TextField(
+            key: const Key('webwork-settings-identity-name'),
+            controller: _name,
+            decoration: const InputDecoration(
+              isDense: true,
+              labelText: 'Display name',
+              helperText: 'Shown here. Annotations carry the id.',
+            ),
+            onSubmitted: (_) => _commit(),
+          ),
+        ),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(12, 8, 12, 0),
+          child: Align(
+            alignment: Alignment.centerLeft,
+            child: FilledButton.tonal(
+              key: const Key('webwork-settings-identity-apply'),
+              onPressed: _commit,
+              child: const Text('Apply'),
+            ),
+          ),
+        ),
+        // Same rule as the sync group's: shown only after a write was actually
+        // refused, because D3 §1.3 permits no plaintext settings copy and there
+        // is nowhere to keep this until a P8 key exists.
+        if (_persisted == false)
+          ListTile(
+            key: const Key('webwork-settings-identity-unsaved'),
+            dense: true,
+            leading: Icon(Icons.warning_amber_outlined,
+                color: theme.colorScheme.tertiary),
+            title: const Text('Applied, but not saved'),
+            subtitle: const Text(
+              'The settings file needs a key. This identity is in effect now '
+              'and will reset when the app restarts.',
+            ),
+          ),
+        const Divider(height: 16),
+      ],
+    );
+  }
 }
 
 /// The D3 §1.2 `sync` group (D28 §11).

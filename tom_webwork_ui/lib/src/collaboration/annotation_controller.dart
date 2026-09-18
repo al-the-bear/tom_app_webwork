@@ -308,16 +308,29 @@ class WebworkAnnotationController extends ChangeNotifier {
   /// folder closes (the next open is a fresh attempt).
   final Set<WebworkAnnotationScope> _failed = {};
 
-  /// The `author` stamped on every annotation this shell writes (D11 §1.2,
-  /// §1.3).
+  /// Who this installation is (D3 §1.2 `identity`) — the answer every
+  /// annotation this shell writes is stamped with (D11 §1.2, §1.3).
   ///
-  /// Here rather than in the D3 `collaboration` settings group because it is
-  /// not a preference about a *folder* — it is who this installation is, and
-  /// the GitHub backend overwrites it with the authenticated login anyway. The
-  /// composition root sets it, from the D3 §1.2 `identity` group, which is
-  /// where that answer roams between the user's devices; so the default has to
-  /// be truthful about knowing nothing rather than guess a plausible name.
-  String author;
+  /// Held here rather than in the D3 `collaboration` settings group because it
+  /// is not a preference about a *folder*: it is one fact about the person, and
+  /// it roams between their devices. The default has to be truthful about
+  /// knowing nothing rather than guess a plausible name, which is what
+  /// [WebworkIdentity.unknown] is for.
+  ///
+  /// The **whole** identity and not just the id, because the group has two
+  /// fields and they are not interchangeable — see [author].
+  WebworkIdentity identity;
+
+  /// The string stamped into an annotation envelope.
+  ///
+  /// The **stable id**, never the display name. D11 §1.2 calls `author` a "free
+  /// string — a display name, or the GitHub login", and the second half is the
+  /// one that settles it: the GitHub backend stamps `gh.user.login`, a stable
+  /// handle, so stamping a renameable display name locally would make the same
+  /// person two different authors depending on which backend a folder used.
+  /// `WebworkIdentity` separates the two for exactly this reason — a rename
+  /// must not orphan everything already written.
+  String get author => identity.authorId;
 
   /// Writes the D3 §1.2 `collaboration` group back to the settings container,
   /// answering whether the write landed.
@@ -333,6 +346,21 @@ class WebworkAnnotationController extends ChangeNotifier {
   /// from a saved one.
   final Future<bool> Function(WebworkCollaborationSettings settings)?
       persistSettings;
+
+  /// Writes the D3 §1.2 `identity` group, answering whether the write landed.
+  ///
+  /// A second callback rather than a wider one, because the two groups are
+  /// written for unrelated reasons and by unrelated gestures: the
+  /// `collaboration` pin is moved by a completed §5 migration and never by a
+  /// toggle, while the identity is edited by a person in the settings panel.
+  /// One callback taking a union would make each caller state a group it is not
+  /// touching.
+  ///
+  /// Reports whether it landed for the reason [persistSettings] does: D3 §1.3
+  /// forbids a plaintext settings copy, so before a P8 key exists there is
+  /// nowhere to put one, and an identity that is live but will not survive a
+  /// restart is a different promise from a saved one.
+  final Future<bool> Function(WebworkIdentity identity)? persistIdentity;
 
   /// Copies that have not yet been retired or abandoned, one per folder.
   final Map<WebworkAnnotationScope, WebworkBackendMigration> _migrations = {};
@@ -357,7 +385,8 @@ class WebworkAnnotationController extends ChangeNotifier {
     WebworkCollaborationConverter? convertContainer,
     this.diagnostics = const WebworkNullDiagnostics(),
     this.persistSettings,
-    this.author = 'unknown',
+    this.persistIdentity,
+    this.identity = WebworkIdentity.unknown,
   })  : _createStore = createStore,
         _convert = convertContainer;
 
@@ -569,6 +598,20 @@ class WebworkAnnotationController extends ChangeNotifier {
     // decision with the same evidence.
     await _migrations[scope]?.abandon();
     notifyListeners();
+  }
+
+  /// Adopts [next] as this installation's identity and persists it.
+  ///
+  /// Returns whether the write landed; the value is adopted either way, because
+  /// refusing to attribute the next annotation to a person who has just told us
+  /// who they are would be a worse answer than an unsaved preference. Nothing
+  /// already written is restamped — a rename is not a rewrite of history, which
+  /// is the whole reason the id and the display name are separate fields.
+  Future<bool> applyIdentity(WebworkIdentity next) async {
+    identity = next;
+    notifyListeners();
+    final persist = persistIdentity;
+    return persist == null ? false : await persist(next);
   }
 
   /// Replaces the settings this controller selects with.

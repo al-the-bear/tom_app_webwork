@@ -57,6 +57,20 @@ class WebworkContentViewContext {
   /// present, not on any of them.
   final WebworkAnnotationStore? annotations;
 
+  /// Who an annotation this view writes is attributed to (D11 §1.2, D3 §1.2
+  /// `identity`).
+  ///
+  /// Beside [annotations] rather than reached for separately, because the two
+  /// are one capability: a view that can write an annotation needs both, and a
+  /// view that has the store and not the author writes an unattributed one —
+  /// which §7.2 merges on and a three-way merge view cannot read.
+  ///
+  /// Defaults to [WebworkIdentity.unknownAuthorId] rather than being nullable:
+  /// D11 §1.2 makes `author` REQUIRED, so there is no "no author" to express,
+  /// and a sentinel that travels is better than two spellings of absence for a
+  /// merge to disagree about.
+  final String author;
+
   const WebworkContentViewContext({
     required this.document,
     required this.section,
@@ -64,6 +78,7 @@ class WebworkContentViewContext {
     required this.onChanged,
     this.readOnly = false,
     this.annotations,
+    this.author = WebworkIdentity.unknownAuthorId,
   });
 }
 

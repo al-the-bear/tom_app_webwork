@@ -226,6 +226,11 @@ class _WebworkAppState extends State<WebworkApp> {
         // whose store the operator had just retired.
         persistSettings: (settings) async =>
             await _settings?.persistCollaboration(settings) ?? false,
+        // The D3 §1.2 `identity` group, on the same terms and for the same
+        // reason: §1.1 makes the settings location a deployment decision, so
+        // the shell asks rather than assuming an app-support container.
+        persistIdentity: (identity) async =>
+            await _settings?.persistIdentity(identity) ?? false,
       ),
       // D13: the shell gets the provider and a plain message stream. The
       // notice type and its per-transport diagnostics stay in
@@ -279,12 +284,14 @@ class _WebworkAppState extends State<WebworkApp> {
     }
     if (!mounted) return;
     _settings = settings;
-    // D3 §1.2 `identity`: who annotations are attributed to. Absent an identity
-    // the controller keeps its `unknown` default, which is a real value — "this
-    // build never asked" — rather than a blank the panel would render as a
-    // nameless author.
+    // D3 §1.2 `identity`: who annotations are attributed to. Adopted rather
+    // than applied, so reading the container does not immediately commit it
+    // back — the same distinction the sync group makes two lines down. Absent
+    // an identity the controller keeps its `unknown` default, which is a real
+    // value ("this build never asked") rather than a blank the panel would
+    // render as a nameless author.
     if (!settings.identity.isUnknown) {
-      _app.annotations?.author = settings.identity.authorId;
+      _app.annotations?.identity = settings.identity;
     }
     // D3 §1.2 roaming `preferences`: the theme follows the user between
     // devices, so it is read here and applied to the `MaterialApp` below.

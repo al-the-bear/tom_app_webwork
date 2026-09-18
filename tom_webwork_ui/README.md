@@ -66,6 +66,18 @@ more than one document at once:
   are drained when it attaches; errors are not, because raising a modal out of
   `didChangeDependencies` would build a route while the tree that owns the
   navigator is still resolving.
+- **Identity (D3 §1.2)** — the controller holds the whole `WebworkIdentity`,
+  not just a name, and `author` is a getter that returns the **id**. D11 §1.2
+  calls `author` a "free string — a display name, or the GitHub login", and the
+  second half settles it: the Issues backend stamps `gh.user.login`, a stable
+  handle, so stamping a renameable display name locally would make one person
+  two authors depending on which backend a folder used. The settings panel's
+  `identity` section is the only place either field is set and the only consumer
+  of `displayName`; it edits both because the difference is invisible everywhere
+  else and a user who renames the wrong one finds out when somebody reads a
+  merge view. A refused write is applied and *said*, on the same terms the sync
+  group's is — D3 §1.3 permits no plaintext settings copy, so before a P8 key
+  exists the identity is live and will not survive a restart.
 - **Findings are recorded as well as shown (D3 §7.1)** — the controller takes a
   `WebworkDiagnostics`, defaulting to core's const discard and bound by the
   composition root. Every transient surface this controller drives had exactly

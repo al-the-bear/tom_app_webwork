@@ -104,6 +104,7 @@ void registerWebworkContentViews(WebworkAppState app) {
           section: data.section,
           resolver: resolverFor(data.document),
           annotations: data.annotations,
+          author: data.author,
           readOnly: data.readOnly,
           onChanged: data.onChanged,
         ),

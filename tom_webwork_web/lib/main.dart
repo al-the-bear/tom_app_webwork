@@ -148,6 +148,12 @@ class _WebworkWebAppState extends State<WebworkWebApp> {
         // collaboration *file* to convert in the first place.
         diagnostics: _diagnostics,
         persistSettings: (_) async => false,
+        // Nothing to persist to, for the reason the line above says false:
+        // this root registers no KDBX codec, so there is no settings container
+        // and the identity lives for the session. Reported rather than
+        // swallowed, so the settings panel says "applied, but not saved"
+        // instead of showing a value that will not survive the tab.
+        persistIdentity: (_) async => false,
       ),
       // `ai` is deliberately omitted: the controller's default provider reports
       // unavailable, and both §2.3 transports are local processes a browser tab

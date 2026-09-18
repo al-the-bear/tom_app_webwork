@@ -264,4 +264,50 @@ void main() {
       WebworkTodoStatus.notStarted,
     );
   });
+
+  testWidgets('WONEPRPC18-6: a drop on an anchored card stamps the board\'s '
+      'author, not the todo\'s previous one', (t) async {
+    final board = _boardSection();
+    final document = _document([_todoSection(), board]);
+    final store = await _storeWith('Anchored on the list');
+
+    await t.pumpWidget(_host(WebworkBoardView(
+      document: document,
+      section: board,
+      annotations: store,
+      author: 'alexis',
+      resolver: (ref) => document.resolveRef(ref),
+    )));
+
+    await _dragOnto(t, find.text('Anchored on the list'), find.text('Done'));
+
+    final envelope = store.annotationsFor(_idTodos).todos.single.envelope;
+    expect(envelope.author, 'alexis',
+        reason: 'the D11 §7.2 merge shows this as the answer to "who changed '
+            'it"; without it the edit goes out under the previous author');
+    expect(envelope.updated, isNotNull);
+  });
+
+  testWidgets('WONEPRPC18-7: a board given no author writes the sentinel '
+      'rather than a blank', (t) async {
+    final board = _boardSection();
+    final document = _document([_todoSection(), board]);
+    final store = await _storeWith('Anchored on the list');
+
+    await t.pumpWidget(_host(WebworkBoardView(
+      document: document,
+      section: board,
+      annotations: store,
+      resolver: (ref) => document.resolveRef(ref),
+    )));
+
+    await _dragOnto(t, find.text('Anchored on the list'), find.text('Done'));
+
+    // The default is the D3 §1.2 sentinel, so an unconfigured installation
+    // still produces a `author` a merge can read — and, unlike the old
+    // behaviour, does **not** silently re-attribute the edit to whoever
+    // touched the todo last.
+    expect(store.annotationsFor(_idTodos).todos.single.envelope.author,
+        WebworkIdentity.unknownAuthorId);
+  });
 }

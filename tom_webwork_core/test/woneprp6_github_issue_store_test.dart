@@ -1037,4 +1037,40 @@ void main() {
       await reader.dispose();
     });
   });
+
+  group('woneprpc18 who a GitHub-backed annotation is attributed to', () {
+    // The **comment** half is `WONEPRP6-34` above, which already asserts that a
+    // comment read back carries `server.actor` — GitHub's login — rather than
+    // the `alexis` the local identity sent. Not repeated here: a second test of
+    // one fact is a second place to update when it changes.
+
+    test(
+        'WONEPRPC18-9: a todo keeps the identity WEBWORK stamped, because the '
+        'fenced block is ours [0918]', () async {
+      final server = serverWithRepos()..actor = 'octocat';
+      final store = storeOn(server);
+
+      await store.addTodo(
+        idIntro,
+        WebworkAnnotatedTodo(
+          todo: WebworkTodo(id: idTodo, title: 'Chase the vendor'),
+          envelope: WebworkAnnotationEnvelope(author: 'alexis', created: t0),
+        ),
+      );
+      await store.flush();
+      await store.dispose();
+
+      // The asymmetry with a comment is the point, and it is not a gap: an
+      // issue **comment** has a GitHub author, and a todo inside the issue
+      // *body* does not — GitHub offers no per-item author there. So §6's
+      // two-source rule makes the fenced block authoritative and the envelope
+      // keeps the D3 §1.2 identity. Attributing it to the account instead
+      // would credit whoever last edited the issue with everything in it.
+      final second = storeOn(server);
+      await second.loadSection(idIntro);
+      expect(second.annotationsFor(idIntro).todos.single.envelope.author,
+          'alexis');
+      await second.dispose();
+    });
+  });
 }

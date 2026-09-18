@@ -98,6 +98,13 @@ is scoped to exactly what needs a widget tree.
   equals a body item's on the same section — different subsystems mint them —
   and the anchor cannot say which was meant.)
 
+  A drop on an anchored card also writes the D11 **envelope**, so the board
+  takes an `author` beside the store — the two are one capability. Without it
+  `WebworkAnnotationEnvelope.editedAt` keeps the author it was not given, so the
+  edit goes out under whoever touched the todo last: a *wrong* name rather than
+  a missing one, which a §7.2 merge view then shows as the answer to "who
+  changed this".
+
   The card still carries its `WebworkTodoSource`, because two things depend on
   it and neither can be guessed from the section. **Promotion** moves an item
   out of `content.items`, which an anchored todo was never in — and the obvious

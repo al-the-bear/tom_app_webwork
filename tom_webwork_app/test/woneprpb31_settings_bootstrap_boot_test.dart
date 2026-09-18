@@ -17,6 +17,7 @@ import 'package:tom_webwork_core/tom_webwork_core.dart';
 // `LocalFileSystemStorage` sits behind the io entry point (seam S26).
 import 'package:tom_webwork_core/tom_webwork_io.dart';
 import 'package:tom_webwork_core/tom_webwork_kdbx.dart';
+import 'package:tom_webwork_ui/tom_webwork_ui.dart';
 
 void main() {
   late Directory dir;
@@ -121,5 +122,38 @@ void main() {
         '/docs/x.webwork.kdbx', const WebworkKeyMaterial(passphrase: 'file'));
     expect((await store.loadOverrides())['/docs/x.webwork.kdbx']!.passphrase,
         'file');
+  });
+
+  testWidgets('WONEPRPC18-17: the persisted identity reaches the annotation '
+      'controller, not just the settings object', (tester) async {
+    final secrets = InMemoryWebworkSecretStore();
+    final first = await WebworkAppSettings.local(
+      keys: WebworkKeyProvider(),
+      secrets: secrets,
+      directory: dir.path,
+    );
+    expect(
+      await first.persistIdentity(
+          const WebworkIdentity(displayName: 'Ada L', authorId: 'ada')),
+      isTrue,
+    );
+
+    await tester.pumpWidget(WebworkApp(
+      aiTransports: const [],
+      secrets: secrets,
+      dataDirectory: dir.path,
+    ));
+    await tester.pumpAndSettle();
+
+    // B31-29 proves the container round-trips the group. What it cannot see is
+    // the line after it: `_hydrate` has to hand the identity to the object that
+    // *stamps* it. Without that the setting is a value the app reads and never
+    // uses, and every annotation goes out as `unknown` — which looks exactly
+    // like a build that was never configured.
+    final app = WebworkAppState.of(tester.element(find.byType(WebworkShell)));
+    expect(app.annotations!.identity.authorId, 'ada');
+    expect(app.annotations!.identity.displayName, 'Ada L');
+    expect(app.annotations!.author, 'ada',
+        reason: 'the id is what an envelope carries, never the display name');
   });
 }

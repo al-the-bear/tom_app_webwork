@@ -40,6 +40,8 @@ class WebworkSectionEditor extends StatelessWidget {
               section: section,
               mode: mode,
               annotations: app.annotationsFor(tab.documentLocator),
+              author: app.annotations?.author ??
+                  WebworkIdentity.unknownAuthorId,
               // No stamp bump here any more: the body write itself went
               // through the §2.3 mutation API, which owns `modified`. Stamping
               // again from the frame would be the second write path seam S8
