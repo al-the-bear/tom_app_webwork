@@ -113,6 +113,16 @@ class _ExportActions implements WebworkShellActions {
 
   @override
   Future<void> switchDocument(BuildContext context) async {}
+
+  @override
+  Future<void> printSection(BuildContext context, {String? sectionId}) async {}
+
+  @override
+  Future<void> copyWithFormatting(
+    BuildContext context, {
+    String? sectionId,
+  }) async {}
+
 }
 
 WebworkDocument _doc() {

@@ -51,6 +51,13 @@ export 'src/sync/sync_indicator.dart';
 export 'src/merge/merge_view.dart';
 
 // The D9 §6.2 iCalendar import flow: source → decode → review → apply.
+// Export (D5 §7/§8): the print/export dialog and the "copy with formatting"
+// action. Both render through `tom_webwork_core`'s single §7 entry points and
+// hand the result to a host capability — the only part of either a host is the
+// one able to do.
+export 'src/export/clipboard_flow.dart';
+export 'src/export/print_flow.dart';
+
 export 'src/ical/export_flow.dart';
 export 'src/ical/import_flow.dart';
 
@@ -76,6 +83,7 @@ export 'src/lifecycle/save_flow.dart';
 
 // Shell.
 export 'src/shell/app_state.dart';
+export 'src/shell/host_io.dart';
 export 'src/shell/shell_actions.dart';
 export 'src/shell/webwork_shell.dart';
 export 'src/shell/desktop_shell.dart';

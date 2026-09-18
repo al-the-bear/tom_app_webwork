@@ -92,6 +92,14 @@ See the D3 §5 amendment recorded in `wave1.spec_technical_design.webwork.md`.
   plaintext sidecar needs a `BundleMedium` over a folder, which off a filesystem
   there is nothing to make; it is **refused** with the reason rather than
   silently substituted, the rule D11 §5 sets.
+- **`src/browser_output*.dart`** — the D5 §7/§8 host hooks, and both are
+  *better* in a browser than on the desktop. Printing renders the same
+  self-contained HTML in a **hidden iframe** and calls `print()` on it — an
+  iframe rather than a new tab, because the print dialog opens after an `await`
+  (the user picked a scope first) and `window.open` outside a user gesture is
+  what popup blockers exist to stop. The clipboard is one `ClipboardItem`
+  carrying `text/html` and `text/plain` together, so §7's "both flavors always"
+  is the only thing the API can express.
 - **`src/download*.dart`** — the D9 §6.2 export's host hook: an anchor with a
   `download` attribute over a blob URL. Conditionally imported for the reason
   below, and off-web it returns null — "this process could not offer the file",

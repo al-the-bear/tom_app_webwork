@@ -17,6 +17,7 @@ import 'package:tom_webwork_core/tom_webwork_core.dart';
 import 'package:tom_webwork_core/tom_webwork_github.dart';
 import 'package:tom_webwork_ui/tom_webwork_ui.dart';
 
+import 'browser_output.dart';
 import 'download.dart';
 
 /// The formats a browser build can actually read and write.
@@ -142,6 +143,37 @@ class WebworkGitHubActions implements WebworkShellActions {
         content: ics,
         mimeType: 'text/calendar;charset=utf-8',
       ),
+    );
+  }
+
+  @override
+  Future<void> printSection(BuildContext context, {String? sectionId}) async {
+    // Both targets exist in a browser and neither is the desktop's: printing
+    // is the engine's own dialog, and "write a file" is a download.
+    await runWebworkPrint(
+      context,
+      sectionId: sectionId,
+      printHtml: printHtmlInBrowser,
+      saveFile: (fileName, html) async => downloadTextFile(
+        fileName: fileName,
+        content: html,
+        mimeType: 'text/html;charset=utf-8',
+      ),
+    );
+  }
+
+  @override
+  Future<void> copyWithFormatting(
+    BuildContext context, {
+    String? sectionId,
+  }) async {
+    await runWebworkCopyWithFormatting(
+      context,
+      sectionId: sectionId,
+      placeOnClipboard: ({required String html, required String text}) async =>
+          await placeBothFlavorsInBrowser(html: html, text: text)
+              ? WebworkClipboardPlacement.both
+              : WebworkClipboardPlacement.failed,
     );
   }
 

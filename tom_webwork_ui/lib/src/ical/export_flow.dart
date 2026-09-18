@@ -17,6 +17,7 @@ import 'package:flutter/material.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 
 import '../shell/app_state.dart';
+import '../shell/host_io.dart';
 
 /// How much of the calendar an export writes.
 enum WebworkICalExportScope {
@@ -49,17 +50,6 @@ String webworkICalExportScopeLabel(WebworkICalExportScope scope) =>
         'Everything on this calendar (includes shared appointments)',
     };
 
-/// Hands a finished `.ics` to the host, which writes it wherever it can.
-///
-/// Returns a short description of where it went (a path, a file name) for the
-/// confirmation, or null when the user cancelled the destination picker.
-/// Writing is the only part of an export the shell cannot do: a desktop host
-/// opens a save panel, a browser host triggers a download.
-typedef WebworkICalSaveFile = Future<String?> Function(
-  String suggestedFileName,
-  String ics,
-);
-
 /// Runs the export against the section the active tab is showing.
 ///
 /// [saveFile] is the host's writer; when omitted the action reports that this
@@ -68,7 +58,7 @@ typedef WebworkICalSaveFile = Future<String?> Function(
 /// appears and then does nothing is worse than one that explains itself.
 Future<void> runWebworkICalendarExport(
   BuildContext context, {
-  WebworkICalSaveFile? saveFile,
+  WebworkSaveFile? saveFile,
 }) async {
   // Read before the first `await`, for the reason the import documents: a
   // dialog mounts above the scope the shell installs, so a lookup from a later

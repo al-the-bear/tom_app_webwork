@@ -25,93 +25,137 @@ class WebworkIconBar extends StatelessWidget {
     // iCalendar buttons appear with the calendar rather than sitting
     // permanently disabled: an affordance that is never enabled teaches
     // nothing about when it would be.
-    final onCalendar = tab != null &&
+    final onCalendar =
+        tab != null &&
         app.workspace.sectionFor(tab)?.type == WebworkSectionType.calendar;
     final undo = tab == null ? null : app.undoFor(tab.documentLocator);
 
     return SizedBox(
       height: 40,
-      child: Row(
-        children: [
-          // Dropped from the §3.1 reduced phone row, and it is the right one to
-          // drop: the §3.2 overlay cluster carries create-document, so this is
-          // the only button here with a second phone affordance. `Open` has
-          // none — the overlay's switch-document moves between documents that
-          // are *already* open — so it stays.
-          if (!compact)
+      // Scrolls rather than overflows. The bar has grown three times — sync,
+      // iCalendar, and now print/copy — and each time the question has been
+      // "which button leaves", which is the wrong question to have to answer
+      // about a *desktop* row that happens to be rendered narrow. A row of
+      // fixed-size actions that does not fit is a row you scroll; the phone
+      // gets `compact` and the §3.2 overlay cluster for the same problem
+      // solved properly.
+      child: SingleChildScrollView(
+        scrollDirection: Axis.horizontal,
+        child: Row(
+          children: [
+            // Dropped from the §3.1 reduced phone row, and it is the right one to
+            // drop: the §3.2 overlay cluster carries create-document, so this is
+            // the only button here with a second phone affordance. `Open` has
+            // none — the overlay's switch-document moves between documents that
+            // are *already* open — so it stays.
+            if (!compact)
+              IconButton(
+                key: const Key('webwork-action-new'),
+                tooltip: 'New document',
+                icon: const Icon(Icons.note_add_outlined, size: 18),
+                onPressed: actions == null
+                    ? null
+                    : () => actions.newDocument(context),
+              ),
             IconButton(
-              key: const Key('webwork-action-new'),
-              tooltip: 'New document',
-              icon: const Icon(Icons.note_add_outlined, size: 18),
-              onPressed:
-                  actions == null ? null : () => actions.newDocument(context),
-            ),
-          IconButton(
-            key: const Key('webwork-action-open'),
-            tooltip: 'Open document',
-            icon: const Icon(Icons.folder_open_outlined, size: 18),
-            onPressed:
-                actions == null ? null : () => actions.openDocument(context),
-          ),
-          IconButton(
-            key: const Key('webwork-action-save'),
-            tooltip: 'Save',
-            icon: const Icon(Icons.save_outlined, size: 18),
-            // Enabled on an active tab alone, unlike its neighbours: saving
-            // needs no host, so a shell with no [WebworkShellActions] can still
-            // save what it has open.
-            onPressed: !hasActive ? null : () => runWebworkSave(context),
-          ),
-          const VerticalDivider(width: 8, indent: 8, endIndent: 8),
-          // Present-but-disabled rather than hidden, unlike the iCalendar
-          // import below: undo applies to every document and every section
-          // type, so an empty history is a state of *this* document rather
-          // than a statement that the action does not apply here.
-          IconButton(
-            key: const Key('webwork-action-undo'),
-            tooltip: 'Undo',
-            icon: const Icon(Icons.undo, size: 18),
-            onPressed: tab == null || undo == null || !undo.canUndo
-                ? null
-                : () => app.undo(tab.documentLocator),
-          ),
-          IconButton(
-            key: const Key('webwork-action-redo'),
-            tooltip: 'Redo',
-            icon: const Icon(Icons.redo, size: 18),
-            onPressed: tab == null || undo == null || !undo.canRedo
-                ? null
-                : () => app.redo(tab.documentLocator),
-          ),
-          if (actions != null && onCalendar) ...[
-            IconButton(
-              key: const Key('webwork-action-import-ical'),
-              tooltip: 'Import iCalendar (.ics)',
-              icon: const Icon(Icons.event_available_outlined, size: 18),
-              onPressed: () => actions.importICalendar(context),
+              key: const Key('webwork-action-open'),
+              tooltip: 'Open document',
+              icon: const Icon(Icons.folder_open_outlined, size: 18),
+              onPressed: actions == null
+                  ? null
+                  : () => actions.openDocument(context),
             ),
             IconButton(
-              key: const Key('webwork-action-export-ical'),
-              tooltip: 'Export iCalendar (.ics)',
-              icon: const Icon(Icons.ios_share_outlined, size: 18),
-              onPressed: () => actions.exportICalendar(context),
+              key: const Key('webwork-action-save'),
+              tooltip: 'Save',
+              icon: const Icon(Icons.save_outlined, size: 18),
+              // Enabled on an active tab alone, unlike its neighbours: saving
+              // needs no host, so a shell with no [WebworkShellActions] can still
+              // save what it has open.
+              onPressed: !hasActive ? null : () => runWebworkSave(context),
             ),
-          ],
-          // Renders nothing at all in a local-only workspace, so the divider
-          // that introduces it is conditional on the same fact.
-          if (app.sync.isSyncing) ...[
             const VerticalDivider(width: 8, indent: 8, endIndent: 8),
-            const WebworkSyncNowButton(),
-          ],
-          if (!compact) ...[
-            const VerticalDivider(width: 8, indent: 8, endIndent: 8),
+            // Present-but-disabled rather than hidden, unlike the iCalendar
+            // import below: undo applies to every document and every section
+            // type, so an empty history is a state of *this* document rather
+            // than a statement that the action does not apply here.
             IconButton(
-              tooltip: 'Split right',
-              icon: const Icon(Icons.splitscreen, size: 18),
-              onPressed: () => app.workspace.splitRight(),
+              key: const Key('webwork-action-undo'),
+              tooltip: 'Undo',
+              icon: const Icon(Icons.undo, size: 18),
+              onPressed: tab == null || undo == null || !undo.canUndo
+                  ? null
+                  : () => app.undo(tab.documentLocator),
             ),
+            IconButton(
+              key: const Key('webwork-action-redo'),
+              tooltip: 'Redo',
+              icon: const Icon(Icons.redo, size: 18),
+              onPressed: tab == null || undo == null || !undo.canRedo
+                  ? null
+                  : () => app.redo(tab.documentLocator),
+            ),
+
+            // Present-but-disabled rather than hidden, on the undo/redo rule
+            // rather than the iCalendar one: printing applies to every section
+            // type, so "nothing open" is a state of the workspace and not a
+            // statement that the action does not apply here.
+            //
+
+            // Both are dropped from the §3.1 reduced phone row on the criterion
+            // that dropped `New` — a button leaves this row when it has a
+            // second phone affordance — and these two have one: the Explorer's
+            // long-press menu carries them at any node, which is also the §8
+            // "invokable at any node of the tree" surface. Not a width
+            // workaround; the row above scrolls. The reduced row is a curation.
+            if (!compact) ...[
+              IconButton(
+                key: const Key('webwork-action-print'),
+                tooltip: 'Print or export',
+                icon: const Icon(Icons.print_outlined, size: 18),
+                onPressed: actions == null || !hasActive
+                    ? null
+                    : () => actions.printSection(context),
+              ),
+              IconButton(
+                key: const Key('webwork-action-copy-formatted'),
+                tooltip: 'Copy with formatting',
+                icon: const Icon(Icons.copy_all_outlined, size: 18),
+                onPressed: actions == null || !hasActive
+                    ? null
+                    : () => actions.copyWithFormatting(context),
+              ),
+            ],
+            if (actions != null && onCalendar) ...[
+              IconButton(
+                key: const Key('webwork-action-import-ical'),
+                tooltip: 'Import iCalendar (.ics)',
+                icon: const Icon(Icons.event_available_outlined, size: 18),
+                onPressed: () => actions.importICalendar(context),
+              ),
+              IconButton(
+                key: const Key('webwork-action-export-ical'),
+                tooltip: 'Export iCalendar (.ics)',
+                icon: const Icon(Icons.ios_share_outlined, size: 18),
+                onPressed: () => actions.exportICalendar(context),
+              ),
+            ],
+            // Renders nothing at all in a local-only workspace, so the divider
+            // that introduces it is conditional on the same fact.
+            if (app.sync.isSyncing) ...[
+              const VerticalDivider(width: 8, indent: 8, endIndent: 8),
+              const WebworkSyncNowButton(),
+            ],
+            if (!compact) ...[
+              const VerticalDivider(width: 8, indent: 8, endIndent: 8),
+              IconButton(
+                tooltip: 'Split right',
+                icon: const Icon(Icons.splitscreen, size: 18),
+                onPressed: () => app.workspace.splitRight(),
+              ),
+            ],
           ],
-        ],
+        ),
       ),
     );
   }

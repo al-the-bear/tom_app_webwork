@@ -192,6 +192,35 @@ more than one document at once:
   per-document `WebworkUndoStack` is recording. Both are covered end to end in
   `tom_webwork_app`, because a test that needs the real board needs a package
   this one may not name (S26).
+- **Print / export and copy-with-formatting (D5 §7/§8)** — `runWebworkPrint`
+  with the W17 dialog (scope, target, three chrome switches) and
+  `runWebworkCopyWithFormatting`. Both reachable from the icon bar *and* from
+  the Explorer row's context menu, which acts on **that node** rather than on
+  the active tab — §8 calls printing "invokable at any node of the tree", and a
+  flow that ignored the id would print the whole handbook while passing every
+  assertion that only checked whether something was printed.
+
+  The dialog **decides nothing about content**. Scope, target and chrome go
+  straight to `webworkRenderPrint`; which children travel with the page, how a
+  sheet projects, whether a password section appears are all already settled by
+  the §7 visitor. The password exclusion in particular is *not* filtered here
+  (S9): two exclusion rules is one rule nobody checks.
+
+  Two further properties are load-bearing. The target list is what the **host**
+  can reach (S22) — a build with neither a printer nor a file writer shows a
+  notice instead of an empty dialog, because an option that is present and
+  permanently dead teaches nothing about when it would work. And the clipboard's
+  two flavors go over in **one call taking both**: a clipboard is
+  last-writer-wins, so two placements are a race whose loser is whichever flavor
+  the paste target prefers. A host that can only manage one reports
+  `plainTextOnly` and the flow says so, an unformatted paste being otherwise
+  indistinguishable from the feature being broken.
+
+  Both are dropped from the §3.1 reduced phone row on the criterion that dropped
+  `New` — a button leaves that row when it has a second phone affordance, and
+  the long-press menu is theirs. The icon bar itself scrolls rather than
+  overflowing: it has grown three times, and "which button leaves" is the wrong
+  question to have to answer about a desktop row rendered narrow.
 - **iCalendar import / export (D9 §6.2)** — `runWebworkICalendarImport` and
   `runWebworkICalendarExport`, both driven from the icon bar and both appearing
   **with** a calendar section rather than sitting permanently disabled. The host

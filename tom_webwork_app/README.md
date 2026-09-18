@@ -177,6 +177,38 @@ The **collaboration** one is its neighbour: a folder's store is created by the
 factory this root supplies, so only here can a sidecar appointment be seen
 reaching a calendar section the shell opened.
 
+## Printing and the clipboard (D5 §7/§8)
+
+Both are host capabilities the shell borrows, and this root's answers are
+deliberately unglamorous.
+
+**Printing** writes the §8 self-contained HTML to a scratch file and hands it to
+the OS opener, which lands in the default browser, whose print dialog both
+prints and saves a PDF. That *is* what §8 means by "render the same
+HTML-equivalent layout via the platform/print backend" — one rendering, laid out
+by the platform. A Dart-side PDF writer would be a second layout engine for a
+format the platform already renders from the first, which is why
+`WebworkPrintTarget` has two members rather than §8's three names. The scratch
+file is not deleted: the opener returns as soon as the handoff succeeds, long
+before the browser has read it, and deleting it here is a race whose loser is a
+blank print preview.
+
+**The clipboard** is the one place in the product that shells out. Flutter's own
+`Clipboard` carries plain text and nothing else, so the rich flavor has to come
+from the platform, and on macOS `osascript` can place both in a single act —
+`set the clipboard to {string:…, «class HTML»:«data HTML…»}` — which is what the
+last-writer-wins rule requires. The script goes to a file rather than through
+`-e`, because a hex-encoded HTML document is the size of a chapter and `ARG_MAX`
+is not.
+
+Linux and Windows report `plainTextOnly`, which the §7 flow then *says*. Both
+are possible in principle — `xclip` sets one target per invocation, Windows
+needs a CF_HTML descriptor header — but neither is something to write blind on a
+platform this build is not exercised on: an untested clipboard path does not
+fail loudly, it produces a corrupt paste that looks like the document's fault.
+Closing them is `woneprpd23`, and the likely answer is D21's already-chosen
+`super_clipboard` rather than more shell-outs.
+
 ## Entry point
 
 `package:tom_webwork_app/main.dart` — an application, not a library: nothing

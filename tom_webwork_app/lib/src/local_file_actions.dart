@@ -7,6 +7,8 @@ import 'package:tom_webwork_core/tom_webwork_core.dart';
 import 'package:tom_webwork_ui/tom_webwork_ui.dart';
 import 'package:uuid/uuid.dart';
 
+import 'rich_clipboard.dart';
+
 /// The standalone app's [WebworkShellActions] over the local filesystem
 /// (spec_app_shell §4, spec_technical_design §2 local-FS backend). The direct
 /// GitHub backend (D3 §2.3) is the same lifecycle with another
@@ -113,6 +115,32 @@ class WebworkLocalFileActions implements WebworkShellActions {
     await runWebworkICalendarExport(context, saveFile: _writeICalendarFile);
   }
 
+  @override
+  Future<void> printSection(BuildContext context, {String? sectionId}) async {
+    // Both targets are reachable here, so both are offered: a printer through
+    // the platform pipeline (which is also where a PDF comes from — every
+    // desktop print dialog can save one), and a file through the same save
+    // panel every other export uses.
+    await runWebworkPrint(
+      context,
+      sectionId: sectionId,
+      printHtml: _printHtml,
+      saveFile: _writeHtmlFile,
+    );
+  }
+
+  @override
+  Future<void> copyWithFormatting(
+    BuildContext context, {
+    String? sectionId,
+  }) async {
+    await runWebworkCopyWithFormatting(
+      context,
+      sectionId: sectionId,
+      placeOnClipboard: placeWebworkClipboard,
+    );
+  }
+
   // ── Internals ─────────────────────────────────────────────────────────────
 
   /// The shared P8 key flow (`withWebworkKeyFlow`), named locally because every
@@ -168,6 +196,61 @@ class WebworkLocalFileActions implements WebworkShellActions {
     if (location == null) return null;
     await File(location.path).writeAsString(ics, encoding: utf8, flush: true);
     return location.path;
+  }
+
+  /// Runs the native save panel and writes one self-contained `.html` there.
+  Future<String?> _writeHtmlFile(
+      String suggestedFileName, String html) async {
+    final location = await getSaveLocation(
+      suggestedName: suggestedFileName,
+      acceptedTypeGroups: const [
+        XTypeGroup(
+          label: 'HTML',
+          extensions: ['html', 'htm'],
+          mimeTypes: ['text/html'],
+        ),
+      ],
+    );
+    if (location == null) return null;
+    await File(location.path).writeAsString(html, encoding: utf8, flush: true);
+    return location.path;
+  }
+
+  /// Hands the §8 rendering to the platform's own print pipeline.
+  ///
+  /// The mechanism is deliberately the boring one: write the self-contained
+  /// document to a scratch file and open it with the OS opener, which lands in
+  /// the default browser, whose print dialog both prints and saves a PDF. That
+  /// is what §8 means by "render the same HTML-equivalent layout via the
+  /// platform/print backend" — one rendering, laid out by the platform. A
+  /// second Dart-side PDF writer would be a second layout engine for a format
+  /// the platform already renders from the first.
+  ///
+  /// The file is *not* deleted afterwards: the opener returns as soon as the
+  /// handoff succeeds, long before the browser has read the file, and deleting
+  /// it here is a race whose loser is a blank print preview. It lands in the
+  /// OS scratch directory, which is the OS's to reclaim.
+  Future<String?> _printHtml(String jobTitle, String html) async {
+    final opener = switch (Platform.operatingSystem) {
+      'macos' => ('open', <String>[]),
+      'windows' => ('cmd', <String>['/c', 'start', '']),
+      _ => ('xdg-open', <String>[]),
+    };
+    try {
+      final scratch = await Directory.systemTemp.createTemp('webwork_print_');
+      final file = File('${scratch.path}/print.html');
+      await file.writeAsString(html, encoding: utf8, flush: true);
+      final result = await Process.run(
+        opener.$1,
+        [...opener.$2, file.path],
+      );
+      if (result.exitCode != 0) return null;
+      return 'your browser — print or save as PDF from there';
+    } on ProcessException {
+      return null;
+    } on FileSystemException {
+      return null;
+    }
   }
 
   Future<String?> _pickSaveLocation(

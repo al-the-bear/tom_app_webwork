@@ -46,4 +46,23 @@ abstract class WebworkShellActions {
   /// reaching a destination the open document does not name is the one part a
   /// host is the only one able to do.
   Future<void> exportICalendar(BuildContext context);
+
+  /// Print or export the section (D5 §8): choose the cut, the target and the
+  /// chrome, then send the one rendering to a printer or to a file.
+  ///
+  /// [sectionId] is the node the command was invoked *on* — the Explorer's
+  /// context menu prints the row that was right-clicked, which is routinely not
+  /// the section the active tab is showing. Null means the active tab's own
+  /// section, which is what the icon bar means.
+  ///
+  /// Here because both targets leave the process: one reaches a printer, the
+  /// other a destination the open document does not name.
+  Future<void> printSection(BuildContext context, {String? sectionId});
+
+  /// Copy the section as rich text (D5 §7) — HTML and plain text together.
+  ///
+  /// Here for the narrower of the two reasons: the shell can place the plain
+  /// flavor itself, and placing *only* that is precisely the shortcut §7
+  /// forbids, so the whole act belongs to whoever can place both.
+  Future<void> copyWithFormatting(BuildContext context, {String? sectionId});
 }

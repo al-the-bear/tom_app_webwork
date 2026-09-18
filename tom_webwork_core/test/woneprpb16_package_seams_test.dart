@@ -371,6 +371,12 @@ void main() {
       expect(auditInterpreterConfinement(empty), isEmpty);
     });
 
+    test('WONEPRPB16-20a: the real tree has exactly one walk [0918]', () {
+      expect(auditSingleWalk(webworkRoot), isEmpty,
+          reason: 'only tom_webwork_core/lib/src/serialize may name the §7 '
+              'visitor; every backend is handed a finished stream');
+    });
+
     test('WONEPRPB16-11: the real tree has exactly one write path [0810]', () {
       // The half that can be written by inspection — and the half that is
       // worth almost nothing on its own, which is why -12 and -13 follow.
@@ -582,6 +588,75 @@ void main() {
       expect(violations.single.seam, 'S8');
       expect(violations.single.message,
           allOf(contains('document.dart'), contains('vacuously')));
+    });
+
+    test(
+        'WONEPRPB16-21: a backend that holds the §7 walker is caught, in any '
+        'package [0918]', () {
+      // S10. D5 §7's closing sentence — "backends MUST NOT re-implement the
+      // walk" — was enforced only inside the visitor's own file until
+      // `woneprpc20`, which kept the visitor honest and said nothing about the
+      // four backends `WebworkSerializeTarget` enumerates.
+      //
+      // Three discriminations:
+      //
+      //  * naming the walker outside its directory fires, and *naming* is the
+      //    rule rather than *constructing*: a backend holding a visitor is one
+      //    edit from a second walk with a second profile, which is exactly how
+      //    print output comes to differ from copy-paste output;
+      //  * an **emitter** does not fire. Consuming the published IR is the
+      //    design, and the type projections in `lib/src/model/` run the
+      //    plain-text emitter over their own blocks for §3.1 search
+      //    extraction — a ban that caught them would be a ban on the
+      //    architecture;
+      //  * a **test** does not. The visitor's own suite names it on every
+      //    line; `lib/` only, like the S8 inverse ban.
+      final offending = fixture({
+        'tom_webwork_core/pubspec.yaml': pubspec('tom_webwork_core'),
+        'tom_webwork_core/lib/src/serialize/serialize_visitor.dart':
+            'class WebworkSerializeVisitor {}',
+        'tom_webwork_core/lib/src/serialize/print_job.dart':
+            'Object r() => WebworkSerializeVisitor().serialize();',
+        // Core is not exempt outside that directory.
+        'tom_webwork_core/lib/src/model/todo_list.dart':
+            'Object p() => const WebworkPlainTextEmitter().emit(const []);',
+        'tom_webwork_ui/pubspec.yaml': pubspec('tom_webwork_ui'),
+        'tom_webwork_ui/lib/src/export/print_flow.dart':
+            'Object f(d) => WebworkSerializeVisitor().serialize(d);',
+        'tom_webwork_ui/lib/src/export/clipboard_flow.dart':
+            'String c(s) => const WebworkHtmlEmitter().emit(s.blocks);',
+        'tom_webwork_core/test/visitor_test.dart':
+            'void main() { WebworkSerializeVisitor(); }',
+      });
+
+      final violations = auditSingleWalk(offending);
+      final messages = violations.map((v) => v.message).join('\n');
+      expect(violations.every((v) => v.seam == 'S10'), isTrue);
+      expect(violations, hasLength(1));
+      expect(messages, contains('print_flow.dart'));
+      expect(messages, isNot(contains('clipboard_flow.dart')),
+          reason: 'consuming the IR through an emitter is the design');
+      expect(messages, isNot(contains('todo_list.dart')),
+          reason: 'a projection may emit its own blocks (§3.1 extraction)');
+      expect(messages, isNot(contains('visitor_test.dart')),
+          reason: "the walk's own test names the walker");
+    });
+
+    test(
+        'WONEPRPB16-22: a renamed visitor fails rather than passing vacuously '
+        '[0918]', () {
+      // Same shape as -13/-13b/-18: rename the guarded thing and every ban is
+      // satisfied by a tree in which nothing is guarded at all.
+      final renamed = fixture({
+        'tom_webwork_core/pubspec.yaml': pubspec('tom_webwork_core'),
+        'tom_webwork_core/lib/src/serialize/serialize_visitor.dart':
+            'class WebworkStreamWalker {}',
+      });
+      final violations = auditSingleWalk(renamed);
+      expect(violations, hasLength(1));
+      expect(violations.single.seam, 'S10');
+      expect(violations.single.message,
+          allOf(contains('WebworkSerializeVisitor'), contains('vacuously')));
     });
 
     test(

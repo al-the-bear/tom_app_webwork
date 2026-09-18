@@ -19,6 +19,7 @@
 /// | [auditReversalPath] | Only the document's recorder receives an inverse | S8, D2 §7 |
 /// | [auditFramingVocabulary] | No scripting message claims containment | D32 §4.3.2 |
 /// | [auditAnnotationBackendChoice] | Only a composition root builds a store or a container codec | D11 §5, §4.2, §2 |
+/// | [auditSingleWalk] | Only the §7 visitor's own directory starts a serialize walk | S10, D5 §7 |
 ///
 /// The last one is the odd member of the set — it guards a *sentence* rather
 /// than an import — and it is here rather than in a test for the same reason
@@ -1292,11 +1293,84 @@ List<SeamViolation> auditAnnotationBackendChoice(String webworkRoot) {
   return violations;
 }
 
+/// Seam S10 — **one walk**.
+///
+/// D5 §7 ends with a sentence that is a property of the source and was, until
+/// `woneprpc20`, a property of nothing: "backends MUST NOT re-implement the
+/// walk". `woneprpb7` enforced half of it *inside* the visitor's own file — the
+/// visitor names no section type — which kept the visitor honest and said
+/// nothing at all about the four backends `WebworkSerializeTarget` enumerates.
+/// An unconsumed visitor is one whose contract is only tested against itself.
+///
+/// The checkable form is the narrowest one that means it: no `lib/` file in any
+/// `tom_webwork_*` package outside `tom_webwork_core/lib/src/serialize/` may
+/// name [WebworkSerializeVisitor]. Not "may not construct one" — *may not
+/// name* one — because a backend that held a visitor would be one edit away
+/// from serializing with a profile of its own, and two walks with two profiles
+/// is exactly how print output comes to differ from copy-paste output.
+/// Everything outside is handed a finished stream by one of the two §8 entry
+/// points.
+///
+/// The **emitters are deliberately not banned**, which is the distinction that
+/// makes this rule right rather than merely strict. An emitter consumes the
+/// published IR; consuming it is the whole design, and the type projections in
+/// `lib/src/model/` legitimately run the plain-text emitter over their own
+/// blocks to answer §3.1 search extraction. A ban that caught them would be a
+/// ban on the architecture.
+///
+/// `lib/` only, like the S8 inverse ban and for the same reason: the visitor's
+/// own tests name it on every line, and a test that walks is a test of the
+/// walk.
+List<SeamViolation> auditSingleWalk(String webworkRoot) {
+  final violations = <SeamViolation>[];
+  const walker = 'WebworkSerializeVisitor';
+  final home = p.normalize(
+      p.join(webworkRoot, 'tom_webwork_core', 'lib/src/serialize'));
+
+  var homeNames = false;
+  for (final pubspec in packagesIn(webworkRoot)) {
+    if (!pubspec.name.startsWith('tom_webwork_')) continue;
+    final lib = Directory(p.join(pubspec.directory, 'lib'));
+    if (!lib.existsSync()) continue;
+    for (final file in lib.listSync(recursive: true).whereType<File>()) {
+      if (!file.path.endsWith('.dart')) continue;
+      final path = p.normalize(file.path);
+      final source = stripDartComments(file.readAsStringSync());
+      if (!source.contains(walker)) continue;
+      if (p.isWithin(home, path)) {
+        homeNames = true;
+        continue;
+      }
+      violations.add(SeamViolation(
+        'S10',
+        '${pubspec.name}/${p.relative(path, from: pubspec.directory)} names '
+            '$walker. D5 §7: backends do not re-implement the walk, and a '
+            'backend that holds the walker is one edit from a second walk with '
+            'a second profile. Call `webworkRenderPrint` or '
+            '`webworkRenderClipboard` and consume the stream they return.',
+      ));
+    }
+  }
+
+  // Anti-vacuity: the visitor still exists and is still named where it lives.
+  // A rename would otherwise leave this passing perfectly over a tree in which
+  // nothing is guarded.
+  if (!homeNames) {
+    violations.add(SeamViolation(
+      'S10',
+      'No file under tom_webwork_core/lib/src/serialize/ names $walker; the '
+          'visitor has been renamed or moved, so the ban above now passes '
+          'vacuously.',
+    ));
+  }
+  return violations;
+}
+
 // ---------------------------------------------------------------------------
 // Driver
 // ---------------------------------------------------------------------------
 
-/// Runs all eight seams. [webworkRoot] is the `app_webwork` directory;
+/// Runs all nine seams. [webworkRoot] is the `app_webwork` directory;
 /// [workspaceRoot] is the container that also holds `tom_forge`.
 List<SeamViolation> auditAllSeams({
   required String webworkRoot,
@@ -1311,6 +1385,7 @@ List<SeamViolation> auditAllSeams({
       ...auditReversalPath(webworkRoot),
       ...auditFramingVocabulary(webworkRoot),
       ...auditAnnotationBackendChoice(webworkRoot),
+      ...auditSingleWalk(webworkRoot),
     ];
 
 /// The `app_webwork` directory, resolved from a file inside `tom_webwork_core`.

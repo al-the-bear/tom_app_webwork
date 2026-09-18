@@ -82,6 +82,16 @@ class _TreeRow extends StatelessWidget {
               ? null
               : () => app.workspace
                   .openSection(locator: locator, sectionId: node.sectionId),
+          // §8: printing is invokable "at any node of the tree", and this is
+          // the tree. The menu is on the row rather than on a per-row button
+          // because a button would sit on every row of a large document to be
+          // used on almost none of them.
+          onSecondaryTapDown: node.unresolved
+              ? null
+              : (details) => _showRowMenu(context, app, details.globalPosition),
+          onLongPress: node.unresolved
+              ? null
+              : () => _showRowMenu(context, app, _rowCentre(context)),
           child: Padding(
             padding: EdgeInsets.fromLTRB(8.0 + node.depth * 14, 4, 8, 4),
             child: Row(
@@ -113,6 +123,59 @@ class _TreeRow extends StatelessWidget {
           _TreeRow(locator: locator, node: child),
       ],
     );
+  }
+
+  /// The §7/§8 actions, on the node they were invoked on.
+  ///
+  /// Both are host commands, so the menu is empty without a host and is not
+  /// offered at all — an empty menu that opens is worse than a gesture that
+  /// does nothing, because it looks like a bug in the menu rather than a
+  /// property of the build.
+  Future<void> _showRowMenu(
+    BuildContext context,
+    WebworkAppState app,
+    Offset at,
+  ) async {
+    final actions = app.actions;
+    if (actions == null) return;
+    final overlay =
+        Overlay.of(context).context.findRenderObject()! as RenderBox;
+    final choice = await showMenu<String>(
+      context: context,
+      position: RelativeRect.fromRect(
+        at & const Size(1, 1),
+        Offset.zero & overlay.size,
+      ),
+      items: const [
+        PopupMenuItem(
+          key: Key('webwork-tree-print'),
+          value: 'print',
+          child: Text('Print or export…'),
+        ),
+        PopupMenuItem(
+          key: Key('webwork-tree-copy-formatted'),
+          value: 'copy',
+          child: Text('Copy with formatting'),
+        ),
+      ],
+    );
+    if (choice == null || !context.mounted) return;
+    // The row's own section id, not the active tab's: that difference is the
+    // entire reason the commands take one.
+    if (choice == 'print') {
+      await actions.printSection(context, sectionId: node.sectionId);
+    } else {
+      await actions.copyWithFormatting(context, sectionId: node.sectionId);
+    }
+  }
+
+  /// Where a long-press menu opens: the middle of the row that was pressed.
+  /// A long press reports no position, and anchoring at the pointer is the
+  /// whole grammar of a context menu.
+  static Offset _rowCentre(BuildContext context) {
+    final box = context.findRenderObject() as RenderBox?;
+    if (box == null) return Offset.zero;
+    return box.localToGlobal(box.size.center(Offset.zero));
   }
 
   static String _badge(WebworkTreeNode node) {

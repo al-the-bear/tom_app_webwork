@@ -224,11 +224,24 @@ drop assembled a group nobody could see while its two writes reached the undo
 stack as two separate entries. A gesture spanning two writes needs a **group on
 the document** (`runGroupAsync`), which is the only form the stack can observe.
 
-`tool/check_package_seams.dart` is the command CI runs; it reports eight
-boundaries, the other six being entry-point confinement, content-type
+`tool/check_package_seams.dart` is the command CI runs; it reports nine
+boundaries, the other seven being entry-point confinement, content-type
 independence, interpreter confinement, the Webwork→Forge licence direction, the
 D11 §5 rule that only a composition root may name a concrete annotation store,
-and the scripting framing vocabulary described next.
+the D5 §7 rule that only the serialize directory names the visitor, and the
+scripting framing vocabulary described next.
+
+The D5 one (S10, "one walk") is the same species as the two above it, one
+subsystem over. §7 ends with "backends MUST NOT re-implement the walk", and
+until `woneprpc20` that sentence was enforced only *inside* the visitor's own
+file — which kept the visitor honest and said nothing about the four backends
+`WebworkSerializeTarget` enumerates. The rule is now that no `lib/` file outside
+`lib/src/serialize/` may **name** `WebworkSerializeVisitor`: not merely
+construct one, because a backend holding the walker is one edit away from a
+second walk with a second profile, and two profiles is how print output comes
+to differ from copy-paste output. The emitters are pointedly *not* banned —
+consuming the published IR is the design, and the type projections run the
+plain-text emitter over their own blocks for §3.1 search extraction.
 
 The D11 one is worth a sentence because it is the one entry-point confinement
 cannot cover. Two of the three stores sit behind non-default entry points, so

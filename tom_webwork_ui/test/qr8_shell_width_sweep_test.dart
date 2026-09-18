@@ -205,6 +205,16 @@ class _NoopActions implements WebworkShellActions {
 
   @override
   Future<void> exportICalendar(BuildContext context) async {}
+
+  @override
+  Future<void> printSection(BuildContext context, {String? sectionId}) async {}
+
+  @override
+  Future<void> copyWithFormatting(
+    BuildContext context, {
+    String? sectionId,
+  }) async {}
+
 }
 
 WebworkAppState buildState({bool loud = true}) {
