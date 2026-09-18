@@ -51,7 +51,25 @@ Microsoft and Apple serializations.
 | `google_tasks.ics` | Google Tasks | No `.ics` export at all; needs the Tasks API `tasks.list` under OAuth, converted to VTODO. |
 | `graph_events.ics` | Microsoft 365 / Outlook | Graph `GET /me/events/{id}/$value`, or Outlook web → event → *Save to calendar*. Needs a tenant account. |
 | `graph_todo.ics` | Microsoft To Do | Graph `GET /me/todo/lists/{id}/tasks`, converted to VTODO. Needs a tenant account. |
-| `icloud_timezoned.ics` | Apple iCloud Calendar | Calendar.app → *File → Export → Export…* on a calendar **not** in UTC. The local store (`~/Library/Calendars`) is TCC-protected and unreadable without a Full Disk Access grant, and a public *published* URL is per-user, so this needs an Apple account. |
+| `apple_calendar_timezoned.ics` | Apple Calendar.app | Calendar.app → *File → Export → Export…* on a calendar **not** in UTC. Blocked on a **TCC grant, not an account** — re-checked 2026-09-18: `~/Library/Calendars` still answers `Operation not permitted`, as does `~/Library/Group Containers/group.com.apple.calendar`, and automating the app would raise a consent dialog. What *is* already in place is everything else: Calendar.app is configured, carries a **`Local`** (“On My Mac”) account, and runs in `Europe/Madrid` — so a purely local calendar produces the TZID events this fixture is for, and **no Apple ID is needed**. Renamed from `icloud_timezoned.ics` accordingly: the exporter is Calendar.app either way, and naming a local export after iCloud would misstate the one thing this directory is for. |
+
+### What the absence of `apple_calendar_timezoned.ics` actually costs
+
+`caldav_radicale.ics` already carries `TZID=` timed events, so the codec's
+TZID → `assumedUtc` path is exercised against a real server. What is missing is
+**Apple's serialization** of the same thing, and the axes on which it is
+expected to differ are specific rather than vague: Radicale/vobject reordered
+properties alphabetically, emitted bare LF, and hoisted one `VTIMEZONE` per
+`TZID` above the events. Apple is predicted to differ on all three — and the
+quest overview's "iCloud ships `VTIMEZONE` blocks nobody asked for" is exactly
+the kind of prediction this corpus exists to test rather than repeat.
+
+A **local** Calendar.app export tests that serialization fully, because the
+exporter is the same code whatever account the calendar belongs to. What it
+would *not* carry is anything iCloud's server adds on top — foreign UID forms,
+`X-APPLE-*` properties a synced calendar picks up. If an iCloud calendar is
+available, prefer it and say so in the row; if not, the local export is worth
+having and is honest about what it is.
 
 ### What the absence of `google_recurring.ics` actually costs
 
