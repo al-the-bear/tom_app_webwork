@@ -203,7 +203,18 @@ class _WebworkBoardViewState extends State<WebworkBoardView> {
     // reach a group opened on the old one. What remains is a script run, which
     // is a user-initiated interleaving that `runGroupAsync` already exposes for
     // its own caller.
-    await widget.document.runGroupAsync('Move card', () async {
+    // Labelled by what the entry will actually reverse. A section card's two
+    // writes are both the document's, so undoing the group undoes the gesture.
+    // A collaboration card's facet edit landed in the annotation store, which
+    // the document's recorder does not see (D2 §7 is document-scoped) — so the
+    // only thing in this group is the un-pin, and calling it "Move card" would
+    // put an entry in the history that claims to reverse a move and does not.
+    // Whether that edit *should* be undoable is `woneprpd21`; until it is
+    // settled, the history says what it does.
+    final label = card.source == WebworkTodoSource.collaboration
+        ? 'Unpin card'
+        : 'Move card';
+    await widget.document.runGroupAsync(label, () async {
       await index.apply(card.itemId!, plan.applyTo, label: 'Move card');
       if (!mounted) return;
       _mutateBoard(
@@ -375,13 +386,19 @@ class _WebworkBoardViewState extends State<WebworkBoardView> {
                 automaticallyImplyLeading: false,
                 actions: [
                   // D8 §3.4 from the §7.2 overlay, on the same terms as the
-                  // §4 row: offered only for an **item** card whose section is
-                  // a todo body. A card standing for a whole section has
-                  // nothing to promote *out of*, and an anchored todo lives in
-                  // the D11 store rather than in `content.items`.
+                  // §4 row: offered only for an item card **stored in a body**.
+                  // A card standing for a whole section has nothing to promote
+                  // out of, and an anchored todo lives in the D11 store rather
+                  // than in `content.items`.
+                  //
+                  // Read off the card's own origin, not off `section.type`.
+                  // The section test was a proxy and it was wrong for the
+                  // ordinary case: an anchored todo hanging on a *todo* section
+                  // passes it, and promoting one would move an item out of a
+                  // list that never held it.
                   if (!widget.readOnly &&
                       card.kind == WebworkCardKind.item &&
-                      section.type == WebworkSectionType.todo)
+                      card.source == WebworkTodoSource.section)
                     IconButton(
                       key: const Key('webwork-board-promote'),
                       icon: const Icon(Icons.call_split),

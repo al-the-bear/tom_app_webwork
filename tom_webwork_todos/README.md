@@ -53,8 +53,9 @@ is scoped to exactly what needs a widget tree.
   gets the reason and the item is untouched. A plan that *is* applicable is
   applied through the **D8 §3.3 write-through**: the board asks
   `WebworkTodoIndex` to change the todo by id and never touches a section body
-  itself, which is what will let the same gesture reach an anchored todo once
-  the projection can carry one (`woneprpc17`). That makes the drop
+  itself, which is what lets the same gesture reach a **D11-anchored** todo:
+  the projection carries both origins, so a card is a card and the index routes
+  the write to whichever store the todo came from. That makes the drop
   asynchronous — the card is unpinned and the board repainted only after the
   write lands. Dragging onto a **manual** column
   pins the card by inserting its `#<uuid>[!<item-uuid>]` anchor, and un-pins it
@@ -88,6 +89,27 @@ is scoped to exactly what needs a widget tree.
   the board's) and is still **one** entry, because the board runs both writes
   inside `WebworkDocument.runGroupAsync`. Undoing it cannot leave the card
   unpinned with its facets restored — a state the gesture never produced.
+
+- **Two origins, one card — except twice.** §6.2 projects a C3 body item and a
+  D11 todo anchored on a section as the same card, with the same
+  `#<uuid>[!<item-uuid>]` anchor: §5.4 has no marker for the store and needs
+  none, and a pin resolves by consulting the body first and the sidecar second.
+  (Body-first is the collision rule. Nothing forbids an annotation whose id
+  equals a body item's on the same section — different subsystems mint them —
+  and the anchor cannot say which was meant.)
+
+  The card still carries its `WebworkTodoSource`, because two things depend on
+  it and neither can be guessed from the section. **Promotion** moves an item
+  out of `content.items`, which an anchored todo was never in — and the obvious
+  proxy, `section.type == todo`, is wrong for precisely the ordinary case, an
+  anchored todo hanging on a todo list. And the **undo entry's label**: a
+  collaboration facet edit lands in the annotation store, which the document's
+  recorder does not see, so the only document write in that gesture is the
+  un-pin. The group is therefore named `Unpin card` rather than `Move card` —
+  an entry that claimed to reverse a move and did not would be worse than one
+  that claims less. Whether the store half should join the history at all is
+  `woneprpd21`; it cannot be settled here, because `WebworkMutation` is sealed
+  and a new variant is a D2 §2.3 spec change.
 
 ## Entry point
 

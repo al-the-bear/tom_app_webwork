@@ -17,6 +17,7 @@ import 'board.dart';
 import 'document.dart';
 import 'section.dart';
 import 'todo.dart';
+import 'todo_index.dart';
 import 'todo_list.dart';
 
 /// What a card stands for (D8 §6.2).
@@ -44,6 +45,21 @@ class WebworkBoardCard {
   /// Set only for an item card.
   final WebworkTodo? item;
 
+  /// Where an item card's todo is **stored** — a C3 section body, or a D11
+  /// collaboration bucket anchored on the section. Null for a section card and
+  /// for a placeholder, which stand for no todo at all.
+  ///
+  /// Carried rather than re-derived, and that is the point: the two look
+  /// identical on the board (§6.2 says an anchored todo is a todo like any
+  /// other) and behave differently in exactly two places. The write-through
+  /// routes by origin on its own, so a *drop* never needs this — but D8 §3.4
+  /// promotion moves an item **out of `content.items`**, which an anchored todo
+  /// was never in, and the undo history is the document's, which a store write
+  /// does not reach. A surface that guessed the origin from `section.type`
+  /// would be right for every anchored todo except the ones anchored on a todo
+  /// section, which is the ordinary case.
+  final WebworkTodoSource? source;
+
   /// The section headline resp. the item title — the value §5.3 `headline`
   /// sorts on (§6.3).
   final String title;
@@ -64,6 +80,7 @@ class WebworkBoardCard {
     this.itemId,
     this.section,
     this.item,
+    this.source,
     this.categories = const {},
     this.originHeadline,
     this.rawReference,
@@ -181,13 +198,28 @@ class WebworkBoardProjection {
       // consulted before the anchor is declared unresolvable. Resolving only
       // the body would degrade every anchored todo the user pinned into a
       // placeholder, which reads as "this card is gone".
-      final item = _bodyItem(section, anchor.itemId!) ??
-          _anchoredItem(annotations, section.id, anchor.itemId!);
+      //
+      // **The body wins a collision**, and the order of these two lines is the
+      // whole of that rule. Nothing forbids an annotation whose id equals a
+      // body item's on the same section — the two ids are minted by different
+      // subsystems — and an anchor cannot distinguish them, because §5.4 gives
+      // it no place to say which store it meant. Body-first is the answer that
+      // keeps a pin resolving to the thing the section itself contains.
+      final body = _bodyItem(section, anchor.itemId!);
+      final item =
+          body ?? _anchoredItem(annotations, section.id, anchor.itemId!);
       if (item == null) {
         cards.add(_placeholder(anchor));
         continue;
       }
-      cards.add(_itemCard(section, item, categories));
+      cards.add(_itemCard(
+        section,
+        item,
+        categories,
+        body == null
+            ? WebworkTodoSource.collaboration
+            : WebworkTodoSource.section,
+      ));
     }
     return cards;
   }
@@ -243,15 +275,17 @@ class WebworkBoardProjection {
       // anchored on the section from outside and hangs off any type at all, so
       // applying the body rule to it would hide every collaboration todo on
       // every section that is not itself a todo list — which is most of them.
-      for (final item in [
+      for (final candidate in [
         if (section.type == WebworkSectionType.todo)
-          ..._todoCodec.listFromSection(section).items,
+          for (final item in _todoCodec.listFromSection(section).items)
+            (item: item, source: WebworkTodoSource.section),
         if (annotations != null)
           for (final annotated in annotations.annotationsFor(section.id).todos)
-            annotated.todo,
+            (item: annotated.todo, source: WebworkTodoSource.collaboration),
       ]) {
+        final item = candidate.item;
         if (!query.matches(itemLookup(section, item, categories))) continue;
-        final card = _itemCard(section, item, categories);
+        final card = _itemCard(section, item, categories, candidate.source);
         if (pinned.contains(card.anchor)) continue;
         cards.add(card);
       }
@@ -329,6 +363,7 @@ class WebworkBoardProjection {
     WebworkSection section,
     WebworkTodo item,
     Set<String> categories,
+    WebworkTodoSource source,
   ) =>
       WebworkBoardCard(
         kind: WebworkCardKind.item,
@@ -336,6 +371,7 @@ class WebworkBoardProjection {
         itemId: item.id,
         section: section,
         item: item,
+        source: source,
         title: item.title,
         categories: categories,
         originHeadline: section.headline,
