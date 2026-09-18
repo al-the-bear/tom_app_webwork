@@ -512,6 +512,30 @@ class WebworkGitHubStorage extends WebworkStorage {
     _emptyRepos.clear();
   }
 
+  /// What this backend's own HTTP client has spent, and how much of it was
+  /// free.
+  ///
+  /// Exposed because the cheapness claim could not otherwise be asserted. The
+  /// quota GitHub publishes is counted per **token**, and the live suites
+  /// share one while `dart test` runs their files concurrently — so an
+  /// assertion against that counter reads every other suite's traffic too,
+  /// which is exactly the cross-suite entanglement the per-run scratch branch
+  /// was introduced to remove. Per instance, the question has an answer.
+  ///
+  /// `requests == notModified` over a stretch of polling is the cheapness
+  /// claim stated in observable terms: GitHub does not charge a conditional
+  /// request it answers `304`, so a poll that issues nothing but 304s costs no
+  /// quota without anyone reading a quota counter.
+  ///
+  /// Not `@visibleForTesting`: unlike [cacheSizes], this is a legitimate thing
+  /// for a diagnostics surface to show — "this session has issued N requests,
+  /// M of them free" is the sentence a user debugging a sync budget wants.
+  ({int requests, int notModified}) get requestCounts =>
+      _client?.requestCounts ?? (requests: 0, notModified: 0);
+
+  /// Zero the tally, to measure one stretch of traffic.
+  void resetRequestCounts() => _client?.resetRequestCounts();
+
   /// What this client is currently holding, for the tests that assert it is
   /// bounded.
   ///

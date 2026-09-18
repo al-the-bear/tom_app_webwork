@@ -340,19 +340,42 @@ void main() {
           reason: "keyed by the caller's own locator strings");
       expect(heads.values, everyElement(isNotNull));
 
-      // The second read is served from the conditional-request cache, and this
-      // asserts its observable consequence: the answer is stable.
+      // THE QUOTA CLAIM, asserted rather than measured out of band.
       //
-      // It deliberately stops short of asserting the *quota* claim, which was
-      // measured separately (woneprpb13) and holds — ten idle `headsOf` polls
-      // over an unchanged branch consumed zero rate-limit, and GitHub answers a
-      // conditional ref read 304 at no cost. The reason it is not pinned here
-      // is coupling, not visibility: quota is counted per TOKEN, so a shared
-      // counter is exactly the cross-suite entanglement the per-run branch was
-      // introduced to remove, and `dart test` runs the live suites
-      // concurrently. Pinning it needs a per-instance request count on the
-      // backend, not a global.
-      expect(await storage.headsOf([one, two]), heads);
+      // It used to stop at "the answer is stable", because the only number a
+      // live run could read was the per-TOKEN rate limit — and the live suites
+      // share a token while `dart test` runs their files concurrently, so an
+      // assertion against it reads every other suite's traffic. That is the
+      // cross-suite entanglement the per-run scratch branch was introduced to
+      // remove, so the claim was measured by hand during woneprpb13 (ten idle
+      // polls, zero rate-limit consumed) and left unpinned. An out-of-band
+      // measurement is not a regression guard, and the conditional-request
+      // path can rot silently.
+      //
+      // `requestCounts` is per backend INSTANCE, which is the scope the
+      // question actually has (woneprpc45). `requests == notModified` says the
+      // whole thing in terms this run can observe: GitHub does not charge a
+      // conditional request it answers 304, so a stretch of polling that is
+      // all 304s cost nothing — without reading a quota counter at all.
+      //
+      // Baselined AFTER a read, not after the writes above: a commit caches
+      // the tree it just built rather than re-reading the ref for it, so the
+      // first poll after a write has no ETag to poll against and is
+      // legitimately a full read. The claim is about the polls after that.
+      const polls = 4;
+      storage.resetRequestCounts();
+      for (var i = 0; i < polls; i++) {
+        expect(await storage.headsOf([one, two]), heads,
+            reason: 'an unchanged branch answers the same heads every time');
+      }
+      final counts = storage.requestCounts;
+      expect(counts.requests, polls,
+          reason: 'one conditional ref read per poll, and one for BOTH '
+              'documents — they share a branch, which is the batching half of '
+              "this test's name");
+      expect(counts.notModified, polls,
+          reason: 'every poll was answered 304, which GitHub does not charge — '
+              'this is the "costs no quota" claim, now asserted');
     }, timeout: const Timeout(Duration(minutes: 3)));
   });
 }

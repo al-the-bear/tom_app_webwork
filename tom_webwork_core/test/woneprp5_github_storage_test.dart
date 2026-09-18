@@ -690,6 +690,83 @@ void main() {
     });
 
     test(
+        'WONEPRP5-26: N idle polls cost N requests and N of them are free — '
+        "the backend's own tally, not the token's [0918]", () async {
+      // The counter this pins exists because the claim could not otherwise be
+      // asserted LIVE. `WONEPRP5-22` above proves the same property offline by
+      // reading the fake server's `notModifiedCount` — a witness a real GitHub
+      // does not provide. The only number a live run can read is the per-TOKEN
+      // rate limit, and the live suites share a token while `dart test` runs
+      // their files concurrently, so an assertion against it reads every other
+      // suite's traffic. `requestCounts` is per backend INSTANCE, which is the
+      // scope the question actually has (`woneprpc45`).
+      //
+      // Cross-checked against the fake's own counter rather than trusted: a
+      // tally that agreed with nothing would be a tally that could drift
+      // silently, which is the defect this is meant to prevent in the first
+      // place.
+      final h = harness();
+      const locator = 'github:al-the-bear/docs/a.webwork.kdbx';
+      await h.store.create(locator, sampleDoc(), now: t0);
+
+      // Baseline after a READ, for WONEPRP5-22's reason: a commit caches the
+      // tree it just built, so the first poll after a write has no ETag to
+      // poll against and is legitimately a full read.
+      final settled = await h.storage.headOf(locator);
+
+      const polls = 5;
+      h.storage.resetRequestCounts();
+      final serverNotModifiedBefore = h.server.notModifiedCount;
+      for (var i = 0; i < polls; i++) {
+        expect(await h.storage.headOf(locator), settled,
+            reason: 'an idle branch answers the same head every time');
+      }
+      final counts = h.storage.requestCounts;
+
+      expect(counts.requests, polls,
+          reason: 'one conditional ref read per poll — no tree read, no '
+              'commit read, and no second ref read to confirm the first');
+      expect(counts.notModified, polls,
+          reason: 'every one of them was answered 304, which GitHub does not '
+              'charge — this IS the "costs no quota" claim, stated in terms a '
+              'live run can observe');
+      expect(h.server.notModifiedCount - serverNotModifiedBefore, polls,
+          reason: "the fake's own count must agree with the client's, or the "
+              'new tally is measuring something else');
+    });
+
+    test(
+        'WONEPRP5-27: the tally counts a retried request twice, because it was '
+        'two round trips [0918]', () async {
+      // The cost question is "how many times did this client go to the
+      // network", not "how many logical calls did it make". A rate-limit retry
+      // is a second request and is charged like one, so a tally that collapsed
+      // it would under-report exactly the traffic a budget cares about.
+      final server = FakeGitHubServer();
+      server.repo('al-the-bear/docs');
+      server.commitFiles('al-the-bear/docs', {'a.webwork.kdbx': 'x'});
+      final storage = WebworkGitHubStorage.withClient(GitHubApiClient(
+        token: 'test-token',
+        httpClient: server.client,
+        baseUrl: FakeGitHubServer.baseUrl,
+        retryPolicy: GitHubRetryPolicy(sleep: (_) async {}),
+      ));
+      addTearDown(storage.close);
+
+      await storage.headOf('github:al-the-bear/docs/a.webwork.kdbx');
+      storage.resetRequestCounts();
+      server.canned.add(rateLimited(
+        DateTime.now().add(const Duration(seconds: 60)),
+      ));
+      await storage.headOf('github:al-the-bear/docs/a.webwork.kdbx');
+
+      expect(storage.requestCounts.requests, greaterThanOrEqualTo(2),
+          reason: 'the refusal and the retry are two round trips');
+      expect(storage.requestCounts.notModified, lessThan(2),
+          reason: 'a 429 is not a free answer');
+    });
+
+    test(
         'WONEPRP5-23: a primary rate limit is waited out and the call then '
         'succeeds [0727]', () async {
       final server = FakeGitHubServer();
