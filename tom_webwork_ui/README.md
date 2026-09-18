@@ -14,6 +14,20 @@ more than one document at once:
   between panes. Documents are held as **`WebworkOpenDocument` handles**, not
   bare models, because the handle carries the container revision the next save
   compares against.
+- **`WebworkWorkspaceController.resolver`** — the open documents as a
+  `WebworkDocumentResolver`, which is what every surface that follows a
+  cross-document `$ref` is given: the Explorer tree, the breadcrumb, the §6 TOC
+  panel, the D13 context assembler and both §8 export flows. It is live rather
+  than a snapshot, because `documents` builds a fresh map on every read — fine
+  for a one-off, wrong in a render path called per frame and wrong again for a
+  resolver held across an `await` while another document opens.
+
+  The three navigation surfaces passed **nothing** until `woneprpc23`, so a
+  child living in another *open* document rendered as `unresolved` in the
+  Explorer while sitting in a tab two panes over. Worth knowing as a shape: a
+  resolver parameter that defaults to "see nothing" is one a caller can forget
+  silently, and the three that forgot it were the most visible surfaces in the
+  shell.
 - **`WebworkContentViewRegistry`** — the seam that keeps this package on
   `tom_webwork_core` alone. A content package registers a body builder per
   `WebworkSectionType`; the shell owns the section frame (headline, breadcrumb,

@@ -14,13 +14,16 @@ serialized two ways over **one** in-memory model: a plaintext YAML bundle
 | [`tom_webwork_documents`](tom_webwork_documents/) | Rich-text content type — `appflowy_editor` over Webwork's own persistence, plus the `webwork-embed` block | D6 |
 | [`tom_webwork_spreadsheets`](tom_webwork_spreadsheets/) | Spreadsheet content type — PlutoGrid plus Webwork's own Excel-style formula engine | D7, D34 |
 | [`tom_webwork_calendars`](tom_webwork_calendars/) | Calendar content type — `table_calendar` over Webwork's own appointment model | D9 |
+| [`tom_webwork_todos`](tom_webwork_todos/) | Todo and kanban content types — the checklist editor and the board; the model, codec and index live in core | D8 |
+| [`tom_webwork_scripts`](tom_webwork_scripts/) | The script host — the D32 `ScriptHost` port over the D4rt interpreter, and the one package that may name an interpreter | D32, D33 |
 | [`tom_webwork_ai`](tom_webwork_ai/) | The AI adapter — one Anthropic provider over one transport seam | D13 |
-| [`tom_webwork_ui`](tom_webwork_ui/) | The application shell — desktop/tablet and phone layouts, panes and tabs, sync status, merge view | D4, D5, D28 §8 |
-| [`tom_webwork_app`](tom_webwork_app/) | The standalone application — the shell over the local filesystem | D3, D4 |
+| [`tom_webwork_ui`](tom_webwork_ui/) | The application shell — desktop/tablet and phone layouts, panes and tabs, sync status, merge view, print/export | D4, D5, D28 §8 |
+| [`tom_webwork_app`](tom_webwork_app/) | The standalone **desktop** composition root — the shell over the local filesystem and GitHub | D3, D4 |
+| [`tom_webwork_web`](tom_webwork_web/) | The **browser** composition root — the same shell over GitHub alone; a separate root rather than a flag, because every decision a root makes differs | D3 §5 |
 
-Still to be built: `tom_webwork_todos` (D8), `tom_webwork_passwords` (D10),
-`tom_webwork_scripts` (D33), `tom_webwork_forge` (D12) and `tom_kdbx_inspect`
-(D14).
+Still to be built: `tom_webwork_passwords` (D10), `tom_webwork_forge` (D12) and
+`tom_kdbx_inspect` (D14) in wave 1, and `tom_webwork_fileformats` (D23) in
+wave 2.
 
 Each package's README covers its entry points, its public surface and a
 runnable example; the specifications live in the quest folder.
