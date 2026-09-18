@@ -183,6 +183,17 @@ space (D25 §2.2), so a D11 annotation quotes `#<section>!<record>` exactly as i
 quotes a checklist row — through the same codec the §7 table uses, so a quote
 and a printed row show the same cells in the same order.
 
+The map has **two consumers**, and both are asserted rather than assumed:
+`WebworkSearch` (which runs it twice — once on the bulk index and again on every
+§8.2 `contentChanged` event, so an extractor registered for one path only would
+leave a typing user unable to find what they just wrote) and
+`WebworkAiContextAssembler`, which is why a script's source being unindexed was
+never only a search bug: a user asking the assistant about code sitting in the
+document was getting an answer assembled without it. Both spread the defaults
+before any caller-supplied overrides, so a partial override map narrows
+nothing — totality is structural at the consumers, not merely true of the
+default map.
+
 This is also why the **sheet model and the formula engine live here** rather
 than in `tom_webwork_spreadsheets`: §7 requires a sheet to project computed
 values, not formulas, and the visitor runs headless in export backends, print
