@@ -8,6 +8,7 @@ import 'package:tom_github_api/tom_github_api.dart';
 import '../store/bundle_medium.dart';
 import '../storage/document_format.dart';
 import '../storage/lfs_pointer.dart';
+import '../storage/object_ceiling.dart';
 import '../storage/storage.dart';
 import '../storage/token_source.dart';
 import 'github_locator.dart';
@@ -317,6 +318,7 @@ class WebworkGitHubStorage extends WebworkStorage {
     String? expectedHead,
     String? message,
   }) async {
+    webworkGuardChangeset(locator, changeset, this);
     final loc = await _locate(locator);
     // Force a refresh: a stale snapshot would let a lost race through.
     _snapshots.remove(loc.repoKey);

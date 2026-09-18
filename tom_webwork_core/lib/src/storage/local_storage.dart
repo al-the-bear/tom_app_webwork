@@ -7,6 +7,7 @@ import 'package:path/path.dart' as p;
 import '../store/bundle_medium.dart';
 import 'document_format.dart';
 import 'lfs_pointer.dart';
+import 'object_ceiling.dart';
 import 'storage.dart';
 
 /// Webwork documents on the local filesystem (D3 §2.3).
@@ -136,6 +137,7 @@ class LocalFileSystemStorage extends WebworkStorage {
     String? expectedHead,
     String? message,
   }) async {
+    webworkGuardChangeset(locator, changeset, this);
     final actualHead = await headOf(locator);
     if (actualHead != expectedHead) {
       throw WebworkCasConflictException(

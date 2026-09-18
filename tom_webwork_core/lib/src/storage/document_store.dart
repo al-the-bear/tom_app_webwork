@@ -4,6 +4,7 @@ import '../model/section.dart';
 import '../store/merge.dart';
 import 'document_codec.dart';
 import 'document_format.dart';
+import 'object_ceiling.dart';
 import 'storage.dart';
 
 /// An open document, together with the container revision it was read from.
@@ -180,6 +181,40 @@ class WebworkDocumentStore {
           'No storage backend handles this locator',
         ),
       );
+
+  /// The per-object ceiling in force for [locator]'s **own** backend
+  /// (D21 §3.4).
+  ///
+  /// Resolved from the locator rather than from a globally configured backend,
+  /// because that is what makes "the same document moved from local storage to
+  /// a GitHub repository tightens" true by construction instead of by a
+  /// caller's discipline. Two documents open side by side legitimately have
+  /// different ceilings.
+  WebworkObjectCeiling objectCeilingFor(
+    String locator, {
+    int? configured = webworkDefaultAssetCeilingBytes,
+  }) =>
+      WebworkObjectCeiling.of(storageFor(locator), configured: configured);
+
+  /// **D21 §4.3 step 2** — refuse an oversized asset at ingest.
+  ///
+  /// The whole value of this call is *when* it happens. The same bytes are
+  /// refused at save time anyway (every backend enforces its own ceiling in
+  /// [WebworkStorage.commit]), but by then the paste was accepted, the block
+  /// inserted and the editing done. Asked here, the refusal costs the user
+  /// nothing — which is why D21 §3.4 states the ordering as a MUST rather than
+  /// as a preference.
+  ///
+  /// Throws [WebworkObjectTooLargeException]; returns normally when the asset
+  /// fits.
+  void guardAssetIngest(
+    String locator,
+    int byteCount, {
+    int? configured = webworkDefaultAssetCeilingBytes,
+    String what = 'This asset',
+  }) =>
+      objectCeilingFor(locator, configured: configured)
+          .enforce(byteCount, locator: locator, what: what);
 
   WebworkDocumentCodec codecFor(String locator) {
     final format = WebworkDocumentFormat.fromLocator(locator);

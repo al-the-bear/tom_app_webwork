@@ -112,6 +112,7 @@ export 'src/storage/document_codec.dart';
 export 'src/storage/document_format.dart';
 export 'src/storage/document_store.dart';
 export 'src/storage/lfs_pointer.dart';
+export 'src/storage/object_ceiling.dart';
 export 'src/storage/recording_medium.dart';
 export 'src/storage/storage.dart';
 export 'src/storage/token_source.dart';
