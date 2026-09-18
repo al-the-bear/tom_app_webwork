@@ -276,15 +276,14 @@ class WebworkGitHubStorage extends WebworkStorage {
     final blobs = snapshot?.tree.blobsUnder(loc.path) ?? const {};
     if (blobs.isEmpty) throw WebworkContainerNotFoundException(locator);
 
-    final files = <String, String>{};
+    final files = <String, Uint8List>{};
     for (final blob in blobs.entries) {
-      final bytes = await _wrap(
+      files[blob.key] = await _wrap(
         locator,
         'read ${blob.key}',
         () => _api.git
             .getBlob(owner: loc.owner, repo: loc.repo, sha: blob.value.sha!),
       );
-      files[blob.key] = utf8.decode(bytes);
     }
     // Detached, exactly as the interface promises: nothing reaches the
     // repository until `commit`.

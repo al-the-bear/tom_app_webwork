@@ -1,4 +1,3 @@
-import 'dart:convert';
 import 'dart:typed_data';
 
 import '../store/bundle_medium.dart';
@@ -22,8 +21,7 @@ class RecordingBundleMedium extends BundleMedium {
   /// Everything written and deleted since construction.
   WebworkChangeset get changeset => WebworkChangeset(
         writes: {
-          for (final path in _written)
-            path: Uint8List.fromList(utf8.encode(base.readString(path))),
+          for (final path in _written) path: base.readBytes(path),
         },
         deletes: {..._deleted},
       );
@@ -32,11 +30,11 @@ class RecordingBundleMedium extends BundleMedium {
   bool exists(String path) => base.exists(path);
 
   @override
-  String readString(String path) => base.readString(path);
+  Uint8List readBytes(String path) => base.readBytes(path);
 
   @override
-  void writeString(String path, String content) {
-    base.writeString(path, content);
+  void writeBytes(String path, Uint8List bytes) {
+    base.writeBytes(path, bytes);
     _deleted.remove(path);
     _written.add(path);
   }

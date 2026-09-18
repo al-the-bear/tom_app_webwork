@@ -1,4 +1,5 @@
 import 'dart:io';
+import 'dart:typed_data';
 
 import 'package:path/path.dart' as p;
 
@@ -22,13 +23,13 @@ class DirectoryBundleMedium extends BundleMedium {
   bool exists(String path) => _file(path).existsSync();
 
   @override
-  String readString(String path) => _file(path).readAsStringSync();
+  Uint8List readBytes(String path) => _file(path).readAsBytesSync();
 
   @override
-  void writeString(String path, String content) {
+  void writeBytes(String path, Uint8List bytes) {
     final file = _file(path);
     file.parent.createSync(recursive: true);
-    file.writeAsStringSync(content);
+    file.writeAsBytesSync(bytes);
   }
 
   @override

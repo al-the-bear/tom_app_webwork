@@ -2,6 +2,9 @@
 /// [BundleMedium] over `window.localStorage`.
 library;
 
+import 'dart:convert';
+import 'dart:typed_data';
+
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 import 'package:web/web.dart' as web;
 
@@ -14,6 +17,14 @@ BundleMedium openBrowserMediumImpl(String namespace) =>
 /// storage stays legible and a clear of this medium cannot reach another
 /// component's entries — the same reasoning the desktop secret store applies to
 /// the keychain namespace.
+///
+/// **Values are stored base64.** A [BundleMedium] carries bytes, and
+/// `localStorage` is a string map — its values are UTF-16 and a `Storage` has
+/// no byte API at all, so arbitrary bytes have to be encoded to survive it.
+/// Base64 rather than a tagged scheme that keeps text legible: a discriminator
+/// would have to be trusted on the way back out, and a journal entry that
+/// decoded under the wrong branch is a corrupted commit rather than a failed
+/// read. The cost is 4/3 of the bytes, which lands on the quota below.
 ///
 /// **Quota is real and unhandled here.** `localStorage` is a few megabytes per
 /// origin, and a write past it throws `QuotaExceededError`. That is left to
@@ -34,17 +45,17 @@ class BrowserStorageBundleMedium extends BundleMedium {
   bool exists(String path) => _store.getItem(prefix + path) != null;
 
   @override
-  String readString(String path) {
+  Uint8List readBytes(String path) {
     final value = _store.getItem(prefix + path);
     if (value == null) {
       throw StateError('No such file in browser storage: $path');
     }
-    return value;
+    return base64Decode(value);
   }
 
   @override
-  void writeString(String path, String content) =>
-      _store.setItem(prefix + path, content);
+  void writeBytes(String path, Uint8List bytes) =>
+      _store.setItem(prefix + path, base64Encode(bytes));
 
   @override
   void delete(String path) => _store.removeItem(prefix + path);
