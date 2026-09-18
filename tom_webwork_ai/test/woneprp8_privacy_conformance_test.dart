@@ -19,6 +19,21 @@
 ///
 /// Both are the real transport over the real wire; neither stands in for the
 /// other.
+///
+/// **Deadlines (`woneprpc25`).** Every test here that spawns a child is bounded
+/// twice: by the transport's `startupTimeout` and by the harness. Those two
+/// were both 30s — `dart test`'s default — and the harness timer starts
+/// earlier, covering `setUp`, two `node --version` spawns and the server
+/// spawn, so it always reached zero first. A slow start therefore abandoned
+/// the body mid-`connect()` and left a live child for `tearDown` to SIGTERM,
+/// which the in-flight connect then reported as the child crashing. The
+/// harness bound is now three times the startup bound; see
+/// `support/spawn_timings.dart` for the rule, why it is not "raise the
+/// timeout until it passes", and the test that keeps the literal below in
+/// step with it — `package:test` parses this annotation itself and accepts
+/// only a literal, so the number cannot be the shared constant and is checked
+/// against it instead.
+@Timeout(Duration(seconds: 90))
 library;
 
 import 'dart:io';
@@ -28,6 +43,7 @@ import 'package:tom_webwork_ai/tom_webwork_ai.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 
 import 'support/fake_ai_server.dart';
+import 'support/spawn_timings.dart';
 
 const _idFocus = '00000000-0000-4000-8000-000000000010';
 const _idNote = '00000000-0000-4000-8000-000000000011';
@@ -138,7 +154,7 @@ void main() {
       final transport = StandaloneNodeAiTransport(
         nodeExecutable: Platform.resolvedExecutable,
         serverScript: 'test/support/echo_ai_server.dart',
-        startupTimeout: const Duration(seconds: 30),
+        startupTimeout: spawnStartupTimeout,
       );
       final provider = await _providerOver(transport);
       addTearDown(transport.close);

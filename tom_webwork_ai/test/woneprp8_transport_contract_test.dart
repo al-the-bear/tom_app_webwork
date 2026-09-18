@@ -7,6 +7,21 @@
 ///
 /// Normative reference: `spec_ai_integration` §2.3 (the seam and its two
 /// implementations), §8 (availability).
+///
+/// **Deadlines (`woneprpc25`).** Every test here that spawns a child is bounded
+/// twice: by the transport's `startupTimeout` and by the harness. Those two
+/// were both 30s — `dart test`'s default — and the harness timer starts
+/// earlier, covering `setUp`, two `node --version` spawns and the server
+/// spawn, so it always reached zero first. A slow start therefore abandoned
+/// the body mid-`connect()` and left a live child for `tearDown` to SIGTERM,
+/// which the in-flight connect then reported as the child crashing. The
+/// harness bound is now three times the startup bound; see
+/// `support/spawn_timings.dart` for the rule, why it is not "raise the
+/// timeout until it passes", and the test that keeps the literal below in
+/// step with it — `package:test` parses this annotation itself and accepts
+/// only a literal, so the number cannot be the shared constant and is checked
+/// against it instead.
+@Timeout(Duration(seconds: 90))
 library;
 
 import 'dart:io';
@@ -16,6 +31,7 @@ import 'package:tom_vscode_scripting_api/tom_vscode_scripting_api.dart';
 import 'package:tom_webwork_ai/tom_webwork_ai.dart';
 
 import 'support/fake_ai_server.dart';
+import 'support/spawn_timings.dart';
 import 'support/path_ai_server.dart' show pathReportPrefix;
 
 /// Builds a transport bound to an already-running fixture, plus a name.
@@ -40,7 +56,7 @@ Future<WebworkAiTransport> _standalone(FakeAiServer _) async =>
     StandaloneNodeAiTransport(
       nodeExecutable: Platform.resolvedExecutable,
       serverScript: 'test/support/fake_ai_server.dart',
-      startupTimeout: const Duration(seconds: 30),
+      startupTimeout: spawnStartupTimeout,
     );
 
 final transports = <TransportUnderTest>[
@@ -271,7 +287,7 @@ void main() {
       final transport = StandaloneNodeAiTransport(
         nodeExecutable: Platform.resolvedExecutable,
         serverScript: 'test/support/fake_ai_server.dart',
-        startupTimeout: const Duration(seconds: 30),
+        startupTimeout: spawnStartupTimeout,
       );
       expect(await transport.probe(), isTrue);
       expect(transport.unavailableReason, isNull);
@@ -288,7 +304,7 @@ void main() {
       final transport = StandaloneNodeAiTransport(
         nodeExecutable: Platform.resolvedExecutable,
         serverScript: 'test/support/path_ai_server.dart',
-        startupTimeout: const Duration(seconds: 30),
+        startupTimeout: spawnStartupTimeout,
         onStderr: reported.add,
       );
       await transport.connect();
@@ -319,7 +335,7 @@ void main() {
       final transport = StandaloneNodeAiTransport(
         nodeExecutable: 'dart',
         serverScript: 'test/support/path_ai_server.dart',
-        startupTimeout: const Duration(seconds: 30),
+        startupTimeout: spawnStartupTimeout,
         onStderr: reported.add,
       );
       await transport.connect();
@@ -334,7 +350,7 @@ void main() {
       final transport = StandaloneNodeAiTransport(
         nodeExecutable: Platform.resolvedExecutable,
         serverScript: 'test/support/fake_ai_server.dart',
-        startupTimeout: const Duration(seconds: 30),
+        startupTimeout: spawnStartupTimeout,
       );
       await transport.connect();
       expect(transport.isConnected, isTrue);
@@ -542,7 +558,7 @@ void main() {
       final transport = StandaloneNodeAiTransport(
         nodeExecutable: Platform.resolvedExecutable,
         serverScript: 'test/support/fake_ai_server_hang.dart',
-        startupTimeout: const Duration(seconds: 30),
+        startupTimeout: spawnStartupTimeout,
         stallTimeout: const Duration(milliseconds: 300),
       );
       await transport.connect();

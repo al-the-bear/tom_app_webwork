@@ -52,6 +52,9 @@
 /// agreed form, accepts a framed request, and routes a terminal chunk back on
 /// the right stream id. Only the model's *answer* needs a real key; everything
 /// under it is provable without one.
+///
+/// **Deadline.** the live tests reach Anthropic and allow the server 60s to start; their per-test bounds already exceed this, and the file-level one is here so a test added without its own bound is still ordered (`woneprpc25`).
+@Timeout(Duration(seconds: 180))
 library;
 
 import 'dart:io';

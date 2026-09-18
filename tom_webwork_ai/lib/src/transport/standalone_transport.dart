@@ -102,6 +102,17 @@ class StandaloneNodeAiTransport implements WebworkAiTransport {
   StreamSubscription<String>? _stderrSub;
   String? _unavailableReason;
 
+  /// Set by [close] so a [connect] still waiting for the ready line can tell
+  /// *our* SIGTERM from the child dying on its own.
+  ///
+  /// Without it the two are indistinguishable at the point they are reported:
+  /// `close()` kills the child, the exit arrives while the startup timer is
+  /// still running, and the in-flight connect announces "the standalone AI
+  /// server exited with code -15 before it was ready" — blaming the child for a
+  /// signal we sent, and sending whoever reads it after a crash that never
+  /// happened.
+  bool _closing = false;
+
   /// The child's stderr lines, for the diagnostics log. Never contains the
   /// credential: the child is written not to echo it.
   final void Function(String line)? onStderr;
@@ -180,6 +191,9 @@ class StandaloneNodeAiTransport implements WebworkAiTransport {
   @override
   Future<void> connect() async {
     if (isConnected) return;
+    // A connect begun after a close is a new attempt, not a continuation of
+    // the closed one.
+    _closing = false;
 
     if (!File(serverScript).existsSync()) {
       throw WebworkAiTransportException(
@@ -272,6 +286,7 @@ class StandaloneNodeAiTransport implements WebworkAiTransport {
   /// Closes the channel and terminates the child. Idempotent.
   @override
   Future<void> close() async {
+    _closing = true;
     await _channel?.close();
     _channel = null;
     await _stderrSub?.cancel();
@@ -335,14 +350,21 @@ class StandaloneNodeAiTransport implements WebworkAiTransport {
     });
 
     unawaited(process.exitCode.then((code) {
-      if (!ready.isCompleted) {
-        ready.completeError(WebworkAiTransportException(
-          WebworkAiTransportErrorKind.unreachable,
-          'The standalone AI server exited with code $code before it was '
-          'ready.',
-          transportId: id,
-        ));
-      }
+      if (ready.isCompleted) return;
+      ready.completeError(WebworkAiTransportException(
+        WebworkAiTransportErrorKind.unreachable,
+        // Two exits, two different facts. A child that died on its own is a
+        // failure to start; a child we killed because someone closed the
+        // transport mid-start is not the child's doing at all, and saying so
+        // is the difference between a report that points at the cause and one
+        // that points at the corpse.
+        _closing
+            ? 'The standalone AI transport was closed while its server was '
+                'starting.'
+            : 'The standalone AI server exited with code $code before it was '
+                'ready.',
+        transportId: id,
+      ));
     }));
 
     try {

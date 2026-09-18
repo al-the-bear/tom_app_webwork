@@ -32,6 +32,9 @@
 /// server out of it. It needs Node, and skips without one, which is the correct
 /// trade here: the property under test is about the *payload*, and there is no
 /// way to observe a payload running without something to run it.
+///
+/// **Deadline.** the packaged-payload tests start the **real** Node server, and one of them allows it 90s — which under the harness's 30s default was a bound that could never fire (`woneprpc25`).
+@Timeout(Duration(seconds: 180))
 library;
 
 import 'dart:io';

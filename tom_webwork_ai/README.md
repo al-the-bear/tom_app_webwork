@@ -20,6 +20,14 @@ this package is only the Anthropic implementation of that port.
   with an unreadable child error instead of the remedy sentence. A version
   string the probe cannot parse passes, so a non-Node interpreter standing in
   for the server in tests is not rejected on a format it never promised.
+
+  It also distinguishes **its own SIGTERM from a child crash**. `close()` marks
+  itself, so a connect still waiting for the ready line reports "the transport
+  was closed while its server was starting" rather than "the server exited with
+  code -15 before it was ready" — the same event, and two very different
+  diagnoses, one of which sends the reader after a crash that never happened.
+  That misattribution is what turned one slow start into two failures
+  (`woneprpc25`).
 - **`CliServerAiChannel`** — the wire both transports hold, rather than a base
   class they extend. It owns the **stall bound**: a completion that hears
   nothing at all for `defaultAiStallTimeout` is abandoned as
@@ -145,3 +153,32 @@ because each needs something different present:
   install`). No `ANTHROPIC_API_KEY` is required: with none set the Agent SDK
   authenticates from the ambient Claude Code login and reports
   `apiKeySource: "none"`. Export one only to use a different credential.
+
+## Deadlines in tests that spawn a child
+
+A test that starts a server child is bounded twice: by the transport's
+`startupTimeout` and by the harness. Those two were **both 30s** — `dart test`'s
+default — and equality is not a tie, because the harness timer starts earlier: it
+covers `setUp`, the fixture server's own bind, and the two `node --version`
+spawns `probe()` and `connect()` each perform before the server is spawned at
+all. So the harness bound was reached first, always, and the transport's bound
+could essentially never fire.
+
+When the harness fires it abandons the body **mid-`connect()`**, leaving a live
+child for `tearDown` to SIGTERM — which the in-flight connect then reported as
+the child dying on its own. One slow start produced a timeout, a second failure
+naming a phantom crash, and a third in the next file whose privacy guard
+refused to claim a pass it had not earned.
+
+The rule is now `harness >= 2 × startup`, and it is **checked rather than
+remembered**: `test/woneprpc25_spawn_deadline_test.dart` discovers the files
+that spawn — by the transport they build, not by a `Process.start` grep, because
+the privacy suite spawns only indirectly — and requires each to declare a
+file-level `@Timeout` that clears its own startup bound. `package:test` parses
+that annotation itself and accepts only a literal, so the number cannot *be* the
+shared constant; it is checked against it instead.
+
+This is deliberately not "raise the timeout until it passes". `spawnStartupTimeout`
+is unchanged at 30s, so the load at which a start is judged too slow is exactly
+where it was. What changed is that exceeding it is reported once, truthfully, by
+the layer that knows why.
