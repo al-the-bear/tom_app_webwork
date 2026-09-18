@@ -231,6 +231,11 @@ class _WebworkBoardViewState extends State<WebworkBoardView> {
         ? 'Unpin card'
         : 'Move card';
     await widget.document.runGroupAsync(label, () async {
+      // Null when the derived facets were already the card's — dropping a
+      // card back onto the column it is already in. Nothing to do and nothing
+      // to undo; the un-pin below still runs, because a card *pinned* into a
+      // manual column and dropped onto its own condition column is asking to
+      // be un-pinned even though its facets do not move.
       await index.apply(card.itemId!, plan.applyTo, label: 'Move card');
       if (!mounted) return;
       _mutateBoard(

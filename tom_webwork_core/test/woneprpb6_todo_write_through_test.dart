@@ -115,7 +115,7 @@ void main() {
       final section = todoSection();
       final index = WebworkTodoIndex.build(sections: [section]);
 
-      final edit = await index.toggleDone(idItemA);
+      final edit = (await index.toggleDone(idItemA))!;
 
       expect(storedItem(section, idItemA).status, WebworkTodoStatus.completed,
           reason: 'the write landed in the body, not merely in the index');
@@ -131,7 +131,7 @@ void main() {
       final before = codec.listFromSection(section).items.map((i) => i.toMap());
       final index = WebworkTodoIndex.build(sections: [section]);
 
-      final edit = await index.setPriority(idItemA, WebworkTodoPriority.critical);
+      final edit = (await index.setPriority(idItemA, WebworkTodoPriority.critical))!;
       expect(storedItem(section, idItemA).priority,
           WebworkTodoPriority.critical);
 
@@ -153,14 +153,14 @@ void main() {
       final section = todoSection();
       final index = WebworkTodoIndex.build(sections: [section]);
 
-      final edit = await index.apply(
+      final edit = (await index.apply(
         idItemA,
         (draft) {
           draft.status = WebworkTodoStatus.inProgress;
           draft.priority = WebworkTodoPriority.low;
         },
         label: 'Move card',
-      );
+      ))!;
 
       expect(storedItem(section, idItemA).status, WebworkTodoStatus.inProgress);
       expect(storedItem(section, idItemA).priority, WebworkTodoPriority.low);
@@ -178,12 +178,12 @@ void main() {
       final section = todoSection();
       var index = WebworkTodoIndex.build(sections: [section]);
 
-      final complete = await index.toggleDone(idItemA);
+      final complete = (await index.toggleDone(idItemA))!;
       expect(complete.label, 'Complete todo');
       expect(storedItem(section, idItemA).status, WebworkTodoStatus.completed);
 
       index = index.rebuild();
-      final reopen = await index.toggleDone(idItemA);
+      final reopen = (await index.toggleDone(idItemA))!;
       expect(reopen.label, 'Reopen todo');
       expect(storedItem(section, idItemA).status,
           WebworkTodoStatus.notStarted,
@@ -219,7 +219,7 @@ void main() {
         clock: () => tWrite,
       );
 
-      final edit = await index.toggleDone(idAnchored);
+      final edit = (await index.toggleDone(idAnchored))!;
 
       expect(edit.source, WebworkTodoSource.collaboration);
       expect(edit.sectionId, idIntro);
@@ -279,7 +279,8 @@ void main() {
         clock: () => tWrite,
       );
 
-      final edit = await index.setStatus(idAnchored, WebworkTodoStatus.blocked);
+      final edit =
+          (await index.setStatus(idAnchored, WebworkTodoStatus.blocked))!;
       expect(storedAnnotation(store, idIntro, idAnchored).envelope.mergeStamp,
           tWrite);
 

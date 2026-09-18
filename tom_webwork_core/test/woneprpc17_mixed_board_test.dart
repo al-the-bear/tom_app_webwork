@@ -245,9 +245,13 @@ void main() {
         annotations: store,
       );
 
-      final bodyEdit = await index.setStatus('body-1', WebworkTodoStatus.completed);
+      // Non-null by assertion, not by type: both of these are real changes, so
+      // a null here would mean the write-through silently did nothing — which
+      // is exactly what the nullable return exists to make visible.
+      final bodyEdit =
+          (await index.setStatus('body-1', WebworkTodoStatus.completed))!;
       final anchoredEdit =
-          await index.setStatus('anch-1', WebworkTodoStatus.completed);
+          (await index.setStatus('anch-1', WebworkTodoStatus.completed))!;
 
       expect(bodyEdit.source, WebworkTodoSource.section);
       expect(bodyEdit.contentEdit, isNotNull,

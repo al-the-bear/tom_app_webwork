@@ -748,7 +748,7 @@ Map<String, List<String>> _copyleftReachableFrom(Pubspec root) {
 /// ban on that member satisfied by a tree in which it is entirely unguarded.
 /// Checking the list wholesale would notice only a total rename.
 List<SeamViolation> auditWritePath(String webworkRoot) {
-  final violations = <SeamViolation>[];
+  final violations = <SeamViolation>[..._auditInverseConstruction(webworkRoot)];
   final use = RegExp(r'\.(' + sectionApplySetters.join('|') + r')\b');
   final allowed = {
     for (final relative in sectionApplyAllowList)
@@ -893,6 +893,95 @@ List<SeamViolation> auditReversalPath(String webworkRoot) {
       'mutation.dart no longer declares WebworkMutationRecorder.record(...); '
           'the one legitimate receiver has been renamed or removed, so the ban '
           'above now passes vacuously.',
+    ));
+  }
+  return violations;
+}
+
+/// S8's other half: **the document computes inverses, and nothing else mints
+/// one.**
+///
+/// The apply-hand ban above keeps a section's *fields* behind the §2.3 API. This
+/// keeps the §7 *inverse* behind it too, and the two are one property seen from
+/// either end — a mutation constructed outside `document.dart` is an undo entry
+/// for a write that API never performed.
+///
+/// It is not hypothetical. `WebworkTodoIndex` synthesised a
+/// `WebworkSectionEdit.capture` for the no-op case until `woneprpc19`, purely to
+/// satisfy a non-null return type, and the object it produced described a write
+/// nobody made. Removing it is the kind of fix that quietly comes back, because
+/// the next non-null return type wants the same shortcut.
+///
+/// Scoped to `lib/` and `example/`, unlike the setter ban, which also covers
+/// `test/`. A test that constructs a mutation is testing the mutation type,
+/// which is a legitimate thing to do and is what `woneprpb4` does; a *library*
+/// that constructs one is asserting an inverse the recorder never saw, and an
+/// *example* that does is teaching the reader to. `tool/` stays out — it is
+/// build machinery rather than product code, and it is where this audit itself
+/// lives.
+List<SeamViolation> _auditInverseConstruction(String webworkRoot) {
+  final violations = <SeamViolation>[];
+  // Named construction (`WebworkSectionEdit.capture(`) and bare construction
+  // (`WebworkSectionEdit(`) alike, for every variant the sealed family has.
+  final construction = RegExp(
+    r'\bWebwork(?:SectionEdit|SectionCreation|SectionRemoval|'
+    r'ChildrenEdit|PreferencesEdit|MutationGroup)\s*(?:\.\w+\s*)?\(',
+  );
+  final declarer = p.normalize(p.join(
+      webworkRoot, 'tom_webwork_core', 'lib/src/model/mutation.dart'));
+  final api = p.normalize(p.join(
+      webworkRoot, 'tom_webwork_core', 'lib/src/model/document.dart'));
+
+  for (final pubspec in packagesIn(webworkRoot)) {
+    if (!pubspec.name.startsWith('tom_webwork_')) continue;
+    for (final scope in const ['lib', 'example']) {
+      final dir = Directory(p.join(pubspec.directory, scope));
+      if (!dir.existsSync()) continue;
+      for (final file in dir.listSync(recursive: true).whereType<File>()) {
+        if (!file.path.endsWith('.dart')) continue;
+        final path = p.normalize(file.path);
+        if (path == declarer || path == api) continue;
+        final offenders = <String>[];
+        var lineNumber = 0;
+        for (final line in const LineSplitter()
+            .convert(stripDartComments(file.readAsStringSync()))) {
+          lineNumber++;
+          if (construction.hasMatch(line)) offenders.add('$lineNumber');
+        }
+        if (offenders.isEmpty) continue;
+        violations.add(SeamViolation(
+          'S8',
+          '${pubspec.name}/${p.relative(path, from: pubspec.directory)} '
+              'constructs a WebworkMutation (line(s) ${offenders.join(', ')}). '
+              'The §2.3 API computes the inverse of a write at the moment it '
+              'has the information; one minted anywhere else is an undo entry '
+              'for a write the document never performed. A call that changed '
+              'nothing returns **null** — pass that on rather than '
+              'synthesising an edge to fill a non-null return type.',
+        ));
+      }
+    }
+  }
+
+  // Anti-vacuity: the API still mints them, so the ban is over a tree in which
+  // construction is a thing that happens. A renamed family would otherwise
+  // leave this passing perfectly over code it no longer reads.
+  //
+  // Gated on the file existing, and that is not a convenience. The two ways
+  // this could go quiet are not alike. A *renamed family* is silent — nothing
+  // else notices — so it needs the guard. A *moved* mutation API is loud
+  // without one: whichever file hosts it next is not on the exemption list, so
+  // it trips the ban above on its first line. Firing here as well would only
+  // mean that every fixture exercising the ban had to carry a document.dart it
+  // has no use for.
+  if (!File(api).existsSync()) return violations;
+  final source = stripDartComments(File(api).readAsStringSync());
+  if (!construction.hasMatch(source)) {
+    violations.add(SeamViolation(
+      'S8',
+      'document.dart constructs no WebworkMutation at all; the inverse family '
+          'has been renamed or the mutation API has moved, so the ban above '
+          'now passes vacuously.',
     ));
   }
   return violations;

@@ -110,8 +110,8 @@ void main() {
       // must not invent one, and the two origins must not diverge in what a
       // caller has to pass.
       final store = await _storeWith('someone-else');
-      final edit = await _index(store, author: 'alexis')
-          .setStatus('body-1', WebworkTodoStatus.completed);
+      final edit = (await _index(store, author: 'alexis')
+          .setStatus('body-1', WebworkTodoStatus.completed))!;
 
       expect(edit.source, WebworkTodoSource.section);
       expect(edit.contentEdit, isNotNull);

@@ -272,9 +272,20 @@ class WebworkTodoIndex {
   /// (the §7.1 drop derives both `status` and `priority`) sets both in one
   /// closure — one call is one group.
   ///
+  /// Returns **null when the write changed nothing** — setting a status to the
+  /// status it already has, which a UI does routinely. That is the same
+  /// convention the D2 §2.3 API uses (`updateContent` and its siblings all
+  /// return a nullable inverse), and it is load-bearing rather than tidy on
+  /// both routes. A section write that changed nothing leaves `modified` alone
+  /// and records nothing, so an inverse for it would be an undo entry that
+  /// reverses a write nobody made. A **collaboration** write is worse: the
+  /// envelope's `updated` stamp is what D11 §7.2 merges on, so bumping it for a
+  /// no-op would let a device win a merge it should have lost by touching a
+  /// todo and changing nothing.
+  ///
   /// Throws [StateError] when [todoId] is not in this index, or when the entry
   /// names an origin the index can no longer reach.
-  Future<WebworkTodoEdit> apply(
+  Future<WebworkTodoEdit?> apply(
     String todoId,
     void Function(WebworkTodo draft) mutate, {
     required String label,
@@ -288,11 +299,11 @@ class WebworkTodoIndex {
   }
 
   /// Sets [todoId]'s status, wherever it is stored.
-  Future<WebworkTodoEdit> setStatus(String todoId, WebworkTodoStatus status) =>
+  Future<WebworkTodoEdit?> setStatus(String todoId, WebworkTodoStatus status) =>
       apply(todoId, (draft) => draft.status = status, label: 'Set status');
 
   /// Sets [todoId]'s priority (null clears it), wherever it is stored.
-  Future<WebworkTodoEdit> setPriority(
+  Future<WebworkTodoEdit?> setPriority(
     String todoId,
     WebworkTodoPriority? priority,
   ) =>
@@ -305,7 +316,7 @@ class WebworkTodoIndex {
   /// as `not-started`. The other three statuses are reached from the row menu,
   /// which is why this is a named operation rather than a `setStatus` call the
   /// checkbox has to spell out — and why its labels read as the user's action.
-  Future<WebworkTodoEdit> toggleDone(String todoId) {
+  Future<WebworkTodoEdit?> toggleDone(String todoId) {
     final done = _requireEntry(todoId).todo.isDone;
     return apply(
       todoId,
@@ -324,7 +335,7 @@ class WebworkTodoIndex {
     return entry;
   }
 
-  Future<WebworkTodoEdit> _writeSection(
+  Future<WebworkTodoEdit?> _writeSection(
     WebworkTodoEntry entry,
     void Function(WebworkTodo draft) mutate,
     String label,
@@ -342,19 +353,21 @@ class WebworkTodoIndex {
           'Todo "${entry.todo.id}" is no longer in section "${section.id}"');
     }
     mutate(item);
-    // The inverse comes back **from the write**, rather than being captured
-    // here beforehand. Capturing it here would be a second piece of undo
-    // bookkeeping for the same write, and the moment the codec's own capture
-    // and this one disagreed, only one of them would be the truth.
+    // The inverse comes back **from the write**, never captured here
+    // beforehand. The write goes through the type's codec into
+    // `webworkWriteContent`, which routes to the owning document's §2.3
+    // `updateContent` — so the inverse, the `modified` bump, the dirty flag,
+    // the §8.2 event and the recorder entry are all the API's, computed once.
+    // A capture taken here would be a second encoding of the same inverse, and
+    // the moment the two disagreed only one of them would be the truth.
     //
-    // A null return means the write changed nothing — setting a status to the
-    // status it already had, which a UI does routinely. The caller still gets
-    // an edit, because §3.3 promises one per call; it is simply the body as it
-    // stands, which is what "undo a write that did nothing" has to mean. The
-    // capture is taken *after* precisely because a no-op write leaves the
-    // stamp alone, so before and after are the same state.
-    final undo = _codec.storeListInSection(section, list, label: label) ??
-        WebworkSectionEdit.capture(section: section, label: label);
+    // **Null is passed straight through**, and that is the change `woneprpc19`
+    // made: the API already answers "nothing changed" with null, and
+    // synthesising an inverse to satisfy a non-null return type meant handing a
+    // caller an undo entry for a write that never happened. §3.3 promises one
+    // write path, not one edit object per call.
+    final undo = _codec.storeListInSection(section, list, label: label);
+    if (undo == null) return null;
     return WebworkSectionTodoEdit(
       section: section,
       contentEdit: undo,
@@ -362,7 +375,7 @@ class WebworkTodoIndex {
     );
   }
 
-  Future<WebworkTodoEdit> _writeCollaboration(
+  Future<WebworkTodoEdit?> _writeCollaboration(
     WebworkTodoEntry entry,
     void Function(WebworkTodo draft) mutate,
     String label,
@@ -387,6 +400,13 @@ class WebworkTodoIndex {
     // inverse is made of — and would skip the store's change event besides.
     final draft = previous.todo.copy();
     mutate(draft);
+    // The section route's no-op guard, on this side of the fork — and here it
+    // is not merely tidiness. The envelope's `updated` stamp is what D11 §7.2
+    // reconciles on, so writing an unchanged todo would move this device ahead
+    // of a remote edit it never saw: a merge won by touching something and
+    // changing nothing. The store's change event and the unit's dirty flag
+    // would follow it, costing a sync cycle for a write with no content.
+    if (draft == previous.todo) return null;
     await store.updateTodo(
       entry.sectionId,
       previous

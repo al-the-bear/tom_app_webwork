@@ -88,6 +88,16 @@ void main() {
   const recorderDeclarer = 'abstract interface class WebworkMutationRecorder {'
       ' void record(WebworkMutation mutation); }';
 
+  /// A synthetic `mutation.dart` declaring the sealed inverse family, and a
+  /// synthetic `document.dart` that mints one — the two files S8's inverse ban
+  /// exempts, so a fixture testing that ban does not also trip its vacuity
+  /// guard.
+  const mutationDeclarer =
+      'sealed class WebworkMutation {}\nfinal class WebworkSectionEdit '
+      'extends WebworkMutation { WebworkSectionEdit.capture(s, {label}); }';
+  const mutationApi = 'Object? updateContent(s, c) => '
+      'WebworkSectionEdit.capture(s, label: null);';
+
   /// A synthetic `section.dart` declaring the whole hand, so a fixture that is
   /// testing the *ban* does not also trip the anti-vacuity guard.
   final declarer = [
@@ -478,6 +488,100 @@ void main() {
       expect(violations, hasLength(1));
       expect(violations.single.message,
           allOf(contains('WebworkMutationRecorder'), contains('vacuously')));
+    });
+
+    test(
+        'WONEPRPB16-13c: a library that mints an inverse fires; a test that '
+        'does not [0918]', () {
+      // S8's other half. The apply-hand ban keeps a section's *fields* behind
+      // the §2.3 API; this keeps the §7 *inverse* behind it too, and the two
+      // are one property seen from either end — a mutation constructed outside
+      // the API is an undo entry for a write the API never performed.
+      //
+      // Not hypothetical, which is why the fixture's offender is the real one:
+      // `WebworkTodoIndex` synthesised a capture for its no-op branch until
+      // woneprpc19, purely to satisfy a non-null return type, and the object
+      // it produced described a write nobody made.
+      //
+      // Three discriminations:
+      //
+      //  * a `lib/` construction fires, in core as much as anywhere — the
+      //    exemption is two files, not a package;
+      //  * a **test** construction does not. A test that builds a mutation is
+      //    testing the mutation type, which is what woneprpb4 legitimately
+      //    does; this is the one seam that is narrower in test than in lib,
+      //    the opposite of the apply-hand ban above, and for the opposite
+      //    reason — a hand-set field makes a test that survives the API going
+      //    silent, whereas a hand-built inverse is just an object;
+      //  * naming the type does not. A signature that *returns* a mutation, or
+      //    a caller that applies one, is the mechanism working.
+      final offending = fixture({
+        'tom_webwork_core/pubspec.yaml': pubspec('tom_webwork_core'),
+        'tom_webwork_core/lib/src/model/mutation.dart': mutationDeclarer,
+        'tom_webwork_core/lib/src/model/document.dart': mutationApi,
+        // Core is not exempt outside those two files.
+        'tom_webwork_core/lib/src/model/todo_index.dart':
+            'Object f(s) => WebworkSectionEdit.capture(s, label: null);',
+        'tom_webwork_todos/pubspec.yaml': pubspec('tom_webwork_todos'),
+        'tom_webwork_todos/lib/src/board_view.dart':
+            'Object g() => WebworkMutationGroup(const []);',
+        // Legitimate: names the type, mints nothing.
+        'tom_webwork_ui/pubspec.yaml': pubspec('tom_webwork_ui'),
+        'tom_webwork_ui/lib/src/shell/undo_button.dart':
+            'void run(WebworkSectionEdit m, d) => m.undo(d);',
+        // A test may build one; that is the type\'s own test.
+        'tom_webwork_core/test/mutation_test.dart':
+            'void main() { WebworkSectionEdit.capture(s, label: null); }',
+        // An example may not: it is teaching the reader the anti-pattern.
+        'tom_webwork_todos/example/board_example.dart':
+            'void main() { WebworkSectionEdit.capture(s, label: null); }',
+        // Build machinery is out of scope, and this audit itself lives there.
+        'tom_webwork_core/tool/gen.dart':
+            'void main() { WebworkSectionEdit.capture(s, label: null); }',
+      });
+
+      final violations = auditWritePath(offending);
+      final messages = violations
+          .where((v) => v.message.contains('WebworkMutation'))
+          .map((v) => v.message)
+          .join('\n');
+      expect(violations.every((v) => v.seam == 'S8'), isTrue);
+      expect(messages, contains('todo_index.dart'));
+      expect(messages, contains('board_view.dart'));
+      expect(messages, isNot(contains('undo_button.dart')),
+          reason: 'naming a mutation is not minting one');
+      expect(messages, isNot(contains('mutation_test.dart')),
+          reason: "the type's own test may construct the type");
+      expect(messages, contains('board_example.dart'),
+          reason: 'an example that mints one is teaching the anti-pattern');
+      expect(messages, isNot(contains('gen.dart')),
+          reason: 'build machinery is out of scope — this audit lives there');
+    });
+
+    test(
+        'WONEPRPB16-13d: a renamed inverse family fails rather than passing '
+        'vacuously [0918]', () {
+      // The guard is keyed on the mutation API still minting them, so the ban
+      // is known to be over a tree where construction happens at all.
+      //
+      // It fires only on a **rename**, deliberately. A *moved* API needs no
+      // guard: whichever file hosts it next is not on the two-file exemption
+      // list, so it trips the ban itself on its first line — and requiring a
+      // document.dart here would make every fixture above carry one it has no
+      // use for.
+      final renamed = fixture({
+        'tom_webwork_core/pubspec.yaml': pubspec('tom_webwork_core'),
+        'tom_webwork_core/lib/src/model/mutation.dart': mutationDeclarer,
+        'tom_webwork_core/lib/src/model/document.dart':
+            mutationApi.replaceAll('WebworkSectionEdit', 'WebworkFieldDelta'),
+      });
+      final violations = auditWritePath(renamed)
+          .where((v) => v.message.contains('WebworkMutation'))
+          .toList();
+      expect(violations, hasLength(1));
+      expect(violations.single.seam, 'S8');
+      expect(violations.single.message,
+          allOf(contains('document.dart'), contains('vacuously')));
     });
 
     test(

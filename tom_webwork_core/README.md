@@ -91,6 +91,21 @@ the right inverse for that origin. The index itself stays derived: a write
 never patches the entry list, and `rebuild()` returns a fresh index rather than
 invalidating a cached one.
 
+It **computes no inverse of its own**. A section write goes through the type's
+codec into `webworkWriteContent`, which routes to the owning document's §2.3
+`updateContent` — so the inverse, the `modified` bump, the dirty flag, the §8.2
+event and the recorder entry are all the API's, produced once where the write
+happens. The index passes that inverse on, and passes on **null** the same way:
+`apply` returns `WebworkTodoEdit?`, because "nothing changed" is an answer the
+API already gives and synthesising an edit to avoid it would hand a caller an
+undo entry for a write nobody made.
+
+The collaboration route carries the same guard, and there it is not tidiness. A
+D11 envelope's `updated` stamp is what §7.2 reconciles on, so rewriting an
+unchanged todo would move the device ahead of a remote edit it never saw — a
+merge won by touching something and changing nothing — and the store's change
+event would cost a D28 sync cycle for a write with no content.
+
 `webworkSectionPlainText` sits beside the search extractors and shares them: it
 projects a section — or one **block** of it, addressed by the content type's own
 block id — as plain text, for surfaces that quote rather than search (the D11
@@ -183,6 +198,21 @@ The seam is audited as **source text** — `tool/package_seams.dart` scans every
 `tom_webwork_*` package's `lib`, `test`, `tool` and `example` for the apply-hand
 names. A pubspec or package-graph check cannot express "these identifiers, from
 these two files only".
+
+It has a second half, which is the same property seen from the other end: no
+`lib/` file outside `mutation.dart` and `document.dart` may **construct** a
+`WebworkMutation`. An inverse minted anywhere else describes a write the §2.3
+API never performed, and the API is the only place that has the information at
+the moment it is true. `WebworkTodoIndex` did exactly that until `woneprpc19` —
+it synthesised a capture for its no-op branch purely to satisfy a non-null
+return type — and the fix is the rule: a call that changed nothing returns
+`null` and passes that on, rather than inventing an edge to fill the type.
+
+The two halves scope **oppositely**, which is not an oversight. The setter ban
+covers `test/` as well, because a test that sets a field by hand is precisely a
+test that would keep passing after the mutation API stopped emitting. The
+inverse ban does not, because a test that builds a mutation is testing the
+mutation type — which is what `woneprpb4` legitimately does.
 
 Its companion (S8-R) guards the other end of the same property: S8 makes the
 document the only thing that *writes*, and S8-R makes its recorder the only
