@@ -93,8 +93,12 @@ Future<void> runWebworkICalendarImport(
   // failure path awaits a notice, so `context` is only provably fresh on the
   // path that did not take it.
   if (!context.mounted) return;
-  final proceed = await showWebworkICalImportReview(context, plan);
-  if (!proceed || !context.mounted) return;
+  // Null is cancellation; anything else is "apply, with the todos going here"
+  // — including [WebworkICalTodoDeclined], which is a decision and not a
+  // refusal. Two return values for one dialog would need the caller to work
+  // out which combinations are reachable.
+  final destination = await showWebworkICalImportReview(context, plan);
+  if (destination == null || !context.mounted) return;
 
   // The inverse is not returned, and that is the point. `applyTo` writes
   // through the D2 §2.3 mutation API, so the document's recorder — the shell's
@@ -102,7 +106,7 @@ Future<void> runWebworkICalendarImport(
   // second way to reverse the same operation would be two encodings of one
   // fact, and the one nobody wires up is the one that rots (it did: every call
   // site dropped it).
-  plan.applyTo(section);
+  plan.applyTo(section, destination: destination);
   app.workspace.markDirty(tab!.documentLocator);
   app.reindexDocument(tab.documentLocator);
 }
@@ -190,23 +194,66 @@ class _SourceDialogState extends State<_SourceDialog> {
   }
 }
 
-/// The review step (§6.2): what would be written, and everything the decode
-/// reinterpreted or discarded. Returns true to apply.
-Future<bool> showWebworkICalImportReview(
+/// The review step (§6.2): what would be written, where the decoded `VTODO`s
+/// should go, and everything the decode reinterpreted or discarded.
+///
+/// Returns the destination to apply with, or null when the user cancelled.
+Future<WebworkICalTodoDestination?> showWebworkICalImportReview(
   BuildContext context,
   WebworkICalImportPlan plan,
-) async {
-  final proceed = await showDialog<bool>(
+) {
+  return showDialog<WebworkICalTodoDestination>(
     context: context,
     builder: (context) => _ReviewDialog(plan: plan),
   );
-  return proceed ?? false;
 }
 
-class _ReviewDialog extends StatelessWidget {
+/// Sentinel destination ids for the picker. Real entries use the section UUID,
+/// which cannot collide with either: `-` and `+` are not valid UUIDs.
+const _declineId = '-';
+const _newSectionId = '+';
+
+/// Headline of the section [WebworkICalNewTodoSection] creates.
+///
+/// Fixed rather than prompted for. The review dialog is a review; adding a name
+/// field would make it an authoring surface for one field of one section that
+/// the shell can rename like any other the moment the import lands.
+const webworkICalNewTodoSectionHeadline = 'Imported tasks';
+
+class _ReviewDialog extends StatefulWidget {
   final WebworkICalImportPlan plan;
 
   const _ReviewDialog({required this.plan});
+
+  @override
+  State<_ReviewDialog> createState() => _ReviewDialogState();
+}
+
+class _ReviewDialogState extends State<_ReviewDialog> {
+  /// Declining is the default, so the feature never changes what an import
+  /// does unless the user asks it to — and so the "not imported" report stays
+  /// the thing a user sees first, rather than a state they have to get back to.
+  String _destinationId = _declineId;
+
+  WebworkICalImportPlan get plan => widget.plan;
+
+  WebworkICalTodoDestination get _destination => switch (_destinationId) {
+        _declineId => const WebworkICalTodoDeclined(),
+        _newSectionId => const WebworkICalNewTodoSection(
+            headline: webworkICalNewTodoSectionHeadline),
+        final id => WebworkICalTodoSection(id),
+      };
+
+  /// What each task line says about where it is going.
+  String _fate() => switch (_destinationId) {
+        _declineId => 'not imported',
+        _newSectionId => 'into a new "$webworkICalNewTodoSectionHeadline"',
+        final id => 'into "${_headlineOf(id)}"',
+      };
+
+  String _headlineOf(String id) => plan.todoTargets
+      .firstWhere((t) => t.sectionId == id)
+      .headline;
 
   @override
   Widget build(BuildContext context) {
@@ -223,17 +270,18 @@ class _ReviewDialog extends StatelessWidget {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text(_summary(plan), style: theme.textTheme.bodyMedium),
+            Text(_summary(plan, _destination), style: theme.textTheme.bodyMedium),
             if (plan.unplacedTodos.isNotEmpty) ...[
               const SizedBox(height: 12),
               Text('Tasks this calendar section cannot hold',
                   style: theme.textTheme.titleSmall),
               const SizedBox(height: 4),
-              // Surfaced rather than dropped: §6.3 decodes VTODOs, but a
-              // calendar body holds appointments. Discarding them unannounced
-              // would reinstate the same silence one layer down.
+              // The report is unconditional (§6.2): a VTODO is listed whether
+              // or not a destination was picked. Only its fate changes.
               for (final todo in plan.unplacedTodos)
-                _Line('${todo.todo.title} — not imported'),
+                _Line('${todo.todo.title} — ${_fate()}'),
+              const SizedBox(height: 8),
+              _destinationPicker(),
             ],
             for (final entry in byKind.entries) ...[
               const SizedBox(height: 12),
@@ -251,29 +299,72 @@ class _ReviewDialog extends StatelessWidget {
       actions: [
         TextButton(
           key: const Key('webwork-ical-review-cancel'),
-          onPressed: () => Navigator.pop(context, false),
+          onPressed: () => Navigator.pop(context),
           child: const Text('Cancel'),
         ),
         FilledButton(
           key: const Key('webwork-ical-review-apply'),
           // Nothing to write is not the same as nothing to say: a file of
-          // nothing but VTODOs still has a report, so the dialog opens — but
-          // there is no import to confirm.
-          onPressed: plan.isEmpty ? null : () => Navigator.pop(context, true),
+          // nothing but VTODOs still has a report, so the dialog opens — and
+          // there is an import to confirm only once those todos have somewhere
+          // to go.
+          onPressed: plan.wouldWrite(_destination)
+              ? () => Navigator.pop(context, _destination)
+              : null,
           child: const Text('Import'),
         ),
       ],
     );
   }
 
-  static String _summary(WebworkICalImportPlan plan) {
-    if (plan.isEmpty) return 'Nothing in this file can be imported here.';
+  Widget _destinationPicker() => Row(
+        children: [
+          const Text('Import tasks into: '),
+          Expanded(
+            child: DropdownButton<String>(
+              key: const Key('webwork-ical-todo-destination'),
+              isExpanded: true,
+              value: _destinationId,
+              onChanged: (id) =>
+                  setState(() => _destinationId = id ?? _declineId),
+              items: [
+                const DropdownMenuItem(
+                  value: _declineId,
+                  child: Text('Do not import them'),
+                ),
+                for (final target in plan.todoTargets)
+                  DropdownMenuItem(
+                    value: target.sectionId,
+                    child: Text(target.headline),
+                  ),
+                const DropdownMenuItem(
+                  value: _newSectionId,
+                  child: Text('New "$webworkICalNewTodoSectionHeadline" section'),
+                ),
+              ],
+            ),
+          ),
+        ],
+      );
+
+  static String _summary(
+      WebworkICalImportPlan plan, WebworkICalTodoDestination destination) {
     final parts = <String>[
       if (plan.added.isNotEmpty) '${plan.added.length} new',
       if (plan.updated.isNotEmpty) '${plan.updated.length} replaced',
     ];
-    return 'Importing ${plan.appointmentCount} appointment'
-        '${plan.appointmentCount == 1 ? '' : 's'} (${parts.join(', ')}).';
+    final appointments = plan.isEmpty
+        ? null
+        : 'Importing ${plan.appointmentCount} appointment'
+            '${plan.appointmentCount == 1 ? '' : 's'} (${parts.join(', ')}).';
+    final todoCount = plan.unplacedTodos.length;
+    final tasks = destination is WebworkICalTodoDeclined || todoCount == 0
+        ? null
+        : 'Importing $todoCount task${todoCount == 1 ? '' : 's'}.';
+    if (appointments == null && tasks == null) {
+      return 'Nothing in this file can be imported here.';
+    }
+    return [?appointments, ?tasks].join(' ');
   }
 }
 
