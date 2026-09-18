@@ -24,6 +24,7 @@ import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
 
+import 'package:path/path.dart' as p;
 import 'package:test/test.dart';
 import 'package:tom_github_api/tom_github_api.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
@@ -280,6 +281,42 @@ void main() {
       const ceiling = WebworkObjectCeiling(backend: 1);
       expect(_refusal(() => ceiling.enforce(2, locator: 'x', what: 'y')),
           isA<WebworkStorageException>());
+    });
+
+    test(
+        'C53-14: every production backend guards its own commit [0918]', () {
+      // The doc comment on `webworkGuardChangeset` claims it is "called at the
+      // top of every backend's `commit`", and with two backends that is true
+      // by convention. This is the cheapest thing that makes it true by
+      // check — a source walk rather than a tenth entry in the package-seam
+      // tool, because the rule is confined to one package and that tool earns
+      // its weight by every rule in it being a cross-package boundary.
+      // `storage.dart` is the one exemption: it *declares* `commit` as the
+      // abstract member every backend overrides, and a declaration has no
+      // changeset to guard. Named by path rather than dodged by loosening the
+      // match, so the exemption is visible.
+      final declaration = p.join('lib', 'src', 'storage', 'storage.dart');
+      final lib = Directory('lib');
+      final guarded = <String>[];
+      final unguarded = <String>[];
+      for (final file in lib.listSync(recursive: true).whereType<File>()) {
+        if (!file.path.endsWith('.dart')) continue;
+        if (p.equals(file.path, declaration)) continue;
+        final source = file.readAsStringSync();
+        if (!source.contains('extends WebworkStorage')) continue;
+        if (!source.contains('Future<String> commit(')) continue;
+        (source.contains('webworkGuardChangeset(') ? guarded : unguarded)
+            .add(file.path);
+      }
+
+      expect(unguarded, isEmpty,
+          reason: 'a backend that skips the guard reports an oversized object '
+              'as whatever its remote happens to say — on GitHub a 422 with an '
+              'opaque body, arriving after the blobs ahead of it were paid for');
+      expect(guarded.length, greaterThanOrEqualTo(2),
+          reason: 'anti-vacuity: the local filesystem and GitHub backends both '
+              'implement `commit`, so a walk that found fewer than two matched '
+              'nothing and proved nothing');
     });
   });
 }
