@@ -294,6 +294,21 @@ class WebworkSyncController extends ChangeNotifier {
 
   WebworkSyncStatus? statusFor(String locator) => _statuses[locator];
 
+  /// Whether a sync engine will carry this document's changes without the user
+  /// saving — i.e. whether it is under the loop at all.
+  ///
+  /// **Not `statusFor(locator) != null`**, and the difference is a trap worth
+  /// naming because it reads like the same question. `recordConflicts`
+  /// SYNTHESIZES a status for a document with no engine, deliberately, so that
+  /// every downstream reader works off one shape (see the `else` branch there).
+  /// A local-only workspace therefore has statuses, and a predicate built on
+  /// them answers "is anything known about this document" rather than "is
+  /// anything going to happen to it".
+  ///
+  /// The D5 §5 merge view asks the second question: it has to tell a user
+  /// whether a resolution needs their save (`woneprpc49`).
+  bool isTracked(String locator) => scheduler?.engineFor(locator) != null;
+
   /// Every tracked document's status, by locator.
   Map<String, WebworkSyncStatus> get statuses => Map.unmodifiable(_statuses);
 

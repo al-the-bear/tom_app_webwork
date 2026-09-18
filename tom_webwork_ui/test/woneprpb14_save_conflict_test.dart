@@ -306,6 +306,126 @@ void main() {
     expect(open.onPressed, isNull);
   });
 
+  // ── What "resolved" means on disk (woneprpc49) ──────────────────────────
+  //
+  // `_confirm` writes the chosen side into the open document and marks it
+  // dirty. It does NOT re-save, deliberately — see `webworkResolutionNeedsSave`
+  // for the three reasons. In a workspace with a sync loop the next cycle
+  // carries it; in a local-only one, the save that would have carried it has
+  // already finished, because it is what produced the conflict.
+  //
+  // So "resolved" and "persisted" are genuinely different states here, and
+  // these pin both halves: that they differ, and that the view says so.
+
+  testWidgets('B14-9: a resolution is in memory only until the next save, and '
+      'the disk still holds the other side', (tester) async {
+    final state = buildState();
+    addTearDown(state.dispose);
+    await tester.pumpWidget(host(state));
+    final locator = await raceOnIntro(tester, state);
+
+    await tester.tap(find.byKey(const Key('webwork-action-save')));
+    await tester.pumpAndSettle();
+    // THEIRS, deliberately — and this is the whole point of the case. The save
+    // that produced the conflict did not fail: it committed the merged
+    // document, and a §8.3 merge that cannot settle a section keeps OURS and
+    // records the conflict. So the container already holds 'ours'. Resolving to
+    // 'ours' would agree with disk by accident and prove nothing; resolving to
+    // 'theirs' is the only choice that can show the gap.
+    await tester.tap(find.byKey(const Key('webwork-merge-take-theirs')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('webwork-merge-confirm')));
+    await tester.pumpAndSettle();
+
+    // In memory: settled, the user's way.
+    expect(state.workspace.documents[locator]!.sections[idIntro]!
+        .content['text'], 'theirs');
+    expect(state.sync.hasConflicts, isFalse);
+
+    // On disk: the AUTO-merge's answer, not the user's. That is a sharper gap
+    // than "unsaved": the container is not empty or stale, it holds a
+    // DIFFERENT, plausible version — so nothing about it looks wrong until
+    // somebody compares. Read through a second lifecycle handle, because the
+    // workspace's is the in-memory one this case is distinguishing it from.
+    expect(state.workspace.isDirty(locator), isTrue,
+        reason: 'a resolution that left the document clean would be a '
+            'resolution the user believes is on disk');
+    final onDisk = await state.lifecycle.open(locator);
+    expect(onDisk.document.sections[idIntro]!.content['text'], 'ours',
+        reason: 'the merge kept ours and flagged the conflict; the user chose '
+            'theirs, and that choice has not been carried anywhere yet');
+
+    // And the next save carries it — the behaviour the statement promises.
+    //
+    // The Close is not ceremony: settling the last conflict does NOT dismiss
+    // the view, which stays open showing "No conflicts to resolve" until the
+    // user closes it. Saving without this taps the modal barrier and silently
+    // does nothing — which is how the first draft of this case "proved" that
+    // an explicit save does not persist a resolution.
+    expect(find.byKey(const Key('webwork-merge-empty')), findsOneWidget);
+    await tester.tap(find.byKey(const Key('webwork-merge-close')));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byKey(const Key('webwork-action-save')));
+    await tester.pumpAndSettle();
+    final after = await state.lifecycle.open(locator);
+    expect(after.document.sections[idIntro]!.content['text'], 'theirs');
+    expect(state.workspace.isDirty(locator), isFalse);
+  });
+
+  test('B14-11: the statement appears for exactly one of the four cases', () {
+    // Decided as a function because three of the four combinations need a
+    // scheduler or a sidecar store to reach through the widget, and a rule
+    // whose branches can only be exercised by building half the app is a rule
+    // with untested branches.
+    //
+    // Only a SECTION conflict in an UNTRACKED document needs saying. The other
+    // three would be false statements, not merely noisy ones:
+    //   - an annotation resolution is already on disk (the D11 store flushes);
+    //   - a tracked document is carried by the next sync cycle;
+    //   - and both at once, likewise.
+    expect(
+      webworkResolutionNeedsSave(isSectionConflict: true, isTracked: false),
+      isTrue,
+    );
+    expect(
+      webworkResolutionNeedsSave(isSectionConflict: true, isTracked: true),
+      isFalse,
+      reason: 'the loop carries it; the sync indicator is that surface',
+    );
+    expect(
+      webworkResolutionNeedsSave(isSectionConflict: false, isTracked: false),
+      isFalse,
+      reason: 'resolveAnnotation goes through the store, which flushes',
+    );
+    expect(
+      webworkResolutionNeedsSave(isSectionConflict: false, isTracked: true),
+      isFalse,
+    );
+  });
+
+  testWidgets('B14-10: the decision bar says so BEFORE the user confirms',
+      (tester) async {
+    // Before, not after: a consequence learned once you have already acted is
+    // one you could not take into account. A snack bar after confirm would
+    // also be consumed on display and missed by anyone resolving several.
+    final state = buildState();
+    addTearDown(state.dispose);
+    await tester.pumpWidget(host(state));
+    await raceOnIntro(tester, state);
+
+    await tester.tap(find.byKey(const Key('webwork-action-save')));
+    await tester.pumpAndSettle();
+
+    expect(find.byKey(const Key('webwork-merge-needs-save')), findsOneWidget);
+    expect(find.text('Saved with your next save'), findsOneWidget);
+    // Still there while a side is being chosen, since the statement is about
+    // the decision rather than about any particular answer to it.
+    await tester.tap(find.byKey(const Key('webwork-merge-take-theirs')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('webwork-merge-needs-save')), findsOneWidget);
+  });
+
   testWidgets('B14-8: with no open tab BOTH affordances are disabled — the '
       'half that catches a drift the other way', (tester) async {
     // The two expressions have to agree in both directions. B14-2 and B14-7

@@ -174,6 +174,10 @@ class _WebworkMergeViewState extends State<WebworkMergeView> {
             onResolutionChanged: (resolution) =>
                 setState(() => _resolutions[selected.key] = resolution),
             onConfirm: () => _confirm(app, selected),
+            needsSave: webworkResolutionNeedsSave(
+              isSectionConflict: selected is _SectionScopedRow,
+              isTracked: app.sync.isTracked(selected.locator),
+            ),
           );
 
           if (narrow) {
@@ -284,6 +288,45 @@ class _WebworkMergeViewState extends State<WebworkMergeView> {
     });
   }
 }
+
+/// Whether resolving this conflict leaves the decision **only in memory**, so
+/// the view has to say so (`woneprpc49`).
+///
+/// Resolution writes the chosen side into the open document and marks it dirty.
+/// It deliberately does **not** re-save, and that is the decision rather than
+/// an omission:
+///
+/// * a re-save can lose its own race, and would then re-open this view from
+///   inside its own dismissal;
+/// * `_confirm` is per ROW, so re-saving on confirm would mean N saves for N
+///   conflicts, each able to race;
+/// * and the view is reached from two producers — a save the user made, and a
+///   sync cycle they did not. Injecting a save into the second is the kind of
+///   second write path seam S8 exists against.
+///
+/// So the resolution travels the way every other edit does, and what carries it
+/// depends on the workspace. Two cases do NOT need saying, and conflating them
+/// would make the statement noise:
+///
+/// * an **annotation** resolution is already on disk — `resolveAnnotation`
+///   goes through the D11 store, and every store mutation flushes (§7.3);
+/// * a **synced** document is carried by the next cycle without the user doing
+///   anything, and the sync indicator is the surface for that. Asked through
+///   [WebworkSyncController.isTracked] and NOT through `statusFor`, which is
+///   non-null in a local-only workspace too — `recordConflicts` synthesizes a
+///   status there on purpose, so a predicate built on it would suppress this
+///   statement in exactly the case that needs it.
+///
+/// Which leaves the one case the user cannot otherwise know about: a section
+/// conflict in a workspace with no loop over this document. There, the save
+/// that would have persisted it has already finished — it is what produced the
+/// conflict — so nothing is coming.
+@visibleForTesting
+bool webworkResolutionNeedsSave({
+  required bool isSectionConflict,
+  required bool isTracked,
+}) =>
+    isSectionConflict && !isTracked;
 
 // ── Rows ──────────────────────────────────────────────────────────────────
 
@@ -629,6 +672,7 @@ class _MergeDetail extends StatelessWidget {
   final WebworkMergeResolution resolution;
   final ValueChanged<WebworkMergeResolution> onResolutionChanged;
   final VoidCallback onConfirm;
+  final bool needsSave;
 
   const _MergeDetail({
     super.key,
@@ -637,6 +681,7 @@ class _MergeDetail extends StatelessWidget {
     required this.resolution,
     required this.onResolutionChanged,
     required this.onConfirm,
+    required this.needsSave,
   });
 
   /// The shortest the detail column may be laid out at; below this it scrolls.
@@ -700,6 +745,7 @@ class _MergeDetail extends StatelessWidget {
           current: resolution,
           onResolutionChanged: onResolutionChanged,
           onConfirm: onConfirm,
+          needsSave: needsSave,
         ),
         const Divider(height: 1),
         Expanded(
@@ -875,11 +921,17 @@ class _DecisionBar extends StatelessWidget {
   final ValueChanged<WebworkMergeResolution> onResolutionChanged;
   final VoidCallback onConfirm;
 
+  /// See [webworkResolutionNeedsSave] — stated BEFORE Confirm rather than
+  /// after, because a consequence a user learns about once they have already
+  /// acted is one they cannot take into account.
+  final bool needsSave;
+
   const _DecisionBar({
     required this.sides,
     required this.current,
     required this.onResolutionChanged,
     required this.onConfirm,
+    required this.needsSave,
   });
 
   /// Lays the take-buttons, the result label and Confirm out as a [Wrap], not a
@@ -927,6 +979,16 @@ class _DecisionBar extends StatelessWidget {
               onPressed: onConfirm,
               child: const Text('Confirm'),
             ),
+            // Only when it is true and only when the user cannot otherwise
+            // know: a line that is always there is a line nobody reads, and
+            // one that said this over an annotation or a synced document would
+            // be false.
+            if (needsSave)
+              Text(
+                key: const Key('webwork-merge-needs-save'),
+                'Saved with your next save',
+                style: Theme.of(context).textTheme.labelSmall,
+              ),
           ],
         ),
       );
