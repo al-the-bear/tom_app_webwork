@@ -220,6 +220,58 @@ class _KeyDialogState extends State<_KeyDialog> {
 
 /// The password-strip warning dialog (W13): shown before a plaintext save that
 /// drops password sections. Returns true to proceed.
+/// Lists what the serializer reported **after** a save that has already
+/// happened (`woneprpc50`).
+///
+/// Not a choice, unlike [showWebworkStripWarning] — the write is done, so the
+/// only honest actions are "I have read this". It is still a dialog rather than
+/// a snack bar: what it reports is data the saved copy does not contain, and a
+/// transient the user may not be looking at is the wrong weight for that.
+///
+/// It is shown only for warnings the pre-save dialog did NOT already make — see
+/// `webworkUnreportedSaveWarnings`. Repeating a list the user has just agreed
+/// to is how a dialog becomes one that is dismissed unread, which would cost
+/// exactly the warning this exists to deliver.
+Future<void> showWebworkSaveWarnings(
+  BuildContext context,
+  List<String> warnings,
+) =>
+    showDialog<void>(
+      context: context,
+      builder: (context) => AlertDialog(
+        key: const Key('webwork-save-warnings'),
+        scrollable: true,
+        title: const Text('Saved, with changes to the saved copy'),
+        content: SizedBox(
+          width: 420,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const Text(
+                'The document was written, but the serializer could not take '
+                'everything it was given:',
+              ),
+              const SizedBox(height: 8),
+              for (final w in warnings)
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 4),
+                  child: Text('• $w',
+                      style: Theme.of(context).textTheme.bodySmall),
+                ),
+            ],
+          ),
+        ),
+        actions: [
+          FilledButton(
+            key: const Key('webwork-save-warnings-ok'),
+            onPressed: () => Navigator.pop(context),
+            child: const Text('OK'),
+          ),
+        ],
+      ),
+    );
+
 Future<bool> showWebworkStripWarning(
   BuildContext context,
   List<String> warnings,

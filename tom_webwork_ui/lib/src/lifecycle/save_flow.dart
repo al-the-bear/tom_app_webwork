@@ -23,6 +23,38 @@ import '../merge/merge_view.dart';
 import '../shell/app_state.dart';
 import '../shell/dialogs.dart';
 
+/// The serializer's warnings that the pre-save dialog did **not** already make.
+///
+/// `WebworkSaveResult.warnings` is what the serializer actually did;
+/// [stripPasswordSections] run on the in-memory document is what the shell
+/// could *predict*. The two agree today only because one implementation feeds
+/// both — and “today” is the whole point: a format-specific drop, or a field a
+/// container will not take, is produced by the writer and cannot be foreseen by
+/// a pre-flight that does not know the format's rules.
+///
+/// Subtracted rather than simply shown, because the overlap is the common case:
+/// an ordinary plaintext save of a document with password sections warns twice
+/// about the same sections, once before ("will be stripped", with a choice) and
+/// once after ("were stripped", with none). Showing the second is how a dialog
+/// becomes one that is dismissed unread — which would cost exactly the
+/// unforeseeable warning this exists to deliver.
+///
+/// Order is the serializer's. A warning is matched by its whole text, which is
+/// what the two producers share; matching on a section id would need both sides
+/// to carry one, and today neither does.
+@visibleForTesting
+List<String> webworkUnreportedSaveWarnings({
+  required List<String> reported,
+  required List<String> produced,
+}) {
+  if (reported.isEmpty) return List.unmodifiable(produced);
+  final seen = reported.toSet();
+  return List.unmodifiable([
+    for (final warning in produced)
+      if (!seen.contains(warning)) warning,
+  ]);
+}
+
 /// Saves the active document to its current locator and format.
 ///
 /// Returns the result, or `null` when there was nothing to save or the user
@@ -42,12 +74,17 @@ Future<WebworkSaveResult?> runWebworkSave(BuildContext context) async {
   // Warn before a plaintext save that would drop password sections (P7/W13).
   // The serializer strips them either way and reports it in the result; asking
   // first is what makes it a choice rather than a surprise.
+  //
+  // Held, not discarded: what was said HERE is what the post-save report has to
+  // subtract, or it repeats the list the user has just agreed to.
+  var reported = const <String>[];
   if (!open.format.isEncrypted) {
     final strip = stripPasswordSections(open.document);
     if (strip.warnings.isNotEmpty) {
       if (!context.mounted) return null;
       final proceed = await showWebworkStripWarning(context, strip.warnings);
       if (!proceed) return null;
+      reported = strip.warnings;
     }
   }
 
@@ -59,6 +96,19 @@ Future<WebworkSaveResult?> runWebworkSave(BuildContext context) async {
   );
   if (result == null) return null;
   app.workspace.markClean(open.locator);
+
+  // What the serializer reported and the pre-flight could not. Before the
+  // merge view rather than after: this one is an acknowledgement of the write
+  // that just happened, and the merge view is WORK — putting an extra dialog
+  // after a user has finished resolving reads as an interruption of something
+  // already completed, while putting it first costs one tap on the way in.
+  final unreported = webworkUnreportedSaveWarnings(
+    reported: reported,
+    produced: result.warnings,
+  );
+  if (unreported.isNotEmpty && context.mounted) {
+    await showWebworkSaveWarnings(context, unreported);
+  }
 
   // A save that lost a CAS race converged automatically, and D1 §8.4 records
   // whatever the merge could not settle. Those records go to the same place a
