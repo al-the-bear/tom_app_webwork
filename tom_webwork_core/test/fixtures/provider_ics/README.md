@@ -47,11 +47,27 @@ Microsoft and Apple serializations.
 
 | File | Source | Why it is not here |
 | ---- | ------ | ------------------ |
-| `google_recurring.ics` | Google Calendar | Google's **public** feeds are recurrence-expanded and all-day: measured, `basic.ics` and `full.ics` on two public calendars carry zero `RRULE` and zero timed `DTSTART`. The `RRULE`-bearing export is Settings → *Import & export* → *Export*, which needs a signed-in account. |
+| `google_recurring.ics` | Google Calendar | Google's **public** feeds are recurrence-expanded and all-day — re-measured 2026-09-18 and the result is not marginal: **five** public calendars (US, UK and German holidays, Week Numbers, and a general public calendar) × **both** `basic.ics` and `full.ics` = 1,427 `VEVENT`s carrying **zero** `RRULE` and **zero** timed `DTSTART`. Neither `?singleevents=false`, `?singleEvents=false`, `?expand=false`, `?futureevents=true` nor the legacy `www.google.com` host changes it. The `RRULE`-bearing export is Settings → *Import & export* → *Export*, which needs a signed-in account (`woneprpd1`). |
 | `google_tasks.ics` | Google Tasks | No `.ics` export at all; needs the Tasks API `tasks.list` under OAuth, converted to VTODO. |
 | `graph_events.ics` | Microsoft 365 / Outlook | Graph `GET /me/events/{id}/$value`, or Outlook web → event → *Save to calendar*. Needs a tenant account. |
 | `graph_todo.ics` | Microsoft To Do | Graph `GET /me/todo/lists/{id}/tasks`, converted to VTODO. Needs a tenant account. |
 | `icloud_timezoned.ics` | Apple iCloud Calendar | Calendar.app → *File → Export → Export…* on a calendar **not** in UTC. The local store (`~/Library/Calendars`) is TCC-protected and unreadable without a Full Disk Access grant, and a public *published* URL is per-user, so this needs an Apple account. |
+
+### What the absence of `google_recurring.ics` actually costs
+
+Worth stating precisely, because "we have no recurrence fixture" would be
+wrong. `caldav_radicale.ics` carries a **VEVENT-level** `RRULE` and `EXDATE`
+from a real server (checked: one of each in a `VCALENDAR/VEVENT`, alongside the
+six `RRULE`s that belong to the two `VTIMEZONE` blocks' `STANDARD`/`DAYLIGHT`
+rules). So the codec's recurrence decode path *is* exercised against a real
+export.
+
+What is missing is **Google's spelling** of it, and that is a narrower and more
+specific question: does Google put a `TZID` parameter on `EXDATE`? Does it write
+`VALUE=DATE-TIME`? One `EXDATE` line or several? Does a timed `DTSTART` come
+back as `Z`, or as a `TZID` with a `VTIMEZONE` to match? Every one of those is a
+thing a provider chooses, and none of them can be answered by a spec reading —
+which is the entire reason this directory exists.
 
 ## Before committing a fixture
 
