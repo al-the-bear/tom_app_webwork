@@ -46,6 +46,9 @@ class _ImportActions implements WebworkShellActions {
       runWebworkICalendarImport(context, pickFile: () async => ics);
 
   @override
+  Future<void> exportICalendar(BuildContext context) async {}
+
+  @override
   Future<void> newDocument(BuildContext context) async {}
 
   @override

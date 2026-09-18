@@ -1,0 +1,24 @@
+import 'package:flutter/widgets.dart';
+import 'package:tom_webwork_core/tom_webwork_core.dart';
+
+/// The widget key an occurrence of [appointmentId] starting at
+/// [occurrenceStart] carries — the one definition, shared by the view and by
+/// anything looking a row up.
+///
+/// Two occurrences of one recurring series can land on the same day, so the
+/// appointment id alone does not identify a row in a day list.
+///
+/// It lives here rather than on [WebworkCalendarEvent] because a widget key is
+/// the one part of the event index that genuinely needs a widget tree — the
+/// index itself is in `tom_webwork_core`, where the D9 §6.2 export and the
+/// plain-Dart consumers can reach it.
+ValueKey<String> webworkCalendarEventKey(
+        String appointmentId, DateTime occurrenceStart) =>
+    ValueKey('event-$appointmentId@'
+        '${occurrenceStart.toUtc().toIso8601String()}');
+
+/// [webworkCalendarEventKey] for this event's own occurrence.
+extension WebworkCalendarEventKey on WebworkCalendarEvent {
+  ValueKey<String> get key =>
+      webworkCalendarEventKey(appointment.id, appointment.start);
+}

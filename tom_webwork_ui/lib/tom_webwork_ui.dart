@@ -51,6 +51,7 @@ export 'src/sync/sync_indicator.dart';
 export 'src/merge/merge_view.dart';
 
 // The D9 §6.2 iCalendar import flow: source → decode → review → apply.
+export 'src/ical/export_flow.dart';
 export 'src/ical/import_flow.dart';
 
 // Scripting (D33 §5.4): the result panel, and the pure value it renders. Both

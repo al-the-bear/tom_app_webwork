@@ -1,5 +1,7 @@
-import 'package:flutter/foundation.dart';
-import 'package:tom_webwork_core/tom_webwork_core.dart';
+import '../collaboration/annotation_store.dart';
+import '../ical/icalendar.dart';
+import 'appointment.dart';
+import 'section.dart';
 
 /// Where a calendar event came from.
 enum WebworkEventSource {
@@ -27,20 +29,6 @@ class WebworkCalendarEvent {
     required this.source,
   });
 
-  /// Stable widget key for this *occurrence*.
-  ///
-  /// Two occurrences of one recurring series can land on the same day, so the
-  /// appointment id alone does not identify a row in a day list.
-  ValueKey<String> get key => keyFor(appointment.id, appointment.start);
-
-  /// The [key] an occurrence of [appointmentId] starting at
-  /// [occurrenceStart] carries — the one definition, shared by the view and
-  /// by anything looking a row up.
-  static ValueKey<String> keyFor(
-          String appointmentId, DateTime occurrenceStart) =>
-      ValueKey('event-$appointmentId@'
-          '${occurrenceStart.toUtc().toIso8601String()}');
-
   @override
   bool operator ==(Object other) =>
       other is WebworkCalendarEvent &&
@@ -57,7 +45,20 @@ class WebworkCalendarEvent {
 }
 
 /// Aggregates §5.3 calendar sections and the §6.1 collaboration sidecar into
-/// one queryable event set — the model behind [WebworkCalendarView].
+/// one queryable event set.
+///
+/// **In core, not in `tom_webwork_calendars`, because two of its consumers have
+/// no widget tree.** It is the calendar's cross-cutting index, and the rule the
+/// product follows is that a type's model, codec and cross-cutting index live
+/// here while only the Flutter-bearing editor lives in the type package
+/// (D-WONEPRP2-1, which `WebworkTodoIndex` already obeys). The D9 §6.2 export
+/// is what made the omission matter: `tom_webwork_ui` may not name a
+/// content-type package (seam S26), so a shell-level export that needed the
+/// aggregate could only have got it by computing it a second time.
+///
+/// The one thing that stayed behind is the widget key for an occurrence
+/// (`webworkCalendarEventKey`), which is exactly the part that needs a widget
+/// tree.
 class WebworkEventIndex {
   static const _codec = WebworkCalendarCodec();
 

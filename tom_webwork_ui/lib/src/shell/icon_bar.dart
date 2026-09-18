@@ -20,10 +20,11 @@ class WebworkIconBar extends StatelessWidget {
     final actions = app.actions;
     final tab = app.workspace.activeTab;
     final hasActive = tab != null;
-    // Importing appointments into a container or a spreadsheet is not a thing
-    // a user can mean, so the button appears with the calendar rather than
-    // sitting permanently disabled — an affordance that is never enabled
-    // teaches nothing about when it would be.
+    // Importing appointments into a container or a spreadsheet — or exporting
+    // a spreadsheet as a calendar — is not a thing a user can mean, so the two
+    // iCalendar buttons appear with the calendar rather than sitting
+    // permanently disabled: an affordance that is never enabled teaches
+    // nothing about when it would be.
     final onCalendar = tab != null &&
         app.workspace.sectionFor(tab)?.type == WebworkSectionType.calendar;
     final undo = tab == null ? null : app.undoFor(tab.documentLocator);
@@ -82,13 +83,20 @@ class WebworkIconBar extends StatelessWidget {
                 ? null
                 : () => app.redo(tab.documentLocator),
           ),
-          if (actions != null && onCalendar)
+          if (actions != null && onCalendar) ...[
             IconButton(
               key: const Key('webwork-action-import-ical'),
               tooltip: 'Import iCalendar (.ics)',
               icon: const Icon(Icons.event_available_outlined, size: 18),
               onPressed: () => actions.importICalendar(context),
             ),
+            IconButton(
+              key: const Key('webwork-action-export-ical'),
+              tooltip: 'Export iCalendar (.ics)',
+              icon: const Icon(Icons.ios_share_outlined, size: 18),
+              onPressed: () => actions.exportICalendar(context),
+            ),
+          ],
           // Renders nothing at all in a local-only workspace, so the divider
           // that introduces it is conditional on the same fact.
           if (app.sync.isSyncing) ...[

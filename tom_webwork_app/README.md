@@ -38,7 +38,9 @@ implementations the shell's seams ask for.
   dialogs, and hands the work to the lifecycle controller, so a save is one
   compare-and-swap commit here exactly as on any other backend — which is why
   registering the direct GitHub backend (D3 §2.3) changed `main.dart`'s backend
-  list and not a line of this class.
+  list and not a line of this class. Its two D9 §6.2 contributions are a file
+  picker and a save panel: the `.ics` review, the export's scope choice and the
+  encode are all the shell's.
 - **`registerWebworkContentViews`** — wires the production content editors into
   the shell's `WebworkContentViewRegistry`. This lives in the **app**, not in
   `tom_webwork_ui`, which is why the shell stays on `tom_webwork_core` alone

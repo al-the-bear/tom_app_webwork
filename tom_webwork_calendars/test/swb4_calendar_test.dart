@@ -156,7 +156,7 @@ Widget host(WebworkEventIndex index,
 /// The day-list row key for one *occurrence* — a recurring series can put
 /// two rows on one day, so a row is named by (appointment, start).
 Finder row(String appointmentId, DateTime occurrenceStart) =>
-    find.byKey(WebworkCalendarEvent.keyFor(appointmentId, occurrenceStart));
+    find.byKey(webworkCalendarEventKey(appointmentId, occurrenceStart));
 
 final a1Start = DateTime.utc(2026, 7, 22, 9);
 final a2Start = DateTime.utc(2026, 7, 23, 8);

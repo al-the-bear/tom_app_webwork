@@ -37,4 +37,13 @@ abstract class WebworkShellActions {
   /// Import an `.ics` into the open calendar section (D9 §6.2): pick or paste
   /// the source, review the warnings report, then apply.
   Future<void> importICalendar(BuildContext context);
+
+  /// Export the open calendar section as an `.ics` (D9 §6.2): choose the scope,
+  /// then write the file.
+  ///
+  /// Here for the same reason the import is, and *only* that reason: the
+  /// encode, the scope choice and the aggregation are all the shell's, and
+  /// reaching a destination the open document does not name is the one part a
+  /// host is the only one able to do.
+  Future<void> exportICalendar(BuildContext context);
 }

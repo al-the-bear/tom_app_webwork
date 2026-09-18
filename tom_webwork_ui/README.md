@@ -107,6 +107,19 @@ more than one document at once:
   Ctrl-Y and Ctrl/Cmd-Shift-Z for redo). The buttons are **present but
   disabled** when there is nothing to reverse rather than hidden, so the bar's
   geometry does not shift under the pointer as a document's history grows.
+- **iCalendar import / export (D9 §6.2)** — `runWebworkICalendarImport` and
+  `runWebworkICalendarExport`, both driven from the icon bar and both appearing
+  **with** a calendar section rather than sitting permanently disabled. The host
+  contributes one function each — a source and a destination — because reaching
+  a file is the only part of either the shell cannot do. The two are
+  deliberately not symmetric: the import reviews before it applies, because
+  `decode` reinterprets a foreign file and has something to report, while
+  `encode` is a lossless writer of our own model and has nothing. What the
+  export asks instead is the one decision it genuinely has — this calendar
+  section's own body, or everything `WebworkEventIndex` aggregates for the
+  document including the §6.1 sidecar. The narrow scope is the default and the
+  one that round-trips; the wide one exports the *view*, which is a different
+  answer rather than a longer one.
 - **Script result panel (D33 §5.4)** — `WebworkScriptResultPresentation`
   (what to say) and `WebworkScriptResultPanel` (the widget), below the editor in
   the section frame, expansion held as **device** state. Three behaviours are

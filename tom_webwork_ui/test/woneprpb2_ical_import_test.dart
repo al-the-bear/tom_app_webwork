@@ -62,6 +62,9 @@ class _ImportActions implements WebworkShellActions {
   }
 
   @override
+  Future<void> exportICalendar(BuildContext context) async {}
+
+  @override
   Future<void> newDocument(BuildContext context) async {}
 
   @override

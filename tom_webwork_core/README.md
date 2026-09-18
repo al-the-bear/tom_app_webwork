@@ -36,6 +36,15 @@ todo / collaboration models and their codecs, the iCalendar codec, the D3 §4
 commit journal, the D28 sync engine over the `WebworkStorage` CAS port, and the
 settings container.
 
+The two cross-cutting **indexes** are here for the same reason — a type's
+model, codec and index live in core while only its Flutter-bearing editor lives
+in the type package. `WebworkTodoIndex` aggregates C3 section items and
+anchored todos; `WebworkEventIndex` aggregates §5.3 calendar bodies and §6.1
+sidecar appointments and expands recurrences live (§4.2). The consumers that
+settle the question have no widget tree: the D9 §6.2 iCalendar export is driven
+from `tom_webwork_ui`, which may not name a content-type package, and the
+D19/D20 planners are plain Dart.
+
 One of those indexes is also a **write path**, not just an aggregation.
 `WebworkTodoIndex` (D8 §3.3) knows which store each todo came from, so it is
 where a write belongs: a caller changes a todo by id and the index routes it —

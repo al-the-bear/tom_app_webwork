@@ -63,6 +63,7 @@ export 'src/model/conflict.dart';
 export 'src/model/mutation.dart';
 export 'src/model/document.dart';
 export 'src/model/errors.dart';
+export 'src/model/event_index.dart';
 export 'src/model/password.dart';
 export 'src/model/preferences.dart';
 export 'src/model/recurrence.dart';

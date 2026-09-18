@@ -5,7 +5,7 @@ import 'package:tom_webwork_ui/tom_webwork_ui.dart';
 import 'package:uuid/uuid.dart';
 
 import 'appointment_editor.dart';
-import 'event_index.dart';
+import 'event_key.dart';
 
 /// The Webwork calendar: a [TableCalendar] over the aggregated event index
 /// (§5.3 calendar sections + §6.1 sidecar-collaboration appointments), with

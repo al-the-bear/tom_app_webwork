@@ -1,9 +1,12 @@
 /// Webwork's **calendar content type** — `table_calendar` over Webwork's own
 /// appointment model (strategy §2.3 C5):
 ///
-/// - [WebworkEventIndex] / [WebworkCalendarEvent] — aggregates §5.3 calendar
-///   sections and §6.1 sidecar-collaboration appointments (keyed by section
-///   UUID) into one queryable event set.
+/// - [webworkCalendarEventKey] — the widget key one occurrence of a series
+///   carries. The index that produces the events (`WebworkEventIndex` /
+///   `WebworkCalendarEvent`, aggregating §5.3 calendar sections and §6.1
+///   sidecar-collaboration appointments keyed by section UUID) is in
+///   `tom_webwork_core`: the D9 §6.2 export reads it from the shell, which may
+///   not name this package. Only the key needs a widget tree.
 /// - [WebworkCalendarView] — the `table_calendar` wiring: month / two-week /
 ///   week formats plus a selected-day event list, the C4/o overlay pattern
 ///   (selecting an event opens its section over the calendar), and the D9 §7
@@ -18,7 +21,7 @@
 /// - [WebworkDateField] / [WebworkTimeField] — the canonical-form instant
 ///   fields the overlay is built from.
 /// - iCalendar (RFC 5545) export/import lives in `tom_webwork_core`
-///   (`WebworkICalendarCodec`); [WebworkEventIndex.toICalEvents] bridges to
+///   (`WebworkICalendarCodec`); `WebworkEventIndex.toICalEvents` bridges to
 ///   it with the section anchors preserved.
 ///
 /// The **model** half of editing is in `tom_webwork_core`, not here:
@@ -34,5 +37,5 @@ library;
 export 'src/appointment_editor.dart';
 export 'src/calendar_view.dart';
 export 'src/datetime_fields.dart';
-export 'src/event_index.dart';
+export 'src/event_key.dart';
 export 'src/recurrence_field.dart';

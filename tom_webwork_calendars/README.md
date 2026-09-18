@@ -3,24 +3,26 @@
 Webwork's **calendar content type** — `table_calendar` over Webwork's own
 appointment model (D9, strategy §2.3 C5):
 
-- **`WebworkEventIndex` / `WebworkCalendarEvent`** — aggregates the two places
-  an appointment can live into one queryable set: a calendar section's §5.3
-  body, and the §6.1 sidecar collaboration file (section-anchored appointments,
-  keyed by section UUID). It reads the D11 §3 `WebworkAnnotationStore`
-  interface rather than a concrete sidecar, so a GitHub-Issues-backed folder
-  aggregates identically. In both cases "open the event" means "open that
-  section".
-- **Live recurrence expansion (§4.2)** — `eventsOn` expands a series into
-  occurrences carrying *that occurrence's* start and end, honouring
-  `exceptions`; a multi-day appointment appears on every day it spans. Nothing
-  is materialized into storage.
+- **`webworkCalendarEventKey`** — the widget key one *occurrence* carries.
+  Per-occurrence rather than per-appointment, because a weekly series paints
+  several rows in a month and they cannot share a key. It is the only part of
+  the event index that needs a widget tree, which is why it is the only part
+  that lives here.
+- **`WebworkEventIndex` / `WebworkCalendarEvent` are in `tom_webwork_core`** —
+  the aggregation of the two places an appointment can live (a calendar
+  section's §5.3 body, and the §6.1 sidecar collaboration file keyed by section
+  UUID) plus the §4.2 live recurrence expansion. They moved there for the same
+  reason the model did: the D9 §6.2 export is driven from `tom_webwork_ui`,
+  which may not name a content-type package, so a shell that needed the
+  aggregate could only have computed it a second time. In both cases "open the
+  event" means "open that section".
 - **`WebworkCalendarView`** — the `table_calendar` wiring: month / two-week /
   week formats plus a selected-day event list, and the overlay pattern —
   selecting an event opens its section over the calendar, rendered by
   Webwork's own scope-aware renderer.
 - **iCalendar (RFC 5545)** export/import lives in `tom_webwork_core`
   (`WebworkICalendarCodec`), because the codec is needed with no Flutter in
-  scope; `WebworkEventIndex.toICalEvents` bridges to it with the
+  scope; `WebworkEventIndex.toICalEvents` (also core) bridges to it with the
   `X-WEBWORK-SECTION` anchors preserved.
 
 ## Entry point
@@ -54,14 +56,21 @@ void main() {
     },
   );
 
+  // The index itself is `tom_webwork_core`'s — the D9 §6.2 export reads it
+  // from the shell, which may not name this package.
   final index = WebworkEventIndex.build(sections: [section]);
   print(index.events.length); // 1 — one stored appointment…
 
   // …expanded live into the occurrences of the day asked for.
   print(index.eventsOn(DateTime.utc(2026, 7, 22)).length); // 1
   print(index.eventsOn(DateTime.utc(2026, 7, 29)).length); // 0 — an exception
-  print(index.eventsOn(DateTime.utc(2026, 8, 5)).single.appointment.start);
-  // 2026-08-05 09:00:00.000Z
+  final occurrence = index.eventsOn(DateTime.utc(2026, 8, 5)).single;
+  print(occurrence.appointment.start); // 2026-08-05 09:00:00.000Z
+
+  // What this package adds: the widget key that occurrence carries, which is
+  // per-occurrence rather than per-appointment — a weekly series paints four
+  // rows and they cannot share one key.
+  print(occurrence.key.value); // event-r1@2026-08-05T09:00:00.000Z
 }
 ```
 

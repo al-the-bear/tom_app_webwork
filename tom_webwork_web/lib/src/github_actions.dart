@@ -17,6 +17,8 @@ import 'package:tom_webwork_core/tom_webwork_core.dart';
 import 'package:tom_webwork_core/tom_webwork_github.dart';
 import 'package:tom_webwork_ui/tom_webwork_ui.dart';
 
+import 'download.dart';
+
 /// The formats a browser build can actually read and write.
 ///
 /// KDBX is absent, and not as a policy choice: `package:kdbx` **links** under
@@ -125,6 +127,22 @@ class WebworkGitHubActions implements WebworkShellActions {
     // the host's contribution is a paste box — which the shell's own flow
     // already accommodates, since it asks for the `.ics` *text*.
     await runWebworkICalendarImport(context, pickFile: () => _pasteIcs(context));
+  }
+
+  @override
+  Future<void> exportICalendar(BuildContext context) async {
+    // The browser's answer to "pick a destination" is a download: the user
+    // chooses where it lands afterwards, in their own chrome. So unlike the
+    // import — where the missing file API cost us a paste box — the export
+    // needs no substitute affordance at all.
+    await runWebworkICalendarExport(
+      context,
+      saveFile: (fileName, ics) async => downloadTextFile(
+        fileName: fileName,
+        content: ics,
+        mimeType: 'text/calendar;charset=utf-8',
+      ),
+    );
   }
 
   // ── Internals ─────────────────────────────────────────────────────────────

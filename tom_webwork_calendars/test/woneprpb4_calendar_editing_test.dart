@@ -123,7 +123,7 @@ Widget host(
 
 Finder rowMenu(String appointmentId, DateTime occurrenceStart) => find.byKey(
     ValueKey('occurrence-menu-'
-        '${WebworkCalendarEvent.keyFor(appointmentId, occurrenceStart).value}'));
+        '${webworkCalendarEventKey(appointmentId, occurrenceStart).value}'));
 
 /// Opens the row menu and picks [itemKey].
 Future<void> pickMenu(
@@ -265,14 +265,14 @@ void main() {
       await tester.pumpWidget(host(section, focusedDay: DateTime.utc(2026, 7, 29)));
       await tester.pumpAndSettle();
 
-      expect(find.byKey(WebworkCalendarEvent.keyFor(
+      expect(find.byKey(webworkCalendarEventKey(
               'r1', DateTime.utc(2026, 7, 29, 9))),
           findsOneWidget);
 
       await pickMenu(tester, 'r1', DateTime.utc(2026, 7, 29, 9),
           'occurrence-delete-one');
 
-      expect(find.byKey(WebworkCalendarEvent.keyFor(
+      expect(find.byKey(webworkCalendarEventKey(
               'r1', DateTime.utc(2026, 7, 29, 9))),
           findsNothing);
       // COUNT is spent by the rule before exceptions are applied (RFC 5545),
@@ -565,7 +565,7 @@ void main() {
       // The event itself still renders and still opens (CAL-3.1's contract).
       expect(
           find.byKey(
-              WebworkCalendarEvent.keyFor('r1', DateTime.utc(2026, 7, 22, 9))),
+              webworkCalendarEventKey('r1', DateTime.utc(2026, 7, 22, 9))),
           findsOneWidget);
     });
 

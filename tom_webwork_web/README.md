@@ -78,11 +78,18 @@ See the D3 §5 amendment recorded in `wave1.spec_technical_design.webwork.md`.
 - **`src/github_actions.dart`** — `WebworkShellActions` where every locator is
   `github:owner/repo[@branch]/path`, validated with the locator parser itself
   rather than a second grammar of its own. An `.ics` import is a paste box,
-  which is the browser's stand-in for a file picker.
+  which is the browser's stand-in for a file picker; the export needs no
+  stand-in at all, because a download **is** the browser's destination picker —
+  the user chooses where it lands afterwards, in their own chrome.
 - **`src/annotation_stores.dart`** — the D11 factory with one backend. The
   plaintext sidecar needs a `BundleMedium` over a folder, which off a filesystem
   there is nothing to make; it is **refused** with the reason rather than
   silently substituted, the rule D11 §5 sets.
+- **`src/download*.dart`** — the D9 §6.2 export's host hook: an anchor with a
+  `download` attribute over a blob URL. Conditionally imported for the reason
+  below, and off-web it returns null — "this process could not offer the file",
+  which is the same value a refused download returns, so the shell has one case
+  to handle rather than two.
 - **`src/session_storage*.dart`** — the D3 §4 journal's medium, over
   `localStorage`. Not IndexedDB, and the reason is the interface rather than a
   preference: `BundleMedium` is synchronous and IndexedDB has no synchronous

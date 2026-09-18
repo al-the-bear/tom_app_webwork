@@ -1,3 +1,6 @@
+import 'dart:convert';
+import 'dart:io';
+
 import 'package:file_selector/file_selector.dart';
 import 'package:flutter/material.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
@@ -102,6 +105,14 @@ class WebworkLocalFileActions implements WebworkShellActions {
     await runWebworkICalendarImport(context, pickFile: _pickICalendarFile);
   }
 
+  @override
+  Future<void> exportICalendar(BuildContext context) async {
+    // Same split as the import: the scope choice and the encode are the
+    // shell's, and the only part this host owns is reaching a destination the
+    // open document does not name.
+    await runWebworkICalendarExport(context, saveFile: _writeICalendarFile);
+  }
+
   // ── Internals ─────────────────────────────────────────────────────────────
 
   /// The shared P8 key flow (`withWebworkKeyFlow`), named locally because every
@@ -135,6 +146,28 @@ class WebworkLocalFileActions implements WebworkShellActions {
       ),
     ]);
     return file?.readAsString();
+  }
+
+  /// Runs the native save panel and writes [ics] there, returning the path.
+  ///
+  /// UTF-8 without a BOM: RFC 5545 §6 fixes `text/calendar`'s charset
+  /// parameter, and a BOM is a byte sequence several readers hand back as part
+  /// of the first property name.
+  Future<String?> _writeICalendarFile(
+      String suggestedFileName, String ics) async {
+    final location = await getSaveLocation(
+      suggestedName: suggestedFileName,
+      acceptedTypeGroups: const [
+        XTypeGroup(
+          label: 'iCalendar',
+          extensions: ['ics'],
+          mimeTypes: ['text/calendar'],
+        ),
+      ],
+    );
+    if (location == null) return null;
+    await File(location.path).writeAsString(ics, encoding: utf8, flush: true);
+    return location.path;
   }
 
   Future<String?> _pickSaveLocation(
