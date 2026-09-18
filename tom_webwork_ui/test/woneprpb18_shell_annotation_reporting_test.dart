@@ -189,7 +189,8 @@ void main() {
   testWidgets('a folder that opens raises nothing', (tester) async {
     final controller = WebworkAnnotationController(
       settings: WebworkCollaborationSettings(),
-      createStore: (scope, backend) => _EmptyStore(scope),
+      createStore: (scope, backend) =>
+          WebworkAnnotationStoreResult(_EmptyStore(scope)),
     );
     final app = _state(controller);
     await tester.pumpWidget(_host(app));

@@ -229,7 +229,13 @@ WebworkAppState buildDesktopRoot() {
       documentStore: lifecycle.store,
     ),
     // 3. Which D11 collaboration backends exist. The controller does the folder
-    //    scoping and the refcounting; only the factory knows the transports.
+    //    scoping and the refcounting; only the factory knows the transports —
+    //    and only the factory runs §4.1 discovery, so it also returns whatever
+    //    that discovery found worth reporting.
+    //    It never *chooses* a backend (the controller already resolved that
+    //    from the §5 pin) and it never substitutes one: a missing GitHub token
+    //    raises, which the shell shows, rather than quietly writing review
+    //    comments into a file beside the document.
     annotations: WebworkAnnotationController(
       settings: WebworkCollaborationSettings(),
       createStore: webworkAnnotationStores(

@@ -151,7 +151,8 @@ WebworkDocument _documentB() => WebworkDocument(rootId: idRootB)
         ? null
         : WebworkAnnotationController(
             settings: WebworkCollaborationSettings(),
-            createStore: (scope, backend) => store ??= _MemoryStore(scope),
+            createStore: (scope, backend) =>
+                WebworkAnnotationStoreResult(store ??= _MemoryStore(scope)),
           ),
   );
   return (app: app, store: store);

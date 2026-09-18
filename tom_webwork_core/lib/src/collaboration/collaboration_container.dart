@@ -141,18 +141,54 @@ Future<WebworkCollaborationDiscovery> discoverCollaboration({
 /// setting — decides; failing that, the default is KDBX when the folder holds
 /// **any** KDBX document, because those users have already opted into
 /// encryption.
-Future<WebworkCollaborationForm> collaborationFormFor({
+/// Returns the [WebworkCollaborationDiscovery] alongside the chosen form, not
+/// just the form. The discovery is computed here either way, and it carries the
+/// §4.1 **both-present** warning — a folder holding two collaboration files has
+/// annotations split across them with one silently ignored, which is precisely
+/// the kind of thing a caller must be able to pass on. Returning only the form
+/// made that warning uncomputable at every call site and unreachable from this
+/// one (`woneprpc13`).
+Future<WebworkCollaborationChoice> collaborationFormFor({
   required WebworkStorage storage,
   required WebworkAnnotationScope scope,
   WebworkCollaborationForm? configured,
 }) async {
   final found = await discoverCollaboration(storage: storage, scope: scope);
   final existing = found.form;
-  if (existing != null) return existing;
-  if (configured != null) return configured;
-  return await folderHoldsKdbxDocument(storage: storage, scope: scope)
-      ? WebworkCollaborationForm.kdbx
-      : WebworkCollaborationForm.yaml;
+  if (existing != null) {
+    return WebworkCollaborationChoice(form: existing, discovery: found);
+  }
+  if (configured != null) {
+    return WebworkCollaborationChoice(form: configured, discovery: found);
+  }
+  return WebworkCollaborationChoice(
+    form: await folderHoldsKdbxDocument(storage: storage, scope: scope)
+        ? WebworkCollaborationForm.kdbx
+        : WebworkCollaborationForm.yaml,
+    discovery: found,
+  );
+}
+
+/// The §4.2 form choice plus the §4.1 discovery it was made from.
+///
+/// Two fields rather than one because they answer different questions: [form]
+/// is what to build, [discovery] is what the folder actually holds. A caller
+/// that only builds reads the first; a caller that also reports reads both, and
+/// neither has to re-run the storage reads to get the other.
+class WebworkCollaborationChoice {
+  final WebworkCollaborationForm form;
+  final WebworkCollaborationDiscovery discovery;
+
+  const WebworkCollaborationChoice({
+    required this.form,
+    required this.discovery,
+  });
+
+  /// D3 §7.1 diagnostics for this folder, already phrased for a person.
+  List<String> get warnings => discovery.warnings;
+
+  @override
+  String toString() => 'WebworkCollaborationChoice(${form.name}, $discovery)';
 }
 
 /// Whether [scope]'s folder holds at least one `*.webwork.kdbx` document.

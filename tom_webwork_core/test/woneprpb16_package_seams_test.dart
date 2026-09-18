@@ -104,6 +104,23 @@ void main() {
       "Object profile, List<String> withheld) =>\n"
       "    withheld.isEmpty ? null : 'withholds \${withheld.join(', ')}';\n";
 
+  /// Synthetic core declarations of the three concrete annotation stores, so
+  /// a fixture testing the D11-5 *ban* does not also trip its vacuity guard.
+  /// [base] is a parameter because renaming it is exactly what the guard is
+  /// there to notice.
+  Map<String, String> storeDeclarers({
+    String base = 'WebworkAnnotationStoreBase',
+  }) =>
+      {
+        'tom_webwork_core/pubspec.yaml': pubspec('tom_webwork_core'),
+        'tom_webwork_core/lib/src/collaboration/sidecar_store.dart':
+            'final class WebworkSidecarAnnotationStore extends $base {}\n',
+        'tom_webwork_core/lib/src/kdbx/kdbx_collaboration_store.dart':
+            'final class WebworkKdbxAnnotationStore extends $base {}\n',
+        'tom_webwork_core/lib/src/github/github_issue_store.dart':
+            'final class WebworkGitHubIssueAnnotationStore extends $base {}\n',
+      };
+
   /// The four core entry points, each importing nothing. The baseline every
   /// entry-point fixture starts from, so a test only has to state its own
   /// deviation.
@@ -152,6 +169,16 @@ void main() {
           reason: 'the inverse of a §2.3 write reaches the document\'s '
               'recorder on its own. A gesture spanning two writes needs a '
               'group on the document, not a collector in the caller.');
+    });
+
+    test(
+        'WONEPRPB16-3c: no package outside a composition root builds an '
+        'annotation store (D11 §5) [0918]', () {
+      expect(auditAnnotationBackendChoice(webworkRoot), isEmpty,
+          reason: 'the controller takes a factory so that selection happens '
+              'once and a backend that cannot be built is reported. A shell '
+              'that constructed the sidecar itself would be the silent '
+              'fallback §5 forbids.');
     });
 
     test(
@@ -530,6 +557,63 @@ void main() {
           violations.single.message,
           allOf(contains('has no producer'),
               contains('guards an empty surface')));
+    });
+
+    test(
+        'WONEPRPB16-17: a shell that builds its own sidecar store is caught '
+        '(D11 §5) [0918]', () {
+      // The one store S26 cannot catch: the plaintext sidecar is exported from
+      // the DEFAULT core barrel, because a plaintext-only build needs it — so
+      // the shell can name it without importing anything it is banned from,
+      // and what it would be building is exactly the fallback §5 forbids.
+      final offending = fixture({
+        ...storeDeclarers(),
+        'tom_webwork_ui/pubspec.yaml': pubspec('tom_webwork_ui'),
+        'tom_webwork_ui/lib/src/collaboration/annotation_controller.dart':
+            'final store = WebworkSidecarAnnotationStore(scope: scope);\n',
+        'tom_webwork_todos/pubspec.yaml': pubspec('tom_webwork_todos'),
+        'tom_webwork_todos/lib/src/board_view.dart': 'class Board {}\n',
+        // A composition root naming all three is the point of a composition
+        // root, and must not be reported.
+        'tom_webwork_app/pubspec.yaml': pubspec('tom_webwork_app'),
+        'tom_webwork_app/lib/src/annotation_stores.dart':
+            'const a = WebworkSidecarAnnotationStore;\n'
+                'const b = WebworkKdbxAnnotationStore;\n'
+                'const c = WebworkGitHubIssueAnnotationStore;\n',
+      });
+
+      final violations = auditAnnotationBackendChoice(offending);
+      expect(violations, hasLength(1));
+      expect(violations.single.seam, 'D11-5');
+      expect(
+          violations.single.message,
+          allOf(
+            contains('annotation_controller.dart'),
+            contains('WebworkSidecarAnnotationStore'),
+            contains('composition-root decision'),
+          ));
+    });
+
+    test(
+        'WONEPRPB16-18: a renamed store base fails rather than reporting a '
+        'clean tree [0918]', () {
+      // The discovery half. The class list is read from core rather than
+      // written down, which is what keeps a fourth backend covered — and is
+      // also what would make the ban silently stop reading anything at all if
+      // the base class were renamed.
+      final renamed = fixture({
+        ...storeDeclarers(base: 'WebworkAnnotationSink'),
+        'tom_webwork_ui/pubspec.yaml': pubspec('tom_webwork_ui'),
+        'tom_webwork_ui/lib/src/collaboration/annotation_controller.dart':
+            'final store = WebworkSidecarAnnotationStore(scope: scope);\n',
+      });
+
+      final violations = auditAnnotationBackendChoice(renamed);
+      expect(violations, hasLength(1));
+      expect(
+          violations.single.message,
+          allOf(contains('only 0 concrete annotation store(s) found'),
+              contains('passes vacuously')));
     });
   });
 }

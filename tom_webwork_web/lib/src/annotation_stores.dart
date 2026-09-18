@@ -30,7 +30,10 @@ WebworkAnnotationStoreFactory webworkWebAnnotationStores({
     (scope, backend) async {
       switch (backend) {
         case WebworkAnnotationBackend.githubIssues:
-          return await _issueStore(scope: scope, tokens: tokens);
+          // No §4.1 warnings here: discovery is about which of the two *local*
+          // container forms a folder holds, and this root can build neither.
+          return WebworkAnnotationStoreResult(
+              await _issueStore(scope: scope, tokens: tokens));
         case WebworkAnnotationBackend.sidecar:
           throw WebworkAnnotationBackendUnavailable(
             scope: scope,

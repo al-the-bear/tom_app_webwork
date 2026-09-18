@@ -205,11 +205,12 @@ void main() {
         'fixes the form at creation [0803]', () async {
       write(WebworkCollaborationFiles.yaml, codec.encode(WebworkCollaboration()));
       expect(
-        await collaborationFormFor(
+        (await collaborationFormFor(
           storage: storage,
           scope: scope(),
           configured: WebworkCollaborationForm.kdbx,
-        ),
+        ))
+            .form,
         WebworkCollaborationForm.yaml,
       );
     });
@@ -218,33 +219,35 @@ void main() {
         'WONEPRPB5-04: with no file, the configured form decides; failing that '
         'a folder holding a KDBX document defaults to KDBX [0803]', () async {
       expect(
-        await collaborationFormFor(
+        (await collaborationFormFor(
           storage: storage,
           scope: scope(),
           configured: WebworkCollaborationForm.kdbx,
-        ),
+        ))
+            .form,
         WebworkCollaborationForm.kdbx,
       );
 
       expect(
-        await collaborationFormFor(storage: storage, scope: scope()),
+        (await collaborationFormFor(storage: storage, scope: scope())).form,
         WebworkCollaborationForm.yaml,
       );
 
       write('handbook.webwork.kdbx', 'bytes');
       expect(
-        await collaborationFormFor(storage: storage, scope: scope()),
+        (await collaborationFormFor(storage: storage, scope: scope())).form,
         WebworkCollaborationForm.kdbx,
       );
 
       // …but the *setting* still outranks the inference: an encrypted document
       // is a hint about the user's habits, not an instruction.
       expect(
-        await collaborationFormFor(
+        (await collaborationFormFor(
           storage: storage,
           scope: scope(),
           configured: WebworkCollaborationForm.yaml,
-        ),
+        ))
+            .form,
         WebworkCollaborationForm.yaml,
       );
     });

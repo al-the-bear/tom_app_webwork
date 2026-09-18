@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import '../collaboration/annotation_controller.dart';
 import '../collaboration/annotation_indicator.dart';
 import '../controller/workspace_controller.dart';
 import 'app_state.dart';
@@ -65,6 +66,14 @@ class _WebworkShellState extends State<WebworkShell> {
     // reachable. Draining once here is what makes "the shell shows it" true of
     // the whole session rather than only of its second half.
     _onAiChanged();
+    // The same hazard on the annotation side: a folder retained before the
+    // shell was inserted notified a listener that did not exist yet, and its
+    // §4.1 warning would sit in the controller forever. Only the notices are
+    // drained here, not `_onAnnotationsChanged` wholesale — an *error* opens a
+    // modal, and raising one out of `didChangeDependencies` would build a route
+    // while the tree that owns the navigator is still resolving dependencies.
+    final annotations = app.annotations;
+    if (annotations != null) _showAnnotationNotices(annotations);
   }
 
   /// Reports whatever the controller could not open.
@@ -75,7 +84,9 @@ class _WebworkShellState extends State<WebworkShell> {
   /// screen when it fails.
   void _onAnnotationsChanged() {
     final controller = _app?.annotations;
-    if (controller == null || _reporting || controller.errors.isEmpty) return;
+    if (controller == null) return;
+    _showAnnotationNotices(controller);
+    if (_reporting || controller.errors.isEmpty) return;
     _reporting = true;
     // Deferred to the next frame: this runs inside `notifyListeners`, and
     // `showDialog` during a notification would build a route while the widget
@@ -85,6 +96,29 @@ class _WebworkShellState extends State<WebworkShell> {
         if (mounted) await reportWebworkAnnotationErrors(context, controller);
       } finally {
         _reporting = false;
+      }
+    });
+  }
+
+  /// Surfaces the D11 §4.1 discovery warnings, then consumes them.
+  ///
+  /// A snack bar rather than the dialog `errors` gets, because the store
+  /// *opened*: a folder holding both collaboration files is readable, and one
+  /// of the two is being ignored. That is worth saying once and not worth
+  /// blocking on. Consumed on display for the reason the AI notice is —
+  /// a warning re-raised on every rebuild is one a user learns to dismiss
+  /// unread.
+  void _showAnnotationNotices(WebworkAnnotationController controller) {
+    if (controller.notices.isEmpty) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      final messenger = ScaffoldMessenger.maybeOf(context);
+      if (messenger == null) return;
+      for (final notice in controller.takeNotices()) {
+        messenger.showSnackBar(SnackBar(
+          key: const Key('webwork-annotation-notice'),
+          content: Text(notice.message),
+        ));
       }
     });
   }

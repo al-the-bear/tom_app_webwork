@@ -44,7 +44,8 @@ WebworkAnnotationStoreFactory webworkAnnotationStores({
     (scope, backend) async {
       switch (backend) {
         case WebworkAnnotationBackend.githubIssues:
-          return await _issueStore(scope: scope, tokens: tokens);
+          return WebworkAnnotationStoreResult(
+              await _issueStore(scope: scope, tokens: tokens));
         case WebworkAnnotationBackend.sidecar:
           return await _sidecarStore(
             scope: scope,
@@ -98,30 +99,46 @@ Future<WebworkAnnotationStore> _issueStore({
 /// Only when the folder holds neither does the configured value decide, and
 /// only when that is absent does the §4.2 fallback ("KDBX if the folder holds a
 /// KDBX document") apply.
-Future<WebworkAnnotationStore> _sidecarStore({
+/// The §4.1 **both-present** warning travels back with the store rather than
+/// being recomputed or dropped: discovery already knows, and this is the only
+/// place that runs it.
+///
+/// **The two local backends keep their two transports, and that is a decision
+/// rather than an omission** (`woneprpc13` asked for it to be settled either
+/// way). The KDBX store takes a `WebworkStorage` because it needs
+/// compare-and-swap on whole bytes: a KDBX file's bytes change on every save,
+/// so a lost update cannot be detected any other way (D-WONEPRPB5-3). The
+/// plaintext sidecar takes a `BundleMedium` over the folder — the same medium a
+/// directory bundle is loaded through — and does not need CAS from the
+/// transport, because D28's sync unit gives the synced case a head-based CAS of
+/// its own and the unsynced case has one writer. Moving the sidecar onto
+/// `WebworkStorage` would buy a uniformity nothing consumes and cost the
+/// `.history/` snapshot `persist` writes through the medium. So the factory
+/// holds both, explicitly, and no adapter hides which is in play.
+Future<WebworkAnnotationStoreResult> _sidecarStore({
   required WebworkAnnotationScope scope,
   required WebworkKeyProvider keys,
   required WebworkStorage storage,
   required WebworkCollaborationForm? configured,
 }) async {
-  final form = await collaborationFormFor(
+  final choice = await collaborationFormFor(
     storage: storage,
     scope: scope,
     configured: configured,
   );
 
-  return switch (form) {
-    WebworkCollaborationForm.kdbx => WebworkKdbxAnnotationStore(
-        storage: storage,
-        scope: scope,
-        keys: keys,
-      ),
-    // The plaintext sidecar reads and writes one file in the folder, so it
-    // takes a medium over that folder rather than the storage backend — the
-    // same medium a directory bundle is loaded through.
-    WebworkCollaborationForm.yaml => WebworkSidecarAnnotationStore(
-        medium: DirectoryBundleMedium(Directory(scope.folder)),
-        scope: scope,
-      ),
-  };
+  return WebworkAnnotationStoreResult(
+    switch (choice.form) {
+      WebworkCollaborationForm.kdbx => WebworkKdbxAnnotationStore(
+          storage: storage,
+          scope: scope,
+          keys: keys,
+        ),
+      WebworkCollaborationForm.yaml => WebworkSidecarAnnotationStore(
+          medium: DirectoryBundleMedium(Directory(scope.folder)),
+          scope: scope,
+        ),
+    },
+    warnings: choice.warnings,
+  );
 }

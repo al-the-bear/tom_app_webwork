@@ -44,10 +44,66 @@ import 'package:tom_webwork_core/tom_webwork_core.dart';
 /// wrong on the first flush — which is a new file beside the real one, not an
 /// error message.
 typedef WebworkAnnotationStoreFactory
-    = FutureOr<WebworkAnnotationStore> Function(
+    = FutureOr<WebworkAnnotationStoreResult> Function(
   WebworkAnnotationScope scope,
   WebworkAnnotationBackend backend,
 );
+
+/// A store, plus whatever building it turned up (D11 §4.1).
+///
+/// The store alone is not the whole answer. Deciding which container form a
+/// folder holds means *looking at the folder*, and looking can find something
+/// worth saying — the §4.1 both-present case, where a folder holds an encrypted
+/// and a plaintext collaboration file, the encrypted one wins and the plaintext
+/// one is silently ignored. That is a diagnostic the factory computes and
+/// nothing else can: re-deriving it would mean a second reader of the same
+/// folder, and a second reader is a second answer.
+///
+/// [warnings] are D3 §7.1 warnings, not errors: the store *opened*. They are
+/// shown once and consumed, not raised on every rebuild — a user who is told
+/// the same thing at every frame stops reading it.
+@immutable
+class WebworkAnnotationStoreResult {
+  final WebworkAnnotationStore store;
+
+  /// Already phrased for a person. The shell shows them verbatim.
+  final List<String> warnings;
+
+  WebworkAnnotationStoreResult(this.store, {List<String> warnings = const []})
+      : warnings = List.unmodifiable(warnings);
+
+  @override
+  String toString() =>
+      'WebworkAnnotationStoreResult(${store.scope.folder}, '
+      '${warnings.length} warning(s))';
+}
+
+/// One thing worth telling the user about a folder whose store *did* open.
+///
+/// Distinct from [WebworkAnnotationError] because the outcome differs: an
+/// error means the folder has no store and the annotations are unreachable,
+/// which is a dialog; a notice means the folder is working and something about
+/// it is ignored, which is a snack bar. Collapsing the two would either block
+/// on a warning or bury a failure.
+@immutable
+class WebworkAnnotationNotice {
+  final WebworkAnnotationScope scope;
+  final String message;
+
+  const WebworkAnnotationNotice({required this.scope, required this.message});
+
+  @override
+  bool operator ==(Object other) =>
+      other is WebworkAnnotationNotice &&
+      other.scope == scope &&
+      other.message == message;
+
+  @override
+  int get hashCode => Object.hash(scope, message);
+
+  @override
+  String toString() => 'WebworkAnnotationNotice(${scope.folder}: $message)';
+}
 
 /// A folder whose store could not be opened (D11 §5 / §4).
 ///
@@ -180,6 +236,8 @@ class WebworkAnnotationController extends ChangeNotifier {
 
   final List<WebworkAnnotationError> _errors = [];
 
+  final List<WebworkAnnotationNotice> _notices = [];
+
   /// Folders whose open already failed, so a later document in the same folder
   /// does not re-attempt it.
   ///
@@ -236,6 +294,23 @@ class WebworkAnnotationController extends ChangeNotifier {
   /// Drops one reported error once its dialog has been acknowledged.
   void dismiss(WebworkAnnotationError error) {
     if (_errors.remove(error)) notifyListeners();
+  }
+
+  /// Warnings about folders that opened fine — the §4.1 both-present case and
+  /// anything else a factory decided was worth passing on.
+  ///
+  /// Unlike [errors] these are *consumed*: the shell shows them once and
+  /// [takeNotices] them, the way the D13 §8 AI notice is consumed on display.
+  /// A warning re-raised on every rebuild is one a user learns to dismiss
+  /// unread, which is worse than not showing it.
+  List<WebworkAnnotationNotice> get notices => List.unmodifiable(_notices);
+
+  /// Hands the pending notices over and clears them.
+  List<WebworkAnnotationNotice> takeNotices() {
+    if (_notices.isEmpty) return const [];
+    final taken = List<WebworkAnnotationNotice>.unmodifiable(_notices);
+    _notices.clear();
+    return taken;
   }
 
   /// The store serving [documentLocator], or null when the folder has none —
@@ -304,7 +379,14 @@ class WebworkAnnotationController extends ChangeNotifier {
         scope,
         configured: settings.backendFor(scope.folder),
       );
-      final store = await _createStore(scope, backend);
+      final built = await _createStore(scope, backend);
+      final store = built.store;
+      if (built.warnings.isNotEmpty) {
+        _notices.addAll([
+          for (final warning in built.warnings)
+            WebworkAnnotationNotice(scope: scope, message: warning),
+        ]);
+      }
       try {
         await store.load();
       } catch (_) {
@@ -463,7 +545,11 @@ class WebworkAnnotationController extends ChangeNotifier {
       );
     }
 
-    final target = await _createStore(scope, to);
+    // The target's own §4.1 warnings are deliberately dropped: a migration is
+    // a deliberate act with a report of its own, and the operator is looking at
+    // it. Re-raising a folder-shaped notice in the middle of one would say
+    // nothing the report does not.
+    final target = (await _createStore(scope, to)).store;
     try {
       await target.load();
       final report = await migrateAnnotations(

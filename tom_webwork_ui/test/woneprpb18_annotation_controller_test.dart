@@ -76,7 +76,7 @@ void main() {
             (scope, backend) {
               final store = _RecordingStore(scope, backend);
               built.add(store);
-              return store;
+              return WebworkAnnotationStoreResult(store);
             },
       );
 
@@ -226,7 +226,7 @@ void main() {
           final store = _RecordingStore(scope, backend)
             ..loadError = StateError('sidecar is corrupt');
           built.add(store);
-          return store;
+          return WebworkAnnotationStoreResult(store);
         },
       );
       await controller.retain('/docs/handbook.webwork.kdbx');
@@ -327,7 +327,7 @@ void main() {
           await gate.future;
           final store = _RecordingStore(scope, backend);
           built.add(store);
-          return store;
+          return WebworkAnnotationStoreResult(store);
         },
         releaseStore: gate.complete,
       );

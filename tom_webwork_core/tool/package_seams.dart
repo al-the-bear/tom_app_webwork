@@ -7,7 +7,7 @@
 /// `tom_github_api` and an HTTP stack into every consumer of a package that is
 /// required to be network-free. Nothing failed, because nothing was watching.
 ///
-/// So all seven are checked here, by one mechanism, against the source:
+/// So all eight are checked here, by one mechanism, against the source:
 ///
 /// | Seam | Rule | Source |
 /// | --- | --- | --- |
@@ -18,6 +18,7 @@
 /// | [auditWritePath] | Only the mutation API writes a section field | S8, D2 §2.3 |
 /// | [auditReversalPath] | Only the document's recorder receives an inverse | S8, D2 §7 |
 /// | [auditFramingVocabulary] | No scripting message claims containment | D32 §4.3.2 |
+/// | [auditAnnotationBackendChoice] | Only a composition root builds an annotation store | D11 §5, §4.2 |
 ///
 /// The last one is the odd member of the set — it guards a *sentence* rather
 /// than an import — and it is here rather than in a test for the same reason
@@ -64,6 +65,18 @@ const contentTypePackages = <String>{
   'tom_webwork_todos',
   'tom_webwork_passwords',
   'tom_webwork_scripts',
+};
+
+/// The packages that are **composition roots**: the ones whose job is to
+/// decide which concrete implementations a build has.
+///
+/// Listed rather than discovered for the reason [contentTypePackages] is — a
+/// new root is a deployment decision, and one that appeared by accident would
+/// escape every rule that is stated as "everywhere except a root".
+const compositionRootPackages = <String>{
+  'tom_webwork_app',
+  'tom_webwork_web',
+  'tom_webwork_forge',
 };
 
 /// The one package permitted to depend on an interpreter (arc §5 rule 4).
@@ -1068,10 +1081,103 @@ List<SeamViolation> auditFramingVocabulary(String webworkRoot) {
 }
 
 // ---------------------------------------------------------------------------
+// Seam 8 — only a composition root builds an annotation store (D11 §5, §4.2)
+// ---------------------------------------------------------------------------
+
+/// No package outside a composition root may name a concrete annotation store.
+///
+/// D11 §5's promise is that a folder pinned to a backend is **never** silently
+/// served by the other one, and §4.2's is that a folder's container form is
+/// discovered once, from the folder. Both hold only while exactly one place
+/// decides — `WebworkAnnotationController` takes a factory and the composition
+/// root supplies it, so selection happens once and refusal is reportable.
+/// A shell or a content-type package that constructed a store itself would be
+/// a second decision, and the shape it would take is the specific thing §5
+/// forbids: the sidecar as a fallback when the configured backend is
+/// unreachable, writing a user's review comments to a file beside the document
+/// while they believed they were filing issues.
+///
+/// **This is not covered by [auditEntryPoints].** Two of the three stores are
+/// behind non-default core entry points, so S26 already keeps them out of the
+/// shell. `WebworkSidecarAnnotationStore` is not — it is exported from the
+/// default barrel, because a plaintext-only build needs it — which leaves the
+/// one store a shell could construct being exactly the one §5 names as the
+/// wrong answer.
+///
+/// The class list is **discovered** from core rather than written down: a
+/// fourth backend added without touching this file is still covered, and the
+/// anti-vacuity check below is what makes the discovery trustworthy.
+List<SeamViolation> auditAnnotationBackendChoice(String webworkRoot) {
+  final violations = <SeamViolation>[];
+
+  // Every concrete store core declares. `final class X extends
+  // WebworkAnnotationStoreBase` is the shape all three take; an implementation
+  // that only `implements` the interface is matched too.
+  final declaration = RegExp(
+    r'class\s+(\w+)\s+(?:extends\s+WebworkAnnotationStoreBase|'
+    r'implements\s+WebworkAnnotationStore)\b',
+  );
+  final coreLib = Directory(p.join(webworkRoot, 'tom_webwork_core', 'lib'));
+  final stores = <String>{};
+  if (coreLib.existsSync()) {
+    for (final file in coreLib.listSync(recursive: true).whereType<File>()) {
+      if (!file.path.endsWith('.dart')) continue;
+      for (final match
+          in declaration.allMatches(stripDartComments(file.readAsStringSync()))) {
+        stores.add(match.group(1)!);
+      }
+    }
+  }
+
+  // Anti-vacuity: the stores still exist and are still discoverable by the
+  // shape above. Without this, a refactor that renamed the base class would
+  // empty the set and make the ban pass over a tree it no longer reads.
+  if (stores.length < 3) {
+    violations.add(SeamViolation(
+      'D11-5',
+      'only ${stores.length} concrete annotation store(s) found in '
+          'tom_webwork_core (expected at least the sidecar, KDBX and GitHub '
+          'Issues ones). The ban below now passes vacuously — check whether '
+          'WebworkAnnotationStoreBase was renamed.',
+    ));
+    return violations;
+  }
+
+  final named = RegExp('\\b(${stores.join('|')})\\b');
+
+  for (final pubspec in packagesIn(webworkRoot)) {
+    final name = pubspec.name;
+    if (!name.startsWith('tom_webwork_')) continue;
+    if (name == 'tom_webwork_core') continue; // declares them
+    if (compositionRootPackages.contains(name)) continue; // chooses them
+    final lib = Directory(p.join(pubspec.directory, 'lib'));
+    if (!lib.existsSync()) continue;
+    for (final file in lib.listSync(recursive: true).whereType<File>()) {
+      if (!file.path.endsWith('.dart')) continue;
+      final stripped = stripDartComments(file.readAsStringSync());
+      final offenders = <String>{};
+      for (final match in named.allMatches(stripped)) {
+        offenders.add(match.group(1)!);
+      }
+      if (offenders.isEmpty) continue;
+      violations.add(SeamViolation(
+        'D11-5',
+        '$name/${p.relative(p.normalize(file.path), from: pubspec.directory)} '
+            'names ${offenders.join(', ')}. Choosing an annotation backend is '
+            'a composition-root decision (D11 §5): the controller takes a '
+            'factory so that selection happens once and a backend that cannot '
+            'be built is *reported*, never silently replaced by the sidecar.',
+      ));
+    }
+  }
+  return violations;
+}
+
+// ---------------------------------------------------------------------------
 // Driver
 // ---------------------------------------------------------------------------
 
-/// Runs all seven seams. [webworkRoot] is the `app_webwork` directory;
+/// Runs all eight seams. [webworkRoot] is the `app_webwork` directory;
 /// [workspaceRoot] is the container that also holds `tom_forge`.
 List<SeamViolation> auditAllSeams({
   required String webworkRoot,
@@ -1085,6 +1191,7 @@ List<SeamViolation> auditAllSeams({
       ...auditWritePath(webworkRoot),
       ...auditReversalPath(webworkRoot),
       ...auditFramingVocabulary(webworkRoot),
+      ...auditAnnotationBackendChoice(webworkRoot),
     ];
 
 /// The `app_webwork` directory, resolved from a file inside `tom_webwork_core`.

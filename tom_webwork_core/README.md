@@ -194,10 +194,22 @@ drop assembled a group nobody could see while its two writes reached the undo
 stack as two separate entries. A gesture spanning two writes needs a **group on
 the document** (`runGroupAsync`), which is the only form the stack can observe.
 
-`tool/check_package_seams.dart` is the command CI runs; it reports seven
-boundaries, the other five being entry-point confinement, content-type
-independence, interpreter confinement, the Webwork→Forge licence direction, and
-the scripting framing vocabulary described next.
+`tool/check_package_seams.dart` is the command CI runs; it reports eight
+boundaries, the other six being entry-point confinement, content-type
+independence, interpreter confinement, the Webwork→Forge licence direction, the
+D11 §5 rule that only a composition root may name a concrete annotation store,
+and the scripting framing vocabulary described next.
+
+The D11 one is worth a sentence because it is the one entry-point confinement
+cannot cover. Two of the three stores sit behind non-default entry points, so
+S26 already keeps them out of the shell; `WebworkSidecarAnnotationStore` does
+not, because a plaintext-only build needs it from the default barrel — which
+leaves the single store a shell *could* construct being exactly the one D11 §5
+names as the wrong answer, the silent fallback that writes a user's review
+comments to a file beside the document while they believe they are filing
+issues. The store list is discovered from this package rather than written down,
+so a fourth backend is covered on the day it is added, and a renamed base class
+fails the audit instead of emptying it.
 
 ## Scripting and diagnostics ports (D32, D3 §7)
 

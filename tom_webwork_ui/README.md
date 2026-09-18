@@ -53,7 +53,19 @@ more than one document at once:
   lets `flush()` succeed once a write is journalled. A backend that cannot be
   opened is **reported** (`WebworkShell` raises the dialog) and never swapped
   for the other one — §5 admits no fallback. Which backends exist is a
-  composition-root decision: the controller takes a store **factory**.
+  composition-root decision: the controller takes a store **factory**, and the
+  factory hands back a `WebworkAnnotationStoreResult` rather than a bare store,
+  because deciding a folder's §4.2 container form means *looking at the folder*
+  and looking can find something worth saying. The §4.1 both-present case is
+  that something: a folder holding an encrypted and a plaintext collaboration
+  file is served by the encrypted one while the plaintext one is silently
+  ignored, so annotations somebody wrote are not shown and new ones will not
+  join them. It surfaces as a `WebworkAnnotationNotice` — a snack bar, not the
+  dialog an error gets, because the store *opened* — and is consumed on display
+  for the reason the D13 §8 notice is. Notices pending before the shell mounts
+  are drained when it attaches; errors are not, because raising a modal out of
+  `didChangeDependencies` would build a route while the tree that owns the
+  navigator is still resolving.
 - **Backend switch (D11 §5)** — `beginMigration` + `WebworkBackendMigrationPanel`,
   offered per **folder** from the Collaboration area's folder header, since the
   folder is the unit §5 switches. Two properties carry the design. The folder

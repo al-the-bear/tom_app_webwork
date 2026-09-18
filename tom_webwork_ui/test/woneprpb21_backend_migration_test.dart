@@ -162,7 +162,7 @@ void main() {
         createStore: (scope, backend) {
           final store = _FakeStore(scope, backend, durable);
           built.add(store);
-          return store;
+          return WebworkAnnotationStoreResult(store);
         },
         persistSettings: (next) async {
           written.add(next);
