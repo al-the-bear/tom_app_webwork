@@ -7,6 +7,7 @@ import 'package:tom_github_api/tom_github_api.dart';
 
 import '../store/bundle_medium.dart';
 import '../storage/document_format.dart';
+import '../storage/lfs_pointer.dart';
 import '../storage/storage.dart';
 import '../storage/token_source.dart';
 import 'github_locator.dart';
@@ -262,12 +263,35 @@ class WebworkGitHubStorage extends WebworkStorage {
     final snapshot = await _snapshot(loc);
     final sha = snapshot?.entryAt(loc.path)?.sha;
     if (sha == null) throw WebworkContainerNotFoundException(locator);
-    return _wrap(
+    return _readBlob(loc, locator, loc.path, sha);
+  }
+
+  /// One blob, refused when what the tree holds is a Git-LFS pointer.
+  ///
+  /// Both read paths go through here so the check cannot be present on one and
+  /// absent on the other — which is how a defect of exactly this shape returns.
+  Future<Uint8List> _readBlob(
+    WebworkGitHubLocator loc,
+    String locator,
+    String path,
+    String sha,
+  ) async {
+    final bytes = await _wrap(
       locator,
-      'read ${loc.path}',
+      'read $path',
       () => _api.git.getBlob(owner: loc.owner, repo: loc.repo, sha: sha),
     );
+    webworkRefuseLfsPointer(locator, path, bytes, remedy: _lfsRemedy);
+    return bytes;
   }
+
+  /// What a reader can actually do about it here — which is not "fetch it
+  /// anyway". LFS is a separate protocol with its own endpoint and its own
+  /// authorization, and the honest answer for this backend is a clear refusal
+  /// rather than a second client nobody asked for (D3 §2.3).
+  static const _lfsRemedy =
+      'Webwork reads objects through the GitHub REST API, which does not '
+      'resolve LFS pointers; store this path outside LFS to open it here.';
 
   @override
   Future<BundleMedium> readBundle(String locator) async {
@@ -278,12 +302,8 @@ class WebworkGitHubStorage extends WebworkStorage {
 
     final files = <String, Uint8List>{};
     for (final blob in blobs.entries) {
-      files[blob.key] = await _wrap(
-        locator,
-        'read ${blob.key}',
-        () => _api.git
-            .getBlob(owner: loc.owner, repo: loc.repo, sha: blob.value.sha!),
-      );
+      files[blob.key] =
+          await _readBlob(loc, locator, blob.key, blob.value.sha!);
     }
     // Detached, exactly as the interface promises: nothing reaches the
     // repository until `commit`.

@@ -6,6 +6,7 @@ import 'package:path/path.dart' as p;
 
 import '../store/bundle_medium.dart';
 import 'document_format.dart';
+import 'lfs_pointer.dart';
 import 'storage.dart';
 
 /// Webwork documents on the local filesystem (D3 §2.3).
@@ -91,8 +92,20 @@ class LocalFileSystemStorage extends WebworkStorage {
   Future<Uint8List> readBytes(String locator) async {
     final file = File(locator);
     if (!file.existsSync()) throw WebworkContainerNotFoundException(locator);
-    return file.readAsBytesSync();
+    final bytes = file.readAsBytesSync();
+    webworkRefuseLfsPointer(locator, p.basename(locator), bytes,
+        remedy: _lfsRemedy);
+    return bytes;
   }
+
+  /// The remedy here is a different one from the GitHub backend's, and that is
+  /// the whole reason the sentence is supplied per backend rather than baked
+  /// into the refusal: on disk a pointer means the working tree was never
+  /// smudged, which `git lfs pull` fixes. The diagnosis is identical; what the
+  /// reader can do about it is not.
+  static const _lfsRemedy =
+      'This working tree holds the pointer rather than the object; run '
+      '`git lfs pull` (or install git-lfs and re-checkout) to materialise it.';
 
   @override
   Future<BundleMedium> readBundle(String locator) async {
@@ -108,7 +121,10 @@ class LocalFileSystemStorage extends WebworkStorage {
     // medium, so they have a representation here.
     final files = <String, Uint8List>{};
     for (final entity in dir.listSync(recursive: true).whereType<File>()) {
-      files[_relative(dir, entity.path)] = entity.readAsBytesSync();
+      final path = _relative(dir, entity.path);
+      final bytes = entity.readAsBytesSync();
+      webworkRefuseLfsPointer(locator, path, bytes, remedy: _lfsRemedy);
+      files[path] = bytes;
     }
     return MemoryBundleMedium(files);
   }
