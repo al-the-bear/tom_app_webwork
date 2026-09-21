@@ -494,6 +494,29 @@ class WebworkAnnotationController extends ChangeNotifier {
     }
   }
 
+  /// Reports an annotation write that was applied locally and could not be
+  /// delivered (D11 §7.3).
+  ///
+  /// Public because both halves of one rule need it and they live in different
+  /// places: the §8.1 panel performs the write, and `WebworkUndoStack`
+  /// performs its reversal. Routing both here is what keeps a user from being
+  /// told a comment could not be filed and not told the same of its undo.
+  ///
+  /// [scope] rather than a document locator, because a collaboration backend
+  /// is a **folder's** and a failure to reach it is not one document's news.
+  /// It **notifies**, unlike `_record`'s other callers. Those run inside a
+  /// flow that notifies when it finishes; this one arrives from a gesture the
+  /// controller knows nothing about, and the shell drains its notice queue on
+  /// notification — so without this the report would be logged, queued, and
+  /// shown at whatever unrelated moment happened to notify next.
+  void reportDeliveryFailure(
+    WebworkAnnotationScope scope,
+    WebworkDiagnosticNotice finding,
+  ) {
+    _record(scope, [finding]);
+    if (!_disposed) notifyListeners();
+  }
+
   /// Hands the pending notices over and clears them.
   List<WebworkAnnotationNotice> takeNotices() {
     if (_notices.isEmpty) return const [];

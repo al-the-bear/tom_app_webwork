@@ -183,7 +183,14 @@ more than one document at once:
   only and never offers its field contents for quoting (D10 §7) — structurally,
   since `webworkSectionPlainText` yields nothing for a password section however
   it is called. The shell's Collaboration area stacks this panel over the
-  read-only folder-wide index, so there is exactly one authoring path.
+  read-only folder-wide index, so there is exactly one authoring path. Every
+  mutation is undoable **and redoable** on the document's own history, and a
+  flush that fails is **reported rather than thrown**: D11 §7.3 keeps what
+  happened to an annotation apart from whether it reached the backend, and a
+  throw here escaped into the gesture's handler — where, for a reversal, it
+  also took the history entry with it, since the undo manager drops an entry
+  whose undo throws. A failed send must not cost the act its place in the
+  history.
 - **AI surface (D13 §5)** — `WebworkAiController` holds the provider the
   composition root injected, because S26 forbids this package to name
   `tom_webwork_ai`; `WebworkAiActionButton` puts the four shipped points (§5.1

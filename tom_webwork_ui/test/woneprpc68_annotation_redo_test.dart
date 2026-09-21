@@ -37,11 +37,18 @@ final class _MemoryStore extends WebworkAnnotationStoreBase {
   @override
   final WebworkAnnotationScope scope;
 
+  /// A backend that **answers and refuses** — D11 §7.3's other failure shape,
+  /// which propagates rather than queueing because it will refuse identically
+  /// on every replay.
+  bool refuse = false;
+
   @override
   Future<void> loadAll() async {}
 
   @override
-  Future<void> persist(Set<String> sections) async {}
+  Future<void> persist(Set<String> sections) async {
+    if (refuse) throw StateError('the backend refused: bad credentials');
+  }
 
   @override
   Future<void> retireSource() async {}
@@ -315,6 +322,161 @@ void main() {
       await _undo(app).redo();
       await tester.pumpAndSettle();
       expect(_comments(store), hasLength(1));
+    });
+  });
+
+  group('woneprpc68 a delivery failure costs the send, never the act', () {
+    testWidgets('C68-14: a refused write is applied and reported, not thrown '
+        '[0921]', (tester) async {
+      final store = _MemoryStore(WebworkAnnotationScope.forDocument(locator))
+        ..refuse = true;
+      final app = _harness(store);
+      addTearDown(app.dispose);
+      await tester.pumpWidget(_host(app));
+      await tester.pumpAndSettle();
+
+      await _writeComment(tester, 'needs a citation');
+
+      expect(
+        tester.takeException(),
+        isNull,
+        reason:
+            'this reached the button handler as an unhandled async '
+            'error, so the user saw nothing at all',
+      );
+      expect(
+        _comments(store),
+        hasLength(1),
+        reason:
+            'applied locally — §7.3 keeps "what happened to the '
+            'annotation" and "did it reach the backend" apart',
+      );
+      final notices = app.annotations!.takeNotices();
+      expect(notices, hasLength(1));
+      expect(
+        notices.single.message,
+        contains('Add comment'),
+        reason: 'named after the gesture, which is what a user recognises',
+      );
+      expect(
+        notices.single.finding.fields['error'],
+        'StateError',
+        reason:
+            'the class, not the content — §7.1 forbids putting what a '
+            'person wrote into a log that may be attached to a bug report',
+      );
+      expect(
+        notices.single.finding.fields.values.join(' '),
+        isNot(contains('needs a citation')),
+      );
+    });
+
+    testWidgets('C68-15: a refused undo keeps the act in the history [0921]', (
+      tester,
+    ) async {
+      final store = _MemoryStore(WebworkAnnotationScope.forDocument(locator));
+      final app = _harness(store);
+      addTearDown(app.dispose);
+      await tester.pumpWidget(_host(app));
+      await tester.pumpAndSettle();
+      await _writeComment(tester, 'needs a citation');
+      app.annotations!.takeNotices();
+
+      // `DefaultUndoManager.undo` takes the entry off the stack *before*
+      // awaiting it, so a reversal that throws leaves the annotation reversed,
+      // undelivered, and absent from both sides of the history — the one
+      // outcome there is no way back from.
+      store.refuse = true;
+      await _undo(app).undo();
+      await tester.pumpAndSettle();
+
+      expect(tester.takeException(), isNull);
+      expect(_comments(store), isEmpty, reason: 'the reversal did happen');
+      expect(
+        _undo(app).canRedo,
+        isTrue,
+        reason: 'and it is still an act the user can put back',
+      );
+      expect(
+        app.annotations!.takeNotices(),
+        hasLength(1),
+        reason: 'the failure is reported rather than swallowed',
+      );
+
+      store.refuse = false;
+      await _undo(app).redo();
+      await tester.pumpAndSettle();
+      expect(_comments(store).single.body, 'needs a citation');
+    });
+
+    testWidgets('C68-17: the report reaches the user, not just the queue '
+        '[0921]', (tester) async {
+      // `WebworkShell` drains the notice queue on the controller's
+      // notification. `_record` does not notify — its other callers run inside
+      // a flow that does — so a report arriving from a gesture the controller
+      // knows nothing about would sit queued until something unrelated
+      // happened to notify, which is a report nobody asked for at a moment
+      // that makes no sense.
+      final store = _MemoryStore(WebworkAnnotationScope.forDocument(locator))
+        ..refuse = true;
+      final app = _harness(store);
+      addTearDown(app.dispose);
+      await tester.pumpWidget(
+        MaterialApp(
+          home: WebworkAppScope(
+            state: app,
+            child: const Scaffold(body: SafeArea(child: WebworkShell())),
+          ),
+        ),
+      );
+      app.workspace.openSection(locator: locator, sectionId: idText);
+      await tester.pumpAndSettle();
+
+      var notified = 0;
+      app.annotations!.addListener(() => notified++);
+      app.annotations!.reportDeliveryFailure(
+        store.scope,
+        webworkAnnotationDeliveryNotice(
+          scope: store.scope.folder,
+          sectionId: idText,
+          label: 'Add comment',
+          error: StateError('refused'),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(notified, 1, reason: 'the shell drains on notification');
+      expect(
+        find.byKey(const Key('webwork-annotation-notice')),
+        findsOneWidget,
+        reason: 'and the drain has to have produced something visible',
+      );
+      expect(
+        app.annotations!.notices,
+        isEmpty,
+        reason: 'consumed on display, like every other notice',
+      );
+    });
+
+    testWidgets('C68-16: a delivered write reports nothing [0921]', (
+      tester,
+    ) async {
+      // The anti-vacuity half: a notice on every write would make the two
+      // indistinguishable, and a user learns to dismiss a report that is
+      // always there.
+      final store = _MemoryStore(WebworkAnnotationScope.forDocument(locator));
+      final app = _harness(store);
+      addTearDown(app.dispose);
+      await tester.pumpWidget(_host(app));
+      await tester.pumpAndSettle();
+
+      await _writeComment(tester, 'needs a citation');
+      await _undo(app).undo();
+      await tester.pumpAndSettle();
+      await _undo(app).redo();
+      await tester.pumpAndSettle();
+
+      expect(app.annotations!.takeNotices(), isEmpty);
     });
   });
 }

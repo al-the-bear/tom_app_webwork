@@ -160,7 +160,22 @@ class _WebworkSectionAnnotationPanelState
     // to the annotation and not whether it reached the backend — §7.3's whole
     // point is that those are different questions.
     undo?.recordAnnotation(edit);
-    await store.flush();
+    try {
+      await store.flush();
+    } catch (error) {
+      // Applied locally, not delivered — D11 §7.3's two questions, kept apart
+      // here as they are on the reversal. Thrown, this reached the button's
+      // handler as an unhandled async error and the user saw nothing at all.
+      _app.annotations?.reportDeliveryFailure(
+        store.scope,
+        webworkAnnotationDeliveryNotice(
+          scope: store.scope.folder,
+          sectionId: widget.sectionId,
+          label: edit.label,
+          error: error,
+        ),
+      );
+    }
     if (mounted) setState(() {});
   }
 

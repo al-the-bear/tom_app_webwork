@@ -264,7 +264,18 @@ class WebworkAppState extends ChangeNotifier {
     final existing = _undo[locator];
     if (existing != null && identical(existing.document, document)) return;
     existing?.dispose();
-    _undo[locator] = WebworkUndoStack(document);
+    _undo[locator] = WebworkUndoStack(
+      document,
+      // An undo that could not be delivered is reported, never thrown: the
+      // manager drops an entry whose undo throws, so letting a failed *send*
+      // escape would cost the *act* its place in the history. Routed to the
+      // same surface the panel's own write failures use.
+      onDeliveryFailure: (notice) {
+        final store = annotations?.storeFor(locator);
+        if (store == null) return;
+        annotations!.reportDeliveryFailure(store.scope, notice);
+      },
+    );
     search.addDocument(locator, document);
     _bindConflicts(locator, document);
   }

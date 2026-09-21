@@ -1,6 +1,7 @@
 import 'package:tom_forge_core/tom_forge_undo.dart';
 
 import '../collaboration/annotation_edit.dart';
+import '../diagnostics/diagnostics.dart';
 import 'document.dart';
 import 'mutation.dart';
 
@@ -47,8 +48,28 @@ class WebworkUndoStack implements WebworkMutationRecorder {
   /// Installing in the constructor rather than leaving it to the caller is the
   /// point of the type: a stack that is not the document's recorder records
   /// nothing, and would fail silently rather than loudly.
-  WebworkUndoStack(this.document, {DefaultUndoManager? manager})
-      : manager = manager ?? DefaultUndoManager() {
+  /// Reports a reversal that was applied but could not be **delivered**.
+  ///
+  /// D11 §7.3 keeps two questions apart — what happened to the annotation, and
+  /// whether it reached the backend — and the §8.1 panel already records its
+  /// edit before it flushes for that reason. The same rule has to hold on the
+  /// way back, and it was not holding: `DefaultUndoManager.undo` takes the
+  /// entry off the stack *before* awaiting it, so a flush that threw left the
+  /// annotation reversed in memory, undelivered, and with no history entry on
+  /// either side — neither undoable nor redoable, which is the one outcome
+  /// there is no way out of.
+  ///
+  /// So a delivery failure no longer escapes into the manager. It is reported
+  /// here instead, and the default **discards** rather than rethrows, on the
+  /// D3 §7 rule the diagnostics port follows: forgetting to bind a sink must
+  /// change what a build *reports*, never what it does.
+  final void Function(WebworkDiagnosticNotice notice) onDeliveryFailure;
+
+  WebworkUndoStack(
+    this.document, {
+    DefaultUndoManager? manager,
+    this.onDeliveryFailure = _discardDeliveryFailure,
+  }) : manager = manager ?? DefaultUndoManager() {
     document.recorder = this;
   }
 
@@ -99,7 +120,7 @@ class WebworkUndoStack implements WebworkMutationRecorder {
   /// but the *gesture* happened in one document's pane, so that is where its
   /// reversal belongs.
   void recordAnnotation(WebworkAnnotationEdit edit) {
-    final reversible = _ReversibleAnnotation(edit);
+    final reversible = _ReversibleAnnotation(edit, onDeliveryFailure);
     manager.push(UndoEntry(
       label: edit.label,
       undo: reversible.flip,
@@ -150,11 +171,56 @@ class _Reversible {
 /// the edit itself performs.
 class _ReversibleAnnotation {
   WebworkAnnotationEdit _current;
+  final void Function(WebworkDiagnosticNotice) _onDeliveryFailure;
 
-  _ReversibleAnnotation(this._current);
+  _ReversibleAnnotation(this._current, this._onDeliveryFailure);
 
   Future<void> flip() async {
     _current = await _current.undo();
-    await _current.store.flush();
+    try {
+      await _current.store.flush();
+    } catch (error) {
+      // The reversal has happened; only its delivery has not. Letting this
+      // escape would take the history entry with it (see
+      // [WebworkUndoStack.onDeliveryFailure]), which turns a failed *send*
+      // into a lost *act*.
+      _onDeliveryFailure(webworkAnnotationDeliveryNotice(
+        scope: _current.store.scope.folder,
+        sectionId: _current.sectionId,
+        label: _current.label,
+        error: error,
+      ));
+    }
   }
 }
+
+void _discardDeliveryFailure(WebworkDiagnosticNotice notice) {}
+
+/// The D3 §7 finding for an annotation write that was applied locally and
+/// refused or lost on the way to its backend.
+///
+/// One producer for both directions — the §8.1 panel's write and the reversal
+/// of one — because a user who is told a comment could not be filed and not
+/// told the same of its undo has been told half of what happened.
+///
+/// Carries locators and a class name, never the annotation's content: §7.1
+/// forbids putting what a person wrote into a log that may be attached to a
+/// bug report.
+WebworkDiagnosticNotice webworkAnnotationDeliveryNotice({
+  required String scope,
+  required String sectionId,
+  required String label,
+  required Object error,
+}) =>
+    WebworkDiagnosticNotice(
+      operation: 'annotation.deliver',
+      level: WebworkDiagnosticLevel.error,
+      fields: {
+        'scope': scope,
+        'section': sectionId,
+        'label': label,
+        'error': error.runtimeType.toString(),
+      },
+      message: '“$label” was applied here but could not be sent to the '
+          'collaboration backend: $error',
+    );
