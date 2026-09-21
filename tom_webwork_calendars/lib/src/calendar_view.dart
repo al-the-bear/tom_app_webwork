@@ -22,7 +22,7 @@ class WebworkCalendarView extends StatefulWidget {
   const WebworkCalendarView({
     super.key,
     required this.index,
-    required this.resolver,
+    required this.scope,
     this.section,
     this.readOnly = false,
     this.onChanged,
@@ -36,7 +36,7 @@ class WebworkCalendarView extends StatefulWidget {
   /// Resolves the section an event belongs to (same resolver contract used
   /// by embeds everywhere else) — for *opening* an event, which every event
   /// supports.
-  final WebworkSectionResolver resolver;
+  final WebworkRenderScope scope;
 
   /// The calendar section this view **writes to**, when it has one.
   ///
@@ -120,7 +120,7 @@ class WebworkCalendarViewState extends State<WebworkCalendarView> {
   /// shows the overlay editor (the section rendered in place over the
   /// calendar; closing returns to the calendar unchanged).
   void openEvent(WebworkCalendarEvent event) {
-    final section = widget.resolver(WebworkRef(sectionId: event.sectionId));
+    final section = widget.scope.resolver(WebworkRef(sectionId: event.sectionId));
     if (section == null) return;
     widget.onOpenSection?.call(section, event);
     showDialog<void>(
@@ -136,7 +136,7 @@ class WebworkCalendarViewState extends State<WebworkCalendarView> {
               WebworkSectionView(
                 section: section,
                 depth: 1,
-                resolver: widget.resolver,
+                scope: widget.scope,
               ),
               Align(
                 alignment: Alignment.centerRight,

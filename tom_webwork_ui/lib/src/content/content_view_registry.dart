@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 
 import '../controller/workspace_controller.dart';
+import 'render_scope.dart';
 
 /// The data a content-type body editor needs to render one open tab
 /// (spec_app_shell §1.2, Option C: one common section frame, pluggable bodies).
@@ -10,8 +11,31 @@ import '../controller/workspace_controller.dart';
 /// toggle); a registered [WebworkContentViewBuilder] supplies only the *body*
 /// for the section's [WebworkSectionType].
 class WebworkContentViewContext {
-  final WebworkDocument document;
+  /// Where this rendering is rooted, which registry dispatches it, and how a
+  /// `$ref` resolves — see [WebworkRenderScope].
+  ///
+  /// On the context because a body that draws an embedded section needs all
+  /// three, and a builder that had to reassemble them from the shell would be
+  /// the second place the recursion's wiring is decided.
+  final WebworkRenderScope scope;
+
   final WebworkSection section;
+
+  /// The document this rendering is rooted in — [WebworkRenderScope.document].
+  WebworkDocument get document => scope.document;
+
+  /// The §3.7 rendered headline level of [section].
+  ///
+  /// **Zero means "at its own scope"**: a tab, and a D5 §5 merge pane, draw a
+  /// section as itself, so a heading stored at level L renders at level L and
+  /// nothing is indented. A section drawn *inside* a host — an embed, a
+  /// spreadsheet cell, a board overlay — gets the host's level plus one, and a
+  /// stored heading rebases by that much.
+  ///
+  /// Only the types that *have* headings read it. A checklist and a calendar
+  /// legitimately ignore it, which is not the same as a type forgetting to:
+  /// there is nothing in either body whose level could rebase.
+  final int depth;
 
   /// Per-tab view mode. Password sections never expose a source view (§1.3);
   /// the shell already refuses to hand a [WebworkViewMode.source] here for
@@ -72,14 +96,32 @@ class WebworkContentViewContext {
   final String author;
 
   const WebworkContentViewContext({
-    required this.document,
+    required this.scope,
     required this.section,
     required this.mode,
     required this.onChanged,
+    this.depth = 0,
     this.readOnly = false,
     this.annotations,
     this.author = WebworkIdentity.unknownAuthorId,
   });
+
+  /// The same rendering, for [section] one level deeper — what a host builds
+  /// to draw a section embedded inside the one it is drawing.
+  ///
+  /// Read-only and annotation-free by construction. An embed is a *view* of a
+  /// section that lives somewhere else: editing it here would write through a
+  /// host that does not own it, and an annotation is anchored on the section's
+  /// own frame rather than on every place it happens to appear.
+  WebworkContentViewContext embed(WebworkSection section, {int? depth}) =>
+      WebworkContentViewContext(
+        scope: scope,
+        section: section,
+        mode: WebworkViewMode.rendered,
+        onChanged: () {},
+        depth: depth ?? this.depth + 1,
+        readOnly: true,
+      );
 }
 
 /// Builds the body widget for one section. The heavy content packages

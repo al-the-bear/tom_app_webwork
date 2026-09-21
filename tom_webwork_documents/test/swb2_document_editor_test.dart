@@ -139,10 +139,48 @@ WebworkDocument sampleDoc() {
   return doc;
 }
 
-WebworkSectionResolver resolverFor(WebworkDocument doc) =>
-    (ref) => doc.resolveRef(ref);
+/// The scope an embed renders through — and, unlike the sibling content
+/// packages' stubs, this one registers the **real** `text` body, because this
+/// is the package that owns it. An embedded text section's heading levels are
+/// what these tests assert, so a stub would assert the stub.
+WebworkRenderScope scopeFor(WebworkDocument doc) => WebworkRenderScope(
+      document: doc,
+      registry: WebworkContentViewRegistry()
+        ..register(
+          WebworkSectionType.text,
+          (context, data) => WebworkTextSectionBody(data: data),
+        )
+        // A *stub* for the non-text embed, because seam ARC5-CT forbids this
+        // package depending on `tom_webwork_todos` even in a test. That is the
+        // property SWB2-07 now proves: an embed of another type reaches the
+        // registry and is drawn by whatever body is registered there, rather
+        // than by a switch inside the renderer that knew two types and
+        // answered `[spreadsheet section <uuid>]` for the other seven.
+        ..register(
+          WebworkSectionType.todo,
+          (context, data) => Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              for (final item in const WebworkTodoCodec()
+                  .listFromContent(data.section.content)
+                  .items)
+                Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Icon(item.isDone
+                        ? Icons.check_box
+                        : Icons.check_box_outline_blank),
+                    Flexible(child: Text(item.title)),
+                  ],
+                ),
+            ],
+          ),
+        ),
+      resolver: (ref) => doc.resolveRef(ref),
+    );
 
-Widget editorApp(EditorState editorState, WebworkSectionResolver resolver) {
+Widget editorApp(EditorState editorState, WebworkRenderScope scope) {
   return MaterialApp(
     localizationsDelegates: const [AppFlowyEditorLocalizations.delegate],
     home: Scaffold(
@@ -151,7 +189,7 @@ Widget editorApp(EditorState editorState, WebworkSectionResolver resolver) {
         blockComponentBuilders: {
           ...standardBlockComponentBuilderMap,
           webworkEmbedBlockType: WebworkEmbedBlockComponentBuilder(
-            resolver: resolver,
+            scope: scope,
             hostDepth: 1,
           ),
         },
@@ -267,7 +305,7 @@ void main() {
         document: const WebworkBlocksCodec()
             .documentFromSection(doc.sections[idHost]!),
       );
-      await tester.pumpWidget(editorApp(editorState, resolverFor(doc)));
+      await tester.pumpWidget(editorApp(editorState, scopeFor(doc)));
       await tester.pumpAndSettle();
 
       expect(find.text('B body'), findsOneWidget,
@@ -277,14 +315,14 @@ void main() {
     });
 
     testWidgets(
-        'SWB2-07: embedded non-text (todo) section renders inline '
-        '[2026-07-20]', (tester) async {
+        'SWB2-07: an embedded non-text section is drawn by the registry, '
+        'not by the frame [2026-07-20]', (tester) async {
       final doc = sampleDoc();
       final editorState = EditorState(
         document: const WebworkBlocksCodec()
             .documentFromSection(doc.sections[idHost]!),
       );
-      await tester.pumpWidget(editorApp(editorState, resolverFor(doc)));
+      await tester.pumpWidget(editorApp(editorState, scopeFor(doc)));
       await tester.pumpAndSettle();
 
       // Direct todo embed from the host (and once more via the nested
@@ -304,7 +342,7 @@ void main() {
         document: const WebworkBlocksCodec()
             .documentFromSection(doc.sections[idHost]!),
       );
-      await tester.pumpWidget(editorApp(editorState, resolverFor(doc)));
+      await tester.pumpWidget(editorApp(editorState, scopeFor(doc)));
       await tester.pumpAndSettle();
 
       final headlines = tester
@@ -332,7 +370,7 @@ void main() {
         document: const WebworkBlocksCodec()
             .documentFromSection(doc.sections[idHost]!),
       );
-      await tester.pumpWidget(editorApp(editorState, resolverFor(doc)));
+      await tester.pumpWidget(editorApp(editorState, scopeFor(doc)));
       await tester.pumpAndSettle();
 
       final taskHeadlines = tester

@@ -141,6 +141,7 @@ step:
 import 'package:flutter/material.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 import 'package:tom_webwork_todos/tom_webwork_todos.dart';
+import 'package:tom_webwork_ui/tom_webwork_ui.dart';
 
 void main() {
   final tasks = WebworkSection(
@@ -170,15 +171,23 @@ void main() {
 }
 ```
 
-A board is the same shape plus the document it projects over, since a column
-matches sections and items the board section does not itself contain:
+A board is the same shape plus the document it projects over — a column matches
+sections and items the board section does not itself contain — and the §3.7
+render scope, which the shell hands every content view
+(`WebworkAppState.renderScopeFor`). The scope carries the `$ref` resolver *and*
+the one content-view registry, which is what lets a card's overlay draw an
+embedded section of any type through the same table that draws it in a tab:
 
 ```dart
-Widget board(WebworkDocument document, WebworkSection boardSection) =>
+Widget board(
+  WebworkDocument document,
+  WebworkSection boardSection,
+  WebworkRenderScope scope,
+) =>
     WebworkBoardView(
       document: document,
       section: boardSection,
-      resolver: (ref) => document.resolveRef(ref),
+      scope: scope,
     );
 ```
 

@@ -16,6 +16,7 @@ export 'src/controller/workspace_controller.dart';
 // belong to the shell rather than to any one member of that type set.
 export 'src/content/content_view_registry.dart';
 export 'src/content/embed_ref.dart';
+export 'src/content/render_scope.dart';
 export 'src/content/section_renderer.dart';
 
 // Navigation.

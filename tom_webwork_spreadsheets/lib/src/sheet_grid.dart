@@ -17,14 +17,14 @@ class WebworkSheetCellView extends StatelessWidget {
     required this.address,
     required this.cell,
     required this.engine,
-    required this.resolver,
+    required this.scope,
     this.embedDepth = 3,
   });
 
   final CellAddress address;
   final WebworkSheetCell? cell;
   final SheetEngine engine;
-  final WebworkSectionResolver resolver;
+  final WebworkRenderScope scope;
 
   /// Rendered headline level for a section embedded in this cell (§3.7 —
   /// cells are a compact host context, so embeds start at a small level).
@@ -36,7 +36,7 @@ class WebworkSheetCellView extends StatelessWidget {
     if (cell == null) return const SizedBox.shrink();
     switch (cell.kind) {
       case SheetCellKind.section:
-        final section = resolver(cell.ref!);
+        final section = scope.resolver(cell.ref!);
         if (section == null) {
           return Text('[unresolved reference: ${cell.ref!.encode()}]');
         }
@@ -48,7 +48,7 @@ class WebworkSheetCellView extends StatelessWidget {
             child: WebworkSectionView(
               section: section,
               depth: embedDepth,
-              resolver: resolver,
+              scope: scope,
             ),
           ),
         );
@@ -74,7 +74,7 @@ class WebworkSheetGrid extends StatefulWidget {
   const WebworkSheetGrid({
     super.key,
     required this.section,
-    required this.resolver,
+    required this.scope,
     this.rowCount,
     this.onChanged,
     this.readOnly = false,
@@ -84,7 +84,7 @@ class WebworkSheetGrid extends StatefulWidget {
   final WebworkSection section;
 
   /// Resolves `$ref`s for section-in-cell rendering.
-  final WebworkSectionResolver resolver;
+  final WebworkRenderScope scope;
 
   /// Number of grid rows; defaults to the sheet's highest populated row.
   final int? rowCount;
@@ -174,7 +174,7 @@ class WebworkSheetGridState extends State<WebworkSheetGrid> {
               address: address,
               cell: _sheet.cells[address],
               engine: _engine,
-              resolver: widget.resolver,
+              scope: widget.scope,
             );
           },
         ),

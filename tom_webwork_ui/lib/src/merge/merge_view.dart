@@ -1077,7 +1077,9 @@ class WebworkMergeSectionBody extends StatelessWidget {
     return WebworkAppState.of(context).registry.build(
           context,
           WebworkContentViewContext(
-            document: document,
+            // Depth 0, like a tab: a merge pane shows one *version* of a
+            // section at its own scope, not embedded in anything.
+            scope: WebworkAppState.of(context).renderScopeFor(document),
             section: section,
             mode: WebworkViewMode.rendered,
             readOnly: readOnly,

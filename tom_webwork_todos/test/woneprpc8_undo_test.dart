@@ -19,6 +19,7 @@ library;
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
+import 'package:tom_webwork_ui/tom_webwork_ui.dart';
 import 'package:tom_webwork_todos/tom_webwork_todos.dart';
 
 const idRoot = '00000000-0000-4000-8000-000000000001';
@@ -164,7 +165,7 @@ void main() {
       await t.pumpWidget(host(WebworkBoardView(
         document: document,
         section: board,
-        resolver: (ref) => document.resolveRef(ref),
+        scope: testScope((ref) => document.resolveRef(ref)),
       )));
       await t.tap(find.byIcon(Icons.more_vert).first);
       await t.pumpAndSettle();
@@ -200,7 +201,7 @@ void main() {
       await t.pumpWidget(host(WebworkBoardView(
         document: document,
         section: board,
-        resolver: (ref) => document.resolveRef(ref),
+        scope: testScope((ref) => document.resolveRef(ref)),
       )));
       await dragCardOnto(
         t,
@@ -236,7 +237,7 @@ void main() {
       await t.pumpWidget(host(WebworkBoardView(
         document: document,
         section: board,
-        resolver: (ref) => document.resolveRef(ref),
+        scope: testScope((ref) => document.resolveRef(ref)),
       )));
       await dragCardOnto(
           t, find.text('Write the spec'), find.text('Celebrate'));
@@ -280,7 +281,7 @@ void main() {
       await t.pumpWidget(host(WebworkBoardView(
         document: document,
         section: board,
-        resolver: (ref) => document.resolveRef(ref),
+        scope: testScope((ref) => document.resolveRef(ref)),
       )));
       // The target column is empty, so the drop lands on the column's own body
       // — the third ListView in the tree, the first being the column strip.
@@ -339,7 +340,7 @@ void main() {
       await t.pumpWidget(host(WebworkBoardView(
         document: document,
         section: board,
-        resolver: (ref) => document.resolveRef(ref),
+        scope: testScope((ref) => document.resolveRef(ref)),
         annotations: store,
       )));
       expect(find.text('Review the draft'), findsOneWidget,
@@ -362,3 +363,28 @@ void main() {
     });
   });
 }
+
+/// A scope whose registry carries a stub body for the one type these tests
+/// embed — seam ARC5-CT forbids one content-type package depending on another,
+/// so this package cannot reach the D6 text body even in a test.
+WebworkRenderScope testScope(WebworkSectionResolver resolver) =>
+    WebworkRenderScope(
+      document: WebworkDocument(rootId: 'host'),
+      registry: WebworkContentViewRegistry()
+        ..register(
+          WebworkSectionType.todo,
+          (context, data) => Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              for (final item in const WebworkTodoCodec()
+                  .listFromContent(data.section.content)
+                  .items)
+                Text(item.title),
+            ],
+          ),
+        )
+        ..fallback = (context, data) =>
+            Text('[body: ${data.section.type.name} @${data.depth}]'),
+      resolver: resolver,
+    );

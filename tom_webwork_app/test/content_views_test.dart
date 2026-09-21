@@ -13,6 +13,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:tom_webwork_app/src/content_views.dart';
 import 'package:tom_webwork_calendars/tom_webwork_calendars.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
+import 'package:tom_webwork_documents/tom_webwork_documents.dart';
 import 'package:tom_webwork_core/tom_webwork_io.dart';
 import 'package:tom_webwork_core/tom_webwork_kdbx.dart';
 import 'package:tom_webwork_spreadsheets/tom_webwork_spreadsheets.dart';
@@ -137,7 +138,7 @@ void main() {
     expect(state.registry.hasBuilderFor(WebworkSectionType.container), isFalse);
   });
 
-  testWidgets('a text section renders the document renderer', (tester) async {
+  testWidgets('a text section renders the D6 blocks body', (tester) async {
     final state = buildState();
     addTearDown(state.dispose);
     await tester.pumpWidget(host(state));
@@ -145,9 +146,13 @@ void main() {
     state.workspace.openSection(locator: 'a.webwork', sectionId: idText);
     await tester.pump();
 
-    expect(find.byType(WebworkSectionView), findsOneWidget);
+    expect(find.byType(WebworkTextSectionBody), findsOneWidget);
     expect(find.byType(WebworkFallbackSectionBody), findsNothing);
     expect(find.text('Hello world'), findsOneWidget);
+    // A tab draws the section as itself — depth 0, so no §3.7 frame and no
+    // headline in the body. `_FrameBar`'s breadcrumb already names it, and
+    // before woneprpc55 a text tab drew that name twice.
+    expect(find.byType(WebworkSectionView), findsNothing);
   });
 
   testWidgets('a spreadsheet section renders the grid', (tester) async {
@@ -218,7 +223,7 @@ void main() {
     await tester.pump();
 
     // Source mode replaces the rendered document with the content dump.
-    expect(find.byType(WebworkSectionView), findsNothing);
+    expect(find.byType(WebworkTextSectionBody), findsNothing);
     expect(find.byType(SelectableText), findsOneWidget);
   });
 }

@@ -9,6 +9,7 @@ library;
 import 'package:flutter/material.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 import 'package:tom_webwork_todos/tom_webwork_todos.dart';
+import 'package:tom_webwork_ui/tom_webwork_ui.dart';
 
 void main() {
   final tasks = WebworkSection(
@@ -37,10 +38,17 @@ void main() {
   // const WebworkTodoCodec().listFromSection(tasks).items.length; // 2
 }
 
-/// A board is the same shape plus the document it projects over.
-Widget board(WebworkDocument document, WebworkSection boardSection) =>
+/// A board is the same shape plus the document it projects over and the §3.7
+/// render scope, which the shell hands every content view
+/// (`WebworkAppState.renderScopeFor`) — it carries the `$ref` resolver *and*
+/// the one content-view registry an embedded section is drawn through.
+Widget board(
+  WebworkDocument document,
+  WebworkSection boardSection,
+  WebworkRenderScope scope,
+) =>
     WebworkBoardView(
       document: document,
       section: boardSection,
-      resolver: (ref) => document.resolveRef(ref),
+      scope: scope,
     );

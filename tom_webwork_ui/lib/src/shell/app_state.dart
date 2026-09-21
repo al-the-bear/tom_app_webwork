@@ -7,6 +7,7 @@ import '../ai/ai_controller.dart';
 import '../collaboration/annotation_controller.dart';
 import '../collaboration/annotation_editors.dart';
 import '../content/content_view_registry.dart';
+import '../content/render_scope.dart';
 import '../controller/workspace_controller.dart';
 import '../keys/key_controller.dart';
 import '../lifecycle/lifecycle_controller.dart';
@@ -146,6 +147,22 @@ class WebworkAppState extends ChangeNotifier {
     if (stack.document.dirty) workspace.markDirty(locator);
     reindexDocument(locator);
   }
+
+  /// The rendering scope for [document] — registry, resolver and rooting
+  /// document in one value (§3.7).
+  ///
+  /// The **one** place a `$ref` resolver is built. Both composition roots used
+  /// to define an identical `resolverFor` closure of their own, which is one
+  /// copy per root of a rule — "resolve against this document, then against
+  /// every other open one" — that neither root is the right owner of. The
+  /// shell holds the workspace, so the shell answers it.
+  WebworkRenderScope renderScopeFor(WebworkDocument document) =>
+      WebworkRenderScope(
+        document: document,
+        registry: registry,
+        resolver: (ref) =>
+            document.resolveRef(ref, resolver: workspace.resolver),
+      );
 
   /// The annotation store serving [locator]'s folder, if one is open.
   ///

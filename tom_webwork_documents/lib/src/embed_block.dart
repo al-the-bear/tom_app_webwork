@@ -14,16 +14,17 @@ Node webworkEmbedNode({required String ref}) => Node(
 /// (strategy §2.3 C1, point s): registered under
 /// [webworkEmbedBlockType] in the editor's `blockComponentBuilders`,
 /// it renders the referenced section — of any type — inline through
-/// Webwork's own renderer ([WebworkSectionView]), scope-aware per §3.7.
+/// Webwork's own frame ([WebworkSectionView]), scope-aware per §3.7, whose
+/// body comes from the one content-view registry.
 class WebworkEmbedBlockComponentBuilder extends BlockComponentBuilder {
   WebworkEmbedBlockComponentBuilder({
     super.configuration,
-    required this.resolver,
+    required this.scope,
     this.hostDepth = 1,
   });
 
-  /// Resolves the embed's `$ref` payload.
-  final WebworkSectionResolver resolver;
+  /// Registry, resolver and rooting document for the embedded render.
+  final WebworkRenderScope scope;
 
   /// Headline level of the hosting section; embedded sections render one
   /// level below it (§3.7 scope rebasing).
@@ -36,7 +37,7 @@ class WebworkEmbedBlockComponentBuilder extends BlockComponentBuilder {
       key: node.key,
       node: node,
       configuration: configuration,
-      resolver: resolver,
+      scope: scope,
       hostDepth: hostDepth,
       showActions: showActions(node),
       actionBuilder: (context, state) => actionBuilder(
@@ -63,11 +64,11 @@ class WebworkEmbedBlockComponentWidget extends BlockComponentStatefulWidget {
     super.actionBuilder,
     super.actionTrailingBuilder,
     super.configuration = const BlockComponentConfiguration(),
-    required this.resolver,
+    required this.scope,
     required this.hostDepth,
   });
 
-  final WebworkSectionResolver resolver;
+  final WebworkRenderScope scope;
   final int hostDepth;
 
   @override
@@ -94,7 +95,7 @@ class _WebworkEmbedBlockComponentWidgetState
         node.attributes[webworkEmbedRefKey] as String? ?? '';
     Widget child = WebworkEmbedView(
       refString: refString,
-      resolver: widget.resolver,
+      scope: widget.scope,
       depth: widget.hostDepth + 1,
     );
 

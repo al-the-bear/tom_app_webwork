@@ -1,25 +1,31 @@
-/// The §3.7 scope-aware read-only renderer for a section of **any** type.
+/// The §3.7 scope-aware frame: a section drawn **inside a host's scope**.
 ///
-/// It lives beside `WebworkContentViewRegistry` rather than in a content-type
-/// package because of what it does, not where it was first needed: it switches
-/// on [WebworkSection.type] and renders whatever it is handed. A renderer that
-/// dispatches over the whole type set cannot belong to one member of that set —
-/// and while it did (it started in `tom_webwork_documents`, next to the
-/// `webwork-embed` block that first called it), three sibling content packages
-/// had to import a content-type package to draw an embed, which the package arc
-/// forbids outright ("depend on core, never on each other").
+/// It is a frame and not a renderer. Headline level and indentation rebase to
+/// the embedding section, nested embeds go one level deeper, and the *body* is
+/// whatever `WebworkContentViewRegistry` has registered for the section's type
+/// — the same table, and the same registered editor, that draws the section in
+/// a tab of its own.
 ///
-/// Both directions of that edge are now correct: the shell owns the section
-/// frame (D4 §1.2) and the content packages are plug-ins that may reuse it, so
-/// `tom_webwork_calendars`, `_spreadsheets` and `_todos` reach the renderer
-/// without linking `appflowy_editor`, and `tom_webwork_ui` still depends on
-/// `tom_webwork_core` alone.
+/// It used to be a second renderer, with its own `switch` on
+/// [WebworkSection.type]. That switch knew `text` and `todo` and answered
+/// `[spreadsheet section <uuid>]` for everything else, so a new content type
+/// had two places to be registered and one of them failed soft. The registry's
+/// own `readOnly` flag already says why that is the wrong shape: rather than
+/// grow a second, read-only renderer per content type — which drifts from the
+/// real one and is wrong exactly where it matters — the one registered builder
+/// takes a flag. This file now takes the same position about depth.
+///
+/// It lives in `tom_webwork_ui` beside the registry because a frame that draws
+/// *any* type belongs to no member of that set. What is left here is genuinely
+/// type-free: a headline, an indent, and a lookup.
 library;
 
 import 'package:flutter/material.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 
-import 'embed_ref.dart';
+import '../controller/workspace_controller.dart';
+import 'content_view_registry.dart';
+import 'render_scope.dart';
 
 /// A headline rendered at a scope-rebased level (§3.7).
 ///
@@ -47,20 +53,24 @@ class WebworkHeadline extends StatelessWidget {
   }
 }
 
-/// Webwork's own renderer for a section displayed *inside* a host context
-/// (an embedded `$ref` — §3.7 scope-aware rendering).
+/// Renders [section] inside a host context (§3.7 scope-aware rendering).
 ///
-/// [depth] is the headline level at which this section's own headline
-/// renders: a section embedded under a host whose headline is level `d`
-/// renders its headline at `d + 1`, and a body heading stored at level `L`
-/// renders at `depth + L` (clamped to 6). Indentation composes with the host
-/// the same way (one indent step per depth level below the root).
+/// [depth] is the headline level at which this section's own headline renders:
+/// a section embedded under a host whose headline is level `d` renders its
+/// headline at `d + 1`, and its body's stored heading levels rebase by the
+/// same amount. Indentation composes the same way — one step per level below
+/// the root.
+///
+/// A tab and a merge pane do **not** use this: they render the body alone, at
+/// depth 0, because the shell already owns their frame (D4 §1.2 — the
+/// breadcrumb names the section, so a headline here would be the second place
+/// the same fact is drawn).
 class WebworkSectionView extends StatelessWidget {
   const WebworkSectionView({
     super.key,
     required this.section,
     required this.depth,
-    required this.resolver,
+    required this.scope,
   });
 
   final WebworkSection section;
@@ -68,120 +78,40 @@ class WebworkSectionView extends StatelessWidget {
   /// Rendered headline level of this section (host depth + 1 for embeds).
   final int depth;
 
-  /// Resolves `$ref`s for nested embeds.
-  final WebworkSectionResolver resolver;
+  /// The registry, resolver and rooting document for this rendering.
+  final WebworkRenderScope scope;
 
   static const double _indentStep = 16;
 
-  int _rebase(int storedLevel) => (depth + storedLevel).clamp(1, 6);
-
   @override
   Widget build(BuildContext context) {
-    final children = <Widget>[
-      if (section.headline.isNotEmpty)
-        WebworkHeadline(level: depth.clamp(1, 6), text: section.headline),
-      ...switch (section.type) {
-        WebworkSectionType.text => _textBlocks(),
-        WebworkSectionType.todo => _todoItems(),
-        _ => [Text('[${section.type.name} section ${section.id}]')],
-      },
-    ];
     return Padding(
       // Scope-aware indentation: one step per level below the root headline.
       padding: EdgeInsets.only(left: (depth - 1).clamp(0, 10) * _indentStep),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         mainAxisSize: MainAxisSize.min,
-        children: children,
+        children: [
+          if (section.headline.isNotEmpty)
+            WebworkHeadline(level: depth.clamp(1, 6), text: section.headline),
+          // The one table. An unregistered type reaches
+          // `WebworkFallbackSectionBody`, which says so — one failure, in one
+          // place, instead of a silent `[<type> section <uuid>]` here and a
+          // named one there.
+          scope.registry.build(
+            context,
+            WebworkContentViewContext(
+              scope: scope,
+              section: section,
+              mode: WebworkViewMode.rendered,
+              onChanged: () {},
+              depth: depth,
+              readOnly: true,
+            ),
+          ),
+        ],
       ),
     );
-  }
-
-  List<Widget> _textBlocks() {
-    final blocks = (section.content['blocks'] as List?) ?? const [];
-    return [for (final block in blocks) _renderBlock(block as Map)];
-  }
-
-  Widget _renderBlock(Map block) {
-    final type = block['type'] as String?;
-    final data = (block['data'] as Map?) ?? const {};
-    switch (type) {
-      case 'heading':
-        final storedLevel = (data['level'] as int?) ?? 1;
-        return WebworkHeadline(
-          level: _rebase(storedLevel),
-          text: _deltaText(data),
-        );
-      case 'paragraph':
-        return Text(_deltaText(data));
-      case 'bulleted_list':
-        return Text('• ${_deltaText(data)}');
-      case 'todo_list':
-        return _todoRow(
-          checked: (data['checked'] as bool?) ?? false,
-          text: _deltaText(data),
-        );
-      case webworkEmbedBlockType:
-        final refString = data[webworkEmbedRefKey] as String?;
-        if (refString == null) {
-          return const Text('[webwork-embed without ref]');
-        }
-        return WebworkEmbedView(
-          refString: refString,
-          resolver: resolver,
-          // The nested section renders one level below this one.
-          depth: depth + 1,
-        );
-      default:
-        return Text('[${type ?? 'unknown'} block]');
-    }
-  }
-
-  /// Renders the C3 body through [WebworkTodoCodec] rather than reading the
-  /// raw map, so the checkbox follows the shared done group (`completed` /
-  /// `cancelled` — D8 §2.2) instead of a renderer-local guess at a status
-  /// string. A malformed body surfaces as a diagnostic instead of taking down
-  /// the widget tree: the section store decodes `content` as a generic map and
-  /// never runs the todo codec, so the renderer is the first place a bad item
-  /// is seen.
-  List<Widget> _todoItems() {
-    const codec = WebworkTodoCodec();
-    final WebworkTodoList list;
-    try {
-      list = codec.listFromContent(section.content);
-    } on FormatException catch (e) {
-      return [Text('[invalid todo body in ${section.id}: ${e.message}]')];
-    }
-    return [
-      for (final item in list.items)
-        _todoRow(checked: item.isDone, text: item.title),
-    ];
-  }
-
-  Widget _todoRow({required bool checked, required String text}) {
-    return Row(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        Icon(
-          checked ? Icons.check_box : Icons.check_box_outline_blank,
-          size: 18,
-        ),
-        const SizedBox(width: 4),
-        // Flexible so narrow host contexts (a spreadsheet cell, a board
-        // card) truncate instead of overflowing the row.
-        Flexible(
-          child: Text(text, overflow: TextOverflow.ellipsis),
-        ),
-      ],
-    );
-  }
-
-  static String _deltaText(Map data) {
-    final delta = (data['delta'] as List?) ?? const [];
-    return delta
-        .cast<Map>()
-        .map((op) => op['insert']?.toString() ?? '')
-        .join();
   }
 }
 
@@ -191,26 +121,26 @@ class WebworkEmbedView extends StatelessWidget {
   const WebworkEmbedView({
     super.key,
     required this.refString,
-    required this.resolver,
+    required this.scope,
     required this.depth,
   });
 
   final String refString;
-  final WebworkSectionResolver resolver;
+  final WebworkRenderScope scope;
 
   /// Rendered headline level of the embedded section (host depth + 1).
   final int depth;
 
   @override
   Widget build(BuildContext context) {
-    final section = resolver(WebworkRef.parse(refString));
+    final section = scope.resolver(WebworkRef.parse(refString));
     if (section == null) {
       return Text('[unresolved reference: $refString]');
     }
     return WebworkSectionView(
       section: section,
       depth: depth,
-      resolver: resolver,
+      scope: scope,
     );
   }
 }

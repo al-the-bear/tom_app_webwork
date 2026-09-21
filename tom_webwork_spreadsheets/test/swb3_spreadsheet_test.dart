@@ -108,6 +108,49 @@ WebworkSection textSection() => WebworkSection(
       },
     );
 
+/// A scope whose registry carries stub bodies for the two types these tests
+/// embed.
+///
+/// Stubs rather than the real editors, and that is the point rather than a
+/// shortcut: seam ARC5-CT forbids one content-type package depending on
+/// another, so `tom_webwork_spreadsheets` cannot reach the C3 checklist or the
+/// D6 text body even in a test. What a cell owes is that it draws the
+/// referenced section **through the one registry**; what that body looks like
+/// is the composition root's answer, asserted where the root is
+/// (`tom_webwork_app/test/content_views_test.dart`).
+WebworkRenderScope testScope(WebworkSectionResolver resolver) =>
+    WebworkRenderScope(
+      document: WebworkDocument(rootId: 'sheet-host'),
+      registry: WebworkContentViewRegistry()
+        ..register(
+          WebworkSectionType.todo,
+          (context, data) => Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              for (final item in const WebworkTodoCodec()
+                  .listFromContent(data.section.content)
+                  .items)
+                Text(item.title),
+            ],
+          ),
+        )
+        ..register(
+          WebworkSectionType.text,
+          (context, data) => Text(
+            ((data.section.content['blocks'] as List?) ?? const [])
+                .cast<Map>()
+                .map((b) => (((b['data'] as Map?) ?? const {})['delta']
+                        as List?)
+                    ?.cast<Map>()
+                    .map((op) => op['insert']?.toString() ?? '')
+                    .join())
+                .join('\n'),
+          ),
+        ),
+      resolver: resolver,
+    );
+
 WebworkSection? testResolver(WebworkRef ref) => switch (ref.sectionId) {
       idTodo => todoSection(),
       idText => textSection(),
@@ -218,7 +261,7 @@ void main() {
             body: WebworkSheetGrid(
               key: key,
               section: section,
-              resolver: testResolver,
+              scope: testScope(testResolver),
             ),
           ),
         ),
@@ -229,7 +272,7 @@ void main() {
 
     testWidgets(
         'SHEET-2.1: a \$ref cell renders the referenced todo section in '
-        'place (WebworkSectionView, not raw text)', (tester) async {
+        'place, through the one registry (not raw text)', (tester) async {
       await pumpGrid(tester, section: sheetSection());
       // The embedded todo section renders through Webwork's own renderer:
       // headline + items appear inside the grid.
@@ -285,7 +328,7 @@ void main() {
             body: WebworkSheetGrid(
               key: key,
               section: section,
-              resolver: testResolver,
+              scope: testScope(testResolver),
               onChanged: () => changes++,
             ),
           ),

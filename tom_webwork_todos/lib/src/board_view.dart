@@ -29,7 +29,7 @@ class WebworkBoardView extends StatefulWidget {
     super.key,
     required this.document,
     required this.section,
-    required this.resolver,
+    required this.scope,
     this.annotations,
     this.author = WebworkIdentity.unknownAuthorId,
     this.readOnly = false,
@@ -69,7 +69,7 @@ class WebworkBoardView extends StatefulWidget {
   final WebworkSection section;
 
   /// Resolves `$ref`s for the §7.2 overlay editor.
-  final WebworkSectionResolver resolver;
+  final WebworkRenderScope scope;
 
   final bool readOnly;
 
@@ -438,7 +438,7 @@ class _WebworkBoardViewState extends State<WebworkBoardView> {
                   child: WebworkSectionView(
                     section: section,
                     depth: 1,
-                    resolver: widget.resolver,
+                    scope: widget.scope,
                   ),
                 ),
               ),

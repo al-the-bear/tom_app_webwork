@@ -19,6 +19,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:tom_webwork_calendars/tom_webwork_calendars.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
+import 'package:tom_webwork_ui/tom_webwork_ui.dart';
 
 /// Whether this process can tell the two frames apart at all.
 final bool _shifted = DateTime.now().timeZoneOffset != Duration.zero;
@@ -143,7 +144,7 @@ void main() {
             body: WebworkCalendarView(
               key: ValueKey(focused),
               index: WebworkEventIndex.build(sections: [section]),
-              resolver: (ref) => ref.sectionId == section.id ? section : null,
+              scope: testScope((ref) => ref.sectionId == section.id ? section : null),
               section: section,
               initialFocusedDay: focused,
             ),
@@ -337,3 +338,33 @@ void main() {
     }, skip: _skipInUtc);
   });
 }
+
+/// A scope whose registry carries a stub body for the one type these tests
+/// embed.
+///
+/// Stubs rather than the real editors: seam ARC5-CT forbids one content-type
+/// package depending on another, so this package cannot reach the D6 text body
+/// or the C3 checklist even in a test. What the overlay owes is that it draws
+/// the section **through the one registry**; what the body looks like is the
+/// composition root's answer, asserted where the root is.
+WebworkRenderScope testScope(WebworkSectionResolver resolver) =>
+    WebworkRenderScope(
+      document: WebworkDocument(rootId: 'host'),
+      registry: WebworkContentViewRegistry()
+        ..register(
+          WebworkSectionType.todo,
+          (context, data) => Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              for (final item in const WebworkTodoCodec()
+                  .listFromContent(data.section.content)
+                  .items)
+                Text(item.title),
+            ],
+          ),
+        )
+        ..fallback = (context, data) =>
+            Text('[body: ${data.section.type.name} @${data.depth}]'),
+      resolver: resolver,
+    );

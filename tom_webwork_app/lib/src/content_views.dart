@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:tom_webwork_calendars/tom_webwork_calendars.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
+import 'package:tom_webwork_documents/tom_webwork_documents.dart';
 import 'package:tom_webwork_spreadsheets/tom_webwork_spreadsheets.dart';
 import 'package:tom_webwork_todos/tom_webwork_todos.dart';
 import 'package:tom_webwork_ui/tom_webwork_ui.dart';
@@ -13,7 +14,8 @@ import 'package:tom_webwork_ui/tom_webwork_ui.dart';
 ///
 /// Registered types:
 ///
-/// * `text` → [WebworkSectionView], the scope-aware §3.7 renderer;
+/// * `text` → [WebworkTextSectionBody], the D6 blocks drawn as widgets,
+///   rebasing their heading levels by the context's §3.7 depth;
 /// * `spreadsheet` → [WebworkSheetGrid], the editing PlutoGrid (edits recalc
 ///   and write back through the section body);
 /// * `calendar` → [WebworkCalendarView] over a [WebworkEventIndex] built from
@@ -43,10 +45,13 @@ import 'package:tom_webwork_ui/tom_webwork_ui.dart';
 /// per-type widgets own the `rendered` surface. A `readOnly` context — what the
 /// D5 §5 merge view hands in for its base/ours/theirs panes — is passed to
 /// every registered body that has an editing mode: the spreadsheet grid, the
-/// checklist, the board and the calendar. [WebworkSectionView] renders only
-/// and is read-only already. `$ref`s resolve against the open document *and*
-/// every other open document (cross-document embeds) via
-/// [WebworkDocument.resolveRef].
+/// checklist, the board and the calendar. [WebworkTextSectionBody] renders
+/// only and is read-only already.
+///
+/// Every body is handed `data.scope` rather than a resolver this root builds:
+/// the shell owns `renderScopeFor`, so "resolve against this document, then
+/// against every other open one" is decided once instead of once per root, and
+/// the registry travels into an embed's recursion with it.
 ///
 /// None of the editing bodies hands this root an inverse, and there is nothing
 /// to bind. Every one of those writes goes through the D2 §2.3 mutation API,
@@ -56,9 +61,6 @@ import 'package:tom_webwork_ui/tom_webwork_ui.dart';
 /// on the document (`runGroupAsync`), not a collector in the host: a group is
 /// the only form the undo stack can observe.
 void registerWebworkContentViews(WebworkAppState app) {
-  WebworkSectionResolver resolverFor(WebworkDocument document) =>
-      (ref) => document.resolveRef(ref, resolver: app.workspace.resolver);
-
   Widget renderedOrSource(
     WebworkContentViewContext data,
     Widget Function() rendered,
@@ -72,11 +74,7 @@ void registerWebworkContentViews(WebworkAppState app) {
         data,
         () => SingleChildScrollView(
           padding: const EdgeInsets.all(16),
-          child: WebworkSectionView(
-            section: data.section,
-            depth: 1,
-            resolver: resolverFor(data.document),
-          ),
+          child: WebworkTextSectionBody(data: data),
         ),
       );
 
@@ -102,7 +100,7 @@ void registerWebworkContentViews(WebworkAppState app) {
           key: ValueKey(data.section.id),
           document: data.document,
           section: data.section,
-          resolver: resolverFor(data.document),
+          scope: data.scope,
           annotations: data.annotations,
           author: data.author,
           readOnly: data.readOnly,
@@ -118,7 +116,7 @@ void registerWebworkContentViews(WebworkAppState app) {
           // Rebuild the grid when the tab switches to a different section.
           key: ValueKey(data.section.id),
           section: data.section,
-          resolver: resolverFor(data.document),
+          scope: data.scope,
           // The grid is the one registered body with an editing mode, so it is
           // the one that has to honour the flag. `WebworkSectionView` and
           // `WebworkCalendarView` render only.
@@ -140,7 +138,7 @@ void registerWebworkContentViews(WebworkAppState app) {
             sections: [data.section],
             annotations: data.annotations,
           ),
-          resolver: resolverFor(data.document),
+          scope: data.scope,
           section: data.section,
           readOnly: data.readOnly,
           onChanged: data.onChanged,

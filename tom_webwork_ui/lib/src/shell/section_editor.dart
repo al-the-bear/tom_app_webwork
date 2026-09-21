@@ -36,7 +36,11 @@ class WebworkSectionEditor extends StatelessWidget {
           child: app.registry.build(
             context,
             WebworkContentViewContext(
-              document: doc,
+              // Depth 0 — a tab draws the section *as itself*: no rebasing, no
+              // indent, no headline in the body, because `_FrameBar` above
+              // already names it. The §3.7 frame is for a section drawn inside
+              // another's scope, which a tab is not.
+              scope: app.renderScopeFor(doc),
               section: section,
               mode: mode,
               annotations: app.annotationsFor(tab.documentLocator),

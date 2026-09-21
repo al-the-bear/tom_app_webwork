@@ -21,14 +21,12 @@ library;
 import 'package:flutter/material.dart';
 import 'package:tom_webwork_calendars/tom_webwork_calendars.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
+import 'package:tom_webwork_documents/tom_webwork_documents.dart';
 import 'package:tom_webwork_spreadsheets/tom_webwork_spreadsheets.dart';
 import 'package:tom_webwork_todos/tom_webwork_todos.dart';
 import 'package:tom_webwork_ui/tom_webwork_ui.dart';
 
 void registerWebworkWebContentViews(WebworkAppState app) {
-  WebworkSectionResolver resolverFor(WebworkDocument document) =>
-      (ref) => document.resolveRef(ref, resolver: app.workspace.resolver);
-
   Widget renderedOrSource(
     WebworkContentViewContext data,
     Widget Function() rendered,
@@ -42,11 +40,7 @@ void registerWebworkWebContentViews(WebworkAppState app) {
         data,
         () => SingleChildScrollView(
           padding: const EdgeInsets.all(16),
-          child: WebworkSectionView(
-            section: data.section,
-            depth: 1,
-            resolver: resolverFor(data.document),
-          ),
+          child: WebworkTextSectionBody(data: data),
         ),
       );
 
@@ -72,7 +66,7 @@ void registerWebworkWebContentViews(WebworkAppState app) {
           key: ValueKey(data.section.id),
           document: data.document,
           section: data.section,
-          resolver: resolverFor(data.document),
+          scope: data.scope,
           annotations: data.annotations,
           author: data.author,
           readOnly: data.readOnly,
@@ -88,7 +82,7 @@ void registerWebworkWebContentViews(WebworkAppState app) {
           // Rebuild the grid when the tab switches to a different section.
           key: ValueKey(data.section.id),
           section: data.section,
-          resolver: resolverFor(data.document),
+          scope: data.scope,
           // The grid is the one registered body with an editing mode, so it is
           // the one that has to honour the flag. `WebworkSectionView` and
           // `WebworkCalendarView` render only.
@@ -110,7 +104,7 @@ void registerWebworkWebContentViews(WebworkAppState app) {
             sections: [data.section],
             annotations: data.annotations,
           ),
-          resolver: resolverFor(data.document),
+          scope: data.scope,
           section: data.section,
           readOnly: data.readOnly,
           onChanged: data.onChanged,

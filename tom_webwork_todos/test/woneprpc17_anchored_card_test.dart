@@ -18,6 +18,7 @@ library;
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
+import 'package:tom_webwork_ui/tom_webwork_ui.dart';
 import 'package:tom_webwork_todos/tom_webwork_todos.dart';
 
 const _idRoot = '00000000-0000-4000-8000-000000000001';
@@ -134,7 +135,7 @@ void main() {
       document: document,
       section: board,
       annotations: store,
-      resolver: (ref) => document.resolveRef(ref),
+      scope: testScope((ref) => document.resolveRef(ref)),
     )));
 
     await t.tap(find.text('From the body'));
@@ -163,7 +164,7 @@ void main() {
       document: document,
       section: board,
       annotations: store,
-      resolver: (ref) => document.resolveRef(ref),
+      scope: testScope((ref) => document.resolveRef(ref)),
     )));
 
     await _dragOnto(t, find.text('Anchored on the list'), find.text('Done'));
@@ -197,7 +198,7 @@ void main() {
       document: document,
       section: board,
       annotations: store,
-      resolver: (ref) => document.resolveRef(ref),
+      scope: testScope((ref) => document.resolveRef(ref)),
     )));
 
     await _dragOnto(t, find.text('Anchored on the list'), find.text('Done'));
@@ -244,7 +245,7 @@ void main() {
       document: document,
       section: board,
       annotations: store,
-      resolver: (ref) => document.resolveRef(ref),
+      scope: testScope((ref) => document.resolveRef(ref)),
     )));
 
     await _dragOnto(t, find.text('From the body'), find.text('Done'));
@@ -276,7 +277,7 @@ void main() {
       section: board,
       annotations: store,
       author: 'alexis',
-      resolver: (ref) => document.resolveRef(ref),
+      scope: testScope((ref) => document.resolveRef(ref)),
     )));
 
     await _dragOnto(t, find.text('Anchored on the list'), find.text('Done'));
@@ -298,7 +299,7 @@ void main() {
       document: document,
       section: board,
       annotations: store,
-      resolver: (ref) => document.resolveRef(ref),
+      scope: testScope((ref) => document.resolveRef(ref)),
     )));
 
     await _dragOnto(t, find.text('Anchored on the list'), find.text('Done'));
@@ -311,3 +312,33 @@ void main() {
         WebworkIdentity.unknownAuthorId);
   });
 }
+
+/// A scope whose registry carries a stub body for the one type these tests
+/// embed.
+///
+/// Stubs rather than the real editors: seam ARC5-CT forbids one content-type
+/// package depending on another, so this package cannot reach the D6 text body
+/// or the C3 checklist even in a test. What the overlay owes is that it draws
+/// the section **through the one registry**; what the body looks like is the
+/// composition root's answer, asserted where the root is.
+WebworkRenderScope testScope(WebworkSectionResolver resolver) =>
+    WebworkRenderScope(
+      document: WebworkDocument(rootId: 'host'),
+      registry: WebworkContentViewRegistry()
+        ..register(
+          WebworkSectionType.todo,
+          (context, data) => Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              for (final item in const WebworkTodoCodec()
+                  .listFromContent(data.section.content)
+                  .items)
+                Text(item.title),
+            ],
+          ),
+        )
+        ..fallback = (context, data) =>
+            Text('[body: ${data.section.type.name} @${data.depth}]'),
+      resolver: resolver,
+    );
