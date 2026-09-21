@@ -137,6 +137,19 @@ class _WebworkSectionAnnotationPanelState
     WebworkAnnotationStore store,
     Future<WebworkAnnotationEdit?> Function() write,
   ) async {
+    // Resolved **before** the first await, and guarded, because a write can
+    // outlive the panel. On the Issues backend a write is a multi-second
+    // network round trip, so a user who switches section or closes the tab
+    // while one is in flight unmounts this state — and `_app` reads
+    // `context`, which throws once that has happened. Found by driving the
+    // panel against a real repository (`woneprpc66`); against an in-memory
+    // store the window is too small to hit.
+    //
+    // A panel that is already gone loses its history entry rather than
+    // throwing. That is the right way round: the write itself still happens
+    // and still flushes, and an exception out of an async gap would take the
+    // flush with it.
+    final undo = mounted ? _app.undoFor(widget.documentLocator) : null;
     final edit = await write();
     // Null is "nothing changed", which the D11 §7.2 stamp makes a real answer
     // rather than a tidy one: an identical rewrite would move this device
@@ -146,7 +159,7 @@ class _WebworkSectionAnnotationPanelState
     // Recorded before the flush, because the history describes what happened
     // to the annotation and not whether it reached the backend — §7.3's whole
     // point is that those are different questions.
-    _app.undoFor(widget.documentLocator)?.recordAnnotation(edit);
+    undo?.recordAnnotation(edit);
     await store.flush();
     if (mounted) setState(() {});
   }
