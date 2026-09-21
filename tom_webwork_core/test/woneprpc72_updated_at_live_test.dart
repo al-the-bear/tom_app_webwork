@@ -1,0 +1,119 @@
+/// woneprpc72 — what an issue's `updated_at` does and does not witness.
+///
+/// The cheapest way to drop an edit-flush from 4 requests to 3 would be for
+/// `_reconcile` to skip its comment-thread read when it can prove the thread
+/// unchanged. It already holds a candidate proof: the issue's `updated_at`,
+/// from the request immediately before, costing nothing extra.
+///
+/// **The proof does not hold, and this suite is why.** Measured against real
+/// GitHub: creating a comment bumps the issue's `updated_at`, deleting one
+/// bumps it, and **editing one does not**. A store trusting the stamp would
+/// therefore never see a corrected comment — and for the Issues backend
+/// `_reconcile`'s read is the only refresh there is, so "never" is literal.
+///
+/// It is a live suite rather than a note because it is a claim about a service
+/// this repository does not control. GitHub may change it; if it ever does,
+/// this is the thing that notices, and the saving becomes available.
+///
+/// The granularity matters too and is asserted: `updated_at` is stated to the
+/// **second**, so the edits here are separated by three of them. Without that
+/// gap the first run of this measurement was ambiguous — a create and an edit
+/// inside one second are indistinguishable from an edit that does nothing.
+///
+/// ```bash
+/// export GITHUB_TEST_TOKEN=github_pat_…   # Issues: read & write
+/// dart test test/woneprpc72_updated_at_live_test.dart
+/// ```
+library;
+
+import 'package:test/test.dart';
+import 'package:tom_github_api/tom_github_api.dart';
+
+import 'support/github_live.dart';
+
+/// Long enough that two writes cannot share a `updated_at` second.
+const _gap = Duration(seconds: 3);
+
+void main() {
+  final config = GitHubLiveConfig.fromEnvironment();
+  if (config == null) {
+    registerLiveSkip(
+      'WONEPRPC72-LIVE',
+      'the issue `updated_at` witness measurement',
+    );
+    return;
+  }
+
+  final owner = config.repo.split('/')[0];
+  final name = config.repo.split('/')[1];
+
+  test('WONEPRPC72-L1: a comment edit leaves the issue stamp untouched, so it '
+      'cannot witness the thread [0921]', () async {
+    final api = GitHubApiClient(token: config.token);
+    addTearDown(api.close);
+
+    final issue = await api.createIssue(
+      owner: owner,
+      repo: name,
+      title: 'woneprpc72 updated_at witness',
+      body: 'Opened by the woneprpc72 live suite; closed on the way out.',
+    );
+    addTearDown(
+      () => api.updateIssue(
+        owner: owner,
+        repo: name,
+        number: issue.number,
+        state: 'closed',
+      ),
+    );
+
+    Future<DateTime> stamp() async => (await api.getIssue(
+      owner: owner,
+      repo: name,
+      number: issue.number,
+    )).updatedAt;
+
+    final beforeCreate = await stamp();
+    final comment = await api.addComment(
+      owner: owner,
+      repo: name,
+      issueNumber: issue.number,
+      body: 'one',
+    );
+    final afterCreate = await stamp();
+    expect(
+      afterCreate.isAfter(beforeCreate),
+      isTrue,
+      reason: 'creating a comment bumps the issue',
+    );
+
+    await Future<void>.delayed(_gap);
+    await api.updateComment(
+      owner: owner,
+      repo: name,
+      commentId: comment.id,
+      body: 'one, revised',
+    );
+    final afterEdit = await stamp();
+    expect(
+      afterEdit,
+      afterCreate,
+      reason:
+          'THE FINDING: editing a comment does not bump the issue, and '
+          'the three-second gap rules out second-granularity masking it — '
+          'so `updated_at` cannot prove a thread unchanged, and '
+          '`_reconcile` keeps its read',
+    );
+
+    await Future<void>.delayed(_gap);
+    await api.deleteComment(owner: owner, repo: name, commentId: comment.id);
+    final afterDelete = await stamp();
+    expect(
+      afterDelete.isAfter(afterEdit),
+      isTrue,
+      reason:
+          'deleting one does bump it — which is what makes the edit '
+          'case a gap in the witness rather than the stamp being inert',
+    );
+  }, timeout: const Timeout(Duration(minutes: 2)));
+}
