@@ -244,10 +244,24 @@ void main() {
         ourVersion,
         reason: 'measured, not desired: this is the divergence',
       );
-      // And their unsettled section arrives with its §8.4 record stripped —
-      // the merge view that should open for it never will.
+      // And their unsettled section arrives with its §8.4 record **dangling**,
+      // which is worse than arriving without one.
+      //
+      // Corrected under woneprpc58, which measured what this case had only
+      // inferred. The record does come across — meta custom-data *is* merged —
+      // and the merged entry's history is not the history the index was
+      // written against, so the record points at a snapshot that is not there.
+      // The old reading ("the record is stripped") was our own loader dropping
+      // the dangling pointer, not the merge declining to carry it. The
+      // conclusion is unchanged and the reason is stronger: a native merge
+      // hands the reader a pointer into the wrong history.
       expect(native.sections[idTasks]!.content['text'], 'B tasks');
-      expect(native.conflictFor(idTasks), isNull);
+      final carried = native.conflictFor(idTasks);
+      expect(carried, isNotNull,
+          reason: 'the conflicts key is carried onto the target');
+      expect(carried!.retained, isNull,
+          reason: 'and its index does not address the merged history, so the '
+              'three-way view has no superseded side to show');
 
       // The same divergence, classified.
       final classified = mergeDocuments(

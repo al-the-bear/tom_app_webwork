@@ -48,6 +48,7 @@ class WebworkKdbxDocumentCodec extends WebworkDocumentCodec {
     DateTime? now,
   }) async {
     final existing = await _open(storage, locator);
+    final warnings = <String>[];
     final KdbxFile file;
     if (existing == null) {
       final credentials = keys.keyFor(locator);
@@ -61,16 +62,26 @@ class WebworkKdbxDocumentCodec extends WebworkDocumentCodec {
         document,
         credentials,
         name: _containerName(document),
+        warnings: warnings,
       );
     } else {
-      store.writeInto(document, existing, extraHistory: extraHistory);
+      store.writeInto(
+        document,
+        existing,
+        extraHistory: extraHistory,
+        warnings: warnings,
+      );
       file = existing;
     }
     return WebworkSerializedChange(
       changeset: WebworkChangeset.singleFile(await store.saveBytes(file)),
       // Passwords are not stripped here — this is the one serialization that
-      // may hold them (P7) — so a KDBX save carries no warnings.
+      // may hold them (P7) — so the P7 half of the warning list is always
+      // empty. The other half is not: a §8.4 record whose superseded state was
+      // already unreachable cannot be written, and D1 §9.6 asks both
+      // serializations to say so in the same words.
       version: document.version,
+      warnings: warnings,
     );
   }
 

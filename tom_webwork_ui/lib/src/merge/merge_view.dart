@@ -495,7 +495,18 @@ final class _RecordRow extends _SectionScopedRow {
   @override
   List<_Side> get sides => [
         _Side('kept', kept),
-        _Side('superseded', conflict.retained),
+        _Side(
+          'superseded',
+          conflict.retained,
+          // Reached when the record survived a reopen but its snapshot did
+          // not — the `.history/` file was pruned, or the KDBX entry history
+          // trimmed. The record is deliberately kept in that state (D1 §9.6)
+          // because *which section is unsettled* is not re-derivable; what is
+          // gone is only the losing content.
+          absentBecause: 'The superseded state is no longer in the container '
+              'this document was read from, so it cannot be shown. The section '
+              'is still unsettled.',
+        ),
       ];
 
   /// Cloned for the reason [_SectionRow.seed] is: the result pane is editable
@@ -571,7 +582,17 @@ class _Side {
   final String label;
   final Object? value;
 
-  const _Side(this.label, this.value);
+  /// What to say when [value] is null, when the reason is not a deletion.
+  ///
+  /// A null side reads as "(deleted on this side)" by default, and for every
+  /// side but one that is the truth. The exception is a §8.4 record reopened
+  /// from a container whose snapshot has gone: the superseded state was not
+  /// deleted, it is **unreachable**, and rendering the two the same way tells
+  /// the person deciding that one side chose to remove the section when
+  /// nobody did.
+  final String? absentBecause;
+
+  const _Side(this.label, this.value, {this.absentBecause});
 }
 
 // ── Chrome ────────────────────────────────────────────────────────────────
@@ -817,6 +838,7 @@ class _SidePane extends StatelessWidget {
           label: side.label,
           document: document,
           readOnly: true,
+          absentBecause: side.absentBecause,
         ),
       );
 }
@@ -838,6 +860,9 @@ class _MergeBody extends StatelessWidget {
   final bool readOnly;
   final VoidCallback? onChanged;
 
+  /// Why this pane is empty, when "deleted" is not the reason.
+  final String? absentBecause;
+
   const _MergeBody({
     super.key,
     required this.row,
@@ -846,10 +871,19 @@ class _MergeBody extends StatelessWidget {
     required this.document,
     required this.readOnly,
     this.onChanged,
+    this.absentBecause,
   });
 
   @override
-  Widget build(BuildContext context) => switch (row) {
+  Widget build(BuildContext context) {
+    final absent = absentBecause;
+    if (value == null && absent != null) {
+      return _AbsentSide(key: const Key('webwork-merge-absent'), reason: absent);
+    }
+    return _body(context);
+  }
+
+  Widget _body(BuildContext context) => switch (row) {
         _SectionRow(:final conflict) => WebworkMergeSectionBody(
             section: value is WebworkSection ? value! as WebworkSection : null,
             document: document,
@@ -1194,4 +1228,46 @@ class _PasswordMergeTable extends StatelessWidget {
           ],
         ),
       );
+}
+
+/// A side that is empty for a stated reason other than deletion.
+///
+/// Deliberately not the `(deleted on this side)` line every other empty pane
+/// shows. The three-way view exists so a person can decide between two states,
+/// and "this side chose to remove the section" and "this side's content is
+/// gone from the container" call for opposite decisions — the first is a
+/// deletion to accept or reject, the second is a loss to work around.
+class _AbsentSide extends StatelessWidget {
+  const _AbsentSide({super.key, required this.reason});
+
+  final String reason;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    // Scrolls rather than centres, for the reason `WebworkFallbackSectionBody`
+    // gives: the view stacks three panes and a decision bar in one column, so a
+    // side pane can legitimately be 30 px tall. A body that demands a floor
+    // there overflows instead of degrading — which this one did, on its first
+    // run, in exactly the pane it exists to explain.
+    return SingleChildScrollView(
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(Icons.history_toggle_off,
+                size: 20, color: theme.colorScheme.onSurfaceVariant),
+            const SizedBox(height: 8),
+            Text(
+              reason,
+              textAlign: TextAlign.center,
+              style: theme.textTheme.bodySmall
+                  ?.copyWith(color: theme.colorScheme.onSurfaceVariant),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
 }

@@ -118,12 +118,14 @@ class WebworkBundleStore {
           _writeHistory(medium, entry.key, timestamp, codec.encode(entry.value));
     }
 
+    final warnings = [...strip.warnings];
     final conflicts = _storeConflicts(
       doc,
       stripped,
       medium,
       timestamp,
       retainedPaths,
+      warnings,
     );
 
     doc.version = newVersion;
@@ -146,7 +148,13 @@ class WebworkBundleStore {
       }),
     );
     doc.markClean();
-    return BundleSaveResult(version: newVersion, warnings: strip.warnings);
+    // The manifest above carries `strip.warnings` only, and the *result*
+    // carries both. The difference is durability: a stripped password section
+    // is a standing property of this bundle, which `manifestWarnings` reads
+    // back on every open; a conflict the writer could not record is a fact
+    // about **this save**, and writing it into the file would have it reported
+    // again every time the document is opened.
+    return BundleSaveResult(version: newVersion, warnings: warnings);
   }
 
   // ── Load ────────────────────────────────────────────────────────────────
@@ -280,6 +288,7 @@ class WebworkBundleStore {
     BundleMedium medium,
     String timestamp,
     Map<String, String> retainedPaths,
+    List<String> warnings,
   ) {
     final emitted = <Map<String, Object?>>[];
     for (final record in doc.conflicts) {
@@ -287,12 +296,27 @@ class WebworkBundleStore {
       final path = retainedPaths[record.sectionId] ??
           _storedLoserPath(medium, record) ??
           _retainLoser(medium, record, timestamp);
-      if (path == null) continue;
+      if (path == null) {
+        // Nothing left to name — see the KDBX writer's twin. Reported rather
+        // than dropped in silence (D1 §9.6), in the same words, because it is
+        // the same loss whichever container it happens in.
+        warnings.add(unwritableConflictWarning(record.sectionId));
+        continue;
+      }
       record.loser = path;
       emitted.add({'section': record.sectionId, 'loser': path});
     }
     return emitted;
   }
+
+  /// What a save says when a §8.4 record cannot be written.
+  ///
+  /// Public and shared with `WebworkKdbxStore`: the two serializations report
+  /// the same loss and D1 §9.6 asks them to spell it alike, so a reader cannot
+  /// tell from the sentence which container they were in.
+  static String unwritableConflictWarning(String sectionId) =>
+      'Unresolved conflict on section $sectionId is no longer recorded: its '
+      'superseded state was missing from the container it was read from.';
 
   /// The record's own path, if it names one that is still on disk.
   String? _storedLoserPath(BundleMedium medium, WebworkConflictRecord record) {

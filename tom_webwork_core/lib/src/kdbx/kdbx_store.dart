@@ -100,9 +100,10 @@ class WebworkKdbxStore {
     WebworkDocument doc,
     Credentials credentials, {
     String name = 'webwork',
+    List<String>? warnings,
   }) {
     final file = format.create(credentials, name);
-    writeInto(doc, file);
+    writeInto(doc, file, warnings: warnings);
     return file;
   }
 
@@ -123,6 +124,7 @@ class WebworkKdbxStore {
     WebworkDocument doc,
     KdbxFile file, {
     Map<String, WebworkSection> extraHistory = const {},
+    List<String>? warnings,
   }) {
     final meta = file.body.meta.customData;
     final oldVersion = int.tryParse(meta[keyVersion] ?? '') ?? doc.version;
@@ -176,7 +178,8 @@ class WebworkKdbxStore {
       retainedIndexes[retained.key] = entry.history.length - 1;
     }
 
-    _writeConflicts(doc, file, group, live, retainedIndexes);
+    _writeConflicts(
+        doc, file, group, live, retainedIndexes, warnings ?? <String>[]);
     _writePreferences(doc, file, group, preferencesEntry);
 
     // Sections no longer in the document → recycle bin. Non-section entries
@@ -234,6 +237,7 @@ class WebworkKdbxStore {
     KdbxGroup group,
     Map<String, KdbxEntry> live,
     Map<String, int> retainedIndexes,
+    List<String> warnings,
   ) {
     final records = <Map<String, Object?>>[];
     for (final record in doc.conflicts) {
@@ -245,7 +249,15 @@ class WebworkKdbxStore {
           _storedLoserIndex(record.loser, entry);
       if (index == null) {
         final retained = record.retained;
-        if (retained == null) continue;
+        if (retained == null) {
+          // Nothing left to name: the record's snapshot was already gone when
+          // this document was loaded. Dropping it is the only thing a writer
+          // can do — §8.4's entry *is* a pointer at a retained state — but
+          // dropping it silently would let a section stop being unsettled with
+          // no trace, so the save says so (D1 §9.6).
+          warnings.add(_unwritableConflict(record.sectionId));
+          continue;
+        }
         entry.history.add(_historySnapshot(retained, file, group));
         index = entry.history.length - 1;
       }
@@ -268,6 +280,16 @@ class WebworkKdbxStore {
     // never conflicted is untouched without asking first.
     meta.remove(keyConflicts);
   }
+
+  /// What a save says when a §8.4 record cannot be written.
+  ///
+  /// The same sentence in both serializations, because it reports the same
+  /// loss: a section the document remembered as unsettled has stopped being
+  /// recorded as such, and the reason is that its losing state was already
+  /// unreachable before this save began.
+  static String _unwritableConflict(String sectionId) =>
+      'Unresolved conflict on section $sectionId is no longer recorded: its '
+      'superseded state was missing from the container it was read from.';
 
   /// The record's own index, if it still addresses a snapshot on [entry].
   static int? _storedLoserIndex(String? loser, KdbxEntry entry) {
@@ -395,9 +417,18 @@ class WebworkKdbxStore {
   /// Parses [keyConflicts] and rehydrates each record's losing state out of the
   /// entry history index it names (§8.4).
   ///
-  /// A record whose section or history index no longer resolves is dropped
-  /// rather than kept as a dangling pointer: §8.4's record *is* the pairing of
-  /// a section with a retained state, so half of one records nothing.
+  /// A record whose section or history index no longer resolves is **kept**,
+  /// with a null `retained`, rather than dropped. The two modes used to
+  /// disagree here — the bundle kept such a record and this loader dropped it —
+  /// and D1 §9.6 now settles it in favour of keeping, because the record
+  /// carries two facts and only one of them has gone. *Which section is
+  /// unsettled* is not re-derivable from anything else in the container, and a
+  /// document that silently comes back looking settled is the worse failure:
+  /// the merge picked a winner and nobody ever confirmed it.
+  ///
+  /// What the loss costs is stated at the two places it is visible — the D5 §5
+  /// row renders the superseded side as unreachable rather than as a deletion,
+  /// and the next save reports the record it could not write.
   List<WebworkConflictRecord> _readConflicts(
     String? fragment,
     Map<String, KdbxEntry> sectionEntries,
@@ -413,11 +444,12 @@ class WebworkKdbxStore {
       final sectionId = raw['section'] as String;
       final index = raw['loser'] as int;
       final entry = sectionEntries[sectionId];
-      if (entry == null || index < 0 || index >= entry.history.length) continue;
+      final resolves =
+          entry != null && index >= 0 && index < entry.history.length;
       records.add(WebworkConflictRecord(
         sectionId: sectionId,
         loser: index.toString(),
-        retained: _readSection(entry.history[index]),
+        retained: resolves ? _readSection(entry.history[index]) : null,
       ));
     }
     return records;
