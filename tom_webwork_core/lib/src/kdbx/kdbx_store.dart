@@ -151,16 +151,31 @@ class WebworkKdbxStore {
       existing[entryId] = entry;
     }
 
+    // Entries of this file that are **not** live sections — recycled by an
+    // earlier write, or moved out of the root group — indexed by UUID.
+    //
+    // Built at the first miss rather than up front, because the ordinary save
+    // has no misses at all and would otherwise pay for a full recursive walk of
+    // the container to learn that. Built *once* rather than per miss, because
+    // the per-miss walk it replaces made a save that restores m sections cost
+    // O(m × entries): measured on a container with 3000 recycled entries,
+    // restoring 300 of them took 46 ms and restoring 1000 took 128 ms, against
+    // a 20 ms floor for the write itself.
+    Map<String, KdbxEntry>? recyclable;
+
     final live = <String, KdbxEntry>{};
     for (final section in doc.sections.values) {
       var entry = existing.remove(section.id);
-      // A section can come *back*: §8.3 rule 3 makes an edit beat a deletion,
-      // so a device that deleted a section and then merged the other side's
-      // edit must find the entry it recycled. Minting a fresh one instead would
-      // leave two entries sharing a UUID — a malformed file, visible to every
-      // other reader of the format — and would sever the section's history at
-      // the deletion.
-      entry ??= _restoreFromRecycleBin(file, group, section.id);
+      if (entry == null) {
+        // A section can come *back*: §8.3 rule 3 makes an edit beat a deletion,
+        // so a device that deleted a section and then merged the other side's
+        // edit must find the entry it recycled. Minting a fresh one instead
+        // would leave two entries sharing a UUID — a malformed file, visible to
+        // every other reader of the format — and would sever the section's
+        // history at the deletion.
+        recyclable ??= _indexRecyclable(group);
+        entry = _restoreFromRecycleBin(file, group, recyclable, section.id);
+      }
       if (entry == null) {
         entry = KdbxEntry.create(file, group)
           ..assignUuid(kdbxUuidFromCanonical(section.id));
@@ -203,31 +218,61 @@ class WebworkKdbxStore {
     doc.markClean();
   }
 
-  /// The entry for [sectionId] that exists in [file] but is not a live section
-  /// — recycled by an earlier write, or moved out of the root group — brought
-  /// back to [group].
+  /// Every entry under [group] that is **not** a live section, keyed by
+  /// canonical UUID — the recycle bin above all, but any subgroup counts.
   ///
   /// A Webwork section is an entry **of the root group**: that is what [read]
   /// walks, and an entry anywhere else is not a section however it got there.
-  /// So one rule covers both cases, and covers them the same way `deleteEntry`
-  /// created them — by moving. The alternative, creating a second entry with
-  /// the same UUID, produces a file that is malformed for every reader of the
-  /// format, not merely for this one, and drops the section's history at the
-  /// point it was removed.
+  /// That one rule is the whole membership test, so it is applied here once
+  /// instead of on every lookup.
   ///
-  /// Returns null when the UUID is genuinely new to this file.
+  /// First match wins on a repeated UUID. Two entries sharing one is a
+  /// malformed file that nothing this package can write, so the rule is not a
+  /// judgement about which copy is better — it is there so the choice is stated
+  /// rather than left to iteration order.
+  static Map<String, KdbxEntry> _indexRecyclable(KdbxGroup group) {
+    final index = <String, KdbxEntry>{};
+    for (final entry in group.getAllEntries()) {
+      if (entry.parent == group) continue; // already a live section
+      index.putIfAbsent(canonicalFromKdbxUuid(entry.uuid), () => entry);
+    }
+    return index;
+  }
+
+  /// The entry for [sectionId] in [recyclable], brought back to [group].
+  ///
+  /// It is moved, the same way `deleteEntry` put it where it is. The
+  /// alternative, creating a second entry with the same UUID, produces a file
+  /// that is malformed for every reader of the format, not merely for this one,
+  /// and drops the section's history at the point it was removed.
+  ///
+  /// Returns null when this file holds no such entry — which covers two
+  /// situations that need no telling apart, because the answer to both is to
+  /// mint a fresh entry. The UUID may be genuinely new to the file; or the
+  /// recycled entry may be **gone**, a `.webwork.kdbx` being an interoperable
+  /// container and AuthPass, KeePass or TomPass being free to empty the recycle
+  /// bin between two of our saves. In the second case the section's history
+  /// really was destroyed by that client, and starting a new one is the only
+  /// thing left to do — see the WONEPRPC60 group.
+  ///
+  /// One thing that purge leaves behind is **not** yet cleaned up: emptying a
+  /// recycle bin tombstones the entry in `DeletedObjects`, and the entry minted
+  /// in its place carries the section model's times, which for a section
+  /// returning by §8.3 rule 3 are older than the purge. A foreign client that
+  /// merges two copies of the file compares the two and would delete the
+  /// restored section again. Clearing a tombstone this file now contradicts
+  /// needs a removal API the `kdbx` fork does not expose — woneprpd73, with the
+  /// property already written as a skipped WONEPRPC60-07.
   KdbxEntry? _restoreFromRecycleBin(
     KdbxFile file,
     KdbxGroup group,
+    Map<String, KdbxEntry> recyclable,
     String sectionId,
   ) {
-    for (final entry in group.getAllEntries()) {
-      if (entry.parent == group) continue; // already a live section
-      if (canonicalFromKdbxUuid(entry.uuid) != sectionId) continue;
-      file.move(entry, group);
-      return entry;
-    }
-    return null;
+    final entry = recyclable.remove(sectionId);
+    if (entry == null) return null;
+    file.move(entry, group);
+    return entry;
   }
 
   /// Brings [doc]'s §8.4 records up to date against this file, and writes them
