@@ -384,7 +384,7 @@ class WebworkSyncController extends ChangeNotifier {
   /// would leave a controller listening to a store nobody syncs.
   WebworkSyncEngine? trackUnit(WebworkSyncUnit unit) {
     final source = scheduler;
-    if (source == null) {
+    if (_disposed || source == null) {
       unawaited(unit.dispose());
       return null;
     }
@@ -414,6 +414,7 @@ class WebworkSyncController extends ChangeNotifier {
   /// reopening a document a no-op for the queue, since the flag it was supposed
   /// to raise was still standing from last time.
   Future<void> untrack(String locator) async {
+    if (_disposed) return;
     final source = scheduler;
     if (source != null) {
       final engine = source.engineFor(locator);
@@ -808,8 +809,19 @@ class WebworkSyncController extends ChangeNotifier {
         schedulerDeferredUntil: scheduler?.deferredUntil,
       );
 
+  /// True once [dispose] has run.
+  ///
+  /// Needed because membership is driven from *another* controller: the
+  /// annotation controller takes a folder off the loop when its store closes,
+  /// and `ChangeNotifier.dispose` is synchronous while [untrack] is not — so
+  /// a teardown can land an untrack after this controller is gone. A disposed
+  /// controller has no engines to remove and no listeners to notify, so the
+  /// truthful answer is to do nothing rather than to assert.
+  bool _disposed = false;
+
   @override
   void dispose() {
+    _disposed = true;
     _feed?.cancel();
     _feed = null;
     super.dispose();

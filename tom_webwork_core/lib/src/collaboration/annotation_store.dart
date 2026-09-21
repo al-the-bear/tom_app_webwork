@@ -9,6 +9,8 @@ library;
 
 import 'dart:async';
 
+import 'package:meta/meta.dart';
+
 import '../model/annotation.dart';
 import '../model/appointment.dart';
 import '../model/collaboration.dart';
@@ -171,6 +173,53 @@ abstract base class WebworkAnnotationStoreBase
   /// Whether anything is waiting for [flush].
   bool get hasPendingWrites => dirtySections.isNotEmpty;
 
+  /// Whether a D28 sync unit owns this store's container (D11 §9 criterion 17).
+  ///
+  /// A folder's collaboration file has exactly **one** writer: a medium-backed
+  /// store that persists it, or the sync unit that commits it. Never both —
+  /// two writers keep two independent merge ancestors, so each would classify
+  /// the other's writes against a stale base, and the history question is a
+  /// detail beside that.
+  ///
+  /// Owned by the *unit's existence* rather than by a composition root's
+  /// branch: `WebworkCollaborationSyncUnit` claims the store in its
+  /// constructor and releases it on dispose. A root that forgot a branch would
+  /// produce the two-writer state silently; a rule tied to the object cannot
+  /// be forgotten, and `trackUnit` disposing a redundant unit releases it
+  /// again for free.
+  bool get containerIsSynced => _syncOwner != null;
+
+  Object? _syncOwner;
+
+  /// Claims this store's container for [owner] — the D28 unit that will commit
+  /// it. Called by [WebworkCollaborationSyncUnit]'s constructor.
+  ///
+  /// A second claim by a *different* owner is a bug loud enough to raise: it
+  /// means two units address one container, which is the two-writer state one
+  /// level up from the one this flag prevents.
+  @internal
+  void claimContainer(Object owner) {
+    final held = _syncOwner;
+    if (held != null && !identical(held, owner)) {
+      throw StateError(
+        'A second sync unit claimed ${scope.folder}\'s collaboration '
+        'container. One container has one writer (D11 §9 criterion 17).',
+      );
+    }
+    _syncOwner = owner;
+  }
+
+  /// Releases the claim, if [owner] holds it.
+  ///
+  /// Conditional because `WebworkSyncController.trackUnit` **disposes** a unit
+  /// whose locator is already tracked: an unconditional release there would
+  /// hand the container back to the store while the tracked unit was still
+  /// committing it.
+  @internal
+  void releaseContainer(Object owner) {
+    if (identical(_syncOwner, owner)) _syncOwner = null;
+  }
+
   /// Fetch every bucket into [state]. Called once, by [load].
   Future<void> loadAll();
 
@@ -308,6 +357,13 @@ abstract base class WebworkAnnotationStoreBase
 
   @override
   Future<void> flush() async {
+    // The unit owns the container while one exists (§9 criterion 17), so this
+    // writes nothing and — just as important — clears nothing: the work stays
+    // in `dirtySections`, which is what `hasLocalChanges` reads and what the
+    // unit's push clears once the bytes have actually landed. Returning early
+    // rather than refusing, because every caller of `flush` is right to call
+    // it; what changes is who performs the write, not whether one is wanted.
+    if (containerIsSynced) return;
     if (dirtySections.isEmpty) return;
     final pending = Set.of(dirtySections);
     await persist(pending);

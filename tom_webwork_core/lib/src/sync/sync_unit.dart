@@ -311,6 +311,12 @@ final class WebworkCollaborationSyncUnit implements WebworkSyncUnit {
     _source = annotations.changes.listen((_) {
       if (!_edits.isClosed) _edits.add(null);
     });
+    // D11 §9 criterion 17: one container, one writer. From here the store
+    // keeps its state, its dirty set and its change stream, and stops writing
+    // the file — this unit commits it. Claimed by *existing* rather than by a
+    // composition root remembering to say so, which is what makes the rule
+    // impossible to half-apply.
+    annotations.claimContainer(this);
   }
 
   @override
@@ -492,6 +498,12 @@ final class WebworkCollaborationSyncUnit implements WebworkSyncUnit {
 
   @override
   Future<void> dispose() async {
+    // Released before the stream teardown, so a store handed back to its own
+    // persistence is never one whose unit is still half-alive. Conditional on
+    // ownership inside the store: `WebworkSyncController.trackUnit` disposes a
+    // unit whose locator is already tracked, and that one never claimed
+    // anything.
+    annotations.releaseContainer(this);
     await _source?.cancel();
     _source = null;
     await _edits.close();

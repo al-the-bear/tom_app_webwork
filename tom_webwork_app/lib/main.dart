@@ -186,22 +186,27 @@ class _WebworkAppState extends State<WebworkApp> {
           HostedCliServerAiTransport(),
           StandaloneNodeAiTransport(),
         ]);
+    // Hoisted out of the `WebworkAppState` literal because the annotation
+    // controller takes it: D28 §9 drives a document and a folder's
+    // collaboration sidecar through **one** loop as independent units, so the
+    // thing that opens the folder is the thing that has to put it on the loop.
+    final sync = WebworkSyncController(
+      scheduler: _scheduler,
+      journal: _journal,
+      // The lifecycle's own store, so sync and save see the same container
+      // through the same backend; two stores would reconcile different files.
+      documentStore: _lifecycle.store,
+      // The shell does not decide where user settings live (D3 §1.1); this
+      // app puts them in the platform app-support directory, and says so
+      // here rather than making the shell assume it.
+      persistSettings: (settings) async =>
+          await _settings?.persistSync(settings) ?? false,
+    );
     _app = WebworkAppState(
       workspace: WebworkWorkspaceController(),
       lifecycle: _lifecycle,
       keys: _keys,
-      sync: WebworkSyncController(
-        scheduler: _scheduler,
-        journal: _journal,
-        // The lifecycle's own store, so sync and save see the same container
-        // through the same backend; two stores would reconcile different files.
-        documentStore: _lifecycle.store,
-        // The shell does not decide where user settings live (D3 §1.1); this
-        // app puts them in the platform app-support directory, and says so
-        // here rather than making the shell assume it.
-        persistSettings: (settings) async =>
-            await _settings?.persistSync(settings) ?? false,
-      ),
+      sync: sync,
       // D11 §1.1: one collaboration store per **folder**, shared by every
       // document in it. The controller does the scoping and the refcounting;
       // the factory below is the only part that has to know the three
@@ -221,6 +226,17 @@ class _WebworkAppState extends State<WebworkApp> {
         // name. A build without KDBX binds none and the action is absent there
         // rather than present and failing.
         convertContainer: webworkCollaborationConverter(
+          keys: _keys.collaborationProvider,
+        ),
+        // D28 §9: the folder's collaboration container joins the same loop the
+        // documents are on, in **either** §4.2 form. Bound here and not in the
+        // shell for the reason the converter is — the encrypted codec is behind
+        // an entry point the shell may not name — and handed the lifecycle's
+        // store so the unit addresses the container through the same backend a
+        // save does.
+        sync: sync,
+        syncUnits: webworkCollaborationSyncUnits(
+          documents: _lifecycle.store,
           keys: _keys.collaborationProvider,
         ),
         // The D11 §5 pin, on the same terms as the sync group above: the shell

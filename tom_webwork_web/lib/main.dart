@@ -139,6 +139,14 @@ class _WebworkWebAppState extends State<WebworkWebApp> {
         persistSettings: (_) async => false,
       ),
       // D11 on web is GitHub Issues or nothing — see `annotation_stores.dart`.
+      // No `sync`/`syncUnits`, and the absence is measured rather than an
+      // omission (D28 §9, woneprpc65). A collaboration *container* is a file in
+      // a folder, and this root can build neither sidecar form: the plaintext
+      // one needs a `BundleMedium` over a folder, which off a filesystem there
+      // is nothing to make, and `package:kdbx` does not run under dart2js. So
+      // every folder here is issue-backed, every `WebworkAnnotationStoreResult`
+      // carries a null container, and a unit factory bound here would never be
+      // called — which is a worse way to say the same thing.
       annotations: WebworkAnnotationController(
         settings: WebworkCollaborationSettings(),
         createStore: webworkWebAnnotationStores(

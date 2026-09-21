@@ -462,14 +462,19 @@ void main() {
       expect(unit.locator, isNot(folder));
       // A trailing separator on the folder must not double the one the form
       // adds: the unit derives its own locator, so the two cannot disagree.
-      expect(
-        WebworkCollaborationSyncUnit(
-          annotations: annotations,
-          storage: storage,
-          folder: '$folder/',
-        ).locator,
-        sidecarLocator,
+      //
+      // Over a *second* store, because a unit claims its store's container on
+      // construction (D11 §9 criterion 17) and a second unit over the same one
+      // is the two-writer state, not a discardable probe.
+      final trimmed = WebworkCollaborationSyncUnit(
+        annotations: InMemoryAnnotationStore(
+          const WebworkAnnotationScope(folder),
+        ),
+        storage: storage,
+        folder: '$folder/',
       );
+      addTearDown(trimmed.dispose);
+      expect(trimmed.locator, sidecarLocator);
     });
 
     test('WONEPRP13-12: an annotation is published by the same cycle a document '

@@ -31,6 +31,8 @@ import 'dart:async';
 import 'package:flutter/foundation.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 
+import '../sync/sync_controller.dart';
+
 /// Builds the store for [scope] on [backend].
 ///
 /// May throw [WebworkAnnotationBackendUnavailable] — a composition root that
@@ -47,6 +49,23 @@ typedef WebworkAnnotationStoreFactory
     = FutureOr<WebworkAnnotationStoreResult> Function(
   WebworkAnnotationScope scope,
   WebworkAnnotationBackend backend,
+);
+
+/// Builds the D28 §9 sync unit for a folder's collaboration container, or
+/// returns null when this build cannot sync it (woneprpc65).
+///
+/// A composition-root decision for the same S26 reason the store factory is:
+/// the encrypted codec lives behind `tom_webwork_kdbx.dart`, which the shell
+/// may not name, and which storage backends exist is this root's answer too. A
+/// browser build binds none — it has no folder to put a sidecar in.
+///
+/// Called only for a folder whose backend *has* a collaboration container. An
+/// issue-backed folder registers no unit at all: GitHub Issues are not a CAS
+/// object and have no head, so there is nothing for the loop to compare.
+typedef WebworkCollaborationSyncUnitFactory = WebworkSyncUnit? Function(
+  WebworkAnnotationScope scope,
+  WebworkAnnotationStore store,
+  WebworkCollaborationForm form,
 );
 
 /// A store, plus whatever building it turned up (D11 §4.1).
@@ -379,16 +398,64 @@ class WebworkAnnotationController extends ChangeNotifier {
 
   final WebworkCollaborationConverter? _convert;
 
+  /// The D28 loop, and the root's unit factory — together, or neither.
+  ///
+  /// Both are needed for a folder to sync and each is useless alone, so they
+  /// are read as a pair at every use. Absent, the sidecar keeps the behaviour
+  /// it had: its store persists its own container and converges only when this
+  /// device happens to write.
+  final WebworkSyncController? sync;
+  final WebworkCollaborationSyncUnitFactory? _syncUnits;
+
   WebworkAnnotationController({
     required this.settings,
     required WebworkAnnotationStoreFactory createStore,
     WebworkCollaborationConverter? convertContainer,
+    WebworkCollaborationSyncUnitFactory? syncUnits,
+    this.sync,
     this.diagnostics = const WebworkNullDiagnostics(),
     this.persistSettings,
     this.persistIdentity,
     this.identity = WebworkIdentity.unknown,
   })  : _createStore = createStore,
-        _convert = convertContainer;
+        _convert = convertContainer,
+        _syncUnits = syncUnits;
+
+  /// Puts [entry]'s collaboration container under the D28 §9 loop, if this
+  /// build can (woneprpc65).
+  ///
+  /// The whole of the sidecar's membership, and the reason it is a method
+  /// rather than three lines in `_open`: a folder's store is replaced by a §5
+  /// migration and by a §4.2 conversion as well as created by an open, and a
+  /// unit left pointing at a store nobody holds — or at the locator of a
+  /// container that no longer exists — is worse than no unit. The locator is
+  /// remembered on the entry so the untrack cannot be a second derivation of
+  /// something that may since have changed form.
+  ///
+  /// A folder with no container (the Issues backend) registers nothing: there
+  /// is no CAS object and no head, so the loop has nothing to compare.
+  void _trackSync(WebworkAnnotationScope scope, _FolderEntry entry) {
+    final loop = sync;
+    final build = _syncUnits;
+    final container = entry.container;
+    if (loop == null || build == null || container == null) return;
+    final unit = build(scope, entry.store, container.form);
+    if (unit == null) return;
+    entry.syncLocator = unit.locator;
+    // `trackUnit` disposes a unit it cannot or need not adopt, which releases
+    // the store's container again — so a null engine here leaves the store
+    // owning its own writes rather than stranded between the two.
+    if (loop.trackUnit(unit) == null) entry.syncLocator = null;
+  }
+
+  /// Takes [entry]'s container off the loop. Safe for an entry that never
+  /// joined it.
+  Future<void> _untrackSync(_FolderEntry entry) async {
+    final locator = entry.syncLocator;
+    if (locator == null) return;
+    entry.syncLocator = null;
+    await sync?.untrack(locator);
+  }
 
   /// Folders that could not be opened, newest last. Never auto-cleared: a
   /// dialog the user has not seen must survive the next rebuild.
@@ -521,13 +588,15 @@ class WebworkAnnotationController extends ChangeNotifier {
         await store.dispose();
         return;
       }
-      _folders[scope] = _FolderEntry(
+      final entry = _FolderEntry(
         store: store,
         backend: backend,
         container: built.container,
       )
         ..holders = open.holders
         ..subscription = store.changes.listen((_) => notifyListeners());
+      _folders[scope] = entry;
+      _trackSync(scope, entry);
     } catch (error, stack) {
       _failed.add(scope);
       _errors.add(
@@ -590,6 +659,7 @@ class WebworkAnnotationController extends ChangeNotifier {
     if (entry.holders > 0) return;
 
     _folders.remove(scope);
+    await _untrackSync(entry);
     await entry.close();
     // A pending migration outlives neither the folder nor the session, and
     // closing a document is not a judgement about one — so it is **abandoned**,
@@ -762,13 +832,20 @@ class WebworkAnnotationController extends ChangeNotifier {
       // which is the only failure mode that loses nothing.
       await entry.subscription?.cancel();
       entry.subscription = null;
-      _folders[scope] = _FolderEntry(
+      // The source leaves the loop with the folder it served; the target joins
+      // on its own terms. A migration *to* the Issues backend therefore takes
+      // the folder off the loop and puts nothing back, which is right — an
+      // issue thread is not a CAS object.
+      await _untrackSync(entry);
+      final adopted = _FolderEntry(
         store: target,
         backend: to,
         container: built.container,
       )
         ..holders = entry.holders
         ..subscription = target.changes.listen((_) => notifyListeners());
+      _folders[scope] = adopted;
+      _trackSync(scope, adopted);
 
       settings = settings.withBackend(scope.folder, to);
       final pinned = await _persistCollaboration();
@@ -881,8 +958,13 @@ class WebworkAnnotationController extends ChangeNotifier {
       );
     }
 
-    // Before anything is torn down: an unflushed write is only in memory, and
-    // the converter reads the file.
+    // Off the loop **first**. While a D28 unit owns the container the store
+    // writes nothing (D11 §9 criterion 17), so a flush here would be a no-op
+    // and the converter would read a file missing the last edits. Untracking
+    // hands the container back, and the flush below then means what it says.
+    await _untrackSync(entry);
+
+    // An unflushed write is only in memory, and the converter reads the file.
     await entry.store.flush();
 
     final holders = entry.holders;
@@ -963,13 +1045,17 @@ class WebworkAnnotationController extends ChangeNotifier {
         await built.store.dispose();
         rethrow;
       }
-      _folders[scope] = _FolderEntry(
+      final converted = _FolderEntry(
         store: built.store,
         backend: backend,
         container: built.container,
       )
         ..holders = holders
         ..subscription = built.store.changes.listen((_) => notifyListeners());
+      _folders[scope] = converted;
+      // Back on the loop under the *new* form's locator — which is why the old
+      // one was remembered rather than re-derived.
+      _trackSync(scope, converted);
     } catch (error, stack) {
       _failed.add(scope);
       _errors.add(
@@ -1059,6 +1145,7 @@ class WebworkAnnotationController extends ChangeNotifier {
     // Fire-and-forget: `ChangeNotifier.dispose` is synchronous and the shell
     // has nothing left to await on. Each `close` still runs to completion.
     for (final entry in entries) {
+      unawaited(_untrackSync(entry));
       entry.close();
     }
     // Abandoned, never retired, for the same reason a close abandons: shutting
@@ -1097,6 +1184,13 @@ class _FolderEntry {
 
   /// How many open documents in this folder are using [store].
   int holders = 1;
+
+  /// The D28 §9 unit's locator while this folder is on the loop, else null.
+  ///
+  /// Remembered rather than re-derived: a §4.2 conversion changes the form,
+  /// and a locator computed at untrack time would name the container the
+  /// folder holds *now* rather than the one the unit was tracked under.
+  String? syncLocator;
 
   StreamSubscription<WebworkAnnotationChange>? subscription;
 
