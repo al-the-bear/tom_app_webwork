@@ -37,6 +37,20 @@ class WebworkContentViewContext {
   /// there is nothing in either body whose level could rebase.
   final int depth;
 
+  /// The section ids on the path from the root of this rendering to [section],
+  /// inclusive — D5 §6's cycle guard.
+  ///
+  /// A `$ref` graph may legitimately contain a cycle: `$ref`s are transclusion,
+  /// not containment, and two sections referencing each other is a thing the
+  /// format permits and a user may well want. What a *renderer* cannot do is
+  /// follow one, and before this the recursion had no memory at all — a section
+  /// embedding itself recursed until the stack ran out.
+  ///
+  /// Carried on the context rather than in the frame's own state because the
+  /// recursion goes **through** a registered body: a text body draws the embed
+  /// block, so the path has to survive the hop out of the frame and back.
+  final Set<String> ancestors;
+
   /// Per-tab view mode. Password sections never expose a source view (§1.3);
   /// the shell already refuses to hand a [WebworkViewMode.source] here for
   /// them, so a builder may assume [mode] is valid for its type.
@@ -101,6 +115,7 @@ class WebworkContentViewContext {
     required this.mode,
     required this.onChanged,
     this.depth = 0,
+    this.ancestors = const {},
     this.readOnly = false,
     this.annotations,
     this.author = WebworkIdentity.unknownAuthorId,
@@ -120,6 +135,7 @@ class WebworkContentViewContext {
         mode: WebworkViewMode.rendered,
         onChanged: () {},
         depth: depth ?? this.depth + 1,
+        ancestors: {...ancestors, this.section.id},
         readOnly: true,
       );
 }

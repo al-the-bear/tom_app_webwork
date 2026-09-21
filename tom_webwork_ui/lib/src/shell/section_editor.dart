@@ -42,6 +42,10 @@ class WebworkSectionEditor extends StatelessWidget {
               // another's scope, which a tab is not.
               scope: app.renderScopeFor(doc),
               section: section,
+              // The tab's own section seeds the D5 §6 path, so a section that
+              // embeds *itself* is caught at the first hop rather than after
+              // one pointless round of rendering.
+              ancestors: {section.id},
               mode: mode,
               annotations: app.annotationsFor(tab.documentLocator),
               author: app.annotations?.author ??

@@ -70,6 +70,10 @@ class WebworkTextSectionBody extends StatelessWidget {
           // The nested section renders one level below this one. At depth 0 —
           // a tab — that is level 1, the first level a host can offer.
           depth: data.depth + 1,
+          // Forwarded, not reconstructed: the frame put this section into the
+          // path before calling here, so the D5 §6 cycle guard survives the
+          // hop out of the frame and back into it.
+          ancestors: data.ancestors,
         );
       default:
         return Text('[${type ?? 'unknown'} block]');

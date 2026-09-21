@@ -189,6 +189,140 @@ void main() {
     });
   });
 
+  group('WONEPRPC55 the recursion is bounded (D5 §6)', () {
+    /// A text-like body that embeds [target] — the shape the D6 blocks body
+    /// has, reduced to the one thing these cases are about.
+    WebworkContentViewBuilder embedding(String target) =>
+        (context, data) => WebworkEmbedView(
+              refString: '#$target',
+              scope: data.scope,
+              depth: data.depth + 1,
+              ancestors: data.ancestors,
+            );
+
+    testWidgets(
+        'C55-10: a section that embeds itself renders a cycle marker rather '
+        'than recursing [0921]', (tester) async {
+      // Before woneprpc55 this was a stack overflow: the recursion had no
+      // memory at all. A `$ref` cycle is *legal* — refs are transclusion, not
+      // containment — so the renderer has to decline to follow one rather than
+      // the format having to forbid it.
+      final selfRef = section(idHost, WebworkSectionType.text,
+          headline: 'Ouroboros');
+      final doc = documentOf([selfRef]);
+
+      await tester.pumpWidget(host(WebworkSectionView(
+        section: selfRef,
+        depth: 1,
+        scope: scopeOf(doc,
+            register: (r) =>
+                r.register(WebworkSectionType.text, embedding(idHost))),
+      )));
+
+      expect(tester.takeException(), isNull);
+      expect(find.textContaining('cycle: Ouroboros'), findsOneWidget);
+    });
+
+    testWidgets(
+        'C55-11: two sections embedding each other stop at the repeat [0921]',
+        (tester) async {
+      final a = section(idHost, WebworkSectionType.text, headline: 'A');
+      final b = section(idChild, WebworkSectionType.text, headline: 'B');
+      final doc = documentOf([a, b]);
+
+      await tester.pumpWidget(host(WebworkSectionView(
+        section: a,
+        depth: 1,
+        scope: scopeOf(doc, register: (r) {
+          r.register(
+            WebworkSectionType.text,
+            (context, data) => WebworkEmbedView(
+              refString: data.section.id == idHost ? '#$idChild' : '#$idHost',
+              scope: data.scope,
+              depth: data.depth + 1,
+              ancestors: data.ancestors,
+            ),
+          );
+        }),
+      )));
+
+      expect(tester.takeException(), isNull);
+      expect(find.text('A'), findsOneWidget);
+      expect(find.text('B'), findsOneWidget,
+          reason: 'B is reached once — the guard stops the *repeat*, not the '
+              'first visit');
+      expect(find.textContaining('cycle: A'), findsOneWidget);
+    });
+
+    testWidgets(
+        'C55-12: past the §6 nesting limit an embed collapses instead of '
+        'being followed [0921]', (tester) async {
+      // A chain with no repeat, so only the depth limit can stop it. This is
+      // why the cycle guard is not enough on its own: a `$ref` graph can be
+      // arbitrarily deep without ever revisiting a section.
+      final ids = [
+        for (var i = 0; i < 12; i++)
+          '7f3c9e21-0000-4a5b-8c6d-${i.toString().padLeft(12, '0')}',
+      ];
+      final sections = [
+        for (var i = 0; i < ids.length; i++)
+          section(ids[i], WebworkSectionType.text, headline: 'S$i'),
+      ];
+      final doc = documentOf(sections);
+      final next = {
+        for (var i = 0; i < ids.length - 1; i++) ids[i]: ids[i + 1],
+      };
+
+      await tester.pumpWidget(host(WebworkSectionView(
+        section: sections.first,
+        depth: 1,
+        scope: scopeOf(doc,
+            register: (r) => r.register(
+                  WebworkSectionType.text,
+                  (context, data) {
+                    final target = next[data.section.id];
+                    if (target == null) return const SizedBox.shrink();
+                    return WebworkEmbedView(
+                      refString: '#$target',
+                      scope: data.scope,
+                      depth: data.depth + 1,
+                      ancestors: data.ancestors,
+                    );
+                  },
+                )),
+      )));
+
+      expect(tester.takeException(), isNull);
+      expect(find.textContaining('embed too deep'), findsOneWidget);
+      expect(find.text('S7'), findsOneWidget,
+          reason: 'depth 8 is inside the limit and is drawn');
+      expect(find.text('S8'), findsNothing,
+          reason: 'depth 9 is past it, so the marker stands in its place');
+      expect(WebworkSectionView.maxEmbedDepth, 8,
+          reason: "D5 §6's number, not an implementation's guess");
+    });
+
+    testWidgets(
+        'C55-13: a tab seeds the path with its own section [0921]', (tester) {
+      // Without the seed a self-embedding tab renders one pointless round
+      // before the guard notices. Asserted on the context rather than through
+      // the shell, because it is the seeding that is the claim.
+      final host_ = section(idHost, WebworkSectionType.text);
+      final doc = documentOf([host_]);
+      final data = WebworkContentViewContext(
+        scope: scopeOf(doc),
+        section: host_,
+        mode: WebworkViewMode.rendered,
+        onChanged: () {},
+        ancestors: {host_.id},
+      );
+      expect(data.ancestors, {idHost});
+      expect(data.embed(section(idChild, WebworkSectionType.text)).ancestors,
+          {idHost});
+      return Future<void>.value();
+    });
+  });
+
   group('WONEPRPC55 depth 0 is "as itself"', () {
     test('C55-06: a context defaults to depth 0 [0921]', () {
       final host_ = section(idHost, WebworkSectionType.text);

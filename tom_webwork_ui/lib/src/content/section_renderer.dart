@@ -71,9 +71,13 @@ class WebworkSectionView extends StatelessWidget {
     required this.section,
     required this.depth,
     required this.scope,
+    this.ancestors = const {},
   });
 
   final WebworkSection section;
+
+  /// Section ids already on this rendering's path (D5 §6).
+  final Set<String> ancestors;
 
   /// Rendered headline level of this section (host depth + 1 for embeds).
   final int depth;
@@ -83,8 +87,35 @@ class WebworkSectionView extends StatelessWidget {
 
   static const double _indentStep = 16;
 
+  /// D5 §6's nesting limit. Past this an embed renders as a collapsed marker
+  /// rather than being followed.
+  ///
+  /// A limit and not a heuristic: a `$ref` graph can be arbitrarily deep
+  /// without ever repeating a section, so the cycle guard alone does not bound
+  /// the recursion. Eight is the spec's number, not an implementation's guess.
+  static const int maxEmbedDepth = 8;
+
   @override
   Widget build(BuildContext context) {
+    // Both guards come before anything is drawn, because both mean "do not
+    // follow this reference" — and the difference between them is worth
+    // showing. A cycle is a **non-expanding** marker: following it leads back
+    // here, so there is nothing to expand into. A depth cut-off is a
+    // collapsed one: the content is real and reachable, just not here.
+    if (ancestors.contains(section.id)) {
+      return _EmbedMarker(
+        icon: Icons.sync_problem,
+        label: 'cycle: ${_name(section)}',
+        depth: depth,
+      );
+    }
+    if (depth > maxEmbedDepth) {
+      return _EmbedMarker(
+        icon: Icons.unfold_more,
+        label: 'embed too deep: ${_name(section)}',
+        depth: depth,
+      );
+    }
     return Padding(
       // Scope-aware indentation: one step per level below the root headline.
       padding: EdgeInsets.only(left: (depth - 1).clamp(0, 10) * _indentStep),
@@ -106,7 +137,57 @@ class WebworkSectionView extends StatelessWidget {
               mode: WebworkViewMode.rendered,
               onChanged: () {},
               depth: depth,
+              // This section joins the path, so a body that draws an embed of
+              // it — directly or eight levels down — is drawing a cycle.
+              ancestors: {...ancestors, section.id},
               readOnly: true,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  static String _name(WebworkSection section) =>
+      section.headline.isNotEmpty ? section.headline : section.id;
+}
+
+/// A reference the renderer declined to follow (D5 §6).
+///
+/// Deliberately not a bare `Text`: the two reasons a reference stops here are
+/// structural facts about the document, and a line of grey prose in the middle
+/// of a body reads as content that happens to be oddly worded.
+class _EmbedMarker extends StatelessWidget {
+  const _EmbedMarker({
+    required this.icon,
+    required this.label,
+    required this.depth,
+  });
+
+  final IconData icon;
+  final String label;
+  final int depth;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Padding(
+      padding: EdgeInsets.only(
+        left: (depth - 1).clamp(0, 10) * WebworkSectionView._indentStep,
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(icon, size: 14, color: theme.colorScheme.onSurfaceVariant),
+          const SizedBox(width: 4),
+          Flexible(
+            child: Text(
+              label,
+              overflow: TextOverflow.ellipsis,
+              style: theme.textTheme.bodySmall?.copyWith(
+                color: theme.colorScheme.onSurfaceVariant,
+                fontStyle: FontStyle.italic,
+              ),
             ),
           ),
         ],
@@ -123,10 +204,14 @@ class WebworkEmbedView extends StatelessWidget {
     required this.refString,
     required this.scope,
     required this.depth,
+    this.ancestors = const {},
   });
 
   final String refString;
   final WebworkRenderScope scope;
+
+  /// Section ids already on this rendering's path (D5 §6).
+  final Set<String> ancestors;
 
   /// Rendered headline level of the embedded section (host depth + 1).
   final int depth;
@@ -141,6 +226,7 @@ class WebworkEmbedView extends StatelessWidget {
       section: section,
       depth: depth,
       scope: scope,
+      ancestors: ancestors,
     );
   }
 }

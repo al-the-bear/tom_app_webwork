@@ -1081,6 +1081,7 @@ class WebworkMergeSectionBody extends StatelessWidget {
             // section at its own scope, not embedded in anything.
             scope: WebworkAppState.of(context).renderScopeFor(document),
             section: section,
+            ancestors: {section.id},
             mode: WebworkViewMode.rendered,
             readOnly: readOnly,
             onChanged: onChanged ?? () {},
