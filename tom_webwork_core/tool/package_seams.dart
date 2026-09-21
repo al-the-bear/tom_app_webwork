@@ -1535,7 +1535,6 @@ List<SeamViolation> auditAnnotationAuthoringPath(String webworkRoot) {
     'annotation_edit.dart',
     'backend_selection.dart',
     'sync_unit.dart',
-    'todo_index.dart',
     // The Issues backend's own transport: `client.addComment` is GitHub's API,
     // a different method on a different object that happens to share a name.
     'github_issue_store.dart',

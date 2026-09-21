@@ -568,6 +568,7 @@ final class WebworkGitHubIssueAnnotationStore extends WebworkAnnotationStoreBase
     _threadsLoaded.clear();
     _noIssueSince.clear();
     _recorded.clear();
+    _reflectedInMemory.clear();
   }
 
   // ── Issue resolution ────────────────────────────────────────────────────
@@ -1100,16 +1101,35 @@ final class WebworkGitHubIssueAnnotationStore extends WebworkAnnotationStoreBase
 
   // ── Offline (D11 §7.3) ──────────────────────────────────────────────────
 
+  /// Journal entries **this instance** queued, and whose effect memory already
+  /// carries.
+  ///
+  /// A replay applies its entries into memory, which is right when the queue
+  /// outlived the process that wrote it — memory is then a fresh read of the
+  /// remote and the entries are the only record of the work. It is wrong when
+  /// the queue was written by *this* run, because the mutation was applied to
+  /// memory when the user made it, and memory may since have moved past it.
+  ///
+  /// Undo is exactly that case and is not an edge of it. A delete that failed
+  /// offline sits in the queue; the user presses Ctrl-Z, the store restores
+  /// the comment, and the flush that follows re-applies the queued delete on
+  /// top — so the store shows the comment gone while the queue's net effect is
+  /// that it exists, and whichever of the two a later replay consults wins.
+  /// The store and the journal must agree, and memory is the one the user is
+  /// looking at.
+  final Set<int> _reflectedInMemory = {};
+
   /// Moves [sectionId]'s recorded mutations into the durable queue.
   Future<void> _journalSection(String sectionId) async {
     for (final mutation in _recorded.where((m) => m.sectionId == sectionId)) {
-      await journal.append(
+      final entry = await journal.append(
         sectionId: mutation.sectionId,
         kind: mutation.kind,
         change: mutation.change,
         id: mutation.id,
         payload: mutation.payload,
       );
+      _reflectedInMemory.add(entry.sequence);
     }
     _recorded.removeWhere((m) => m.sectionId == sectionId);
   }
@@ -1199,6 +1219,11 @@ final class WebworkGitHubIssueAnnotationStore extends WebworkAnnotationStoreBase
     for (final sectionId in ordered) {
       await loadSection(sectionId);
       for (final entry in bySection[sectionId]!) {
+        // Skipped when memory already carries it — see [_reflectedInMemory].
+        // The push below writes memory either way, so a skipped entry is still
+        // delivered; what is skipped is overwriting the user's current state
+        // with a snapshot of what it was when the request failed.
+        if (_reflectedInMemory.contains(entry.sequence)) continue;
         _apply(entry);
       }
     }
@@ -1228,6 +1253,7 @@ final class WebworkGitHubIssueAnnotationStore extends WebworkAnnotationStoreBase
       String sectionId, List<WebworkAnnotationJournalEntry> entries) async {
     for (final entry in entries) {
       await journal.complete(entry.sequence);
+      _reflectedInMemory.remove(entry.sequence);
     }
     dirtySections.remove(sectionId);
   }

@@ -1,3 +1,4 @@
+import '../collaboration/annotation_edit.dart';
 import '../collaboration/annotation_store.dart';
 import 'annotation.dart';
 import 'collaboration.dart';
@@ -112,29 +113,45 @@ final class WebworkSectionTodoEdit extends WebworkTodoEdit {
 }
 
 /// The inverse of a write to a collaboration bucket.
+///
+/// A thin wrapper around the **D11 §3.5 reversal** rather than a second
+/// implementation of one. It used to hold the previous annotation and call
+/// `store.updateTodo` itself, which made this file an authoring path of its own
+/// — the one exemption seam S8-A carried that was genuinely authoring — and
+/// made the reversal one-directional: it restored, and produced nothing to
+/// restore *from*, so a write reached through the index could be undone but
+/// never redone.
 final class WebworkCollaborationTodoEdit extends WebworkTodoEdit {
-  final WebworkAnnotationStore store;
-
-  /// The annotation exactly as it was — payload **and** envelope.
-  ///
-  /// Both, because [WebworkAnnotationEnvelope.editedAt] moves `updated` on
-  /// every write and D11 §7.2 merges on that stamp: restoring the payload
-  /// while leaving a newer `updated` behind would make an undone edit win a
-  /// later merge against the value it was undone back to.
-  final WebworkAnnotatedTodo previous;
+  WebworkAnnotationEdit _edit;
 
   WebworkCollaborationTodoEdit({
-    required this.store,
-    required this.previous,
+    required WebworkAnnotationEdit edit,
     required super.sectionId,
     required super.label,
-  }) : super(todoId: previous.id);
+  })  : _edit = edit,
+        super(todoId: edit.annotationId);
+
+  /// The reversal to hand to `WebworkUndoStack.recordAnnotation`.
+  ///
+  /// Carries payload **and** envelope together, because
+  /// [WebworkAnnotationEnvelope.editedAt] moves on every write and D11 §7.2
+  /// merges on that stamp: restoring the payload while leaving a newer
+  /// `updated` behind would make an undone edit win a later merge against the
+  /// value it was undone back to.
+  ///
+  /// A caller records this **or** calls [undo]; never both. Each flips its own
+  /// copy of the direction, so driving the same write from two places leaves
+  /// them disagreeing about which way is back.
+  WebworkAnnotationEdit get annotationEdit => _edit;
 
   @override
   WebworkTodoSource get source => WebworkTodoSource.collaboration;
 
+  /// Applies the reversal and keeps what it produced, so calling this twice is
+  /// undo-then-redo — the same one-code-path shape `WebworkUndoStack` uses, so
+  /// a redo cannot drift from the undo it mirrors.
   @override
-  Future<void> undo() => store.updateTodo(sectionId, previous);
+  Future<void> undo() async => _edit = await _edit.undo();
 }
 
 /// Aggregates C3 `todo` sections and the §6.1 collaboration sidecar into one
@@ -400,22 +417,31 @@ class WebworkTodoIndex {
     // inverse is made of — and would skip the store's change event besides.
     final draft = previous.todo.copy();
     mutate(draft);
-    // The section route's no-op guard, on this side of the fork — and here it
-    // is not merely tidiness. The envelope's `updated` stamp is what D11 §7.2
-    // reconciles on, so writing an unchanged todo would move this device ahead
-    // of a remote edit it never saw: a merge won by touching something and
-    // changing nothing. The store's change event and the unit's dirty flag
-    // would follow it, costing a sync cycle for a write with no content.
-    if (draft == previous.todo) return null;
-    await store.updateTodo(
+    // Written through the D11 §3.5 authoring path, not straight at the store's
+    // mutator (seam S8-A). That is what gives this write an inverse the shell's
+    // history can hold, and it is the same constructor the §8.1 panel uses — so
+    // a status change made from the board and one made from the panel produce
+    // the same reversal rather than two that resemble each other.
+    //
+    // `update` carries the no-op guard, and here it is not merely tidiness: the
+    // envelope's `updated` stamp is what D11 §7.2 reconciles on, so writing an
+    // unchanged todo would move this device ahead of a remote edit it never saw
+    // — a merge won by touching something and changing nothing — and the
+    // store's change event and the unit's dirty flag would follow it, costing a
+    // sync cycle for a write with no content. It returns null for that, which
+    // is why the "no longer anchored" case is checked above: this route owes
+    // the caller a throw there, and a shared null would collapse the two.
+    final edit = await WebworkTodoAnnotationEdit.update(
+      store,
       entry.sectionId,
-      previous
-          .withTodo(draft)
-          .withEnvelope(previous.envelope.editedAt(_clock(), author: _author)),
+      previous.withTodo(draft),
+      label: label,
+      editedAt: _clock(),
+      author: _author,
     );
+    if (edit == null) return null;
     return WebworkCollaborationTodoEdit(
-      store: store,
-      previous: previous,
+      edit: edit,
       sectionId: entry.sectionId,
       label: label,
     );
