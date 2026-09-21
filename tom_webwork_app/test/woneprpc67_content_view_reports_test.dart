@@ -127,11 +127,31 @@ WebworkDocument doc() {
   return d;
 }
 
+/// A collaboration store that keeps its annotations in memory.
+final class _MemoryStore extends WebworkAnnotationStoreBase {
+  _MemoryStore(this.scope);
+
+  @override
+  final WebworkAnnotationScope scope;
+
+  @override
+  Future<void> loadAll() async {}
+
+  @override
+  Future<void> persist(Set<String> sections) async {}
+
+  @override
+  Future<void> retireSource() async {}
+}
+
+late WebworkAnnotationStore annotations;
+
 WebworkAppState buildState() {
   final keys = WebworkKeyController(
     provider: WebworkKeyProvider(),
     store: InMemoryWebworkKeyStore(),
   );
+  annotations = _MemoryStore(WebworkAnnotationScope.forDocument(locator));
   final state = WebworkAppState(
     workspace: WebworkWorkspaceController(),
     lifecycle: WebworkLifecycleController(
@@ -139,6 +159,11 @@ WebworkAppState buildState() {
       backends: const [LocalFileSystemStorage()],
     ),
     keys: keys,
+    annotations: WebworkAnnotationController(
+      settings: WebworkCollaborationSettings(),
+      createStore: (scope, backend) =>
+          WebworkAnnotationStoreResult(annotations),
+    ),
   );
   registerWebworkContentViews(state);
   return state;
@@ -239,6 +264,85 @@ void main() {
     expect(state.blockSelection?.blockId, 'a1');
     expect(state.blockSelection!.appliesTo(locator, idCalendar), isTrue);
     expect(quoted(state), contains('Review'));
+  });
+
+  testWidgets('C67-39: a comment written after selecting is block-anchored '
+      '[0921]', (tester) async {
+    // The todo's own DONE WHEN, end to end and through the real
+    // registrations: select a unit, write a comment, and the annotation that
+    // lands carries the block id — and quotes the block rather than the
+    // section. Every other case in this file stops at the shell slot; this is
+    // the one that shows the slot is *consumed*, which is what the D11 §8.1
+    // panel's block branch had never been in the running app.
+    //
+    // The panel is mounted **beside** the shell and in the same pump. That is
+    // where it lives in the running app (the Collaboration activity area on
+    // the left, the editor pane in the middle) and it is not incidental: an
+    // anchor lives exactly as long as the view that reported it, so pumping
+    // the panel in afterwards would tear the editor down, clear the
+    // selection, and leave this case asserting the opposite of its subject.
+    final state = buildState();
+    addTearDown(state.dispose);
+    await tester.pumpWidget(
+      MaterialApp(
+        home: WebworkAppScope(
+          state: state,
+          child: const Scaffold(
+            body: SafeArea(
+              child: Row(
+                children: [
+                  SizedBox(
+                    width: 360,
+                    child: WebworkSectionAnnotationPanel(
+                      documentLocator: locator,
+                      sectionId: idTodo,
+                    ),
+                  ),
+                  Expanded(child: WebworkShell()),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    state.workspace.openDocument(
+      WebworkOpenDocument(locator: locator, document: doc()),
+    );
+    state.workspace.openSection(locator: locator, sectionId: idTodo);
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Write the spec'));
+    await tester.pumpAndSettle();
+    expect(state.blockSelection?.blockId, 'i1');
+
+    await tester.tap(find.byKey(const Key('webwork-annotation-add-comment')));
+    await tester.pumpAndSettle();
+    await tester.enterText(
+      find.byKey(const Key('webwork-comment-draft')),
+      'about this row',
+    );
+    await tester.tap(find.byKey(const Key('webwork-comment-submit')));
+    await tester.pumpAndSettle();
+
+    final comment = annotations.annotationsFor(idTodo).comments.single;
+    expect(comment.body, 'about this row');
+    expect(
+      comment.blockId,
+      'i1',
+      reason:
+          'section-level is the silent failure this whole change '
+          'removes: the user selected a row and would have got a comment '
+          'about the list',
+    );
+    expect(
+      webworkSectionPlainText(
+        state.workspace.openDocuments[locator]!.document.sections[idTodo]!,
+        blockId: comment.blockId!,
+      ),
+      contains('Write the spec'),
+      reason: 'and the anchor has to quote the row, not nothing',
+    );
   });
 
   testWidgets('C67-38: switching tabs does not leave a stale anchor [0921]', (
