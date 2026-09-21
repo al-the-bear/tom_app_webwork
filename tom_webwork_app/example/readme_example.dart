@@ -95,6 +95,10 @@ WebworkAppState buildDesktopRoot() {
         keys: keys.collaborationProvider,
         tokens: tokens,
         settings: () => settings,
+        // Device-local, and durable: D11 §7.3 promises that an annotation
+        // written while GitHub is unreachable survives a restart, which only
+        // a real medium can deliver.
+        journalMedium: DirectoryBundleMedium(Directory(dataDirectory)),
       ),
       // The D11 §4.2 container-form conversion, bound on the same terms: it
       // runs over `package:kdbx`, behind an entry point the shell may not name.

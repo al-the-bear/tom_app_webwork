@@ -967,6 +967,36 @@ class WebworkAnnotationController extends ChangeNotifier {
   int get offlineFailureCount => _folders.values
       .fold(0, (sum, entry) => sum + entry.store.offlineFailures.length);
 
+  /// Asks every folder with undelivered writes to try again (§7.3).
+  ///
+  /// The retry lives here rather than on the indicator, because the unit is a
+  /// *folder* and the indicator counts sections across all of them. It is also
+  /// the only path that exists at all: `flush()` returns early when nothing is
+  /// dirty, so a user with a queue and no new work to do would otherwise wait
+  /// for a write they have no reason to make.
+  ///
+  /// A folder whose retry raises is a backend **refusal** (§7.3 keeps those
+  /// separate from being offline) and is reported the way every other store
+  /// failure is. A folder that is merely still unreachable leaves its queue
+  /// where it is and says so through the count, which is unchanged.
+  Future<void> retryUndelivered() async {
+    final folders = _folders.entries
+        .where((e) => e.value.store.offlineFailures.isNotEmpty)
+        .toList();
+    for (final folder in folders) {
+      try {
+        await folder.value.store.retryUndelivered();
+      } catch (error) {
+        _errors.add(WebworkAnnotationError(
+          scope: folder.key,
+          error: error,
+          stackTrace: StackTrace.current,
+        ));
+      }
+    }
+    if (!_disposed) notifyListeners();
+  }
+
   /// Re-reads the stores and repaints.
   ///
   /// `offlineFailures` is a plain map on the store rather than a stream — it is

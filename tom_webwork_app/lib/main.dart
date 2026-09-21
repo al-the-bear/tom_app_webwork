@@ -91,6 +91,10 @@ class _WebworkAppState extends State<WebworkApp> {
   late final WebworkLifecycleController _lifecycle;
   late final WebworkSyncScheduler _scheduler;
   late final WebworkCommitJournal _journal;
+
+  /// This device's own storage — the D3 §4 commit journal and the D11 §7.3
+  /// annotation queues both live under it.
+  late final BundleMedium _deviceMedium;
   late final WebworkAiTransportSelector _aiTransports;
   late final WebworkAppState _app;
 
@@ -165,9 +169,8 @@ class _WebworkAppState extends State<WebworkApp> {
     // and never inside a document bundle, where a queue of undelivered commits
     // would be pushed to the remote *as part of* the document it is still
     // waiting to deliver.
-    _journal = WebworkMediumCommitJournal(
-      medium: DirectoryBundleMedium(Directory(widget.dataDirectory)),
-    );
+    _deviceMedium = DirectoryBundleMedium(Directory(widget.dataDirectory));
+    _journal = WebworkMediumCommitJournal(medium: _deviceMedium);
     // The D13 §2.3 transports, in preference order: a running VS Code first
     // (it costs nothing and holds the credential itself), our own Node child
     // second. Neither is given a key here — the hosted path never sees one,
@@ -211,6 +214,7 @@ class _WebworkAppState extends State<WebworkApp> {
           keys: _keys.collaborationProvider,
           tokens: _tokens,
           settings: () => _settings,
+          journalMedium: _deviceMedium,
         ),
         // The D11 §4.2 conversion, bound for the same reason the factory is:
         // it runs over `package:kdbx`, behind an entry point the shell may not

@@ -39,6 +39,7 @@ export 'src/ai/context_assembler.dart';
 export 'src/ai/generated_text.dart';
 export 'src/categories/category_resolver.dart';
 export 'src/collaboration/annotation_journal.dart';
+export 'src/collaboration/annotation_edit.dart';
 export 'src/collaboration/annotation_merge.dart';
 export 'src/collaboration/annotation_store.dart';
 export 'src/collaboration/backend_selection.dart';

@@ -360,6 +360,11 @@ final class WebworkGitHubIssueAnnotationStore extends WebworkAnnotationStoreBase
   Future<void> persist(Set<String> sections) async {
     conflicts.clear();
     offlineFailures.clear();
+    // The queue goes first (§7.3). A flush is the moment this store next talks
+    // to GitHub, so it is also the moment it finds out the transport came back
+    // — and delivering the new write while last week's is still queued would
+    // publish a thread out of the order it was written in.
+    await _drainJournal();
     // Sorted so a failure part way through a multi-section flush resumes at a
     // predictable point and a request log reads the same twice.
     final ordered = sections.toList()..sort();
@@ -1107,6 +1112,39 @@ final class WebworkGitHubIssueAnnotationStore extends WebworkAnnotationStoreBase
       );
     }
     _recorded.removeWhere((m) => m.sectionId == sectionId);
+  }
+
+  /// §7.3's retry: deliver the queue, and stay quiet when the transport is
+  /// still down.
+  ///
+  /// The distinction [_push] draws is drawn again here, and it has to be: a
+  /// GitHub *refusal* will refuse identically on every replay, so it propagates
+  /// and the user is told; a request that never landed leaves the entries
+  /// pending and reports them as the same offline failure they already were.
+  @override
+  Future<void> retryUndelivered() async {
+    // Cleared here rather than inside the drain, because [persist] has already
+    // cleared it and doing it twice would discard failures the first pass of a
+    // flush had just recorded. A retry that succeeds must leave the indicator
+    // empty; one that does not re-fills it below.
+    offlineFailures.clear();
+    await _drainJournal();
+  }
+
+  Future<void> _drainJournal() async {
+    if ((await journal.pending()).isEmpty) return;
+    try {
+      await replayJournal();
+    } on WebworkGitHubAnnotationException {
+      rethrow;
+    } catch (error) {
+      // Still offline. Every entry the replay did not complete is still owed,
+      // and it is re-reported per section rather than once, because the status
+      // line counts sections and a silent retry would empty it.
+      for (final entry in await journal.pending()) {
+        offlineFailures[entry.sectionId] = error;
+      }
+    }
   }
 
   /// Replays everything the journal holds, then pushes it (D11 §7.3).

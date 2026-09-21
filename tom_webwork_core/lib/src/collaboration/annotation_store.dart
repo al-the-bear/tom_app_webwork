@@ -88,6 +88,19 @@ abstract interface class WebworkAnnotationStore {
   /// locally and therefore have no "never landed" failure mode.
   Map<String, Object> get offlineFailures;
 
+  /// Try again to deliver what [offlineFailures] reports — §7.3's "on
+  /// reconnect they replay".
+  ///
+  /// On the interface for the same reason [offlineFailures] is: the status
+  /// line is where an undelivered write is reported, so the status line is
+  /// where a user reaches to retry, and it may not name a backend class to do
+  /// it. A backend that never journals implements this as a no-op.
+  ///
+  /// Succeeds while still offline. The queue is durable and the entries stay
+  /// pending, so a failed retry is not an error — it is the same answer as
+  /// before, and raising would push the user to retry the retry.
+  Future<void> retryUndelivered();
+
   /// Retire this store as the folder's annotation source (D11 §5).
   ///
   /// The second half of a backend migration, and deliberately a separate act
@@ -300,6 +313,14 @@ abstract base class WebworkAnnotationStoreBase
     await persist(pending);
     dirtySections.removeAll(pending);
   }
+
+  /// Nothing to redeliver: a backend that writes locally cannot be offline.
+  ///
+  /// Concrete rather than abstract because two of the three backends are in
+  /// exactly this position, and a base that forced each to write an empty
+  /// method would be asking them to repeat a fact the interface already states.
+  @override
+  Future<void> retryUndelivered() async {}
 
   @override
   Future<void> retire() async {

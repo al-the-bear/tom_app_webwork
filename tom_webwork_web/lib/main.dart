@@ -82,6 +82,10 @@ class _WebworkWebAppState extends State<WebworkWebApp> {
   /// the browser's answer, and records here live for the session.
   final WebworkDiagnostics _diagnostics = WebworkInMemoryDiagnostics();
   late final WebworkCommitJournal _journal;
+
+  /// Browser-local storage — the D3 §4 commit journal and the D11 §7.3
+  /// annotation queues both live in it.
+  late final BundleMedium _deviceMedium;
   late final WebworkAppState _app;
 
   @override
@@ -119,9 +123,8 @@ class _WebworkWebAppState extends State<WebworkWebApp> {
     // the next visit. `localStorage` rather than IndexedDB because
     // `BundleMedium` is synchronous and IndexedDB is not — see
     // `session_storage.dart`.
-    _journal = WebworkMediumCommitJournal(
-      medium: widget.journalMedium ?? openBrowserMedium('webwork.journal'),
-    );
+    _deviceMedium = widget.journalMedium ?? openBrowserMedium('webwork.journal');
+    _journal = WebworkMediumCommitJournal(medium: _deviceMedium);
     _app = WebworkAppState(
       workspace: WebworkWorkspaceController(),
       lifecycle: _lifecycle,
@@ -138,7 +141,10 @@ class _WebworkWebAppState extends State<WebworkWebApp> {
       // D11 on web is GitHub Issues or nothing — see `annotation_stores.dart`.
       annotations: WebworkAnnotationController(
         settings: WebworkCollaborationSettings(),
-        createStore: webworkWebAnnotationStores(tokens: _tokens),
+        createStore: webworkWebAnnotationStores(
+          tokens: _tokens,
+          journalMedium: _deviceMedium,
+        ),
         // No `convertContainer`, and that is the measured limit rather than an
         // omission: the D11 §4.2 conversion writes a KDBX container, and
         // `package:kdbx` throws on `ByteData`'s 64-bit accessors under dart2js.

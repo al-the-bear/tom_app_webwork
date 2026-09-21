@@ -1488,6 +1488,92 @@ List<SeamViolation> auditReferenceConstruction(String webworkRoot) {
   return violations;
 }
 
+// ---------------------------------------------------------------------------
+// Seam 12 — one authoring path to the collaboration store (S8-A)
+// ---------------------------------------------------------------------------
+
+/// S8-A: a **human-authored** annotation write goes through
+/// `WebworkAnnotationEdit`, never straight at one of D11 §3's nine mutators.
+///
+/// The same obligation S8 puts on the document, for the same reason. The nine
+/// mutators return `Future<void>`, so a caller that reaches them directly has
+/// written something with no way back — and the failure is not a missing undo
+/// but a *partial* one: the D8 §7.2 board drop on a pinned card reverses the
+/// half the document owns and leaves the annotation changed, which looks like
+/// the undo worked.
+///
+/// The exemptions are the four callers that are **not** authoring, each for a
+/// stated reason, and they are listed by file so that a fifth has to be argued
+/// for rather than added:
+///
+/// * `annotation_store.dart` — declares them.
+/// * `annotation_edit.dart` — *is* the authoring path.
+/// * `backend_selection.dart` — the §5 migration copies a folder between
+///   backends; a copy is not an edit and has no inverse a user would want.
+/// * `sync_unit.dart` — §7.2 merge replay, which is the remote's writes
+///   arriving, not this device's.
+/// * `todo_index.dart` — the D8 §3.3 write-through. This one **is** authoring,
+///   it computes its own inverse (`WebworkCollaborationTodoEdit`), and nothing
+///   puts that inverse where a user can reach it. That is `woneprpd21`, and
+///   listing it here is what keeps it visible instead of indistinguishable
+///   from the three that are legitimately exempt.
+List<SeamViolation> auditAnnotationAuthoringPath(String webworkRoot) {
+  final violations = <SeamViolation>[];
+  const mutators = [
+    'addComment',
+    'updateComment',
+    'removeComment',
+    'addTodo',
+    'updateTodo',
+    'removeTodo',
+    'addAppointment',
+    'updateAppointment',
+    'removeAppointment',
+  ];
+  const exempt = {
+    'annotation_store.dart',
+    'annotation_edit.dart',
+    'backend_selection.dart',
+    'sync_unit.dart',
+    'todo_index.dart',
+    // The Issues backend's own transport: `client.addComment` is GitHub's API,
+    // a different method on a different object that happens to share a name.
+    'github_issue_store.dart',
+  };
+  final call = RegExp(r'\.(' + mutators.join('|') + r')\s*\(');
+
+  var scanned = 0;
+  for (final pubspec in packagesIn(webworkRoot)) {
+    if (!pubspec.name.startsWith('tom_webwork_')) continue;
+    final lib = Directory(p.join(pubspec.directory, 'lib'));
+    if (!lib.existsSync()) continue;
+    for (final file in lib.listSync(recursive: true).whereType<File>()) {
+      if (!file.path.endsWith('.dart')) continue;
+      scanned++;
+      if (exempt.contains(p.basename(file.path))) continue;
+      final source = stripDartComments(file.readAsStringSync());
+      final match = call.firstMatch(source);
+      if (match == null) continue;
+      violations.add(SeamViolation(
+        'S8-A',
+        '${pubspec.name} calls ${match.group(1)} directly in '
+            '${p.basename(file.path)}; a human-authored annotation write goes '
+            'through WebworkAnnotationEdit, which is what gives it an inverse '
+            'the shell history can hold (D11 §3, D2 §7).',
+      ));
+    }
+  }
+
+  if (scanned < 20) {
+    violations.add(SeamViolation(
+      'S8-A',
+      'only $scanned library files were scanned — the walk found almost '
+          'nothing, so it proved nothing.',
+    ));
+  }
+  return violations;
+}
+
 List<SeamViolation> auditAllSeams({
   required String webworkRoot,
   required String workspaceRoot,
@@ -1504,6 +1590,7 @@ List<SeamViolation> auditAllSeams({
       ...auditSingleWalk(webworkRoot),
       ...auditFormulaEngineHome(webworkRoot),
       ...auditReferenceConstruction(webworkRoot),
+      ...auditAnnotationAuthoringPath(webworkRoot),
     ];
 
 /// The `app_webwork` directory, resolved from a file inside `tom_webwork_core`.

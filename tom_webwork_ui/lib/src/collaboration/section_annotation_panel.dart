@@ -96,8 +96,10 @@ class _WebworkSectionAnnotationPanelState
 
   WebworkAppState get _app => WebworkAppState.of(context);
 
-  WebworkSection? get _section =>
-      _app.workspace.documents[widget.documentLocator]?.sections[widget.sectionId];
+  WebworkSection? get _section => _app
+      .workspace
+      .documents[widget.documentLocator]
+      ?.sections[widget.sectionId];
 
   bool get _isPassword => _section?.type == WebworkSectionType.password;
 
@@ -133,12 +135,32 @@ class _WebworkSectionAnnotationPanelState
   /// journal on a bad network too.
   Future<void> _write(
     WebworkAnnotationStore store,
-    Future<void> Function() write,
+    Future<WebworkAnnotationEdit?> Function() write,
   ) async {
-    await write();
+    final edit = await write();
+    // Null is "nothing changed", which the D11 §7.2 stamp makes a real answer
+    // rather than a tidy one: an identical rewrite would move this device
+    // ahead of a remote edit it never saw. No write, no flush, and no history
+    // entry for something nobody did.
+    if (edit == null) return;
+    // Recorded before the flush, because the history describes what happened
+    // to the annotation and not whether it reached the backend — §7.3's whole
+    // point is that those are different questions.
+    _app.undoFor(widget.documentLocator)?.recordAnnotation(edit);
     await store.flush();
     if (mounted) setState(() {});
   }
+
+  /// Who a new annotation is attributed to — the D3 §1.2 identity, never a
+  /// typed-in name.
+  ///
+  /// Non-null wherever a write is possible, because the store a write goes to
+  /// *is* `annotations.storeFor(...)`: a panel with no controller has no store
+  /// and renders no composer. This used to fall back to the string `unknown`,
+  /// which was unreachable — and would have been the wrong answer if it were
+  /// not, because a comment attributed to nobody goes into a shared
+  /// collaboration file and cannot be corrected afterwards.
+  String get _author => _app.annotations!.author;
 
   // ── build ────────────────────────────────────────────────────────────────
 
@@ -152,8 +174,9 @@ class _WebworkSectionAnnotationPanelState
     }
 
     final bucket = store.annotationsFor(widget.sectionId);
-    final anchors =
-        _section == null ? const <String>{} : webworkSectionAnchors(_section!);
+    final anchors = _section == null
+        ? const <String>{}
+        : webworkSectionAnchors(_section!);
 
     return Column(
       key: const Key('webwork-section-annotations'),
@@ -173,8 +196,9 @@ class _WebworkSectionAnnotationPanelState
                   padding: const EdgeInsets.symmetric(vertical: 12),
                   child: Text(
                     'No annotations on this section.',
-                    style: theme.textTheme.bodySmall
-                        ?.copyWith(fontStyle: FontStyle.italic),
+                    style: theme.textTheme.bodySmall?.copyWith(
+                      fontStyle: FontStyle.italic,
+                    ),
                   ),
                 ),
             ],
@@ -185,16 +209,15 @@ class _WebworkSectionAnnotationPanelState
   }
 
   Widget _notice(ThemeData theme, String text) => Center(
-        child: Padding(
-          padding: const EdgeInsets.all(12),
-          child: Text(
-            text,
-            textAlign: TextAlign.center,
-            style: theme.textTheme.bodySmall
-                ?.copyWith(fontStyle: FontStyle.italic),
-          ),
-        ),
-      );
+    child: Padding(
+      padding: const EdgeInsets.all(12),
+      child: Text(
+        text,
+        textAlign: TextAlign.center,
+        style: theme.textTheme.bodySmall?.copyWith(fontStyle: FontStyle.italic),
+      ),
+    ),
+  );
 
   Widget _header(
     ThemeData theme,
@@ -223,9 +246,9 @@ class _WebworkSectionAnnotationPanelState
             onPressed: widget.readOnly
                 ? null
                 : () => setState(() {
-                      _body.clear();
-                      _draft = const _Draft(_DraftKind.comment);
-                    }),
+                    _body.clear();
+                    _draft = const _Draft(_DraftKind.comment);
+                  }),
           ),
           IconButton(
             key: const Key('webwork-annotation-add-todo'),
@@ -331,7 +354,8 @@ class _WebworkSectionAnnotationPanelState
     final draft = _draft;
     final body = _body.text.trim();
     if (draft == null || body.isEmpty) return;
-    final author = _app.annotations?.author ?? 'unknown';
+    final author = _author;
+    final blockId = _anchorBlockId;
 
     setState(_closeDraft);
     await _write(store, () async {
@@ -342,23 +366,27 @@ class _WebworkSectionAnnotationPanelState
               .comments
               .where((c) => c.id == draft.targetId)
               .firstOrNull;
-          if (existing == null) return;
-          await store.updateComment(
+          if (existing == null) return null;
+          return WebworkCommentEdit.update(
+            store,
             widget.sectionId,
-            existing.copyWith(body: body, updated: _now),
+            existing.copyWith(body: body),
+            updated: _now,
           );
         case _DraftKind.comment:
         case _DraftKind.reply:
-          await store.addComment(
+          return WebworkCommentEdit.add(
+            store,
             widget.sectionId,
             WebworkComment(
               id: _uuid.v4(),
               created: _now,
               author: author,
-              blockId: _anchorBlockId,
+              blockId: blockId,
               body: body,
               replyTo: draft.targetId,
             ),
+            label: draft.kind == _DraftKind.reply ? 'Reply' : 'Add comment',
           );
       }
     });
@@ -424,12 +452,17 @@ class _WebworkSectionAnnotationPanelState
           }),
           onResolve: () => _write(
             store,
-            () => store.updateComment(widget.sectionId,
-                root.copyWith(resolved: !root.resolved, updated: _now)),
+            () => WebworkCommentEdit.update(
+              store,
+              widget.sectionId,
+              root.copyWith(resolved: !root.resolved),
+              updated: _now,
+              label: root.resolved ? 'Reopen comment' : 'Resolve comment',
+            ),
           ),
           onDelete: () => _write(
             store,
-            () => store.removeComment(widget.sectionId, root.id),
+            () => WebworkCommentEdit.remove(store, widget.sectionId, root.id),
           ),
         ),
         for (final reply in repliesByRoot[root.id] ?? const <WebworkComment>[])
@@ -445,12 +478,18 @@ class _WebworkSectionAnnotationPanelState
             onReply: null,
             onResolve: () => _write(
               store,
-              () => store.updateComment(widget.sectionId,
-                  reply.copyWith(resolved: !reply.resolved, updated: _now)),
+              () => WebworkCommentEdit.update(
+                store,
+                widget.sectionId,
+                reply.copyWith(resolved: !reply.resolved),
+                updated: _now,
+                label: reply.resolved ? 'Reopen comment' : 'Resolve comment',
+              ),
             ),
             onDelete: () => _write(
               store,
-              () => store.removeComment(widget.sectionId, reply.id),
+              () =>
+                  WebworkCommentEdit.remove(store, widget.sectionId, reply.id),
             ),
           ),
       ],
@@ -478,12 +517,18 @@ class _WebworkSectionAnnotationPanelState
                 onReply: null,
                 onResolve: () => _write(
                   store,
-                  () => store.updateComment(widget.sectionId,
-                      c.copyWith(resolved: false, updated: _now)),
+                  () => WebworkCommentEdit.update(
+                    store,
+                    widget.sectionId,
+                    c.copyWith(resolved: false),
+                    updated: _now,
+                    label: 'Reopen comment',
+                  ),
                 ),
                 onDelete: () => _write(
                   store,
-                  () => store.removeComment(widget.sectionId, c.id),
+                  () =>
+                      WebworkCommentEdit.remove(store, widget.sectionId, c.id),
                 ),
               ),
           ],
@@ -496,20 +541,21 @@ class _WebworkSectionAnnotationPanelState
 
   // ── todos (§1.3) ─────────────────────────────────────────────────────────
 
-  Future<void> _addTodo(WebworkAnnotationStore store) => _write(store, () {
-        final author = _app.annotations?.author ?? 'unknown';
-        return store.addTodo(
-          widget.sectionId,
-          WebworkAnnotatedTodo(
-            todo: WebworkTodo(id: _uuid.v4(), title: ''),
-            envelope: WebworkAnnotationEnvelope(
-              created: _now,
-              author: author,
-              blockId: _anchorBlockId,
-            ),
-          ),
-        );
-      });
+  Future<void> _addTodo(WebworkAnnotationStore store) => _write(
+    store,
+    () => WebworkTodoAnnotationEdit.add(
+      store,
+      widget.sectionId,
+      WebworkAnnotatedTodo(
+        todo: WebworkTodo(id: _uuid.v4(), title: ''),
+        envelope: WebworkAnnotationEnvelope(
+          created: _now,
+          author: _author,
+          blockId: _anchorBlockId,
+        ),
+      ),
+    ),
+  );
 
   List<Widget> _todos(
     ThemeData theme,
@@ -552,11 +598,12 @@ class _WebworkSectionAnnotationPanelState
                         readOnly: widget.readOnly,
                         onChanged: (edited) => _write(
                           store,
-                          () => store.updateTodo(
+                          () => WebworkTodoAnnotationEdit.update(
+                            store,
                             widget.sectionId,
-                            annotated
-                                .withTodo(edited)
-                                .withEnvelope(annotated.envelope.editedAt(_now)),
+                            annotated.withTodo(edited),
+                            editedAt: _now,
+                            author: _author,
                           ),
                         ),
                       ),
@@ -573,9 +620,13 @@ class _WebworkSectionAnnotationPanelState
               onPressed: widget.readOnly
                   ? null
                   : () => _write(
+                      store,
+                      () => WebworkTodoAnnotationEdit.remove(
                         store,
-                        () => store.removeTodo(widget.sectionId, annotated.id),
+                        widget.sectionId,
+                        annotated.id,
                       ),
+                    ),
             ),
           ],
         ),
@@ -598,7 +649,11 @@ class _WebworkSectionAnnotationPanelState
     );
     final result = await edit(context, draft);
     if (result == null) return;
-    await _write(store, () => store.addAppointment(widget.sectionId, result));
+    await _write(
+      store,
+      () =>
+          WebworkAppointmentAnnotationEdit.add(store, widget.sectionId, result),
+    );
   }
 
   List<Widget> _appointments(
@@ -657,10 +712,13 @@ class _WebworkSectionAnnotationPanelState
                 onPressed: widget.readOnly
                     ? null
                     : () => _write(
+                        store,
+                        () => WebworkAppointmentAnnotationEdit.remove(
                           store,
-                          () => store.removeAppointment(
-                              widget.sectionId, appointment.id),
+                          widget.sectionId,
+                          appointment.id,
                         ),
+                      ),
               ),
             ],
           ),
@@ -679,7 +737,13 @@ class _WebworkSectionAnnotationPanelState
     final result = await edit(context, appointment.copy());
     if (result == null) return;
     await _write(
-        store, () => store.updateAppointment(widget.sectionId, result));
+      store,
+      () => WebworkAppointmentAnnotationEdit.update(
+        store,
+        widget.sectionId,
+        result,
+      ),
+    );
   }
 }
 
@@ -749,9 +813,11 @@ class _CommentTile extends StatelessWidget {
                   tooltip: comment.resolved ? 'Reopen' : 'Resolve',
                   iconSize: 14,
                   visualDensity: VisualDensity.compact,
-                  icon: Icon(comment.resolved
-                      ? Icons.check_circle
-                      : Icons.check_circle_outline),
+                  icon: Icon(
+                    comment.resolved
+                        ? Icons.check_circle
+                        : Icons.check_circle_outline,
+                  ),
                   onPressed: onResolve,
                 ),
                 IconButton(
@@ -785,12 +851,12 @@ class _OrphanBadge extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Tooltip(
-        key: Key('webwork-anchor-orphaned-$id'),
-        message: 'The block this was anchored on no longer exists.',
-        child: Icon(
-          Icons.link_off,
-          size: 14,
-          color: Theme.of(context).colorScheme.tertiary,
-        ),
-      );
+    key: Key('webwork-anchor-orphaned-$id'),
+    message: 'The block this was anchored on no longer exists.',
+    child: Icon(
+      Icons.link_off,
+      size: 14,
+      color: Theme.of(context).colorScheme.tertiary,
+    ),
+  );
 }

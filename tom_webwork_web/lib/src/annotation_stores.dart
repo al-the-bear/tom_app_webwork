@@ -24,16 +24,22 @@ import 'package:tom_webwork_core/tom_webwork_github.dart';
 import 'package:tom_webwork_ui/tom_webwork_ui.dart';
 
 /// Builds the store the web root uses for [scope] on [backend].
+/// [journalMedium] backs the D11 §7.3 offline queue. Required here for the
+/// same reason it is on the desktop — §7.3 promises durability — and it is the
+/// one thing this root persists at all: everything else a browser build holds
+/// is in-session (see the README on `package:kdbx` under dart2js), so an
+/// offline comment is the only user work that has somewhere to survive to.
 WebworkAnnotationStoreFactory webworkWebAnnotationStores({
   required WebworkTokenSource tokens,
+  required BundleMedium journalMedium,
 }) =>
     (scope, backend) async {
       switch (backend) {
         case WebworkAnnotationBackend.githubIssues:
           // No §4.1 warnings here: discovery is about which of the two *local*
           // container forms a folder holds, and this root can build neither.
-          return WebworkAnnotationStoreResult(
-              await _issueStore(scope: scope, tokens: tokens));
+          return WebworkAnnotationStoreResult(await _issueStore(
+              scope: scope, tokens: tokens, journalMedium: journalMedium));
         case WebworkAnnotationBackend.sidecar:
           throw WebworkAnnotationBackendUnavailable(
             scope: scope,
@@ -49,6 +55,7 @@ WebworkAnnotationStoreFactory webworkWebAnnotationStores({
 Future<WebworkAnnotationStore> _issueStore({
   required WebworkAnnotationScope scope,
   required WebworkTokenSource tokens,
+  required BundleMedium journalMedium,
 }) async {
   final repo = gitHubRepoOf(scope);
   if (repo == null) {
@@ -73,5 +80,11 @@ Future<WebworkAnnotationStore> _issueStore({
     owner: repo.owner,
     repo: repo.repo,
     scope: scope,
+    // One queue per folder — see `pathFor`: a journal entry names a section
+    // and nothing else, so a shared file replays into the wrong repository.
+    journal: WebworkMediumAnnotationJournal(
+      medium: journalMedium,
+      path: WebworkMediumAnnotationJournal.pathFor(scope),
+    ),
   );
 }

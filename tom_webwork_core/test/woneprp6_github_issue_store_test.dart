@@ -1073,4 +1073,154 @@ void main() {
       await second.dispose();
     });
   });
+
+  group('woneprpc61 delivering what §7.3 queued', () {
+    test(
+        'WONEPRPC61-13: the next flush delivers the queue first, without '
+        'anyone asking [0921]', () async {
+      final server = serverWithRepos();
+      final http = SwitchableClient(server.client);
+      final journal = WebworkMemoryAnnotationJournal();
+      final store = storeOn(server, httpClient: http, journal: journal);
+
+      await store.load();
+      http.offline = true;
+      await store.addComment(idTasks, comment());
+      await store.flush();
+      expect(await journal.pending(), hasLength(1));
+
+      // The transport comes back, and the user does the next ordinary thing.
+      http.offline = false;
+      await store.addComment(idIntro, comment(id: idComment2));
+      await store.flush();
+
+      expect(await journal.pending(), isEmpty,
+          reason: 'a flush is when this store next talks to GitHub, so it is '
+              'when it finds out the transport came back');
+      expect(store.offlineFailures, isEmpty);
+      expect(server.repo(slug).issues, hasLength(2));
+      await store.dispose();
+    });
+
+    test(
+        'WONEPRPC61-14: retryUndelivered delivers it when there is no next '
+        'write — the case flush() cannot reach [0921]', () async {
+      final server = serverWithRepos();
+      final http = SwitchableClient(server.client);
+      final journal = WebworkMemoryAnnotationJournal();
+      final store = storeOn(server, httpClient: http, journal: journal);
+
+      await store.load();
+      http.offline = true;
+      await store.addComment(idTasks, comment());
+      await store.flush();
+      expect(store.offlineFailures, isNotEmpty);
+
+      http.offline = false;
+      // `flush()` returns early on an empty dirty set, so without this there
+      // is no path at all from "the network came back" to "the comment is
+      // filed" — the indicator promised a delivery nothing performed.
+      await store.flush();
+      expect(await journal.pending(), hasLength(1),
+          reason: 'a flush with nothing dirty does not reach persist');
+
+      await store.retryUndelivered();
+      expect(await journal.pending(), isEmpty);
+      expect(store.offlineFailures, isEmpty);
+      expect(onlyIssue(server).comments, hasLength(1));
+      await store.dispose();
+    });
+
+    test(
+        'WONEPRPC61-15: a retry while still offline keeps the queue and says '
+        'so, rather than raising [0921]', () async {
+      final server = serverWithRepos();
+      final http = SwitchableClient(server.client);
+      final journal = WebworkMemoryAnnotationJournal();
+      final store = storeOn(server, httpClient: http, journal: journal);
+
+      await store.load();
+      http.offline = true;
+      await store.addComment(idTasks, comment());
+      await store.flush();
+
+      await store.retryUndelivered();
+
+      expect(await journal.pending(), hasLength(1));
+      expect(store.offlineFailures.keys, [idTasks],
+          reason: 'a silent retry would empty the indicator while the work is '
+              'still undelivered');
+      expect(server.repo(slug).issues, isEmpty);
+      await store.dispose();
+    });
+
+    test(
+        'WONEPRPC61-16: a refusal during a retry surfaces — it is not queued '
+        'and retried forever [0921]', () async {
+      final server = serverWithRepos();
+      final http = SwitchableClient(server.client);
+      final journal = WebworkMemoryAnnotationJournal();
+      final store = storeOn(server, httpClient: http, journal: journal);
+
+      await store.load();
+      http.offline = true;
+      await store.addComment(idTasks, comment());
+      await store.flush();
+
+      // Back on the network, and GitHub says no. §7.3 draws the line here:
+      // a refusal refuses identically on every replay, so journalling it
+      // would hide a permanent error behind an "offline" label.
+      http.offline = false;
+      server.canned.add(unauthorized());
+      await expectLater(store.retryUndelivered(),
+          throwsA(isA<WebworkGitHubAnnotationException>()));
+      await store.dispose();
+    });
+
+    test(
+        'WONEPRPC61-17: the queue outlives the store — a fresh one over the '
+        'same medium delivers what the old one journalled [0921]', () async {
+      final server = serverWithRepos();
+      final http = SwitchableClient(server.client);
+      final medium = MemoryBundleMedium();
+      final scope = WebworkAnnotationScope('github:$slug/handbook');
+      WebworkAnnotationJournal durable() => WebworkMediumAnnotationJournal(
+            medium: medium,
+            path: WebworkMediumAnnotationJournal.pathFor(scope),
+          );
+
+      final before = storeOn(server, httpClient: http, journal: durable());
+      await before.load();
+      http.offline = true;
+      await before.addComment(idTasks, comment());
+      await before.flush();
+      await before.dispose();
+
+      // The process restarted. This is the property §7.3 exists for and the
+      // one an in-memory queue cannot even be asked about.
+      http.offline = false;
+      final after = storeOn(server, httpClient: http, journal: durable());
+      await after.retryUndelivered();
+
+      expect(onlyIssue(server).comments, hasLength(1));
+      expect(await durable().pending(), isEmpty);
+      await after.dispose();
+    });
+
+    test(
+        'WONEPRPC61-18: two folders get two queue files, because an entry '
+        'names a section and nothing else [0921]', () {
+      const a = WebworkAnnotationScope('github:acme/docs/handbook');
+      const b = WebworkAnnotationScope('github:acme/docs/manual');
+
+      final pathA = WebworkMediumAnnotationJournal.pathFor(a);
+      expect(pathA, isNot(WebworkMediumAnnotationJournal.pathFor(b)));
+      // Stable, because a queue nobody can find again after a restart is a
+      // queue that lost the writes it existed to keep.
+      expect(WebworkMediumAnnotationJournal.pathFor(a), pathA);
+      expect(pathA, isNot(contains(':')),
+          reason: 'a folder locator is not a filename on every platform this '
+              'ships to');
+    });
+  });
 }

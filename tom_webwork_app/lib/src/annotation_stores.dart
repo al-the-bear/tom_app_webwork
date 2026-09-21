@@ -35,10 +35,17 @@ import 'app_settings.dart';
 /// [settings] is read lazily rather than captured because the container is
 /// hydrated after the first frame; a captured value would be the defaults for
 /// every folder opened from a restored workspace.
+/// [journalMedium] backs the D11 §7.3 offline queue and is **required**, for
+/// the same reason the D3 §4 commit journal's directory is: §7.3's contract is
+/// that a write made while GitHub is unreachable is *durable*, and an
+/// in-memory queue cannot fail that property because it cannot be asked about
+/// it. Until this was threaded, every shipped build silently used the memory
+/// default and lost a user's offline comments on the next restart.
 WebworkAnnotationStoreFactory webworkAnnotationStores({
   required WebworkKeyProvider keys,
   required WebworkTokenSource tokens,
   required WebworkAppSettings? Function() settings,
+  required BundleMedium journalMedium,
   WebworkStorage localStorage = const LocalFileSystemStorage(),
 }) =>
     (scope, backend) async {
@@ -49,8 +56,8 @@ WebworkAnnotationStoreFactory webworkAnnotationStores({
           // as a null rather than as a default form, because "this folder's
           // annotations are not in a file" is a different fact from "they are
           // in the plaintext one".
-          return WebworkAnnotationStoreResult(
-              await _issueStore(scope: scope, tokens: tokens));
+          return WebworkAnnotationStoreResult(await _issueStore(
+              scope: scope, tokens: tokens, journalMedium: journalMedium));
         case WebworkAnnotationBackend.sidecar:
           return await _sidecarStore(
             scope: scope,
@@ -65,6 +72,7 @@ WebworkAnnotationStoreFactory webworkAnnotationStores({
 Future<WebworkAnnotationStore> _issueStore({
   required WebworkAnnotationScope scope,
   required WebworkTokenSource tokens,
+  required BundleMedium journalMedium,
 }) async {
   final repo = gitHubRepoOf(scope);
   if (repo == null) {
@@ -93,6 +101,13 @@ Future<WebworkAnnotationStore> _issueStore({
     owner: repo.owner,
     repo: repo.repo,
     scope: scope,
+    // One queue per folder: a journal entry names a section and nothing else,
+    // so two folders sharing a file would replay each other's annotations into
+    // the wrong repository.
+    journal: WebworkMediumAnnotationJournal(
+      medium: journalMedium,
+      path: WebworkMediumAnnotationJournal.pathFor(scope),
+    ),
   );
 }
 

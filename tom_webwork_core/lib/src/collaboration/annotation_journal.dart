@@ -194,17 +194,65 @@ final class WebworkMemoryAnnotationJournal implements WebworkAnnotationJournal {
 final class WebworkMediumAnnotationJournal implements WebworkAnnotationJournal {
   /// Deliberately dot-prefixed and outside the section-file naming scheme, so
   /// a bundle load never mistakes a queue for a document part.
-  static const path = '.webwork/annotation-journal.yaml';
+  static const defaultPath = '.webwork/annotation-journal.yaml';
 
   static const formatVersion = '1';
 
   final BundleMedium medium;
+
+  /// Where in [medium] this queue lives — [pathFor] when one medium serves
+  /// more than one folder.
+  final String path;
+
   final DateTime Function() clock;
 
   WebworkMediumAnnotationJournal({
     required this.medium,
+    this.path = defaultPath,
     DateTime Function()? clock,
   }) : clock = clock ?? (() => DateTime.now().toUtc());
+
+  /// The queue file for [scope] under a medium shared by every folder.
+  ///
+  /// **One queue per folder is a correctness requirement, not tidiness.** A
+  /// journal entry names a section and nothing else, so a shared file cannot
+  /// say whose entry an entry is — and [WebworkGitHubIssueAnnotationStore]'s
+  /// replay upserts into `bucketFor`, which *creates* a bucket it does not
+  /// find. One shared queue across two open GitHub folders would therefore end
+  /// with folder A pushing folder B's annotations into A's repository.
+  ///
+  /// Keyed by a digest of the locator rather than by the locator: a folder
+  /// locator carries `/`, `:` and whatever else a user typed, none of which is
+  /// a filename on every platform this ships to. The readable tail is there so
+  /// a person looking at the directory can tell which queue is which.
+  ///
+  /// A hand-rolled digest rather than a cryptographic one, and above all rather
+  /// than `String.hashCode`. There is no adversary picking folder names, so the
+  /// only requirement is that the *same* folder resolves to the *same* file
+  /// after a restart — which is exactly what `hashCode` does not promise across
+  /// VM versions, and a queue nobody can find again is a queue that lost the
+  /// writes it existed to keep.
+  ///
+  /// Two 30-bit accumulators rather than one 64-bit one because this compiles
+  /// to JavaScript, where an integer is a double: a 64-bit FNV-1a is not merely
+  /// inexact there, its literals do not compile at all. Each step stays under
+  /// 2^35 and is therefore exact on both platforms, and the pair gives 60 bits.
+  static String pathFor(WebworkAnnotationScope scope) {
+    var a = 0;
+    var b = 0;
+    for (final unit in scope.folder.codeUnits) {
+      a = (a * 31 + unit) & 0x3fffffff;
+      b = (b * 131 + unit + 7) & 0x3fffffff;
+    }
+    final tail = scope.folder
+        .replaceAll(RegExp(r'[^A-Za-z0-9._-]+'), '-')
+        .replaceAll(RegExp(r'^-+|-+$'), '');
+    final readable = tail.length <= 40 ? tail : tail.substring(tail.length - 40);
+    return '.webwork/annotation-journal-'
+        '${a.toRadixString(16).padLeft(8, '0')}'
+        '${b.toRadixString(16).padLeft(8, '0')}'
+        '${readable.isEmpty ? '' : '-$readable'}.yaml';
+  }
 
   @override
   Future<WebworkAnnotationJournalEntry> append({

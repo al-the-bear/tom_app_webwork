@@ -110,6 +110,7 @@ Future<WebworkAnnotationStoreResult> build({
     tokens: InMemoryTokenSource(tokens),
     settings: () => settings,
     localStorage: _PathStorage(paths),
+    journalMedium: MemoryBundleMedium(),
   );
   return Future.value(factory(scope, backend));
 }

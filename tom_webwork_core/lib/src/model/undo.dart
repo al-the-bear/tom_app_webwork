@@ -1,5 +1,6 @@
 import 'package:tom_forge_core/tom_forge_undo.dart';
 
+import '../collaboration/annotation_edit.dart';
 import 'document.dart';
 import 'mutation.dart';
 
@@ -84,6 +85,28 @@ class WebworkUndoStack implements WebworkMutationRecorder {
     ));
   }
 
+  /// Receives the reversal of a **collaboration** write (D11 §3).
+  ///
+  /// The second producer into this one manager, and the whole of what D11
+  /// asked for. An annotation is not in the document, so it cannot arrive
+  /// through [record] — but a user reaching for undo wants the last thing they
+  /// did, not the last thing they did *to the document*, and two histories
+  /// would need an ordering between them that neither could see. One manager
+  /// has that ordering already.
+  ///
+  /// The entry is bound to the document whose panel authored it. A folder
+  /// serves several documents (D11 §1.1) and the store is shared between them,
+  /// but the *gesture* happened in one document's pane, so that is where its
+  /// reversal belongs.
+  void recordAnnotation(WebworkAnnotationEdit edit) {
+    final reversible = _ReversibleAnnotation(edit);
+    manager.push(UndoEntry(
+      label: edit.label,
+      undo: reversible.flip,
+      redo: reversible.flip,
+    ));
+  }
+
   /// Detaches from [document] and releases the manager's listenables.
   ///
   /// Clears [WebworkDocument.recorder] only when it is still this stack: a
@@ -115,5 +138,23 @@ class _Reversible {
   Future<void> flip() async {
     final label = _current.label;
     _current = document.captureInverses(label, () => _current.undo(document));
+  }
+}
+
+
+/// [_Reversible] for an annotation: the same cell, and the same one call for
+/// both directions.
+///
+/// Simpler than the document's, because a [WebworkAnnotationEdit] already
+/// carries both sides — there is nothing to re-derive, so `flip` is the swap
+/// the edit itself performs.
+class _ReversibleAnnotation {
+  WebworkAnnotationEdit _current;
+
+  _ReversibleAnnotation(this._current);
+
+  Future<void> flip() async {
+    _current = await _current.undo();
+    await _current.store.flush();
   }
 }

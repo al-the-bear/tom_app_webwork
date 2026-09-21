@@ -613,9 +613,9 @@ void main() {
         change: WebworkAnnotationChangeKind.removed,
         id: idComment,
       );
-      expect(medium.exists(WebworkMediumAnnotationJournal.path), isTrue);
+      expect(medium.exists(WebworkMediumAnnotationJournal.defaultPath), isTrue);
       await journal.complete(1);
-      expect(medium.exists(WebworkMediumAnnotationJournal.path), isFalse);
+      expect(medium.exists(WebworkMediumAnnotationJournal.defaultPath), isFalse);
     });
   });
 }

@@ -32,45 +32,54 @@ class WebworkAnnotationIndicator extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => ListenableBuilder(
-        listenable: controller,
-        builder: (context, _) {
-          final count = controller.offlineFailureCount;
-          if (count == 0) return const SizedBox.shrink();
+    listenable: controller,
+    builder: (context, _) {
+      final count = controller.offlineFailureCount;
+      if (count == 0) return const SizedBox.shrink();
 
-          final color = Theme.of(context).colorScheme.tertiary;
-          final folders = controller.offlineFailures.keys
-              .map((scope) => scope.folder)
-              .toList()
+      final color = Theme.of(context).colorScheme.tertiary;
+      final folders =
+          controller.offlineFailures.keys.map((scope) => scope.folder).toList()
             ..sort();
 
-          return Tooltip(
-            message: 'Annotation changes are saved locally and will be sent '
-                'when the backend is reachable again.\n${folders.join('\n')}',
-            child: Padding(
-              key: const Key('webwork-annotation-indicator'),
-              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Icon(Icons.cloud_off_outlined, size: 14, color: color),
-                  if (!iconOnly) ...[
-                    const SizedBox(width: 4),
-                    Text(
-                      '$count undelivered',
-                      style: Theme.of(context)
-                          .textTheme
-                          .labelSmall
-                          ?.copyWith(color: color),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                    ),
-                  ],
+      return Tooltip(
+        message:
+            'Annotation changes are saved locally and have not '
+            'reached the backend yet. Select to try again.'
+            '\n${folders.join('\n')}',
+        child: InkWell(
+          // Tappable, because until it was the tooltip promised a delivery
+          // nothing performed: §7.3 journals the write and `flush()`
+          // returns early when nothing is dirty, so a user with a queue and
+          // no further edits to make had no way to send it at all. This is
+          // that way — and it is on the indicator because the indicator is
+          // where the fact is reported.
+          key: const Key('webwork-annotation-indicator'),
+          onTap: controller.retryUndelivered,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(Icons.cloud_off_outlined, size: 14, color: color),
+                if (!iconOnly) ...[
+                  const SizedBox(width: 4),
+                  Text(
+                    '$count undelivered',
+                    style: Theme.of(
+                      context,
+                    ).textTheme.labelSmall?.copyWith(color: color),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
                 ],
-              ),
+              ],
             ),
-          );
-        },
+          ),
+        ),
       );
+    },
+  );
 }
 
 /// Raises one dialog per unopened folder (D11 §5: an error, never a fallback).
