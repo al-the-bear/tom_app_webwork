@@ -146,6 +146,73 @@ void main() {
     });
 
     test(
+        'WONEPRPC63-01: discovery spans every package, because live suites do '
+        '[0921]', () {
+      // The harness walked `tom_webwork_core/test` and nothing else, which was
+      // right while core held every live suite and silently wrong the moment
+      // one landed elsewhere. `tom_webwork_ai`'s Anthropic suite had been
+      // outside its reach for months under a tally that says "every live
+      // suite"; `tom_webwork_app`'s composition-root suite joined it.
+      final groups = discoverLiveSuiteGroups(Directory('..'));
+      expect(groups, isNotEmpty, reason: 'anti-vacuity');
+      final byPackage = {for (final g in groups) g.package: g};
+      expect(byPackage.keys, contains('tom_webwork_core'));
+      expect(byPackage.keys, contains('tom_webwork_ai'),
+          reason: 'the suite that was outside the harness before this');
+      expect(byPackage.keys, contains('tom_webwork_app'));
+      // A package with no live suite contributes no group: an empty one would
+      // print as a package that ran nothing, which reads like a skip.
+      expect(byPackage.keys, isNot(contains('tom_webwork_documents')));
+      expect(byPackage['tom_webwork_core']!.suites,
+          everyElement(startsWith('test/')),
+          reason: 'package-relative, because each group runs in its own '
+              'working directory');
+    });
+
+    test(
+        'WONEPRPC63-02: the runner is chosen from the pubspec, because '
+        '`dart test` fails at load in a Flutter package [0921]', () {
+      final groups = discoverLiveSuiteGroups(Directory('..'));
+      final byPackage = {for (final g in groups) g.package: g};
+      expect(byPackage['tom_webwork_app']!.isFlutter, isTrue);
+      expect(byPackage['tom_webwork_core']!.isFlutter, isFalse);
+      expect(byPackage['tom_webwork_ai']!.isFlutter, isFalse);
+    });
+
+    test(
+        'WONEPRPC63-03: the Flutter test matches the dependency form, not the '
+        '`flutter:` section every asset-bearing package carries [0921]', () {
+      expect(declaresFlutterSdk('''
+dependencies:
+  flutter:
+    sdk: flutter
+'''), isTrue);
+      expect(declaresFlutterSdk('''
+dependencies:
+  yaml: ^3.1.0
+
+flutter:
+  assets:
+    - assets/
+'''), isFalse,
+          reason: 'a plain Dart package with a `flutter:` block would be run '
+              'with the wrong command, and the failure would look like the '
+              'suite\'s');
+      expect(declaresFlutterSdk('# sdk: flutter\n'), isFalse,
+          reason: 'commented out is not declared');
+    });
+
+    test(
+        'WONEPRPC63-04: a directory with no packages yields nothing rather '
+        'than a group that runs the world [0921]', () {
+      expect(discoverLiveSuiteGroups(Directory('test/does-not-exist')),
+          isEmpty);
+      // `test/support` holds no pubspec, so it is not a package — the walk
+      // must not treat every directory as one.
+      expect(discoverLiveSuiteGroups(Directory('test')), isEmpty);
+    });
+
+    test(
         'WONEPRPC47-10: the retained log is decoded as UTF-8, not as bytes — '
         'found by reading the first log this tool wrote [0918]', () {
       // The first version used `String.fromCharCodes`, which treats bytes as

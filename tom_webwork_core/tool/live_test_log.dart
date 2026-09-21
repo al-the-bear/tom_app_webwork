@@ -28,6 +28,79 @@ List<String> discoverLiveSuites(Directory testDir) {
   return List.unmodifiable(found);
 }
 
+/// One package's live suites, and how that package's tests are run.
+///
+/// The harness used to walk `tom_webwork_core/test` and nothing else, which was
+/// right when core held every live suite and silently wrong the moment one
+/// landed elsewhere. `tom_webwork_ai`'s Anthropic suite had been outside its
+/// reach for months, and `tom_webwork_app`'s composition-root suite joined it —
+/// two live suites that no batch run has ever executed, reported by a tally
+/// that says "every live suite, once".
+///
+/// [isFlutter] decides the runner, and it is the whole reason a group exists
+/// rather than one flat list: a Flutter package's tests run under
+/// `flutter test`, and `dart test` in one of them fails at load.
+class LiveSuiteGroup {
+  /// Absolute path of the package the suites belong to.
+  final String packageDirectory;
+
+  /// Package name, for the tool's own output.
+  final String package;
+
+  /// True when the pubspec declares the Flutter SDK.
+  final bool isFlutter;
+
+  /// Suite paths, relative to [packageDirectory].
+  final List<String> suites;
+
+  const LiveSuiteGroup({
+    required this.packageDirectory,
+    required this.package,
+    required this.isFlutter,
+    required this.suites,
+  });
+
+  @override
+  String toString() =>
+      '$package (${isFlutter ? 'flutter' : 'dart'}): ${suites.length} suite(s)';
+}
+
+/// Every package under [workspaceRoot] holding at least one live suite.
+///
+/// Sorted by package name so two runs enumerate in the same order, and a
+/// package with no live suite contributes no group at all — an empty group
+/// would print as a package that ran nothing, which reads like a skip.
+List<LiveSuiteGroup> discoverLiveSuiteGroups(Directory workspaceRoot) {
+  if (!workspaceRoot.existsSync()) return const [];
+  final groups = <LiveSuiteGroup>[];
+  final packages = workspaceRoot.listSync().whereType<Directory>().toList()
+    ..sort((a, b) => a.path.compareTo(b.path));
+  for (final package in packages) {
+    final pubspec = File('${package.path}/pubspec.yaml');
+    if (!pubspec.existsSync()) continue;
+    final suites = discoverLiveSuites(Directory('${package.path}/test'))
+        .map((path) => path.substring(package.path.length + 1))
+        .toList();
+    if (suites.isEmpty) continue;
+    groups.add(LiveSuiteGroup(
+      packageDirectory: package.path,
+      package: package.path.split(Platform.pathSeparator).last,
+      isFlutter: declaresFlutterSdk(pubspec.readAsStringSync()),
+      suites: List.unmodifiable(suites),
+    ));
+  }
+  return List.unmodifiable(groups);
+}
+
+/// Whether [pubspec] depends on the Flutter SDK.
+///
+/// A text match rather than a YAML parse, because the tool has no YAML
+/// dependency and the question is narrow: `sdk: flutter` appears in a pubspec
+/// for exactly one reason. Matched on the *dependency* form and not on the
+/// `flutter:` section header, which every package with assets carries.
+bool declaresFlutterSdk(String pubspec) =>
+    RegExp(r'^\s*sdk:\s*flutter\s*$', multiLine: true).hasMatch(pubspec);
+
 /// One failure, as `--reporter expanded` rendered it.
 class LiveTestFailure {
   /// The reporter line that opened the block, minus its timing prefix.

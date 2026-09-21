@@ -49,18 +49,59 @@ Future<int> main(List<String> args) async {
     }
   }
 
-  final suites =
-      files.isNotEmpty ? files : discoverLiveSuites(Directory('test'));
-  if (suites.isEmpty) {
+  // Every package, not just this one. The harness walked `test/` and nothing
+  // else, which was right while core held every live suite and silently wrong
+  // the moment one landed elsewhere — `tom_webwork_ai`'s Anthropic suite and
+  // `tom_webwork_app`'s composition-root suite were both outside its reach,
+  // under a tally that says "every live suite".
+  final root = Directory('..').absolute;
+  var groups = discoverLiveSuiteGroups(root);
+  if (files.isNotEmpty) {
+    // `--file` keeps naming a path the way a developer would type it, so it is
+    // matched by suffix against what discovery found rather than being resolved
+    // against a package the caller has to guess.
+    groups = [
+      for (final group in groups)
+        if (group.suites.any((s) => files.any((f) => _names(f, group, s))))
+          LiveSuiteGroup(
+            packageDirectory: group.packageDirectory,
+            package: group.package,
+            isFlutter: group.isFlutter,
+            suites: group.suites
+                .where((s) => files.any((f) => _names(f, group, s)))
+                .toList(),
+          ),
+    ];
+    if (groups.isEmpty) {
+      stderr.writeln('run_live_tests: --file matched no live suite. Known '
+          'suites:\n${discoverLiveSuiteGroups(root).expand((g) => g.suites.map(
+                (s) => '  ${g.package}/$s',
+              )).join('\n')}');
+      return 1;
+    }
+  }
+  if (groups.isEmpty) {
     // Anti-vacuity, and it matters more here than usual: a discovery that
     // matched nothing would run `dart test` over the WHOLE package, report
     // green, and look exactly like a clean live run to anyone reading the
     // tally — the silent pass this tool exists against.
-    stderr.writeln('run_live_tests: found no live suites under test/ — '
+    stderr.writeln('run_live_tests: found no live suites under ${root.path} — '
         'refusing to run, because an empty set would silently become "every '
         'test in the package" and report green.');
     return 1;
   }
+  final flutter = groups.any((g) => g.isFlutter) ? _flutterExecutable() : null;
+  if (groups.any((g) => g.isFlutter) && flutter == null) {
+    // Named, not skipped. A group quietly dropped for want of a runner is the
+    // same silent pass as a group nobody discovered.
+    stderr.writeln('run_live_tests: these live suites need `flutter test` and '
+        'no flutter executable was found on PATH or beside '
+        '${Platform.resolvedExecutable}:\n${groups.where((g) => g.isFlutter).map(
+              (g) => '  ${g.package}',
+            ).join('\n')}');
+    return 1;
+  }
+  final suiteCount = groups.fold(0, (n, g) => n + g.suites.length);
   if (Platform.environment['GITHUB_TEST_TOKEN']?.isNotEmpty != true) {
     // Said out loud rather than discovered from a wall of skips: the suites
     // themselves report "skipped" per file, which reads as a pass in a tally.
@@ -70,32 +111,47 @@ Future<int> main(List<String> args) async {
 
   final dir = Directory('testlog/live/${liveLogDirName(DateTime.now())}')
     ..createSync(recursive: true);
-  stdout.writeln('run_live_tests: ${suites.length} suite(s), $repeat run(s)');
+  stdout.writeln('run_live_tests: $suiteCount suite(s) in '
+      '${groups.length} package(s), $repeat run(s)');
+  for (final group in groups) {
+    stdout.writeln('  - $group');
+  }
   stdout.writeln('run_live_tests: logs → ${dir.path}');
 
   final failedRuns = <int>[];
   final skippedRuns = <int>[];
   final failures = <int, List<LiveTestFailure>>{};
   for (var run = 1; run <= repeat; run++) {
-    final result = await Process.run(
-      Platform.resolvedExecutable,
-      [
-        'test',
-        ...suites,
-        '--reporter',
-        'expanded',
-        if (name != null) ...['--name', name],
-      ],
-      // Merged, and in order: a failure's message and the request that caused
-      // it are the same story, and two files would make the reader interleave
-      // them by timestamp.
-      stdoutEncoding: null,
-      stderrEncoding: null,
-    );
-    final output = decodeProcessOutput(
-      result.stdout as List<int>,
-      result.stderr as List<int>,
-    );
+    // One process per package, concatenated into one log. The alternative —
+    // a log per package — would make a reader interleave two stories by
+    // timestamp, which is the habit this tool exists to remove.
+    final buffer = StringBuffer();
+    var exitCode = 0;
+    for (final group in groups) {
+      final result = await Process.run(
+        group.isFlutter ? flutter! : Platform.resolvedExecutable,
+        [
+          'test',
+          ...group.suites,
+          '--reporter',
+          'expanded',
+          if (name != null) ...['--name', name],
+        ],
+        workingDirectory: group.packageDirectory,
+        // Merged, and in order: a failure's message and the request that
+        // caused it are the same story.
+        stdoutEncoding: null,
+        stderrEncoding: null,
+      );
+      buffer.writeln('── ${group.package} ─────────────────────────────');
+      buffer.writeln(decodeProcessOutput(
+        result.stdout as List<int>,
+        result.stderr as List<int>,
+      ));
+      if (result.exitCode != 0) exitCode = result.exitCode;
+    }
+    final output = buffer.toString();
+    final result = ProcessResult(0, exitCode, '', '');
     final log = File('${dir.path}/run-${run.toString().padLeft(3, '0')}.log');
     log.writeAsStringSync(output);
 
@@ -131,4 +187,38 @@ Future<int> main(List<String> args) async {
         'wrote one.');
   }
   return tally.allGreen ? 0 : 1;
+}
+
+/// Whether [file], as a developer typed it, names [suite] in [group].
+bool _names(String file, LiveSuiteGroup group, String suite) {
+  final normalized = file.replaceAll('\\', '/');
+  return suite == normalized ||
+      '${group.package}/$suite' == normalized ||
+      suite.endsWith('/${normalized.split('/').last}') &&
+          normalized.split('/').last.isNotEmpty;
+}
+
+/// The `flutter` command, or null when this machine has none.
+///
+/// Derived from the Dart executable first: a Dart SDK inside a Flutter
+/// checkout sits at `<flutter>/bin/cache/dart-sdk/bin/dart`, so the Flutter
+/// that owns *this* Dart is the one whose `flutter test` will agree with the
+/// analyzer the rest of the run used. PATH is the fallback, not the first
+/// answer, because a machine can easily have two.
+String? _flutterExecutable() {
+  final dart = Platform.resolvedExecutable.replaceAll('\\', '/');
+  const marker = '/bin/cache/dart-sdk/bin/';
+  final at = dart.indexOf(marker);
+  if (at != -1) {
+    final candidate = '${dart.substring(0, at)}/bin/flutter'
+        '${Platform.isWindows ? '.bat' : ''}';
+    if (File(candidate).existsSync()) return candidate;
+  }
+  final which = Process.runSync(
+    Platform.isWindows ? 'where' : 'which',
+    ['flutter'],
+  );
+  if (which.exitCode != 0) return null;
+  final found = (which.stdout as String).trim().split('\n').first.trim();
+  return found.isEmpty ? null : found;
 }
