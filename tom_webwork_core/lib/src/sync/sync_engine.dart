@@ -95,6 +95,7 @@ class WebworkSyncEngine {
   bool _hasLocalChanges = false;
   bool _offline = false;
   DateTime? _rateLimitedUntil;
+  WebworkRateLimitKind? _rateLimitKind;
   String? _keyRequired;
   DateTime? _lastSyncedAt;
   Object? _lastError;
@@ -143,6 +144,7 @@ class WebworkSyncEngine {
         lastSyncedAt: _lastSyncedAt,
         lastError: _lastError,
         rateLimitedUntil: _rateLimitedUntil,
+        rateLimitKind: _rateLimitKind,
         keyRequiredReason: _keyRequired,
         commitProgress: _commitProgress,
       );
@@ -314,14 +316,28 @@ class WebworkSyncEngine {
   /// stated time. Clearing also drops [status.lastError], which — given that a
   /// verdict is assigned totally (see [_verdict]) — can only be the refusal
   /// being retired.
-  void recordRateLimit(DateTime? resetAt, {Object? error}) {
+  void recordRateLimit(
+    DateTime? resetAt, {
+    WebworkRateLimitKind? kind,
+    Object? error,
+  }) {
     if (resetAt == null) {
       if (_rateLimitedUntil == null) return;
       _rateLimitedUntil = null;
+      _rateLimitKind = null;
       _lastError = null;
     } else {
-      if (_rateLimitedUntil == resetAt && !_offline) return;
+      // The kind is part of what changed: the same reset instant arriving as
+      // a block rather than a throttle is a different thing to show, so
+      // treating it as "no news" would leave the old label under the new
+      // limit.
+      if (_rateLimitedUntil == resetAt &&
+          _rateLimitKind == kind &&
+          !_offline) {
+        return;
+      }
       _rateLimitedUntil = resetAt;
+      _rateLimitKind = kind;
       _offline = false;
       _lastError = error ?? _lastError;
     }
@@ -420,7 +436,11 @@ class WebworkSyncEngine {
       // quota refusal happened on a request, and the working copy still holds
       // everything. Polling again before the reset is what keeps it refusing,
       // so the wait is surfaced for the scheduler to honour.
-      _verdict(rateLimitedUntil: error.resetAt, error: error);
+      _verdict(
+        rateLimitedUntil: error.resetAt,
+        rateLimitKind: error.kind,
+        error: error,
+      );
     } on WebworkStorageException catch (error) {
       // A read failed — we never got as far as a changeset to journal.
       _verdict(offline: true, error: error);
@@ -535,11 +555,16 @@ class WebworkSyncEngine {
   void _verdict({
     bool offline = false,
     DateTime? rateLimitedUntil,
+    WebworkRateLimitKind? rateLimitKind,
     String? keyRequired,
     Object? error,
   }) {
     _offline = offline;
     _rateLimitedUntil = rateLimitedUntil;
+    // Travels with the time and is cleared with it, so the pair cannot
+    // survive each other — a kind outliving its wait would label the next
+    // limit with the last one's name.
+    _rateLimitKind = rateLimitedUntil == null ? null : rateLimitKind;
     _keyRequired = keyRequired;
     _lastError = error;
   }

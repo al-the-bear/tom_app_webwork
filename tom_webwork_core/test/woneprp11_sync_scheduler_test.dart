@@ -30,22 +30,26 @@ String locatorFor(int n) => 'mem:/library/doc$n.webwork';
 
 WebworkDocument seedDoc() {
   final doc = WebworkDocument(rootId: idRoot);
-  doc.adoptSection(WebworkSection(
-    id: idRoot,
-    headline: 'Handbook',
-    type: WebworkSectionType.container,
-    created: t0,
-    modified: t0,
-    children: [WebworkChild(ref: WebworkRef(sectionId: idIntro))],
-  ));
-  doc.adoptSection(WebworkSection(
-    id: idIntro,
-    headline: 'Introduction',
-    type: WebworkSectionType.text,
-    created: t0,
-    modified: t0,
-    content: {'text': 'original'},
-  ));
+  doc.adoptSection(
+    WebworkSection(
+      id: idRoot,
+      headline: 'Handbook',
+      type: WebworkSectionType.container,
+      created: t0,
+      modified: t0,
+      children: [WebworkChild(ref: WebworkRef(sectionId: idIntro))],
+    ),
+  );
+  doc.adoptSection(
+    WebworkSection(
+      id: idIntro,
+      headline: 'Introduction',
+      type: WebworkSectionType.text,
+      created: t0,
+      modified: t0,
+      content: {'text': 'original'},
+    ),
+  );
   return doc;
 }
 
@@ -86,8 +90,10 @@ class Workspace {
     final engines = <WebworkSyncEngine>[];
     final opens = <WebworkOpenDocument>[];
     for (var n = 1; n <= documents; n++) {
-      final open =
-          WebworkOpenDocument(locator: locatorFor(n), document: seedDoc());
+      final open = WebworkOpenDocument(
+        locator: locatorFor(n),
+        document: seedDoc(),
+      );
       await store.save(open, now: t0);
       final engine = WebworkSyncEngine(
         unit: WebworkDocumentSyncUnit(store: store, open: open),
@@ -109,8 +115,10 @@ class Workspace {
 
   void edit(int n, String body, {required DateTime when}) {
     final doc = open(n).document;
-    doc.updateContent(
-        idIntro, {...doc.sections[idIntro]!.content, 'text': body});
+    doc.updateContent(idIntro, {
+      ...doc.sections[idIntro]!.content,
+      'text': body,
+    });
     restateSection(doc, idIntro, modified: when);
   }
 
@@ -142,22 +150,26 @@ Future<void> otherDeviceEdits(
 
 void main() {
   group('A: batched head checks', () {
-    test(
-        'WONEPRP11-1: an idle workspace of five documents costs one request '
+    test('WONEPRP11-1: an idle workspace of five documents costs one request '
         'per tick, not five [0728]', () async {
       final ws = await Workspace.of(5);
       addTearDown(ws.dispose);
 
       await ws.scheduler.tick();
 
-      expect(ws.storage.headsOfCalls, 1,
-          reason: 'one batched read answers the whole workspace');
-      expect(ws.storage.headOfCalls, 0,
-          reason: 'no engine may fall back to its own head read');
+      expect(
+        ws.storage.headsOfCalls,
+        1,
+        reason: 'one batched read answers the whole workspace',
+      );
+      expect(
+        ws.storage.headOfCalls,
+        0,
+        reason: 'no engine may fall back to its own head read',
+      );
     });
 
-    test(
-        'WONEPRP11-2: an unchanged document is not cycled at all — nothing to '
+    test('WONEPRP11-2: an unchanged document is not cycled at all — nothing to '
         'pull, nothing to push [0728]', () async {
       final ws = await Workspace.of(3);
       addTearDown(ws.dispose);
@@ -165,34 +177,46 @@ void main() {
 
       await ws.scheduler.tick();
 
-      expect(ws.remote.commits.length, commitsBefore,
-          reason: 'a clean, unmoved document writes nothing');
+      expect(
+        ws.remote.commits.length,
+        commitsBefore,
+        reason: 'a clean, unmoved document writes nothing',
+      );
       for (final engine in ws.engines) {
         expect(engine.state, WebworkSyncState.clean);
       }
     });
 
-    test(
-        'WONEPRP11-3: only the document that actually moved is cycled, and it '
+    test('WONEPRP11-3: only the document that actually moved is cycled, and it '
         'reuses the batched head [0728]', () async {
       final ws = await Workspace.of(3);
       addTearDown(ws.dispose);
-      await otherDeviceEdits(ws.remote, locatorFor(2), 'from elsewhere',
-          when: at(5));
+      await otherDeviceEdits(
+        ws.remote,
+        locatorFor(2),
+        'from elsewhere',
+        when: at(5),
+      );
 
       await ws.scheduler.tick();
 
       expect(ws.storage.headsOfCalls, 1);
-      expect(ws.storage.headOfCalls, 0,
-          reason: 'the cycle used the head the scheduler handed it');
-      expect(ws.open(2).document.sections[idIntro]!.content['text'],
-          'from elsewhere');
-      expect(ws.open(1).document.sections[idIntro]!.content['text'],
-          'original');
+      expect(
+        ws.storage.headOfCalls,
+        0,
+        reason: 'the cycle used the head the scheduler handed it',
+      );
+      expect(
+        ws.open(2).document.sections[idIntro]!.content['text'],
+        'from elsewhere',
+      );
+      expect(
+        ws.open(1).document.sections[idIntro]!.content['text'],
+        'original',
+      );
     });
 
-    test(
-        'WONEPRP11-4: a locally edited document is cycled even though its '
+    test('WONEPRP11-4: a locally edited document is cycled even though its '
         'remote head has not moved [0728]', () async {
       final ws = await Workspace.of(2);
       addTearDown(ws.dispose);
@@ -203,33 +227,45 @@ void main() {
       expect(ws.engine(1).state, WebworkSyncState.clean);
       expect(ws.engine(1).status.pendingCount, 0);
       final reopened = await ws.store.open(locatorFor(1));
-      expect(reopened.document.sections[idIntro]!.content['text'],
-          'local edit');
+      expect(
+        reopened.document.sections[idIntro]!.content['text'],
+        'local edit',
+      );
     });
 
-    test(
-        'WONEPRP11-5: needsCycle answers exactly the three reasons a cycle '
+    test('WONEPRP11-5: needsCycle answers exactly the three reasons a cycle '
         'exists [0728]', () async {
       final ws = await Workspace.of(1);
       addTearDown(ws.dispose);
       final engine = ws.engine(1);
 
-      expect(engine.needsCycle(engine.unit.head), isFalse,
-          reason: 'agreed heads, no local work');
-      expect(engine.needsCycle('h-somewhere-else'), isTrue,
-          reason: 'the remote moved');
-      expect(engine.needsCycle(null), isFalse,
-          reason: 'an unknown head is not by itself a reason to write');
+      expect(
+        engine.needsCycle(engine.unit.head),
+        isFalse,
+        reason: 'agreed heads, no local work',
+      );
+      expect(
+        engine.needsCycle('h-somewhere-else'),
+        isTrue,
+        reason: 'the remote moved',
+      );
+      expect(
+        engine.needsCycle(null),
+        isFalse,
+        reason: 'an unknown head is not by itself a reason to write',
+      );
 
       ws.edit(1, 'local', when: at(1));
-      expect(engine.needsCycle(engine.unit.head), isTrue,
-          reason: 'local work must be pushed regardless of the head');
+      expect(
+        engine.needsCycle(engine.unit.head),
+        isTrue,
+        reason: 'local work must be pushed regardless of the head',
+      );
     });
   });
 
   group('B: rate limiting is a wait, not an outage', () {
-    test(
-        'WONEPRP11-6: a throttled remote leaves the document not-offline and '
+    test('WONEPRP11-6: a throttled remote leaves the document not-offline and '
         'reports when the quota returns [0728]', () async {
       final ws = await Workspace.of(1);
       addTearDown(ws.dispose);
@@ -239,16 +275,21 @@ void main() {
       await ws.engine(1).syncNow();
 
       final status = ws.engine(1).status;
-      expect(status.offline, isFalse,
-          reason: 'the remote is reachable — it is refusing, not absent');
+      expect(
+        status.offline,
+        isFalse,
+        reason: 'the remote is reachable — it is refusing, not absent',
+      );
       expect(status.isRateLimited, isTrue);
       expect(status.rateLimitedUntil, at(30));
-      expect(status.state, WebworkSyncState.dirty,
-          reason: 'the edit is still owed to the remote');
+      expect(
+        status.state,
+        WebworkSyncState.dirty,
+        reason: 'the edit is still owed to the remote',
+      );
     });
 
-    test(
-        'WONEPRP11-7: a quota refusal on the push is not journaled — the '
+    test('WONEPRP11-7: a quota refusal on the push is not journaled — the '
         'working copy already holds it [0728]', () async {
       final ws = await Workspace.of(1);
       addTearDown(ws.dispose);
@@ -257,12 +298,14 @@ void main() {
 
       await ws.engine(1).syncNow();
 
-      expect(ws.engine(1).status.pendingCount, 0,
-          reason: 'journaling would queue a duplicate of the next push');
+      expect(
+        ws.engine(1).status.pendingCount,
+        0,
+        reason: 'journaling would queue a duplicate of the next push',
+      );
     });
 
-    test(
-        'WONEPRP11-8: the same failure with an unreachable transport IS '
+    test('WONEPRP11-8: the same failure with an unreachable transport IS '
         'offline and IS journaled [0728]', () async {
       final ws = await Workspace.of(1);
       addTearDown(ws.dispose);
@@ -274,12 +317,14 @@ void main() {
       final status = ws.engine(1).status;
       expect(status.offline, isTrue);
       expect(status.isRateLimited, isFalse);
-      expect(status.pendingCount, 1,
-          reason: 'D3 §4 — the work must survive a restart');
+      expect(
+        status.pendingCount,
+        1,
+        reason: 'D3 §4 — the work must survive a restart',
+      );
     });
 
-    test(
-        'WONEPRP11-9: the scheduler skips a throttled backend entirely rather '
+    test('WONEPRP11-9: the scheduler skips a throttled backend entirely rather '
         'than spending a request per document [0728]', () async {
       final ws = await Workspace.of(4);
       addTearDown(ws.dispose);
@@ -290,17 +335,22 @@ void main() {
 
       await ws.scheduler.tick();
 
-      expect(ws.storage.headsOfCalls, 1,
-          reason: 'one refused request tells us about every document');
+      expect(
+        ws.storage.headsOfCalls,
+        1,
+        reason: 'one refused request tells us about every document',
+      );
       expect(ws.scheduler.deferredUntil, at(30));
       for (final engine in ws.engines) {
-        expect(engine.status.pendingCount, 0,
-            reason: 'no document was cycled, so none was journaled');
+        expect(
+          engine.status.pendingCount,
+          0,
+          reason: 'no document was cycled, so none was journaled',
+        );
       }
     });
 
-    test(
-        'WONEPRP11-10: a tick inside the deferral window does nothing at all '
+    test('WONEPRP11-10: a tick inside the deferral window does nothing at all '
         '[0728]', () async {
       final ws = await Workspace.of(2);
       addTearDown(ws.dispose);
@@ -311,13 +361,16 @@ void main() {
       // The clock is pinned at t0, so we are still inside the window.
       await ws.scheduler.tick();
 
-      expect(ws.storage.headsOfCalls, 1,
-          reason: 'the second tick must not spend a request to be refused '
-              'again');
+      expect(
+        ws.storage.headsOfCalls,
+        1,
+        reason:
+            'the second tick must not spend a request to be refused '
+            'again',
+      );
     });
 
-    test(
-        'WONEPRP11-11: once the quota returns the deferral clears and the '
+    test('WONEPRP11-11: once the quota returns the deferral clears and the '
         'edits go up [0728]', () async {
       final ws = await Workspace.of(2);
       addTearDown(ws.dispose);
@@ -335,29 +388,43 @@ void main() {
       expect(ws.engine(1).state, WebworkSyncState.clean);
       expect(ws.engine(1).status.isRateLimited, isFalse);
       final reopened = await ws.store.open(locatorFor(1));
-      expect(reopened.document.sections[idIntro]!.content['text'],
-          'held back');
+      expect(reopened.document.sections[idIntro]!.content['text'], 'held back');
     });
 
     test('WONEPRP11-12: retryAfter never asks the caller to wait a negative '
         'time [0728]', () {
-      final past = WebworkRateLimitException('mem:/x',
-          resetAt: DateTime.utc(2026, 1, 1));
-      final future = WebworkRateLimitException('mem:/x',
-          resetAt: DateTime.utc(2026, 1, 1, 0, 5));
+      final past = WebworkRateLimitException(
+        'mem:/x',
+        kind: WebworkRateLimitKind.quota,
+        resetAt: DateTime.utc(2026, 1, 1),
+      );
+      final future = WebworkRateLimitException(
+        'mem:/x',
+        kind: WebworkRateLimitKind.quota,
+        resetAt: DateTime.utc(2026, 1, 1, 0, 5),
+      );
 
-      expect(past.retryAfter(now: DateTime.utc(2026, 1, 1, 0, 1)),
-          Duration.zero);
-      expect(future.retryAfter(now: DateTime.utc(2026, 1, 1)),
-          const Duration(minutes: 5));
-      expect(WebworkRateLimitException('mem:/x').retryAfter(), isNull,
-          reason: 'a backend that did not say must not be guessed for');
+      expect(
+        past.retryAfter(now: DateTime.utc(2026, 1, 1, 0, 1)),
+        Duration.zero,
+      );
+      expect(
+        future.retryAfter(now: DateTime.utc(2026, 1, 1)),
+        const Duration(minutes: 5),
+      );
+      expect(
+        WebworkRateLimitException(
+          'mem:/x',
+          kind: WebworkRateLimitKind.quota,
+        ).retryAfter(),
+        isNull,
+        reason: 'a backend that did not say must not be guessed for',
+      );
     });
   });
 
   group('C: scheduler ownership', () {
-    test(
-        'WONEPRP11-13: adding an engine stops its own timer — one clock per '
+    test('WONEPRP11-13: adding an engine stops its own timer — one clock per '
         'document [0728]', () async {
       final ws = await Workspace.of(1);
       addTearDown(ws.dispose);
@@ -367,18 +434,21 @@ void main() {
 
       ws.scheduler.add(engine);
 
-      expect(engine.isRunning, isFalse,
-          reason: 'two clocks would each read the head the other just read');
+      expect(
+        engine.isRunning,
+        isFalse,
+        reason: 'two clocks would each read the head the other just read',
+      );
     });
 
-    test(
-        'WONEPRP11-14: every engine transition reaches the scheduler stream '
+    test('WONEPRP11-14: every engine transition reaches the scheduler stream '
         '[0728]', () async {
       final ws = await Workspace.of(2);
       addTearDown(ws.dispose);
       final seen = <String>[];
-      final subscription =
-          ws.scheduler.statuses.listen((status) => seen.add(status.locator));
+      final subscription = ws.scheduler.statuses.listen(
+        (status) => seen.add(status.locator),
+      );
       addTearDown(subscription.cancel);
 
       ws.edit(1, 'a', when: at(1));
@@ -388,8 +458,7 @@ void main() {
       expect(seen, containsAll([locatorFor(1), locatorFor(2)]));
     });
 
-    test(
-        'WONEPRP11-15: a removed document is no longer driven or reported '
+    test('WONEPRP11-15: a removed document is no longer driven or reported '
         '[0728]', () async {
       final ws = await Workspace.of(2);
       addTearDown(ws.dispose);
@@ -398,14 +467,16 @@ void main() {
 
       await ws.scheduler.tick();
 
-      expect(ws.engine(1).state, WebworkSyncState.dirty,
-          reason: 'nothing drives it any more');
+      expect(
+        ws.engine(1).state,
+        WebworkSyncState.dirty,
+        reason: 'nothing drives it any more',
+      );
       final reopened = await ws.store.open(locatorFor(1));
       expect(reopened.document.sections[idIntro]!.content['text'], 'original');
     });
 
-    test(
-        'WONEPRP11-16: an unreachable backend leaves an idle document alone '
+    test('WONEPRP11-16: an unreachable backend leaves an idle document alone '
         'and lets a busy one record its own outage [0728]', () async {
       final ws = await Workspace.of(2);
       addTearDown(ws.dispose);
@@ -416,10 +487,16 @@ void main() {
       await ws.scheduler.tick();
 
       expect(ws.scheduler.lastError, isA<WebworkStorageException>());
-      expect(ws.engine(1).status.offline, isTrue,
-          reason: 'it had work, so it tried and found out');
-      expect(ws.engine(2).status.offline, isFalse,
-          reason: 'it had nothing at stake, so it spent no request');
+      expect(
+        ws.engine(1).status.offline,
+        isTrue,
+        reason: 'it had work, so it tried and found out',
+      );
+      expect(
+        ws.engine(2).status.offline,
+        isFalse,
+        reason: 'it had nothing at stake, so it spent no request',
+      );
     });
   });
 }

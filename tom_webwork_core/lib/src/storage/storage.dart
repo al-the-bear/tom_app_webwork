@@ -166,12 +166,55 @@ class WebworkKeyRequiredException extends WebworkStorageException {
 /// generic failure. Transport-level retry (`GitHubRetryPolicy`) already absorbs
 /// waits it can sit out; what reaches here is the one that is too long to
 /// sleep through inside a single request.
+/// Which kind of limit a [WebworkRateLimitException] reports.
+///
+/// The three differ in **how long they last and how much the stated time is
+/// worth**, and a consumer that cannot tell them apart has to pick one
+/// rendering for all of them. D28 §8 picked "Paused until T", which is right
+/// for exactly one of the three: a quota reset is a fact the backend stated,
+/// while a secondary limit's time is chosen by the storage layer (woneprpb36)
+/// and is a conservative estimate. Showing a clock time to the second for an
+/// estimate is false precision, and showing the same words for a one-minute
+/// throttle and a quarter-hour block tells a user nothing about whether to
+/// wait or go and do something else.
+///
+/// Required rather than defaulted, deliberately. A default would be a claim
+/// about a backend the author of this type has not seen, made silently, in
+/// the one place the distinction exists to be explicit.
+enum WebworkRateLimitKind {
+  /// The backend's own request quota is exhausted, and [
+  /// WebworkRateLimitException.resetAt] is **the backend's own answer** for
+  /// when it returns.
+  quota,
+
+  /// A short, self-clearing limit on burst *rate* rather than volume — the one
+  /// a polling loop earns, since it is a judgement about bursts and a save is
+  /// a burst. Clears on the scale of a minute.
+  throttle,
+
+  /// A block earned by a burst, which clears on a far longer scale: measured
+  /// at twenty-four minutes for a content-creation block (woneprpb20). Worth
+  /// distinguishing because the user's answer to it is different — a throttle
+  /// is waited out, a block is gone and come back later.
+  blocked,
+}
+
 class WebworkRateLimitException extends WebworkStorageException {
   /// When the quota is expected to be available again, when the backend said.
   final DateTime? resetAt;
 
+  /// Which limit this is (D28 §4).
+  ///
+  /// Carried to the D28 §8 indicator, which renders the three differently —
+  /// and *only* here, because the loop's behaviour is the same for all three:
+  /// defer until [resetAt] and come back. A kind that changed the cadence
+  /// would be a second place the backoff is decided, and woneprpb36 put that
+  /// decision in the storage layer that owns it.
+  final WebworkRateLimitKind kind;
+
   WebworkRateLimitException(
     String locator, {
+    required this.kind,
     this.resetAt,
     Object? cause,
   }) : super(

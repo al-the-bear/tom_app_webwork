@@ -904,6 +904,13 @@ class WebworkGitHubStorage extends WebworkStorage {
       // about it: back off and retry, not go and check the token.
       throw WebworkRateLimitException(
         locator,
+        // The one place the two secondary shapes are told apart. They arrive
+        // as the same status with the same headers; `blockedFromContentCreation`
+        // is the body's own word for it, and it is the difference between a
+        // wait of a minute and one of a quarter of an hour.
+        kind: error.blockedFromContentCreation
+            ? WebworkRateLimitKind.blocked
+            : WebworkRateLimitKind.throttle,
         resetAt: _secondaryResetAt(error),
         cause: error,
       );
@@ -913,6 +920,7 @@ class WebworkGitHubStorage extends WebworkStorage {
       // loop report a healthy-but-throttled remote as offline.
       throw WebworkRateLimitException(
         locator,
+        kind: WebworkRateLimitKind.quota,
         resetAt: error.rateLimit.resetAt,
         cause: error,
       );

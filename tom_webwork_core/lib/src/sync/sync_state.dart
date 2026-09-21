@@ -3,6 +3,7 @@ library;
 
 import '../model/conflict.dart';
 import '../storage/commit_progress.dart';
+import '../storage/storage.dart';
 
 /// One open document's position in the D28 §3 state machine.
 ///
@@ -66,6 +67,17 @@ class WebworkSyncStatus {
   /// the honest message is "syncing again at HH:MM", not "you are offline".
   final DateTime? rateLimitedUntil;
 
+  /// Which limit [rateLimitedUntil] belongs to, or null when nothing is
+  /// limited.
+  ///
+  /// Carried beside the time rather than derived from it. The obvious
+  /// shortcut — read the *length* of the wait and call a long one a block —
+  /// works only while every wait is one this layer chose: GitHub may state a
+  /// `Retry-After` on either kind, at which point the duration says nothing
+  /// about which it is, and the reading is wrong precisely when the backend
+  /// was most explicit.
+  final WebworkRateLimitKind? rateLimitKind;
+
   /// Why the container did not open, or null when a key is not what is missing
   /// (D28 §9 "per-file KDBX keys", constraint 7).
   ///
@@ -102,6 +114,7 @@ class WebworkSyncStatus {
     required this.lastSyncedAt,
     required this.lastError,
     this.rateLimitedUntil,
+    this.rateLimitKind,
     this.keyRequiredReason,
     this.commitProgress,
   });
@@ -117,7 +130,8 @@ class WebworkSyncStatus {
   String toString() => 'WebworkSyncStatus($locator: ${state.name}'
       '${offline ? ', offline' : ''}'
       '${keyRequiredReason == null ? '' : ', key required'}'
-      '${rateLimitedUntil == null ? '' : ', rate limited until $rateLimitedUntil'}'
+      '${rateLimitedUntil == null ? '' : ', ${rateLimitKind?.name ?? 'rate'} '
+          'limited until $rateLimitedUntil'}'
       '${pendingCount == 0 ? '' : ', $pendingCount pending'}'
       '${conflicts.isEmpty ? '' : ', ${conflicts.length} conflicts'})';
 }

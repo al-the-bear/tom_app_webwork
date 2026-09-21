@@ -72,6 +72,14 @@ class WebworkAggregateSyncStatus {
   /// When polling resumes, or null when nothing is throttled.
   final DateTime? rateLimitedUntil;
 
+  /// Which limit [rateLimitedUntil] belongs to.
+  ///
+  /// The kind of the document whose wait is the **longest**, so the label and
+  /// the time in the rollup describe the same constraint. Picking the most
+  /// severe kind independently could pair "Blocked" with a one-minute
+  /// throttle's clock time, which is a sentence neither document said.
+  final WebworkRateLimitKind? rateLimitKind;
+
   /// The point every document is known-current as of.
   ///
   /// The **oldest** of the per-document values, and null when any document has
@@ -103,6 +111,7 @@ class WebworkAggregateSyncStatus {
     required this.offline,
     required this.keyRequiredDocuments,
     required this.rateLimitedUntil,
+    required this.rateLimitKind,
     required this.lastSyncedAt,
   });
 
@@ -116,6 +125,7 @@ class WebworkAggregateSyncStatus {
     offline: false,
     keyRequiredDocuments: 0,
     rateLimitedUntil: null,
+    rateLimitKind: null,
     lastSyncedAt: null,
   );
 
@@ -151,6 +161,7 @@ class WebworkAggregateSyncStatus {
     var uploading = 0;
     WebworkCommitProgress? onlyProgress;
     DateTime? resumeAt = schedulerDeferredUntil;
+    WebworkRateLimitKind? resumeKind;
     DateTime? oldestSync;
     var everySynced = true;
 
@@ -172,8 +183,19 @@ class WebworkAggregateSyncStatus {
       }
 
       final until = status.rateLimitedUntil;
-      if (until != null && (resumeAt == null || until.isAfter(resumeAt))) {
-        resumeAt = until;
+      if (until != null) {
+        if (resumeAt == null || until.isAfter(resumeAt)) {
+          resumeAt = until;
+          resumeKind = status.rateLimitKind;
+        } else if (resumeKind == null && until == resumeAt) {
+          // The tie is the ordinary case, not an edge of it. A refused
+          // batched head read defers the scheduler *and* tells every document
+          // of that backend the same instant, so `schedulerDeferredUntil`
+          // seeds `resumeAt` with a value no document can be `isAfter`. The
+          // scheduler tracks no kind, so without this the rollup would show a
+          // wait it could not name while every document underneath it could.
+          resumeKind = status.rateLimitKind;
+        }
       }
 
       final synced = status.lastSyncedAt;
@@ -198,6 +220,7 @@ class WebworkAggregateSyncStatus {
       offline: offline,
       keyRequiredDocuments: keyRequired,
       rateLimitedUntil: resumeAt,
+      rateLimitKind: resumeKind,
       lastSyncedAt: everySynced ? oldestSync : null,
     );
   }
@@ -726,6 +749,7 @@ class WebworkSyncController extends ChangeNotifier {
       lastSyncedAt: prior?.lastSyncedAt,
       lastError: prior?.lastError,
       rateLimitedUntil: prior?.rateLimitedUntil,
+      rateLimitKind: prior?.rateLimitKind,
       keyRequiredReason: prior?.keyRequiredReason,
       commitProgress: progress,
     );

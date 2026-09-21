@@ -248,7 +248,11 @@ class WebworkSyncScheduler {
         _lastError = error;
         throttled.addAll(group.value);
         for (final locator in group.value) {
-          _engines[locator]?.recordRateLimit(error.resetAt, error: error);
+          _engines[locator]?.recordRateLimit(
+            error.resetAt,
+            kind: error.kind,
+            error: error,
+          );
         }
       } on WebworkStorageException catch (error) {
         // Unreachable. Leave the heads unknown; an engine with local work

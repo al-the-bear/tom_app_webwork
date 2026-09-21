@@ -105,6 +105,7 @@ final loudAggregate = WebworkAggregateSyncStatus(
   pendingCount: 128,
   offline: true,
   keyRequiredDocuments: 0,
+  rateLimitKind: null,
   rateLimitedUntil: null,
   lastSyncedAt: DateTime.utc(2026, 8, 2, 9, 30),
 );

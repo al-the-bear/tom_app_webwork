@@ -77,6 +77,7 @@ class WebworkSyncPresentation {
         conflictCount: status.conflicts.length,
         keyRequiredCount: status.needsKey ? 1 : 0,
         rateLimitedUntil: status.rateLimitedUntil,
+        rateLimitKind: status.rateLimitKind,
         lastSyncedAt: status.lastSyncedAt,
         scope: 'This document',
         commitProgress: status.commitProgress,
@@ -94,6 +95,7 @@ class WebworkSyncPresentation {
         conflictCount: aggregate.conflictCount,
         keyRequiredCount: aggregate.keyRequiredDocuments,
         rateLimitedUntil: aggregate.rateLimitedUntil,
+        rateLimitKind: aggregate.rateLimitKind,
         lastSyncedAt: aggregate.lastSyncedAt,
         scope: aggregate.documentCount == 1
             ? '1 document'
@@ -130,6 +132,7 @@ class WebworkSyncPresentation {
     required int conflictCount,
     required int keyRequiredCount,
     required DateTime? rateLimitedUntil,
+    required WebworkRateLimitKind? rateLimitKind,
     required DateTime? lastSyncedAt,
     required String scope,
     WebworkCommitProgress? commitProgress,
@@ -215,12 +218,11 @@ class WebworkSyncPresentation {
     }
 
     if (rateLimitedUntil != null) {
-      return WebworkSyncPresentation(
-        icon: Icons.hourglass_bottom,
-        label: 'Paused until ${_stamp(rateLimitedUntil)}',
-        tooltip: '$scope: the remote is rate-limiting us; polling resumes at '
-            '${_stamp(rateLimitedUntil)}. $since.',
-        tone: WebworkSyncTone.attention,
+      return _rateLimited(
+        until: rateLimitedUntil,
+        kind: rateLimitKind,
+        scope: scope,
+        since: since,
       );
     }
 
@@ -239,6 +241,64 @@ class WebworkSyncPresentation {
       tooltip: '$scope: up to date. $since.',
       tone: WebworkSyncTone.idle,
     );
+  }
+
+  /// The one line for a rate-limited remote (D28 §4, §8).
+  ///
+  /// Three renderings, because the three limits are three different situations
+  /// for the person reading the line, and a single "Paused until T" was right
+  /// for only one of them:
+  ///
+  ///  * **quota** — the backend stated the reset, so the clock time is a fact
+  ///    and naming it is the most useful thing the line can do;
+  ///  * **throttle** — clears on the scale of a minute, and the instant is one
+  ///    the storage layer *chose* (woneprpb36). Printing it to the minute
+  ///    claims a precision nobody has, about a wait that will be over before a
+  ///    user has finished reading it, so the line says the loop is retrying
+  ///    and leaves the time out;
+  ///  * **blocked** — clears on the scale of a quarter of an hour, and the
+  ///    instant is chosen too. Here the time *is* worth saying, because the
+  ///    honest answer to it is "come back later" rather than "wait" — so it is
+  ///    said with a `~`, which is what distinguishes an estimate from the
+  ///    quota's fact.
+  ///
+  /// A null kind renders as the quota case. That is the shape of a backend
+  /// that reported a limit without saying which — the conservative reading,
+  /// since it neither invents a block nor hides a time somebody stated.
+  static WebworkSyncPresentation _rateLimited({
+    required DateTime until,
+    required WebworkRateLimitKind? kind,
+    required String scope,
+    required String since,
+  }) {
+    switch (kind) {
+      case WebworkRateLimitKind.throttle:
+        return WebworkSyncPresentation(
+          icon: Icons.hourglass_top,
+          label: 'Throttled — retrying',
+          tooltip: '$scope: the remote is throttling our request rate. '
+              'Polling backs off and resumes on its own, shortly. $since.',
+          tone: WebworkSyncTone.attention,
+        );
+      case WebworkRateLimitKind.blocked:
+        return WebworkSyncPresentation(
+          icon: Icons.hourglass_bottom,
+          label: 'Blocked until ~${_stamp(until)}',
+          tooltip: '$scope: the remote has blocked us for issuing too many '
+              'requests at once. Polling resumes around ${_stamp(until)} — '
+              'the time is our estimate, not the remote\'s. $since.',
+          tone: WebworkSyncTone.attention,
+        );
+      case WebworkRateLimitKind.quota:
+      case null:
+        return WebworkSyncPresentation(
+          icon: Icons.hourglass_bottom,
+          label: 'Paused until ${_stamp(until)}',
+          tooltip: '$scope: the remote is rate-limiting us; polling resumes at '
+              '${_stamp(until)}. $since.',
+          tone: WebworkSyncTone.attention,
+        );
+    }
   }
 
   /// What the one line says about an upload.

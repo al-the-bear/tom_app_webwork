@@ -83,6 +83,9 @@ void edit(WebworkOpenDocument open, String headline) =>
 class ThrottledStorage extends WebworkStorage {
   /// When set, every head read is refused by a quota until this instant.
   DateTime? refuseUntil;
+  
+  /// Which limit [refuseUntil] stands for. Quota unless a case says otherwise.
+  WebworkRateLimitKind refuseKind = WebworkRateLimitKind.quota;
 
   /// When true (and [refuseUntil] is not set), the remote is simply not there.
   bool unreachable = false;
@@ -97,7 +100,11 @@ class ThrottledStorage extends WebworkStorage {
     headReads++;
     final until = refuseUntil;
     if (until != null) {
-      throw WebworkRateLimitException(locator, resetAt: until);
+      throw WebworkRateLimitException(
+        locator,
+        kind: refuseKind,
+        resetAt: until,
+      );
     }
     if (unreachable) throw WebworkStorageException(locator, 'unreachable');
     return 'h0';

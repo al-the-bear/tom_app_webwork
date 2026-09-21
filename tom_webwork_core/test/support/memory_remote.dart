@@ -83,6 +83,13 @@ class MemoryStorage extends WebworkStorage {
   /// throttled* case, which is not the same failure as [readsFail].
   DateTime? rateLimitedUntil;
 
+  /// Which limit [rateLimitedUntil] stands for.
+  ///
+  /// Quota by default because that is the shape this fixture was written for:
+  /// a refusal carrying the backend's own stated reset. A case about the D28
+  /// §8 rendering sets it to say which of the three it is driving.
+  WebworkRateLimitKind rateLimitKind = WebworkRateLimitKind.quota;
+
   /// When set, the container's bytes arrive but do not open (D28 §9,
   /// constraint 7).
   ///
@@ -184,7 +191,11 @@ class MemoryStorage extends WebworkStorage {
   }) async {
     final until = rateLimitedUntil;
     if (until != null) {
-      throw WebworkRateLimitException(locator, resetAt: until);
+      throw WebworkRateLimitException(
+        locator,
+        kind: rateLimitKind,
+        resetAt: until,
+      );
     }
     if (writesFail) {
       throw WebworkStorageException(locator, 'device is offline');
@@ -244,7 +255,11 @@ class MemoryStorage extends WebworkStorage {
   void _guardRequest(String locator) {
     final until = rateLimitedUntil;
     if (until != null) {
-      throw WebworkRateLimitException(locator, resetAt: until);
+      throw WebworkRateLimitException(
+        locator,
+        kind: rateLimitKind,
+        resetAt: until,
+      );
     }
     if (readsFail) throw WebworkStorageException(locator, 'device is offline');
   }
