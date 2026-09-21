@@ -153,8 +153,10 @@ void main() {
           reason: 'the registration this replaced was read-only, which is the '
               'whole finding');
       expect(
-        const WebworkBlocksCodec()
-            .contentFromDocument(editor.editorState.document)['blocks'],
+        _withoutIds(
+          const WebworkBlocksCodec()
+              .contentFromDocument(editor.editorState.document)['blocks'],
+        ),
         blocksOf(h.document),
       );
     });
@@ -232,8 +234,10 @@ void main() {
       await tester.pump();
 
       expect(
-        const WebworkBlocksCodec()
-            .contentFromDocument(stateOf(tester).document)['blocks'],
+        _withoutIds(
+          const WebworkBlocksCodec()
+              .contentFromDocument(stateOf(tester).document)['blocks'],
+        ),
         blocksOf(h.document),
         reason: 'the section is the authority; the editor holds a derived copy '
             'and has nothing worth preserving against it',
@@ -320,10 +324,31 @@ void main() {
 
       expect(find.byType(AppFlowyEditor), findsOneWidget);
       expect(
-        const WebworkBlocksCodec()
-            .contentFromDocument(stateOf(tester).document)['blocks'],
+        _withoutIds(
+          const WebworkBlocksCodec()
+              .contentFromDocument(stateOf(tester).document)['blocks'],
+        ),
         blocksOf(h.document),
       );
     });
   });
+}
+
+
+/// Strips the stable block `id` woneprpc67 stamps on write.
+///
+/// These cases are about *reload semantics*, and their fixtures are hand-written
+/// literals that carry no id — so a body authored by hand gains one the first
+/// time the editor writes it back. That is the intended behaviour, not a
+/// difference worth failing on here; the id round trip is asserted on its own in
+/// `woneprpc67_block_selection_test.dart`.
+Object? _withoutIds(Object? json) {
+  if (json is List) return json.map(_withoutIds).toList();
+  if (json is Map) {
+    return <String, Object?>{
+      for (final entry in json.entries)
+        if (entry.key != 'id') '${entry.key}': _withoutIds(entry.value),
+    };
+  }
+  return json;
 }

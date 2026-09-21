@@ -1,7 +1,9 @@
+import 'package:flutter/scheduler.dart';
 import 'package:flutter/material.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 
 import '../ai/ai_actions.dart';
+import '../collaboration/annotation_editors.dart';
 import '../content/content_view_registry.dart';
 import '../controller/workspace_controller.dart';
 import '../navigation/tree.dart';
@@ -30,7 +32,12 @@ class WebworkSectionEditor extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        _FrameBar(tab: tab, doc: doc, section: section, showToggle: !isPassword),
+        _FrameBar(
+          tab: tab,
+          doc: doc,
+          section: section,
+          showToggle: !isPassword,
+        ),
         const Divider(height: 1),
         Expanded(
           child: app.registry.build(
@@ -48,8 +55,8 @@ class WebworkSectionEditor extends StatelessWidget {
               ancestors: {section.id},
               mode: mode,
               annotations: app.annotationsFor(tab.documentLocator),
-              author: app.annotations?.author ??
-                  WebworkIdentity.unknownAuthorId,
+              author:
+                  app.annotations?.author ?? WebworkIdentity.unknownAuthorId,
               // No stamp bump here any more: the body write itself went
               // through the §2.3 mutation API, which owns `modified`. Stamping
               // again from the frame would be the second write path seam S8
@@ -59,6 +66,20 @@ class WebworkSectionEditor extends StatelessWidget {
                 app.workspace.markDirty(tab.documentLocator);
                 app.reindexDocument(tab.documentLocator);
               },
+              // D2 §4.1's block anchor, and the **only** place it is wired:
+              // a tab is the one rendering a user edits, so it is the one
+              // whose selection an annotation may anchor against. Every other
+              // context keeps the discarding default.
+              onBlockSelected: (blockId) => _reportBlockSelection(
+                app,
+                blockId == null
+                    ? null
+                    : WebworkBlockSelection(
+                        documentLocator: tab.documentLocator,
+                        sectionId: section.id,
+                        blockId: blockId,
+                      ),
+              ),
             ),
           ),
         ),
@@ -90,8 +111,11 @@ class _FrameBar extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final app = WebworkAppState.of(context);
-    final trail = app.treeBuilder
-        .pathTo(doc, section.id, resolver: app.workspace.resolver);
+    final trail = app.treeBuilder.pathTo(
+      doc,
+      section.id,
+      resolver: app.workspace.resolver,
+    );
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
       // The bar has to survive a pane one quarter of a 660 px window wide, so
@@ -204,4 +228,31 @@ class _CompactViewModeToggle extends StatelessWidget {
       ),
     );
   }
+}
+
+/// Hands a reported block selection to the shell, deferring it out of a build.
+///
+/// The four reporters are driven by their editors' own notifiers — a
+/// `ValueNotifier<Selection?>`, a `PlutoGridStateManager`, a `FocusNode` — and
+/// those fire whenever the editor decides, including from inside a build or
+/// layout pass. [WebworkAppState.setBlockSelection] notifies its listeners, so
+/// a report arriving mid-build would mark the tree dirty while it is being
+/// built, which Flutter treats as an error.
+///
+/// Deferring is done **here rather than in each reporter** because this is the
+/// only consumer that cares: the default `onBlockSelected` discards, and an
+/// editor has no business knowing what the shell does with its report. One
+/// place also means one behaviour — four independently-written frame guards
+/// would be four chances to omit one, and the omission only shows up under the
+/// particular timing that triggers it.
+void _reportBlockSelection(WebworkAppState app, WebworkBlockSelection? value) {
+  final phase = SchedulerBinding.instance.schedulerPhase;
+  if (phase == SchedulerPhase.idle ||
+      phase == SchedulerPhase.postFrameCallbacks) {
+    app.setBlockSelection(value);
+    return;
+  }
+  SchedulerBinding.instance.addPostFrameCallback(
+    (_) => app.setBlockSelection(value),
+  );
 }

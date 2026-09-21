@@ -66,10 +66,9 @@ void registerWebworkContentViews(WebworkAppState app) {
   Widget renderedOrSource(
     WebworkContentViewContext data,
     Widget Function() rendered,
-  ) =>
-      data.mode == WebworkViewMode.source
-          ? _SourceBody(section: data.section)
-          : rendered();
+  ) => data.mode == WebworkViewMode.source
+      ? _SourceBody(section: data.section)
+      : rendered();
 
   // The D6 editor at depth 0; the §3.7 read-only body inside a host.
   //
@@ -98,6 +97,7 @@ void registerWebworkContentViews(WebworkAppState app) {
         data,
         () => WebworkTodoChecklist(
           key: ValueKey(data.section.id),
+          onBlockSelected: data.onBlockSelected,
           section: data.section,
           readOnly: data.readOnly,
           onChanged: data.onChanged,
@@ -127,6 +127,7 @@ void registerWebworkContentViews(WebworkAppState app) {
         () => WebworkSheetGrid(
           // Rebuild the grid when the tab switches to a different section.
           key: ValueKey(data.section.id),
+          onBlockSelected: data.onBlockSelected,
           section: data.section,
           scope: data.scope,
           // The grid is the one registered body with an editing mode, so it is
@@ -143,6 +144,7 @@ void registerWebworkContentViews(WebworkAppState app) {
         data,
         () => WebworkCalendarView(
           key: ValueKey(data.section.id),
+          onBlockSelected: data.onBlockSelected,
           // The calendar section's own §5.3 appointments *and* the folder's
           // §6.1 sidecar appointments, which is the whole point of the index
           // being an aggregation rather than a codec call.
@@ -167,16 +169,14 @@ void registerWebworkContentViews(WebworkAppState app) {
   // Two statements, not a cascade: a trailing `..` after an arrow body binds to
   // the expression the arrow returns, so the second assignment would land on
   // the widget instead of the registry.
-  app.annotationEditors.todoBuilder = (context, data) => WebworkAnnotationTodoRow(
-        key: ValueKey(data.todo.id),
-        data: data,
+  app.annotationEditors.todoBuilder = (context, data) =>
+      WebworkAnnotationTodoRow(key: ValueKey(data.todo.id), data: data);
+  app.annotationEditors.appointmentEditor = (context, initial) =>
+      showWebworkAppointmentEditor(
+        context,
+        initial: initial,
+        heading: 'Appointment',
       );
-  app.annotationEditors.appointmentEditor =
-      (context, initial) => showWebworkAppointmentEditor(
-            context,
-            initial: initial,
-            heading: 'Appointment',
-          );
 }
 
 /// The read-only `source` view shared by every registered type: the section's
@@ -191,17 +191,14 @@ class _SourceBody extends StatelessWidget {
   Widget build(BuildContext context) {
     final text = section.content.isEmpty
         ? '(empty section)'
-        : section.content.entries
-            .map((e) => '${e.key}: ${e.value}')
-            .join('\n');
+        : section.content.entries.map((e) => '${e.key}: ${e.value}').join('\n');
     return SingleChildScrollView(
       padding: const EdgeInsets.all(16),
       child: SelectableText(
         text,
-        style: Theme.of(context)
-            .textTheme
-            .bodyMedium
-            ?.copyWith(fontFamily: 'monospace'),
+        style: Theme.of(
+          context,
+        ).textTheme.bodyMedium?.copyWith(fontFamily: 'monospace'),
       ),
     );
   }

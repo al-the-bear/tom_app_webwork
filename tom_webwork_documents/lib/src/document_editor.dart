@@ -113,9 +113,37 @@ class _WebworkDocumentEditorState extends State<WebworkDocumentEditor> {
     }
     _editorState = EditorState(document: document);
     _written = Map<String, Object?>.from(widget.data.section.content);
+    _editorState.selectionNotifier.addListener(_reportSelection);
     if (!widget.data.readOnly) {
-      _transactions = _editorState.transactionStream.listen((_) => _writeBack());
+      _transactions = _editorState.transactionStream.listen(
+        (_) => _writeBack(),
+      );
     }
+  }
+
+  /// Reports the caret's block to the shell as the D2 §4.1 anchor.
+  ///
+  /// The **start** of the selection, not its end: a range spanning three
+  /// paragraphs has to anchor on one of them, and the one the user began at is
+  /// the one they were pointing at. Reporting the end would make a downward
+  /// drag and an upward drag over the same text anchor differently.
+  ///
+  /// A block whose id the section does not carry reports **null** rather than
+  /// itself. That is not defensive — it is the ordinary case for a body written
+  /// before ids were stamped, whose nodes are given fresh ones on load. Such an
+  /// id names nothing, so an annotation carrying it would quote as empty; a
+  /// section-level anchor is the weaker but true answer.
+  void _reportSelection() {
+    final selection = _editorState.selectionNotifier.value;
+    if (selection == null) {
+      widget.data.onBlockSelected(null);
+      return;
+    }
+    final node = _editorState.document.nodeAtPath(selection.start.path);
+    final id = node?.id;
+    widget.data.onBlockSelected(
+      id != null && webworkSectionHasBlock(widget.data.section, id) ? id : null,
+    );
   }
 
   void _writeBack() {
@@ -140,11 +168,15 @@ class _WebworkDocumentEditorState extends State<WebworkDocumentEditor> {
   void _dispose() {
     _transactions?.cancel();
     _transactions = null;
+    _editorState.selectionNotifier.removeListener(_reportSelection);
     _editorState.dispose();
   }
 
   @override
   void dispose() {
+    // Clears the shell's selection as the editor goes away, so a closed tab
+    // cannot leave an anchor pointing into a section nothing is showing.
+    widget.data.onBlockSelected(null);
     _dispose();
     super.dispose();
   }
@@ -190,16 +222,18 @@ class _UnreadableBody extends StatelessWidget {
         children: [
           Text(
             'This document body cannot be opened for editing.',
-            style: theme.textTheme.bodyMedium
-                ?.copyWith(fontWeight: FontWeight.bold),
+            style: theme.textTheme.bodyMedium?.copyWith(
+              fontWeight: FontWeight.bold,
+            ),
           ),
           const SizedBox(height: 8),
           SelectableText(message, style: theme.textTheme.bodySmall),
           const SizedBox(height: 8),
           Text(
             'Switch to the source view to see and repair the stored body.',
-            style: theme.textTheme.bodySmall
-                ?.copyWith(fontStyle: FontStyle.italic),
+            style: theme.textTheme.bodySmall?.copyWith(
+              fontStyle: FontStyle.italic,
+            ),
           ),
         ],
       ),

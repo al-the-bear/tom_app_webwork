@@ -27,17 +27,17 @@ typedef WebworkSectionTextExtractor = String Function(WebworkSection section);
 /// stays a legitimate answer (`container`, `password`); it is now a decision
 /// spelled `_extractNone` rather than an omission.
 Map<WebworkSectionType, WebworkSectionTextExtractor>
-    defaultSectionTextExtractors() => {
-          WebworkSectionType.text: _extractText,
-          WebworkSectionType.spreadsheet: _extractSpreadsheet,
-          WebworkSectionType.todo: _extractTodo,
-          WebworkSectionType.kanban: _extractKanban,
-          WebworkSectionType.calendar: _extractCalendar,
-          WebworkSectionType.dataset: _extractDataset,
-          WebworkSectionType.script: _extractScript,
-          WebworkSectionType.container: _extractNone,
-          WebworkSectionType.password: _extractNone,
-        };
+defaultSectionTextExtractors() => {
+  WebworkSectionType.text: _extractText,
+  WebworkSectionType.spreadsheet: _extractSpreadsheet,
+  WebworkSectionType.todo: _extractTodo,
+  WebworkSectionType.kanban: _extractKanban,
+  WebworkSectionType.calendar: _extractCalendar,
+  WebworkSectionType.dataset: _extractDataset,
+  WebworkSectionType.script: _extractScript,
+  WebworkSectionType.container: _extractNone,
+  WebworkSectionType.password: _extractNone,
+};
 
 String _extractNone(WebworkSection section) => '';
 
@@ -86,32 +86,54 @@ String webworkSectionPlainText(WebworkSection section, {String? blockId}) {
   return switch (section.type) {
     WebworkSectionType.text => _textBlockRun(section, blockId),
     WebworkSectionType.spreadsheet => _cellText(section, blockId),
-    WebworkSectionType.todo => _listEntryText(section, 'items', blockId,
-        const ['title', 'description']),
-    WebworkSectionType.calendar => _listEntryText(section, 'appointments',
-        blockId, const ['title', 'description', 'location']),
+    WebworkSectionType.todo => _listEntryText(section, 'items', blockId, const [
+      'title',
+      'description',
+    ]),
+    WebworkSectionType.calendar => _listEntryText(
+      section,
+      'appointments',
+      blockId,
+      const ['title', 'description', 'location'],
+    ),
     WebworkSectionType.dataset => _datasetRecordText(section, blockId),
     _ => '',
   };
 }
 
+/// Whether [blockId] names a sub-unit [webworkSectionPlainText] can actually
+/// project — the question an **editor** has to answer before reporting a D2
+/// §4.1 block selection.
+///
+/// It exists because the failure it prevents is silent. An unresolvable id
+/// quotes as the empty string (see above), so an anchor naming a unit this
+/// section does not hold produces an annotation that looks anchored and yields
+/// nothing when quoted. An editor's runtime identity is not automatically the
+/// stored one — a `text` body written before block ids were stamped gives its
+/// nodes fresh ids on every load, none of which are in `content` — so a
+/// reporter that simply forwarded what it had selected would record exactly
+/// that anchor.
+///
+/// It resolves through the same per-type lookups [webworkSectionPlainText]
+/// does, deliberately: a predicate that agreed with the projection *today* and
+/// was maintained separately would be one edit from disagreeing, and the
+/// disagreement is invisible in both directions — a false yes anchors nothing,
+/// a false no silently downgrades to a section anchor.
+bool webworkSectionHasBlock(WebworkSection section, String blockId) =>
+    switch (section.type) {
+      WebworkSectionType.text => _findTextBlock(section, blockId) != null,
+      WebworkSectionType.spreadsheet => _findCell(section, blockId) != null,
+      WebworkSectionType.todo =>
+        _findListEntry(section, 'items', blockId) != null,
+      WebworkSectionType.calendar =>
+        _findListEntry(section, 'appointments', blockId) != null,
+      WebworkSectionType.dataset => _datasetRecordText(section, blockId) != '',
+      _ => false,
+    };
+
 /// Text: the delta runs of the block with [blockId] and of its descendants.
 String _textBlockRun(WebworkSection section, String blockId) {
-  Object? find(Object? node) {
-    if (node is Map) {
-      if (node['id'] == blockId) return node;
-      return find(node['children']);
-    }
-    if (node is List) {
-      for (final item in node) {
-        final hit = find(item);
-        if (hit != null) return hit;
-      }
-    }
-    return null;
-  }
-
-  final block = find(section.content['blocks']);
+  final block = _findTextBlock(section, blockId);
   if (block == null) return '';
   final runs = <String>[];
   void walk(Object? node) {
@@ -134,11 +156,50 @@ String _textBlockRun(WebworkSection section, String blockId) {
   return runs.join(' ');
 }
 
-String _cellText(WebworkSection section, String cellRef) {
+/// The stored block JSON with [blockId], at any depth, or null.
+Object? _findTextBlock(WebworkSection section, String blockId) {
+  Object? find(Object? node) {
+    if (node is Map) {
+      if (node['id'] == blockId) return node;
+      return find(node['children']);
+    }
+    if (node is List) {
+      for (final item in node) {
+        final hit = find(item);
+        if (hit != null) return hit;
+      }
+    }
+    return null;
+  }
+
+  return find(section.content['blocks']);
+}
+
+/// The stored cell map at [cellRef] (an A1 reference), or null.
+Map<Object?, Object?>? _findCell(WebworkSection section, String cellRef) {
   final cells = section.content['cells'];
-  if (cells is! Map) return '';
+  if (cells is! Map) return null;
   final cell = cells[cellRef];
-  if (cell is! Map) return '';
+  return cell is Map ? cell : null;
+}
+
+/// The entry of `content[key]` whose `id` is [id], or null.
+Map<Object?, Object?>? _findListEntry(
+  WebworkSection section,
+  String key,
+  String id,
+) {
+  final list = section.content[key];
+  if (list is! List) return null;
+  for (final entry in list) {
+    if (entry is Map && entry['id'] == id) return entry;
+  }
+  return null;
+}
+
+String _cellText(WebworkSection section, String cellRef) {
+  final cell = _findCell(section, cellRef);
+  if (cell == null) return '';
   final value = cell['value'];
   if (value != null) return '$value';
   final formula = cell['formula'];
@@ -164,17 +225,17 @@ String _datasetRecordText(WebworkSection section, String recordId) {
 }
 
 String _listEntryText(
-    WebworkSection section, String key, String id, List<String> fields) {
-  final list = section.content[key];
-  if (list is! List) return '';
-  for (final entry in list) {
-    if (entry is! Map || entry['id'] != id) continue;
-    return [
-      for (final field in fields)
-        if (entry[field] is String) entry[field] as String,
-    ].join(' ');
-  }
-  return '';
+  WebworkSection section,
+  String key,
+  String id,
+  List<String> fields,
+) {
+  final entry = _findListEntry(section, key, id);
+  if (entry == null) return '';
+  return [
+    for (final field in fields)
+      if (entry[field] is String) entry[field] as String,
+  ].join(' ');
 }
 
 /// Text: all delta text runs of all blocks (`content.blocks` in the

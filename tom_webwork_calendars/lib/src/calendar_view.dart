@@ -23,6 +23,7 @@ class WebworkCalendarView extends StatefulWidget {
     super.key,
     required this.index,
     required this.scope,
+    this.onBlockSelected,
     this.section,
     this.readOnly = false,
     this.onChanged,
@@ -62,8 +63,14 @@ class WebworkCalendarView extends StatefulWidget {
   final String Function()? newAppointmentId;
 
   /// Invoked when an event's section is opened (in addition to the overlay).
+  /// Reports the tapped appointment as a D2 §4.1 block anchor, or clears it.
+  ///
+  /// The id is the **appointment's** id, which is what
+  /// `webworkSectionPlainText` resolves against `content.appointments`.
+  final ValueChanged<String?>? onBlockSelected;
+
   final void Function(WebworkSection section, WebworkCalendarEvent event)?
-      onOpenSection;
+  onOpenSection;
 
   final DateTime? initialFocusedDay;
 
@@ -116,10 +123,43 @@ class WebworkCalendarViewState extends State<WebworkCalendarView> {
 
   String _mintId() => widget.newAppointmentId?.call() ?? const Uuid().v4();
 
+  /// The id last reported, so re-opening the same event does not re-report it.
+  String? _reported;
+
+  /// Reports the tapped event's appointment as this section's block anchor —
+  /// **when it is one**.
+  ///
+  /// The view is an aggregation, not a projection of one body: the index also
+  /// carries the folder's D9 §6.1 sidecar appointments, which are anchored on
+  /// other sections and are not in any `content.appointments` at all. A
+  /// reporter that forwarded whatever was tapped would therefore hand the
+  /// shell an id belonging to a different section, and the annotation written
+  /// against it would quote nothing. Both halves are checked: the event must
+  /// come from *this* section, and the id must resolve in its body.
+  void _report(WebworkCalendarEvent event) {
+    final section = widget.section;
+    final id = event.appointment.id;
+    final anchored =
+        section != null &&
+        event.sectionId == section.id &&
+        webworkSectionHasBlock(section, id);
+    final next = anchored ? id : null;
+    if (next == _reported) return;
+    _reported = next;
+    widget.onBlockSelected?.call(next);
+  }
+
+  @override
+  void dispose() {
+    widget.onBlockSelected?.call(null);
+    super.dispose();
+  }
+
   /// Opens [event]'s section: fires [WebworkCalendarView.onOpenSection] and
   /// shows the overlay editor (the section rendered in place over the
   /// calendar; closing returns to the calendar unchanged).
   void openEvent(WebworkCalendarEvent event) {
+    _report(event);
     final section = widget.scope.resolver(WebworkRef.section(event.sectionId));
     if (section == null) return;
     widget.onOpenSection?.call(section, event);
@@ -133,10 +173,30 @@ class WebworkCalendarViewState extends State<WebworkCalendarView> {
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              WebworkSectionView(
-                section: section,
-                depth: 1,
-                scope: widget.scope,
+              // **A finite height, stated here.** A dialog shrink-wraps, so
+              // its child is laid out with an unbounded height — and what
+              // goes in here is an arbitrary section drawn through the one
+              // registry, including bodies that fill the space they are
+              // given. A calendar is one of them, and an event on a calendar
+              // section opens that same section, so the overlay routinely
+              // contains a body with an `Expanded` in it. Unbounded, that
+              // asserts during layout instead of rendering.
+              //
+              // The ceiling is named here, and the body decides what to do
+              // under it — a filling body sizes itself when nothing bounds it
+              // (see `_dayList`), so the scroll view below is safe rather
+              // than the cause of the same problem one widget further in.
+              ConstrainedBox(
+                constraints: BoxConstraints(
+                  maxHeight: MediaQuery.sizeOf(context).height * 0.7,
+                ),
+                child: SingleChildScrollView(
+                  child: WebworkSectionView(
+                    section: section,
+                    depth: 1,
+                    scope: widget.scope,
+                  ),
+                ),
               ),
               Align(
                 alignment: Alignment.centerRight,
@@ -178,7 +238,7 @@ class WebworkCalendarViewState extends State<WebworkCalendarView> {
     WebworkSection section,
     String label,
     List<WebworkAppointment> Function(List<WebworkAppointment> current)
-        transform,
+    transform,
   ) {
     final next = transform(_codec.appointmentsFromSection(section));
     final undo = _codec.storeAppointmentsInSection(section, next, label: label);
@@ -195,9 +255,12 @@ class WebworkCalendarViewState extends State<WebworkCalendarView> {
     if (section == null) return;
     // The tapped square is a local day, and the default hour is a local hour:
     // "tap an empty day" means 09:00 where the user is, not 09:00Z (§3.2).
-    final start = DateTime(day.year, day.month, day.day,
-            WebworkAppointmentEditing.defaultStartHour)
-        .toUtc();
+    final start = DateTime(
+      day.year,
+      day.month,
+      day.day,
+      WebworkAppointmentEditing.defaultStartHour,
+    ).toUtc();
     final draft = await showWebworkAppointmentEditor(
       context,
       initial: WebworkAppointment(
@@ -218,8 +281,7 @@ class WebworkCalendarViewState extends State<WebworkCalendarView> {
 
   /// The section every write in this view lands in, or `null` when there is
   /// none to write to.
-  WebworkSection? _createTarget() =>
-      widget.readOnly ? null : widget.section;
+  WebworkSection? _createTarget() => widget.readOnly ? null : widget.section;
 
   Future<void> _runAction(
     _OccurrenceAction action,
@@ -276,7 +338,9 @@ class WebworkCalendarViewState extends State<WebworkCalendarView> {
         final edited = await showWebworkAppointmentEditor(
           context,
           initial: series,
-          heading: series.recurrence == null ? 'Appointment' : 'All occurrences',
+          heading: series.recurrence == null
+              ? 'Appointment'
+              : 'All occurrences',
         );
         if (edited == null || !mounted) return;
         _mutate(
@@ -300,8 +364,9 @@ class WebworkCalendarViewState extends State<WebworkCalendarView> {
       child: Text(
         label,
         style: TextStyle(
-          fontWeight:
-              _calendarFormat == format ? FontWeight.bold : FontWeight.normal,
+          fontWeight: _calendarFormat == format
+              ? FontWeight.bold
+              : FontWeight.normal,
         ),
       ),
     );
@@ -313,67 +378,104 @@ class WebworkCalendarViewState extends State<WebworkCalendarView> {
         ? const <WebworkCalendarEvent>[]
         : _index.eventsOnLocalDay(_selectedDay!);
     final canCreate = _createTarget() != null;
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        Row(
-          mainAxisAlignment: MainAxisAlignment.end,
+    // **A body that fills has to say what it does when nothing bounds it.**
+    // The §3.7 section frame lays its body out inside a `Column`, which hands
+    // every non-flex child an unbounded height — so an embedded calendar, and
+    // a calendar opened in this view's own overlay (an event on a calendar
+    // section resolves to that same section), reach `build` with
+    // `maxHeight == infinity`. An `Expanded` there is not a layout that looks
+    // wrong, it is an assertion during layout: the section renders as a red
+    // box wherever it is embedded.
+    //
+    // Constraining it from outside cannot work, because the frame's own
+    // `Column` re-unbounds whatever an ancestor decided. So the decision is
+    // made here, where the content is: fill when there is something to fill,
+    // and fall back to a fixed slice of the day list when there is not.
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final bounded = constraints.maxHeight.isFinite;
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            if (canCreate)
-              IconButton(
-                key: const ValueKey('calendar-add'),
-                tooltip: 'New appointment',
-                icon: const Icon(Icons.add),
-                onPressed: () =>
-                    createAppointment(_selectedDay ?? _focusedDay),
-              ),
-            _formatButton(CalendarFormat.month, 'Month'),
-            _formatButton(CalendarFormat.twoWeeks, '2 Weeks'),
-            _formatButton(CalendarFormat.week, 'Week'),
-          ],
-        ),
-        TableCalendar<WebworkCalendarEvent>(
-          firstDay: _firstDay,
-          lastDay: _lastDay,
-          focusedDay: _focusedDay,
-          calendarFormat: _calendarFormat,
-          headerStyle: const HeaderStyle(formatButtonVisible: false),
-          selectedDayPredicate: (day) => isSameDay(_selectedDay, day),
-          eventLoader: _index.eventsOnLocalDay,
-          onDaySelected: (selectedDay, focusedDay) => setState(() {
-            _selectedDay = selectedDay;
-            _focusedDay = focusedDay;
-          }),
-          onFormatChanged: (format) =>
-              setState(() => _calendarFormat = format),
-          onPageChanged: (focusedDay) => _focusedDay = focusedDay,
-        ),
-        // The selected day's event list — the "day view" of the navigation
-        // trio; tapping an event opens its section (overlay pattern), and the
-        // trailing menu carries the §4.4 occurrence actions.
-        Expanded(
-          child: ListView(
-            children: [
-              for (final event in dayEvents)
-                ListTile(
-                  key: event.key,
-                  dense: true,
-                  leading: Icon(
-                    event.source == WebworkEventSource.collaboration
-                        ? Icons.people_outline
-                        : Icons.event,
+            Row(
+              mainAxisAlignment: MainAxisAlignment.end,
+              children: [
+                if (canCreate)
+                  IconButton(
+                    key: const ValueKey('calendar-add'),
+                    tooltip: 'New appointment',
+                    icon: const Icon(Icons.add),
+                    onPressed: () =>
+                        createAppointment(_selectedDay ?? _focusedDay),
                   ),
-                  title: Text(event.appointment.title),
-                  subtitle: Text(_when(event.appointment)),
-                  trailing: _occurrenceMenu(event),
-                  onTap: () => openEvent(event),
-                ),
-            ],
-          ),
-        ),
-      ],
+                _formatButton(CalendarFormat.month, 'Month'),
+                _formatButton(CalendarFormat.twoWeeks, '2 Weeks'),
+                _formatButton(CalendarFormat.week, 'Week'),
+              ],
+            ),
+            TableCalendar<WebworkCalendarEvent>(
+              firstDay: _firstDay,
+              lastDay: _lastDay,
+              focusedDay: _focusedDay,
+              calendarFormat: _calendarFormat,
+              headerStyle: const HeaderStyle(formatButtonVisible: false),
+              selectedDayPredicate: (day) => isSameDay(_selectedDay, day),
+              eventLoader: _index.eventsOnLocalDay,
+              onDaySelected: (selectedDay, focusedDay) => setState(() {
+                _selectedDay = selectedDay;
+                _focusedDay = focusedDay;
+              }),
+              onFormatChanged: (format) =>
+                  setState(() => _calendarFormat = format),
+              onPageChanged: (focusedDay) => _focusedDay = focusedDay,
+            ),
+            // The selected day's event list — the "day view" of the navigation
+            // trio; tapping an event opens its section (overlay pattern), and the
+            // trailing menu carries the §4.4 occurrence actions.
+            _dayList(
+              bounded: bounded,
+              child: ListView(
+                // Shrink-wrapped when unbounded so the list takes only what
+                // it needs; still scrollable, because `_dayList` caps it and
+                // a capped list that cannot scroll overflows instead.
+                shrinkWrap: !bounded,
+                children: [
+                  for (final event in dayEvents)
+                    ListTile(
+                      key: event.key,
+                      dense: true,
+                      leading: Icon(
+                        event.source == WebworkEventSource.collaboration
+                            ? Icons.people_outline
+                            : Icons.event,
+                      ),
+                      title: Text(event.appointment.title),
+                      subtitle: Text(_when(event.appointment)),
+                      trailing: _occurrenceMenu(event),
+                      onTap: () => openEvent(event),
+                    ),
+                ],
+              ),
+            ),
+          ],
+        );
+      },
     );
   }
+
+  /// Wraps the day list so it fills the remaining height when there is one,
+  /// and takes only what it needs when there is not.
+  ///
+  /// The unbounded arm caps the height rather than letting the list grow
+  /// without limit: an embedded calendar is one element of a host's flow, and
+  /// a day with forty appointments must not push the rest of the host off the
+  /// page. Above the cap the list scrolls on its own.
+  Widget _dayList({required bool bounded, required Widget child}) => bounded
+      ? Expanded(child: child)
+      : ConstrainedBox(
+          constraints: const BoxConstraints(maxHeight: 240),
+          child: child,
+        );
 
   /// The §4.4 action menu for one day-list row, or `null` when the row is not
   /// editable.

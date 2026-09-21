@@ -72,6 +72,7 @@ class WebworkSheetCellView extends StatelessWidget {
 /// section content is rewritten on every change (no separate save step).
 class WebworkSheetGrid extends StatefulWidget {
   const WebworkSheetGrid({
+    this.onBlockSelected,
     super.key,
     required this.section,
     required this.scope,
@@ -91,6 +92,13 @@ class WebworkSheetGrid extends StatefulWidget {
 
   /// Called after every cell edit that actually changed the body.
   final VoidCallback? onChanged;
+
+  /// Reports the selected cell as a D2 §4.1 block anchor, or clears it.
+  ///
+  /// The id is the cell's **A1 reference**, because that is what
+  /// `webworkSectionPlainText` resolves against `content.cells` — a row index
+  /// or a PlutoGrid row key would name nothing.
+  final ValueChanged<String?>? onBlockSelected;
 
   /// Renders the sheet without cell editing — the D5 §5 merge panes, which
   /// show a version of a section rather than offer it for editing.
@@ -134,7 +142,11 @@ class WebworkSheetGridState extends State<WebworkSheetGrid> {
   /// `modified` — the §2.3 mutation the codec performs owns both, and its
   /// inverse reaches the document's recorder without passing through here.
   void _persist(String label) {
-    final undo = _codec.storeSheetInSection(widget.section, _sheet, label: label);
+    final undo = _codec.storeSheetInSection(
+      widget.section,
+      _sheet,
+      label: label,
+    );
     // Null means the recalculated sheet serialized to the body that was already
     // stored: retyping a cell's existing value is a keystroke, not an edit.
     if (undo == null) return;
@@ -181,15 +193,19 @@ class WebworkSheetGridState extends State<WebworkSheetGrid> {
     ];
     final plutoRows = <PlutoRow>[
       for (var r = 1; r <= rows; r++)
-        PlutoRow(cells: {
-          for (final column in _sheet.columns)
-            column.key: PlutoCell(
-              value: _rawOf(CellAddress(
-                CellAddress.columnIndexFromLetters(column.key),
-                r,
-              )),
-            ),
-        }),
+        PlutoRow(
+          cells: {
+            for (final column in _sheet.columns)
+              column.key: PlutoCell(
+                value: _rawOf(
+                  CellAddress(
+                    CellAddress.columnIndexFromLetters(column.key),
+                    r,
+                  ),
+                ),
+              ),
+          },
+        ),
     ];
     // Rebuild the grid from scratch on every edit: cell renderers read the
     // engine, so a fresh build shows recalculated values.
@@ -197,7 +213,10 @@ class WebworkSheetGridState extends State<WebworkSheetGrid> {
       key: ValueKey(_editGeneration),
       columns: columns,
       rows: plutoRows,
-      onLoaded: (event) => _stateManager = event.stateManager,
+      onLoaded: (event) {
+        _detachSelection();
+        _stateManager = event.stateManager..addListener(_reportSelection);
+      },
       onChanged: (event) {
         applyRawEdit(
           CellAddress(
@@ -212,4 +231,45 @@ class WebworkSheetGridState extends State<WebworkSheetGrid> {
 
   /// The grid's state manager once loaded (test hook).
   PlutoGridStateManager? get stateManager => _stateManager;
+
+  /// The id last reported, so the state manager's ordinary chatter — it
+  /// notifies for scrolling, focus and every recalculated cell — does not
+  /// re-report a selection that has not moved.
+  String? _reported;
+
+  void _reportSelection() {
+    final manager = _stateManager;
+    final column = manager?.currentColumn;
+    final row = manager?.currentRowIdx;
+    String? id;
+    if (column != null && row != null) {
+      final address = CellAddress(
+        CellAddress.columnIndexFromLetters(column.field),
+        row + 1,
+      );
+      // An empty cell has no entry in `content.cells`, so its reference
+      // resolves to nothing and must not be reported — selecting blank space
+      // is not selecting a block.
+      final ref = address.encode();
+      if (webworkSectionHasBlock(widget.section, ref)) id = ref;
+    }
+    if (id == _reported) return;
+    _reported = id;
+    widget.onBlockSelected?.call(id);
+  }
+
+  void _detachSelection() {
+    _stateManager?.removeListener(_reportSelection);
+    _stateManager = null;
+  }
+
+  @override
+  void dispose() {
+    // The grid is rebuilt wholesale on every edit (see `_editGeneration`), so
+    // this runs only when the view itself goes away — clearing an anchor that
+    // would otherwise outlive the section showing it.
+    widget.onBlockSelected?.call(null);
+    _detachSelection();
+    super.dispose();
+  }
 }

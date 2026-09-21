@@ -22,6 +22,7 @@ class WebworkTodoChecklist extends StatefulWidget {
     this.readOnly = false,
     this.onChanged,
     this.newSectionId,
+    this.onBlockSelected,
   });
 
   final WebworkSection section;
@@ -33,6 +34,12 @@ class WebworkTodoChecklist extends StatefulWidget {
 
   /// Called after every applied mutation; the shell marks the document dirty.
   final VoidCallback? onChanged;
+
+  /// Reports the focused row as a D2 §4.1 block anchor, or clears it.
+  ///
+  /// The id is the **todo item's** id, which is what
+  /// `webworkSectionPlainText` resolves against `content.items`.
+  final ValueChanged<String?>? onBlockSelected;
 
   /// Mints the UUID for a §3.4 promotion's new section.
   ///
@@ -59,8 +66,13 @@ class _WebworkTodoChecklistState extends State<WebworkTodoChecklist> {
   /// The row to focus once after an insert.
   String? _pendingFocusId;
 
+  /// The id last reported to the shell, so a rebuild that re-focuses the same
+  /// row does not report it twice.
+  String? _reported;
+
   @override
   void dispose() {
+    widget.onBlockSelected?.call(null);
     for (final c in _controllers.values) {
       c.dispose();
     }
@@ -68,6 +80,21 @@ class _WebworkTodoChecklistState extends State<WebworkTodoChecklist> {
       f.dispose();
     }
     super.dispose();
+  }
+
+  /// Reports [id] as the selected block, once.
+  ///
+  /// **Losing focus does not clear it**, which is the one rule here worth
+  /// stating: writing a comment about the focused row means typing into the
+  /// annotation panel, and that takes focus away from the row. An editor that
+  /// cleared on blur would therefore retract the anchor at the exact moment it
+  /// is needed — the defect this reporting exists to remove, reintroduced one
+  /// listener lower down. The anchor is cleared when the row is *gone* or the
+  /// editor is.
+  void _report(String? id) {
+    if (id == _reported) return;
+    _reported = id;
+    widget.onBlockSelected?.call(id);
   }
 
   WebworkTodoList get _list => _codec.listFromSection(widget.section);
@@ -102,13 +129,21 @@ class _WebworkTodoChecklistState extends State<WebworkTodoChecklist> {
       }
       return existing;
     }
-    _focusNodes[item.id] = FocusNode();
-    return _controllers[item.id] = TextEditingController(text: item.title);
+    final node = FocusNode();
+    final id = item.id;
+    node.addListener(() {
+      if (node.hasFocus) _report(id);
+    });
+    _focusNodes[id] = node;
+    return _controllers[id] = TextEditingController(text: item.title);
   }
 
   void _pruneControllers(Set<String> liveIds) {
     for (final id in _controllers.keys.toList()) {
       if (liveIds.contains(id)) continue;
+      // The anchored row has been deleted (or moved out by a §3.4 promotion),
+      // so the id names nothing in this section any more.
+      if (id == _reported) _report(null);
       _controllers.remove(id)!.dispose();
       _focusNodes.remove(id)!.dispose();
     }
@@ -117,17 +152,19 @@ class _WebworkTodoChecklistState extends State<WebworkTodoChecklist> {
   // ── mutations ───────────────────────────────────────────────────────────
 
   void _toggleDone(WebworkTodo item) => _mutate(
-        item.isDone ? 'Reopen todo' : 'Complete todo',
-        (list) => list.byId(item.id)!.status = item.isDone
-            ? WebworkTodoStatus.notStarted
-            : WebworkTodoStatus.completed,
-      );
+    item.isDone ? 'Reopen todo' : 'Complete todo',
+    (list) => list.byId(item.id)!.status = item.isDone
+        ? WebworkTodoStatus.notStarted
+        : WebworkTodoStatus.completed,
+  );
 
   void _setStatus(WebworkTodo item, WebworkTodoStatus status) =>
       _mutate('Set status', (list) => list.byId(item.id)!.status = status);
 
-  void _setPriority(WebworkTodo item, WebworkTodoPriority? priority) =>
-      _mutate('Set priority', (list) => list.byId(item.id)!.priority = priority);
+  void _setPriority(WebworkTodo item, WebworkTodoPriority? priority) => _mutate(
+    'Set priority',
+    (list) => list.byId(item.id)!.priority = priority,
+  );
 
   void _setDue(WebworkTodo item, DateTime? due) =>
       _mutate('Set due date', (list) => list.byId(item.id)!.due = due);
@@ -154,7 +191,10 @@ class _WebworkTodoChecklistState extends State<WebworkTodoChecklist> {
     // An emptied row is removed rather than kept as a blank item (§4) — a
     // checklist entry with no text is not a todo anybody can act on.
     if (trimmed.isEmpty) {
-      _mutate('Remove todo', (list) => list.items.removeWhere((i) => i.id == item.id));
+      _mutate(
+        'Remove todo',
+        (list) => list.items.removeWhere((i) => i.id == item.id),
+      );
       return;
     }
     _mutate('Edit todo', (list) => list.byId(item.id)!.title = trimmed);
@@ -187,8 +227,10 @@ class _WebworkTodoChecklistState extends State<WebworkTodoChecklist> {
 
   void _appendItem() {
     final newId = const Uuid().v4();
-    _mutate('Add todo',
-        (list) => list.items.add(WebworkTodo(id: newId, title: '')));
+    _mutate(
+      'Add todo',
+      (list) => list.items.add(WebworkTodo(id: newId, title: '')),
+    );
     _pendingFocusId = newId;
   }
 
@@ -276,8 +318,7 @@ class _WebworkTodoChecklistState extends State<WebworkTodoChecklist> {
                 onStatus: (s) => _setStatus(item, s),
                 onPriority: (p) => _setPriority(item, p),
                 onDue: (d) => _setDue(item, d),
-                onPromote:
-                    widget.readOnly ? null : () => _promote(item),
+                onPromote: widget.readOnly ? null : () => _promote(item),
               );
             },
           ),
@@ -304,25 +345,27 @@ class _Header extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Padding(
-        padding: const EdgeInsets.fromLTRB(8, 8, 8, 4),
-        child: Row(
-          children: [
-            Text('$doneCount of $total done',
-                style: Theme.of(context).textTheme.bodySmall),
-            const Spacer(),
-            if (onToggleCollapse != null)
-              TextButton.icon(
-                onPressed: onToggleCollapse,
-                icon: Icon(collapsed ? Icons.expand_more : Icons.expand_less),
-                label: Text(collapsed ? 'Show done' : 'Hide done'),
-              ),
-            if (onAdd != null)
-              IconButton(
-                onPressed: onAdd,
-                icon: const Icon(Icons.add),
-                tooltip: 'Add todo',
-              ),
-          ],
+    padding: const EdgeInsets.fromLTRB(8, 8, 8, 4),
+    child: Row(
+      children: [
+        Text(
+          '$doneCount of $total done',
+          style: Theme.of(context).textTheme.bodySmall,
         ),
-      );
+        const Spacer(),
+        if (onToggleCollapse != null)
+          TextButton.icon(
+            onPressed: onToggleCollapse,
+            icon: Icon(collapsed ? Icons.expand_more : Icons.expand_less),
+            label: Text(collapsed ? 'Show done' : 'Hide done'),
+          ),
+        if (onAdd != null)
+          IconButton(
+            onPressed: onAdd,
+            icon: const Icon(Icons.add),
+            tooltip: 'Add todo',
+          ),
+      ],
+    ),
+  );
 }

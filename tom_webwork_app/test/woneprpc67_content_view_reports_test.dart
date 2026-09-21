@@ -1,0 +1,262 @@
+/// woneprpc67 — the composition root passes the block report through to every
+/// real editor.
+///
+/// This is the join neither half's own tests can see. Each content-type
+/// package asserts that its editor reports (`C67-11`..`C67-29`), and
+/// `tom_webwork_ui` asserts that a tab turns a report into a
+/// `WebworkBlockSelection` (`C67-30`..`C67-33`) — against a stub, because seam
+/// S26 forbids the shell from naming a content-type package at all. What joins
+/// them is this root's registrations, and an omitted `onBlockSelected:` on any
+/// one of them fails nowhere else: the parameter is optional, the default
+/// discards, and the section simply goes on anchoring at section level
+/// forever.
+///
+/// The test drives the **whole shell** rather than a builder in isolation,
+/// because the wiring under test is precisely the argument the root hands the
+/// registry, and reaching it any other way would supply it from the test.
+library;
+
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:tom_webwork_app/src/content_views.dart';
+import 'package:tom_webwork_calendars/tom_webwork_calendars.dart';
+import 'package:tom_webwork_core/tom_webwork_core.dart';
+import 'package:tom_webwork_documents/tom_webwork_documents.dart';
+import 'package:tom_webwork_core/tom_webwork_io.dart';
+import 'package:tom_webwork_core/tom_webwork_kdbx.dart';
+import 'package:tom_webwork_spreadsheets/tom_webwork_spreadsheets.dart';
+import 'package:tom_webwork_ui/tom_webwork_ui.dart';
+
+const locator = 'c67.webwork';
+const idRoot = 'c6700000-0000-4000-8000-000000000001';
+const idText = 'c6700000-0000-4000-8000-000000000002';
+const idSheet = 'c6700000-0000-4000-8000-000000000003';
+const idTodo = 'c6700000-0000-4000-8000-000000000004';
+const idCalendar = 'c6700000-0000-4000-8000-000000000005';
+
+/// Today, at noon local time, in UTC.
+///
+/// The composition root gives the calendar no `initialFocusedDay` — the real
+/// app opens on today — so an appointment on a fixed date in the past would
+/// simply not be in the day list, and the case would fail for a reason that
+/// has nothing to do with what it asserts. Noon keeps the UTC instant on the
+/// same *local* day in every timezone the fleet runs in.
+final DateTime appointmentStart = () {
+  final now = DateTime.now();
+  return DateTime(now.year, now.month, now.day, 12).toUtc();
+}();
+
+WebworkDocument doc() {
+  final d = WebworkDocument(rootId: idRoot)
+    ..adoptSection(
+      WebworkSection(
+        id: idRoot,
+        headline: 'Root',
+        type: WebworkSectionType.container,
+      ),
+    )
+    ..adoptSection(
+      WebworkSection(
+        id: idText,
+        headline: 'A note',
+        type: WebworkSectionType.text,
+        content: {
+          'blocks': [
+            {
+              'id': 'blk-one',
+              'type': 'paragraph',
+              'data': {
+                'delta': [
+                  {'insert': 'Hello'},
+                ],
+              },
+            },
+          ],
+        },
+      ),
+    )
+    ..adoptSection(
+      WebworkSection(
+        id: idSheet,
+        headline: 'Budget',
+        type: WebworkSectionType.spreadsheet,
+        content: {
+          'columns': [
+            {'key': 'A'},
+          ],
+          'cells': {
+            'A1': {'value': 42},
+          },
+        },
+      ),
+    )
+    ..adoptSection(
+      WebworkSection(
+        id: idTodo,
+        headline: 'Sprint',
+        type: WebworkSectionType.todo,
+        content: {
+          'items': [
+            {'id': 'i1', 'title': 'Write the spec', 'status': 'not-started'},
+          ],
+        },
+      ),
+    )
+    ..adoptSection(
+      WebworkSection(
+        id: idCalendar,
+        headline: 'Team calendar',
+        type: WebworkSectionType.calendar,
+        content: {
+          'appointments': [
+            {
+              'id': 'a1',
+              'title': 'Review',
+              'start': WebworkAppointment.encodeTime(appointmentStart),
+              'end': WebworkAppointment.encodeTime(
+                appointmentStart.add(const Duration(hours: 1)),
+              ),
+            },
+          ],
+        },
+      ),
+    );
+  for (final id in [idText, idSheet, idTodo, idCalendar]) {
+    d.insertChild(idRoot, null, WebworkRef(sectionId: id));
+  }
+  return d;
+}
+
+WebworkAppState buildState() {
+  final keys = WebworkKeyController(
+    provider: WebworkKeyProvider(),
+    store: InMemoryWebworkKeyStore(),
+  );
+  final state = WebworkAppState(
+    workspace: WebworkWorkspaceController(),
+    lifecycle: WebworkLifecycleController(
+      keys: keys,
+      backends: const [LocalFileSystemStorage()],
+    ),
+    keys: keys,
+  );
+  registerWebworkContentViews(state);
+  return state;
+}
+
+Widget host(WebworkAppState state) => MaterialApp(
+  home: WebworkAppScope(
+    state: state,
+    child: const Scaffold(body: SafeArea(child: WebworkShell())),
+  ),
+);
+
+/// Opens [sectionId] in a tab of the real shell.
+Future<WebworkAppState> open(WidgetTester tester, String sectionId) async {
+  final state = buildState();
+  addTearDown(state.dispose);
+  await tester.pumpWidget(host(state));
+  state.workspace.openDocument(
+    WebworkOpenDocument(locator: locator, document: doc()),
+  );
+  state.workspace.openSection(locator: locator, sectionId: sectionId);
+  await tester.pumpAndSettle();
+  return state;
+}
+
+/// What the annotation panel would quote from the current selection.
+String quoted(WebworkAppState state) {
+  final selection = state.blockSelection!;
+  final section = state
+      .workspace
+      .openDocuments[selection.documentLocator]!
+      .document
+      .sections[selection.sectionId]!;
+  return webworkSectionPlainText(section, blockId: selection.blockId);
+}
+
+void main() {
+  testWidgets('C67-34: the D6 editor\'s caret reaches the shell [0921]', (
+    tester,
+  ) async {
+    final state = await open(tester, idText);
+    // The text body is the one of the four this root builds by handing over
+    // the whole `WebworkContentViewContext` rather than named arguments — so
+    // what it owes is that the context reaching it carries the shell's
+    // callback, and that is what is exercised here. Driving the caret would
+    // mean naming `EditorState`, i.e. this root taking a dependency on the
+    // editor's own package purely for a test; and the editor's end of the
+    // wire — which id it picks, and when it declines to pick one — is
+    // asserted where the editor is, in `woneprpc67_block_ids_test.dart`.
+    final editor = tester.widget<WebworkDocumentEditor>(
+      find.byType(WebworkDocumentEditor),
+    );
+    editor.data.onBlockSelected('blk-one');
+    await tester.pumpAndSettle();
+
+    expect(state.blockSelection?.blockId, 'blk-one');
+    expect(state.blockSelection!.appliesTo(locator, idText), isTrue);
+    expect(quoted(state), contains('Hello'));
+  });
+
+  testWidgets('C67-35: the grid\'s selected cell reaches the shell [0921]', (
+    tester,
+  ) async {
+    final state = await open(tester, idSheet);
+    final grid = tester.state<WebworkSheetGridState>(
+      find.byType(WebworkSheetGrid),
+    );
+    final manager = grid.stateManager!;
+    manager.setCurrentCell(manager.rows.first.cells['A'], 0, notify: true);
+    await tester.pumpAndSettle();
+
+    expect(state.blockSelection?.blockId, 'A1');
+    expect(state.blockSelection!.appliesTo(locator, idSheet), isTrue);
+    expect(quoted(state), '42');
+  });
+
+  testWidgets('C67-36: the checklist\'s focused row reaches the shell [0921]', (
+    tester,
+  ) async {
+    final state = await open(tester, idTodo);
+    await tester.tap(find.text('Write the spec'));
+    await tester.pumpAndSettle();
+
+    expect(state.blockSelection?.blockId, 'i1');
+    expect(state.blockSelection!.appliesTo(locator, idTodo), isTrue);
+    expect(quoted(state), contains('Write the spec'));
+  });
+
+  testWidgets('C67-37: the calendar\'s tapped event reaches the shell [0921]', (
+    tester,
+  ) async {
+    final state = await open(tester, idCalendar);
+    await tester.tap(
+      find.byKey(webworkCalendarEventKey('a1', appointmentStart)),
+    );
+    await tester.pumpAndSettle();
+
+    expect(state.blockSelection?.blockId, 'a1');
+    expect(state.blockSelection!.appliesTo(locator, idCalendar), isTrue);
+    expect(quoted(state), contains('Review'));
+  });
+
+  testWidgets('C67-38: switching tabs does not leave a stale anchor [0921]', (
+    tester,
+  ) async {
+    final state = await open(tester, idTodo);
+    await tester.tap(find.text('Write the spec'));
+    await tester.pumpAndSettle();
+    expect(state.blockSelection?.sectionId, idTodo);
+
+    // The anchor names a section the user is no longer looking at. Leaving it
+    // standing would let a comment written on the next section be anchored
+    // against a block of the previous one.
+    state.workspace.closeTab(
+      state.workspace.activePaneIndex,
+      state.workspace.activePane.activeIndex,
+    );
+    await tester.pumpAndSettle();
+    expect(state.blockSelection, isNull);
+  });
+}

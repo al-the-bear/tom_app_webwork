@@ -109,6 +109,26 @@ class WebworkContentViewContext {
   /// merge to disagree about.
   final String author;
 
+  /// Reports the block this view has selected (D2 §4.1), or clears the report
+  /// with null.
+  ///
+  /// The block id is the **content type's own** and opaque to the shell — a D6
+  /// node id, a `A1` cell reference, a checklist item's uuid, an appointment's
+  /// uuid. Each type must report the id `webworkSectionPlainText` resolves for
+  /// its type, or the panel's quote affordance silently yields nothing.
+  ///
+  /// Defaults to discarding, and the default is what every *non-tab* rendering
+  /// keeps. A merge pane and an embed are read-only views of a section that is
+  /// being shown rather than edited, and a selection reported from one would
+  /// anchor a comment against a place the user is not annotating from.
+  ///
+  /// **Blur does not clear.** Writing a comment means focusing the panel's
+  /// text field, which blurs the editor — so a view that cleared on losing
+  /// focus would make block anchoring unreachable again, which is the defect
+  /// this seam exists to remove. A view clears on `dispose`: its tab closed,
+  /// or its section was replaced.
+  final ValueChanged<String?> onBlockSelected;
+
   const WebworkContentViewContext({
     required this.scope,
     required this.section,
@@ -119,6 +139,7 @@ class WebworkContentViewContext {
     this.readOnly = false,
     this.annotations,
     this.author = WebworkIdentity.unknownAuthorId,
+    this.onBlockSelected = _discardBlockSelection,
   });
 
   /// The same rendering, for [section] one level deeper — what a host builds
@@ -139,6 +160,10 @@ class WebworkContentViewContext {
         readOnly: true,
       );
 }
+
+/// The default [WebworkContentViewContext.onBlockSelected] — a rendering that
+/// is not the one being edited reports nothing.
+void _discardBlockSelection(String? blockId) {}
 
 /// Builds the body widget for one section. The heavy content packages
 /// (`tom_webwork_documents`, `_spreadsheets`, `_calendars`, …) register these

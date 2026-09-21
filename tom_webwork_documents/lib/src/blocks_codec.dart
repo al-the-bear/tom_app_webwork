@@ -18,10 +18,54 @@ class WebworkBlocksCodec {
   Map<String, Object?> contentFromDocument(Document document) {
     final root = document.root.toJson();
     final blocks = (root['children'] as List?) ?? const [];
+    _stampIds(document.root.children, blocks);
     return <String, Object?>{
       'format': webworkDocFormat,
       'blocks': toPlain(blocks),
     };
+  }
+
+  /// Copies each node's runtime `id` into its stored JSON (woneprpc67).
+  ///
+  /// **Without this a `text` block has no identity at all**, and D2 §4.1's
+  /// block anchor is unreachable for the one content type it matters most in.
+  /// `Node.toJson` does not emit `id` and `Node.fromJson` does not read one —
+  /// every load mints a fresh `nanoid(6)` — so `content.blocks` carried no
+  /// `id` key, `webworkSectionPlainText(section, blockId: …)` could never
+  /// match a block, and an anchor recorded in one session named nothing in the
+  /// next. Both halves had to be fixed together: an id that is written but not
+  /// restored is a *new* id on every reload, which orphans every annotation on
+  /// the section each time it is opened.
+  ///
+  /// Walked in lockstep rather than re-encoded, so the stored shape stays the
+  /// editor's own. The two trees are isomorphic by construction — the JSON was
+  /// produced from these nodes one call earlier.
+  static void _stampIds(List<Node> nodes, List<Object?> json) {
+    for (var i = 0; i < nodes.length && i < json.length; i++) {
+      final block = json[i];
+      if (block is! Map) continue;
+      block['id'] = nodes[i].id;
+      final children = block['children'];
+      if (children is List) _stampIds(nodes[i].children, children);
+    }
+  }
+
+  /// The inverse of [_stampIds]: gives each freshly parsed node back the id it
+  /// was stored with, so an anchor survives a save and reload.
+  ///
+  /// A block with no stored `id` keeps the one `Node.fromJson` minted. That is
+  /// the case for every body written before this and for anything a person
+  /// hand-edited, and it is the right answer: a new id is not *wrong*, it is
+  /// simply not yet stable, and the next write makes it so.
+  static void _restoreIds(List<Node> nodes, List<Object?> json) {
+    for (var i = 0; i < nodes.length && i < json.length; i++) {
+      final block = json[i];
+      if (block is! Map) continue;
+      final id = block['id'];
+      if (id is String && id.isNotEmpty) nodes[i].id = id;
+      final children = block['children'];
+      if (children is List) _restoreIds(nodes[i].children, children);
+    }
   }
 
   /// Rebuilds the editor [Document] from a `text` section `content` map.
@@ -42,9 +86,11 @@ class WebworkBlocksCodec {
       );
     }
     final blocks = (toPlain(content['blocks']) as List?) ?? const [];
-    return Document.fromJson({
+    final document = Document.fromJson({
       'document': {'type': 'page', 'children': blocks},
     });
+    _restoreIds(document.root.children, blocks);
+    return document;
   }
 
   /// Rebuilds the editor [Document] from a Webwork `text` [section].
