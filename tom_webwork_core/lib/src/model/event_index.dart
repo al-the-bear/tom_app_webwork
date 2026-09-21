@@ -80,8 +80,17 @@ class WebworkEventIndex {
   WebworkEventIndex rebuild() =>
       WebworkEventIndex.build(sections: _sections, annotations: _annotations);
 
-  /// Builds the index from the open documents' calendar [sections] and the
-  /// folder's [annotations] store (if present).
+  /// Builds the index from the open documents' [sections] and the folder's
+  /// [annotations] store (if present).
+  ///
+  /// **Takes a mixed section list and keeps the calendars**, exactly as
+  /// `WebworkTodoIndex.build` takes one and keeps the todo lists. It used to
+  /// require the caller to pre-filter — `WebworkCalendarCodec` throws when
+  /// asked a container for its appointments, and that throw is right, because
+  /// asking one is a caller error. Asking an *aggregator* for the events in a
+  /// document is not: every caller had to remember the same filter, and
+  /// `woneprpc64` tripped over the omission on its first use. The codec's
+  /// contract is unchanged; what moved is who applies it.
   ///
   /// [annotations] is the D11 §3 interface, not a `WebworkCollaboration`: a
   /// GitHub-Issues-backed folder must aggregate exactly like a sidecar one
@@ -94,12 +103,13 @@ class WebworkEventIndex {
   }) {
     final events = <WebworkCalendarEvent>[
       for (final section in sections)
-        for (final appointment in _codec.appointmentsFromSection(section))
-          WebworkCalendarEvent(
-            appointment: appointment,
-            sectionId: section.id,
-            source: WebworkEventSource.section,
-          ),
+        if (section.type == WebworkSectionType.calendar)
+          for (final appointment in _codec.appointmentsFromSection(section))
+            WebworkCalendarEvent(
+              appointment: appointment,
+              sectionId: section.id,
+              source: WebworkEventSource.section,
+            ),
       if (annotations != null)
         for (final bucket in annotations.allSections())
           for (final appointment in bucket.value.appointments)
@@ -172,11 +182,13 @@ class WebworkEventIndex {
     for (final e in events) {
       if (e.appointment.allDay) {
         for (final occurrence in e.appointment.occurrencesOn(utcDay)) {
-          result.add(WebworkCalendarEvent(
-            appointment: occurrence,
-            sectionId: e.sectionId,
-            source: e.source,
-          ));
+          result.add(
+            WebworkCalendarEvent(
+              appointment: occurrence,
+              sectionId: e.sectionId,
+              source: e.source,
+            ),
+          );
         }
         continue;
       }
@@ -197,15 +209,18 @@ class WebworkEventIndex {
         // would fail its own day's test.
         final windowFrom = from.toUtc();
         final windowTo = to.toUtc();
-        final covers = occurrence.start.isBefore(windowTo) &&
+        final covers =
+            occurrence.start.isBefore(windowTo) &&
             (occurrence.end.isAfter(windowFrom) ||
                 !occurrence.start.isBefore(windowFrom));
         if (!covers) continue;
-        result.add(WebworkCalendarEvent(
-          appointment: occurrence,
-          sectionId: e.sectionId,
-          source: e.source,
-        ));
+        result.add(
+          WebworkCalendarEvent(
+            appointment: occurrence,
+            sectionId: e.sectionId,
+            source: e.source,
+          ),
+        );
       }
     }
     result.sort(_byStartThenId);
@@ -214,15 +229,14 @@ class WebworkEventIndex {
 
   static int _byStartThenId(WebworkCalendarEvent a, WebworkCalendarEvent b) {
     final byStart = a.appointment.start.compareTo(b.appointment.start);
-    return byStart != 0 ? byStart : a.appointment.id.compareTo(b.appointment.id);
+    return byStart != 0
+        ? byStart
+        : a.appointment.id.compareTo(b.appointment.id);
   }
 
   /// The events as iCalendar export entries (section anchor preserved).
   List<WebworkICalEvent> toICalEvents() => [
-        for (final e in events)
-          WebworkICalEvent(
-            appointment: e.appointment,
-            sectionId: e.sectionId,
-          ),
-      ];
+    for (final e in events)
+      WebworkICalEvent(appointment: e.appointment, sectionId: e.sectionId),
+  ];
 }

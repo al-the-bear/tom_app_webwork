@@ -53,6 +53,10 @@ dev_dependencies:
   flutter_test:
     sdk: flutter
   flutter_lints: ^6.0.0
+  # Used by the shared `test/support/workspace_roots.dart` landmark walk, which
+  # is re-exported from `tom_webwork_core`'s test tree — transitively present
+  # either way, declared because a direct import must be.
+  path: ^1.9.0
 
 flutter:
   uses-material-design: true
