@@ -177,6 +177,24 @@ final class WebworkGitHubIssueAnnotationStore extends WebworkAnnotationStoreBase
   /// input if the push turns out to be impossible.
   final List<_RecordedMutation> _recorded = [];
 
+  /// Whether [_enumerateByMarker] has indexed **every** marker in the
+  /// repository.
+  ///
+  /// False until an enumeration completes, and false again whenever one could
+  /// not see everything. Only `true` licenses a resolution to read "the label
+  /// found nothing" as "no issue exists" (§6.1.1).
+  bool _markerIndexComplete = false;
+
+  /// Sections the marker enumeration rescued — present in the repository but
+  /// absent from the family-label walk, i.e. transferred or label-stripped.
+  ///
+  /// Healed **lazily**, when the section is actually resolved, rather than in
+  /// the enumeration itself. Re-labelling everything it finds would turn a
+  /// read-only load into a burst of mutative writes against the ~80/minute
+  /// content-creation limit (§6.1.2) — on exactly the path whose cheapness is
+  /// the point.
+  final Set<String> _needsLabelRestore = {};
+
   /// sectionId → when we last failed to find an issue for it.
   ///
   /// Negative results need caching as much as positive ones: without this,
@@ -301,6 +319,86 @@ final class WebworkGitHubIssueAnnotationStore extends WebworkAnnotationStoreBase
       _issueNumbers[sectionId] = issue.number;
       _absorbBody(sectionId, issue.body);
     }
+
+    // The label walk cannot see an issue that arrived by transfer, because
+    // GitHub drops the labels on the way in — which is the whole reason §6.1
+    // has a marker step at all. Enumerating the marker *here*, once, is what
+    // lets every later resolution skip its own search.
+    await _enumerateByMarker();
+  }
+
+  /// Indexes every issue in the repository carrying a section marker, in one
+  /// paginated search, and records whether that enumeration was **complete**.
+  ///
+  /// This is the warm index §6.1.1 permits a resolution to trust, and it is
+  /// built from the *marker* rather than from the family label deliberately.
+  /// A label-built index cannot answer the question the per-section search
+  /// asks: a transferred issue arrives with its labels dropped (WONEPRP6-30
+  /// measures exactly that), so it is absent from the label walk and present
+  /// in the repository. An index that missed it would turn "the label found
+  /// nothing" into "no issue exists" and create a duplicate — losing §6.1's
+  /// guarantee that a transfer cannot orphan a section, silently, in the
+  /// **normal** case of a store that has loaded.
+  ///
+  /// Cost moves rather than appearing: a create-flush of *n* new sections paid
+  /// 2*n* searches (§6.1.1), and pays this enumeration's pages instead — one
+  /// per 100 annotated sections, once.
+  ///
+  /// **Completeness is checked, not assumed.** GitHub's search caps at 1000
+  /// results and may answer `incomplete_results` under load, so an enumeration
+  /// that could not see everything leaves [_markerIndexComplete] false and
+  /// every resolution goes on paying for its own search. A partial index that
+  /// claimed to be whole would be worse than none: it would answer "no issue"
+  /// for sections it simply never reached.
+  Future<void> _enumerateByMarker() async {
+    const perPage = 100;
+    // Capped where GitHub caps: past 1000 results the API stops paginating, so
+    // asking for page 11 answers nothing useful and spends search budget.
+    const maxPages = 10;
+
+    var seen = 0;
+    for (var page = 1; page <= maxPages; page++) {
+      final result = await _guard(
+        '*',
+        'enumerate the section markers',
+        () => client.searchIssues(
+          query: 'repo:$owner/$repo "$_markerKey" in:body',
+          perPage: perPage,
+          page: page,
+        ),
+      );
+      if (result.incompleteResults) {
+        _markerIndexComplete = false;
+        return;
+      }
+      for (final issue in result.items) {
+        final sectionId = sectionIdOf(issue.body);
+        if (sectionId == null) continue;
+        // `putIfAbsent`: the label walk ran first and its issues are the same
+        // ones, so this only adds what the labels could not see.
+        if (_issueNumbers.containsKey(sectionId)) continue;
+        _issueNumbers[sectionId] = issue.number;
+        _absorbBody(sectionId, issue.body);
+        // The label walk ran first and missed it, so its labels are gone.
+        _needsLabelRestore.add(sectionId);
+      }
+      seen += result.items.length;
+      // Terminated on the **total**, not on "the page came back smaller than I
+      // asked for". A server is free to answer with a shorter page than
+      // `per_page` requested — GitHub caps it, and does so silently — so
+      // reading a short page as the last one stops the walk early and calls a
+      // prefix complete. `total_count` is the only figure that says how much
+      // there is; an empty page is the belt-and-braces stop, so a server that
+      // reported a total it cannot deliver ends the loop rather than spinning
+      // it to `maxPages`.
+      if (result.items.isEmpty || seen >= result.totalCount) {
+        _markerIndexComplete = true;
+        return;
+      }
+    }
+    // Ran out of pages with more still to come: the repository holds more
+    // annotated sections than search will enumerate.
+    _markerIndexComplete = false;
   }
 
   /// Fetches [sectionId]'s native comment thread, once.
@@ -569,6 +667,8 @@ final class WebworkGitHubIssueAnnotationStore extends WebworkAnnotationStoreBase
     _noIssueSince.clear();
     _recorded.clear();
     _reflectedInMemory.clear();
+    _markerIndexComplete = false;
+    _needsLabelRestore.clear();
   }
 
   // ── Issue resolution ────────────────────────────────────────────────────
@@ -576,7 +676,12 @@ final class WebworkGitHubIssueAnnotationStore extends WebworkAnnotationStoreBase
   /// The issue carrying [sectionId]'s annotations, or null if none exists yet.
   Future<int?> _resolveIssue(String sectionId) async {
     final cached = _issueNumbers[sectionId];
-    if (cached != null) return cached;
+    if (cached != null) {
+      if (_needsLabelRestore.contains(sectionId)) {
+        await _restoreLabels(sectionId, cached);
+      }
+      return cached;
+    }
     final missedAt = _noIssueSince[sectionId];
     if (missedAt != null &&
         clock().difference(missedAt) < listConsistencyWindow) {
@@ -605,6 +710,18 @@ final class WebworkGitHubIssueAnnotationStore extends WebworkAnnotationStoreBase
     // The label found nothing. Either the issue does not exist, or it was
     // transferred here — in which case GitHub dropped the labels the target
     // repository did not already have, and the marker is all that is left.
+    //
+    // Unless the markers have already been enumerated whole (§6.1.1). That
+    // index was built from the same query this search would run, so a section
+    // missing from it is a section with no issue, and searching again asks a
+    // question already answered — 2 searches per new section, which is what
+    // binds a create-flush to 15 sections a minute against the 30/minute
+    // search budget.
+    if (_markerIndexComplete) {
+      _noIssueSince[sectionId] = clock();
+      return null;
+    }
+
     final found = await _findByMarker(sectionId);
     if (found == null) {
       _noIssueSince[sectionId] = clock();
@@ -613,19 +730,28 @@ final class WebworkGitHubIssueAnnotationStore extends WebworkAnnotationStoreBase
 
     _issueNumbers[sectionId] = found.number;
     _absorbBody(sectionId, found.body);
-    // Self-healing: put the labels back, so the next lookup is a cheap label
-    // query again instead of another search.
+    await _restoreLabels(sectionId, found.number);
+    return found.number;
+  }
+
+  /// Puts the family and section labels back on an issue the marker found.
+  ///
+  /// Self-healing, so the next lookup is a cheap label query instead of a
+  /// search — and so the issue rejoins the family-label walk, which is the
+  /// O(pages) index §6.1 credits. An issue rescued only by the marker and
+  /// never re-labelled would depend on the search enumeration forever.
+  Future<void> _restoreLabels(String sectionId, int number) async {
+    _needsLabelRestore.remove(sectionId);
     await _guard(
       sectionId,
-      'restore the labels on issue #${found.number}',
+      'restore the labels on issue #$number',
       () => client.addLabelsToIssue(
         owner: owner,
         repo: repo,
-        issueNumber: found.number,
+        issueNumber: number,
         labels: [familyLabel, sectionLabel(sectionId)],
       ),
     );
-    return found.number;
   }
 
   /// Waits out [listConsistencyWindow] so that the queries which follow see

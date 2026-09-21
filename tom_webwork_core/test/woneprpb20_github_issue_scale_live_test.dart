@@ -351,10 +351,17 @@ void main() {
       // were created. Asserting equality here would be asserting something
       // GitHub never promised — which is precisely how the first run of this
       // suite failed.
-      expect(m.searches, 0,
-          reason: 'a whole-scope load must never touch the search budget');
-      expect(m.requests, lessThanOrEqualTo((corpus.length / 100).ceil() + 2),
-          reason: 'one request per page of 100, plus slack');
+      // Since woneprpc70 a load also enumerates the section markers, so that
+      // every later resolution can skip a search of its own. The budget it
+      // touches is therefore not zero — it is **O(pages)**, paid once for the
+      // repository, in place of the 2 searches per new section a create-flush
+      // used to pay. That is the trade the amendment records.
+      final pages = (corpus.length / 100).ceil();
+      expect(m.searches, lessThanOrEqualTo(pages + 1),
+          reason: 'the marker enumeration is one search per page of 100, not '
+              'one per section');
+      expect(m.requests, lessThanOrEqualTo(pages * 2 + 3),
+          reason: 'one label page and one marker page per 100, plus slack');
 
       if (resolved == corpus.length) {
         report.line('- the index was already complete at the first load');
@@ -452,40 +459,60 @@ void main() {
 
     test(
         'WONEPRPB20-S4: a create-flush pays the search budget twice per new '
-        'section — the cost that actually binds [0809]', () async {
+        'section when cold, and nothing at all when loaded [0809]', () async {
       report.heading('S4 — create-flush of new sections');
 
-      for (final n in const [1, 10, 50]) {
-        final sections = List.generate(n, (_) => _uuid.v4());
-        final store = storeOn();
-        addTearDown(store.dispose);
+      // Both arms, because woneprpc70 made them differ — though less than the
+      // names suggest, and the reason is worth recording. A store that has not
+      // been loaded **loads itself on first touch**: every mutator goes
+      // through `loadSection`, which implies `load()`. So the "cold" arm pays
+      // the marker enumeration too, just later; what it does *not* pay is a
+      // search per section, which is the 2n this item removed. The genuinely
+      // unindexed path — the one §6.1.1 forbids skipping on — is reached only
+      // when the enumeration could not complete, and is covered by `C70-07`
+      // where it can be provoked without a repository of a thousand issues.
+      for (final loaded in const [false, true]) {
+        report.line(loaded ? '**loaded store**' : '**cold store**');
+        for (final n in const [1, 10, 50]) {
+          final sections = List.generate(n, (_) => _uuid.v4());
+          final store = storeOn();
+          addTearDown(store.dispose);
+          if (loaded) await store.load();
 
-        final m = await measure('create-flush of $n new sections', () async {
+          final m = await measure(
+              'create-flush of $n new sections (${loaded ? 'loaded' : 'cold'})',
+              () async {
+            for (final sectionId in sections) {
+              await store.addComment(
+                sectionId,
+                WebworkComment(
+                  id: _uuid.v4(),
+                  created: DateTime.now().toUtc(),
+                  author: 'webwork-scale',
+                  body: 'create-flush of $n',
+                ),
+              );
+            }
+            await store.flush();
+          });
+
           for (final sectionId in sections) {
-            await store.addComment(
-              sectionId,
-              WebworkComment(
-                id: _uuid.v4(),
-                created: DateTime.now().toUtc(),
-                author: 'webwork-scale',
-                body: 'create-flush of $n',
-              ),
-            );
+            final number = store.issueNumberFor(sectionId);
+            expect(number, isNotNull,
+                reason: 'every new section must have got an issue');
+            createdHere.add(sectionId);
           }
-          await store.flush();
-        });
 
-        for (final sectionId in sections) {
-          final number = store.issueNumberFor(sectionId);
-          expect(number, isNotNull,
-              reason: 'every new section must have got an issue');
-          createdHere.add(sectionId);
+          report.line('- ${(m.searches / n).toStringAsFixed(1)} searches per '
+              'new section (the 30/minute budget is the binding one)');
+          report.line('- ${(m.requests / n).toStringAsFixed(1)} requests per '
+              'new section');
+          if (loaded) {
+            expect(m.searches, 0,
+                reason: 'the load enumerated the markers, so a create resolves '
+                    'without asking the search index anything');
+          }
         }
-
-        report.line('- ${(m.searches / n).toStringAsFixed(1)} searches per new '
-            'section (the 30/minute budget is the binding one)');
-        report.line('- ${(m.requests / n).toStringAsFixed(1)} requests per new '
-            'section');
       }
     }, timeout: const Timeout(Duration(hours: 2)));
 

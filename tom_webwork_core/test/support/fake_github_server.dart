@@ -25,6 +25,7 @@
 library;
 
 import 'dart:convert';
+import 'dart:math' as math;
 import 'dart:typed_data';
 
 import 'package:crypto/crypto.dart';
@@ -195,13 +196,27 @@ class FakeGitHubServer {
   /// noticing is the writer's job.
   void Function()? beforeIssueUpdate;
 
-  /// How many issues a page of `GET /issues` holds, whatever `per_page` asks
-  /// for. Set it low to exercise the Link-header walk on a handful of issues
-  /// instead of the several hundred it would otherwise take.
+  /// How many issues a page of `GET /issues` **and `GET /search/issues`** holds,
+  /// whatever `per_page` asks for. Set it low to exercise a paginated walk on a
+  /// handful of issues instead of the several hundred it would otherwise take.
+  ///
+  /// It covers search as well as the list because a caller that *enumerates*
+  /// the search has a paging loop too, and a fake that answered every search in
+  /// one page would leave that loop unexercised while the test claiming to
+  /// drive it passed.
   int? pageSizeOverride;
 
   /// The login every fake-authored issue and comment carries.
   String actor = 'fake-user';
+
+  /// When true, every search answers `incomplete_results: true` — GitHub's way
+  /// of saying it gave up before seeing everything, which it does under load
+  /// and past its 1000-result ceiling.
+  ///
+  /// Here so that a caller which *enumerates* can be shown a result set it must
+  /// not treat as whole. Without it that branch is unreachable from a test and
+  /// the caller's caution is unverifiable.
+  bool searchIncomplete = false;
 
   /// How long a newly created issue stays invisible to the *list* and *search*
   /// endpoints while `GET /issues/{n}` already serves it.
@@ -403,7 +418,11 @@ class FakeGitHubServer {
     // The two endpoints that are not repository-scoped.
     if (segments.length == 2 && segments[0] == 'search' &&
         segments[1] == 'issues') {
-      return _searchIssues(request.url.queryParameters['q'] ?? '');
+      return _searchIssues(
+        request.url.queryParameters['q'] ?? '',
+        perPage: int.tryParse(request.url.queryParameters['per_page'] ?? ''),
+        page: int.tryParse(request.url.queryParameters['page'] ?? '') ?? 1,
+      );
     }
     if (segments.length == 1 && segments[0] == 'graphql') {
       return _graphql(body);
@@ -918,7 +937,7 @@ class FakeGitHubServer {
   /// permissive as the real thing, because the store *verifies* every hit
   /// against the marker anyway and a fake that were stricter would hide the
   /// case where that verification matters.
-  http.Response _searchIssues(String query) {
+  http.Response _searchIssues(String query, {int? perPage, int page = 1}) {
     String? slug;
     final phrases = <String>[];
     final quoted = RegExp(r'"([^"]*)"');
@@ -937,10 +956,19 @@ class FakeGitHubServer {
         if (phrases.every(issue.body.contains)) items.add(issue.toJson());
       }
     }
+    // Paginated like the real endpoint, so a caller that enumerates can be
+    // driven past one page. `total_count` is the whole match set, not the
+    // page — which is how a caller knows there is more.
+    final total = items.length;
+    final size = pageSizeOverride ?? perPage ?? total;
+    final from = (page - 1) * size;
+    final slice = from >= total
+        ? const <Map<String, dynamic>>[]
+        : items.sublist(from, math.min(from + size, total));
     return _json(200, {
-      'total_count': items.length,
-      'incomplete_results': false,
-      'items': items,
+      'total_count': total,
+      'incomplete_results': searchIncomplete,
+      'items': slice,
     });
   }
 
