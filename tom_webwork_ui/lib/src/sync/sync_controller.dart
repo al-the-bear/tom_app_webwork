@@ -700,6 +700,22 @@ class WebworkSyncController extends ChangeNotifier {
   void reportCommitProgress(String locator, WebworkCommitProgress? progress) {
     final prior = _statuses[locator];
     if (prior == null && progress == null) return;
+    if (progress == null &&
+        scheduler?.engineFor(locator) == null &&
+        prior != null &&
+        prior.conflicts.isEmpty &&
+        !prior.needsKey) {
+      // The same rule `_rewriteSynthesized` applies when the last conflict
+      // clears: nothing left to say about a document with no loop, so drop the
+      // row rather than leave a permanent `dirty` status implying a remote it
+      // never had. Without this, saving an untracked document once would put a
+      // synthesized row in the workspace count for the rest of the session —
+      // invisible while nothing else opened the indicator's gate, and wrong
+      // the moment something did.
+      _statuses.remove(locator);
+      notifyListeners();
+      return;
+    }
     _statuses[locator] = WebworkSyncStatus(
       locator: locator,
       state: prior?.state ?? WebworkSyncState.dirty,
