@@ -14,8 +14,10 @@ import 'package:tom_webwork_ui/tom_webwork_ui.dart';
 ///
 /// Registered types:
 ///
-/// * `text` → [WebworkTextSectionBody], the D6 blocks drawn as widgets,
-///   rebasing their heading levels by the context's §3.7 depth;
+/// * `text` → [WebworkDocumentEditor], the D6 `appflowy_editor` body, at
+///   depth 0 (a tab, a merge pane); [WebworkTextSectionBody] inside a host,
+///   where the blocks are drawn as widgets so their heading levels can rebase
+///   by the context's §3.7 depth — which an `AppFlowyEditor` cannot do;
 /// * `spreadsheet` → [WebworkSheetGrid], the editing PlutoGrid (edits recalc
 ///   and write back through the section body);
 /// * `calendar` → [WebworkCalendarView] over a [WebworkEventIndex] built from
@@ -69,13 +71,23 @@ void registerWebworkContentViews(WebworkAppState app) {
           ? _SourceBody(section: data.section)
           : rendered();
 
+  // The D6 editor at depth 0; the §3.7 read-only body inside a host.
+  //
+  // Not a second type dispatch — `depth` is exactly the fact this branch reads,
+  // and it is on the context for this kind of decision. The split is forced by
+  // the rebasing: `AppFlowyEditor` renders a heading at the level the block
+  // says, and an embed needs it rendered at `depth + level` (D5 §6). A single
+  // editor at every depth would silently drop scope-aware rebasing the moment
+  // a section was embedded, which is the one thing §3.7 is for.
   Widget documentBody(BuildContext context, WebworkContentViewContext data) =>
       renderedOrSource(
         data,
-        () => SingleChildScrollView(
-          padding: const EdgeInsets.all(16),
-          child: WebworkTextSectionBody(data: data),
-        ),
+        () => data.depth == 0
+            ? WebworkDocumentEditor(data: data)
+            : SingleChildScrollView(
+                padding: const EdgeInsets.all(16),
+                child: WebworkTextSectionBody(data: data),
+              ),
       );
 
   app.registry

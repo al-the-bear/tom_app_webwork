@@ -20,6 +20,7 @@ dependencies:
     git:
       url: https://github.com/al-the-bear/tom_appflowy_editor.git
       ref: tom/6.2.0-flutter-3.44
+  collection: ^1.19.0
   flutter:
     sdk: flutter
   tom_webwork_core:

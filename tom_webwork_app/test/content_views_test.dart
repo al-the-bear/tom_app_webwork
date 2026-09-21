@@ -138,7 +138,7 @@ void main() {
     expect(state.registry.hasBuilderFor(WebworkSectionType.container), isFalse);
   });
 
-  testWidgets('a text section renders the D6 blocks body', (tester) async {
+  testWidgets('a text section renders the D6 editor', (tester) async {
     final state = buildState();
     addTearDown(state.dispose);
     await tester.pumpWidget(host(state));
@@ -146,12 +146,19 @@ void main() {
     state.workspace.openSection(locator: 'a.webwork', sectionId: idText);
     await tester.pump();
 
-    expect(find.byType(WebworkTextSectionBody), findsOneWidget);
+    // The registration this root shipped until woneprpc56 pointed `text` at a
+    // read-only renderer, so the D6 block editor was built and unreachable.
+    expect(find.byType(WebworkDocumentEditor), findsOneWidget);
     expect(find.byType(WebworkFallbackSectionBody), findsNothing);
-    expect(find.text('Hello world'), findsOneWidget);
-    // A tab draws the section as itself — depth 0, so no §3.7 frame and no
-    // headline in the body. `_FrameBar`'s breadcrumb already names it, and
-    // before woneprpc55 a text tab drew that name twice.
+    // What this root owes is the *registration*. That the editor then opens
+    // on the stored body, writes back through the codec and reconciles is
+    // `tom_webwork_documents`' own contract, asserted there — and asserting it
+    // here would mean naming `appflowy_editor` in the composition root's
+    // tests, which is precisely the dependency the registry seam exists to
+    // keep out of everything above the content package.
+    // The §3.7 body is what an *embed* gets, not a tab: a tab draws the
+    // section as itself, at depth 0.
+    expect(find.byType(WebworkTextSectionBody), findsNothing);
     expect(find.byType(WebworkSectionView), findsNothing);
   });
 
@@ -223,7 +230,7 @@ void main() {
     await tester.pump();
 
     // Source mode replaces the rendered document with the content dump.
-    expect(find.byType(WebworkTextSectionBody), findsNothing);
+    expect(find.byType(WebworkDocumentEditor), findsNothing);
     expect(find.byType(SelectableText), findsOneWidget);
   });
 }

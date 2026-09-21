@@ -25,8 +25,16 @@ class WebworkBlocksCodec {
   }
 
   /// Rebuilds the editor [Document] from a `text` section `content` map.
+  /// An **absent** `format` means [webworkDocFormat], not a rejection.
+  ///
+  /// D6 §2.1 states `content.format` *is* `appflowy-doc/1`; it does not make
+  /// the key load-bearing on the way in, and core already reads it that way
+  /// (`generated_text.dart` writes `content['format'] ?? webworkDocFormat`).
+  /// The strictness exists to catch a body written in a **different** dialect,
+  /// and rejecting a missing key catches none of those — it only rejects every
+  /// hand-written and older body, which is the overwhelmingly common case.
   Document documentFromContent(Map<String, Object?> content) {
-    final format = content['format'];
+    final format = content['format'] ?? webworkDocFormat;
     if (format != webworkDocFormat) {
       throw StateError(
         'Unsupported rich-text content format: $format '
