@@ -197,6 +197,26 @@ void main() {
     });
 
     test(
+        'C58-07: the warning reaches a caller through the document store, on '
+        'the KDBX path [0921]', () async {
+      // The shell shows `WebworkSaveResult.warnings` (woneprpc50), and that
+      // mechanism is tested there. What is new is the KDBX codec delivering
+      // into it — until woneprpc58 it declared outright that a KDBX save
+      // carries no warnings, which was true only while stripping was the one
+      // thing that produced them.
+      final medium = conflictedBundle(store);
+      final path = store.load(medium).conflictFor(idIntro)!.loser!;
+      medium.delete(path);
+      final doc = store.load(medium);
+
+      final warnings = <String>[];
+      kdbxStore.create(doc, testKey, warnings: warnings);
+      expect(warnings.single, contains(idIntro),
+          reason: 'the sink the codec passes down is the one the save result '
+              'is built from');
+    });
+
+    test(
         'C58-06: a record that can still be written raises no warning [0921]',
         () async {
       // Anti-vacuity: the warning has to be about the loss, not about every

@@ -51,7 +51,8 @@ class WebworkConflictRecord implements WebworkSyncConflict {
   /// Null between the merge that created the record and the save that stored
   /// the loser: the locator is assigned by storage, so it is not knowable
   /// before there is storage to assign it. A record read back from a container
-  /// always has one.
+  /// always has one — though it may no longer resolve, which is a state D1
+  /// §8.4 requires a reader to **keep** rather than drop.
   String? loser;
 
   /// The losing state itself.
@@ -60,7 +61,12 @@ class WebworkConflictRecord implements WebworkSyncConflict {
   /// once stored. It is what lets a save name the loser in the first place, and
   /// what lets a document that was loaded from one mode be written to the other
   /// (§9) without the record decaying into a pointer no container can follow.
-  /// Populated by the merge, and re-populated on load from the named snapshot.
+  /// Populated by the merge, and re-populated on load from the named snapshot
+  /// — **eagerly**, in both modes (D1 §9.6 rule 2), so a record reaching the
+  /// D5 §5 view without a losing side means the snapshot is gone rather than
+  /// not yet fetched. Null after a load whose locator did not resolve: the
+  /// record is kept because *which section is unsettled* is not re-derivable,
+  /// and only the losing content has been lost.
   WebworkSection? retained;
 
   WebworkConflictRecord({
