@@ -6,7 +6,10 @@ The **Flutter half of Webwork's spreadsheet content type**, and only that half
 - **`WebworkSheetGrid` / `WebworkSheetCellView`** — the PlutoGrid wiring. The
   per-cell view renders computed formula results, and a `$ref` cell renders the
   referenced **section in place** through `WebworkSectionView` — the same
-  scope-aware renderer text embeds use, not a second one (§3.7).
+  scope-aware frame text embeds use, not a second one (§3.7), so the body comes
+  from the one content-view registry. The grid takes a `WebworkRenderScope`
+  rather than a bare resolver: the frame needs the registry and the rooting
+  document too, and §3.7 rendering recurses.
 
 The **model** (`WebworkSheet` / `WebworkSheetCodec`) and the **formula engine**
 (`FormulaParser` / `FormulaEvaluator` / `SheetEngine`) live in

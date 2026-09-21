@@ -34,14 +34,24 @@ more than one document at once:
   view-mode toggle) and never hard-depends on `appflowy_editor`, `pluto_grid`
   or `table_calendar`. Unregistered types get a read-only fallback, so the
   shell is functional before anything is wired in.
-- **`WebworkSectionView` / `WebworkHeadline` / `WebworkSectionResolver`** — the
-  §3.7 scope-aware renderer, beside the registry above for the same reason: it
-  switches on `WebworkSection.type` and renders whatever it is handed, so it
-  belongs to no single content-type package. It rebases headline levels and
-  indentation to the host context and leaves the stored section unchanged. Every
-  content package that draws an embedded or referenced section — documents,
-  spreadsheets, calendars, todos — reaches it here, which is what lets three of
-  them do so without linking `appflowy_editor`.
+- **`WebworkSectionView` / `WebworkHeadline` / `WebworkRenderScope`** — the §3.7
+  scope-aware **frame**, beside the registry above for the same reason: it draws
+  *any* type, so it belongs to no single content-type package. It rebases
+  headline levels and indentation to the host context, leaves the stored section
+  unchanged, and takes the **body** from the registry — since woneprpc55 there is
+  one type-dispatch table in the shell, not two. The registry's `readOnly` flag
+  already argued the general case; `WebworkContentViewContext.depth` is the same
+  position about scope, with **depth 0 meaning "as itself"** (a tab, a merge
+  pane: no rebasing, no indent, no headline in the body, because the shell owns
+  that chrome).
+
+  `WebworkRenderScope` carries the rooting document, the registry and the `$ref`
+  resolver as one value, because §3.7 rendering recurses and every level needs
+  all three again. `WebworkAppState.renderScopeFor` is the one place a resolver
+  is built. Every content package that draws an embedded or referenced section —
+  documents, spreadsheets, calendars, todos — reaches the frame here, which is
+  what lets three of them do so without linking `appflowy_editor`. The recursion
+  is bounded by D5 §6's cycle guard and depth-8 nesting limit.
 - **Sync status surface (D28 §8)** — `WebworkSyncController` →
   `WebworkSyncIndicator` / `WebworkSyncNowButton`, per-document and
   workspace-aggregate, including the "N pending changes" offline state. The

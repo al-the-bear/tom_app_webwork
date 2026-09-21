@@ -7,21 +7,33 @@ from Webwork's own persistence (strategy §2.3 C1):
   a text section's `content.blocks` (`format: appflowy-doc/1`, §5.3),
   converted JSON↔YAML losslessly on load/save, so the plaintext bundle stays
   genuinely YAML.
+- **`WebworkDocumentEditor`** — the D6 editor a composition root registers for
+  `text` **at depth 0** (a tab, a D5 §5 merge pane). Every transaction is
+  written through the D2 §2.3 mutation API rather than debounced, and it
+  reconciles when the section changes underneath it, so a shell undo, a merge
+  or a script is visible in the editor. It ships **no formatting UI**: D6 §4
+  makes the shell icon bar's formatting group the single rich-text toolbar.
+- **`WebworkTextSectionBody`** — the same blocks drawn as widgets, which is
+  what a section embedded **inside a host** gets. It rebases stored heading
+  levels by the §3.7 depth, which an `AppFlowyEditor` cannot do.
 - **`webwork-embed` custom block** — a `BlockComponentBuilder` +
   `SelectionMenuItem` whose payload is a unified
   `[<document-locator>]#<section-uuid>` reference; the referenced section —
-  of any type (text, todo, …) — renders inline through Webwork's own
-  renderer, and nested embeds compose.
-The **scope-aware renderer** the embed block draws through — `WebworkSectionView`
+  of any type (text, todo, …) — renders inline through Webwork's own frame,
+  and nested embeds compose.
+
+The **scope-aware frame** the embed block draws through — `WebworkSectionView`
 / `WebworkHeadline`, which rebase headline levels and indentation to the host
 context (§3.7) without touching the stored section — is **not this package's**.
-It switches on `WebworkSection.type` and renders whatever it is handed, so it
-belongs to no single member of that type set; it lives in `tom_webwork_ui`
-beside the `WebworkContentViewRegistry` it shares a job with, and this package
-depends on the shell to reach it. That direction is deliberate: the shell owns
-the section frame (D4 §1.2) and content packages are plug-ins that may reuse it.
-The alternative — keeping the renderer here — made the calendar, spreadsheet and
-todo packages link `appflowy_editor` to draw an embed.
+Since woneprpc55 it is a frame rather than a renderer: a headline, an indent,
+and a lookup in the **one** `WebworkContentViewRegistry`, which is the same
+table that draws a section in a tab of its own. A frame that draws *any* type
+belongs to no single member of that type set, so it lives in `tom_webwork_ui`
+beside the registry it shares a job with, and this package depends on the shell
+to reach it. That direction is deliberate: the shell owns the section frame
+(D4 §1.2) and content packages are plug-ins that may reuse it. The alternative —
+keeping the frame here — made the calendar, spreadsheet and todo packages link
+`appflowy_editor` to draw an embed.
 
 The **names** those pieces agree on — the `appflowy-doc/1` format tag and the
 `webwork-embed` block type / `$ref` attribute key — are declared once, in

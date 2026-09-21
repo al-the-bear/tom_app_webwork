@@ -332,6 +332,50 @@ both-present state, manufactured. S26 does not reach it either, for the same
 reason: the plaintext codec is in the default barrel because a plaintext-only
 build needs it.
 
+## The storage port (D3 §2)
+
+`WebworkStorage` is what a document is read from and committed to, and four of
+its properties are decisions rather than plumbing.
+
+**A `BundleMedium` carries bytes, and text is the convenience.** `readBytes` /
+`writeBytes` are what an implementation supplies; `readString` / `writeString`
+are utf8 over them, defined once on the base class so no medium can encode a
+section file differently from another. It was a keyed *text* medium until
+woneprpc51, which left D21 §3's content-addressed assets — `assets/<id>.<ext>`,
+inside the same bundle — with nowhere to live. Nothing about the plaintext
+format changed: a section YAML is still written and read through the string
+pair and is still utf8 on disk.
+
+**A Git-LFS pointer is refused, not delivered.** A repository is an ordinary one
+that other tools push to, and a client with the filter installed leaves ~130
+bytes of pointer where the content should be — a blank image, or a YAML parse
+error pointing nowhere near the cause. `WebworkLfsPointer` / 
+`WebworkLfsObjectException` name the path and the real object size. One parser
+across both backends, because the bytes are the same question wherever they came
+from; only the *remedy* differs and is supplied by the backend. Webwork ships no
+LFS client: that is a separate protocol with its own authorization, and the
+honest answer is a clear refusal.
+
+**`maxObjectBytes` has a consumer.** `WebworkObjectCeiling` is D21 §3.4's
+`min(configured, backend)`, and `WebworkDocumentStore.guardAssetIngest` is §4.3
+step 2 — it resolves `storageFor(locator)`, so "the document's own backend" is
+structural rather than a caller's discipline and two documents open side by side
+legitimately have different ceilings. A **null** backend ceiling means "no limit
+of its own", never "skip the check". A save enforces the backend ceiling and
+*only* that one, before the upload loop: a document that arrived carrying a
+large asset must still be saveable wherever the backend can take it, because a
+save is not authoring.
+
+**`commit` reports progress, optionally.** GitHub's git-data path runs at
+~1.5 MiB/s, one request per blob — invisible for text-sized documents and ~27 s
+for a D21 asset near the blob ceiling. `WebworkCommitProgress` is announced
+before each object and counted after. Granularity is per object and that is a
+real limit rather than an oversight, which is why the report carries
+`currentPath` and `currentBytes`: for a single large asset the bar does not
+move, and naming the object is what separates "working on something large" from
+"hung". Intra-object progress needs a streamed request body, and a consumed
+stream cannot be re-sent, which would break `GitHubRetryPolicy`'s replay.
+
 ## Sync units and container codecs (D28 §9, D11 §2)
 
 What the D28 loop converges is a **sync unit**, not a document. §9's sentence is

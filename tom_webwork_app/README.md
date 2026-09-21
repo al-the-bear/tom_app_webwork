@@ -45,10 +45,12 @@ implementations the shell's seams ask for.
   the shell's `WebworkContentViewRegistry`. This lives in the **app**, not in
   `tom_webwork_ui`, which is why the shell stays on `tom_webwork_core` alone
   and never hard-depends on `appflowy_editor` / `pluto_grid` /
-  `table_calendar`. Registered: `text` and `todo` → `WebworkSectionView`,
-  `spreadsheet` → `WebworkSheetGrid`, `calendar` → `WebworkCalendarView`;
-  `container`, `kanban` and `password` keep the read-only fallback until their
-  editors land.
+  `table_calendar`. Registered: `text` → `WebworkDocumentEditor` at depth 0 and
+  `WebworkTextSectionBody` inside a host (the D6 editor cannot rebase heading
+  levels, and a §3.7 embed needs it to — woneprpc56), `todo` →
+  `WebworkTodoChecklist`, `spreadsheet` → `WebworkSheetGrid`, `calendar` →
+  `WebworkCalendarView`, `kanban` → `WebworkBoardView`; `container` and
+  `password` keep the read-only fallback until their editors land.
 - **`WebworkAppSettings`** — the D3 §1.1/§1.2 settings container in the
   platform app-support directory, reached through the *same* `WebworkStorage`
   backend the documents use, and supplied to the shell through its settings
