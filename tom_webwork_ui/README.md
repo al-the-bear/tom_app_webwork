@@ -74,7 +74,18 @@ more than one document at once:
   GitHub backend). The store feeds `WebworkTodoIndex` and `WebworkEventIndex`,
   so §6.1 sidecar appointments and anchored todos reach the calendar and the
   board; `offlineFailures` reaches the status line, because §7.3 deliberately
-  lets `flush()` succeed once a write is journalled. A backend that cannot be
+  lets `flush()` succeed once a write is journalled — and the indicator is
+  **selectable**, calling `retryUndelivered` across every folder holding a
+  queue, since `flush()` returns early when nothing is dirty and a user with
+  undelivered writes and no further edits had no way to send them. The
+  controller also puts the folder's collaboration container on the **D28 §9
+  loop** (`sync` + a root-supplied unit factory, because the encrypted codec
+  sits behind an entry point the shell may not name): membership follows the
+  store exactly — an open joins, the last close leaves, and a §5 migration or
+  §4.2 conversion re-tracks under the new locator. An issue-backed folder joins
+  nothing. While a unit is alive the store writes **nothing** and clears
+  nothing, which is D11 §9 criterion 17's one-writer rule enforced by the
+  unit's existence rather than by a branch a root has to remember. A backend that cannot be
   opened is **reported** (`WebworkShell` raises the dialog) and never swapped
   for the other one — §5 admits no fallback. Which backends exist is a
   composition-root decision: the controller takes a store **factory**, and the
@@ -192,7 +203,12 @@ more than one document at once:
 - **Undo / redo (D2 §7)** — `WebworkAppState.undo` / `.redo` per document
   locator, surfaced as the icon-bar pair and as a `CallbackShortcuts` layer on
   `WebworkShell` covering both platform spellings (Ctrl-Z / Cmd-Z, and both
-  Ctrl-Y and Ctrl/Cmd-Shift-Z for redo). The buttons are **present but
+  Ctrl-Y and Ctrl/Cmd-Shift-Z for redo). A **collaboration** write joins the
+  same history: an annotation is not in the document, so it arrives through
+  `WebworkUndoStack.recordAnnotation` as a second producer into the one manager
+  rather than through the recorder. One manager because a user reaching for undo
+  wants the last thing they did, not the last thing they did *to the document*,
+  and two histories would need an ordering between them that neither could see. The buttons are **present but
   disabled** when there is nothing to reverse rather than hidden, so the bar's
   geometry does not shift under the pointer as a document's history grows.
 - **Boards area (D8 §9)** — `WebworkBoardsPanel`, the cross-cutting view: every
