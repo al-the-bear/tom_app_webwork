@@ -22,6 +22,7 @@
 ///    remote edit merge rather than vanish.
 library;
 
+import 'package:meta/meta.dart';
 import 'package:tom_github_api/tom_github_api.dart';
 import 'package:uuid/uuid.dart';
 import 'package:yaml/yaml.dart' as yaml;
@@ -301,6 +302,7 @@ final class WebworkGitHubIssueAnnotationStore extends WebworkAnnotationStoreBase
   // ── Loading ─────────────────────────────────────────────────────────────
 
   @override
+  @protected
   Future<void> loadAll() async {
     // One paginated label query rather than one query per section: the family
     // label exists precisely so this is O(pages), not O(sections).
@@ -455,6 +457,7 @@ final class WebworkGitHubIssueAnnotationStore extends WebworkAnnotationStoreBase
   // ── Persisting ──────────────────────────────────────────────────────────
 
   @override
+  @protected
   Future<void> persist(Set<String> sections) async {
     conflicts.clear();
     offlineFailures.clear();
@@ -607,6 +610,7 @@ final class WebworkGitHubIssueAnnotationStore extends WebworkAnnotationStoreBase
   /// Stripping the labels alone would be self-undoing for exactly that reason,
   /// which is why the marker is the part that matters.
   @override
+  @protected
   Future<void> retireSource() async {
     // Load first: `_issueNumbers` is what we retire, and a store retired
     // without loading would leave every issue it never resolved discoverable.

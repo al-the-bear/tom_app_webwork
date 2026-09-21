@@ -21,6 +21,7 @@ library;
 import 'dart:convert';
 import 'dart:typed_data';
 
+import 'package:meta/meta.dart';
 import 'package:kdbx/kdbx.dart';
 
 import '../collaboration/annotation_merge.dart';
@@ -121,6 +122,7 @@ final class WebworkKdbxAnnotationStore extends WebworkAnnotationStoreBase {
   Future<bool> get exists async => await storage.headOf(locator) != null;
 
   @override
+  @protected
   Future<void> loadAll() async {
     final opened = await _open();
     _head = opened.head;
@@ -141,6 +143,7 @@ final class WebworkKdbxAnnotationStore extends WebworkAnnotationStoreBase {
   /// no longer describes what changed, and writing an unchanged entry would
   /// push a spurious history snapshot.
   @override
+  @protected
   Future<void> persist(Set<String> sections) async {
     conflicts.clear();
     for (var attempt = 1;; attempt++) {
@@ -196,6 +199,7 @@ final class WebworkKdbxAnnotationStore extends WebworkAnnotationStoreBase {
   /// would still call the folder encrypted — a retired folder that still claims
   /// a backend.
   @override
+  @protected
   Future<void> retireSource() async {
     final head = await storage.headOf(locator);
     if (head == null) return;

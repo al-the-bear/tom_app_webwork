@@ -330,7 +330,7 @@ void main() {
       Future<int> resolvedByAFreshLoad(String what) async {
         final store = storeOn();
         addTearDown(store.dispose);
-        await measure(what, () => store.loadAll());
+        await measure(what, () => store.load());
         return corpus.where((s) => store.issueNumberFor(s) != null).length;
       }
 

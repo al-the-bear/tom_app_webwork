@@ -221,6 +221,20 @@ abstract base class WebworkAnnotationStoreBase
   }
 
   /// Fetch every bucket into [state]. Called once, by [load].
+  ///
+  /// **A transport hook, not an entry point.** It is `@protected` because a
+  /// caller reaching it directly gets a store that is fully populated and not
+  /// marked loaded, so the very next mutation walks the whole scope again —
+  /// and the walk is the expensive thing this class exists to do once
+  /// (§6.1.1: two paginated walks, one of them a search). That is not a
+  /// hypothetical: the first run of the woneprpb20 scale suite primed its
+  /// store this way and reported a cold store and a warm store costing the
+  /// same. The measurement was telling the truth about a setup that was
+  /// wrong, and a performance claim a caller cannot reproduce is worse than
+  /// no claim.
+  ///
+  /// [load] is the one way to load a whole scope.
+  @protected
   Future<void> loadAll();
 
   /// Write the buckets named by [sections] through to the backend.
@@ -228,6 +242,12 @@ abstract base class WebworkAnnotationStoreBase
   /// A section in [sections] with no bucket in [state] was emptied and must be
   /// cleared remotely. Throwing leaves the sections dirty, which is what makes
   /// a failed flush retryable.
+  ///
+  /// `@protected` on the same rule as [loadAll]: [flush] is the entry, and it
+  /// owns the bookkeeping — the §9 container claim, the dirty set, and the
+  /// clearing of it only for what was actually written. A caller reaching
+  /// here writes the sections and leaves them dirty for ever.
+  @protected
   Future<void> persist(Set<String> sections);
 
   /// Make the durable state undiscoverable as this folder's annotation source,
@@ -239,16 +259,36 @@ abstract base class WebworkAnnotationStoreBase
   /// answers §4.1 discovery after a migration — two live sources, which §5
   /// exists to forbid. Every backend states its answer, including the answer
   /// "nothing, I have no durable source".
+  ///
+  /// `@protected` on the same rule as [loadAll]: [retire] is the entry.
+  @protected
   Future<void> retireSource();
 
   @override
   Stream<WebworkAnnotationChange> get changes => _changes.stream;
 
+  /// The walk currently in flight, so concurrent callers share one.
+  Future<void>? _loading;
+
   @override
-  Future<void> load() async {
-    if (_loaded) return;
-    await loadAll();
-    _loaded = true;
+  Future<void> load() {
+    if (_loaded) return Future<void>.value();
+    // Shared rather than re-entered. `_loaded` is set *after* the walk, so two
+    // callers arriving while it is in flight both saw false and both walked —
+    // measured at three concurrent `load()`s costing three whole scopes. It is
+    // reachable without anyone writing concurrent code: every mutator goes
+    // through `loadSection`, which implies this, so two writes issued in one
+    // turn without awaiting the first are two walks.
+    //
+    // Cleared on completion either way: a walk that threw must be retryable,
+    // and leaving a failed future here would make the failure permanent.
+    return _loading ??= loadAll().then((_) {
+      _loaded = true;
+      _loading = null;
+    }, onError: (Object error, StackTrace stack) {
+      _loading = null;
+      Error.throwWithStackTrace(error, stack);
+    });
   }
 
   @override

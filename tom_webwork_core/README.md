@@ -294,7 +294,7 @@ drop assembled a group nobody could see while its two writes reached the undo
 stack as two separate entries. A gesture spanning two writes needs a **group on
 the document** (`runGroupAsync`), which is the only form the stack can observe.
 
-`tool/check_package_seams.dart` is the command CI runs; it reports **twelve**
+`tool/check_package_seams.dart` is the command CI runs; it reports **thirteen**
 boundaries. Beside S8 and S8-R above: **S8-A**, the same obligation for the D11
 §3 collaboration store, whose nine mutators return `Future<void>` and so leave a
 direct caller with no way back — a human-authored annotation write goes through
@@ -304,7 +304,10 @@ authoring at all. Then entry-point confinement, content-type
 independence, interpreter confinement, the Webwork→Forge licence direction, the
 D11 §5 rule that only a composition root may name a concrete annotation store or
 container codec, the D5 §7 rule that only the serialize directory names the
-visitor, **S7** the formula-engine home, **S2** reference construction, and the
+visitor, **S7** the formula-engine home, **S2** reference construction, **S11** the rule that a
+store's transport hooks (`loadAll`, `persist`, `retireSource`) are
+`@protected` on the base *and on every override* — a caller reaching one gets
+the transport without the bookkeeping its entry point owns — and the
 scripting framing vocabulary described next. `specification.webwork.md` §6.8
 classifies all 33 integration seams as mechanical, test or prose, so a seam that
 is *not* audited says so rather than being missing.

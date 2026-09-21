@@ -1573,6 +1573,99 @@ List<SeamViolation> auditAnnotationAuthoringPath(String webworkRoot) {
   return violations;
 }
 
+/// The line indices that lie inside a class declaring or extending
+/// `WebworkAnnotationStoreBase`.
+///
+/// Brace-counted rather than guessed from indentation, because the question is
+/// "is this declaration part of a store" and a file holds several classes.
+/// `WebworkBackendMigration` has a `retireSource()` of its own — a legitimate
+/// public method on a different type that happens to share the name — and a
+/// file-level match reports it, which is a seam crying wolf about correct code.
+Set<int> _storeBodyLines(List<String> lines) {
+  final inside = <int>{};
+  final header = RegExp(r'^(abstract\s+)?(base\s+|final\s+|sealed\s+)*class\s+'
+      r'\w+[^{]*WebworkAnnotationStoreBase');
+  for (var i = 0; i < lines.length; i++) {
+    if (!header.hasMatch(lines[i])) continue;
+    var depth = 0;
+    var opened = false;
+    for (var j = i; j < lines.length; j++) {
+      for (final ch in lines[j].split('')) {
+        if (ch == '{') {
+          depth++;
+          opened = true;
+        } else if (ch == '}') {
+          depth--;
+        }
+      }
+      inside.add(j);
+      if (opened && depth <= 0) break;
+    }
+  }
+  return inside;
+}
+
+/// **S11 — a transport hook is not an entry point** (D11 §3, woneprpc71).
+///
+/// `WebworkAnnotationStoreBase` splits every backend operation in two: a public
+/// entry that owns the bookkeeping (`load`, `flush`, `retire`) and a hook the
+/// backend implements (`loadAll`, `persist`, `retireSource`). Both halves were
+/// public, both read as the operation, and a caller reaching the hook got the
+/// transport without the bookkeeping — a store fully populated and not marked
+/// loaded, which re-walked the whole scope on its next mutation. The first run
+/// of the woneprpb20 scale suite did exactly that and reported a cold store and
+/// a warm store costing the same.
+///
+/// `@protected` is what closes it, and it has to be on **every override**: the
+/// analyzer resolves the annotation on the member actually called, so
+/// annotating only the abstract declaration leaves every concrete store open.
+/// That is the part a person forgets when adding a backend, and it fails
+/// silently — the new store simply has a public hook nobody notices.
+List<SeamViolation> auditStoreTransportHooks(String webworkRoot) {
+  final violations = <SeamViolation>[];
+  const hooks = ['loadAll', 'persist', 'retireSource'];
+  final declaration = RegExp(
+      r'^\s*Future<void> (' + hooks.join('|') + r')\s*\(',
+      multiLine: true);
+
+  var found = 0;
+  for (final pubspec in packagesIn(webworkRoot)) {
+    if (!pubspec.name.startsWith('tom_webwork_')) continue;
+    final lib = Directory(p.join(pubspec.directory, 'lib'));
+    if (!lib.existsSync()) continue;
+    for (final file in lib.listSync(recursive: true).whereType<File>()) {
+      if (!file.path.endsWith('.dart')) continue;
+      final source = file.readAsStringSync();
+      if (!source.contains('WebworkAnnotationStoreBase')) continue;
+      final lines = source.split('\n');
+      final inStore = _storeBodyLines(lines);
+      for (var i = 0; i < lines.length; i++) {
+        if (!inStore.contains(i)) continue;
+        if (!declaration.hasMatch(lines[i])) continue;
+        found++;
+        final above =
+            lines.sublist(i - 3 < 0 ? 0 : i - 3, i).map((l) => l.trim());
+        if (above.contains('@protected')) continue;
+        violations.add(SeamViolation(
+          'S11',
+          '${pubspec.name} declares ${lines[i].trim()} in '
+              '${p.basename(file.path)} without @protected; a transport hook '
+              'is reached through its entry point (load/flush/retire), which '
+              'owns the bookkeeping the hook has none of (D11 §3).',
+        ));
+      }
+    }
+  }
+  if (found < 4) {
+    violations.add(SeamViolation(
+      'S11',
+      'only $found transport-hook declarations were found — the base plus '
+          'three backends is four at the least, so the walk proved nothing.',
+    ));
+  }
+  return violations;
+}
+
 List<SeamViolation> auditAllSeams({
   required String webworkRoot,
   required String workspaceRoot,
@@ -1590,6 +1683,7 @@ List<SeamViolation> auditAllSeams({
       ...auditFormulaEngineHome(webworkRoot),
       ...auditReferenceConstruction(webworkRoot),
       ...auditAnnotationAuthoringPath(webworkRoot),
+      ...auditStoreTransportHooks(webworkRoot),
     ];
 
 /// The `app_webwork` directory, resolved from a file inside `tom_webwork_core`.

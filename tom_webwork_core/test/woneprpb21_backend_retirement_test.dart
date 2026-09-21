@@ -165,7 +165,7 @@ void main() {
       await store.dispose();
 
       final reader = sidecar(medium);
-      await reader.loadAll();
+      await reader.load();
       expect(reader.state.sections, isEmpty);
       expect(reader.exists, isFalse);
       await reader.dispose();
@@ -194,7 +194,7 @@ void main() {
         'an error [0809]', () async {
       final medium = MemoryBundleMedium();
       final store = sidecar(medium);
-      await store.loadAll();
+      await store.load();
 
       await store.retire();
 
@@ -289,7 +289,7 @@ void main() {
       expect(found.exists, isFalse);
 
       final reader = store();
-      await reader.loadAll();
+      await reader.load();
       expect(reader.state.sections, isEmpty);
       await reader.dispose();
     });
@@ -326,7 +326,7 @@ void main() {
       expect(form, WebworkCollaborationForm.kdbx);
 
       final reader = store();
-      await reader.loadAll();
+      await reader.load();
       expect(reader.annotationsFor(idTasks).comments.single.body,
           'Plaintext era.');
       await reader.dispose();
@@ -354,7 +354,7 @@ void main() {
           .join('\n');
       final state = issue.state;
 
-      await store.retireSource();
+      await store.retire();
 
       expect(WebworkGitHubIssueAnnotationStore.sectionIdOf(issue.body), isNull,
           reason: 'the marker is what makes the issue findable');
@@ -387,11 +387,11 @@ void main() {
       await store.addComment(idIntro, comment());
       await store.addComment(idTasks, comment(id: idAppointment));
       await store.flush();
-      await store.retireSource();
+      await store.retire();
       await store.dispose();
 
       final reader = issueStore(server);
-      await reader.loadAll();
+      await reader.load();
       expect(reader.state.sections, isEmpty);
 
       // The self-healing path is the trap: `_resolveIssue`'s marker fallback
@@ -440,13 +440,13 @@ void main() {
       issue.body = WebworkGitHubIssueAnnotationStore.retireIssueBody(
           issue.body, idIntro);
 
-      await store.retireSource();
+      await store.retire();
       expect(issue.labels, isEmpty);
 
       // And again, now that nothing at all is left to do.
       final resumed = issueStore(server);
-      await resumed.loadAll();
-      await resumed.retireSource();
+      await resumed.load();
+      await resumed.retire();
       expect(issue.labels, isEmpty);
       await resumed.dispose();
       await store.dispose();
@@ -513,7 +513,7 @@ void main() {
 
       expect(medium.exists(WebworkCollaborationFiles.yaml), isFalse);
       final reader = issueStore(server);
-      await reader.loadAll();
+      await reader.load();
       expect(reader.annotationsFor(idTasks).todos.single, annotatedTodo());
       // `loadAll` returns the issue bodies; the native comment thread is one
       // request per section and §6 fetches it on demand. So asking for the
@@ -559,13 +559,13 @@ void main() {
       );
 
       final reader = issueStore(server);
-      await reader.loadAll();
+      await reader.load();
       expect(reader.state.sections, isEmpty,
           reason: 'the folder no longer answers on the Issues backend');
       await reader.dispose();
 
       final plain = sidecar(medium);
-      await plain.loadAll();
+      await plain.load();
       expect(plain.annotationsFor(idTasks).todos.single, annotatedTodo());
       // The comment matters more than the todo here. A todo lives in the issue
       // *body*, which the family-label query already returns; a comment lives in

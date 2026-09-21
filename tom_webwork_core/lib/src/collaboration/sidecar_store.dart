@@ -2,6 +2,7 @@
 /// per folder, shared by every document in it.
 library;
 
+import 'package:meta/meta.dart';
 import '../model/annotation.dart';
 import '../model/collaboration.dart';
 import '../store/bundle_medium.dart';
@@ -51,6 +52,7 @@ final class WebworkSidecarAnnotationStore extends WebworkAnnotationStoreBase {
   bool get exists => medium.exists(WebworkCollaborationFiles.yaml);
 
   @override
+  @protected
   Future<void> loadAll() async {
     final text = exists ? medium.readString(WebworkCollaborationFiles.yaml) : null;
     _baseText = text;
@@ -68,6 +70,7 @@ final class WebworkSidecarAnnotationStore extends WebworkAnnotationStoreBase {
   /// than overwritten — the concurrency guarantee of D11 §7.2, and the reason
   /// [_base] is kept at all.
   @override
+  @protected
   Future<void> persist(Set<String> sections) async {
     conflicts.clear();
     final onDisk =
@@ -105,6 +108,7 @@ final class WebworkSidecarAnnotationStore extends WebworkAnnotationStoreBase {
   /// Retiring a folder that has no sidecar is a no-op, not an error: that is
   /// the state retirement is trying to reach.
   @override
+  @protected
   Future<void> retireSource() async {
     if (!exists) return;
     _snapshotHistory(medium.readString(WebworkCollaborationFiles.yaml));
