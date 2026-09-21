@@ -35,6 +35,8 @@
 /// contract**, and a test that skips the route cannot see the route break.
 library;
 
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
@@ -217,7 +219,10 @@ class _NoopActions implements WebworkShellActions {
 
 }
 
-WebworkAppState buildState({bool loud = true}) {
+WebworkAppState buildState({
+  bool loud = true,
+  WebworkAnnotationController? annotations,
+}) {
   final keys = WebworkKeyController(
     provider: WebworkKeyProvider(),
     store: InMemoryWebworkKeyStore(),
@@ -230,6 +235,7 @@ WebworkAppState buildState({bool loud = true}) {
     ),
     keys: keys,
     actions: _NoopActions(),
+    annotations: annotations,
     sync: loud
         ? _LoudSyncController()
         : WebworkSyncController(
@@ -237,6 +243,32 @@ WebworkAppState buildState({bool loud = true}) {
             journal: WebworkMemoryCommitJournal(),
           ),
   );
+}
+
+/// An annotation controller whose `collaboration` group is already pinned for
+/// two long locations, and whose last write was refused.
+///
+/// The settings panel's collaboration section renders nothing without a
+/// controller, so a sweep that omitted one would pump the panel and skip the
+/// widest row on it. Two locations rather than one, because this section's
+/// width comes from a *repeated* row and a column that fits once can still
+/// overflow vertically at 360×800; and refused, because the warning tile is
+/// only ever laid out in that state.
+WebworkAnnotationController pinnedAnnotations() {
+  final controller = WebworkAnnotationController(
+    settings: WebworkCollaborationSettings(
+      forms: {
+        longLocator: WebworkCollaborationForm.kdbx,
+        otherLocator: WebworkCollaborationForm.yaml,
+      },
+    ),
+    createStore: (scope, backend) => throw UnimplementedError(),
+    persistSettings: (_) async => false,
+  );
+  // Drives `settingsPersisted == false`, which is the only state the
+  // "applied, but not saved" tile exists in.
+  unawaited(controller.applySettings(controller.settings));
+  return controller;
 }
 
 /// Hosts [child] exactly the way `tom_webwork_app` hosts the shell.
@@ -466,11 +498,26 @@ void main() {
     });
 
     sweep('QR8-10', 'the settings panel lays out', (tester, size) async {
-      final state = buildState();
+      final annotations = pinnedAnnotations();
+      final state = buildState(annotations: annotations);
       addTearDown(state.dispose);
+      addTearDown(annotations.dispose);
       await tester.pumpWidget(host(state, const WebworkSettingsPanel()));
       populate(state);
       await tester.pump();
+      // Scrolled to the end, and that is the finding rather than the fixture.
+      // The panel is a `ListView`, so a section below the fold is never
+      // *built* — at 800x360 the collaboration group was not laid out at all,
+      // and the sweep reported green about a layout it had never performed.
+      // Every group under the first screenful was in that position.
+      await tester.dragUntilVisible(
+        find.byKey(const Key('webwork-settings-collaboration')),
+        find.byKey(const Key('webwork-settings-panel')),
+        const Offset(0, -80),
+      );
+      await tester.pump();
+      expect(find.byKey(const Key('webwork-settings-collaboration')),
+          findsOneWidget);
     });
   });
 

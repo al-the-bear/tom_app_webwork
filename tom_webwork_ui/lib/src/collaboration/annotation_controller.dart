@@ -614,6 +614,51 @@ class WebworkAnnotationController extends ChangeNotifier {
     return persist == null ? false : await persist(next);
   }
 
+  /// Adopts a new `collaboration` group **and writes it back** — what the
+  /// settings panel's edit path does, where [adoptSettings] is what loading
+  /// does.
+  ///
+  /// The split is the one `WebworkSyncController` makes and for the same
+  /// reason: hydrating through the persisting path would author a settings
+  /// revision on every launch, so a user who never opened the panel would
+  /// still commit one — and on a shared location, a conflict — purely by
+  /// starting the app.
+  ///
+  /// Applied before it is written. A pin is advisory and takes effect on the
+  /// next open either way, so a failed write leaves a user whose preference is
+  /// live and will not survive a restart, which [settingsPersisted] then says
+  /// out loud.
+  Future<bool> applySettings(WebworkCollaborationSettings next) async {
+    adoptSettings(next);
+    final stored = await _persistCollaboration();
+    if (!_disposed) notifyListeners();
+    return stored;
+  }
+
+  /// Writes the current [settings] through [persistSettings] and records the
+  /// outcome.
+  ///
+  /// The one place the group is written, so `beginMigration`'s pin and a
+  /// panel edit cannot disagree about whether the container took the last
+  /// write. No binding at all counts as "refused": the two differ in cause and
+  /// not at all in consequence — the preference is live and gone at restart.
+  Future<bool> _persistCollaboration() async {
+    final persist = persistSettings;
+    final stored = persist == null ? false : await persist(settings);
+    _settingsPersisted = stored;
+    return stored;
+  }
+
+  bool? _settingsPersisted;
+
+  /// Whether the last write of the `collaboration` group reached the settings
+  /// container.
+  ///
+  /// Null until something has been written: "not yet asked" is not the same
+  /// answer as "asked and refused", and only one of them is worth warning
+  /// about.
+  bool? get settingsPersisted => _settingsPersisted;
+
   /// Replaces the settings this controller selects with.
   ///
   /// Deliberately does **not** re-open the open folders: a backend change is a
@@ -726,8 +771,7 @@ class WebworkAnnotationController extends ChangeNotifier {
         ..subscription = target.changes.listen((_) => notifyListeners());
 
       settings = settings.withBackend(scope.folder, to);
-      final persist = persistSettings;
-      final pinned = persist == null ? false : await persist(settings);
+      final pinned = await _persistCollaboration();
 
       final migration = WebworkBackendMigration._(
         scope: scope,

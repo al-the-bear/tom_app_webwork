@@ -146,13 +146,6 @@ class WebworkCollaborationPanel extends StatelessWidget {
   }
 
   /// Opens the §5 switch for [scope].
-  ///
-  /// A dialog rather than an inline expansion, and one that does **not** close
-  /// itself when the copy finishes: the report is the thing §5 asks the operator
-  /// to read, and a surface that dismissed on success would take it away at the
-  /// exact moment it became worth reading. Dismissal stays the operator's act —
-  /// which is safe, because the pending migration lives on the controller, so
-  /// re-opening this dialog finds the report still waiting for a verdict.
   static void _openMigration(
     BuildContext context,
     WebworkAppState app,
@@ -160,27 +153,7 @@ class WebworkCollaborationPanel extends StatelessWidget {
   ) {
     final controller = app.annotations;
     if (controller == null) return;
-    showDialog<void>(
-      context: context,
-      builder: (context) => AlertDialog(
-        scrollable: true,
-        contentPadding: EdgeInsets.zero,
-        content: SizedBox(
-          width: 420,
-          child: WebworkBackendMigrationPanel(
-            controller: controller,
-            scope: scope,
-          ),
-        ),
-        actions: [
-          TextButton(
-            key: const Key('webwork-migrate-close'),
-            onPressed: () => Navigator.of(context).pop(),
-            child: const Text('Close'),
-          ),
-        ],
-      ),
-    );
+    showWebworkBackendMigration(context, controller, scope);
   }
 }
 

@@ -68,6 +68,47 @@ String webworkCollaborationFormLabel(WebworkCollaborationForm form) =>
     };
 
 /// Switch one folder's annotation backend (D11 §5).
+/// Opens [WebworkBackendMigrationPanel] for [scope] as a dialog.
+///
+/// A dialog rather than an inline expansion, and one that does **not** close
+/// itself when the copy finishes: the report is the thing D11 §5 asks the
+/// operator to read, and a surface that dismissed on success would take it away
+/// at the exact moment it became worth reading. Dismissal stays the operator's
+/// act — which is safe, because the pending migration lives on the controller,
+/// so re-opening finds the report still waiting for a verdict.
+///
+/// Public, and beside the panel, because two surfaces reach for it: the
+/// Collaboration area's folder header, and the settings panel's collaboration
+/// section, which shows the backend read-only and sends a user here to change
+/// it. A second copy of this function is how the two would come to disagree
+/// about whether the dialog is dismissible.
+Future<void> showWebworkBackendMigration(
+  BuildContext context,
+  WebworkAnnotationController controller,
+  WebworkAnnotationScope scope,
+) =>
+    showDialog<void>(
+      context: context,
+      builder: (context) => AlertDialog(
+        scrollable: true,
+        contentPadding: EdgeInsets.zero,
+        content: SizedBox(
+          width: 420,
+          child: WebworkBackendMigrationPanel(
+            controller: controller,
+            scope: scope,
+          ),
+        ),
+        actions: [
+          TextButton(
+            key: const Key('webwork-migrate-close'),
+            onPressed: () => Navigator.of(context).pop(),
+            child: const Text('Close'),
+          ),
+        ],
+      ),
+    );
+
 class WebworkBackendMigrationPanel extends StatefulWidget {
   final WebworkAnnotationController controller;
   final WebworkAnnotationScope scope;

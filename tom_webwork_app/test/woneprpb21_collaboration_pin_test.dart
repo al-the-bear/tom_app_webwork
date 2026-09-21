@@ -94,6 +94,63 @@ void main() {
     );
   });
 
+  test('WONEPRPC62-15: a pinned container form survives a restart [0921]',
+      () async {
+    // The other half of the group, and the half that had no writer at all
+    // until woneprpc62: D11 §4.2 says discovery is overridden by "an explicit
+    // preference", and nothing in the product could express one.
+    final keys = keyed();
+    final written = settingsWith(keys);
+    expect(
+      await written.persistCollaboration(WebworkCollaborationSettings()
+          .withForm(_folder, WebworkCollaborationForm.kdbx)),
+      isTrue,
+    );
+
+    final reopened = settingsWith(keys);
+    await reopened.hydrate();
+    expect(reopened.collaboration.formFor(_folder),
+        WebworkCollaborationForm.kdbx);
+  });
+
+  test(
+      'WONEPRPC62-16: clearing it survives too — a cleared pin must not come '
+      'back [0921]', () async {
+    final keys = keyed();
+    final written = settingsWith(keys);
+    await written.persistCollaboration(WebworkCollaborationSettings()
+        .withForm(_folder, WebworkCollaborationForm.kdbx));
+    await written.persistCollaboration(
+        written.collaboration.withForm(_folder, null));
+
+    final reopened = settingsWith(keys);
+    await reopened.hydrate();
+    expect(reopened.collaboration.formFor(_folder), isNull,
+        reason: '"no preference" is stored as absence; a fragment that kept a '
+            'stale key would resurrect a setting the user cleared');
+  });
+
+  test(
+      'WONEPRPC62-17: the form and backend pins on one location are '
+      'independent [0921]', () async {
+    // Two maps, two questions. A GitHub-hosted folder pinned to the sidecar
+    // backend still has to choose a sidecar form, and an editor that rebuilt
+    // one map from the other would drop whichever was written first.
+    final keys = keyed();
+    final written = settingsWith(keys);
+    await written.persistCollaboration(WebworkCollaborationSettings()
+        .withBackend(_folder, WebworkAnnotationBackend.sidecar));
+    await written.persistCollaboration(written.collaboration
+        .withForm(_folder, WebworkCollaborationForm.yaml));
+
+    final reopened = settingsWith(keys);
+    await reopened.hydrate();
+    expect(reopened.collaboration.backendFor(_folder),
+        WebworkAnnotationBackend.sidecar);
+    expect(reopened.collaboration.formFor(_folder),
+        WebworkCollaborationForm.yaml);
+  });
+
   test('with no key there is nowhere to write it, and it says so', () async {
     // D3 §1.3 forbids a plaintext copy of the container, so before a P8 key
     // exists the pin genuinely cannot be stored. The migration is still live —
