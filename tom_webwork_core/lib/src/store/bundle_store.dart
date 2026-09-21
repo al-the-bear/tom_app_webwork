@@ -13,6 +13,28 @@ import 'bundle_medium.dart';
 
 /// Result of a bundle save: the bumped manifest version plus the listed
 /// warnings (e.g. stripped password sections, P7).
+/// How many prior versions of a section either container keeps (D1 §8.2).
+///
+/// **One number, both modes.** §8.2 is one rule with two mechanisms — a
+/// `.history/<uuid>/` file in mode a, a `KdbxEntry.history` element in mode b —
+/// and a retention policy that differed between them would make a conversion
+/// lose versions in one direction and not the other.
+///
+/// Twenty is a bound rather than a measurement, and the reason it is bounded at
+/// all is measured: `WebworkGitHubStorage.readBundle` fetches **every** blob
+/// under the container, so on the D28 GitHub tier each retained snapshot is one
+/// request on **every open**. Unbounded history therefore makes opening a
+/// document cost a function of its *age* rather than of its size. Twenty keeps
+/// a section recoverable across a few weeks of ordinary editing — a save
+/// snapshots only sections that changed — while the per-open cost stays
+/// proportional to the document.
+///
+/// Nothing but the §8.4 conflict record *needs* history: the merge takes its
+/// base from the open document, not from the container. So pruning is safe
+/// exactly as long as it never touches a version a record names, which is why
+/// that exception is in the rule rather than in a caller.
+const int webworkHistoryDepth = 20;
+
 class BundleSaveResult {
   final int version;
   final List<String> warnings;
@@ -53,6 +75,7 @@ class WebworkBundleStore {
     BundleMedium medium, {
     Map<String, WebworkSection> extraHistory = const {},
     DateTime? now,
+    int historyDepth = webworkHistoryDepth,
   }) {
     final timestamp = historyTimestamp(now ?? DateTime.now().toUtc());
     final strip = stripPasswordSections(doc);
@@ -127,6 +150,11 @@ class WebworkBundleStore {
       retainedPaths,
       warnings,
     );
+
+    // Pruned *after* the conflicts are stored, because `_storeConflicts` is
+    // what decides which snapshot each record names — and a prune that ran
+    // first could delete the file the record was about to point at.
+    _pruneHistory(medium, conflicts, historyDepth);
 
     doc.version = newVersion;
     medium.writeString(
@@ -317,6 +345,52 @@ class WebworkBundleStore {
   static String unwritableConflictWarning(String sectionId) =>
       'Unresolved conflict on section $sectionId is no longer recorded: its '
       'superseded state was missing from the container it was read from.';
+
+  /// Drops all but the newest [depth] snapshots of each section (D1 §8.2).
+  ///
+  /// Walks `.history/` itself rather than the live section list, because a
+  /// **deleted** section keeps its snapshots and has no live entry to be
+  /// reached through — and a deletion is exactly the case where history stops
+  /// growing and starts sitting there forever.
+  ///
+  /// [protected] are the paths the manifest's `conflicts:` list names. A record
+  /// is a pointer at a retained state (§8.4), so pruning one is what turns a
+  /// resolvable conflict into the unreachable kind woneprpc58 had to teach the
+  /// merge view to render — self-inflicted, and in a routine save.
+  ///
+  /// Lexicographic order **is** chronological here: §8.2 fixes the stamp as
+  /// `YYYYMMDD'T'HHmmssSSS`, and the `_1`, `_2` disambiguators a same-stamp
+  /// collision appends sort after the bare stamp, which is the order they were
+  /// written in.
+  void _pruneHistory(
+    BundleMedium medium,
+    List<Map<String, Object?>> conflicts,
+    int depth,
+  ) {
+    if (depth < 0) return;
+    final protected = {
+      for (final record in conflicts) record['loser'] as String,
+    };
+    final bySection = <String, List<String>>{};
+    for (final path in medium.listFiles()) {
+      if (!path.startsWith('$historyDirName/')) continue;
+      final rest = path.substring(historyDirName.length + 1);
+      final slash = rest.indexOf('/');
+      // `.history/collaboration/…` is the D11 §5 sidecar's tree, not a
+      // section's, and is not this policy's to prune.
+      if (slash <= 0) continue;
+      bySection.putIfAbsent(rest.substring(0, slash), () => []).add(path);
+    }
+    for (final paths in bySection.values) {
+      paths.sort();
+      final surplus = paths.length - depth;
+      if (surplus <= 0) continue;
+      for (final path in paths.take(surplus)) {
+        if (protected.contains(path)) continue;
+        medium.delete(path);
+      }
+    }
+  }
 
   /// The record's own path, if it names one that is still on disk.
   String? _storedLoserPath(BundleMedium medium, WebworkConflictRecord record) {

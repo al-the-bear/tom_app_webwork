@@ -7,6 +7,7 @@ import '../model/conflict.dart';
 import '../model/document.dart';
 import '../model/preferences.dart';
 import '../model/section.dart';
+import '../store/bundle_store.dart' show webworkHistoryDepth;
 import '../yaml/section_codec.dart';
 import '../yaml/yaml_writer.dart';
 import 'uuid_convert.dart';
@@ -101,9 +102,10 @@ class WebworkKdbxStore {
     Credentials credentials, {
     String name = 'webwork',
     List<String>? warnings,
+    int historyDepth = webworkHistoryDepth,
   }) {
     final file = format.create(credentials, name);
-    writeInto(doc, file, warnings: warnings);
+    writeInto(doc, file, warnings: warnings, historyDepth: historyDepth);
     return file;
   }
 
@@ -125,6 +127,7 @@ class WebworkKdbxStore {
     KdbxFile file, {
     Map<String, WebworkSection> extraHistory = const {},
     List<String>? warnings,
+    int historyDepth = webworkHistoryDepth,
   }) {
     final meta = file.body.meta.customData;
     final oldVersion = int.tryParse(meta[keyVersion] ?? '') ?? doc.version;
@@ -180,6 +183,10 @@ class WebworkKdbxStore {
 
     _writeConflicts(
         doc, file, group, live, retainedIndexes, warnings ?? <String>[]);
+    // After `_writeConflicts`, because that is what assigns each record the
+    // index it names — and pruning **renumbers** what is left, so the record
+    // has to be re-pointed in the same pass that moves it.
+    _pruneHistory(doc, file, live, historyDepth);
     _writePreferences(doc, file, group, preferencesEntry);
 
     // Sections no longer in the document → recycle bin. Non-section entries
@@ -279,6 +286,81 @@ class WebworkKdbxStore {
     // `remove` returns null when the key was not there, so a document that
     // never conflicted is untouched without asking first.
     meta.remove(keyConflicts);
+  }
+
+  /// Drops all but the newest [depth] snapshots of each entry (D1 §8.2), and
+  /// re-points every §8.4 record at where its snapshot ended up.
+  ///
+  /// **The renumbering is the whole difficulty, and it is why this is not the
+  /// bundle's code with a different loop.** Mode a names a snapshot by a path,
+  /// which removing a sibling does not change; mode b names one by its
+  /// *position* in `KdbxEntry.history`, which removing an earlier element
+  /// shifts. A prune that forgot to re-point would leave every record on that
+  /// entry addressing the wrong version — which reads as a successful load
+  /// showing the wrong "superseded" side, the one failure mode worse than
+  /// showing none.
+  ///
+  /// The protected index is kept wherever it falls, even below the depth: a
+  /// record is a pointer at a retained state (§8.4), and honouring the bound
+  /// by breaking the pointer trades a size guarantee for a correctness one.
+  void _pruneHistory(
+    WebworkDocument doc,
+    KdbxFile file,
+    Map<String, KdbxEntry> live,
+    int depth,
+  ) {
+    if (depth < 0) return;
+    for (final section in live.entries) {
+      final entry = section.value;
+      final record = doc.conflictFor(section.key);
+      final protectedIndex = int.tryParse(record?.loser ?? '');
+      final total = entry.history.length;
+      if (total <= depth) continue;
+
+      final keep = <int>{
+        for (var i = total - depth; i < total; i++) i,
+        if (protectedIndex != null &&
+            protectedIndex >= 0 &&
+            protectedIndex < total)
+          protectedIndex,
+      };
+      final kept = keep.toList()..sort();
+      if (kept.length == total) continue;
+
+      final snapshots = [for (final i in kept) entry.history[i]];
+      entry.history
+        ..clear()
+        ..addAll(snapshots);
+      if (protectedIndex != null) {
+        final moved = kept.indexOf(protectedIndex);
+        if (moved >= 0) record!.loser = moved.toString();
+      }
+    }
+
+    // Written last so the key reflects the re-pointed indices rather than the
+    // ones `_writeConflicts` emitted a moment ago.
+    _restampConflicts(doc, file, live);
+  }
+
+  /// Re-emits `webwork.conflicts` from the records as they now stand.
+  void _restampConflicts(
+    WebworkDocument doc,
+    KdbxFile file,
+    Map<String, KdbxEntry> live,
+  ) {
+    final records = <Map<String, Object?>>[];
+    for (final record in doc.conflicts) {
+      if (!live.containsKey(record.sectionId)) continue;
+      final index = int.tryParse(record.loser ?? '');
+      if (index == null) continue;
+      records.add({'section': record.sectionId, 'loser': index});
+    }
+    final meta = file.body.meta.customData;
+    if (records.isEmpty) {
+      meta.remove(keyConflicts);
+      return;
+    }
+    meta[keyConflicts] = emitCanonicalFragment(records);
   }
 
   /// What a save says when a §8.4 record cannot be written.
