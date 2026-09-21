@@ -183,10 +183,6 @@ class WebworkKdbxStore {
 
     _writeConflicts(
         doc, file, group, live, retainedIndexes, warnings ?? <String>[]);
-    // After `_writeConflicts`, because that is what assigns each record the
-    // index it names — and pruning **renumbers** what is left, so the record
-    // has to be re-pointed in the same pass that moves it.
-    _pruneHistory(doc, file, live, historyDepth);
     _writePreferences(doc, file, group, preferencesEntry);
 
     // Sections no longer in the document → recycle bin. Non-section entries
@@ -194,6 +190,16 @@ class WebworkKdbxStore {
     for (final stale in existing.values) {
       file.deleteEntry(stale);
     }
+
+    // Pruned last, and the order is load-bearing twice over. After
+    // `_writeConflicts`, because that is what assigns each record the index it
+    // names — and pruning **renumbers** what is left, so the record has to be
+    // re-pointed in the same pass that moves it. And after the sweep, because
+    // recycling an entry is itself a modification that pushes one more history
+    // element: a prune that ran first would leave a just-deleted section at
+    // the bound plus one, which is the bound meaning two things depending on
+    // what the save happened to do.
+    _pruneHistory(doc, file, live, historyDepth);
     doc.markClean();
   }
 
@@ -310,9 +316,29 @@ class WebworkKdbxStore {
     int depth,
   ) {
     if (depth < 0) return;
-    for (final section in live.entries) {
+    // Every section entry in the file, not only the live ones. A deleted
+    // section is **recycled with its history** (§8.2), so a walk driven by the
+    // live map would leave exactly the case where growth stops being touched
+    // again — and mode a prunes a deleted section's `.history/` tree, so
+    // skipping it here would make one number mean two things.
+    //
+    // A recycled entry cannot be named by a §8.4 record: a record anchors on a
+    // section the document still has. `live[...]` is null for it, so it is
+    // pruned to the bound with nothing protected, which is correct rather than
+    // a shortcut.
+    final byId = <String, KdbxEntry>{};
+    for (final entry in file.body.rootGroup.getAllEntries()) {
+      if (entry.getString(keyType) == null) continue;
+      byId[canonicalFromKdbxUuid(entry.uuid)] = entry;
+    }
+    for (final id in live.keys) {
+      byId[id] = live[id]!;
+    }
+
+    for (final section in byId.entries) {
       final entry = section.value;
-      final record = doc.conflictFor(section.key);
+      final record =
+          live.containsKey(section.key) ? doc.conflictFor(section.key) : null;
       final protectedIndex = int.tryParse(record?.loser ?? '');
       final total = entry.history.length;
       if (total <= depth) continue;

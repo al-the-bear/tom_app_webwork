@@ -291,6 +291,38 @@ void main() {
       expect(entryFor(file).history.length, greaterThanOrEqualTo(2));
       expect(kdbxStore.read(file).conflictFor(idIntro)!.retained, isNotNull);
     });
+
+    test(
+        'C59-11: a recycled section\'s history is pruned too, as mode a\'s is '
+        '[0921]', () async {
+      // The asymmetry this case exists to stop: mode a prunes a deleted
+      // section's `.history/` tree (C59-04), and a walk driven by the live
+      // entry map would leave mode b's recycled entry growing forever. One
+      // number has to mean one thing in both containers.
+      var doc = sampleDoc();
+      var file = kdbxStore.create(doc, testKey, historyDepth: 3);
+      for (var i = 1; i <= 8; i++) {
+        doc = kdbxStore.read(file);
+        doc.updateContent(idIntro, {'text': 'v$i'});
+        kdbxStore.writeInto(doc, file, historyDepth: 3);
+        file = await kdbxStore.load(await kdbxStore.saveBytes(file), testKey);
+      }
+
+      doc = kdbxStore.read(file);
+      doc.deleteSection(idIntro);
+      kdbxStore.writeInto(doc, file, historyDepth: 2);
+      file = await kdbxStore.load(await kdbxStore.saveBytes(file), testKey);
+
+      final recycled = file.body.rootGroup.getAllEntries().where((e) =>
+          e.getString(KdbxKeyCommon.TITLE)?.getText()?.contains('Introduction') ??
+          false);
+      expect(recycled, isNotEmpty, reason: 'recycled, not destroyed (§8.2)');
+      for (final entry in recycled) {
+        expect(entry.history.length, lessThanOrEqualTo(2),
+            reason: 'and bounded by the same number the live entries are');
+      }
+      expect(kdbxStore.read(file).sections.containsKey(idIntro), isFalse);
+    });
   });
 
   group('WONEPRPC59 one policy, two mechanisms', () {
