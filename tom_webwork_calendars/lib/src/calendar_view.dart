@@ -120,7 +120,7 @@ class WebworkCalendarViewState extends State<WebworkCalendarView> {
   /// shows the overlay editor (the section rendered in place over the
   /// calendar; closing returns to the calendar unchanged).
   void openEvent(WebworkCalendarEvent event) {
-    final section = widget.scope.resolver(WebworkRef(sectionId: event.sectionId));
+    final section = widget.scope.resolver(WebworkRef.section(event.sectionId));
     if (section == null) return;
     widget.onOpenSection?.call(section, event);
     showDialog<void>(

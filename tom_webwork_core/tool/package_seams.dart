@@ -1372,6 +1372,122 @@ List<SeamViolation> auditSingleWalk(String webworkRoot) {
 
 /// Runs all nine seams. [webworkRoot] is the `app_webwork` directory;
 /// [workspaceRoot] is the container that also holds `tom_forge`.
+// ---------------------------------------------------------------------------
+// Seam 10 — the formula engine's home (S7)
+// ---------------------------------------------------------------------------
+
+/// S7: the formula parser and evaluator live in `tom_webwork_core`, and
+/// `tom_webwork_spreadsheets` is a **consumer, not the owner**.
+///
+/// The obligation exists because of who else needs the engine. D5 §7 requires
+/// a sheet to project its *computed* values, and the serialize visitor runs
+/// headless — in export backends, print jobs and the D35 agent tools, none of
+/// which can reach a Flutter package. S28 then requires **one** function
+/// library with three callers, and a catalog that lived in the grid package
+/// could not have two of them.
+///
+/// The rule is stated on **declarations**, not imports: a consumer naming
+/// `SheetEngine` is the design, and a consumer *declaring* one is the
+/// divergence. That is also why it cannot be expressed as an entry-point rule
+/// — nothing about the import graph distinguishes the two.
+List<SeamViolation> auditFormulaEngineHome(String webworkRoot) {
+  final violations = <SeamViolation>[];
+  const owned = ['FormulaParser', 'FormulaEvaluator', 'SheetEngine'];
+  const home = 'tom_webwork_core';
+
+  var homeDeclares = false;
+  for (final pubspec in packagesIn(webworkRoot)) {
+    if (!pubspec.name.startsWith('tom_webwork_')) continue;
+    final lib = Directory(p.join(pubspec.directory, 'lib'));
+    if (!lib.existsSync()) continue;
+    for (final file in lib.listSync(recursive: true).whereType<File>()) {
+      if (!file.path.endsWith('.dart')) continue;
+      final source = stripDartComments(file.readAsStringSync());
+      for (final symbol in owned) {
+        if (!RegExp('\\bclass\\s+$symbol\\b').hasMatch(source)) continue;
+        if (pubspec.name == home) {
+          homeDeclares = true;
+          continue;
+        }
+        violations.add(SeamViolation(
+          'S7',
+          '${pubspec.name} declares $symbol in ${p.basename(file.path)}; the '
+              'formula engine lives in $home because D5 §7 projects computed '
+              'values from a headless walk and S28 wants one catalog with '
+              'three callers.',
+        ));
+      }
+    }
+  }
+
+  if (!homeDeclares) {
+    violations.add(SeamViolation(
+      'S7',
+      'no file in $home declares any of ${owned.join(', ')} — the walk found '
+          'nothing, so it proved nothing.',
+    ));
+  }
+  return violations;
+}
+
+// ---------------------------------------------------------------------------
+// Seam 11 — reference construction is centralized (S2)
+// ---------------------------------------------------------------------------
+
+/// S2: `WebworkRef` / `WebworkChild` are constructed through core's own
+/// factories, never by a literal field list in a consumer package.
+///
+/// The obligation is about a **future diff**, not about today's correctness:
+/// D26 widens a reference to three fields, and every site that named the field
+/// list is a site that has to be found and edited. S2 adds that no
+/// optional-parameter compatibility shim is permitted at widening time, which
+/// is what makes the survey unavoidable if the sites are spread out.
+///
+/// `tom_webwork_core` is exempt because it **declares** the types: the model
+/// layer, the YAML codec and the D5 §2 extraction all legitimately assemble a
+/// reference from parts. What a consumer wants is almost always
+/// `WebworkRef.section(id)`, and the one site that did not use it —
+/// `tom_webwork_calendars` resolving an event's section — is what this check
+/// was written against.
+List<SeamViolation> auditReferenceConstruction(String webworkRoot) {
+  final violations = <SeamViolation>[];
+  // A constructor *invocation* with a named-argument list, not a declaration
+  // and not a type annotation: `WebworkRef(` / `WebworkChild(` followed by a
+  // named argument. `WebworkRef.section(id)` is the factory and is the point.
+  final literal = RegExp(r'\b(WebworkRef|WebworkChild)\s*\(\s*\w+\s*:');
+  const home = 'tom_webwork_core';
+
+  var scanned = 0;
+  for (final pubspec in packagesIn(webworkRoot)) {
+    if (!pubspec.name.startsWith('tom_webwork_')) continue;
+    if (pubspec.name == home) continue;
+    final lib = Directory(p.join(pubspec.directory, 'lib'));
+    if (!lib.existsSync()) continue;
+    scanned++;
+    for (final file in lib.listSync(recursive: true).whereType<File>()) {
+      if (!file.path.endsWith('.dart')) continue;
+      final source = stripDartComments(file.readAsStringSync());
+      if (!literal.hasMatch(source)) continue;
+      violations.add(SeamViolation(
+        'S2',
+        '${pubspec.name} builds a reference from a literal field list in '
+            '${p.basename(file.path)}; use core\'s factory '
+            '(`WebworkRef.section`), so D26\'s third field is a diff in one '
+            'file rather than a survey of every package.',
+      ));
+    }
+  }
+
+  if (scanned < 2) {
+    violations.add(SeamViolation(
+      'S2',
+      'fewer than two consumer packages were scanned — the walk found almost '
+          'nothing, so it proved nothing.',
+    ));
+  }
+  return violations;
+}
+
 List<SeamViolation> auditAllSeams({
   required String webworkRoot,
   required String workspaceRoot,
@@ -1386,6 +1502,8 @@ List<SeamViolation> auditAllSeams({
       ...auditFramingVocabulary(webworkRoot),
       ...auditAnnotationBackendChoice(webworkRoot),
       ...auditSingleWalk(webworkRoot),
+      ...auditFormulaEngineHome(webworkRoot),
+      ...auditReferenceConstruction(webworkRoot),
     ];
 
 /// The `app_webwork` directory, resolved from a file inside `tom_webwork_core`.

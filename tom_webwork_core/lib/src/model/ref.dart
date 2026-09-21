@@ -14,6 +14,16 @@ class WebworkRef {
 
   const WebworkRef({this.documentLocator, required this.sectionId});
 
+  /// A reference to [sectionId] **in the same document** — the form nine
+  /// callers in ten want.
+  ///
+  /// Seam S2 asks for one factory per package rather than ad-hoc literal
+  /// construction, so that D26's widening of a reference to three fields is a
+  /// small diff instead of a survey. A named constructor is that factory: a
+  /// caller outside `tom_webwork_core` never names the field list, and a field
+  /// added here reaches every one of them without touching a line.
+  const WebworkRef.section(this.sectionId) : documentLocator = null;
+
   /// Whether this reference points into the same document.
   bool get isInternal => documentLocator == null;
 
