@@ -19,13 +19,16 @@ import 'sync_presentation.dart';
 /// [locator] is null.
 ///
 /// Renders **nothing** when the workspace has no sync loop *and* nothing is
-/// conflicted or key-blocked. A local bundle has no remote to converge with,
+/// conflicted, key-blocked, or uploading. A local bundle has no remote to converge with,
 /// and an indicator that can never move is worse than no indicator: it invites
 /// the user to wait for something that will not happen. The two exceptions are
 /// the two states that will not clear themselves — a conflict, which a save
 /// produces as D1 §8.4 records with or without a loop, and a container the
 /// configured keys do not open (D28 §9), whose loop has stopped and will not
-/// restart until a person supplies the key.
+/// restart until a person supplies the key. The third is a commit on the wire
+/// (D28 §8): a document on a remote backend saves in seconds whether or not
+/// the poll loop is armed, so gating this on the loop would hide the only sign
+/// of a 27-second upload from anyone who had turned sync off.
 class WebworkSyncIndicator extends StatelessWidget {
   /// The document to report on; null for the workspace aggregate.
   final String? locator;
@@ -38,7 +41,10 @@ class WebworkSyncIndicator extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final app = WebworkAppState.of(context);
-    if (!app.sync.isSyncing && !app.sync.hasConflicts && !app.sync.needsKey) {
+    if (!app.sync.isSyncing &&
+        !app.sync.hasConflicts &&
+        !app.sync.needsKey &&
+        !app.sync.hasCommitInFlight) {
       return const SizedBox.shrink();
     }
 
@@ -62,7 +68,19 @@ class WebworkSyncIndicator extends StatelessWidget {
       builder: (context, constraints) => Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Icon(presentation.icon, size: 14, color: color),
+          if (presentation.progress case final fraction?)
+            SizedBox(
+              width: 14,
+              height: 14,
+              child: CircularProgressIndicator(
+                key: const Key('webwork-sync-progress'),
+                value: fraction,
+                strokeWidth: 2,
+                color: color,
+              ),
+            )
+          else
+            Icon(presentation.icon, size: 14, color: color),
           if (!iconOnly) ...[
             const SizedBox(width: 4),
             if (constraints.maxWidth.isFinite)

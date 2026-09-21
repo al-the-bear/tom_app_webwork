@@ -43,6 +43,7 @@ class _SilentStorage extends WebworkStorage {
     WebworkChangeset changeset, {
     String? expectedHead,
     String? message,
+    WebworkCommitProgressSink? onProgress,
   }) async =>
       WebworkStorage.emptyHead;
 

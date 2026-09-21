@@ -89,10 +89,25 @@ Future<WebworkSaveResult?> runWebworkSave(BuildContext context) async {
   }
 
   if (!context.mounted) return null;
+  // The other producer of D28 §8 progress. The sync engine publishes its own
+  // through the status stream; a save the user asked for has no engine running
+  // it, so it reports here. Cleared in a `finally` — a save that threw is a
+  // save no longer in flight, and a bar left over a stopped document is a
+  // worse report than none.
   final result = await withWebworkKeyFlow(
     context,
     open.locator,
-    () => app.lifecycle.save(open),
+    () async {
+      try {
+        return await app.lifecycle.save(
+          open,
+          onProgress: (progress) =>
+              app.sync.reportCommitProgress(open.locator, progress),
+        );
+      } finally {
+        app.sync.reportCommitProgress(open.locator, null);
+      }
+    },
   );
   if (result == null) return null;
   app.workspace.markClean(open.locator);

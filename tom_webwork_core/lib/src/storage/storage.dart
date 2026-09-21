@@ -1,6 +1,7 @@
 import 'dart:typed_data';
 
 import '../store/bundle_medium.dart';
+import 'commit_progress.dart';
 
 /// What a path inside a container is.
 enum WebworkEntryKind { file, directory }
@@ -251,11 +252,19 @@ abstract class WebworkStorage {
   /// Pass a null [expectedHead] to create a container that does not exist yet;
   /// a backend MUST fail with [WebworkCasConflictException] if one does.
   /// Returns the new head.
+  ///
+  /// [onProgress], when given, receives [WebworkCommitProgress] as the
+  /// changeset's objects go up — before each and after the last. It is
+  /// **optional on both sides**: a caller need not ask, and a backend whose
+  /// save is effectively instantaneous need not report. Silence from a backend
+  /// is therefore not a failure to implement it; it is the honest answer for a
+  /// local filesystem write.
   Future<String> commit(
     String locator,
     WebworkChangeset changeset, {
     String? expectedHead,
     String? message,
+    WebworkCommitProgressSink? onProgress,
   });
 
   /// Removes the whole container.

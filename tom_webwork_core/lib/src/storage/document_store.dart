@@ -2,6 +2,7 @@ import '../model/conflict.dart';
 import '../model/document.dart';
 import '../model/section.dart';
 import '../store/merge.dart';
+import 'commit_progress.dart';
 import 'document_codec.dart';
 import 'document_format.dart';
 import 'object_ceiling.dart';
@@ -269,6 +270,7 @@ class WebworkDocumentStore {
     DateTime? now,
     String? message,
     Map<String, WebworkSection> extraHistory = const {},
+    WebworkCommitProgressSink? onProgress,
   }) async {
     final storage = storageFor(open.locator);
     final codec = codecFor(open.locator);
@@ -291,7 +293,7 @@ class WebworkDocumentStore {
       );
       final text = message ?? commitMessage(open.document, change.version);
       try {
-        final head = await _commit(storage, open, change, text);
+        final head = await _commit(storage, open, change, text, onProgress);
         open.head = head;
         // What we just committed is what the container now holds, so it is
         // the ancestor the *next* save merges against.
@@ -336,6 +338,7 @@ class WebworkDocumentStore {
     WebworkOpenDocument open,
     WebworkSerializedChange change,
     String message,
+    WebworkCommitProgressSink? onProgress,
   ) async {
     try {
       return await storage.commit(
@@ -343,6 +346,7 @@ class WebworkDocumentStore {
         change.changeset,
         expectedHead: open.head,
         message: message,
+        onProgress: onProgress,
       );
     } on WebworkCasConflictException {
       rethrow;

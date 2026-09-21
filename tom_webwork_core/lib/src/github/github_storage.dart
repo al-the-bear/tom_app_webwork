@@ -7,6 +7,7 @@ import 'package:tom_github_api/tom_github_api.dart';
 
 import '../store/bundle_medium.dart';
 import '../storage/document_format.dart';
+import '../storage/commit_progress.dart';
 import '../storage/lfs_pointer.dart';
 import '../storage/object_ceiling.dart';
 import '../storage/storage.dart';
@@ -317,6 +318,7 @@ class WebworkGitHubStorage extends WebworkStorage {
     WebworkChangeset changeset, {
     String? expectedHead,
     String? message,
+    WebworkCommitProgressSink? onProgress,
   }) async {
     webworkGuardChangeset(locator, changeset, this);
     final loc = await _locate(locator);
@@ -343,19 +345,50 @@ class WebworkGitHubStorage extends WebworkStorage {
     }
     if (changeset.isEmpty) return actualHead ?? WebworkStorage.emptyHead;
 
+    // Reported before each object and once more after the last, so a reader
+    // learns *what* is in flight and how large it is, not only how much has
+    // landed. The two matter separately: a twelve-object changeset moves the
+    // bar twelve times, and a one-object changeset near the blob ceiling moves
+    // it not at all — and for that one, naming the object is the whole of the
+    // difference between "hung" and "sending 41.8 MB".
+    var bytesDone = 0;
+    var objectsDone = 0;
+    final bytesTotal = changeset.writes.values
+        .fold<int>(0, (sum, bytes) => sum + bytes.length);
+    final objectsTotal = changeset.writes.length;
+
     final entries = <GitHubTreeEntry>[];
     for (final write in changeset.writes.entries) {
       final path = write.key == WebworkChangeset.containerPath
           ? loc.path
           : '${loc.path}/${write.key}';
+      onProgress?.call(WebworkCommitProgress(
+        bytesCompleted: bytesDone,
+        bytesTotal: bytesTotal,
+        objectsCompleted: objectsDone,
+        objectsTotal: objectsTotal,
+        currentPath: write.key,
+        currentBytes: write.value.length,
+      ));
       final sha = await _wrap(
         locator,
         'upload $path',
         () => _api.git
             .createBlob(owner: loc.owner, repo: loc.repo, bytes: write.value),
       );
+      bytesDone += write.value.length;
+      objectsDone++;
       entries.add(GitHubTreeEntry(path: path, sha: sha));
     }
+    // `currentPath` drops to null while the tree, commit and ref steps run.
+    // That is not "done" — the ref has not moved — and a reader that renders
+    // it as "finishing" is telling the truth.
+    onProgress?.call(WebworkCommitProgress(
+      bytesCompleted: bytesDone,
+      bytesTotal: bytesTotal,
+      objectsCompleted: objectsDone,
+      objectsTotal: objectsTotal,
+    ));
     for (final delete in changeset.deletes) {
       entries.add(GitHubTreeEntry.deletion('${loc.path}/$delete'));
     }

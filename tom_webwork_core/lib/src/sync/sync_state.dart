@@ -2,6 +2,7 @@
 library;
 
 import '../model/conflict.dart';
+import '../storage/commit_progress.dart';
 
 /// One open document's position in the D28 §3 state machine.
 ///
@@ -82,6 +83,16 @@ class WebworkSyncStatus {
   /// Why the last cycle did not fully succeed, or null when it did.
   final Object? lastError;
 
+  /// How far this unit's push has got, or null when none is in flight.
+  ///
+  /// A **field, not a sixth state**, on exactly the terms [offline],
+  /// [rateLimitedUntil] and [keyRequiredReason] are: the states answer *is my
+  /// work saved* and *does something need me*, and an upload in progress
+  /// changes neither — the unit is `syncing` either way. What it changes is
+  /// what the shell can say about the wait, which is the whole of D28 §8's
+  /// job.
+  final WebworkCommitProgress? commitProgress;
+
   const WebworkSyncStatus({
     required this.locator,
     required this.state,
@@ -92,6 +103,7 @@ class WebworkSyncStatus {
     required this.lastError,
     this.rateLimitedUntil,
     this.keyRequiredReason,
+    this.commitProgress,
   });
 
   bool get hasConflicts => conflicts.isNotEmpty;

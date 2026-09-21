@@ -89,8 +89,11 @@ class WebworkLifecycleController {
   /// The handle is advanced to the new revision, and — if the save had to
   /// merge — its `document` is the converged model, so the shell re-binds to
   /// what actually landed.
-  Future<WebworkSaveResult> save(WebworkOpenDocument open) =>
-      store.save(open);
+  Future<WebworkSaveResult> save(
+    WebworkOpenDocument open, {
+    WebworkCommitProgressSink? onProgress,
+  }) =>
+      store.save(open, onProgress: onProgress);
 
   void close() => store.close();
 }

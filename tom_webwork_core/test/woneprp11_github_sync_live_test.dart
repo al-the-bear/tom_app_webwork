@@ -171,6 +171,7 @@ class ProxyStorage extends WebworkStorage {
     WebworkChangeset changeset, {
     String? expectedHead,
     String? message,
+    WebworkCommitProgressSink? onProgress,
   }) async {
     if (commitsFail) {
       throw WebworkStorageException(locator, 'device is offline');

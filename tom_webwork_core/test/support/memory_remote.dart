@@ -180,6 +180,7 @@ class MemoryStorage extends WebworkStorage {
     WebworkChangeset changeset, {
     String? expectedHead,
     String? message,
+    WebworkCommitProgressSink? onProgress,
   }) async {
     final until = rateLimitedUntil;
     if (until != null) {

@@ -79,7 +79,21 @@ class WebworkAggregateSyncStatus {
   /// vouch for a stale one.
   final DateTime? lastSyncedAt;
 
+  /// Documents with a commit on the wire right now.
+  final int uploadingDocuments;
+
+  /// The one in-flight commit's progress — **only when exactly one document is
+  /// uploading**, and null otherwise.
+  ///
+  /// Not a sum. Two concurrent commits are two independent operations, and a
+  /// combined fraction has a denominator that grows when a third save starts,
+  /// so the bar would run backwards. A count is the truthful thing to say
+  /// about several; a proportion is the truthful thing to say about one.
+  final WebworkCommitProgress? commitProgress;
+
   const WebworkAggregateSyncStatus({
+    this.uploadingDocuments = 0,
+    this.commitProgress,
     required this.documentCount,
     required this.state,
     required this.dirtyDocuments,
@@ -134,6 +148,8 @@ class WebworkAggregateSyncStatus {
     var pending = 0;
     var offline = false;
     var keyRequired = 0;
+    var uploading = 0;
+    WebworkCommitProgress? onlyProgress;
     DateTime? resumeAt = schedulerDeferredUntil;
     DateTime? oldestSync;
     var everySynced = true;
@@ -149,6 +165,11 @@ class WebworkAggregateSyncStatus {
       pending += status.pendingCount;
       offline = offline || status.offline;
       if (status.needsKey) keyRequired++;
+      final progress = status.commitProgress;
+      if (progress != null) {
+        uploading++;
+        onlyProgress = progress;
+      }
 
       final until = status.rateLimitedUntil;
       if (until != null && (resumeAt == null || until.isAfter(resumeAt))) {
@@ -166,6 +187,8 @@ class WebworkAggregateSyncStatus {
     if (documents == 0 && resumeAt == null) return empty;
 
     return WebworkAggregateSyncStatus(
+      uploadingDocuments: uploading,
+      commitProgress: uploading == 1 ? onlyProgress : null,
       documentCount: documents,
       state: state,
       dirtyDocuments: dirty,
@@ -181,6 +204,9 @@ class WebworkAggregateSyncStatus {
 
   bool get hasConflicts => conflictCount > 0;
   bool get isRateLimited => rateLimitedUntil != null;
+
+  /// Whether anything is on the wire.
+  bool get isUploading => uploadingDocuments > 0;
 
   /// Whether any container in the workspace is waiting for a key.
   bool get needsKey => keyRequiredDocuments > 0;
@@ -642,6 +668,52 @@ class WebworkSyncController extends ChangeNotifier {
   /// Whether any tracked container is waiting for its key.
   bool get needsKey =>
       _statuses.values.any((status) => status.needsKey);
+
+  /// Whether any document has a commit on the wire right now.
+  ///
+  /// A third reason for the indicator to appear in a workspace with no sync
+  /// loop, beside a conflict and a key block — and it earns its place on the
+  /// opposite grounds. Those two are shown because they will *not* clear
+  /// themselves; this one is shown because it is happening, and a document on
+  /// a remote backend saves in seconds whether or not the poll loop is armed.
+  /// Without it, turning sync off would turn the only sign of a 27-second
+  /// upload off with it.
+  bool get hasCommitInFlight =>
+      _statuses.values.any((status) => status.commitProgress != null);
+
+  /// Where [locator]'s commit has got to, or null when none is in flight.
+  WebworkCommitProgress? commitProgressFor(String locator) =>
+      _statuses[locator]?.commitProgress;
+
+  /// Reports a **foreground** save's progress (D28 §8).
+  ///
+  /// The sync engine publishes its own through the status stream; this is the
+  /// other producer — a save the user asked for, which no engine is running
+  /// and which therefore has no status of its own to ride on. A document with
+  /// no held status gets one synthesized, exactly as [recordConflicts] does
+  /// for a workspace with no loop, so every reader downstream keeps working
+  /// off one shape.
+  ///
+  /// Pass null to clear. A caller MUST clear in a `finally`: a save that threw
+  /// is a save no longer in flight, and a bar left behind over a stopped
+  /// document is a worse report than none.
+  void reportCommitProgress(String locator, WebworkCommitProgress? progress) {
+    final prior = _statuses[locator];
+    if (prior == null && progress == null) return;
+    _statuses[locator] = WebworkSyncStatus(
+      locator: locator,
+      state: prior?.state ?? WebworkSyncState.dirty,
+      pendingCount: prior?.pendingCount ?? 0,
+      conflicts: prior?.conflicts ?? const [],
+      offline: prior?.offline ?? false,
+      lastSyncedAt: prior?.lastSyncedAt,
+      lastError: prior?.lastError,
+      rateLimitedUntil: prior?.rateLimitedUntil,
+      keyRequiredReason: prior?.keyRequiredReason,
+      commitProgress: progress,
+    );
+    notifyListeners();
+  }
 
   /// Why [locator] did not open, or null when a key is not what is missing.
   String? keyRequiredFor(String locator) =>

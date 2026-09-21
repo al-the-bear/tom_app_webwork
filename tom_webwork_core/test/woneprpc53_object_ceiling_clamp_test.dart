@@ -66,6 +66,7 @@ class _TightStorage extends WebworkStorage {
     WebworkChangeset changeset, {
     String? expectedHead,
     String? message,
+    WebworkCommitProgressSink? onProgress,
   }) async {
     webworkGuardChangeset(locator, changeset, this);
     return 'h1';

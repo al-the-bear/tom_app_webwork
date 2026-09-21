@@ -119,6 +119,7 @@ class RacingStorage extends WebworkStorage {
     WebworkChangeset changeset, {
     String? expectedHead,
     String? message,
+    WebworkCommitProgressSink? onProgress,
   }) async {
     // Counted before the hook, and deliberately not as `onCommit?.call(++commits)`:
     // `?.` short-circuits its own arguments, so commits made while no hook is

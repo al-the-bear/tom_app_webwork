@@ -81,6 +81,7 @@ class ScriptedReader extends WebworkStorage {
     WebworkChangeset changeset, {
     String? expectedHead,
     String? message,
+    WebworkCommitProgressSink? onProgress,
   }) async =>
       throw UnimplementedError();
 

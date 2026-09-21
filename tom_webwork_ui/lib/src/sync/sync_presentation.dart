@@ -49,6 +49,15 @@ class WebworkSyncPresentation {
   /// of two offered actions it meant.
   final bool opensKeyPrompt;
 
+  /// How far the in-flight commit has got, in `[0, 1]`, or null when nothing
+  /// is on the wire.
+  ///
+  /// The indicator renders it as a determinate ring **in place of** [icon],
+  /// which is why it is a proportion and not a widget: the status line is one
+  /// fixed-height row, and the 14 px the icon already occupies is the space
+  /// there is.
+  final double? progress;
+
   const WebworkSyncPresentation({
     required this.icon,
     required this.label,
@@ -56,6 +65,7 @@ class WebworkSyncPresentation {
     required this.tone,
     this.opensMergeView = false,
     this.opensKeyPrompt = false,
+    this.progress,
   });
 
   /// The presentation for one open document.
@@ -69,6 +79,8 @@ class WebworkSyncPresentation {
         rateLimitedUntil: status.rateLimitedUntil,
         lastSyncedAt: status.lastSyncedAt,
         scope: 'This document',
+        commitProgress: status.commitProgress,
+        uploadingCount: status.commitProgress == null ? 0 : 1,
       );
 
   /// The presentation for the workspace rollup.
@@ -86,6 +98,8 @@ class WebworkSyncPresentation {
         scope: aggregate.documentCount == 1
             ? '1 document'
             : '${aggregate.documentCount} documents',
+        commitProgress: aggregate.commitProgress,
+        uploadingCount: aggregate.uploadingDocuments,
       );
 
   /// The one mapping, shared by both scopes.
@@ -118,6 +132,8 @@ class WebworkSyncPresentation {
     required DateTime? rateLimitedUntil,
     required DateTime? lastSyncedAt,
     required String scope,
+    WebworkCommitProgress? commitProgress,
+    int uploadingCount = 0,
   }) {
     final since = lastSyncedAt == null
         ? 'never synced'
@@ -151,6 +167,31 @@ class WebworkSyncPresentation {
         tooltip: '$scope: $conflicts to resolve. Click to open the merge view.',
         tone: WebworkSyncTone.problem,
         opensMergeView: true,
+      );
+    }
+
+    // Above `syncing`, because an upload in flight is a *more specific* form
+    // of it and the more specific claim is the one worth the single line.
+    // Below the two stopped states for the reason they lead: a person is
+    // needed there, and nobody is needed here.
+    if (uploadingCount > 1) {
+      return WebworkSyncPresentation(
+        icon: Icons.cloud_upload,
+        label: 'Saving $uploadingCount documents',
+        tooltip: '$scope: $uploadingCount documents are uploading. $since.',
+        tone: WebworkSyncTone.working,
+      );
+    }
+
+    if (commitProgress != null) {
+      final detail = _uploadDetail(commitProgress);
+      return WebworkSyncPresentation(
+        icon: Icons.cloud_upload,
+        label: 'Saving — $detail',
+        tooltip: '$scope: uploading $detail. Nothing is visible to anyone '
+            'else until the whole save lands.',
+        tone: WebworkSyncTone.working,
+        progress: commitProgress.fraction,
       );
     }
 
@@ -199,6 +240,25 @@ class WebworkSyncPresentation {
       tone: WebworkSyncTone.idle,
     );
   }
+
+  /// What the one line says about an upload.
+  ///
+  /// Names the object in flight when there is one, because for the case that
+  /// motivated all of this — a single D21 asset near the blob ceiling — the
+  /// proportion does not move for ~27 s and the name is the whole of the
+  /// information. When nothing is in flight the blobs are up and the tree,
+  /// commit and ref steps are running, which is "finishing" and not "done".
+  static String _uploadDetail(WebworkCommitProgress progress) {
+    final path = progress.currentPath;
+    if (path == null) return 'finishing';
+    final size = _megabytes(progress.currentBytes);
+    if (progress.objectsTotal <= 1) return '$path ($size)';
+    return '$path, '
+        '${progress.objectsCompleted + 1} of ${progress.objectsTotal}';
+  }
+
+  static String _megabytes(int bytes) =>
+      '${(bytes / 1000000).toStringAsFixed(1)} MB';
 
   /// Resolves [tone] against a theme.
   Color color(BuildContext context) {

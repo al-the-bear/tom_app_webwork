@@ -103,7 +103,7 @@ class _DeadStorage extends WebworkStorage {
 
   @override
   Future<String> commit(String locator, WebworkChangeset changeset,
-          {String? expectedHead, String? message}) async =>
+          {String? expectedHead, String? message, WebworkCommitProgressSink? onProgress}) async =>
       throw WebworkStorageException(locator, 'unreachable');
 
   @override
@@ -164,7 +164,7 @@ class _KeyBlockedStorage extends WebworkStorage {
 
   @override
   Future<String> commit(String locator, WebworkChangeset changeset,
-          {String? expectedHead, String? message}) async =>
+          {String? expectedHead, String? message, WebworkCommitProgressSink? onProgress}) async =>
       throw _refusal(locator);
 
   @override

@@ -20,6 +20,7 @@ import 'dart:async';
 
 import '../model/conflict.dart';
 import '../storage/document_store.dart';
+import '../storage/commit_progress.dart';
 import '../storage/storage.dart';
 import 'commit_journal.dart';
 import 'sync_settings.dart';
@@ -143,7 +144,27 @@ class WebworkSyncEngine {
         lastError: _lastError,
         rateLimitedUntil: _rateLimitedUntil,
         keyRequiredReason: _keyRequired,
+        commitProgress: _commitProgress,
       );
+
+  /// Where this unit's push has got to, or null when none is in flight.
+  ///
+  /// Cleared in a `finally` rather than on the success path, because a push
+  /// that threw is a push that is no longer in flight: leaving the last
+  /// reported figure behind would make a failed save read as one still
+  /// running, and the D28 §8 indicator would show a bar over a document that
+  /// has stopped.
+  WebworkCommitProgress? _commitProgress;
+
+  /// Publishes one progress report onto the status stream.
+  ///
+  /// A stream event per object rather than a poll, because the shell has no
+  /// clock of its own and a bar that advanced on a timer would be inventing
+  /// motion the transport did not make.
+  void _publishProgress(WebworkCommitProgress progress) {
+    _commitProgress = progress;
+    _statuses.add(status);
+  }
 
   /// Whether a cycle would do anything, given a [remoteHead] somebody else
   /// already read.
@@ -431,10 +452,14 @@ class WebworkSyncEngine {
           entry.changeset,
           expectedHead: entry.baseHead,
           message: entry.message,
+          onProgress: _publishProgress,
         );
         committed = true;
       } on WebworkCasConflictException {
         return committed;
+      } finally {
+        _commitProgress = null;
+        _statuses.add(status);
       }
       // Only now: an entry dropped on attempt is an edit lost to a network
       // flap (D3 §4).

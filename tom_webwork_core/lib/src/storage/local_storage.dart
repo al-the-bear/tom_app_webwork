@@ -5,6 +5,7 @@ import 'dart:typed_data';
 import 'package:path/path.dart' as p;
 
 import '../store/bundle_medium.dart';
+import 'commit_progress.dart';
 import 'document_format.dart';
 import 'lfs_pointer.dart';
 import 'object_ceiling.dart';
@@ -136,6 +137,11 @@ class LocalFileSystemStorage extends WebworkStorage {
     WebworkChangeset changeset, {
     String? expectedHead,
     String? message,
+    // Deliberately unused: a local save is a handful of `writeAsBytesSync`
+    // calls and is over before a frame renders, so reporting progress through
+    // it would be inventing a wait to display. The port makes the sink
+    // optional for exactly this backend.
+    WebworkCommitProgressSink? onProgress,
   }) async {
     webworkGuardChangeset(locator, changeset, this);
     final actualHead = await headOf(locator);
