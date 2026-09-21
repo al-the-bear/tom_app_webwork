@@ -1208,6 +1208,47 @@ void main() {
     });
 
     test(
+        'WONEPRPC61-19: a queue that outlived its process is reported on open, '
+        'or the durability buys nothing [0921]', () async {
+      final server = serverWithRepos();
+      final http = SwitchableClient(server.client);
+      final medium = MemoryBundleMedium();
+      final scope = WebworkAnnotationScope('github:$slug/handbook');
+      WebworkAnnotationJournal durable() => WebworkMediumAnnotationJournal(
+            medium: medium,
+            path: WebworkMediumAnnotationJournal.pathFor(scope),
+          );
+
+      final before = storeOn(server, httpClient: http, journal: durable());
+      await before.load();
+      http.offline = true;
+      await before.addComment(idTasks, comment());
+      await before.flush();
+      await before.dispose();
+
+      // A new process, with the network back — the ordinary shape of it: you
+      // write on a train, quit, and open the folder again the next morning.
+      // `offlineFailures` is written on the *flush* path, so without reporting
+      // the queue at open the user would hold a durable queue, an empty status
+      // line, and therefore no way to retry it.
+      http.offline = false;
+      final after = storeOn(server, httpClient: http, journal: durable());
+      await after.load();
+      expect(after.offlineFailures.keys, [idTasks]);
+      expect(after.offlineFailures[idTasks],
+          WebworkGitHubIssueAnnotationStore.queuedBeforeThisSession);
+      expect(server.repo(slug).issues, isEmpty,
+          reason: 'reported, not delivered: draining here would have to decide '
+              'what opening a folder does about a GitHub refusal, and §7.3 '
+              'has already answered that (woneprpd75)');
+
+      await after.retryUndelivered();
+      expect(after.offlineFailures, isEmpty);
+      expect(onlyIssue(server).comments, hasLength(1));
+      await after.dispose();
+    });
+
+    test(
         'WONEPRPC61-18: two folders get two queue files, because an entry '
         'names a section and nothing else [0921]', () {
       const a = WebworkAnnotationScope('github:acme/docs/handbook');

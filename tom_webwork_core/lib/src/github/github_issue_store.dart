@@ -1121,6 +1121,39 @@ final class WebworkGitHubIssueAnnotationStore extends WebworkAnnotationStoreBase
   /// GitHub *refusal* will refuse identically on every replay, so it propagates
   /// and the user is told; a request that never landed leaves the entries
   /// pending and reports them as the same offline failure they already were.
+  /// What a queue that outlived its process reports as its failure.
+  ///
+  /// The original transport error died with the process that saw it, and
+  /// inventing one would be worse than saying so.
+  static const queuedBeforeThisSession =
+      'queued before this session and not yet delivered';
+
+  bool _reportedQueue = false;
+
+  /// Makes a queue that outlived its process visible again.
+  ///
+  /// Without this the durability is pointless. `offlineFailures` is written on
+  /// the *flush* path, so after a restart the entries are pending and the
+  /// status line is empty: the user has a durable queue, no way to learn it
+  /// exists, and therefore no way to retry it.
+  ///
+  /// It **reports** rather than delivering, which is the deliberate half. A
+  /// drain here would have to decide what opening a folder should do about a
+  /// GitHub *refusal*, and §7.3 has already answered that — a refusal is the
+  /// user's to see, not the open path's to absorb into "annotations are
+  /// unavailable for this folder". So the indicator appears, and the retry it
+  /// offers is the path that already tells the two failure shapes apart.
+  @override
+  Future<void> load() async {
+    await super.load();
+    if (_reportedQueue) return;
+    _reportedQueue = true;
+    for (final entry in await journal.pending()) {
+      offlineFailures.putIfAbsent(
+          entry.sectionId, () => queuedBeforeThisSession);
+    }
+  }
+
   @override
   Future<void> retryUndelivered() async {
     // Cleared here rather than inside the drain, because [persist] has already
