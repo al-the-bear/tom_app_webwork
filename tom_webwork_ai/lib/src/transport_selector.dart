@@ -20,19 +20,30 @@ import 'dart:async';
 
 import 'transport/ai_transport.dart';
 
-/// Why AI is unavailable, in a form the shell can show once.
-class WebworkAiUnavailableNotice {
+/// Something about AI the shell should show **once**.
+///
+/// Two things arrive here and they are not the same fact. A transport that
+/// could not be reached degrades the app, and the notice explains why every AI
+/// affordance has gone. A transport that WAS reached can still have something
+/// to say — today, that a workspace pin matched more than one VS Code window —
+/// and nothing is degraded by it.
+///
+/// They share this type because they share the only thing the shell does with
+/// them: show one sentence, once, and forget it. The shell already flattens
+/// both to strings at its boundary, so a reader downstream could not act on the
+/// distinction even if it were encoded here.
+class WebworkAiNotice {
   /// A user-facing explanation. Credential-free and content-free
   /// (spec_ai_integration §4 rule 3).
   final String message;
 
-  /// What each candidate transport reported, for the diagnostics log.
+  /// What each transport reported, for the diagnostics log.
   final Map<String, String> perTransport;
 
-  const WebworkAiUnavailableNotice(this.message, this.perTransport);
+  const WebworkAiNotice(this.message, this.perTransport);
 
   @override
-  String toString() => 'WebworkAiUnavailableNotice: $message';
+  String toString() => 'WebworkAiNotice: $message';
 }
 
 /// Picks the transport to use and owns the availability verdict.
@@ -45,11 +56,12 @@ class WebworkAiTransportSelector {
   /// The candidates, in preference order.
   final List<WebworkAiTransport> candidates;
 
-  final StreamController<WebworkAiUnavailableNotice> _notices =
-      StreamController<WebworkAiUnavailableNotice>.broadcast();
+  final StreamController<WebworkAiNotice> _notices =
+      StreamController<WebworkAiNotice>.broadcast();
 
   WebworkAiTransport? _active;
   bool _reportedUnavailable = false;
+  bool _reportedSelection = false;
 
   WebworkAiTransportSelector(this.candidates);
 
@@ -62,7 +74,7 @@ class WebworkAiTransportSelector {
   /// Emits **once per unavailability episode**: when selection first fails,
   /// when a live transport drops, and on each explicit [retry] that fails.
   /// Never on a read of [isAvailable].
-  Stream<WebworkAiUnavailableNotice> get notices => _notices.stream;
+  Stream<WebworkAiNotice> get notices => _notices.stream;
 
   /// Probes and connects the first reachable candidate.
   ///
@@ -95,6 +107,7 @@ class WebworkAiTransportSelector {
         await candidate.connect();
         _active = candidate;
         _reportedUnavailable = false;
+        _announce(candidate);
         return;
       } on WebworkAiTransportException catch (e) {
         failures[candidate.id] = e.message;
@@ -111,6 +124,7 @@ class WebworkAiTransportSelector {
   /// reports its outcome, because the user asked and is waiting for an answer.
   Future<bool> retry() async {
     _reportedUnavailable = false;
+    _reportedSelection = false;
     await initialize();
     return isAvailable;
   }
@@ -143,10 +157,26 @@ class WebworkAiTransportSelector {
     await _notices.close();
   }
 
+  /// Passes on a working transport's [WebworkAiTransport.selectionNotice].
+  ///
+  /// Once per episode, exactly as a failure is. A transport with nothing to say
+  /// **clears** the flag rather than leaving it set: the next time there is
+  /// something to say it is a new fact, and a latched flag would swallow it.
+  void _announce(WebworkAiTransport transport) {
+    final notice = transport.selectionNotice;
+    if (notice == null) {
+      _reportedSelection = false;
+      return;
+    }
+    if (_reportedSelection) return;
+    _reportedSelection = true;
+    _notices.add(WebworkAiNotice(notice, {transport.id: notice}));
+  }
+
   void _report(Map<String, String> failures) {
     if (_reportedUnavailable) return;
     _reportedUnavailable = true;
-    _notices.add(WebworkAiUnavailableNotice(
+    _notices.add(WebworkAiNotice(
       _messageFor(failures),
       Map.unmodifiable(failures),
     ));

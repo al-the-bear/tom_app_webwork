@@ -50,6 +50,23 @@ import 'cli_server_channel.dart';
 /// Loopback addresses this transport is permitted to connect to.
 const _loopbackHosts = {'127.0.0.1', '::1', 'localhost'};
 
+/// What one discovery scan concluded for a transport's configuration.
+class HostedServerResolution {
+  /// The port to connect to, or null when nothing matched.
+  final int? port;
+
+  /// Every port whose server answered to the configured pin, ascending.
+  ///
+  /// **Empty when no pin is set**, and that is a statement rather than a
+  /// shortcut: an unpinned scan takes the lowest responding server by
+  /// documented rule, so there is no ambiguity to report — the user expressed
+  /// no intent to choose between windows. Ambiguity is only a fact about a
+  /// *pin*, because only a pin can fail to do what it was asked to do.
+  final List<int> pinMatches;
+
+  const HostedServerResolution(this.port, {this.pinMatches = const []});
+}
+
 /// Reaches Anthropic through the CLI server of a running VS Code.
 class HostedCliServerAiTransport implements WebworkAiTransport {
   /// The loopback host the CLI server is expected on.
@@ -73,13 +90,13 @@ class HostedCliServerAiTransport implements WebworkAiTransport {
   /// [stallTimeout] (an initializer list cannot reach `this`).
   final CliServerAiChannel Function(String host, int port)? _channelFactory;
 
-  /// Resolves a port, or null when no server matches. Injected for the same
-  /// reason as [_channelFactory].
-  final Future<int?> Function(String host, int minPort, int maxPort,
-      String? workspaceName) _resolvePort;
+  /// Resolves the scan. Injected for the same reason as [_channelFactory].
+  final Future<HostedServerResolution> Function(String host, int minPort,
+      int maxPort, String? workspaceName) _resolve;
 
   CliServerAiChannel? _channel;
   String? _unavailableReason;
+  String? _selectionNotice;
 
   HostedCliServerAiTransport({
     this.host = '127.0.0.1',
@@ -88,14 +105,14 @@ class HostedCliServerAiTransport implements WebworkAiTransport {
     this.maxPort = maxVSCodeBridgePort,
     this.stallTimeout = defaultAiStallTimeout,
     CliServerAiChannel Function(String host, int port)? channelFactory,
-    Future<int?> Function(
+    Future<HostedServerResolution> Function(
       String host,
       int minPort,
       int maxPort,
       String? workspaceName,
-    )? resolvePort,
+    )? resolve,
   })  : _channelFactory = channelFactory,
-        _resolvePort = resolvePort ?? _defaultResolvePort {
+        _resolve = resolve ?? _defaultResolve {
     if (!_loopbackHosts.contains(host)) {
       throw ArgumentError.value(
         host,
@@ -136,17 +153,51 @@ class HostedCliServerAiTransport implements WebworkAiTransport {
   String? get unavailableReason => _unavailableReason;
 
   @override
+  String? get selectionNotice => _selectionNotice;
+
+  @override
   Future<bool> probe() async {
     try {
-      final reachable =
-          await _resolvePort(host, minPort, maxPort, workspaceName) != null;
+      final resolution = await _resolveAndRecord();
+      final reachable = resolution.port != null;
       _unavailableReason = reachable ? null : _noServerMessage;
       return reachable;
     } on Object {
       // A probe answers a question; it does not raise one.
       _unavailableReason = _noServerMessage;
+      _selectionNotice = null;
       return false;
     }
+  }
+
+  /// One scan, and the one place [selectionNotice] is decided.
+  ///
+  /// Shared by [probe] and [connect] for the reason [_noServerMessage] is: two
+  /// paths that resolve the same configuration must not reach different
+  /// conclusions about it. The notice is recomputed on every resolution rather
+  /// than latched, so closing the second window clears it without a restart.
+  Future<HostedServerResolution> _resolveAndRecord() async {
+    final resolution = await _resolve(host, minPort, maxPort, workspaceName);
+    _selectionNotice = _ambiguityNoticeFor(resolution);
+    return resolution;
+  }
+
+  /// The sentence for a pin that matched more than one window, or null.
+  ///
+  /// It says which port was taken, because "several matched" without naming
+  /// the outcome tells a user there is a problem and not what happened; and it
+  /// names the cause — a pin selects a *workspace*, and two windows on one
+  /// workspace are identical to it — because that is the part a user cannot
+  /// deduce from the symptom.
+  String? _ambiguityNoticeFor(HostedServerResolution resolution) {
+    if (resolution.pinMatches.length < 2) return null;
+    final ports = resolution.pinMatches.join(', ');
+    return '${resolution.pinMatches.length} VS Code windows report the '
+        'workspace "$workspaceName" (ports $ports). AI is using '
+        '${resolution.port}. A pin names a workspace, not a window, so two '
+        'windows with the same workspace open cannot be told apart — every '
+        'one of them reaches the same Anthropic account, so this changes '
+        'nothing unless you meant a particular window.';
   }
 
   /// The one explanation of "no server answered", shared by [probe] and
@@ -165,7 +216,7 @@ class HostedCliServerAiTransport implements WebworkAiTransport {
   @override
   Future<void> connect() async {
     if (isConnected) return;
-    final port = await _resolvePort(host, minPort, maxPort, workspaceName);
+    final port = (await _resolveAndRecord()).port;
     if (port == null) {
       throw WebworkAiTransportException(
         WebworkAiTransportErrorKind.unreachable,
@@ -207,32 +258,44 @@ class HostedCliServerAiTransport implements WebworkAiTransport {
         stallTimeout: stallTimeout,
       );
 
-  /// The default resolver: the upstream discovery scan, reduced to "a port or
-  /// nothing" so the seam does not leak `BridgeWorkspaceNotFoundException`.
-  static Future<int?> _defaultResolvePort(
+  /// The default resolver: **one** upstream scan, matched here.
+  ///
+  /// `findBridgePortForWorkspace` is deliberately not used, though it exists
+  /// and does the pinned half. It returns the first match and stops, which is
+  /// precisely the behaviour that made a duplicate workspace invisible: a
+  /// caller cannot report what the callee declined to look for. `scanBridgePorts`
+  /// answers the whole question in one pass, so matching here costs one scan
+  /// rather than two entry points, and it collapses the pinned and unpinned
+  /// paths into one.
+  ///
+  /// The matching rule stays upstream's: [normalizeWorkspaceName], so a bare
+  /// name, a `.code-workspace` filename and VS Code's `" (Workspace)"` suffix
+  /// go on matching each other exactly as they did.
+  static Future<HostedServerResolution> _defaultResolve(
     String host,
     int minPort,
     int maxPort,
     String? workspaceName,
   ) async {
-    if (workspaceName != null) {
-      try {
-        return await findBridgePortForWorkspace(
-          workspaceName,
-          host: host,
-          minPort: minPort,
-          maxPort: maxPort,
-        );
-      } on BridgeWorkspaceNotFoundException {
-        return null;
-      }
-    }
-    final ports = await scanBridgePorts(
+    final table = await scanBridgePorts(
       host: host,
       minPort: minPort,
       maxPort: maxPort,
     );
-    if (ports.isEmpty) return null;
-    return (ports.keys.toList()..sort()).first;
+    if (table.isEmpty) return const HostedServerResolution(null);
+
+    // Ascending, so "the one we take" is a rule and not an accident of map
+    // ordering. `scanBridgePorts` already returns ascending order; sorting is
+    // cheap and makes this file's guarantee independent of that.
+    final ports = table.keys.toList()..sort();
+    if (workspaceName == null) return HostedServerResolution(ports.first);
+
+    final target = normalizeWorkspaceName(workspaceName);
+    final matches = [
+      for (final port in ports)
+        if (normalizeWorkspaceName(table[port]!) == target) port,
+    ];
+    if (matches.isEmpty) return const HostedServerResolution(null);
+    return HostedServerResolution(matches.first, pinMatches: matches);
   }
 }

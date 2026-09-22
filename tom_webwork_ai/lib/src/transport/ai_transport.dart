@@ -164,6 +164,17 @@ abstract class WebworkAiTransport {
   /// or the probe succeeded. Implementations set it on every false probe.
   String? get unavailableReason => null;
 
+  /// Something the user should be told **once** about a transport that is
+  /// working, or null when there is nothing to say.
+  ///
+  /// Distinct from [unavailableReason] in the one way that matters: this does
+  /// not degrade anything. The gate stays open, the completion is served, and
+  /// the note exists because the transport resolved an ambiguity the user could
+  /// not see it resolve. A fact like that has to reach the user through the
+  /// same channel as a failure — it is worth exactly one sentence and never a
+  /// second — but it must not be phrased or delivered as one.
+  String? get selectionNotice => null;
+
   /// Establishes the connection. Throws [WebworkAiTransportException] with
   /// [WebworkAiTransportErrorKind.unreachable] when no server can be reached.
   Future<void> connect();

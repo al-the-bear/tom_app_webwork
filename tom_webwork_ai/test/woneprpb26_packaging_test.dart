@@ -152,7 +152,7 @@ void main() {
               '${script.path}${Platform.pathSeparator}webwork_ai_server.js',
         ),
       ]);
-      final notices = <WebworkAiUnavailableNotice>[];
+      final notices = <WebworkAiNotice>[];
       selector.notices.listen(notices.add);
       addTearDown(selector.dispose);
 

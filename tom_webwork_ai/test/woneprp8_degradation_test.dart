@@ -43,6 +43,8 @@ class _DeadTransport implements WebworkAiTransport {
   /// transport that records no reason of its own.
   @override
   String? get unavailableReason => null;
+  @override
+  String? get selectionNotice => null;
 
   @override
   Future<bool> probe() async {
@@ -84,6 +86,41 @@ class _FlakyTransport extends _DeadTransport {
   }
 }
 
+/// A transport that works and has something to tell the user (woneprpc83).
+class _TalkativeTransport implements WebworkAiTransport {
+  @override
+  String get id => 'talkative';
+
+  /// Settable, because the interesting behaviour is what happens when it
+  /// STOPS having something to say.
+  String? notice;
+
+  _TalkativeTransport(this.notice);
+
+  @override
+  WebworkAiCapabilities get capabilities => const WebworkAiCapabilities(
+        canComplete: true,
+        canEmbed: false,
+        canUseTools: false,
+        maxContextTokens: 1000,
+      );
+  @override
+  bool get isConnected => true;
+  @override
+  String? get unavailableReason => null;
+  @override
+  String? get selectionNotice => notice;
+  @override
+  Future<bool> probe() async => true;
+  @override
+  Future<void> connect() async {}
+  @override
+  Stream<String> complete(WebworkAiCompletionRequest request) =>
+      const Stream<String>.empty();
+  @override
+  Future<void> close() async {}
+}
+
 /// A live transport that is unreachable *after* it was selected.
 class _DropsMidUseTransport implements WebworkAiTransport {
   @override
@@ -99,6 +136,8 @@ class _DropsMidUseTransport implements WebworkAiTransport {
   bool get isConnected => true;
   @override
   String? get unavailableReason => null;
+  @override
+  String? get selectionNotice => null;
   @override
   Future<bool> probe() async => true;
   @override
@@ -188,7 +227,7 @@ void main() {
   group('reported once, not per keystroke', () {
     test('a failed initialize emits exactly one notice', () async {
       final selector = WebworkAiTransportSelector([_DeadTransport('a')]);
-      final notices = <WebworkAiUnavailableNotice>[];
+      final notices = <WebworkAiNotice>[];
       selector.notices.listen(notices.add);
       addTearDown(selector.dispose);
 
@@ -206,7 +245,7 @@ void main() {
       // launch of an AI-less build is noise about something nobody can fix.
       // The gate is shut either way, which is all §8 asks for.
       final selector = WebworkAiTransportSelector(const []);
-      final notices = <WebworkAiUnavailableNotice>[];
+      final notices = <WebworkAiNotice>[];
       selector.notices.listen(notices.add);
       addTearDown(selector.dispose);
 
@@ -219,7 +258,7 @@ void main() {
 
     test('reading the gate 10,000 times emits nothing further', () async {
       final selector = WebworkAiTransportSelector([_DeadTransport('a')]);
-      final notices = <WebworkAiUnavailableNotice>[];
+      final notices = <WebworkAiNotice>[];
       selector.notices.listen(notices.add);
       addTearDown(selector.dispose);
 
@@ -238,7 +277,7 @@ void main() {
 
     test('the notice carries no credential and no document text', () async {
       final selector = WebworkAiTransportSelector([_DeadTransport('a')]);
-      final notices = <WebworkAiUnavailableNotice>[];
+      final notices = <WebworkAiNotice>[];
       selector.notices.listen(notices.add);
       addTearDown(selector.dispose);
 
@@ -256,7 +295,7 @@ void main() {
 
     test('an explicit retry reports again, because the user asked', () async {
       final selector = WebworkAiTransportSelector([_DeadTransport('a')]);
-      final notices = <WebworkAiUnavailableNotice>[];
+      final notices = <WebworkAiNotice>[];
       selector.notices.listen(notices.add);
       addTearDown(selector.dispose);
 
@@ -273,7 +312,7 @@ void main() {
 
     test('a transport lost mid-use closes the gate and reports once', () async {
       final selector = WebworkAiTransportSelector([_DropsMidUseTransport()]);
-      final notices = <WebworkAiUnavailableNotice>[];
+      final notices = <WebworkAiNotice>[];
       selector.notices.listen(notices.add);
       addTearDown(selector.dispose);
 
@@ -302,6 +341,96 @@ void main() {
     });
   });
 
+  group('woneprpc83 a working transport with something to say', () {
+    test(
+        'WONEPRPC83-5: the notice reaches the shell AND the gate stays open',
+        () async {
+      // The whole reason this does not travel on the unavailability path: the
+      // shell's response to a notice is to show a sentence, and a sentence
+      // delivered while `isAvailable` is false would be read as "AI is off".
+      // Here AI is on and the sentence is a footnote to that.
+      final transport = _TalkativeTransport('two windows report "alpha"');
+      final selector = WebworkAiTransportSelector([transport]);
+      addTearDown(selector.dispose);
+
+      final seen = <WebworkAiNotice>[];
+      final sub = selector.notices.listen(seen.add);
+      addTearDown(sub.cancel);
+
+      await selector.initialize();
+      await pumpEventQueue();
+
+      expect(selector.isAvailable, isTrue,
+          reason: 'an ambiguity resolved is not a degradation');
+      expect(selector.active, same(transport));
+      expect(seen, hasLength(1));
+      expect(seen.single.message, contains('alpha'));
+      expect(seen.single.perTransport, containsPair('talkative', isNotNull));
+    });
+
+    test('WONEPRPC83-6: said once per episode, not once per initialize',
+        () async {
+      final transport = _TalkativeTransport('two windows report "alpha"');
+      final selector = WebworkAiTransportSelector([transport]);
+      addTearDown(selector.dispose);
+
+      final seen = <WebworkAiNotice>[];
+      final sub = selector.notices.listen(seen.add);
+      addTearDown(sub.cancel);
+
+      await selector.initialize();
+      await selector.initialize();
+      await selector.initialize();
+      await pumpEventQueue();
+
+      expect(seen, hasLength(1),
+          reason: 'the same discipline the unavailability notice has — a '
+              'standing condition is worth one sentence, not one per probe');
+    });
+
+    test('WONEPRPC83-7: a transport that falls silent re-arms the notice',
+        () async {
+      // The flag is cleared by having nothing to say, not only by `retry()`.
+      // Without that, a user who closed the duplicate window and later opened
+      // it again would never hear about the second collision.
+      final transport = _TalkativeTransport('two windows report "alpha"');
+      final selector = WebworkAiTransportSelector([transport]);
+      addTearDown(selector.dispose);
+
+      final seen = <WebworkAiNotice>[];
+      final sub = selector.notices.listen(seen.add);
+      addTearDown(sub.cancel);
+
+      await selector.initialize();
+      transport.notice = null;
+      await selector.initialize();
+      transport.notice = 'two windows report "alpha"';
+      await selector.initialize();
+      await pumpEventQueue();
+
+      expect(seen, hasLength(2),
+          reason: 'the collision came back, so it is a new fact and must be '
+              'reported again');
+    });
+
+    test('WONEPRPC83-8: a silent transport emits nothing', () async {
+      // Anti-vacuity for the three above.
+      final transport = _TalkativeTransport(null);
+      final selector = WebworkAiTransportSelector([transport]);
+      addTearDown(selector.dispose);
+
+      final seen = <WebworkAiNotice>[];
+      final sub = selector.notices.listen(seen.add);
+      addTearDown(sub.cancel);
+
+      await selector.initialize();
+      await pumpEventQueue();
+
+      expect(selector.isAvailable, isTrue);
+      expect(seen, isEmpty);
+    });
+  });
+
   group('recovery', () {
     test('a retry that succeeds opens the gate and stays quiet', () async {
       final server = await FakeAiServer.start();
@@ -317,7 +446,7 @@ void main() {
         maxPort: server.port,
       );
       final selector = WebworkAiTransportSelector([dead, live]);
-      final notices = <WebworkAiUnavailableNotice>[];
+      final notices = <WebworkAiNotice>[];
       selector.notices.listen(notices.add);
       addTearDown(selector.dispose);
 
@@ -345,7 +474,7 @@ void main() {
       final transport =
           HostedCliServerAiTransport(minPort: port, maxPort: port);
       final selector = WebworkAiTransportSelector([transport]);
-      final notices = <WebworkAiUnavailableNotice>[];
+      final notices = <WebworkAiNotice>[];
       selector.notices.listen(notices.add);
       addTearDown(selector.dispose);
 

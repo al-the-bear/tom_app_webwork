@@ -16,7 +16,7 @@ import 'package:tom_webwork_core/tom_webwork_core.dart';
 /// truthfully, whereas a nullable controller would only push a null check into
 /// every call site on the way to the same answer.
 ///
-/// **Notices arrive as plain strings.** `WebworkAiUnavailableNotice` lives in
+/// **Notices arrive as plain strings.** `WebworkAiNotice` lives in
 /// `tom_webwork_ai`, which the shell may not name, and its `perTransport` map
 /// is diagnostic detail that belongs where the transports are. The composition
 /// root therefore maps the selector's stream down to the message it wants
@@ -120,7 +120,7 @@ class WebworkAiController extends ChangeNotifier {
     // The message is carried as a field rather than decomposed, and that is the
     // one place this path differs from the D11 findings, which carry structured
     // payloads from their producer. The structured facts here live in
-    // `WebworkAiUnavailableNotice.perTransport`, in a package the shell may not
+    // `WebworkAiNotice.perTransport`, in a package the shell may not
     // name (S26), and are already flattened to a sentence by the composition
     // root before they arrive. §7.1's redaction rule still holds by
     // construction rather than by care: the sentence is about transport

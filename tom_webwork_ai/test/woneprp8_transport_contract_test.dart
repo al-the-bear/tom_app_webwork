@@ -162,6 +162,113 @@ void main() {
       );
     });
 
+    // ─── woneprpc83 ────────────────────────────────────────────────────
+    //
+    // `workspaceName` distinguishes windows by WHAT THEY HAVE OPEN, and two
+    // windows on one workspace answer identically. The resolution is to pick
+    // deterministically and SAY SO, rather than to refuse: every such server
+    // reaches the same Anthropic account, so refusing would break a working
+    // case to prevent nothing.
+    test(
+        'WONEPRPC83-1: a pin matching two windows takes the lower port and '
+        'says that it did', () async {
+      final (first, second) = await _twoWindowsReporting('alpha');
+      addTearDown(first.stop);
+      addTearDown(second.stop);
+
+      final transport = HostedCliServerAiTransport(
+        workspaceName: 'alpha',
+        minPort: first.port,
+        maxPort: second.port,
+      );
+      addTearDown(transport.close);
+
+      expect(await transport.probe(), isTrue,
+          reason: 'an ambiguous pin is not a failure — both windows serve');
+
+      final notice = transport.selectionNotice;
+      expect(notice, isNotNull,
+          reason: 'THE POINT: resolving this quietly is what left a user '
+              'unable to learn their pin had not disambiguated anything');
+      expect(notice, contains('${first.port}'));
+      expect(notice, contains('${second.port}'),
+          reason: 'both candidates, or the user cannot tell which windows '
+              'collided');
+      expect(notice, contains('alpha'));
+      expect(notice, contains('workspace, not a window'),
+          reason: 'the cause, which is the part a user cannot deduce from '
+              'the symptom');
+
+      await transport.connect();
+      expect(transport.isConnected, isTrue);
+    });
+
+    test(
+        'WONEPRPC83-2: one window reporting the pin produces no notice at all',
+        () async {
+      // Anti-vacuity for C83-1: without this, a notice hard-wired to "always"
+      // would pass it. The quiet case has to stay quiet.
+      final server = await FakeAiServer.start(workspaceName: 'alpha');
+      addTearDown(server.stop);
+
+      final transport = HostedCliServerAiTransport(
+        workspaceName: 'alpha',
+        minPort: server.port,
+        maxPort: server.port,
+      );
+      addTearDown(transport.close);
+
+      expect(await transport.probe(), isTrue);
+      expect(transport.selectionNotice, isNull);
+    });
+
+    test(
+        'WONEPRPC83-3: with no pin, two windows are not an ambiguity to report',
+        () async {
+      // Deliberate, and the reason is the design: the unpinned rule is
+      // "lowest responding port", documented and honest. The user expressed no
+      // intent to choose between windows, so there is nothing that failed to
+      // happen. Only a PIN can fail to do what it was asked.
+      final (first, second) = await _twoWindowsReporting('alpha');
+      addTearDown(first.stop);
+      addTearDown(second.stop);
+
+      final transport = HostedCliServerAiTransport(
+        minPort: first.port,
+        maxPort: second.port,
+      );
+      addTearDown(transport.close);
+
+      expect(await transport.probe(), isTrue);
+      expect(transport.selectionNotice, isNull);
+      await transport.connect();
+      expect(transport.isConnected, isTrue);
+    });
+
+    test(
+        'WONEPRPC83-4: the notice is recomputed, so closing the second window '
+        'clears it', () async {
+      // Latching it would mean a user who acted on the notice kept being told
+      // about a collision they had already fixed, for the life of the process.
+      final (first, second) = await _twoWindowsReporting('alpha');
+      addTearDown(first.stop);
+
+      final transport = HostedCliServerAiTransport(
+        workspaceName: 'alpha',
+        minPort: first.port,
+        maxPort: second.port,
+      );
+      addTearDown(transport.close);
+
+      expect(await transport.probe(), isTrue);
+      expect(transport.selectionNotice, isNotNull);
+
+      await second.stop();
+      expect(await transport.probe(), isTrue);
+      expect(transport.selectionNotice, isNull,
+          reason: 'the collision is gone, so the sentence about it must be');
+    });
+
     test('never starts anything: with no server, it is simply unavailable',
         () async {
       // A free port with nothing listening stands in for "VS Code is closed".
@@ -575,4 +682,28 @@ void main() {
       );
     });
   });
+}
+
+
+/// Two fixture servers on ADJACENT ports, both reporting [workspaceName].
+///
+/// Adjacent because the transport scans an inclusive range and a test must not
+/// probe the hundreds of ports an ephemeral pair can be apart. Ephemeral
+/// allocation gives no adjacency guarantee, so this asks for one explicitly and
+/// retries: bind the first anywhere, try to take the port above it, and start
+/// over with a fresh pair if something else already holds it.
+Future<(FakeAiServer, FakeAiServer)> _twoWindowsReporting(String name) async {
+  for (var attempt = 0; attempt < 20; attempt++) {
+    final first = await FakeAiServer.start(workspaceName: name);
+    try {
+      final second =
+          await FakeAiServer.start(workspaceName: name, port: first.port + 1);
+      return (first, second);
+    } on SocketException {
+      await first.stop();
+    }
+  }
+  throw StateError(
+      'could not bind two adjacent loopback ports in 20 attempts — the test '
+      'needs a contiguous pair, not a busy machine excuse');
 }

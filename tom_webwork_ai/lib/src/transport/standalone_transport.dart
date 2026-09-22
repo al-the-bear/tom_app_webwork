@@ -172,6 +172,11 @@ class StandaloneNodeAiTransport implements WebworkAiTransport {
   @override
   String? get unavailableReason => _unavailableReason;
 
+  /// Always null: this transport starts the server it talks to, so there is
+  /// never a choice between candidates for it to have resolved quietly.
+  @override
+  String? get selectionNotice => null;
+
   /// Checks the preconditions for starting, **without starting**.
   ///
   /// Spawning a Node process to answer "is AI available?" would make the
