@@ -113,9 +113,15 @@ class WebworkAiActionButton extends StatelessWidget {
     return PopupMenuButton<WebworkAiAction>(
       key: const Key('webwork-action-ai'),
       enabled: ai.isAvailable,
+      // The reason, not a restatement of the gate. "No provider is reachable"
+      // was true of a missing Node runtime, an unstarted CLI server and a
+      // build with no AI at all, and actionable for none of them — and the
+      // wave-1 default is the one it served worst: a CLI server does not start
+      // with VS Code, so the ordinary developer machine has a running editor,
+      // ten closed ports, and a greyed-out button that blamed "no provider".
       tooltip: ai.isAvailable
           ? 'AI actions'
-          : 'AI is unavailable — no provider is reachable',
+          : ai.unavailableReason ?? 'AI is unavailable.',
       icon: const Icon(Icons.auto_awesome_outlined, size: 18),
       // Compact, because the frame bar's height is the editor body's loss: an
       // icon button at its default 48 px tap target is taller than the compact

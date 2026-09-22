@@ -65,6 +65,13 @@ class _FakeProvider implements WebworkAiProvider {
   @override
   bool get isAvailable => available;
 
+  /// Settable, so the tooltip test can assert the sentence reaches the user
+  /// rather than that *some* sentence does.
+  String? reason = 'the fixture provider is switched off';
+
+  @override
+  String? get unavailableReason => available ? null : reason;
+
   @override
   WebworkAiCapabilities get capabilities => WebworkAiCapabilities(
         canComplete: available,
@@ -226,6 +233,61 @@ void main() {
           reason: 'the menu does not open while the gate is shut');
       expect(h.provider.requests, isEmpty,
           reason: '§8: hidden or disabled, never a failing call');
+    });
+
+    testWidgets(
+        'WONEPRPC85-6: the disabled control says WHY, in the transport\'s own '
+        'words', (tester) async {
+      // Before this the tooltip read "AI is unavailable — no provider is
+      // reachable", which is a restatement of the gate rather than a reason.
+      // It was true of a missing Node runtime, an unstarted CLI server and a
+      // build with no AI at all, and actionable for none of them — and the
+      // wave-1 default is the case it served worst: a CLI server does not
+      // start with VS Code, so the ordinary developer machine has a running
+      // editor, ten closed ports and a greyed-out button that blamed "no
+      // provider".
+      final h = _harness(available: false);
+      h.provider.reason = 'VS Code is not serving AI on 127.0.0.1:19900-19909. '
+          'The CLI server does not start with the editor.';
+      await _open(tester, h.app, idText);
+
+      final button = tester.widget<PopupMenuButton<WebworkAiAction>>(
+        find.byKey(const Key('webwork-action-ai')),
+      );
+      expect(button.enabled, isFalse);
+      expect(button.tooltip, contains('does not start with the editor'),
+          reason: 'THE POINT: the sentence that names the remedy reaches the '
+              'control it explains');
+    });
+
+    testWidgets('WONEPRPC85-7: an available control says nothing about why',
+        (tester) async {
+      // Anti-vacuity for C85-6: a tooltip wired to always show the reason
+      // would also pass it.
+      final h = _harness();
+      await _open(tester, h.app, idText);
+
+      final button = tester.widget<PopupMenuButton<WebworkAiAction>>(
+        find.byKey(const Key('webwork-action-ai')),
+      );
+      expect(button.enabled, isTrue);
+      expect(button.tooltip, 'AI actions');
+    });
+
+    testWidgets(
+        'WONEPRPC85-8: a provider with no reason still produces a tooltip',
+        (tester) async {
+      // The fallback is a whole sentence rather than an empty string: a
+      // tooltip is rendered, and an empty one is a box with nothing in it.
+      final h = _harness(available: false);
+      h.provider.reason = null;
+      await _open(tester, h.app, idText);
+
+      final button = tester.widget<PopupMenuButton<WebworkAiAction>>(
+        find.byKey(const Key('webwork-action-ai')),
+      );
+      expect(button.tooltip, isNotNull);
+      expect(button.tooltip, isNotEmpty);
     });
 
     testWidgets('password sections offer no AI at all', (tester) async {

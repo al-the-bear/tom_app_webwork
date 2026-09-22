@@ -41,6 +41,12 @@ WebworkChild childOf(String id, {bool embedded = false}) =>
 class FakeWebworkAiProvider implements WebworkAiProvider {
   @override
   final bool isAvailable;
+
+  /// Null by default: this double exercises the port contract, and a fake that
+  /// always had something to say would hide the case where a provider has not
+  /// recorded a reason.
+  @override
+  final String? unavailableReason;
   @override
   final WebworkAiCapabilities capabilities;
 
@@ -48,6 +54,7 @@ class FakeWebworkAiProvider implements WebworkAiProvider {
 
   FakeWebworkAiProvider({
     this.isAvailable = true,
+    this.unavailableReason,
     this.capabilities = const WebworkAiCapabilities(
       canComplete: true,
       canEmbed: true,

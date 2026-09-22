@@ -230,11 +230,24 @@ class HostedCliServerAiTransport implements WebworkAiTransport {
   /// The one explanation of "no server answered", shared by [probe] and
   /// [connect] so the two can never drift into telling the user different
   /// things about the same situation.
+  ///
+  /// **It does not claim whether VS Code is running, because it cannot know
+  /// and does not need to.** There is no out-of-band signal: every discovery
+  /// route in `tom_vscode_scripting_api` goes *through* the bridge, so a
+  /// silent port range is equally consistent with a closed editor and an open
+  /// one whose server was never started. Deciding between them would mean
+  /// enumerating processes — platform-specific, and wrong in the ordinary
+  /// cases of Insiders, VSCodium, a flatpak, a remote window or two installs —
+  /// and a confidently wrong "VS Code is running" is worse than a sentence
+  /// that covers both. It costs nothing to leave open, because the remedy is
+  /// the same either way, and the fact the user is actually missing is that
+  /// the server is not automatic.
   String get _noServerMessage => workspaceName == null
-      ? 'No VS Code CLI server is listening on $host:$minPort–$maxPort. '
-          'The server does not start with the editor: run the Tom '
-          'extension\'s "Start CLI Server" command in the window you '
-          'want to use.'
+      ? 'VS Code is not serving AI on $host:$minPort–$maxPort. The CLI '
+          'server does not start with the editor, so this is the ordinary '
+          'state of a running VS Code: use the Tom extension\'s "Start CLI '
+          'Server" command in the window you want — or open a window first, '
+          'if none is running.'
       : 'No VS Code CLI server on $host:$minPort–$maxPort reports the '
           'workspace "$workspaceName". A window reports the name of its '
           '.code-workspace file without the extension, which is often '

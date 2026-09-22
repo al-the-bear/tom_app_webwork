@@ -62,6 +62,7 @@ class WebworkAiTransportSelector {
   WebworkAiTransport? _active;
   bool _reportedUnavailable = false;
   bool _reportedSelection = false;
+  String? _unavailableReason;
 
   WebworkAiTransportSelector(this.candidates);
 
@@ -70,6 +71,19 @@ class WebworkAiTransportSelector {
 
   /// The §8 gate. A field read — see the library doc for why that matters.
   bool get isAvailable => _active != null;
+
+  /// Why the gate is shut, or null when it is open.
+  ///
+  /// **Retained, where the notice is consumed.** The notice exists to be shown
+  /// once and then forgotten; this exists to be readable for as long as the
+  /// condition lasts, because the affordance it explains is greyed out for
+  /// exactly that long. A user who dismissed the snack bar — or who was not
+  /// looking when it appeared — otherwise has a disabled button and no way
+  /// back to the sentence.
+  ///
+  /// Also a field read, for the same reason [isAvailable] is: the surface that
+  /// renders a disabled control asks on every rebuild.
+  String? get unavailableReason => _unavailableReason;
 
   /// Emits **once per unavailability episode**: when selection first fails,
   /// when a live transport drops, and on each explicit [retry] that fails.
@@ -89,6 +103,10 @@ class WebworkAiTransportSelector {
     // The gate is shut either way, which is all §8 asks.
     if (candidates.isEmpty) {
       _active = null;
+      // Said even though no notice is emitted: a build that ships without AI
+      // owes the user an explanation for the greyed-out control, and "nothing
+      // was configured" is a different fact from "nothing answered".
+      _unavailableReason = 'AI is not configured in this build.';
       return;
     }
 
@@ -107,6 +125,7 @@ class WebworkAiTransportSelector {
         await candidate.connect();
         _active = candidate;
         _reportedUnavailable = false;
+        _unavailableReason = null;
         _announce(candidate);
         return;
       } on WebworkAiTransportException catch (e) {
@@ -174,6 +193,11 @@ class WebworkAiTransportSelector {
   }
 
   void _report(Map<String, String> failures) {
+    // Outside the once-per-episode guard, and deliberately: the *notice* is
+    // rate-limited because it interrupts, and the *reason* is not because it
+    // only answers when asked. A repeated failure that told the user nothing
+    // new must still leave the current explanation current.
+    _unavailableReason = _messageFor(failures);
     if (_reportedUnavailable) return;
     _reportedUnavailable = true;
     _notices.add(WebworkAiNotice(

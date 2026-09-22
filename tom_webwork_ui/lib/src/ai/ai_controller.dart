@@ -198,6 +198,15 @@ class WebworkAiController extends ChangeNotifier {
   /// change".
   void refresh() => notifyListeners();
 
+  /// Why AI is unavailable, for the surface that renders the disabled control.
+  ///
+  /// Distinct from [pendingNotice] in lifetime rather than content: the notice
+  /// is shown once and consumed, this answers for as long as the condition
+  /// lasts. A user who dismissed the snack bar, or who was elsewhere when it
+  /// appeared, still has a greyed-out button to explain.
+  String? get unavailableReason =>
+      isAvailable ? null : _provider.unavailableReason;
+
   /// The message to show once, or null when there is nothing outstanding.
   String? get pendingNotice => _pendingNotice;
 

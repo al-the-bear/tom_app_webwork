@@ -105,6 +105,20 @@ abstract class WebworkAiProvider {
   /// semantic search degrades to lexical search.
   bool get isAvailable;
 
+  /// Why [isAvailable] is false, in one sentence, or null when it is true.
+  ///
+  /// **The gate is a boolean; the explanation is not.** §8 requires an
+  /// unreachable backend to leave its affordances hidden or disabled rather
+  /// than failing when pressed — which it does, and which on its own leaves the
+  /// user with a control that is greyed out for no stated reason. The ordinary
+  /// wave-1 case is the one worth naming: a VS Code CLI server does not start
+  /// with the editor, so a developer whose editor is running and whose ports
+  /// are all closed is told nothing by the gate alone.
+  ///
+  /// Credential-free and content-free, like every §4 rule-3 message, because
+  /// this one is rendered in the UI rather than only logged.
+  String? get unavailableReason => null;
+
   /// What this provider can do; consumers read it before offering a feature.
   WebworkAiCapabilities get capabilities;
 
@@ -123,10 +137,22 @@ abstract class WebworkAiProvider {
 /// wiring when no backend is configured or the user has opted out globally;
 /// every feature gate reads false, so the UI stays clean.
 class UnavailableWebworkAiProvider implements WebworkAiProvider {
-  const UnavailableWebworkAiProvider();
+  /// [unavailableReason] defaults to the one true thing this provider can say
+  /// about itself: no AI was wired at all.
+  ///
+  /// That is a **build** decision rather than a failure — a root may ship
+  /// without AI — so the sentence says "not configured" and never "could not
+  /// be reached", which would be an accusation about a backend nobody asked
+  /// for.
+  const UnavailableWebworkAiProvider({
+    this.unavailableReason = 'AI is not configured in this build.',
+  });
 
   @override
   bool get isAvailable => false;
+
+  @override
+  final String? unavailableReason;
 
   @override
   WebworkAiCapabilities get capabilities => WebworkAiCapabilities.none;

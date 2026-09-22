@@ -48,6 +48,10 @@ class AnthropicWebworkAiProvider implements WebworkAiProvider {
   @override
   bool get isAvailable => selector.isAvailable;
 
+  /// The selector's retained explanation, so a disabled affordance can say why.
+  @override
+  String? get unavailableReason => selector.unavailableReason;
+
   /// The active transport's capabilities, or [WebworkAiCapabilities.none] when
   /// there is none — so a UI that reads capabilities before checking
   /// availability still gets a correct "nothing is offered" answer.

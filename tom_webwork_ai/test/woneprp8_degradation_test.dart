@@ -39,10 +39,12 @@ class _DeadTransport implements WebworkAiTransport {
   @override
   bool get isConnected => false;
 
-  /// Deliberately silent: this double exercises the selector's fallback for a
-  /// transport that records no reason of its own.
+  /// **Silent by default**, which is the point for the fallback tests: this
+  /// double exercises what the selector says for a transport that records no
+  /// reason of its own. Settable so woneprpc85 can also check what it says
+  /// when there IS one.
   @override
-  String? get unavailableReason => null;
+  String? unavailableReason;
   @override
   String? get selectionNotice => null;
 
@@ -84,6 +86,54 @@ class _FlakyTransport extends _DeadTransport {
     probes++;
     return true;
   }
+}
+
+/// A transport that can be switched between failing and working (woneprpc85).
+///
+/// The flip is what makes the retained-reason tests non-vacuous: a reason can
+/// only be shown to be CLEARED if it was set first, and a second failure can
+/// only be shown to refresh it if its sentence differs from the first.
+class _SwitchableTransport implements WebworkAiTransport {
+  @override
+  String get id => 'switchable';
+
+  bool available = false;
+  @override
+  String? unavailableReason;
+
+  /// Starts unavailable: every woneprpc85 test needs a reason to exist before
+  /// it can assert anything about one, so "off" is the only useful default.
+  _SwitchableTransport({this.unavailableReason});
+
+  @override
+  WebworkAiCapabilities get capabilities => const WebworkAiCapabilities(
+        canComplete: true,
+        canEmbed: false,
+        canUseTools: false,
+        maxContextTokens: 1000,
+      );
+  @override
+  bool get isConnected => available;
+  @override
+  String? get selectionNotice => null;
+  @override
+  Future<bool> probe() async => available;
+  @override
+  Future<void> connect() async {
+    if (!available) {
+      throw WebworkAiTransportException(
+        WebworkAiTransportErrorKind.unreachable,
+        unavailableReason ?? 'not reachable',
+        transportId: id,
+      );
+    }
+  }
+
+  @override
+  Stream<String> complete(WebworkAiCompletionRequest request) =>
+      const Stream<String>.empty();
+  @override
+  Future<void> close() async {}
 }
 
 /// A transport that works and has something to tell the user (woneprpc83).
@@ -338,6 +388,113 @@ void main() {
       // A second attempt cannot happen through the gate; if something tries
       // anyway, it is a caller error and still emits no second notice.
       expect(notices, hasLength(1));
+    });
+  });
+
+  group('woneprpc85 an unavailable gate can say why', () {
+    test(
+        'WONEPRPC85-1: the retained reason is the transport\'s own sentence, not '
+        '"not reachable"', () async {
+      // The gate is a boolean and the explanation is not. Before this, the
+      // reason existed on the transport, was flattened into a one-shot notice,
+      // and the disabled control said "no provider is reachable" — true of a
+      // missing Node runtime, an unstarted CLI server and a build with no AI,
+      // and actionable for none of them.
+      final transport = _DeadTransport('hosted')
+        ..unavailableReason = 'VS Code is not serving AI: the CLI server does not start '
+            'with the editor';
+      final selector = WebworkAiTransportSelector([transport]);
+      addTearDown(selector.dispose);
+
+      expect(selector.unavailableReason, isNull,
+          reason: 'nothing has been asked yet');
+      await selector.initialize();
+
+      expect(selector.isAvailable, isFalse);
+      expect(selector.unavailableReason, contains('CLI server does not start'));
+    });
+
+    test('WONEPRPC85-2: a successful selection clears a reason it had set',
+        () async {
+      // The first draft of this test put a dead transport in front of a live
+      // one and asserted null afterwards — which passed with the clearing
+      // REMOVED, because the loop returns on success before it ever records a
+      // failure. The reason has to be set first for the clearing to be the
+      // thing under test.
+      final transport = _SwitchableTransport(
+        unavailableReason: 'the CLI server is not started',
+      );
+      final selector = WebworkAiTransportSelector([transport]);
+      addTearDown(selector.dispose);
+
+      await selector.initialize();
+      expect(selector.unavailableReason, contains('not started'),
+          reason: 'the precondition this test exists to then undo');
+
+      transport.available = true;
+      expect(await selector.retry(), isTrue);
+      expect(selector.unavailableReason, isNull,
+          reason: 'a stale explanation beside a working backend is worse than '
+              'none — it would explain a control that is not disabled');
+    });
+
+    test('WONEPRPC85-3: no candidates is "not configured", not "nothing answered"',
+        () async {
+      // A build that ships without AI has not FAILED to reach anything. The
+      // selector already declines to emit a notice for it; the reason has to
+      // draw the same distinction or the user is told a backend let them down.
+      final selector = WebworkAiTransportSelector([]);
+      addTearDown(selector.dispose);
+
+      await selector.initialize();
+      expect(selector.unavailableReason, contains('not configured'));
+      expect(selector.unavailableReason, isNot(contains('reach')));
+    });
+
+    test('WONEPRPC85-4: the reason outlives the notice, which is consumed once',
+        () async {
+      // The two have different lifetimes on purpose: a notice interrupts and
+      // is rate-limited, a reason only answers when asked and must stay
+      // current for as long as the affordance is greyed out.
+      final transport =
+          _SwitchableTransport(unavailableReason: 'server not started');
+      final selector = WebworkAiTransportSelector([transport]);
+      addTearDown(selector.dispose);
+
+      final seen = <WebworkAiNotice>[];
+      final sub = selector.notices.listen(seen.add);
+      addTearDown(sub.cancel);
+
+      await selector.initialize();
+      await pumpEventQueue();
+      expect(seen, hasLength(1));
+
+      // The second failure carries a DIFFERENT sentence, inside the same
+      // episode. Asserting only that a reason survives three identical
+      // failures would pass with the reason rate-limited alongside the notice,
+      // because the first report sets it before the guard can matter.
+      transport.unavailableReason = 'Node 16 is below the floor of 20';
+      await selector.initialize();
+      await pumpEventQueue();
+
+      expect(seen, hasLength(1),
+          reason: 'still one notice — the episode has not ended');
+      expect(selector.unavailableReason, contains('below the floor'),
+          reason: 'but the reason is current, because it is read on demand '
+              'rather than pushed at the user');
+    });
+
+    test('WONEPRPC85-5: a transport that records nothing still yields a sentence',
+        () async {
+      // `_DeadTransport` is deliberately silent by default. The fallback has
+      // to be a whole sentence rather than an empty string, because it is
+      // rendered in a tooltip.
+      final selector = WebworkAiTransportSelector([_DeadTransport('quiet')]);
+      addTearDown(selector.dispose);
+
+      await selector.initialize();
+      expect(selector.unavailableReason, isNotNull);
+      expect(selector.unavailableReason, isNotEmpty);
     });
   });
 
