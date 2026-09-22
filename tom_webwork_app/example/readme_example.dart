@@ -53,12 +53,16 @@ WebworkAppState buildDesktopRoot() {
   //    tiers. A web root registers GitHub alone and never imports
   //    `tom_webwork_io.dart` (D3 §5).
   final tokens = WebworkAppTokenSource(() => settings);
+  // Named once and shared: the annotation sidecar has to be built over the
+  // backend that can actually reach the folder, so the same set the documents
+  // resolve through is what the store factory is given (woneprpc76).
+  final storageBackends = <WebworkStorage>[
+    const LocalFileSystemStorage(),
+    WebworkGitHubStorage(tokens: tokens),
+  ];
   final lifecycle = WebworkLifecycleController(
     keys: keys,
-    backends: [
-      const LocalFileSystemStorage(),
-      WebworkGitHubStorage(tokens: tokens),
-    ],
+    backends: storageBackends,
   );
 
   final app = WebworkAppState(
@@ -99,6 +103,9 @@ WebworkAppState buildDesktopRoot() {
         // written while GitHub is unreachable survives a restart, which only
         // a real medium can deliver.
         journalMedium: DirectoryBundleMedium(Directory(dataDirectory)),
+        // Passed rather than defaulted: a single backend resolves nothing for
+        // a remote folder, so the factory takes the whole set.
+        storageBackends: storageBackends,
       ),
       // The D11 §4.2 container-form conversion, bound on the same terms: it
       // runs over `package:kdbx`, behind an entry point the shell may not name.

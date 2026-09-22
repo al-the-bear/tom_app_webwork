@@ -37,12 +37,36 @@ class WebworkAiController extends ChangeNotifier {
     Stream<String>? notices,
     this.diagnostics = const WebworkNullDiagnostics(),
     bool enabled = true,
+    this.discoverWorkspaces,
+    this.persistSettings,
+    WebworkAiSettings settings = WebworkAiSettings.defaults,
   })  : _provider = provider ?? const UnavailableWebworkAiProvider(),
-        _enabled = enabled {
+        _enabled = enabled,
+        _settings = settings {
     if (notices != null) {
       _noticeSubscription = notices.listen(_onNotice);
     }
   }
+
+  /// Asks which VS Code CLI servers are answering right now, or null when this
+  /// build has no hosted transport to ask about.
+  ///
+  /// A callback, for the reason the provider itself is one: the scan lives in
+  /// `tom_vscode_scripting_api` by way of `tom_webwork_ai`, and the shell may
+  /// name neither (S26). Null is a real answer — the browser build starts no
+  /// local process, so there is nothing to discover and the settings section
+  /// is absent rather than empty.
+  final Future<List<WebworkAiWorkspaceCandidate>> Function()?
+      discoverWorkspaces;
+
+  /// Writes the D3 §1.2 `ai` group, answering whether it landed.
+  ///
+  /// A callback rather than a settings store, for the reason
+  /// `WebworkSyncController.persistSettings` is one: D3 §1.1 makes the
+  /// settings location a deployment decision. `false` is the case that matters
+  /// — §1.3 permits no plaintext copy, so before any P8 key exists there is
+  /// nowhere to put them, and the edit is live but will not survive a restart.
+  final Future<bool> Function(WebworkAiSettings settings)? persistSettings;
 
   /// Where a §8 unavailability episode is recorded (D3 §7.1).
   ///
@@ -54,6 +78,10 @@ class WebworkAiController extends ChangeNotifier {
   bool _enabled;
   String? _pendingNotice;
   StreamSubscription<String>? _noticeSubscription;
+  WebworkAiSettings _settings;
+  List<WebworkAiWorkspaceCandidate>? _candidates;
+  bool _discovering = false;
+  bool? _settingsPersisted;
 
   WebworkAiProvider get provider => _provider;
 
@@ -87,6 +115,77 @@ class WebworkAiController extends ChangeNotifier {
   /// no-embed branch *the* wave-1 branch rather than a fallback, so the correct
   /// behaviour is an absent affordance, not a present one that degrades.
   bool get canEmbed => isAvailable && _provider.capabilities.canEmbed;
+
+  /// The D3 §1.2 `ai` group as it currently stands.
+  WebworkAiSettings get settings => _settings;
+
+  /// Whether the last [applySettings] reached the settings container.
+  ///
+  /// Null until an edit has been attempted: "not yet asked" is not the same
+  /// answer as "asked and refused", and only the second is worth warning about.
+  bool? get settingsPersisted => _settingsPersisted;
+
+  /// Adopts settings read at startup, without writing them back.
+  ///
+  /// Separate from [applySettings] for the reason the sync controller keeps
+  /// them separate: hydrating through the persisting path would author a
+  /// settings revision on every launch, so a user who never opened the panel
+  /// would still be writing to the container.
+  void adoptSettings(WebworkAiSettings settings) {
+    if (_settings == settings) return;
+    _settings = settings;
+    notifyListeners();
+  }
+
+  /// Adopts a new `ai` group, live, and persists it.
+  ///
+  /// Applied before it is written: the setting takes effect whether or not
+  /// there is anywhere to keep it, and [settingsPersisted] is how the panel
+  /// says which of those happened.
+  void applySettings(WebworkAiSettings settings) {
+    _settings = settings;
+    notifyListeners();
+    final persist = persistSettings;
+    if (persist == null) {
+      _settingsPersisted = false;
+      return;
+    }
+    persist(settings).then((ok) {
+      _settingsPersisted = ok;
+      notifyListeners();
+    });
+  }
+
+  /// The servers found by the last scan, or null when none has been run.
+  ///
+  /// Null and empty are different and both are shown differently: null is "we
+  /// have not looked", empty is "we looked and VS Code is not running". A
+  /// picker that rendered them alike would tell a user their editor is closed
+  /// before it had asked.
+  List<WebworkAiWorkspaceCandidate>? get candidates => _candidates;
+
+  /// Whether a scan is in flight.
+  bool get isDiscovering => _discovering;
+
+  /// Runs a discovery scan and keeps the result.
+  ///
+  /// Never throws: discovery is a question, and a machine with no editor
+  /// running is the ordinary answer rather than a failure. A scan that fails
+  /// reports as an empty result, which is what the user would see anyway.
+  Future<void> refreshWorkspaces() async {
+    final discover = discoverWorkspaces;
+    if (discover == null || _discovering) return;
+    _discovering = true;
+    notifyListeners();
+    try {
+      _candidates = await discover();
+    } on Object {
+      _candidates = const [];
+    } finally {
+      _discovering = false;
+      notifyListeners();
+    }
+  }
 
   /// Reports that the provider's availability changed underneath the
   /// controller.

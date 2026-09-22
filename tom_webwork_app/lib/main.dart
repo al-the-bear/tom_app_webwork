@@ -274,6 +274,16 @@ class _WebworkAppState extends State<WebworkApp> {
         provider: AnthropicWebworkAiProvider(selector: _aiTransports),
         notices: _aiTransports.notices.map((notice) => notice.message),
         diagnostics: _diagnostics,
+        // The D13 §9 workspace pin is chosen from what is answering, never
+        // typed — a window's identity is the basename of its
+        // `.code-workspace` without the extension, which is regularly not the
+        // folder name a user would guess. The scan lives in
+        // `tom_vscode_scripting_api`; the shell may name neither it nor
+        // `tom_webwork_ai` (S26), so this root performs it and hands back the
+        // plain result.
+        discoverWorkspaces: discoverHostedAiWorkspaces,
+        persistSettings: (settings) async =>
+            await _settings?.persistAi(settings) ?? false,
       ),
     );
     // Wire the local-filesystem lifecycle commands into the shell chrome.
@@ -337,7 +347,12 @@ class _WebworkAppState extends State<WebworkApp> {
     // copies annotations, so the controller deliberately leaves folders that
     // are already open on the store they were opened with.
     _app.annotations?.adoptSettings(settings.collaboration);
+    // Adopted rather than applied, so reading the container does not write it
+    // back. The pin only takes effect on the next transport selection, which
+    // is why the settings panel's own change re-selects.
+    _app.ai.adoptSettings(settings.ai);
   }
+
 
   /// Selects a transport, then tells the controller the verdict changed.
   ///

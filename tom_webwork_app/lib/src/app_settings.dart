@@ -54,6 +54,10 @@ class WebworkAppSettings {
   /// between devices (theme, default categories).
   WebworkRoamingPreferences preferences = WebworkRoamingPreferences.defaults;
 
+  /// The D3 §1.2 `ai` group (D13 §9) — which VS Code window's CLI server the
+  /// hosted transport pins to.
+  WebworkAiSettings ai = WebworkAiSettings.defaults;
+
   /// Where a malformed group is reported. A group this build cannot parse is a
   /// fact worth logging and never a reason to fail a launch.
   final WebworkDiagnostics diagnostics;
@@ -158,6 +162,7 @@ class WebworkAppSettings {
         _group('identity', () => store.identity, WebworkIdentity.unknown);
     preferences = _group('preferences', () => store.roamingPreferences,
         WebworkRoamingPreferences.defaults);
+    ai = _group('ai', () => store.aiSettings, WebworkAiSettings.defaults);
   }
 
   /// Reads one D3 §1.2 group, falling back to [fallback] when it cannot be
@@ -207,6 +212,17 @@ class WebworkAppSettings {
     collaboration = settings;
     return _persist('Update collaboration settings',
         (store) => store.collaborationSettings = settings);
+  }
+
+  /// Writes the D3 §1.2 `ai` group.
+  ///
+  /// Returns whether it landed, for the reason [persistSync] does. The pin is
+  /// worth keeping even when the editor it names is closed — a user configures
+  /// settings and starts VS Code in whichever order suits them — so nothing
+  /// here checks that the workspace is currently answering.
+  Future<bool> persistAi(WebworkAiSettings settings) async {
+    ai = settings;
+    return _persist('Update AI settings', (store) => store.aiSettings = settings);
   }
 
   /// Writes the D3 §1.2 `identity` group.

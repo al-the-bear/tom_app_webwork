@@ -5,14 +5,15 @@
 /// shape the settings *container* has (seam S23). Adding a group is adding a
 /// widget to [_groups], never editing this panel's plumbing.
 ///
-/// Wave 1 ships the `sync` group (D28 §11), the `identity` group (D3 §1.2) and
-/// the `collaboration` group (D11 §4.2 / §5); the rest arrive with the features
-/// that own them.
+/// Wave 1 ships the `sync` group (D28 §11), the `identity` group (D3 §1.2),
+/// the `collaboration` group (D11 §4.2 / §5) and the `ai` group (D13 §9); the
+/// rest arrive with the features that own them.
 library;
 
 import 'package:flutter/material.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 
+import '../../ai/ai_controller.dart';
 import '../../collaboration/annotation_controller.dart';
 import '../../collaboration/backend_migration_panel.dart';
 import '../../collaboration/backend_prose.dart';
@@ -25,6 +26,7 @@ class WebworkSettingsPanel extends StatelessWidget {
     WebworkIdentitySettingsSection(),
     WebworkSyncSettingsSection(),
     WebworkCollaborationSettingsSection(),
+    WebworkAiSettingsSection(),
   ];
 
   @override
@@ -656,4 +658,189 @@ class _ConversionOffer extends StatelessWidget {
       ),
     );
   }
+}
+
+
+/// The D3 §1.2 `ai` group — which VS Code window the hosted transport uses.
+///
+/// **The choice is offered, never typed**, and that is the whole point of the
+/// section. A window reports the basename of its open `.code-workspace` file
+/// without the extension, falling back to the workspace's reported name and
+/// then to the root folder's basename — so the value is frequently not the
+/// folder name a user would guess. Typing it wrong fails as `unreachable`,
+/// which reads as "the editor is not running" and sends the user looking in the
+/// wrong place entirely.
+///
+/// Absent when the build has no hosted transport to ask about — the browser
+/// root starts no local process, so there is nothing to discover and an empty
+/// picker would be a control that can never do anything.
+class WebworkAiSettingsSection extends StatelessWidget {
+  const WebworkAiSettingsSection({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final ai = WebworkAppState.of(context).ai;
+    if (ai.discoverWorkspaces == null) return const SizedBox.shrink();
+    return ListenableBuilder(
+      listenable: ai,
+      builder: (context, _) => _AiFields(ai: ai),
+    );
+  }
+}
+
+class _AiFields extends StatefulWidget {
+  const _AiFields({required this.ai});
+
+  final WebworkAiController ai;
+
+  @override
+  State<_AiFields> createState() => _AiFieldsState();
+}
+
+class _AiFieldsState extends State<_AiFields> {
+  @override
+  void initState() {
+    super.initState();
+    // Scanned when the section appears rather than on a button press. The
+    // question is "what can I choose from", and a picker that starts empty and
+    // needs a click to become useful has made the user do the asking.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) widget.ai.refreshWorkspaces();
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final ai = widget.ai;
+    final pinned = ai.settings.hostedWorkspace;
+    final candidates = ai.candidates;
+
+    // The identities currently answering, deduplicated: two windows on one
+    // workspace answer identically (D13 §2.3) and the *setting* cannot tell
+    // them apart, so offering the name twice would promise a choice the pin
+    // cannot express. Which of them is then used, and that it was ambiguous,
+    // is the transport's own notice to give.
+    final offered = <String>{for (final c in candidates ?? const []) c.identity};
+
+    // A pin that nothing is answering to is KEPT and shown as such. Settings
+    // are routinely edited with the editor closed, so dropping it would erase
+    // a correct configuration for being momentarily unverifiable — and it is
+    // exactly the case the user needs named, because otherwise the failure
+    // arrives later as "unreachable".
+    final stale = pinned != null && candidates != null && !offered.contains(pinned);
+
+    // One `RadioGroup` over the whole section rather than a `groupValue` on
+    // each tile: the selection is one fact and the tiles are its renderings,
+    // and this is the shape Flutter now requires.
+    return RadioGroup<String?>(
+      groupValue: pinned,
+      onChanged: (value) =>
+          ai.applySettings(ai.settings.copyWith(hostedWorkspace: value)),
+      child: Column(
+        key: const Key('webwork-settings-ai'),
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+        const Divider(height: 16),
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 12),
+          child: Row(
+            children: [
+              Expanded(
+                child: Text('AI', style: theme.textTheme.labelLarge),
+              ),
+              if (ai.isDiscovering)
+                const SizedBox(
+                  key: Key('webwork-settings-ai-scanning'),
+                  width: 14,
+                  height: 14,
+                  child: CircularProgressIndicator(strokeWidth: 2),
+                )
+              else
+                IconButton(
+                  key: const Key('webwork-settings-ai-rescan'),
+                  icon: const Icon(Icons.refresh, size: 18),
+                  tooltip: 'Look for VS Code windows again',
+                  onPressed: ai.refreshWorkspaces,
+                ),
+            ],
+          ),
+        ),
+        RadioListTile<String?>(
+          key: const Key('webwork-settings-ai-any'),
+          dense: true,
+          value: null,
+          title: const Text('Whichever VS Code window answers'),
+          subtitle: const Text('Right when only one window runs a CLI server.'),
+        ),
+        for (final identity in offered)
+          RadioListTile<String?>(
+            key: Key('webwork-settings-ai-workspace-$identity'),
+            dense: true,
+            value: identity,
+            title: Text(identity),
+            subtitle: Text(
+              _portsFor(identity, candidates!).length > 1
+                  ? 'Answering on ports '
+                      '${_portsFor(identity, candidates).join(', ')} — two '
+                      'windows, and a pin cannot tell them apart'
+                  : 'Answering on port ${_portsFor(identity, candidates).single}',
+            ),
+          ),
+        if (stale)
+          RadioListTile<String?>(
+            key: const Key('webwork-settings-ai-stale'),
+            dense: true,
+            value: pinned,
+            secondary: Icon(
+              Icons.help_outline,
+              color: theme.colorScheme.tertiary,
+            ),
+            title: Text(pinned),
+            subtitle: const Text(
+              'Not answering now. Kept, because settings are often edited '
+              'with the editor closed — but AI will be unavailable until a '
+              'window reports this workspace.',
+            ),
+          ),
+        if (candidates != null && candidates.isEmpty)
+          const ListTile(
+            key: Key('webwork-settings-ai-none'),
+            dense: true,
+            title: Text('No VS Code window is answering'),
+            subtitle: Text(
+              'The CLI server does not start with the editor: run the Tom '
+              'extension\'s "Start CLI Server" command in the window you want '
+              'to use, then look again.',
+            ),
+          ),
+        // Shown only after a write was actually refused — the same rule the
+        // sync group keeps, and for the same D3 §1.3 reason.
+        if (ai.settingsPersisted == false)
+          ListTile(
+            key: const Key('webwork-settings-ai-unsaved'),
+            dense: true,
+            leading: Icon(
+              Icons.warning_amber_outlined,
+              color: theme.colorScheme.tertiary,
+            ),
+            title: const Text('This choice is not saved'),
+            subtitle: const Text(
+              'It applies now, but there is nowhere to keep it until this '
+              'workspace has a key for its settings file.',
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  List<int> _portsFor(
+    String identity,
+    List<WebworkAiWorkspaceCandidate> candidates,
+  ) =>
+      [
+        for (final c in candidates)
+          if (c.identity == identity) c.port,
+      ]..sort();
 }

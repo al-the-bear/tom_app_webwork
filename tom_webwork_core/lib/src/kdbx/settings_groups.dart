@@ -23,6 +23,7 @@ library;
 
 import '../collaboration/collaboration_settings.dart';
 import '../scripting/script_permissions.dart';
+import '../settings/ai_settings.dart';
 import '../settings/identity.dart';
 import '../settings/roaming_preferences.dart';
 import '../sync/sync_settings.dart';
@@ -51,6 +52,15 @@ extension WebworkSettingsGroups on WebworkKdbxSettingsStore {
 
   set identity(WebworkIdentity value) =>
       WebworkKdbxIdentityStore(this).write(value);
+
+  /// The D3 §1.2 `ai` group (D13 §9) — which AI backend this machine uses.
+  WebworkAiSettings get aiSettings => WebworkAiSettings.decode(
+        readFragment(WebworkAiSettings.groupName),
+        location: 'settings.${WebworkAiSettings.groupName}',
+      );
+
+  set aiSettings(WebworkAiSettings settings) =>
+      writeFragment(WebworkAiSettings.groupName, settings.encode());
 
   /// The D3 §1.2 roaming `preferences` group — the choices that follow the
   /// user between devices.

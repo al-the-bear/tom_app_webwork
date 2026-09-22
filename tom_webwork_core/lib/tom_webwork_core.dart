@@ -104,6 +104,7 @@ export 'src/serialize/print_job.dart';
 export 'src/serialize/section_projection.dart';
 export 'src/serialize/serialize_visitor.dart';
 export 'src/serialize/serialized_block.dart';
+export 'src/settings/ai_settings.dart';
 export 'src/settings/device_settings.dart';
 export 'src/settings/identity.dart';
 export 'src/settings/roaming_preferences.dart';
