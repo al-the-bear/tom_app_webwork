@@ -52,8 +52,22 @@ class WebworkRichTextCodec {
   }
 
   /// The plain-text flavor of [project] — derived, never written twice.
+  ///
+  /// The **reader's** flavor: headings keep their `#`, bold keeps its `**`,
+  /// because this is what a print, an export or a copy-with-formatting
+  /// renders. For the words alone, use [textLines].
   List<String> plainTextLines(Map<String, Object?> content) =>
       const WebworkPlainTextEmitter().emit(project(content));
+
+  /// The **undecorated** text of each block, in order.
+  ///
+  /// The other emitter over the same walk (see [webworkSerializedBlockText]).
+  /// The D2 §5.2 search index wants the words and not the markup — searching
+  /// for `bold` must not depend on whether it was written bold — and so does a
+  /// script asking a block what it says. Both hand-walked the stored block tree
+  /// before this, which made three flattenings of one body.
+  List<String> textLines(Map<String, Object?> content) =>
+      [for (final block in project(content)) webworkSerializedBlockText(block)];
 
   void _projectNodes(
     List<Object?> nodes,

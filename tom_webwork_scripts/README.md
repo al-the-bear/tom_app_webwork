@@ -200,6 +200,11 @@ tasks.complete('item-id');
 var numbers = document.require('<uuid>').view; // SheetView
 numbers.setValue('A1', 7);
 numbers.cell('B1').value;                      // the COMPUTED value
+
+var prose = document.require('<uuid>').view;   // TextView
+prose.appendParagraph('Added by a script.');
+prose.setBlockText(1, 'Rewritten.');           // keeps the block's anchor id
+prose.text;                                    // the words, through the §7 walk
 ```
 
 One view per section type — `TextView`, `SheetView`, `TodoView`, `KanbanView`,

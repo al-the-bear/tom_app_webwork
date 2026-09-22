@@ -600,7 +600,20 @@ says why at its declaration:
 - **`WebworkTextContentView` carries no `EditorState`.** §2.5 specifies one;
   `appflowy_editor` is Flutter-only and a run executes in a plain-Dart worker
   isolate, so there is no arrangement in which a script holds a live editor.
-  What it gets is the stored block list — read, insert, remove, embed.
+  What it gets instead is the stored block list — `serialized`, `lines`, `text`
+  and `blocks` for reading; `appendParagraph`, `insertBlock`, `setBlockText`,
+  `removeBlock` and `embedSection` for writing. `setBlockText` is there because
+  a block id is the D2 §4.1 annotation anchor: retexting a paragraph by
+  removing and re-inserting it mints a new id and orphans every comment on it,
+  silently.
+
+  Reads go through **one walk of the body** — `WebworkRichTextCodec.project` —
+  with two emitters over its IR: the reader's (`plainTextLines`, keeping `#`
+  and `**`, which print and export render from) and the words'
+  (`textLines`, which the D2 §5.2 index and a script read). There were three
+  hand-written flatteners before this and they disagreed; the search one joined
+  delta *runs* with a space, so the two runs of one sentence were indexed with a
+  double space inside.
 - **`WebworkSheetContentView` has no row or column operations.** §2.4 requires
   them to perform the full D7 §6 rewrite, which exists nowhere yet; offering
   them would offer exactly the half that breaks the rule they exist to keep.

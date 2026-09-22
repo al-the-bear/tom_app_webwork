@@ -37,3 +37,7 @@ dependencies:
 dev_dependencies:
   lints: ^6.0.0
   test: ^1.25.6
+  # Reading this package's own pubspec, to assert what it does NOT depend on:
+  # a run happens in a plain-Dart worker isolate, so a Flutter edge here would
+  # compile and then fail on every machine without Flutter.
+  yaml: ^3.1.0

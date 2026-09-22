@@ -293,8 +293,21 @@ BridgedClass _textViewBridge() => BridgedClass(
         'section': (_, target) => (target as WebworkTextContentView).section,
         'plainText': (_, target) => (target as WebworkTextContentView).plainText,
         'blocks': (_, target) => (target as WebworkTextContentView).blocks,
+        // The D32 §2.5 read: the words, one entry per block, and the two
+        // joined. Both come from the D5 §7 projection, so a script reads the
+        // body the same way a print does.
+        'lines': (_, target) => (target as WebworkTextContentView).lines,
+        'text': (_, target) => (target as WebworkTextContentView).text,
       },
       methods: {
+        'appendParagraph': (_, target, positional, named, typeArgs) =>
+            (target as WebworkTextContentView)
+                .appendParagraph(positional[0]! as String),
+        'setBlockText': (_, target, positional, named, typeArgs) =>
+            (target as WebworkTextContentView).setBlockText(
+          positional[0]! as int,
+          positional[1]! as String,
+        ),
         'insertBlock': (_, target, positional, named, typeArgs) =>
             (target as WebworkTextContentView).insertBlock(
           (named['index'] ?? positional[0])! as int,

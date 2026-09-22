@@ -21,6 +21,38 @@ sealed class WebworkSerializedBlock {
   const WebworkSerializedBlock();
 }
 
+/// The **undecorated** text of one block — what it says, with no markup.
+///
+/// The counterpart of [WebworkPlainTextEmitter], which renders the same IR for
+/// a *reader* (`# Heading`, `**bold**`). This one is for a consumer that wants
+/// the words: the D2 §5.2 search index, and a script asking a block what it
+/// says. Both used to walk the stored block tree themselves, which made three
+/// flattenings of one body — this is the second emitter over the one walk,
+/// rather than a second walk.
+///
+/// The `switch` is **exhaustive over the sealed set**, so a tenth block type is
+/// a compile error here instead of a block that silently contributes nothing.
+String webworkSerializedBlockText(WebworkSerializedBlock block) =>
+    switch (block) {
+      WebworkHeadingBlock(:final text) => text,
+      WebworkParagraphBlock(:final text) => text,
+      WebworkListItemBlock(:final text) => text,
+      WebworkCodeBlock(:final source) => source,
+      WebworkMarkerBlock(:final text) => text,
+      WebworkTableBlock(:final rows) => [
+          for (final row in rows)
+            for (final cell in row)
+              if (cell.isNotEmpty) cell,
+        ].join(' '),
+      // These carry no words of their own. An embed's target is indexed on its
+      // own account, and a divider, an image and a page break have nothing to
+      // say — which is a decision spelled out rather than a case forgotten.
+      WebworkEmbedBlock() => '',
+      WebworkDividerBlock() => '',
+      WebworkImageBlock() => '',
+      WebworkPageBreakBlock() => '',
+    };
+
 /// One run of text with the D6 §2.3 inline attributes that apply to it.
 ///
 /// §7 says "text → rich text **verbatim**", and until `woneprpc24` it was

@@ -37,11 +37,13 @@ import '../model/appointment.dart';
 import '../model/board.dart';
 import '../model/dataset.dart';
 import '../model/ref.dart';
+import '../model/rich_text.dart';
 import '../model/script.dart';
 import '../model/section.dart';
 import '../model/sheet.dart';
 import '../model/todo.dart';
 import '../model/todo_list.dart';
+import '../serialize/serialized_block.dart';
 import '../search/section_text.dart';
 import 'dom.dart';
 
@@ -108,28 +110,22 @@ class WebworkTextBlock {
     return data is Map ? Map<String, Object?>.from(data) : const {};
   }
 
-  /// The block's text, concatenated across its delta runs.
-  String get text {
-    final runs = <String>[];
-    void walk(Object? node) {
-      if (node is Map) {
-        for (final entry in node.entries) {
-          if (entry.key == 'insert' && entry.value is String) {
-            runs.add(entry.value as String);
-          } else {
-            walk(entry.value);
-          }
-        }
-      } else if (node is List) {
-        for (final item in node) {
-          walk(item);
-        }
-      }
-    }
+  /// The block's **undecorated** text.
+  ///
+  /// Through the D5 §7 projection, not a walk of its own — one flattening of a
+  /// body, with two emitters over it. A block with children contributes theirs
+  /// too, because a list item's sub-items are part of what it says.
+  String get text => const WebworkRichTextCodec()
+      .textLines({'blocks': [_raw]})
+      .where((line) => line.isNotEmpty)
+      .join('\n');
 
-    walk(_raw['data']);
-    return runs.join();
-  }
+  /// The block as the §7 IR sees it — heading level, list state, inline runs.
+  ///
+  /// The structured read a script gets instead of the raw map: `spans` carries
+  /// the D6 §2.3 attributes, so a script can tell a bold phrase from a link.
+  List<WebworkSerializedBlock> get serialized =>
+      const WebworkRichTextCodec().project({'blocks': [_raw]});
 
   Map<String, Object?> toMap() => Map<String, Object?>.from(_raw);
 }
@@ -157,6 +153,22 @@ class WebworkTextContentView extends WebworkContentView {
         if (block is Map) Map<String, Object?>.from(block),
     ];
   }
+
+  /// The body as the D5 §7 IR — the structured read.
+  ///
+  /// The same projection print, export and copy-with-formatting use, so a
+  /// script sees the document the way every other consumer does.
+  List<WebworkSerializedBlock> get serialized =>
+      const WebworkRichTextCodec().project(section.content);
+
+  /// The body's **undecorated** text, one entry per block.
+  List<String> get lines => const WebworkRichTextCodec()
+      .textLines(section.content)
+      .where((line) => line.isNotEmpty)
+      .toList();
+
+  /// [lines] joined with newlines — what the section says.
+  String get text => lines.join('\n');
 
   /// The body's blocks, in order.
   List<WebworkTextBlock> get blocks {
@@ -208,6 +220,40 @@ class WebworkTextContentView extends WebworkContentView {
       );
     }
     blocks.removeAt(index);
+    _store(blocks);
+  }
+
+  /// Appends a paragraph — the commonest thing a script does to prose.
+  ///
+  /// Sugar over [insertBlock] and deliberately not a second write path: it
+  /// exists because "append a paragraph" should not require a script author to
+  /// know that the end of the list is `blocks.length`.
+  WebworkTextBlock appendParagraph(String text) =>
+      insertBlock(_blocks.length, 'paragraph', text: text);
+
+  /// Replaces the text of the block at [index], **keeping its id**.
+  ///
+  /// The id is why this exists rather than leaving a caller to remove and
+  /// re-insert. A block's id is the D2 §4.1 annotation anchor, so a
+  /// remove-then-insert silently orphans every comment, todo and appointment
+  /// attached to that paragraph — and looks like it worked. Everything else the
+  /// block carries survives too, since only the delta is replaced.
+  void setBlockText(int index, String text) {
+    final blocks = _blocks;
+    if (index < 0 || index >= blocks.length) {
+      throw WebworkDomException(
+        'Block index $index is out of range for section ${section.id} '
+        '(length ${blocks.length}).',
+      );
+    }
+    final block = blocks[index];
+    final data = block['data'];
+    block['data'] = <String, Object?>{
+      if (data is Map) ...Map<String, Object?>.from(data),
+      'delta': [
+        {'insert': text},
+      ],
+    };
     _store(blocks);
   }
 

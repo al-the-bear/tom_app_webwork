@@ -1,4 +1,5 @@
 import '../model/dataset.dart';
+import '../model/rich_text.dart';
 import '../model/section.dart';
 
 /// Extracts the plain, searchable text of a section's body (spec_core_model
@@ -242,25 +243,14 @@ String _listEntryText(
 /// `appflowy-doc/1` dialect). Collects every string `insert` value found
 /// anywhere in the block tree; embed/object inserts (non-string) are skipped.
 String _extractText(WebworkSection section) {
-  final runs = <String>[];
-  void walk(Object? node) {
-    if (node is Map) {
-      for (final entry in node.entries) {
-        if (entry.key == 'insert' && entry.value is String) {
-          runs.add(entry.value as String);
-        } else {
-          walk(entry.value);
-        }
-      }
-    } else if (node is List) {
-      for (final item in node) {
-        walk(item);
-      }
-    }
-  }
-
-  walk(section.content['blocks']);
-  return runs.join(' ');
+  // Through the D5 §7 projection, not a walk of its own. This used to descend
+  // the stored block tree looking for `insert` strings and join them with
+  // spaces — a second flattening of a body the projection already flattens,
+  // and one that put a double space between two runs of a single sentence.
+  // Blocks are joined with a space because the index is a bag of words; the
+  // line structure a reader wants is `plainTextLines`.
+  final lines = const WebworkRichTextCodec().textLines(section.content);
+  return lines.where((line) => line.isNotEmpty).join(' ');
 }
 
 /// Spreadsheet: cell values and formula source strings (`content.cells`).
