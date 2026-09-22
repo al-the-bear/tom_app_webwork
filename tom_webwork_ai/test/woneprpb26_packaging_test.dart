@@ -45,6 +45,10 @@ import 'package:tom_webwork_ai/tom_webwork_ai.dart';
 
 import 'support/node_runtime.dart';
 
+/// The triple this host keeps, so a test can look for the binary that
+/// survived pruning rather than guessing which one did.
+final String _hostTriple = webworkHostRipgrepTriple ?? 'x64-linux';
+
 /// A path that cannot resolve to an executable on any platform.
 const _absentNode = '/nonexistent/webwork/node-that-is-not-installed';
 
@@ -413,6 +417,82 @@ void main() {
         '${dest.path}${sep}ai${sep}webwork_ai_server.js',
       );
     });
+
+    test(
+        'WONEPRPC89-1: the executable bit survives the copy, which is the one '
+        'step done by hand', () async {
+      // The OUTCOME, not the mechanism. A vendored `rg` that arrives without
+      // its executable bit fails at a depth no file listing reveals, because
+      // the tree looks complete — and until now nothing checked it.
+      //
+      // Two things deliver the bit: `copySync` preserves the mode (measured on
+      // macOS and Linux, contradicting the comment that used to stand in
+      // `_copyTree`), and `_copyTree` re-applies it anyway. So disabling the
+      // `chmod` does **not** fail this test, and that is correct rather than a
+      // gap: the property a payload needs is that the binary is executable,
+      // not which of the two put the bit there. Asserting the mechanism would
+      // pin an implementation detail and fail the day the redundant guard was
+      // removed for being redundant.
+      //
+      // Skipped on Windows because there is no bit there: an executable is
+      // identified by extension, `_copyTree` deliberately does not call
+      // `chmod`, and asserting a POSIX mode would be asserting the test's own
+      // assumption rather than the product's behaviour.
+      final source = _tempDir('webwork_ai_exec_src');
+      final sep = Platform.pathSeparator;
+      File('${source.path}${sep}webwork_ai_server.js')
+          .writeAsStringSync('// the server');
+      File('${source.path}${sep}package.json').writeAsStringSync('{}');
+
+      final vendor = Directory(
+          '${source.path}${sep}node_modules$sep@anthropic-ai'
+          '${sep}claude-agent-sdk${sep}vendor${sep}ripgrep'
+          '$sep$_hostTriple')
+        ..createSync(recursive: true);
+      final binary = File('${vendor.path}${sep}rg')
+        ..writeAsStringSync('#!/bin/sh\nexit 0\n');
+      Process.runSync('chmod', ['+x', binary.path]);
+      // The precondition, asserted rather than assumed: a source binary that
+      // was never executable would make the copy's missing bit unremarkable.
+      expect(binary.statSync().mode & 0x49, isNot(0),
+          reason: 'the fixture itself must be executable');
+
+      // A plain file beside it, so the test also shows the bit is not applied
+      // to everything indiscriminately.
+      final plain = File('${vendor.path}${sep}notes.txt')
+        ..writeAsStringSync('not a program');
+
+      final dest = _tempDir('webwork_ai_exec_payload');
+      await bundleWebworkAiServer(
+        nodeSourceDir: source.path,
+        destination: '${dest.path}${sep}ai',
+        runInstall: false,
+      );
+
+      final copiedBinary = File('${dest.path}${sep}ai${sep}node_modules'
+          '$sep@anthropic-ai${sep}claude-agent-sdk${sep}vendor${sep}ripgrep'
+          '$sep$_hostTriple${sep}rg');
+      expect(copiedBinary.existsSync(), isTrue,
+          reason: 'the host triple is the one kept, so its binary must be '
+              'in the payload');
+      expect(copiedBinary.statSync().mode & 0x49, isNot(0),
+          reason: 'THE POINT: the vendored ripgrep arrived without its '
+              'executable bit, so the payload looks complete and the SDK '
+              'cannot run its search');
+
+      final copiedPlain = File('${dest.path}${sep}ai${sep}node_modules'
+          '$sep@anthropic-ai${sep}claude-agent-sdk${sep}vendor${sep}ripgrep'
+          '$sep$_hostTriple${sep}notes.txt');
+      expect(copiedPlain.existsSync(), isTrue);
+      expect(copiedPlain.statSync().mode & 0x49, 0,
+          reason: 'the bit is carried from the source, not applied to every '
+              'file in the tree');
+      expect(plain.statSync().mode & 0x49, 0);
+    },
+        skip: Platform.isWindows
+            ? 'Windows identifies an executable by extension and `_copyTree` '
+                'deliberately applies no mode there'
+            : null);
 
     test('replaces a stale payload rather than merging into it', () async {
       final source = _tempDir('webwork_ai_src');

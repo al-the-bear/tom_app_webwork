@@ -250,8 +250,20 @@ Future<WebworkAiBundleReport> bundleWebworkAiServer({
     } else if (resolvedType == FileSystemEntityType.file) {
       final source = File(entity.path);
       final copied = source.copySync(target);
-      // Executable bits matter: the payload contains a native ripgrep binary
-      // and `copySync` does not carry the mode across.
+      // Executable bits matter: the payload contains a native ripgrep binary,
+      // and a copy that arrives without the bit fails at a depth no file
+      // listing reveals — the tree looks complete.
+      //
+      // **`copySync` does preserve the mode**, measured on macOS and Linux
+      // (`100755` in and `100755` out), so this is a guard rather than a fix
+      // for an observed failure — and the comment that used to stand here said
+      // the opposite. `File.copySync`'s documentation promises nothing about
+      // permissions, so the guarantee is an implementation detail rather than a
+      // contract, and re-applying the bit costs one `chmod` per executable file
+      // in a payload built once at release time. `WONEPRPC89-1` asserts the
+      // outcome rather than this mechanism, which is why disabling this block
+      // does not fail it: the property is "the payload's ripgrep is
+      // executable", and two things deliver it.
       if (!Platform.isWindows) {
         final mode = source.statSync().mode;
         if (mode & 0x49 != 0) {
