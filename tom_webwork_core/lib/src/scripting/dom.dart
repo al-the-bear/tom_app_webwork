@@ -3,6 +3,7 @@ import '../model/document.dart';
 import '../model/ref.dart';
 import '../model/section.dart';
 import '../query/property_query.dart';
+import 'content_views.dart';
 import 'dom_command.dart';
 
 /// Where a DOM write goes (D32 §3.1).
@@ -224,6 +225,18 @@ class WebworkSectionHandle {
   DateTime get modified => _section.modified;
 
   WebworkChildList get children => WebworkChildList(_section, _sink);
+
+  /// The model object behind this handle.
+  ///
+  /// Exposed for the §2.4 content views, which project a *typed* reading of the
+  /// same body and need the section to hand to a codec or to the one S9
+  /// plain-text visitor. It is a read door and not a write one: `WebworkSection`
+  /// carries no public setters, and seam S8 fails the build for any file in core
+  /// that reaches its `@internal` write hand outside the mutation API.
+  WebworkSection get rawSection => _section;
+
+  /// The D32 §2.4 typed view of this section's body.
+  WebworkContentView get view => webworkContentViewFor(this);
 
   set headline(String value) => _sink.apply(
         WebworkDomCommand(WebworkDomCommandKind.updateHeadline, {

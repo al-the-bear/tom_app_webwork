@@ -90,6 +90,7 @@ export 'src/ops/integrate.dart';
 export 'src/query/property_query.dart';
 export 'src/query/property_sort.dart';
 export 'src/scripting/cancellation.dart';
+export 'src/scripting/content_views.dart';
 export 'src/scripting/document_snapshot.dart';
 export 'src/scripting/dom.dart';
 export 'src/scripting/dom_command.dart';

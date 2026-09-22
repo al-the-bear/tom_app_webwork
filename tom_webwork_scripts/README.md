@@ -189,8 +189,29 @@ rather than a reader.
 A script imports `package:webwork/webwork.dart` — the *product's* name, not
 this Dart package's, because D33 sources are stored in documents and read by
 people, so the import line is part of the user-facing surface. It provides a
-global `document` and four bridged classes: `Document`, `Section`, `ChildList`
-and `ChildSlot`.
+global `document`, the four structural classes — `Document`, `Section`,
+`ChildList`, `ChildSlot` — and the D32 §2.4 **typed content views**, reached as
+`section.view`:
+
+```dart
+var tasks = document.require('<uuid>').view;   // TodoView
+tasks.complete('item-id');
+
+var numbers = document.require('<uuid>').view; // SheetView
+numbers.setValue('A1', 7);
+numbers.cell('B1').value;                      // the COMPUTED value
+```
+
+One view per section type — `TextView`, `SheetView`, `TodoView`, `KanbanView`,
+`CalendarView`, `PasswordView`, `ScriptView`, `DatasetView`, and a bodyless one
+for `container`. Every write is one `updateContent` through the same sink the
+structural handles use, so a view adds no second write path and the whole run
+stays one undo group.
+
+The bridged names are the spec's (`TodoView`), not the Dart class's
+(`WebworkTodoContentView`): a script author is writing against D32 §2.4, and the
+longer Dart name exists only to stay clear of the content-type packages' widget
+names.
 
 The corpus is hand-written rather than generated because it is small, closed,
 and deliberately **not** a mirror of the Dart API — `Section.type` is a string

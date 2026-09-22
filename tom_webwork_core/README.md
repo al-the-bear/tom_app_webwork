@@ -548,6 +548,43 @@ its bytes (§1.3), so material read back from settings routinely names a file it
 has not opened; that is what lets a start-up skip such an entry rather than
 throw on it.
 
+## The scripting DOM's typed content views
+
+`WebworkDom` gives a script the structural handles — document, section, child
+list, child slot. The D32 §2.4 **content views** give it the body: one per
+section type, reached as `section.view`.
+
+A view is a *typed projection of the same `content` map*, not a second model. It
+parses through the type's registered codec and every write re-serializes through
+that same codec and lands as one `updateContent` — the command the structural
+DOM already has. No view adds a command kind, reaches a store, or touches a
+section field, so seam S27 holds by construction rather than by review. The
+inverse of any view operation is the previous body, which the mutation API
+already computes, so a script's tenth todo tick reverses exactly like its first.
+
+The dispatch is **total over `WebworkSectionType.values`** and asserted on every
+run, for the reason the §5.2 search extractors and the §7 print projections are:
+a type absent from the table answers with *nothing*, which reads exactly like a
+body that has nothing in it.
+
+Three of the surfaces are deliberately narrower than D32 §2.4's table, and each
+says why at its declaration:
+
+- **`WebworkTextContentView` carries no `EditorState`.** §2.5 specifies one;
+  `appflowy_editor` is Flutter-only and a run executes in a plain-Dart worker
+  isolate, so there is no arrangement in which a script holds a live editor.
+  What it gets is the stored block list — read, insert, remove, embed.
+- **`WebworkSheetContentView` has no row or column operations.** §2.4 requires
+  them to perform the full D7 §6 rewrite, which exists nowhere yet; offering
+  them would offer exactly the half that breaks the rule they exist to keep.
+- **`WebworkPasswordContentView` reports names, never values** — and inside a
+  run reports none, because the snapshot withholds a password body entirely.
+  It is built to be honest about a body it cannot see rather than to appear to
+  guard one it can.
+
+The family is named `Webwork<Type>ContentView` because the short form is the
+natural name for a *widget* and the content-type packages own that space.
+
 ## Entry points
 
 Four libraries, split by what they force a consumer to link:
