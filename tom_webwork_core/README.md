@@ -87,9 +87,15 @@ One of those indexes is also a **write path**, not just an aggregation.
 where a write belongs: a caller changes a todo by id and the index routes it —
 a C3 section item back into its section body, an anchored todo through
 `WebworkAnnotationStore` — returning a `WebworkTodoEdit` whose variant carries
-the right inverse for that origin. The index itself stays derived: a write
-never patches the entry list, and `rebuild()` returns a fresh index rather than
-invalidating a cached one.
+the right inverse for that origin. The index itself stays derived, and **converges from the §8.2
+stream**: a write never patches an entry, and `applyEvent` folds an event in by
+re-reading the section the event names — the event says *which* section changed
+and nothing about what it now holds, so the section stays the authority. Both
+halves are cached (parsed C3 bodies, and the anchored bucket list) so that the
+index has one freshness rule rather than two; `refreshAnnotations` re-reads the
+anchored half wholesale, which is the right granularity when there is nothing
+to parse. `rebuild()` remains the **un-followed** path, for an index nobody is
+feeding events to.
 
 It **computes no inverse of its own**. A section write goes through the type's
 codec into `webworkWriteContent`, which routes to the owning document's §2.3

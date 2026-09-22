@@ -9,6 +9,17 @@ this package is only the Anthropic implementation of that port.
   transport's delta stream through untouched, and on a transport-level failure
   closes the availability gate once rather than failing again on the next
   attempt.
+- **The shipped payload** — `bundleWebworkAiServer` produces the
+  `<app-executable-dir>/ai/` tree the standalone transport runs (the server
+  script, its manifest, and an expanded `node_modules` pruned to this host's
+  vendored `ripgrep`), and `verifyWebworkAiPayload` is its inverse: it checks
+  that a built bundle carries the script, the Agent SDK's `cli.js`, the `.wasm`
+  assets the SDK loads by path, and exactly one ripgrep triple that still has
+  its executable bit. `tom_webwork_app`'s `tool/package_app.dart` runs the
+  bundler and then the check, and `--verify` runs the check alone as a release
+  gate — exiting non-zero, because a missing payload is a closed §8 gate at run
+  time and therefore invisible: it looks exactly like a machine with no Node.
+
 - **`WebworkAiTransport` + `HostedCliServerAiTransport` /
   `StandaloneNodeAiTransport`** — Anthropic is reached *indirectly*, either
   through a running VS Code CLI server (port scan plus a

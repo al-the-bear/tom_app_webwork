@@ -52,6 +52,22 @@ more than one document at once:
   documents, spreadsheets, calendars, todos — reaches the frame here, which is
   what lets three of them do so without linking `appflowy_editor`. The recursion
   is bounded by D5 §6's cycle guard and depth-8 nesting limit.
+- **Derived views, not maintained sets** — three things the shell used to keep
+  and now reads. `isDirty` is a projection of the open documents' own flags, so
+  a writer with no widget behind it (a script run, a merge, an agent tool)
+  dirties a document without anyone calling a method; `documentSaved` is the
+  one notification left, because a store clears `WebworkDocument.dirty` inside
+  a save and "was persisted" is not a §8.2 change to the document. The **D2 §5
+  search index** is followed (`WebworkSearch.follow`) rather than rebuilt on
+  open, so an edit is findable with no close and reopen. And a converged
+  **`WebworkTodoIndex`** is held per open document (`todoIndexFor`) and handed
+  to `WebworkBoardsOverview`, which would otherwise re-parse every C3 body of
+  every open document on a panel that rebuilds per keystroke. All three ride
+  the **one** per-model subscription that also relays §8.4 conflicts and drives
+  the repaint — D2 §8.2 says there is no other change-propagation channel, and
+  a second one is maintained by convention and fails silently when a surface
+  forgets it.
+
 - **Sync status surface (D28 §8)** — `WebworkSyncController` →
   `WebworkSyncIndicator` / `WebworkSyncNowButton`, per-document and
   workspace-aggregate, including the "N pending changes" offline state. The
