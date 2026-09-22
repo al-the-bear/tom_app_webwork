@@ -413,6 +413,27 @@ void main() {
               'reported again');
     });
 
+    test('WONEPRPC83-9: an explicit retry re-reports, because the user asked',
+        () async {
+      // The mirror of the unavailability rule: `initialize` is the app
+      // deciding to look, and a standing condition is worth one sentence;
+      // `retry` is the USER deciding to look, and they are waiting for an
+      // answer. Saying nothing would read as "nothing happened".
+      final transport = _TalkativeTransport('two windows report "alpha"');
+      final selector = WebworkAiTransportSelector([transport]);
+      addTearDown(selector.dispose);
+
+      final seen = <WebworkAiNotice>[];
+      final sub = selector.notices.listen(seen.add);
+      addTearDown(sub.cancel);
+
+      await selector.initialize();
+      expect(await selector.retry(), isTrue);
+      await pumpEventQueue();
+
+      expect(seen, hasLength(2));
+    });
+
     test('WONEPRPC83-8: a silent transport emits nothing', () async {
       // Anti-vacuity for the three above.
       final transport = _TalkativeTransport(null);
