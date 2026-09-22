@@ -28,10 +28,23 @@ import 'package:tom_webwork_core/tom_webwork_core.dart';
 /// text; the message is for the user and the diagnostics log, the kind is for
 /// control flow.
 enum WebworkAiTransportErrorKind {
-  /// No server could be reached: nothing listening, discovery found no
-  /// matching endpoint, or the child process refused to start. This is the
-  /// only kind that means "degrade to unavailable" rather than "this request
-  /// failed" (spec_ai_integration §8).
+  /// This transport cannot serve: nothing listening, discovery found no
+  /// matching endpoint, the child process refused to start, or the runtime it
+  /// needs is present but below the version floor. This is the only kind that
+  /// means "degrade to unavailable" rather than "this request failed"
+  /// (spec_ai_integration §8).
+  ///
+  /// The last of those is a *configuration* fault the user can fix rather than
+  /// a backend that is down, and it is deliberately **not** a kind of its own.
+  /// The two facts differ for a reader and not for a caller: this enum exists
+  /// for control flow — the comment above says so — and the control flow is
+  /// identical, because an under-floor runtime is permanent until the machine
+  /// changes and so must close the gate exactly as an absent server does. A
+  /// second kind would need §8's admission rule widened to name it, would
+  /// oblige the one place that branches here to test two values instead of
+  /// one, and would change no behaviour at all. What the user needs is in the
+  /// [WebworkAiTransportException.message], which names the version found and
+  /// the version required.
   unreachable,
 
   /// A server answered but broke the wire contract (unparseable frame,

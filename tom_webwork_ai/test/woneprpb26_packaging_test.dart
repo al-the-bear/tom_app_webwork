@@ -37,6 +37,7 @@
 @Timeout(Duration(seconds: 180))
 library;
 
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:test/test.dart';
@@ -566,4 +567,116 @@ void main() {
       );
     }, timeout: const Timeout(Duration(minutes: 5)));
   });
+
+  // ─── woneprpc82 ──────────────────────────────────────────────────────────
+  group('the Node floor is declared once', () {
+    test(
+        'WONEPRPC82-1: `engines.node` in the shipped package.json is the '
+        'number `requiredNodeMajorVersion` carries', () {
+      // The floor exists in two places by necessity, not by oversight. npm
+      // needs it in `engines.node` to refuse an install; the probe needs it as
+      // a Dart int to refuse a runtime, and it needs it on a path that must
+      // work when the caller has pointed `WEBWORK_AI_SERVER_SCRIPT` at a bare
+      // script with no `package.json` beside it — so reading the manifest at
+      // probe time would have to fall back to a constant anyway, restoring the
+      // duplication and hiding it. Duplicate-and-check is also what this
+      // workspace already does for version stamps against `pubspec.yaml`.
+      //
+      // So the number is written twice and this is the thing that keeps the
+      // two in step: bump the engine field for a newer SDK and the Dart floor
+      // no longer silently stays behind.
+      final manifest = File('node/package.json');
+      expect(manifest.existsSync(), isTrue,
+          reason: 'the shipped manifest is the source of this requirement; '
+              'without it this test asserts nothing');
+
+      final json = jsonDecode(manifest.readAsStringSync());
+      expect(json, isA<Map<String, dynamic>>());
+      final engines = (json as Map<String, dynamic>)['engines'];
+      expect(engines, isA<Map<String, dynamic>>(),
+          reason: 'an `engines` block that has been removed would leave the '
+              'Dart floor as the only statement of a requirement npm is no '
+              'longer enforcing');
+      final declared = (engines as Map<String, dynamic>)['node'];
+      expect(declared, isA<String>());
+
+      final floor = _minimumMajor(declared as String);
+      expect(floor, isNotNull,
+          reason: 'only a simple `>=N` range is understood here. '
+              '`engines.node` is "$declared"; widen `_minimumMajor` '
+              'deliberately, and decide what floor the probe should enforce, '
+              'rather than letting it approximate one');
+
+      expect(floor, requiredNodeMajorVersion,
+          reason: 'the shipped server declares Node "$declared" and the probe '
+              'enforces $requiredNodeMajorVersion. They are the same '
+              'requirement and must be the same number');
+    });
+
+    test(
+        'WONEPRPC82-2: the floor is not below what the Agent SDK itself '
+        'requires', () {
+      // The test above keeps two of OUR statements in step. Both of them are
+      // a claim about a third thing — what the Agent SDK needs — and that
+      // claim is hand-written. If the SDK raises its floor and ours stays put,
+      // the probe accepts a Node the SDK rejects, which is the defect this
+      // whole floor exists against, one level up and invisible.
+      //
+      // Read from `package-lock.json`, which is TRACKED, so this holds in a
+      // fresh checkout with no `npm install`. `node_modules` is gitignored; a
+      // guard that needed it would skip exactly where nobody has run npm,
+      // which is where it would matter.
+      final lock = File('node/package-lock.json');
+      expect(lock.existsSync(), isTrue,
+          reason: 'the lockfile is the tracked record of what the SDK '
+              'requires; without it this test asserts nothing');
+
+      final packages = (jsonDecode(lock.readAsStringSync())
+          as Map<String, dynamic>)['packages'] as Map<String, dynamic>?;
+      expect(packages, isNotNull);
+      final sdk = packages!['node_modules/@anthropic-ai/claude-agent-sdk']
+          as Map<String, dynamic>?;
+      expect(sdk, isNotNull,
+          reason: 'the Agent SDK is the dependency whose runtime requirement '
+              'the floor represents; if it has been renamed or removed, this '
+              'test must be re-pointed rather than quietly pass');
+
+      final declared = (sdk!['engines'] as Map<String, dynamic>?)?['node'];
+      expect(declared, isA<String>(),
+          reason: 'the SDK stopped declaring `engines.node`, so there is '
+              'nothing left to compare against and the floor becomes a bare '
+              'assertion — decide what to do rather than skip');
+
+      final sdkFloor = _minimumMajor(declared as String);
+      expect(sdkFloor, isNotNull,
+          reason: 'the SDK declares Node "$declared", which `_minimumMajor` '
+              'does not read; widen it deliberately');
+
+      // DIRECTIONAL, not equal. Stricter than the SDK is a deliberate and
+      // safe position — it refuses some runtimes that would have worked, and
+      // the cost is an upgrade the user can perform. Looser is the dangerous
+      // direction: it admits a runtime the SDK will reject as a grandchild the
+      // user cannot see. Today ours is 20 and the SDK's is 18, and this
+      // asserts only that the gap never inverts.
+      expect(requiredNodeMajorVersion, greaterThanOrEqualTo(sdkFloor!),
+          reason: 'the probe enforces Node $requiredNodeMajorVersion while '
+              'the Agent SDK requires "$declared". A floor BELOW the SDK\'s '
+              'admits a runtime the SDK rejects, and the failure resurfaces '
+              'as the unreadable grandchild error the floor was introduced to '
+              'replace');
+    });
+  });
+
+}
+
+
+/// The major version a simple `>=N[.M[.P]]` range admits, or null for any range
+/// this deliberately refuses to interpret.
+///
+/// Narrow on purpose. A compound range (`^20 || ^22`, `>=20 <23`) has no single
+/// floor a probe can enforce without someone choosing one, so it returns null
+/// and the caller fails loudly instead of being handed a confident guess.
+int? _minimumMajor(String range) {
+  final match = RegExp(r'^>=\s*(\d+)(?:\.\d+)*$').firstMatch(range.trim());
+  return match == null ? null : int.parse(match.group(1)!);
 }
