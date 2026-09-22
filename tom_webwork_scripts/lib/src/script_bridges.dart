@@ -67,6 +67,16 @@ void registerWebworkScriptBridges(
     webworkScriptLibrary,
   );
 
+  // D34 §5.4 — the `formula` namespace, over the **same** catalog map the
+  // grid's evaluator dispatches through. Registered unconditionally and
+  // read-only: it exposes no scheduler, no dependency graph and no way to
+  // write, so there is nothing in it a permission would gate.
+  interpreter.registerGlobalGetter(
+    'formula',
+    () => const WebworkFormulaNamespace(),
+    webworkScriptLibrary,
+  );
+
   if (permissions.dcliBridges) {
     DcliBridge.registerBridges(interpreter, webworkDcliLibrary);
   }
@@ -108,6 +118,8 @@ List<BridgedClass> webworkDomBridges() => [
       _scriptViewBridge(),
       _datasetViewBridge(),
       _bodylessViewBridge(),
+      // D34 §5.4 — the formula namespace.
+      _formulaNamespaceBridge(),
     ];
 
 BridgedClass _documentBridge() => BridgedClass(
@@ -604,6 +616,50 @@ BridgedClass _datasetViewBridge() => BridgedClass(
             (target as WebworkDatasetContentView).sectionBacked,
       },
     );
+
+
+// ── D34 §5.4 the `formula` namespace ────────────────────────────────────────
+
+/// The `formula` namespace, built **from the tables** rather than by hand.
+///
+/// Every member comes from `webworkFormulaScriptNames` or
+/// `webworkFormulaRangeAliases` in core, so this bridge holds no per-function
+/// code at all — which is what makes "one library, three callers" true of the
+/// bridge as well as of the library. A catalog function added tomorrow appears
+/// here with no edit, and no function can appear here that the grid does not
+/// also have.
+///
+/// Arguments are normalized once, on the way in: an interpreted list becomes a
+/// plain list, and a §2.4 [WebworkRangeHandle] becomes the list of its computed
+/// values — which is exactly what an aggregate expects and what the grid hands
+/// its own functions for a range argument.
+BridgedClass _formulaNamespaceBridge() => BridgedClass(
+      nativeType: WebworkFormulaNamespace,
+      name: 'Formula',
+      methods: {
+        for (final member in WebworkFormulaNamespace.memberNames)
+          member: (_, target, positional, named, typeArgs) =>
+              (target as WebworkFormulaNamespace).invoke(
+            member,
+            [for (final value in positional) _formulaArgument(value)],
+          ),
+      },
+    );
+
+/// One formula argument, as the library expects it.
+///
+/// A range arrives as a `WebworkRangeHandle` (the §2.4 handle) or as an
+/// ordinary list; both become a flat `List<Object?>` of **computed** values,
+/// which is the same thing the evaluator marshals a `RangeReference` into. A
+/// scalar passes through.
+Object? _formulaArgument(Object? value) {
+  if (value is WebworkRangeHandle) {
+    return [for (final cell in value) cell.value];
+  }
+  if (value is WebworkCellHandle) return value.value;
+  if (value is List) return [for (final entry in value) _formulaArgument(entry)];
+  return value;
+}
 
 // ── argument normalization ──────────────────────────────────────────────────
 //

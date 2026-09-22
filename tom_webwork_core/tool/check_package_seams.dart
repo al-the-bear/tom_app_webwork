@@ -1,4 +1,4 @@
-/// CI entry point for the thirteen package-boundary seams (woneprpb16,
+/// CI entry point for the fourteen package-boundary seams (woneprpb16,
 /// woneprpb27, woneprpb30, woneprpc8, woneprpc13).
 ///
 /// D12 §8 requires the licence direction to be enforced mechanically rather
@@ -54,6 +54,8 @@ void main(List<String> arguments) {
         auditReferenceConstruction(webworkRoot),
     'S11      a transport hook is not an entry point':
         auditStoreTransportHooks(webworkRoot),
+    'S28      one formula catalog, three callers':
+        auditFormulaCatalogDispatch(webworkRoot),
   };
 
   var failed = 0;
@@ -73,5 +75,5 @@ void main(List<String> arguments) {
     stderr.writeln('\n$failed package-boundary violation(s).');
     exit(1);
   }
-  if (!quiet) stdout.writeln('\nAll thirteen package boundaries hold.');
+  if (!quiet) stdout.writeln('\nAll fourteen package boundaries hold.');
 }

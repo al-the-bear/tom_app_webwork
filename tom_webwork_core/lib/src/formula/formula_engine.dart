@@ -1,4 +1,5 @@
 import '../model/sheet.dart';
+import 'formula_functions.dart';
 
 /// An Excel-style error value (`#DIV/0!`, `#VALUE!`, `#REF!`, `#CYCLE!`,
 /// `#NAME?`, `#ERROR!`). Errors propagate through dependent formulas.
@@ -380,9 +381,8 @@ class FormulaEvaluator {
       case UnaryOp(:final op, :final operand):
         final v = evaluate(operand);
         if (v is FormulaError) return v;
-        final n = _toNum(v);
-        if (n == null) return FormulaError.value;
-        return op == '-' ? -n : n;
+        final f = webworkFormulaUnaryOperators[op];
+        return f == null ? FormulaError.generic : f(v);
       case BinaryOp():
         return _binary(node);
       case FunctionCall():
@@ -395,182 +395,33 @@ class FormulaEvaluator {
     if (left is FormulaError) return left;
     final right = evaluate(node.right);
     if (right is FormulaError) return right;
-
-    switch (node.op) {
-      case '&':
-        return _toText(left) + _toText(right);
-      case '=':
-        return _equals(left, right);
-      case '<>':
-        return !_equals(left, right);
-      case '<' || '<=' || '>' || '>=':
-        final l = _toNum(left);
-        final r = _toNum(right);
-        if (l == null || r == null) return FormulaError.value;
-        return switch (node.op) {
-          '<' => l < r,
-          '<=' => l <= r,
-          '>' => l > r,
-          _ => l >= r,
-        };
-      default:
-        final l = _toNum(left);
-        final r = _toNum(right);
-        if (l == null || r == null) return FormulaError.value;
-        switch (node.op) {
-          case '+':
-            return l + r;
-          case '-':
-            return l - r;
-          case '*':
-            return l * r;
-          case '/':
-            if (r == 0) return FormulaError.div0;
-            return l / r;
-          case '^':
-            try {
-              return _asIntIfWhole(_pow(l, r));
-            } on UnsupportedError {
-              return FormulaError.value;
-            }
-          default:
-            return FormulaError.generic;
-        }
-    }
+    final f = webworkFormulaOperators[node.op];
+    return f == null ? FormulaError.generic : f(left, right);
   }
 
+  /// Dispatches a call through [webworkFormulaCatalog] — the **one** library
+  /// (D34 §5, seam S28).
+  ///
+  /// The arguments are handed over as **thunks**, which is what lets `IF` leave
+  /// a branch unevaluated without needing an implementation of its own here.
+  /// A range argument marshals to a `List<Object?>` of its values; that is the
+  /// argument path only, and `evaluate` keeps the D7 rule that a bare range in
+  /// *scalar* position is `#VALUE!`.
   Object? _call(FunctionCall node) {
-    switch (node.name) {
-      case 'IF':
-        if (node.arguments.length < 2 || node.arguments.length > 3) {
-          return FormulaError.value;
-        }
-        final condition = evaluate(node.arguments[0]);
-        if (condition is FormulaError) return condition;
-        final truthy = condition == true ||
-            (condition is num && condition != 0) ||
-            (condition is String && condition.isNotEmpty);
-        if (truthy) return evaluate(node.arguments[1]);
-        return node.arguments.length == 3
-            ? evaluate(node.arguments[2])
-            : false;
-      case 'SUM' || 'AVERAGE' || 'MIN' || 'MAX' || 'COUNT':
-        final numbers = <num>[];
-        for (final argument in node.arguments) {
-          final flat = _flatten(argument);
-          if (flat is FormulaError) return flat;
-          numbers.addAll(flat as List<num>);
-        }
-        switch (node.name) {
-          case 'COUNT':
-            return numbers.length;
-          case 'SUM':
-            return numbers.fold<num>(0, (a, b) => a + b);
-        }
-        if (numbers.isEmpty) return FormulaError.div0;
-        return switch (node.name) {
-          'AVERAGE' => numbers.fold<num>(0, (a, b) => a + b) / numbers.length,
-          'MIN' => numbers.reduce((a, b) => a < b ? a : b),
-          _ => numbers.reduce((a, b) => a > b ? a : b),
-        };
-      case 'ROUND':
-        if (node.arguments.isEmpty || node.arguments.length > 2) {
-          return FormulaError.value;
-        }
-        final value = evaluate(node.arguments[0]);
-        if (value is FormulaError) return value;
-        final n = _toNum(value);
-        if (n == null) return FormulaError.value;
-        var digits = 0;
-        if (node.arguments.length == 2) {
-          final d = evaluate(node.arguments[1]);
-          if (d is FormulaError) return d;
-          final dn = _toNum(d);
-          if (dn == null) return FormulaError.value;
-          digits = dn.toInt();
-        }
-        final factor = _pow(10, digits);
-        return _asIntIfWhole((n * factor).roundToDouble() / factor);
-      case 'ABS':
-        if (node.arguments.length != 1) return FormulaError.value;
-        final value = evaluate(node.arguments[0]);
-        if (value is FormulaError) return value;
-        final n = _toNum(value);
-        if (n == null) return FormulaError.value;
-        return n.abs();
-      case 'CONCAT':
-        final buffer = StringBuffer();
-        for (final argument in node.arguments) {
-          final value = evaluate(argument);
-          if (value is FormulaError) return value;
-          buffer.write(_toText(value));
-        }
-        return buffer.toString();
-      default:
-        return FormulaError.name;
+    final function = webworkFormulaCatalog[node.name];
+    if (function == null) return FormulaError.name;
+    return function([
+      for (final argument in node.arguments) () => _argument(argument),
+    ]);
+  }
+
+  /// One argument, evaluated — a range as the list of its values.
+  Object? _argument(FormulaNode node) {
+    if (node is RangeReference) {
+      return [for (final address in node.expand()) lookup(address)];
     }
+    return evaluate(node);
   }
-
-  /// Flattens an aggregate argument (scalar or range) to a numeric list.
-  /// Non-numeric cells inside ranges are skipped (Excel aggregates ignore
-  /// text); error values propagate.
-  Object _flatten(FormulaNode argument) {
-    if (argument is RangeReference) {
-      final numbers = <num>[];
-      for (final address in argument.expand()) {
-        final value = lookup(address);
-        if (value is FormulaError) return value;
-        // Section cells in a range are skipped like text cells; only real
-        // error values propagate.
-        if (value is num) numbers.add(value);
-      }
-      return numbers;
-    }
-    final value = evaluate(argument);
-    if (value is FormulaError) return value;
-    final n = _toNum(value);
-    return n == null ? <num>[] : <num>[n];
-  }
-
-  static bool _equals(Object? left, Object? right) {
-    final ln = _toNum(left);
-    final rn = _toNum(right);
-    if (ln != null && rn != null) return ln == rn;
-    return _toText(left).toUpperCase() == _toText(right).toUpperCase();
-  }
-
-  static num? _toNum(Object? value) {
-    if (value == null) return 0; // empty cell in numeric context
-    if (value is num) return value;
-    if (value is bool) return value ? 1 : 0;
-    if (value is String) return num.tryParse(value);
-    return null;
-  }
-
-  static String _toText(Object? value) {
-    if (value == null) return '';
-    if (value is bool) return value ? 'TRUE' : 'FALSE';
-    return displayValue(value);
-  }
-
-  static num _pow(num base, num exponent) {
-    if (exponent is int || exponent == exponent.roundToDouble()) {
-      var e = exponent.toInt();
-      final inverted = e < 0;
-      if (inverted) e = -e;
-      num result = 1;
-      for (var i = 0; i < e; i++) {
-        result *= base;
-      }
-      return inverted ? 1 / result : result;
-    }
-    // Fractional exponents via exp/ln would need dart:math; unsupported
-    // fractional powers surface as an error at the call site.
-    throw UnsupportedError('Fractional exponents are not supported');
-  }
-
-  static Object _asIntIfWhole(num n) =>
-      n is double && n == n.roundToDouble() && n.isFinite ? n.toInt() : n;
 
   /// Human display form of a computed value (whole doubles shown as ints).
   static String displayValue(Object? value) {

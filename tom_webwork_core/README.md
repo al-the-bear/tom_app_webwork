@@ -315,7 +315,7 @@ drop assembled a group nobody could see while its two writes reached the undo
 stack as two separate entries. A gesture spanning two writes needs a **group on
 the document** (`runGroupAsync`), which is the only form the stack can observe.
 
-`tool/check_package_seams.dart` is the command CI runs; it reports **thirteen**
+`tool/check_package_seams.dart` is the command CI runs; it reports **fourteen**
 boundaries. Beside S8 and S8-R above: **S8-A**, the same obligation for the D11
 §3 collaboration store, whose nine mutators return `Future<void>` and so leave a
 direct caller with no way back — a human-authored annotation write goes through
@@ -547,6 +547,33 @@ a container with no prompt available. `WebworkKeyMaterial` keeps `isEmpty` and
 its bytes (§1.3), so material read back from settings routinely names a file it
 has not opened; that is what lets a start-up skip such an entry rather than
 throw on it.
+
+## One formula function library, three callers
+
+The D7 §3.1 catalog — all 24 functions — the operators and the coercion rules
+live once, in `lib/src/formula/formula_functions.dart`, as plain Dart. Three
+callers reach the **same objects**: the grid's `FormulaEvaluator`, a script's
+`formula` namespace, and (when it is built) the D4rt formula backend, whose
+lowered expressions name these functions.
+
+`webworkFormulaCatalog` is a **map of named functions** rather than a `switch`,
+and that is the whole of what makes seam S28 checkable: "the same object the
+catalog resolves for `SUM`" has to be something a caller — or a test — can
+hold. The evaluator dispatched through a `switch (node.name)` until this
+existed, so "one library, three callers" was a statement about intent.
+
+Every catalog function takes a list of **thunks** and most call all of them
+immediately. `IF` does not, which is the reason for the shape: D34 §5.2
+requires the unused branch not to be evaluated, and a uniform eager signature
+cannot express that without `IF` growing a second, lazy implementation
+elsewhere. A range argument's thunk yields the list of the range's values; an
+*operand* keeps the D7 rule that a bare range in scalar position is `#VALUE!`.
+
+The script-facing names come from one rename table (`webworkFormulaScriptNames`,
+plus the single-range aliases), so the bridge is built *from* the tables and
+holds no per-function code — a catalog function added tomorrow appears in the
+`formula` namespace with no edit, and none can appear there that the grid does
+not also have.
 
 ## The scripting DOM's typed content views
 

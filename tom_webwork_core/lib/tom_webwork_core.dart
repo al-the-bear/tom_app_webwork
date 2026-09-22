@@ -50,6 +50,7 @@ export 'src/collaboration/sidecar_store.dart';
 export 'src/diagnostics/diagnostics.dart';
 export 'src/diagnostics/script_run_diagnostics.dart';
 export 'src/formula/formula_engine.dart';
+export 'src/formula/formula_functions.dart';
 export 'src/ical/ical_import.dart';
 export 'src/ical/icalendar.dart';
 export 'src/model/annotation.dart';

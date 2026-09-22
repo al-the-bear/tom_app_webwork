@@ -20,6 +20,7 @@
 /// | [auditFramingVocabulary] | No scripting message claims containment | D32 §4.3.2 |
 /// | [auditAnnotationBackendChoice] | Only a composition root builds a store or a container codec | D11 §5, §4.2, §2 |
 /// | [auditSingleWalk] | Only the §7 visitor's own directory starts a serialize walk | S10, D5 §7 |
+/// | [auditFormulaCatalogDispatch] | No second dispatch on a catalog name | S28, D34 §5 |
 ///
 /// The last one is the odd member of the set — it guards a *sentence* rather
 /// than an import — and it is here rather than in a test for the same reason
@@ -1666,6 +1667,121 @@ List<SeamViolation> auditStoreTransportHooks(String webworkRoot) {
   return violations;
 }
 
+// ---------------------------------------------------------------------------
+// Seam 14 — one formula catalog, three callers (S28, D34 §5)
+// ---------------------------------------------------------------------------
+
+/// The D7 §3.1 catalog names, as a formula writes them.
+///
+/// Listed here rather than read from `webworkFormulaCatalog`, for the reason
+/// [contentTypePackages] is listed: a check that derived its subject from the
+/// thing under test would pass the day somebody emptied the map.
+const formulaCatalogNames = <String>{
+  'SUM', 'AVERAGE', 'MIN', 'MAX', 'COUNT', 'COUNTA', //
+  'ROUND', 'ABS', 'INT', 'MOD', 'SQRT', 'POWER', //
+  'IF', 'AND', 'OR', 'NOT', //
+  'CONCAT', 'LEN', 'UPPER', 'LOWER', 'TRIM', 'LEFT', 'RIGHT', 'MID',
+};
+
+/// The one file permitted to dispatch on a catalog name, relative to
+/// `tom_webwork_core`.
+const formulaCatalogHome = 'lib/src/formula/formula_functions.dart';
+
+/// A file is *about formulas* when it names one of these. A second catalog
+/// implementation has to receive a parsed call, so it names one too.
+const formulaMachinerySymbols = <String>[
+  'FunctionCall',
+  'FormulaNode',
+  'FormulaEvaluator',
+  'webworkFormulaCatalog',
+  'WebworkFormulaFunction',
+];
+
+/// S28: **one formula function library, three callers** — no second dispatch
+/// on a catalog name.
+///
+/// D34 §5 requires the 24 catalog functions to be implemented exactly once and
+/// reached by the grid's evaluator, by a script's `formula` namespace and by
+/// the D4rt backend's lowered expressions. S28 asks for "a static check that
+/// each catalog name has one implementation site", and the shape that check
+/// has to catch is a **`switch` on the function name** — which is precisely
+/// what the evaluator had: `case 'SUM':` and eight siblings, an implementation
+/// nobody could hold, so "the same object the catalog resolves for `SUM`" named
+/// nothing.
+///
+/// So the rule is narrow and behavioural: among the files that **deal with
+/// formulas at all**, none but the catalog's own may contain `case '<NAME>'`
+/// for a catalog name. It deliberately does not forbid *mentioning* a name —
+/// the script rename table maps `'sum'` to `'SUM'` and a fixture writes
+/// `=SUM(A1:B2)` — because a mention is a reference and a `case` is a branch,
+/// and only the second can carry semantics.
+///
+/// **The formula-machinery scope is a narrowing with a reason, not an
+/// exemption list.** A name-only scan is ambiguous: `recurrence.dart` switches
+/// on `'COUNT'`, which is the RFC 5545 RRULE keyword and has nothing to do with
+/// the spreadsheet. Exempting that file would be an exception somebody has to
+/// maintain; requiring the file to name a formula type is a statement about
+/// what the check is *about*, and a second catalog implementation necessarily
+/// names one, because it has to receive a parsed call.
+///
+/// **What it does not catch, stated rather than implied:** a duplicate that
+/// avoids `case` — a map literal of 24 hand-written closures in a bridge, say.
+/// The runtime half covers that: `WONEPRPC105-3` asserts the namespace hands
+/// back the catalog's own function objects, which a parallel map could not.
+///
+/// Comments are stripped first, so a doc comment may still explain the rule.
+List<SeamViolation> auditFormulaCatalogDispatch(String webworkRoot) {
+  final violations = <SeamViolation>[];
+  var scanned = 0;
+  var homeSeen = false;
+
+  for (final pubspec in packagesIn(webworkRoot)) {
+    if (!pubspec.name.startsWith('tom_webwork_')) continue;
+    final lib = Directory(p.join(pubspec.directory, 'lib'));
+    if (!lib.existsSync()) continue;
+    for (final file in lib.listSync(recursive: true).whereType<File>()) {
+      if (!file.path.endsWith('.dart')) continue;
+      final relative = p.relative(file.path, from: pubspec.directory);
+      final isHome =
+          pubspec.name == 'tom_webwork_core' && relative == formulaCatalogHome;
+      if (isHome) homeSeen = true;
+      final source = stripDartComments(file.readAsStringSync());
+      if (!formulaMachinerySymbols.any((s) => source.contains(s))) continue;
+      scanned++;
+      for (final name in formulaCatalogNames) {
+        if (!RegExp("case\\s+'$name'").hasMatch(source)) continue;
+        if (isHome) continue;
+        violations.add(SeamViolation(
+          'S28',
+          '${pubspec.name}/$relative branches on the catalog name "$name". '
+              'The 24 D7 §3.1 functions live once, in $formulaCatalogHome, and '
+              'every caller dispatches through webworkFormulaCatalog — a '
+              'second branch is the divergence D34 §4.4 exists to catch.',
+        ));
+      }
+    }
+  }
+
+  if (scanned < 2) {
+    violations.add(SeamViolation(
+      'S28',
+      'only $scanned formula-machinery file(s) were found. At least the '
+          'catalog and the evaluator name one of '
+          '${formulaMachinerySymbols.join(", ")}, so a smaller number means '
+          'the scope collapsed and the check proved nothing.',
+    ));
+  }
+  if (!homeSeen) {
+    violations.add(SeamViolation(
+      'S28',
+      '$formulaCatalogHome was not found. The catalog moved or was renamed, so '
+          'the exemption above now names a file that does not exist and the '
+          'check would pass by exempting nothing.',
+    ));
+  }
+  return violations;
+}
+
 List<SeamViolation> auditAllSeams({
   required String webworkRoot,
   required String workspaceRoot,
@@ -1684,6 +1800,7 @@ List<SeamViolation> auditAllSeams({
       ...auditReferenceConstruction(webworkRoot),
       ...auditAnnotationAuthoringPath(webworkRoot),
       ...auditStoreTransportHooks(webworkRoot),
+      ...auditFormulaCatalogDispatch(webworkRoot),
     ];
 
 /// The `app_webwork` directory, resolved from a file inside `tom_webwork_core`.
