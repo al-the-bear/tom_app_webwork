@@ -20,11 +20,17 @@ import 'package:tom_webwork_core/tom_webwork_core.dart';
 /// `tom_webwork_ai`, which the shell may not name, and its `perTransport` map
 /// is diagnostic detail that belongs where the transports are. The composition
 /// root therefore maps the selector's stream down to the message it wants
-/// shown. The stream is already deduplicated to one notice per unavailability
-/// episode by the selector, so the shell shows what arrives rather than
-/// deciding when an episode started — which is what keeps "once per episode,
-/// not once per rebuild" a property of the design instead of a rule the widget
-/// layer has to remember.
+/// shown. The stream is already deduplicated to one notice per episode by the
+/// selector, so the shell shows what arrives rather than deciding when an
+/// episode started — which is what keeps "once per episode, not once per
+/// rebuild" a property of the design instead of a rule the widget layer has to
+/// remember.
+///
+/// **Not every notice is a failure.** A transport that was reached can still
+/// have something to say — a workspace pin matching two VS Code windows is the
+/// wave-1 case — and it arrives here while the gate is OPEN. That is why the
+/// snack bar carries no error styling: it is one neutral sentence either way,
+/// and a benign fact dressed as an error would be read as "AI is off".
 class WebworkAiController extends ChangeNotifier {
   WebworkAiController({
     WebworkAiProvider? provider,
