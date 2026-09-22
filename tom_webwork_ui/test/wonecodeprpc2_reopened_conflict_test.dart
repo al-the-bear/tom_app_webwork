@@ -107,8 +107,7 @@ void main() {
     theirs.document.adoptSection(text(idIntro, 'Intro', 'theirs'));
     await state.lifecycle.save(theirs);
 
-    mine.document.adoptSection(text(idIntro, 'Intro', 'ours'));
-    state.workspace.markDirty(locator);
+    mine.document.attachSection(text(idIntro, 'Intro', 'ours'));
     await tester.pump();
 
     await tester.tap(find.byKey(const Key('webwork-action-save')));
@@ -252,8 +251,7 @@ void main() {
     final theirs = await state.lifecycle.open(locator);
     theirs.document.adoptSection(text(idIntro, 'Intro', 'theirs'));
     await state.lifecycle.save(theirs);
-    mine.document.adoptSection(text(idIntro, 'Intro', 'ours'));
-    state.workspace.markDirty(locator);
+    mine.document.attachSection(text(idIntro, 'Intro', 'ours'));
     await tester.pump();
 
     await tester.tap(find.byKey(const Key('webwork-action-save')));

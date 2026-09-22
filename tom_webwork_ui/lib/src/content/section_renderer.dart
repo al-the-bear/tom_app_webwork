@@ -135,7 +135,6 @@ class WebworkSectionView extends StatelessWidget {
               scope: scope,
               section: section,
               mode: WebworkViewMode.rendered,
-              onChanged: () {},
               depth: depth,
               // This section joins the path, so a body that draws an embed of
               // it — directly or eight levels down — is drawing a cycle.

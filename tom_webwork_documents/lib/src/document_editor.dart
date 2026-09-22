@@ -156,7 +156,7 @@ class _WebworkDocumentEditorState extends State<WebworkDocumentEditor> {
       );
       if (edit == null) return;
       _written = Map<String, Object?>.from(widget.data.section.content);
-      widget.data.onChanged();
+      widget.data.onChanged?.call();
     } finally {
       _writing = false;
     }

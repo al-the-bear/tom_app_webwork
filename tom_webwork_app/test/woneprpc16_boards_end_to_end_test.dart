@@ -391,13 +391,22 @@ void main() {
     );
     // The boundary this path runs into, asserted so it is visible rather than
     // assumed. A collaboration-origin edit has no `contentEdit`, so the
-    // document's recorder gets nothing and the shell's undo cannot reverse it;
-    // `onChanged` still fires, so the document is marked dirty by a write that
-    // did not touch it. Both are deliberate today and neither is obviously
-    // right — `woneprpd21` carries the decision, and whoever settles it updates
-    // these two lines.
+    // document's recorder gets nothing and the shell's undo cannot reverse it
+    // — deliberate today and not obviously right; `woneprpd21` carries the
+    // decision, and whoever settles it updates this line.
     expect(app.undoFor(_locatorA)!.undoCount, 0);
-    expect(app.workspace.isDirty(_locatorA), isTrue);
+
+    // The document is NOT dirty, and this is the half of that pair that is
+    // settled. The write went to the annotation store; nothing in the document
+    // changed, so nothing about it is unsaved — and the shell reads the
+    // document's own flag rather than being told by the surface that made the
+    // write, so there is no longer anywhere for a store edit to claim
+    // otherwise. The store's own `flush` is what persists it, and D11 §7.3
+    // reports an undelivered one through its own indicator.
+    expect(app.workspace.isDirty(_locatorA), isFalse,
+        reason: 'an annotation write must not present as unsaved document '
+            'work — it would warn at close about a document with nothing to '
+            'save');
   });
 
   testWidgets('WONEPRPC18-16: the identity reaches the envelope through the '

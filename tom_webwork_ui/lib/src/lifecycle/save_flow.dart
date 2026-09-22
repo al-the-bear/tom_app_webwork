@@ -110,7 +110,7 @@ Future<WebworkSaveResult?> runWebworkSave(BuildContext context) async {
     },
   );
   if (result == null) return null;
-  app.workspace.markClean(open.locator);
+  app.workspace.documentSaved(open.locator);
 
   // What the serializer reported and the pre-flight could not. Before the
   // merge view rather than after: this one is an acknowledgement of the write

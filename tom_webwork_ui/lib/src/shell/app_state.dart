@@ -152,7 +152,6 @@ class WebworkAppState extends ChangeNotifier {
     final stack = _undo[locator];
     if (stack == null) return;
     await act(stack);
-    if (stack.document.dirty) workspace.markDirty(locator);
   }
 
   /// The rendering scope for [document] — registry, resolver and rooting

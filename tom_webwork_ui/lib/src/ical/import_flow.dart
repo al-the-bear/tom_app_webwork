@@ -107,7 +107,6 @@ Future<void> runWebworkICalendarImport(
   // fact, and the one nobody wires up is the one that rots (it did: every call
   // site dropped it).
   plan.applyTo(section, destination: destination);
-  app.workspace.markDirty(tab!.documentLocator);
 }
 
 /// Where the `.ics` comes from: pasted text, or the host's file picker.

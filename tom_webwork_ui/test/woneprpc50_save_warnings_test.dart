@@ -157,8 +157,7 @@ void main() {
       seed(withPassword: withPassword),
     );
     state.workspace.openDocument(open);
-    open.document.adoptSection(text(idIntro, 'Intro', 'edited'));
-    state.workspace.markDirty(locator);
+    open.document.attachSection(text(idIntro, 'Intro', 'edited'));
     await tester.pump();
     return locator;
   }

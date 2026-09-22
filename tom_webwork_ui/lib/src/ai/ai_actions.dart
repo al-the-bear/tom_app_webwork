@@ -322,16 +322,15 @@ class _AiActionDialogState extends State<_AiActionDialog> {
     final answer = _answer;
     if (app == null || section == null || answer == null) return;
 
-    // The inverse comes back **from** the write rather than being captured
-    // before it. Every branch below is one §2.3 mutation, and §2.3 already
-    // returns the state it replaced — capturing a second copy here would be
-    // exactly the parallel undo bookkeeping seam S8 exists to prevent, and the
-    // one that would silently disagree the day a branch grew a second write.
-    final WebworkSectionEdit? edit;
-
+    // Every branch below is one §2.3 mutation, and the inverse each returns is
+    // **discarded on purpose**: the document's recorder — the shell's
+    // `WebworkUndoStack` — already holds it, and a second copy kept here would
+    // be the parallel undo bookkeeping seam S8-R exists to prevent. Nothing
+    // else needs the value either, now that whether the write happened is a
+    // question the document answers for itself.
     switch (widget.action) {
       case WebworkAiAction.generate:
-        edit = webworkApplyGeneratedText(section, answer);
+        webworkApplyGeneratedText(section, answer);
       case WebworkAiAction.todoExecution:
         final target = _targetOf(_targetItemId);
         if (target == null) return;
@@ -344,13 +343,13 @@ class _AiActionDialogState extends State<_AiActionDialog> {
               ? answer
               : '$existing\n$answer';
         }
-        edit = codec.storeListInSection(
+        codec.storeListInSection(
           section,
           list,
           label: widget.action.label,
         );
       case WebworkAiAction.categorize:
-        edit = webworkWriteCategories(
+        webworkWriteCategories(
           section,
           [
             ...section.categories,
@@ -363,18 +362,9 @@ class _AiActionDialogState extends State<_AiActionDialog> {
         return;
     }
 
-    // Null means the accepted answer changed nothing — the model proposed the
-    // categories the section already had, or generated text that was already
-    // there. There is no undo entry for a write that did not happen, and the
-    // document was not dirtied either.
-    //
-    // The inverse itself is not handed anywhere: each branch above is a §2.3
-    // mutation, so the document's recorder — the shell's `WebworkUndoStack` —
-    // already holds it. What the non-null value is used for here is the one
-    // thing the recorder does not answer: whether anything happened at all.
-    if (edit != null) {
-      app.workspace.markDirty(widget.locator);
-    }
+    // An accepted answer that changed nothing — the categories the section
+    // already had, text that was already there — writes nothing, records no
+    // undo entry and leaves the document clean, all decided inside §2.3.
     Navigator.of(context).pop();
   }
 
@@ -433,7 +423,6 @@ class _AiActionDialogState extends State<_AiActionDialog> {
       webworkApplyGeneratedText(created, answer);
     });
 
-    app.workspace.markDirty(widget.locator);
     Navigator.of(context).pop();
   }
 

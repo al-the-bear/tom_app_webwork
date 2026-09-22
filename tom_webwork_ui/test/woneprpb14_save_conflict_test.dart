@@ -117,8 +117,7 @@ void main() {
     theirs.document.adoptSection(text(idIntro, 'Intro', 'theirs'));
     await state.lifecycle.save(theirs);
 
-    mine.document.adoptSection(text(idIntro, 'Intro', 'ours'));
-    state.workspace.markDirty(locator);
+    mine.document.attachSection(text(idIntro, 'Intro', 'ours'));
     // The save button enables on the active tab, so the tree has to have seen
     // the document before a tap can mean anything.
     await tester.pump();
@@ -212,8 +211,7 @@ void main() {
     final locator = '${dir.path}/b.webwork';
     final mine = await state.lifecycle.create(locator, seed());
     state.workspace.openDocument(mine);
-    mine.document.adoptSection(text(idIntro, 'Intro', 'ours'));
-    state.workspace.markDirty(locator);
+    mine.document.attachSection(text(idIntro, 'Intro', 'ours'));
     await tester.pump();
 
     await tester.tap(find.byKey(const Key('webwork-action-save')));

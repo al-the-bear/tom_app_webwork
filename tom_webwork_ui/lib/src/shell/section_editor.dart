@@ -62,11 +62,6 @@ class WebworkSectionEditor extends StatelessWidget {
               // again from the frame would be the second write path seam S8
               // exists to prevent — and would move the stamp even for a view
               // that reported a change it did not make.
-              // The index and the repaint both come off the §8.2 stream
-              // now (`WebworkSearch.follow`), so all this owes the shell
-              // is the dirty mirror it still maintains by hand.
-              onChanged: () =>
-                  app.workspace.markDirty(tab.documentLocator),
               // D2 §4.1's block anchor, and the **only** place it is wired:
               // a tab is the one rendering a user edits, so it is the one
               // whose selection an annotation may anchor against. Every other

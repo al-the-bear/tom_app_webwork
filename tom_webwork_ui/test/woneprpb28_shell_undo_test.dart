@@ -126,7 +126,6 @@ void main() {
       state.workspace.openDocument(opened('a.webwork'));
       final document = state.workspace.documents['a.webwork']!;
       document.updateHeadline(idRoot, 'Edited');
-      state.workspace.markClean('a.webwork');
       document.markClean();
       expect(state.workspace.isDirty('a.webwork'), isFalse);
 

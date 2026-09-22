@@ -69,7 +69,6 @@ class WebworkWorkspaceController extends ChangeNotifier {
   /// bound to a document that is no longer the one being saved.
   final Map<String, WebworkOpenDocument> _documents = {};
   final List<WebworkPane> _panes = [WebworkPane()];
-  final Set<String> _dirty = {};
 
   int _activePaneIndex = 0;
   WebworkActivityArea _activityArea = WebworkActivityArea.explorer;
@@ -100,9 +99,27 @@ class WebworkWorkspaceController extends ChangeNotifier {
 
   WebworkTab? get activeTab => activePane.activeTab;
 
-  bool isDirty(String locator) => _dirty.contains(locator);
-  Set<String> get dirtyDocuments => Set.unmodifiable(_dirty);
-  bool get hasDirtyDocuments => _dirty.isNotEmpty;
+  /// Whether [locator]'s document has unsaved work.
+  ///
+  /// A **projection of the document's own flag**, never a set the shell keeps.
+  ///
+  /// A stored set would be a second change-propagation channel — which D2 §8.2
+  /// says does not exist — maintained by every mutating surface remembering to
+  /// announce itself. That failure is silent and asymmetric: a surface that
+  /// forgets loses the user's work at close time with no warning, and nothing
+  /// can catch it, because "did not call a method" has no compile-time shape.
+  ///
+  /// Derived, there is nothing to remember. The document sets its own flag on
+  /// every §2.3 mutation and the stores clear it on save.
+  bool isDirty(String locator) => _documents[locator]?.document.dirty ?? false;
+
+  Set<String> get dirtyDocuments => {
+        for (final entry in _documents.entries)
+          if (entry.value.document.dirty) entry.key,
+      };
+
+  bool get hasDirtyDocuments =>
+      _documents.values.any((open) => open.document.dirty);
 
   /// The document a tab views, or `null` if it was closed.
   WebworkDocument? documentFor(WebworkTab tab) =>
@@ -127,8 +144,9 @@ class WebworkWorkspaceController extends ChangeNotifier {
   /// Closes a document: drops the model and every tab referencing it. Empty
   /// panes collapse (except the last remaining pane).
   void closeDocument(String locator) {
+    // No dirty bookkeeping: a closed document is not in [_documents], so the
+    // projection stops reporting it by virtue of the close itself.
     _documents.remove(locator);
-    _dirty.remove(locator);
     for (final pane in _panes) {
       pane.tabs.removeWhere((t) => t.documentLocator == locator);
       pane.activeIndex = pane.tabs.isEmpty ? 0 : pane.activeIndex.clamp(0, pane.tabs.length - 1);
@@ -300,12 +318,18 @@ class WebworkWorkspaceController extends ChangeNotifier {
     notifyListeners();
   }
 
-  void markDirty(String locator) {
-    if (_dirty.add(locator)) notifyListeners();
-  }
 
-  void markClean(String locator) {
-    if (_dirty.remove(locator)) notifyListeners();
+  /// Reports that [locator]'s document was written, so the derived dirty view
+  /// repaints.
+  ///
+  /// **Not a state change** — the store cleared `WebworkDocument.dirty` inside
+  /// the save, and [isDirty] reads that. What this supplies is the one thing
+  /// the flag's clearing does not: a notification. Every other transition is
+  /// carried by the §8.2 stream, because every other transition IS a mutation;
+  /// "was persisted" is not a change to the document, so §8.2 has nothing to
+  /// say about it and there is exactly one place — the save flow — that knows.
+  void documentSaved(String locator) {
+    if (_documents.containsKey(locator)) notifyListeners();
   }
 
   // --- Internal ------------------------------------------------------------

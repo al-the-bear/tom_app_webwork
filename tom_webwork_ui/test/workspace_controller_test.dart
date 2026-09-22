@@ -141,13 +141,26 @@ void main() {
       expect(tab.viewMode, WebworkViewMode.source);
     });
 
-    test('dirty tracking is per document', () {
+    test('dirty tracking is a projection of the documents themselves', () {
       final c = WebworkWorkspaceController();
-      c.openDocument(opened('a.webwork'));
+      final open = opened('a.webwork');
+      c.openDocument(open);
       expect(c.hasDirtyDocuments, isFalse);
-      c.markDirty('a.webwork');
+
+      // No shell-side marking: a §2.3 mutation is the only way a document
+      // becomes dirty, and the controller reads the document.
+      open.document.updateHeadline(open.document.rootId, 'Edited');
       expect(c.isDirty('a.webwork'), isTrue);
-      c.markClean('a.webwork');
+      expect(c.dirtyDocuments, {'a.webwork'});
+
+      // What a save does, from the controller's point of view.
+      open.document.markClean();
+      expect(c.hasDirtyDocuments, isFalse);
+
+      // And a document that is not open is not dirty, whatever its model says.
+      open.document.updateHeadline(open.document.rootId, 'Edited again');
+      c.closeDocument('a.webwork');
+      expect(c.isDirty('a.webwork'), isFalse);
       expect(c.hasDirtyDocuments, isFalse);
     });
   });

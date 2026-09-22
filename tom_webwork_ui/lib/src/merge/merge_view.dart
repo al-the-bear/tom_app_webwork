@@ -265,7 +265,6 @@ class _WebworkMergeViewState extends State<WebworkMergeView> {
           // full on disk, and the conflict would be waiting again the next time
           // the document was opened.
           document.resolveConflict(sectionId);
-          app.workspace.markDirty(row.locator);
         }
         app.sync.resolved(row.locator, sectionId: sectionId);
 
@@ -1117,7 +1116,7 @@ class WebworkMergeSectionBody extends StatelessWidget {
             ancestors: {section.id},
             mode: WebworkViewMode.rendered,
             readOnly: readOnly,
-            onChanged: onChanged ?? () {},
+            onChanged: onChanged,
           ),
         );
   }

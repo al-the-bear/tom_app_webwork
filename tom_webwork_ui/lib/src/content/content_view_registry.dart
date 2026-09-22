@@ -56,9 +56,19 @@ class WebworkContentViewContext {
   /// them, so a builder may assume [mode] is valid for its type.
   final WebworkViewMode mode;
 
-  /// Called by a body editor when it mutates [section]; the shell marks the
-  /// document dirty and reindexes it.
-  final VoidCallback onChanged;
+  /// Called by a body editor when the user edits [section], or null when the
+  /// host has nothing to do with that.
+  ///
+  /// **Optional, and null in every context but one.** A tab does not want it:
+  /// the write went through the §2.3 mutation API, so the document's dirty
+  /// flag, the D2 §5 index and the shell's repaint all follow from the §8.2
+  /// stream, and a callback restating that would be the second
+  /// change-propagation channel §8.2 says does not exist. The D5 §5 merge
+  /// view is the exception, and it is not asking about the document at all —
+  /// its result pane is hand-editable and the *resolution* has to record that
+  /// the user touched it.
+  final VoidCallback? onChanged;
+
 
   /// Renders the section without any editing affordance.
   ///
@@ -133,10 +143,10 @@ class WebworkContentViewContext {
     required this.scope,
     required this.section,
     required this.mode,
-    required this.onChanged,
     this.depth = 0,
     this.ancestors = const {},
     this.readOnly = false,
+    this.onChanged,
     this.annotations,
     this.author = WebworkIdentity.unknownAuthorId,
     this.onBlockSelected = _discardBlockSelection,
@@ -154,7 +164,6 @@ class WebworkContentViewContext {
         scope: scope,
         section: section,
         mode: WebworkViewMode.rendered,
-        onChanged: () {},
         depth: depth ?? this.depth + 1,
         ancestors: {...ancestors, this.section.id},
         readOnly: true,
