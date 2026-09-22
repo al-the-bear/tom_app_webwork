@@ -6,7 +6,12 @@ from Webwork's own persistence (strategy §2.3 C1):
 - **`WebworkBlocksCodec`** — the editor's block JSON is stored as **YAML** in
   a text section's `content.blocks` (`format: appflowy-doc/1`, §5.3),
   converted JSON↔YAML losslessly on load/save, so the plaintext bundle stays
-  genuinely YAML.
+  genuinely YAML. It is the **editor's** bridge and not a reader: to get a
+  section's *text* — for a search index, a print, an export or a script — use
+  `WebworkRichTextCodec` in `tom_webwork_core`, which walks a body once and
+  emits either the reader's flavor (`plainTextLines`, with its `#` and `**`)
+  or the words' (`textLines`). Flattening block maps by hand is how the
+  product came to have three flatteners that disagreed.
 - **`WebworkDocumentEditor`** — the D6 editor a composition root registers for
   `text` **at depth 0** (a tab, a D5 §5 merge pane). Every transaction is
   written through the D2 §2.3 mutation API rather than debounced, and it
