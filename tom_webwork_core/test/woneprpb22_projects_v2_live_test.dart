@@ -358,6 +358,227 @@ void main() {
     );
   });
 
+  // ─── woneprpc81 ──────────────────────────────────────────────────────────
+  //
+  // `woneprpb22` exercised exactly one arm of `ProjectV2Item.content`: an
+  // `Issue` attached by node id. The union has **three**, and the item carries
+  // a `type` enum with **four** values. Both facts are read off GitHub's own
+  // schema in C81-4 rather than asserted from memory.
+  //
+  // The arm that matters most is the one nobody listed: a **pull request**.
+  // On every field a connector actually reads — `id`, `number`, `title`,
+  // `repository` — a PR item is byte-for-byte an issue item. So the failure it
+  // produces is not a crash on an unexpected shape, which is loud and gets
+  // fixed; it is a PR silently mapped to a Webwork section as though it were
+  // the issue D11 §6.5 minted for it.
+  group('woneprpc81 the ProjectV2Item.content union', () {
+    String? projectId;
+
+    tearDown(() async {
+      if (projectId != null) {
+        await github.graphql(
+          'mutation { deleteProjectV2(input: {projectId: "$projectId"}) '
+          '{ projectV2 { id } } }',
+        );
+        projectId = null;
+      }
+    });
+
+    test(
+      'WONEPRPC81-4: the union has exactly three arms and `type` exactly four '
+      'values — read from the schema, so a fifth fails here [0922]',
+      () async {
+        if (!hasProjectScope()) return;
+
+        // Exact sets, never `containsAll`. The whole value of this test is
+        // that a member GitHub adds later breaks it, which is the only way a
+        // connector's `switch` learns it has become non-total.
+        expect(
+          await github.contentUnionArms(),
+          {'DraftIssue', 'Issue', 'PullRequest'},
+          reason: '§3 — `content` is a three-arm union. woneprpc81 was filed '
+              'believing the unseen arms were "a draft and a null"; the third '
+              'is PullRequest, and it is the dangerous one',
+        );
+        expect(
+          await github.itemTypeValues(),
+          {'ISSUE', 'PULL_REQUEST', 'DRAFT_ISSUE', 'REDACTED'},
+          reason: '§3 — `type` is the discriminator, and it is TOTAL where the '
+              'union is not: REDACTED has no arm, because its content is null. '
+              'A connector must branch on `type`, not sniff `content`',
+        );
+      },
+    );
+
+    test(
+      'WONEPRPC81-1: a draft item carries no number and no repository [0922]',
+      () async {
+        if (!hasProjectScope()) return;
+
+        projectId = await github.createProject('woneprpc81 draft');
+        final item = await github.addDraftItem(projectId!, 'woneprpc81 draft');
+
+        expect(item['type'], 'DRAFT_ISSUE');
+        final content = item['content'] as Map<String, dynamic>;
+        expect(content['__typename'], 'DraftIssue');
+        expect(content['id'], startsWith('DI_'));
+
+        // The operative fact for a connector: the two fields D11 §6.5's model
+        // is built on are simply absent. `content.number` on a draft row is
+        // not zero and not an error — the key is not there at all.
+        expect(
+          content.containsKey('number'),
+          isFalse,
+          reason: 'a draft has no issue number, so the D11 §6.5 link unit '
+              'cannot be formed from it',
+        );
+        expect(content.containsKey('repository'), isFalse);
+      },
+      timeout: const Timeout(Duration(minutes: 2)),
+    );
+
+    test(
+      'WONEPRPC81-2: a pull-request item is indistinguishable from an issue on '
+      'every field a connector reads [0922]',
+      () async {
+        if (!hasProjectScope()) return;
+
+        final login = await github.viewerLogin();
+        final pr = await github.anOwnPullRequest(login);
+        if (pr == null) {
+          // Recorded, not silently skipped: "no PR was reachable" is a fact
+          // about the account, and it is the one thing that would make this
+          // test vacuous.
+          // ignore: avoid_print
+          print(
+            'WONEPRPC81-2 NOT OBSERVED: no pull request authored by $login is '
+            'readable, so the PULL_REQUEST arm has no instance on this '
+            'account. The arm itself is still proved to exist — C81-4 reads '
+            'it out of the schema — so what is missing is a live example, not '
+            'the finding. Re-run where the account has authored a PR.',
+          );
+          return;
+        }
+
+        projectId = await github.createProject('woneprpc81 pull request');
+        final prItem = await github.addItemProjected(
+          projectId!,
+          pr['id'] as String,
+        );
+        final issue = await github.anOpenIssue(config.repo);
+        final issueItem = await github.addItemProjected(
+          projectId!,
+          issue.nodeId,
+        );
+
+        expect(prItem['type'], 'PULL_REQUEST');
+        expect((prItem['content'] as Map)['__typename'], 'PullRequest');
+        expect(issueItem['type'], 'ISSUE');
+        expect((issueItem['content'] as Map)['__typename'], 'Issue');
+
+        // THE FINDING. Strip `__typename` — which is the only thing a reader
+        // gets for free — and the two contents have the same keys, all
+        // populated, all the right types. A connector that reads
+        // `content.number` and `content.repository` to rebuild a D11 §6.5 link
+        // gets a perfectly well-formed answer for a pull request, and maps it
+        // onto a section that has no such issue.
+        Set<String> shape(Map<String, dynamic> item) =>
+            ((item['content'] as Map).cast<String, dynamic>().keys.toSet())
+              ..remove('__typename');
+        expect(
+          shape(prItem),
+          shape(issueItem),
+          reason: 'THE POINT OF THIS TEST: the PR arm does not announce '
+              'itself in the data. `type` is the only discriminator that '
+              'works, which is why D15 §11.4 requires branching on it',
+        );
+        final prContent = (prItem['content'] as Map).cast<String, dynamic>();
+        expect(prContent['number'], isA<int>());
+        expect(prContent['repository'], isNotNull);
+      },
+      timeout: const Timeout(Duration(minutes: 3)),
+    );
+
+    test(
+      'WONEPRPC81-3: deleting the content leaves the item REDACTED with null '
+      'content, and then removes the item [0922]',
+      () async {
+        if (!hasProjectScope()) return;
+
+        projectId = await github.createProject('woneprpc81 redacted');
+
+        // REDACTED-by-deletion is a TRANSIENT of one to three seconds, and it
+        // cannot be sampled through `GitHubApiClient` at all — see
+        // [_GitHub.readItemRaw]. Every GraphQL document goes over POST, POST
+        // is what the client's mutative gate keys on, and the gate serialises
+        // and spaces by a second. Twenty reads launched 250 ms apart came back
+        // twenty GONEs, including the one issued before the delete had even
+        // been sent, because none of them actually reached GitHub until the
+        // queue ahead of them had drained.
+        //
+        // So: the delete goes through the paced client, because it is a real
+        // content change and the pacing is what keeps this account off
+        // GitHub's secondary limits; the reads go through the raw one, on a
+        // fixed cadence, awaited together. The sampling resolution is then
+        // the cadence rather than the round-trip time.
+        final doomed = await github.createDisposableIssue(
+          config.repo,
+          'woneprpc81 redacted probe',
+        );
+        final item = await github.addItemProjected(projectId!, doomed.nodeId);
+        expect(item['type'], 'ISSUE');
+        final itemId = item['id'] as String;
+
+        final deleting = github.deleteIssueNode(doomed.nodeId);
+        final reads = <Future<Map<String, dynamic>?>>[];
+        for (var i = 0; i < 20; i++) {
+          reads.add(github.readItemRaw(itemId));
+          await Future<void>.delayed(const Duration(milliseconds: 250));
+        }
+        await deleting;
+        final samples = await Future.wait(reads);
+
+        final observed = [
+          for (final sample in samples)
+            if (sample == null)
+              'GONE'
+            else
+              '${sample['type']}/'
+                  '${sample['content'] == null ? 'null' : (sample['content'] as Map)['__typename']}',
+        ];
+        // ignore: avoid_print
+        print('WONEPRPC81-3 redacted timeline (250 ms cadence): '
+            '${observed.join(' ')}');
+
+        expect(
+          observed,
+          contains('REDACTED/null'),
+          reason: 'REDACTED was never sampled across 20 reads at a 250 ms '
+              'cadence, which covers 5 s either side of a window measured at '
+              '~1-3 s. A consistent miss at this resolution means GitHub now '
+              'removes the item atomically with its content, leaving REDACTED '
+              'reachable only by the permission-asymmetry cause this account '
+              'cannot produce — record that in research §3.8 rather than '
+              'loosening this. Observed: ${observed.join(' ')}',
+        );
+        expect(
+          observed.last,
+          'GONE',
+          reason: 'REDACTED-by-deletion is a self-erasing tombstone, which is '
+              'what makes "skip it" the only safe connector behaviour — there '
+              'is nothing left to reconcile against',
+        );
+        expect(
+          observed.toSet().difference({'REDACTED/null', 'GONE', 'ISSUE/Issue'}),
+          isEmpty,
+          reason: 'the only states a deleted content may leave behind are the '
+              'tombstone, the removal, and a lagging pre-delete read',
+        );
+      },
+      timeout: const Timeout(Duration(minutes: 5)),
+    );
+  });
+
   group('woneprpb22 push signal', () {
     test(
       '`projects_v2_item` is refused on a repository webhook [0809]',
@@ -490,6 +711,159 @@ class _GitHub {
     );
     final nodes = body.data!['node']['fields']['nodes'] as List;
     return nodes.cast<Map<String, dynamic>>();
+  }
+
+  /// The projection every woneprpc81 test reads an item through.
+  ///
+  /// All three arms are fragmented at once **on purpose**: §3.5 measured that
+  /// an unmatched union member comes back as a bare `__typename` with no
+  /// content and no error, so a projection that covers only the arm it expects
+  /// cannot tell "wrong arm" from "empty item".
+  static const _itemProjection = 'id type content { __typename '
+      '... on DraftIssue { id title } '
+      '... on Issue { id number title repository { nameWithOwner } } '
+      '... on PullRequest { id number title repository { nameWithOwner } } }';
+
+  /// The arms of `ProjectV2ItemContent`, from GitHub's schema.
+  Future<Set<String>> contentUnionArms() async {
+    final body = await graphql(
+      'query { __type(name: "ProjectV2ItemContent") { possibleTypes { name } } }',
+    );
+    final types = body.data!['__type']['possibleTypes'] as List;
+    return {for (final t in types) (t as Map)['name'] as String};
+  }
+
+  /// The values of the `ProjectV2ItemType` enum, from GitHub's schema.
+  Future<Set<String>> itemTypeValues() async {
+    final body = await graphql(
+      'query { __type(name: "ProjectV2ItemType") { enumValues { name } } }',
+    );
+    final values = body.data!['__type']['enumValues'] as List;
+    return {for (final v in values) (v as Map)['name'] as String};
+  }
+
+  Future<String> viewerLogin() async =>
+      (await graphql('{ viewer { login } }')).data!['viewer']['login'] as String;
+
+  /// A pull request [login] authored, or null when the account has none.
+  Future<Map<String, dynamic>?> anOwnPullRequest(String login) async {
+    final body = await graphql(
+      'query { search(query: "is:pr author:$login", type: ISSUE, first: 1) '
+      '{ nodes { ... on PullRequest { id number repository '
+      '{ nameWithOwner } } } } }',
+    );
+    final nodes = body.data!['search']['nodes'] as List;
+    if (nodes.isEmpty || nodes.first == null) return null;
+    return (nodes.first as Map).cast<String, dynamic>();
+  }
+
+  /// Creates a draft row and returns it under [_itemProjection].
+  Future<Map<String, dynamic>> addDraftItem(
+    String projectId,
+    String title,
+  ) async {
+    final body = await graphql(
+      'mutation { addProjectV2DraftIssue(input: {projectId: "$projectId", '
+      'title: "$title", body: "woneprpc81 draft row"}) '
+      '{ projectItem { $_itemProjection } } }',
+    );
+    return (body.data!['addProjectV2DraftIssue']['projectItem'] as Map)
+        .cast<String, dynamic>();
+  }
+
+  /// [addItem], but returning the whole item rather than its id.
+  Future<Map<String, dynamic>> addItemProjected(
+    String projectId,
+    String contentId,
+  ) async {
+    final body = await graphql(
+      'mutation { addProjectV2ItemById(input: {projectId: "$projectId", '
+      'contentId: "$contentId"}) { item { $_itemProjection } } }',
+    );
+    return (body.data!['addProjectV2ItemById']['item'] as Map)
+        .cast<String, dynamic>();
+  }
+
+  /// The item, or **null once GitHub has removed it**.
+  ///
+  /// A vanished item is a field-scoped `NOT_FOUND` on `node`, so the reply
+  /// still carries `data` with a null node — it does not throw, and the two
+  /// outcomes are distinguishable without catching anything.
+  Future<Map<String, dynamic>?> readItem(String itemId) async {
+    final body = await graphql(
+      'query { node(id: "$itemId") { ... on ProjectV2Item '
+      '{ $_itemProjection } } }',
+    );
+    final node = body.data?['node'];
+    return node == null ? null : (node as Map).cast<String, dynamic>();
+  }
+
+  /// [readItem], but through the **raw** client.
+  ///
+  /// Not a shortcut, and not an oversight. `graphql()` goes through
+  /// `GitHubApiClient`, which posts every GraphQL document to `/graphql` — and
+  /// POST is what its mutative gate keys on. GraphQL tunnels reads over POST,
+  /// so a pure query is serialised and spaced by `minMutativeInterval` along
+  /// with everything else. Measured: five `{ viewer { login } }` reads
+  /// launched 3 ms apart completed at 317, 1749, 2949, 4173 and 5390 ms.
+  ///
+  /// That pacing is deliberate and right — it is what keeps this account off
+  /// GitHub's secondary limits — but it puts a floor of about one read per
+  /// second on anything sampled through it, and WONEPRPC81-3 is sampling a
+  /// state that lasts one to three. Through the paced client every read lands
+  /// after the tombstone has gone, twenty times out of twenty.
+  ///
+  /// So the *measurement* uses the raw client and the *mutation* does not: the
+  /// delete still goes through the gate, because it is a real content change
+  /// and the pacing exists for exactly that.
+  Future<Map<String, dynamic>?> readItemRaw(String itemId) async {
+    final response = await _raw.post(
+      Uri.parse('$_root/graphql'),
+      headers: _headers,
+      body: jsonEncode({
+        'query': 'query { node(id: "$itemId") '
+            '{ ... on ProjectV2Item { $_itemProjection } } }',
+      }),
+    );
+    if (response.statusCode != 200) {
+      throw StateError('graphql → ${response.statusCode}: ${response.body}');
+    }
+    final body = jsonDecode(response.body) as Map<String, dynamic>;
+    final node = (body['data'] as Map<String, dynamic>?)?['node'];
+    return node == null ? null : (node as Map).cast<String, dynamic>();
+  }
+
+  /// A fresh issue that exists only to be destroyed.
+  ///
+  /// Deliberately NOT [anOpenIssue], which reuses whatever open issue it finds:
+  /// WONEPRPC81-3 deletes what it is given, and reusing the shared attach
+  /// fixture would delete the issue every other test in this suite attaches to.
+  Future<({String nodeId, int number})> createDisposableIssue(
+    String repoSlug,
+    String title,
+  ) async {
+    final (owner, repo) = _splitSlug(repoSlug);
+    final created = await _raw.post(
+      Uri.parse('$_root/repos/$owner/$repo/issues'),
+      headers: _headers,
+      body: jsonEncode({
+        'title': '$title ${DateTime.now().toUtc().millisecondsSinceEpoch}',
+        'body': 'Created by WONEPRPC81-3 and deleted by it moments later.',
+      }),
+    );
+    if (created.statusCode != 201) {
+      throw StateError('create issue → ${created.statusCode}: ${created.body}');
+    }
+    final json = jsonDecode(created.body) as Map<String, dynamic>;
+    return (nodeId: json['node_id'] as String, number: json['number'] as int);
+  }
+
+  /// Permanently deletes an issue. The only destructive call in this suite.
+  Future<void> deleteIssueNode(String issueNodeId) async {
+    await graphql(
+      'mutation { deleteIssue(input: {issueId: "$issueNodeId"}) '
+      '{ repository { id } } }',
+    );
   }
 
   Future<String> addItem(String projectId, String contentId) async {
