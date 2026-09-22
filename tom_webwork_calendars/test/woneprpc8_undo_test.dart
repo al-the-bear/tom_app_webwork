@@ -97,6 +97,13 @@ void main() {
     expect(section.content, before,
         reason: 'and the entry restores the body exactly — the stamp with it');
     expect(stored(section), isEmpty);
+
+    // WONEPRPC99-3: and forward again, on the same terms §4.4's delete is
+    // (WONEPRPC8-9). An *added* appointment that cannot be reinstated is the
+    // worse of the two to lose, because the user typed it.
+    expect(stack.redoCount, 1);
+    await stack.redo();
+    expect(stored(section).map((a) => a.title), ['Kickoff']);
   });
 
   testWidgets('WONEPRPC8-9: "delete this occurrence" is one undo entry',

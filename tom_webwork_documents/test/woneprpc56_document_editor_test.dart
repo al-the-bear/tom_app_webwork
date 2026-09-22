@@ -205,6 +205,37 @@ void main() {
     });
 
     testWidgets(
+        'WONEPRPC99-1: one transaction is exactly one entry, and it redoes '
+        '[0922]', (tester) async {
+      // C56-03 proves an inverse exists. What a user feels is the *count*: an
+      // editor that split one keystroke across two entries would pass that
+      // test and still take two presses to reverse one edit. And redo is the
+      // half that makes it history rather than an escape hatch.
+      final h = harness(textSection());
+      final undo = WebworkUndoStack(h.document);
+      await tester.pumpWidget(h.widget);
+      await tester.pump();
+
+      final state = stateOf(tester);
+      state.apply(state.transaction
+        ..insertText(state.document.root.children.first, 11, '!'));
+      await tester.pump();
+
+      expect(undo.undoCount, 1,
+          reason: 'one transaction is one §2.3 write, so it is one entry');
+      expect(firstInsert(h.document), 'Hello world!');
+
+      await undo.undo();
+      expect(firstInsert(h.document), 'Hello world');
+      expect(undo.redoCount, 1);
+
+      await undo.redo();
+      expect(firstInsert(h.document), 'Hello world!',
+          reason: 'an entry that only goes one way is an escape hatch, not '
+              'history');
+    });
+
+    testWidgets(
         'C56-04: an external write reloads the editor, so undo is visible '
         '[0921]', (tester) async {
       // Without reconciliation the editor keeps its own copy and a shell undo

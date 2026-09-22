@@ -115,9 +115,18 @@ class _WebworkDocumentEditorState extends State<WebworkDocumentEditor> {
     _written = Map<String, Object?>.from(widget.data.section.content);
     _editorState.selectionNotifier.addListener(_reportSelection);
     if (!widget.data.readOnly) {
-      _transactions = _editorState.transactionStream.listen(
-        (_) => _writeBack(),
-      );
+      // **`TransactionTime.after` only.** `transactionStream` emits twice for
+      // one transaction — once before it is applied and once after — and a
+      // listener that ignores the time writes back both times. That is not
+      // merely redundant: the `before` write persists a document the user has
+      // not edited yet (the load's freshly minted block ids, stamped for the
+      // first time), so it is a *different* body from the one already stored
+      // and therefore a real §2.3 write with a real inverse. One keystroke
+      // then costs two undo entries, and reversing it takes two presses —
+      // which is how a user learns not to trust undo.
+      _transactions = _editorState.transactionStream
+          .where((value) => value.$1 == TransactionTime.after)
+          .listen((_) => _writeBack());
     }
   }
 

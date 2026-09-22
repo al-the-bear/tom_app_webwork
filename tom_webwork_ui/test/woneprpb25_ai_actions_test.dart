@@ -408,6 +408,14 @@ void main() {
       await h.app.undo(locator);
       expect(section.categories, ['handbook'],
           reason: 'the entry must cover categories, or §5.3 is not undoable');
+
+      // WONEPRPC99-4: and forward again. §5's applied result goes through the
+      // same `WebworkSectionEditSink` the six in-place editors use, so it is
+      // redoable for the same reason they are — and if it were not, an
+      // accepted suggestion undone by accident would be unrecoverable.
+      expect(h.app.undoFor(locator)!.redoCount, 1);
+      await h.app.redo(locator);
+      expect(section.categories, containsAll(['api-docs', 'project-alpha']));
     });
 
     testWidgets('a password body is never in the assembled context',

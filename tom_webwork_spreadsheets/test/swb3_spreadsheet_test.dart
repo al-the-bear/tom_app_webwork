@@ -359,6 +359,20 @@ void main() {
       await stack.undo();
       expect(
           ((section.content['cells'] as Map)['A1'] as Map)['value'], 42);
+
+      // WONEPRPC99-2: and forward again. A cell edit that cannot be redone is
+      // an escape hatch rather than history, and the recalculated dependents
+      // have to come back with it — restoring A1 alone would leave B1 and C1
+      // reading from a value that is no longer there.
+      expect(stack.redoCount, 1);
+      await stack.redo();
+      final redone = section.content['cells'] as Map<String, Object?>;
+      expect((redone['A1'] as Map)['value'], 10);
+      expect((redone['B1'] as Map)['formula'], '=A1*2');
+      await tester.pumpAndSettle();
+      expect(find.text('20'), findsOneWidget,
+          reason: 'the grid shows the redone recalculation, not the stored '
+              'formula text');
     });
   });
 
