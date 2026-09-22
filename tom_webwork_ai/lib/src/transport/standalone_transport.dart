@@ -196,9 +196,16 @@ class StandaloneNodeAiTransport implements WebworkAiTransport {
       return true;
     }
     if (!File(serverScript).existsSync()) {
+      // Two remedies, in the order they apply. In a shipped app this is a
+      // build defect — the packaging step never ran — and telling its user to
+      // set an environment variable points them at a script that was never
+      // produced. The developer's remedy still follows, because the same
+      // sentence is what a source checkout shows.
       _unavailableReason =
-          'the AI server script was not found at "$serverScript" — set '
-          '$standaloneScriptEnvVar to its location';
+          'the AI server script was not found at "$serverScript" — this build '
+          'is missing its AI payload (a release must be produced with '
+          'tool/package_app.dart); in a source checkout, set '
+          '$standaloneScriptEnvVar to the script\'s location';
       return false;
     }
     final problem = await _nodeProblem();

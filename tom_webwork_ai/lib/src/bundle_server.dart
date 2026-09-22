@@ -25,6 +25,11 @@ library;
 
 import 'dart:io';
 
+// For `webworkAiServerScriptName`. The producer, the verifier and the
+// consumer must name the same file, and one declaration is how that stops
+// being a thing anyone has to remember.
+import 'transport/standalone_transport.dart';
+
 /// A platform triple in the Agent SDK's `vendor/ripgrep/` layout.
 ///
 /// The names are the SDK's, not Dart's, so this is a translation rather than a
@@ -119,10 +124,10 @@ Future<WebworkAiBundleReport> bundleWebworkAiServer({
     );
   }
   final sep = Platform.pathSeparator;
-  final script = File('$nodeSourceDir${sep}webwork_ai_server.js');
+  final script = File('$nodeSourceDir$sep$webworkAiServerScriptName');
   if (!script.existsSync()) {
     throw WebworkAiBundleException(
-      'No webwork_ai_server.js in "$nodeSourceDir".',
+      'No $webworkAiServerScriptName in "$nodeSourceDir".',
     );
   }
 
@@ -171,8 +176,8 @@ Future<WebworkAiBundleReport> bundleWebworkAiServer({
   // Only the three things the server needs: the script, the manifest that
   // makes it an ESM module, and the installed tree. Not package-lock.json (a
   // build input, not a runtime one) and not the README.
-  for (final name in const [
-    'webwork_ai_server.js',
+  for (final name in [
+    webworkAiServerScriptName,
     'package.json',
     'node_modules',
   ]) {
@@ -207,6 +212,221 @@ Future<WebworkAiBundleReport> bundleWebworkAiServer({
   );
   log?.call(report.toString());
   return report;
+}
+
+/// The Agent SDK package, relative to a payload's root.
+///
+/// Segments rather than a path, because the separator differs and a payload is
+/// verified on the machine that built it.
+///
+/// **Private, and the packaging tests deliberately do not use it.** They spell
+/// the layout out, which looks like duplication and is the opposite: the
+/// fixture is an independent statement of where the SDK actually sits, so a
+/// wrong value here fails against it instead of agreeing with it. A constant
+/// shared by the checker and the thing it is checked against cannot be wrong
+/// in any way either of them can detect.
+const _agentSdkSegments = <String>[
+  'node_modules',
+  '@anthropic-ai',
+  'claude-agent-sdk',
+];
+
+/// What [verifyWebworkAiPayload] found.
+///
+/// A list of problems rather than a throw on the first one: a release check
+/// that reports one fault per run makes fixing three faults three builds.
+class WebworkAiPayloadVerification {
+  /// The directory that was checked.
+  final String payloadDir;
+
+  /// Everything wrong with it, in the order checked. Empty means shippable.
+  final List<String> problems;
+
+  /// The ripgrep triples actually present, sorted. Empty when the vendored
+  /// tree itself is missing.
+  final List<String> ripgrepTriples;
+
+  /// The triple the payload was expected to be pruned to, or null when this
+  /// host is one the SDK vendors no binary for — in which case the bundler
+  /// keeps every triple and so does the expectation.
+  final String? expectedTriple;
+
+  const WebworkAiPayloadVerification({
+    required this.payloadDir,
+    required this.problems,
+    required this.ripgrepTriples,
+    required this.expectedTriple,
+  });
+
+  /// Whether the payload is shippable.
+  bool get ok => problems.isEmpty;
+
+  @override
+  String toString() => ok
+      ? 'WebworkAiPayloadVerification($payloadDir: ok, '
+          'ripgrep ${ripgrepTriples.join(", ")})'
+      : 'WebworkAiPayloadVerification($payloadDir: ${problems.length} '
+          'problem${problems.length == 1 ? '' : 's'})\n'
+          '${problems.map((p) => '  • $p').join('\n')}';
+}
+
+/// Checks that [payloadDir] holds a payload a packaged app can actually run.
+///
+/// **Why this exists.** `bundleWebworkAiServer` produces a correct payload, and
+/// nothing forces anyone to call it: a plain `flutter build macos` succeeds and
+/// yields a runnable app whose standalone transport can never resolve a script.
+/// That failure is **invisible** — a missing payload is a closed §8 gate, which
+/// is exactly what a machine with no Node looks like — so the only moment it
+/// can be caught is at build time, by asking.
+///
+/// It is the **inverse of the bundler and lives beside it deliberately**: the
+/// two agree about the payload's shape only for as long as one file owns that
+/// shape. Split across two files they drift, and the drift is silent in the
+/// direction that matters (a verifier checking for something the bundler
+/// stopped shipping fails loudly; one that stopped checking does not).
+///
+/// Verifies against this host's triple. Use [verifyWebworkAiPayloadFor] to
+/// state the triple, which is what the tests do — the host's is the one input
+/// a test cannot move.
+WebworkAiPayloadVerification verifyWebworkAiPayload({
+  required String payloadDir,
+}) =>
+    verifyWebworkAiPayloadFor(
+      payloadDir: payloadDir,
+      expectedTriple: webworkHostRipgrepTriple,
+    );
+
+/// The verification proper, with the one unmockable input passed in.
+///
+/// [expectedTriple] null means "this host has no vendored binary", which is the
+/// case in which the bundler keeps every triple — so the expectation becomes
+/// "at least one" rather than "exactly this one". It is not a way to switch the
+/// check off: a payload with no ripgrep at all is a problem either way.
+WebworkAiPayloadVerification verifyWebworkAiPayloadFor({
+  required String payloadDir,
+  required String? expectedTriple,
+}) {
+  final sep = Platform.pathSeparator;
+  final problems = <String>[];
+  final triples = <String>[];
+
+  WebworkAiPayloadVerification result() => WebworkAiPayloadVerification(
+        payloadDir: payloadDir,
+        problems: List.unmodifiable(problems),
+        ripgrepTriples: List.unmodifiable(triples..sort()),
+        expectedTriple: expectedTriple,
+      );
+
+  if (!Directory(payloadDir).existsSync()) {
+    // The whole-payload-missing case, and the one a plain `flutter build`
+    // produces. Everything below would report the same fact five more times.
+    problems.add(
+      'no AI payload directory at "$payloadDir" — this build never ran '
+      'tool/package_app.dart, so its standalone AI transport can never start',
+    );
+    return result();
+  }
+
+  void requireFile(String path, String what) {
+    final file = File(path);
+    if (!file.existsSync()) {
+      problems.add('$what is missing: "$path"');
+    } else if (file.lengthSync() == 0) {
+      // A zero-length file is what an interrupted copy leaves behind, and it
+      // passes every existence check ever written.
+      problems.add('$what is empty: "$path"');
+    }
+  }
+
+  requireFile(
+    '$payloadDir$sep$webworkAiServerScriptName',
+    'the server script',
+  );
+  requireFile(
+    '$payloadDir${sep}package.json',
+    "the server's manifest",
+  );
+
+  final sdkDir = '$payloadDir$sep${_agentSdkSegments.join(sep)}';
+  if (!Directory(sdkDir).existsSync()) {
+    // One diagnosis rather than three: everything below addresses this
+    // directory, so reporting each of them separately would describe one fault
+    // as several and point at none of them.
+    problems.add(
+      'the Agent SDK is missing from the payload: "$sdkDir" — the '
+      'node_modules tree was not copied, or the SDK package was renamed '
+      'upstream',
+    );
+    return result();
+  }
+
+  // `cli.js` is a *separate program* the SDK spawns, not an import, so it is
+  // precisely what any flattening step drops while leaving an importable
+  // module graph that looks complete.
+  requireFile('$sdkDir${sep}cli.js', "the Agent SDK's cli.js");
+
+  // The `.wasm` assets are loaded by path for the same reason, and are the
+  // other thing a copy that filtered on extension would lose. Checked by
+  // extension rather than by name: the names are the SDK's and change.
+  final wasm = Directory(sdkDir)
+      .listSync()
+      .whereType<File>()
+      .where((f) => f.path.endsWith('.wasm'))
+      .toList();
+  if (wasm.isEmpty) {
+    problems.add('no .wasm assets under "$sdkDir" — the SDK loads them by '
+        'path, so a payload without them fails at first use, not at load');
+  }
+
+  final vendor = Directory('$sdkDir${sep}vendor${sep}ripgrep');
+  if (!vendor.existsSync()) {
+    problems.add(
+      'no vendored ripgrep tree at "${vendor.path}" — either it was not '
+      'copied, or the SDK moved it, in which case the bundler has silently '
+      'stopped pruning too',
+    );
+    return result();
+  }
+
+  triples.addAll(vendor
+      .listSync()
+      .whereType<Directory>()
+      .map((d) => d.path.split(sep).last));
+
+  if (expectedTriple == null) {
+    if (triples.isEmpty) {
+      problems.add('the vendored ripgrep tree at "${vendor.path}" is empty');
+    }
+  } else if (triples.length != 1 || triples.single != expectedTriple) {
+    // Both halves matter and for different reasons: a payload missing this
+    // host's triple cannot search at all, and one carrying the other four is
+    // ~53 MB of bytes that cannot execute on the machine it shipped to.
+    problems.add(
+      'the vendored ripgrep tree should hold exactly "$expectedTriple" and '
+      'holds ${triples.isEmpty ? "nothing" : '"${(triples..sort()).join('", "')}"'}',
+    );
+  }
+
+  // The bit, not the file: a native binary that arrived without `+x` fails at
+  // a depth no directory listing reveals, which is the whole reason the
+  // bundler re-applies it.
+  if (!Platform.isWindows) {
+    for (final triple in triples) {
+      final dir = Directory('${vendor.path}$sep$triple');
+      final executables = dir
+          .listSync()
+          .whereType<File>()
+          .where((f) => f.statSync().mode & 0x49 != 0);
+      if (executables.isEmpty) {
+        problems.add(
+          'nothing in "${dir.path}" is executable — the ripgrep binary lost '
+          'its mode on the way into the payload',
+        );
+      }
+    }
+  }
+
+  return result();
 }
 
 /// Copies [from] to [to], skipping vendored ripgrep builds for other platforms.

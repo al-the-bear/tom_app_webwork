@@ -90,6 +90,44 @@ Directory? _sourceNodeDir() {
   return null;
 }
 
+/// The platform separator, named once because the payload layout is six
+/// segments deep and the noise otherwise buries what each path is for.
+final String _sep = Platform.pathSeparator;
+
+/// A payload holding everything `verifyWebworkAiPayload` asks for.
+///
+/// A fixture rather than a real bundle, because the point of most of these
+/// tests is to remove exactly one piece and see exactly one problem — and a
+/// 30 MB tree of somebody else's files cannot be taken apart that precisely.
+/// The real tree answers the one question the fixture cannot (does the checker
+/// agree with the *bundler*), in WONEPRPC91-8.
+String _fixturePayload({
+  required String triple,
+  List<String> extraTriples = const [],
+}) {
+  final root = _tempDir('webwork_ai_fixture').path;
+
+  File('$root${_sep}webwork_ai_server.js').writeAsStringSync('// server');
+  File('$root${_sep}package.json').writeAsStringSync('{"name":"fixture"}');
+
+  final sdk = '$root${_sep}node_modules$_sep@anthropic-ai'
+      '${_sep}claude-agent-sdk';
+  Directory(sdk).createSync(recursive: true);
+  File('$sdk${_sep}cli.js').writeAsStringSync('// the grandchild program');
+  File('$sdk${_sep}sdk.mjs').writeAsStringSync('// the importable half');
+  File('$sdk${_sep}tree-sitter.wasm').writeAsStringSync(' asm');
+
+  for (final name in [triple, ...extraTriples]) {
+    final dir = '$sdk${_sep}vendor${_sep}ripgrep$_sep$name';
+    Directory(dir).createSync(recursive: true);
+    final rg = File('$dir${_sep}rg')..writeAsStringSync('#!/bin/sh');
+    if (!Platform.isWindows) {
+      Process.runSync('chmod', ['+x', rg.path], runInShell: false);
+    }
+  }
+  return root;
+}
+
 void main() {
   group('no Node on this machine — the §8 gate, not an error', () {
     test('probe answers false rather than throwing', () async {
@@ -199,6 +237,11 @@ void main() {
       expect(transport.unavailableReason, contains('was not found'));
       expect(transport.unavailableReason, contains(standaloneScriptEnvVar));
       expect(transport.unavailableReason, isNot(contains('Node.js')));
+      // And the remedy that applies in a shipped app comes first. Telling its
+      // user to point an environment variable at a script the build never
+      // produced is advice only a developer can act on, and this is the one
+      // failure of the three that is the packager's fault.
+      expect(transport.unavailableReason, contains('package_app.dart'));
     });
 
     test('connect, if called anyway, is a typed unreachable — not a crash',
@@ -580,6 +623,193 @@ void main() {
         resolveServerScriptFor(executableDir: dest.path),
         '${dest.path}${sep}ai${sep}webwork_ai_server.js',
       );
+    }, timeout: const Timeout(Duration(minutes: 3)));
+  });
+
+  group('the release verification', () {
+    // woneprpc91. The bundler produces a correct payload and nothing forces
+    // anyone to call it: a plain `flutter build` succeeds and ships an app
+    // whose AI is permanently off. Because a missing payload is a closed §8
+    // gate — identical, from the outside, to a machine with no Node — build
+    // time is the only moment that is detectable.
+
+    test(
+        'WONEPRPC91-1: a plain flutter build output fails, naming the step '
+        'that was skipped [0922]', () {
+      // The exact shape `flutter build macos` leaves: an executable directory
+      // with the app in it and no `ai/` beside it.
+      final exeDir = _tempDir('webwork_plain_build');
+      File('${exeDir.path}${Platform.pathSeparator}webwork')
+          .writeAsStringSync('binary');
+
+      final result = verifyWebworkAiPayload(
+        payloadDir: '${exeDir.path}${Platform.pathSeparator}ai',
+      );
+
+      expect(result.ok, isFalse);
+      expect(result.problems, hasLength(1),
+          reason: 'one fault, reported once — not the same absence six times');
+      expect(result.problems.single, contains('package_app.dart'));
+    });
+
+    test('WONEPRPC91-2: a complete payload verifies [0922]', () {
+      // The anti-vacuity half. A check nobody has seen pass is a check that
+      // might be failing for a reason that has nothing to do with the payload.
+      final payload = _fixturePayload(triple: _hostTriple);
+
+      final result = verifyWebworkAiPayloadFor(
+          payloadDir: payload, expectedTriple: _hostTriple);
+
+      expect(result.problems, isEmpty, reason: result.toString());
+      expect(result.ok, isTrue);
+      expect(result.ripgrepTriples, [_hostTriple]);
+    });
+
+    test(
+        'WONEPRPC91-3: every piece the SDK cannot be bundled without is '
+        'checked [0922]', () {
+      // One removal at a time, from a payload that verifies — so a green here
+      // is evidence about *that* piece rather than about the fixture.
+      final sep = Platform.pathSeparator;
+      final sdk = 'node_modules$sep@anthropic-ai${sep}claude-agent-sdk';
+      final removals = <String, String>{
+        'webwork_ai_server.js': 'the server script',
+        'package.json': "the server's manifest",
+        '$sdk${sep}cli.js': "the Agent SDK's cli.js",
+        '$sdk${sep}tree-sitter.wasm': '.wasm',
+        '$sdk${sep}vendor${sep}ripgrep': 'vendored ripgrep',
+        sdk: 'Agent SDK is missing',
+      };
+
+      for (final entry in removals.entries) {
+        final payload = _fixturePayload(triple: _hostTriple);
+        final victim = '$payload$sep${entry.key}';
+        final type = FileSystemEntity.typeSync(victim);
+        expect(type, isNot(FileSystemEntityType.notFound),
+            reason: 'the fixture must contain "${entry.key}" for its removal '
+                'to mean anything');
+        if (type == FileSystemEntityType.directory) {
+          Directory(victim).deleteSync(recursive: true);
+        } else {
+          File(victim).deleteSync();
+        }
+
+        final result = verifyWebworkAiPayloadFor(
+            payloadDir: payload, expectedTriple: _hostTriple);
+        expect(result.ok, isFalse, reason: 'removing ${entry.key} was ignored');
+        expect(result.problems.join(' | '), contains(entry.value),
+            reason: 'removing ${entry.key} was reported as something else');
+      }
+    });
+
+    test(
+        'WONEPRPC91-4: a zero-length file is a problem, not a presence '
+        '[0922]', () {
+      // What an interrupted copy leaves behind, and what passes every
+      // existence check ever written.
+      final payload = _fixturePayload(triple: _hostTriple);
+      File('$payload${Platform.pathSeparator}webwork_ai_server.js')
+          .writeAsStringSync('');
+
+      final result = verifyWebworkAiPayloadFor(
+          payloadDir: payload, expectedTriple: _hostTriple);
+
+      expect(result.ok, isFalse);
+      expect(result.problems.join(' | '), contains('empty'));
+    });
+
+    test(
+        'WONEPRPC91-5: an unpruned tree fails as loudly as a missing one '
+        '[0922]', () {
+      // Both directions of the same check. Missing this host's binary means
+      // search cannot run at all; carrying the other four means ~53 MB of
+      // bytes that cannot execute on the machine they shipped to.
+      final foreign = _hostTriple == 'x64-linux' ? 'arm64-darwin' : 'x64-linux';
+
+      final unpruned =
+          _fixturePayload(triple: _hostTriple, extraTriples: [foreign]);
+      final tooMany = verifyWebworkAiPayloadFor(
+          payloadDir: unpruned, expectedTriple: _hostTriple);
+      expect(tooMany.ok, isFalse);
+      expect(tooMany.problems.join(' | '), contains(foreign));
+
+      final wrongOne = _fixturePayload(triple: foreign);
+      final missing = verifyWebworkAiPayloadFor(
+          payloadDir: wrongOne, expectedTriple: _hostTriple);
+      expect(missing.ok, isFalse);
+      expect(missing.problems.join(' | '), contains(_hostTriple));
+    });
+
+    test(
+        'WONEPRPC91-6: a host the SDK vendors nothing for expects any triple, '
+        'but not none [0922]', () {
+      // The bundler keeps every triple when it cannot name one to keep, so the
+      // expectation follows it. It is not a way to switch the check off.
+      final many = _fixturePayload(
+          triple: 'x64-linux', extraTriples: const ['arm64-darwin']);
+      expect(
+        verifyWebworkAiPayloadFor(payloadDir: many, expectedTriple: null).ok,
+        isTrue,
+      );
+
+      final none = _fixturePayload(triple: 'x64-linux');
+      Directory('$none${_sep}node_modules$_sep@anthropic-ai'
+              '${_sep}claude-agent-sdk${_sep}vendor${_sep}ripgrep'
+              '${_sep}x64-linux')
+          .deleteSync(recursive: true);
+      final empty =
+          verifyWebworkAiPayloadFor(payloadDir: none, expectedTriple: null);
+      expect(empty.ok, isFalse);
+      expect(empty.problems.join(' | '), contains('empty'));
+    });
+
+    test(
+        'WONEPRPC91-7: a ripgrep that lost its mode is caught, which no file '
+        'listing would show [0922]', () {
+      final payload = _fixturePayload(triple: _hostTriple);
+      final rg = '$payload${_sep}node_modules$_sep@anthropic-ai'
+          '${_sep}claude-agent-sdk${_sep}vendor${_sep}ripgrep'
+          '$_sep$_hostTriple${_sep}rg';
+      expect(File(rg).existsSync(), isTrue);
+      Process.runSync('chmod', ['-x', rg], runInShell: false);
+
+      final result = verifyWebworkAiPayloadFor(
+          payloadDir: payload, expectedTriple: _hostTriple);
+
+      expect(result.ok, isFalse);
+      expect(result.problems.join(' | '), contains('executable'));
+    }, skip: Platform.isWindows ? 'mode bits are a POSIX notion' : null);
+
+    test('WONEPRPC91-8: a real bundler output verifies [0922]', () async {
+      // The other direction of the todo: fails on a plain build, PASSES on a
+      // package_app.dart output. The fixture cannot prove this — it asserts
+      // that the checker agrees with itself. Only the real SDK tree can say
+      // that the checker agrees with the *bundler*.
+      final source = _sourceNodeDir();
+      final installed = source != null &&
+          Directory('${source.path}${_sep}node_modules').existsSync();
+      if (!installed) {
+        const missing = 'tom_webwork_ai/node has no node_modules — run '
+            '`npm ci --omit=optional` there';
+        if (_payloadRequired) {
+          fail('$_requirePayloadVar is set, so this test may not skip — and '
+              '$missing.');
+        }
+        markTestSkipped(missing);
+        return;
+      }
+
+      final dest = _tempDir('webwork_ai_verify');
+      final payloadDir = '${dest.path}${_sep}ai';
+      await bundleWebworkAiServer(
+        nodeSourceDir: source.path,
+        destination: payloadDir,
+        runInstall: false,
+      );
+
+      final result = verifyWebworkAiPayload(payloadDir: payloadDir);
+      expect(result.problems, isEmpty, reason: result.toString());
+      expect(result.ripgrepTriples, [webworkHostRipgrepTriple]);
     }, timeout: const Timeout(Duration(minutes: 3)));
   });
 

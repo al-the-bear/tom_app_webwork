@@ -120,6 +120,7 @@ scaffold**.
 ```bash
 cd tom_webwork_app
 dart run tool/package_app.dart          # this host's platform
+dart run tool/package_app.dart --verify # check a build, change nothing
 ```
 
 `flutter build … --release` alone produces an app whose **AI button is
@@ -128,6 +129,14 @@ server that has to be shipped beside the executable. This step runs the Flutter
 build and then `tom_webwork_ai`'s bundler into `<app-executable-dir>/ai/`,
 which is the one place the transport looks. Pass `--no-flutter-build` to
 refresh only the payload.
+
+**Nothing forces a release to use this step**, so the step proves its own
+output and `--verify` runs the same check against an existing build without
+touching it. It exits non-zero when the built bundle is not shippable — no
+payload directory, a missing server script or Agent SDK `cli.js`, a vendored
+`ripgrep` pruned to the wrong platform or one that lost its executable bit —
+and that exit code is what a release pipeline gates on. A plain `flutter build`
+output fails it, naming the step that was skipped.
 
 The failure it exists to prevent is quiet: a payload copied to the wrong place
 is a **closed §8 gate**, not an error, so nothing complains — the AI

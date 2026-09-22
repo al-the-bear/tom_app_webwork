@@ -17,6 +17,14 @@
 /// Node itself is **not** shipped (`spec_ai_integration` §2.3): it is a
 /// prerequisite the user supplies. A machine without one gets the same closed
 /// gate, which is the specified behaviour and not a packaging failure.
+///
+/// **The step proves its own output, and `--verify` alone is a release gate.**
+/// Nothing forces anyone to run this script: a plain `flutter build macos`
+/// succeeds and yields a runnable app whose AI is permanently off, and because
+/// a missing payload is a closed gate rather than an error there is no log
+/// line anywhere that says so. So the payload is verified after it is written,
+/// and `--verify` runs the same check against an existing build without
+/// touching it — the form a release pipeline uses.
 library;
 
 import 'dart:io';
@@ -27,7 +35,12 @@ import 'package:tom_webwork_ai/tom_webwork_ai.dart';
 const _platforms = {'macos', 'linux', 'windows'};
 
 Future<void> main(List<String> args) async {
-  final platform = args.isEmpty ? Platform.operatingSystem : args.first;
+  // The first NON-FLAG argument. Reading `args.first` made `--verify` (and
+  // `--no-flutter-build` before it) parse as a platform name, so the two forms
+  // that take no platform were the two forms that did not work.
+  final positional = args.where((a) => !a.startsWith('-')).toList();
+  final platform =
+      positional.isEmpty ? Platform.operatingSystem : positional.first;
   if (args.contains('-h') || args.contains('--help')) {
     stdout.writeln(_usage);
     return;
@@ -48,7 +61,8 @@ Future<void> main(List<String> args) async {
     exit(2);
   }
 
-  final skipFlutter = args.contains('--no-flutter-build');
+  final verifyOnly = args.contains('--verify');
+  final skipFlutter = verifyOnly || args.contains('--no-flutter-build');
   if (!skipFlutter) {
     stdout.writeln('flutter build $platform --release');
     final build = await Process.start(
@@ -69,20 +83,43 @@ Future<void> main(List<String> args) async {
     exit(1);
   }
 
-  final report = await bundleWebworkAiServer(
-    nodeSourceDir: _nodeSourceDir(),
-    destination: '$executableDir${Platform.pathSeparator}'
-        '$webworkAiServerPayloadDir',
-    log: stdout.writeln,
-  );
-  stdout.writeln('AI payload: $report');
+  final payloadDir =
+      '$executableDir${Platform.pathSeparator}$webworkAiServerPayloadDir';
+
+  if (!verifyOnly) {
+    final report = await bundleWebworkAiServer(
+      nodeSourceDir: _nodeSourceDir(),
+      destination: payloadDir,
+      log: stdout.writeln,
+    );
+    stdout.writeln('AI payload: $report');
+  }
+
+  // Always, not only under `--verify`. Producing the payload and *checking*
+  // the produced payload are different claims: the bundler reports what it
+  // copied, and a copy can succeed into a tree that is still not runnable — a
+  // prune that kept the wrong triple, a native binary that arrived without its
+  // mode. The check costs a handful of stats on a step that runs at release
+  // time.
+  final verification = verifyWebworkAiPayload(payloadDir: payloadDir);
+  if (!verification.ok) {
+    stderr.writeln('This build is not shippable:\n$verification');
+    exit(1);
+  }
+  stdout.writeln('AI payload verified: $verification');
 }
 
 const _usage = '''
-Usage: dart run tool/package_app.dart [platform] [--no-flutter-build]
+Usage: dart run tool/package_app.dart [platform] [--no-flutter-build|--verify]
 
   platform             macos | linux | windows. Defaults to this host.
   --no-flutter-build   Only refresh the AI payload of an existing build.
+  --verify             Check an existing build's payload and change nothing.
+                       Exits non-zero when the build is not shippable, which
+                       is what makes this usable as a release gate: a plain
+                       `flutter build` produces a runnable app whose AI is
+                       permanently and silently off, and that is the one thing
+                       a build log cannot tell you.
 ''';
 
 /// The directory holding the built executable, or null when there is no build.
