@@ -319,7 +319,7 @@ class WebworkICalImportPlan {
           id: sectionId ?? const Uuid().v4(),
           type: WebworkSectionType.todo,
           headline: headline,
-          parentId: _parentOf(document, target.id) ?? document.rootId,
+          parentId: document.slotOf(target.id)?.parentId ?? document.rootId,
           index: null,
           label: 'Import calendar',
         ),
@@ -354,20 +354,4 @@ class WebworkICalImportPlan {
     return section;
   }
 
-  /// The section holding an internal child slot for [childId], or null.
-  ///
-  /// Null is the root's answer and also an unreachable section's, and the
-  /// caller treats both the same way — a new todo section goes under the root.
-  /// Distinguishing them would buy a branch and no behaviour: an import into a
-  /// section nothing references is already a document nobody can navigate.
-  static String? _parentOf(WebworkDocument document, String childId) {
-    for (final section in document.sections.values) {
-      for (final child in section.children) {
-        if (child.ref.isInternal && child.ref.sectionId == childId) {
-          return section.id;
-        }
-      }
-    }
-    return null;
-  }
 }

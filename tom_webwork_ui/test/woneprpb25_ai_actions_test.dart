@@ -414,6 +414,115 @@ void main() {
     });
   });
 
+  group('woneprpc86 §5.5 — the summary is inserted, not written in place', () {
+    testWidgets(
+        'WONEPRPC86-1: "Insert as section" creates a SIBLING after the '
+        'summarized section', (tester) async {
+      // Sibling rather than child, and the reason is what summarize means:
+      // §5.5 summarizes "this section and everything beneath it", so a child
+      // would make the summary part of its own subject and a second summarize
+      // would fold the first one back in.
+      final h = _harness();
+      h.provider.reply = 'Chapter 1 covers the router and the budget.';
+      await _open(tester, h.app, idText);
+      final document = h.app.workspace.documents[locator]!;
+      final before = document.sections[idRoot]!.children.length;
+
+      await _openMenu(tester);
+      await tester.tap(find.byKey(const Key('webwork-ai-summarize')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('webwork-ai-insert')));
+      await tester.pumpAndSettle();
+
+      final children = document.sections[idRoot]!.children;
+      expect(children, hasLength(before + 1));
+      // idText is the root's FIRST child, so the summary must be the second.
+      expect(children[1].ref.sectionId, isNot(idText));
+      final created = document.sections[children[1].ref.sectionId]!;
+      expect(created.type, WebworkSectionType.text,
+          reason: '§5.5 inserts the summary as a text section');
+      expect(created.headline, 'Summary of Chapter 1');
+      expect(
+        created.content['blocks'],
+        isA<List<Object?>>().having((b) => b.length, 'blocks', greaterThan(0)),
+        reason: 'the answer has to arrive in the body, not only in a headline',
+      );
+    });
+
+    testWidgets('WONEPRPC86-2: one undo restores the document exactly',
+        (tester) async {
+      // The creation and the body it carries are one `runGroup`, which records
+      // as a single mutation — a half-undone insert would leave an empty
+      // section behind.
+      final h = _harness();
+      h.provider.reply = 'A summary.';
+      await _open(tester, h.app, idText);
+      final document = h.app.workspace.documents[locator]!;
+      final undo = h.app.undoFor(locator)!;
+      final beforeChildren = document.sections[idRoot]!.children.length;
+      final beforeSections = document.sections.length;
+
+      await _openMenu(tester);
+      await tester.tap(find.byKey(const Key('webwork-ai-summarize')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('webwork-ai-insert')));
+      await tester.pumpAndSettle();
+      expect(document.sections.length, beforeSections + 1);
+
+      undo.manager.undo();
+      await tester.pumpAndSettle();
+
+      expect(document.sections.length, beforeSections,
+          reason: 'the created section is gone, not merely detached');
+      expect(document.sections[idRoot]!.children, hasLength(beforeChildren),
+          reason: 'and so is the child slot that pointed at it');
+    });
+
+    testWidgets(
+        'WONEPRPC86-3: the button is ABSENT where a section can take no '
+        'sibling', (tester) async {
+      // The root has no parent, so it has no slot to sit beside. A control
+      // that can never act is absent rather than disabled — the same §8
+      // discipline the menu itself keeps.
+      final h = _harness();
+      await _open(tester, h.app, idRoot);
+
+      await _openMenu(tester);
+      await tester.tap(find.byKey(const Key('webwork-ai-summarize')));
+      await tester.pumpAndSettle();
+
+      expect(find.byKey(const Key('webwork-ai-result')), findsOneWidget,
+          reason: 'summarize still works — only the insert is impossible');
+      expect(find.byKey(const Key('webwork-ai-copy')), findsOneWidget,
+          reason: 'copy-out is the half that always applies');
+      expect(find.byKey(const Key('webwork-ai-insert')), findsNothing);
+    });
+
+    testWidgets('WONEPRPC86-4: summarize never writes into its own section',
+        (tester) async {
+      // `isApplicable` stays false for §5.5, so the generic Apply button is
+      // not offered: a summary is *about* a section and is never written into
+      // the one it describes.
+      final h = _harness();
+      await _open(tester, h.app, idText);
+      final document = h.app.workspace.documents[locator]!;
+      final blocksBefore =
+          (document.sections[idText]!.content['blocks'] as List).length;
+
+      await _openMenu(tester);
+      await tester.tap(find.byKey(const Key('webwork-ai-summarize')));
+      await tester.pumpAndSettle();
+
+      expect(find.byKey(const Key('webwork-ai-apply')), findsNothing);
+      await tester.tap(find.byKey(const Key('webwork-ai-insert')));
+      await tester.pumpAndSettle();
+
+      expect((document.sections[idText]!.content['blocks'] as List).length,
+          blocksBefore,
+          reason: 'the summarized section is untouched');
+    });
+  });
+
   group('woneprpb25 notices — once per episode, not per rebuild', () {
     testWidgets('the shell shows a notice once and does not repeat it',
         (tester) async {

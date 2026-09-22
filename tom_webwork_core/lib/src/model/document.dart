@@ -280,6 +280,36 @@ class WebworkDocument {
     ));
   }
 
+  /// The internal child slot that holds [sectionId], or null when none does.
+  ///
+  /// Answers the one question a caller needs to place a section **beside**
+  /// another: which parent holds it, and where in that parent's children. Both
+  /// halves are needed together, which is why this returns a record rather than
+  /// a parent id — a caller that had only the parent would have to repeat the
+  /// scan to find the index.
+  ///
+  /// **Null is the root's answer and also an orphan's**, and callers have so
+  /// far wanted them treated alike: a section nothing references cannot be
+  /// given a sibling any more than the root can, and distinguishing them buys a
+  /// branch and no behaviour.
+  ///
+  /// Returns the **first** slot found. A section reached through several `$ref`
+  /// children genuinely has several, and any of them is a defensible anchor for
+  /// an insert *beside* it — this does not claim to have found the only one.
+  /// In a tree, which is the ordinary shape, there is exactly one.
+  ({String parentId, int index})? slotOf(String sectionId) {
+    for (final section in _sections.values) {
+      if (section.id == sectionId) continue;
+      for (var i = 0; i < section.children.length; i++) {
+        final ref = section.children[i].ref;
+        if (ref.isInternal && ref.sectionId == sectionId) {
+          return (parentId: section.id, index: i);
+        }
+      }
+    }
+    return null;
+  }
+
   /// Creates a section, optionally inserting an internal child slot for it at
   /// `(parentId, index)` — §2.3 `createSection`.
   ///

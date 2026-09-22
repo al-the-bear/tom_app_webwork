@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
+import 'package:uuid/uuid.dart';
 
 import '../controller/workspace_controller.dart';
 import '../shell/app_state.dart';
@@ -47,12 +48,13 @@ extension on WebworkAiAction {
         WebworkAiAction.summarize => WebworkAiTask.summarize,
       };
 
-  /// Whether accepting the answer writes anything.
+  /// Whether accepting the answer writes into **this** section.
   ///
-  /// False for §5.5 alone, and by the spec's own wording: the summary "is
-  /// **not** auto-written". Inserting it as a section is a *structural* change,
-  /// which no section-scoped inverse can express — that belongs to the D2 §2.3
-  /// mutation API (woneprpb27).
+  /// False for §5.5 alone, and the reason survives now that the structural
+  /// write exists: a summary is *about* a section, so it is never written into
+  /// the one it describes. The spec says so in its own words — the summary "is
+  /// **not** auto-written" — and the D2 §2.3 `createSection` path it does take
+  /// puts it in a **sibling**, under its own button.
   bool get isApplicable => this != WebworkAiAction.summarize;
 
   String prompt(WebworkSection section) => switch (this) {
@@ -373,6 +375,66 @@ class _AiActionDialogState extends State<_AiActionDialog> {
     Navigator.of(context).pop();
   }
 
+  /// The slot a §5.5 summary would be inserted beside, or null when there is
+  /// none.
+  ///
+  /// Null for the document root and for a section nothing references — neither
+  /// can be given a sibling — and that is what makes the button **absent**
+  /// rather than disabled. A control that can never act teaches nothing by
+  /// staying visible.
+  ({String parentId, int index})? get _summarySlot {
+    final section = _section;
+    final document = _app?.workspace.documents[widget.locator];
+    if (section == null || document == null) return null;
+    return document.slotOf(section.id);
+  }
+
+  /// §5.5 — inserts the summary as a **sibling** of the section it describes.
+  ///
+  /// Sibling rather than child, and the reason is what summarize means: §5.5
+  /// summarizes "this section and everything beneath it", so a child would make
+  /// the summary part of its own subject and the next summarize would fold the
+  /// previous one back in. Immediately *after* is where a reader meets it —
+  /// directly following the material it condenses.
+  ///
+  /// One `runGroup`, so the creation and the body it carries reverse together:
+  /// a group records as a single mutation, and a half-undone insert would leave
+  /// an empty section behind.
+  ///
+  /// The body is written by [webworkApplyGeneratedText] rather than by building
+  /// blocks here, because that function already owns the one encoding of D6's
+  /// stored `appflowy-doc/1` shape — a second one here would be the first to
+  /// drift.
+  void _insertAsSection() {
+    final app = _app;
+    final section = _section;
+    final answer = _answer;
+    final document = app?.workspace.documents[widget.locator];
+    final slot = _summarySlot;
+    if (app == null || section == null || answer == null ||
+        document == null || slot == null) {
+      return;
+    }
+
+    final headline = section.headline.trim();
+    document.runGroup('Insert summary', () {
+      final created = document.createSection(
+        id: const Uuid().v4(),
+        type: WebworkSectionType.text,
+        headline: headline.isEmpty ? 'Summary' : 'Summary of $headline',
+        parentId: slot.parentId,
+        // After the section it describes, not before it.
+        index: slot.index + 1,
+        label: 'Insert summary',
+      );
+      webworkApplyGeneratedText(created, answer);
+    });
+
+    app.workspace.markDirty(widget.locator);
+    app.reindexDocument(widget.locator);
+    Navigator.of(context).pop();
+  }
+
   @override
   Widget build(BuildContext context) {
     final answer = _answer;
@@ -411,6 +473,17 @@ class _AiActionDialogState extends State<_AiActionDialog> {
           onPressed: () => Navigator.of(context).pop(),
           child: const Text('Close'),
         ),
+        // §5.5's own acceptance. Absent — not disabled — when the section has
+        // no sibling slot, because that is a permanent property of where the
+        // section sits rather than a condition that may clear.
+        if (widget.action == WebworkAiAction.summarize &&
+            answer != null &&
+            _summarySlot != null)
+          FilledButton(
+            key: const Key('webwork-ai-insert'),
+            onPressed: _insertAsSection,
+            child: const Text('Insert as section'),
+          ),
         if (canApply)
           FilledButton(
             key: const Key('webwork-ai-apply'),
