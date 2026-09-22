@@ -315,7 +315,7 @@ drop assembled a group nobody could see while its two writes reached the undo
 stack as two separate entries. A gesture spanning two writes needs a **group on
 the document** (`runGroupAsync`), which is the only form the stack can observe.
 
-`tool/check_package_seams.dart` is the command CI runs; it reports **fourteen**
+`tool/check_package_seams.dart` is the command CI runs; it reports **fifteen**
 boundaries. Beside S8 and S8-R above: **S8-A**, the same obligation for the D11
 §3 collaboration store, whose nine mutators return `Future<void>` and so leave a
 direct caller with no way back — a human-authored annotation write goes through
@@ -328,8 +328,11 @@ container codec, the D5 §7 rule that only the serialize directory names the
 visitor, **S7** the formula-engine home, **S2** reference construction, **S11** the rule that a
 store's transport hooks (`loadAll`, `persist`, `retireSource`) are
 `@protected` on the base *and on every override* — a caller reaching one gets
-the transport without the bookkeeping its entry point owns — and the
-scripting framing vocabulary described next. `specification.webwork.md` §6.8
+the transport without the bookkeeping its entry point owns — **D35-2**, the
+rule that `tom_webwork_scripts` may not name the *full* D35 tool registry
+(a script's set is that registry filtered by `needsScriptExecution`, so the
+agent → script → agent guard follows the declaration rather than a second
+list) — and the scripting framing vocabulary described next. `specification.webwork.md` §6.8
 classifies all 33 integration seams as mechanical, test or prose, so a seam that
 is *not* audited says so rather than being missing.
 
@@ -624,6 +627,48 @@ says why at its declaration:
 
 The family is named `Webwork<Type>ContentView` because the short form is the
 natural name for a *widget* and the content-type packages own that space.
+
+## The D35 agent tool registry
+
+`lib/src/agents/` holds the D35 §3 surface: the error set, the argument schema,
+a tool, the **closed registry of ten** (four read, six write), and the context a
+call runs against. It is here and not in `tom_webwork_ai` because none of it is
+a network surface — it is logic over D2 and D32 (D35 §1.3, seam S26).
+
+Three properties carry the design.
+
+**One registry, several presentations.** A presentation renders the registry; it
+never extends it (§7.1). Two exist: the script-facing bridge corpus
+`tom_webwork_scripts` registers under `agentsApi`, and the agent-facing one §7
+describes. Both call the same `WebworkAgentTool` objects with the same
+`WebworkAgentToolContext` shape, which is what makes "not two definitions"
+structural.
+
+**The recursion guard is derived, not listed.** §2 forbids a script from
+reaching the execution half of the surface, because a script that could call
+`webwork_run_script` would make the agent → script → agent call graph unbounded.
+That is expressed once, as `needsScriptExecution` on a tool, and consumed once,
+as `webworkScriptAgentTools` — the registry filtered by it. An eleventh tool
+that runs a program is excluded from scripts by the declaration §5 already
+requires it to carry, and seam **D35-2** fails the build if a presentation
+reaches for the unfiltered set instead. Authoring stays offered: creating a
+`script` section is not running one, which is §3.4's whole point.
+
+**A tool is not a second write path.** Every write goes through the DOM (seam
+S8). In a worker isolate that is not a preference — the model there is a
+replica, and a write that bypassed the sink would change it and never reach the
+document the user is editing. The raw document is held privately and surfaces
+only as the two *read* walks the read tools reuse rather than reimplement: the
+D2 §5 index and the D2 §6 table of contents (seams S9, S10). The index is
+rebuilt per query, because a call may follow a write the same run made and an
+index built once would answer about the document as it was when the run started.
+
+What is **not** here yet is the rest of D35: the §4 scope-bound proxy, the §5
+invocation record and consent flag, the §6 audit trail, and the §7 MCP
+presentation. The context declares the two gates a presentation supplies —
+`readOnly` and `allowScriptExecution` — and leaves `resolve` overridable,
+because the D31 §2 scope gates and the D13 §4 rule 2 AI gate are per-document
+verdicts and that is the one place a document is named.
 
 ## Entry points
 

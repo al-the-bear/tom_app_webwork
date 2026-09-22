@@ -209,6 +209,8 @@ class WebworkD4rtScriptHost implements WebworkScriptHost {
         entryPoint: run.source.entryPoint,
         arguments: run.arguments,
         dcliBridges: permissions.dcliBridges,
+        agentsApi: permissions.agentsApi,
+        documentLocator: run.documentLocator,
         budget: mutationBudget,
       ).toMap());
 

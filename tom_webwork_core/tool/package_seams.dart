@@ -21,6 +21,7 @@
 /// | [auditAnnotationBackendChoice] | Only a composition root builds a store or a container codec | D11 §5, §4.2, §2 |
 /// | [auditSingleWalk] | Only the §7 visitor's own directory starts a serialize walk | S10, D5 §7 |
 /// | [auditFormulaCatalogDispatch] | No second dispatch on a catalog name | S28, D34 §5 |
+/// | [auditScriptToolSet] | A script's tool set is derived, not listed | D35 §2, D32 §4.3.1 |
 ///
 /// The last one is the odd member of the set — it guards a *sentence* rather
 /// than an import — and it is here rather than in a test for the same reason
@@ -86,6 +87,13 @@ const interpreterHostPackage = 'tom_webwork_scripts';
 
 /// Packages that *are* the interpreter — an implementation, never a contract.
 const interpreterPackages = <String>{'tom_d4rt', 'tom_d4rt_dcli', 'dcli'};
+
+/// The whole D35 registry, and the set a script presentation is filtered down
+/// to (D35 §2). Named here rather than inside the audit so the two spellings
+/// sit side by side: they differ by one word, which is exactly why a bridge can
+/// reach for the wrong one without anybody noticing.
+const fullToolSetSymbol = 'webworkAgentTools';
+const scriptToolSetSymbol = 'webworkScriptAgentTools';
 
 /// The GPL/AGPL dependencies that must stay on the Webwork side of the licence
 /// boundary (D12 §8 check CI-3).
@@ -1782,6 +1790,77 @@ List<SeamViolation> auditFormulaCatalogDispatch(String webworkRoot) {
   return violations;
 }
 
+/// D35 §2: **a script presentation is derived, never listed.**
+///
+/// D35 §2 forbids a script from reaching the execution half of the agent tool
+/// surface, because a script that could call `webwork_run_script` would make
+/// the agent → script → agent call graph unbounded, defeating D31 §15's step
+/// budget and D31 §3.1's atomicity. D32 §4.3.1 makes that withholding the
+/// *only* thing the missing `agentsApi` registration is claimed to achieve —
+/// so the guard is the whole reason the flag exists.
+///
+/// The guard is expressed once, as `needsScriptExecution` on a tool, and
+/// consumed once, as the filter that builds [scriptToolSetSymbol]. This audit
+/// keeps the consumption single: the package that registers the script bridges
+/// — the one place a script's tool set is chosen — may not name the **full**
+/// registry. `tom_webwork_ai`, whose agent presentation legitimately renders
+/// the whole of it, is untouched.
+///
+/// **Why an audit and not a test.** A test can only detect it afterwards, and
+/// this one nearly did not: a bridge that rendered the full registry still
+/// *refused* `webwork_run_script`, because a script context grants no execution
+/// consent either — so the call failed for the wrong reason, with the wrong
+/// information in the message (`E_SCRIPT_EXECUTION_DISABLED` tells a caller the
+/// tool exists and that consent is all that stands between them and it, which
+/// D35 §3.6 forbids). The mutation that removed the filter left the suite green
+/// until the test read the refusal's code. A rule enforced only by a test that
+/// subtle is a rule one edit from being gone.
+///
+/// Comments are stripped first, so a doc comment may still name the registry.
+List<SeamViolation> auditScriptToolSet(String webworkRoot) {
+  final violations = <SeamViolation>[];
+  var scanned = 0;
+  var derivedSeen = false;
+
+  for (final pubspec in packagesIn(webworkRoot)) {
+    if (pubspec.name != interpreterHostPackage) continue;
+    final lib = Directory(p.join(pubspec.directory, 'lib'));
+    if (!lib.existsSync()) continue;
+    for (final file in lib.listSync(recursive: true).whereType<File>()) {
+      if (!file.path.endsWith('.dart')) continue;
+      scanned++;
+      final relative = p.relative(file.path, from: pubspec.directory);
+      final source = stripDartComments(file.readAsStringSync());
+      if (source.contains(scriptToolSetSymbol)) derivedSeen = true;
+      if (!RegExp('\\b$fullToolSetSymbol\\b').hasMatch(source)) continue;
+      violations.add(SeamViolation(
+        'D35-2',
+        '${pubspec.name}/$relative names $fullToolSetSymbol. A script\'s tool '
+            'set is $scriptToolSetSymbol — the registry filtered by '
+            'needsScriptExecution — so the agent → script → agent guard '
+            'follows the declaration rather than a second list.',
+      ));
+    }
+  }
+
+  if (scanned == 0) {
+    violations.add(SeamViolation(
+      'D35-2',
+      'no $interpreterHostPackage library files were found, so the check proved '
+          'nothing. The package moved or was renamed.',
+    ));
+  } else if (!derivedSeen) {
+    violations.add(SeamViolation(
+      'D35-2',
+      '$interpreterHostPackage names $scriptToolSetSymbol nowhere. Either the '
+          'script presentation stopped rendering the D35 registry, or the '
+          'derived set was renamed — and in both cases this check is passing '
+          'by having nothing to look at.',
+    ));
+  }
+  return violations;
+}
+
 List<SeamViolation> auditAllSeams({
   required String webworkRoot,
   required String workspaceRoot,
@@ -1801,6 +1880,7 @@ List<SeamViolation> auditAllSeams({
       ...auditAnnotationAuthoringPath(webworkRoot),
       ...auditStoreTransportHooks(webworkRoot),
       ...auditFormulaCatalogDispatch(webworkRoot),
+      ...auditScriptToolSet(webworkRoot),
     ];
 
 /// The `app_webwork` directory, resolved from a file inside `tom_webwork_core`.

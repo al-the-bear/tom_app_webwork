@@ -110,10 +110,13 @@ d4rt re-furnishing an interpreter it had already furnished.
 
 Residency costs three things, and each is answered rather than hoped for:
 
-- **One interpreter per bridge set.** `dcliBridges` cannot be unregistered, so
-  the worker keeps one `D4rt` per value of it. An `agent` run reaches an
-  interpreter into which the dcli corpus was never registered, so §4.3.1 is
-  still a fact about a program.
+- **One interpreter per bridge set.** A registered corpus cannot be
+  unregistered, so the worker keeps one `D4rt` per *set* of them — the dcli
+  corpus and the D35 agents corpus, so four at most. An `agent` run reaches an
+  interpreter into which neither was ever registered, so §4.3.1 is still a fact
+  about a program. The key is the whole set rather than one flag: two gated
+  corpora make four interpreters, and keying on one would have handed a run the
+  other corpus because an earlier run with the same key had registered it.
 - **The DOM is supplied, not captured.** The registration happens once; the slot
   it reads is repointed at each run's replica. A captured `WebworkDom` would
   have made every run after the first read the first run's document — silently,
@@ -223,6 +226,45 @@ and deliberately **not** a mirror of the Dart API — `Section.type` is a string
 here, matching the D1 §3.1 `type:` key the document itself uses, and the §2.4
 typed content views are not in it at all.
 
+## The agents corpus, and the guard it is
+
+`package:webwork/agents.dart` is a **second** library, registered only when the
+resolved permissions say `agentsApi` — exactly as the dcli corpus is gated on
+`dcliBridges`. It provides a global `agents`, which renders the D35 §3 tool
+registry:
+
+```dart
+import 'package:webwork/agents.dart';
+
+var hits = agents.invoke('webwork_find_sections', {'query': 'quick fox'});
+var toc  = agents.invoke('webwork_get_toc', {});
+agents.invoke('webwork_update_section', {'sectionId': id, 'headline': 'New'});
+```
+
+Two classes, not one method per tool: the registry *is* the surface, and a
+bridge with ten members would be a second enumeration of it. Refusals arrive as
+an `AgentToolError` carrying the D35 §3.6 `code`, so a script reacts to
+`E_NOT_FOUND` rather than matching prose.
+
+**Withholding it removes no capability.** A `full` script reaches the same
+document through `document`, and reaches nothing through `agents` it could not
+reach otherwise. What the corpus adds is the half of the surface that is not a
+DOM walk — the D2 §5 index, the D2 §6 table of contents, the cross-document
+list — in the same words an agent uses. The `agent` profile withholds it
+**solely** as the agent → script → agent recursion guard (D32 §4.3.1,
+D-D32-6), and that is the only thing the missing registration is claimed to
+achieve.
+
+**A script cannot start another script**, and that is structural twice over.
+`webwork_run_script` is not in this presentation at all — `webworkScriptAgentTools`
+is the registry filtered by `needsScriptExecution`, and seam **D35-2** fails the
+build if this package reaches for the unfiltered set — so calling it is
+`E_INVALID_ARGUMENT: No tool named …`, indistinguishable from a typo, as §3.6
+requires. And the tool context grants no execution consent, so
+`webwork_create_script_section` with `run: true` is refused before the section
+is created. Authoring *is* offered, because §3.4's point is that an
+agent-written script is a reviewable artefact before it is a running program.
+
 License: GPL-3.0-or-later (all `tom_webwork_*` packages adopt the
 `kdbx` / `appflowy_editor` license as the product license). The dependency arrow
 is Webwork → Forge, never the reverse.
@@ -237,3 +279,7 @@ process so that JIT warm-up cannot fall entirely on one of them.
 
 The dcli-gate tests run against the real `tom_d4rt_dcli` corpus rather than a
 stub, because a gate observed through a stub is a gate nobody tested.
+
+The agents-gate tests are the dcli-gate tests' shape for the second flag,
+deliberately — so the two gates are demonstrably one mechanism rather than two
+that resemble each other.

@@ -1,0 +1,588 @@
+/// The D35 §3.2–§3.3 tool set: four read tools, six write tools, closed.
+///
+/// Closed means the list in [webworkAgentTools] is the whole surface. A
+/// presentation renders it and never adds to it (§3.1), so a capability that is
+/// not here is one no agent and no script can reach, whatever a presentation
+/// offers.
+///
+/// Every write composes D2 §2.3 mutations **through the DOM** (seam S8). None
+/// of them touches the model: in a worker isolate the model is a replica, and a
+/// write that bypassed the sink would change the replica and never reach the
+/// document the user is editing.
+library;
+
+import 'dart:async';
+
+import 'package:uuid/uuid.dart';
+
+import '../model/errors.dart';
+import '../model/script.dart';
+import '../model/section.dart';
+import '../scripting/dom.dart';
+import '../search/search.dart';
+import '../yaml/section_codec.dart';
+import 'agent_tool.dart';
+
+const _uuid = Uuid();
+const _sectionCodec = SectionCodec();
+
+/// The types an agent may create.
+///
+/// Every type but `password`. D35 §4 makes password sections structurally
+/// absent from the surface, so a tool that could *create* one would mint an
+/// object the same surface then refuses to show — and §3.3 names exactly this
+/// as `E_INVALID_ARGUMENT` ("unknown or non-permitted type").
+final List<String> webworkAgentCreatableTypes = [
+  for (final type in WebworkSectionType.values)
+    if (type != WebworkSectionType.password) type.name,
+];
+
+/// The closed wave-1 registry (D35 §3).
+final WebworkAgentToolRegistry webworkAgentTools = WebworkAgentToolRegistry([
+  _listDocuments,
+  _getSection,
+  _findSections,
+  _getToc,
+  _createSection,
+  _updateSection,
+  _moveSection,
+  _deleteSection,
+  _createScriptSection,
+  _runScript,
+]);
+
+/// The tools a **script** may call — the registry minus everything that runs a
+/// program (D35 §2, D32 §4.3.1).
+///
+/// Derived rather than listed, which is what makes the agent → script → agent
+/// guard structural: a later tool that executes something declares
+/// `needsScriptExecution` because §5 requires it to, and is excluded from
+/// scripts by that same declaration rather than by somebody remembering.
+///
+/// `webwork_create_script_section` stays in — authoring a script is not running
+/// one, and D35 §3.4's whole point is that the two are separate steps. Its
+/// `run: true` is refused by the consent gate, which a script context never
+/// grants.
+final WebworkAgentToolRegistry webworkScriptAgentTools =
+    webworkAgentTools.where((tool) => !tool.needsScriptExecution);
+
+// ---------------------------------------------------------------------------
+// shared argument declarations
+// ---------------------------------------------------------------------------
+
+const _documentLocator = WebworkToolArgument(
+  'documentLocator',
+  WebworkToolValueType.string,
+  description: 'Which open document. May be omitted when only one is open.',
+);
+
+const _sectionId = WebworkToolArgument(
+  'sectionId',
+  WebworkToolValueType.string,
+  required: true,
+  description: 'UUID of the section.',
+);
+
+// ---------------------------------------------------------------------------
+// §3.2 read tools
+// ---------------------------------------------------------------------------
+
+final _listDocuments = WebworkAgentTool(
+  name: 'webwork_list_documents',
+  summary: 'List the documents this invocation can reach.',
+  result: 'A list of {documentLocator, title, sectionCount, writable}.',
+  invoke: (context, arguments) => [
+    for (final document in context.documents)
+      {
+        'documentLocator': document.locator,
+        'title': document.title,
+        'sectionCount': document.sectionCount,
+        'writable': document.writable && !context.readOnly,
+      },
+  ],
+);
+
+final _getSection = WebworkAgentTool(
+  name: 'webwork_get_section',
+  summary: 'Read one section as its D1 fragment.',
+  arguments: const WebworkToolSchema([
+    _documentLocator,
+    _sectionId,
+    WebworkToolArgument(
+      'includeChildren',
+      WebworkToolValueType.boolean,
+      description: 'Include the child-slot list. Default true.',
+    ),
+  ]),
+  result: 'The D1 §3.1 section fragment.',
+  invoke: (context, arguments) {
+    final document = context.resolve(arguments['documentLocator'] as String?);
+    final handle = _requireSection(document, arguments['sectionId']! as String);
+    // The one fragment producer, which withholds a password section's body at
+    // source (format §7.6). Nothing here re-decides that.
+    final fragment = _sectionCodec.toMap(handle.rawSection);
+    if (arguments['includeChildren'] == false) fragment.remove('children');
+    return fragment;
+  },
+);
+
+final _findSections = WebworkAgentTool(
+  name: 'webwork_find_sections',
+  summary: 'Search the D2 §5 index across the reachable documents.',
+  arguments: const WebworkToolSchema([
+    WebworkToolArgument(
+      'query',
+      WebworkToolValueType.string,
+      required: true,
+      description: 'Free text; all tokens must match.',
+    ),
+    WebworkToolArgument(
+      'type',
+      WebworkToolValueType.string,
+      description: 'Restrict to one section type.',
+    ),
+    WebworkToolArgument(
+      'category',
+      WebworkToolValueType.string,
+      description: 'Restrict to a category and its descendants.',
+    ),
+    WebworkToolArgument(
+      'scope',
+      WebworkToolValueType.array,
+      description: 'Document locators to search; default all reachable.',
+    ),
+    WebworkToolArgument(
+      'limit',
+      WebworkToolValueType.integer,
+      description: 'Maximum number of entries returned.',
+    ),
+  ]),
+  result: 'Ranked D2 §5 index entries.',
+  invoke: (context, arguments) {
+    final typeName = arguments['type'] as String?;
+    final type =
+        typeName == null ? null : WebworkSectionType.tryParse(typeName);
+    if (typeName != null && type == null) {
+      throw WebworkAgentToolException(
+        WebworkAgentErrorCode.invalidArgument,
+        'Argument "type" names no section type: "$typeName".',
+        argument: 'type',
+      );
+    }
+    final scope = arguments['scope'] as List?;
+    final limit = arguments['limit'] as int?;
+    if (limit != null && limit <= 0) {
+      throw const WebworkAgentToolException(
+        WebworkAgentErrorCode.invalidArgument,
+        'Argument "limit" must be positive.',
+        argument: 'limit',
+      );
+    }
+    // A scope naming a document this invocation cannot reach is refused rather
+    // than quietly narrowed to nothing: an empty result and a bad locator are
+    // two different answers and a caller cannot tell them apart.
+    Set<String>? locators;
+    if (scope != null) {
+      locators = {};
+      for (final raw in scope) {
+        if (raw is! String) {
+          throw WebworkAgentToolException(
+            WebworkAgentErrorCode.invalidArgument,
+            'Argument "scope" holds a ${raw.runtimeType}; it is a list of '
+            'document locators.',
+            argument: 'scope',
+          );
+        }
+        locators.add(context.resolve(raw).locator);
+      }
+    }
+    final entries = context.search(WebworkSearchQuery(
+      text: arguments['query']! as String,
+      type: type,
+      category: arguments['category'] as String?,
+      scopeLocators: locators,
+    ));
+    final capped = limit == null || limit >= entries.length
+        ? entries
+        : entries.sublist(0, limit);
+    return [
+      for (final entry in capped)
+        {
+          'documentLocator': entry.documentLocator,
+          'sectionId': entry.sectionId,
+          'headline': entry.headline,
+          'type': entry.type.name,
+          'categories': entry.categoriesVerbatim,
+          'categoriesEffective': entry.categoriesEffective.toList()..sort(),
+        },
+    ];
+  },
+);
+
+final _getToc = WebworkAgentTool(
+  name: 'webwork_get_toc',
+  summary: 'The D2 §6 headline table of contents.',
+  arguments: const WebworkToolSchema([
+    _documentLocator,
+    WebworkToolArgument(
+      'rootId',
+      WebworkToolValueType.string,
+      description: 'Start at this section instead of the document root.',
+    ),
+    WebworkToolArgument(
+      'depth',
+      WebworkToolValueType.integer,
+      description: 'Maximum depth below the start, 0 = the start alone.',
+    ),
+  ]),
+  result: 'A list of {sectionId, headline, depth, path}.',
+  invoke: (context, arguments) {
+    final document = context.resolve(arguments['documentLocator'] as String?);
+    final rootId = arguments['rootId'] as String?;
+    final depth = arguments['depth'] as int?;
+    if (depth != null && depth < 0) {
+      throw const WebworkAgentToolException(
+        WebworkAgentErrorCode.invalidArgument,
+        'Argument "depth" must not be negative.',
+        argument: 'depth',
+      );
+    }
+    // One walk, then a filter (seam S10). A second walk parameterised by
+    // rootId would be a second traversal of the same tree with its own cycle
+    // rule, which is how two answers to one question start.
+    final entries = document.toc();
+    final out = <Map<String, Object?>>[];
+    var matched = false;
+    for (final entry in entries) {
+      var relative = entry.depth;
+      if (rootId != null) {
+        final at = entry.path.indexOf(rootId);
+        if (at < 0) continue;
+        matched = true;
+        relative = entry.depth - at;
+      }
+      if (depth != null && relative > depth) continue;
+      out.add({
+        'sectionId': entry.sectionId,
+        'headline': entry.headline,
+        'depth': relative,
+        'path': entry.path,
+        if (entry.unresolved) 'unresolved': true,
+      });
+    }
+    if (rootId != null && !matched) {
+      // Not "an empty table of contents": the start point is not in the tree.
+      throw const WebworkAgentToolException(
+        WebworkAgentErrorCode.notFound,
+        'No such section.',
+      );
+    }
+    return out;
+  },
+);
+
+// ---------------------------------------------------------------------------
+// §3.3 write tools
+// ---------------------------------------------------------------------------
+
+final _createSection = WebworkAgentTool(
+  name: 'webwork_create_section',
+  summary: 'Create a section, optionally slotting it under a parent.',
+  isWrite: true,
+  arguments: WebworkToolSchema([
+    _documentLocator,
+    WebworkToolArgument(
+      'type',
+      WebworkToolValueType.string,
+      required: true,
+      description: 'Section type.',
+      allowed: webworkAgentCreatableTypes,
+    ),
+    const WebworkToolArgument(
+      'headline',
+      WebworkToolValueType.string,
+      required: true,
+      description: 'The section headline.',
+    ),
+    const WebworkToolArgument(
+      'parentId',
+      WebworkToolValueType.string,
+      description: 'Slot the new section under this section.',
+    ),
+    const WebworkToolArgument(
+      'index',
+      WebworkToolValueType.integer,
+      description: 'Position among the parent\'s children; append when absent.',
+    ),
+    const WebworkToolArgument(
+      'content',
+      WebworkToolValueType.object,
+      description: 'Initial body.',
+    ),
+  ]),
+  result: '{sectionId}',
+  invoke: (context, arguments) {
+    final document = context.resolve(arguments['documentLocator'] as String?);
+    final parentId = arguments['parentId'] as String?;
+    if (parentId != null) _requireSection(document, parentId);
+    final id = _uuid.v4();
+    _write(() => document.dom.document.createSection(
+          id: id,
+          type: WebworkSectionType.parse(arguments['type']! as String),
+          headline: arguments['headline']! as String,
+          content: _bodyOf(arguments['content']),
+          parentId: parentId,
+          index: arguments['index'] as int?,
+        ));
+    return {'sectionId': id};
+  },
+);
+
+final _updateSection = WebworkAgentTool(
+  name: 'webwork_update_section',
+  summary: 'Change a section\'s headline, body or categories.',
+  isWrite: true,
+  arguments: const WebworkToolSchema([
+    _documentLocator,
+    _sectionId,
+    WebworkToolArgument('headline', WebworkToolValueType.string),
+    WebworkToolArgument('content', WebworkToolValueType.object),
+    WebworkToolArgument('categories', WebworkToolValueType.array),
+  ]),
+  result: 'The updated D1 §3.1 fragment.',
+  invoke: (context, arguments) {
+    final document = context.resolve(arguments['documentLocator'] as String?);
+    final handle = _requireSection(document, arguments['sectionId']! as String);
+    final headline = arguments['headline'] as String?;
+    final content = arguments['content'];
+    final categories = arguments['categories'] as List?;
+    if (headline == null && content == null && categories == null) {
+      throw const WebworkAgentToolException(
+        WebworkAgentErrorCode.invalidArgument,
+        'State at least one of "headline", "content" or "categories".',
+      );
+    }
+    _write(() {
+      if (headline != null) handle.headline = headline;
+      if (content != null) handle.setContent(_bodyOf(content)!);
+      if (categories != null) {
+        handle.setCategories([
+          for (final raw in categories) raw! as String,
+        ]);
+      }
+    });
+    // The same handle, deliberately not re-resolved. `WebworkDom`'s contract
+    // is that a handle "can never go stale in a way the document has not", and
+    // it holds because the §2.3 API mutates a section in place rather than
+    // replacing it — so this fragment is the one *after* the writes. A
+    // re-resolve here was written first and removed when a mutation proved it
+    // could not fail: code kept for a reason that is not true is worse than no
+    // code, because the next reader believes the reason.
+    return _sectionCodec.toMap(handle.rawSection);
+  },
+);
+
+final _moveSection = WebworkAgentTool(
+  name: 'webwork_move_section',
+  summary: 'Move a section\'s child slot to another parent or position.',
+  isWrite: true,
+  arguments: const WebworkToolSchema([
+    _documentLocator,
+    _sectionId,
+    WebworkToolArgument('fromParentId', WebworkToolValueType.string,
+        required: true),
+    WebworkToolArgument('toParentId', WebworkToolValueType.string,
+        required: true),
+    WebworkToolArgument('toIndex', WebworkToolValueType.integer,
+        required: true),
+  ]),
+  result: '{}',
+  invoke: (context, arguments) {
+    final document = context.resolve(arguments['documentLocator'] as String?);
+    final sectionId = arguments['sectionId']! as String;
+    final from =
+        _requireSection(document, arguments['fromParentId']! as String);
+    _requireSection(document, arguments['toParentId']! as String);
+    final fromIndex = _slotOf(from, sectionId);
+    _write(() => from.children.move(
+          fromIndex,
+          arguments['toIndex']! as int,
+          toParentId: arguments['toParentId']! as String,
+        ));
+    return const <String, Object?>{};
+  },
+);
+
+final _deleteSection = WebworkAgentTool(
+  name: 'webwork_delete_section',
+  summary: 'Delete a section and the child slots that referenced it.',
+  isWrite: true,
+  arguments: const WebworkToolSchema([_documentLocator, _sectionId]),
+  result: '{}',
+  invoke: (context, arguments) {
+    final document = context.resolve(arguments['documentLocator'] as String?);
+    final handle = _requireSection(document, arguments['sectionId']! as String);
+    _write(handle.delete);
+    return const <String, Object?>{};
+  },
+);
+
+final _createScriptSection = WebworkAgentTool(
+  name: 'webwork_create_script_section',
+  summary: 'Create a D33 script section holding source, optionally running it.',
+  isWrite: true,
+  arguments: const WebworkToolSchema([
+    _documentLocator,
+    WebworkToolArgument('headline', WebworkToolValueType.string,
+        required: true),
+    WebworkToolArgument('source', WebworkToolValueType.string, required: true),
+    WebworkToolArgument('parentId', WebworkToolValueType.string),
+    WebworkToolArgument('index', WebworkToolValueType.integer),
+    WebworkToolArgument('run', WebworkToolValueType.boolean,
+        description: 'Run the section once it exists.'),
+  ]),
+  result: '{sectionId, runResult?}',
+  invoke: (context, arguments) {
+    final document = context.resolve(arguments['documentLocator'] as String?);
+    final wantsRun = arguments['run'] == true;
+    // Checked **before** the section is created. A create that succeeded and a
+    // run that was then refused would leave the caller holding a section it did
+    // not ask to exist on its own.
+    if (wantsRun && !context.allowScriptExecution) {
+      throw const WebworkAgentToolException(
+        WebworkAgentErrorCode.scriptExecutionDisabled,
+        'Script execution is not enabled for this invocation.',
+      );
+    }
+    final parentId = arguments['parentId'] as String?;
+    if (parentId != null) _requireSection(document, parentId);
+    final id = _uuid.v4();
+    _write(() => document.dom.document.createSection(
+          id: id,
+          type: WebworkSectionType.script,
+          headline: arguments['headline']! as String,
+          content: const WebworkScriptCodec().contentFromScript(
+            WebworkScript(source: arguments['source']! as String),
+          ),
+          parentId: parentId,
+          index: arguments['index'] as int?,
+        ));
+    if (!wantsRun) return {'sectionId': id};
+    // Not `async`: a tool that declares `needsScriptExecution: false` is one a
+    // script may call, and a script bridge is synchronous because
+    // `D4rt.execute` is. An `async` body would return a Future on the ordinary
+    // authoring path too, where nothing is awaited.
+    final run = context.runScriptSection(document, id, const []);
+    if (run is Future) {
+      return run.then((value) => {'sectionId': id, 'runResult': value});
+    }
+    return {'sectionId': id, 'runResult': run};
+  },
+);
+
+final _runScript = WebworkAgentTool(
+  name: 'webwork_run_script',
+  summary: 'Run an existing D33 script section.',
+  isWrite: true,
+  needsScriptExecution: true,
+  arguments: const WebworkToolSchema([
+    _documentLocator,
+    _sectionId,
+    WebworkToolArgument('arguments', WebworkToolValueType.array),
+  ]),
+  result: '{outcome, returnValue?, log[], mutationCount}',
+  invoke: (context, arguments) {
+    final document = context.resolve(arguments['documentLocator'] as String?);
+    final sectionId = arguments['sectionId']! as String;
+    final handle = _requireSection(document, sectionId);
+    // §3.4: the target is a section, never inline source — so a target of the
+    // wrong type is a malformed call rather than something to coerce.
+    if (handle.type != WebworkSectionType.script) {
+      throw const WebworkAgentToolException(
+        WebworkAgentErrorCode.invalidArgument,
+        'The target section is not a script section.',
+        argument: 'sectionId',
+      );
+    }
+    if (!context.allowScriptExecution) {
+      throw const WebworkAgentToolException(
+        WebworkAgentErrorCode.scriptExecutionDisabled,
+        'Script execution is not enabled for this invocation.',
+      );
+    }
+    return context.runScriptSection(
+      document,
+      sectionId,
+      (arguments['arguments'] as List?) ?? const [],
+    );
+  },
+);
+
+// ---------------------------------------------------------------------------
+// helpers
+// ---------------------------------------------------------------------------
+
+/// [id]'s handle, or the §3.6 refusal.
+///
+/// One message for every absence — unknown id, absent section, a section the
+/// handle does not carry — because §4.3 requires the surface not to be an
+/// existence oracle.
+WebworkSectionHandle _requireSection(
+  WebworkAgentDocument document,
+  String id,
+) =>
+    document.dom.document.section(id) ??
+    (throw const WebworkAgentToolException(
+      WebworkAgentErrorCode.notFound,
+      'No such section.',
+    ));
+
+int _slotOf(WebworkSectionHandle parent, String sectionId) {
+  final children = parent.children;
+  for (var i = 0; i < children.length; i++) {
+    if (children[i].ref.sectionId == sectionId) return i;
+  }
+  throw const WebworkAgentToolException(
+    WebworkAgentErrorCode.notFound,
+    'No such section.',
+  );
+}
+
+Map<String, Object?>? _bodyOf(Object? raw) => raw == null
+    ? null
+    : {
+        for (final entry in (raw as Map).entries)
+          entry.key! as String: entry.value,
+      };
+
+/// Runs a write, turning a model refusal into the §3.6 code for it.
+///
+/// A [WebworkDomBudgetException] is deliberately **not** caught: it ends the
+/// run rather than the call, and a tool that reported it as
+/// `E_TRANSACTION_FAILED` would invite a caller to retry a budget it has
+/// already spent.
+void _write(void Function() body) {
+  try {
+    body();
+  } on WebworkAgentToolException {
+    rethrow;
+  } on WebworkDomBudgetException {
+    rethrow;
+  } on WebworkDomException catch (e) {
+    throw WebworkAgentToolException(
+      WebworkAgentErrorCode.transactionFailed,
+      e.message,
+    );
+  } on WebworkFormatException catch (e) {
+    throw WebworkAgentToolException(
+      WebworkAgentErrorCode.transactionFailed,
+      e.message,
+    );
+  } on RangeError catch (e) {
+    throw WebworkAgentToolException(
+      WebworkAgentErrorCode.invalidArgument,
+      e.message?.toString() ?? 'Index out of range.',
+      argument: 'toIndex',
+    );
+  }
+}

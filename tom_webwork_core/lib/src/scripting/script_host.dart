@@ -41,6 +41,12 @@ class WebworkScriptRun {
   /// The document the run reads and writes. The run is scoped to exactly one.
   final WebworkDocument document;
 
+  /// How [document] names itself to the D35 agents corpus, when the caller has
+  /// a locator. A `WebworkDocument` carries none — it is a model, and where it
+  /// came from is the lifecycle's business — so the one caller that knows
+  /// states it here rather than the model growing a field for one consumer.
+  final String? documentLocator;
+
   final WebworkScriptSource source;
 
   /// Which capability profile the caller is running under. `full` for a user
@@ -62,6 +68,7 @@ class WebworkScriptRun {
   WebworkScriptRun({
     required this.document,
     required this.source,
+    this.documentLocator,
     this.profile = ScriptProfile.full,
     this.settings = ScriptingPermissionSet.empty,
     this.arguments = const [],

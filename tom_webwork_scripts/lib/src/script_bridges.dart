@@ -24,6 +24,34 @@ const webworkScriptLibrary = 'package:webwork/webwork.dart';
 /// scripts use and `agent`-profile ones cannot resolve.
 const webworkDcliLibrary = 'package:dcli/dcli.dart';
 
+/// The import URI the D35 agent tools are registered under.
+///
+/// A second library rather than a member of [webworkScriptLibrary], for the
+/// reason the dcli corpus is a second library: a gate that shows up as an
+/// **unresolvable import** fails at load, names itself in the error, and cannot
+/// be reached at all. A getter on the DOM library would resolve and then answer
+/// null, which is a gate a script discovers at first use and a reader discovers
+/// never.
+const webworkAgentsLibrary = 'package:webwork/agents.dart';
+
+/// The per-run values the registered getters read.
+///
+/// One object rather than two suppliers because they are one run: the DOM and
+/// the tool context are built together, from the same replica, and a
+/// registration that took them separately would let a later edit repoint one
+/// and not the other — which is the shape of the bug residency already produced
+/// once, when the DOM was captured instead of supplied.
+class WebworkScriptRunScope {
+  WebworkScriptRunScope({required this.dom, required this.agents});
+
+  final WebworkDom dom;
+
+  /// The D35 §3 context this run's tool calls execute against. Built even when
+  /// `agentsApi` is withheld — the *registration* is what the flag gates, and
+  /// a context nobody can reach costs nothing.
+  final WebworkAgentToolContext agents;
+}
+
 /// Furnishes [interpreter] for every run it will serve.
 ///
 /// Called **once per resident interpreter**, not once per run: the worker keeps
@@ -48,7 +76,7 @@ const webworkDcliLibrary = 'package:dcli/dcli.dart';
 /// sandbox and no message derived from it may say otherwise.
 void registerWebworkScriptBridges(
   D4rt interpreter,
-  WebworkDom Function() dom,
+  WebworkScriptRunScope Function() scope,
   ScriptPermissions permissions,
 ) {
   for (final bridge in webworkDomBridges()) {
@@ -63,7 +91,7 @@ void registerWebworkScriptBridges(
   // makes it true across runs rather than only within one.
   interpreter.registerGlobalGetter(
     'document',
-    () => dom().document,
+    () => scope().dom.document,
     webworkScriptLibrary,
   );
 
@@ -80,7 +108,105 @@ void registerWebworkScriptBridges(
   if (permissions.dcliBridges) {
     DcliBridge.registerBridges(interpreter, webworkDcliLibrary);
   }
+
+  // D35 §2 / D32 §4.3.1 — the agents corpus, gated exactly as dcli is. The
+  // `agent` profile withholds it **solely** as the agent → script → agent
+  // recursion guard, and withholding it removes no capability: a `full`-profile
+  // script reaches the same document through `document`, and reaches nothing
+  // through `agents` that it could not reach otherwise. What the corpus adds is
+  // the cross-document, index-backed and TOC-backed half of the surface, in the
+  // same words an agent uses.
+  if (permissions.agentsApi) {
+    for (final bridge in webworkAgentBridges()) {
+      interpreter.registerBridgedClass(bridge, webworkAgentsLibrary);
+    }
+    interpreter.registerGlobalGetter(
+      'agents',
+      () => WebworkScriptAgentToolbox(scope),
+      webworkAgentsLibrary,
+    );
+  }
 }
+
+/// The D35 tool surface a script sees: a toolbox and the refusal type.
+///
+/// Two classes and no per-tool members. The registry is the surface, so a
+/// bridge with one method per tool would be a second enumeration of it — and
+/// the day the two disagreed, the bridge's would be the one nobody checked
+/// against D35 §3.
+List<BridgedClass> webworkAgentBridges() => [
+      _agentToolboxBridge(),
+      _agentToolExceptionBridge(),
+    ];
+
+/// The `agents` global — a rendering of the D35 registry, nothing more.
+///
+/// It holds the **supplier**, not the context, for the reason the DOM getter
+/// does: one interpreter serves every later run.
+class WebworkScriptAgentToolbox {
+  WebworkScriptAgentToolbox(this._scope);
+
+  final WebworkScriptRunScope Function() _scope;
+
+  /// The tool names this presentation offers, in registry order.
+  ///
+  /// Shorter than the full registry by exactly the tools that run a program —
+  /// which is the recursion guard, read back.
+  List<String> get tools => webworkScriptAgentTools.names;
+
+  /// Calls [name] with [arguments].
+  ///
+  /// Named `invoke` rather than `call` so it cannot be confused with Dart's
+  /// callable-object sugar in a bridged surface.
+  ///
+  /// Synchronous, because `D4rt.execute` is. Every tool this presentation
+  /// offers answers synchronously under a context that grants no execution
+  /// consent, which a script context never does — `tom_webwork_core`'s own
+  /// suite is where that is asserted, because that is where the declarations
+  /// live.
+  Object? invoke(String name, [Object? arguments]) =>
+      webworkScriptAgentTools.require(name).call(
+            _scope().agents,
+            _plainMap(arguments) ?? const {},
+          );
+}
+
+BridgedClass _agentToolboxBridge() => BridgedClass(
+      nativeType: WebworkScriptAgentToolbox,
+      name: 'AgentTools',
+      getters: {
+        'tools': (_, target) => (target as WebworkScriptAgentToolbox).tools,
+      },
+      methods: {
+        'invoke': (_, target, positional, named, typeArgs) =>
+            (target as WebworkScriptAgentToolbox).invoke(
+          positional[0]! as String,
+          positional.length > 1 ? positional[1] : null,
+        ),
+      },
+    );
+
+/// The refusal, as something a script can catch and read.
+///
+/// Registered because D35 §3.6 makes the error set part of the contract: a
+/// surface whose refusals are only a string is one a caller can react to only
+/// by matching prose.
+BridgedClass _agentToolExceptionBridge() => BridgedClass(
+      nativeType: WebworkAgentToolException,
+      name: 'AgentToolError',
+      getters: {
+        'code': (_, target) =>
+            (target as WebworkAgentToolException).code.wire,
+        'message': (_, target) =>
+            (target as WebworkAgentToolException).message,
+        'argument': (_, target) =>
+            (target as WebworkAgentToolException).argument,
+      },
+      methods: {
+        'toString': (_, target, positional, named, typeArgs) =>
+            (target as WebworkAgentToolException).toString(),
+      },
+    );
 
 /// The §2 DOM bridge set: the four structural classes plus the §2.4 typed
 /// content views.

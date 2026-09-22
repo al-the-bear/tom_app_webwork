@@ -20,7 +20,11 @@ library;
 export 'src/d4rt_script_host.dart';
 export 'src/script_bridges.dart'
     show
+        WebworkScriptAgentToolbox,
+        WebworkScriptRunScope,
         registerWebworkScriptBridges,
+        webworkAgentBridges,
+        webworkAgentsLibrary,
         webworkDcliLibrary,
         webworkDomBridges,
         webworkScriptLibrary;

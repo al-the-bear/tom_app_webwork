@@ -179,7 +179,7 @@ void main() {
   });
 
   group('WONEPRPC57 the audit reports every seam it holds', () {
-    test('C57-10: `auditAllSeams` includes the two new ones [0921]', () {
+    test('C57-10: `auditAllSeams` includes every seam added since [0921]', () {
       // The trap this closes: an audit function that exists, passes its own
       // tests, and is never called by the command CI runs. Asserted by
       // crossing both seams in one fixture and requiring both to surface.
@@ -192,6 +192,11 @@ void main() {
         'tom_webwork_calendars/pubspec.yaml': pubspec('tom_webwork_calendars'),
         'tom_webwork_calendars/lib/view.dart':
             'void f() { resolve(WebworkRef(sectionId: x)); }',
+        // D35 §2 — the interpreter host naming the full registry instead of
+        // the set its presentation is filtered down to.
+        'tom_webwork_scripts/pubspec.yaml': pubspec('tom_webwork_scripts'),
+        'tom_webwork_scripts/lib/bridges.dart':
+            'void f() { webworkAgentTools.require(n); }',
       });
 
       final seams = auditAllSeams(
@@ -199,7 +204,7 @@ void main() {
         workspaceRoot: offending,
       ).map((v) => v.seam).toSet();
 
-      expect(seams, containsAll(<String>['S7', 'S2']),
+      expect(seams, containsAll(<String>['S7', 'S2', 'D35-2']),
           reason: 'a seam the aggregate does not call is a seam CI does not '
               'run, whatever its own test says');
     });

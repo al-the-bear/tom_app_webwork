@@ -39,10 +39,11 @@
 /// Residency costs two things, and both are answered here rather than hoped
 /// for:
 ///
-/// * **One interpreter per bridge set.** `dcliBridges` cannot be unregistered,
-///   so the worker keeps one [D4rt] per value of it, built on first use. An
-///   `agent`-profile run reaches an interpreter into which the dcli corpus was
-///   never registered — the §4.3.1 gate is still a fact about a program.
+/// * **One interpreter per bridge set.** A registered corpus cannot be
+///   unregistered, so the worker keeps one [D4rt] per *set* of them — the dcli
+///   corpus and the D35 agents corpus, so four at most — built on first use. An
+///   `agent`-profile run reaches an interpreter into which neither was ever
+///   registered, so the §4.3.1 gate stays a fact about a program.
 /// * **The DOM must be per run.** The registration is done once, so it is given
 ///   a *supplier*; the slot it reads is repointed at each run's replica. A
 ///   captured `WebworkDom` would have made every run after the first read the
@@ -107,6 +108,18 @@ class WebworkScriptRequest {
   final String entryPoint;
   final List<Object?> arguments;
   final bool dcliBridges;
+
+  /// Whether the D35 agents corpus is registered for this run (D32 §4.3.1).
+  ///
+  /// Carried beside [dcliBridges] because it is the same kind of fact — which
+  /// libraries the interpreter this run uses has been furnished with — and not
+  /// beside the rest of the resolved set, which is enforced elsewhere.
+  final bool agentsApi;
+
+  /// How the run's document names itself to the agents corpus. Null when the
+  /// caller had no locator to give.
+  final String? documentLocator;
+
   final int budget;
 
   const WebworkScriptRequest({
@@ -116,8 +129,20 @@ class WebworkScriptRequest {
     required this.entryPoint,
     required this.arguments,
     required this.dcliBridges,
+    required this.agentsApi,
     required this.budget,
+    this.documentLocator,
   });
+
+  /// The interpreter this request must run on.
+  ///
+  /// A registered bridge corpus cannot be withdrawn, so an interpreter is
+  /// identified by **every** corpus it has been furnished with — not just the
+  /// dcli one. Keying on a single flag would have let a run that withheld
+  /// `agentsApi` resolve `package:webwork/agents.dart` because an earlier run
+  /// with the same `dcliBridges` value had it registered, which is precisely
+  /// the guard D32 §4.3.1 says must be a fact about a program.
+  (bool, bool) get bridgeSet => (dcliBridges, agentsApi);
 
   Map<String, Object?> toMap() => {
         'runId': runId,
@@ -126,6 +151,8 @@ class WebworkScriptRequest {
         'entryPoint': entryPoint,
         'arguments': arguments,
         'dcliBridges': dcliBridges,
+        'agentsApi': agentsApi,
+        'documentLocator': documentLocator,
         'budget': budget,
       };
 
@@ -137,6 +164,8 @@ class WebworkScriptRequest {
         entryPoint: map['entryPoint']! as String,
         arguments: List<Object?>.from(map['arguments']! as List),
         dcliBridges: map['dcliBridges']! as bool,
+        agentsApi: map['agentsApi']! as bool,
+        documentLocator: map['documentLocator'] as String?,
         budget: map['budget']! as int,
       );
 }
@@ -174,17 +203,19 @@ class WebworkResidentScriptWorker {
 
   final void Function(List<Object?> message) _send;
 
-  /// One interpreter per `dcliBridges` value, furnished on first use.
+  /// One interpreter per **bridge set**, furnished on first use.
   ///
-  /// Two entries at most, and keyed by the flag rather than pooled, because a
+  /// Four entries at most, and keyed by the set rather than pooled, because a
   /// registered bridge corpus cannot be withdrawn: an interpreter that has seen
   /// `package:dcli/dcli.dart` would resolve it for every later script,
-  /// including one whose resolved permissions withheld it. Two instances is the
-  /// cheap way to keep §4.3.1 a fact about a program.
-  final Map<bool, D4rt> _interpreters = {};
+  /// including one whose resolved permissions withheld it. A few instances is
+  /// the cheap way to keep §4.3.1 a fact about a program — and the key is the
+  /// whole set rather than one flag, because two gated corpora make four
+  /// interpreters and not two.
+  final Map<(bool, bool), D4rt> _interpreters = {};
 
-  /// The DOM the registered `document` getter reads. Repointed per run.
-  WebworkDom? _current;
+  /// What the registered getters read. Repointed per run.
+  WebworkScriptRunScope? _current;
 
   /// Runs one request and reports its outcome. Never throws: a script's failure
   /// is a value (§3.3 rule 4), and a host failure here would kill the worker
@@ -205,24 +236,43 @@ class WebworkResidentScriptWorker {
         ]),
         budget: request.budget,
       );
-      _current = WebworkDom(replica, sink);
+      final dom = WebworkDom(replica, sink);
+      _current = WebworkScriptRunScope(
+        dom: dom,
+        agents: WebworkAgentToolContext(
+          documents: [
+            WebworkAgentDocument(
+              locator: request.documentLocator ??
+                  webworkCurrentDocumentLocator,
+              dom: dom,
+              document: replica,
+            ),
+          ],
+          // D35 §5: consent is per invocation and default-false, and a script
+          // is never an invocation that carries it. This is the second half of
+          // the §2 recursion guard — the first is that `webwork_run_script` is
+          // not in the script presentation at all — and it is what refuses
+          // `webwork_create_script_section` with `run: true`.
+          allowScriptExecution: false,
+        ),
+      );
 
-      final interpreter = _interpreters.putIfAbsent(request.dcliBridges, () {
+      final interpreter = _interpreters.putIfAbsent(request.bridgeSet, () {
         final fresh = D4rt();
         registerWebworkScriptBridges(
           fresh,
-          // The supplier, not the DOM: this interpreter serves every later run
-          // too, and each has its own replica.
+          // The supplier, not the scope: this interpreter serves every later
+          // run too, and each has its own replica.
           () => _current!,
-          // Only the one flag the worker can act on. The rest of the resolved
-          // set is enforced where it applies — `timeout` by the owner's
-          // deadline (a process cannot reliably stop itself), `allowSave` at
-          // the save call, `agentsApi` by the D35 bridge set — so passing the
+          // Only the two flags the worker can act on — the corpora it
+          // registers. The rest of the resolved set is enforced where it
+          // applies: `timeout` by the owner's deadline (a process cannot
+          // reliably stop itself) and `allowSave` at the save call. Passing the
           // whole record here would suggest this function honours things it
           // does not.
           ScriptPermissions(
             dcliBridges: request.dcliBridges,
-            agentsApi: false,
+            agentsApi: request.agentsApi,
             allowSave: false,
             timeout: Duration.zero,
           ),
@@ -262,7 +312,7 @@ class WebworkResidentScriptWorker {
       // execute split.** `dispose` releases the module loader's parsed units,
       // which is where a cached `CompilationUnit` would live, so an AST cache
       // and an unconditional dispose cannot both be right.
-      _interpreters[request.dcliBridges]?.dispose();
+      _interpreters[request.bridgeSet]?.dispose();
     }
 
     _send([
