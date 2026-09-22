@@ -25,10 +25,28 @@
 /// credential; so are the two offline harness suites whose filenames merely
 /// contain "live".
 ///
-/// **Why not `dart_test.yaml`.** Concurrency is a *runner* setting with no
-/// per-tag form, so a tag could not express this; a global `concurrency: 1`
-/// would serialise all 1300 tests to fix six. The lock is the only mechanism
-/// that costs nothing when the suites are not running together.
+/// **The lock is the guard; the runner is the schedule.** Serialising by lock
+/// alone was tried and measured, and it fails: under a full live run
+/// `wonecodeprpb6` asked at 00:09, was still waiting at 11:18 while four
+/// siblings acquired and released, and was killed at 12:00. Ordering the queue
+/// would not have rescued it — seven of these suites total about fifteen
+/// minutes, so fair or unfair somebody waits longer than a `setUpAll` may take.
+///
+/// And a suite cannot buy itself room to wait in. **Measured: a library-level
+/// `@Timeout` does not bound `setUpAll` at all** — a 45-second `setUpAll`
+/// survives a 20-second library timeout. The first version of this guard
+/// asserted that every live suite carried `@Timeout` *because* it let
+/// `setUpAll` queue; the annotation is worth having for a suite's own long
+/// tests, but that rationale was false, and a guard defending a property
+/// nothing has is the same failure as the doc comment this todo began by
+/// disproving.
+///
+/// So the schedule moves to the one place that can order the suites without
+/// charging the wait to any test: `tool/run_live_tests.dart`, which passes
+/// `--concurrency=1`. Not `dart_test.yaml` — concurrency has no per-tag form
+/// there, and a global `concurrency: 1` would serialise all 1300 tests to fix
+/// six. The runner already selects exactly the live suites, so it is the
+/// natural owner; C80-02 is what keeps it the owner.
 ///
 /// **Why not a retry.** `woneprpc80` forbids it and the reason is the point of
 /// the suites: a blanket retry around a 40 MiB upload would also swallow a
@@ -48,14 +66,12 @@ const _liveGate = 'GitHubLiveConfig.fromEnvironment(';
 /// The call by which it serialises itself against its siblings.
 const _takesLock = 'LiveGitHubLock.acquire(';
 
-/// The library annotation `setUpAll` needs in order to queue for the lock.
-///
-/// Without it the default 30-second `setUpAll` timeout applies, and a suite
-/// waiting behind the scale run — minutes, by design — is killed while
-/// queueing. So the lock and the timeout are one requirement, not two, and a
-/// guard that checked only the first would turn a contention failure into a
-/// timeout failure and call it progress.
-const _hasTimeout = '@Timeout(';
+/// The flag by which the runner — not any suite — serialises the live suites.
+const _concurrencyFlag = '--concurrency';
+
+/// Where that flag has to appear. The runner is the only component that both
+/// knows which suites are live and owns how they are scheduled.
+const _runnerPath = 'tool/run_live_tests.dart';
 
 void main() {
   group('woneprpc80 the live suites are serialised', () {
@@ -96,25 +112,41 @@ void main() {
     });
 
     test(
-        'C80-02: and carries the library timeout that lets it queue [0922]',
-        () {
-      // Keyed on the **live gate**, exactly as C80-01 is, and not on "takes a
-      // lock". The first draft keyed on the latter and flagged the lock's own
-      // test, which acquires locks *of its own name* and therefore never
-      // queues behind a sibling. The requirement follows from queueing, not
-      // from calling `acquire`.
-      final missing = [
-        for (final entry in live.entries)
-          if (entry.value.contains(_liveGate) &&
-              !entry.value.contains(_hasTimeout))
-            entry.key,
-      ];
-      expect(missing, isEmpty,
-          reason: 'these suites take the lock without a library `@Timeout`. '
-              '`setUpAll` then runs under the 30-second default and is killed '
-              'while waiting for a sibling — turning a contention failure into '
-              'a timeout failure rather than removing it:\n'
-              '${missing.join('\n')}');
+        'C80-02: and the runner serialises them, because a suite cannot '
+        '[0922]', () {
+      // NOT "every suite carries `@Timeout`", which is what this test asserted
+      // first. That rule was defensible in prose and empty in fact: a library
+      // `@Timeout` does not bound `setUpAll`, so it bought no queueing room,
+      // and the guard would have gone on passing while the thing it described
+      // did not exist.
+      //
+      // The property that does hold the line is the runner's flag. It is read
+      // out of the runner's source rather than out of a comment, and the value
+      // is checked as well as the flag — `--concurrency 4` would satisfy a
+      // naive contains() and serialise nothing.
+      final runner = File(_runnerPath);
+      expect(runner.existsSync(), isTrue,
+          reason: 'the live-suite runner is the schedule; without it there is '
+              'no sanctioned path on which the suites do not contend');
+      final source = runner.readAsStringSync();
+      final flat = source.replaceAll(RegExp(r'\s+'), '');
+      // The argument itself, not the whole file. `contains` over a flattened
+      // 300-line source reports the source as its `Actual`, which buries the
+      // one datum a reader needs — the same loss `run_live_tests` exists to
+      // prevent, reproduced inside its own guard.
+      final passed = RegExp("'$_concurrencyFlag',('[^']*')")
+          .firstMatch(flat)
+          ?.group(1);
+      expect(passed, "'1'",
+          reason: 'tool/run_live_tests.dart must pass '
+              '`$_concurrencyFlag 1`. It is the one component that knows which '
+              'suites are live AND owns how they are scheduled, and the only '
+              'place a wait can be spent without being charged to some test\'s '
+              'own budget. Measured: with the suites left to queue on '
+              'LiveGitHubLock inside `setUpAll`, wonecodeprpb6 waited from '
+              '00:09 to 12:00 and was killed — and no annotation could have '
+              'saved it, because a library `@Timeout` does not bound '
+              '`setUpAll`.');
     });
 
     test(

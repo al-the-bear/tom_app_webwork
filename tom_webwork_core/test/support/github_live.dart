@@ -680,6 +680,10 @@ class LiveGitHubLock {
   static const maxWait = Duration(minutes: 30);
 
   /// The lock every live GitHub suite takes.
+  ///
+  /// Membership is asserted rather than asserted-in-prose: `woneprpc80`'s guard
+  /// derives it from the live gate, so a suite that reaches GitHub and skips
+  /// the lock fails a test rather than a reader's attention.
   static const fileName = 'webwork_live_github.lock';
 
   final File _file;
@@ -694,9 +698,20 @@ class LiveGitHubLock {
 
   /// Takes the lock, waiting for whoever holds it.
   ///
-  /// Called from `setUpAll`, which is why every live suite carries a
-  /// library-level `@Timeout`: a `setUpAll` otherwise runs under the 30-second
-  /// default and would be killed while queueing.
+  /// **This is the guard, not the schedule.** The sanctioned way to run the
+  /// live suites is `tool/run_live_tests.dart`, which passes `--concurrency=1`
+  /// and therefore never contends here. What this defends is every other path —
+  /// chiefly a plain `dart test` over the package, which starts the live suites
+  /// together whenever a credential is in the environment.
+  ///
+  /// Waiting here is correct and can be slow, and the slowness cannot be
+  /// engineered away from inside a suite. A library-level `@Timeout` does
+  /// **not** bound `setUpAll` — measured, a 45-second `setUpAll` survives a
+  /// 20-second library timeout — so a queueing suite cannot buy itself room,
+  /// and ordering the queue would not help either: seven of these suites total
+  /// about fifteen minutes, so fair or unfair somebody waits longer than a
+  /// `setUpAll` is allowed to take. A loud timeout on an unsanctioned path is
+  /// the acceptable failure; two suites on one repository is not.
   ///
   /// The three timings are parameters rather than constants **only** so this
   /// class can be tested: a test of the staleness break that had to wait

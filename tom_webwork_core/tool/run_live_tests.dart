@@ -169,6 +169,31 @@ Future<int> main(List<String> args) async {
           ...group.suites,
           '--reporter',
           'expanded',
+          // THE serialisation of the live suites (woneprpc80). They share one
+          // repository, one hourly quota and one 30/minute search budget, so
+          // they may not run together — and this is the only place that can
+          // order them without charging the wait to a test's own budget.
+          //
+          // The alternative, which was tried and measured, is for each suite to
+          // queue on `LiveGitHubLock` inside `setUpAll`. It serialises
+          // correctly and it fails anyway: `wonecodeprpb6` asked at 00:09, was
+          // still waiting at 11:18 while four siblings acquired and released,
+          // and was killed at 12:00. Ordering the queue would not have helped —
+          // a seven-deep queue of these suites totals about fifteen minutes, so
+          // fair or unfair, somebody waits longer than a `setUpAll` is allowed
+          // to take.
+          //
+          // And the budget it is charged against is not one we set: measured,
+          // a library `@Timeout` does NOT bound `setUpAll` at all (a 45-second
+          // `setUpAll` survives a 20-second library timeout), so the suites
+          // cannot buy themselves room to queue in.
+          //
+          // The lock stays, for every path that is not this one — a plain
+          // `dart test` over the package still runs the live suites together
+          // whenever a credential is in the environment, and there the lock is
+          // the only thing standing between two suites and one repository.
+          '--concurrency',
+          '1',
           if (name != null) ...['--name', name],
         ],
         workingDirectory: group.packageDirectory,

@@ -43,12 +43,23 @@
 /// GitHub refuses a transfer across owners. Without it, L5 skips and the
 /// transfer half of the definition of done stays proven only against the fake.
 ///
-/// **Serialised against every other live suite** ([LiveGitHubLock],
-/// woneprpc80). `dart test` runs suites concurrently by default and offers no
-/// per-tag concurrency, so the serialisation has to be expressed by the suites
-/// themselves — and this one did not express it. The library timeout above is
-/// what lets `setUpAll` queue for the lock: it would otherwise run under the
-/// 30-second default and be killed while waiting.
+/// **Serialised against every other live suite** (woneprpc80). They share one
+/// repository, one hourly quota and one 30/minute search budget, so they may
+/// not run together.
+///
+/// The serialisation is the **runner's**: `tool/run_live_tests.dart` passes
+/// `--concurrency=1`. It has to be, because a suite that queues inside its own
+/// `setUpAll` is charged for the wait against a budget it does not control —
+/// measured, a library `@Timeout` does not bound `setUpAll` at all, so the
+/// annotation below buys this suite nothing to queue in. It is here for this
+/// suite's own long tests and for nothing else.
+///
+/// [LiveGitHubLock] is still taken, as the guard for every path that is not the
+/// runner: a plain `dart test` over the package starts the live suites together
+/// whenever a credential is in the environment, and there the lock is the only
+/// thing between two suites and one repository. Queueing there is correct but
+/// can outlast a `setUpAll`; a loud timeout is the acceptable failure, two
+/// suites on one repository is not.
 @Timeout(Duration(minutes: 30))
 library;
 
