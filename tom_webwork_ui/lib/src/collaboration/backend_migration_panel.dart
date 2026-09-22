@@ -41,31 +41,7 @@ import 'package:tom_webwork_core/tom_webwork_core.dart';
 
 import '../keys/key_prompt.dart';
 import 'annotation_controller.dart';
-
-/// A human name for a D11 §5 backend.
-///
-/// The wire names (`sidecar`, `github-issues`) are settings vocabulary and
-/// stay that way; this is the only place they are turned into prose, so the
-/// panel and any future settings surface cannot disagree about what to call
-/// them.
-String webworkBackendLabel(WebworkAnnotationBackend backend) =>
-    switch (backend) {
-      WebworkAnnotationBackend.sidecar => 'Collaboration file',
-      WebworkAnnotationBackend.githubIssues => 'GitHub Issues',
-    };
-
-/// A human name for a D11 §4.2 container form.
-///
-/// Names the *property the user cares about* and then the file, because the
-/// property is what they are choosing between and the file name is how they
-/// will recognise it on disk.
-String webworkCollaborationFormLabel(WebworkCollaborationForm form) =>
-    switch (form) {
-      WebworkCollaborationForm.kdbx =>
-        'Encrypted (${WebworkCollaborationFiles.kdbx})',
-      WebworkCollaborationForm.yaml =>
-        'Plain text (${WebworkCollaborationFiles.yaml})',
-    };
+import 'backend_prose.dart';
 
 /// Switch one folder's annotation backend (D11 §5).
 /// Opens [WebworkBackendMigrationPanel] for [scope] as a dialog.
@@ -126,9 +102,44 @@ class WebworkBackendMigrationPanel extends StatefulWidget {
 
 class _WebworkBackendMigrationPanelState
     extends State<WebworkBackendMigrationPanel> {
+  @override
+  void initState() {
+    super.initState();
+    // Asked once, when the surface that offers retirement appears (woneprpc75).
+    // Not on every folder open: on the Issues backend this is a paginated
+    // family-label walk, and an interrupted migration is rare while opening a
+    // document is not. The controller memoises the answer, so a rebuild — or a
+    // second panel on the same folder — costs nothing.
+    WidgetsBinding.instance.addPostFrameCallback((_) => _probe());
+  }
+
+  /// Looks for a source left behind by a migration this session did not run.
+  ///
+  /// Swallows nothing: the failure lands in the probe's own `unreachable` map,
+  /// which the panel renders, because "could not ask" and "nothing there" are
+  /// opposite answers.
+  Future<void> _probe() async {
+    final controller = widget.controller;
+    if (controller.backendOf(widget.scope) == null) return;
+    if (controller.sourceProbe(widget.scope) != null) return;
+    try {
+      await controller.probeSources(widget.scope);
+    } on StateError {
+      // The folder closed under the probe. Nothing to say and nothing owed.
+    }
+  }
+
   WebworkAnnotationBackend? _target;
   bool _running = false;
-  Object? _failure;
+
+  /// The operator's sentence for the last failure, already mapped.
+  ///
+  /// A string and not the exception, because the three acts this panel drives
+  /// leave the folder in three different states and only the catch site knows
+  /// which one it is. Keeping the raw object and mapping at render time would
+  /// mean the renderer guessing the step — and guessing it wrong is how an
+  /// operator is told "nothing was switched" about a retirement.
+  String? _failure;
 
   /// The last completed conversion, so the panel can say what it did.
   ///
@@ -187,10 +198,15 @@ class _WebworkBackendMigrationPanelState
             ..._switchControls(destinations)
           else
             ..._reportControls(pending, text),
+          ..._orphanControls(controller, scope, text),
           ..._formControls(controller, scope, text),
           if (_failure != null) ...[
             const SizedBox(height: 12),
-            Text('$_failure', style: TextStyle(color: _errorColor(context))),
+            Text(
+              _failure!,
+              key: const Key('webwork-migrate-failure'),
+              style: TextStyle(color: _errorColor(context)),
+            ),
           ],
         ],
       ),
@@ -323,7 +339,7 @@ class _WebworkBackendMigrationPanelState
       );
       if (change != null) _converted = change;
     } catch (error) {
-      _failure = error;
+      _failure = _say(error, WebworkMigrationStep.convert);
     } finally {
       if (mounted) setState(() => _running = false);
     }
@@ -435,6 +451,121 @@ class _WebworkBackendMigrationPanelState
     ];
   }
 
+  /// The D11 §5 retirement rebuilt from durable state (woneprpc75).
+  ///
+  /// Absent when the probe has not run or found nothing — the ordinary case,
+  /// and one that must not render as an empty section, because a permanently
+  /// present row saying "nothing to retire" is a row the eye learns to skip.
+  /// Present and *saying so* when the probe could not ask, since that is the
+  /// one state a user can act on.
+  List<Widget> _orphanControls(
+    WebworkAnnotationController controller,
+    WebworkAnnotationScope scope,
+    TextTheme text,
+  ) {
+    final probe = controller.sourceProbe(scope);
+    if (probe == null) return const [];
+    if (probe.orphans.isEmpty && probe.isConclusive) return const [];
+    return [
+      const SizedBox(key: Key('webwork-orphan-section'), height: 16),
+      const Divider(height: 1),
+      const SizedBox(height: 12),
+      for (final entry in probe.unreachable.entries) ...[
+        Text(
+          webworkSourceProbeFailureMessage(entry.key, entry.value),
+          key: Key('webwork-orphan-unreachable-${entry.key.wire}'),
+          style: text.bodySmall?.copyWith(color: _errorColor(context)),
+        ),
+        const SizedBox(height: 12),
+      ],
+      for (final orphan in probe.orphans) ...[
+        Text(
+          webworkOrphanedSourceMessage(
+            backend: orphan.backend,
+            sections: orphan.sections,
+          ),
+          key: Key('webwork-orphan-${orphan.backend.wire}'),
+          style: text.bodySmall,
+        ),
+        const SizedBox(height: 8),
+        Align(
+          alignment: Alignment.centerLeft,
+          child: FilledButton.tonal(
+            key: Key('webwork-orphan-retire-${orphan.backend.wire}'),
+            onPressed: _running ? null : () => _retireOrphan(orphan),
+            child: Text('Retire the ${webworkBackendLabel(orphan.backend)} '
+                'copy'),
+          ),
+        ),
+        const SizedBox(height: 12),
+      ],
+    ];
+  }
+
+  /// The same second confirmation the fresh retirement takes.
+  ///
+  /// Deliberately the same gesture and the same weight: §5 makes retirement
+  /// the one act that cannot be re-run, and reaching it from durable state
+  /// rather than from a live report does not make it smaller. What differs is
+  /// only what the dialog can honestly claim — there is no report to have read.
+  Future<void> _retireOrphan(WebworkOrphanedSource orphan) async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        scrollable: true,
+        title: Text('Retire the ${webworkBackendLabel(orphan.backend)} copy?'),
+        content: Text(
+          'It stops being discoverable as this folder\u2019s annotation '
+          'source. Nothing is deleted, and the folder keeps reading '
+          '${webworkBackendLabel(widget.controller.backendOf(widget.scope) ?? orphan.backend)}.',
+        ),
+        actions: [
+          TextButton(
+            key: const Key('webwork-orphan-cancel'),
+            onPressed: () => Navigator.of(context).pop(false),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            key: const Key('webwork-orphan-confirm'),
+            onPressed: () => Navigator.of(context).pop(true),
+            child: const Text('Retire'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true) return;
+    setState(() {
+      _running = true;
+      _failure = null;
+    });
+    try {
+      await orphan.retireSource();
+    } catch (error) {
+      _failure = _say(error, WebworkMigrationStep.retireOrphan);
+    } finally {
+      if (mounted) setState(() => _running = false);
+    }
+  }
+
+  /// The operator's sentence for [error], read against the backend the folder
+  /// is served by **now**.
+  ///
+  /// Read at catch time rather than captured when the act started: for a copy
+  /// that is the whole reassurance — the swap happens only after the copy
+  /// returns, so "still in X" is a fact about the live store and not a
+  /// remembered hope.
+  String _say(Object error, WebworkMigrationStep step) =>
+      webworkMigrationFailureMessage(
+        error,
+        step: step,
+        active: widget.controller.backendOf(widget.scope) ??
+            // A folder that closed under the failure has no live backend to
+            // name. It cannot happen from this panel — the surface only exists
+            // while `backendOf` is non-null — but the alternative is a `!` on
+            // a value read after an await.
+            WebworkAnnotationBackend.sidecar,
+      );
+
   Future<void> _run(WebworkAnnotationBackend target) async {
     setState(() {
       _running = true;
@@ -444,7 +575,7 @@ class _WebworkBackendMigrationPanelState
       await widget.controller
           .beginMigration(scope: widget.scope, to: target);
     } catch (error) {
-      _failure = error;
+      _failure = _say(error, WebworkMigrationStep.copy);
     } finally {
       if (mounted) setState(() => _running = false);
     }
@@ -480,18 +611,28 @@ class _WebworkBackendMigrationPanelState
       ),
     );
     if (confirmed != true) return;
-    setState(() => _running = true);
+    // Cleared here as every other act clears it: the message names a state the
+    // folder was in, and a retirement that succeeds has moved past it. Left
+    // standing, a failed copy's "the copy did not finish" survives the
+    // successful retirement of a copy that plainly did.
+    setState(() {
+      _running = true;
+      _failure = null;
+    });
     try {
       await pending.retireSource();
     } catch (error) {
-      _failure = error;
+      _failure = _say(error, WebworkMigrationStep.retire);
     } finally {
       if (mounted) setState(() => _running = false);
     }
   }
 
   Future<void> _abandon(WebworkBackendMigration pending) async {
-    setState(() => _running = true);
+    setState(() {
+      _running = true;
+      _failure = null;
+    });
     try {
       await pending.abandon();
     } finally {

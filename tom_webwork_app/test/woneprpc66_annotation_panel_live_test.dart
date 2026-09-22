@@ -20,10 +20,18 @@
 /// Skipped without a credential, like every other live suite:
 ///
 /// ```bash
-/// export GITHUB_TEST_TOKEN=github_pat_…   # Issues: read & write
+/// export GITHUB_TEST_TOKEN=…              # Issues: read & write
 /// export GITHUB_TEST_REPO=owner/repo      # optional; workspace default
 /// flutter test test/woneprpc66_annotation_panel_live_test.dart
 /// ```
+///
+/// **Which credential.** The requirement is **Issues: read & write** on that one repository —
+/// a permission set, not a kind of token. Exercised under the fleet's
+/// **classic** PAT (`ghp_` carrying `repo`, measured by `woneprpb22`); this
+/// suite creates no branch, so `GitHubLiveBranch`'s scope refusal does not
+/// reach it. A fine-grained PAT with the same permission should also work and
+/// has **not** been tried — this fleet has never held one. See
+/// `support/github_live_config.dart` for the whole contract.
 library;
 
 import 'dart:io';

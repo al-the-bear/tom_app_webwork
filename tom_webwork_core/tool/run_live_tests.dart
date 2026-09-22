@@ -17,12 +17,26 @@
 /// assertion rather than the footer.
 ///
 /// ```bash
-/// export GITHUB_TEST_TOKEN=github_pat_…
+/// export GITHUB_TEST_TOKEN=…   # see test/support/github_live_config.dart
 /// dart run tool/run_live_tests.dart                     # every live suite, once
 /// dart run tool/run_live_tests.dart --repeat 12 \
 ///     --file test/woneprp5_github_storage_live_test.dart \
 ///     --name WONEPRP5-L4                                # hunt one intermittent
+/// dart run tool/run_live_tests.dart --scale             # the scale check, whole
 /// ```
+///
+/// `--scale` is the standing-check command (woneprpc73). The scale suites are
+/// gated on a second environment variable beyond the credential, because they
+/// permanently seed hundreds of issues and spend most of an hour's core quota —
+/// so a plain run above finds them, runs them, and gets their own skip reason
+/// instead of the bill. `--scale` sets that gate for the child process and
+/// selects the scale suites alone.
+///
+/// It is a flag on this runner rather than a second script because everything
+/// the scale check needs, this runner already does: retain the full output,
+/// re-print the failing assertion LAST, and tally. A margin failure in the
+/// scale suite is a request for a spec amendment written into that assertion —
+/// losing it to a `tail` is exactly the failure this tool exists against.
 ///
 /// Exit code 0 = every run green; 1 = at least one run red, or nothing ran.
 library;
@@ -30,9 +44,11 @@ library;
 import 'dart:io';
 
 import 'live_test_log.dart';
+import 'scale_check.dart';
 
 Future<int> main(List<String> args) async {
   var repeat = 1;
+  var scale = false;
   String? name;
   final files = <String>[];
   for (var i = 0; i < args.length; i++) {
@@ -43,6 +59,8 @@ Future<int> main(List<String> args) async {
         name = args[++i];
       case '--file':
         files.add(args[++i]);
+      case '--scale':
+        scale = true;
       default:
         stderr.writeln('run_live_tests: unknown argument "${args[i]}"');
         return 1;
@@ -80,6 +98,21 @@ Future<int> main(List<String> args) async {
       return 1;
     }
   }
+  if (scale) {
+    // A set, selected by the same filename convention discovery uses, so the
+    // second scale suite needs no edit here to be included.
+    groups = selectScaleSuites(groups);
+    if (groups.isEmpty) {
+      // Anti-vacuity with teeth: without this, `--scale` on a tree whose scale
+      // suite had been renamed would fall through to running EVERY live suite
+      // with the opt-in set — the opposite of what was asked, and expensive.
+      stderr.writeln('run_live_tests: --scale matched no suite. A scale suite '
+          'is a live suite whose file name contains "scale"; refusing to run, '
+          'because an empty selection would silently become "every live suite" '
+          'with $scaleOptInVar set.');
+      return 1;
+    }
+  }
   if (groups.isEmpty) {
     // Anti-vacuity, and it matters more here than usual: a discovery that
     // matched nothing would run `dart test` over the WHOLE package, report
@@ -112,7 +145,8 @@ Future<int> main(List<String> args) async {
   final dir = Directory('testlog/live/${liveLogDirName(DateTime.now())}')
     ..createSync(recursive: true);
   stdout.writeln('run_live_tests: $suiteCount suite(s) in '
-      '${groups.length} package(s), $repeat run(s)');
+      '${groups.length} package(s), $repeat run(s)'
+      '${scale ? ' — SCALE: $scaleOptInVar set, corpus grows permanently' : ''}');
   for (final group in groups) {
     stdout.writeln('  - $group');
   }
@@ -138,6 +172,11 @@ Future<int> main(List<String> args) async {
           if (name != null) ...['--name', name],
         ],
         workingDirectory: group.packageDirectory,
+        // Merged over the parent environment, so the corpus repository and
+        // size stay settable from the shell while the opt-in is the flag's to
+        // give. Setting it here rather than asking the caller to export it is
+        // what makes `--scale` one command instead of two.
+        environment: {if (scale) scaleOptInVar: '1'},
         // Merged, and in order: a failure's message and the request that
         // caused it are the same story.
         stdoutEncoding: null,

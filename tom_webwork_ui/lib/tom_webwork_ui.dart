@@ -40,6 +40,7 @@ export 'src/collaboration/annotation_controller.dart';
 export 'src/collaboration/annotation_editors.dart';
 export 'src/collaboration/annotation_indicator.dart';
 export 'src/collaboration/backend_migration_panel.dart';
+export 'src/collaboration/backend_prose.dart';
 export 'src/collaboration/section_annotation_panel.dart';
 
 // Sync (D28 §8): status surface, aggregate, conflict routing.

@@ -35,9 +35,15 @@
 /// `dart test` neither touches the network nor needs a token:
 ///
 /// ```bash
-/// export GITHUB_TEST_TOKEN=github_pat_…   # any token; only public reads
+/// export GITHUB_TEST_TOKEN=…              # any token; only public reads
 /// dart test test/wonecodeprpb6_fork_registry_live_test.dart
 /// ```
+///
+/// **Which credential.** Genuinely **any** token — this suite only reads
+/// public repositories, so it needs no permission beyond being authenticated
+/// at all (unauthenticated requests would work too, at 60/hour). It is the one
+/// live suite with nothing to get wrong, and it is named here so that is a
+/// stated fact rather than an omission. See `support/github_live_config.dart`.
 ///
 /// The endpoint is public, so the token buys **rate limit**, not access:
 /// unauthenticated reads share 60/hour per IP across every tool on the machine,

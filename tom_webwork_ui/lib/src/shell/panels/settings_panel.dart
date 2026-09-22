@@ -15,6 +15,7 @@ import 'package:tom_webwork_core/tom_webwork_core.dart';
 
 import '../../collaboration/annotation_controller.dart';
 import '../../collaboration/backend_migration_panel.dart';
+import '../../collaboration/backend_prose.dart';
 import '../app_state.dart';
 
 class WebworkSettingsPanel extends StatelessWidget {

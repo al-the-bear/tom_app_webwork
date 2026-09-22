@@ -29,10 +29,21 @@
 /// classic PAT needs `delete_repo`, which `repo` does not imply.
 ///
 /// ```bash
-/// export GITHUB_TEST_TOKEN=github_pat_…   # + Administration: write
+/// export GITHUB_TEST_TOKEN=…              # + Administration: write
 /// export WEBWORK_REPO_ADMIN_TEST=1        # the explicit opt-in
 /// dart test test/woneprpb37_fresh_repository_live_test.dart
 /// ```
+///
+/// **Which credential.** This is the one suite whose requirement is
+/// **account**-level rather than repository-level: it creates and deletes
+/// whole repositories, so a fine-grained PAT needs Administration: write on
+/// the *account* and a classic PAT needs `delete_repo` **on top of** `repo`
+/// (which does not imply it). The fleet's classic PAT carries `repo` and
+/// **not** `delete_repo`, so this suite has never run on it — and the
+/// `WEBWORK_REPO_ADMIN_TEST` opt-in below is a second gate for a reason: a
+/// developer who configured a credential for the round-trip suites has not
+/// thereby agreed to let a test create repositories in their account. See
+/// `support/github_live_config.dart`.
 ///
 /// Every repository is private, named `webwork-live-bootstrap-<epoch-ms>`, and
 /// deleted in `tearDown`. A deletion failure is **raised**, not swallowed: an

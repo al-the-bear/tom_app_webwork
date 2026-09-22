@@ -34,10 +34,18 @@
 /// Skipped without a credential, like every other live suite:
 ///
 /// ```bash
-/// export GITHUB_TEST_TOKEN=github_pat_…   # Contents RW + Issues RW
+/// export GITHUB_TEST_TOKEN=…              # Contents RW + Issues RW
 /// export GITHUB_TEST_REPO=owner/repo      # optional; workspace default
 /// flutter test test/woneprpc63_annotation_factory_live_test.dart
 /// ```
+///
+/// **Which credential.** The requirement is **Contents: read & write and Issues: read & write** on that one repository —
+/// a permission set, not a kind of token. Exercised under the fleet's
+/// **classic** PAT (`ghp_` carrying `repo`, measured by `woneprpb22`); this
+/// suite creates no branch, so `GitHubLiveBranch`'s scope refusal does not
+/// reach it. A fine-grained PAT with the same permission should also work and
+/// has **not** been tried — this fleet has never held one. See
+/// `support/github_live_config.dart` for the whole contract.
 ///
 /// The credential-scope refusal `GitHubLiveBranch` enforces is deliberately not
 /// repeated here, for the reason the sibling Issues suite does not enforce it

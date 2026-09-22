@@ -186,6 +186,25 @@ final class WebworkGitHubIssueAnnotationStore extends WebworkAnnotationStoreBase
   /// found nothing" as "no issue exists" (§6.1.1).
   bool _markerIndexComplete = false;
 
+  /// Whether the last enumeration indexed **every** marker in the repository.
+  ///
+  /// Exposed so a measurement can *report* it. An incomplete index is a cost
+  /// (every resolution pays for its own search again), not a fault, and it
+  /// heals itself as GitHub's index catches up — but a suite that cannot see
+  /// which of the two regimes it measured is reporting a number without its
+  /// units.
+  bool get markerIndexComplete => _markerIndexComplete;
+
+  /// What the marker search claimed to hold, against how many markered issues
+  /// the load established exist. Null until a load has run.
+  ///
+  /// These are the two figures whose disagreement `_enumerateByMarker` refuses
+  /// to ignore; see its doc for why `known` counts the enumeration's own
+  /// rescues as well as the family-label walk's issues.
+  ({int indexed, int known})? get markerIndexCoverage => _markerIndexCoverage;
+
+  ({int indexed, int known})? _markerIndexCoverage;
+
   /// Sections the marker enumeration rescued — present in the repository but
   /// absent from the family-label walk, i.e. transferred or label-stripped.
   ///
@@ -352,6 +371,36 @@ final class WebworkGitHubIssueAnnotationStore extends WebworkAnnotationStoreBase
   /// every resolution goes on paying for its own search. A partial index that
   /// claimed to be whole would be worse than none: it would answer "no issue"
   /// for sections it simply never reached.
+  ///
+  /// **`total_count` describes the search index, not the repository**, and the
+  /// two are not the same set. Measured against a real repository holding 460
+  /// markered issues, the marker search answered `total_count: 283` with
+  /// `incomplete_results: false` — a third of the repository missing, reported
+  /// as a complete answer, because from search's point of view it *was* one.
+  /// An enumeration that terminated on `seen >= total_count` alone therefore
+  /// indexed 283 issues and set [_markerIndexComplete], which licenses a
+  /// resolution to read "the label found nothing" as "no issue exists" — the
+  /// duplicate this design exists to prevent, reintroduced by believing a
+  /// figure that was never about the repository.
+  ///
+  /// So completeness needs a second, *local* witness, and one is available
+  /// without another request: **every markered issue this load has already
+  /// established exists** — the family-label walk's, plus whatever this
+  /// enumeration itself rescued. If search's own `total_count` does not reach
+  /// that number, search is demonstrably missing issues that are demonstrably
+  /// there.
+  ///
+  /// The witness has to include the rescues, and the reason is not symmetry.
+  /// Compare against the labelled set alone and search's rescues count toward
+  /// covering it: three labelled issues search has not absorbed, plus three
+  /// transferred ones it has, is `total_count: 3` against six known — which
+  /// reads as complete while search holds *none* of the three it was being
+  /// checked against.
+  ///
+  /// It is a necessary condition and not a sufficient one: an issue that is
+  /// in neither index is in neither count, so nothing local can see it. What
+  /// this removes is the silent failure; what survives is the honest expense
+  /// of paying for a search per resolution while the index catches up.
   Future<void> _enumerateByMarker() async {
     const perPage = 100;
     // Capped where GitHub caps: past 1000 results the API stops paginating, so
@@ -370,6 +419,8 @@ final class WebworkGitHubIssueAnnotationStore extends WebworkAnnotationStoreBase
         ),
       );
       if (result.incompleteResults) {
+        _markerIndexCoverage =
+            (indexed: result.totalCount, known: _issueNumbers.length);
         _markerIndexComplete = false;
         return;
       }
@@ -394,12 +445,18 @@ final class WebworkGitHubIssueAnnotationStore extends WebworkAnnotationStoreBase
       // reported a total it cannot deliver ends the loop rather than spinning
       // it to `maxPages`.
       if (result.items.isEmpty || seen >= result.totalCount) {
-        _markerIndexComplete = true;
+        // Counted HERE, after the rescues have been absorbed, so the witness
+        // is everything this load knows exists rather than the half of it the
+        // labels happened to show.
+        final known = _issueNumbers.length;
+        _markerIndexCoverage = (indexed: result.totalCount, known: known);
+        _markerIndexComplete = result.totalCount >= known;
         return;
       }
     }
     // Ran out of pages with more still to come: the repository holds more
     // annotated sections than search will enumerate.
+    _markerIndexCoverage = (indexed: seen, known: _issueNumbers.length);
     _markerIndexComplete = false;
   }
 

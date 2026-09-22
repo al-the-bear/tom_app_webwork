@@ -164,9 +164,35 @@ more than one document at once:
   would be undone by the next launch and resolve the folder back to a store that
   had just been retired; when the pin cannot be written the report says so.
   Retirement is a second, separately confirmed step and leaves the source
-  loadable-as-zero rather than destroyed. The pending migration lives on the
-  controller, not in the panel, so a rebuild cannot strand a source nobody can
-  retire any more.
+  loadable-as-zero rather than destroyed. It is also **retryable**: a
+  retirement the transport refused has not happened, so the migration marks
+  itself settled *after* the act rather than before — marking it first made a
+  failed retirement permanent, with the source unretirable and the migration
+  still in the registry.
+
+  The offer itself survives more than a rebuild. The pending migration lives on
+  the controller rather than in the panel, and beyond that it is **rebuilt from
+  durable state**: `probeSources` asks every backend the locator can serve,
+  except the one serving the folder, whether it still holds annotations, and
+  offers the same retirement when one does. Without it, closing the app between
+  the report and the verdict left the pin on the target, the source holding a
+  full copy and no surface able to retire it — so taking one's time verifying,
+  which §5 asks for, was exactly what removed the button. The probe is **not** a
+  migration report: that report died with the session, so the surface states the
+  sections it measured, keeps "could not ask" distinct from "nothing there",
+  refuses the live backend, and withdraws the offer by a fresh read rather than
+  by striking its own button. It runs when the panel appears, not on every
+  folder open — on the Issues backend it is a paginated repository walk, and an
+  interrupted migration is rare where opening a document is not.
+
+  What a **failure** of any of the three acts says is derived from which act it
+  was, because they leave three different states: a failed copy switched
+  nothing, a failed conversion left the file as it was, a failed retirement
+  leaves both copies. `backend_prose.dart` owns every sentence the surface
+  shows; a controller refusal is rendered as its own `message` (not
+  `Bad state: …`), and a **backend's** exception — which this package may not
+  name (S26) — gets the step's sentence with the raw text kept beneath it
+  rather than instead of it.
 - **Annotation panel (D11 §8.1)** — `WebworkSectionAnnotationPanel`, the surface
   the three annotation kinds are authored from, and the **only** one a comment
   can be written from at all. It lives here rather than in a content package

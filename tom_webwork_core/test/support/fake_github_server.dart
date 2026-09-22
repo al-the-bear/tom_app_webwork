@@ -226,8 +226,25 @@ class FakeGitHubServer {
   /// is what makes "the label query found nothing" an unreliable answer.
   Duration indexLag = Duration.zero;
 
+  /// Issue numbers the **search** index has not absorbed, though the issue is
+  /// in the repository and the *list* endpoint serves it.
+  ///
+  /// The two indexes are independent and lag independently, which no single
+  /// call reveals: measured against a real repository holding 460 markered
+  /// issues, the label-filtered list served all 460 while the marker search
+  /// answered `total_count: 283` and `incomplete_results: false` — a third of
+  /// the repository missing, reported as a complete answer, because from
+  /// search's point of view it was one. [indexLag] cannot express that: it
+  /// delays list and search together, so a caller that cross-checks one
+  /// against the other sees them agree at every instant.
+  final Set<int> searchIndexExcludes = {};
+
   /// Whether [issue] has reached the index yet.
   bool _indexed(FakeIssue issue) => !DateTime.now().isBefore(issue.visibleFrom);
+
+  /// Whether [issue] has reached the *search* index — a strictly smaller set.
+  bool _searchIndexed(FakeIssue issue) =>
+      _indexed(issue) && !searchIndexExcludes.contains(issue.number);
 
   /// How many reads of a ref answer with the sha it held *before* its most
   /// recent write — a read replica that has not caught up.
@@ -952,7 +969,7 @@ class FakeGitHubServer {
     for (final entry in repos.entries) {
       if (slug != null && entry.key != slug) continue;
       for (final issue in entry.value.issues.values) {
-        if (!_indexed(issue)) continue;
+        if (!_searchIndexed(issue)) continue;
         if (phrases.every(issue.body.contains)) items.add(issue.toJson());
       }
     }

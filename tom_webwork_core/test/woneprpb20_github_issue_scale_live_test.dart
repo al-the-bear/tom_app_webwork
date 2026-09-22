@@ -24,15 +24,49 @@
 /// The suite is doubly gated, because it is not something a credentialed
 /// developer should trip over by accident: it **permanently seeds hundreds of
 /// issues** into a repository (GitHub's REST API cannot delete an issue — only
-/// close it) and it spends most of an hour's core quota.
+/// close it) and it spends most of an hour's core quota. That is also why it
+/// stays *off* inside a plain `dart run tool/run_live_tests.dart`, where it
+/// reports its own skip reason rather than silently costing an hour.
+///
+/// One command runs it whole, and is the one a standing check is scheduled on:
 ///
 /// ```bash
-/// export GITHUB_TEST_TOKEN=github_pat_…            # Issues: read & write
-/// export WEBWORK_SCALE_TEST=1                      # the explicit opt-in
-/// export WEBWORK_SCALE_REPO=al-the-bear/tom_webwork_livetest   # optional
-/// export WEBWORK_SCALE_SECTIONS=250                # optional
-/// dart test test/woneprpb20_github_issue_scale_live_test.dart
+/// export GITHUB_TEST_TOKEN=…                       # Issues: read & write
+/// dart run tool/run_live_tests.dart --scale
 /// ```
+///
+/// **Which credential.** The requirement is **Issues: read & write** on that one repository —
+/// a permission set, not a kind of token. Exercised under the fleet's
+/// **classic** PAT (`ghp_` carrying `repo`, measured by `woneprpb22`); this
+/// suite creates no branch, so `GitHubLiveBranch`'s scope refusal does not
+/// reach it. A fine-grained PAT with the same permission should also work and
+/// has **not** been tried — this fleet has never held one. See
+/// `support/github_live_config.dart` for the whole contract.
+///
+/// `--scale` sets the opt-in for the child process and selects the scale suites
+/// alone, so the run retains its full output under `testlog/live/` and
+/// re-prints any failure's assertion last — the same harness every other live
+/// suite is run through, rather than a second one. The corpus repository and
+/// size are still environment-set when the defaults do not suit:
+///
+/// ```bash
+/// export WEBWORK_SCALE_REPO=al-the-bear/tom_webwork_livetest   # optional
+/// export WEBWORK_SCALE_SECTIONS=250                            # optional
+/// ```
+///
+/// ## Running it as a standing check
+///
+/// **Periodic, not per-commit.** It is account-gated and costs minutes, so it
+/// belongs on a cadence somebody chooses — monthly is enough for a number that
+/// moved 0.4 s in a hundred issues — and never on a hook.
+///
+/// **A margin failure is a request for a spec amendment, not a build break.**
+/// The lag grows with the repository, and this suite grows the repository, so
+/// the margin is the thing that eventually gives. When it does, the run prints
+/// an `AMENDMENT REQUESTED` block naming the constant, the file, the value and
+/// the spec section — see `amendmentRequest` in `tool/scale_check.dart` — and
+/// then fails, because a check that asks politely and exits 0 is a check nobody
+/// acts on.
 ///
 /// **The seed is idempotent and resumable.** It counts the family-labelled
 /// issues already present and tops up to the target, so a second run costs
@@ -41,8 +75,13 @@
 /// what makes "cold whole-scope load at N sections" a repeatable measurement
 /// instead of a one-off anecdote.
 ///
-/// Every measurement is appended to a report under `ztmp/` and echoed to the
-/// console, because the numbers are the deliverable: they land in D11 §6.1.
+/// Every measurement is written to a report under `ztmp/woneprpb20_scale/` and
+/// echoed to the console, because the numbers are the deliverable: they land in
+/// D11 §6.1. **One report per run**, named by the clock, plus a `ledger.md` the
+/// runs append to — because the repository grows every time the suite runs, so
+/// a single overwritten report answers "what was the lag" for the last run only
+/// and cannot show the one thing the numbers exist for: whether the lag is
+/// still inside the window as the corpus gets bigger.
 library;
 
 import 'dart:io';
@@ -56,18 +95,10 @@ import 'package:uuid/uuid.dart';
 import 'support/github_live.dart';
 
 import 'support/workspace_roots.dart';
-
-/// The opt-in. A token alone is not enough — see the library doc.
-const scaleOptInVar = 'WEBWORK_SCALE_TEST';
-
-/// `owner/repo` of the corpus repository.
-const scaleRepoVar = 'WEBWORK_SCALE_REPO';
-
-/// How many annotated sections the corpus should hold.
-const scaleSizeVar = 'WEBWORK_SCALE_SECTIONS';
-
-const defaultScaleRepo = 'al-the-bear/tom_webwork_livetest';
-const defaultScaleSections = 250;
+// The gate names, the amendment arithmetic and the ledger's shape live beside
+// the runner that has to agree with them, and are checked offline by
+// `woneprpc73_scale_check_test.dart` — see that library's own doc for why.
+import '../tool/scale_check.dart';
 
 final _uuid = const Uuid();
 final _t0 = DateTime.utc(2026, 8, 9, 9);
@@ -104,11 +135,30 @@ WebworkSectionAnnotations seedBucket(String sectionId) =>
 
 /// Accumulates the report so a failure part way through still leaves the
 /// measurements that did complete.
+///
+/// [file] is this run's own report; [ledger] is the one file every run appends
+/// a single row to. The split is the point: the report says what one run found,
+/// the ledger says what the *series* is doing, and only the second can answer
+/// whether the lag is outgrowing the window.
 class ScaleReport {
   final File file;
+  final File ledger;
   final StringBuffer _buffer = StringBuffer();
 
-  ScaleReport(this.file);
+  ScaleReport({required this.file, required this.ledger});
+
+  /// Appends one row, writing the header first when the ledger is new.
+  void recordRun(String row) {
+    if (!ledger.existsSync()) {
+      ledger.parent.createSync(recursive: true);
+      ledger.writeAsStringSync(scaleLedgerHeader);
+    }
+    ledger.writeAsStringSync('$row\n', mode: FileMode.append);
+    line('');
+    line('Ledger row appended to `${ledger.path}`:');
+    line('');
+    line(row);
+  }
 
   void line(String text) {
     // ignore: avoid_print — the numbers are the deliverable, not a debug aid.
@@ -168,26 +218,74 @@ void main() {
       : defaultScaleRepo;
   final target = int.tryParse(Platform.environment[scaleSizeVar] ?? '') ??
       defaultScaleSections;
+  final arms = scaleArms(Platform.environment[scaleArmsVar]);
   final owner = slug.split('/')[0];
   final repo = slug.split('/')[1];
   final token = config.token;
 
+  final startedAt = DateTime.now();
+  final reportDir = Directory('${workspaceZtmp().path}/woneprpb20_scale');
   final report = ScaleReport(
-    File('${workspaceZtmp().path}/woneprpb20_github_scale_report.md'),
+    file: File('${reportDir.path}/${scaleReportName(startedAt)}'),
+    ledger: File('${reportDir.path}/ledger.md'),
   );
 
   late CountingHttpClient counter;
   late GitHubApiClient client;
 
-  /// Section ids the corpus holds, discovered by the seed step and reused by
-  /// every measurement that needs an *existing* section.
-  final corpus = <String>[];
+  /// Section ids the corpus holds, as the **repository** reports them — filled
+  /// by whichever stage asks first, never inherited from a stage that may not
+  /// have run.
+  ///
+  /// The stages are independently selectable (`--name S5`), and a list a
+  /// previous stage happened to fill is empty when it did not. The visible half
+  /// of that was a heading: S5 announced its lag "at 0 sections" while
+  /// measuring one against several hundred. The invisible half was worse — S2
+  /// derived its *request budget* from the same zero (one page, three requests)
+  /// and S3 skipped every arm, so both passed while measuring nothing. A
+  /// mislabelled measurement is a bad report; a vacuous green is a bad test.
+  List<String>? observed;
+
+  /// The corpus as **this** stage observes it, walked once per run.
+  ///
+  /// The walk is the same paginated family-label list the store uses, so what a
+  /// stage measures against is what the backend would tell the store — not a
+  /// number a fixture asserted. S1 extends this list in place with what it
+  /// creates, which is authoritative in a way a re-walk is not: a create that
+  /// returned an issue number exists, whether or not the eventually-consistent
+  /// index has caught up (§6.1), and re-listing to find out would measure the
+  /// lag instead of the corpus.
+  Future<List<String>> observedCorpus() async {
+    final already = observed;
+    if (already != null) return already;
+    final issues = await client.listAllIssues(
+      owner: owner,
+      repo: repo,
+      state: 'all',
+      labels: const [WebworkGitHubIssueAnnotationStore.familyLabel],
+    );
+    final ids = <String>[
+      for (final issue in issues)
+        if (WebworkGitHubIssueAnnotationStore.sectionIdOf(issue.body)
+            case final String id)
+          id,
+    ];
+    report.line('- observed corpus: ${ids.length} annotated sections '
+        '(${issues.length} family-labelled issues)');
+    return observed = ids;
+  }
 
   /// Sections this run created that the corpus did not already have, so the
   /// duplicate check can distinguish "seeded" from "flushed".
   final createdHere = <String>[];
 
   final measurements = <Measurement>[];
+
+  /// What S5 found, kept where `tearDownAll` can reach it so the ledger records
+  /// every run — including the one that failed, which is the row a reader most
+  /// wants to find later.
+  Duration? worstLag;
+  var verdict = ScaleVerdict.notMeasured;
 
   /// Runs [body] with a clean request log and records what it cost.
   Future<Measurement> measure(String what, Future<void> Function() body) async {
@@ -241,7 +339,8 @@ void main() {
     report.line('# woneprpb20 — GitHub-Issues backend at scale');
     report.line('');
     report.line('Repository: `$slug` · target corpus: $target sections · '
-        'run at ${DateTime.now().toUtc().toIso8601String()}');
+        'arms: ${arms.join(', ')} · '
+        'run at ${startedAt.toUtc().toIso8601String()}');
   });
 
   tearDownAll(() {
@@ -249,6 +348,14 @@ void main() {
     for (final m in measurements) {
       report.line('- $m');
     }
+    report.recordRun(scaleLedgerRow(
+      at: startedAt,
+      repository: slug,
+      corpus: observed?.length ?? 0,
+      worst: worstLag,
+      window: WebworkGitHubIssueAnnotationStore.defaultListConsistencyWindow,
+      verdict: verdict,
+    ));
     client.close();
     counter.close();
   });
@@ -263,20 +370,7 @@ void main() {
       // The existing corpus, read through the same paginated family-label walk
       // the store uses. Reading it here rather than trusting a marker file is
       // what makes the seed resumable: whatever survived a previous run counts.
-      final existing = await client.listAllIssues(
-        owner: owner,
-        repo: repo,
-        state: 'all',
-        labels: const [WebworkGitHubIssueAnnotationStore.familyLabel],
-      );
-      for (final issue in existing) {
-        final sectionId =
-            WebworkGitHubIssueAnnotationStore.sectionIdOf(issue.body);
-        if (sectionId != null) corpus.add(sectionId);
-      }
-      report.line('- corpus already holds ${corpus.length} sections '
-          '(${existing.length} family-labelled issues)');
-
+      final corpus = await observedCorpus();
       final missing = target - corpus.length;
       if (missing <= 0) {
         report.line('- nothing to seed');
@@ -287,13 +381,16 @@ void main() {
       // store flush, deliberately: a flush would pay the §6.1 search per
       // section, which is the *measurement* (S4), not the fixture. The fixture
       // has to be cheap enough to be affordable at all.
+      // Read before the loop, because the loop extends `corpus`: numbering off
+      // a list that is growing under it numbered the second issue 3.
+      final alreadyHeld = corpus.length;
       final m = await measure('seed $missing sections', () async {
         for (var i = 0; i < missing; i++) {
           final sectionId = _uuid.v4();
           final issue = await client.createIssue(
             owner: owner,
             repo: repo,
-            title: 'Webwork corpus section ${corpus.length + i + 1}',
+            title: 'Webwork corpus section ${alreadyHeld + i + 1}',
             body: WebworkGitHubIssueAnnotationStore.encodeIssueBody(
               sectionId,
               null,
@@ -324,21 +421,58 @@ void main() {
     test(
         'WONEPRPB20-S2: a cold whole-scope load is O(pages), not O(sections), '
         'and the index catches up with a burst [0809]', () async {
-      report.heading('S2 — cold whole-scope load');
+      final corpus = await observedCorpus();
+      report.heading('S2 — cold whole-scope load at ${corpus.length} sections');
 
-      /// One fresh store's view of the corpus: how many sections it resolved.
-      Future<int> resolvedByAFreshLoad(String what) async {
+      // Anti-vacuity. With an empty corpus this stage measures a load over
+      // nothing, derives its page budget from zero, finds "the index was
+      // already complete", and passes — a green that means the repository was
+      // not seeded, which is the one thing it must not be able to say silently.
+      expect(corpus, isNotEmpty,
+          reason: 'S2 measures a cold load over a seeded corpus and `$slug` '
+              'holds no annotated sections. Run S1 first (or the whole suite: '
+              '`dart run tool/run_live_tests.dart --scale`), or point '
+              '$scaleRepoVar at the seeded repository.');
+
+      /// One fresh store, loaded and measured. Handed back rather than
+      /// reduced to a count, because what a load leaves behind — the number
+      /// cache *and* the marker-index coverage — is two answers, and the
+      /// second is what tells a later stage which regime it is in.
+      Future<WebworkGitHubIssueAnnotationStore> freshLoad(String what) async {
         final store = storeOn();
         addTearDown(store.dispose);
         await measure(what, () => store.load());
-        return corpus.where((s) => store.issueNumberFor(s) != null).length;
+        return store;
       }
 
+      int resolvedBy(WebworkGitHubIssueAnnotationStore store) =>
+          corpus.where((s) => store.issueNumberFor(s) != null).length;
+
       final before = counter.count;
-      final resolved = await resolvedByAFreshLoad(
-          'cold loadAll() over ${corpus.length} sections');
+      final probe =
+          await freshLoad('cold loadAll() over ${corpus.length} sections');
+      final resolved = resolvedBy(probe);
       final m = measurements.last;
       report.line('- resolved $resolved of ${corpus.length} sections');
+
+      // Which regime this run measured, stated rather than inferred. GitHub's
+      // *list* and *search* indexes lag independently: measured here at 460
+      // sections, the label-filtered list served all 460 while the marker
+      // search answered `total_count: 283` and `incomplete_results: false`.
+      // A complete-looking answer about a smaller world is not a complete
+      // answer, and §6.1.1's skip is licensed only by the former — so every
+      // later stage's cost depends on which of the two this line reports.
+      final coverage = probe.markerIndexCoverage;
+      report.line('- marker index: ${coverage?.indexed} indexed of '
+          '${coverage?.known} known — '
+          '${probe.markerIndexComplete ? 'complete' : '**behind**'}');
+      expect(coverage, isNotNull,
+          reason: 'a load must always leave a coverage figure, or the stages '
+              'after it cannot say which regime they measured');
+      expect(probe.markerIndexComplete,
+          coverage!.indexed >= coverage.known,
+          reason: 'the flag and the figures it was derived from must agree, '
+              'or one of the two is being reported for decoration');
       report.line('- ${(m.requests / (corpus.length / 100)).toStringAsFixed(2)} '
           'requests per 100 sections — the family label is doing its job iff '
           'this stays near 1');
@@ -377,9 +511,9 @@ void main() {
       var caughtUp = false;
       for (var attempt = 1; attempt <= 12; attempt++) {
         await Future<void>.delayed(const Duration(seconds: 5));
-        final now = await resolvedByAFreshLoad(
+        final now = resolvedBy(await freshLoad(
             'catch-up load $attempt (${DateTime.now().difference(started).inSeconds} s '
-            'after the first)');
+            'after the first)'));
         report.line('  - attempt $attempt: $now of ${corpus.length}');
         if (now == corpus.length) {
           caughtUp = true;
@@ -397,10 +531,25 @@ void main() {
     test(
         'WONEPRPB20-S3: an edit-flush costs per-section requests, and a loaded '
         'store pays none of the resolution [0809]', () async {
-      report.heading('S3 — edit-flush over existing sections');
+      final corpus = await observedCorpus();
+      report.heading(
+          'S3 — edit-flush over existing sections (corpus: ${corpus.length})');
 
-      for (final n in const [1, 10, 100]) {
-        if (corpus.length < n) continue;
+      expect(corpus, isNotEmpty,
+          reason: 'S3 measures a flush over sections that already have issues '
+              'and `$slug` holds none. Run S1 first (or the whole suite: '
+              '`dart run tool/run_live_tests.dart --scale`), or point '
+              '$scaleRepoVar at the seeded repository.');
+
+      for (final n in arms) {
+        if (corpus.length < n) {
+          // Said, not skipped. An arm that vanishes from the report leaves a
+          // reader comparing two runs that measured different things without
+          // either of them mentioning it.
+          report.line('- **the $n-section arm did not run**: the corpus holds '
+              'only ${corpus.length}');
+          continue;
+        }
         final sections = corpus.take(n).toList();
 
         // (a) A **cold** store: nothing cached, so every section pays its own
@@ -460,7 +609,15 @@ void main() {
     test(
         'WONEPRPB20-S4: a create-flush pays the search budget twice per new '
         'section when cold, and nothing at all when loaded [0809]', () async {
-      report.heading('S4 — create-flush of new sections');
+      // Extended, not read: S4 does not measure against the corpus, it ADDS
+      // to it — 122 issues across the two arms — and the stage after it
+      // measures a lag whose size is a function of how big the repository is.
+      // A heading that said "at 460 sections" while the repository held 582
+      // would understate the thing being measured by a quarter, which is the
+      // same defect as reading a stale list, one stage later.
+      final corpus = await observedCorpus();
+      report.heading('S4 — create-flush of new sections '
+          '(corpus at entry: ${corpus.length})');
 
       // Both arms, because woneprpc70 made them differ — though less than the
       // names suggest, and the reason is worth recording. A store that has not
@@ -473,7 +630,7 @@ void main() {
       // where it can be provoked without a repository of a thousand issues.
       for (final loaded in const [false, true]) {
         report.line(loaded ? '**loaded store**' : '**cold store**');
-        for (final n in const [1, 10, 50]) {
+        for (final n in arms) {
           final sections = List.generate(n, (_) => _uuid.v4());
           final store = storeOn();
           addTearDown(store.dispose);
@@ -501,6 +658,7 @@ void main() {
             expect(number, isNotNull,
                 reason: 'every new section must have got an issue');
             createdHere.add(sectionId);
+            corpus.add(sectionId);
           }
 
           report.line('- ${(m.searches / n).toStringAsFixed(1)} searches per '
@@ -508,9 +666,28 @@ void main() {
           report.line('- ${(m.requests / n).toStringAsFixed(1)} requests per '
               'new section');
           if (loaded) {
-            expect(m.searches, 0,
-                reason: 'the load enumerated the markers, so a create resolves '
-                    'without asking the search index anything');
+            // Asserted BOTH ways, on the regime the load actually reached.
+            // §6.1.1 licenses the skip only on a complete index, and against a
+            // real repository the marker index is routinely behind — GitHub's
+            // search absorbs issues far more slowly than its list does. A
+            // stage that asserted zero searches unconditionally would fail on
+            // correct behaviour; one that asserted nothing when the index was
+            // behind would pass without checking the flag was honoured at all.
+            final coverage = store.markerIndexCoverage!;
+            report.line('- marker index: ${coverage.indexed} indexed of '
+                '${coverage.known} known — '
+                '${store.markerIndexComplete ? 'complete' : '**behind**'}');
+            if (store.markerIndexComplete) {
+              expect(m.searches, 0,
+                  reason: 'the load enumerated every marker, so a create '
+                      'resolves without asking the search index anything');
+            } else {
+              expect(m.searches, greaterThan(0),
+                  reason: 'the index was behind, so the per-section search is '
+                      'the transfer-recovery path and MUST still run — a zero '
+                      'here would mean the incomplete flag was ignored, which '
+                      'is how a section acquires a second issue');
+            }
           }
         }
       }
@@ -519,6 +696,7 @@ void main() {
     test(
         'WONEPRPB20-S5: the index lag at corpus scale, measured the same way '
         'as the quiet-repo numbers in D11 §6.1 [0809]', () async {
+      final corpus = await observedCorpus();
       report.heading('S5 — index-consistency lag at ${corpus.length} sections');
 
       final lags = <Duration>[];
@@ -572,11 +750,15 @@ void main() {
       final worst = lags.reduce((a, b) => a > b ? a : b);
       const window =
           WebworkGitHubIssueAnnotationStore.defaultListConsistencyWindow;
+      worstLag = worst;
       report.line('- worst of ${lags.length} samples at corpus scale: '
           '${(worst.inMilliseconds / 1000).toStringAsFixed(1)} s');
       report.line('- quiet-repo baseline recorded in D11 §6.1: 5.7 s worst');
       report.line('- shipped default `listConsistencyWindow`: '
           '${window.inSeconds} s');
+      report.line('- margin: '
+          '${marginOf(worst: worst, window: window).toStringAsFixed(2)}× '
+          '(D11 §6.1 asks for 2×)');
 
       // The margin is the assertion, not the bare comparison. D11 §6.1 sets the
       // window at "roughly double the worst measurement" precisely because the
@@ -584,13 +766,37 @@ void main() {
       // lag is one bad day away from a duplicate issue, which nothing merges.
       // So this fails while the default is still nominally sufficient, which is
       // the only time raising it is cheap.
+      //
+      // And it fails saying WHAT TO CHANGE. A margin breach is not a defect in
+      // the code under test; it is this check noticing that a number in a
+      // specification has been outgrown by a repository this very suite grew.
+      // A failure that says "raise the default" and stops has handed the reader
+      // a research task at the moment they are least likely to take it.
+      verdict = marginHolds(worst: worst, window: window)
+          ? ScaleVerdict.ok
+          : ScaleVerdict.amend;
+      if (verdict == ScaleVerdict.amend) {
+        report.line('');
+        report.line(amendmentRequest(
+          corpus: corpus.length,
+          samples: lags.length,
+          worst: worst,
+          window: window,
+        ));
+      }
+
       expect(
-        worst * 2,
-        lessThanOrEqualTo(window),
-        reason: 'the window must stay at roughly double the worst observed lag '
-            '(D11 §6.1); at ${(worst.inMilliseconds / 1000).toStringAsFixed(1)} '
-            's worst it no longer is, so raise the default and record the new '
-            'measurement beside the existing ones',
+        marginHolds(worst: worst, window: window),
+        isTrue,
+        reason: 'D11 §6.1 keeps the window at roughly double the worst observed '
+            'lag; at ${(worst.inMilliseconds / 1000).toStringAsFixed(1)} s over '
+            '${corpus.length} sections it no longer is. Raise '
+            '`WebworkGitHubIssueAnnotationStore.defaultListConsistencyWindow` '
+            '(lib/src/github/github_issue_store.dart) to '
+            '${nextConsistencyWindow(worst).inSeconds} s and amend D11 §6.1 in '
+            '_ai/quests/webwork/wave1.spec_collaboration.webwork.md. This is a '
+            'spec amendment, not a build break — see the AMENDMENT REQUESTED '
+            'block above and in ${report.file.path}',
       );
     }, timeout: const Timeout(Duration(minutes: 30)));
 

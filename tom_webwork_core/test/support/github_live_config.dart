@@ -21,15 +21,50 @@ library;
 
 import 'dart:io';
 
-/// Fine-grained PAT, scoped to the one scratch repository.
+/// A credential for the live suites. **The requirement is a set of
+/// permissions, not a kind of token** (woneprpc77).
 ///
-/// **Contents: read & write** covers every git-data call the storage backend
-/// makes (blobs, trees, commits, refs) and the `PUT /contents/{path}` that
-/// authors a repository's first commit; **Issues: read & write** covers the
-/// D11 §6 annotation backend; **Metadata: read** comes with a fine-grained
-/// token mandatorily and is what `GET /repos/{o}/{r}` needs. That is the whole
-/// requirement — derived from the call sites in `woneprpc46`, which found that
-/// nothing had to be widened and only the credential had to be replaced.
+/// This doc used to open "Fine-grained PAT, scoped to the one scratch
+/// repository", and every live suite's header repeated it as the thing to
+/// export. It was an aspiration inherited into eleven places: `woneprpb22`
+/// established on the wire that the credential these suites actually run
+/// against is a **classic** PAT (`ghp_`, `x-oauth-scopes: gist, notifications,
+/// project, repo, write:packages`), and a reader who followed the instruction
+/// minted the other kind and met a skip or a permission error whose cause was
+/// the instruction rather than their setup. So:
+///
+/// **What each call needs.** **Contents: read & write** covers every git-data
+/// call the storage backend makes (blobs, trees, commits, refs) and the
+/// `PUT /contents/{path}` that authors a repository's first commit;
+/// **Issues: read & write** covers the D11 §6 annotation backend;
+/// **Metadata: read** is what `GET /repos/{o}/{r}` needs and comes with a
+/// fine-grained token mandatorily. Derived from the call sites in
+/// `woneprpc46`, which found that nothing had to be widened and only the
+/// credential had to be replaced. A classic PAT's `repo` subsumes all three.
+///
+/// **What has been exercised.** The classic PAT above, on `mbp`. Every suite
+/// that does not create a branch runs green on it. A **fine-grained** PAT
+/// scoped to one repository is the *intended* credential and has never been
+/// held by this fleet, so no header here may report that it works — the
+/// premise that fine-grained tokens omit `x-oauth-scopes` has itself never met
+/// one (`woneprpd54` mints it; `woneprpd52`/`d55` are what it unblocks).
+///
+/// **Which suites are refused, and why only those.** A classic PAT carrying
+/// `repo` can write to every repository the account can reach, and the
+/// [githubRepoVar] convention plus a per-run branch is a convention rather
+/// than a boundary — so [GitHubLiveBranch] refuses one unless
+/// [githubWideTokenVar] says otherwise. That refusal lives in the branch
+/// helper, so it reaches exactly the four suites that create a branch
+/// (`woneprp5`, `woneprp11`, `woneprpb15`, `wonecodeprpc13`) and no others.
+/// An Issues-backed suite mints fresh section UUIDs instead and is not gated.
+///
+/// Three things need more than the set above, and each already has its own
+/// gate, so the contract's structure needed no change: `transferIssue` wants
+/// Issues: write on **two** repositories ([githubRepo2Var]); creating and
+/// deleting repositories wants **account**-level Administration
+/// ([githubRepoAdminVar]) — a repository-scoped token cannot reach
+/// `POST /user/repos` at all; and the Projects v2 GraphQL suite wants
+/// user/org-level Projects, which is not a repository permission.
 ///
 /// Three things need more, and each already has its own gate, so the contract's
 /// structure needed no change: `transferIssue` wants Issues: write on **two**
@@ -39,11 +74,10 @@ import 'dart:io';
 /// Projects v2 GraphQL suite wants user/org-level Projects, which is not a
 /// repository permission.
 ///
-/// **This is checked, not assumed** — see
-/// `GitHubLiveBranch._assertCredentialScope`. A classic PAT carrying `repo` is
-/// refused: it can write to every repository the account can reach, and the
-/// `GITHUB_TEST_REPO` convention plus a per-run branch is a convention, not a
-/// boundary.
+/// **The refusal is checked, not assumed** — see
+/// `GitHubLiveBranch._assertCredentialScope`, whose decision half
+/// ([gitHubCredentialRefusal]) is testable without holding a token of either
+/// kind.
 const githubTokenVar = 'GITHUB_TEST_TOKEN';
 
 /// `owner/repo` of a scratch repository the token can write to.

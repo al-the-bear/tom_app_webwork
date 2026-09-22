@@ -36,83 +36,12 @@ import 'package:tom_webwork_core/tom_webwork_core.dart';
 import 'package:tom_webwork_core/tom_webwork_kdbx.dart';
 import 'package:tom_webwork_ui/tom_webwork_ui.dart';
 
+import 'support/durable_annotation_store.dart';
+
 const _doc = 'github:al-the-bear/docs/handbook.webwork.kdbx';
 const _folder = 'github:al-the-bear/docs';
 const _idIntro = '11111111-1111-4111-8111-111111111111';
 const _idTasks = '22222222-2222-4222-8222-222222222222';
-
-/// A store with **durable** state, keyed by folder and backend.
-///
-/// Not an in-memory stub that forgets on close, because the one behaviour §5
-/// singles out — "re-running an interrupted migration must be safe" — is only
-/// observable across a re-open: the second run has to find the target already
-/// holding what the first run put there. A fake whose state died with the
-/// instance would make that test pass by construction and prove nothing.
-///
-/// So [loadAll] hydrates from [_durable], [persist] writes back to it, and
-/// [retireSource] removes the folder's entry — which is exactly the real
-/// contract, "make the durable state undiscoverable as this folder's annotation
-/// source", observable as: a freshly built store on the same folder loads
-/// nothing.
-///
-/// Deliberately *not* a stub that returns canned reports either — the migration
-/// under test is the real `migrateAnnotations`, so the idempotence and the
-/// per-kind counts are the production ones.
-final class _FakeStore extends WebworkAnnotationStoreBase {
-  _FakeStore(this.scope, this.backend, this._durable);
-
-  @override
-  final WebworkAnnotationScope scope;
-
-  final WebworkAnnotationBackend backend;
-
-  final Map<String, Map<String, WebworkSectionAnnotations>> _durable;
-
-  int loads = 0;
-  int disposals = 0;
-  int retirements = 0;
-  final List<Set<String>> persisted = [];
-
-  String get _key => '${scope.folder}|${backend.wire}';
-
-  Map<String, WebworkSectionAnnotations> get _stored =>
-      _durable.putIfAbsent(_key, () => {});
-
-  @override
-  Future<void> loadAll() async {
-    loads++;
-    // Copies, so a loaded store and the durable state are not the same lists —
-    // an uncommitted mutation must not be visible to the next store built.
-    for (final entry in _stored.entries) {
-      state.sections[entry.key] = entry.value.copy();
-    }
-  }
-
-  @override
-  Future<void> persist(Set<String> sections) async {
-    persisted.add(sections);
-    for (final id in sections) {
-      final bucket = state.sections[id];
-      if (bucket == null || bucket.isEmpty) {
-        _stored.remove(id);
-      } else {
-        _stored[id] = bucket.copy();
-      }
-    }
-  }
-
-  @override
-  Future<void> retireSource() async {
-    retirements++;
-    _durable.remove(_key);
-  }
-
-  @override
-  Future<void> dispose() async {
-    disposals++;
-    await super.dispose();
-  }
-}
 
 /// Tap [key] and let the action it starts actually finish.
 ///
@@ -146,7 +75,7 @@ WebworkAnnotatedTodo _todo(String id) => WebworkAnnotatedTodo(
     );
 
 void main() {
-  late List<_FakeStore> built;
+  late List<FakeDurableAnnotationStore> built;
   late List<WebworkCollaborationSettings> written;
   late bool persistSucceeds;
 
@@ -160,7 +89,7 @@ void main() {
       WebworkAnnotationController(
         settings: settings ?? WebworkCollaborationSettings(),
         createStore: (scope, backend) {
-          final store = _FakeStore(scope, backend, durable);
+          final store = FakeDurableAnnotationStore(scope, backend, durable);
           built.add(store);
           return WebworkAnnotationStoreResult(store);
         },
@@ -171,8 +100,8 @@ void main() {
       );
 
   /// The store currently serving [_folder], as the shell sees it.
-  _FakeStore live(WebworkAnnotationController controller) =>
-      controller.storeFor(_doc)! as _FakeStore;
+  FakeDurableAnnotationStore live(WebworkAnnotationController controller) =>
+      controller.storeFor(_doc)! as FakeDurableAnnotationStore;
 
   setUp(() {
     built = [];

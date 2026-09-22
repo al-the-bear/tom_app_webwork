@@ -208,6 +208,101 @@ class WebworkAnnotationError {
   String toString() => 'WebworkAnnotationError(${scope.folder}: $error)';
 }
 
+/// A backend that still holds annotations for a folder it no longer serves
+/// (woneprpc75).
+///
+/// §5 makes retirement a deliberate, unhurried second act, and the handle that
+/// performs it — [WebworkBackendMigration] — lives in an in-memory map. Close
+/// the app between the report and the verdict and the handle is gone: the pin
+/// says the folder is on the target, the source still holds a full copy, and no
+/// surface anywhere can retire it. Nothing is lost, because an un-retired
+/// source is inert — which is what makes this quietly worse than a data bug.
+/// The operator is told to take their time verifying, and taking their time is
+/// exactly what removes the button; the most cautious user is the one who gets
+/// stranded. The way back was to migrate BACK and forward again, purely to
+/// re-mint a handle.
+///
+/// So the offer is rebuilt from **durable state** instead. This is deliberately
+/// *not* a [WebworkBackendMigration]: there is no copy to report on, and the
+/// surface must say what it actually knows rather than reprint counts from a
+/// migration nobody can re-verify.
+///
+/// **What it knows is [sections]**, established by loading the backend and
+/// counting the sections it still stores for — without fetching a single
+/// comment thread, which on the Issues backend would cost one request per
+/// section to answer a question that is already answered. So the number means
+/// "this backend is still the home of these sections' annotations", not "this
+/// many annotations exist".
+class WebworkOrphanedSource {
+  final WebworkAnnotationScope scope;
+
+  /// The backend still holding the folder's annotations.
+  final WebworkAnnotationBackend backend;
+
+  /// Sections it still stores for, counted at probe time.
+  final int sections;
+
+  final Future<void> Function(WebworkOrphanedSource) _retire;
+  bool _retired = false;
+
+  WebworkOrphanedSource._({
+    required this.scope,
+    required this.backend,
+    required this.sections,
+    required Future<void> Function(WebworkOrphanedSource) retire,
+  }) : _retire = retire;
+
+  /// True once this source has been retired.
+  bool get isRetired => _retired;
+
+  /// Retire it — the same observable as the §5 second act: a freshly
+  /// constructed store on this backend afterwards loads **zero** buckets, and
+  /// no annotation content is destroyed.
+  ///
+  /// Settled after the act for the reason [WebworkBackendMigration.retireSource]
+  /// is: a retirement the transport refused has not happened, and must stay
+  /// retryable (woneprpc74).
+  Future<void> retireSource() async {
+    if (_retired) return;
+    await _retire(this);
+    _retired = true;
+  }
+
+  @override
+  String toString() => 'WebworkOrphanedSource(${scope.folder}: '
+      '${backend.wire} still holds $sections section(s))';
+}
+
+/// What asking a folder's non-serving backends turned up (woneprpc75).
+///
+/// [unreachable] is the half that makes the answer honest. A probe that could
+/// not ask — GitHub unreachable, a P8 key missing — must not read as "nothing
+/// found", which is the shape of every silent pass: the surface would quietly
+/// stop offering a retirement that is still owed.
+class WebworkSourceProbe {
+  /// Backends that still hold annotations for the folder.
+  final List<WebworkOrphanedSource> orphans;
+
+  /// Backends the probe could not ask, and why.
+  final Map<WebworkAnnotationBackend, Object> unreachable;
+
+  WebworkSourceProbe._({
+    required List<WebworkOrphanedSource> orphans,
+    required Map<WebworkAnnotationBackend, Object> unreachable,
+  })  : orphans = List.unmodifiable(orphans),
+        unreachable = Map.unmodifiable(unreachable);
+
+  /// Whether this probe established anything at all.
+  ///
+  /// False when every backend it wanted to ask refused, which is a different
+  /// answer from "there is nothing there" and has to stay so.
+  bool get isConclusive => unreachable.isEmpty;
+
+  @override
+  String toString() => 'WebworkSourceProbe(${orphans.length} orphan(s), '
+      '${unreachable.length} unreachable)';
+}
+
 /// A copy that has happened and a source that has not yet been judged (D11 §5).
 ///
 /// §5 splits a backend switch into two acts on purpose: the copy is **reported**,
@@ -263,14 +358,29 @@ class WebworkBackendMigration {
   ///
   /// Idempotent, because the panel's confirmation and a stale rebuild can both
   /// reach it, and a second retirement of a spent store is not a second fact.
+  ///
+  /// **Settled after the retirement, not before** (woneprpc74). Marking it
+  /// first made a *failed* retirement permanent: the flag said the verdict was
+  /// taken, so every later attempt returned early and the source could never be
+  /// retired — while the migration stayed in the registry, because the settle
+  /// callback had not run either. A retirement is the one act §5 says cannot be
+  /// re-run, and that is a statement about a retirement that HAPPENED; one the
+  /// transport refused has not happened, and the surface now tells an operator
+  /// they can try again, which has to be true.
+  ///
+  /// The window this opens — two concurrent callers both retiring — is not one
+  /// the flag was closing anyway, since it was never held across the await, and
+  /// every backend's retirement is idempotent in its own terms (a container
+  /// already moved aside, entries already in the recycle bin, markers already
+  /// neutralised).
   Future<void> retireSource() async {
     if (_settled) return;
-    _settled = true;
     await retireMigrationSource(
       source: _source,
       sourceBackend: from,
       report: report,
     );
+    _settled = true;
     await _settle(this);
   }
 
@@ -383,6 +493,15 @@ class WebworkAnnotationController extends ChangeNotifier {
 
   /// Copies that have not yet been retired or abandoned, one per folder.
   final Map<WebworkAnnotationScope, WebworkBackendMigration> _migrations = {};
+
+  /// The last [probeSources] result per folder (woneprpc75).
+  ///
+  /// Memoised because the probe is a **storage read** — on the Issues backend a
+  /// paginated family-label walk — and the surface that reads it rebuilds
+  /// whenever anything about the folder changes. Absent means "not asked yet",
+  /// which is a third state the surface has to keep apart from "asked, nothing
+  /// there": only one of them is worth offering a button for.
+  final Map<WebworkAnnotationScope, WebworkSourceProbe> _probes = {};
 
   bool _disposed = false;
 
@@ -682,6 +801,10 @@ class WebworkAnnotationController extends ChangeNotifier {
     if (entry.holders > 0) return;
 
     _folders.remove(scope);
+    // The memo describes which backends are NOT serving this folder, which is
+    // a statement about a folder that is open. Kept across a close it would be
+    // handed to the next open as an answer nobody asked for.
+    _probes.remove(scope);
     await _untrackSync(entry);
     await entry.close();
     // A pending migration outlives neither the folder nor the session, and
@@ -793,6 +916,113 @@ class WebworkAnnotationController extends ChangeNotifier {
   WebworkBackendMigration? pendingMigration(WebworkAnnotationScope scope) =>
       _migrations[scope];
 
+  /// The last probe of [scope]'s non-serving backends, or null if none has run.
+  ///
+  /// Null is the "not asked" state and is deliberately not collapsed into an
+  /// empty probe: a surface that could not tell them apart would say "nothing
+  /// to retire" about a folder it has never looked at.
+  WebworkSourceProbe? sourceProbe(WebworkAnnotationScope scope) =>
+      _probes[scope];
+
+  /// Ask every backend [scope] could serve, except the one serving it, whether
+  /// it still holds annotations for the folder (woneprpc75).
+  ///
+  /// **Run on demand, not on every folder open.** On the Issues backend this is
+  /// a paginated family-label walk, and an interrupted migration is rare while
+  /// opening a document is not — so paying a repository walk per open, to
+  /// discover nothing on almost every one of them, is the wrong trade. The one
+  /// surface that offers retirement asks when it appears, and the answer is
+  /// memoised for the session.
+  ///
+  /// Each probe **builds and disposes its own store**. Holding one open for as
+  /// long as the offer stands would put a second live store on a folder that
+  /// §5 says has exactly one, for a button that is usually never pressed; the
+  /// retirement builds its own when the time comes.
+  Future<WebworkSourceProbe> probeSources(WebworkAnnotationScope scope) async {
+    final entry = _folders[scope];
+    if (entry == null) {
+      throw StateError(
+        'Cannot look for retired sources in ${scope.folder}: no annotation '
+        'store is open for it, so there is nothing to compare against.',
+      );
+    }
+    final orphans = <WebworkOrphanedSource>[];
+    final unreachable = <WebworkAnnotationBackend, Object>{};
+    for (final backend in availableBackends(scope)) {
+      // Never the live one. Retiring the store the folder is being served by
+      // is the one act this path must be unable to reach.
+      if (backend == entry.backend) continue;
+      try {
+        final built = await _createStore(scope, backend);
+        final store = built.store;
+        try {
+          await store.load();
+          // `knownSections` and not a per-section read: on the Issues backend a
+          // bucket's comments arrive only with `loadSection`, so counting
+          // annotations would cost a request per section to refine a number
+          // nobody acts on. What the offer needs is whether the backend is
+          // still the home of anything at all.
+          final sections = store.knownSections().length;
+          if (sections > 0) {
+            orphans.add(WebworkOrphanedSource._(
+              scope: scope,
+              backend: backend,
+              sections: sections,
+              retire: _retireOrphan,
+            ));
+          }
+        } finally {
+          await store.dispose();
+        }
+      } catch (error) {
+        unreachable[backend] = error;
+      }
+    }
+    final probe =
+        WebworkSourceProbe._(orphans: orphans, unreachable: unreachable);
+    _probes[scope] = probe;
+    if (!_disposed) notifyListeners();
+    return probe;
+  }
+
+  /// Retires an orphan by building a store for it, retiring, and disposing.
+  ///
+  /// Deliberately **not** through `retireMigrationSource`: that takes the
+  /// migration report and refuses without one, which is exactly the check this
+  /// path cannot satisfy — the report died with the session. What stands in for
+  /// it is narrower and checkable: the backend is not the one serving the
+  /// folder, and §5 makes every retirement recoverable (undiscoverable, never
+  /// destroyed), so the worst outcome of being wrong is a store that has to be
+  /// un-retired by hand rather than annotations that are gone.
+  ///
+  /// The re-probe afterwards is what withdraws the offer, and it is a fresh
+  /// read rather than a local edit of the memo: the retirement is the thing
+  /// being verified, and a surface that removed the button from its own
+  /// bookkeeping would say "done" whether or not it was.
+  Future<void> _retireOrphan(WebworkOrphanedSource orphan) async {
+    final entry = _folders[orphan.scope];
+    if (entry == null) {
+      throw StateError(
+        'Cannot retire the ${orphan.backend.wire} copy of ${orphan.scope.folder}: '
+        'the folder is no longer open, so there is nothing to check it against.',
+      );
+    }
+    if (entry.backend == orphan.backend) {
+      throw StateError(
+        'Refusing to retire ${orphan.backend.wire} for ${orphan.scope.folder}: '
+        'it is the backend currently serving the folder.',
+      );
+    }
+    final built = await _createStore(orphan.scope, orphan.backend);
+    final store = built.store;
+    try {
+      await store.retire();
+    } finally {
+      await store.dispose();
+    }
+    await probeSources(orphan.scope);
+  }
+
   /// Copies [scope]'s annotations onto [to] and makes it the folder's live
   /// store, returning the report (D11 §5, first half).
   ///
@@ -868,6 +1098,9 @@ class WebworkAnnotationController extends ChangeNotifier {
         ..holders = entry.holders
         ..subscription = target.changes.listen((_) => notifyListeners());
       _folders[scope] = adopted;
+      // The live backend just moved, so every previous answer about which
+      // backends are not serving this folder is about the other arrangement.
+      _probes.remove(scope);
       _trackSync(scope, adopted);
 
       settings = settings.withBackend(scope.folder, to);
@@ -995,6 +1228,9 @@ class WebworkAnnotationController extends ChangeNotifier {
     // the old store harmless: nothing can route a write to it, and it can no
     // longer notify anyone.
     _folders.remove(scope);
+    // The sidecar's container has moved between forms, so what a probe of it
+    // found is about a file that is no longer the one there.
+    _probes.remove(scope);
     final retired = entry.store;
     entry.detach();
     // Its `dispose` is **not** awaited either, for the same reason and one
@@ -1099,6 +1335,9 @@ class WebworkAnnotationController extends ChangeNotifier {
   /// Drops a settled migration and releases the source it was holding open.
   Future<void> _settleMigration(WebworkBackendMigration migration) async {
     _migrations.remove(migration.scope);
+    // A retirement changes what the source holds; an abandonment changes who
+    // is responsible for it. Either way the previous answer is spent.
+    _probes.remove(migration.scope);
     await migration._source.dispose();
     if (!_disposed) notifyListeners();
   }

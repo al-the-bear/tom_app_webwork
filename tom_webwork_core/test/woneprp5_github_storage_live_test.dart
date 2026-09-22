@@ -11,10 +11,21 @@
 /// `dart test` run neither touches the network nor needs a credential:
 ///
 /// ```bash
-/// export GITHUB_TEST_TOKEN=github_pat_…        # fine-grained PAT, Contents: RW
+/// export GITHUB_TEST_TOKEN=…                   # Contents: read & write
 /// export GITHUB_TEST_REPO=owner/repo           # optional; workspace default
 /// dart test test/woneprp5_github_storage_live_test.dart
 /// ```
+///
+/// **Which credential.** The requirement is **Contents: read & write** on that one repository —
+/// a permission set, not a kind of token. This suite creates a branch per run,
+/// so `GitHubLiveBranch` **refuses a classic PAT carrying `repo`**: that scope
+/// reaches every repository the account can reach, and the scratch-repo
+/// convention is a convention rather than a boundary. The fleet's token *is*
+/// such a PAT (`ghp_`, measured by `woneprpb22`), so running this suite on it
+/// needs `WEBWORK_ALLOW_WIDE_TOKEN=1`. A fine-grained PAT scoped to the
+/// scratch repository is the intended credential and has **never been held by
+/// this fleet** — nothing here reports that it works. See
+/// `support/github_live_config.dart` for the whole contract.
 ///
 /// **The token needs write access to that repository, and the tests commit to
 /// it.** Point them at a throwaway repo. Every run gets its **own branch**
