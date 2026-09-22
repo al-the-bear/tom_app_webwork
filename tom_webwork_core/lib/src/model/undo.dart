@@ -5,6 +5,35 @@ import '../diagnostics/diagnostics.dart';
 import 'document.dart';
 import 'mutation.dart';
 
+/// How many entries the D2 §7 history keeps, oldest dropped past it.
+///
+/// **A Webwork number, chosen from a measurement**, rather than the Forge
+/// manager's default of 100 — which is plausible for a diagram editor and is
+/// about one sentence here.
+///
+/// Measured through the real C1 editor: `appflowy_editor` does **not**
+/// coalesce consecutive keystrokes, so ten character insertions are ten
+/// transactions and ten entries. At that rate 100 entries is roughly twenty
+/// seconds of typing, and a user who cannot undo the last half-minute of their
+/// own work does not have a history. 1000 is about three minutes of continuous
+/// typing, which is the span a person is plausibly still holding in their head.
+///
+/// **The memory it implies is stated rather than hoped for.** A
+/// [WebworkSectionEdit] retains `previousContent` — the whole body as it was —
+/// so N entries cost roughly N × the section's size. At a typical few-kilobyte
+/// text body that is single-digit megabytes per open document; a pathological
+/// hundred-kilobyte body costs proportionally more, and that is the limit of
+/// what a *count* can promise. Bounding retained bytes instead would need a
+/// size walk on every keystroke, which is a cost paid always to improve a case
+/// that is rare.
+///
+/// **Reaching it is silent, deliberately.** The obvious alternative — telling
+/// the user the history was truncated — fires on *every* keystroke once the
+/// bound is reached, because every subsequent write drops one more entry. A
+/// notice that is permanently on is one the eye learns to skip, and it names
+/// nothing the user can act on.
+const webworkUndoHistoryDepth = 1000;
+
 /// The D2 §7 undo history for one document.
 ///
 /// §7 says to **reuse the `tom_forge_core` contract rather than define one**,
@@ -69,7 +98,8 @@ class WebworkUndoStack implements WebworkMutationRecorder {
     this.document, {
     DefaultUndoManager? manager,
     this.onDeliveryFailure = _discardDeliveryFailure,
-  }) : manager = manager ?? DefaultUndoManager() {
+  }) : manager =
+            manager ?? DefaultUndoManager(maxEntries: webworkUndoHistoryDepth) {
     document.recorder = this;
   }
 

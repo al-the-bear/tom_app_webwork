@@ -278,7 +278,12 @@ a merge outcome changed by a no-op.
 a mutation inverts, so the captured group *is* the redo, and undo and redo are
 literally the same closure. The history is per document and is dropped when the
 model is replaced, because inverses captured against a superseded model may name
-sections a §8.3-converged one does not have.
+sections a §8.3-converged one does not have. Its depth is a **Webwork** number
+rather than the manager's default — `webworkUndoHistoryDepth`, 1000, measured
+through the real C1 editor, where `appflowy_editor` does not coalesce keystrokes
+so ten characters are ten entries and the inherited 100 was about one sentence
+of typing. Past the bound the oldest entry is dropped silently, because every
+further write drops another and a notice would be permanently on.
 
 The seam is audited as **source text** — `tool/package_seams.dart` scans every
 `tom_webwork_*` package's `lib`, `test`, `tool` and `example` for the apply-hand
