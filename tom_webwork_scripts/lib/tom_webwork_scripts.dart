@@ -26,7 +26,7 @@ export 'src/script_bridges.dart'
         webworkScriptLibrary;
 export 'src/script_worker.dart'
     show
+        WebworkResidentScriptWorker,
         WebworkScriptMessage,
         WebworkScriptRequest,
-        runWebworkScriptWorker,
         webworkScriptWorkerMain;

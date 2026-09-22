@@ -24,7 +24,16 @@ const webworkScriptLibrary = 'package:webwork/webwork.dart';
 /// scripts use and `agent`-profile ones cannot resolve.
 const webworkDcliLibrary = 'package:dcli/dcli.dart';
 
-/// Furnishes [interpreter] for one run.
+/// Furnishes [interpreter] for every run it will serve.
+///
+/// Called **once per resident interpreter**, not once per run: the worker keeps
+/// one interpreter per [ScriptPermissions.dcliBridges] value and re-executes
+/// against it, which is what lets d4rt's own cross-run caches (the warm parent
+/// and the bound bridged-module environments) survive between runs. Measured on
+/// a 6.4 kB script that is about half the cost of a run.
+///
+/// [dom] is therefore a **supplier**, read at each access, rather than the DOM
+/// of one run.
 ///
 /// The DOM is registered unconditionally: it is the document the script was
 /// invoked on, and a run that could not see it would have no purpose. The dcli
@@ -39,18 +48,22 @@ const webworkDcliLibrary = 'package:dcli/dcli.dart';
 /// sandbox and no message derived from it may say otherwise.
 void registerWebworkScriptBridges(
   D4rt interpreter,
-  WebworkDom dom,
+  WebworkDom Function() dom,
   ScriptPermissions permissions,
 ) {
   for (final bridge in webworkDomBridges()) {
     interpreter.registerBridgedClass(bridge, webworkScriptLibrary);
   }
-  // A getter rather than a variable so the handle is read at use time. It costs
-  // nothing and removes a class of bug the alternative invites: a value
-  // captured at registration is a value that outlives whatever produced it.
+  // A getter rather than a variable so the handle is read at use time, and a
+  // **supplier** rather than an instance so registration outlives one run.
+  // The interpreter is resident (D32 §6.1): it is furnished once and executes
+  // many scripts, each against its own replica, so a `WebworkDom` captured here
+  // would be the first run's — and every later script would read a document
+  // nobody is editing. The laziness was always the point; the supplier is what
+  // makes it true across runs rather than only within one.
   interpreter.registerGlobalGetter(
     'document',
-    () => dom.document,
+    () => dom().document,
     webworkScriptLibrary,
   );
 

@@ -26,6 +26,35 @@
 /// during a run — the run *is* the editor's operation — and a run that fails
 /// mid-stream rolls back whatever had landed, newest-first, which is what
 /// D32 §3.1 requires of a partially-applied run either way.
+///
+/// ## Why the worker is resident
+///
+/// The isolate outlives a run and serves many (D32 §6.1). It was spawned per
+/// run, which threw away everything d4rt had built the moment the run ended —
+/// and the *spawn* is not what that cost. Measured on a 6.4 kB script: a bare
+/// `Isolate.spawn` + round trip + kill is 0.2–0.6 ms, while a run against a
+/// **fresh** interpreter is 7–8.6 ms against 3.5–5 ms for a resident one. Half
+/// the run was d4rt re-furnishing an interpreter it had already furnished.
+///
+/// Residency costs two things, and both are answered here rather than hoped
+/// for:
+///
+/// * **One interpreter per bridge set.** `dcliBridges` cannot be unregistered,
+///   so the worker keeps one [D4rt] per value of it, built on first use. An
+///   `agent`-profile run reaches an interpreter into which the dcli corpus was
+///   never registered — the §4.3.1 gate is still a fact about a program.
+/// * **The DOM must be per run.** The registration is done once, so it is given
+///   a *supplier*; the slot it reads is repointed at each run's replica. A
+///   captured `WebworkDom` would have made every run after the first read the
+///   first run's document.
+///
+/// What residency cannot survive is a **timeout**: `D4rt.execute` is
+/// synchronous, so a worker running away cannot service a stop message, and the
+/// only way to end it is to kill the isolate. The owner therefore kills and
+/// discards the worker on a timeout, a cancellation, or any death — the next
+/// run spawns a fresh one. That is the restart cost, paid only in the cases
+/// where something already went wrong, and it is what makes "no poisoned
+/// interpreter survives into the next run" structural rather than a claim.
 library;
 
 import 'dart:isolate';
@@ -39,6 +68,10 @@ import 'script_bridges.dart';
 /// the value crosses an isolate boundary and an enum would have to be encoded
 /// anyway; naming them here keeps the two ends from drifting.
 abstract final class WebworkScriptMessage {
+  /// The worker is up. Payload: its own `SendPort`, on which the owner posts
+  /// requests. Sent exactly once, before any run.
+  static const ready = 'ready';
+
   /// One DOM write, as `WebworkDomCommand.toMap()`.
   static const command = 'command';
 
@@ -51,6 +84,24 @@ abstract final class WebworkScriptMessage {
 /// A class rather than a bare map so the two ends share one spelling of every
 /// key; it encodes to a map at the port because that is what a port carries.
 class WebworkScriptRequest {
+  /// The run this request belongs to.
+  ///
+  /// Carried so that **every** message the worker sends back is tagged with it.
+  /// A per-run isolate had no need for one — it was killed before the next run
+  /// existed — but a resident worker's port is shared across runs, and a
+  /// `command` that arrives after its run has been abandoned must not be
+  /// applied to whatever is running now.
+  ///
+  /// **It has no local discriminator today, and that is recorded rather than
+  /// hidden.** Removing the check leaves the suite green, because two other
+  /// properties already make a late message impossible: a port preserves order,
+  /// so everything a *completed* run sent arrives before its `done`; and an
+  /// *abandoned* run's worker is killed, so it sends nothing more. The tag is
+  /// the third guard and the only one that does not rest on a policy — and the
+  /// likeliest future change is to that policy, since "keep the worker after a
+  /// recoverable failure" is exactly the narrowing this host already makes once.
+  final String runId;
+
   final Map<String, Object?> snapshot;
   final String source;
   final String entryPoint;
@@ -59,6 +110,7 @@ class WebworkScriptRequest {
   final int budget;
 
   const WebworkScriptRequest({
+    required this.runId,
     required this.snapshot,
     required this.source,
     required this.entryPoint,
@@ -68,6 +120,7 @@ class WebworkScriptRequest {
   });
 
   Map<String, Object?> toMap() => {
+        'runId': runId,
         'snapshot': snapshot,
         'source': source,
         'entryPoint': entryPoint,
@@ -78,6 +131,7 @@ class WebworkScriptRequest {
 
   static WebworkScriptRequest fromMap(Map<Object?, Object?> map) =>
       WebworkScriptRequest(
+        runId: map['runId']! as String,
         snapshot: Map<String, Object?>.from(map['snapshot']! as Map),
         source: map['source']! as String,
         entryPoint: map['entryPoint']! as String,
@@ -87,77 +141,126 @@ class WebworkScriptRequest {
       );
 }
 
-/// The isolate entry point.
+/// The resident isolate's entry point.
 ///
 /// Top-level and public because `Isolate.spawn` requires a top-level or static
-/// function, and because the tests run it in-process to exercise the body
-/// without a spawn.
+/// function. It announces itself with a [WebworkScriptMessage.ready] carrying
+/// the port the owner posts requests on, then serves them one at a time until
+/// the isolate is killed — which is the only way it ends, since a synchronous
+/// interpreter cannot be asked to stop.
 void webworkScriptWorkerMain(List<Object?> payload) {
-  final port = payload[0]! as SendPort;
-  final request = WebworkScriptRequest.fromMap(payload[1]! as Map);
-  runWebworkScriptWorker(request, (message) => port.send(message));
+  final toOwner = payload[0]! as SendPort;
+  final requests = ReceivePort();
+  final worker = WebworkResidentScriptWorker(
+    (message) => toOwner.send(message),
+  );
+  toOwner.send([WebworkScriptMessage.ready, requests.sendPort]);
+  requests.listen((message) {
+    worker.serve(WebworkScriptRequest.fromMap(message as Map));
+  });
 }
 
-/// The worker body, with the port abstracted to a plain callback.
+/// The worker body, with the port abstracted to a plain callback and the
+/// interpreters held across runs.
 ///
-/// Separated from [webworkScriptWorkerMain] so a test can drive it without an
-/// isolate: the interesting behaviour (bridge gating, replica-then-forward
-/// ordering, error shape) is all here, and none of it is about isolates.
-void runWebworkScriptWorker(
-  WebworkScriptRequest request,
-  void Function(List<Object?> message) send,
-) {
-  Object? value;
-  Map<String, Object?>? error;
-  var status = ScriptRunStatus.ok;
+/// A class rather than a function because residency *is* state: one [D4rt] per
+/// bridge set and one slot holding the current run's DOM. Separated from
+/// [webworkScriptWorkerMain] so a test can drive it without an isolate — the
+/// interesting behaviour (bridge gating, replica-then-forward ordering, error
+/// shape, and now cross-run isolation) is all here and none of it is about
+/// isolates.
+class WebworkResidentScriptWorker {
+  WebworkResidentScriptWorker(this._send);
 
-  try {
-    final replica = webworkDecodeDocumentSnapshot(request.snapshot);
-    final sink = WebworkReplicaDomSink(
-      replica,
-      (command) => send([WebworkScriptMessage.command, command.toMap()]),
-      budget: request.budget,
-    );
-    final dom = WebworkDom(replica, sink);
+  final void Function(List<Object?> message) _send;
 
-    final interpreter = D4rt();
-    registerWebworkScriptBridges(
-      interpreter,
-      dom,
-      // Only the one flag the worker can act on. The rest of the resolved set
-      // is enforced where it applies — `timeout` by the owner's deadline (a
-      // process cannot reliably stop itself), `allowSave` at the save call,
-      // `agentsApi` by the D35 bridge set — so passing the whole record here
-      // would suggest this function honours things it does not.
-      ScriptPermissions(
-        dcliBridges: request.dcliBridges,
-        agentsApi: false,
-        allowSave: false,
-        timeout: Duration.zero,
-      ),
-    );
+  /// One interpreter per `dcliBridges` value, furnished on first use.
+  ///
+  /// Two entries at most, and keyed by the flag rather than pooled, because a
+  /// registered bridge corpus cannot be withdrawn: an interpreter that has seen
+  /// `package:dcli/dcli.dart` would resolve it for every later script,
+  /// including one whose resolved permissions withheld it. Two instances is the
+  /// cheap way to keep §4.3.1 a fact about a program.
+  final Map<bool, D4rt> _interpreters = {};
 
-    value = _sendableValue(interpreter.execute(
-      source: request.source,
-      name: request.entryPoint,
-      positionalArgs: request.arguments,
-    ));
-  } on WebworkDomBudgetException catch (e) {
-    status = ScriptRunStatus.failed;
-    error = {'message': e.toString(), 'kind': 'budget'};
-  } catch (e, stack) {
-    status = ScriptRunStatus.failed;
-    error = _errorMap(e, stack);
+  /// The DOM the registered `document` getter reads. Repointed per run.
+  WebworkDom? _current;
+
+  /// Runs one request and reports its outcome. Never throws: a script's failure
+  /// is a value (§3.3 rule 4), and a host failure here would kill the worker
+  /// and take the residency with it.
+  void serve(WebworkScriptRequest request) {
+    Object? value;
+    Map<String, Object?>? error;
+    var status = ScriptRunStatus.ok;
+
+    try {
+      final replica = webworkDecodeDocumentSnapshot(request.snapshot);
+      final sink = WebworkReplicaDomSink(
+        replica,
+        (command) => _send([
+          WebworkScriptMessage.command,
+          request.runId,
+          command.toMap(),
+        ]),
+        budget: request.budget,
+      );
+      _current = WebworkDom(replica, sink);
+
+      final interpreter = _interpreters.putIfAbsent(request.dcliBridges, () {
+        final fresh = D4rt();
+        registerWebworkScriptBridges(
+          fresh,
+          // The supplier, not the DOM: this interpreter serves every later run
+          // too, and each has its own replica.
+          () => _current!,
+          // Only the one flag the worker can act on. The rest of the resolved
+          // set is enforced where it applies — `timeout` by the owner's
+          // deadline (a process cannot reliably stop itself), `allowSave` at
+          // the save call, `agentsApi` by the D35 bridge set — so passing the
+          // whole record here would suggest this function honours things it
+          // does not.
+          ScriptPermissions(
+            dcliBridges: request.dcliBridges,
+            agentsApi: false,
+            allowSave: false,
+            timeout: Duration.zero,
+          ),
+        );
+        return fresh;
+      });
+
+      value = _sendableValue(interpreter.execute(
+        source: request.source,
+        name: request.entryPoint,
+        positionalArgs: request.arguments,
+      ));
+    } on WebworkDomBudgetException catch (e) {
+      // The direct path: the sink raised it into Dart code. Reachable when the
+      // sink is driven from outside an interpreted frame; a script's own writes
+      // take the wrapped path below.
+      status = ScriptRunStatus.failed;
+      error = {'message': e.toString(), 'kind': 'budget'};
+    } catch (e, stack) {
+      status = ScriptRunStatus.failed;
+      error = _budgetError(e) ?? _errorMap(e, stack);
+    } finally {
+      // Dropped as soon as the run ends, so a resident interpreter does not
+      // pin the previous run's replica — and so a stray access between runs
+      // fails loudly instead of reading a document nobody is editing.
+      _current = null;
+    }
+
+    _send([
+      WebworkScriptMessage.done,
+      request.runId,
+      {
+        'status': status.name,
+        'value': value,
+        'error': ?error,
+      },
+    ]);
   }
-
-  send([
-    WebworkScriptMessage.done,
-    {
-      'status': status.name,
-      'value': value,
-      'error': ?error,
-    },
-  ]);
 }
 
 /// Turns whatever a script returned into something a port can carry.
@@ -201,4 +304,28 @@ int? _lineOf(String message) {
   final match = RegExp(r'[Ll]ine[: ]\s*(\d+)').firstMatch(message);
   if (match == null) return null;
   return int.tryParse(match.group(1)!);
+}
+
+/// The §6.2 budget failure, recovered from d4rt's wrapper — or null.
+///
+/// The `on WebworkDomBudgetException` branch above never sees a *script's*
+/// overrun: the throw happens inside an interpreted frame, and d4rt reports it
+/// as `RuntimeD4rtException: Runtime Error: Unexpected error: <the original's
+/// toString()>`. That left the budget — the one §6.2 mechanism a user can
+/// actually act on — arriving as an opaque interpreter error, which tells
+/// somebody whose loop writes too much nothing about their loop.
+///
+/// The discriminator is the exception **type's own name**, embedded verbatim in
+/// the wrapper, rather than a phrase from its sentence or a guess from the
+/// mutation count — a script may legitimately make exactly `budget` writes and
+/// then fail for an unrelated reason, and a count would call that a budget
+/// failure.
+Map<String, Object?>? _budgetError(Object error) {
+  const marker = 'WebworkDomBudgetException';
+  final message = error.toString();
+  final at = message.indexOf(marker);
+  if (at < 0) return null;
+  // The original's own sentence, without d4rt's wrapper prefix: the actionable
+  // half is "the run exceeded its budget of N document mutations".
+  return {'message': message.substring(at), 'kind': 'budget'};
 }

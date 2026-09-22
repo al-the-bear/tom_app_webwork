@@ -36,8 +36,12 @@ String webworkScriptSourceHash(String source) =>
 ///    newest-first and pushes no undo entry — that is
 ///    [WebworkDocument.runGroupAsync]'s contract, not something re-implemented
 ///    here.
-/// 3. The interpreter runs in a worker isolate against a replica, streaming its
-///    writes back as commands (see `script_worker.dart` for why it must).
+/// 3. The interpreter runs in a **resident** worker isolate against a replica,
+///    streaming its writes back as commands (see `script_worker.dart` for why
+///    it must, and for what residency costs). Runs are serialized: `D4rt.execute`
+///    is synchronous, so a worker serves one at a time whatever the host does,
+///    and queueing them here is the difference between that being a property and
+///    being an accident.
 /// 4. The outcome becomes a [ScriptRunRecord] through
 ///    [ScriptRunRecord.fromResolution], which is the only constructor that takes
 ///    a resolution — so a record cannot be minted that claims a permission set
@@ -57,13 +61,14 @@ class WebworkD4rtScriptHost implements WebworkScriptHost {
 
   /// Cache of [analyze] results, keyed on `sourceHash` (§6.1).
   ///
-  /// This is **not** the AST cache §6.1 describes, and the difference is
-  /// structural rather than an omission. An AST is not sendable, and §6.2 puts
-  /// the interpreter in a worker isolate that is spawned per run and killed at
-  /// the deadline — so there is no process in which a parsed unit both survives
-  /// a run and is reachable by the next one. Caching the *analysis*, which is a
-  /// list of plain values, is the part of §6.1 this arrangement can honour. The
-  /// rest waits on a resident worker (woneprpc103).
+  /// This is **not** the AST cache §6.1 also describes, and what is missing is
+  /// now an interpreter API rather than a shape. The worker is resident, so a
+  /// parsed unit *would* survive a run and be reachable by the next one — but
+  /// `D4rt.execute` parses its `source` itself and there is no public entry on
+  /// `D4rt` that accepts or returns a `CompilationUnit`, in the resolved
+  /// version or in any published since. Measured on a 6.4 kB script the parse
+  /// is 2.2 ms of a 6.7–9 ms run, so the saving is real and it is not
+  /// available from this side of the package boundary.
   final Map<String, WebworkScriptAnalysis> _analyses = {};
 
   /// Where the §7.6 audit line goes (D3 §7).
@@ -78,6 +83,27 @@ class WebworkD4rtScriptHost implements WebworkScriptHost {
   final WebworkDiagnostics diagnostics;
 
   final Uuid _uuid;
+
+  /// The resident worker, or null when none is up. A future rather than the
+  /// worker itself so two runs that start together share one spawn.
+  Future<_Worker>? _workerFuture;
+
+  /// The run whose commands the port listener is allowed to apply.
+  _CurrentRun? _current;
+
+  /// The tail of the serialized run queue.
+  Future<void> _queue = Future.value();
+
+  /// How many worker isolates this host has spawned.
+  ///
+  /// The one externally visible fact about residency, and the only way to state
+  /// it as a property rather than as a timing: a host that serves ten runs from
+  /// one worker reports 1, and one that discards its worker after a timeout
+  /// reports 2. Timing would say the same thing far less reliably — the saving
+  /// is around half a run, which is milliseconds, and a threshold assertion on
+  /// milliseconds is a test that fails on a loaded machine.
+  int get workerSpawnCount => _workerSpawnCount;
+  int _workerSpawnCount = 0;
 
   WebworkD4rtScriptHost({
     this.mutationBudget = 100000,
@@ -112,7 +138,7 @@ class WebworkD4rtScriptHost implements WebworkScriptHost {
       // lets `undoEntryId` below point at something a reader can find.
       value = await run.document.runGroupAsync(
         'Script run $runId',
-        () => _execute(run, permissions, sink),
+        () => _execute(runId, run, permissions, sink),
       );
     } on _ScriptFailure catch (failure) {
       status = failure.status;
@@ -149,135 +175,256 @@ class WebworkD4rtScriptHost implements WebworkScriptHost {
     return result;
   }
 
-  /// Spawns the worker, replays its writes, and stops it at the first of
-  /// completion, failure, cancellation or the deadline.
+  /// Hands the run to the resident worker, replays its writes, and stops at
+  /// the first of completion, failure, cancellation or the deadline.
   ///
   /// Throws [_ScriptFailure] for anything that is not a clean finish, because
   /// the enclosing group rolls back on a throw and on nothing else.
   Future<Object?> _execute(
+    String runId,
     WebworkScriptRun run,
     ScriptPermissions permissions,
     WebworkLocalDomSink sink,
   ) async {
+    // Serialized, and awaited before anything else happens. A second run that
+    // arrived mid-flight would interleave its commands with this one's on a
+    // shared port, and the worker could not run it concurrently anyway.
+    final mine = Completer<void>();
+    final earlier = _queue;
+    _queue = mine.future;
+    await earlier;
+
+    try {
+      final worker = await _worker();
+      final done = Completer<Map<String, Object?>>();
+      _current = _CurrentRun(runId, sink, done);
+      worker.requests.send(WebworkScriptRequest(
+        runId: runId,
+        // Encoded through `SectionCodec`, which withholds a password
+        // section's body (format §7.6) — so no password content crosses into
+        // the interpreter's isolate at all. §5's exclusion holds here by the
+        // shape of the snapshot, not by a check the worker could skip.
+        snapshot: webworkEncodeDocumentSnapshot(run.document),
+        source: run.source.source,
+        entryPoint: run.source.entryPoint,
+        arguments: run.arguments,
+        dcliBridges: permissions.dcliBridges,
+        budget: mutationBudget,
+      ).toMap());
+
+      final cancellation = run.cancellation.whenCancelled.then((reason) {
+        _fail(runId, ScriptRunStatus.cancelled,
+            WebworkScriptError(reason, kind: 'cancelled'),
+            abandonsWorker: true);
+      });
+      unawaited(cancellation);
+
+      try {
+        final outcome = await done.future.timeout(
+          permissions.timeout,
+          onTimeout: () => throw _ScriptFailure(
+            ScriptRunStatus.timedOut,
+            WebworkScriptError(
+              'The script exceeded its ${permissions.timeout.inMilliseconds}ms '
+              'deadline.',
+              kind: 'timeout',
+            ),
+            abandonsWorker: true,
+          ),
+        );
+        final status = ScriptRunStatus.values
+            .firstWhere((s) => s.name == outcome['status']);
+        if (status != ScriptRunStatus.ok) {
+          final raw = outcome['error'] as Map?;
+          throw _ScriptFailure(
+            status,
+            WebworkScriptError(
+              raw?['message'] as String? ?? 'The script failed.',
+              line: raw?['line'] as int?,
+              kind: raw?['kind'] as String?,
+            ),
+          );
+        }
+        return outcome['value'];
+      } on _ScriptFailure catch (failure) {
+        // Only an ending that **abandoned** a still-running interpreter
+        // discards the worker. A timeout forces it — `D4rt.execute` is
+        // synchronous, so a runaway script cannot be asked to stop and the
+        // isolate must be killed — and a cancellation, a rejected write or a
+        // death are the same situation: nobody can describe the state the
+        // interpreter is in, and residency must never be the thing that
+        // carries a fault into the next run.
+        //
+        // A script that merely *failed* is not that. Its exception came back
+        // through a clean `done`, so the worker is idle and correct, and
+        // respawning would charge a full restart for a typo — the commonest
+        // ending there is while somebody is writing a script.
+        //
+        // `_current` is cleared first: there is no reason to apply a write
+        // from a run we have already given up on, and the kill below is
+        // awaited, so without this there is a window in which one could land.
+        _current = null;
+        if (failure.abandonsWorker) await _discardWorker();
+        rethrow;
+      } finally {
+        _current = null;
+      }
+    } finally {
+      mine.complete();
+    }
+  }
+
+  /// The resident worker, spawned on first use.
+  Future<_Worker> _worker() async {
+    final existing = _workerFuture;
+    if (existing != null) return existing;
+    final future = _spawnWorker();
+    _workerFuture = future;
+    try {
+      return await future;
+    } catch (_) {
+      // A failed spawn must not be cached: the next run would await a future
+      // that is already broken and could never recover.
+      if (identical(_workerFuture, future)) _workerFuture = null;
+      rethrow;
+    }
+  }
+
+  Future<_Worker> _spawnWorker() async {
+    _workerSpawnCount++;
     final fromWorker = ReceivePort();
     final onError = ReceivePort();
     final onExit = ReceivePort();
-    final done = Completer<Map<String, Object?>>();
-
-    void fail(ScriptRunStatus status, WebworkScriptError error) {
-      if (!done.isCompleted) done.completeError(_ScriptFailure(status, error));
-    }
+    final ready = Completer<SendPort>();
 
     fromWorker.listen((message) {
       final parts = message as List<Object?>;
       switch (parts[0]) {
+        case WebworkScriptMessage.ready:
+          if (!ready.isCompleted) ready.complete(parts[1]! as SendPort);
         case WebworkScriptMessage.command:
+          final current = _current;
+          // The run-id check is the whole reason the tag exists: a command
+          // from a run the owner has already given up on must not be applied
+          // to the document, which by then belongs to a different run or to
+          // nobody.
+          if (current == null || current.runId != parts[1]) return;
           try {
-            sink.apply(WebworkDomCommand.fromMap(parts[1]! as Map));
+            current.sink
+                .apply(WebworkDomCommand.fromMap(parts[2]! as Map));
           } catch (e) {
             // The owner rejected a write the replica accepted. That is a bug in
             // one of the two, not a script error — but it is still a failed run,
             // and the group must roll back what did land.
-            fail(
+            _fail(
+              current.runId,
               ScriptRunStatus.failed,
               WebworkScriptError(
                 'The document rejected a script write: $e',
                 kind: e.runtimeType.toString(),
               ),
+              // The script is still running in the worker — we are giving up
+              // on it, not being told it ended.
+              abandonsWorker: true,
             );
           }
         case WebworkScriptMessage.done:
-          if (!done.isCompleted) {
-            done.complete(Map<String, Object?>.from(parts[1]! as Map));
+          final current = _current;
+          if (current == null || current.runId != parts[1]) return;
+          if (!current.done.isCompleted) {
+            current.done.complete(Map<String, Object?>.from(parts[2]! as Map));
           }
       }
     });
     onError.listen((message) {
       final parts = message as List<Object?>;
-      fail(
+      _failCurrent(
         ScriptRunStatus.failed,
         WebworkScriptError('${parts.first}', kind: 'isolate'),
+        abandonsWorker: true,
       );
+      if (!ready.isCompleted) {
+        ready.completeError(StateError('${parts.first}'));
+      }
     });
     onExit.listen((_) {
       // Only reachable when the worker died without reporting — a crash, or an
       // `exit()` from a dcli-reachable path. Without this the run would hang
       // until its deadline and be reported as a timeout, which is the wrong
       // diagnosis.
-      fail(
+      _failCurrent(
         ScriptRunStatus.failed,
         const WebworkScriptError(
           'The script isolate exited without reporting a result.',
           kind: 'isolate',
         ),
+        abandonsWorker: true,
       );
+      if (!ready.isCompleted) {
+        ready.completeError(
+            StateError('The script isolate exited before reporting ready.'));
+      }
     });
-    unawaited(run.cancellation.whenCancelled.then((reason) {
-      fail(
-        ScriptRunStatus.cancelled,
-        WebworkScriptError(reason, kind: 'cancelled'),
-      );
-    }));
 
     final isolate = await Isolate.spawn(
       webworkScriptWorkerMain,
-      [
-        fromWorker.sendPort,
-        WebworkScriptRequest(
-          // Encoded through `SectionCodec`, which withholds a password
-          // section's body (format §7.6) — so no password content crosses into
-          // the interpreter's isolate at all. §5's exclusion holds here by the
-          // shape of the snapshot, not by a check the worker could skip.
-          snapshot: webworkEncodeDocumentSnapshot(run.document),
-          source: run.source.source,
-          entryPoint: run.source.entryPoint,
-          arguments: run.arguments,
-          dcliBridges: permissions.dcliBridges,
-          budget: mutationBudget,
-        ).toMap(),
-      ],
+      [fromWorker.sendPort],
       onError: onError.sendPort,
       onExit: onExit.sendPort,
       debugName: 'webwork-script',
     );
 
     try {
-      final outcome = await done.future.timeout(
-        permissions.timeout,
-        onTimeout: () => throw _ScriptFailure(
-          ScriptRunStatus.timedOut,
-          WebworkScriptError(
-            'The script exceeded its ${permissions.timeout.inMilliseconds}ms '
-            'deadline.',
-            kind: 'timeout',
-          ),
-        ),
-      );
-      final status = ScriptRunStatus.values
-          .firstWhere((s) => s.name == outcome['status']);
-      if (status != ScriptRunStatus.ok) {
-        final raw = outcome['error'] as Map?;
-        throw _ScriptFailure(
-          status,
-          WebworkScriptError(
-            raw?['message'] as String? ?? 'The script failed.',
-            line: raw?['line'] as int?,
-            kind: raw?['kind'] as String?,
-          ),
-        );
-      }
-      return outcome['value'];
-    } finally {
-      // Kill *and* close before the throw leaves this frame. The order is
-      // load-bearing: the enclosing group's rollback runs after `_execute`
-      // returns, so a command still in the port would otherwise be applied
-      // after the rollback had already reversed everything else.
+      return _Worker(isolate, await ready.future, fromWorker, onError, onExit);
+    } catch (_) {
       isolate.kill(priority: Isolate.immediate);
       fromWorker.close();
       onError.close();
       onExit.close();
+      rethrow;
     }
   }
+
+  /// Kills the resident worker, so the next run starts from a fresh one.
+  Future<void> _discardWorker() async {
+    final future = _workerFuture;
+    _workerFuture = null;
+    if (future == null) return;
+    try {
+      (await future).close();
+    } catch (_) {
+      // A worker that never came up has nothing to close, and the failure that
+      // stopped it has already been reported through the run it was spawned
+      // for.
+    }
+  }
+
+  /// Fails [runId] if it is still the run in flight.
+  void _fail(String runId, ScriptRunStatus status, WebworkScriptError error,
+      {bool abandonsWorker = false}) {
+    final current = _current;
+    if (current == null || current.runId != runId) return;
+    if (!current.done.isCompleted) {
+      current.done.completeError(
+          _ScriptFailure(status, error, abandonsWorker: abandonsWorker));
+    }
+  }
+
+  void _failCurrent(ScriptRunStatus status, WebworkScriptError error,
+      {bool abandonsWorker = false}) {
+    final current = _current;
+    if (current != null) {
+      _fail(current.runId, status, error, abandonsWorker: abandonsWorker);
+    }
+  }
+
+  /// Releases the resident worker.
+  ///
+  /// On [WebworkD4rtScriptHost] rather than on [WebworkScriptHost]: the port
+  /// describes what a caller asks of a host, and only this implementation holds
+  /// an isolate. A composition root builds this class by name and can release
+  /// it by name.
+  Future<void> dispose() => _discardWorker();
 
   @override
   Future<WebworkScriptAnalysis> analyze(WebworkScriptSource source) async {
@@ -317,8 +464,50 @@ class _ScriptFailure implements Exception {
   final ScriptRunStatus status;
   final WebworkScriptError error;
 
-  _ScriptFailure(this.status, this.error);
+  /// Whether this ending left the worker in a state nobody can describe.
+  ///
+  /// True when the run was abandoned **while the interpreter was still
+  /// executing** — a timeout, a cancellation, a write the owner rejected — or
+  /// when the isolate died. False for a script that failed on its own terms: a
+  /// thrown exception or an exhausted mutation budget is reported through a
+  /// clean `done`, so the worker is idle and correct, and discarding it would
+  /// charge a respawn for a typo, which is the commonest ending there is while
+  /// somebody is writing a script.
+  final bool abandonsWorker;
+
+  _ScriptFailure(this.status, this.error, {this.abandonsWorker = false});
 
   @override
   String toString() => '_ScriptFailure(${status.name}: ${error.message})';
+}
+
+/// The resident worker and the ports that reach it.
+class _Worker {
+  _Worker(this.isolate, this.requests, this._fromWorker, this._onError,
+      this._onExit);
+
+  final Isolate isolate;
+
+  /// The port the owner posts [WebworkScriptRequest]s on.
+  final SendPort requests;
+
+  final ReceivePort _fromWorker;
+  final ReceivePort _onError;
+  final ReceivePort _onExit;
+
+  void close() {
+    isolate.kill(priority: Isolate.immediate);
+    _fromWorker.close();
+    _onError.close();
+    _onExit.close();
+  }
+}
+
+/// The run the port listener is currently serving.
+class _CurrentRun {
+  _CurrentRun(this.runId, this.sink, this.done);
+
+  final String runId;
+  final WebworkLocalDomSink sink;
+  final Completer<Map<String, Object?>> done;
 }

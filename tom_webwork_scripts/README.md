@@ -87,12 +87,43 @@ there is no source for an analyzer to read. D33 §3 gives the *editor* a real
 run, not a second implementation of that.
 
 Analyses are cached on `sourceHash`. This is **not** the §6.1 AST cache, and
-the difference is structural rather than an omission: an AST is not sendable,
-and §6.2 puts the interpreter in a worker isolate spawned per run and killed at
-the deadline, so there is no process in which a parsed unit both survives a run
-and is reachable by the next. Caching the *analysis*, which is a list of plain
-values, is the part of §6.1 this arrangement can honour; the rest waits on a
-resident worker.
+what is missing is now an interpreter API rather than a shape. The worker is
+resident, so a parsed unit *would* survive a run and be reachable by the next —
+but `D4rt.execute` parses its own `source` and no published `D4rt` exposes an
+entry that accepts or returns a `CompilationUnit`. Measured on a 6.4 kB script
+the parse is 2.2 ms of a 6.7–9 ms run, so the saving is real and it is not
+available from this side of the package boundary.
+
+## The worker is resident
+
+The isolate outlives a run and serves many. It was spawned per run, which threw
+away everything d4rt had built the moment a run ended — and the *spawn* was
+never what that cost. Measured on a 6.4 kB script, in one process, alternating:
+
+| | per-run isolate | resident | |
+| --- | --- | --- | --- |
+| `agent` profile | 6 509 µs / 4 186 µs | 3 391 µs / 2 296 µs | **≈ 47 % less** |
+| `full` profile | 3 211 µs / 3 288 µs | 1 719 µs / 1 322 µs | **≈ 50 % less** |
+
+A bare `Isolate.spawn` + round trip + kill is 0.2–0.6 ms of that. The rest was
+d4rt re-furnishing an interpreter it had already furnished.
+
+Residency costs three things, and each is answered rather than hoped for:
+
+- **One interpreter per bridge set.** `dcliBridges` cannot be unregistered, so
+  the worker keeps one `D4rt` per value of it. An `agent` run reaches an
+  interpreter into which the dcli corpus was never registered, so §4.3.1 is
+  still a fact about a program.
+- **The DOM is supplied, not captured.** The registration happens once; the slot
+  it reads is repointed at each run's replica. A captured `WebworkDom` would
+  have made every run after the first read the first run's document — silently,
+  and with the right shape.
+- **An abandoned run discards the worker.** `D4rt.execute` is synchronous, so a
+  runaway script cannot be asked to stop and the isolate must be killed. A
+  timeout, a cancellation, a rejected write and an isolate death are all treated
+  that way. A script that merely *failed* is not: its exception came back
+  through a clean `done`, the worker is idle and correct, and respawning would
+  charge a full restart for a typo.
 
 ## Entry point
 
@@ -165,6 +196,9 @@ Quest context: `_ai/quests/webwork/` (D32 §4; D33; arc §5 rule 4, seam S30).
 
 Status: 0.1.0 — green under `dart test`, which needs no network, no credential
 and no editor.
+
+Measurements in this file are medians over eight runs, alternating arms in one
+process so that JIT warm-up cannot fall entirely on one of them.
 
 The dcli-gate tests run against the real `tom_d4rt_dcli` corpus rather than a
 stub, because a gate observed through a stub is a gate nobody tested.
