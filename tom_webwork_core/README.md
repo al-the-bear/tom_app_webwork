@@ -602,6 +602,23 @@ Status: 0.1.0 — green under `dart test`. The live GitHub suites run when
 `GITHUB_TEST_TOKEN` is set and skip cleanly when it is not; see
 `testaccounts.webwork.md`.
 
+**Run the live suites through `dart run tool/run_live_tests.dart`.** They all
+target one repository, one hourly REST budget, one 30/minute search budget and
+one uplink, so they may not run together — and the runner is what keeps them
+apart, by passing `--concurrency=1`. It is also what retains each run's full
+output and re-prints the failing assertion last, so a failure that will not
+reproduce is still readable afterwards.
+
+A plain `dart test` over the package does not serialise them. With a credential
+in the environment it starts them together, and what stands between two suites
+and one repository is then `LiveGitHubLock`, which every live suite takes.
+Queueing on it is correct but slow, and it can outlast a `setUpAll` — a timeout
+on that path is the intended loud failure, not a defect to tune away. The
+serialisation cannot be moved into the suites themselves: a library-level
+`@Timeout` does not bound `setUpAll`, so a suite cannot buy itself room to wait
+in, and ordering the queue would not help either, since the suites together
+total about fifteen minutes.
+
 One caveat applies to the live GitHub suites when they *are* credentialed.
 GitHub serves ref reads from replicas and gives no read-after-write guarantee,
 so a poll issued moments after a push can still be answered with the pre-push
