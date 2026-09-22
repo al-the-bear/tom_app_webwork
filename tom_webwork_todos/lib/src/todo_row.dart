@@ -85,6 +85,12 @@ class WebworkTodoRow extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.center,
         children: [
           Checkbox(
+            // Keyed per item so the control is addressable rather than found
+            // by type. The D11 §8.1 panel's own suites stub this row and key
+            // it exactly this way; an unkeyed production checkbox meant the
+            // stub and the real row could not be driven by the same finder,
+            // which is how the join between them went untested.
+            key: Key('todo-done-${item.id}'),
             value: item.isDone,
             // The checkbox is the `not-started` ↔ `completed` control only
             // (§4); the other three statuses come from the row menu, so a
