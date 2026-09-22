@@ -41,6 +41,7 @@ import 'dart:convert';
 
 import 'package:http/http.dart' as http;
 import 'package:test/test.dart';
+import 'package:tom_github_api/tom_github_api.dart';
 
 import 'support/github_live.dart';
 
@@ -96,7 +97,7 @@ void main() {
 
         for (final copies in [1, 2, 3]) {
           final body = await github.graphql(probe(copies));
-          final rate = body['data']['rateLimit'] as Map<String, dynamic>;
+          final rate = body.data!['rateLimit'] as Map<String, dynamic>;
           expect(
             rate['cost'],
             copies,
@@ -115,27 +116,28 @@ void main() {
         // key and no `path`; a NOT_FOUND has both. A client that keys on
         // anything else — a message substring, an HTTP status — is reading the
         // wrong thing.
+        // The client models this distinction now (woneprpc78): a field-scoped
+        // failure comes back WITH its partial data, so there is no flag to
+        // set and no raw body to pick apart.
         final body = await github.graphql(
           'query { viewer { login } '
           'bad: node(id: "PVT_kwNOTAREALNODEID") { id } }',
-          expectErrors: true,
         );
-        final errors = body['errors'] as List;
-        expect(errors, isNotEmpty);
-        final error = errors.first as Map<String, dynamic>;
-        expect(error['type'], 'NOT_FOUND');
+        expect(body.errors, isNotEmpty);
+        expect(body.fieldErrors.single.type, 'NOT_FOUND');
         expect(
-          error['path'],
+          body.fieldErrors.single.path,
           isNotNull,
           reason: 'a field-scoped failure carries the path of the field that '
               'failed; a query-fatal scope failure carries none',
         );
         expect(
-          body.containsKey('data'),
-          isTrue,
-          reason: 'the siblings of a failed field still resolve',
+          body.queryErrors,
+          isEmpty,
+          reason: 'nothing killed the document, so the siblings resolved',
         );
-        expect((body['data'] as Map)['viewer']['login'], isNotEmpty);
+        expect(body.data, isNotNull);
+        expect(body.data!['viewer']['login'], isNotEmpty);
       },
     );
 
@@ -143,14 +145,16 @@ void main() {
       // §1: so a connector reads mutation cost from the response headers, not
       // from the body. Encoded because the workaround only makes sense while
       // the limitation holds.
-      final body = await github.graphql(
-        'mutation { rateLimit { cost } }',
-        expectErrors: true,
-      );
-      final errors = body['errors'] as List;
-      expect(
-        errors.map((e) => (e as Map)['message']).join(' '),
-        contains("doesn't exist on type 'Mutation'"),
+      // Query-fatal: the document does not parse, so GitHub sends no `data`
+      // key at all and the client throws rather than handing back a response
+      // whose every field is null.
+      await expectLater(
+        github.graphql('mutation { rateLimit { cost } }'),
+        throwsA(isA<GitHubGraphQlException>().having(
+          (e) => e.errors.map((x) => (x as GitHubGraphQlError).message).join(' '),
+          'errors',
+          contains("doesn't exist on type 'Mutation'"),
+        )),
       );
     });
   });
@@ -217,7 +221,7 @@ void main() {
           '... on ProjectV2IterationField { id name '
           'configuration { duration startDay iterations { id } } } } } }',
         );
-        final field = created['data']['createProjectV2Field']
+        final field = created.data!['createProjectV2Field']
             ['projectV2Field'] as Map<String, dynamic>;
         expect(field['id'], startsWith('PVTIF_'));
         final configuration = field['configuration'] as Map<String, dynamic>;
@@ -268,15 +272,14 @@ void main() {
         final deleted = await github.deleteItem(projectId, first);
         expect(deleted, first);
 
+        // Field-scoped: the mutation's one field failed, so the reply still
+        // carries `data` and the client returns it with the error beside it.
         final again = await github.graphql(
           'mutation { deleteProjectV2Item(input: {projectId: "$projectId", '
           'itemId: "$first"}) { deletedItemId } }',
-          expectErrors: true,
         );
         expect(
-          (again['errors'] as List)
-              .map((e) => (e as Map)['type'])
-              .toList(),
+          again.errors.map((e) => e.type).toList(),
           contains('NOT_FOUND'),
           reason: '§3.2 — detach is not idempotent, so the replay path must '
               'read NOT_FOUND as success',
@@ -342,16 +345,34 @@ class _HookAttempt {
 
 /// The minimum GitHub client this suite needs.
 ///
-/// Deliberately thin: it exists to make assertions about GitHub's replies, so
-/// anything it hides — retries, error translation, response models — would be
-/// hiding the thing under test.
+/// A thin shim over [GitHubApiClient.graphql] (woneprpc78).
+///
+/// This used to be a raw `http.Client` with its own auth headers, its own
+/// error translation and its own JSON decode — stood up because the client
+/// had **no public GraphQL call**, only the private post behind
+/// `transferIssue`. That is the gap `woneprpc78` closed, and this file was the
+/// evidence it was real, so it is now the first consumer: a second HTTP stack
+/// beside the client's is a second place handling auth, retries and the
+/// rate-limit headers, and the two would drift.
+///
+/// What remains here is **query-shaping**, not transport. The methods below
+/// still spell out their documents in full, because this suite exists to make
+/// assertions about GitHub's replies and anything that hid a query would hide
+/// the thing under test.
 class _GitHub {
   static const _root = 'https://api.github.com';
 
   final String token;
-  final http.Client _client = http.Client();
+  final GitHubApiClient api;
 
-  _GitHub(this.token);
+  /// The one raw call left, and it is not GraphQL: reading a token's
+  /// `x-oauth-scopes` needs a **response header** from `GET /user`, which the
+  /// API client does not expose. Filed as `woneprpd95` rather than widened
+  /// here — a credential-class accessor is a REST concern and belongs beside
+  /// the other REST ones, not smuggled in by the suite that wanted it.
+  final http.Client _raw = http.Client();
+
+  _GitHub(this.token) : api = GitHubApiClient(token: token);
 
   Map<String, String> get _headers => {
         'authorization': 'Bearer $token',
@@ -360,48 +381,38 @@ class _GitHub {
         'user-agent': 'webwork-woneprpb22',
       };
 
-  void close() => _client.close();
+  void close() {
+    api.close();
+    _raw.close();
+  }
 
   /// The comma-separated `x-oauth-scopes` header, empty for a fine-grained PAT.
   Future<String> tokenScopes() async {
-    final response = await _client.get(Uri.parse('$_root/user'), headers: _headers);
+    final response = await _raw.get(Uri.parse('$_root/user'), headers: _headers);
     if (response.statusCode != 200) {
       throw StateError('GET /user → ${response.statusCode}: ${response.body}');
     }
     return response.headers['x-oauth-scopes'] ?? '';
   }
 
-  /// Posts a GraphQL document. Throws on an unexpected `errors` array, so a
-  /// test that did not opt in cannot pass on a failed query.
-  Future<Map<String, dynamic>> graphql(
-    String query, {
-    bool expectErrors = false,
-  }) async {
-    final response = await _client.post(
-      Uri.parse('$_root/graphql'),
-      headers: _headers,
-      body: jsonEncode({'query': query}),
-    );
-    if (response.statusCode != 200) {
-      throw StateError('POST /graphql → ${response.statusCode}: ${response.body}');
-    }
-    final body = jsonDecode(response.body) as Map<String, dynamic>;
-    final errors = body['errors'];
-    if (!expectErrors && errors is List && errors.isNotEmpty) {
-      throw StateError('GraphQL errors: $errors\nquery: $query');
-    }
-    return body;
-  }
+  /// Posts a GraphQL document through the client.
+  ///
+  /// Returns the **response object** rather than the raw body, so the three
+  /// error classes stay distinguishable by `path` — which is what §1 measured
+  /// and what the client now models. The old `expectErrors` flag is gone with
+  /// the raw post: a field-scoped failure comes back *with* its partial data
+  /// and needs no opt-in, and a query-fatal one throws.
+  Future<GitHubGraphQlResponse> graphql(String query) => api.graphql(query);
 
   Future<String> createProject(String title) async {
     final viewer = await graphql('{ viewer { id } }');
-    final ownerId = viewer['data']['viewer']['id'] as String;
+    final ownerId = viewer.data!['viewer']['id'] as String;
     final created = await graphql(
       'mutation { createProjectV2(input: {ownerId: "$ownerId", '
       'title: "$title ${DateTime.now().toUtc().millisecondsSinceEpoch}"}) '
       '{ projectV2 { id } } }',
     );
-    return created['data']['createProjectV2']['projectV2']['id'] as String;
+    return created.data!['createProjectV2']['projectV2']['id'] as String;
   }
 
   Future<List<Map<String, dynamic>>> projectFields(String projectId) async {
@@ -412,7 +423,7 @@ class _GitHub {
       '... on ProjectV2SingleSelectField { options { id name } } '
       '} } } } }',
     );
-    final nodes = body['data']['node']['fields']['nodes'] as List;
+    final nodes = body.data!['node']['fields']['nodes'] as List;
     return nodes.cast<Map<String, dynamic>>();
   }
 
@@ -421,7 +432,7 @@ class _GitHub {
       'mutation { addProjectV2ItemById(input: {projectId: "$projectId", '
       'contentId: "$contentId"}) { item { id } } }',
     );
-    return body['data']['addProjectV2ItemById']['item']['id'] as String;
+    return body.data!['addProjectV2ItemById']['item']['id'] as String;
   }
 
   Future<String> deleteItem(String projectId, String itemId) async {
@@ -429,7 +440,7 @@ class _GitHub {
       'mutation { deleteProjectV2Item(input: {projectId: "$projectId", '
       'itemId: "$itemId"}) { deletedItemId } }',
     );
-    return body['data']['deleteProjectV2Item']['deletedItemId'] as String;
+    return body.data!['deleteProjectV2Item']['deletedItemId'] as String;
   }
 
   /// The item's single-select value, polled until it appears.
@@ -449,7 +460,7 @@ class _GitHub {
         'fieldValues(first: 20) { nodes { __typename '
         '... on ProjectV2ItemFieldSingleSelectValue { name } } } } } }',
       );
-      final nodes = (body['data']['node']['fieldValues']['nodes'] as List)
+      final nodes = (body.data!['node']['fieldValues']['nodes'] as List)
           .cast<Map<String, dynamic>>();
       for (final node in nodes) {
         if (node['__typename'] == 'ProjectV2ItemFieldSingleSelectValue') {
@@ -467,7 +478,7 @@ class _GitHub {
   /// issue — only close it — so every run would seed the repository forever.
   Future<_Issue> anOpenIssue(String repoSlug) async {
     final (owner, repo) = _splitSlug(repoSlug);
-    final listed = await _client.get(
+    final listed = await _raw.get(
       Uri.parse('$_root/repos/$owner/$repo/issues?state=open&per_page=1'),
       headers: _headers,
     );
@@ -478,7 +489,7 @@ class _GitHub {
     final existing = issues.where((i) => i['pull_request'] == null).toList();
     if (existing.isNotEmpty) return _issueOf(existing.first);
 
-    final created = await _client.post(
+    final created = await _raw.post(
       Uri.parse('$_root/repos/$owner/$repo/issues'),
       headers: _headers,
       body: jsonEncode({
@@ -494,7 +505,7 @@ class _GitHub {
 
   Future<_Issue> issue(String repoSlug, int number) async {
     final (owner, repo) = _splitSlug(repoSlug);
-    final response = await _client.get(
+    final response = await _raw.get(
       Uri.parse('$_root/repos/$owner/$repo/issues/$number'),
       headers: _headers,
     );
@@ -509,7 +520,7 @@ class _GitHub {
     String repo,
     List<String> events,
   ) async {
-    final response = await _client.post(
+    final response = await _raw.post(
       Uri.parse('$_root/repos/$owner/$repo/hooks'),
       headers: _headers,
       body: jsonEncode({
@@ -536,7 +547,7 @@ class _GitHub {
   }
 
   Future<void> deleteHook(String owner, String repo, int id) async {
-    await _client.delete(
+    await _raw.delete(
       Uri.parse('$_root/repos/$owner/$repo/hooks/$id'),
       headers: _headers,
     );
