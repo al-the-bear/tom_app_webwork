@@ -48,6 +48,13 @@ dependencies:
   # backends and the annotation stores.
   tom_webwork_ai:
     path: ../tom_webwork_ai
+  # The D32 script host, on exactly the same terms: `tom_webwork_ui` consumes
+  # `WebworkScriptHost` from core and may name neither this package nor the
+  # interpreter behind it (arc §5 rule 4). Which host a build links — or
+  # whether it links one at all — is a composition-root decision, and §1.2's
+  # availability gate is what the shell reads instead.
+  tom_webwork_scripts:
+    path: ../tom_webwork_scripts
 
 dev_dependencies:
   flutter_test:

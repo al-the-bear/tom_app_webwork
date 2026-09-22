@@ -7,6 +7,7 @@ import '../collaboration/annotation_editors.dart';
 import '../content/content_view_registry.dart';
 import '../controller/workspace_controller.dart';
 import '../navigation/tree.dart';
+import '../scripting/script_actions.dart';
 import 'app_state.dart';
 
 /// The common section-editor frame (spec_app_shell §1.2, Option C): breadcrumb
@@ -153,6 +154,10 @@ class _FrameBar extends StatelessWidget {
             // on. Hides itself where AI can never apply (§4 password sections),
             // disables itself where it merely cannot right now (§8).
             WebworkAiActionButton(tab: tab),
+            // D33 §5.1 — Run lives in the section frame, never on the icon
+            // bar (D4 §2.4 keeps that fixed). Absent unless this build links a
+            // script host and this section is a `script` section.
+            WebworkScriptActionButton(tab: tab),
           ],
         ),
       ),

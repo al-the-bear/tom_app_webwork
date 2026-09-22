@@ -111,6 +111,18 @@ class WebworkWorkspaceController extends ChangeNotifier {
   ///
   /// Derived, there is nothing to remember. The document sets its own flag on
   /// every §2.3 mutation and the stores clear it on save.
+  /// The locator [document] is open under, or null when it is not open here.
+  ///
+  /// By identity rather than by equality: two documents may legitimately hold
+  /// the same sections — a merge view's base pane is exactly that — and the
+  /// question here is *which open handle this is*, not which one it resembles.
+  String? locatorOf(WebworkDocument document) {
+    for (final entry in _documents.entries) {
+      if (identical(entry.value.document, document)) return entry.key;
+    }
+    return null;
+  }
+
   bool isDirty(String locator) => _documents[locator]?.document.dirty ?? false;
 
   Set<String> get dirtyDocuments => {

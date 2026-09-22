@@ -1,0 +1,283 @@
+import 'package:flutter/foundation.dart';
+import 'package:tom_webwork_core/tom_webwork_core.dart';
+
+import 'script_result_presentation.dart';
+
+/// The shell's half of D32/D33 §5: the one object every run affordance reads
+/// its gate from, and the one place a script is asked to run.
+///
+/// It holds a [WebworkScriptHost] — the **core** port, not the D4rt host — so
+/// the shell runs scripts without naming `tom_webwork_scripts`, exactly as it
+/// consumes AI without naming `tom_webwork_ai` (S26). The composition root
+/// supplies the implementation, and **owns its teardown**: the D4rt host holds
+/// a resident worker isolate, and a root that builds one and never releases it
+/// leaks it for the life of the process. That is why [dispose] here does not
+/// reach for the host — this object did not build it and does not know whether
+/// anybody else holds it.
+///
+/// Non-null but *unavailable* by default, for the reason `WebworkAiController`
+/// is: "this build has no scripting" is a state the surface can describe
+/// truthfully, whereas a nullable controller would push a null check into every
+/// call site on the way to the same answer.
+///
+/// **Run state is device state** (D33 §5.4, last bullet). It lives here, keyed
+/// by document and section; it is never written into `content`, never marks a
+/// document dirty and never reaches the format. A closed tab [forget]s it.
+class WebworkScriptController extends ChangeNotifier {
+  WebworkScriptController({
+    WebworkScriptHost? host,
+    this.diagnostics = const WebworkNullDiagnostics(),
+    ScriptingPermissionSet settings = ScriptingPermissionSet.empty,
+  })  : _host = host ?? const WebworkUnavailableScriptHost(),
+        _settings = settings;
+
+  /// Where a refusal is recorded (D3 §7.1).
+  ///
+  /// The *host* already logs every run it performs through
+  /// `webworkLogScriptRun`, so this is not a second audit line. It is where the
+  /// refusals go — the ones that never reach a host at all, because they were
+  /// declined here.
+  final WebworkDiagnostics diagnostics;
+
+  WebworkScriptHost _host;
+  ScriptingPermissionSet _settings;
+  String? _pendingNotice;
+
+  /// Run state, by document locator then by section id.
+  ///
+  /// Nested rather than keyed by a joined string, because [forgetDocument]
+  /// would otherwise prefix-match — and a locator is a path, so there is no
+  /// separator a locator provably cannot contain.
+  final Map<String, Map<String, _Run>> _runs = {};
+
+  _Run? _runFor(String locator, String sectionId) => _runs[locator]?[sectionId];
+
+  WebworkScriptHost get host => _host;
+
+  set host(WebworkScriptHost value) {
+    if (identical(_host, value)) return;
+    _host = value;
+    notifyListeners();
+  }
+
+  /// The D3 §1.2 `scripting` group — the **ceiling** every run resolves
+  /// against (D32 §4.3.2 step 1).
+  ///
+  /// Hydrated by the composition root once the settings container is open, so
+  /// it starts empty. Empty states nothing, which is the neutral element of the
+  /// narrowing: a run before hydration gets the built-in defaults rather than a
+  /// guess at what the user's settings might say.
+  ScriptingPermissionSet get settings => _settings;
+
+  set settings(ScriptingPermissionSet value) {
+    _settings = value;
+    notifyListeners();
+  }
+
+  /// The D32 §1.2 gate, and the only one.
+  ///
+  /// Free to read — a field access — because the frame bar asks it on every
+  /// rebuild. §1.2 makes a false answer mean *no host is linked*, which is the
+  /// S25 capability seam rather than a transient failure: the affordance is
+  /// **hidden**, not disabled, because nothing a user can do in this build will
+  /// turn it on.
+  bool get isAvailable => _host.isAvailable;
+
+  /// Why [section] cannot be run right now, or null when it can.
+  ///
+  /// One predicate with two readers: the menu disables itself and shows this as
+  /// its tooltip, and [run] refuses with it. A second copy of the rule in the
+  /// widget is how a disabled button and a refusing method come to disagree.
+  ///
+  /// It answers only about *this section*. Whether scripting exists at all is
+  /// [isAvailable], and the two are deliberately separate: §1.2's absence is a
+  /// property of the build, §5.1's disablement is a property of the body.
+  String? cannotRunReason(WebworkSection section) {
+    if (section.type != WebworkSectionType.script) {
+      return 'Only a script section can be run.';
+    }
+    final language =
+        const WebworkScriptCodec().scriptFromContent(section.content).language;
+    if (language != WebworkScript.defaultLanguage) {
+      // §5.1 — disabled rather than absent: the language is a body field, so
+      // editing it is exactly the thing that turns this back on.
+      return 'Run needs language "${WebworkScript.defaultLanguage}"; '
+          'this section declares "$language".';
+    }
+    return null;
+  }
+
+  /// What the §5.4 panel is showing for this section.
+  WebworkScriptRunState stateFor(String locator, String sectionId) =>
+      _runFor(locator, sectionId)?.state ?? WebworkScriptRunState.idle;
+
+  /// The last finished run, or null while one is in flight or none has run.
+  ///
+  /// Null **during** a run, which §5.4 requires — a running panel offers Cancel
+  /// and no verdict, and a previous result left readable would be attributed to
+  /// the run now going. It holds because [run] *replaces* the entry rather than
+  /// reusing it, so a fresh run carries no result to return; a read-time check
+  /// on the state was written first and removed when a mutation showed it could
+  /// never fail. Keeping the property in one place is also what makes it
+  /// survive: a guard here and a replacement there are two mechanisms for one
+  /// rule, and the second reader has to work out which is load-bearing.
+  WebworkScriptResult? resultFor(String locator, String sectionId) =>
+      _runFor(locator, sectionId)?.result;
+
+  /// How long the in-flight run has been going, or null when none is.
+  Duration? runningFor(String locator, String sectionId) {
+    final run = _runFor(locator, sectionId);
+    if (run == null || run.state != WebworkScriptRunState.running) return null;
+    return run.watch.elapsed;
+  }
+
+  /// Whether a run is in flight for this section (§5.5 — at most one).
+  bool isRunning(String locator, String sectionId) =>
+      stateFor(locator, sectionId) == WebworkScriptRunState.running;
+
+  /// Runs [section]'s program against [document].
+  ///
+  /// The host opens **one** undo group for the whole run (D32 §3.1, D33 §5.6),
+  /// so nothing here wraps it in a second: two groups would make the outer one
+  /// reversible on its own and the inner one invisible.
+  ///
+  /// The source is read **once, here**, which is what §5.5's "the run uses the
+  /// snapshot taken at invocation" means — editing the body while it runs
+  /// changes the next run and not this one.
+  Future<WebworkScriptResult?> run({
+    required WebworkDocument document,
+    required String locator,
+    required WebworkSection section,
+  }) async {
+    final refusal = cannotRunReason(section);
+    if (refusal != null) {
+      _refuse(locator, section.id, refusal, 'not-runnable');
+      return null;
+    }
+    if (!isAvailable) {
+      _refuse(locator, section.id, 'Scripting is not available in this build.',
+          'unavailable');
+      return null;
+    }
+    if (isRunning(locator, section.id)) {
+      // §5.5 — refused with a notice rather than queued. A queue would make a
+      // double press run the program twice, the second time against a document
+      // the first run had already changed.
+      _refuse(locator, section.id, 'That script is already running.',
+          'already-running');
+      return null;
+    }
+
+    final source = const WebworkScriptCodec().scriptFromSection(section).source;
+    final run = _Run();
+    (_runs[locator] ??= {})[section.id] = run;
+    notifyListeners();
+
+    final WebworkScriptResult result;
+    try {
+      result = await _host.run(WebworkScriptRun(
+        document: document,
+        documentLocator: locator,
+        // No `sourceHash`: the one implementation lives in the host's own
+        // package, which the shell may not name (S26), so the host fills it in
+        // and the §7.6 record still identifies the program.
+        source: WebworkScriptSource(source: source, sectionId: section.id),
+        settings: _settings,
+        cancellation: run.cancellation.token,
+      ));
+    } finally {
+      run.watch.stop();
+    }
+    // A tab closed mid-run dropped its entry; re-creating it here would put a
+    // verdict back on a section nobody is looking at, and leave it there.
+    if (!identical(_runFor(locator, section.id), run)) return result;
+    run
+      ..state = WebworkScriptRunState.finished
+      ..result = result;
+    notifyListeners();
+    return result;
+  }
+
+  /// Asks the in-flight run to stop (§5.4's Cancel control).
+  ///
+  /// The token is the host's own cancellation, so a cancelled run rolls back
+  /// exactly as a failed one does (§5.6) — there is no second stop path to keep
+  /// in step with the first.
+  void cancel(String locator, String sectionId) {
+    final run = _runFor(locator, sectionId);
+    if (run == null || run.state != WebworkScriptRunState.running) return;
+    run.cancellation.cancel('Cancelled.');
+  }
+
+  /// Drops the device state for one section — a closed tab.
+  void forget(String locator, String sectionId) {
+    final byId = _runs[locator];
+    if (byId == null || byId.remove(sectionId) == null) return;
+    if (byId.isEmpty) _runs.remove(locator);
+    notifyListeners();
+  }
+
+  /// Drops the device state for every section of [locator] — a closed document.
+  void forgetDocument(String locator) {
+    if (_runs.remove(locator) == null) return;
+    notifyListeners();
+  }
+
+  /// The outstanding refusal, or null.
+  String? get pendingNotice => _pendingNotice;
+
+  void clearNotice() {
+    if (_pendingNotice == null) return;
+    _pendingNotice = null;
+    notifyListeners();
+  }
+
+  void _refuse(
+    String locator,
+    String sectionId,
+    String message,
+    String reason,
+  ) {
+    _pendingNotice = message;
+    // Shown *and* recorded, which is what `WebworkDiagnosticNotice` exists for:
+    // the snack bar is consumed on display, so a refusal that happened while
+    // nobody was watching the screen would otherwise leave no trace. The fields
+    // carry no source and no document content — a locator, a section id, and
+    // why.
+    diagnostics.log(WebworkDiagnosticEvent(
+      operation: 'script.run.refused',
+      fields: {
+        'documentLocator': locator,
+        'sectionId': sectionId,
+        'reason': reason,
+      },
+    ));
+    notifyListeners();
+  }
+
+  @override
+  void dispose() {
+    for (final run in _runs.values.expand((byId) => byId.values)) {
+      if (run.state == WebworkScriptRunState.running) {
+        run.cancellation.cancel('The workspace closed.');
+      }
+    }
+    _runs.clear();
+    super.dispose();
+  }
+}
+
+/// One section's run state.
+///
+/// Mutable and private: it is device state with a single owner, and a value
+/// type would mean rebuilding the map on every stopwatch read.
+class _Run {
+  _Run() : watch = Stopwatch()..start();
+
+  /// The write side stays here and the token goes to the host, so the authority
+  /// to stop a run belongs to whatever offered the Cancel control.
+  final WebworkCancellationSource cancellation = WebworkCancellationSource();
+  final Stopwatch watch;
+  WebworkScriptRunState state = WebworkScriptRunState.running;
+  WebworkScriptResult? result;
+}

@@ -58,6 +58,16 @@ class WebworkAppSettings {
   /// hosted transport pins to.
   WebworkAiSettings ai = WebworkAiSettings.defaults;
 
+  /// The D3 §1.2 `scripting` group (D32 §4.3.2 step 1) — the **ceiling** every
+  /// script run resolves against: what this machine's user is willing to let
+  /// *any* document do.
+  ///
+  /// Empty by default, and empty states nothing: the narrowing's neutral
+  /// element, so an unconfigured machine runs on the built-in defaults rather
+  /// than on a guess. It narrows only — no layer can re-grant what a lower one
+  /// withheld — so a stale container can never widen a run.
+  ScriptingPermissionSet scripting = ScriptingPermissionSet.empty;
+
   /// Where a malformed group is reported. A group this build cannot parse is a
   /// fact worth logging and never a reason to fail a launch.
   final WebworkDiagnostics diagnostics;
@@ -139,7 +149,7 @@ class WebworkAppSettings {
   ///
   /// **Each group is read independently.** A group whose fragment this build
   /// cannot parse — a newer version's key, a hand-edited file — falls back to
-  /// that group's own defaults and is logged; it does not cost the other five.
+  /// that group's own defaults and is logged; it does not cost the others.
   /// Reading them in one `try` would make a single malformed `preferences`
   /// fragment silently reset the sync cadence and the collaboration pin, which
   /// is a far larger consequence than the fault that caused it.
@@ -163,6 +173,8 @@ class WebworkAppSettings {
     preferences = _group('preferences', () => store.roamingPreferences,
         WebworkRoamingPreferences.defaults);
     ai = _group('ai', () => store.aiSettings, WebworkAiSettings.defaults);
+    scripting = _group('scripting', () => store.scriptingSettings,
+        ScriptingPermissionSet.empty);
   }
 
   /// Reads one D3 §1.2 group, falling back to [fallback] when it cannot be

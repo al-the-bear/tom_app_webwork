@@ -16,6 +16,16 @@ implementations the shell's seams ask for.
   raises `WebworkTokenRequiredException`, which is the accurate answer, whereas
   leaving it out would make a `github:` locator look like an unrecognised
   address.
+- **The D32 script host** — `WebworkD4rtScriptHost`, built by name here for
+  the reason the AI provider is: `tom_webwork_ui` consumes `WebworkScriptHost`
+  from core and may name neither this implementation nor the interpreter behind
+  it (S26, arc §5 rule 4). This root **owns its teardown**: the host holds a
+  resident worker isolate, so a root that built one and never released it would
+  leak it for the life of the process, silently — an isolate leak is invisible
+  to a test framework, which is why the host carries `isDisposed` and why the
+  host is an injectable parameter of `WebworkApp` alongside the AI transports
+  and the secret store. A build that passed no host would show every D33 §5.1
+  affordance as **absent** rather than disabled (D32 §1.2, seam S25).
 - **`webworkAnnotationStores`** — the D11 store factory, and the one function
   that has to know all three backends. It lives here for the reason seam S26
   exists: the backends take three unrelated transports (a `BundleMedium`; a
@@ -49,8 +59,11 @@ implementations the shell's seams ask for.
   `WebworkTextSectionBody` inside a host (the D6 editor cannot rebase heading
   levels, and a §3.7 embed needs it to — woneprpc56), `todo` →
   `WebworkTodoChecklist`, `spreadsheet` → `WebworkSheetGrid`, `calendar` →
-  `WebworkCalendarView`, `kanban` → `WebworkBoardView`; `container` and
-  `password` keep the read-only fallback until their editors land.
+  `WebworkCalendarView`, `kanban` → `WebworkBoardView`, `script` →
+  `WebworkScriptSectionBody` (the D33 §3.7 degraded editor, which comes from
+  `tom_webwork_ui` rather than a content package because C9 has no Flutter
+  package and cannot have one); `container` and `password` keep the read-only
+  fallback until their editors land.
 - **`WebworkAppSettings`** — the D3 §1.1/§1.2 settings container in the
   platform app-support directory, reached through the *same* `WebworkStorage`
   backend the documents use, and supplied to the shell through its settings

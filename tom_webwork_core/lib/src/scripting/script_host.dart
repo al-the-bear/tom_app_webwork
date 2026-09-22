@@ -15,17 +15,25 @@ class WebworkScriptSource {
   final String source;
   final String? sectionId;
 
-  /// Content hash of [source]. Supplied rather than computed because core is
-  /// deliberately free of a crypto dependency, and because a caller that
-  /// already has the D33 section's hash should not pay to recompute it.
-  final String sourceHash;
+  /// Content hash of [source], or **null when the caller cannot compute one**.
+  ///
+  /// Core is deliberately free of a crypto dependency, so the one
+  /// implementation lives in the host's package — which means the shell, which
+  /// may not name that package (S26), has no way to fill this in. Null is
+  /// therefore a real answer rather than an omission: the host computes the
+  /// hash and puts it on the record, so §7.6 identifies the program either way.
+  ///
+  /// A caller that already has the hash still supplies it, which is what keeps
+  /// a run's record and any future §6.1 cache key the same string for the same
+  /// program.
+  final String? sourceHash;
 
   /// The top-level function to invoke. `main` unless a caller says otherwise.
   final String entryPoint;
 
   const WebworkScriptSource({
     required this.source,
-    required this.sourceHash,
+    this.sourceHash,
     this.sectionId,
     this.entryPoint = 'main',
   });
@@ -186,7 +194,11 @@ class WebworkUnavailableScriptHost implements WebworkScriptHost {
         resolution,
         runId: 'unavailable',
         startedAt: DateTime.now().toUtc(),
-        sourceHash: run.source.sourceHash,
+        // Empty rather than computed: this host links no interpreter and no
+        // crypto, and it ran nothing — there is no program to identify. D32
+        // §1.2 calls a record with this status a wiring bug, since the
+        // affordance should have been hidden.
+        sourceHash: run.source.sourceHash ?? '',
         status: ScriptRunStatus.unavailable,
         elapsed: Duration.zero,
         sectionId: run.source.sectionId,

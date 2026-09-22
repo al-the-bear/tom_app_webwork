@@ -133,11 +133,17 @@ class WebworkD4rtScriptHost implements WebworkScriptHost {
     var status = ScriptRunStatus.ok;
 
     try {
-      // The label carries the run id because the undo history has no ids of its
-      // own — `WebworkUndoStack` pushes entries keyed by label. That is what
-      // lets `undoEntryId` below point at something a reader can find.
+      // D33 §5.6: "one undo entry, **labelled with the script section's
+      // headline**". The label is what a person reads in a history, so it names
+      // the thing they ran rather than an id only a log can use — and the id is
+      // not lost, it is on the record as `runId`.
+      //
+      // A run with no section behind it is not a C9 run at all: D34's lowered
+      // formulas and a host-synthesized program both arrive with
+      // `sectionId: null`, and §5.6 says nothing about them. They keep a
+      // generic label rather than borrowing a headline they do not have.
       value = await run.document.runGroupAsync(
-        'Script run $runId',
+        _undoLabel(run),
         () => _execute(runId, run, permissions, sink),
       );
     } on _ScriptFailure catch (failure) {
@@ -154,7 +160,8 @@ class WebworkD4rtScriptHost implements WebworkScriptHost {
         resolution,
         runId: runId,
         startedAt: startedAt,
-        sourceHash: run.source.sourceHash,
+        sourceHash: run.source.sourceHash ??
+            webworkScriptSourceHash(run.source.source),
         status: status,
         elapsed: stopwatch.elapsed,
         sectionId: run.source.sectionId,
@@ -173,6 +180,20 @@ class WebworkD4rtScriptHost implements WebworkScriptHost {
     );
     webworkLogScriptRun(diagnostics, result);
     return result;
+  }
+
+  /// The D33 §5.6 undo label for [run].
+  ///
+  /// Resolved from the document rather than taken as a field, because the
+  /// headline is a *current* fact about the section and a caller that passed it
+  /// would be passing a copy taken at some earlier moment.
+  static String _undoLabel(WebworkScriptRun run) {
+    final sectionId = run.source.sectionId;
+    final headline =
+        sectionId == null ? null : run.document.sections[sectionId]?.headline;
+    return headline == null || headline.isEmpty
+        ? 'Script run'
+        : 'Run "$headline"';
   }
 
   /// Hands the run to the resident worker, replays its writes, and stops at
@@ -426,11 +447,28 @@ class WebworkD4rtScriptHost implements WebworkScriptHost {
   /// describes what a caller asks of a host, and only this implementation holds
   /// an isolate. A composition root builds this class by name and can release
   /// it by name.
-  Future<void> dispose() => _discardWorker();
+  ///
+  /// Idempotent, and [isDisposed] records that it happened — which is the only
+  /// way anybody can check that a root released what it built. An isolate leak
+  /// is invisible to a test framework, so without the flag "the composition
+  /// root owns its teardown" would be a claim resting on a reading of the
+  /// source.
+  Future<void> dispose() {
+    _disposed = true;
+    return _discardWorker();
+  }
+
+  /// Whether [dispose] has been called.
+  bool get isDisposed => _disposed;
+  bool _disposed = false;
 
   @override
   Future<WebworkScriptAnalysis> analyze(WebworkScriptSource source) async {
-    final cached = _analyses[source.sourceHash];
+    // The cache key is the hash, which a caller may legitimately not have
+    // supplied — so it is computed here rather than left null, which would
+    // collapse every unhashed program onto one cache entry.
+    final hash = source.sourceHash ?? webworkScriptSourceHash(source.source);
+    final cached = _analyses[hash];
     if (cached != null) return cached;
 
     // A **syntactic** check, and it says so. Resolving a Webwork script's types
@@ -451,7 +489,7 @@ class WebworkD4rtScriptHost implements WebworkScriptHost {
             kind: diagnostic.diagnosticCode.lowerCaseName,
           ),
     ]);
-    _analyses[source.sourceHash] = analysis;
+    _analyses[hash] = analysis;
     return analysis;
   }
 }

@@ -137,6 +137,35 @@ Residency costs three things, and each is answered rather than hoped for:
   through a clean `done`, the worker is idle and correct, and respawning would
   charge a full restart for a typo.
 
+## The host is built by a composition root, and released by it
+
+`WebworkD4rtScriptHost` holds a **resident worker isolate**. Nothing else in a
+process knows about it, so the root that builds it releases it — `dispose()`,
+and `isDisposed` records that it happened, because an isolate leak is invisible
+to a test framework and "the root owns its teardown" would otherwise be a claim
+resting on a reading of the source.
+
+`dispose()` is on this class rather than on `WebworkScriptHost`: the port
+describes what a caller asks of a host, and only this implementation holds an
+isolate. A build that links no host at all gets
+`WebworkUnavailableScriptHost`, whose `isAvailable` is false — and D32 §1.2
+makes that the **S25 capability seam**, so every script-triggered affordance is
+hidden rather than disabled. Scripting is present standalone and may be absent
+embedded, with no code fork.
+
+A run's undo group is labelled `Run "<headline>"` (D33 §5.6 — "labelled with the
+script section's headline"), resolved from the document at run time rather than
+taken as a field, because a headline is a *current* fact about a section. A
+program with no section behind it — D34's lowered formulas, a host-synthesized
+run — keeps a generic label rather than borrowing one it does not have. The run
+id stays on the record, where a log can use it.
+
+`WebworkScriptSource.sourceHash` is **nullable**, and null is a real answer
+rather than an omission: the one hash implementation lives here, because core is
+deliberately crypto-free, so the shell — which may name neither this package nor
+an interpreter (S26) — has no way to fill it in. The host computes it and puts
+it on the §7.6 record, so a run identifies its program either way.
+
 ## Entry point
 
 `package:tom_webwork_scripts/tom_webwork_scripts.dart` — the only one.

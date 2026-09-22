@@ -102,6 +102,24 @@ void registerWebworkWebContentViews(WebworkAppState app) {
         ),
       ),
     )
+    // C9. The D33 §3.7 **degraded** editor — monospaced with line numbers, no
+    // analyzer — which §3.7 calls "part of C9, not an outage": editing,
+    // saving, extraction, serialization and execution all work, and only
+    // authoring assistance is missing. §3's analyzer-backed `tom_dart_editor`
+    // is a separate mount. Unlike every other body here it comes from
+    // `tom_webwork_ui`, because C9 has no Flutter package and cannot have one
+    // — `tom_webwork_scripts` is plain Dart so a run can happen in a worker
+    // isolate — so D33's UI already lives in the shell beside the §5.4 panel.
+    ..register(
+      WebworkSectionType.script,
+      (context, data) => renderedOrSource(
+        data,
+        () => WebworkScriptSectionBody(
+          key: ValueKey(data.section.id),
+          data: data,
+        ),
+      ),
+    )
     ..register(
       WebworkSectionType.calendar,
       (context, data) => renderedOrSource(

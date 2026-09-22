@@ -12,6 +12,7 @@ import '../controller/workspace_controller.dart';
 import '../keys/key_controller.dart';
 import '../lifecycle/lifecycle_controller.dart';
 import '../navigation/tree.dart';
+import '../scripting/script_controller.dart';
 import '../sync/sync_controller.dart';
 import 'shell_actions.dart';
 
@@ -46,6 +47,16 @@ class WebworkAppState extends ChangeNotifier {
   /// disables — whereas a nullable controller would push a null check into
   /// every call site on the way to the same answer.
   final WebworkAiController ai;
+
+  /// The D32/D33 §5 scripting surface: the §1.2 gate every run affordance reads,
+  /// the one place a script is asked to run, and the device-local run state the
+  /// §5.4 panel shows.
+  ///
+  /// Non-null and unavailable by default, for the reason [ai] is. The
+  /// difference from [ai] is what a false gate *means*: D32 §1.2 makes it "no
+  /// host is linked", which is the S25 capability seam and cannot change while
+  /// the app runs, so the affordance is hidden rather than disabled.
+  final WebworkScriptController scripts;
 
   /// The D11 collaboration registry, or null when the composition root wired no
   /// annotation backend.
@@ -128,17 +139,20 @@ class WebworkAppState extends ChangeNotifier {
     WebworkTreeBuilder? treeBuilder,
     WebworkSyncController? sync,
     WebworkAiController? ai,
+    WebworkScriptController? scripts,
   })  : registry = registry ?? WebworkContentViewRegistry(),
         annotationEditors =
             annotationEditors ?? WebworkAnnotationEditorRegistry(),
         search = search ?? WebworkSearch(),
         treeBuilder = treeBuilder ?? const WebworkTreeBuilder(),
         sync = sync ?? WebworkSyncController.unsynced(),
-        ai = ai ?? WebworkAiController() {
+        ai = ai ?? WebworkAiController(),
+        scripts = scripts ?? WebworkScriptController() {
     workspace.addListener(_onWorkspaceChanged);
     this.sync.addListener(_onSyncChanged);
     annotations?.addListener(_onSyncChanged);
     this.ai.addListener(_onSyncChanged);
+    this.scripts.addListener(_onSyncChanged);
     _syncIndex();
   }
 
@@ -275,6 +289,11 @@ class WebworkAppState extends ChangeNotifier {
       unawaited(annotations?.release(locator) ?? Future.value());
       _undo.remove(locator)?.dispose();
       unawaited(_conflictFeeds.remove(locator)?.cancel());
+      // D33 §5.4: a run's verdict is device state and is "discarded when the
+      // tab closes". Kept here with the rest of the per-document teardown
+      // rather than on the tab, because a section may be open in two panes and
+      // one of them closing does not end the run.
+      scripts.forgetDocument(locator);
     }
 
     // Last, because the pass above is what decides which indexes exist. It
@@ -419,6 +438,10 @@ class WebworkAppState extends ChangeNotifier {
     sync.removeListener(_onSyncChanged);
     annotations?.removeListener(_onSyncChanged);
     ai.removeListener(_onSyncChanged);
+    scripts.removeListener(_onSyncChanged);
+    // The controller's own state only; the **host** belongs to whoever built
+    // it (D32 §1.2, and the resident worker isolate it holds).
+    scripts.dispose();
     for (final stack in _undo.values) {
       stack.dispose();
     }
@@ -435,6 +458,16 @@ class WebworkAppState extends ChangeNotifier {
     _eventIndexes.clear();
     super.dispose();
   }
+
+  /// The nearest [WebworkAppState], or null when there is none.
+  ///
+  /// For a surface that is useful *without* the shell and gains something with
+  /// it — the §3.7 script editor renders and edits standalone, and offers its
+  /// §5.1 keyboard shortcut only where there is a controller to run against.
+  /// A body that asserted would be a body the D5 §5 merge view and a content
+  /// package's own widget test could not draw at all.
+  static WebworkAppState? maybeOf(BuildContext context) =>
+      context.dependOnInheritedWidgetOfExactType<_WebworkAppScope>()?.state;
 
   /// Looks up the nearest [WebworkAppState] from the widget tree.
   static WebworkAppState of(BuildContext context) {

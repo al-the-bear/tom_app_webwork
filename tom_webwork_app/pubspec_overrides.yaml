@@ -1,0 +1,21 @@
+# Source unification, not an API workaround.
+#
+# `tom_webwork_ai` takes `tom_vscode_scripting_api` as a **path** dependency —
+# it drives the VS Code CLI server through it, and the workspace copy is the
+# development source. `tom_webwork_scripts` reaches the same package as
+# **hosted**, through `tom_d4rt_dcli`'s `tom_vscode_scripting_api >=1.1.0`. Pub
+# refuses to unify a hosted and a path source for one package, so this app fails
+# version solving the moment it depends on both.
+#
+# The workspace copy is version 1.1.1, so it satisfies the hosted constraint
+# outright: unifying on the path loses nothing and resolves to the newer of the
+# two. This is expressly **not** the kind of override the workspace forbids —
+# nothing here reaches for an unpublished API, and publishing the package again
+# would not change the outcome, because the conflict is between two *sources*
+# for a package already on pub.dev rather than between two versions of it.
+#
+# The same file, for the same class of reason, is carried by `tom_webwork_forge`
+# and by three `tom_forge_*` packages.
+dependency_overrides:
+  tom_vscode_scripting_api:
+    path: ../../tom_ai/vscode/tom_vscode_scripting_api

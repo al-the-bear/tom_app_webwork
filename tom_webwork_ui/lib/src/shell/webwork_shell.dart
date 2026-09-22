@@ -58,9 +58,11 @@ class _WebworkShellState extends State<WebworkShell> {
     if (identical(app, _app)) return;
     _app?.annotations?.removeListener(_onAnnotationsChanged);
     _app?.ai.removeListener(_onAiChanged);
+    _app?.scripts.removeListener(_onScriptsChanged);
     _app = app;
     app.annotations?.addListener(_onAnnotationsChanged);
     app.ai.addListener(_onAiChanged);
+    app.scripts.addListener(_onScriptsChanged);
     // A notice can arrive before this widget first mounts — the selector probes
     // its transports at start-up, and start-up is exactly when none is
     // reachable. Draining once here is what makes "the shell shows it" true of
@@ -146,10 +148,30 @@ class _WebworkShellState extends State<WebworkShell> {
     });
   }
 
+  /// Surfaces the outstanding D33 §5 refusal, then consumes it.
+  ///
+  /// Consumed on display for the reason the AI notice is: a refusal re-raised
+  /// on every rebuild is one a user learns to dismiss unread. The controller
+  /// also *logs* it (D3 §7.1), which is what keeps a refusal that happened
+  /// while nobody was watching from vanishing with the snack bar.
+  void _onScriptsChanged() {
+    final scripts = _app?.scripts;
+    final message = scripts?.pendingNotice;
+    if (scripts == null || message == null) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted || scripts.pendingNotice != message) return;
+      ScaffoldMessenger.maybeOf(context)?.showSnackBar(
+        SnackBar(key: const Key('webwork-script-notice'), content: Text(message)),
+      );
+      scripts.clearNotice();
+    });
+  }
+
   @override
   void dispose() {
     _app?.annotations?.removeListener(_onAnnotationsChanged);
     _app?.ai.removeListener(_onAiChanged);
+    _app?.scripts.removeListener(_onScriptsChanged);
     super.dispose();
   }
 

@@ -68,6 +68,9 @@ export 'src/ical/import_flow.dart';
 // read a `WebworkScriptResult` from `tom_webwork_core` — the shell may not name
 // `tom_webwork_scripts` (arc §5 rule 4), and has no reason to: a result is a
 // core value, and the panel reports a run rather than starting one.
+export 'src/scripting/script_actions.dart';
+export 'src/scripting/script_controller.dart';
+export 'src/scripting/script_section_body.dart';
 export 'src/scripting/script_result_presentation.dart';
 export 'src/scripting/script_result_panel.dart';
 

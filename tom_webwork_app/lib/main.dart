@@ -8,6 +8,7 @@ import 'package:tom_webwork_core/tom_webwork_github.dart';
 import 'package:tom_webwork_core/tom_webwork_io.dart';
 import 'package:tom_webwork_core/tom_webwork_kdbx.dart';
 import 'package:tom_webwork_ai/tom_webwork_ai.dart';
+import 'package:tom_webwork_scripts/tom_webwork_scripts.dart';
 import 'package:tom_webwork_ui/tom_webwork_ui.dart';
 
 import 'src/annotation_stores.dart';
@@ -74,11 +75,22 @@ class WebworkApp extends StatefulWidget {
   /// unawaited hydration rather than as a failing expectation.
   final String dataDirectory;
 
+  /// The D32 host, or null for the production one.
+  ///
+  /// A parameter for the reason [aiTransports] is — a host owns a worker
+  /// **isolate**, which is the same class of process-level resource — and for
+  /// one more: an isolate leak is invisible to a test framework, so the only
+  /// way to check that this root releases what it builds is to hand it one and
+  /// ask afterwards. Typed concretely rather than as the port because
+  /// `dispose()` is this implementation's and not the port's.
+  final WebworkD4rtScriptHost? scriptHost;
+
   const WebworkApp({
     super.key,
     required this.dataDirectory,
     this.aiTransports,
     this.secrets,
+    this.scriptHost,
   });
 
   @override
@@ -98,6 +110,16 @@ class _WebworkAppState extends State<WebworkApp> {
   /// annotation queues both live under it.
   late final BundleMedium _deviceMedium;
   late final WebworkAiTransportSelector _aiTransports;
+
+  /// The D32 §4.1 script host this build links.
+  ///
+  /// Built by name here because `tom_webwork_ui` may not name
+  /// `tom_webwork_scripts` (S26) — the same rule that makes this root build the
+  /// AI provider and the storage backends. It holds a **resident worker
+  /// isolate** (D32 §6.1), so the root that built it releases it in [dispose];
+  /// nothing else can, because nothing else knows whether anybody still holds
+  /// it.
+  late final WebworkD4rtScriptHost _scriptHost;
   late final WebworkAppState _app;
 
   WebworkAppSettings? _settings;
@@ -194,6 +216,12 @@ class _WebworkAppState extends State<WebworkApp> {
           HostedCliServerAiTransport(),
           StandaloneNodeAiTransport(),
         ]);
+    // The D32 host. Built eagerly and cheaply: the worker isolate is spawned on
+    // the first run, not here, so a session that never runs a script pays
+    // nothing — while `isAvailable` is true from the first frame, which is what
+    // §1.2 needs to decide whether the affordance exists at all.
+    _scriptHost = widget.scriptHost ??
+        WebworkD4rtScriptHost(diagnostics: _diagnostics);
     // Hoisted out of the `WebworkAppState` literal because the annotation
     // controller takes it: D28 §9 drives a document and a folder's
     // collaboration sidecar through **one** loop as independent units, so the
@@ -285,6 +313,14 @@ class _WebworkAppState extends State<WebworkApp> {
         persistSettings: (settings) async =>
             await _settings?.persistAi(settings) ?? false,
       ),
+      // D32/D33 §5. The shell gets the **port**; the interpreter stays behind
+      // it, which is what keeps `tom_webwork_ui` free of `tom_d4rt` (arc §5
+      // rule 4). A build that wanted no scripting would pass nothing here and
+      // every run affordance would be absent rather than disabled (§1.2).
+      scripts: WebworkScriptController(
+        host: _scriptHost,
+        diagnostics: _diagnostics,
+      ),
     );
     // Wire the local-filesystem lifecycle commands into the shell chrome.
     _app.actions = WebworkLocalFileActions(_app);
@@ -351,6 +387,11 @@ class _WebworkAppState extends State<WebworkApp> {
     // back. The pin only takes effect on the next transport selection, which
     // is why the settings panel's own change re-selects.
     _app.ai.adoptSettings(settings.ai);
+    // D3 §1.2 `scripting` — the D32 §4.3.2 ceiling. Assigned rather than
+    // adopted because there is nothing to adopt: the group is read-only to the
+    // app (no settings surface writes it yet), so there is no round trip to
+    // avoid.
+    _app.scripts.settings = settings.scripting;
   }
 
 
@@ -369,6 +410,10 @@ class _WebworkAppState extends State<WebworkApp> {
   void dispose() {
     unawaited(_scheduler.dispose());
     unawaited(_aiTransports.dispose());
+    // Before the app state, which holds the controller that points at it: the
+    // host owns a resident isolate and nothing else in the process will free
+    // it.
+    unawaited(_scriptHost.dispose());
     _app.dispose();
     super.dispose();
   }

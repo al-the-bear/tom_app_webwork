@@ -323,6 +323,28 @@ more than one document at once:
   document including the §6.1 sidecar. The narrow scope is the default and the
   one that round-trips; the wide one exports the *view*, which is a different
   answer rather than a longer one.
+- **Scripting (D32, D33 §5)** — `WebworkScriptController` holds a
+  `WebworkScriptHost`, the **core port**, so the shell runs scripts without
+  naming `tom_webwork_scripts` or an interpreter (S26, arc §5 rule 4); the
+  composition root builds the host and **owns its teardown**, because it holds
+  a resident worker isolate and nothing else in the process knows about it. The
+  controller is non-null and unavailable by default, for the reason the AI one
+  is — but a false gate here means something different: D32 §1.2 makes it "no
+  host is linked", the S25 capability seam, so the §5.1 Run affordance is
+  **absent** rather than disabled. The other gate is the opposite kind: §5.1
+  disables Run when `language` is not `dart`, because that is a body field the
+  user can change, and one predicate (`cannotRunReason`) is read by both the
+  menu's tooltip and the method's refusal so the two cannot disagree. A second
+  run is **refused with a notice, never queued** (§5.5). Run state is **device
+  state** (§5.4): held here per document and section, never written to a
+  document, never dirtying one, dropped when the document leaves the open set —
+  and a run whose tab closed mid-flight is not restored when its answer
+  arrives. The §3.7 **degraded editor** (`WebworkScriptSectionBody`) lives here
+  too, which is the one body that does not live with its type: C9 has no
+  Flutter package and cannot have one, since `tom_webwork_scripts` is plain Dart
+  so a run can happen in a worker isolate. It writes every keystroke through the
+  D2 §2.3 API and reconciles when the body changes underneath it, so an undo, a
+  merge or a script is visible rather than merely applied.
 - **Script result panel (D33 §5.4)** — `WebworkScriptResultPresentation`
   (what to say) and `WebworkScriptResultPanel` (the widget), below the editor in
   the section frame, expansion held as **device** state. Three behaviours are
