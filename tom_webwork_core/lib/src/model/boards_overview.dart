@@ -219,12 +219,17 @@ class WebworkBoardsOverview {
   /// section lives in exactly one document, so each anchored todo is claimed
   /// once no matter how many of its folder's documents are open.
   ///
-  /// Recomputed, never patched — the same rule `WebworkTodoIndex.rebuild` and
-  /// the D8 board projection follow. A panel rebuilds on every frame it is
-  /// shown, and a cached aggregate is a cached aggregate that can be stale.
+  /// [todoIndexFor] supplies a **converged** `WebworkTodoIndex` for a locator,
+  /// for a caller that holds one — which the shell does, fed from the §8.2
+  /// stream. Without it this builds one per document per call, re-parsing
+  /// every C3 body: correct, and what a headless caller (a D19 milestone pass,
+  /// a D20 planner) has no stream to avoid. The *aggregate* is recomputed
+  /// either way — this type caches nothing, because a panel rebuilds on every
+  /// frame it is shown and a cached aggregate is one that can be stale.
   factory WebworkBoardsOverview.build({
     required Map<String, WebworkDocument> documents,
     WebworkAnnotationStore? Function(String locator)? annotationsFor,
+    WebworkTodoIndex? Function(String locator)? todoIndexFor,
   }) {
     const resolver = WebworkCategoryResolver();
     final boards = <WebworkBoardListing>[];
@@ -262,10 +267,11 @@ class WebworkBoardsOverview {
       // back from the one place D8 §3.3 assigns them to; what is left here is
       // attribution — deciding which document a row opens from — which a
       // document-scoped index cannot answer and does not try to.
-      final index = WebworkTodoIndex.build(
-        sections: document.value.sections.values.toList(),
-        annotations: annotationsFor?.call(locator),
-      );
+      final index = todoIndexFor?.call(locator) ??
+          WebworkTodoIndex.build(
+            sections: document.value.sections.values.toList(),
+            annotations: annotationsFor?.call(locator),
+          );
       // The §6.1 aggregation, per document and with the same store — so a
       // sidecar appointment reaches this list exactly as it reaches the
       // section editor, and by the same code. The whole section list, because

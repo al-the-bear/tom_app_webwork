@@ -90,6 +90,16 @@ class WebworkAppState extends ChangeNotifier {
   /// is, for the reason [_bindModel] gives.
   final Map<String, StreamSubscription<WebworkChangeEvent>> _conflictFeeds = {};
 
+  /// The D8 §3.3 todo index per open document, converged from the same §8.2
+  /// subscription the conflicts and the repaint ride.
+  ///
+  /// Held rather than built per frame because the Boards panel rebuilds on
+  /// every change event — which, since the repaint moved onto the stream, is
+  /// every keystroke — and building one re-parses every C3 body in every open
+  /// document. Seam S4 forbids the coarse "document changed" event precisely
+  /// so an index need not do that.
+  final Map<String, WebworkTodoIndex> _todoIndexes = {};
+
   /// The D2 §5 search index's subscription per open document.
   ///
   /// Separate from [_conflictFeeds] because `WebworkSearch.follow` owns its
@@ -170,6 +180,10 @@ class WebworkAppState extends ChangeNotifier {
             document.resolveRef(ref, resolver: workspace.resolver),
       );
 
+  /// The converged D8 §3.3 todo index for [locator], or null when it is not
+  /// open. What the Boards panel aggregates over.
+  WebworkTodoIndex? todoIndexFor(String locator) => _todoIndexes[locator];
+
   /// The annotation store serving [locator]'s folder, if one is open.
   ///
   /// The one place the shell resolves a document to its store, so the content
@@ -242,12 +256,20 @@ class WebworkAppState extends ChangeNotifier {
     _indexed.removeAll(departed);
     for (final locator in departed) {
       search.removeDocument(locator);
+      _todoIndexes.remove(locator);
       unawaited(_indexFeeds.remove(locator)?.cancel());
       unawaited(sync.untrack(locator));
       unawaited(annotations?.release(locator) ?? Future.value());
       _undo.remove(locator)?.dispose();
       unawaited(_conflictFeeds.remove(locator)?.cancel());
     }
+
+    // Last, because the pass above is what decides which indexes exist. It
+    // runs on every mirror pass rather than only on an annotation event: the
+    // pass already fires for the D11 controller's own notifications, and
+    // re-reading buckets already in memory costs nothing, so there is no
+    // second "remember to call this" site to get wrong.
+    _refreshTodoAnnotations();
   }
 
   /// Binds the two services that are keyed on *model identity* — the undo
@@ -283,7 +305,39 @@ class WebworkAppState extends ChangeNotifier {
     // its work overwritten by the index that followed.
     unawaited(_indexFeeds.remove(locator)?.cancel());
     _indexFeeds[locator] = search.follow(locator, document);
+    _todoIndexes[locator] = _buildTodoIndex(locator, document);
     _bindShellReactions(locator, document);
+  }
+
+  /// Builds the D8 §3.3 index for [locator] against the folder's store.
+  WebworkTodoIndex _buildTodoIndex(String locator, WebworkDocument document) =>
+      WebworkTodoIndex.build(
+        sections: document.sections.values.toList(),
+        annotations: annotationsFor(locator),
+        author: annotations?.author,
+      );
+
+  /// Brings every held todo index's **anchored** half up to date.
+  ///
+  /// Two different situations, and the second is why this is not simply a
+  /// refresh. A folder's store arrives *after* its documents open — the D11
+  /// §4.2 form choice is a storage read, and the GitHub backend loads over the
+  /// network — so an index built at open time may have been built against no
+  /// store at all, or against one a §5 migration has since replaced. A refresh
+  /// cannot fix that, because the store is what it reads *from*; only a
+  /// rebuild can.
+  void _refreshTodoAnnotations() {
+    for (final entry in _todoIndexes.entries) {
+      final store = annotationsFor(entry.key);
+      if (identical(entry.value.annotationStore, store)) {
+        entry.value.refreshAnnotations();
+      } else {
+        final document = workspace.documents[entry.key];
+        if (document != null) {
+          _todoIndexes[entry.key] = _buildTodoIndex(entry.key, document);
+        }
+      }
+    }
   }
 
   /// Puts [document]'s §8.4 conflict records into the shell's conflict queue,
@@ -313,6 +367,10 @@ class WebworkAppState extends ChangeNotifier {
       if (event.kind == WebworkChangeKind.conflictsChanged) {
         _relayConflicts(locator, document);
       }
+      // The todo index rides this subscription rather than opening its own:
+      // one stream, one listener, and no way for the two to disagree about
+      // which events a document produced.
+      _todoIndexes[locator]?.applyEvent(event, document);
       // Every event, not only the conflict ones. The shell repaints because a
       // document changed, and §8.2 is the only channel that says so — the
       // alternative was six call sites remembering to ask, which is the same

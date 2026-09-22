@@ -2,6 +2,7 @@ import '../collaboration/annotation_edit.dart';
 import '../collaboration/annotation_store.dart';
 import 'annotation.dart';
 import 'collaboration.dart';
+import 'change_event.dart';
 import 'document.dart';
 import 'mutation.dart';
 import 'section.dart';
@@ -176,29 +177,83 @@ final class WebworkCollaborationTodoEdit extends WebworkTodoEdit {
 /// a section item through the section body, an anchored todo through
 /// [WebworkAnnotationStore] — and return the matching [WebworkTodoEdit].
 ///
-/// The index itself stays **derived**. A write goes to the origin store and
-/// [entries] is never touched; the caller takes a fresh snapshot with
-/// [rebuild]. That is not fastidiousness — patching the snapshot too would
-/// give two representations of the same fact, and the moment one write path
-/// forgot to patch, the panel and the file would disagree with nothing to say
-/// which was right.
+/// The index itself stays **derived**, and that is the property [applyEvent]
+/// is careful not to break. A write goes to the origin store and touches
+/// nothing here; convergence is a *reaction to the §8.2 event the write
+/// produced*, and what it does is **re-read the section from the document** —
+/// never patch an entry from the mutation. Patching would give two
+/// representations of the same fact, and the moment one write path forgot to
+/// patch, the panel and the file would disagree with nothing to say which was
+/// right.
+///
+/// ## One contract, two halves
+///
+/// The expensive half is parsing a C3 body: [WebworkTodoCodec.listFromSection]
+/// turns stored maps into [WebworkTodo] objects, and a panel rebuilt on every
+/// keystroke was doing that for every todo section of every open document.
+/// That is what [applyEvent] converges — one section re-parsed per event
+/// instead of all of them per frame.
+///
+/// The anchored half costs no parsing, so caching it buys nothing on its own.
+/// It is cached anyway, and converged by [applyAnnotationChange], because the
+/// alternative is an index whose **two halves answer differently**: a section
+/// write invisible until its event arrives, an anchored write visible the
+/// instant it lands. One index with two freshness rules is a thing every
+/// consumer has to know about and one of them will not.
 class WebworkTodoIndex {
   static const _codec = WebworkTodoCodec();
 
-  final List<WebworkTodoEntry> entries;
-
+  /// The sections this index covers, in the order they were given — which is
+  /// the document's own order, and therefore the user's display order.
   final List<WebworkSection> _sections;
+
+  /// Parsed C3 bodies, by section id. Only `todo` sections appear.
+  final Map<String, List<WebworkTodo>> _items;
+
+  /// Anchored todos by the section they are anchored on, in the store's own
+  /// `allSections()` order — kept as an ordered map so a converged bucket
+  /// does not jump to the end of the list.
+  final Map<String, List<WebworkTodo>> _anchored;
+
   final WebworkAnnotationStore? _annotations;
   final String? _author;
   final DateTime Function() _clock;
 
   WebworkTodoIndex._(
-    this.entries,
     this._sections,
+    this._items,
+    this._anchored,
     this._annotations,
     this._author,
     this._clock,
   );
+
+  /// Every aggregated todo: section items in body order, then anchored todos.
+  ///
+  /// Computed rather than stored — see the class doc. The parses behind it are
+  /// cached, so this walks and wraps but never re-reads a body.
+  List<WebworkTodoEntry> get entries {
+    final out = <WebworkTodoEntry>[];
+    for (final section in _sections) {
+      for (final item in _items[section.id] ?? const <WebworkTodo>[]) {
+        out.add(WebworkTodoEntry(
+          todo: item,
+          sectionId: section.id,
+          source: WebworkTodoSource.section,
+        ));
+      }
+    }
+    for (final bucket in _anchored.entries) {
+      for (final todo in bucket.value) {
+        out.add(WebworkTodoEntry(
+          todo: todo,
+          sectionId: bucket.key,
+          source: WebworkTodoSource.collaboration,
+        ));
+      }
+    }
+    return out;
+  }
 
   /// Builds the index from the open documents' todo [sections] and the
   /// folder's [annotations] store (if present).
@@ -223,40 +278,115 @@ class WebworkTodoIndex {
     DateTime Function()? clock,
   }) =>
       WebworkTodoIndex._(
-        [
+        [...sections],
+        {
           for (final section in sections)
             if (section.type == WebworkSectionType.todo)
-              for (final item in _codec.listFromSection(section).items)
-                WebworkTodoEntry(
-                  todo: item,
-                  sectionId: section.id,
-                  source: WebworkTodoSource.section,
-                ),
+              section.id: _codec.listFromSection(section).items,
+        },
+        {
           if (annotations != null)
             for (final bucket in annotations.allSections())
-              for (final todo in bucket.value.todos)
-                WebworkTodoEntry(
-                  todo: todo.todo,
-                  sectionId: bucket.key,
-                  source: WebworkTodoSource.collaboration,
-                ),
-        ],
-        sections,
+              bucket.key: [for (final t in bucket.value.todos) t.todo],
+        },
         annotations,
         author,
         clock ?? DateTime.now,
       );
 
-  /// A fresh snapshot over the same origins.
+  /// A fresh index over the same origins, re-parsing every body.
   ///
-  /// This is how a write becomes visible: never by patching [entries], always
-  /// by re-reading the sections and the store that were just written.
+  /// The **un-followed** path: an index nobody is feeding §8.2 events to has
+  /// no other way to see a write, which is the case for a short-lived index
+  /// built to route one write by id and for a caller with no stream in reach.
+  /// A held index converges through [applyEvent] instead and never needs this.
   WebworkTodoIndex rebuild() => WebworkTodoIndex.build(
         sections: _sections,
         annotations: _annotations,
         author: _author,
         clock: _clock,
       );
+
+  // ── §8.2 convergence ────────────────────────────────────────────────────
+
+  /// Folds one §8.2 event into this index, re-reading the affected section
+  /// from [document].
+  ///
+  /// Returns whether anything about the index could have changed, so a holder
+  /// can decide whether to repaint without diffing the result.
+  ///
+  /// **Re-reads rather than patches.** The event says *which* section changed
+  /// and nothing about what it now contains; the section is the authority, and
+  /// asking it is what keeps the index derived. That also makes the three
+  /// interesting cases fall out rather than needing to be enumerated: a
+  /// section that stopped being a `todo` section loses its items, one that
+  /// became a `todo` section gains them, and a section whose items were
+  /// rewritten wholesale is simply re-parsed.
+  bool applyEvent(WebworkChangeEvent event, WebworkDocument document) {
+    // Preferences and conflict records change no section (§8.2), and the
+    // partition is asked rather than the kind names re-listed, so a kind added
+    // later costs this nothing.
+    if (!event.isSectionScoped) return false;
+    final id = event.sectionId;
+    if (id == null) return false;
+
+    // A child-slot edit cannot move a todo: C3 items live in `content`, and
+    // `children` carries structure (D1 §3.2). Skipping it is not an
+    // optimisation — re-parsing here would be correct but pointless work on
+    // the one event kind a large document emits most.
+    if (event.kind == WebworkChangeKind.childrenChanged) return false;
+
+    final section = document.sections[id];
+    if (section == null) {
+      // `_sections` is what [entries] walks, so it alone decides whether this
+      // changed anything; dropping the parse is housekeeping that keeps a long
+      // session from retaining the bodies of sections it has deleted.
+      _items.remove(id);
+      final before = _sections.length;
+      _sections.removeWhere((s) => s.id == id);
+      return _sections.length != before;
+    }
+
+    if (!_sections.any((s) => s.id == id)) {
+      // Appended, which is where `document.sections` puts a new section too —
+      // it is insertion-ordered, so this keeps the two agreeing about order.
+      _sections.add(section);
+    }
+
+    if (section.type != WebworkSectionType.todo) {
+      return _items.remove(id) != null;
+    }
+    _items[id] = _codec.listFromSection(section).items;
+    return true;
+  }
+
+  /// Re-reads the anchored half from the store.
+  ///
+  /// The counterpart of [applyEvent] for D11, and deliberately **wholesale**
+  /// where that one is per-section. `allSections()` is a read-through over
+  /// buckets already in memory, so re-reading every bucket costs no parsing —
+  /// which makes a per-change variant complexity with no payoff, and would
+  /// oblige the holder to take a second subscription to a stream the D11
+  /// controller is already listening to.
+  bool refreshAnnotations() {
+    final annotations = _annotations;
+    if (annotations == null) return false;
+    _anchored
+      ..clear()
+      ..addEntries(annotations.allSections().map((bucket) => MapEntry(
+            bucket.key,
+            [for (final t in bucket.value.todos) t.todo],
+          )));
+    return true;
+  }
+
+  /// The D11 store this index reads its anchored half from, if any.
+  ///
+  /// Exposed because a folder's store arrives **after** its documents open —
+  /// the D11 §4.2 form choice is a storage read — so a holder has to be able
+  /// to notice that the store it built against is not the one now serving the
+  /// folder, and rebuild rather than refresh.
+  WebworkAnnotationStore? get annotationStore => _annotations;
 
   /// Entries in the done group (`completed` / `cancelled`).
   Iterable<WebworkTodoEntry> get done => entries.where((e) => e.todo.isDone);
