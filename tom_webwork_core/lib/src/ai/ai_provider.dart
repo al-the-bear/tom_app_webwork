@@ -136,6 +136,19 @@ abstract class WebworkAiProvider {
 /// A provider that is never available (spec_ai_integration §8). The default
 /// wiring when no backend is configured or the user has opted out globally;
 /// every feature gate reads false, so the UI stays clean.
+/// What a build that wired no AI at all says for itself.
+///
+/// Declared once because two places produce it — this file's null provider and
+/// the transport selector's empty-candidate branch — and they are the same
+/// user-facing fact. Two literals would let one be reworded and leave the app
+/// saying different things about the same situation depending on which path
+/// produced it.
+///
+/// It says **not configured** rather than **could not be reached**: shipping
+/// without AI is a build decision, and the second phrasing would accuse a
+/// backend nobody asked for.
+const webworkAiNotConfiguredReason = 'AI is not configured in this build.';
+
 class UnavailableWebworkAiProvider implements WebworkAiProvider {
   /// [unavailableReason] defaults to the one true thing this provider can say
   /// about itself: no AI was wired at all.
@@ -145,7 +158,7 @@ class UnavailableWebworkAiProvider implements WebworkAiProvider {
   /// be reached", which would be an accusation about a backend nobody asked
   /// for.
   const UnavailableWebworkAiProvider({
-    this.unavailableReason = 'AI is not configured in this build.',
+    this.unavailableReason = webworkAiNotConfiguredReason,
   });
 
   @override

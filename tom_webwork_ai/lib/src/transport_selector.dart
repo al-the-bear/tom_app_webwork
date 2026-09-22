@@ -18,6 +18,8 @@ library;
 
 import 'dart:async';
 
+import 'package:tom_webwork_core/tom_webwork_core.dart';
+
 import 'transport/ai_transport.dart';
 
 /// Something about AI the shell should show **once**.
@@ -106,7 +108,7 @@ class WebworkAiTransportSelector {
       // Said even though no notice is emitted: a build that ships without AI
       // owes the user an explanation for the greyed-out control, and "nothing
       // was configured" is a different fact from "nothing answered".
-      _unavailableReason = 'AI is not configured in this build.';
+      _unavailableReason = webworkAiNotConfiguredReason;
       return;
     }
 
