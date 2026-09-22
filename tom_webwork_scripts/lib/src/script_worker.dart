@@ -249,6 +249,20 @@ class WebworkResidentScriptWorker {
       // pin the previous run's replica — and so a stray access between runs
       // fails loudly instead of reading a document nobody is editing.
       _current = null;
+      // And the same for what the *interpreter* retains. A resident `D4rt`
+      // pins its last run's parsed unit, visitor and script-declared
+      // environment for the life of the instance — which is precisely the
+      // retention d4rt's own `dispose` exists to release, and precisely what
+      // residency would otherwise have introduced. It keeps the process-global
+      // pool, the warm parent and the bound module environments, so it costs
+      // nothing residency is for: measured over eight runs, an arm that
+      // disposes is not slower than one that does not.
+      //
+      // **This is the line to revisit when the interpreter gains a parse/
+      // execute split.** `dispose` releases the module loader's parsed units,
+      // which is where a cached `CompilationUnit` would live, so an AST cache
+      // and an unconditional dispose cannot both be right.
+      _interpreters[request.dcliBridges]?.dispose();
     }
 
     _send([

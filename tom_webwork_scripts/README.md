@@ -118,6 +118,15 @@ Residency costs three things, and each is answered rather than hoped for:
   it reads is repointed at each run's replica. A captured `WebworkDom` would
   have made every run after the first read the first run's document — silently,
   and with the right shape.
+- **Each run releases what the interpreter retained.** A resident `D4rt` pins
+  its last run's parsed unit, visitor and script-declared environment for the
+  life of the instance — the retention d4rt's own `dispose` exists to release,
+  and the one residency would otherwise have introduced. It keeps the
+  process-global pool, the warm parent and the bound module environments, so it
+  costs nothing residency is for. (It is also the line to revisit when the
+  interpreter gains a parse/execute split: `dispose` releases the module
+  loader's parsed units, so an AST cache and an unconditional dispose cannot
+  both be right.)
 - **An abandoned run discards the worker.** `D4rt.execute` is synchronous, so a
   runaway script cannot be asked to stop and the isolate must be killed. A
   timeout, a cancellation, a rejected write and an isolate death are all treated
