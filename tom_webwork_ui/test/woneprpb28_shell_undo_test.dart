@@ -168,9 +168,8 @@ void main() {
 
       state.workspace.openDocument(opened('a.webwork'));
       state.workspace.documents['a.webwork']!.updateHeadline(idRoot, 'Edited');
-      // The document's change stream does not drive the shell; the editor that
-      // made the edit reports it. Mirror that here.
-      state.reindexDocument('a.webwork');
+      // Nothing to mirror: the §8.2 stream drives the shell, so the mutation
+      // itself is what repaints.
       await tester.pump();
 
       expect(enabled(tester, 'webwork-action-undo'), isTrue);
@@ -200,7 +199,6 @@ void main() {
       state.workspace.openDocument(opened('a.webwork'));
       final document = state.workspace.documents['a.webwork']!;
       document.updateHeadline(idRoot, 'Edited');
-      state.reindexDocument('a.webwork');
       await tester.pump();
 
       await tester.sendKeyDownEvent(LogicalKeyboardKey.control);

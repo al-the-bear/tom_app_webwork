@@ -266,7 +266,6 @@ class _WebworkMergeViewState extends State<WebworkMergeView> {
           // the document was opened.
           document.resolveConflict(sectionId);
           app.workspace.markDirty(row.locator);
-          app.reindexDocument(row.locator);
         }
         app.sync.resolved(row.locator, sectionId: sectionId);
 

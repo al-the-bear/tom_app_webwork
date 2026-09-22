@@ -374,7 +374,6 @@ class _AiActionDialogState extends State<_AiActionDialog> {
     // thing the recorder does not answer: whether anything happened at all.
     if (edit != null) {
       app.workspace.markDirty(widget.locator);
-      app.reindexDocument(widget.locator);
     }
     Navigator.of(context).pop();
   }
@@ -435,7 +434,6 @@ class _AiActionDialogState extends State<_AiActionDialog> {
     });
 
     app.workspace.markDirty(widget.locator);
-    app.reindexDocument(widget.locator);
     Navigator.of(context).pop();
   }
 

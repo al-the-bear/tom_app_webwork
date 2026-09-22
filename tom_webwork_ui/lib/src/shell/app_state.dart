@@ -90,6 +90,14 @@ class WebworkAppState extends ChangeNotifier {
   /// is, for the reason [_bindModel] gives.
   final Map<String, StreamSubscription<WebworkChangeEvent>> _conflictFeeds = {};
 
+  /// The D2 §5 search index's subscription per open document.
+  ///
+  /// Separate from [_conflictFeeds] because `WebworkSearch.follow` owns its
+  /// own — the initial index and the subscription are inseparable there, since
+  /// a listener opened after the index would miss the events in between and
+  /// one opened before it would have its work overwritten.
+  final Map<String, StreamSubscription<WebworkChangeEvent>> _indexFeeds = {};
+
   WebworkAppState({
     required this.workspace,
     required this.lifecycle,
@@ -145,7 +153,6 @@ class WebworkAppState extends ChangeNotifier {
     if (stack == null) return;
     await act(stack);
     if (stack.document.dirty) workspace.markDirty(locator);
-    reindexDocument(locator);
   }
 
   /// The rendering scope for [document] — registry, resolver and rooting
@@ -184,14 +191,6 @@ class WebworkAppState extends ChangeNotifier {
   void setBlockSelection(WebworkBlockSelection? selection) {
     if (_blockSelection == selection) return;
     _blockSelection = selection;
-    notifyListeners();
-  }
-
-  /// Re-indexes a document after an in-place edit (a body editor mutated a
-  /// section). Call after marking the document dirty.
-  void reindexDocument(String locator) {
-    final doc = workspace.documents[locator];
-    if (doc != null) search.addDocument(locator, doc);
     notifyListeners();
   }
 
@@ -244,6 +243,7 @@ class WebworkAppState extends ChangeNotifier {
     _indexed.removeAll(departed);
     for (final locator in departed) {
       search.removeDocument(locator);
+      unawaited(_indexFeeds.remove(locator)?.cancel());
       unawaited(sync.untrack(locator));
       unawaited(annotations?.release(locator) ?? Future.value());
       _undo.remove(locator)?.dispose();
@@ -276,8 +276,15 @@ class WebworkAppState extends ChangeNotifier {
         annotations!.reportDeliveryFailure(store.scope, notice);
       },
     );
-    search.addDocument(locator, document);
-    _bindConflicts(locator, document);
+    // `follow`, not `addDocument`: the D2 §5 index is a **function of the
+    // §8.2 stream**, so an edit converges it without any surface remembering
+    // to ask. `follow` owns the initial index as well as the subscription,
+    // because the two are inseparable — a listener opened after the index
+    // would miss every event in between, and one opened before it would have
+    // its work overwritten by the index that followed.
+    unawaited(_indexFeeds.remove(locator)?.cancel());
+    _indexFeeds[locator] = search.follow(locator, document);
+    _bindShellReactions(locator, document);
   }
 
   /// Puts [document]'s §8.4 conflict records into the shell's conflict queue,
@@ -301,11 +308,19 @@ class WebworkAppState extends ChangeNotifier {
   /// what emits: a §8.3 merge — from a save or a sync cycle — *replaces* the
   /// open document, and a subscription left on the old one would relay a
   /// document nobody is editing while the new one's records never arrived.
-  void _bindConflicts(String locator, WebworkDocument document) {
+  void _bindShellReactions(String locator, WebworkDocument document) {
     unawaited(_conflictFeeds.remove(locator)?.cancel());
-    _conflictFeeds[locator] = document.changes
-        .where((event) => event.kind == WebworkChangeKind.conflictsChanged)
-        .listen((_) => _relayConflicts(locator, document));
+    _conflictFeeds[locator] = document.changes.listen((event) {
+      if (event.kind == WebworkChangeKind.conflictsChanged) {
+        _relayConflicts(locator, document);
+      }
+      // Every event, not only the conflict ones. The shell repaints because a
+      // document changed, and §8.2 is the only channel that says so — the
+      // alternative was six call sites remembering to ask, which is the same
+      // second route the index just stopped needing and fails the same silent
+      // way when a seventh surface forgets.
+      notifyListeners();
+    });
     _relayConflicts(locator, document);
   }
 
@@ -328,6 +343,10 @@ class WebworkAppState extends ChangeNotifier {
       unawaited(feed.cancel());
     }
     _conflictFeeds.clear();
+    for (final feed in _indexFeeds.values) {
+      unawaited(feed.cancel());
+    }
+    _indexFeeds.clear();
     super.dispose();
   }
 
