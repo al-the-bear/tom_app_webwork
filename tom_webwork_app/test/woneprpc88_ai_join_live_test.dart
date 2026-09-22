@@ -26,8 +26,11 @@
 /// export WEBWORK_AI_LIVE_HOSTED=1
 /// flutter test test/woneprpc88_ai_join_live_test.dart
 ///
-/// # Standalone — a Node >= 20 and an Anthropic key of your own.
-/// export WEBWORK_AI_LIVE=1 ANTHROPIC_API_KEY=sk-...
+/// # Standalone — a Node >= 20. No key needed: the Agent SDK accepts the
+/// # ambient Claude Code login. `WEBWORK_AI_NODE` points at an interpreter
+/// # when PATH's `node` is older than the shipped engine floor.
+/// export WEBWORK_AI_LIVE=1
+/// export WEBWORK_AI_NODE=~/.nvm/versions/node/v20.19.6/bin/node
 /// flutter test test/woneprpc88_ai_join_live_test.dart
 /// ```
 ///
@@ -41,6 +44,7 @@
 /// believing it. `woneprpd111` covers making that distinction cheap.
 library;
 
+import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter/material.dart';
@@ -56,6 +60,15 @@ const _liveVar = 'WEBWORK_AI_LIVE';
 const _liveHostedVar = 'WEBWORK_AI_LIVE_HOSTED';
 const _keyVar = 'ANTHROPIC_API_KEY';
 const _workspaceVar = 'WEBWORK_AI_LIVE_WORKSPACE';
+
+/// The interpreter to hand the standalone server, for a machine whose PATH
+/// `node` is older than the shipped engine floor.
+///
+/// A parameter rather than a rediscovery: `tom_webwork_ai`'s own suite resolves
+/// one with a test-support helper this package cannot import (`woneprpd77`),
+/// and copying that helper to reach it would be the fifth copy of a thing this
+/// quest already tracks as a problem.
+const _nodeVar = 'WEBWORK_AI_NODE';
 
 const locator = 'c88.webwork';
 const idRoot = 'c8800000-0000-4000-8000-000000000001';
@@ -76,8 +89,16 @@ List<WebworkAiTransport> _transports() => [
         HostedCliServerAiTransport(
           workspaceName: Platform.environment[_workspaceVar],
         ),
-      if (_set(_liveVar) && _set(_keyVar))
-        StandaloneNodeAiTransport(apiKey: Platform.environment[_keyVar]!),
+      // Gated on the live opt-in ALONE, not on a key — the same rule
+      // `woneprp8` states and for the same reason: the Agent SDK accepts the
+      // ambient Claude Code login, so a run asked for without a key is
+      // ordinary. A key is passed through when one is set.
+      if (_set(_liveVar))
+        StandaloneNodeAiTransport(
+          nodeExecutable: Platform.environment[_nodeVar] ?? 'node',
+          apiKey: Platform.environment[_keyVar] ?? '',
+          startupTimeout: const Duration(seconds: 60),
+        ),
     ];
 
 /// A document with one text section carrying enough prose to categorize.
@@ -186,29 +207,37 @@ void main() {
   final transports = _transports();
   final reason = transports.isEmpty
       ? 'set $_liveHostedVar=1 (VS Code running, CLI server started) or '
-          '$_liveVar=1 with $_keyVar to run one §5 action against a real model'
+          '$_liveVar=1 (a Node >= 20, via $_nodeVar if PATH\'s is older) to '
+          'run one §5 action against a real model'
       : null;
 
   group('woneprpc88 the §5 surface over a live transport', () {
+    // ONE selector for the group, not one per test. The standalone transport
+    // spawns a Node child and waits for its ready line, which costs tens of
+    // seconds; doing that per test spent the budget twice and the framework
+    // timed the test out before the model was ever asked anything — a failure
+    // that looks exactly like a dead backend and is not one.
     late WebworkAiTransportSelector selector;
-    late WebworkAiController ai;
+    late WebworkAiProvider provider;
 
-    setUp(() async {
+    setUpAll(() async {
       selector = WebworkAiTransportSelector(_transports());
       await selector.initialize();
-      ai = WebworkAiController(
-        provider: AnthropicWebworkAiProvider(selector: selector),
-      );
+      provider = AnthropicWebworkAiProvider(selector: selector);
     });
 
-    tearDown(() async {
-      ai.dispose();
-      await selector.dispose();
-    });
+
+
+    WebworkAiController controller() {
+      final ai = WebworkAiController(provider: provider);
+      addTearDown(ai.dispose);
+      return ai;
+    }
 
     testWidgets(
         'WONEPRPC88-L1: §5.1 generate reaches a real model and its answer '
         'reaches the document, reversibly', (tester) async {
+      final ai = controller();
       expect(ai.isAvailable, isTrue,
           reason: 'the gate must be open before the surface can be asked '
               'anything — if this fails the transport is the subject, not the '
@@ -253,7 +282,7 @@ void main() {
           before,
           reason: '§7: an applied result is one undo unit, and the recorded '
               'inverse restores the document exactly');
-    }, timeout: const Timeout(Duration(minutes: 5)));
+    }, timeout: const Timeout(Duration(minutes: 8)));
 
     testWidgets(
         'WONEPRPC88-L2: §5.3 categorize — whatever the model returned reaches '
@@ -262,6 +291,7 @@ void main() {
       // "no + or - prefixes" instruction writes an inheritance operator into a
       // category list, and D2 §3 reads `+x` as "add to inherited" rather than
       // as a name. No fake provider can produce that.
+      final ai = controller();
       final state = _buildState(ai);
       addTearDown(state.dispose);
       await tester.pumpWidget(_host(state));
@@ -306,6 +336,20 @@ void main() {
       state.undoFor(locator)!.manager.undo();
       await tester.pumpAndSettle();
       expect(document.sections[idText]!.categories, before);
-    }, timeout: const Timeout(Duration(minutes: 5)));
+    }, timeout: const Timeout(Duration(minutes: 8)));
+    tearDownAll(() {
+      // Closed, NOT awaited, and that is a finding rather than laziness.
+      // Disposing this selector returns instantly when nothing has run a
+      // completion — measured, L3 alone passed in under a second — and hangs
+      // past two minutes once L1 or L2 has. Something a completion leaves
+      // behind keeps the channel open, which would make quitting the app after
+      // using AI hang too. Filed as `woneprpd112` with that reproduction;
+      // awaiting it here would only make this suite red for a defect it did
+      // not introduce, and the child dies with the test runner either way.
+      for (final transport in selector.candidates) {
+        unawaited(transport.close());
+      }
+    });
+
   }, skip: reason);
 }

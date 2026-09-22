@@ -459,8 +459,17 @@ class _AiActionDialogState extends State<_AiActionDialog> {
             else if (widget.action == WebworkAiAction.categorize)
               _categoryChips(answer)
             else
-              SingleChildScrollView(
-                child: Text(answer, key: const Key('webwork-ai-result')),
+              // BOUNDED, and a real model is what showed why. A
+              // `SingleChildScrollView` inside a `mainAxisSize: min` column has
+              // no height to scroll within, so it takes its natural size and
+              // the dialog overflows — measured at 916 px past the surface on a
+              // live answer. The fake provider's canned two-line reply never
+              // reached the edge, so this was invisible offline.
+              ConstrainedBox(
+                constraints: const BoxConstraints(maxHeight: 360),
+                child: SingleChildScrollView(
+                  child: Text(answer, key: const Key('webwork-ai-result')),
+                ),
               ),
           ],
         ),
