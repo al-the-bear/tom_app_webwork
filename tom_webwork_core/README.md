@@ -487,7 +487,7 @@ enum, no group-name literal and no per-group `switch` — a fact
 source (B31-25..27), because an invariant of this kind is worth exactly as much
 as its check.
 
-Each group is therefore a **consumer** that names itself, and the six shipped
+Each group is therefore a **consumer** that names itself, and the seven shipped
 ones fall into three shapes, which is what makes the seam a real test rather
 than a restatement:
 
@@ -498,7 +498,7 @@ than a restatement:
 | `identity` | one entry, mapped onto `Title` / `UserName` | `WebworkKdbxIdentityStore` |
 | `locations` | per-location entries, keyed by URL | `WebworkKdbxLocationStore` |
 | `preferences` | one-entry `webwork.content` YAML fragment | `WebworkRoamingPreferences` |
-| `scripting` / `collaboration` / `sync` | one-entry `webwork.content` YAML fragments | the D32 / D11 / D28 settings types |
+| `scripting` / `collaboration` / `sync` / `ai` | one-entry `webwork.content` YAML fragments | the D32 / D11 / D28 / D13 settings types |
 
 `WebworkSettingsGroups` is the reader-facing registry — a list of groups has to
 exist somewhere, and the seam's claim is only that the *store* is not that

@@ -21,6 +21,35 @@ this package is only the Anthropic implementation of that port.
   string the probe cannot parse passes, so a non-Node interpreter standing in
   for the server in tests is not rejected on a format it never promised.
 
+  That floor is **declared twice and checked**, not read at runtime: npm needs
+  it in `node/package.json`'s `engines.node`, and the probe needs it as a number
+  on a path that still works when `WEBWORK_AI_SERVER_SCRIPT` points at a bare
+  script with no manifest beside it — so a runtime read would need a constant to
+  fall back on and would hide the duplication inside the fallback. A test parses
+  the manifest and fails when the two disagree, refusing a range it cannot read
+  exactly rather than approximating one. A second, **directional** check reads
+  the Agent SDK's own `engines.node` from the tracked lockfile and requires this
+  floor to be **at least** it: stricter is a safe deliberate position, looser
+  readmits the grandchild failure the floor exists to prevent.
+
+  The hosted path resolves with **one** `scanBridgePorts` pass and matches
+  locally, rather than calling the upstream first-match helper when a workspace
+  is pinned and scanning when it is not. That helper returns the first match and
+  stops, and a caller cannot report what the callee declined to look for — so a
+  pin matching two VS Code windows used to be resolved silently. It is now named
+  through `selectionNotice`. A pin selects a **workspace, not a window**, and
+  two windows with the same workspace open are indistinguishable to it; every
+  such server reaches the same Anthropic account, so the choice is made
+  deterministically (lowest port) and *reported* rather than refused.
+
+  `discoverHostedAiWorkspaces` exposes that same scan as a list of
+  `WebworkAiWorkspaceCandidate`s. It lives here rather than in a composition
+  root so the root needs no dependency of its own on
+  `tom_vscode_scripting_api`, and it is what lets the D3 §1.2 `ai` group's
+  workspace pin be **offered rather than typed** — a window's identity is the
+  basename of its open `.code-workspace` without the extension, which is
+  routinely not the folder name a user would guess.
+
   It also distinguishes **its own SIGTERM from a child crash**. `close()` marks
   itself, so a connect still waiting for the ready line reports "the transport
   was closed while its server was starting" rather than "the server exited with
@@ -53,6 +82,24 @@ this package is only the Anthropic implementation of that port.
   The three have three different fixes, so collapsing them into one "not
   reachable" string told the user nothing they could act on; the composition
   root maps the per-transport reasons down to the one sentence it shows.
+
+  The selector **retains** that sentence as its own `unavailableReason`, and the
+  distinction from `notices` is lifetime rather than content: a notice
+  interrupts, so it is rate-limited to one per episode and consumed on display;
+  a reason only answers when asked, so it stays current for as long as the
+  affordance is greyed out — including across repeated failures inside one
+  episode, where the notice is deliberately silent. A build that configured no
+  transports says **not configured**, which is a different fact from "nothing
+  answered" and the only one of the two that does not accuse a backend nobody
+  asked for. A transport that was *reached* can also have something to say:
+  `selectionNotice` carries it on the same stream, which is why the type is
+  `WebworkAiNotice` rather than an unavailability-only one.
+
+  There is exactly **one** branch on `WebworkAiTransportErrorKind` in the whole
+  product — the §8 gate — so a host that is present and cannot serve (an
+  under-floor Node, an unstarted CLI server) stays `unreachable` and the
+  distinction a user needs lives in the message. Two transports, three causes,
+  one kind.
 
 The package deliberately holds **no HTTP client and no credential store**. The
 far end owns the Anthropic key in both paths: Webwork either never sees it

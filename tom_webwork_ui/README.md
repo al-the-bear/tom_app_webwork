@@ -344,6 +344,25 @@ more than one document at once:
 Settings reach the shell through a **callback**, not a store the shell owns,
 because D3 §1.1 makes the settings location a deployment decision.
 
+The settings **panel** is an open registry on the same terms the settings
+container is (seam S23): a group's section is the only place in the shell that
+knows the group exists, so adding a group is adding a widget to one list and
+never an edit to the panel's plumbing. Wave 1 ships four — `identity`, `sync`,
+`collaboration` and `ai`.
+
+The `ai` section is also the case that shows what *absence* is for. It needs a
+hosted transport to discover VS Code windows for, so a build without one — the
+browser root — shows **no section at all** rather than a picker that could never
+act. What it offers is the identities currently answering, never a typed name,
+because a window reports the basename of its open `.code-workspace` without the
+extension and that is routinely not the folder name a user would guess. A pin
+whose workspace is not answering right now is **kept and named as stale**:
+settings are edited with the editor closed as a matter of course, and erasing a
+correct configuration for being momentarily unverifiable is worse than the
+tidiness — the failure would otherwise arrive later as `unreachable`, which
+reads as "the editor is not running". Two windows on one workspace contribute
+**one** row, since a pin selects a workspace and cannot tell them apart.
+
 ## Entry point
 
 `package:tom_webwork_ui/tom_webwork_ui.dart` — the only one. It depends on
