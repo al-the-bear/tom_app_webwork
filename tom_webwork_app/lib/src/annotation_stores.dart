@@ -41,12 +41,24 @@ import 'app_settings.dart';
 /// in-memory queue cannot fail that property because it cannot be asked about
 /// it. Until this was threaded, every shipped build silently used the memory
 /// default and lost a user's offline comments on the next restart.
+/// [storageBackends] is the **same set** `WebworkLifecycleController.backends`
+/// is given, and it is a set rather than one backend because the sidecar has to
+/// be built over the transport that can actually reach the folder (woneprpc76).
+/// This took a single `LocalFileSystemStorage` and resolved nothing, so a
+/// GitHub folder switched to the sidecar backend got a
+/// `WebworkSidecarAnnotationStore` over a **local directory named
+/// `github:owner/repo/…`** — silently, with no warning, from a shipped UI
+/// button, and the §5 pin was then written so the next launch resolved the
+/// folder to it. The set is resolved per scope exactly as
+/// `WebworkDocumentStore.storageFor` resolves it, and a folder no backend
+/// handles is refused rather than served by whichever one happened to be
+/// passed.
 WebworkAnnotationStoreFactory webworkAnnotationStores({
   required WebworkKeyProvider keys,
   required WebworkTokenSource tokens,
   required WebworkAppSettings? Function() settings,
   required BundleMedium journalMedium,
-  WebworkStorage localStorage = const LocalFileSystemStorage(),
+  required List<WebworkStorage> storageBackends,
 }) =>
     (scope, backend) async {
       switch (backend) {
@@ -62,11 +74,46 @@ WebworkAnnotationStoreFactory webworkAnnotationStores({
           return await _sidecarStore(
             scope: scope,
             keys: keys,
-            storage: localStorage,
+            storage: _storageFor(scope, storageBackends),
             configured: settings()?.collaboration.formFor(scope.folder),
           );
       }
     };
+
+/// The backend that can reach [scope]'s folder, or a refusal.
+///
+/// D11 §5 requires the factory to build what was chosen and **refuse** what it
+/// cannot; handing the sidecar a backend that answers `handles == false` for
+/// the folder is neither — it is building something that addresses a different
+/// place.
+WebworkStorage _storageFor(
+  WebworkAnnotationScope scope,
+  List<WebworkStorage> backends,
+) {
+  for (final backend in backends) {
+    if (backend.handles(scope.folder)) return backend;
+  }
+  throw WebworkAnnotationBackendUnavailable(
+    scope: scope,
+    requested: WebworkAnnotationBackend.sidecar,
+    reason: 'no storage backend in this build can reach ${scope.folder}',
+  );
+}
+
+/// Whether a **synchronous** [BundleMedium] can address [folder].
+///
+/// The plaintext sidecar is the one store that takes a medium rather than a
+/// `WebworkStorage`, and `BundleMedium` is synchronous throughout —
+/// `readBytes`/`writeBytes` return and take bytes, not futures. `WebworkStorage`
+/// is async, so **no medium over it can exist** without changing that API;
+/// that is not an omission to be filled in later, it is why the plaintext form
+/// cannot serve a remote folder at all.
+///
+/// The predicate is therefore "the folder is a local path", which is exactly
+/// what `LocalFileSystemStorage.handles` answers — anything without a
+/// `<scheme>:` prefix.
+bool _syncMediumCanReach(String folder) =>
+    const LocalFileSystemStorage().handles(folder);
 
 /// The D11 §6 issue-backed store for a `github:` folder.
 Future<WebworkAnnotationStore> _issueStore({
@@ -141,11 +188,34 @@ Future<WebworkAnnotationStoreResult> _sidecarStore({
   required WebworkStorage storage,
   required WebworkCollaborationForm? configured,
 }) async {
+  final reachable = _syncMediumCanReach(scope.folder);
   final choice = await collaborationFormFor(
     storage: storage,
     scope: scope,
-    configured: configured,
+    // §4.2's fallback picks plaintext for a folder holding no KDBX document.
+    // On a remote folder that form cannot exist at all, so the fallback is
+    // told which of the two is actually available rather than being
+    // second-guessed afterwards: one possible form is not a choice, and
+    // refusing here would leave the sidecar backend unusable on a GitHub
+    // folder that simply has not been configured yet.
+    configured: configured ??
+        (reachable ? null : WebworkCollaborationForm.kdbx),
   );
+
+  // A form the user **asked for** and this folder cannot hold is refused, not
+  // overridden. The distinction is D11 §5's: selection never silently
+  // substitutes, and a plaintext preference quietly served as an encrypted
+  // container is the same class of surprise as a sidecar served where Issues
+  // were asked for.
+  if (choice.form == WebworkCollaborationForm.yaml && !reachable) {
+    throw WebworkAnnotationBackendUnavailable(
+      scope: scope,
+      requested: WebworkAnnotationBackend.sidecar,
+      reason: 'a plaintext collaboration file needs a synchronous file medium '
+          'and ${scope.folder} is not a local folder — set the encrypted form '
+          'for this location, or keep its annotations in GitHub Issues',
+    );
+  }
 
   return WebworkAnnotationStoreResult(
     switch (choice.form) {

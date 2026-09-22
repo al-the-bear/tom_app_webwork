@@ -17,6 +17,7 @@ library;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:tom_webwork_app/src/annotation_stores.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
+import 'package:tom_webwork_core/tom_webwork_io.dart';
 import 'package:tom_webwork_core/tom_webwork_github.dart';
 import 'package:tom_webwork_core/tom_webwork_kdbx.dart';
 
@@ -36,6 +37,7 @@ Future<WebworkGitHubIssueAnnotationStore> _issueStore(
     ]),
     settings: () => null,
     journalMedium: medium,
+    storageBackends: const [LocalFileSystemStorage()],
   );
   final built =
       await factory(scope, WebworkAnnotationBackend.githubIssues);

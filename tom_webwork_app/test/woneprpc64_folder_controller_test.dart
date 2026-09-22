@@ -105,6 +105,7 @@ void main() {
         tokens: InMemoryTokenSource(const []),
         settings: () => settings,
         journalMedium: MemoryBundleMedium(),
+        storageBackends: const [LocalFileSystemStorage()],
       ),
     );
   }

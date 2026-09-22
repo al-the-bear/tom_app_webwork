@@ -57,6 +57,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:tom_github_api/tom_github_api.dart';
 import 'package:tom_webwork_app/src/annotation_stores.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
+import 'package:tom_webwork_core/tom_webwork_io.dart';
 import 'package:tom_webwork_core/tom_webwork_github.dart';
 import 'package:tom_webwork_core/tom_webwork_kdbx.dart';
 import 'package:tom_webwork_ui/tom_webwork_ui.dart';
@@ -104,6 +105,7 @@ void main() {
         tokens: InMemoryTokenSource(tokens),
         settings: () => null,
         journalMedium: MemoryBundleMedium(),
+        storageBackends: const [LocalFileSystemStorage()],
       ),
     );
     controllers.add(controller);

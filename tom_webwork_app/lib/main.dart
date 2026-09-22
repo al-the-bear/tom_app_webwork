@@ -88,6 +88,8 @@ class WebworkApp extends StatefulWidget {
 class _WebworkAppState extends State<WebworkApp> {
   late final WebworkKeyController _keys;
   late final WebworkTokenSource _tokens;
+  /// The storage backends this build offers, resolved by locator.
+  late final List<WebworkStorage> _storageBackends;
   late final WebworkLifecycleController _lifecycle;
   late final WebworkSyncScheduler _scheduler;
   late final WebworkCommitJournal _journal;
@@ -146,12 +148,18 @@ class _WebworkAppState extends State<WebworkApp> {
     // backend authenticates lazily and raises `WebworkTokenRequiredException`
     // when it cannot, which is the accurate answer. Leaving it unregistered
     // would instead make a `github:` locator look like an unrecognised address.
+    // One set, resolved by locator, shared by the documents and by the D11
+    // collaboration sidecar. Held in a field rather than built inline twice:
+    // the annotation factory needs the same set, and two lists is how the
+    // sidecar came to be built over a backend that could not reach its folder
+    // (woneprpc76).
+    _storageBackends = [
+      const LocalFileSystemStorage(),
+      WebworkGitHubStorage(tokens: _tokens),
+    ];
     _lifecycle = WebworkLifecycleController(
       keys: _keys,
-      backends: [
-        const LocalFileSystemStorage(),
-        WebworkGitHubStorage(tokens: _tokens),
-      ],
+      backends: _storageBackends,
     );
     // The scheduler owns the clock and nothing else (D28 §9): it drives whatever
     // units it is given — documents and collaboration sidecars alike — and asks
@@ -220,6 +228,11 @@ class _WebworkAppState extends State<WebworkApp> {
           tokens: _tokens,
           settings: () => _settings,
           journalMedium: _deviceMedium,
+          // The same set the documents resolve through. Passed rather than
+          // defaulted, because the sidecar has to be built over the transport
+          // that can reach the folder and a single backend resolves nothing —
+          // see the factory's own doc for what that cost (woneprpc76).
+          storageBackends: _storageBackends,
         ),
         // The D11 §4.2 conversion, bound for the same reason the factory is:
         // it runs over `package:kdbx`, behind an entry point the shell may not
