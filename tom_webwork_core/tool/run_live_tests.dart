@@ -162,6 +162,17 @@ Future<int> main(List<String> args) async {
     final buffer = StringBuffer();
     var exitCode = 0;
     for (final group in groups) {
+      // `flutter test` leaves its `flutter_tester` host alive after it exits.
+      // One per invocation is invisible; `--repeat 10` accumulates ten live
+      // Flutter engines, and the tenth run of a ten-run job is where the only
+      // failure of this tool's verification landed — the test host died with no
+      // assertion, no exception and no stderr, which is the shape of a machine
+      // running out of something rather than of a test failing.
+      //
+      // Reaped by difference, never by pattern: only a tester that appeared
+      // during *this* invocation and outlived it is killed, so a developer's
+      // unrelated `flutter test` in another window is untouched.
+      final before = group.isFlutter ? _liveTesterPids() : const <int>{};
       final result = await Process.run(
         group.isFlutter ? flutter! : Platform.resolvedExecutable,
         [
@@ -207,6 +218,14 @@ Future<int> main(List<String> args) async {
         stdoutEncoding: null,
         stderrEncoding: null,
       );
+      if (group.isFlutter) {
+        final reaped = _reapLeakedTesters(before);
+        if (reaped.isNotEmpty) {
+          buffer.writeln('run_live_tests: reaped ${reaped.length} leaked '
+              'flutter_tester process(es) left by `flutter test`: '
+              '${reaped.join(', ')}');
+        }
+      }
       buffer.writeln('── ${group.package} ─────────────────────────────');
       buffer.writeln(decodeProcessOutput(
         result.stdout as List<int>,
@@ -285,4 +304,33 @@ String? _flutterExecutable() {
   if (which.exitCode != 0) return null;
   final found = (which.stdout as String).trim().split('\n').first.trim();
   return found.isEmpty ? null : found;
+}
+
+/// The `flutter_tester` processes alive right now.
+///
+/// An empty set is ambiguous — no testers, or no `pgrep` — so the caller only
+/// ever uses it as a *baseline* to subtract, which makes both readings safe:
+/// with no `pgrep` the difference is empty too and nothing is killed.
+Set<int> _liveTesterPids() {
+  if (Platform.isWindows) return const {};
+  try {
+    final result = Process.runSync('pgrep', ['-f', 'flutter_tester']);
+    if (result.exitCode != 0) return const {};
+    return {
+      for (final line in (result.stdout as String).split('\n'))
+        if (int.tryParse(line.trim()) != null) int.parse(line.trim()),
+    };
+  } on ProcessException {
+    return const {};
+  }
+}
+
+/// Kills every `flutter_tester` that appeared since [before] and is still alive.
+List<int> _reapLeakedTesters(Set<int> before) {
+  final leaked = _liveTesterPids().difference(before);
+  final killed = <int>[];
+  for (final pid in leaked) {
+    if (Process.killPid(pid, ProcessSignal.sigterm)) killed.add(pid);
+  }
+  return killed;
 }
