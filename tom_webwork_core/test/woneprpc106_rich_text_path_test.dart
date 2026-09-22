@@ -267,6 +267,32 @@ void main() {
       expect(view.lines, ['The Title', 'Hello world', 'A point']);
     });
 
+    test('WONEPRPC106-10: a script-created block can be annotated [0922]', () {
+      // A block id is the D2 §4.1 anchor, and `Node.toJson` emits none — the
+      // editor mints one on load and the C1 codec stamps it on the next write.
+      // So a block a *script* created carried no id until somebody opened the
+      // section in the editor, and a comment written against it in the meantime
+      // anchored to nothing.
+      final document = _doc();
+      final view = _view(document);
+
+      final first = view.appendParagraph('One');
+      final second = view.appendParagraph('Two');
+
+      expect(first.id, isNotNull);
+      expect(second.id, isNotNull);
+      expect(first.id, isNot(second.id), reason: 'and they are distinct');
+      expect(first.id, startsWith('s-'),
+          reason: 'the prefix is what makes a collision with an editor-minted '
+              'nanoid impossible rather than unlikely');
+
+      // The anchor resolves, which is the whole point of having one.
+      final section = document.sections[_idText]!;
+      expect(webworkSectionPlainText(section, blockId: first.id!), 'One');
+      expect(webworkSectionPlainText(section, blockId: second.id!), 'Two');
+      expect(webworkSectionHasBlock(section, first.id!), isTrue);
+    });
+
     test('WONEPRPC106-9: the block-text emitter is total over the IR [0922]',
         () {
       // The exhaustive `switch` is a compile-time obligation, so this is the

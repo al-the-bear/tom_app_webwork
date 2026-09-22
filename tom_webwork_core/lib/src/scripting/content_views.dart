@@ -181,6 +181,31 @@ class WebworkTextContentView extends WebworkContentView {
   void _store(List<Map<String, Object?>> blocks) =>
       section.setContent({...section.content, 'blocks': blocks});
 
+  /// An id for a newly inserted block, unique within [blocks].
+  ///
+  /// **A block without one cannot be annotated.** A block id is the D2 §4.1
+  /// anchor, and `Node.toJson` emits none — the editor mints a `nanoid(6)` on
+  /// load and the C1 codec stamps it on the next write, so a block a *script*
+  /// created would carry no id until somebody opened the section in the editor
+  /// and saved it. A comment written against it in the meantime would anchor to
+  /// nothing.
+  ///
+  /// The `s-` prefix is what makes collision impossible rather than unlikely:
+  /// the editor's ids are bare nanoids, so a minted one cannot be mistaken for
+  /// one, and the numeric tail is taken past the highest this body already
+  /// carries. The *shape* is otherwise free — the codec restores whatever
+  /// string it finds.
+  static String _mintBlockId(List<Map<String, Object?>> blocks) {
+    var highest = 0;
+    for (final block in blocks) {
+      final id = block['id'];
+      if (id is! String || !id.startsWith('s-')) continue;
+      final n = int.tryParse(id.substring(2));
+      if (n != null && n > highest) highest = n;
+    }
+    return 's-${highest + 1}';
+  }
+
   /// Inserts a block at [index] (append when it equals the length).
   ///
   /// [type] is a D6 §2.2 block type. Nothing here validates it against that
@@ -206,7 +231,7 @@ class WebworkTextContentView extends WebworkContentView {
           {'insert': text},
         ],
     };
-    blocks.insert(index, {'type': type, 'data': data});
+    blocks.insert(index, {'type': type, 'id': _mintBlockId(blocks), 'data': data});
     _store(blocks);
     return WebworkTextBlock(index, blocks[index]);
   }
