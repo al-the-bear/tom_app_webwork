@@ -112,18 +112,22 @@ class WebworkAiActionButton extends StatelessWidget {
     ];
 
     final ai = app.ai;
+    // The D13 §4.2 gate, not the app-wide one: a document may opt out of AI
+    // while the transport is perfectly reachable, and §4.2 makes that opt-out
+    // disable **all** AI features for that document.
+    final available = ai.isAvailableFor(doc);
     return PopupMenuButton<WebworkAiAction>(
       key: const Key('webwork-action-ai'),
-      enabled: ai.isAvailable,
+      enabled: available,
       // The reason, not a restatement of the gate. "No provider is reachable"
       // was true of a missing Node runtime, an unstarted CLI server and a
       // build with no AI at all, and actionable for none of them — and the
       // wave-1 default is the one it served worst: a CLI server does not start
       // with VS Code, so the ordinary developer machine has a running editor,
       // ten closed ports, and a greyed-out button that blamed "no provider".
-      tooltip: ai.isAvailable
+      tooltip: available
           ? 'AI actions'
-          : ai.unavailableReason ?? 'AI is unavailable.',
+          : ai.unavailableReasonFor(doc) ?? 'AI is unavailable.',
       icon: const Icon(Icons.auto_awesome_outlined, size: 18),
       // Compact, because the frame bar's height is the editor body's loss: an
       // icon button at its default 48 px tap target is taller than the compact

@@ -22,6 +22,7 @@ library;
 import 'package:yaml/yaml.dart' as yaml;
 
 import '../model/errors.dart';
+import '../model/preferences.dart';
 import '../yaml/section_codec.dart';
 import '../yaml/yaml_writer.dart';
 
@@ -57,6 +58,63 @@ class WebworkAiWorkspaceCandidate {
   int get hashCode => Object.hash(identity, port);
 }
 
+/// Why AI is switched off, or that it is not — the D13 §4.2 AND, resolved.
+///
+/// An enum rather than a bare bool because the §8 surface has to *say* why an
+/// affordance is greyed out (D13 §8), and "the user switched it off here"
+/// and "this document opted out" send a reader to two different places. The
+/// boolean alone would make both of them "AI is unavailable".
+enum WebworkAiSwitch {
+  /// Nothing has switched it off. Whether a backend answers is a separate
+  /// question, and [WebworkAiProvider.isAvailable] is the one that asks it.
+  on,
+
+  /// The D13 §9 global master switch is off.
+  offBySettings,
+
+  /// This document carries the §4.2 opt-out.
+  offByDocument;
+
+  bool get isOn => this == WebworkAiSwitch.on;
+
+  /// One sentence for the user, or null when nothing is off.
+  String? get reason => switch (this) {
+        WebworkAiSwitch.on => null,
+        WebworkAiSwitch.offBySettings =>
+          'AI is switched off in settings.',
+        WebworkAiSwitch.offByDocument =>
+          'This document has AI switched off.',
+      };
+}
+
+/// The D13 §4.2 effective state: the AND of the global switch and the
+/// document's own.
+///
+/// **Ordered, and the order is the answer a user needs.** Both layers can be
+/// off at once; reporting the settings layer first is right because it is the
+/// one the user can change from the settings panel, and because a document
+/// opt-out on top of a global one is not the thing standing in their way.
+///
+/// A null [preferences] is a document that has not been loaded, not a document
+/// that opted out — callers asking about the app rather than about a document
+/// pass null and get the global answer.
+///
+/// Widening is impossible by construction rather than by a check: `false` from
+/// either layer wins, so a document stating `enabled: true` against a settings
+/// layer stating `false` still resolves off. That is the whole of the
+/// narrowing-only rule D32 §4.3.2 spells out for scripting, and it needs no
+/// algebra of its own for a single boolean.
+WebworkAiSwitch webworkAiSwitchFor({
+  required WebworkAiSettings settings,
+  WebworkPreferences? preferences,
+}) {
+  if (!settings.enabled) return WebworkAiSwitch.offBySettings;
+  if (preferences != null && !preferences.aiEnabled) {
+    return WebworkAiSwitch.offByDocument;
+  }
+  return WebworkAiSwitch.on;
+}
+
 /// The D3 §1.2 `ai` group.
 class WebworkAiSettings {
   /// The group name in the settings container.
@@ -71,12 +129,31 @@ class WebworkAiSettings {
   /// answer there. A pin is what a user with several windows open adds.
   final String? hostedWorkspace;
 
-  const WebworkAiSettings({this.hostedWorkspace});
+  /// The D13 §9 global master switch.
+  ///
+  /// **Default true**, and that is an amendment to §9's letter rather than a
+  /// deviation from it. §9 says "default off until a provider is configured",
+  /// which describes the `ai.provider` row's world — an endpoint URL and a
+  /// token a user types. Wave 1 configures no provider: both transports are
+  /// *discovered*, so "until a provider is configured" has no trigger and a
+  /// false default would mean off for ever, in a build where the §8 gate
+  /// already reports unreachability on its own.
+  ///
+  /// What the switch is for is the decision the gate cannot make: a user who
+  /// has a working transport and still does not want AI. Nothing is sent
+  /// without an explicit §5 gesture, so defaulting it on does not send anything
+  /// a user did not ask for.
+  final bool enabled;
+
+  const WebworkAiSettings({this.hostedWorkspace, this.enabled = true});
 
   /// Nothing pinned.
   static const defaults = WebworkAiSettings();
 
-  WebworkAiSettings copyWith({Object? hostedWorkspace = _unset}) =>
+  WebworkAiSettings copyWith({
+    Object? hostedWorkspace = _unset,
+    bool? enabled,
+  }) =>
       WebworkAiSettings(
         hostedWorkspace: identical(hostedWorkspace, _unset)
             ? this.hostedWorkspace
@@ -84,12 +161,14 @@ class WebworkAiSettings {
             // here: "unpin" and "leave it alone" are different requests and a
             // nullable parameter cannot tell them apart.
             : hostedWorkspace as String?,
+        enabled: enabled ?? this.enabled,
       );
 
   static const _unset = Object();
 
   static const _keyHostedWorkspace = 'hostedWorkspace';
-  static const _knownKeys = {_keyHostedWorkspace};
+  static const _keyEnabled = 'enabled';
+  static const _knownKeys = {_keyHostedWorkspace, _keyEnabled};
 
   /// Parses a `webwork.content` fragment. A null or blank fragment is
   /// [defaults] — "the group states nothing" and "the group states the
@@ -139,11 +218,28 @@ class WebworkAiSettings {
       hosted = (text == null || text.isEmpty) ? null : text;
     }
 
-    return WebworkAiSettings(hostedWorkspace: hosted);
+    var enabled = true;
+    if (raw.containsKey(_keyEnabled)) {
+      final value = raw[_keyEnabled];
+      if (value is! bool) {
+        throw WebworkFormatException(
+          'ai setting "$_keyEnabled" must be a boolean, found '
+          '${value.runtimeType}',
+          location: location,
+        );
+      }
+      enabled = value;
+    }
+
+    return WebworkAiSettings(hostedWorkspace: hosted, enabled: enabled);
   }
 
+  // Only the non-default is written. An empty fragment and a fragment stating
+  // the defaults must decode alike, so emitting `enabled: true` would put a key
+  // in the file whose only job is to say nothing.
   Map<String, Object?> toMap() => {
         if (hostedWorkspace != null) _keyHostedWorkspace: hostedWorkspace,
+        if (!enabled) _keyEnabled: false,
       };
 
   String encode() {
@@ -152,13 +248,15 @@ class WebworkAiSettings {
   }
 
   @override
-  String toString() => 'WebworkAiSettings(hostedWorkspace: '
+  String toString() => 'WebworkAiSettings(enabled: $enabled, hostedWorkspace: '
       '${hostedWorkspace ?? '<whichever answers>'})';
 
   @override
   bool operator ==(Object other) =>
-      other is WebworkAiSettings && other.hostedWorkspace == hostedWorkspace;
+      other is WebworkAiSettings &&
+      other.hostedWorkspace == hostedWorkspace &&
+      other.enabled == enabled;
 
   @override
-  int get hashCode => hostedWorkspace.hashCode;
+  int get hashCode => Object.hash(hostedWorkspace, enabled);
 }

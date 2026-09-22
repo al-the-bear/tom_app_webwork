@@ -94,6 +94,120 @@ void main() {
       expect(pinned.copyWith(hostedWorkspace: null).hostedWorkspace, isNull);
     });
 
+    // ─── woneprpc87 ──────────────────────────────────────────────────────
+    test('C87-1: `enabled` defaults ON, and absent decodes to the default', () {
+      // §9's letter is "default off until a provider is configured", which
+      // describes a world with a configurable endpoint. Wave 1 DISCOVERS both
+      // transports, so that condition has no trigger and a false default would
+      // mean off for ever — in a build where the §8 gate already reports
+      // unreachability on its own. Amended in §9 with the reason.
+      expect(WebworkAiSettings.defaults.enabled, isTrue);
+      expect(WebworkAiSettings.decode(null).enabled, isTrue);
+      expect(WebworkAiSettings.decode('hostedWorkspace: webwork').enabled,
+          isTrue);
+    });
+
+    test('C87-2: only the non-default is written', () {
+      // An empty fragment and one stating the defaults must decode alike, so
+      // emitting `enabled: true` would put a key in the file whose only job is
+      // to say nothing.
+      expect(WebworkAiSettings.defaults.toMap(), isEmpty);
+      expect(
+        const WebworkAiSettings(enabled: false).encode(),
+        contains('enabled'),
+      );
+      expect(
+        WebworkAiSettings.decode(
+          const WebworkAiSettings(enabled: false).encode(),
+        ).enabled,
+        isFalse,
+      );
+    });
+
+    test('C87-3: a non-boolean `enabled` is refused, not coerced', () {
+      expect(
+        () => WebworkAiSettings.decode('enabled: "no"'),
+        throwsA(isA<WebworkFormatException>()),
+      );
+    });
+
+    test('C87-4: a document that says nothing has NOT opted out', () {
+      // §4.2's stated default. Absent is true.
+      expect(WebworkPreferences.empty.aiEnabled, isTrue);
+      expect(
+        WebworkPreferences.fromMap(const {'scripting': {}}).aiEnabled,
+        isTrue,
+      );
+    });
+
+    test('C87-5: an unreadable opt-out is treated as opted OUT', () {
+      // The one case where falling back to the permissive default would be the
+      // wrong way to be wrong: a privacy flag nobody can parse must not read as
+      // consent. §5.7 keeps the value rather than correcting it.
+      expect(
+        WebworkPreferences.fromMap(const {
+          'ai': {'enabled': 'yes'},
+        }).aiEnabled,
+        isFalse,
+      );
+    });
+
+    test('C87-6: the AND — either layer off is off, and it says WHICH', () {
+      const on = WebworkAiSettings.defaults;
+      const off = WebworkAiSettings(enabled: false);
+      final optedOut = WebworkPreferences.fromMap(const {
+        'ai': {'enabled': false},
+      });
+
+      expect(webworkAiSwitchFor(settings: on), WebworkAiSwitch.on);
+      expect(webworkAiSwitchFor(settings: on, preferences: optedOut),
+          WebworkAiSwitch.offByDocument);
+      expect(webworkAiSwitchFor(settings: off), WebworkAiSwitch.offBySettings);
+
+      // Both off reports the SETTINGS layer: it is the one the user can change
+      // from the panel, and a document opt-out on top of a global one is not
+      // what is standing in their way.
+      expect(webworkAiSwitchFor(settings: off, preferences: optedOut),
+          WebworkAiSwitch.offBySettings);
+    });
+
+    test('C87-7: a document cannot WIDEN what settings switched off', () {
+      // The narrowing-only rule, and it falls out of the algebra rather than
+      // needing a check — which is why writing `true` is permitted and narrows
+      // nothing.
+      final statesTrue = WebworkPreferences.fromMap(const {
+        'ai': {'enabled': true},
+      });
+      expect(
+        webworkAiSwitchFor(
+          settings: const WebworkAiSettings(enabled: false),
+          preferences: statesTrue,
+        ).isOn,
+        isFalse,
+      );
+    });
+
+    test('C87-8: a null document is the app-wide question, not an opt-out', () {
+      expect(
+        webworkAiSwitchFor(settings: WebworkAiSettings.defaults).isOn,
+        isTrue,
+      );
+    });
+
+    test('C87-9: every off state carries a sentence, and `on` carries none',
+        () {
+      // The §8 surface has to say why an affordance is greyed out; a null or
+      // empty reason would render as a blank tooltip.
+      for (final state in WebworkAiSwitch.values) {
+        if (state.isOn) {
+          expect(state.reason, isNull);
+        } else {
+          expect(state.reason, isNotNull);
+          expect(state.reason, isNotEmpty);
+        }
+      }
+    });
+
     test('C84-9: a candidate carries its port, because identities collide', () {
       // Two windows on one workspace answer identically (D13 §2.3), so the
       // port is what makes two rows distinguishable in a picker.

@@ -36,12 +36,10 @@ class WebworkAiController extends ChangeNotifier {
     WebworkAiProvider? provider,
     Stream<String>? notices,
     this.diagnostics = const WebworkNullDiagnostics(),
-    bool enabled = true,
     this.discoverWorkspaces,
     this.persistSettings,
     WebworkAiSettings settings = WebworkAiSettings.defaults,
   })  : _provider = provider ?? const UnavailableWebworkAiProvider(),
-        _enabled = enabled,
         _settings = settings {
     if (notices != null) {
       _noticeSubscription = notices.listen(_onNotice);
@@ -75,7 +73,6 @@ class WebworkAiController extends ChangeNotifier {
   final WebworkDiagnostics diagnostics;
 
   WebworkAiProvider _provider;
-  bool _enabled;
   String? _pendingNotice;
   StreamSubscription<String>? _noticeSubscription;
   WebworkAiSettings _settings;
@@ -91,14 +88,7 @@ class WebworkAiController extends ChangeNotifier {
     notifyListeners();
   }
 
-  /// The D3 §9 `ai.enabled` effective state.
-  bool get enabled => _enabled;
 
-  set enabled(bool value) {
-    if (_enabled == value) return;
-    _enabled = value;
-    notifyListeners();
-  }
 
   /// The §8 gate, and the only one.
   ///
@@ -106,8 +96,37 @@ class WebworkAiController extends ChangeNotifier {
   /// allocation — because the editor asks it on every rebuild. A gate that
   /// cost a round trip would make the discipline unaffordable and therefore
   /// unobserved.
+  /// The D13 §9 master switch is read through [switchFor] rather than from a
+  /// field of its own, so there is **one** place that decides whether AI is
+  /// switched off. It used to be a free-standing bool with a setter that no
+  /// composition root ever called: the gate ANDed a constant `true`, and the
+  /// switch a user is promised did not exist. A second copy of the answer here
+  /// would pass every test that asked about a document and quietly disagree
+  /// about the app.
   bool get isAvailable =>
-      _enabled && _provider.isAvailable && _provider.capabilities.canComplete;
+      switchFor(null).isOn &&
+      _provider.isAvailable &&
+      _provider.capabilities.canComplete;
+
+  /// The D13 §4.2 switch for one document — the AND of the global setting and
+  /// the document's own opt-out.
+  ///
+  /// Separate from [isAvailable] because the two answer different questions and
+  /// a caller usually needs both: reachability is a property of the machine,
+  /// the switch is a decision. Keeping them apart is also what lets the surface
+  /// say *which* one is standing in the way.
+  ///
+  /// A null document is the app-wide question rather than a document that opted
+  /// out — a caller with no document in hand gets the global answer.
+  WebworkAiSwitch switchFor(WebworkDocument? document) => webworkAiSwitchFor(
+        settings: _settings,
+        preferences: document?.preferences,
+      );
+
+  /// The §8 gate **for a document**: reachable, and not switched off by either
+  /// layer.
+  bool isAvailableFor(WebworkDocument? document) =>
+      isAvailable && switchFor(document).isOn;
 
   /// Whether the §6 semantic affordance may exist at all.
   ///
@@ -204,8 +223,20 @@ class WebworkAiController extends ChangeNotifier {
   /// is shown once and consumed, this answers for as long as the condition
   /// lasts. A user who dismissed the snack bar, or who was elsewhere when it
   /// appeared, still has a greyed-out button to explain.
-  String? get unavailableReason =>
-      isAvailable ? null : _provider.unavailableReason;
+  String? get unavailableReason => unavailableReasonFor(null);
+
+  /// [unavailableReason], for a document.
+  ///
+  /// The switch is reported **before** the transport, and deliberately: both
+  /// can be off at once, and of the two it is the one the user chose and can
+  /// undo. Telling someone who switched AI off that no backend could be reached
+  /// sends them to look at their editor.
+  String? unavailableReasonFor(WebworkDocument? document) {
+    final state = switchFor(document);
+    if (!state.isOn) return state.reason;
+    if (isAvailable) return null;
+    return _provider.unavailableReason;
+  }
 
   /// The message to show once, or null when there is nothing outstanding.
   String? get pendingNotice => _pendingNotice;

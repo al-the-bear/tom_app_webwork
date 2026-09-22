@@ -766,6 +766,19 @@ class _AiFieldsState extends State<_AiFields> {
             ],
           ),
         ),
+        SwitchListTile(
+          key: const Key('webwork-settings-ai-enabled'),
+          dense: true,
+          title: const Text('Use AI'),
+          subtitle: Text(
+            ai.settings.enabled
+                ? 'AI actions are offered where a backend can serve them.'
+                : 'Every AI action is hidden, whether or not one is reachable.',
+          ),
+          value: ai.settings.enabled,
+          onChanged: (value) =>
+              ai.applySettings(ai.settings.copyWith(enabled: value)),
+        ),
         RadioListTile<String?>(
           key: const Key('webwork-settings-ai-any'),
           dense: true,

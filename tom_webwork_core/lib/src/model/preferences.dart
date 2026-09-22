@@ -23,14 +23,41 @@ import 'errors.dart';
 /// `WebworkDocument.updatePreferences`, and a mutable map handed out from here
 /// would be a second one (S8).
 class WebworkPreferences {
-  /// The one group format 1.0 defines (D32 §4.3).
+  /// The scripting narrowing map (D32 §4.3).
   static const scriptingGroup = 'scripting';
+
+  /// The D13 §4.2 per-document AI opt-out.
+  ///
+  /// Carries one key, [aiEnabledKey], and the same narrowing rule the scripting
+  /// group has: a document may switch AI **off**, never on. That falls out of
+  /// the algebra rather than needing a check — §4.2 makes the effective state
+  /// an AND, so a document stating `true` against a settings layer stating
+  /// `false` still yields `false`. Writing `true` is therefore permitted and
+  /// narrows nothing; it is the default.
+  static const aiGroup = 'ai';
+
+  /// The one key [aiGroup] defines.
+  static const aiEnabledKey = 'enabled';
 
   /// Groups **this build** understands. The registry is open: a group outside
   /// this set is preserved verbatim rather than dropped (§5.7), but it may not
   /// be written or removed through the mutation API, because this build cannot
   /// know what a valid value for it looks like.
-  static const knownGroups = <String>{scriptingGroup};
+  static const knownGroups = <String>{scriptingGroup, aiGroup};
+
+  /// Whether this document permits AI at all (D13 §4.2).
+  ///
+  /// **Absent is true**, which is §4.2's stated default: a document that says
+  /// nothing has not opted out. A non-boolean value is treated as *opted out*
+  /// rather than ignored — an unreadable privacy flag is the one case where
+  /// falling back to the permissive default would be the wrong way to be
+  /// wrong, and §5.7 requires the value be preserved rather than corrected.
+  bool get aiEnabled {
+    final group = this[aiGroup];
+    if (group == null || !group.containsKey(aiEnabledKey)) return true;
+    final value = group[aiEnabledKey];
+    return value is bool ? value : false;
+  }
 
   /// The consent flag that is not a preference (D35 §5.2, D-D32-10). Its
   /// presence anywhere in a document is a rejection, never an ignore.

@@ -140,7 +140,11 @@ WebworkDocument _doc() {
 }
 
 ({WebworkAppState app, _FakeProvider provider})
-    _harness({bool available = true, Stream<String>? notices}) {
+    _harness({
+  bool available = true,
+  Stream<String>? notices,
+  Future<bool> Function(WebworkAiSettings)? persistAi,
+}) {
   final provider = _FakeProvider(available: available);
   final keys = WebworkKeyController(
     provider: WebworkKeyProvider(),
@@ -153,7 +157,13 @@ WebworkDocument _doc() {
       backends: const [LocalFileSystemStorage()],
     ),
     keys: keys,
-    ai: WebworkAiController(provider: provider, notices: notices),
+    ai: WebworkAiController(
+      provider: provider,
+      notices: notices,
+      persistSettings: persistAi,
+      // The settings section needs something to discover for, or it is absent.
+      discoverWorkspaces: () async => const [],
+    ),
   );
   app.workspace.openDocument(
     WebworkOpenDocument(locator: locator, document: _doc()),
@@ -189,6 +199,14 @@ class _ActiveEditor extends StatelessWidget {
     return WebworkSectionEditor(tab: tab);
   }
 }
+
+/// Hosts the settings panel, for the group's own controls.
+Widget _settingsHost(WebworkAppState app) => MaterialApp(
+      home: WebworkAppScope(
+        state: app,
+        child: const Scaffold(body: SafeArea(child: WebworkSettingsPanel())),
+      ),
+    );
 
 Future<void> _open(
   WidgetTester tester,
@@ -411,6 +429,110 @@ void main() {
           reason: '§4 is structural: no field value reaches a model, however '
               'the context was asked for');
       expect(context, isNot(contains('admin')));
+    });
+  });
+
+  group('woneprpc87 the D13 §4.2 switch — a decision, not a report', () {
+    testWidgets(
+        'WONEPRPC87-1: a document that opts out disables every §5 affordance '
+        'while the transport is perfectly reachable', (tester) async {
+      // §4.2's whole point: the opt-out is a DECISION by the user, and the §8
+      // gate is a REPORT about the network. Before this the only way AI was
+      // off was that nothing answered.
+      final h = _harness();
+      final document = h.app.workspace.documents[locator]!;
+      document.updatePreferences(
+        WebworkPreferences.aiGroup,
+        const {WebworkPreferences.aiEnabledKey: false},
+      );
+      await _open(tester, h.app, idText);
+
+      final button = tester.widget<PopupMenuButton<WebworkAiAction>>(
+        find.byKey(const Key('webwork-action-ai')),
+      );
+      expect(button.enabled, isFalse,
+          reason: 'the provider is available; the document said no');
+      expect(button.tooltip, contains('document'),
+          reason: 'and the tooltip names the layer that said it, or the user '
+              'goes looking at their editor');
+
+      await tester.tap(find.byKey(const Key('webwork-action-ai')));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('webwork-ai-generate')), findsNothing);
+      expect(h.provider.requests, isEmpty,
+          reason: '§4.2: no context is assembled from an opted-out document');
+    });
+
+    testWidgets('WONEPRPC87-2: the global switch disables it everywhere',
+        (tester) async {
+      final h = _harness();
+      h.app.ai.applySettings(
+        h.app.ai.settings.copyWith(enabled: false),
+      );
+      await _open(tester, h.app, idText);
+
+      final button = tester.widget<PopupMenuButton<WebworkAiAction>>(
+        find.byKey(const Key('webwork-action-ai')),
+      );
+      expect(button.enabled, isFalse);
+      expect(button.tooltip, contains('settings'),
+          reason: 'the layer the user can change from the panel');
+    });
+
+    testWidgets('WONEPRPC87-3: with neither switched off, nothing changes',
+        (tester) async {
+      // Anti-vacuity: a gate wired to always refuse would pass the two above.
+      final h = _harness();
+      await _open(tester, h.app, idText);
+
+      final button = tester.widget<PopupMenuButton<WebworkAiAction>>(
+        find.byKey(const Key('webwork-action-ai')),
+      );
+      expect(button.enabled, isTrue);
+      expect(button.tooltip, 'AI actions');
+    });
+
+    test(
+        'WONEPRPC87-5: the APP-WIDE gate honours the switch too, not only the '
+        'per-document one', () {
+      // Asked of the controller directly rather than through the action
+      // button, and that is the point: the button ANDs `isAvailableFor`, which
+      // carries its own settings check, so a widget test cannot see whether
+      // `isAvailable` honours the switch. `canEmbed` and every caller that has
+      // no document in hand read the app-wide gate, and a second copy of the
+      // answer there would disagree silently.
+      final controller = WebworkAiController(
+        provider: _FakeProvider(available: true),
+        settings: const WebworkAiSettings(enabled: false),
+      );
+      addTearDown(controller.dispose);
+
+      expect(controller.isAvailable, isFalse);
+      expect(controller.canEmbed, isFalse);
+      expect(controller.unavailableReason, contains('settings'));
+    });
+
+    testWidgets(
+        'WONEPRPC87-4: the settings switch round-trips through the container',
+        (tester) async {
+      final written = <WebworkAiSettings>[];
+      final h = _harness(persistAi: (settings) async {
+        written.add(settings);
+        return true;
+      });
+      await tester.pumpWidget(_settingsHost(h.app));
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.byKey(const Key('webwork-settings-ai-enabled')));
+      await tester.pumpAndSettle();
+
+      expect(h.app.ai.settings.enabled, isFalse);
+      expect(written.single.enabled, isFalse);
+      expect(
+        WebworkAiSettings.decode(written.single.encode()).enabled,
+        isFalse,
+        reason: 'it has to survive the fragment, not just the object',
+      );
     });
   });
 
