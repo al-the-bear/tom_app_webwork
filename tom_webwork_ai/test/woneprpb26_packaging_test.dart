@@ -45,6 +45,16 @@ import 'package:tom_webwork_ai/tom_webwork_ai.dart';
 
 import 'support/node_runtime.dart';
 
+/// Set where the end-to-end payload group must **run** rather than skip.
+///
+/// CI sets it. Locally it is unset, so a developer who has not run `npm ci` in
+/// `tom_webwork_ai/node` still gets a clean skip rather than a failure about a
+/// tree they never asked for.
+const _requirePayloadVar = 'WEBWORK_REQUIRE_PAYLOAD';
+
+final bool _payloadRequired =
+    (Platform.environment[_requirePayloadVar] ?? '').isNotEmpty;
+
 /// The triple this host keeps, so a test can look for the binary that
 /// survived pruning rather than guessing which one did.
 final String _hostTriple = webworkHostRipgrepTriple ?? 'x64-linux';
@@ -581,13 +591,40 @@ void main() {
             .existsSync();
 
     if (node == null || !installed) {
+      final missing = node == null
+          ? 'no Node >= $requiredNodeMajorVersion is on this machine'
+          : 'tom_webwork_ai/node has no node_modules — run '
+              '`npm ci --omit=optional` there';
+
+      // Skipping is right for a developer who has not installed the tree, and
+      // wrong as the permanent state of the only end-to-end proof. This flag
+      // is what lets both be true: unset, the group skips; set, a missing
+      // prerequisite is a **failure** naming which one.
+      //
+      // The check lives here rather than in the workflow because this is where
+      // the condition is known. A job that grepped the reporter's output for a
+      // `~` would be asserting a text format, and would go on passing the day
+      // the reporter changed it.
+      if (_payloadRequired) {
+        test(
+            'WONEPRPC90: the payload prerequisites are REQUIRED in this '
+            'environment [0922]', () {
+          fail('$_requirePayloadVar is set, so this group may not skip — and '
+              '$missing.\n\n'
+              'That variable exists for CI, where skipping is the failure: a '
+              'regression in bundle_server.dart (a file the copy list forgets, '
+              'a prune that removes the kept triple) would otherwise land '
+              'green, because the one group that would have caught it never '
+              'ran. Install the prerequisites or unset the variable.');
+        });
+        return;
+      }
+
       test(
         'WONEPRPB26-PAYLOAD: skipped — needs Node >= 20 and `npm ci` in '
         'tom_webwork_ai/node [0810]',
         () {},
-        skip: node == null
-            ? 'no Node >= $requiredNodeMajorVersion found'
-            : 'run `npm ci --omit=optional` in tom_webwork_ai/node',
+        skip: missing,
       );
       return;
     }
