@@ -35,6 +35,14 @@
 ///
 /// Everything it creates it deletes: one project (which takes its items with
 /// it) and one control webhook. It never modifies an issue.
+///
+/// **Serialised against every other live suite** ([LiveGitHubLock],
+/// woneprpc80). `dart test` runs suites concurrently by default and offers no
+/// per-tag concurrency, so the serialisation has to be expressed by the suites
+/// themselves — and this one did not express it. The library timeout above is
+/// what lets `setUpAll` queue for the lock: it would otherwise run under the
+/// 30-second default and be killed while waiting.
+@Timeout(Duration(minutes: 30))
 library;
 
 import 'dart:convert';
@@ -55,24 +63,70 @@ void main() {
   late _GitHub github;
   late String scopes;
 
+  /// Whether this credential can actually read the viewer's Projects, **asked
+  /// of GitHub** rather than inferred from a scope string (woneprpc79).
+  late bool reachesProjects;
+
+  /// GitHub's own words when it cannot, so a skip carries evidence.
+  String refusal = '';
+
+  late LiveGitHubLock lock;
   setUpAll(() async {
+    lock = await LiveGitHubLock.acquire('woneprpb22-projects-v2');
     github = _GitHub(config.token);
     scopes = await github.tokenScopes();
+    // THE PROBE, and the reason it replaced a scope check. The gate used to
+    // ask whether `x-oauth-scopes` contained `project`. A **fine-grained** PAT
+    // reports no scopes at all, so that gate skipped the entire suite under
+    // the one credential that could settle
+    // `research_github_projects.webwork.md` §2.1 — and said so in its skip
+    // message, naming the open question it had just declined to answer.
+    //
+    // Asking GitHub instead makes the suite self-answering. Under the fleet's
+    // classic PAT nothing changes: it carries `project`, the probe succeeds
+    // and every test runs. Under a fine-grained PAT the probe **is** the
+    // answer — it either reads the viewer's Projects, settling §2.1 as yes,
+    // or GitHub refuses in its own words, settling it as no.
+    try {
+      await github.graphql(
+        'query { viewer { projectsV2(first: 1) { totalCount } } }',
+      );
+      reachesProjects = true;
+    } on GitHubGraphQlException catch (error) {
+      reachesProjects = false;
+      refusal = error.errors
+          .map((e) => (e as GitHubGraphQlError).toString())
+          .join('; ');
+    }
   });
 
-  tearDownAll(() => github.close());
+  tearDownAll(() async {
+    github.close();
+    await lock.release();
+  });
+
+  /// The credential's kind, as the wire reports it.
+  ///
+  /// A fine-grained PAT announces itself by the **absence** of
+  /// `x-oauth-scopes`; that is the only signal there is, and naming it here
+  /// keeps every skip message able to say which kind was refused.
+  String credentialKind() => scopes.isEmpty
+      ? 'a fine-grained PAT (no x-oauth-scopes header)'
+      : 'a classic PAT carrying [$scopes]';
 
   /// True when the token can reach Projects; otherwise marks the running test
   /// skipped and leaves the caller to return.
   ///
-  /// A guard rather than `skip:` because the scope is only known after a
+  /// A guard rather than `skip:` because the answer is only known after a
   /// request, and `skip:` is evaluated when the suite is built.
   bool hasProjectScope() {
-    if (scopes.split(',').map((s) => s.trim()).contains('project')) return true;
+    if (reachesProjects) return true;
     markTestSkipped(
-      'token carries scopes [$scopes] — needs `project`. A fine-grained PAT '
-      'reports no scopes at all; whether one can reach a user-owned project is '
-      'the open question in research_github_projects §2.1.',
+      'This token cannot read the viewer\'s Projects. It is '
+      '${credentialKind()}, and GitHub refused with: $refusal\n'
+      'If that is a FINE-GRAINED PAT, this message is the answer to '
+      'research_github_projects.webwork.md §2.1 and D15 §11.4 — record it '
+      'there as a wire fact rather than leaving the question open.',
     );
     return false;
   }

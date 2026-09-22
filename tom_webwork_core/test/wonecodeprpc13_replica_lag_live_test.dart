@@ -46,6 +46,14 @@
 /// is dated rather than continuous. A fine-grained PAT scoped to the scratch
 /// repository is the intended credential and has **never been held by this
 /// fleet**. See `support/github_live_config.dart` for the whole contract.
+///
+/// **Serialised against every other live suite** ([LiveGitHubLock],
+/// woneprpc80). `dart test` runs suites concurrently by default and offers no
+/// per-tag concurrency, so the serialisation has to be expressed by the suites
+/// themselves — and this one did not express it. The library timeout above is
+/// what lets `setUpAll` queue for the lock: it would otherwise run under the
+/// 30-second default and be killed while waiting.
+@Timeout(Duration(minutes: 30))
 library;
 
 import 'dart:io';
@@ -116,7 +124,9 @@ void main() {
     late GitHubApiClient observer;
     late GitHubLiveBranch branch;
 
+    late LiveGitHubLock lock;
     setUpAll(() async {
+      lock = await LiveGitHubLock.acquire('wonecodeprpc13-replica-lag');
       client = GitHubApiClient(token: config.token);
       // A second client, and therefore a second connection. The two arms
       // measure different things and only one of them is what
@@ -137,6 +147,7 @@ void main() {
     tearDownAll(() async {
       await branch.dispose();
       client.close();
+      await lock.release();
       observer.close();
     });
 

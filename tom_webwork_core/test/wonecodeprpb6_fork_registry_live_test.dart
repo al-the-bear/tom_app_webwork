@@ -48,6 +48,14 @@
 /// The endpoint is public, so the token buys **rate limit**, not access:
 /// unauthenticated reads share 60/hour per IP across every tool on the machine,
 /// and this suite spends one per fork.
+///
+/// **Serialised against every other live suite** ([LiveGitHubLock],
+/// woneprpc80). `dart test` runs suites concurrently by default and offers no
+/// per-tag concurrency, so the serialisation has to be expressed by the suites
+/// themselves — and this one did not express it. The library timeout above is
+/// what lets `setUpAll` queue for the lock: it would otherwise run under the
+/// 30-second default and be killed while waiting.
+@Timeout(Duration(minutes: 30))
 library;
 
 import 'dart:io';
@@ -503,8 +511,15 @@ Some prose between the tables.
     }
 
     late GitHubApiClient client;
-    setUpAll(() => client = GitHubApiClient(token: config.token));
-    tearDownAll(() => client.close());
+    late LiveGitHubLock lock;
+    setUpAll(() async {
+      lock = await LiveGitHubLock.acquire('wonecodeprpb6-fork-registry');
+      client = GitHubApiClient(token: config.token);
+    });
+    tearDownAll(() async {
+      client.close();
+      await lock.release();
+    });
 
     test('WONECODEPRPB6-03: every recorded name is the repository\'s own name',
         () async {

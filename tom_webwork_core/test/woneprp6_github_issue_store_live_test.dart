@@ -42,6 +42,14 @@
 /// repository **owned by the same account** and writable by the same token;
 /// GitHub refuses a transfer across owners. Without it, L5 skips and the
 /// transfer half of the definition of done stays proven only against the fake.
+///
+/// **Serialised against every other live suite** ([LiveGitHubLock],
+/// woneprpc80). `dart test` runs suites concurrently by default and offers no
+/// per-tag concurrency, so the serialisation has to be expressed by the suites
+/// themselves — and this one did not express it. The library timeout above is
+/// what lets `setUpAll` queue for the lock: it would otherwise run under the
+/// 30-second default and be killed while waiting.
+@Timeout(Duration(minutes: 30))
 library;
 
 import 'package:test/test.dart';
@@ -112,6 +120,14 @@ void main() {
 
   final owner = repo.split('/')[0];
   final name = repo.split('/')[1];
+
+  // Serialised against every other live suite (woneprpc80): they share one
+  // repository, one hourly quota and one 30/minute search budget.
+  late LiveGitHubLock lock;
+  setUpAll(() async {
+    lock = await LiveGitHubLock.acquire('woneprp6-issue-store');
+  });
+  tearDownAll(() => lock.release());
 
   /// Every issue this run opened, so `tearDown` can close them all even when a
   /// test failed halfway through.

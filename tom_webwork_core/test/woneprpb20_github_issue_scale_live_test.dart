@@ -82,6 +82,14 @@
 /// a single overwritten report answers "what was the lag" for the last run only
 /// and cannot show the one thing the numbers exist for: whether the lag is
 /// still inside the window as the corpus gets bigger.
+///
+/// **Serialised against every other live suite** ([LiveGitHubLock],
+/// woneprpc80). `dart test` runs suites concurrently by default and offers no
+/// per-tag concurrency, so the serialisation has to be expressed by the suites
+/// themselves — and this one did not express it. The library timeout above is
+/// what lets `setUpAll` queue for the lock: it would otherwise run under the
+/// 30-second default and be killed while waiting.
+@Timeout(Duration(minutes: 30))
 library;
 
 import 'dart:io';
@@ -332,7 +340,9 @@ void main() {
             WebworkGitHubIssueAnnotationStore.defaultListConsistencyWindow,
       );
 
-  setUpAll(() {
+  late LiveGitHubLock lock;
+  setUpAll(() async {
+    lock = await LiveGitHubLock.acquire('woneprpb20-scale');
     counter = CountingHttpClient();
     client = GitHubApiClient(token: token, httpClient: counter.shared);
     report.file.parent.createSync(recursive: true);
@@ -343,7 +353,7 @@ void main() {
         'run at ${startedAt.toUtc().toIso8601String()}');
   });
 
-  tearDownAll(() {
+  tearDownAll(() async {
     report.heading('Summary');
     for (final m in measurements) {
       report.line('- $m');
@@ -358,6 +368,7 @@ void main() {
     ));
     client.close();
     counter.close();
+    await lock.release();
   });
 
   group('woneprpb20 GitHub-Issues at scale', () {

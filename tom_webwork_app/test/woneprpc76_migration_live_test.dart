@@ -1,0 +1,367 @@
+/// woneprpc76 — the D11 §5 migration and its retirement, against a **real
+/// repository**, through the composition root.
+///
+/// `woneprpb21` tested the copy and the retirement against `FakeGitHubServer`,
+/// which answers label queries from a map and is therefore perfectly
+/// consistent. Real GitHub is not, and §5 states retirement as an
+/// **observable**: "a freshly constructed store of the source backend on the
+/// same folder loads **zero** buckets". That is the sentence the retirement UI
+/// asks an operator to verify, so if reconstructing the store right after
+/// retiring still shows the old annotations, the operator's natural
+/// verification step tells them the retirement failed when it did not — and
+/// the likely next act is to retire again or migrate back.
+///
+/// **What this measures.** How long a newly constructed store keeps finding the
+/// retired sections. The answer decides whether §5's observable is immediate or
+/// only eventual, and the amendment has to say which with the measurement
+/// behind it rather than the other way round.
+///
+/// The relevant lag is **not** the one D11 §6.1 sizes. That is the *list*
+/// index, measured at 5.7–7.4 s. Retirement also has to clear the **search**
+/// index, because a load enumerates section markers and rescues anything the
+/// labels missed — and `woneprpc73` measured that index two-thirds complete at
+/// best (283 of 460 in one repository, 293 of 464 in another). A retired
+/// issue's neutralised body reaching search is a different quantity from a
+/// removed label reaching the list.
+///
+/// ```bash
+/// export GITHUB_TEST_TOKEN=…              # Contents RW + Issues RW
+/// export GITHUB_TEST_REPO=owner/repo      # optional; workspace default
+/// flutter test test/woneprpc76_migration_live_test.dart
+/// ```
+///
+/// **Which credential.** The requirement is **Contents: read & write and
+/// Issues: read & write** on that one repository — a permission set, not a kind
+/// of token. Exercised under the fleet's **classic** PAT (`ghp_` carrying
+/// `repo`, measured by `woneprpb22`); this suite creates no branch, so
+/// `GitHubLiveBranch`'s scope refusal does not reach it. A fine-grained PAT
+/// with the same permission should also work and has **not** been tried — this
+/// fleet has never held one. See `support/github_live_config.dart`.
+library;
+
+import 'package:flutter_test/flutter_test.dart';
+import 'package:tom_github_api/tom_github_api.dart';
+import 'package:tom_webwork_app/src/annotation_stores.dart';
+import 'package:tom_webwork_core/tom_webwork_core.dart';
+import 'package:tom_webwork_core/tom_webwork_github.dart';
+import 'package:tom_webwork_core/tom_webwork_io.dart';
+import 'package:tom_webwork_core/tom_webwork_kdbx.dart';
+import 'package:tom_webwork_ui/tom_webwork_ui.dart';
+import 'package:uuid/uuid.dart';
+
+import 'support/github_live_config.dart';
+
+const _uuid = Uuid();
+final _t0 = DateTime.utc(2026, 9, 22, 9);
+
+/// How long to keep asking whether the retired sections are gone.
+///
+/// Generous on purpose: the point is to **measure**, and a deadline shorter
+/// than the answer would report "never converged" about a quantity that simply
+/// takes longer than somebody guessed.
+const _convergenceDeadline = Duration(minutes: 4);
+
+/// How often to ask again.
+const _samplePeriod = Duration(seconds: 10);
+
+/// The two indexes a fresh store consults, asked **directly**.
+///
+/// The obvious probe — build a whole store per sample and read
+/// `issueNumberFor` — is what the first run did, and it timed out: a rebuild
+/// is a paginated label walk *plus* a marker enumeration over the entire
+/// repository, which at ~600 annotated issues is a dozen requests and several
+/// seconds, for a question about three sections.
+///
+/// Asking the two queries directly is cheaper **and says more**. §6.1's
+/// resolution order is number cache → label list → marker search, so a fresh
+/// store still resolves a retired section iff one of the latter two still
+/// answers. Sampling them separately therefore reports *which* index is the
+/// laggard, which is the thing D11 §5's observable actually turns on — and the
+/// whole-store check still runs, once, at the end, so the observable is
+/// confirmed in the terms §5 states it.
+enum _Index { label, marker }
+
+/// How many of [sections] the given [index] answers for.
+///
+/// Two queries rather than a store build: §6.1's resolution order is number
+/// cache → label list → marker search, so a fresh store resolves a section iff
+/// one of the latter two still answers. Sampling them separately is cheaper —
+/// a store build walks the whole repository — and says *which* index is the
+/// laggard, which is what D11 §5's observable turns on.
+Future<int> _countIn(
+  GitHubApiClient client,
+  String owner,
+  String repo,
+  _Index index,
+  List<String> sections,
+) async {
+  var seen = 0;
+  for (final sectionId in sections) {
+    switch (index) {
+      case _Index.label:
+        final found = await client.listAllIssues(
+          owner: owner,
+          repo: repo,
+          state: 'all',
+          labels: [WebworkGitHubIssueAnnotationStore.sectionLabel(sectionId)],
+        );
+        if (found.isNotEmpty) seen++;
+      case _Index.marker:
+        final found = await client.searchIssues(
+          query: 'repo:$owner/$repo '
+              '"${WebworkGitHubIssueAnnotationStore.sectionMarker(sectionId)}"'
+              ' in:body',
+          perPage: 1,
+        );
+        if (found.totalCount > 0) seen++;
+    }
+  }
+  return seen;
+}
+
+void main() {
+  final config = GitHubLiveConfig.fromEnvironment();
+  if (config == null) {
+    test(
+      'WONEPRPC76-LIVE: skipped — '
+      '${liveSkipTitle('the §5 migration against real Issues')} [0922]',
+      () {},
+      skip: liveSkipReason(),
+    );
+    return;
+  }
+
+  final owner = config.repo.split('/')[0];
+  final name = config.repo.split('/')[1];
+  final run = _uuid.v4().substring(0, 8);
+  final folder = 'github:${config.repo}/woneprpc76-$run';
+  final locator = '$folder/handbook.webwork.kdbx';
+
+  final opened = <int>[];
+  final controllers = <WebworkAnnotationController>[];
+
+  WebworkAnnotationController controllerWith({
+    WebworkAnnotationBackend backend = WebworkAnnotationBackend.githubIssues,
+  }) {
+    final controller = WebworkAnnotationController(
+      settings: WebworkCollaborationSettings(backends: {folder: backend}),
+      createStore: webworkAnnotationStores(
+        // A default key, so the §4.2 encrypted sidecar — the only form a
+        // remote folder can hold (woneprpc76) — can actually be opened.
+        keys: WebworkKeyProvider(
+          defaultKey: Credentials(ProtectedValue.fromString('woneprpc76')),
+        ),
+        tokens: InMemoryTokenSource([
+          WebworkToken(host: WebworkGitHubStorage.host, secret: config.token),
+        ]),
+        settings: () => null,
+        journalMedium: MemoryBundleMedium(),
+        storageBackends: [
+          const LocalFileSystemStorage(),
+          WebworkGitHubStorage(
+            tokens: InMemoryTokenSource([
+              WebworkToken(
+                  host: WebworkGitHubStorage.host, secret: config.token),
+            ]),
+          ),
+        ],
+      ),
+      persistSettings: (_) async => true,
+    );
+    controllers.add(controller);
+    return controller;
+  }
+
+  tearDownAll(() async {
+    for (final controller in controllers) {
+      controller.dispose();
+    }
+    controllers.clear();
+    if (opened.isEmpty) return;
+    final client = GitHubApiClient(token: config.token);
+    for (final number in opened) {
+      try {
+        await client.closeIssue(owner: owner, repo: name, number: number);
+      } on GitHubException {
+        // Best effort: GitHub cannot delete an issue, and one left open is
+        // untidy rather than harmful.
+      }
+    }
+    client.close();
+  });
+
+  WebworkGitHubIssueAnnotationStore issueStoreOf(
+    WebworkAnnotationController controller,
+  ) {
+    final store = controller.storeForScope(WebworkAnnotationScope(folder));
+    expect(store, isA<WebworkGitHubIssueAnnotationStore>());
+    return store! as WebworkGitHubIssueAnnotationStore;
+  }
+
+  /// Seeds [sections] sections with all three annotation kinds and flushes.
+  Future<void> seed(
+    WebworkGitHubIssueAnnotationStore store,
+    List<String> sections,
+  ) async {
+    for (final sectionId in sections) {
+      await store.addComment(
+        sectionId,
+        WebworkComment(
+          id: _uuid.v4(),
+          created: _t0,
+          author: 'woneprpc76',
+          body: 'Seeded for the retirement measurement.',
+        ),
+      );
+      await store.addTodo(
+        sectionId,
+        WebworkAnnotatedTodo(
+          todo: WebworkTodo(id: _uuid.v4(), title: 'Verify the retirement'),
+          envelope:
+              WebworkAnnotationEnvelope(created: _t0, author: 'woneprpc76'),
+        ),
+      );
+      await store.addAppointment(
+        sectionId,
+        WebworkAppointment(
+          id: _uuid.v4(),
+          title: 'Read the report',
+          start: DateTime.utc(2026, 9, 23, 10),
+          end: DateTime.utc(2026, 9, 23, 11),
+        ),
+      );
+    }
+    await store.flush();
+  }
+
+  test(
+      'WONEPRPC76-L1: after a retirement, how long does a freshly constructed '
+      'store keep finding the retired sections? [0922]', () async {
+    final sections = [for (var i = 0; i < 3; i++) _uuid.v4()];
+
+    final seeder = controllerWith();
+    await seeder.retain(locator);
+    final store = issueStoreOf(seeder);
+    await seed(store, sections);
+    for (final sectionId in sections) {
+      final number = store.issueNumberFor(sectionId);
+      expect(number, isNotNull, reason: 'every section got an issue');
+      opened.add(number!);
+    }
+
+    final client = GitHubApiClient(token: config.token);
+    addTearDown(client.close);
+
+    /// How many of [sections] the given index still answers for.
+    Future<int> stillIn(_Index index) => _countIn(client, owner, name, index, sections);
+
+    // ANTI-VACUITY, and it is the whole difference between a measurement and
+    // a coincidence. These sections were created moments ago, and GitHub's
+    // **search** index lags creation badly — `woneprpc73` measured it holding
+    // 283 of 460 markered issues in one repository and 293 of 464 in another.
+    // If search never held them, then searching for their markers after the
+    // retirement finds nothing *because they were never there*, and the run
+    // would report a clean convergence having proved nothing about the index
+    // a retirement actually has to clear.
+    //
+    // So the two indexes are asked BEFORE the act, and what each answers
+    // decides what this run is entitled to conclude.
+    // Waited for, not merely checked. A section reaches both indexes on
+    // GitHub's own schedule — D11 §6.1 measures 5–7 s for the label list — so
+    // sampling immediately after the seed finds a mixture, and the first run
+    // of this measurement did exactly that: 2 of 3. Retiring then would have
+    // reported a clean convergence for a section the indexes never held.
+    var labelBefore = 0;
+    var markerBefore = 0;
+    final indexedBy = DateTime.now().add(const Duration(minutes: 3));
+    while (DateTime.now().isBefore(indexedBy)) {
+      labelBefore = await stillIn(_Index.label);
+      markerBefore = await stillIn(_Index.marker);
+      if (labelBefore == sections.length && markerBefore == sections.length) {
+        break;
+      }
+      await Future<void>.delayed(const Duration(seconds: 5));
+    }
+
+    // The act under measurement. `retire()` neutralises each body marker and
+    // drops the family and section labels.
+    await store.retire();
+    final retiredAt = DateTime.now();
+
+
+    final samples = <String>[];
+    var converged = false;
+    Duration? convergedAfter;
+    while (DateTime.now().difference(retiredAt) < _convergenceDeadline) {
+      final elapsed = DateTime.now().difference(retiredAt);
+      final byLabel = await stillIn(_Index.label);
+      final byMarker = await stillIn(_Index.marker);
+      samples.add('${(elapsed.inMilliseconds / 1000).toStringAsFixed(1)} s: '
+          'label $byLabel/${sections.length}, '
+          'marker $byMarker/${sections.length}');
+      if (byLabel == 0 && byMarker == 0) {
+        converged = true;
+        convergedAfter = DateTime.now().difference(retiredAt);
+        break;
+      }
+      await Future<void>.delayed(_samplePeriod);
+    }
+
+    // The observable §5 actually states, checked ONCE — a whole-store build is
+    // a dozen requests over the repository, which is why it is not the thing
+    // sampled, but it is the thing claimed.
+    // Not `addTearDown(fresh.dispose)`: `controllerWith` already registers
+    // every controller it builds with `tearDownAll`, and disposing twice
+    // throws — `ChangeNotifier.dispose` asserts on it, by Flutter's
+    // convention that dispose happens once. Making the controller's dispose
+    // idempotent would have hidden that, so the duplicate registration is what
+    // moved.
+    final fresh = controllerWith();
+    await fresh.retain(locator);
+    final probe = issueStoreOf(fresh);
+    final resolvedByAFreshStore =
+        sections.where((s) => probe.issueNumberFor(s) != null).length;
+    await fresh.release(locator);
+
+    // The numbers are the deliverable — they decide what D11 §5's observable
+    // may claim — so they are printed whatever the verdict.
+    // ignore: avoid_print
+    print('WONEPRPC76-L1 retirement convergence on ${config.repo}:\n'
+        'BEFORE the retirement: label $labelBefore/${sections.length}, '
+        'marker $markerBefore/${sections.length}'
+        '${markerBefore == 0 ? '  <-- search never held these sections, so '
+            'this run measures the LABEL index only' : ''}\n'
+        '${samples.join('\n')}\n'
+        '${converged ? 'CONVERGED after '
+            '${(convergedAfter!.inMilliseconds / 1000).toStringAsFixed(1)} s' : 'DID NOT CONVERGE within '
+            '${_convergenceDeadline.inSeconds} s'}\n'
+        'a freshly constructed store resolved $resolvedByAFreshStore of '
+        '${sections.length}');
+
+    expect(labelBefore, sections.length,
+        reason: 'every section must be resolvable BEFORE the retirement, or '
+            'finding it gone afterwards says nothing about the act');
+    expect(markerBefore, sections.length,
+        reason: 'and the SEARCH index must hold them too — it is the one a '
+            'retirement has to clear by neutralising the body marker, and a '
+            'section it never indexed would make that half of the measurement '
+            'vacuous');
+    expect(resolvedByAFreshStore, 0,
+        reason: 'D11 §5 states the observable as "a freshly constructed store '
+            'loads zero buckets". This is that sentence, checked once at the '
+            'end; the samples above say which index took the longest to get '
+            'there.');
+    // THE CONTRACT, after the measurement decided it. `retireSource` now waits
+    // out the consistency window before returning, so §5's observable holds as
+    // written: the **first** sample, taken the instant `retire()` returns,
+    // must already be clean. Before the wait it was not — 1 of 3 still
+    // resolved at t=0, converging at 13.7 s — and an operator verifying in
+    // that gap would have been told the retirement failed when it had not.
+    expect(samples.first, endsWith('label 0/3, marker 0/3'),
+        reason: 'the first sample is taken the instant `retire()` returns, and '
+            'D11 §5 says a freshly constructed store loads zero buckets THEN. '
+            'Samples:\n${samples.join('\n')}');
+    expect(converged, isTrue,
+        reason: 'and it must stay converged for the rest of the window');
+  }, timeout: const Timeout(Duration(minutes: 12)));
+}

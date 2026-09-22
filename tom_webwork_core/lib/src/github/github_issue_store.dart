@@ -730,6 +730,37 @@ final class WebworkGitHubIssueAnnotationStore extends WebworkAnnotationStoreBase
     _reflectedInMemory.clear();
     _markerIndexComplete = false;
     _needsLabelRestore.clear();
+
+    // **Wait out the consistency window before returning** (woneprpc76).
+    //
+    // D11 §5 states retirement as an observable — "a freshly constructed store
+    // of the source backend on the same folder loads zero buckets" — and that
+    // is the sentence the retirement UI asks an operator to verify. Measured
+    // against a real repository with both indexes holding every section
+    // beforehand, it was **not** true at t=0: one of three sections still
+    // resolved the instant `retire()` returned, and convergence took 13.7 s.
+    // An operator who verified in that gap would be told the retirement had
+    // failed when it had not, and the likely next act is to retire again or
+    // migrate back.
+    //
+    // Paid **once**, after the last write, exactly as §6.1's create path pays
+    // its wait once per flush rather than once per section — a retirement of
+    // three hundred sections waits one window, not three hundred. The constant
+    // is the same one, so the standing scale check that re-validates it
+    // (woneprpc73) re-validates this too.
+    //
+    // A poll would return a second or two sooner and cost a request per
+    // section to find that out; on a large retirement that is hundreds of
+    // requests to save seconds on an act that already rewrote every issue.
+    //
+    // The surprise the measurement removed: the **search** index cleared as
+    // fast as the label list. A neutralised body propagates in seconds, where
+    // a newly created one can take minutes (woneprpc73 measured search holding
+    // 283 of 460 markered issues) — so a retirement does not have to outwait
+    // the lag that makes creation expensive.
+    if (listConsistencyWindow > Duration.zero) {
+      await Future<void>.delayed(listConsistencyWindow);
+    }
   }
 
   // ── Issue resolution ────────────────────────────────────────────────────

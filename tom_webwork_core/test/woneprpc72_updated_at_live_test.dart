@@ -32,6 +32,14 @@
 /// reach it. A fine-grained PAT with the same permission should also work and
 /// has **not** been tried — this fleet has never held one. See
 /// `support/github_live_config.dart` for the whole contract.
+///
+/// **Serialised against every other live suite** ([LiveGitHubLock],
+/// woneprpc80). `dart test` runs suites concurrently by default and offers no
+/// per-tag concurrency, so the serialisation has to be expressed by the suites
+/// themselves — and this one did not express it. The library timeout above is
+/// what lets `setUpAll` queue for the lock: it would otherwise run under the
+/// 30-second default and be killed while waiting.
+@Timeout(Duration(minutes: 30))
 library;
 
 import 'package:test/test.dart';
@@ -54,6 +62,14 @@ void main() {
 
   final owner = config.repo.split('/')[0];
   final name = config.repo.split('/')[1];
+
+  // Serialised against every other live suite (woneprpc80): they share one
+  // repository, one hourly quota and one 30/minute search budget.
+  late LiveGitHubLock lock;
+  setUpAll(() async {
+    lock = await LiveGitHubLock.acquire('woneprpc72-updated-at');
+  });
+  tearDownAll(() => lock.release());
 
   test('WONEPRPC72-L1: a comment edit leaves the issue stamp untouched, so it '
       'cannot witness the thread [0921]', () async {

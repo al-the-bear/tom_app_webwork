@@ -33,6 +33,14 @@
 /// not incidental: the thing being measured *is* how a very large object is
 /// treated, and there is no small version of that question. It is skipped
 /// without a token, like every other live suite.
+///
+/// **Serialised against every other live suite** ([LiveGitHubLock],
+/// woneprpc80). `dart test` runs suites concurrently by default and offers no
+/// per-tag concurrency, so the serialisation has to be expressed by the suites
+/// themselves — and this one did not express it. The library timeout above is
+/// what lets `setUpAll` queue for the lock: it would otherwise run under the
+/// 30-second default and be killed while waiting.
+@Timeout(Duration(minutes: 30))
 library;
 
 import 'dart:math';
@@ -70,7 +78,9 @@ void main() {
   late GitHubLiveBranch branch;
   late WebworkGitHubStorage storage;
 
+  late LiveGitHubLock lock;
   setUpAll(() async {
+    lock = await LiveGitHubLock.acquire('woneprpb15-object-ceiling');
     client = GitHubApiClient(token: config.token);
     branch = await GitHubLiveBranch.create(
       client,
@@ -85,6 +95,7 @@ void main() {
     // client, so closing it first would leave the branch undeletable.
     await branch.dispose();
     storage.close();
+    await lock.release();
   });
 
   test(
