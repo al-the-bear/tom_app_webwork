@@ -26,6 +26,18 @@ implementations the shell's seams ask for.
   host is an injectable parameter of `WebworkApp` alongside the AI transports
   and the secret store. A build that passed no host would show every D33 §5.1
   affordance as **absent** rather than disabled (D32 §1.2, seam S25).
+- **The D3 §7.1 diagnostics log** — a `WebworkFileDiagnostics` under
+  `<dataDirectory>/logs/webwork.log`, bound at **one field** and handed to every
+  producer. That single binding is the whole reason each of them takes the port
+  rather than reaching for a logger. §7.1 puts the *location* in device
+  settings, which are read after the first frame, so the root starts at its own
+  default and then reconciles in both directions: a device file that states a
+  path wins (that is the only way a user has to move the log), and one that
+  states none is told where the log is (so the file names the location rather
+  than it being folklore about where this build happens to put things). The
+  shell gets `WebworkDesktopDiagnosticsLog`, which reads the path and any
+  failure off the sink live and reveals the file in the platform's file
+  manager.
 - **`webworkAnnotationStores`** — the D11 store factory, and the one function
   that has to know all three backends. It lives here for the reason seam S26
   exists: the backends take three unrelated transports (a `BundleMedium`; a

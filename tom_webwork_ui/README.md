@@ -323,6 +323,16 @@ more than one document at once:
   document including the §6.1 sidecar. The narrow scope is the default and the
   one that round-trips; the wide one exports the *view*, which is a different
   answer rather than a longer one.
+- **Diagnostics (D3 §7.1)** — `WebworkDiagnosticsLog`, a port with one fact
+  and one command: where this build's rolling log is, whether it stopped, and
+  a request to reveal it. Null when the build keeps none, which is the
+  browser's truthful answer — a rolling file is not a thing a tab has — and the
+  Settings area's Diagnostics section is then **absent** rather than offering
+  to reveal a file that cannot exist. Deliberately not a member of
+  `WebworkShellActions`: everything there is a command the chrome invokes with
+  a `BuildContext`, and folding this in would have meant every widget-test fake
+  implementing three members about a log it has nothing to do with, since
+  `implements` inherits no bodies and a default would have bought nothing.
 - **Scripting (D32, D33 §5)** — `WebworkScriptController` holds a
   `WebworkScriptHost`, the **core port**, so the shell runs scripts without
   naming `tom_webwork_scripts` or an interpreter (S26, arc §5 rule 4); the

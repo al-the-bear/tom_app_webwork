@@ -14,6 +14,7 @@ import 'package:tom_webwork_ui/tom_webwork_ui.dart';
 import 'src/annotation_stores.dart';
 import 'src/app_settings.dart';
 import 'src/content_views.dart';
+import 'src/diagnostics_log.dart';
 import 'src/local_file_actions.dart';
 import 'src/secret_store.dart';
 
@@ -126,14 +127,19 @@ class _WebworkAppState extends State<WebworkApp> {
 
   /// The D3 §7.1 sink this build logs to, bound once and shared.
   ///
-  /// Bounded and in-memory, which is what core ships without a platform: a
-  /// record that outlives the snack bar, the dialog and the run that produced
-  /// it, and that a bug report can be built from. §7.1 asks for a device-local
-  /// **rolling file** as well, and that backend needs `dart:io` and its own
-  /// rotation policy — `woneprpc109` lands it behind `tom_webwork_io.dart` and
-  /// swaps it in **here**, at this one binding, which is the whole reason the
-  /// producers take a port rather than reaching for a logger.
-  final WebworkDiagnostics _diagnostics = WebworkInMemoryDiagnostics();
+  /// The device-local **rolling file**, which is what §7.1 asks for and what a
+  /// desktop can have: a record that outlives the snack bar, the dialog and the
+  /// run that produced it, so a report filed tomorrow is still reconstructable.
+  /// The in-memory ring core ships without a platform is what the browser root
+  /// keeps, and is the final answer there rather than a placeholder.
+  ///
+  /// Bound at **one field**, which is the whole reason every producer takes the
+  /// port rather than reaching for a logger — swapping the backend is this line
+  /// and nothing else.
+  ///
+  /// `late` rather than an initialiser because the path is under
+  /// [WebworkApp.dataDirectory], which only exists once the widget does.
+  late final WebworkFileDiagnostics _diagnostics;
 
   /// The roaming `preferences` group, applied to the `MaterialApp`. Starts at
   /// the defaults so the first frame renders before the container is read.
@@ -199,6 +205,15 @@ class _WebworkAppState extends State<WebworkApp> {
     // and never inside a document bundle, where a queue of undelivered commits
     // would be pushed to the remote *as part of* the document it is still
     // waiting to deliver.
+    // The default location, resolved before the first frame because the first
+    // thing worth logging happens during start-up. D3 §7.1 puts the location in
+    // *device* settings, which are read after the first frame — so `_hydrate`
+    // publishes this path there (making it discoverable, which is the point of
+    // §7.1 naming that file) and repoints the sink if the device already states
+    // another.
+    _diagnostics = WebworkFileDiagnostics(
+      path: '${widget.dataDirectory}/logs/webwork.log',
+    );
     _deviceMedium = DirectoryBundleMedium(Directory(widget.dataDirectory));
     _journal = WebworkMediumCommitJournal(medium: _deviceMedium);
     // The D13 §2.3 transports, in preference order: a running VS Code first
@@ -243,6 +258,10 @@ class _WebworkAppState extends State<WebworkApp> {
       lifecycle: _lifecycle,
       keys: _keys,
       sync: sync,
+      // D3 §7.1: the Settings area reports where the log is and offers to
+      // reveal it. A fact plus one command, which is why it is its own small
+      // port rather than three more members on `WebworkShellActions`.
+      diagnosticsLog: WebworkDesktopDiagnosticsLog(_diagnostics),
       // D11 §1.1: one collaboration store per **folder**, shared by every
       // document in it. The controller does the scoping and the refcounting;
       // the factory below is the only part that has to know the three
@@ -392,6 +411,35 @@ class _WebworkAppState extends State<WebworkApp> {
     // app (no settings surface writes it yet), so there is no round trip to
     // avoid.
     _app.scripts.settings = settings.scripting;
+    await _reconcileLogLocation(settings);
+  }
+
+  /// D3 §7.1: the log's location lives in **device** settings.
+  ///
+  /// Two directions, and both are needed for the sentence to be true. A device
+  /// that states a path wins, because stating one is the only way a user has to
+  /// move the log. A device that states none is *told* where the log is, so the
+  /// file names the location rather than the location being folklore about
+  /// where this build happens to put things.
+  ///
+  /// The write is guarded on the value differing, because it is a commit and a
+  /// launch that rewrote an unchanged file would be a launch that touched the
+  /// disk for nothing.
+  Future<void> _reconcileLogLocation(WebworkAppSettings settings) async {
+    final device = settings.device;
+    if (device == null) return;
+    final stated = device.diagnosticsLogPath;
+    if (stated != null) {
+      _diagnostics.path = stated;
+      return;
+    }
+    device.diagnosticsLogPath = _diagnostics.path;
+    try {
+      await device.save(message: 'Record the Webwork diagnostics log location');
+    } on WebworkStorageException {
+      // The location is a convenience, the log is not. A device file that
+      // cannot be written leaves the sink exactly where it was.
+    }
   }
 
 

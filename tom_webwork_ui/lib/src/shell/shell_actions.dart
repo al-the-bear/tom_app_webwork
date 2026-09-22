@@ -66,3 +66,34 @@ abstract class WebworkShellActions {
   /// forbids, so the whole act belongs to whoever can place both.
   Future<void> copyWithFormatting(BuildContext context, {String? sectionId});
 }
+
+/// The D3 §7.1 device-local log, as the shell sees it.
+///
+/// **Not a member of [WebworkShellActions]**, and the reason is that
+/// interface's own membership rule rather than tidiness: everything there is a
+/// command the chrome invokes with a `BuildContext`, and this is a *fact* the
+/// shell reports plus one command over it. Folding it in would also have meant
+/// every fake in every widget test implementing three members about a log it
+/// has nothing to do with — `implements` inherits no bodies, so a default would
+/// have bought nothing.
+///
+/// Null on [WebworkAppState.diagnosticsLog] means this build keeps no file,
+/// which is the browser's truthful answer: a rolling file is not a thing a tab
+/// has.
+abstract interface class WebworkDiagnosticsLog {
+  /// Where the live file is. Read live rather than captured, because D3 §7.1
+  /// puts the location in device settings and those are read after the first
+  /// frame — so the path a root starts with is not always the one it keeps.
+  String get path;
+
+  /// Why logging stopped, or null while it is working.
+  ///
+  /// Distinct from [WebworkAppState.diagnosticsLog] being null, which means the
+  /// build keeps no log at all. A path with a failure beside it is a build that
+  /// meant to and cannot — a full disk, a read-only directory — and that is a
+  /// different sentence for the reader.
+  String? get failure;
+
+  /// Shows [path] in the platform's file manager.
+  Future<void> reveal();
+}

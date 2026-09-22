@@ -479,8 +479,24 @@ oldest-out `WebworkInMemoryDiagnostics` ring, since a diagnostics sink that grow
 without limit is a memory leak wearing a useful name. `webworkLogScriptRun` is
 the one script-run emitter: its level follows the *outcome* and never the
 narrowing, and it carries a `sourceHash` rather than the program, so a run stays
-identifiable in a log that can still be attached to a bug report. The §7.1
-rolling device-local file needs `dart:io` and is therefore not here.
+identifiable in a log that can still be attached to a bug report.
+
+The §7.1 **rolling device-local file** is the third sink,
+`WebworkFileDiagnostics`, and it is behind `tom_webwork_io.dart` because it
+needs `dart:io` and the default barrel must still link under dart2js. Four
+things about it are decisions rather than plumbing. It writes **one JSON object
+per line** from the event's own map, so the payload is still data when it
+reaches the file — and a value that is not JSON-shaped is written as
+`<non-JSON TypeName>` rather than through `toString()`, which keeps the finding
+and leaks nothing a token's `toString()` would. The ceiling is checked **before**
+the append, so it is a ceiling rather than a line the file crosses and retreats
+from. A refused write **stops** the sink and keeps the reason (`failure`): it
+cannot tell a transient fault from a full disk, and retrying per line turns the
+second into a stall on every operation that logs. And its `path` is settable,
+because §7.1 puts the location in *device* settings and those are read after the
+first frame — so a root builds the sink at its own default and repoints it if
+the device states another. `WebworkDeviceSettings.diagnosticsLogPath` is that
+key.
 
 Beside the event sits `WebworkDiagnosticNotice`, for a finding that has to be
 **both shown and logged**. Some findings are addressed to a person as well as to
@@ -679,7 +695,7 @@ Four libraries, split by what they force a consumer to link:
 | `package:tom_webwork_core/tom_webwork_core.dart` | nothing beyond `yaml` / `archive` | the model, the bundle store, search/TOC/merge — the plaintext path, **`kdbx`-free, network-free and `dart:io`-free** |
 | `package:tom_webwork_core/tom_webwork_kdbx.dart` | `kdbx` (GPL-3.0) | the KDBX container: `WebworkKdbxStore`, `WebworkKeyProvider`, the settings store |
 | `package:tom_webwork_core/tom_webwork_github.dart` | `tom_github_api` + an HTTP stack | GitHub-backed storage (D3 §2.3) and issue-thread annotations (D11 §6) |
-| `package:tom_webwork_core/tom_webwork_io.dart` | `dart:io` | the local filesystem: `LocalFileSystemStorage`, `DirectoryBundleMedium`, the directory save/load pair |
+| `package:tom_webwork_core/tom_webwork_io.dart` | `dart:io` | the local filesystem: `LocalFileSystemStorage`, `DirectoryBundleMedium`, the directory save/load pair — and the D3 §7.1 rolling log, `WebworkFileDiagnostics` |
 
 The split is load-bearing, not cosmetic. Importing the first alone is what
 keeps a plaintext-only build free of the GPL `kdbx` dependency and of any

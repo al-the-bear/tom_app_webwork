@@ -43,6 +43,14 @@ class WebworkDeviceSettings {
   /// device's `settings.webwork.kdbx` master key.
   static const settingsKeyHandleKey = 'settingsKeyHandle';
 
+  /// D3 §7.1: where this device's rolling diagnostics log is written.
+  ///
+  /// The location lives here rather than in the §1.2 user groups because it
+  /// describes the machine — a path that is right on one device is meaningless
+  /// on another — and because it has to be readable when the settings container
+  /// will not open, which is one of the situations somebody reads a log for.
+  static const diagnosticsLogPathKey = 'diagnosticsLogPath';
+
   final String locator;
   final WebworkStorage storage;
 
@@ -80,6 +88,19 @@ class WebworkDeviceSettings {
 
   set settingsKeyHandle(String? handle) =>
       this[settingsKeyHandleKey] = handle;
+
+  /// D3 §7.1: the rolling log's path, or null when this device states none.
+  ///
+  /// Null is the ordinary first-run answer rather than an error: a root
+  /// resolves a default, writes it here so the location is discoverable, and
+  /// honours a value already present.
+  String? get diagnosticsLogPath {
+    final value = _values[diagnosticsLogPathKey];
+    return value is String && value.isNotEmpty ? value : null;
+  }
+
+  set diagnosticsLogPath(String? path) =>
+      this[diagnosticsLogPathKey] = path;
 
   /// Reads the file, treating "no file" as "an empty file".
   ///

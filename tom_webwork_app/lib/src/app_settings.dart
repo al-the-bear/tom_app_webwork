@@ -30,6 +30,14 @@ import 'package:tom_webwork_core/tom_webwork_kdbx.dart';
 class WebworkAppSettings {
   final WebworkSettingsContainer container;
 
+  /// The D3 §1.1 **device** half of the pair, or null when this build has none.
+  ///
+  /// Held rather than discarded after the §1.4 bootstrap because a second key
+  /// lives in it: §7.1 puts the diagnostics log's location in device settings,
+  /// and the root reconciles that after the container is open. Loaded by the
+  /// bootstrap, so a reader here needs no second read.
+  final WebworkDeviceSettings? device;
+
   /// The last value read from (or written to) the container.
   ///
   /// Held rather than re-read because settings are advisory and read on every
@@ -74,6 +82,7 @@ class WebworkAppSettings {
 
   WebworkAppSettings(
     this.container, {
+    this.device,
     this.diagnostics = const WebworkNullDiagnostics(),
   });
 
@@ -101,18 +110,19 @@ class WebworkAppSettings {
     WebworkStorage storage = const LocalFileSystemStorage(),
     WebworkDiagnostics diagnostics = const WebworkNullDiagnostics(),
   }) async {
+    final device = WebworkDeviceSettings(
+      locator: '$directory/${WebworkDeviceSettings.fileName}',
+      storage: storage,
+    );
     final bootstrap = WebworkSettingsBootstrap(
-      device: WebworkDeviceSettings(
-        locator: '$directory/${WebworkDeviceSettings.fileName}',
-        storage: storage,
-      ),
+      device: device,
       secrets: secrets,
       keys: keys,
       storage: storage,
       locator: '$directory/${WebworkSettingsContainer.fileName}',
     );
     return WebworkAppSettings(await bootstrap.ensure(),
-        diagnostics: diagnostics);
+        device: device, diagnostics: diagnostics);
   }
 
   /// The D3 §1.2 `keys` group, once the container is open.

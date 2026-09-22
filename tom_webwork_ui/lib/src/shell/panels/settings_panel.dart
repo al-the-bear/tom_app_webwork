@@ -8,6 +8,10 @@
 /// Wave 1 ships the `sync` group (D28 §11), the `identity` group (D3 §1.2),
 /// the `collaboration` group (D11 §4.2 / §5) and the `ai` group (D13 §9); the
 /// rest arrive with the features that own them.
+///
+/// The last section is the odd one and says so where it is declared: D3 §7.1's
+/// log location is **device** settings, not a §1.2 user group, so it is read
+/// from the host rather than from the settings container.
 library;
 
 import 'package:flutter/material.dart';
@@ -27,6 +31,7 @@ class WebworkSettingsPanel extends StatelessWidget {
     WebworkSyncSettingsSection(),
     WebworkCollaborationSettingsSection(),
     WebworkAiSettingsSection(),
+    WebworkDiagnosticsSettingsSection(),
   ];
 
   @override
@@ -856,4 +861,64 @@ class _AiFieldsState extends State<_AiFields> {
         for (final c in candidates)
           if (c.identity == identity) c.port,
       ]..sort();
+}
+
+/// The D3 §7.1 diagnostics log — where it is, and how to get at it.
+///
+/// Not a §1.2 settings group: §7.1 puts the location in **device** settings,
+/// which describe the machine and are deliberately not synced. So there is
+/// nothing to edit here, and the section is a pointer rather than a form.
+///
+/// **Absent when the host writes no log**, which is the honest answer for the
+/// browser — a rolling file is not a thing a tab has — and for any build that
+/// binds only the in-memory ring. A section that offered to reveal a file that
+/// does not exist would be worse than none.
+class WebworkDiagnosticsSettingsSection extends StatelessWidget {
+  const WebworkDiagnosticsSettingsSection({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final log = WebworkAppState.of(context).diagnosticsLog;
+    if (log == null) return const SizedBox.shrink();
+    final theme = Theme.of(context);
+    final failure = log.failure;
+    return Padding(
+      key: const Key('webwork-settings-diagnostics'),
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text('Diagnostics', style: theme.textTheme.labelLarge),
+          const SizedBox(height: 4),
+          Text(
+            'Operations are logged to a rolling file on this device. It '
+            'records what was done and where — never document content, and '
+            'never a secret.',
+            style: theme.textTheme.bodySmall,
+          ),
+          const SizedBox(height: 6),
+          SelectableText(log.path, style: theme.textTheme.bodySmall),
+          if (failure != null) ...[
+            const SizedBox(height: 6),
+            Text(
+              'Logging stopped: $failure',
+              key: const Key('webwork-diagnostics-failure'),
+              style: theme.textTheme.bodySmall
+                  ?.copyWith(color: theme.colorScheme.error),
+            ),
+          ],
+          const SizedBox(height: 6),
+          Align(
+            alignment: Alignment.centerLeft,
+            child: TextButton.icon(
+              key: const Key('webwork-diagnostics-reveal'),
+              onPressed: log.reveal,
+              icon: const Icon(Icons.folder_open_outlined, size: 16),
+              label: const Text('Reveal log'),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
 }

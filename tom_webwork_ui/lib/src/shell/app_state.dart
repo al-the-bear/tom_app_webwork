@@ -58,6 +58,14 @@ class WebworkAppState extends ChangeNotifier {
   /// the app runs, so the affordance is hidden rather than disabled.
   final WebworkScriptController scripts;
 
+  /// The D3 §7.1 device-local log, or null when this build keeps none.
+  ///
+  /// A fact the shell reports rather than a capability it uses, which is why it
+  /// is here and not on [actions]: nothing in the shell writes to it, and the
+  /// one surface that reads it — the Settings area's Diagnostics section — is
+  /// absent when it is null.
+  final WebworkDiagnosticsLog? diagnosticsLog;
+
   /// The D11 collaboration registry, or null when the composition root wired no
   /// annotation backend.
   ///
@@ -133,6 +141,7 @@ class WebworkAppState extends ChangeNotifier {
     required this.keys,
     this.actions,
     this.annotations,
+    this.diagnosticsLog,
     WebworkContentViewRegistry? registry,
     WebworkAnnotationEditorRegistry? annotationEditors,
     WebworkSearch? search,

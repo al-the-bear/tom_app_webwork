@@ -77,9 +77,13 @@ class _WebworkWebAppState extends State<WebworkWebApp> {
   /// The D3 §7.1 sink for the browser build.
   ///
   /// In-memory and bounded, and unlike the desktop root that is where it
-  /// *stays*: §7.1's device-local rolling file is a filesystem, which a tab
-  /// does not have. So this is not a placeholder awaiting `woneprpc109` — it is
-  /// the browser's answer, and records here live for the session.
+  /// *stays*: §7.1's device-local rolling file needs a filesystem, which a tab
+  /// does not have. So this is not a placeholder — it is the browser's answer,
+  /// and records here live for the session.
+  ///
+  /// `WebworkAppState.diagnosticsLog` is correspondingly **not** bound below,
+  /// so the Settings area's Diagnostics section is absent rather than offering
+  /// to reveal a file that cannot exist.
   final WebworkDiagnostics _diagnostics = WebworkInMemoryDiagnostics();
   late final WebworkCommitJournal _journal;
 
