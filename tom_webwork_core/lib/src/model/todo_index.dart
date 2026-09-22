@@ -6,6 +6,7 @@ import 'change_event.dart';
 import 'document.dart';
 import 'mutation.dart';
 import 'section.dart';
+import 'section_index_target.dart';
 import 'todo.dart';
 import 'todo_list.dart';
 
@@ -315,6 +316,10 @@ class WebworkTodoIndex {
   /// Returns whether anything about the index could have changed, so a holder
   /// can decide whether to repaint without diffing the result.
   ///
+  /// Which events matter, and where to look, is
+  /// [webworkSectionIndexTarget]'s — shared with `WebworkEventIndex`, because
+  /// that half is identical between them and is the half that is subtle.
+  ///
   /// **Re-reads rather than patches.** The event says *which* section changed
   /// and nothing about what it now contains; the section is the authority, and
   /// asking it is what keeps the index derived. That also makes the three
@@ -323,20 +328,10 @@ class WebworkTodoIndex {
   /// became a `todo` section gains them, and a section whose items were
   /// rewritten wholesale is simply re-parsed.
   bool applyEvent(WebworkChangeEvent event, WebworkDocument document) {
-    // Preferences and conflict records change no section (§8.2), and the
-    // partition is asked rather than the kind names re-listed, so a kind added
-    // later costs this nothing.
-    if (!event.isSectionScoped) return false;
-    final id = event.sectionId;
-    if (id == null) return false;
-
-    // A child-slot edit cannot move a todo: C3 items live in `content`, and
-    // `children` carries structure (D1 §3.2). Skipping it is not an
-    // optimisation — re-parsing here would be correct but pointless work on
-    // the one event kind a large document emits most.
-    if (event.kind == WebworkChangeKind.childrenChanged) return false;
-
-    final section = document.sections[id];
+    final target = webworkSectionIndexTarget(event, document);
+    if (target == null) return false;
+    final id = target.id;
+    final section = target.section;
     if (section == null) {
       // `_sections` is what [entries] walks, so it alone decides whether this
       // changed anything; dropping the parse is housekeeping that keeps a long

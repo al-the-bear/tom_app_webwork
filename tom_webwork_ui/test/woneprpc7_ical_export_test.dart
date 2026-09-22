@@ -219,6 +219,13 @@ Future<void> exportWith(
   await tester.pumpAndSettle();
 }
 
+/// Titles in [ics], for the one assertion that is about content rather than
+/// membership.
+List<String> summariesIn(String ics) => [
+      for (final e in const WebworkICalendarCodec().decode(ics).events)
+        e.appointment.title,
+    ];
+
 List<String> uidsIn(String ics) => [
       for (final e in const WebworkICalendarCodec().decode(ics).events)
         e.appointment.id,
@@ -258,6 +265,39 @@ void main() {
       'weekly@example.com',
     ], reason: 'the sidecar appointment is on the calendar but not in this '
         'body, and this scope is about the body');
+  });
+
+  testWidgets(
+      'WONEPRPC96-11: an edit reaches the aggregate export with nothing '
+      'rebuilt [0922]', (t) async {
+    // The aggregate scope reads the shell's **converged** index rather than
+    // building one, which removes a second place deciding what that scope is.
+    //
+    // **This does not discriminate between the two, and the mutation run is
+    // what established that.** Pointing the export back at a fresh build left
+    // this green — necessarily, because a fresh build is *correct*; the two
+    // differ only when convergence is broken, which is the thing the core
+    // suite tests directly. What this does assert is worth having anyway: the
+    // aggregate export is current after an edit, whichever index it came
+    // from.
+    final built = await openCalendar(t);
+    final document = built.app.workspace.documents[_locator]!;
+    final calendar = document.sections[_idCalendar]!;
+
+    final renamed = const WebworkCalendarCodec()
+        .appointmentsFromSection(calendar);
+    for (final a in renamed) {
+      if (a.id == 'standup@example.com') a.title = 'Renamed';
+    }
+    const WebworkCalendarCodec()
+        .storeAppointmentsInSection(calendar, renamed, label: 'Rename');
+    await t.pumpAndSettle();
+
+    await exportWith(t, WebworkICalExportScope.aggregate);
+
+    expect(summariesIn(built.actions.ics!), contains('Renamed'));
+    expect(summariesIn(built.actions.ics!), isNot(contains('Daily standup')),
+        reason: 'the pre-edit title is what a stale index would export');
   });
 
   testWidgets('the aggregate scope includes the sidecar appointments',

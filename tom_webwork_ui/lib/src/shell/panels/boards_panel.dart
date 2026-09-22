@@ -56,6 +56,7 @@ class _WebworkBoardsPanelState extends State<WebworkBoardsPanel> {
       // every change event, and building one re-parses every C3 body in every
       // open document — per keystroke, on the frame the user is typing into.
       todoIndexFor: app.todoIndexFor,
+      eventIndexFor: app.eventIndexFor,
     );
     final matched = index.todosMatching(_condition);
     final todos =

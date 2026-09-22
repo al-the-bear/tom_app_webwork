@@ -130,13 +130,18 @@ WebworkEventIndex _indexFor(
     switch (scope) {
       WebworkICalExportScope.section =>
         WebworkEventIndex.build(sections: [section]),
-      WebworkICalExportScope.aggregate => WebworkEventIndex.build(
-          sections: [
-            for (final s in document.sections.values)
-              if (s.type == WebworkSectionType.calendar) s,
-          ],
-          annotations: app.annotationsFor(locator),
-        ),
+      // The shell's **converged** index when it has one. This scope is the
+      // document-wide D9 §5 view, which is precisely what the shell holds, so
+      // building a second one here would be a second place deciding what the
+      // aggregate scope *is*. The fallback is for a host with no held index —
+      // and it drops the pre-filter the old form carried, because the index
+      // keeps the calendars itself (`woneprpc64`): a filter repeated at every
+      // call site is a filter one call site will omit.
+      WebworkICalExportScope.aggregate => app.eventIndexFor(locator) ??
+          WebworkEventIndex.build(
+            sections: document.sections.values.toList(),
+            annotations: app.annotationsFor(locator),
+          ),
     };
 
 /// `<headline-slug>.ics`, or `<headline-slug>-calendar.ics` for the aggregate.

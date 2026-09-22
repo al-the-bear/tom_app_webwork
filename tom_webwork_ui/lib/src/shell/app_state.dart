@@ -100,6 +100,14 @@ class WebworkAppState extends ChangeNotifier {
   /// so an index need not do that.
   final Map<String, WebworkTodoIndex> _todoIndexes = {};
 
+  /// The D9 §5 event index per open document, converged from the same §8.2
+  /// subscription the todo index rides.
+  ///
+  /// Document-scoped, which is the **workspace** half of D9 §5. A calendar
+  /// *section's* editor gets its own index over that one body plus the folder's
+  /// §6.1 sidecar, which is a different scope and not a filter of this one.
+  final Map<String, WebworkEventIndex> _eventIndexes = {};
+
   /// The D2 §5 search index's subscription per open document.
   ///
   /// Separate from [_conflictFeeds] because `WebworkSearch.follow` owns its
@@ -184,6 +192,10 @@ class WebworkAppState extends ChangeNotifier {
   /// open. What the Boards panel aggregates over.
   WebworkTodoIndex? todoIndexFor(String locator) => _todoIndexes[locator];
 
+  /// The converged D9 §5 workspace event index for [locator], or null when it
+  /// is not open.
+  WebworkEventIndex? eventIndexFor(String locator) => _eventIndexes[locator];
+
   /// The annotation store serving [locator]'s folder, if one is open.
   ///
   /// The one place the shell resolves a document to its store, so the content
@@ -257,6 +269,7 @@ class WebworkAppState extends ChangeNotifier {
     for (final locator in departed) {
       search.removeDocument(locator);
       _todoIndexes.remove(locator);
+      _eventIndexes.remove(locator);
       unawaited(_indexFeeds.remove(locator)?.cancel());
       unawaited(sync.untrack(locator));
       unawaited(annotations?.release(locator) ?? Future.value());
@@ -269,7 +282,7 @@ class WebworkAppState extends ChangeNotifier {
     // pass already fires for the D11 controller's own notifications, and
     // re-reading buckets already in memory costs nothing, so there is no
     // second "remember to call this" site to get wrong.
-    _refreshTodoAnnotations();
+    _refreshIndexAnnotations();
   }
 
   /// Binds the two services that are keyed on *model identity* — the undo
@@ -306,8 +319,16 @@ class WebworkAppState extends ChangeNotifier {
     unawaited(_indexFeeds.remove(locator)?.cancel());
     _indexFeeds[locator] = search.follow(locator, document);
     _todoIndexes[locator] = _buildTodoIndex(locator, document);
+    _eventIndexes[locator] = _buildEventIndex(locator, document);
     _bindShellReactions(locator, document);
   }
+
+  /// Builds the D9 §5 workspace event index for [locator].
+  WebworkEventIndex _buildEventIndex(String locator, WebworkDocument document) =>
+      WebworkEventIndex.build(
+        sections: document.sections.values.toList(),
+        annotations: annotationsFor(locator),
+      );
 
   /// Builds the D8 §3.3 index for [locator] against the folder's store.
   WebworkTodoIndex _buildTodoIndex(String locator, WebworkDocument document) =>
@@ -326,17 +347,22 @@ class WebworkAppState extends ChangeNotifier {
   /// store at all, or against one a §5 migration has since replaced. A refresh
   /// cannot fix that, because the store is what it reads *from*; only a
   /// rebuild can.
-  void _refreshTodoAnnotations() {
-    for (final entry in _todoIndexes.entries) {
-      final store = annotationsFor(entry.key);
-      if (identical(entry.value.annotationStore, store)) {
-        entry.value.refreshAnnotations();
-      } else {
-        final document = workspace.documents[entry.key];
-        if (document != null) {
-          _todoIndexes[entry.key] = _buildTodoIndex(entry.key, document);
-        }
+  void _refreshIndexAnnotations() {
+    for (final locator in _todoIndexes.keys.toList()) {
+      final store = annotationsFor(locator);
+      final todos = _todoIndexes[locator]!;
+      final events = _eventIndexes[locator];
+      final matches = identical(todos.annotationStore, store) &&
+          (events == null || identical(events.annotationStore, store));
+      if (matches) {
+        todos.refreshAnnotations();
+        events?.refreshAnnotations();
+        continue;
       }
+      final document = workspace.documents[locator];
+      if (document == null) continue;
+      _todoIndexes[locator] = _buildTodoIndex(locator, document);
+      _eventIndexes[locator] = _buildEventIndex(locator, document);
     }
   }
 
@@ -371,6 +397,7 @@ class WebworkAppState extends ChangeNotifier {
       // one stream, one listener, and no way for the two to disagree about
       // which events a document produced.
       _todoIndexes[locator]?.applyEvent(event, document);
+      _eventIndexes[locator]?.applyEvent(event, document);
       // Every event, not only the conflict ones. The shell repaints because a
       // document changed, and §8.2 is the only channel that says so — the
       // alternative was six call sites remembering to ask, which is the same
@@ -404,6 +431,8 @@ class WebworkAppState extends ChangeNotifier {
       unawaited(feed.cancel());
     }
     _indexFeeds.clear();
+    _todoIndexes.clear();
+    _eventIndexes.clear();
     super.dispose();
   }
 

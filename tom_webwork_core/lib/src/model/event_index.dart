@@ -1,7 +1,10 @@
 import '../collaboration/annotation_store.dart';
 import '../ical/icalendar.dart';
 import 'appointment.dart';
+import 'change_event.dart';
+import 'document.dart';
 import 'section.dart';
+import 'section_index_target.dart';
 
 /// Where a calendar event came from.
 enum WebworkEventSource {
@@ -62,23 +65,150 @@ class WebworkCalendarEvent {
 class WebworkEventIndex {
   static const _codec = WebworkCalendarCodec();
 
-  final List<WebworkCalendarEvent> events;
-
-  /// The inputs this index projects, kept so it can [rebuild].
+  /// The sections this index covers, in the order they were given.
   final List<WebworkSection> _sections;
+
+  /// Parsed §5.3 bodies, by section id. Only `calendar` sections appear.
+  final Map<String, List<WebworkAppointment>> _stored;
+
+  /// §6.1 sidecar appointments by the section they are anchored on, in the
+  /// store's own `allSections()` order.
+  final Map<String, List<WebworkAppointment>> _anchored;
+
   final WebworkAnnotationStore? _annotations;
 
-  WebworkEventIndex._(this.events, this._sections, this._annotations);
+  List<WebworkCalendarEvent>? _events;
 
-  /// Re-projects the same inputs.
+  WebworkEventIndex._(
+    this._sections,
+    this._stored,
+    this._anchored,
+    this._annotations,
+  );
+
+  /// Every event this index projects, sorted by start and then id.
   ///
-  /// Sections are mutable, so an edit that writes back through
-  /// [WebworkCalendarCodec] changes what the inputs hold without changing
-  /// *which* inputs they are. Re-projecting is therefore the whole refresh —
-  /// the same recompute-don't-patch shape the D8 board projection uses, and the
-  /// reason an edit and a reload cannot drift apart.
+  /// **Memoised, where `WebworkTodoIndex.entries` is not** — the two differ
+  /// for one reason and it is worth stating, because otherwise the pair looks
+  /// inconsistent. Materialising a todo list is a concatenation; materialising
+  /// this one is a concatenation *and a sort*, and [eventsOn] is called once
+  /// per day cell, so a month grid asks for this ~35 times in a frame. The
+  /// memo is safe because both halves are cached and both have an explicit
+  /// convergence point ([applyEvent], [refreshAnnotations]): there is no input
+  /// that can change without passing through one of them that was not already
+  /// able to go stale in the caches themselves.
+  List<WebworkCalendarEvent> get events => _events ??= _materialise();
+
+  List<WebworkCalendarEvent> _materialise() {
+    final out = <WebworkCalendarEvent>[];
+    for (final section in _sections) {
+      for (final appointment
+          in _stored[section.id] ?? const <WebworkAppointment>[]) {
+        out.add(WebworkCalendarEvent(
+          appointment: appointment,
+          sectionId: section.id,
+          source: WebworkEventSource.section,
+        ));
+      }
+    }
+    for (final bucket in _anchored.entries) {
+      for (final appointment in bucket.value) {
+        out.add(WebworkCalendarEvent(
+          appointment: appointment,
+          sectionId: bucket.key,
+          source: WebworkEventSource.collaboration,
+        ));
+      }
+    }
+    out.sort(_byStartThenId);
+    return out;
+  }
+
+  /// A fresh index over the same origins, re-parsing every body.
+  ///
+  /// The **un-followed** path: an index nobody is feeding §8.2 events to has
+  /// no other way to see a write. A held index converges through [applyEvent]
+  /// instead and never needs this.
   WebworkEventIndex rebuild() =>
       WebworkEventIndex.build(sections: _sections, annotations: _annotations);
+
+  // ── §8.2 convergence ────────────────────────────────────────────────────
+
+  /// Folds one §8.2 event into this index, re-reading the affected section
+  /// from [document]. Returns whether anything could have changed.
+  ///
+  /// Which events matter, and where to look, is
+  /// [webworkSectionIndexTarget]'s — shared with `WebworkTodoIndex`.
+  ///
+  /// **Re-reads rather than patches**, for the reason `WebworkTodoIndex` does:
+  /// the event says *which* section changed and nothing about what it now
+  /// holds, so the section stays the authority and the awkward cases — a
+  /// section retyped away from `calendar`, one retyped into it, a body
+  /// rewritten wholesale — fall out instead of needing an enumeration.
+  ///
+  /// This converges the **stored series**, not occurrences. Recurrence is
+  /// expanded live in [eventsOn] (D9 §4.2), so expansion is a property of the
+  /// *query* and neither this nor [rebuild] performs any.
+  bool applyEvent(WebworkChangeEvent event, WebworkDocument document) {
+    final target = webworkSectionIndexTarget(event, document);
+    if (target == null) return false;
+    final id = target.id;
+    final section = target.section;
+    if (section == null) {
+      // `_sections` is what [_materialise] walks, so it alone decides whether
+      // this changed anything; dropping the parse is housekeeping that keeps a
+      // long session from retaining the bodies of deleted sections.
+      _stored.remove(id);
+      final before = _sections.length;
+      _sections.removeWhere((s) => s.id == id);
+      if (_sections.length == before) return false;
+      _events = null;
+      return true;
+    }
+
+    if (!_sections.any((s) => s.id == id)) {
+      // Appended, which is where `document.sections` puts a new section too —
+      // it is insertion-ordered, so the two agree about order.
+      _sections.add(section);
+    }
+
+    if (section.type != WebworkSectionType.calendar) {
+      if (_stored.remove(id) == null) return false;
+      _events = null;
+      return true;
+    }
+    _stored[id] = _codec.appointmentsFromSection(section);
+    _events = null;
+    return true;
+  }
+
+  /// Re-reads the §6.1 sidecar half from the store.
+  ///
+  /// Wholesale where [applyEvent] is per-section, and for the same reason
+  /// `WebworkTodoIndex.refreshAnnotations` is: `allSections()` is a
+  /// read-through over buckets already in memory, so re-reading every bucket
+  /// costs no parsing — which makes a per-change variant complexity with no
+  /// payoff, and would oblige the holder to take a second subscription to a
+  /// stream the D11 controller is already listening to.
+  bool refreshAnnotations() {
+    final annotations = _annotations;
+    if (annotations == null) return false;
+    _anchored
+      ..clear()
+      ..addEntries(annotations.allSections().map((bucket) => MapEntry(
+            bucket.key,
+            [...bucket.value.appointments],
+          )));
+    _events = null;
+    return true;
+  }
+
+  /// The D11 store this index reads its §6.1 half from, if any.
+  ///
+  /// Exposed because a folder's store arrives **after** its documents open, so
+  /// a holder has to be able to notice that the store it built against is not
+  /// the one now serving the folder, and rebuild rather than refresh.
+  WebworkAnnotationStore? get annotationStore => _annotations;
 
   /// Builds the index from the open documents' [sections] and the folder's
   /// [annotations] store (if present).
@@ -101,26 +231,20 @@ class WebworkEventIndex {
     List<WebworkSection> sections = const [],
     WebworkAnnotationStore? annotations,
   }) {
-    final events = <WebworkCalendarEvent>[
-      for (final section in sections)
-        if (section.type == WebworkSectionType.calendar)
-          for (final appointment in _codec.appointmentsFromSection(section))
-            WebworkCalendarEvent(
-              appointment: appointment,
-              sectionId: section.id,
-              source: WebworkEventSource.section,
-            ),
-      if (annotations != null)
-        for (final bucket in annotations.allSections())
-          for (final appointment in bucket.value.appointments)
-            WebworkCalendarEvent(
-              appointment: appointment,
-              sectionId: bucket.key,
-              source: WebworkEventSource.collaboration,
-            ),
-    ];
-    events.sort(_byStartThenId);
-    return WebworkEventIndex._(events, sections, annotations);
+    return WebworkEventIndex._(
+      [...sections],
+      {
+        for (final section in sections)
+          if (section.type == WebworkSectionType.calendar)
+            section.id: _codec.appointmentsFromSection(section),
+      },
+      {
+        if (annotations != null)
+          for (final bucket in annotations.allSections())
+            bucket.key: [...bucket.value.appointments],
+      },
+      annotations,
+    );
   }
 
   /// The **stored** appointment behind [appointmentId] — the series, with its

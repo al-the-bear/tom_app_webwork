@@ -97,6 +97,16 @@ anchored half wholesale, which is the right granularity when there is nothing
 to parse. `rebuild()` remains the **un-followed** path, for an index nobody is
 feeding events to.
 
+`WebworkEventIndex` (D9 §5) converges the same way and differs in one
+documented place: its projection is **sorted**, so the materialised list is
+memoised where the todo index's is not — `eventsOn` is asked once per day cell,
+so a month grid wants it ~35 times in a frame. What the two share is
+`webworkSectionIndexTarget`, which answers *which* events matter and *where to
+look*: ask D2 §8.2's partition rather than testing `sectionId == null` (a
+`conflictsChanged` event is document-scoped **and** names a section), skip
+`childrenChanged` (items and appointments live in `content`), and let the
+document rather than the mutation say what the section now holds.
+
 It **computes no inverse of its own**. A section write goes through the type's
 codec into `webworkWriteContent`, which routes to the owning document's §2.3
 `updateContent` — so the inverse, the `modified` bump, the dirty flag, the §8.2

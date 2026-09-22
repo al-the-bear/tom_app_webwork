@@ -230,6 +230,7 @@ class WebworkBoardsOverview {
     required Map<String, WebworkDocument> documents,
     WebworkAnnotationStore? Function(String locator)? annotationsFor,
     WebworkTodoIndex? Function(String locator)? todoIndexFor,
+    WebworkEventIndex? Function(String locator)? eventIndexFor,
   }) {
     const resolver = WebworkCategoryResolver();
     final boards = <WebworkBoardListing>[];
@@ -277,10 +278,11 @@ class WebworkBoardsOverview {
       // section editor, and by the same code. The whole section list, because
       // the index keeps the calendars itself (woneprpc64): a filter repeated
       // at every call site is a filter one call site will omit.
-      final eventIndex = WebworkEventIndex.build(
-        sections: document.value.sections.values.toList(),
-        annotations: annotationsFor?.call(locator),
-      );
+      final eventIndex = eventIndexFor?.call(locator) ??
+          WebworkEventIndex.build(
+            sections: document.value.sections.values.toList(),
+            annotations: annotationsFor?.call(locator),
+          );
       for (final event in eventIndex.events) {
         if (sectionOwner[event.sectionId] != locator) continue;
         events.add(

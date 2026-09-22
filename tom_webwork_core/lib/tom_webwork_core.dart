@@ -76,6 +76,7 @@ export 'src/model/ref_resolver.dart';
 export 'src/model/rich_text.dart';
 export 'src/model/script.dart';
 export 'src/model/section.dart';
+export 'src/model/section_index_target.dart';
 export 'src/model/section_anchors.dart';
 export 'src/model/sheet.dart';
 export 'src/model/slug.dart';
