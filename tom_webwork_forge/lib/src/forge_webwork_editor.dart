@@ -1,0 +1,229 @@
+import 'dart:async';
+
+import 'package:flutter/foundation.dart';
+import 'package:flutter/material.dart';
+import 'package:tom_editors_shared/tom_editors_shared.dart';
+import 'package:tom_forge_core/tom_forge_core.dart';
+import 'package:tom_forge_ui/tom_forge_ui.dart';
+import 'package:tom_webwork_core/tom_webwork_core.dart';
+import 'package:tom_webwork_ui/tom_webwork_ui.dart';
+
+/// The D12 §2 Forge adapter: one Webwork document presented to the Forge shell
+/// as a `ForgeSchemaEditor`.
+///
+/// It **owns its model**. Forge's text-buffer `ForgeDocument` is not adopted,
+/// [getContent] returns null, and the container is written by Webwork's own
+/// store — so the KDBX serializer and its licence stay inside `tom_webwork_*`
+/// (§2.2, §2.3).
+///
+/// ## Undo/redo is the seam this class exists for first
+///
+/// Forge has **two** undo entry points, and they do not lead to the same place:
+///
+/// - `forge.edit.undo` — the standard editing action. `DefaultShellApi`
+///   routes it to the active editor's `EditorActionProvider`, which is this
+///   class, and **does not fall through** to the shell's own manager when the
+///   editor declines it.
+/// - `edit.undo` — the Forge application's Edit-menu action, which calls
+///   `shellApi.undoManager.undo()` directly.
+///
+/// This editor answers the first against the hosted document's D2 §7
+/// [WebworkUndoStack] — the *same* history the standalone shell's icon bar and
+/// Ctrl-Z drive, reached the same way, through [WebworkAppState.undo]. The two
+/// hosts therefore share a history implementation and not a history: each drives
+/// its own `WebworkAppState`, and within one host there is exactly one stack per
+/// open document.
+///
+/// **No bridge entry is pushed into Forge's `DefaultUndoManager`,** and that is
+/// a decision rather than an omission. The text editors bridge — they call
+/// `ShellEditorIntegration.notifyTextEdit()`, which pushes a shadow `UndoEntry`
+/// whose undo delegates back to the editor — so that `edit.undo` reaches them
+/// too. Webwork does not, because its history is per *document* and
+/// composite-grouped: a shadow stack would be a second record of the same
+/// facts, and the two would diverge the first time a user pressed Webwork's own
+/// undo button, which pops Webwork's stack and leaves the shadow entry standing.
+/// One history with one owner is the same rule Webwork applies to writes (S8).
+///
+/// The cost of that decision is stated rather than hidden: with a Webwork
+/// editor focused, Forge's `edit.undo` menu item still reaches Forge's manager,
+/// which holds whatever another editor last pushed. That is a **Forge**
+/// arrangement — `ForgeYamlEditor` in tree mode is in the same position — not a
+/// Webwork one, and it is not fixable from this side, because `edit.undo` is
+/// registered by `tom_forge_app` and may not know Webwork exists.
+class ForgeWebworkEditor extends ForgeSchemaEditor {
+  ForgeWebworkEditor({
+    required this.app,
+    required this.documentLocator,
+  }) {
+    _title = ValueNotifier<String>(_titleFor(documentLocator));
+    _dirty.value = app.workspace.isDirty(documentLocator);
+    app.addListener(_onAppChanged);
+  }
+
+  /// The hosted workspace. The **same** object a standalone build assembles:
+  /// this adapter chooses no implementations of its own.
+  final WebworkAppState app;
+
+  /// Which open document this editor tab is bound to.
+  final String documentLocator;
+
+  late final ValueNotifier<String> _title;
+  final ValueNotifier<String?> _titleExtension =
+      ValueNotifier<String?>('Webwork');
+  final ValueNotifier<bool> _dirty = ValueNotifier<bool>(false);
+  final StreamController<void> _stateChanges =
+      StreamController<void>.broadcast();
+
+  /// The hosted document's D2 §7 history, or null when the document is not open.
+  ///
+  /// Read through [WebworkAppState.undoFor] on every access rather than cached,
+  /// because the shell drops and rebuilds a stack when the model is replaced by
+  /// a §8.3 merge — a cached handle would outlive the model its inverses were
+  /// captured against.
+  WebworkUndoStack? get undoStack => app.undoFor(documentLocator);
+
+  WebworkDocument? get _document => app.workspace.documents[documentLocator];
+
+  static String _titleFor(String locator) {
+    final trimmed = locator.endsWith('/')
+        ? locator.substring(0, locator.length - 1)
+        : locator;
+    final slash = trimmed.lastIndexOf('/');
+    return slash < 0 ? trimmed : trimmed.substring(slash + 1);
+  }
+
+  void _onAppChanged() {
+    _dirty.value = app.workspace.isDirty(documentLocator);
+    if (!_stateChanges.isClosed) _stateChanges.add(null);
+  }
+
+  /// Releases the listener this editor added to [app].
+  ///
+  /// The app state outlives the tab, so an editor that did not detach would
+  /// keep being notified — and would keep a closed stream controller's `add`
+  /// guarded only by the `isClosed` check above.
+  void dispose() {
+    app.removeListener(_onAppChanged);
+    _stateChanges.close();
+    _title.dispose();
+    _titleExtension.dispose();
+    _dirty.dispose();
+  }
+
+  // ── ForgeComponent ──
+
+  @override
+  ValueListenable<String> get title => _title;
+
+  @override
+  ValueListenable<String?> get titleExtension => _titleExtension;
+
+  @override
+  IconData get icon => Icons.account_tree_outlined;
+
+  @override
+  ForgeComponentSizeHints get sizeHints => const ForgeComponentSizeHints();
+
+  /// The **same widget tree the standalone app renders** (§2.2): a Webwork
+  /// editor pane, scoped to the same [WebworkAppState]. Forge supplies the tab,
+  /// the status line and the menus, so the D4 shell chrome around the pane is
+  /// deliberately not rendered here.
+  @override
+  Widget buildMain(BuildContext context) => WebworkAppScope(
+        state: app,
+        child: const WebworkEditorPane(paneIndex: 0),
+      );
+
+  @override
+  Widget buildCopy(BuildContext context) => buildMain(context);
+
+  // ── ForgeEditor ──
+
+  @override
+  Uri get uri => Uri.parse(documentLocator);
+
+  @override
+  ValueListenable<bool> get isDirty => _dirty;
+
+  /// Clears the **model's** dirty flag and tells the shell.
+  ///
+  /// Both halves, because they are two different facts: `WebworkDocument.dirty`
+  /// is what every surface reads (the shell's own `isDirty` is a projection of
+  /// it), and `documentSaved` is the notification a store issues after clearing
+  /// it — which a store cannot issue here, because Forge calls this from its
+  /// own save lifecycle.
+  @override
+  void markClean() {
+    _document?.markClean();
+    app.workspace.documentSaved(documentLocator);
+  }
+
+  /// Null, deliberately (§2.2): a Webwork document is a multi-part container,
+  /// not a single text buffer, so there is no string for Forge to persist.
+  @override
+  String? getContent() => null;
+
+  // ── ForgeSchemaEditor ──
+
+  @override
+  String get schemaLabel => 'Webwork';
+
+  @override
+  FileHandlingResult canHandleContent(Uri uri, List<int> bytes) =>
+      FileHandlingResult.reject;
+
+  // ── EditorActionProvider ──
+
+  /// The §3.1 structural set. The focus-dependent expansion — the full
+  /// clipboard set while a rich-text block or a spreadsheet cell editor has
+  /// focus — is not here: nothing yet reports that focus to this adapter, and
+  /// advertising an action the editor cannot perform is worse than advertising
+  /// none, because the shell would enable it.
+  @override
+  Set<String> get supportedActionIds => const {
+        StandardEditingActions.undoActionId,
+        StandardEditingActions.redoActionId,
+      };
+
+  @override
+  EditorCapabilities get capabilities => const EditorCapabilities(
+        hasTextBuffer: false,
+        supportsUndoRedo: true,
+        supportsClipboard: false,
+        supportsLineEditing: false,
+        supportsSelection: false,
+      );
+
+  @override
+  EditorStateSnapshot get stateSnapshot {
+    final stack = undoStack;
+    return EditorStateSnapshot(
+      hasContent: _document != null,
+      isEditable: true,
+      canUndo: stack?.canUndo ?? false,
+      canRedo: stack?.canRedo ?? false,
+      isTextMode: false,
+    );
+  }
+
+  @override
+  bool executeAction(String actionId) {
+    final stack = undoStack;
+    if (stack == null) return false;
+    switch (actionId) {
+      case StandardEditingActions.undoActionId:
+        if (!stack.canUndo) return false;
+        unawaited(app.undo(documentLocator));
+        return true;
+      case StandardEditingActions.redoActionId:
+        if (!stack.canRedo) return false;
+        unawaited(app.redo(documentLocator));
+        return true;
+      default:
+        return false;
+    }
+  }
+
+  @override
+  Stream<void> get onStateChanged => _stateChanges.stream;
+}

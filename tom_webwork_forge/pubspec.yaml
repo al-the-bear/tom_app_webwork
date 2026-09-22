@@ -1,0 +1,42 @@
+name: tom_webwork_forge
+description: >-
+  Webwork's Tom Forge adapter (D12): ForgeWebworkEditor and the module that
+  registers Webwork with the Forge shell. It lives on the Webwork side of the
+  licence boundary because it depends on both tom_forge_ui and tom_webwork_ui,
+  and the arrow runs Webwork -> Forge only. License: GPL-3.0-or-later.
+publish_to: none
+version: 0.1.0
+repository: https://github.com/al-the-bear/tom_app_webwork
+
+environment:
+  sdk: ^3.10.8
+
+dependencies:
+  flutter:
+    sdk: flutter
+  # The host contract: ForgeSchemaEditor, ForgeEditor, ForgeComponent.
+  tom_forge_ui:
+    path: ../../tom_forge/tom_forge_ui
+  # The standard editing actions and the editor-state snapshot the shell reads
+  # for enablement. Declared rather than reached through tom_forge_ui, which
+  # does not re-export it.
+  tom_editors_shared:
+    path: ../../tom_forge/tom_editors_shared
+  # `FileHandlingResult` and the component contracts. A transitive path
+  # dependency already, declared because this package names the types.
+  tom_forge_core:
+    path: ../../tom_forge/tom_forge_core
+  # The hosted shell: this adapter renders the same widget tree the standalone
+  # app renders, and drives the same WebworkAppState.
+  tom_webwork_ui:
+    path: ../tom_webwork_ui
+  tom_webwork_core:
+    path: ../tom_webwork_core
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^6.0.0
+
+flutter:
+  uses-material-design: true

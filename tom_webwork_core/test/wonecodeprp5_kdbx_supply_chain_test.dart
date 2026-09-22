@@ -22,7 +22,9 @@
 /// 2. **No other package in the repo names `kdbx` at all** — not as a
 ///    dependency, not as an override. `tom_webwork_core` is the single seam
 ///    (`tom_webwork_kdbx.dart`); every other package reaches KDBX through it or
-///    not at all.
+///    not at all. Both scans read `pubspec_overrides.yaml` as well as
+///    `pubspec.yaml`, because an override is the one place a second source can
+///    appear without any dependency block changing.
 library;
 
 import 'dart:io';
@@ -64,6 +66,31 @@ List<File> get packagePubspecs => repoRoot
     .toList()
   ..sort((a, b) => a.path.compareTo(b.path));
 
+/// Every `pubspec_overrides.yaml` in the repo.
+///
+/// Scanned rather than banned. This group used to assert that no such file
+/// existed anywhere, which was a cheap stand-in for the claim the library
+/// comment actually makes — *no other package names `kdbx`, not as a
+/// dependency and not as an override* — and it held only while no package
+/// needed an override for any other reason. `tom_webwork_forge` does: reaching
+/// `tom_forge_ui` pulls in `tom_md_editor`, which takes `tom_doc_scanner` as a
+/// path dependency while `tom_doc_specs` declares the same published package as
+/// hosted, and pub will not unify two sources for one package. Nothing there
+/// reaches for an unpublished API, which is the thing the workspace rule
+/// forbids.
+///
+/// So the file is allowed and its *contents* are checked, in both scans below.
+/// That is strictly stronger than the ban was: an override naming `kdbx` was
+/// previously prevented only by the file not existing, and would have gone
+/// unnoticed the moment one did.
+List<File> get packageOverrides => repoRoot
+    .listSync()
+    .whereType<Directory>()
+    .map((d) => File(p.join(d.path, 'pubspec_overrides.yaml')))
+    .where((f) => f.existsSync())
+    .toList()
+  ..sort((a, b) => a.path.compareTo(b.path));
+
 yaml.YamlMap loadYaml(File file) =>
     yaml.loadYaml(file.readAsStringSync()) as yaml.YamlMap;
 
@@ -93,7 +120,7 @@ void main() {
       // file's raw text: a comment is allowed to name the wrong spelling in
       // order to warn about it, a dependency is not.
       final offenders = <String>[];
-      for (final file in packagePubspecs) {
+      for (final file in [...packagePubspecs, ...packageOverrides]) {
         final doc = loadYaml(file);
         for (final section in const [
           'dependencies',
@@ -108,7 +135,10 @@ void main() {
             final git = spec is yaml.YamlMap ? spec['git'] : null;
             final url = git is yaml.YamlMap ? git['url'] : git;
             if (url is String && url.contains('tom_kdbx.dart')) {
-              offenders.add('${doc['name']}:$section:${entry.key}');
+              // An overrides file carries no `name:`, so the path is the only
+              // identifier it has — and the one a reader can act on.
+              final where = doc['name'] ?? p.relative(file.path, from: repoRoot.path);
+              offenders.add('$where:$section:${entry.key}');
             }
           }
         }
@@ -123,26 +153,33 @@ void main() {
     });
 
     test('is not redirected by a pubspec_overrides.yaml', () {
-      // The workspace rule forbids overrides outright; here it is also the
-      // one mechanism that could introduce a second kdbx without touching a
-      // single pubspec dependency block.
-      for (final pubspec in packagePubspecs) {
-        final overrides =
-            File(p.join(p.dirname(pubspec.path), 'pubspec_overrides.yaml'));
-        expect(
-          overrides.existsSync(),
-          isFalse,
-          reason: 'Unexpected ${p.relative(overrides.path, from: repoRoot.path)}'
-              ' — publish the dependency and move the constraint instead.',
-        );
+      // An overrides file is the one mechanism that can introduce a second
+      // kdbx without touching a single pubspec dependency block — which is why
+      // this is checked at all, and why it is checked by READING the file
+      // rather than by requiring it not to exist (see [packageOverrides]).
+      final offenders = <String>[];
+      for (final file in packageOverrides) {
+        final overrides = loadYaml(file)['dependency_overrides'];
+        if (overrides is! yaml.YamlMap) continue;
+        for (final name in overrides.keys.cast<String>()) {
+          if (name == 'kdbx') {
+            offenders.add(
+                '${p.relative(file.path, from: repoRoot.path)} overrides $name');
+          }
+        }
       }
+      expect(offenders, isEmpty,
+          reason: 'an override is invisible in every dependency block, so a '
+              'second kdbx introduced this way would leave both imports '
+              'reading package:kdbx/kdbx.dart and nothing else to notice: '
+              '${offenders.join(", ")}');
     });
   });
 
   group('WONECODEPRP5-2 exactly one package names kdbx', () {
     test('and it is tom_webwork_core', () {
       final namers = <String>[];
-      for (final file in packagePubspecs) {
+      for (final file in [...packagePubspecs, ...packageOverrides]) {
         final doc = loadYaml(file);
         final declared = <String>{
           for (final section in const [
@@ -153,7 +190,8 @@ void main() {
             ...?(doc[section] as yaml.YamlMap?)?.keys.cast<String>(),
         };
         if (declared.contains('kdbx')) {
-          namers.add(doc['name'] as String);
+          namers.add((doc['name'] ??
+              p.relative(file.path, from: repoRoot.path)) as String);
         }
       }
       expect(

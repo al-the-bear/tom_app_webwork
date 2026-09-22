@@ -20,10 +20,10 @@ serialized two ways over **one** in-memory model: a plaintext YAML bundle
 | [`tom_webwork_ui`](tom_webwork_ui/) | The application shell — desktop/tablet and phone layouts, panes and tabs, sync status, merge view, print/export | D4, D5, D28 §8 |
 | [`tom_webwork_app`](tom_webwork_app/) | The standalone **desktop** composition root — the shell over the local filesystem and GitHub | D3, D4 |
 | [`tom_webwork_web`](tom_webwork_web/) | The **browser** composition root — the same shell over GitHub alone; a separate root rather than a flag, because every decision a root makes differs | D3 §5 |
+| [`tom_webwork_forge`](tom_webwork_forge/) | The **Tom Forge** adapter — `ForgeWebworkEditor`, on the Webwork side of the licence boundary because it depends on both shells. Its undo/redo seam is complete; the rest of the adapter is named in its README | D12 |
 
-Still to be built: `tom_webwork_passwords` (D10), `tom_webwork_forge` (D12) and
-`tom_kdbx_inspect` (D14) in wave 1, and `tom_webwork_fileformats` (D23) in
-wave 2.
+Still to be built: `tom_webwork_passwords` (D10) and `tom_kdbx_inspect` (D14)
+in wave 1, and `tom_webwork_fileformats` (D23) in wave 2.
 
 Each package's README covers its entry points, its public surface and a
 runnable example; the specifications live in the quest folder.

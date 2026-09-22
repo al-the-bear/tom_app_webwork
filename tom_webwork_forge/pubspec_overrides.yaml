@@ -1,0 +1,18 @@
+# Source unification, not an API workaround.
+#
+# `tom_md_editor` (reached through `tom_forge_ui`) takes `tom_doc_scanner` as a
+# path dependency, while `tom_doc_specs` — which `tom_md_editor` also depends
+# on — declares the same package as **hosted**, because it is published. Pub
+# refuses to unify a hosted and a path source for one package, so any package
+# that reaches `tom_forge_ui` fails version solving until the two are pointed at
+# one checkout.
+#
+# This is the identical, tracked file that `tom_forge_ui`, `tom_md_editor` and
+# `tom_forge_app` each already carry, for the identical reason. It is expressly
+# **not** the kind of override the workspace forbids: nothing here reaches for
+# an unpublished API, and publishing `tom_doc_scanner` again would not change
+# the outcome — the conflict is between two *sources* for a package that is
+# already on pub.dev, not between two versions of it.
+dependency_overrides:
+  tom_doc_scanner:
+    path: ../../tom_ai/ai_build/tom_doc_scanner
