@@ -84,6 +84,17 @@ Widget host(WebworkAppState state) => MaterialApp(
       ),
     );
 
+/// Advances the frame while a run is in flight.
+///
+/// Not `pumpAndSettle`: once a run starts, the D33 §5.4 panel below the editor
+/// shows a progress indicator, which animates for as long as the run lasts —
+/// so there is nothing to settle to, and waiting for one is waiting for the
+/// run to be over before asking whether it started.
+Future<void> pumpRunning(WidgetTester tester) async {
+  await tester.pump();
+  await tester.pump(const Duration(milliseconds: 300));
+}
+
 void main() {
   // ───────────────────────────────────────────────────────────────────────
   group('R1 the §5.1 affordance', () {
@@ -129,17 +140,17 @@ void main() {
       expect(find.byKey(const Key('webwork-script-cancel')), findsNothing);
 
       await tester.tap(find.byKey(const Key('webwork-script-run')));
-      await tester.pumpAndSettle();
+      await pumpRunning(tester);
       expect(scriptHost.runs, hasLength(1));
       expect(scriptHost.runs.single.source.sectionId, idScript);
       expect(state.scripts.isRunning('a.webwork', idScript), isTrue);
 
       // Now it is, and the icon says so.
       await tester.tap(button);
-      await tester.pumpAndSettle();
+      await pumpRunning(tester);
       expect(find.byKey(const Key('webwork-script-cancel')), findsOneWidget);
       await tester.tap(find.byKey(const Key('webwork-script-cancel')));
-      await tester.pumpAndSettle();
+      await pumpRunning(tester);
       expect(state.scripts.isRunning('a.webwork', idScript), isFalse);
     });
 
@@ -180,9 +191,9 @@ void main() {
 
       for (var i = 0; i < 2; i++) {
         await tester.tap(find.byKey(const Key('webwork-action-script')));
-        await tester.pumpAndSettle();
+        await pumpRunning(tester);
         await tester.tap(find.byKey(const Key('webwork-script-run')));
-        await tester.pumpAndSettle();
+        await pumpRunning(tester);
       }
 
       expect(scriptHost.runs, hasLength(1));
@@ -259,7 +270,7 @@ void main() {
       await tester.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
       await tester.sendKeyEvent(LogicalKeyboardKey.enter);
       await tester.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
-      await tester.pumpAndSettle();
+      await pumpRunning(tester);
 
       expect(scriptHost.runs, hasLength(1),
           reason: '§5.1 asks for a shortcut as well as the menu item, and it '

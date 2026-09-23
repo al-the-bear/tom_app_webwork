@@ -338,6 +338,12 @@ class WebworkResidentScriptWorker {
       // take the wrapped path below.
       status = ScriptRunStatus.failed;
       error = {'message': e.toString(), 'kind': 'budget'};
+    } on SourceCodeD4rtException catch (e) {
+      // Named rather than inferred, because the **host** answers this one: it
+      // owns a parser, and d4rt states its positions only as prose inside the
+      // message. The kind is the whole of what crosses the port.
+      status = ScriptRunStatus.failed;
+      error = {'message': e.toString(), 'kind': 'parse'};
     } catch (e, stack) {
       status = ScriptRunStatus.failed;
       error = _budgetError(e) ?? _errorMap(e, stack);
@@ -396,27 +402,20 @@ Object? _sendableValue(Object? value) {
   return value.toString();
 }
 
-/// The §6.4 error shape: a message, a kind, and a line when one can be found.
-Map<String, Object?> _errorMap(Object error, StackTrace stack) {
-  final message = error.toString();
-  return {
-    'message': message,
-    'kind': error.runtimeType.toString(),
-    'line': ?_lineOf(message),
-  };
-}
-
-/// Best-effort line extraction from a d4rt diagnostic.
+/// The §6.4 error shape: a message and a kind, and **no position**.
 ///
-/// Best-effort on purpose: d4rt's messages carry a line for parse and runtime
-/// errors but not for every failure, and a fabricated line is worse than none —
-/// §6.4 asks the error to *point at* the script, and pointing at the wrong place
-/// is not a lesser version of that.
-int? _lineOf(String message) {
-  final match = RegExp(r'[Ll]ine[: ]\s*(\d+)').firstMatch(message);
-  if (match == null) return null;
-  return int.tryParse(match.group(1)!);
-}
+/// There is none to give. `tom_d4rt` tracks no interpreted call stack and
+/// attaches no offset to a runtime error — a script `throw` reaches the host as
+/// the thrown value itself, carrying the *interpreter's* Dart trace. This used
+/// to scrape `line N` out of the message with a regular expression, which found
+/// the right number for a parse diagnostic and would equally have found one a
+/// user had written into their own error text, pointing the panel at a line
+/// that had nothing to do with the failure. Positions now come from the one
+/// producer that knows any: the host's parser.
+Map<String, Object?> _errorMap(Object error, StackTrace stack) => {
+      'message': error.toString(),
+      'kind': error.runtimeType.toString(),
+    };
 
 /// The §6.2 budget failure, recovered from d4rt's wrapper — or null.
 ///

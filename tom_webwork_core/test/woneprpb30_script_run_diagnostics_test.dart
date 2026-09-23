@@ -101,17 +101,25 @@ void main() {
         resultOf(
           narrowed(),
           status: ScriptRunStatus.failed,
-          error: const WebworkScriptError('Undefined name "foo"', line: 7),
+          error: const WebworkScriptError('Undefined name "foo"',
+              frames: [WebworkScriptFrame(line: 7)]),
         ),
       );
 
       final wire = sink.events.single.toMap().toString();
       expect(wire, isNot(contains(secret)));
       expect(wire, contains('sha256:abc123'));
-      // The failure itself is reportable — the message and the line are what
-      // makes the log useful, and neither is document content.
-      expect(sink.events.single.fields['error'],
-          {'message': 'Undefined name "foo"', 'line': 7});
+      // The failure itself is reportable — the message and the positions are
+      // what makes the log useful, and a line number is a coordinate rather
+      // than a fragment of the program. The positions are **frames**: a
+      // failure can state several, and `line` is derived from the first rather
+      // than stored beside them.
+      expect(sink.events.single.fields['error'], {
+        'message': 'Undefined name "foo"',
+        'frames': [
+          {'line': 7}
+        ],
+      });
     });
 
     test('WONEPRPB30-3: the level follows the outcome, not the narrowing [0905]',

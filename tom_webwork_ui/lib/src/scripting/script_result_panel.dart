@@ -59,6 +59,14 @@ class WebworkScriptResultPanel extends StatelessWidget {
   /// there is no verdict to show.
   final WebworkScriptTranscript output;
 
+  /// Moves the caret in the editor above to a frame's line (D33 §5.4).
+  ///
+  /// Null when the caller has no editor to move — a merge pane, a test — in
+  /// which case the frames are shown and are **not** offered as buttons. A row
+  /// that looked clickable and did nothing would be worse than a row that
+  /// plainly is not.
+  final ValueChanged<WebworkScriptFrame>? onFrameSelected;
+
   /// Whether the panel body is expanded. Device state, owned by the caller so
   /// that collapsing survives a rebuild.
   final bool expanded;
@@ -71,6 +79,7 @@ class WebworkScriptResultPanel extends StatelessWidget {
     this.runningFor,
     this.onCancel,
     this.output = WebworkScriptTranscript.empty,
+    this.onFrameSelected,
     this.expanded = true,
     this.onExpandedChanged,
   });
@@ -116,6 +125,15 @@ class WebworkScriptResultPanel extends StatelessWidget {
                       body: presentation.errorText!,
                       color: theme.colorScheme.error,
                       monospace: true,
+                    ),
+                  // §5.4's "stack", which is a list of positions in the
+                  // *script's* source and never the interpreter's Dart frames
+                  // — those belong to a different program. Absent when nothing
+                  // stated a position, which is every runtime failure.
+                  if (presentation.frames.isNotEmpty)
+                    _Frames(
+                      frames: presentation.frames,
+                      onSelected: onFrameSelected,
                     ),
                   if (presentation.noChangesApplied != null)
                     _line(context, presentation.noChangesApplied!),
@@ -411,5 +429,53 @@ class _TranscriptState extends State<_Transcript> {
             'not shown here',
     ];
     return '${parts.join('; ')}.';
+  }
+}
+
+/// The D33 §5.4 frame list: where in the script the failure is.
+///
+/// Rows rather than a run-on sentence, because each one is a place to go — and
+/// only a place to go when somebody can take you there, which is why
+/// [onSelected] being null renders the same positions as plain text. §5.4 asks
+/// for a jump; it does not ask for the pretence of one.
+class _Frames extends StatelessWidget {
+  const _Frames({required this.frames, this.onSelected});
+
+  final List<WebworkScriptFrame> frames;
+  final ValueChanged<WebworkScriptFrame>? onSelected;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final style = theme.textTheme.bodySmall?.copyWith(
+      fontFamily: 'monospace',
+      color: onSelected == null ? null : theme.colorScheme.primary,
+    );
+    return Padding(
+      key: const Key('webwork-script-frames'),
+      padding: const EdgeInsets.only(top: 8),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            // Singular when there is one, because "1 frames" is the kind of
+            // detail a reader stops trusting a panel over.
+            frames.length == 1 ? 'Where' : 'Where (innermost first)',
+            style: theme.textTheme.labelSmall
+                ?.copyWith(color: theme.colorScheme.onSurfaceVariant),
+          ),
+          const SizedBox(height: 2),
+          for (var i = 0; i < frames.length; i++)
+            InkWell(
+              key: Key('webwork-script-frame-$i'),
+              onTap: onSelected == null ? null : () => onSelected!(frames[i]),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(vertical: 2),
+                child: Text('${frames[i]}', style: style),
+              ),
+            ),
+        ],
+      ),
+    );
   }
 }

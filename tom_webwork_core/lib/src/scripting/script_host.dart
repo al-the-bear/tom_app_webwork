@@ -99,28 +99,115 @@ class WebworkScriptRun {
   }) : cancellation = cancellation ?? WebworkCancellationToken.none;
 }
 
+/// One position in a script's **own** source (D33 §5.4).
+///
+/// A position, not a Dart stack frame: the interpreter's Dart frames are the
+/// interpreter's, and showing them to somebody debugging their script would be
+/// pointing at the wrong program.
+class WebworkScriptFrame {
+  /// 1-based line in the script's source.
+  final int line;
+
+  /// 1-based column, when the producer knew one.
+  final int? column;
+
+  /// The enclosing function, when the producer knew it.
+  ///
+  /// **Never logged** (D3 §7.1): a function name is a fragment of the program,
+  /// where a line number is only a coordinate into it.
+  final String? member;
+
+  const WebworkScriptFrame({required this.line, this.column, this.member});
+
+  Map<String, Object?> toMap() => {
+        'line': line,
+        if (column != null) 'column': column,
+        if (member != null) 'member': member,
+      };
+
+  /// The log form — positions only. See [member].
+  Map<String, Object?> toDiagnostics() => {
+        'line': line,
+        if (column != null) 'column': column,
+      };
+
+  static WebworkScriptFrame fromMap(Map<Object?, Object?> map) =>
+      WebworkScriptFrame(
+        line: map['line']! as int,
+        column: map['column'] as int?,
+        member: map['member'] as String?,
+      );
+
+  @override
+  String toString() {
+    final at = column == null ? 'line $line' : 'line $line:$column';
+    return member == null ? at : '$member ($at)';
+  }
+}
+
 /// Where a run went wrong (D32 §6.4).
 class WebworkScriptError {
   final String message;
 
-  /// Line in the script's own source, when the interpreter reported one.
-  final int? line;
+  /// Where in the script it happened, innermost first — **empty when nothing
+  /// stated a position**, which is the ordinary case for a runtime failure.
+  ///
+  /// `tom_d4rt` tracks no interpreted call stack and attaches no offset to a
+  /// runtime error: a script `throw` reaches the host as the thrown value
+  /// itself, with the *interpreter's* Dart trace. So the only producer that can
+  /// fill this is the one that owns a parser — the syntactic analyzer in front
+  /// of a run, which reports every parse error with an exact offset. An empty
+  /// list is therefore an honest "nobody knows", and §5.4's "degrade to the
+  /// message alone" is what happens by construction rather than by luck.
+  final List<WebworkScriptFrame> frames;
 
   /// The interpreter's exception type name, for a diagnostic that wants to
   /// distinguish a syntax error from a runtime one without parsing prose.
   final String? kind;
 
-  const WebworkScriptError(this.message, {this.line, this.kind});
+  const WebworkScriptError(
+    this.message, {
+    this.frames = const [],
+    this.kind,
+  });
+
+  /// The innermost line, or null.
+  ///
+  /// **Derived**, never a second field: a `line` beside a frame list is two
+  /// answers to one question, and the day they disagree the panel shows one and
+  /// jumps to the other.
+  int? get line => frames.isEmpty ? null : frames.first.line;
+
+  /// The message as the **D3 §7 log** may carry it: the first line only.
+  ///
+  /// Measured, not defensive. `tom_d4rt`'s parse failure embeds the **entire
+  /// source** in its message — `Problematic code: [ …the whole script… ]` —
+  /// and that message reached the log through both `failureReason` and
+  /// `toDiagnostics`, so a script that would not parse logged itself. §7.1 logs
+  /// locators and never contents, and this is the shortest possible route to
+  /// breaking that.
+  ///
+  /// The first line is the redaction because it is the **bounded** part of a
+  /// message from a producer this package does not control: a dump needs room,
+  /// and room means newlines. It keeps what a log reader can act on — the
+  /// diagnostic's own opening — beside [kind] and [frames], which carry the
+  /// classification and the positions. The panel shows the whole message,
+  /// because a user's own screen showing a user's own source is not a leak.
+  String get logMessage {
+    final end = message.indexOf('\n');
+    return end == -1 ? message : message.substring(0, end);
+  }
 
   Map<String, Object?> toDiagnostics() => {
-        'message': message,
-        if (line != null) 'line': line,
+        'message': logMessage,
+        if (frames.isNotEmpty)
+          'frames': [for (final frame in frames) frame.toDiagnostics()],
         if (kind != null) 'kind': kind,
       };
 
   @override
   String toString() =>
-      line == null ? message : '$message (line $line)';
+      frames.isEmpty ? message : '$message (${frames.first})';
 }
 
 /// The outcome of a run (D32 §4.5).

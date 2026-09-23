@@ -55,8 +55,18 @@ class WebworkScriptResultPresentation {
   /// The returned value through `toString()`, when the run returned one.
   final String? resultText;
 
-  /// The failure, with its line when the interpreter reported one.
+  /// The failure, as a sentence. **Without a position**: the positions are
+  /// [frames], and putting one in the sentence too would be the second answer
+  /// to one question that `WebworkScriptError.line` was made derived to avoid.
   final String? errorText;
+
+  /// Where the failure is in the script, innermost first (D33 §5.4).
+  ///
+  /// Empty is the ordinary case: nothing but a parse failure has a position to
+  /// state, because the interpreter tracks no interpreted call stack. A panel
+  /// renders no frame list then, which is §5.4's "degrade to the message
+  /// alone" — reached by there being nothing to show rather than by a check.
+  final List<WebworkScriptFrame> frames;
 
   /// The §4.3.2 narrowing notice, or **null** when the document withheld
   /// nothing.
@@ -76,6 +86,7 @@ class WebworkScriptResultPresentation {
     this.resultText,
     this.errorText,
     this.narrowingNotice,
+    this.frames = const [],
   });
 
   /// The one mapping from a result to what the panel says.
@@ -84,11 +95,8 @@ class WebworkScriptResultPresentation {
     final elapsed = _elapsed(record.elapsed);
     final narrowing = record.documentNarrowingSummary;
     final error = result.error;
-    final errorText = error == null
-        ? null
-        : error.line == null
-            ? error.message
-            : '${error.message} (line ${error.line})';
+    final errorText = error?.message;
+    final frames = error?.frames ?? const <WebworkScriptFrame>[];
 
     // §5.6: every ending other than `ok` rolled the group back, so the
     // statement is a fact about the status and not about the mutation count —
@@ -109,6 +117,7 @@ class WebworkScriptResultPresentation {
           tone: WebworkScriptTone.problem,
           noChangesApplied: rolledBack,
           errorText: errorText,
+          frames: frames,
           narrowingNotice: narrowing,
         ),
       ScriptRunStatus.cancelled => WebworkScriptResultPresentation(
@@ -117,6 +126,7 @@ class WebworkScriptResultPresentation {
           tone: WebworkScriptTone.neutral,
           noChangesApplied: rolledBack,
           errorText: errorText,
+          frames: frames,
           narrowingNotice: narrowing,
         ),
       ScriptRunStatus.timedOut => WebworkScriptResultPresentation(
@@ -125,6 +135,7 @@ class WebworkScriptResultPresentation {
           tone: WebworkScriptTone.problem,
           noChangesApplied: rolledBack,
           errorText: errorText,
+          frames: frames,
           narrowingNotice: narrowing,
         ),
       // §1.2 hides the Run affordance when no host is linked, so this status

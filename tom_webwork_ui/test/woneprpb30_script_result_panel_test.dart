@@ -140,7 +140,10 @@ void main() {
         result: resultOf(
           narrowed: true,
           status: ScriptRunStatus.failed,
-          error: const WebworkScriptError('Undefined name "sh"', line: 3),
+          // No frames: an undefined name is a *resolution* failure, which
+          // the parser accepts and the interpreter reports with no position
+          // at all — so the panel has a message and nothing to jump to.
+          error: const WebworkScriptError('Undefined name "sh"'),
         ),
       );
 

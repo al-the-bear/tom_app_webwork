@@ -5,6 +5,8 @@ import 'package:tom_webwork_core/tom_webwork_core.dart';
 import '../content/content_view_registry.dart';
 import '../shell/app_state.dart';
 import 'script_actions.dart';
+import 'script_controller.dart';
+import 'script_result_panel.dart';
 
 /// The D33 §3.7 **degraded editor**: a plain monospaced source editor with
 /// line numbers, no analyzer, no completion and no diagnostics.
@@ -39,6 +41,10 @@ class _WebworkScriptSectionBodyState extends State<WebworkScriptSectionBody> {
   late final TextEditingController _text;
   late final ScrollController _gutter;
   late final ScrollController _editor;
+
+  /// Focused when a §5.4 frame is activated, so the caret the jump moved is a
+  /// caret the reader can see and type from.
+  late final FocusNode _focus;
   late String _lastStored;
 
   @override
@@ -49,12 +55,62 @@ class _WebworkScriptSectionBodyState extends State<WebworkScriptSectionBody> {
       ..addListener(_onTextChanged);
     _gutter = ScrollController();
     _editor = ScrollController()..addListener(_mirrorScroll);
+    _focus = FocusNode();
   }
 
   @override
   void didUpdateWidget(WebworkScriptSectionBody oldWidget) {
     super.didUpdateWidget(oldWidget);
     _reconcile();
+  }
+
+  WebworkScriptController? _scripts;
+
+  /// Whether the §5.4 panel is expanded. Device state, and the body's rather
+  /// than the controller's: collapsing a panel is a statement about this
+  /// screen, not about the run.
+  bool _panelExpanded = true;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    // Subscribed rather than read in `build`, because the panel below reports a
+    // run that is **in flight**: output arrives, elapsed time advances and the
+    // verdict lands with nothing else in the tree rebuilding.
+    final scripts = WebworkAppState.maybeOf(context)?.scripts;
+    if (identical(scripts, _scripts)) return;
+    _scripts?.removeListener(_onScripts);
+    _scripts = scripts;
+    scripts?.addListener(_onScripts);
+  }
+
+  void _onScripts() {
+    if (mounted) setState(() {});
+  }
+
+  /// D33 §5.4's jump: activating a frame puts the caret on its line.
+  ///
+  /// A **direct call** from the panel this widget builds, rather than a request
+  /// routed through the controller. The two are halves of one content view —
+  /// §5.4 puts the panel "inside the section frame, below the editor" — and an
+  /// indirection between them is where a silent "nothing happened" hides: a
+  /// routed request has to be addressed, and addressing it needs the locator,
+  /// which is null in every context that has no shell around it.
+  ///
+  /// Clamped rather than refused when the line is past the end — the source can
+  /// have been edited since the run, and landing at the last line is a better
+  /// answer than doing nothing while the reader watches.
+  void _jumpTo(WebworkScriptFrame frame) {
+    final lines = _text.text.split('\n');
+    final index = (frame.line - 1).clamp(0, lines.length - 1);
+    var offset = 0;
+    for (var i = 0; i < index; i++) {
+      offset += lines[i].length + 1;
+    }
+    final column = ((frame.column ?? 1) - 1).clamp(0, lines[index].length);
+    final target = (offset + column).clamp(0, _text.text.length).toInt();
+    _text.selection = TextSelection.collapsed(offset: target);
+    _focus.requestFocus();
   }
 
   /// Takes the body back from the document when something other than this
@@ -104,6 +160,8 @@ class _WebworkScriptSectionBodyState extends State<WebworkScriptSectionBody> {
 
   @override
   void dispose() {
+    _scripts?.removeListener(_onScripts);
+    _focus.dispose();
     _text
       ..removeListener(_onTextChanged)
       ..dispose();
@@ -144,7 +202,44 @@ class _WebworkScriptSectionBodyState extends State<WebworkScriptSectionBody> {
               () => _run(app),
         },
       },
-      child: Row(
+      child: LayoutBuilder(
+        builder: (context, constraints) => Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            // The editor fills what is left where there is a bottom to fill
+            // to, and takes a capped slice where there is not. The §3.7 frame
+            // lays a body out inside a `Column`, which hands a non-flex child
+            // an unbounded height — so a flex child there is not a layout that
+            // looks wrong but an assertion during layout. Same decision, and
+            // for the same reason, as the D9 day list.
+            if (constraints.hasBoundedHeight)
+              Expanded(child: _editor_(mono, lineCount))
+            else
+              ConstrainedBox(
+                constraints: const BoxConstraints(
+                  minHeight: _minEditorHeight,
+                  maxHeight: _maxEditorHeight,
+                ),
+                child: _editor_(mono, lineCount),
+              ),
+            if (app != null) _panel(app),
+          ],
+        ),
+      ),
+    );
+  }
+
+  /// The smallest the editor is drawn where nothing bounds it — about ten
+  /// lines, which is enough for a program to be recognisable as one.
+  static const _minEditorHeight = 180.0;
+
+  /// And the largest. A long script scrolls rather than pushing the §5.4 panel
+  /// off the bottom of an embedding host, which is the one place the panel
+  /// would be unreachable rather than merely far away.
+  static const _maxEditorHeight = 520.0;
+
+  Widget _editor_(TextStyle? mono, int lineCount) => Row(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           _Gutter(controller: _gutter, lineCount: lineCount, style: mono),
@@ -152,6 +247,7 @@ class _WebworkScriptSectionBodyState extends State<WebworkScriptSectionBody> {
             child: TextField(
               key: const Key('webwork-script-source'),
               controller: _text,
+              focusNode: _focus,
               scrollController: _editor,
               readOnly: widget.data.readOnly,
               maxLines: null,
@@ -167,7 +263,31 @@ class _WebworkScriptSectionBodyState extends State<WebworkScriptSectionBody> {
             ),
           ),
         ],
-      ),
+      );
+
+  /// The D33 §5.4 panel, which §5.4 places "inside the section frame, below the
+  /// editor" — so it is built here, by the body, and not by the frame: the
+  /// frame dispatches over every section type and a `script` case in it would
+  /// be the parallel `switch` the content-view registry exists to retire.
+  Widget _panel(WebworkAppState app) {
+    final scripts = app.scripts;
+    final locator = webworkLocatorOf(app, widget.data.document);
+    if (locator == null) return const SizedBox.shrink();
+    final id = widget.data.section.id;
+    return WebworkScriptResultPanel(
+      state: scripts.stateFor(locator, id),
+      result: scripts.resultFor(locator, id),
+      runningFor: scripts.runningFor(locator, id),
+      output: scripts.transcriptFor(locator, id),
+      onCancel: scripts.isRunning(locator, id)
+          ? () => scripts.cancel(locator, id)
+          : null,
+      // Offered as buttons only where there is an editor to move. A read-only
+      // body — the D5 §5 merge pane — shows the frames and does not pretend
+      // they lead anywhere.
+      onFrameSelected: widget.data.readOnly ? null : _jumpTo,
+      expanded: _panelExpanded,
+      onExpandedChanged: (value) => setState(() => _panelExpanded = value),
     );
   }
 

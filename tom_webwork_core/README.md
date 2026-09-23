@@ -478,6 +478,27 @@ told rather than a silent truncation. It rides on `WebworkScriptResult` and
 deliberately not on `ScriptRunRecord`: the record is what the D3 §7 log is
 written from, and §7.1 logs locators and never contents.
 
+Core also declares **where a run failed** — `WebworkScriptError` and
+`WebworkScriptFrame` (D33 §5.4). There is no interpreted call stack to map: a
+script `throw` reaches the host as the thrown value carrying the
+*interpreter's* Dart trace, and no `tom_d4rt` exception type carries an AST
+node, an offset or a line. Only a **parse** failure states a position, so the
+frame list has exactly one honest producer — the syntactic analyzer already
+sitting in front of a run — and everything else carries no frames at all, which
+is §5.4's "degrade to the message alone" reached by there being nothing to show
+rather than by a check. `line` is **derived** from the first frame rather than
+stored beside it, because two answers to one question is how a panel comes to
+show one position and jump to another.
+
+What the **log** may carry is narrower than what the panel shows.
+`tom_d4rt` embeds the entire program in a parse failure's message, so a script
+that would not parse logged itself; `logMessage` is the message's first line —
+the bounded part of prose from a producer this package does not control —
+and it is what `toDiagnostics` emits, beside the frames and the failure kind.
+A frame's `member` is on the frame and deliberately absent from its log form,
+for the same reason: a line number is a coordinate, a function name is a
+fragment of the program.
+
 Beneath it sits the **D3 §7 diagnostics port**: `WebworkDiagnostics` with the
 four §7.1 levels, and `WebworkDiagnosticEvent` carrying a UTC timestamp, a
 dotted operation name and a **structured** field map — structured rather than

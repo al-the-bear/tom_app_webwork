@@ -356,9 +356,19 @@ more than one document at once:
   D2 §2.3 API and reconciles when the body changes underneath it, so an undo, a
   merge or a script is visible rather than merely applied.
 - **Script result panel (D33 §5.4)** — `WebworkScriptResultPresentation`
-  (what to say) and `WebworkScriptResultPanel` (the widget), below the editor in
-  the section frame, expansion held as **device** state. Three behaviours are
-  load-bearing. A section that has never been run renders **nothing**, not an
+  (what to say) and `WebworkScriptResultPanel` (the widget), built by
+  `WebworkScriptSectionBody` **below the editor**, expansion held as **device**
+  state. It is the *body* that builds it rather than the section frame, because
+  the frame dispatches over every section type and a `script` case in it would
+  be the parallel `switch` the content-view registry exists to retire — and
+  because it makes the §5.4 **jump** a direct call between two halves of one
+  widget. A jump routed through the controller has to be *addressed*, and
+  addressing it needs the document's locator, which is null in every context
+  with no shell around it: the editor would have ignored the jump with no
+  diagnosis. The frame list renders only when the failure has positions, which
+  is only a parse failure; a frame is offered as a **button** only where there
+  is an editor to move, so a read-only body shows the same rows with no
+  handler. Four behaviours are load-bearing. A section that has never been run renders **nothing**, not an
   idle card — §5.4 puts this inside every script section's frame, and a
   permanently present card costs each of them a block of vertical space to say
   that nothing has happened. A run in flight keeps the panel but **drops the

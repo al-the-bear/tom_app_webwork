@@ -137,6 +137,32 @@ Residency costs three things, and each is answered rather than hoped for:
   through a clean `done`, the worker is idle and correct, and respawning would
   charge a full restart for a typo.
 
+## Where a run failed (D33 §5.4)
+
+**There is no D4rt stack**, and the measurement is the design. A script `throw`
+reaches the host as the thrown value itself, carrying the *interpreter's* Dart
+trace — `throwAsHostFacingError` unwraps and rethrows deliberately — and no
+`D4rtException` subtype carries an AST node, an offset or a line. Only
+`SourceCodeD4rtException`, a **parse** failure, states a position, and it
+states it as prose inside its message.
+
+So `WebworkScriptError.frames` has one producer and it is not the interpreter:
+it is `analyze`, the syntactic gate already running in front of every run,
+which knows each parse error's exact offset. The host asks it again when a run
+comes back `kind: 'parse'`, so the gate and the verdict cannot disagree about
+where the problem is. Everything else honestly has no position and carries no
+frames.
+
+What this replaced was worse than nothing: the line had been scraped out of the
+message with `RegExp(r'[Ll]ine[: ]\s*(\d+)')`, which found the right number for
+a parse diagnostic and would equally have found one a user wrote into their own
+error text.
+
+The worker therefore forwards **no position of its own** for a parse failure —
+and the log takes only the message's first line, because
+`SourceCodeD4rtException` quotes the whole program in
+`Problematic code: [...]` and D3 §7.1 logs locators, never contents.
+
 ## What a run prints (D33 §5.4)
 
 Two facts about the interpreter decided the shape, and both were measured

@@ -251,6 +251,12 @@ class WebworkScriptController extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// The outstanding request to put the caret somewhere (D33 §5.4), or null.
+  ///
+  /// A **request with a serial number**, not a line: activating the same frame
+  /// twice has to move a caret the reader has since moved away, and a plain
+  /// line would be a value that did not change and therefore a notification
+  /// nothing acted on.
   /// The outstanding refusal, or null.
   String? get pendingNotice => _pendingNotice;
 

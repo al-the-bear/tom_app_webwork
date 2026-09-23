@@ -177,7 +177,10 @@ class WebworkD4rtScriptHost implements WebworkScriptHost {
         undoEntryId: status == ScriptRunStatus.ok && sink.mutationCount > 0
             ? runId
             : null,
-        failureReason: error?.message,
+        // The **log's** copy, which is the first line only: a parse failure's
+        // message embeds the whole program, and this field is written to the
+        // D3 §7 file (§7.1 logs locators, never contents).
+        failureReason: error?.logMessage,
       ),
       value: value,
       error: error,
@@ -266,12 +269,18 @@ class WebworkD4rtScriptHost implements WebworkScriptHost {
             .firstWhere((s) => s.name == outcome['status']);
         if (status != ScriptRunStatus.ok) {
           final raw = outcome['error'] as Map?;
+          final kind = raw?['kind'] as String?;
           throw _ScriptFailure(
             status,
             WebworkScriptError(
               raw?['message'] as String? ?? 'The script failed.',
-              line: raw?['line'] as int?,
-              kind: raw?['kind'] as String?,
+              // D33 §5.4's positions, and the **only** producer of any: the
+              // worker reports that the source would not parse, and the parser
+              // lives here. Asking it is exact — offsets through `lineInfo` —
+              // where the worker could only have handed over the line numbers
+              // d4rt writes into its prose.
+              frames: kind == 'parse' ? await _parseFrames(run.source) : const [],
+              kind: kind,
             ),
           );
         }
@@ -303,6 +312,20 @@ class WebworkD4rtScriptHost implements WebworkScriptHost {
       mine.complete();
     }
   }
+
+  /// Where [source] fails to parse, innermost-first (D33 §5.4).
+  ///
+  /// The syntactic analyzer already in front of a run, reused rather than a
+  /// second parse of its own — `analyze` caches by source hash, so a failed run
+  /// pays for one parse whether or not it had already been analysed.
+  ///
+  /// Diagnostics come out in source order, which for a parse failure **is**
+  /// innermost-first: the first thing the parser could not read is the thing to
+  /// look at, and everything after it is a consequence.
+  Future<List<WebworkScriptFrame>> _parseFrames(
+    WebworkScriptSource source,
+  ) async =>
+      (await analyze(source)).errors.map((e) => e.frames.first).toList();
 
   /// The resident worker, spawned on first use.
   Future<_Worker> _worker() async {
@@ -503,7 +526,13 @@ class WebworkD4rtScriptHost implements WebworkScriptHost {
         if (diagnostic.diagnosticCode.severity == DiagnosticSeverity.ERROR)
           WebworkScriptError(
             diagnostic.message,
-            line: parsed.lineInfo.getLocation(diagnostic.offset).lineNumber,
+            frames: [
+              WebworkScriptFrame(
+                line: parsed.lineInfo.getLocation(diagnostic.offset).lineNumber,
+                column:
+                    parsed.lineInfo.getLocation(diagnostic.offset).columnNumber,
+              ),
+            ],
             kind: diagnostic.diagnosticCode.lowerCaseName,
           ),
     ]);
