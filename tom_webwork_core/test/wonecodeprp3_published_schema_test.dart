@@ -454,9 +454,9 @@ void main() {
       return doc;
     }
 
-    test('a manifest with every section type validates', () {
+    test('a manifest with every section type validates', () async {
       final doc = documentOfEachType();
-      bundleStore.saveToDirectory(doc, dir);
+      await bundleStore.saveToDirectory(doc, dir);
       expectMatchesSchema(
         manifestSchema,
         File('${dir.path}/webwork.yaml').readAsStringSync(),
@@ -464,7 +464,7 @@ void main() {
       );
     });
 
-    test('the optional keys validate in place: preferences and warnings', () {
+    test('the optional keys validate in place: preferences and warnings', () async {
       final doc = documentOfEachType()
         ..updatePreferences('scripting', const {
           'full': {'dcliBridges': false},
@@ -472,7 +472,7 @@ void main() {
         });
       // The password section is stripped on export (P7, §9.3), which is what
       // populates `warnings:` — so this one save exercises both keys.
-      final result = bundleStore.saveToDirectory(doc, dir);
+      final result = await bundleStore.saveToDirectory(doc, dir);
       expect(result.warnings, isNotEmpty);
 
       final manifest = File('${dir.path}/webwork.yaml').readAsStringSync();
@@ -485,17 +485,17 @@ void main() {
     });
 
     test('the optional conflicts: key validates in place, against a manifest '
-        'that actually carries one', () {
+        'that actually carries one', () async {
       // The schema marks `conflicts` optional — correctly, since a clean
       // document has none — which is exactly why a store that never wrote it
       // validated perfectly for as long as it never wrote it. The key is only
       // guarded once an instance carries it, so this test manufactures a real
       // §8.4 conflict rather than asserting over an absent key.
-      bundleStore.saveToDirectory(documentOfEachType(), dir);
+      await bundleStore.saveToDirectory(documentOfEachType(), dir);
 
-      final ancestor = bundleStore.loadFromDirectory(dir);
-      final ours = bundleStore.loadFromDirectory(dir);
-      final theirs = bundleStore.loadFromDirectory(dir);
+      final ancestor = await bundleStore.loadFromDirectory(dir);
+      final ours = await bundleStore.loadFromDirectory(dir);
+      final theirs = await bundleStore.loadFromDirectory(dir);
       restateSection(ours, idText,
           content: {'blocks': <Object?>[]},
           modified: t0.add(const Duration(minutes: 10)));
@@ -505,7 +505,7 @@ void main() {
 
       final result = mergeDocuments(ours, theirs, base: ancestor);
       expect(result.conflicts, hasLength(1));
-      bundleStore.saveToDirectory(result.merged, dir,
+      await bundleStore.saveToDirectory(result.merged, dir,
           extraHistory: result.losersForHistory);
 
       final manifest = File('${dir.path}/webwork.yaml').readAsStringSync();
@@ -525,11 +525,11 @@ void main() {
     });
 
     test('every section file in the bundle validates against the section '
-        'schema', () {
+        'schema', () async {
       // The manifest names the files; validating what it names closes the
       // loop between the two schemas on one real save.
       final doc = documentOfEachType();
-      bundleStore.saveToDirectory(doc, dir);
+      await bundleStore.saveToDirectory(doc, dir);
       final manifest = (toPlain(yaml.loadYaml(
         File('${dir.path}/webwork.yaml').readAsStringSync(),
       )) as Map<String, Object?>)['webwork'] as Map<String, Object?>;

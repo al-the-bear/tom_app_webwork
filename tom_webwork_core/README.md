@@ -381,6 +381,29 @@ inside the same bundle — with nowhere to live. Nothing about the plaintext
 format changed: a section YAML is still written and read through the string
 pair and is still utf8 on disk.
 
+**Every member is asynchronous, and that is what makes a save cheap.** A
+synchronous medium forced `WebworkStorage.readBundle` to pre-fetch the whole
+container before handing it over — it could not go to the network when asked,
+so everything had to be there already, `.history/` included. The cost of a save
+therefore grew with the document's entire edit history and never shrank: a
+one-word edit to a 200-section document with a year of snapshots fetched
+thousands of blobs to decide it needed to write one. Asynchronous, a medium
+reads a member on demand, so a save costs the manifest plus the sections it
+actually compares — proportional to the document, not to its past. The
+interface is the load-bearing part: the selectivity could have been pushed into
+`readBundle` (fetch the manifest, then only the blobs it names), but that
+teaches the storage layer the format's file layout, which is a seam otherwise
+kept clean. `readBundle` returns a `ReadOnlyBundleMedium` on both tiers,
+because a lazily-read container is a view of a commit and writing through it
+would write behind the CAS.
+
+One consequence is a behaviour change rather than an optimisation: a Git-LFS
+pointer is now refused when the offending **member** is read, not when the
+bundle is opened. That is the better contract — an LFS-stored `.history/`
+snapshot no longer fails an open of a document whose live sections are all
+ordinary blobs — and the diagnosis is unchanged, still naming the
+bundle-relative path identically across both transports.
+
 **A write is atomic, by contract.** A reader sees a file's previous contents or
 its new ones, never a prefix — stated on `BundleMedium` rather than offered as
 an opt-in `writeBytesAtomic`, because no caller wants a torn file and an opt-in
@@ -785,7 +808,7 @@ import 'package:tom_webwork_core/tom_webwork_core.dart';
 
 const idRoot = '00000000-0000-4000-8000-000000000001';
 
-void main() {
+Future<void> main() async {
   final doc = WebworkDocument(rootId: idRoot)
     ..createSection(
       id: idRoot,
@@ -796,12 +819,12 @@ void main() {
 
   const store = WebworkBundleStore();
   final medium = MemoryBundleMedium();
-  store.save(doc, medium);
+  await store.save(doc, medium);
 
   // One file per section, plus the root manifest. The filename carries the
   // headline so a human can find it; the reference key stays the UUID.
-  print(medium.listFiles()); // [handbook--00000000.webwork.yaml, webwork.yaml]
-  print(store.load(medium).sections[idRoot]!.headline); // Handbook
+  print(await medium.listFiles()); // [handbook--00000000.webwork.yaml, webwork.yaml]
+  print((await store.load(medium)).sections[idRoot]!.headline); // Handbook
 }
 ```
 

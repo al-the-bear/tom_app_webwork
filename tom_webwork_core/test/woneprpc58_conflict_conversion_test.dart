@@ -22,7 +22,6 @@
 /// silence.
 library;
 
-import 'package:kdbx/kdbx.dart';
 import 'package:test/test.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 import 'package:tom_webwork_core/tom_webwork_kdbx.dart';
@@ -68,17 +67,17 @@ WebworkMergeResult conflictingMerge(WebworkDocument stored) {
 }
 
 /// A bundle holding one unresolved conflict, with its `.history/` snapshot.
-MemoryBundleMedium conflictedBundle(WebworkBundleStore store) {
+Future<MemoryBundleMedium> conflictedBundle(WebworkBundleStore store) async {
   final medium = MemoryBundleMedium();
-  store.save(sampleDoc(), medium, now: DateTime.utc(2026, 9, 21, 9, 5, 0));
-  final result = conflictingMerge(store.load(medium));
-  store.save(result.merged, medium,
+  await store.save(sampleDoc(), medium, now: DateTime.utc(2026, 9, 21, 9, 5, 0));
+  final result = conflictingMerge(await store.load(medium));
+  await store.save(result.merged, medium,
       extraHistory: result.losersForHistory,
       now: DateTime.utc(2026, 9, 21, 9, 30, 0));
   return medium;
 }
 
-void main() {
+void main() async {
   const store = WebworkBundleStore();
   final kdbxStore = WebworkKdbxStore();
 
@@ -88,15 +87,15 @@ void main() {
         'reachable [0921]', () async {
       // The DONE WHEN's first clause, restated end to end rather than as two
       // one-hop conversions, because the todo asks for the round trip.
-      final medium = conflictedBundle(store);
-      final fromBundle = store.load(medium);
+      final medium = await conflictedBundle(store);
+      final fromBundle = await store.load(medium);
 
       final inKdbx = kdbxStore.read(await kdbxStore
           .load(await kdbxStore.saveBytes(kdbxStore.create(fromBundle, testKey)),
               testKey));
       final back = MemoryBundleMedium();
-      store.save(inKdbx, back, now: DateTime.utc(2026, 9, 21, 10, 0, 0));
-      final reopened = store.load(back);
+      await store.save(inKdbx, back, now: DateTime.utc(2026, 9, 21, 10, 0, 0));
+      final reopened = await store.load(back);
 
       final record = reopened.conflictFor(idIntro);
       expect(record, isNotNull, reason: 'still unsettled after a→b→a');
@@ -112,14 +111,14 @@ void main() {
   group('WONEPRPC58 an unresolvable record is kept, in both modes', () {
     test(
         'C58-02: the bundle keeps a record whose `.history/` snapshot is gone '
-        '[0921]', () {
-      final medium = conflictedBundle(store);
-      final path = store.load(medium).conflictFor(idIntro)!.loser!;
+        '[0921]', () async {
+      final medium = await conflictedBundle(store);
+      final path = ((await store.load(medium))).conflictFor(idIntro)!.loser!;
       // Pruned `.history/` — a real state: the tree is a folder a user, a
       // backup tool or another git client can touch.
-      medium.delete(path);
+      await medium.delete(path);
 
-      final reopened = store.load(medium);
+      final reopened = await store.load(medium);
       final record = reopened.conflictFor(idIntro);
       expect(record, isNotNull,
           reason: 'which section is unsettled is not re-derivable from '
@@ -131,8 +130,8 @@ void main() {
     test(
         'C58-03: the KDBX loader keeps one too, where it used to drop it '
         '[0921]', () async {
-      final medium = conflictedBundle(store);
-      final file = kdbxStore.create(store.load(medium), testKey);
+      final medium = await conflictedBundle(store);
+      final file = kdbxStore.create(await store.load(medium), testKey);
       final bytes = await kdbxStore.saveBytes(file);
       final reloaded = await kdbxStore.load(bytes, testKey);
 
@@ -158,19 +157,19 @@ void main() {
 
   group('WONEPRPC58 the loss is reported rather than silent', () {
     test('C58-04: a bundle save says which record it could not write [0921]',
-        () {
-      final medium = conflictedBundle(store);
-      final path = store.load(medium).conflictFor(idIntro)!.loser!;
-      medium.delete(path);
-      final reopened = store.load(medium);
+        () async {
+      final medium = await conflictedBundle(store);
+      final path = ((await store.load(medium))).conflictFor(idIntro)!.loser!;
+      await medium.delete(path);
+      final reopened = await store.load(medium);
 
       final result =
-          store.save(reopened, medium, now: DateTime.utc(2026, 9, 21, 11, 0));
+          await store.save(reopened, medium, now: DateTime.utc(2026, 9, 21, 11, 0));
 
       expect(result.warnings, hasLength(1));
       expect(result.warnings.single, contains(idIntro));
       expect(result.warnings.single, contains('no longer recorded'));
-      expect(store.load(medium).conflictFor(idIntro), isNull,
+      expect(((await store.load(medium))).conflictFor(idIntro), isNull,
           reason: 'it genuinely is not written — the warning is what makes '
               'that visible rather than what avoids it');
     });
@@ -180,13 +179,13 @@ void main() {
         () async {
       // D1 §9.6 asks the two modes to spell this alike, so a reader cannot
       // tell from the sentence which container they were in.
-      final medium = conflictedBundle(store);
-      final path = store.load(medium).conflictFor(idIntro)!.loser!;
-      medium.delete(path);
-      final doc = store.load(medium);
+      final medium = await conflictedBundle(store);
+      final path = ((await store.load(medium))).conflictFor(idIntro)!.loser!;
+      await medium.delete(path);
+      final doc = await store.load(medium);
 
-      final bundleWarnings = store
-          .save(doc, MemoryBundleMedium(), now: DateTime.utc(2026, 9, 21, 11))
+      final bundleWarnings = (await store.save(doc, MemoryBundleMedium(),
+              now: DateTime.utc(2026, 9, 21, 11)))
           .warnings;
       final kdbxWarnings = <String>[];
       kdbxStore.create(doc, testKey, warnings: kdbxWarnings);
@@ -204,10 +203,10 @@ void main() {
       // into it — until woneprpc58 it declared outright that a KDBX save
       // carries no warnings, which was true only while stripping was the one
       // thing that produced them.
-      final medium = conflictedBundle(store);
-      final path = store.load(medium).conflictFor(idIntro)!.loser!;
-      medium.delete(path);
-      final doc = store.load(medium);
+      final medium = await conflictedBundle(store);
+      final path = ((await store.load(medium))).conflictFor(idIntro)!.loser!;
+      await medium.delete(path);
+      final doc = await store.load(medium);
 
       final warnings = <String>[];
       kdbxStore.create(doc, testKey, warnings: warnings);
@@ -221,13 +220,12 @@ void main() {
         () async {
       // Anti-vacuity: the warning has to be about the loss, not about every
       // document that carries a conflict.
-      final medium = conflictedBundle(store);
-      final doc = store.load(medium);
+      final medium = await conflictedBundle(store);
+      final doc = await store.load(medium);
 
       expect(
-          store
-              .save(doc, MemoryBundleMedium(),
-                  now: DateTime.utc(2026, 9, 21, 11))
+          (await store.save(doc, MemoryBundleMedium(),
+                  now: DateTime.utc(2026, 9, 21, 11)))
               .warnings,
           isEmpty);
       final kdbxWarnings = <String>[];

@@ -14,13 +14,25 @@ library;
 // the D3 §1.2 groups distinguish the two: a token or a key is a protected
 // value, a key-file *locator* or a display name is not, and a consumer outside
 // this package cannot state that distinction without naming both types.
+//
+// `KdbxEntry` and `KdbxKeyCommon` are exported for the same reason one level
+// down. A D3 §1.2 group is *made of* entries — the `locations` and `tokens`
+// groups are per-entity entries keyed by URL and by Title — so a consumer that
+// wants to say what the container now holds has to name the entry type and the
+// canonical field names. Without them the only way to assert against a stored
+// group is to depend on `kdbx` directly, which is the supply-chain duplication
+// `wonecodeprp5` forbids: the curated list is what makes the single dependency
+// survivable, so it grows when a legitimate consumer needs a type, rather than
+// the consumer reaching past it.
 export 'package:kdbx/kdbx.dart'
     show
         Credentials,
+        KdbxEntry,
         KdbxFile,
         KdbxFormat,
         KdbxInvalidKeyException,
         KdbxKey,
+        KdbxKeyCommon,
         PlainValue,
         ProtectedValue;
 

@@ -229,7 +229,7 @@ void main() {
           reason: 'an anchored todo has no section body to invert');
 
       await store.flush();
-      expect(medium.readString(WebworkCollaborationFiles.yaml),
+      expect(await medium.readString(WebworkCollaborationFiles.yaml),
           contains('completed'));
       await store.dispose();
     });

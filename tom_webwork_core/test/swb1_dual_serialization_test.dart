@@ -7,7 +7,6 @@ library;
 
 import 'dart:io';
 
-import 'package:kdbx/kdbx.dart' show KdbxEntry;
 import 'package:test/test.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 import 'package:tom_webwork_core/tom_webwork_kdbx.dart';
@@ -117,7 +116,7 @@ Map<String, Object?> canonical(WebworkDocument doc,
   };
 }
 
-void main() {
+void main() async {
   const store = WebworkBundleStore();
 
   group('swb1 assertion 1 - round-trip (a)<->(b)', () {
@@ -127,8 +126,8 @@ void main() {
       final original = sampleDoc();
 
       // (a) YAML bundle (ZIP flavour)
-      final zip1 = store.saveToZip(original.clone());
-      final fromBundle = store.loadFromZip(zip1);
+      final zip1 = await store.saveToZip(original.clone());
+      final fromBundle = await store.loadFromZip(zip1);
       expect(deepEquals(canonical(fromBundle), canonical(original)), isTrue);
 
       // (a) -> (b) KDBX
@@ -141,8 +140,8 @@ void main() {
       expect(deepEquals(canonical(fromKdbx), canonical(original)), isTrue);
 
       // (b) -> (a) bundle again
-      final zip2 = store.saveToZip(fromKdbx.clone());
-      final backToBundle = store.loadFromZip(zip2);
+      final zip2 = await store.saveToZip(fromKdbx.clone());
+      final backToBundle = await store.loadFromZip(zip2);
       expect(deepEquals(canonical(backToBundle), canonical(original)), isTrue);
 
       // UUIDs and refs unchanged, byte-identical ref strings.
@@ -176,15 +175,15 @@ void main() {
   group('swb1 assertion 2 - section<->part mapping', () {
     test(
         'SWB1-03: bundle files use <headline-slug>--<short-id> naming and '
-        'the manifest indexes them by UUID [0720]', () {
+        'the manifest indexes them by UUID [0720]', () async {
       final medium = MemoryBundleMedium();
-      store.save(sampleDoc(), medium);
-      expect(medium.exists('handbook--7f3c9e21.webwork.yaml'), isTrue);
-      expect(medium.exists('introduction--7f3c9e21.webwork.yaml'), isTrue);
-      expect(medium.exists('open-tasks--7f3c9e21.webwork.yaml'), isTrue);
-      expect(medium.exists(WebworkBundleStore.manifestFileName), isTrue);
+      await store.save(sampleDoc(), medium);
+      expect(await medium.exists('handbook--7f3c9e21.webwork.yaml'), isTrue);
+      expect(await medium.exists('introduction--7f3c9e21.webwork.yaml'), isTrue);
+      expect(await medium.exists('open-tasks--7f3c9e21.webwork.yaml'), isTrue);
+      expect(await medium.exists(WebworkBundleStore.manifestFileName), isTrue);
       final manifest =
-          medium.readString(WebworkBundleStore.manifestFileName);
+          await medium.readString(WebworkBundleStore.manifestFileName);
       expect(manifest, contains('root: $idRoot'));
       expect(manifest, contains('$idIntro: introduction--7f3c9e21.webwork.yaml'));
     });
@@ -228,7 +227,7 @@ void main() {
   group('swb1 assertion 4 - extract to embedded section', () {
     test(
         'SWB1-06: extracted part gets a stable id, an embedded \$ref marker, '
-        'and survives save/load [0720]', () {
+        'and survives save/load [0720]', () async {
       const extractedId = '7f3c9e21-5555-4a5b-8c6d-000000000005';
       final doc = sampleDoc();
       extractToEmbedded(
@@ -246,7 +245,7 @@ void main() {
           },
         ),
       );
-      final reloaded = store.loadFromZip(store.saveToZip(doc));
+      final reloaded = await store.loadFromZip(await store.saveToZip(doc));
       final host = reloaded.sections[idIntro]!;
       expect(host.children.single.ref.encode(), '#$extractedId');
       expect(host.children.single.embedded, isTrue);
@@ -267,13 +266,13 @@ void main() {
       expect(fromKdbx.sections.containsKey(idLogin), isTrue);
 
       final medium = MemoryBundleMedium();
-      final result = store.save(fromKdbx, medium);
+      final result = await store.save(fromKdbx, medium);
       expect(result.warnings, hasLength(1));
       expect(result.warnings.single, contains(idLogin));
       expect(result.warnings.single, contains('KDBX-only'));
-      expect(store.manifestWarnings(medium), result.warnings);
+      expect(await store.manifestWarnings(medium), result.warnings);
 
-      final reloaded = store.load(medium);
+      final reloaded = await store.load(medium);
       expect(reloaded.sections.containsKey(idLogin), isFalse);
       // The child ref to the stripped password section is gone too.
       expect(
@@ -288,28 +287,28 @@ void main() {
     test(
         'SWB1-08: editing a section snapshots the old file to '
         '.history/<uuid>/<timestamp> and bumps the manifest version [0720]',
-        () {
+        () async {
       final medium = MemoryBundleMedium();
       final doc = sampleDoc();
-      final first = store.save(doc, medium,
+      final first = await store.save(doc, medium,
           now: DateTime.utc(2026, 7, 20, 13, 0, 0));
       expect(first.version, 1);
 
       restateSection(doc, idIntro,
           content: {'text': 'Rewritten intro'},
           modified: DateTime.utc(2026, 7, 20, 13, 30));
-      final second = store.save(doc, medium,
+      final second = await store.save(doc, medium,
           now: DateTime.utc(2026, 7, 20, 13, 30, 0));
       expect(second.version, 2);
 
-      final history = store.historyFiles(medium, idIntro);
+      final history = await store.historyFiles(medium, idIntro);
       expect(history, hasLength(1));
       expect(history.single,
           startsWith('${WebworkBundleStore.historyDirName}/$idIntro/'));
-      final old = store.historyVersions(medium, idIntro).single;
+      final old = ((await store.historyVersions(medium, idIntro))).single;
       expect(old.content['text'], startsWith('Hello **world**'));
       // Unchanged sections got no history snapshot.
-      expect(store.historyFiles(medium, idTasks), isEmpty);
+      expect(await store.historyFiles(medium, idTasks), isEmpty);
     });
 
     test(
@@ -341,16 +340,16 @@ void main() {
   group('swb1 assertion 7 - per-UUID merge with conflict surfacing', () {
     test(
         'SWB1-10: divergent copies merge per section UUID; a same-section '
-        'conflict is surfaced and both sides land in history [0720]', () {
+        'conflict is surfaced and both sides land in history [0720]', () async {
       final medium = MemoryBundleMedium();
       final base = sampleDoc();
-      store.save(base, medium, now: DateTime.utc(2026, 7, 20, 15, 0, 0));
+      await store.save(base, medium, now: DateTime.utc(2026, 7, 20, 15, 0, 0));
 
       // Three copies of the same stored document: the two divergent sides and
       // the untouched ancestor the merge classifies their changes against.
-      final ancestor = store.load(medium);
-      final ours = store.load(medium);
-      final theirs = store.load(medium);
+      final ancestor = await store.load(medium);
+      final ours = await store.load(medium);
+      final theirs = await store.load(medium);
 
       // Ours: edit intro (older), add a new section.
       restateSection(ours, idIntro,
@@ -382,15 +381,14 @@ void main() {
 
       // Save the merge: the losing side goes to history alongside the
       // pre-merge base version.
-      store.save(result.merged, medium,
+      await store.save(result.merged, medium,
           extraHistory: result.losersForHistory,
           now: DateTime.utc(2026, 7, 20, 15, 30, 0));
-      final historyTexts = store
-          .historyVersions(medium, idIntro)
+      final historyTexts = (await store.historyVersions(medium, idIntro))
           .map((s) => s.content['text'])
           .toSet();
       expect(historyTexts, containsAll({'our intro edit'}));
-      final live = store.load(medium).sections[idIntro]!;
+      final live = ((await store.load(medium))).sections[idIntro]!;
       expect(live.content['text'], 'their intro edit');
     });
 

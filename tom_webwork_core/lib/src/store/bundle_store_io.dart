@@ -12,7 +12,7 @@ import 'directory_medium.dart';
 /// that contract, not part of it. Expressed this way the filesystem dependency
 /// is opt-in at the import, which is what lets the store link on web.
 extension WebworkBundleStoreDirectory on WebworkBundleStore {
-  BundleSaveResult saveToDirectory(
+  Future<BundleSaveResult> saveToDirectory(
     WebworkDocument doc,
     Directory dir, {
     Map<String, WebworkSection> extraHistory = const {},
@@ -20,6 +20,6 @@ extension WebworkBundleStoreDirectory on WebworkBundleStore {
   }) =>
       save(doc, DirectoryBundleMedium(dir), extraHistory: extraHistory, now: now);
 
-  WebworkDocument loadFromDirectory(Directory dir) =>
+  Future<WebworkDocument> loadFromDirectory(Directory dir) =>
       load(DirectoryBundleMedium(dir));
 }

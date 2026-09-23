@@ -96,7 +96,7 @@ class LocalFileSystemStorage extends WebworkStorage {
     if (!file.existsSync()) throw WebworkContainerNotFoundException(locator);
     final bytes = file.readAsBytesSync();
     webworkRefuseLfsPointer(locator, p.basename(locator), bytes,
-        remedy: _lfsRemedy);
+        remedy: lfsRemedy);
     return bytes;
   }
 
@@ -105,30 +105,26 @@ class LocalFileSystemStorage extends WebworkStorage {
   /// into the refusal: on disk a pointer means the working tree was never
   /// smudged, which `git lfs pull` fixes. The diagnosis is identical; what the
   /// reader can do about it is not.
-  static const _lfsRemedy =
+  static const lfsRemedy =
       'This working tree holds the pointer rather than the object; run '
       '`git lfs pull` (or install git-lfs and re-checkout) to materialise it.';
 
+  /// A read-through view of the folder, not a copy of it.
+  ///
+  /// It used to read **every** file into memory before returning — including
+  /// `.history/`, so the cost of opening a bundle grew with the document's
+  /// entire edit history and a one-word save paid for all of it. Reading on
+  /// demand makes a save cost the manifest plus the sections it compares.
+  ///
+  /// The D3 §2.3 LFS refusal moves with the read, which is an improvement
+  /// rather than a compromise: a pointer is now refused when the file holding
+  /// it is actually read, instead of failing the whole open because some
+  /// unrelated snapshot nobody was going to look at is LFS-stored.
   @override
   Future<BundleMedium> readBundle(String locator) async {
     final dir = Directory(locator);
     if (!dir.existsSync()) throw WebworkContainerNotFoundException(locator);
-    // Detached on purpose: the caller mutates a copy, and only `commit` puts
-    // anything back on disk.
-    //
-    // Every file is read, whatever its bytes are. A folder is entitled to hold
-    // binaries — D21 §3 assets under `assets/`, and the collaboration sidecar
-    // D11 §2.2 puts at `collaboration.webwork.kdbx` (with a §5 retirement under
-    // `.history/collaboration/`) — and a `BundleMedium` is a keyed *file*
-    // medium, so they have a representation here.
-    final files = <String, Uint8List>{};
-    for (final entity in dir.listSync(recursive: true).whereType<File>()) {
-      final path = _relative(dir, entity.path);
-      final bytes = entity.readAsBytesSync();
-      webworkRefuseLfsPointer(locator, path, bytes, remedy: _lfsRemedy);
-      files[path] = bytes;
-    }
-    return MemoryBundleMedium(files);
+    return ReadOnlyBundleMedium(_LocalBundleMedium(dir, locator));
   }
 
   @override
@@ -268,4 +264,56 @@ class LocalFileSystemStorage extends WebworkStorage {
     return high.toRadixString(16).padLeft(8, '0') +
         low.toRadixString(16).padLeft(8, '0');
   }
+}
+
+/// Reads a folder's files on demand, guarding each against D3 §2.3's LFS
+/// pointer.
+///
+/// Separate from `DirectoryBundleMedium`, which is the *writable* medium the
+/// io convenience pair and the device-local journal use. The guard belongs to
+/// the storage tier rather than to the medium: an LFS pointer is a fact about
+/// a repository working tree, and the journal's own medium has no business
+/// knowing about it.
+class _LocalBundleMedium extends BundleMedium {
+  final Directory root;
+  final String locator;
+
+  _LocalBundleMedium(this.root, this.locator);
+
+  File _file(String path) => File(p.join(root.path, path));
+
+  @override
+  Future<bool> exists(String path) async => _file(path).existsSync();
+
+  @override
+  Future<Uint8List> readBytes(String path) async {
+    final file = _file(path);
+    if (!file.existsSync()) {
+      throw WebworkContainerNotFoundException('$locator/$path');
+    }
+    final bytes = file.readAsBytesSync();
+    webworkRefuseLfsPointer(locator, path, bytes,
+        remedy: LocalFileSystemStorage.lfsRemedy);
+    return bytes;
+  }
+
+  @override
+  Future<List<String>> listFiles() async {
+    if (!root.existsSync()) return [];
+    return root
+        .listSync(recursive: true)
+        .whereType<File>()
+        .map((f) => p.relative(f.path, from: root.path))
+        .map((rel) => rel.replaceAll(r'\', '/'))
+        .toList()
+      ..sort();
+  }
+
+  @override
+  Future<void> writeBytes(String path, Uint8List bytes) async =>
+      throw UnsupportedError('unreachable: wrapped read-only');
+
+  @override
+  Future<void> delete(String path) async =>
+      throw UnsupportedError('unreachable: wrapped read-only');
 }

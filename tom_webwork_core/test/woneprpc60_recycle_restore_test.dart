@@ -71,7 +71,7 @@ WebworkDocument docWith(Iterable<int> indexes, {String body = 'base'}) {
 /// history snapshot and a history assertion would be measuring a container no
 /// user can ever have. Saving seals the seed.
 Future<KdbxFile> sealed(WebworkKdbxStore store, WebworkDocument doc) async =>
-    store.load(await store.saveBytes(store.create(doc, testKey)), testKey);
+    await store.load(await store.saveBytes(store.create(doc, testKey)), testKey);
 
 /// Every entry anywhere in [file] carrying [sectionId].
 List<KdbxEntry> entriesFor(KdbxFile file, String sectionId) => file

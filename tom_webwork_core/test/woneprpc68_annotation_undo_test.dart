@@ -232,7 +232,7 @@ void main() {
         mineHttp.offline = true;
         await mine.addComment(gh.idTasks, gh.comment());
         await mine.flush();
-        expect((await journal.pending()).single.sequence, 1);
+        expect(((await journal.pending())).single.sequence, 1);
 
         mineHttp.offline = false;
         await mine.retryUndelivered();
@@ -251,7 +251,7 @@ void main() {
         await theirs.addComment(gh.idTasks, gh.comment(id: idTheirComment));
         await theirs.flush();
         expect(
-          (await journal.pending()).single.sequence,
+          ((await journal.pending())).single.sequence,
           1,
           reason: 'the premise: the number came round again',
         );

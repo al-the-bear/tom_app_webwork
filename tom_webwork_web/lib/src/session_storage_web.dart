@@ -42,10 +42,11 @@ class BrowserStorageBundleMedium extends BundleMedium {
   web.Storage get _store => web.window.localStorage;
 
   @override
-  bool exists(String path) => _store.getItem(prefix + path) != null;
+  Future<bool> exists(String path) async =>
+      _store.getItem(prefix + path) != null;
 
   @override
-  Uint8List readBytes(String path) {
+  Future<Uint8List> readBytes(String path) async {
     final value = _store.getItem(prefix + path);
     if (value == null) {
       throw StateError('No such file in browser storage: $path');
@@ -58,14 +59,14 @@ class BrowserStorageBundleMedium extends BundleMedium {
   /// same reason it does on disk — the D3 §4 journal is the one thing this
   /// medium carries, and a torn entry would be an unparseable queue.
   @override
-  void writeBytes(String path, Uint8List bytes) =>
+  Future<void> writeBytes(String path, Uint8List bytes) async =>
       _store.setItem(prefix + path, base64Encode(bytes));
 
   @override
-  void delete(String path) => _store.removeItem(prefix + path);
+  Future<void> delete(String path) async => _store.removeItem(prefix + path);
 
   @override
-  List<String> listFiles() {
+  Future<List<String>> listFiles() async {
     // Index-walked rather than key-iterated: `Storage` exposes `length` and
     // `key(i)` and nothing else, so this is the only enumeration there is.
     final paths = <String>[];

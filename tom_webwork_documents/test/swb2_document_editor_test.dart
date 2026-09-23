@@ -283,8 +283,8 @@ void main() {
       final doc = sampleDoc();
       final store = WebworkBundleStore();
       final medium = MemoryBundleMedium();
-      store.save(doc, medium);
-      final loaded = store.load(medium);
+      await store.save(doc, medium);
+      final loaded = await store.load(medium);
 
       final reloaded =
           codec.documentFromSection(loaded.sections[idHost]!);

@@ -110,14 +110,14 @@ void main() {
       // First flush: there is nothing on disk to replace, so nothing to retain.
       await store.addComment(idIntro, comment('c1', 'first note'));
       await store.flush();
-      expect(medium.exists(WebworkCollaborationFiles.yaml), isTrue);
-      expect(store.historyFiles(), isEmpty,
+      expect(await medium.exists(WebworkCollaborationFiles.yaml), isTrue);
+      expect(await store.historyFiles(), isEmpty,
           reason: 'a first write replaces nothing');
 
       // Second flush: the file genuinely changes, so the old one is retained.
       await store.addComment(idIntro, comment('c2', 'second note'));
       await store.flush();
-      expect(store.historyFiles(), hasLength(1));
+      expect(await store.historyFiles(), hasLength(1));
 
       // Third flush: dirty, but the encoded content lands identical. History
       // records replacements, not saves — otherwise the pile would grow with
@@ -128,7 +128,7 @@ void main() {
           reason: 'the flush under test must actually run');
       await store.flush();
 
-      expect(store.historyFiles(), hasLength(1),
+      expect(await store.historyFiles(), hasLength(1),
           reason: 'an unchanged save is not a replacement');
     });
 
@@ -136,16 +136,16 @@ void main() {
         'because retirement is not a save [0906]', () async {
       await store.addComment(idIntro, comment('c1', 'first note'));
       await store.flush();
-      expect(store.historyFiles(), isEmpty);
+      expect(await store.historyFiles(), isEmpty);
 
       await store.retire();
 
-      expect(medium.exists(WebworkCollaborationFiles.yaml), isFalse,
+      expect(await medium.exists(WebworkCollaborationFiles.yaml), isFalse,
           reason: '§4.1 discovery asks whether the file exists');
-      final retained = store.historyFiles();
+      final retained = await store.historyFiles();
       expect(retained, hasLength(1));
       expect(retained.single, startsWith(historyPrefix));
-      expect(medium.readString(retained.single), contains('first note'),
+      expect(await medium.readString(retained.single), contains('first note'),
           reason: 'the retired content is recoverable by reading a file');
     });
   });

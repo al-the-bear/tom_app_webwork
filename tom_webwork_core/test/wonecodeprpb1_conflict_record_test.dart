@@ -10,7 +10,6 @@
 /// conflict removes the record while leaving the retained state in history.
 library;
 
-import 'package:kdbx/kdbx.dart' show KdbxEntry;
 import 'package:test/test.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 import 'package:tom_webwork_core/tom_webwork_kdbx.dart';
@@ -66,7 +65,7 @@ WebworkMergeResult conflictingMerge(WebworkDocument stored) {
   return mergeDocuments(ours, theirs, base: ancestor);
 }
 
-void main() {
+void main() async {
   const store = WebworkBundleStore();
 
   group('wonecodeprpb1 - the merge stamps the record onto the document', () {
@@ -110,20 +109,20 @@ void main() {
   group('wonecodeprpb1 - mode a: manifest conflicts:', () {
     test(
         'WONECODEPRPB1-03: a saved conflict lands in the manifest with a '
-        '.history/ loser and reloads with its record intact [0802]', () {
+        '.history/ loser and reloads with its record intact [0802]', () async {
       final medium = MemoryBundleMedium();
-      store.save(sampleDoc(), medium, now: DateTime.utc(2026, 8, 2, 9, 5, 0));
+      await store.save(sampleDoc(), medium, now: DateTime.utc(2026, 8, 2, 9, 5, 0));
 
-      final result = conflictingMerge(store.load(medium));
-      store.save(result.merged, medium,
+      final result = conflictingMerge(await store.load(medium));
+      await store.save(result.merged, medium,
           extraHistory: result.losersForHistory,
           now: DateTime.utc(2026, 8, 2, 9, 30, 0));
 
-      final manifest = medium.readString(WebworkBundleStore.manifestFileName);
+      final manifest = await medium.readString(WebworkBundleStore.manifestFileName);
       expect(manifest, contains('conflicts:'));
       expect(manifest, contains('section: $idIntro'));
 
-      final reloaded = store.load(medium);
+      final reloaded = await store.load(medium);
       expect(reloaded.hasConflicts, isTrue);
       final record = reloaded.conflictFor(idIntro)!;
       expect(record.loser,
@@ -139,55 +138,54 @@ void main() {
 
     test(
         'WONECODEPRPB1-04: the loser snapshot is written once — a re-save '
-        'reuses the path it already named [0802]', () {
+        'reuses the path it already named [0802]', () async {
       final medium = MemoryBundleMedium();
-      store.save(sampleDoc(), medium, now: DateTime.utc(2026, 8, 2, 9, 5, 0));
+      await store.save(sampleDoc(), medium, now: DateTime.utc(2026, 8, 2, 9, 5, 0));
 
-      final result = conflictingMerge(store.load(medium));
-      store.save(result.merged, medium,
+      final result = conflictingMerge(await store.load(medium));
+      await store.save(result.merged, medium,
           extraHistory: result.losersForHistory,
           now: DateTime.utc(2026, 8, 2, 9, 30, 0));
-      final afterMerge = store.historyFiles(medium, idIntro).toSet();
-      final recordedPath = store.load(medium).conflictFor(idIntro)!.loser;
+      final afterMerge = ((await store.historyFiles(medium, idIntro))).toSet();
+      final recordedPath = ((await store.load(medium))).conflictFor(idIntro)!.loser;
 
       // Save the reloaded document again, without re-supplying the loser: the
       // record already names a snapshot that is still there.
-      final reloaded = store.load(medium);
-      store.save(reloaded, medium, now: DateTime.utc(2026, 8, 2, 9, 40, 0));
+      final reloaded = await store.load(medium);
+      await store.save(reloaded, medium, now: DateTime.utc(2026, 8, 2, 9, 40, 0));
 
-      expect(store.historyFiles(medium, idIntro).toSet(), afterMerge);
-      expect(store.load(medium).conflictFor(idIntro)!.loser, recordedPath);
+      expect(((await store.historyFiles(medium, idIntro))).toSet(), afterMerge);
+      expect(((await store.load(medium))).conflictFor(idIntro)!.loser, recordedPath);
     });
 
     test(
         'WONECODEPRPB1-05: resolving a conflict removes the record and leaves '
-        'the retained state in history [0802]', () {
+        'the retained state in history [0802]', () async {
       final medium = MemoryBundleMedium();
-      store.save(sampleDoc(), medium, now: DateTime.utc(2026, 8, 2, 9, 5, 0));
+      await store.save(sampleDoc(), medium, now: DateTime.utc(2026, 8, 2, 9, 5, 0));
 
-      final result = conflictingMerge(store.load(medium));
-      store.save(result.merged, medium,
+      final result = conflictingMerge(await store.load(medium));
+      await store.save(result.merged, medium,
           extraHistory: result.losersForHistory,
           now: DateTime.utc(2026, 8, 2, 9, 30, 0));
 
-      final doc = store.load(medium);
-      final historyBefore = store.historyFiles(medium, idIntro).toSet();
+      final doc = await store.load(medium);
+      final historyBefore = ((await store.historyFiles(medium, idIntro))).toSet();
       expect(doc.resolveConflict(idIntro), isTrue);
       expect(doc.hasConflicts, isFalse);
       expect(doc.dirty, isTrue);
       // Resolving the same conflict twice says so rather than pretending.
       expect(doc.resolveConflict(idIntro), isFalse);
 
-      store.save(doc, medium, now: DateTime.utc(2026, 8, 2, 9, 50, 0));
-      final manifest = medium.readString(WebworkBundleStore.manifestFileName);
+      await store.save(doc, medium, now: DateTime.utc(2026, 8, 2, 9, 50, 0));
+      final manifest = await medium.readString(WebworkBundleStore.manifestFileName);
       expect(manifest, isNot(contains('conflicts:')));
-      expect(store.load(medium).hasConflicts, isFalse);
+      expect(((await store.load(medium))).hasConflicts, isFalse);
       // "The superseded states remain in history" (§8.4).
-      expect(store.historyFiles(medium, idIntro).toSet(),
+      expect(((await store.historyFiles(medium, idIntro))).toSet(),
           containsAll(historyBefore));
       expect(
-        store
-            .historyVersions(medium, idIntro)
+        (await store.historyVersions(medium, idIntro))
             .map((s) => s.content['text'])
             .toSet(),
         contains('our intro edit'),
@@ -196,12 +194,12 @@ void main() {
 
     test(
         'WONECODEPRPB1-06: a clean document emits no conflicts: key at all '
-        '[0802]', () {
+        '[0802]', () async {
       final medium = MemoryBundleMedium();
-      store.save(sampleDoc(), medium, now: DateTime.utc(2026, 8, 2, 9, 5, 0));
-      expect(medium.readString(WebworkBundleStore.manifestFileName),
+      await store.save(sampleDoc(), medium, now: DateTime.utc(2026, 8, 2, 9, 5, 0));
+      expect(await medium.readString(WebworkBundleStore.manifestFileName),
           isNot(contains('conflicts')));
-      expect(store.load(medium).hasConflicts, isFalse);
+      expect(((await store.load(medium))).hasConflicts, isFalse);
     });
   });
 
@@ -209,7 +207,7 @@ void main() {
     Future<KdbxFile> storedFile(WebworkKdbxStore kdbxStore, Credentials creds,
         WebworkDocument doc) async {
       final file = kdbxStore.create(doc, creds);
-      return kdbxStore.load(await kdbxStore.saveBytes(file), creds);
+      return await kdbxStore.load(await kdbxStore.saveBytes(file), creds);
     }
 
     test(
@@ -330,15 +328,15 @@ void main() {
         'WONECODEPRPB1-11: a record converts between a .history/ path and an '
         'entry-history index in both directions [0802]', () async {
       final medium = MemoryBundleMedium();
-      store.save(sampleDoc(), medium, now: DateTime.utc(2026, 8, 2, 9, 5, 0));
-      final result = conflictingMerge(store.load(medium));
-      store.save(result.merged, medium,
+      await store.save(sampleDoc(), medium, now: DateTime.utc(2026, 8, 2, 9, 5, 0));
+      final result = conflictingMerge(await store.load(medium));
+      await store.save(result.merged, medium,
           extraHistory: result.losersForHistory,
           now: DateTime.utc(2026, 8, 2, 9, 30, 0));
 
       // (a) → (b): the bundle's path is meaningless to KDBX, so the record's
       // retained state — not its locator — is what carries it over.
-      final fromBundle = store.load(medium);
+      final fromBundle = await store.load(medium);
       final kdbxStore = WebworkKdbxStore();
       final creds = Credentials(ProtectedValue.fromString('convert-key'));
       final kdbxFile = kdbxStore.create(fromBundle, creds);
@@ -350,8 +348,8 @@ void main() {
 
       // (b) → (a): and back to a path.
       final medium2 = MemoryBundleMedium();
-      store.save(inKdbx, medium2, now: DateTime.utc(2026, 8, 2, 10, 0, 0));
-      final backInBundle = store.load(medium2);
+      await store.save(inKdbx, medium2, now: DateTime.utc(2026, 8, 2, 10, 0, 0));
+      final backInBundle = await store.load(medium2);
       final bundleRecord = backInBundle.conflictFor(idIntro)!;
       expect(bundleRecord.loser,
           startsWith('${WebworkBundleStore.historyDirName}/$idIntro/'));

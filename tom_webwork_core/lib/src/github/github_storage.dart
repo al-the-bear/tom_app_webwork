@@ -272,6 +272,16 @@ class WebworkGitHubStorage extends WebworkStorage {
   ///
   /// Both read paths go through here so the check cannot be present on one and
   /// absent on the other — which is how a defect of exactly this shape returns.
+  /// [_readBlob] for the lazy medium, which is a separate object and so
+  /// cannot reach a private member.
+  Future<Uint8List> readBlobAt(
+    WebworkGitHubLocator loc,
+    String locator,
+    String path,
+    String sha,
+  ) =>
+      _readBlob(loc, locator, path, sha);
+
   Future<Uint8List> _readBlob(
     WebworkGitHubLocator loc,
     String locator,
@@ -295,21 +305,35 @@ class WebworkGitHubStorage extends WebworkStorage {
       'Webwork reads objects through the GitHub REST API, which does not '
       'resolve LFS pointers; store this path outside LFS to open it here.';
 
+  /// A medium that fetches a member **when it is asked for**.
+  ///
+  /// It used to fetch every blob under the container path before returning,
+  /// which made a save cost the document's whole edit history: `.history/`
+  /// lives under that path, so a one-word change to a 200-section document
+  /// with a year of snapshots pulled thousands of blobs to decide it needed to
+  /// write one. The listing is one request and answers `listFiles` and
+  /// `exists`; only the files a caller actually reads cost a `getBlob`, so a
+  /// save is proportional to the sections it compares and never touches
+  /// `.history/` at all.
+  ///
+  /// Not detached any more, and it cannot be — a lazy medium is a live view by
+  /// definition. The guarantee that nothing reaches the repository until
+  /// `commit` moved to `RecordingBundleMedium`, which buffers writes and is
+  /// what every save goes through.
   @override
   Future<BundleMedium> readBundle(String locator) async {
     final loc = await _locate(locator);
     final snapshot = await _snapshot(loc);
     final blobs = snapshot?.tree.blobsUnder(loc.path) ?? const {};
     if (blobs.isEmpty) throw WebworkContainerNotFoundException(locator);
-
-    final files = <String, Uint8List>{};
-    for (final blob in blobs.entries) {
-      files[blob.key] =
-          await _readBlob(loc, locator, blob.key, blob.value.sha!);
-    }
-    // Detached, exactly as the interface promises: nothing reaches the
-    // repository until `commit`.
-    return MemoryBundleMedium(files);
+    return ReadOnlyBundleMedium(_LazyBlobMedium(
+      storage: this,
+      loc: loc,
+      locator: locator,
+      shas: {
+        for (final blob in blobs.entries) blob.key: blob.value.sha!,
+      },
+    ));
   }
 
   @override
@@ -1082,4 +1106,58 @@ class _TreeSnapshot {
   /// A subtree sha is a hash of everything below it, so a bundle's head moves
   /// when any one of its section files does, and only then.
   String? objectShaFor(String path) => entryAt(path)?.sha;
+}
+
+/// The [BundleMedium] `WebworkGitHubStorage.readBundle` hands back.
+///
+/// Reads are resolved against the tree listing the snapshot already carried —
+/// so `listFiles` and `exists` cost nothing — and a `getBlob` is issued only
+/// for a path somebody actually reads. Each is cached, because the bundle
+/// store reads a manifest once and a section file once, and a second fetch for
+/// the same bytes would be pure waste.
+///
+class _LazyBlobMedium extends BundleMedium {
+  final WebworkGitHubStorage storage;
+  final WebworkGitHubLocator loc;
+  final String locator;
+
+  /// Path → blob sha, from the tree the snapshot already held.
+  final Map<String, String> shas;
+
+  final Map<String, Uint8List> _cache = {};
+
+  _LazyBlobMedium({
+    required this.storage,
+    required this.loc,
+    required this.locator,
+    required this.shas,
+  });
+
+  @override
+  Future<bool> exists(String path) async => shas.containsKey(path);
+
+  @override
+  Future<Uint8List> readBytes(String path) async {
+    final cached = _cache[path];
+    if (cached != null) return cached;
+    final sha = shas[path];
+    if (sha == null) {
+      throw WebworkContainerNotFoundException('$locator/$path');
+    }
+    return _cache[path] = await storage.readBlobAt(loc, locator, path, sha);
+  }
+
+  @override
+  Future<List<String>> listFiles() async => shas.keys.toList()..sort();
+
+  // No write members: `readBundle` wraps this in a `ReadOnlyBundleMedium`,
+  // so the refusal is stated once for both storage tiers rather than per
+  // backend.
+  @override
+  Future<void> writeBytes(String path, Uint8List bytes) async =>
+      throw UnsupportedError('unreachable: wrapped read-only');
+
+  @override
+  Future<void> delete(String path) async =>
+      throw UnsupportedError('unreachable: wrapped read-only');
 }

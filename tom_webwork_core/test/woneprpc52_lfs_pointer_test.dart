@@ -96,8 +96,16 @@ void main() {
         'mydoc.webwork/assets/2b1c4f.png': pointer,
       });
 
+      // Opening the bundle is lazy, so a pointer stored anywhere in it — a
+      // `.history/` snapshot included — no longer fails the open. The refusal
+      // fires on the member that is actually a pointer, and on nothing else.
+      final medium =
+          await h.storage.readBundle('github:al-the-bear/docs/mydoc.webwork');
+      expect(await medium.readString('webwork.yaml'), contains('root: abc'),
+          reason: 'a member that is not a pointer reads normally');
+
       await expectLater(
-        h.storage.readBundle('github:al-the-bear/docs/mydoc.webwork'),
+        () => medium.readBytes('assets/2b1c4f.png'),
         throwsA(isA<WebworkLfsObjectException>()
             .having((e) => e.path, 'path', 'assets/2b1c4f.png')),
         reason: 'bundle-relative, the same key the medium would have held — '
@@ -180,8 +188,12 @@ void main() {
         ..parent.createSync(recursive: true)
         ..writeAsStringSync(pointer);
 
+      final medium = await const LocalFileSystemStorage().readBundle(dir.path);
+      expect(await medium.readString('webwork.yaml'), contains('version'),
+          reason: 'the clean member is unaffected by the pointer beside it');
+
       await expectLater(
-        const LocalFileSystemStorage().readBundle(dir.path),
+        () => medium.readBytes('assets/2b1c4f.png'),
         throwsA(isA<WebworkLfsObjectException>()
             .having((e) => e.path, 'path', 'assets/2b1c4f.png')),
       );

@@ -305,7 +305,7 @@ void main() {
       after.storage.goOnline();
       await after.engine.syncNow();
 
-      expect(medium.exists(WebworkMediumCommitJournal.path), isFalse);
+      expect(await medium.exists(WebworkMediumCommitJournal.path), isFalse);
       expect(
           await WebworkMediumCommitJournal(medium: medium).pending(), isEmpty,
           reason: 'a third process must not replay a commit the second one '

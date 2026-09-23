@@ -140,17 +140,17 @@ void main() {
         '.history/collaboration [0809]', () async {
       final medium = MemoryBundleMedium();
       final store = await populatedSidecar(medium, clock: () => t0);
-      final before = medium.readString(WebworkCollaborationFiles.yaml);
+      final before = await medium.readString(WebworkCollaborationFiles.yaml);
 
       await store.retire();
 
-      expect(medium.exists(WebworkCollaborationFiles.yaml), isFalse,
+      expect(await medium.exists(WebworkCollaborationFiles.yaml), isFalse,
           reason: 'an emptied file would still claim the folder for §4.1');
       final stamp = WebworkBundleStore.historyTimestamp(t0);
       final snapshot = '${WebworkCollaborationFiles.historyDir}/'
           '$stamp.webwork.yaml';
-      expect(medium.exists(snapshot), isTrue);
-      expect(medium.readString(snapshot), before,
+      expect(await medium.exists(snapshot), isTrue);
+      expect(await medium.readString(snapshot), before,
           reason: 'retirement preserves; only the copy loses its claim');
 
       await store.dispose();
@@ -167,7 +167,7 @@ void main() {
       final reader = sidecar(medium);
       await reader.load();
       expect(reader.state.sections, isEmpty);
-      expect(reader.exists, isFalse);
+      expect(await reader.exists, isFalse);
       await reader.dispose();
     });
 
@@ -184,7 +184,7 @@ void main() {
       // The panel flushes on every mutation, so a spent store that still held
       // its buckets would resurrect the file on the next unrelated flush.
       await store.flush();
-      expect(medium.exists(WebworkCollaborationFiles.yaml), isFalse);
+      expect(await medium.exists(WebworkCollaborationFiles.yaml), isFalse);
 
       await store.dispose();
     });
@@ -198,7 +198,7 @@ void main() {
 
       await store.retire();
 
-      expect(medium.listFiles(), isEmpty,
+      expect(await medium.listFiles(), isEmpty,
           reason: 'nothing to snapshot, so nothing is written');
       await store.dispose();
     });
@@ -502,7 +502,7 @@ void main() {
       expect(report.sections, 2);
       expect(report.total, 3);
       expect(report.skipped, isEmpty);
-      expect(medium.exists(WebworkCollaborationFiles.yaml), isTrue,
+      expect(await medium.exists(WebworkCollaborationFiles.yaml), isTrue,
           reason: 'the copy retires nothing — that is the second step');
 
       await retireMigrationSource(
@@ -511,7 +511,7 @@ void main() {
         report: report,
       );
 
-      expect(medium.exists(WebworkCollaborationFiles.yaml), isFalse);
+      expect(await medium.exists(WebworkCollaborationFiles.yaml), isFalse);
       final reader = issueStore(server);
       await reader.load();
       expect(reader.annotationsFor(idTasks).todos.single, annotatedTodo());

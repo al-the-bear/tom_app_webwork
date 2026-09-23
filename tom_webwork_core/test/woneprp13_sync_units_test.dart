@@ -563,7 +563,7 @@ void main() {
       );
       await settle();
       final conflict =
-          (await engine.syncNow()).conflicts.single as WebworkAnnotationConflict;
+          ((await engine.syncNow())).conflicts.single as WebworkAnnotationConflict;
 
       // The user picks the version that lost the auto-settle.
       await unit.applyResolution(conflict, conflict.theirs);

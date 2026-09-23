@@ -49,12 +49,14 @@ final class WebworkSidecarAnnotationStore extends WebworkAnnotationStoreBase {
   }) : clock = clock ?? (() => DateTime.now().toUtc());
 
   /// Whether this folder already holds a plaintext sidecar.
-  bool get exists => medium.exists(WebworkCollaborationFiles.yaml);
+  Future<bool> get exists => medium.exists(WebworkCollaborationFiles.yaml);
 
   @override
   @protected
   Future<void> loadAll() async {
-    final text = exists ? medium.readString(WebworkCollaborationFiles.yaml) : null;
+    final text = await exists
+        ? await medium.readString(WebworkCollaborationFiles.yaml)
+        : null;
     _baseText = text;
     _base = text == null ? WebworkCollaboration() : _codec.decode(text);
     state.sections
@@ -73,8 +75,9 @@ final class WebworkSidecarAnnotationStore extends WebworkAnnotationStoreBase {
   @protected
   Future<void> persist(Set<String> sections) async {
     conflicts.clear();
-    final onDisk =
-        exists ? medium.readString(WebworkCollaborationFiles.yaml) : null;
+    final onDisk = await exists
+        ? await medium.readString(WebworkCollaborationFiles.yaml)
+        : null;
 
     if (onDisk != _baseText) {
       final theirs =
@@ -88,9 +91,9 @@ final class WebworkSidecarAnnotationStore extends WebworkAnnotationStoreBase {
 
     final text = _codec.encode(state);
     if (onDisk != null && onDisk != text) {
-      _snapshotHistory(onDisk);
+      await _snapshotHistory(onDisk);
     }
-    medium.writeString(WebworkCollaborationFiles.yaml, text);
+    await medium.writeString(WebworkCollaborationFiles.yaml, text);
     _baseText = text;
     _base = state.copy();
   }
@@ -110,29 +113,29 @@ final class WebworkSidecarAnnotationStore extends WebworkAnnotationStoreBase {
   @override
   @protected
   Future<void> retireSource() async {
-    if (!exists) return;
-    _snapshotHistory(medium.readString(WebworkCollaborationFiles.yaml));
-    medium.delete(WebworkCollaborationFiles.yaml);
+    if (!await exists) return;
+    await _snapshotHistory(
+        await medium.readString(WebworkCollaborationFiles.yaml));
+    await medium.delete(WebworkCollaborationFiles.yaml);
     _baseText = null;
     _base = WebworkCollaboration();
   }
 
-  void _snapshotHistory(String previous) {
+  Future<void> _snapshotHistory(String previous) async {
     final stamp = WebworkBundleStore.historyTimestamp(clock());
     var path = '${WebworkCollaborationFiles.historyDir}/$stamp.webwork.yaml';
     var counter = 1;
-    while (medium.exists(path)) {
+    while (await medium.exists(path)) {
       path = '${WebworkCollaborationFiles.historyDir}/'
           '${stamp}_$counter.webwork.yaml';
       counter++;
     }
-    medium.writeString(path, previous);
+    await medium.writeString(path, previous);
   }
 
   /// Prior versions of the sidecar, oldest first — the whole-file history
   /// D11 §2.1 specifies.
-  List<String> historyFiles() => medium
-      .listFiles()
+  Future<List<String>> historyFiles() async => (await medium.listFiles())
       .where((f) => f.startsWith('${WebworkCollaborationFiles.historyDir}/'))
       .toList()
     ..sort();

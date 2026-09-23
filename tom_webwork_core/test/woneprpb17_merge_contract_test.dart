@@ -15,7 +15,6 @@ library;
 import 'dart:io';
 import 'dart:typed_data';
 
-import 'package:kdbx/kdbx.dart';
 import 'package:test/test.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 import 'package:tom_webwork_core/tom_webwork_kdbx.dart';
@@ -95,7 +94,7 @@ Future<KdbxFile> sealedContainer(
   WebworkKdbxStore store,
   WebworkDocument doc,
 ) async =>
-    store.load(await store.saveBytes(store.create(doc, testKey)), testKey);
+    await store.load(await store.saveBytes(store.create(doc, testKey)), testKey);
 
 /// The outcome of one contended save, reduced to the facts §8.3 fixes.
 typedef Settled = ({
@@ -138,7 +137,7 @@ Future<Settled> raceOn(String locator) async {
       await two.save(deviceTwo, now: DateTime.utc(2026, 8, 9, 12, 22));
 
   final conflict = result.conflicts.length == 1 ? result.conflicts.single : null;
-  final reopened = (await two.open(locator)).document;
+  final reopened = ((await two.open(locator))).document;
   return (
     conflictSection: conflict?.sectionId,
     chosenText: conflict?.chosen.content['text'] as String?,
@@ -149,7 +148,7 @@ Future<Settled> raceOn(String locator) async {
   );
 }
 
-void main() {
+void main() async {
   group('woneprpb17 A — one merge contract, both serializations', () {
     test(
         'WONEPRPB17-01: a contended save settles identically in mode a and '
@@ -334,26 +333,25 @@ void main() {
   group('woneprpb17 C — §8.2 history against the §8.3 classification', () {
     test(
         'WONEPRPB17-06: mode a retains the losing edit and the ancestor it '
-        'replaced [0809]', () {
+        'replaced [0809]', () async {
       final store = WebworkBundleStore();
       final medium = MemoryBundleMedium();
-      store.save(seedDoc(), medium, now: t0);
+      await store.save(seedDoc(), medium, now: t0);
 
       final result = mergeDocuments(
         edited(idIntro, 'ours', DateTime.utc(2026, 8, 9, 13)),
         edited(idIntro, 'theirs', DateTime.utc(2026, 8, 9, 13, 30)),
         base: seedDoc(),
       );
-      store.save(result.merged, medium,
+      await store.save(result.merged, medium,
           extraHistory: result.losersForHistory,
           now: DateTime.utc(2026, 8, 9, 13, 45));
 
-      final texts = store
-          .historyVersions(medium, idIntro)
+      final texts = (await store.historyVersions(medium, idIntro))
           .map((s) => s.content['text'])
           .toSet();
       expect(texts, {'base intro', 'ours'});
-      expect(store.load(medium).sections[idIntro]!.content['text'], 'theirs');
+      expect(((await store.load(medium))).sections[idIntro]!.content['text'], 'theirs');
     });
 
     test(
@@ -373,14 +371,13 @@ void main() {
 
       final bundleStore = WebworkBundleStore();
       final medium = MemoryBundleMedium();
-      bundleStore.save(seedDoc(), medium, now: t0);
+      await bundleStore.save(seedDoc(), medium, now: t0);
       final a = classify();
-      bundleStore.save(a.merged, medium,
+      await bundleStore.save(a.merged, medium,
           extraHistory: a.losersForHistory,
           now: DateTime.utc(2026, 8, 9, 13, 45));
       expect(
-        bundleStore
-            .historyVersions(medium, idIntro)
+        (await bundleStore.historyVersions(medium, idIntro))
             .map((s) => s.content['text']),
         ['base intro'],
       );
@@ -405,12 +402,11 @@ void main() {
 
       final bundleStore = WebworkBundleStore();
       final medium = MemoryBundleMedium();
-      bundleStore.save(seedDoc(), medium, now: t0);
-      bundleStore.save(classified.merged, medium,
+      await bundleStore.save(seedDoc(), medium, now: t0);
+      await bundleStore.save(classified.merged, medium,
           now: DateTime.utc(2026, 8, 9, 13, 45));
       expect(
-        bundleStore
-            .historyVersions(medium, idTasks)
+        (await bundleStore.historyVersions(medium, idTasks))
             .map((s) => s.content['text']),
         ['base tasks'],
       );

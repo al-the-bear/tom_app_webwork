@@ -61,34 +61,37 @@ Credentials get credentials => Credentials(ProtectedValue.fromString('pw'));
 Directory tempDir(String name) =>
     Directory.systemTemp.createTempSync('woneprp9_$name');
 
-void main() {
+void main() async {
   // ───────────────────────────────────────────────────────────────────────
   group('R1 storage — symmetric, byte-identical', () {
-    test('W9-1: the bundle manifest carries a preferences: block', () {
+    test('W9-1: the bundle manifest carries a preferences: block', () async {
       final dir = tempDir('bundle');
       addTearDown(() => dir.deleteSync(recursive: true));
-      const WebworkBundleStore().saveToDirectory(docWithPreferences(), dir);
+      await const WebworkBundleStore().saveToDirectory(docWithPreferences(), dir);
 
       final manifest =
           File('${dir.path}/webwork.yaml').readAsStringSync();
       expect(manifest, contains('preferences:'));
       expect(manifest, contains('dcliBridges: false'));
 
-      final reloaded = const WebworkBundleStore().loadFromDirectory(dir);
+      final reloaded =
+          await const WebworkBundleStore().loadFromDirectory(dir);
       expect(reloaded.preferences['scripting'], {
         'full': {'dcliBridges': false},
       });
     });
 
-    test('W9-2: an empty mapping writes no preferences: key at all', () {
+    test('W9-2: an empty mapping writes no preferences: key at all', () async {
       final dir = tempDir('bundle_empty');
       addTearDown(() => dir.deleteSync(recursive: true));
-      const WebworkBundleStore().saveToDirectory(sampleDoc(), dir);
+      await const WebworkBundleStore().saveToDirectory(sampleDoc(), dir);
 
       final manifest = File('${dir.path}/webwork.yaml').readAsStringSync();
       expect(manifest, isNot(contains('preferences')));
       expect(
-        const WebworkBundleStore().loadFromDirectory(dir).preferences.isEmpty,
+        (await const WebworkBundleStore().loadFromDirectory(dir))
+            .preferences
+            .isEmpty,
         isTrue,
       );
     });
@@ -131,7 +134,7 @@ void main() {
       );
     });
 
-    test('W9-5: the two serializations agree byte-for-byte', () {
+    test('W9-5: the two serializations agree byte-for-byte', () async {
       final doc = docWithPreferences();
       doc.updatePreferences('scripting', {
         'agent': {'timeoutMs': 5000},
@@ -154,7 +157,7 @@ void main() {
       // adds, is the same bytes. Same value, same order, same spelling.
       final dir = tempDir('symmetry');
       addTearDown(() => dir.deleteSync(recursive: true));
-      const WebworkBundleStore().saveToDirectory(doc, dir);
+      await const WebworkBundleStore().saveToDirectory(doc, dir);
       final manifest = File('${dir.path}/webwork.yaml').readAsStringSync();
 
       final lines = manifest.split('\n');
@@ -174,8 +177,9 @@ void main() {
 
       final dir = tempDir('cross');
       addTearDown(() => dir.deleteSync(recursive: true));
-      const WebworkBundleStore().saveToDirectory(doc, dir);
-      final viaBundle = const WebworkBundleStore().loadFromDirectory(dir);
+      await const WebworkBundleStore().saveToDirectory(doc, dir);
+      final viaBundle =
+          await const WebworkBundleStore().loadFromDirectory(dir);
 
       final store = WebworkKdbxStore();
       final viaKdbx = store.read(await store.load(
@@ -534,10 +538,10 @@ void main() {
     });
 
     test('W9-24: an unknown group loaded from a bundle is preserved verbatim',
-        () {
+        () async {
       final dir = tempDir('unknown_group');
       addTearDown(() => dir.deleteSync(recursive: true));
-      const WebworkBundleStore().saveToDirectory(sampleDoc(), dir);
+      await const WebworkBundleStore().saveToDirectory(sampleDoc(), dir);
 
       final manifest = File('${dir.path}/webwork.yaml');
       manifest.writeAsStringSync(
@@ -547,15 +551,14 @@ void main() {
         '      a: 1\n',
       );
 
-      final doc = const WebworkBundleStore().loadFromDirectory(dir);
+      final doc = await const WebworkBundleStore().loadFromDirectory(dir);
       expect(doc.preferences['some-future-group'], {'a': 1});
 
       final out = tempDir('unknown_group_out');
       addTearDown(() => out.deleteSync(recursive: true));
-      const WebworkBundleStore().saveToDirectory(doc, out);
+      await const WebworkBundleStore().saveToDirectory(doc, out);
       expect(
-        const WebworkBundleStore()
-            .loadFromDirectory(out)
+        (await const WebworkBundleStore().loadFromDirectory(out))
             .preferences['some-future-group'],
         {'a': 1},
       );
@@ -633,10 +636,10 @@ void main() {
       );
     });
 
-    test('W9-29: rejected when a bundle carries it', () {
+    test('W9-29: rejected when a bundle carries it', () async {
       final dir = tempDir('excluded_bundle');
       addTearDown(() => dir.deleteSync(recursive: true));
-      const WebworkBundleStore().saveToDirectory(sampleDoc(), dir);
+      await const WebworkBundleStore().saveToDirectory(sampleDoc(), dir);
 
       final manifest = File('${dir.path}/webwork.yaml');
       manifest.writeAsStringSync(

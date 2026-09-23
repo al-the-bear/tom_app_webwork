@@ -317,7 +317,7 @@ void main() {
       final client = api();
       addTearDown(client.close);
       expect(
-        (await client.getIssue(owner: owner, repo: name, number: number)).state,
+        ((await client.getIssue(owner: owner, repo: name, number: number))).state,
         'open',
         reason: 'an outstanding todo projects onto an open issue',
       );
@@ -346,7 +346,7 @@ void main() {
       );
       await store.flush();
       expect(
-        (await client.getIssue(owner: owner, repo: name, number: number)).state,
+        ((await client.getIssue(owner: owner, repo: name, number: number))).state,
         'closed',
         reason: 'no outstanding todo and no future appointment closes it',
       );
@@ -398,7 +398,7 @@ void main() {
       await clone.addComment(section, comment(_uuid.v4(), 'Still here.'));
       await clone.flush();
       expect(
-        (await client.getIssue(owner: owner, repo: name, number: number)).title,
+        ((await client.getIssue(owner: owner, repo: name, number: number))).title,
         'Renamed by a human being',
         reason: 'the title is the human’s; Webwork never writes it back',
       );

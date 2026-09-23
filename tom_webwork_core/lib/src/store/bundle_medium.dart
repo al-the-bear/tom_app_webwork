@@ -41,25 +41,46 @@ import 'package:archive/archive.dart';
 /// Two of the three implementations satisfy this for free — a map assignment
 /// and a `localStorage.setItem` are each a single step — so only the
 /// directory-backed one has work to do.
+/// **Every member is asynchronous, and that is what makes a bundle cheap to
+/// save.** It was synchronous, which forced `WebworkStorage.readBundle` to
+/// pre-fetch the whole container before handing it over — the medium could not
+/// go to the network (or the disk) when asked, so everything had to be there
+/// already. That included `.history/`, so the cost of a save grew with the
+/// document's entire edit history and never shrank: a one-word edit to a
+/// 200-section document with a year of snapshots fetched thousands of blobs to
+/// decide it needed to write one.
+///
+/// Asynchronous, a medium reads a member **on demand**, so a save costs the
+/// manifest plus the sections it actually compares — proportional to the
+/// document, not to its history. The interface is the load-bearing part: the
+/// selectivity could have been pushed into `readBundle` instead (fetch the
+/// manifest, then only the blobs it names), but that would teach the storage
+/// layer the format's file layout, which is a seam this codebase has otherwise
+/// kept clean.
 abstract class BundleMedium {
-  bool exists(String path);
+  Future<bool> exists(String path);
 
-  Uint8List readBytes(String path);
+  Future<Uint8List> readBytes(String path);
 
   /// Replaces the file at [path], atomically (see the class doc).
-  void writeBytes(String path, Uint8List bytes);
+  Future<void> writeBytes(String path, Uint8List bytes);
 
-  void delete(String path);
+  Future<void> delete(String path);
 
   /// All file paths (relative, `/`-separated), including `.history/` files.
-  List<String> listFiles();
+  ///
+  /// Cheap by contract: an implementation backed by a remote answers from a
+  /// listing it already holds rather than by reading the files. The retention
+  /// sweep calls it on every save and reads none of what it names.
+  Future<List<String>> listFiles();
 
   /// The file at [path] decoded as utf8 — the form every text file in a
   /// bundle (section YAML, the manifest) is addressed through.
-  String readString(String path) => utf8.decode(readBytes(path));
+  Future<String> readString(String path) async =>
+      utf8.decode(await readBytes(path));
 
   /// Writes [content] as utf8.
-  void writeString(String path, String content) =>
+  Future<void> writeString(String path, String content) =>
       writeBytes(path, Uint8List.fromList(utf8.encode(content)));
 
   /// Moves a file, byte-for-byte — so the D21 §3 snapshot that retires an
@@ -71,9 +92,9 @@ abstract class BundleMedium {
   /// snapshot, where the duplicate is harmless and the next save redoes the
   /// move — and an implementation that can do better should say so by
   /// overriding, as the directory-backed one does.
-  void move(String from, String to) {
-    writeBytes(to, readBytes(from));
-    delete(from);
+  Future<void> move(String from, String to) async {
+    await writeBytes(to, await readBytes(from));
+    await delete(from);
   }
 }
 
@@ -116,20 +137,59 @@ class MemoryBundleMedium extends BundleMedium {
   }
 
   @override
-  bool exists(String path) => files.containsKey(path);
+  Future<bool> exists(String path) async => files.containsKey(path);
 
   @override
-  Uint8List readBytes(String path) =>
+  Future<Uint8List> readBytes(String path) async =>
       files[path] ?? (throw StateError('No such bundle file: $path'));
 
   /// Atomic for free: a map assignment is a single step, so no reader can
   /// observe a partial value.
   @override
-  void writeBytes(String path, Uint8List bytes) => files[path] = bytes;
+  Future<void> writeBytes(String path, Uint8List bytes) async =>
+      files[path] = bytes;
 
   @override
-  void delete(String path) => files.remove(path);
+  Future<void> delete(String path) async => files.remove(path);
 
   @override
-  List<String> listFiles() => files.keys.toList()..sort();
+  Future<List<String>> listFiles() async => files.keys.toList()..sort();
+}
+
+/// A read-through view of a container: reads pass through, writes are refused.
+///
+/// What `WebworkStorage.readBundle` hands back. It used to hand back a
+/// pre-fetched *copy*, which was detached by being a copy — and which made
+/// every save cost the whole container, `.history/` included. A lazy medium
+/// cannot be a copy, so detachment moved to `RecordingBundleMedium` (which
+/// buffers writes) and the read side became explicitly read-only here.
+///
+/// Refusing rather than accepting-and-discarding is the point: a medium that
+/// silently swallowed a write would produce a save that looked like it worked
+/// and sent nothing. One decorator rather than a refusal per backend, so the
+/// two tiers cannot disagree about what a `readBundle` result does.
+class ReadOnlyBundleMedium extends BundleMedium {
+  final BundleMedium base;
+
+  ReadOnlyBundleMedium(this.base);
+
+  @override
+  Future<bool> exists(String path) => base.exists(path);
+
+  @override
+  Future<Uint8List> readBytes(String path) => base.readBytes(path);
+
+  @override
+  Future<List<String>> listFiles() => base.listFiles();
+
+  @override
+  Future<void> writeBytes(String path, Uint8List bytes) async =>
+      throw UnsupportedError(_message);
+
+  @override
+  Future<void> delete(String path) async => throw UnsupportedError(_message);
+
+  static const _message =
+      'A `readBundle` medium is a view of the container. Writes go through '
+      'RecordingBundleMedium and reach storage as one commit.';
 }

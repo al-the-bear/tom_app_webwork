@@ -20,10 +20,11 @@ class DirectoryBundleMedium extends BundleMedium {
   File _file(String path) => File(p.join(root.path, path));
 
   @override
-  bool exists(String path) => _file(path).existsSync();
+  Future<bool> exists(String path) async => _file(path).existsSync();
 
   @override
-  Uint8List readBytes(String path) => _file(path).readAsBytesSync();
+  Future<Uint8List> readBytes(String path) async =>
+      _file(path).readAsBytesSync();
 
   /// Writes through a sibling temp file and renames it over the target.
   ///
@@ -45,7 +46,7 @@ class DirectoryBundleMedium extends BundleMedium {
   /// closes — it loses the *new* content rather than corrupting the file — and
   /// closing it needs an API `dart:io` does not expose.
   @override
-  void writeBytes(String path, Uint8List bytes) {
+  Future<void> writeBytes(String path, Uint8List bytes) async {
     final file = _file(path);
     file.parent.createSync(recursive: true);
     _sweepStaleTemps(file);
@@ -121,20 +122,20 @@ class DirectoryBundleMedium extends BundleMedium {
   /// unique temp name below are expected-green. Kept because the cost is one
   /// line and the failures are silent.
   @override
-  void move(String from, String to) {
+  Future<void> move(String from, String to) async {
     final target = _file(to);
     target.parent.createSync(recursive: true);
     _file(from).renameSync(target.path);
   }
 
   @override
-  void delete(String path) {
+  Future<void> delete(String path) async {
     final file = _file(path);
     if (file.existsSync()) file.deleteSync();
   }
 
   @override
-  List<String> listFiles() {
+  Future<List<String>> listFiles() async {
     if (!root.existsSync()) return [];
     return root
         .listSync(recursive: true)

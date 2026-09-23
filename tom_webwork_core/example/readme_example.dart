@@ -15,7 +15,7 @@ import 'package:tom_webwork_core/tom_webwork_core.dart';
 
 const idRoot = '00000000-0000-4000-8000-000000000001';
 
-void main() {
+Future<void> main() async {
   final doc = WebworkDocument(rootId: idRoot)
     ..createSection(
       id: idRoot,
@@ -26,10 +26,10 @@ void main() {
 
   const store = WebworkBundleStore();
   final medium = MemoryBundleMedium();
-  store.save(doc, medium);
+  await store.save(doc, medium);
 
   // One file per section, plus the root manifest. The filename carries the
   // headline so a human can find it; the reference key stays the UUID.
-  print(medium.listFiles()); // [handbook--00000000.webwork.yaml, webwork.yaml]
-  print(store.load(medium).sections[idRoot]!.headline); // Handbook
+  print(await medium.listFiles()); // [handbook--00000000.webwork.yaml, webwork.yaml]
+  print((await store.load(medium)).sections[idRoot]!.headline); // Handbook
 }

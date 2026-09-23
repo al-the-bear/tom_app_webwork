@@ -96,7 +96,7 @@ class WebworkBundleDocumentCodec extends WebworkDocumentCodec {
     final format = WebworkDocumentFormat.fromLocator(locator);
     if (format == WebworkDocumentFormat.zipBundle) {
       final medium = await _zipMedium(storage, locator);
-      final result = store.save(
+      final result = await store.save(
         document,
         medium,
         extraHistory: extraHistory,
@@ -110,7 +110,7 @@ class WebworkBundleDocumentCodec extends WebworkDocumentCodec {
     }
 
     final recorder = RecordingBundleMedium(await _bundleMedium(storage, locator));
-    final result = store.save(
+    final result = await store.save(
       document,
       recorder,
       extraHistory: extraHistory,

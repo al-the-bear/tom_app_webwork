@@ -102,11 +102,11 @@ void main() {
       ),
     );
 
-    Future<DateTime> stamp() async => (await api.getIssue(
+    Future<DateTime> stamp() async => ((await api.getIssue(
       owner: owner,
       repo: name,
       number: issue.number,
-    )).updatedAt;
+    ))).updatedAt;
 
     final beforeCreate = await stamp();
     final comment = await api.addComment(

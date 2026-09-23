@@ -47,10 +47,10 @@ void main() {
   group('A1 the write never leaves the target torn', () {
     test('WONEPRPC116-A1: no temp file survives a completed write [0923]',
         () async {
-      medium.writeString('.webwork/commit-journal.yaml', 'entries: []\n');
-      medium.writeString('.webwork/commit-journal.yaml', 'entries: [a]\n');
+      await medium.writeString('.webwork/commit-journal.yaml', 'entries: []\n');
+      await medium.writeString('.webwork/commit-journal.yaml', 'entries: [a]\n');
 
-      expect(medium.readString('.webwork/commit-journal.yaml'),
+      expect(await medium.readString('.webwork/commit-journal.yaml'),
           'entries: [a]\n');
       expect(onDisk(), ['.webwork/commit-journal.yaml'],
           reason: 'the temp is renamed over the target, not left beside it');
@@ -60,15 +60,15 @@ void main() {
         () async {
       // The shape of the bug this closes: a shorter second write over a longer
       // first one must not leave the first one\'s tail behind.
-      medium.writeString('notes.webwork.yaml', 'a' * 4096);
-      medium.writeString('notes.webwork.yaml', 'short');
-      expect(medium.readString('notes.webwork.yaml'), 'short');
+      await medium.writeString('notes.webwork.yaml', 'a' * 4096);
+      await medium.writeString('notes.webwork.yaml', 'short');
+      expect(await medium.readString('notes.webwork.yaml'), 'short');
     });
 
     test('WONEPRPC116-A3: a write into a directory that does not exist yet '
         'still works [0923]', () async {
-      medium.writeString('.history/7f3c/2026.webwork.yaml', 'id: 7f3c\n');
-      expect(medium.readString('.history/7f3c/2026.webwork.yaml'),
+      await medium.writeString('.history/7f3c/2026.webwork.yaml', 'id: 7f3c\n');
+      expect(await medium.readString('.history/7f3c/2026.webwork.yaml'),
           'id: 7f3c\n');
     });
   });
@@ -81,13 +81,13 @@ void main() {
       // What a crash mid-write leaves behind. It must not appear as a section
       // file: a stray entry in the file list is exactly the failure an
       // interrupted write would otherwise cause *after* the interruption.
-      medium.writeString('notes.webwork.yaml', 'id: notes\n');
+      await medium.writeString('notes.webwork.yaml', 'id: notes\n');
       File('${dir.path}/notes.webwork.yaml.99.0'
               '${DirectoryBundleMedium.tempSuffix}')
           .writeAsStringSync('half a fi');
 
       expect(onDisk(), hasLength(2), reason: 'the temp really is there');
-      expect(medium.listFiles(), ['notes.webwork.yaml']);
+      expect(await medium.listFiles(), ['notes.webwork.yaml']);
     });
 
     test('WONEPRPC116-A5: and the last complete state still reads [0923]',
@@ -121,7 +121,7 @@ void main() {
       // growing" is a leak whether or not anything reads it. Swept *before*
       // this write creates its own, so any temp for this target is provably
       // from a write that has already finished or died.
-      medium.writeString('notes.webwork.yaml', 'first');
+      await medium.writeString('notes.webwork.yaml', 'first');
       final stale = File('${dir.path}/notes.webwork.yaml.99.0'
           '${DirectoryBundleMedium.tempSuffix}')
         ..writeAsStringSync('half');
@@ -129,13 +129,13 @@ void main() {
           '${DirectoryBundleMedium.tempSuffix}')
         ..writeAsStringSync('half');
 
-      medium.writeString('notes.webwork.yaml', 'second');
+      await medium.writeString('notes.webwork.yaml', 'second');
 
       expect(stale.existsSync(), isFalse);
       expect(other.existsSync(), isTrue,
           reason: 'only temps for the path being written are swept — another '
               'target\'s temp may belong to a write still in flight');
-      expect(medium.readString('notes.webwork.yaml'), 'second');
+      expect(await medium.readString('notes.webwork.yaml'), 'second');
     });
   });
 
@@ -147,21 +147,21 @@ void main() {
       // atomic nor free: retiring a D21 §3 asset into `.history/.assets/`
       // would pull the whole asset through memory to move a file a few inches.
       final bytes = Uint8List.fromList(List.generate(8192, (i) => i % 256));
-      medium.writeBytes('assets/abc.png', bytes);
+      await medium.writeBytes('assets/abc.png', bytes);
 
-      medium.move('assets/abc.png', '.history/.assets/abc.png');
+      await medium.move('assets/abc.png', '.history/.assets/abc.png');
 
-      expect(medium.exists('assets/abc.png'), isFalse);
-      expect(medium.readBytes('.history/.assets/abc.png'), bytes,
+      expect(await medium.exists('assets/abc.png'), isFalse);
+      expect(await medium.readBytes('.history/.assets/abc.png'), bytes,
           reason: 'byte-for-byte — a snapshot of an asset is the asset');
       expect(onDisk(), ['.history/.assets/abc.png']);
     });
 
     test('WONEPRPC116-A10: it creates the directory it moves into [0923]',
         () async {
-      medium.writeString('notes.webwork.yaml', 'id: notes\n');
-      medium.move('notes.webwork.yaml', '.history/notes/2026.webwork.yaml');
-      expect(medium.readString('.history/notes/2026.webwork.yaml'),
+      await medium.writeString('notes.webwork.yaml', 'id: notes\n');
+      await medium.move('notes.webwork.yaml', '.history/notes/2026.webwork.yaml');
+      expect(await medium.readString('.history/notes/2026.webwork.yaml'),
           'id: notes\n');
     });
   });
@@ -190,7 +190,7 @@ void main() {
           baseHead: 'h2',
           version: 1);
       await journal.complete(first.sequence);
-      expect((await journal.pending()).single.locator, 'b.webwork');
+      expect(((await journal.pending())).single.locator, 'b.webwork');
 
       await journal.completeAll('b.webwork');
       expect(await journal.pending(), isEmpty);
@@ -213,7 +213,7 @@ void main() {
       );
       await journal.clear();
 
-      expect(medium.listFiles(), isEmpty);
+      expect(await medium.listFiles(), isEmpty);
       expect(await WebworkMediumCommitJournal(medium: medium).pending(),
           isEmpty);
     });

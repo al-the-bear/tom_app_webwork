@@ -70,18 +70,18 @@ class WebworkBundleStore {
   ///   `.history/` without touching the live files.
   /// * [doc]'s unresolved §8.4 conflicts are listed under `conflicts:`, each
   ///   naming the `.history/` snapshot that holds the auto-losing state.
-  BundleSaveResult save(
+  Future<BundleSaveResult> save(
     WebworkDocument doc,
     BundleMedium medium, {
     Map<String, WebworkSection> extraHistory = const {},
     DateTime? now,
     int historyDepth = webworkHistoryDepth,
-  }) {
+  }) async {
     final timestamp = historyTimestamp(now ?? DateTime.now().toUtc());
     final strip = stripPasswordSections(doc);
     final stripped = strip.document;
 
-    final oldManifest = _readManifest(medium);
+    final oldManifest = await _readManifest(medium);
     final oldVersion = oldManifest?.version ?? doc.version;
     final newVersion = oldVersion + 1;
     final oldFiles = oldManifest?.sections ?? const <String, String>{};
@@ -92,8 +92,8 @@ class WebworkBundleStore {
       final fileName = sectionFileName(section.id, section.headline);
       newFiles[section.id] = fileName;
       final oldFile = oldFiles[section.id];
-      if (oldFile != null && medium.exists(oldFile)) {
-        final oldContent = medium.readString(oldFile);
+      if (oldFile != null && await medium.exists(oldFile)) {
+        final oldContent = await medium.readString(oldFile);
         // The partial changeset (woneprpb34). A section that encodes to exactly
         // what the container already holds, under exactly the name it already
         // has, is not written — so a save costs writes proportional to the
@@ -115,34 +115,34 @@ class WebworkBundleStore {
         // `.history/`, which must not gain an entry for a version that was
         // never displaced.
         if (oldContent == fragment && oldFile == fileName) continue;
-        _writeHistory(medium, section.id, timestamp, oldContent);
-        medium.delete(oldFile);
+        await _writeHistory(medium, section.id, timestamp, oldContent);
+        await medium.delete(oldFile);
       }
-      medium.writeString(fileName, fragment);
+      await medium.writeString(fileName, fragment);
     }
 
     // Sections removed from the document: snapshot, then remove.
     for (final entry in oldFiles.entries) {
       if (newFiles.containsKey(entry.key)) continue;
-      if (!medium.exists(entry.value)) continue;
-      _writeHistory(
+      if (!await medium.exists(entry.value)) continue;
+      await _writeHistory(
         medium,
         entry.key,
         timestamp,
-        medium.readString(entry.value),
+        await medium.readString(entry.value),
       );
-      medium.delete(entry.value);
+      await medium.delete(entry.value);
     }
 
     // Extra history (merge losers etc.).
     final retainedPaths = <String, String>{};
     for (final entry in extraHistory.entries) {
-      retainedPaths[entry.key] =
-          _writeHistory(medium, entry.key, timestamp, codec.encode(entry.value));
+      retainedPaths[entry.key] = await _writeHistory(
+          medium, entry.key, timestamp, codec.encode(entry.value));
     }
 
     final warnings = [...strip.warnings];
-    final conflicts = _storeConflicts(
+    final conflicts = await _storeConflicts(
       doc,
       stripped,
       medium,
@@ -154,10 +154,10 @@ class WebworkBundleStore {
     // Pruned *after* the conflicts are stored, because `_storeConflicts` is
     // what decides which snapshot each record names — and a prune that ran
     // first could delete the file the record was about to point at.
-    _pruneHistory(medium, conflicts, historyDepth);
+    await _pruneHistory(medium, conflicts, historyDepth);
 
     doc.version = newVersion;
-    medium.writeString(
+    await medium.writeString(
       manifestFileName,
       emitYamlDocument({
         'webwork': {
@@ -187,8 +187,8 @@ class WebworkBundleStore {
 
   // ── Load ────────────────────────────────────────────────────────────────
 
-  WebworkDocument load(BundleMedium medium) {
-    final manifest = _readManifest(medium);
+  Future<WebworkDocument> load(BundleMedium medium) async {
+    final manifest = await _readManifest(medium);
     if (manifest == null) {
       throw StateError('Bundle has no $manifestFileName manifest');
     }
@@ -199,7 +199,7 @@ class WebworkBundleStore {
       preferences: manifest.preferences,
     );
     for (final entry in manifest.sections.entries) {
-      final section = codec.decode(medium.readString(entry.value));
+      final section = codec.decode(await medium.readString(entry.value));
       if (section.id != entry.key) {
         throw StateError(
           'Section file ${entry.value} declares id ${section.id} but the '
@@ -214,8 +214,8 @@ class WebworkBundleStore {
     // and can be written to the other mode (§9) — without a second lookup.
     for (final record in manifest.conflicts) {
       final path = record.loser;
-      if (path != null && medium.exists(path)) {
-        record.retained = codec.decode(medium.readString(path));
+      if (path != null && await medium.exists(path)) {
+        record.retained = codec.decode(await medium.readString(path));
       }
     }
     doc.adoptConflicts(manifest.conflicts);
@@ -224,21 +224,23 @@ class WebworkBundleStore {
   }
 
   /// Warnings listed in the bundle manifest (e.g. stripped passwords).
-  List<String> manifestWarnings(BundleMedium medium) =>
-      _readManifest(medium)?.warnings ?? const [];
+  Future<List<String>> manifestWarnings(BundleMedium medium) async =>
+      (await _readManifest(medium))?.warnings ?? const [];
 
   /// History file paths for [sectionId], oldest first.
-  List<String> historyFiles(BundleMedium medium, String sectionId) => medium
-      .listFiles()
-      .where((f) => f.startsWith('$historyDirName/$sectionId/'))
-      .toList()
-    ..sort();
+  Future<List<String>> historyFiles(
+          BundleMedium medium, String sectionId) async =>
+      (await medium.listFiles())
+          .where((f) => f.startsWith('$historyDirName/$sectionId/'))
+          .toList()
+        ..sort();
 
   /// Decoded history versions for [sectionId], oldest first.
-  List<WebworkSection> historyVersions(BundleMedium medium, String sectionId) =>
+  Future<List<WebworkSection>> historyVersions(
+          BundleMedium medium, String sectionId) async =>
       [
-        for (final path in historyFiles(medium, sectionId))
-          codec.decode(medium.readString(path)),
+        for (final path in await historyFiles(medium, sectionId))
+          codec.decode(await medium.readString(path)),
       ];
 
   // ── Convenience wrappers ────────────────────────────────────────────────
@@ -251,20 +253,20 @@ class WebworkBundleStore {
 
   /// Saves to a ZIP archive; [existing] preserves prior state (history,
   /// version counter) across saves.
-  Uint8List saveToZip(
+  Future<Uint8List> saveToZip(
     WebworkDocument doc, {
     Uint8List? existing,
     Map<String, WebworkSection> extraHistory = const {},
     DateTime? now,
-  }) {
+  }) async {
     final medium = existing == null
         ? MemoryBundleMedium()
         : MemoryBundleMedium.fromZip(existing);
-    save(doc, medium, extraHistory: extraHistory, now: now);
+    await save(doc, medium, extraHistory: extraHistory, now: now);
     return medium.toZip();
   }
 
-  WebworkDocument loadFromZip(Uint8List bytes) =>
+  Future<WebworkDocument> loadFromZip(Uint8List bytes) =>
       load(MemoryBundleMedium.fromZip(bytes));
 
   // ── Internals ───────────────────────────────────────────────────────────
@@ -275,19 +277,19 @@ class WebworkBundleStore {
   /// the only place that knows it: a same-stamp collision is disambiguated with
   /// a `_1`, `_2`… suffix, and a §8.4 conflict record has to name the file that
   /// was actually written.
-  String _writeHistory(
+  Future<String> _writeHistory(
     BundleMedium medium,
     String sectionId,
     String timestamp,
     String content,
-  ) {
+  ) async {
     var path = '$historyDirName/$sectionId/$timestamp.webwork.yaml';
     var counter = 1;
-    while (medium.exists(path)) {
+    while (await medium.exists(path)) {
       path = '$historyDirName/$sectionId/${timestamp}_$counter.webwork.yaml';
       counter++;
     }
-    medium.writeString(path, content);
+    await medium.writeString(path, content);
     return path;
   }
 
@@ -310,20 +312,20 @@ class WebworkBundleStore {
   /// A record naming a section this bundle does not contain is skipped, not
   /// dropped from the document: a stripped password section (P7) is absent from
   /// the plaintext bundle, so a manifest entry for it would point at nothing.
-  List<Map<String, Object?>> _storeConflicts(
+  Future<List<Map<String, Object?>>> _storeConflicts(
     WebworkDocument doc,
     WebworkDocument stripped,
     BundleMedium medium,
     String timestamp,
     Map<String, String> retainedPaths,
     List<String> warnings,
-  ) {
+  ) async {
     final emitted = <Map<String, Object?>>[];
     for (final record in doc.conflicts) {
       if (!stripped.sections.containsKey(record.sectionId)) continue;
       final path = retainedPaths[record.sectionId] ??
-          _storedLoserPath(medium, record) ??
-          _retainLoser(medium, record, timestamp);
+          await _storedLoserPath(medium, record) ??
+          await _retainLoser(medium, record, timestamp);
       if (path == null) {
         // Nothing left to name — see the KDBX writer's twin. Reported rather
         // than dropped in silence (D1 §9.6), in the same words, because it is
@@ -362,17 +364,17 @@ class WebworkBundleStore {
   /// `YYYYMMDD'T'HHmmssSSS`, and the `_1`, `_2` disambiguators a same-stamp
   /// collision appends sort after the bare stamp, which is the order they were
   /// written in.
-  void _pruneHistory(
+  Future<void> _pruneHistory(
     BundleMedium medium,
     List<Map<String, Object?>> conflicts,
     int depth,
-  ) {
+  ) async {
     if (depth < 0) return;
     final protected = {
       for (final record in conflicts) record['loser'] as String,
     };
     final bySection = <String, List<String>>{};
-    for (final path in medium.listFiles()) {
+    for (final path in await medium.listFiles()) {
       if (!path.startsWith('$historyDirName/')) continue;
       final rest = path.substring(historyDirName.length + 1);
       final slash = rest.indexOf('/');
@@ -387,23 +389,24 @@ class WebworkBundleStore {
       if (surplus <= 0) continue;
       for (final path in paths.take(surplus)) {
         if (protected.contains(path)) continue;
-        medium.delete(path);
+        await medium.delete(path);
       }
     }
   }
 
   /// The record's own path, if it names one that is still on disk.
-  String? _storedLoserPath(BundleMedium medium, WebworkConflictRecord record) {
+  Future<String?> _storedLoserPath(
+      BundleMedium medium, WebworkConflictRecord record) async {
     final path = record.loser;
     if (path == null || !path.startsWith('$historyDirName/')) return null;
-    return medium.exists(path) ? path : null;
+    return await medium.exists(path) ? path : null;
   }
 
-  String? _retainLoser(
+  Future<String?> _retainLoser(
     BundleMedium medium,
     WebworkConflictRecord record,
     String timestamp,
-  ) {
+  ) async {
     final retained = record.retained;
     if (retained == null) return null;
     return _writeHistory(
@@ -427,10 +430,11 @@ class WebworkBundleStore {
         '${three(time.millisecond)}';
   }
 
-  _Manifest? _readManifest(BundleMedium medium) {
-    if (!medium.exists(manifestFileName)) return null;
-    final raw = toPlain(yaml.loadYaml(medium.readString(manifestFileName)))
-        as Map<String, Object?>;
+  Future<_Manifest?> _readManifest(BundleMedium medium) async {
+    if (!await medium.exists(manifestFileName)) return null;
+    final raw =
+        toPlain(yaml.loadYaml(await medium.readString(manifestFileName)))
+            as Map<String, Object?>;
     final body = raw['webwork'] as Map<String, Object?>;
     return _Manifest(
       formatVersion: body['formatVersion'].toString(),

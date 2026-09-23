@@ -383,7 +383,7 @@ void main() {
   Future<Map<String, String>> bundleOf(Device device, String locator) async {
     final medium = await device.storage.readBundle(locator);
     return {
-      for (final path in medium.listFiles()) path: medium.readString(path),
+      for (final path in await medium.listFiles()) path: await medium.readString(path),
     };
   }
 

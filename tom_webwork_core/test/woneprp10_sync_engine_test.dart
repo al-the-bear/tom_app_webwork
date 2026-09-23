@@ -461,7 +461,7 @@ void main() {
       // Not a dead end: once the D5 §5 merge view clears the records, the next
       // clean cycle returns the document to `clean`.
       b.engine.clearConflicts();
-      expect((await b.engine.syncNow()).state, WebworkSyncState.clean);
+      expect(((await b.engine.syncNow())).state, WebworkSyncState.clean);
     });
   });
 

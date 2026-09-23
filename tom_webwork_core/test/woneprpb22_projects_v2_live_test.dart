@@ -743,7 +743,7 @@ class _GitHub {
   }
 
   Future<String> viewerLogin() async =>
-      (await graphql('{ viewer { login } }')).data!['viewer']['login'] as String;
+      ((await graphql('{ viewer { login } }'))).data!['viewer']['login'] as String;
 
   /// A pull request [login] authored, or null when the account has none.
   Future<Map<String, dynamic>?> anOwnPullRequest(String login) async {

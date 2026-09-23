@@ -58,7 +58,7 @@ void main() {
   late String locator;
   final key = Credentials(ProtectedValue.fromString('woneprpc64'));
 
-  setUp(() {
+  setUp(() async {
     folder = Directory(p.join(
       workspaceZtmp().path,
       'woneprpc64-app-${DateTime.now().microsecondsSinceEpoch}',
@@ -68,7 +68,7 @@ void main() {
     // locator that actually exists rather than a string.
     final dir = Directory(p.join(folder.path, 'handbook.webwork'))
       ..createSync(recursive: true);
-    WebworkBundleStore().saveToDirectory(document(), dir);
+    await WebworkBundleStore().saveToDirectory(document(), dir);
     locator = dir.path;
   });
 
@@ -152,7 +152,7 @@ void main() {
         reason: 'the folder holds a collaboration file; failing to open it '
             'would be reported as an error, not as an empty store');
     final sections =
-        WebworkBundleStore().loadFromDirectory(Directory(locator));
+        await WebworkBundleStore().loadFromDirectory(Directory(locator));
     return (
       todos: WebworkTodoIndex.build(
           sections: sections.sections.values.toList(), annotations: store),

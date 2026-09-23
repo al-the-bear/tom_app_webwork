@@ -265,7 +265,7 @@ final class WebworkMediumAnnotationJournal implements WebworkAnnotationJournal {
     // Re-read rather than cache: a second process (or a second store on the
     // same folder) may have queued since, and two writers overwriting each
     // other's queue is exactly the loss the queue exists to prevent.
-    final entries = _read();
+    final entries = await _read();
     final sequence =
         entries.isEmpty ? 1 : entries.map((e) => e.sequence).reduce(_max) + 1;
     final entry = WebworkAnnotationJournalEntry(
@@ -277,7 +277,7 @@ final class WebworkMediumAnnotationJournal implements WebworkAnnotationJournal {
       queuedAt: clock(),
       payload: payload,
     );
-    _write([...entries, entry]);
+    await _write([...entries, entry]);
     return entry;
   }
 
@@ -286,16 +286,16 @@ final class WebworkMediumAnnotationJournal implements WebworkAnnotationJournal {
 
   @override
   Future<void> complete(int sequence) async {
-    final entries = _read()..removeWhere((e) => e.sequence == sequence);
-    _write(entries);
+    final entries = (await _read())..removeWhere((e) => e.sequence == sequence);
+    await _write(entries);
   }
 
   @override
   Future<void> clear() async => _write(const []);
 
-  List<WebworkAnnotationJournalEntry> _read() {
-    if (!medium.exists(path)) return [];
-    final root = yaml.loadYaml(medium.readString(path));
+  Future<List<WebworkAnnotationJournalEntry>> _read() async {
+    if (!await medium.exists(path)) return [];
+    final root = yaml.loadYaml(await medium.readString(path));
     if (root is! Map) return [];
     final journal = root['journal'];
     if (journal is! Map) return [];
@@ -307,16 +307,16 @@ final class WebworkMediumAnnotationJournal implements WebworkAnnotationJournal {
     ]..sort((a, b) => a.sequence.compareTo(b.sequence));
   }
 
-  void _write(List<WebworkAnnotationJournalEntry> entries) {
+  Future<void> _write(List<WebworkAnnotationJournalEntry> entries) async {
     if (entries.isEmpty) {
       // An empty queue is an absent file, so a drained journal leaves no
       // artifact behind for a reader to wonder about.
-      medium.delete(path);
+      await medium.delete(path);
       return;
     }
     final sorted = List.of(entries)
       ..sort((a, b) => a.sequence.compareTo(b.sequence));
-    medium.writeString(
+    await medium.writeString(
       path,
       emitYamlDocument({
         'journal': {

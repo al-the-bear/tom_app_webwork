@@ -207,11 +207,11 @@ void main() {
       final changes = <WebworkAnnotationChange>[];
       store.changes.listen(changes.add);
 
-      await WebworkTodoIndex.build(
+      ((WebworkTodoIndex.build(
         sections: [_todoSection()],
         annotations: store,
         author: 'alexis',
-      ).setStatus('anch-1', WebworkTodoStatus.notStarted);
+      ))).setStatus('anch-1', WebworkTodoStatus.notStarted);
 
       await store.flush();
       await Future<void>.delayed(Duration.zero);

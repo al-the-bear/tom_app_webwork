@@ -120,10 +120,10 @@ void main() {
   });
 
   /// A real `.webwork/` **directory** bundle in the folder.
-  void writeBundleDocument() {
+  Future<void> writeBundleDocument() async {
     final dir = Directory(p.join(folder.path, 'notes.webwork'))
       ..createSync(recursive: true);
-    WebworkBundleStore().saveToDirectory(document(headline: 'Notes'), dir);
+    await WebworkBundleStore().saveToDirectory(document(headline: 'Notes'), dir);
   }
 
   /// A real single-file KDBX **document** in the folder.
@@ -164,7 +164,7 @@ void main() {
 
       // Rule 3, bottom of the ladder: nothing here yet.
       expect(
-        (await collaborationFormFor(storage: storage, scope: scope)).form,
+        ((await collaborationFormFor(storage: storage, scope: scope))).form,
         WebworkCollaborationForm.yaml,
       );
 
@@ -172,7 +172,7 @@ void main() {
       await writeKdbxDocument();
       writeBundleDocument();
       expect(
-        (await collaborationFormFor(storage: storage, scope: scope)).form,
+        ((await collaborationFormFor(storage: storage, scope: scope))).form,
         WebworkCollaborationForm.kdbx,
       );
 

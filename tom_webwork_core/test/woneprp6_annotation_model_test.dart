@@ -98,7 +98,7 @@ WebworkSidecarAnnotationStore sidecar(
       clock: clock,
     );
 
-void main() {
+void main() async {
   // ── The model and its codec (D11 §1) ─────────────────────────────────────
 
   group('woneprp6 annotation model (D11 §1)', () {
@@ -202,11 +202,11 @@ void main() {
       await store.addComment(idIntro, comment());
 
       expect(store.annotationsFor(idIntro).comments.single.body, 'Looks good.');
-      expect(medium.exists(WebworkCollaborationFiles.yaml), isFalse,
+      expect(await medium.exists(WebworkCollaborationFiles.yaml), isFalse,
           reason: 'write-behind: nothing is persisted until flush');
 
       await store.flush();
-      expect(medium.readString(WebworkCollaborationFiles.yaml),
+      expect(await medium.readString(WebworkCollaborationFiles.yaml),
           contains('Looks good.'));
       await store.dispose();
     });
@@ -344,13 +344,14 @@ void main() {
       final store = sidecar(medium, clock: () => t0);
       await store.addComment(idIntro, comment());
       await store.flush();
-      expect(store.historyFiles(), isEmpty,
+      expect(await store.historyFiles(), isEmpty,
           reason: 'the first write replaces nothing');
 
       await store.addComment(idIntro, comment(id: idComment2, created: t1));
       await store.flush();
-      expect(store.historyFiles(), hasLength(1));
-      expect(medium.readString(store.historyFiles().single),
+      expect(await store.historyFiles(), hasLength(1));
+      expect(
+          await medium.readString((await store.historyFiles()).single),
           isNot(contains(idComment2)));
 
       await store.dispose();
@@ -449,7 +450,7 @@ void main() {
           reason: 'the payload crosses backends unchanged');
       // Retiring the source is the caller's separate, deliberate step.
       expect(from.annotationsFor(idIntro).comments, hasLength(1));
-      expect(targetMedium.exists(WebworkCollaborationFiles.yaml), isTrue,
+      expect(await targetMedium.exists(WebworkCollaborationFiles.yaml), isTrue,
           reason: 'migration flushes the target');
 
       await from.dispose();
@@ -535,7 +536,7 @@ void main() {
       expect(pending.last.payload, isNull);
 
       await journal.complete(2);
-      expect((await journal.pending()).map((e) => e.id), [idComment, idComment]);
+      expect(((await journal.pending())).map((e) => e.id), [idComment, idComment]);
     });
 
     test(
@@ -599,7 +600,7 @@ void main() {
         change: WebworkAnnotationChangeKind.removed,
         id: idComment,
       );
-      expect((await first.pending()).map((e) => e.sequence), [1, 2]);
+      expect(((await first.pending())).map((e) => e.sequence), [1, 2]);
     });
 
     test('WONEPRP6-24: a drained journal leaves no file behind [0727]',
@@ -613,9 +614,9 @@ void main() {
         change: WebworkAnnotationChangeKind.removed,
         id: idComment,
       );
-      expect(medium.exists(WebworkMediumAnnotationJournal.defaultPath), isTrue);
+      expect(await medium.exists(WebworkMediumAnnotationJournal.defaultPath), isTrue);
       await journal.complete(1);
-      expect(medium.exists(WebworkMediumAnnotationJournal.defaultPath), isFalse);
+      expect(await medium.exists(WebworkMediumAnnotationJournal.defaultPath), isFalse);
     });
   });
 }

@@ -45,10 +45,10 @@ WebworkMediumCommitJournal reopen(String namespace) =>
 /// Clears everything this origin holds under [namespace], so a re-run starts
 /// where the first run did. `localStorage` outlives the test process, which is
 /// the whole point of the file and also the reason it must clean up.
-void wipe(String namespace) {
+Future<void> wipe(String namespace) async {
   final medium = openBrowserMedium(namespace);
-  for (final path in medium.listFiles()) {
-    medium.delete(path);
+  for (final path in await medium.listFiles()) {
+    await medium.delete(path);
   }
 }
 
@@ -114,7 +114,7 @@ void main() {
           reason: 'a redelivery after every reload would be worse than a lost '
               'queue — it would keep re-pushing work already on the remote');
       // A drained journal keeps no file at all, so nothing is left to misread.
-      expect(openBrowserMedium(ns).listFiles(), isEmpty);
+      expect(await openBrowserMedium(ns).listFiles(), isEmpty);
     });
 
     test('WONEPRPC117-B4: two namespaces in one origin do not collide [0923]',
@@ -124,7 +124,7 @@ void main() {
       // prefix alone, so that prefix is load-bearing rather than cosmetic.
       const other = 'webwork.test.annotations';
       addTearDown(() => wipe(other));
-      wipe(other);
+      await wipe(other);
 
       await reopen(ns).append(
         locator: 'a.webwork',
@@ -147,8 +147,8 @@ void main() {
       // across the origin would hand the journal the annotation queue's
       // entries — and strip the wrong number of characters off their names
       // on the way.
-      expect(openBrowserMedium(ns).listFiles(), hasLength(1));
-      expect(openBrowserMedium(other).listFiles(), hasLength(1));
+      expect(await openBrowserMedium(ns).listFiles(), hasLength(1));
+      expect(await openBrowserMedium(other).listFiles(), hasLength(1));
 
       // And clearing one leaves the other, which is what a shared origin
       // requires and what a shared *key* would silently break.

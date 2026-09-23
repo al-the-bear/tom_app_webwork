@@ -48,7 +48,7 @@ const assetPath = 'assets/2b1c4f.png';
 const sectionPath = 'intro--7f3c9e.webwork.yaml';
 const sectionText = 'id: 7f3c9e21\nheadline: Intro — a dash and an em-dash\n';
 
-void main() {
+void main() async {
   final payload = incompressible();
 
   group('WONEPRPC51 bundle media carry bytes', () {
@@ -64,35 +64,35 @@ void main() {
               'substitutes, which is a different file that looks like a file');
     });
 
-    test('C51-02: a memory medium round-trips bytes [0918]', () {
+    test('C51-02: a memory medium round-trips bytes [0918]', () async {
       final medium = MemoryBundleMedium();
-      medium.writeBytes(assetPath, payload);
-      expect(medium.readBytes(assetPath), payload);
+      await medium.writeBytes(assetPath, payload);
+      expect(await medium.readBytes(assetPath), payload);
     });
 
-    test('C51-03: the zip codec round-trips bytes [0918]', () {
+    test('C51-03: the zip codec round-trips bytes [0918]', () async {
       final source = MemoryBundleMedium();
-      source.writeBytes(assetPath, payload);
-      source.writeString(sectionPath, sectionText);
+      await source.writeBytes(assetPath, payload);
+      await source.writeString(sectionPath, sectionText);
 
       final restored = MemoryBundleMedium.fromZip(source.toZip());
 
-      expect(restored.readBytes(assetPath), payload);
-      expect(restored.readString(sectionPath), sectionText,
+      expect(await restored.readBytes(assetPath), payload);
+      expect(await restored.readString(sectionPath), sectionText,
           reason: 'nothing about the plaintext format changes: a section file '
               'is still written and read as a string');
     });
 
-    test('C51-04: a directory medium round-trips bytes [0918]', () {
+    test('C51-04: a directory medium round-trips bytes [0918]', () async {
       final dir = Directory.systemTemp.createTempSync('woneprpc51_dir');
       addTearDown(() => dir.deleteSync(recursive: true));
 
       final medium = DirectoryBundleMedium(dir);
-      medium.writeBytes(assetPath, payload);
+      await medium.writeBytes(assetPath, payload);
 
       expect(File('${dir.path}/$assetPath').readAsBytesSync(), payload,
           reason: 'what the medium wrote is what is on disk');
-      expect(DirectoryBundleMedium(dir).readBytes(assetPath), payload,
+      expect(await DirectoryBundleMedium(dir).readBytes(assetPath), payload,
           reason: 'and a medium that did not write it reads the same bytes');
     });
 
@@ -109,11 +109,11 @@ void main() {
       final medium =
           await const LocalFileSystemStorage().readBundle(dir.path);
 
-      expect(medium.listFiles(), contains(assetPath),
+      expect(await medium.listFiles(), contains(assetPath),
           reason: 'the old reader skipped what it could not decode, so an '
               'asset was dropped on the way in and the drop was silent');
-      expect(medium.readBytes(assetPath), payload);
-      expect(medium.readString(sectionPath), sectionText);
+      expect(await medium.readBytes(assetPath), payload);
+      expect(await medium.readString(sectionPath), sectionText);
     });
 
     test('C51-06: the GitHub backend round-trips bytes [0918]', () async {
@@ -142,30 +142,30 @@ void main() {
 
       final medium = await storage.readBundle(locator);
 
-      expect(medium.readBytes(assetPath), payload,
+      expect(await medium.readBytes(assetPath), payload,
           reason: 'a blob goes up and comes back down as the bytes it is — '
               '`readBundle` no longer decodes');
-      expect(medium.readString(sectionPath), sectionText);
+      expect(await medium.readString(sectionPath), sectionText);
     });
 
     test(
         'C51-07: `move` is byte-preserving, so the D21 §3 snapshot that '
-        'retires an asset is the asset [0918]', () {
+        'retires an asset is the asset [0918]', () async {
       final medium = MemoryBundleMedium();
-      medium.writeBytes(assetPath, payload);
+      await medium.writeBytes(assetPath, payload);
 
-      medium.move(assetPath, '.history/.assets/2b1c4f.png');
+      await medium.move(assetPath, '.history/.assets/2b1c4f.png');
 
-      expect(medium.exists(assetPath), isFalse);
-      expect(medium.readBytes('.history/.assets/2b1c4f.png'), payload);
+      expect(await medium.exists(assetPath), isFalse);
+      expect(await medium.readBytes('.history/.assets/2b1c4f.png'), payload);
     });
 
     test(
         'C51-08: the recorder carries the written bytes into the changeset '
-        'verbatim [0918]', () {
+        'verbatim [0918]', () async {
       final recorder = RecordingBundleMedium(MemoryBundleMedium());
-      recorder.writeBytes(assetPath, payload);
-      recorder.writeString(sectionPath, sectionText);
+      await recorder.writeBytes(assetPath, payload);
+      await recorder.writeString(sectionPath, sectionText);
 
       final changeset = recorder.changeset;
 
@@ -177,7 +177,7 @@ void main() {
 
     test(
         'C51-09: a string written through the convenience is utf8 on every '
-        'medium [0918]', () {
+        'medium [0918]', () async {
       final dir = Directory.systemTemp.createTempSync('woneprpc51_utf8');
       addTearDown(() => dir.deleteSync(recursive: true));
 
@@ -187,8 +187,8 @@ void main() {
         DirectoryBundleMedium(dir),
         RecordingBundleMedium(MemoryBundleMedium()),
       ]) {
-        medium.writeString(sectionPath, sectionText);
-        expect(medium.readBytes(sectionPath), expected,
+        await medium.writeString(sectionPath, sectionText);
+        expect(await medium.readBytes(sectionPath), expected,
             reason: '${medium.runtimeType} must encode a section file the '
                 'same way every other medium does — the pair is defined once '
                 'on the base class so it cannot drift');

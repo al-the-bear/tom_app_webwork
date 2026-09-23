@@ -25,7 +25,6 @@
 ///    *wrong* superseded side, which is worse than showing none.
 library;
 
-import 'package:kdbx/kdbx.dart';
 import 'package:test/test.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 import 'package:tom_webwork_core/tom_webwork_kdbx.dart';
@@ -68,44 +67,44 @@ WebworkMergeResult conflictingMerge(WebworkDocument stored) {
   return mergeDocuments(ours, theirs, base: ancestor);
 }
 
-void main() {
+void main() async {
   const store = WebworkBundleStore();
   final kdbxStore = WebworkKdbxStore();
 
   /// Saves [edits] successive versions of `idIntro` into a fresh bundle.
-  MemoryBundleMedium bundleWith(int edits, {int? depth}) {
+  Future<MemoryBundleMedium> bundleWith(int edits, {int? depth}) async {
     final medium = MemoryBundleMedium();
     var doc = sampleDoc();
-    store.save(doc, medium,
+    await store.save(doc, medium,
         now: t0, historyDepth: depth ?? webworkHistoryDepth);
     for (var i = 1; i <= edits; i++) {
-      doc = store.load(medium);
+      doc = await store.load(medium);
       doc.updateContent(idIntro, {'text': 'v$i'});
-      store.save(doc, medium,
+      await store.save(doc, medium,
           now: t0.add(Duration(minutes: i)),
           historyDepth: depth ?? webworkHistoryDepth);
     }
     return medium;
   }
 
-  List<String> historyOf(MemoryBundleMedium medium) =>
+  Future<List<String>> historyOf(MemoryBundleMedium medium) =>
       store.historyFiles(medium, idIntro);
 
   group('WONEPRPC59 mode a keeps the newest N per section', () {
-    test('C59-01: history below the bound is untouched [0921]', () {
-      expect(historyOf(bundleWith(3, depth: 5)), hasLength(3));
+    test('C59-01: history below the bound is untouched [0921]', () async {
+      expect(await historyOf(await bundleWith(3, depth: 5)), hasLength(3));
     });
 
     test('C59-02: history above the bound is trimmed to it, oldest first '
-        '[0921]', () {
-      final medium = bundleWith(8, depth: 3);
-      final kept = historyOf(medium);
+        '[0921]', () async {
+      final medium = await bundleWith(8, depth: 3);
+      final kept = await historyOf(medium);
       expect(kept, hasLength(3));
       // Lexicographic order is chronological (§8.2's fixed stamp), so the
       // survivors are the last three saves.
       final texts = [
         for (final path in kept)
-          const SectionCodec().decode(medium.readString(path))
+          const SectionCodec().decode(await medium.readString(path))
               .content['text'],
       ];
       expect(texts, ['v5', 'v6', 'v7'],
@@ -114,61 +113,61 @@ void main() {
 
     test(
         'C59-03: a snapshot a §8.4 record names survives, even below the bound '
-        '[0921]', () {
+        '[0921]', () async {
       // The rule that cannot bend. Pruning it would manufacture, in a routine
       // save, exactly the unreachable-loser state woneprpc58 had to teach the
       // merge view to render.
       final medium = MemoryBundleMedium();
-      store.save(sampleDoc(), medium, now: t0);
-      final merged = conflictingMerge(store.load(medium));
-      store.save(merged.merged, medium,
+      await store.save(sampleDoc(), medium, now: t0);
+      final merged = conflictingMerge(await store.load(medium));
+      await store.save(merged.merged, medium,
           extraHistory: merged.losersForHistory,
           now: t0.add(const Duration(minutes: 1)));
 
-      final protectedPath = store.load(medium).conflictFor(idIntro)!.loser!;
+      final protectedPath = ((await store.load(medium))).conflictFor(idIntro)!.loser!;
 
       // Now push the protected snapshot far past the bound.
-      var doc = store.load(medium);
+      var doc = await store.load(medium);
       for (var i = 2; i <= 10; i++) {
         doc.updateContent(idIntro, {'text': 'v$i'});
-        store.save(doc, medium,
+        await store.save(doc, medium,
             now: t0.add(Duration(minutes: i)), historyDepth: 2);
-        doc = store.load(medium);
+        doc = await store.load(medium);
       }
 
-      expect(medium.exists(protectedPath), isTrue);
-      final record = store.load(medium).conflictFor(idIntro);
+      expect(await medium.exists(protectedPath), isTrue);
+      final record = ((await store.load(medium))).conflictFor(idIntro);
       expect(record!.retained, isNotNull,
           reason: 'still resolvable, which is the point of protecting it');
       expect(record.loser, protectedPath, reason: 'and still named the same');
     });
 
     test(
-        'C59-04: a deleted section\'s history is pruned too [0921]', () {
+        'C59-04: a deleted section\'s history is pruned too [0921]', () async {
       // The case a live-section walk would miss, and the one where growth
       // otherwise stops being touched ever again.
-      final medium = bundleWith(8, depth: 3);
-      final doc = store.load(medium);
+      final medium = await bundleWith(8, depth: 3);
+      final doc = await store.load(medium);
       doc.deleteSection(idIntro);
-      store.save(doc, medium,
+      await store.save(doc, medium,
           now: t0.add(const Duration(hours: 1)), historyDepth: 3);
 
-      expect(store.historyFiles(medium, idIntro), hasLength(3),
+      expect(await store.historyFiles(medium, idIntro), hasLength(3),
           reason: 'the deletion adds one snapshot and the bound still holds');
-      expect(store.load(medium).sections.containsKey(idIntro), isFalse);
+      expect(((await store.load(medium))).sections.containsKey(idIntro), isFalse);
     });
 
     test(
-        'C59-05: the D11 sidecar tree is not this policy\'s to prune [0921]', () {
-      final medium = bundleWith(8, depth: 1);
-      medium.writeString('.history/collaboration/20260101T000000000.yaml', 'x');
-      final doc = store.load(medium);
+        'C59-05: the D11 sidecar tree is not this policy\'s to prune [0921]', () async {
+      final medium = await bundleWith(8, depth: 1);
+      await medium.writeString('.history/collaboration/20260101T000000000.yaml', 'x');
+      final doc = await store.load(medium);
       doc.updateContent(idIntro, {'text': 'again'});
-      store.save(doc, medium,
+      await store.save(doc, medium,
           now: t0.add(const Duration(hours: 2)), historyDepth: 1);
 
       expect(
-          medium.exists('.history/collaboration/20260101T000000000.yaml'),
+          await medium.exists('.history/collaboration/20260101T000000000.yaml'),
           isTrue,
           reason: 'D11 §5 retirement owns that tree; a path with no section '
               'segment is not a section\'s history');
@@ -270,13 +269,13 @@ void main() {
         'C59-08: the protected snapshot is kept even when it falls below the '
         'bound [0921]', () async {
       final medium = MemoryBundleMedium();
-      store.save(sampleDoc(), medium, now: t0);
-      final merged = conflictingMerge(store.load(medium));
-      store.save(merged.merged, medium,
+      await store.save(sampleDoc(), medium, now: t0);
+      final merged = conflictingMerge(await store.load(medium));
+      await store.save(merged.merged, medium,
           extraHistory: merged.losersForHistory,
           now: t0.add(const Duration(minutes: 1)));
 
-      var doc = store.load(medium);
+      var doc = await store.load(medium);
       var file = kdbxStore.create(doc, testKey, historyDepth: 20);
       for (var i = 2; i <= 10; i++) {
         doc = kdbxStore.read(file);
@@ -336,10 +335,10 @@ void main() {
 
     test(
         'C59-10: a negative depth means "do not prune", explicitly [0921]',
-        () {
+        () async {
       // The escape hatch the todo\'s option (i) asks for, reachable rather
       // than described: a caller that wants unbounded history says so.
-      expect(historyOf(bundleWith(8, depth: -1)), hasLength(8));
+      expect(await historyOf(await bundleWith(8, depth: -1)), hasLength(8));
     });
   });
 }

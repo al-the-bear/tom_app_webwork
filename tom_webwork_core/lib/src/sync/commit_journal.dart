@@ -255,7 +255,7 @@ final class WebworkMediumCommitJournal implements WebworkCommitJournal {
     // Re-read rather than cache: a second engine on the same journal may have
     // queued since, and two writers overwriting each other's queue is exactly
     // the loss the queue exists to prevent.
-    final entries = _read();
+    final entries = await _read();
     final sequence = entries.isEmpty
         ? 1
         : entries.map((e) => e.sequence).reduce((a, b) => a > b ? a : b) + 1;
@@ -268,32 +268,32 @@ final class WebworkMediumCommitJournal implements WebworkCommitJournal {
       message: message,
       queuedAt: clock(),
     );
-    _write([...entries, entry]);
+    await _write([...entries, entry]);
     return entry;
   }
 
   @override
   Future<List<WebworkPendingCommit>> pending({String? locator}) async => [
-        for (final entry in _read())
+        for (final entry in await _read())
           if (locator == null || entry.locator == locator) entry,
       ];
 
   @override
   Future<void> complete(int sequence) async {
-    _write(_read()..removeWhere((e) => e.sequence == sequence));
+    await _write((await _read())..removeWhere((e) => e.sequence == sequence));
   }
 
   @override
   Future<void> completeAll(String locator) async {
-    _write(_read()..removeWhere((e) => e.locator == locator));
+    await _write((await _read())..removeWhere((e) => e.locator == locator));
   }
 
   @override
   Future<void> clear() async => _write(const []);
 
-  List<WebworkPendingCommit> _read() {
-    if (!medium.exists(path)) return [];
-    final root = yaml.loadYaml(medium.readString(path));
+  Future<List<WebworkPendingCommit>> _read() async {
+    if (!await medium.exists(path)) return [];
+    final root = yaml.loadYaml(await medium.readString(path));
     if (root is! Map) return [];
     final journal = root['journal'];
     if (journal is! Map) return [];
@@ -304,16 +304,16 @@ final class WebworkMediumCommitJournal implements WebworkCommitJournal {
     ]..sort((a, b) => a.sequence.compareTo(b.sequence));
   }
 
-  void _write(List<WebworkPendingCommit> entries) {
+  Future<void> _write(List<WebworkPendingCommit> entries) async {
     if (entries.isEmpty) {
       // An empty queue is an absent file, so a drained journal leaves no
       // artifact behind for a reader to wonder about.
-      medium.delete(path);
+      await medium.delete(path);
       return;
     }
     final sorted = List.of(entries)
       ..sort((a, b) => a.sequence.compareTo(b.sequence));
-    medium.writeString(
+    await medium.writeString(
       path,
       emitYamlDocument({
         'journal': {
