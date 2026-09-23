@@ -58,6 +58,25 @@ in-session store, and persists nothing. §1.4's rule that a web build MUST NOT
 write a key to browser storage in plaintext is honoured by there being no key
 to write.
 
+**The journal is the one thing a browser build persists, and it is the one
+thing tested in a browser.** D3 §4's commit queue and the D11 §7.3 annotation
+queues both ride `BrowserStorageBundleMedium` over `localStorage` — chosen over
+IndexedDB for a reason that is the interface rather than a preference:
+`BundleMedium` is **synchronous** and IndexedDB has no synchronous API at all.
+(D3 §5's "IndexedDB" is about the content *cache*, a different thing with a
+different interface.)
+
+Until `woneprpc117` that medium was compiled and never executed. Every test ran
+on the VM, where `session_storage_stub.dart` substitutes a
+`MemoryBundleMedium` — the honest stand-in for "what durable browser storage
+does this process have", but one that made the suite prove the journal works
+over a *volatile* medium. `test/browser/` now runs on real Chrome against real
+`localStorage`, and `test/browser_suite_test.dart` drives it from the ordinary
+`flutter test`, because a browser test nobody runs is the same defect as no
+browser test. The discriminator is real: run those files on the VM and the
+queued commit does not survive its reload, because the stub mints a fresh empty
+medium per call.
+
 The D3 §1.2 `locations` group is **in-session** here for the same reason, and
 that is the honest answer rather than a shortfall: a registry that claimed to
 persist would be claiming something the platform cannot do. Opening a second
