@@ -98,6 +98,11 @@ implementations the shell's seams ask for.
   **not** tokens: `tokenFor(host)` re-reads the container on every call, because
   a token is read once per backend authentication and a stale copy is a session
   that keeps using a credential the user just revoked. `persistCollaboration` is
+  also the D3 §1.2 `locations` registry — it *implements*
+  `WebworkLocationRegistry`, so the open and create commands register the folder
+  a document landed in and offer it next time, and the credential for a
+  location stays where it belongs (a `tokens` entry keyed by host; a location
+  entry carries no `Password`). `persistCollaboration` is
   the write half for the collaboration group, and `persistPreferences` is bound
   to `WebworkAppState.preferences` so the settings panel can write the roaming
   group — which this root also *consumes*, the theme being applied to the

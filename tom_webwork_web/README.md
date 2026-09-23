@@ -58,6 +58,13 @@ in-session store, and persists nothing. §1.4's rule that a web build MUST NOT
 write a key to browser storage in plaintext is honoured by there being no key
 to write.
 
+The D3 §1.2 `locations` group is **in-session** here for the same reason, and
+that is the honest answer rather than a shortfall: a registry that claimed to
+persist would be claiming something the platform cannot do. Opening a second
+document from the same repository in one sitting is the case it serves — and
+`github:<owner>/<repo>` is the least memorable address in wave 1, so it is the
+case that matters most on this root.
+
 The settings **panel** is nevertheless the same panel, and every write it makes
 here is refused — which the sections report as "applied, but not saved". That
 sentence has two halves, and the second is this root's to keep: the value is in

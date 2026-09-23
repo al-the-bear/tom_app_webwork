@@ -345,3 +345,107 @@ Future<WebworkDirtyChoice> showWebworkDirtyDialog(
   );
   return choice ?? WebworkDirtyChoice.cancel;
 }
+
+/// The D3 §1.2 `locations` picker — "where do you keep this?", before the
+/// platform's own file dialog.
+///
+/// Raised by a composition root's lifecycle commands and never by the shell:
+/// the registry is reached through the settings container, which is exactly
+/// what `WebworkShellActions`' membership rule puts on the host side. The
+/// widget is here because both roots need it and it is ordinary shell chrome.
+///
+/// It answers three different things and a caller must tell them apart:
+///
+///  * **null** — dismissed. The command stops; the user did not ask for a file
+///    dialog at all.
+///  * **the empty string** — "browse from anywhere". The native dialog opens
+///    with no starting folder.
+///  * **a locator** — start the native dialog there.
+///
+/// Collapsing the first two would make Escape open a file dialog, which is the
+/// opposite of what Escape means.
+///
+/// [onForget] removes a registered location. Forgetting one touches **nothing
+/// stored at it** — the group is a list of places the shell offers, not a list
+/// of places the user is allowed to open — which is why the row says "Forget"
+/// and not "Delete".
+Future<String?> showWebworkLocationPicker(
+  BuildContext context, {
+  required List<WebworkStorageLocation> locations,
+  required Future<void> Function(String locator) onForget,
+}) =>
+    showModalBottomSheet<String>(
+      context: context,
+      builder: (context) =>
+          _LocationPicker(locations: locations, onForget: onForget),
+    );
+
+class _LocationPicker extends StatefulWidget {
+  final List<WebworkStorageLocation> locations;
+  final Future<void> Function(String locator) onForget;
+
+  const _LocationPicker({required this.locations, required this.onForget});
+
+  @override
+  State<_LocationPicker> createState() => _LocationPickerState();
+}
+
+class _LocationPickerState extends State<_LocationPicker> {
+  late List<WebworkStorageLocation> _locations = widget.locations;
+
+  Future<void> _forget(String locator) async {
+    // Dropped from this sheet first, so the row goes when it is pressed rather
+    // than when a settings write comes back — which on a build that persists
+    // nothing never reports anything at all.
+    setState(() => _locations = [
+          for (final location in _locations)
+            if (location.locator != locator) location,
+        ]);
+    await widget.onForget(locator);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return SafeArea(
+      child: ListView(
+        key: const Key('webwork-location-picker'),
+        shrinkWrap: true,
+        children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
+            child: Text('Locations', style: theme.textTheme.titleSmall),
+          ),
+          for (final location in _locations)
+            ListTile(
+              key: Key('webwork-location-${location.locator}'),
+              leading: const Icon(Icons.folder_outlined),
+              title: Text(
+                location.displayName.isEmpty
+                    ? location.locator
+                    : location.displayName,
+                overflow: TextOverflow.ellipsis,
+              ),
+              subtitle: Text(location.locator, overflow: TextOverflow.ellipsis),
+              trailing: IconButton(
+                key: Key('webwork-location-forget-${location.locator}'),
+                tooltip: 'Forget this location',
+                icon: const Icon(Icons.close),
+                onPressed: () => _forget(location.locator),
+              ),
+              onTap: () => Navigator.pop(context, location.locator),
+            ),
+          ListTile(
+            key: const Key('webwork-location-browse'),
+            leading: const Icon(Icons.search),
+            title: const Text('Browse…'),
+            // The empty string, not null: null is the dismissal, and a caller
+            // that could not tell them apart would open a file dialog for a
+            // user who pressed Escape.
+            onTap: () => Navigator.pop(context, ''),
+          ),
+        ],
+      ),
+    );
+  }
+}

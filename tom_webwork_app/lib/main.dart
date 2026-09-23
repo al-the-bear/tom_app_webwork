@@ -406,6 +406,12 @@ class _WebworkAppState extends State<WebworkApp> {
     _app.preferences
       ..adopt(settings.preferences)
       ..persist = settings.persistPreferences;
+    // D3 §1.2 `locations`: bound here rather than at construction because the
+    // actions are built in `initState` and the container is read after the
+    // first frame. Until then the open flow offers nothing and registers
+    // nothing, which is the truthful state.
+    final actions = _app.actions;
+    if (actions is WebworkLocalFileActions) actions.locations = settings;
     // Through the controller rather than the scheduler, so the settings panel
     // rebuilds on the values it is showing — and by the *adopting* path, so
     // reading the container does not immediately commit it back.

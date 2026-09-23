@@ -24,7 +24,22 @@ class WebworkLocalFileActions implements WebworkShellActions {
   final WebworkAppState app;
   final Uuid _uuid;
 
-  WebworkLocalFileActions(this.app, {Uuid? uuid}) : _uuid = uuid ?? const Uuid();
+  /// The D3 §1.2 `locations` group, once the settings container is open.
+  ///
+  /// **Mutable and null until then.** The actions are built in `initState` and
+  /// the container is read after the first frame, so a constructor argument
+  /// would always be null; a build that has not hydrated yet offers no
+  /// registered locations and registers none, which is the truthful state
+  /// rather than a queue nobody drains.
+  ///
+  /// It lives here rather than on the shell because registering a location is
+  /// part of a **lifecycle command** — `WebworkShellActions`' membership rule
+  /// is "everything here reaches a file the shell cannot reach on its own",
+  /// and the settings container is exactly that.
+  WebworkLocationRegistry? locations;
+
+  WebworkLocalFileActions(this.app, {Uuid? uuid, this.locations})
+      : _uuid = uuid ?? const Uuid();
 
   WebworkWorkspaceController get _ws => app.workspace;
   WebworkLifecycleController get _lifecycle => app.lifecycle;
@@ -34,7 +49,11 @@ class WebworkLocalFileActions implements WebworkShellActions {
     final request = await showWebworkCreateDialog(context);
     if (request == null || !context.mounted) return;
 
-    final locator = await _pickSaveLocation(request.format, request.title);
+    final locator = await _pickSaveLocation(
+      context,
+      request.format,
+      request.title,
+    );
     if (locator == null || !context.mounted) return;
 
     final document = _lifecycle.newDocument(
@@ -50,12 +69,16 @@ class WebworkLocalFileActions implements WebworkShellActions {
       locator,
       () => _lifecycle.create(locator, document),
     );
-    if (open != null && context.mounted) _ws.openDocument(open);
+    if (open == null) return;
+    // Registered only once the document actually landed. A locator the user
+    // picked and the write then refused is not a place they keep documents.
+    await _remember(locator);
+    if (context.mounted) _ws.openDocument(open);
   }
 
   @override
   Future<void> openDocument(BuildContext context) async {
-    final locator = await _pickOpenLocation();
+    final locator = await _pickOpenLocation(context);
     if (locator == null || !context.mounted) return;
 
     final open = await _withKeyFlow(
@@ -63,7 +86,26 @@ class WebworkLocalFileActions implements WebworkShellActions {
       locator,
       () => _lifecycle.open(locator),
     );
-    if (open != null && context.mounted) _ws.openDocument(open);
+    if (open == null) return;
+    await _remember(locator);
+    if (context.mounted) _ws.openDocument(open);
+  }
+
+  /// Registers the folder [locator] sits in as a D3 §1.2 location.
+  ///
+  /// The **containing folder**, not the document: the group is a list of
+  /// places to look, and a list of every document ever opened is the recent-
+  /// files list the platform already keeps. The display name is the folder's
+  /// own, because that is what the user calls it.
+  Future<void> _remember(String locator) async {
+    final registry = locations;
+    if (registry == null) return;
+    final folder = File(locator).parent.path;
+    final name = folder.split(Platform.pathSeparator).last;
+    await registry.register(WebworkStorageLocation(
+      displayName: name.isEmpty ? folder : name,
+      locator: folder,
+    ));
   }
 
   // There is deliberately no `saveActiveDocument` here. A save writes to a
@@ -156,13 +198,37 @@ class WebworkLocalFileActions implements WebworkShellActions {
   ) =>
       withWebworkKeyFlow(context, locator, action);
 
-  Future<String?> _pickOpenLocation() async {
+  /// Picks a document to open, starting from a registered location when the
+  /// user chooses one.
+  ///
+  /// With nothing registered this is the native picker and nothing else — an
+  /// intermediate dialog offering an empty list teaches the user that the step
+  /// is noise, which is the lesson they then apply to the useful one.
+  Future<String?> _pickOpenLocation(BuildContext context) async {
+    final registered = locations?.locations ?? const [];
+    String? start;
+    if (registered.isNotEmpty) {
+      final choice = await showWebworkLocationPicker(
+        context,
+        locations: registered,
+        onForget: (locator) async {
+          await locations?.forget(locator);
+        },
+      );
+      // Distinguishes "dismissed" from "browse from anywhere": the picker
+      // answers null for the first and an empty locator for the second.
+      if (choice == null) return null;
+      if (choice.isNotEmpty) start = choice;
+    }
     // Try a file first (zip/kdbx); fall back to a directory (folder bundle).
-    final file = await openFile(acceptedTypeGroups: const [
-      XTypeGroup(label: 'Webwork', extensions: ['zip', 'kdbx']),
-    ]);
+    final file = await openFile(
+      acceptedTypeGroups: const [
+        XTypeGroup(label: 'Webwork', extensions: ['zip', 'kdbx']),
+      ],
+      initialDirectory: start,
+    );
     if (file != null) return file.path;
-    return getDirectoryPath();
+    return getDirectoryPath(initialDirectory: start);
   }
 
   /// Reads a picked `.ics` as text. `text/calendar` files are UTF-8 by
@@ -257,17 +323,32 @@ class WebworkLocalFileActions implements WebworkShellActions {
   }
 
   Future<String?> _pickSaveLocation(
+    BuildContext context,
     WebworkDocumentFormat format,
     String title,
   ) async {
+    final registered = locations?.locations ?? const [];
+    String? start;
+    if (registered.isNotEmpty) {
+      final choice = await showWebworkLocationPicker(
+        context,
+        locations: registered,
+        onForget: (locator) async {
+          await locations?.forget(locator);
+        },
+      );
+      if (choice == null) return null;
+      if (choice.isNotEmpty) start = choice;
+    }
     final slug = title.trim().isEmpty ? 'untitled' : title.trim();
     if (format == WebworkDocumentFormat.folderBundle) {
-      final dir = await getDirectoryPath();
+      final dir = await getDirectoryPath(initialDirectory: start);
       if (dir == null) return null;
       return '$dir/$slug${format.extension}';
     }
     final location = await getSaveLocation(
       suggestedName: '$slug${format.extension}',
+      initialDirectory: start,
     );
     return location?.path;
   }

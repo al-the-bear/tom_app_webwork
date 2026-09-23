@@ -568,7 +568,7 @@ than a restatement:
 | `tokens` | per-host entries, keyed by Title | `WebworkKdbxTokenStore` |
 | `keys` | per-scope protected values + per-file entries keyed by URL | `WebworkKdbxKeyStore` |
 | `identity` | one entry, mapped onto `Title` / `UserName` | `WebworkKdbxIdentityStore` |
-| `locations` | per-location entries, keyed by URL | `WebworkKdbxLocationStore` |
+| `locations` | per-location entries, keyed by URL | `WebworkKdbxLocationStore`, behind `WebworkLocationRegistry` |
 | `preferences` | one-entry `webwork.content` YAML fragment | `WebworkRoamingPreferences` |
 | `scripting` / `collaboration` / `sync` / `ai` | one-entry `webwork.content` YAML fragments | the D32 / D11 / D28 / D13 settings types |
 

@@ -40,8 +40,22 @@ class WebworkGitHubActions implements WebworkShellActions {
   /// a created document reproducible.
   final String Function() newId;
 
-  WebworkGitHubActions(this.app, {String Function()? newId})
-      : newId = newId ?? _timeOrderedId;
+  /// The D3 §1.2 `locations` group.
+  ///
+  /// **In-session on this root**, and that is the honest answer rather than a
+  /// shortfall: D3 §5 leaves a browser build no settings container, so a
+  /// registry that claimed to persist would be claiming something the platform
+  /// cannot do. Opening a second document from the same repository in one
+  /// sitting is the case it serves, and it is the same decision already made
+  /// for P8 keys here.
+  final WebworkLocationRegistry locations;
+
+  WebworkGitHubActions(
+    this.app, {
+    String Function()? newId,
+    WebworkLocationRegistry? locations,
+  })  : newId = newId ?? _timeOrderedId,
+        locations = locations ?? InMemoryWebworkLocationRegistry();
 
   WebworkWorkspaceController get _ws => app.workspace;
   WebworkLifecycleController get _lifecycle => app.lifecycle;
@@ -53,13 +67,19 @@ class WebworkGitHubActions implements WebworkShellActions {
     if (!await _formatIsUsable(context, request.format)) return;
     if (!context.mounted) return;
 
+    // A registered repository if the user picks one, so the only part they
+    // type is the document's own name. `github:owner/repo` is the least
+    // memorable and most typo-prone address in wave 1, and a typo'd locator is
+    // indistinguishable from an unrecognised one.
+    final prefix = await _pickPrefix(context);
+    if (prefix == null || !context.mounted) return;
     final locator = await _askForLocator(
       context,
       title: 'New document on GitHub',
       // The suffix the chosen format requires, pre-filled so the one part the
       // user cannot get wrong is the one the format layer cares about.
-      initial: 'github:owner/repo/${_slug(request.title)}'
-          '${request.format.extension}',
+      initial: '${prefix.isEmpty ? 'github:owner/repo' : prefix}'
+          '/${_slug(request.title)}${request.format.extension}',
     );
     if (locator == null || !context.mounted) return;
 
@@ -75,15 +95,21 @@ class WebworkGitHubActions implements WebworkShellActions {
       context,
       () => _lifecycle.create(locator, document),
     );
-    if (open != null && context.mounted) _ws.openDocument(open);
+    if (open == null) return;
+    // Registered only once the document actually landed: a locator the user
+    // typed and the write then refused is not a place they keep documents.
+    await _remember(locator);
+    if (context.mounted) _ws.openDocument(open);
   }
 
   @override
   Future<void> openDocument(BuildContext context) async {
+    final prefix = await _pickPrefix(context);
+    if (prefix == null || !context.mounted) return;
     final locator = await _askForLocator(
       context,
       title: 'Open a document from GitHub',
-      initial: 'github:',
+      initial: prefix.isEmpty ? 'github:' : '$prefix/',
     );
     if (locator == null || !context.mounted) return;
     if (!await _formatIsUsable(
@@ -95,7 +121,55 @@ class WebworkGitHubActions implements WebworkShellActions {
     if (!context.mounted) return;
 
     final open = await _guard(context, () => _lifecycle.open(locator));
-    if (open != null && context.mounted) _ws.openDocument(open);
+    if (open == null) return;
+    await _remember(locator);
+    if (context.mounted) _ws.openDocument(open);
+  }
+
+  /// Offers the registered repositories, or goes straight through when none is.
+  ///
+  /// Null is the dismissal and the empty string is "somewhere else"; see
+  /// `showWebworkLocationPicker`. With nothing registered there is no sheet at
+  /// all — a dialog offering an empty list teaches the user that the step is
+  /// noise, which is the lesson they then apply to the useful one.
+  Future<String?> _pickPrefix(BuildContext context) async {
+    final registered = locations.locations;
+    if (registered.isEmpty) return '';
+    return showWebworkLocationPicker(
+      context,
+      locations: registered,
+      onForget: locations.forget,
+    );
+  }
+
+  /// Registers the repository folder [locator] sits in.
+  ///
+  /// The **containing folder inside the repository**, not the document: the
+  /// group is a list of places to look. A document at the repository root
+  /// registers `github:owner/repo`, which is the address a user would
+  /// otherwise retype.
+  Future<void> _remember(String locator) async {
+    final WebworkGitHubLocator parsed;
+    try {
+      parsed = WebworkGitHubLocator.parse(locator);
+    } on FormatException {
+      // Unparseable locators are not registered and not reported: the open
+      // itself already failed or succeeded on its own terms, and this group is
+      // a convenience registry.
+      return;
+    }
+    final segments = parsed.path.split('/');
+    final folder = segments.length <= 1 ? '' : segments
+        .sublist(0, segments.length - 1)
+        .join('/');
+    final prefix = 'github:${parsed.owner}/${parsed.repo}'
+        '${folder.isEmpty ? '' : '/$folder'}';
+    await locations.register(WebworkStorageLocation(
+      displayName: folder.isEmpty
+          ? '${parsed.owner}/${parsed.repo}'
+          : '${parsed.owner}/${parsed.repo}/$folder',
+      locator: prefix,
+    ));
   }
 
   @override

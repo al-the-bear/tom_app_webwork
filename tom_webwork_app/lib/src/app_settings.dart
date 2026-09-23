@@ -28,7 +28,7 @@ import 'package:tom_webwork_core/tom_webwork_kdbx.dart';
 /// (`WebworkSettingsGroups`). Adding a group here is adding a getter/setter
 /// pair, never a change to the loading logic — the same open-registry shape
 /// seam S23 asks of the store itself.
-class WebworkAppSettings {
+class WebworkAppSettings implements WebworkLocationRegistry {
   final WebworkSettingsContainer container;
 
   /// The D3 §1.1 **device** half of the pair, or null when this build has none.
@@ -76,6 +76,15 @@ class WebworkAppSettings {
   /// than on a guess. It narrows only — no layer can re-grant what a lower one
   /// withheld — so a stale container can never widen a run.
   ScriptingPermissionSet scripting = ScriptingPermissionSet.empty;
+
+  /// The D3 §1.2 `locations` group — the storage locations this user has
+  /// registered.
+  ///
+  /// Cached like the other read-mostly groups: the open flow asks for it every
+  /// time a picker is raised, and re-reading a KDBX container to list a handful
+  /// of display names would put a file read in front of a dialog.
+  @override
+  List<WebworkStorageLocation> locations = const [];
 
   /// Where a malformed group is reported. A group this build cannot parse is a
   /// fact worth logging and never a reason to fail a launch.
@@ -212,6 +221,8 @@ class WebworkAppSettings {
     ai = _group('ai', () => store.aiSettings, WebworkAiSettings.defaults);
     scripting = _group('scripting', () => store.scriptingSettings,
         ScriptingPermissionSet.empty);
+    locations = _group('locations', () => store.locationStore.locations,
+        const <WebworkStorageLocation>[]);
   }
 
   /// Findings this settings layer made that a person should be told about
@@ -302,6 +313,36 @@ class WebworkAppSettings {
     collaboration = settings;
     return _persist('Update collaboration settings',
         (store) => store.collaborationSettings = settings);
+  }
+
+  /// Registers a D3 §1.2 `locations` entry.
+  ///
+  /// Applied before it is written and kept either way, the rule every group
+  /// here follows: a location the user just opened is offered for the rest of
+  /// the session whether or not there was anywhere to remember it.
+  @override
+  Future<bool> register(WebworkStorageLocation location) async {
+    locations = [
+      for (final held in locations)
+        if (held.locator != location.locator) held,
+      location,
+    ];
+    return _persist('Register a storage location',
+        (store) => store.locationStore.put(location));
+  }
+
+  /// Forgets a D3 §1.2 `locations` entry.
+  ///
+  /// Touches nothing stored *at* the location: the group is a list of places
+  /// the shell offers, not a list of places the user is allowed to open.
+  @override
+  Future<bool> forget(String locator) async {
+    locations = [
+      for (final held in locations)
+        if (held.locator != locator) held,
+    ];
+    return _persist('Forget a storage location',
+        (store) => store.locationStore.remove(locator));
   }
 
   /// Writes the D3 §1.2 `ai` group.
