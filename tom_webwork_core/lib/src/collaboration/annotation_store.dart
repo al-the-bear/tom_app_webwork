@@ -153,8 +153,31 @@ abstract base class WebworkAnnotationStoreBase
   /// unmodifiable view so a consumer cannot mutate past the change event.
   final WebworkCollaboration state = WebworkCollaboration();
 
+  /// **Synchronous, as D2 §8.2's document stream is.**
+  ///
+  /// A shell rebuilds in the turn a write lands in, so a relay that cost a
+  /// microtask paints `clean` over a sidecar that is already dirty — the D28
+  /// §8 indicator and the separate D11 §7.3 one could disagree for a frame
+  /// about whether the user's work has left the machine, which is the single
+  /// question that surface exists to answer.
+  ///
+  /// Safe because every subscriber was audited rather than assumed, and each
+  /// does one of exactly two things.
+  /// `WebworkCollaborationSyncUnit` publishes on its own already-synchronous
+  /// edits controller, which reaches `WebworkSyncEngine` — that flips two
+  /// flags and publishes a status on an **async** controller, so the chain
+  /// ends there. The three `WebworkAnnotationController` subscriptions call
+  /// `notifyListeners`, whose own listeners either defer to a post-frame
+  /// callback or re-mirror the open set, which an annotation write does not
+  /// change. **Nothing re-enters a store mutation**, which is the property a
+  /// synchronous broadcast needs. A listener here runs *inside* somebody's
+  /// write — and cannot interleave with it, because every mutator awaits
+  /// `loadSection` before emitting, so a write started from a listener is
+  /// deferred and lands as its own mutation. That await is load-bearing: a
+  /// synchronous mutator would make re-entrancy reachable for the first
+  /// time.
   final StreamController<WebworkAnnotationChange> _changes =
-      StreamController<WebworkAnnotationChange>.broadcast();
+      StreamController<WebworkAnnotationChange>.broadcast(sync: true);
 
   /// Sections mutated since the last successful [flush].
   final Set<String> dirtySections = {};
@@ -468,13 +491,21 @@ abstract base class WebworkAnnotationStoreBase
   }
 
   /// Called synchronously after a mutation has been applied to [state] and
-  /// before the corresponding [changes] event is emitted. No-op by default.
+  /// **before** the corresponding [changes] event is emitted. No-op by
+  /// default.
   ///
-  /// A backend that needs to record a mutation *at the moment it happens*
-  /// hooks here rather than subscribing to [changes]: the stream is broadcast
-  /// and therefore delivers asynchronously, by which time the state has moved
-  /// on and the mutation's payload may already have been overwritten by a
-  /// later edit. The GitHub backend's offline journal depends on this timing.
+  /// A backend that needs to record a mutation at the moment it happens hooks
+  /// here rather than subscribing to [changes], and the reason is **ordering
+  /// and shape**, not timing: [changes] is synchronous too, so both now see
+  /// the event before the state can move on. What this gives that a
+  /// subscription does not is that it runs before *any* external listener —
+  /// so the GitHub backend's offline journal has recorded the mutation before
+  /// a sync unit or the shell reacts to it — and that a subclass overrides a
+  /// method instead of opening a subscription to its own stream in its
+  /// constructor and remembering to cancel it.
+  ///
+  /// The ordering is therefore load-bearing rather than incidental, which is
+  /// why [_touched] states it at the call site.
   void onMutation(WebworkAnnotationChange change) {}
 
   void _touched(String sectionId, WebworkAnnotationKind kind,
@@ -487,7 +518,19 @@ abstract base class WebworkAnnotationStoreBase
       change: change,
       id: id,
     );
+    // The backend's hook first, then the public stream — and the order is
+    // observable now that [changes] is synchronous. A backend must have
+    // recorded the mutation before a listener can act on it, because a
+    // listener may read the store and a half-recorded write is a worse answer
+    // than a late one.
     onMutation(event);
+    // A listener here runs *inside* this write, and cannot interleave with it:
+    // every mutator awaits `loadSection` before reaching this point, so a
+    // write started from a listener is necessarily deferred and lands as its
+    // own mutation once this one has finished emitting. That await is what
+    // makes a synchronous broadcast safe, and it is the property to preserve
+    // if a synchronous mutator is ever added — one would make re-entrancy
+    // reachable for the first time.
     if (!_changes.isClosed) _changes.add(event);
   }
 

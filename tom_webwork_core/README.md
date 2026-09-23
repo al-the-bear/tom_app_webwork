@@ -435,6 +435,17 @@ work is *same*: a second loop would grow its own state machine, journal,
 rate-limit handling and conflict queue, and each of those is a place the two
 could drift.
 
+Both units learn about local work the same way and **in the same turn**: the
+D2 §8.2 document stream and the D11 store's change stream are each
+`broadcast(sync: true)`, and each relay publishes on its own synchronous edits
+controller. The sidecar's was the last async link, and the gap it left was
+larger than it sounds — measured, `await store.addComment(...)` returned with
+the listener not yet run, so an engine read on the next line answered `clean`
+for a sidecar that already held an unpushed write. A synchronous broadcast
+means a listener runs **inside** somebody's write, so the rule every
+subscriber keeps is that nothing re-enters a store mutation; the engine ends
+the chain by publishing its status on an *async* controller.
+
 A unit's three jobs — pull, §7.2 merge, CAS commit — are **form-independent**.
 Only the bytes are not, so that is the seam:
 `WebworkCollaborationContainerCodec` turns a container's bytes into a
