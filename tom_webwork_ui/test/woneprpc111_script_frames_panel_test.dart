@@ -272,11 +272,12 @@ void main() {
 
   // ───────────────────────────────────────────────────────────────────────
   group('P3 a frame is offered only where it leads somewhere', () {
-    testWidgets('WONEPRPC111-P7: a read-only body shows the frames as text '
-        '[0923]', (tester) async {
-      // The D5 §5 merge pane draws a section read-only. A row that looked
-      // clickable and did nothing would be worse than a row that plainly is
-      // not one, so the body passes no handler and the panel renders text.
+    testWidgets('WONEPRPC111-P7: a read-only body renders no panel, so no '
+        'frame leads anywhere [0923]', (tester) async {
+      // The D5 §5 merge pane draws three *historical* versions of one section,
+      // each read-only. A panel in each would be three copies of one live
+      // verdict, about none of the three — so the body renders none, and the
+      // question of where a frame leads does not arise.
       final section = document.sections[idScript]!;
       await tester.pumpWidget(MaterialApp(
         home: WebworkAppScope(
@@ -307,15 +308,11 @@ void main() {
         WebworkScriptFrame(line: 2, column: 11),
       ]);
 
-      expect(find.text('line 2:11'), findsOneWidget);
-      // The row is still a row — what a read-only body withholds is the
-      // handler, so nothing about it invites a press.
-      expect(
-        tester
-            .widget<InkWell>(find.byKey(const Key('webwork-script-frame-0')))
-            .onTap,
-        isNull,
-      );
+      // The source is there — §3.7 is an editor, and a merge pane shows one.
+      expect(find.byKey(const Key('webwork-script-source')), findsOneWidget);
+      // The panel is not, verdict and frames alike.
+      expect(find.textContaining('Failed after'), findsNothing);
+      expect(find.byKey(const Key('webwork-script-frames')), findsNothing);
     });
   });
 }

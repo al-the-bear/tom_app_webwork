@@ -66,10 +66,17 @@ class _WebworkScriptSectionBodyState extends State<WebworkScriptSectionBody> {
 
   WebworkScriptController? _scripts;
 
-  /// Whether the §5.4 panel is expanded. Device state, and the body's rather
-  /// than the controller's: collapsing a panel is a statement about this
-  /// screen, not about the run.
-  bool _panelExpanded = true;
+  /// Whether this rendering is the section's **own live editor**, which is the
+  /// only place §5.4's panel and §5.1's shortcut belong.
+  ///
+  /// Two contexts are excluded and each would have been wrong in its own way.
+  /// An **embed** (`depth > 0`) draws a section that lives somewhere else while
+  /// carrying the *rooting* document, so its run state would be filed under the
+  /// host's locator — a cross-document embed would report, and start, runs
+  /// against the wrong document. A **read-only** body is the D5 §5 merge pane,
+  /// which draws three historical versions of one section: three panels, all
+  /// showing the same live verdict, which is about none of the three.
+  bool get _isOwnEditor => widget.data.depth == 0 && !widget.data.readOnly;
 
   @override
   void didChangeDependencies() {
@@ -195,7 +202,7 @@ class _WebworkScriptSectionBodyState extends State<WebworkScriptSectionBody> {
     // second answer to a question the focused body already has.
     return CallbackShortcuts(
       bindings: {
-        if (app != null) ...{
+        if (app != null && _isOwnEditor) ...{
           const SingleActivator(LogicalKeyboardKey.enter, control: true):
               () => _run(app),
           const SingleActivator(LogicalKeyboardKey.enter, meta: true):
@@ -223,7 +230,7 @@ class _WebworkScriptSectionBodyState extends State<WebworkScriptSectionBody> {
                 ),
                 child: _editor_(mono, lineCount),
               ),
-            if (app != null) _panel(app),
+            if (app != null && _isOwnEditor) _panel(app),
           ],
         ),
       ),
@@ -282,12 +289,12 @@ class _WebworkScriptSectionBodyState extends State<WebworkScriptSectionBody> {
       onCancel: scripts.isRunning(locator, id)
           ? () => scripts.cancel(locator, id)
           : null,
-      // Offered as buttons only where there is an editor to move. A read-only
-      // body — the D5 §5 merge pane — shows the frames and does not pretend
-      // they lead anywhere.
-      onFrameSelected: widget.data.readOnly ? null : _jumpTo,
-      expanded: _panelExpanded,
-      onExpandedChanged: (value) => setState(() => _panelExpanded = value),
+      // Unconditional: this panel is only built where [_isOwnEditor], so there
+      // is always an editor above it to move. The parameter stays nullable for
+      // callers that have none — the panel is a widget anyone may render.
+      onFrameSelected: _jumpTo,
+      expanded: scripts.expandedFor(locator, id),
+      onExpandedChanged: (value) => scripts.setExpanded(locator, id, value),
     );
   }
 

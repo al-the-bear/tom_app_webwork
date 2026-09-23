@@ -237,26 +237,52 @@ class WebworkScriptController extends ChangeNotifier {
     run.cancellation.cancel('Cancelled.');
   }
 
-  /// Drops the device state for one section — a closed tab.
-  void forget(String locator, String sectionId) {
-    final byId = _runs[locator];
-    if (byId == null || byId.remove(sectionId) == null) return;
-    if (byId.isEmpty) _runs.remove(locator);
+  /// Whether the §5.4 panel for this section is expanded. Expanded by default.
+  ///
+  /// **Device state, held here rather than in the body's `State`** (§5.4). The
+  /// widget would have been the obvious home and is the wrong one for a
+  /// concrete reason: D4 §3.1 lets a tab be dragged between panes, which
+  /// re-parents the subtree and takes its `State` with it — so a panel the user
+  /// had collapsed would spring open because they moved the tab. Holding it
+  /// beside the run state it annotates also gives it one lifetime rather than
+  /// two: [forgetDocument] drops both when the document leaves the open set,
+  /// which is what §5.4 means by "discarded when the tab closes".
+  ///
+  /// It is deliberately **not** on the run itself. A re-run replaces that, and
+  /// collapsing a panel is a statement about this screen rather than about the
+  /// run being reported in it.
+  bool expandedFor(String locator, String sectionId) =>
+      !(_collapsed[locator]?.contains(sectionId) ?? false);
+
+  void setExpanded(String locator, String sectionId, bool expanded) {
+    if (expandedFor(locator, sectionId) == expanded) return;
+    if (expanded) {
+      final ids = _collapsed[locator];
+      if (ids == null) return;
+      ids.remove(sectionId);
+      if (ids.isEmpty) _collapsed.remove(locator);
+    } else {
+      (_collapsed[locator] ??= <String>{}).add(sectionId);
+    }
     notifyListeners();
   }
+
+  /// Collapsed panels, by locator. Absence is the default, so an expanded
+  /// panel costs no entry.
+  final Map<String, Set<String>> _collapsed = {};
 
   /// Drops the device state for every section of [locator] — a closed document.
+  ///
+  /// **Per document, and deliberately not per section.** A section may be open
+  /// in two panes, so one tab closing does not end its run; the document
+  /// leaving the open set is the event that does. A per-section form existed
+  /// and had no caller, which made its own bookkeeping unverifiable.
   void forgetDocument(String locator) {
-    if (_runs.remove(locator) == null) return;
-    notifyListeners();
+    final had = _runs.remove(locator) != null;
+    final collapsed = _collapsed.remove(locator) != null;
+    if (had || collapsed) notifyListeners();
   }
 
-  /// The outstanding request to put the caret somewhere (D33 §5.4), or null.
-  ///
-  /// A **request with a serial number**, not a line: activating the same frame
-  /// twice has to move a caret the reader has since moved away, and a plain
-  /// line would be a value that did not change and therefore a notification
-  /// nothing acted on.
   /// The outstanding refusal, or null.
   String? get pendingNotice => _pendingNotice;
 
@@ -297,6 +323,7 @@ class WebworkScriptController extends ChangeNotifier {
       }
     }
     _runs.clear();
+    _collapsed.clear();
     super.dispose();
   }
 }

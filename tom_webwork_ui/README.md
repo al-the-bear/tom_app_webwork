@@ -357,8 +357,21 @@ more than one document at once:
   merge or a script is visible rather than merely applied.
 - **Script result panel (D33 §5.4)** — `WebworkScriptResultPresentation`
   (what to say) and `WebworkScriptResultPanel` (the widget), built by
-  `WebworkScriptSectionBody` **below the editor**, expansion held as **device**
-  state. It is the *body* that builds it rather than the section frame, because
+  `WebworkScriptSectionBody` **below the editor**, and only where that body is
+  the section's **own live editor**. One predicate gates the panel and §5.1's
+  keyboard shortcut together, because the shortcut mis-fires for the reasons
+  the panel mis-reports: an *embed* carries the rooting document, so a
+  cross-document one would file (and start) runs under the host's locator, and
+  a *read-only* body is the D5 §5 merge pane, where three historical versions
+  of one section would each show the same live verdict. The collapse flag is
+  **device state on the controller**, not in the widget's `State`: D4 §3.1 lets
+  a tab be dragged between panes, which re-parents the subtree, so a panel the
+  user had collapsed would spring open because they moved the tab. Beside the
+  run state it annotates it also has one lifetime rather than two — both are
+  dropped when the document leaves the open set, per document rather than per
+  tab, since a section may be open in two panes and one closing does not end
+  its run. Collapsing hides the body and keeps the headline, a collapsed panel
+  still saying how the run ended. It is the *body* that builds it rather than the section frame, because
   the frame dispatches over every section type and a `script` case in it would
   be the parallel `switch` the content-view registry exists to retire — and
   because it makes the §5.4 **jump** a direct call between two halves of one

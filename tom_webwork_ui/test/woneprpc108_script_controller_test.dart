@@ -381,19 +381,8 @@ void main() {
       expect(scripts.stateFor('a.webwork', idScript),
           WebworkScriptRunState.finished);
 
-      scripts.forget('a.webwork', idScript);
-      expect(
-          scripts.stateFor('a.webwork', idScript), WebworkScriptRunState.idle);
-
-      // And the whole-document form, which is what the shell calls when a
-      // document leaves the open set.
-      final again = scripts.run(
-        document: document,
-        locator: 'a.webwork',
-        section: document.sections[idScript]!,
-      );
-      host.finish();
-      await again;
+      // Per document, which is the only form: a section may be open in two
+      // panes, so one tab closing does not end its run.
       scripts.forgetDocument('a.webwork');
       expect(
           scripts.stateFor('a.webwork', idScript), WebworkScriptRunState.idle);
