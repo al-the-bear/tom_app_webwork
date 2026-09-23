@@ -23,10 +23,30 @@ import 'package:archive/archive.dart';
 /// in `src/store/directory_medium.dart`, behind the `tom_webwork_io.dart`
 /// entry point, because a single `dart:io` import in this file would make the
 /// bundle store, and everything that reaches it, unlinkable on web (D3 §5).
+/// **A write is atomic**, and that is part of the contract rather than a
+/// property of one implementation. A reader must see either the file's previous
+/// contents or its new ones, never a prefix of the new ones.
+///
+/// It is stated here, and not offered as an opt-in `writeBytesAtomic`, because
+/// no caller of this class wants a torn file and an opt-in safety primitive is
+/// one the next caller forgets. The consequence is not theoretical: the D3 §4
+/// commit journal rewrites its whole file on every mutation, and its entire
+/// reason to exist is surviving a process death — so the moment it is most
+/// likely to be interrupted is the moment its own write is in flight. A
+/// truncated YAML file does not degrade to "one entry short": it does not
+/// parse, and an unparseable journal is indistinguishable from an empty one.
+/// The same argument covers a torn `webwork.yaml`, which is the map from
+/// section UUIDs to files and therefore the whole document.
+///
+/// Two of the three implementations satisfy this for free — a map assignment
+/// and a `localStorage.setItem` are each a single step — so only the
+/// directory-backed one has work to do.
 abstract class BundleMedium {
   bool exists(String path);
 
   Uint8List readBytes(String path);
+
+  /// Replaces the file at [path], atomically (see the class doc).
   void writeBytes(String path, Uint8List bytes);
 
   void delete(String path);
@@ -44,6 +64,13 @@ abstract class BundleMedium {
 
   /// Moves a file, byte-for-byte — so the D21 §3 snapshot that retires an
   /// asset into `.history/.assets/` is the asset, not a mangled decode of it.
+  ///
+  /// **Not atomic as a whole**, unlike [writeBytes]: this default is a copy and
+  /// a delete, so an interruption between them leaves the file at both paths.
+  /// That is deliberate rather than overlooked — every caller is a `.history/`
+  /// snapshot, where the duplicate is harmless and the next save redoes the
+  /// move — and an implementation that can do better should say so by
+  /// overriding, as the directory-backed one does.
   void move(String from, String to) {
     writeBytes(to, readBytes(from));
     delete(from);
@@ -95,6 +122,8 @@ class MemoryBundleMedium extends BundleMedium {
   Uint8List readBytes(String path) =>
       files[path] ?? (throw StateError('No such bundle file: $path'));
 
+  /// Atomic for free: a map assignment is a single step, so no reader can
+  /// observe a partial value.
   @override
   void writeBytes(String path, Uint8List bytes) => files[path] = bytes;
 

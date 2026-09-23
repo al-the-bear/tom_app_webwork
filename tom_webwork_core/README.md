@@ -381,6 +381,21 @@ inside the same bundle — with nowhere to live. Nothing about the plaintext
 format changed: a section YAML is still written and read through the string
 pair and is still utf8 on disk.
 
+**A write is atomic, by contract.** A reader sees a file's previous contents or
+its new ones, never a prefix — stated on `BundleMedium` rather than offered as
+an opt-in `writeBytesAtomic`, because no caller wants a torn file and an opt-in
+safety primitive is one the next caller forgets. The sharp case is the D3 §4
+commit journal, which rewrites its whole file on every mutation and exists to
+survive a process death: a truncated YAML does not parse, and an unparseable
+journal is indistinguishable from an empty one, so the queue would be lost in
+silence. The same argument covers `webwork.yaml`, which is the map from section
+UUIDs to files. The map-backed and `localStorage`-backed media satisfy it in one
+step; the directory-backed one writes a **sibling** temp — rename is only atomic
+within a filesystem — fsyncs it, and renames over the target. A crash-left temp
+is invisible to `listFiles` and swept by the next write to the same path: one
+without the other is either a file that lives for ever or a stray entry read
+back as a section.
+
 **A Git-LFS pointer is refused, not delivered.** A repository is an ordinary one
 that other tools push to, and a client with the filter installed leaves ~130
 bytes of pointer where the content should be — a blank image, or a YAML parse

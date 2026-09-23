@@ -53,6 +53,10 @@ class BrowserStorageBundleMedium extends BundleMedium {
     return base64Decode(value);
   }
 
+  /// Atomic for free: `setItem` replaces a key's whole value in one step, so
+  /// the [BundleMedium] contract needs nothing extra here. That matters for the
+  /// same reason it does on disk — the D3 §4 journal is the one thing this
+  /// medium carries, and a torn entry would be an unparseable queue.
   @override
   void writeBytes(String path, Uint8List bytes) =>
       _store.setItem(prefix + path, base64Encode(bytes));
