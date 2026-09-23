@@ -349,7 +349,7 @@ more than one document at once:
   state** (§5.4): held here per document and section, never written to a
   document, never dirtying one, dropped when the document leaves the open set —
   and a run whose tab closed mid-flight is not restored when its answer
-  arrives. The §3.7 **degraded editor** (`WebworkScriptSectionBody`) lives here
+  arrives. The §5.4 **transcript** is held here too, live: the controller passes the host a per-run sink and appends each line as it arrives, so the panel shows what a run is printing *while it is printing* — which is the situation a person is in when they reach for one. The output block is therefore the one part of the panel body not gated on there being a verdict, and the pane is **bounded and scrolled**, sticking to the bottom only while the reader is already there. Both ceilings are stated rather than silent: the worker's line cap and the widget's own. The §3.7 **degraded editor** (`WebworkScriptSectionBody`) lives here
   too, which is the one body that does not live with its type: C9 has no
   Flutter package and cannot have one, since `tom_webwork_scripts` is plain Dart
   so a run can happen in a worker isolate. It writes every keystroke through the

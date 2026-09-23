@@ -98,6 +98,7 @@ export 'src/scripting/document_snapshot.dart';
 export 'src/scripting/dom.dart';
 export 'src/scripting/dom_command.dart';
 export 'src/scripting/script_host.dart';
+export 'src/scripting/script_output.dart';
 export 'src/scripting/script_permissions.dart';
 export 'src/scripting/script_run_record.dart';
 export 'src/search/search.dart';

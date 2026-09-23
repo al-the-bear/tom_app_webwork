@@ -58,6 +58,7 @@
 /// interpreter survives into the next run" structural rather than a claim.
 library;
 
+import 'dart:async';
 import 'dart:isolate';
 
 import 'package:tom_d4rt/d4rt.dart';
@@ -76,7 +77,15 @@ abstract final class WebworkScriptMessage {
   /// One DOM write, as `WebworkDomCommand.toMap()`.
   static const command = 'command';
 
-  /// The run finished. Payload: `{status, value, error}`.
+  /// One line the script wrote, as `WebworkScriptOutput.toMap()` (D33 §5.4).
+  ///
+  /// Sent as it happens rather than gathered into `done`, because §5.4 asks the
+  /// panel to stream *while the run is in flight* — a transcript that arrived
+  /// with the verdict would be a transcript nobody could use to watch a run
+  /// that has not ended.
+  static const output = 'output';
+
+  /// The run finished. Payload: `{status, value, error, droppedLines}`.
   static const done = 'done';
 }
 
@@ -224,6 +233,10 @@ class WebworkResidentScriptWorker {
     Object? value;
     Map<String, Object?>? error;
     var status = ScriptRunStatus.ok;
+    // Counted rather than inferred: the owner cannot tell "the script stopped
+    // printing" from "the worker stopped sending", and §5.4 requires the
+    // truncation to be stated rather than silent.
+    var dropped = 0;
 
     try {
       final replica = webworkDecodeDocumentSnapshot(request.snapshot);
@@ -237,7 +250,29 @@ class WebworkResidentScriptWorker {
         budget: request.budget,
       );
       final dom = WebworkDom(replica, sink);
+      // D33 §5.4's ceiling, enforced **here** rather than on the owner. The
+      // case it exists for is a runaway loop that prints, and a worker that
+      // sent every line would flood the port long before the owner could
+      // decide to drop any of them.
+      var sent = 0;
+      void emit(WebworkScriptStream stream, String text) {
+        if (sent >= WebworkScriptTranscript.maxLines) {
+          dropped++;
+          return;
+        }
+        sent++;
+        _send([
+          WebworkScriptMessage.output,
+          request.runId,
+          WebworkScriptOutput(
+            stream: stream,
+            text: WebworkScriptTranscript.clip(text),
+          ).toMap(),
+        ]);
+      }
+
       _current = WebworkScriptRunScope(
+        output: emit,
         dom: dom,
         agents: WebworkAgentToolContext(
           documents: [
@@ -280,10 +315,22 @@ class WebworkResidentScriptWorker {
         return fresh;
       });
 
-      value = _sendableValue(interpreter.execute(
-        source: request.source,
-        name: request.entryPoint,
-        positionalArgs: request.arguments,
+      // `print` is captured by the **zone**, which is what d4rt's own `print`
+      // routes through — its `NativeFunction` calls Dart's `print`, and that
+      // goes to `Zone.current.print`. Measured before it was relied on.
+      //
+      // Only `execute` is wrapped, so the worker's own diagnostics are not
+      // swallowed into somebody's transcript.
+      value = _sendableValue(runZoned(
+        () => interpreter.execute(
+          source: request.source,
+          name: request.entryPoint,
+          positionalArgs: request.arguments,
+        ),
+        zoneSpecification: ZoneSpecification(
+          print: (self, parent, zone, line) =>
+              emit(WebworkScriptStream.stdout, line),
+        ),
       ));
     } on WebworkDomBudgetException catch (e) {
       // The direct path: the sink raised it into Dart code. Reachable when the
@@ -322,6 +369,7 @@ class WebworkResidentScriptWorker {
         'status': status.name,
         'value': value,
         'error': ?error,
+        'droppedLines': dropped,
       },
     ]);
   }

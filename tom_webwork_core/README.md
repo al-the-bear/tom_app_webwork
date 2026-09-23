@@ -467,6 +467,17 @@ scoped by discovery to scripting surfaces rather than product-wide, and carries
 two anti-vacuity guards — a word ban is satisfied perfectly by a scope that
 found no files, and more perfectly still by a panel that says nothing at all.
 
+Core also declares **what a run prints** — `WebworkScriptOutput`, the
+two-member `WebworkScriptStream` and the bounded `WebworkScriptTranscript`
+(D33 §5.4). A list of tagged lines rather than two buffers, because
+interleaving reconstructed from two sequences is a guess about which write came
+first and the order is the whole point; bounded because a runaway loop that
+prints is both the case a transcript must not turn into an out-of-memory *and*
+the commonest reason somebody is reading one, so the cap is a fact the reader is
+told rather than a silent truncation. It rides on `WebworkScriptResult` and
+deliberately not on `ScriptRunRecord`: the record is what the D3 §7 log is
+written from, and §7.1 logs locators and never contents.
+
 Beneath it sits the **D3 §7 diagnostics port**: `WebworkDiagnostics` with the
 four §7.1 levels, and `WebworkDiagnosticEvent` carrying a UTC timestamp, a
 dotted operation name and a **structured** field map — structured rather than

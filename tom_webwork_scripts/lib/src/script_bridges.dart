@@ -42,9 +42,20 @@ const webworkAgentsLibrary = 'package:webwork/agents.dart';
 /// and not the other — which is the shape of the bug residency already produced
 /// once, when the DOM was captured instead of supplied.
 class WebworkScriptRunScope {
-  WebworkScriptRunScope({required this.dom, required this.agents});
+  WebworkScriptRunScope({
+    required this.dom,
+    required this.agents,
+    required this.output,
+  });
 
   final WebworkDom dom;
+
+  /// Where a line the script writes goes (D33 §5.4).
+  ///
+  /// Per run, like everything else here: the interpreter is resident and the
+  /// transcript is not, so a sink captured at registration would send every
+  /// later run's output to the first run's panel.
+  final void Function(WebworkScriptStream stream, String text) output;
 
   /// The D35 §3 context this run's tool calls execute against. Built even when
   /// `agentsApi` is withheld — the *registration* is what the flag gates, and
@@ -102,6 +113,31 @@ void registerWebworkScriptBridges(
   interpreter.registerGlobalGetter(
     'formula',
     () => const WebworkFormulaNamespace(),
+    webworkScriptLibrary,
+  );
+
+  // D32 §4.1's `stdout`/`stderr`, and D33 §5.4's two streams.
+  //
+  // Registered here rather than reached through `dart:io`, and that is forced
+  // rather than preferred: the interpreter refuses `dart:io` outright unless
+  // the host calls `grant(FilesystemPermission.any)`, which this build does
+  // not — so `dart:io`'s `stderr` is not a thing a Webwork script can touch.
+  // Supplying the sinks is therefore the *only* way §5.4's second stream has a
+  // producer at all, and it has the property the spec actually wants: both
+  // streams arrive through one path, so their interleaving is a fact rather
+  // than a reconstruction.
+  //
+  // `print` is not here. It is captured in the worker by the enclosing zone,
+  // because d4rt's `print` calls Dart's, which routes through `Zone.print` —
+  // measured, not assumed.
+  interpreter.registerGlobalGetter(
+    'stdout',
+    () => WebworkScriptOutputSink(WebworkScriptStream.stdout, scope),
+    webworkScriptLibrary,
+  );
+  interpreter.registerGlobalGetter(
+    'stderr',
+    () => WebworkScriptOutputSink(WebworkScriptStream.stderr, scope),
     webworkScriptLibrary,
   );
 
@@ -246,7 +282,60 @@ List<BridgedClass> webworkDomBridges() => [
       _bodylessViewBridge(),
       // D34 §5.4 — the formula namespace.
       _formulaNamespaceBridge(),
+      // D33 §5.4 — the two output sinks.
+      _outputSinkBridge(),
     ];
+
+/// The `stdout` / `stderr` a script writes to (D32 §4.1, D33 §5.4).
+///
+/// A `StringSink`-shaped surface and no more: `write`, `writeln` and
+/// `writeAll` are what a script uses to say something, and a wider one would
+/// be a second place to keep in step with `dart:io`'s for no gain — a script
+/// cannot reach that one anyway.
+///
+/// It holds the **supplier**, not the scope, for the reason every other
+/// registered global does: one interpreter serves every later run.
+class WebworkScriptOutputSink {
+  WebworkScriptOutputSink(this.stream, this._scope);
+
+  final WebworkScriptStream stream;
+  final WebworkScriptRunScope Function() _scope;
+
+  /// Writes [object] as one line.
+  ///
+  /// `write` and `writeln` are the same act here, which is a deliberate
+  /// narrowing: a transcript is a list of lines (§5.4 interleaves *lines*), and
+  /// honouring `write`'s no-terminator contract would mean buffering a partial
+  /// line whose interleaving with the other stream nobody could then state.
+  void write(Object? object) =>
+      _scope().output(stream, object == null ? 'null' : '$object');
+
+  void writeln([Object? object = '']) => write(object);
+
+  void writeAll(Iterable<Object?> objects, [String separator = '']) =>
+      write(objects.map((o) => '$o').join(separator));
+}
+
+BridgedClass _outputSinkBridge() => BridgedClass(
+      nativeType: WebworkScriptOutputSink,
+      name: 'OutputSink',
+      getters: {
+        'stream': (_, target) =>
+            (target as WebworkScriptOutputSink).stream.name,
+      },
+      methods: {
+        'write': (_, target, positional, named, typeArgs) =>
+            (target as WebworkScriptOutputSink).write(positional[0]),
+        'writeln': (_, target, positional, named, typeArgs) =>
+            (target as WebworkScriptOutputSink)
+                .writeln(positional.isEmpty ? '' : positional[0]),
+        'writeAll': (_, target, positional, named, typeArgs) =>
+            (target as WebworkScriptOutputSink).writeAll(
+          (positional[0]! as Iterable).cast<Object?>(),
+          positional.length > 1 ? positional[1]! as String : '',
+        ),
+      },
+    );
 
 BridgedClass _documentBridge() => BridgedClass(
       nativeType: WebworkDocumentHandle,

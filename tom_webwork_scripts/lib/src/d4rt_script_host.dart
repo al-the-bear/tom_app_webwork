@@ -127,6 +127,10 @@ class WebworkD4rtScriptHost implements WebworkScriptHost {
     final startedAt = DateTime.now().toUtc();
     final stopwatch = Stopwatch()..start();
     final sink = WebworkLocalDomSink(run.document, budget: mutationBudget);
+    // Owned by `run` rather than by `_execute`, so a run that **failed** still
+    // reports what it printed before it did — which is the commonest reason
+    // anybody reads a transcript at all.
+    final transcript = _Transcript();
 
     Object? value;
     WebworkScriptError? error;
@@ -144,7 +148,7 @@ class WebworkD4rtScriptHost implements WebworkScriptHost {
       // generic label rather than borrowing a headline they do not have.
       value = await run.document.runGroupAsync(
         _undoLabel(run),
-        () => _execute(runId, run, permissions, sink),
+        () => _execute(runId, run, permissions, sink, transcript),
       );
     } on _ScriptFailure catch (failure) {
       status = failure.status;
@@ -177,6 +181,7 @@ class WebworkD4rtScriptHost implements WebworkScriptHost {
       ),
       value: value,
       error: error,
+      output: transcript.settle(),
     );
     webworkLogScriptRun(diagnostics, result);
     return result;
@@ -206,6 +211,7 @@ class WebworkD4rtScriptHost implements WebworkScriptHost {
     WebworkScriptRun run,
     ScriptPermissions permissions,
     WebworkLocalDomSink sink,
+    _Transcript transcript,
   ) async {
     // Serialized, and awaited before anything else happens. A second run that
     // arrived mid-flight would interleave its commands with this one's on a
@@ -218,7 +224,7 @@ class WebworkD4rtScriptHost implements WebworkScriptHost {
     try {
       final worker = await _worker();
       final done = Completer<Map<String, Object?>>();
-      _current = _CurrentRun(runId, sink, done);
+      _current = _CurrentRun(runId, sink, done, run.onOutput, transcript);
       worker.requests.send(WebworkScriptRequest(
         runId: runId,
         // Encoded through `SectionCodec`, which withholds a password
@@ -255,6 +261,7 @@ class WebworkD4rtScriptHost implements WebworkScriptHost {
             abandonsWorker: true,
           ),
         );
+        transcript.dropped = (outcome['droppedLines'] as int?) ?? 0;
         final status = ScriptRunStatus.values
             .firstWhere((s) => s.name == outcome['status']);
         if (status != ScriptRunStatus.ok) {
@@ -351,6 +358,17 @@ class WebworkD4rtScriptHost implements WebworkScriptHost {
               abandonsWorker: true,
             );
           }
+        case WebworkScriptMessage.output:
+          final current = _current;
+          // The same run-id rule the commands follow, and for the same reason:
+          // a line from a run the owner gave up on belongs to nobody.
+          if (current == null || current.runId != parts[1]) return;
+          final line = WebworkScriptOutput.fromMap(parts[2]! as Map);
+          current.transcript.lines.add(line);
+          // Handed on **before** it is anything else's: §5.4 asks the panel to
+          // update while the run is in flight, and a caller that only saw the
+          // settled transcript could not.
+          current.onOutput?.call(line);
         case WebworkScriptMessage.done:
           final current = _current;
           if (current == null || current.runId != parts[1]) return;
@@ -545,9 +563,29 @@ class _Worker {
 
 /// The run the port listener is currently serving.
 class _CurrentRun {
-  _CurrentRun(this.runId, this.sink, this.done);
+  _CurrentRun(this.runId, this.sink, this.done, this.onOutput, this.transcript);
 
   final String runId;
   final WebworkLocalDomSink sink;
   final Completer<Map<String, Object?>> done;
+
+  /// The caller's live sink (D33 §5.4), or null when it wanted none.
+  final void Function(WebworkScriptOutput line)? onOutput;
+
+  /// Where the lines are kept. Bounded in the **worker**, which is the only end
+  /// that can stop a runaway before it reaches the port.
+  final _Transcript transcript;
+}
+
+/// A run's output while it is being collected (D33 §5.4).
+class _Transcript {
+  final List<WebworkScriptOutput> lines = [];
+
+  /// How many lines the worker produced and did not send.
+  int dropped = 0;
+
+  WebworkScriptTranscript settle() => WebworkScriptTranscript(
+        lines: List.unmodifiable(lines),
+        droppedLines: dropped,
+      );
 }

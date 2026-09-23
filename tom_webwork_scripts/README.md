@@ -137,6 +137,38 @@ Residency costs three things, and each is answered rather than hoped for:
   through a clean `done`, the worker is idle and correct, and respawning would
   charge a full restart for a typo.
 
+## What a run prints (D33 §5.4)
+
+Two facts about the interpreter decided the shape, and both were measured
+rather than assumed.
+
+**`print` reaches the enclosing zone.** d4rt's `print` is a `NativeFunction`
+that calls Dart's, which routes through `Zone.current.print` — so the worker
+wraps `execute` in a zone and captures it. Only `execute` is wrapped, so the
+worker's own diagnostics are not swallowed into somebody's transcript.
+
+**`dart:io` is not reachable at all.** The interpreter refuses it unless the
+host calls `grant(FilesystemPermission.any)`, and this build grants none: a
+script that touches `dart:io`'s `stderr` gets *"Access to dart:io requires
+FilesystemPermission"*. So §5.4's second stream has **no producer** unless the
+host supplies one — which is what D32 §4.1's `stdout`/`stderr` sinks are, and
+why they are registered in the webwork library rather than reached through
+`dart:io`. It also buys the property §5.4 actually wants: both streams arrive
+through one call, in one order, over a port that preserves it, so the
+interleaving is a fact rather than a reconstruction.
+
+The transcript is **bounded in the worker** — a host-side cap would still have
+paid the port for every line of a runaway — and the drop count travels back
+with the verdict, because the owner cannot tell "the script stopped printing"
+from "the worker stopped sending". It is on the **result** and never on the
+record: `webworkLogScriptRun` writes the record to the D3 §7 log, and §7.1 logs
+locators and never contents.
+
+A caller receives lines live through `WebworkScriptRun.onOutput`, a sink passed
+*in* rather than a `Stream` handed back — a stream obtained after `run()`
+returns has already missed whatever the program printed first, and the first
+line is the one a debugging session is usually about.
+
 ## The host is built by a composition root, and released by it
 
 `WebworkD4rtScriptHost` holds a **resident worker isolate**. Nothing else in a

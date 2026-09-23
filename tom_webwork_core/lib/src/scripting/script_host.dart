@@ -2,6 +2,7 @@ import 'dart:async';
 
 import '../model/document.dart';
 import 'cancellation.dart';
+import 'script_output.dart';
 import 'script_permissions.dart';
 import 'script_run_record.dart';
 
@@ -73,6 +74,19 @@ class WebworkScriptRun {
   /// timeout on top of it, so a run stops at whichever comes first.
   final WebworkCancellationToken cancellation;
 
+  /// Where a line of the run's output goes **as it happens** (D33 §5.4).
+  ///
+  /// A sink supplied with the run rather than a `Stream` handed back by it, for
+  /// one reason that decides it: a stream obtained after `run()` returns has
+  /// already missed whatever the program printed first, and the first line is
+  /// the one a debugging session is usually about. It is also the shape this
+  /// port already uses for the other thing a caller needs *during* a run —
+  /// [cancellation] is passed in too.
+  ///
+  /// Null when the caller does not want the lines live; the settled transcript
+  /// is on the result either way.
+  final void Function(WebworkScriptOutput line)? onOutput;
+
   WebworkScriptRun({
     required this.document,
     required this.source,
@@ -80,6 +94,7 @@ class WebworkScriptRun {
     this.profile = ScriptProfile.full,
     this.settings = ScriptingPermissionSet.empty,
     this.arguments = const [],
+    this.onOutput,
     WebworkCancellationToken? cancellation,
   }) : cancellation = cancellation ?? WebworkCancellationToken.none;
 }
@@ -124,7 +139,21 @@ class WebworkScriptResult {
 
   final WebworkScriptError? error;
 
-  const WebworkScriptResult({required this.record, this.value, this.error});
+  /// What the run printed (D33 §5.4), bounded.
+  ///
+  /// On the **result** and deliberately not on the record: the record is what
+  /// `webworkLogScriptRun` writes to the D3 §7 log, and §7.1 logs locators and
+  /// never contents. A transcript is content — it is whatever the program chose
+  /// to say — so putting it on the record would put document text in a log file
+  /// by the shortest possible route.
+  final WebworkScriptTranscript output;
+
+  const WebworkScriptResult({
+    required this.record,
+    this.value,
+    this.error,
+    this.output = WebworkScriptTranscript.empty,
+  });
 
   ScriptRunStatus get status => record.status;
   bool get ok => record.status == ScriptRunStatus.ok;

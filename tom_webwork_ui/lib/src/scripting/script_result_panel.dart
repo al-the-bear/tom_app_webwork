@@ -1,21 +1,28 @@
 /// The D33 §5.4 result panel: the collapsible surface below a `script`
 /// section's editor that reports what a run did.
 ///
-/// It renders a [WebworkScriptResult] and nothing else. That is a deliberate
-/// boundary: everything on this panel is a claim about a run that has a record,
-/// so a reader can always ask "which run said that?" and the answer is the
-/// `runId` in the D3 §7 log. It is also **device state** (§5.4) — the panel
-/// holds a result, never writes one, and the document is not touched by
-/// anything here.
+/// It renders a [WebworkScriptResult] and a [WebworkScriptTranscript], and
+/// nothing else. That is a deliberate boundary: everything on this panel is a
+/// claim about a run that has a record, so a reader can always ask "which run
+/// said that?" and the answer is the `runId` in the D3 §7 log. It is also
+/// **device state** (§5.4) — the panel holds a result, never writes one, and
+/// the document is not touched by anything here.
+///
+/// ## The transcript is the part that arrives early
+///
+/// §5.4 asks for `stdout` and `stderr` **interleaved in arrival order,
+/// streaming while the run is in flight**. So the output block is the one part
+/// of the body that is not gated on there being a verdict: a running panel
+/// hides the previous run's verdict and shows this run's lines, which is the
+/// only arrangement in which watching a run is possible.
 ///
 /// ## What it does not show yet
 ///
-/// §5.4 also asks for interleaved streaming `stdout`/`stderr` and a jump
-/// affordance from an error frame to the offending line. Neither is rendered
-/// here, because neither exists to render: [WebworkScriptResult] carries no
-/// output stream and [WebworkScriptError] carries a line but no stack frame
-/// list. Faking either would put a claim on the panel that no run produced.
-/// The host capabilities are tracked as woneprpc110 and woneprpc111.
+/// §5.4 also asks for a jump affordance from an error frame to the offending
+/// line. It is not rendered here, because it does not exist to render:
+/// [WebworkScriptError] carries a line but no stack frame list, and faking one
+/// would put a claim on the panel that no run produced. The host capability is
+/// tracked as woneprpc111.
 library;
 
 import 'package:flutter/material.dart';
@@ -44,6 +51,14 @@ class WebworkScriptResultPanel extends StatelessWidget {
   /// that cannot cancel is worse than none.
   final VoidCallback? onCancel;
 
+  /// What the run has printed (D33 §5.4), live while it is in flight.
+  ///
+  /// A separate parameter from [result] rather than read off it, because the
+  /// two have different lifetimes on purpose: the verdict is hidden during a
+  /// re-run, and the transcript is the one thing that must keep arriving while
+  /// there is no verdict to show.
+  final WebworkScriptTranscript output;
+
   /// Whether the panel body is expanded. Device state, owned by the caller so
   /// that collapsing survives a rebuild.
   final bool expanded;
@@ -55,13 +70,16 @@ class WebworkScriptResultPanel extends StatelessWidget {
     this.result,
     this.runningFor,
     this.onCancel,
+    this.output = WebworkScriptTranscript.empty,
     this.expanded = true,
     this.onExpandedChanged,
   });
 
   @override
   Widget build(BuildContext context) {
-    if (state == WebworkScriptRunState.idle && result == null) {
+    if (state == WebworkScriptRunState.idle &&
+        result == null &&
+        output.isEmpty) {
       return const SizedBox.shrink();
     }
 
@@ -76,6 +94,15 @@ class WebworkScriptResultPanel extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           _header(context, running: running, presentation: presentation),
+          // **Not gated on `running`.** §5.4 says the panel streams during the
+          // run rather than buffering to completion, so the one part of the
+          // body that must appear before there is a verdict is this one — and
+          // it is also the only part a running panel *has*.
+          if (expanded && output.isNotEmpty)
+            Padding(
+              padding: EdgeInsets.fromLTRB(12, 0, 12, running ? 12 : 0),
+              child: _Transcript(output: output),
+            ),
           if (expanded && !running && presentation != null)
             Padding(
               padding: const EdgeInsets.fromLTRB(12, 0, 12, 12),
@@ -231,5 +258,158 @@ class WebworkScriptResultPanel extends StatelessWidget {
         ],
       ),
     );
+  }
+}
+
+/// The D33 §5.4 transcript: `stdout` and `stderr` interleaved in arrival order.
+///
+/// One list, not two columns, and that *is* the requirement — §5.4 asks for the
+/// streams interleaved, and two panes side by side would show each stream's own
+/// order while destroying the only order a debugging session cares about. The
+/// stream is carried by colour and by a one-character gutter rather than by
+/// position, so a line can be read without counting which side it is on.
+///
+/// **Bounded in height and scrolled.** The section frame lays a body out in a
+/// `Column`, which hands every non-flex child an unbounded height — so a
+/// transcript that grew with its content is not a panel that looks wrong, it is
+/// a `RenderFlex overflowed` during layout, measured at 3534 pixels with two
+/// hundred lines in it. A log pane scrolls; this one also **sticks to the
+/// bottom while it is at the bottom**, which is what makes "watch a run" work:
+/// a pane that stayed at the top while lines arrived below it would be
+/// streaming to nobody. A reader who scrolls up to look at something is left
+/// there.
+///
+/// Selectable, because the thing a person does with a transcript is paste it
+/// into a bug report.
+class _Transcript extends StatefulWidget {
+  const _Transcript({required this.output});
+
+  final WebworkScriptTranscript output;
+
+  /// A ceiling on what is laid out at once.
+  ///
+  /// The transcript itself is already bounded at the worker; this is a second,
+  /// smaller bound on the *widget*, because a `SelectableText` of two thousand
+  /// lines is a layout cost paid on every frame of a running script. The
+  /// **newest** are kept here, which is the opposite of the transcript's own
+  /// rule and right for the opposite reason: the transcript is read forwards to
+  /// find out what started something, and a panel is watched to see what is
+  /// happening now.
+  static const visibleLines = 200;
+
+  /// How tall the pane may get. About fourteen lines — enough to watch a run
+  /// without the transcript taking the section frame over.
+  static const maxHeight = 220.0;
+
+  @override
+  State<_Transcript> createState() => _TranscriptState();
+}
+
+class _TranscriptState extends State<_Transcript> {
+  final ScrollController _scroll = ScrollController();
+
+  @override
+  void didUpdateWidget(_Transcript oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.output.lines.length == oldWidget.output.lines.length) return;
+    if (!_scroll.hasClients) return;
+    // Stick only if the reader was already at the end. Somebody who scrolled up
+    // to read a line is reading it, and yanking them back is the one thing a
+    // streaming pane must not do.
+    final position = _scroll.position;
+    if (position.pixels < position.maxScrollExtent - 24) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!_scroll.hasClients) return;
+      _scroll.jumpTo(_scroll.position.maxScrollExtent);
+    });
+  }
+
+  @override
+  void dispose() {
+    _scroll.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final output = widget.output;
+    final theme = Theme.of(context);
+    final mono = theme.textTheme.bodySmall?.copyWith(fontFamily: 'monospace');
+    final lines = output.lines.length <= _Transcript.visibleLines
+        ? output.lines
+        : output.lines
+            .sublist(output.lines.length - _Transcript.visibleLines);
+    final hiddenHere = output.lines.length - lines.length;
+
+    return Padding(
+      padding: const EdgeInsets.only(top: 8),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Text(
+            'Output',
+            style: theme.textTheme.labelSmall
+                ?.copyWith(color: theme.colorScheme.onSurfaceVariant),
+          ),
+          const SizedBox(height: 2),
+          // Both ceilings are stated rather than silent (§5.4): a transcript
+          // that quietly lost its beginning is one a reader draws the wrong
+          // conclusion from.
+          if (output.truncated || hiddenHere > 0)
+            Padding(
+              key: const Key('webwork-script-output-truncated'),
+              padding: const EdgeInsets.only(bottom: 4),
+              child: Text(
+                _truncationNotice(hiddenHere),
+                style: theme.textTheme.labelSmall
+                    ?.copyWith(color: theme.colorScheme.onSurfaceVariant),
+              ),
+            ),
+          Container(
+            width: double.infinity,
+            constraints:
+                const BoxConstraints(maxHeight: _Transcript.maxHeight),
+            padding: const EdgeInsets.all(8),
+            decoration: BoxDecoration(
+              color: theme.colorScheme.surfaceContainerHighest,
+              borderRadius: BorderRadius.circular(4),
+            ),
+            child: SingleChildScrollView(
+              controller: _scroll,
+              child: SelectableText.rich(
+                key: const Key('webwork-script-output'),
+                TextSpan(children: [
+                  for (var i = 0; i < lines.length; i++) ...[
+                    TextSpan(
+                      text: '${lines[i].stream == WebworkScriptStream.stderr
+                          ? '!'
+                          : ' '} ${lines[i].text}',
+                      style: lines[i].stream == WebworkScriptStream.stderr
+                          ? mono?.copyWith(color: theme.colorScheme.error)
+                          : mono,
+                    ),
+                    if (i < lines.length - 1) const TextSpan(text: '\n'),
+                  ],
+                ]),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  String _truncationNotice(int hiddenHere) {
+    final output = widget.output;
+    final parts = <String>[
+      if (output.truncated)
+        '${output.droppedLines} line${output.droppedLines == 1 ? '' : 's'} '
+            'were produced after the transcript filled up and were not kept',
+      if (hiddenHere > 0)
+        '$hiddenHere earlier line${hiddenHere == 1 ? ' is' : 's are'} '
+            'not shown here',
+    ];
+    return '${parts.join('; ')}.';
   }
 }

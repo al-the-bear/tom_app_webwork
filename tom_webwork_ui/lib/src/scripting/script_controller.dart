@@ -124,6 +124,21 @@ class WebworkScriptController extends ChangeNotifier {
   WebworkScriptResult? resultFor(String locator, String sectionId) =>
       _runFor(locator, sectionId)?.result;
 
+  /// What this section's run has printed so far (D33 §5.4).
+  ///
+  /// Live while the run is in flight and settled afterwards, from **one**
+  /// place: the lines are appended as they arrive and the drop count comes from
+  /// the finished result, so there is no moment at which a caller has to decide
+  /// which of two transcripts is the current one.
+  WebworkScriptTranscript transcriptFor(String locator, String sectionId) {
+    final run = _runFor(locator, sectionId);
+    if (run == null) return WebworkScriptTranscript.empty;
+    return WebworkScriptTranscript(
+      lines: List.unmodifiable(run.output),
+      droppedLines: run.result?.output.droppedLines ?? 0,
+    );
+  }
+
   /// How long the in-flight run has been going, or null when none is.
   Duration? runningFor(String locator, String sectionId) {
     final run = _runFor(locator, sectionId);
@@ -184,6 +199,19 @@ class WebworkScriptController extends ChangeNotifier {
         source: WebworkScriptSource(source: source, sectionId: section.id),
         settings: _settings,
         cancellation: run.cancellation.token,
+        // §5.4 asks the panel to stream *while the run is in flight*, so the
+        // lines arrive as they happen rather than with the verdict. Notifying
+        // per line is not per rebuild: Flutter marks dirty and repaints once a
+        // frame however many times it is told, so a chatty run costs one
+        // rebuild per frame and not one per `print`.
+        onOutput: (line) {
+          // A run whose entry has been dropped — a closed tab — has nowhere to
+          // put a line, and re-creating the entry would put a transcript back
+          // on a section nobody is looking at.
+          if (!identical(_runFor(locator, section.id), run)) return;
+          run.output.add(line);
+          notifyListeners();
+        },
       ));
     } finally {
       run.watch.stop();
@@ -278,6 +306,10 @@ class _Run {
   /// to stop a run belongs to whatever offered the Cancel control.
   final WebworkCancellationSource cancellation = WebworkCancellationSource();
   final Stopwatch watch;
+
+  /// The D33 §5.4 lines, in arrival order. Bounded by the worker, which is the
+  /// only end that can stop a runaway before it reaches the port.
+  final List<WebworkScriptOutput> output = [];
   WebworkScriptRunState state = WebworkScriptRunState.running;
   WebworkScriptResult? result;
 }
