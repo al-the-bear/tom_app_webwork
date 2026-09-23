@@ -1,0 +1,40 @@
+/// woneprpc114 — the browser root honours a theme it cannot save.
+///
+/// This root persists nothing (D3 §5: `package:kdbx` does not run under
+/// dart2js), so every settings write here is refused and the panel says
+/// "applied, but not saved". That sentence has two halves and the second one
+/// is this root's to keep: the value is *in effect now*. A hardcoded
+/// `ThemeMode.system` — which is what stood here — made the first half true
+/// and the second half a lie, on this platform alone.
+library;
+
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:tom_webwork_core/tom_webwork_core.dart';
+import 'package:tom_webwork_ui/tom_webwork_ui.dart';
+import 'package:tom_webwork_web/main.dart';
+
+void main() {
+  testWidgets('WONEPRPC114-W1: a theme chosen here applies, and reports '
+      'itself unsaved [0923]', (tester) async {
+    await tester.pumpWidget(const WebworkWebApp());
+    await tester.pumpAndSettle();
+
+    final app = WebworkAppState.of(tester.element(find.byType(WebworkShell)));
+    expect(tester.widget<MaterialApp>(find.byType(MaterialApp)).themeMode,
+        ThemeMode.system);
+
+    // No write path is bound here, so this is false — which is the panel's
+    // "applied, but not saved".
+    expect(
+      await app.preferences.apply(
+          const WebworkRoamingPreferences(themeMode: WebworkThemeMode.dark)),
+      isFalse,
+    );
+    await tester.pumpAndSettle();
+
+    // …and "applied" is true, which is the half this root owns.
+    expect(tester.widget<MaterialApp>(find.byType(MaterialApp)).themeMode,
+        ThemeMode.dark);
+  });
+}

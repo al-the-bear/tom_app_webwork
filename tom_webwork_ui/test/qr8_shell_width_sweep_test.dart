@@ -511,14 +511,18 @@ void main() {
       // *built* — at 800x360 the collaboration group was not laid out at all,
       // and the sweep reported green about a layout it had never performed.
       // Every group under the first screenful was in that position.
-      await tester.dragUntilVisible(
-        find.byKey(const Key('webwork-settings-collaboration')),
-        find.byKey(const Key('webwork-settings-panel')),
-        const Offset(0, -80),
-      );
-      await tester.pump();
-      expect(find.byKey(const Key('webwork-settings-collaboration')),
-          findsOneWidget);
+      // Each group is dragged to in turn, for the reason above: a section
+      // below the fold is never built, so asserting only the last one leaves
+      // every section between here and there unswept.
+      for (final group in const ['preferences', 'collaboration']) {
+        await tester.dragUntilVisible(
+          find.byKey(Key('webwork-settings-$group')),
+          find.byKey(const Key('webwork-settings-panel')),
+          const Offset(0, -80),
+        );
+        await tester.pump();
+        expect(find.byKey(Key('webwork-settings-$group')), findsOneWidget);
+      }
     });
   });
 

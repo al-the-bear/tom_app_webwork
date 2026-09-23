@@ -73,14 +73,14 @@ void main() {
 
   group('newDocument', () {
     test('builds a single root container titled as requested', () {
-      final doc = controller().newDocument(title: 'Notes', rootId: idRoot);
+      final doc = controller().newDocument(title: 'Notes', rootId: idRoot, categories: const []);
       expect(doc.rootId, idRoot);
       expect(doc.root.type, WebworkSectionType.container);
       expect(doc.root.headline, 'Notes');
     });
 
     test('writes nothing until it is created at a locator', () {
-      controller().newDocument(title: 'Notes', rootId: idRoot);
+      controller().newDocument(title: 'Notes', rootId: idRoot, categories: const []);
       expect(dir.listSync(), isEmpty);
     });
   });
@@ -88,7 +88,7 @@ void main() {
   group('round-trips', () {
     test('a folder bundle', () async {
       final c = controller();
-      final doc = c.newDocument(title: 'Notes', rootId: idRoot);
+      final doc = c.newDocument(title: 'Notes', rootId: idRoot, categories: const []);
       final open = await c.create(at('a.webwork'), doc);
       expect(open.head, isNotNull);
 
@@ -98,7 +98,7 @@ void main() {
 
     test('a ZIP bundle', () async {
       final c = controller();
-      final doc = c.newDocument(title: 'Notes', rootId: idRoot);
+      final doc = c.newDocument(title: 'Notes', rootId: idRoot, categories: const []);
       await c.create(at('a.webwork.zip'), doc);
 
       final reopened = await c.open(at('a.webwork.zip'));
@@ -162,7 +162,7 @@ void main() {
       final c = controller();
       final open = await c.create(
         at('a.webwork'),
-        c.newDocument(title: 'Notes', rootId: idRoot),
+        c.newDocument(title: 'Notes', rootId: idRoot, categories: const []),
       );
       final first = open.head;
 
@@ -180,7 +180,7 @@ void main() {
       final locator = at('a.webwork');
       final mine = await c.create(
         locator,
-        c.newDocument(title: 'Notes', rootId: idRoot),
+        c.newDocument(title: 'Notes', rootId: idRoot, categories: const []),
       );
 
       // Somebody else saves the same document meanwhile.

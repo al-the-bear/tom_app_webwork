@@ -22,7 +22,6 @@
 ///    serialized, does not dirty, discarded when the tab closes.
 library;
 
-import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';

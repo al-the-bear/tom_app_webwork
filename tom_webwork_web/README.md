@@ -58,6 +58,15 @@ in-session store, and persists nothing. §1.4's rule that a web build MUST NOT
 write a key to browser storage in plaintext is honoured by there being no key
 to write.
 
+The settings **panel** is nevertheless the same panel, and every write it makes
+here is refused — which the sections report as "applied, but not saved". That
+sentence has two halves, and the second is this root's to keep: the value is in
+effect *now*. So the roaming `preferences` group's theme is read from
+`WebworkAppState.preferences` rather than hardcoded, and a theme chosen on this
+platform changes the screen for the session and is gone at reload. A hardcoded
+`ThemeMode.system` — which is what stood here — would have made the panel's
+claim a lie on this platform alone.
+
 `package:kdbx` is nevertheless a **linked** dependency of this package, because
 `WebworkKeyController` — the shell's P8 surface, which every root builds — is
 typed on `WebworkKeyProvider`, and that class holds `kdbx`'s `Credentials`. It

@@ -89,6 +89,7 @@ export 'src/lifecycle/save_flow.dart';
 
 // Shell.
 export 'src/shell/app_state.dart';
+export 'src/shell/preferences_controller.dart';
 export 'src/shell/host_io.dart';
 export 'src/shell/shell_actions.dart';
 export 'src/shell/webwork_shell.dart';

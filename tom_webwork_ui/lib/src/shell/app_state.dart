@@ -14,6 +14,7 @@ import '../lifecycle/lifecycle_controller.dart';
 import '../navigation/tree.dart';
 import '../scripting/script_controller.dart';
 import '../sync/sync_controller.dart';
+import 'preferences_controller.dart';
 import 'shell_actions.dart';
 
 /// The composition root the shell widgets read from: the workspace state, the
@@ -57,6 +58,19 @@ class WebworkAppState extends ChangeNotifier {
   /// host is linked", which is the S25 capability seam and cannot change while
   /// the app runs, so the affordance is hidden rather than disabled.
   final WebworkScriptController scripts;
+
+  /// The D3 §1.2 roaming `preferences` group.
+  ///
+  /// Non-null for the reason [sync] is, and holding the built-in defaults
+  /// until a root adopts something: "this build read no preferences" is a state
+  /// the group describes truthfully, since its defaults *are* what a workspace
+  /// with no settings container does.
+  ///
+  /// It is the one §1.2 group with no controller of its own to live on, because
+  /// its consumer is the composition root rather than the shell — the theme is
+  /// applied to the `MaterialApp` above this tree. See
+  /// [WebworkPreferencesController].
+  final WebworkPreferencesController preferences;
 
   /// The D3 §7.1 device-local log, or null when this build keeps none.
   ///
@@ -173,6 +187,7 @@ class WebworkAppState extends ChangeNotifier {
     this.actions,
     this.annotations,
     this.diagnosticsLog,
+    WebworkPreferencesController? preferences,
     WebworkContentViewRegistry? registry,
     WebworkAnnotationEditorRegistry? annotationEditors,
     WebworkSearch? search,
@@ -187,7 +202,8 @@ class WebworkAppState extends ChangeNotifier {
         treeBuilder = treeBuilder ?? const WebworkTreeBuilder(),
         sync = sync ?? WebworkSyncController.unsynced(),
         ai = ai ?? WebworkAiController(),
-        scripts = scripts ?? WebworkScriptController() {
+        scripts = scripts ?? WebworkScriptController(),
+        preferences = preferences ?? WebworkPreferencesController() {
     workspace.addListener(_onWorkspaceChanged);
     this.sync.addListener(_onSyncChanged);
     annotations?.addListener(_onSyncChanged);

@@ -123,10 +123,23 @@ WebworkAppState _appState(WebworkAnnotationController controller) {
   );
 }
 
+/// Hosts the collaboration section **alone**, not the whole panel.
+///
+/// The panel is a `ListView`, so a section below the fold is never built — and
+/// nothing here is about the panel's composition, so pumping all of it only
+/// coupled these tests to how many groups happen to be declared above this
+/// one. Adding the `preferences` group pushed collaboration off-screen and
+/// four tests went red about a widget that was simply never laid out. That the
+/// section *is* registered in the panel is covered where it belongs, by the
+/// D4 §2.4 width sweep, which drags to each group in turn.
 Widget _host(WebworkAppState app) => MaterialApp(
       home: WebworkAppScope(
         state: app,
-        child: const Scaffold(body: WebworkSettingsPanel()),
+        child: const Scaffold(
+          body: SingleChildScrollView(
+            child: WebworkCollaborationSettingsSection(),
+          ),
+        ),
       ),
     );
 

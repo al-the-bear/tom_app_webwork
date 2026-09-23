@@ -5,9 +5,10 @@
 /// shape the settings *container* has (seam S23). Adding a group is adding a
 /// widget to [_groups], never editing this panel's plumbing.
 ///
-/// Wave 1 ships the `sync` group (D28 §11), the `identity` group (D3 §1.2),
-/// the `collaboration` group (D11 §4.2 / §5) and the `ai` group (D13 §9); the
-/// rest arrive with the features that own them.
+/// Wave 1 ships the `sync` group (D28 §11), the `identity` and roaming
+/// `preferences` groups (D3 §1.2), the `collaboration` group (D11 §4.2 / §5)
+/// and the `ai` group (D13 §9); the rest arrive with the features that own
+/// them.
 ///
 /// The last section is the odd one and says so where it is declared: D3 §7.1's
 /// log location is **device** settings, not a §1.2 user group, so it is read
@@ -22,12 +23,14 @@ import '../../collaboration/annotation_controller.dart';
 import '../../collaboration/backend_migration_panel.dart';
 import '../../collaboration/backend_prose.dart';
 import '../app_state.dart';
+import '../preferences_controller.dart';
 
 class WebworkSettingsPanel extends StatelessWidget {
   const WebworkSettingsPanel({super.key});
 
   static const _groups = <Widget>[
     WebworkIdentitySettingsSection(),
+    WebworkPreferencesSettingsSection(),
     WebworkSyncSettingsSection(),
     WebworkCollaborationSettingsSection(),
     WebworkAiSettingsSection(),
@@ -193,6 +196,177 @@ class _IdentityFieldsState extends State<_IdentityFields> {
           ),
         const Divider(height: 16),
       ],
+    );
+  }
+}
+
+/// The D3 §1.2 roaming `preferences` group — the theme, and the categories a
+/// new document starts with.
+///
+/// "Roaming" is the whole point: these follow the person between devices, so
+/// they live in the settings container rather than in device settings. Both
+/// fields were read and honoured before they could be set, which is a worse
+/// state than not having them — the effect is visible and its cause is not.
+///
+/// Unlike every other section here it reaches no feature controller, because
+/// the group's consumer is the composition **root**: the theme is applied to
+/// the `MaterialApp` above this tree. [WebworkPreferencesController] is where
+/// the two meet.
+class WebworkPreferencesSettingsSection extends StatelessWidget {
+  const WebworkPreferencesSettingsSection({super.key});
+
+  @override
+  Widget build(BuildContext context) =>
+      _PreferenceFields(controller: WebworkAppState.of(context).preferences);
+}
+
+class _PreferenceFields extends StatefulWidget {
+  final WebworkPreferencesController controller;
+
+  const _PreferenceFields({required this.controller});
+
+  @override
+  State<_PreferenceFields> createState() => _PreferenceFieldsState();
+}
+
+class _PreferenceFieldsState extends State<_PreferenceFields> {
+  late final TextEditingController _categories;
+
+  /// Null until a write has been attempted — the same three-state rule the
+  /// identity and sync sections follow, so "not saved yet" and "refused" are
+  /// not one message.
+  bool? _persisted;
+
+  @override
+  void initState() {
+    super.initState();
+    _categories = TextEditingController(
+      text: widget.controller.preferences.canonicalCategories.join(', '),
+    );
+  }
+
+  @override
+  void dispose() {
+    _categories.dispose();
+    super.dispose();
+  }
+
+  Future<void> _apply(WebworkRoamingPreferences next) async {
+    final landed = await widget.controller.apply(next);
+    if (mounted) setState(() => _persisted = landed);
+  }
+
+  /// The theme applies on selection rather than on an Apply press.
+  ///
+  /// A theme is the one preference whose effect *is* the feedback: the screen
+  /// changes, so a button between the choice and the change would only delay
+  /// the answer to "what does this look like". The categories field keeps its
+  /// button, because a half-typed list is not a thing to commit on every
+  /// keystroke.
+  Future<void> _selectTheme(WebworkThemeMode? mode) async {
+    if (mode == null) return;
+    await _apply(widget.controller.preferences.copyWith(themeMode: mode));
+  }
+
+  Future<void> _commitCategories() async {
+    final categories = [
+      for (final part in _categories.text.split(','))
+        if (part.trim().isNotEmpty) part.trim(),
+    ];
+    await _apply(
+        widget.controller.preferences.copyWith(defaultCategories: categories));
+    if (!mounted) return;
+    // Echoed back canonicalized, so the user sees the set that was stored
+    // rather than the order they happened to type. D1 §5.1 treats these as a
+    // set, and two devices adding the same two categories in opposite orders
+    // must not present a merge conflict over nothing.
+    _categories.text =
+        widget.controller.preferences.canonicalCategories.join(', ');
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return ListenableBuilder(
+      listenable: widget.controller,
+      builder: (context, _) {
+        final preferences = widget.controller.preferences;
+        return Column(
+          key: const Key('webwork-settings-preferences'),
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 12),
+              child: Text('Preferences', style: theme.textTheme.labelLarge),
+            ),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(12, 8, 12, 0),
+              child: DropdownButtonFormField<WebworkThemeMode>(
+                key: const Key('webwork-settings-theme'),
+                initialValue: preferences.themeMode,
+                isExpanded: true,
+                decoration: const InputDecoration(
+                  isDense: true,
+                  labelText: 'Theme',
+                ),
+                items: [
+                  for (final mode in WebworkThemeMode.values)
+                    DropdownMenuItem(
+                      value: mode,
+                      child: Text(switch (mode) {
+                        WebworkThemeMode.system => 'Follow the system',
+                        WebworkThemeMode.light => 'Light',
+                        WebworkThemeMode.dark => 'Dark',
+                      }),
+                    ),
+                ],
+                onChanged: _selectTheme,
+              ),
+            ),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(12, 8, 12, 0),
+              child: TextField(
+                key: const Key('webwork-settings-default-categories'),
+                controller: _categories,
+                decoration: const InputDecoration(
+                  isDense: true,
+                  labelText: 'Default categories',
+                  helperText: 'Comma-separated. Applied to the root of a new '
+                      'document; nothing already written changes.',
+                  helperMaxLines: 3,
+                ),
+                onSubmitted: (_) => _commitCategories(),
+              ),
+            ),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(12, 8, 12, 0),
+              child: Align(
+                alignment: Alignment.centerLeft,
+                child: FilledButton.tonal(
+                  key: const Key('webwork-settings-preferences-apply'),
+                  onPressed: _commitCategories,
+                  child: const Text('Apply'),
+                ),
+              ),
+            ),
+            if (_persisted == false)
+              ListTile(
+                key: const Key('webwork-settings-preferences-unsaved'),
+                dense: true,
+                leading: Icon(
+                  Icons.warning_amber_outlined,
+                  color: theme.colorScheme.tertiary,
+                ),
+                title: const Text('Applied, but not saved'),
+                subtitle: const Text(
+                  'The settings file needs a key. These preferences are in '
+                  'effect now and will reset when the app restarts.',
+                ),
+              ),
+            const Divider(height: 16),
+          ],
+        );
+      },
     );
   }
 }

@@ -40,6 +40,9 @@ class WebworkLocalFileActions implements WebworkShellActions {
     final document = _lifecycle.newDocument(
       title: request.title,
       rootId: _uuid.v4(),
+      // D1 §5.1 — the roaming `preferences` group's default categories. The
+      // canonical form, because that group treats them as a set.
+      categories: app.preferences.preferences.canonicalCategories,
     );
 
     final open = await _withKeyFlow(

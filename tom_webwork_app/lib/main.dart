@@ -143,7 +143,6 @@ class _WebworkAppState extends State<WebworkApp> {
 
   /// The roaming `preferences` group, applied to the `MaterialApp`. Starts at
   /// the defaults so the first frame renders before the container is read.
-  WebworkRoamingPreferences _preferences = WebworkRoamingPreferences.defaults;
 
   @override
   void initState() {
@@ -400,8 +399,13 @@ class _WebworkAppState extends State<WebworkApp> {
       _app.annotations?.identity = settings.identity;
     }
     // D3 §1.2 roaming `preferences`: the theme follows the user between
-    // devices, so it is read here and applied to the `MaterialApp` below.
-    setState(() => _preferences = settings.preferences);
+    // devices. Adopted rather than applied, for the reason the sync group is —
+    // writing back what we just read would author a settings revision on every
+    // launch — and the write path is bound here because *where* settings live
+    // is this root's decision (D3 §1.1), not the shell's.
+    _app.preferences
+      ..adopt(settings.preferences)
+      ..persist = settings.persistPreferences;
     // Through the controller rather than the scheduler, so the settings panel
     // rebuilds on the values it is showing — and by the *adopting* path, so
     // reading the container does not immediately commit it back.
@@ -476,6 +480,19 @@ class _WebworkAppState extends State<WebworkApp> {
 
   @override
   Widget build(BuildContext context) {
+    // Rebuilt from the controller rather than from a field of this state: the
+    // settings panel writes the theme, and the panel is below the `MaterialApp`
+    // that has to change. A `setState` here would need the panel to reach back
+    // up through the root, which is the coupling the controller replaces.
+    return ListenableBuilder(
+      listenable: _app.preferences,
+      builder: (context, _) =>
+          _buildApp(context, _app.preferences.preferences),
+    );
+  }
+
+  Widget _buildApp(
+      BuildContext context, WebworkRoamingPreferences preferences) {
     return MaterialApp(
       title: 'Webwork',
       theme: ThemeData(useMaterial3: true, colorSchemeSeed: Colors.indigo),
@@ -488,7 +505,7 @@ class _WebworkAppState extends State<WebworkApp> {
       // absence of one, and maps to Flutter's own `ThemeMode.system` — so
       // "follow the platform" behaves identically whether the user picked it or
       // never opened the setting.
-      themeMode: switch (_preferences.themeMode) {
+      themeMode: switch (preferences.themeMode) {
         WebworkThemeMode.system => ThemeMode.system,
         WebworkThemeMode.light => ThemeMode.light,
         WebworkThemeMode.dark => ThemeMode.dark,

@@ -424,8 +424,25 @@ because D3 §1.1 makes the settings location a deployment decision.
 The settings **panel** is an open registry on the same terms the settings
 container is (seam S23): a group's section is the only place in the shell that
 knows the group exists, so adding a group is adding a widget to one list and
-never an edit to the panel's plumbing. Wave 1 ships four — `identity`, `sync`,
-`collaboration` and `ai`.
+never an edit to the panel's plumbing. Wave 1 ships five — `identity`,
+`preferences`, `sync`, `collaboration` and `ai`.
+
+The `preferences` section is the one group that writes through **no feature
+controller**. Every other section reaches the controller that *uses* the value;
+this group's consumer is the composition **root**, which applies the theme to
+the `MaterialApp` above the shell. `WebworkPreferencesController` is therefore a
+meeting point rather than a home for behaviour: the root adopts what it read and
+listens for changes, the section applies what the user chose. Both halves of
+that split matter — `adopt` never writes, because hydrating through the
+persisting path would author a settings revision on every launch (and on a
+shared location, a conflict) for a user who never opened the panel; and `apply`
+keeps the value even when the write is refused, because a theme the user just
+picked should change the screen whether or not there is anywhere to remember it.
+The theme applies on selection rather than on an Apply press, a theme's effect
+being its own feedback, while the categories field keeps a button — a half-typed
+list is not a thing to commit per keystroke — and is echoed back canonicalized,
+since D1 §5.1 treats those as a set and showing the typed order would teach the
+user that the order is information.
 
 The `ai` section is also the case that shows what *absence* is for. It needs a
 hosted transport to discover VS Code windows for, so a build without one — the

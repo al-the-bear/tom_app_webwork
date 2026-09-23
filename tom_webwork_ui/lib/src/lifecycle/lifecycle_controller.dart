@@ -44,9 +44,19 @@ class WebworkLifecycleController {
   /// titled [title] (spec_app_shell §4.1, create dialog W10).
   ///
   /// Nothing is written — [create] does that, once the user has chosen where.
+  /// [categories] are the D3 §1.2 roaming `preferences` group's default
+  /// categories, stamped on the root (D1 §5.1).
+  ///
+  /// **Required rather than defaulted**, although an empty list is the
+  /// ordinary case. A default would let a composition root forget to pass them
+  /// and leave the setting editable, saved, and silently doing nothing — which
+  /// is the state the group was in before anything read it, dressed up as a
+  /// working feature. There are two roots; a compile error in each is cheaper
+  /// than one of them being wrong.
   WebworkDocument newDocument({
     required String title,
     required String rootId,
+    required List<String> categories,
   }) {
     final doc = WebworkDocument(rootId: rootId);
     // `adoptSection`, not `createSection`: the root of a brand-new document is
@@ -58,6 +68,7 @@ class WebworkLifecycleController {
       id: rootId,
       headline: title,
       type: WebworkSectionType.container,
+      categories: categories,
     ));
     return doc;
   }

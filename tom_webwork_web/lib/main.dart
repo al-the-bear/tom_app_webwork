@@ -190,20 +190,32 @@ class _WebworkWebAppState extends State<WebworkWebApp> {
   }
 
   @override
-  Widget build(BuildContext context) => MaterialApp(
-        title: 'Webwork',
-        theme: ThemeData(useMaterial3: true, colorSchemeSeed: Colors.indigo),
-        darkTheme: ThemeData(
-          useMaterial3: true,
-          brightness: Brightness.dark,
-          colorSchemeSeed: Colors.indigo,
-        ),
-        // The desktop root reads the roaming `preferences` group for this; there
-        // is no container to read it from here, so the platform decides.
-        themeMode: ThemeMode.system,
-        home: WebworkAppScope(
-          state: _app,
-          child: const Scaffold(body: SafeArea(child: WebworkShell())),
+  Widget build(BuildContext context) => ListenableBuilder(
+        listenable: _app.preferences,
+        builder: (context, _) => MaterialApp(
+          title: 'Webwork',
+          theme: ThemeData(useMaterial3: true, colorSchemeSeed: Colors.indigo),
+          darkTheme: ThemeData(
+            useMaterial3: true,
+            brightness: Brightness.dark,
+            colorSchemeSeed: Colors.indigo,
+          ),
+          // The D3 §1.2 roaming `preferences` group, for **this session only**.
+          // There is no container to read it from or write it to here (D3 §5),
+          // so the controller starts at its defaults and the settings panel
+          // reports every write as "applied, but not saved" — which is exactly
+          // true, and only stays true because the root honours the applied
+          // value. A hardcoded `system` here would have made the panel's
+          // "in effect now" a lie on this platform alone.
+          themeMode: switch (_app.preferences.preferences.themeMode) {
+            WebworkThemeMode.system => ThemeMode.system,
+            WebworkThemeMode.light => ThemeMode.light,
+            WebworkThemeMode.dark => ThemeMode.dark,
+          },
+          home: WebworkAppScope(
+            state: _app,
+            child: const Scaffold(body: SafeArea(child: WebworkShell())),
+          ),
         ),
       );
 }

@@ -98,6 +98,13 @@ implementations the shell's seams ask for.
   **not** tokens: `tokenFor(host)` re-reads the container on every call, because
   a token is read once per backend authentication and a stale copy is a session
   that keeps using a credential the user just revoked. `persistCollaboration` is
+  the write half for the collaboration group, and `persistPreferences` is bound
+  to `WebworkAppState.preferences` so the settings panel can write the roaming
+  group — which this root also *consumes*, the theme being applied to the
+  `MaterialApp` above the shell rather than to anything inside it. That is why
+  the group is held on a controller rather than in a field of this state: the
+  panel is below the widget that has to change, and a `setState` here would
+  need the panel to reach back up. `persistCollaboration` is
   the write half: it is what lets a **completed** D11 §5 migration pin the
   folder's new backend, and it is the one writer of that group — which is why
   `isWritable` matters here too, since a migration whose pin could not be saved
