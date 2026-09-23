@@ -81,8 +81,19 @@ implementations the shell's seams ask for.
   backend the documents use, and supplied to the shell through its settings
   **callback**. There is no plaintext fallback by design: the container holds
   tokens and P8 keys, so D3 §1.3 forbids an unencrypted copy — until a key
-  exists, user settings cannot be stored at all, and `isWritable` is how the
-  settings UI says so instead of silently discarding an edit. It caches the
+  exists, user settings cannot be stored at all; every write reports whether it
+  landed, which is what the settings area shows, and `isWritable` answers the
+  same question ahead of time although no surface asks it yet. **A container it
+  cannot open is reported, not absorbed** — the D3 §1.4 bootstrap is built to
+  survive a wiped or migrated keychain (it re-mints under the same handle, and
+  never writes over a file it could not read), and before this that survival
+  was indistinguishable from a settings reset: every group reverted and nothing
+  said why. Both exits now log an event and hand a sentence to the shell
+  (`settings.container.locked` / `.unreadable`), and every sentence says the
+  documents are unaffected, because P8 keys are their own and that is the fact
+  which stops a user acting on the wrong problem. A refused *write* is logged
+  too and carries no notice: the panel that asked for it already reports the
+  refusal, and the record is for the complaint that arrives a week later. It caches the
   `sync`, `collaboration`, `identity` and `preferences` groups but deliberately
   **not** tokens: `tokenFor(host)` re-reads the container on every call, because
   a token is read once per backend authentication and a stale copy is a session

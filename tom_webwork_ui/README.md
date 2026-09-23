@@ -113,7 +113,13 @@ more than one document at once:
   ignored, so annotations somebody wrote are not shown and new ones will not
   join them. It surfaces as a `WebworkAnnotationNotice` — a snack bar, not the
   dialog an error gets, because the store *opened* — and is consumed on display
-  for the reason the D13 §8 notice is. Notices pending before the shell mounts
+  for the reason the D13 §8 notice is. `WebworkAppState` carries a fourth
+  notice queue beside those three, and the difference is who fills it: the
+  other three belong to controllers the shell owns, while this one is for a
+  finding a **composition root** made about a subsystem the shell may not name
+  (S26) — the D3 §1.4 settings container that would not open is the first. It
+  carries a `WebworkDiagnosticNotice`, so the root logs and the shell shows the
+  same object and the two cannot drift. Notices pending before the shell mounts
   are drained when it attaches; errors are not, because raising a modal out of
   `didChangeDependencies` would build a route while the tree that owns the
   navigator is still resolving.

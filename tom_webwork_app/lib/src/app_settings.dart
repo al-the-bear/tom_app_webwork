@@ -11,9 +11,10 @@
 /// **There is no plaintext fallback, by design.** The container holds tokens
 /// and P8 keys (D3 §1.2), so D3 §1.3 forbids an unencrypted copy of it — which
 /// has a visible consequence: until a key exists, user settings cannot be
-/// stored at all. That is the spec's own arithmetic, not a shortcut, and
-/// [isWritable] is how the settings UI tells the user about it instead of
-/// silently discarding their edit.
+/// stored at all. That is the spec's own arithmetic, not a shortcut. Every
+/// write therefore reports whether it landed, and [isWritable] answers the
+/// question ahead of time — though no surface asks it yet, so a user learns
+/// about a refused write from the panel that made it.
 library;
 
 import 'package:tom_webwork_core/tom_webwork_core.dart';
@@ -143,9 +144,11 @@ class WebworkAppSettings {
 
   /// Whether an edit made now could actually be persisted.
   ///
-  /// False before any P8 key is configured. The settings panel surfaces this,
-  /// because "your change is live and will not survive a restart" is a
-  /// materially different promise from "saved".
+  /// False before any P8 key is configured, and false for a container this
+  /// device can no longer open. **Nothing reads it yet**: "your change is live
+  /// and will not survive a restart" is a materially different promise from
+  /// "saved", and the settings area does not make it. Each write returning
+  /// whether it landed is what covers the gap in the meantime.
   bool get isWritable => container.hasKey;
 
   /// Reads the container if a key allows it, leaving every group at its
@@ -164,15 +167,39 @@ class WebworkAppSettings {
   /// fragment silently reset the sync cadence and the collaboration pin, which
   /// is a far larger consequence than the fault that caused it.
   Future<void> hydrate() async {
-    if (!isWritable) return;
     final WebworkKdbxSettingsStore store;
     try {
+      // No `isWritable` guard: `load` raises the same
+      // [WebworkKeyRequiredException] when no key is configured, so a guard
+      // here would be a second exit for one condition — and the silent one.
       store = await container.load();
-    } on WebworkKeyRequiredException {
-      // Configured but rejected: same outcome as absent, for the same reason.
+    } on WebworkKeyRequiredException catch (error) {
+      // The D3 §1.4 case this whole arrangement exists to survive: a wiped or
+      // migrated keychain makes the bootstrap re-mint a secret under the same
+      // handle, after which the existing container no longer opens. Nothing is
+      // destroyed — `_persist` fails closed too — but every group reverts to
+      // its default, and a settings *reset* looks exactly like this. So it is
+      // said out loud, because the recoverable case is the one where doing
+      // nothing is right.
+      _report(WebworkDiagnosticNotice(
+        operation: 'settings.container.locked',
+        fields: {'locator': container.locator, 'reason': error.reason},
+        message: 'Your settings could not be opened — this device\'s settings '
+            'key no longer matches the file, so Webwork is running on its '
+            'defaults. Your documents are unaffected: they have their own keys.',
+      ));
       return;
-    } on WebworkStorageException {
-      // Unreadable location. Settings are advisory; documents are not.
+    } on WebworkStorageException catch (error) {
+      // Surfaced as well as logged, although only the locked case was asked
+      // for: the two are indistinguishable from the user's seat — every
+      // setting has reverted — and the one thing a person needs to know is the
+      // same in both, that no document is involved.
+      _report(WebworkDiagnosticNotice(
+        operation: 'settings.container.unreadable',
+        fields: {'locator': container.locator, 'reason': '${error.runtimeType}'},
+        message: 'Your settings could not be read from this device, so Webwork '
+            'is running on its defaults. Your documents are unaffected.',
+      ));
       return;
     }
     sync = _group('sync', () => store.syncSettings, WebworkSyncSettings.defaults);
@@ -185,6 +212,47 @@ class WebworkAppSettings {
     ai = _group('ai', () => store.aiSettings, WebworkAiSettings.defaults);
     scripting = _group('scripting', () => store.scriptingSettings,
         ScriptingPermissionSet.empty);
+  }
+
+  /// Findings this settings layer made that a person should be told about
+  /// once, in the order they were made.
+  ///
+  /// Drained by the composition root into `WebworkAppState.reportNotice`, which
+  /// is the shell's one-permanent-widget route. Held rather than pushed,
+  /// because hydration runs before the first frame: a notice that went straight
+  /// to a messenger would go to one that does not exist yet.
+  List<WebworkDiagnosticNotice> get notices => List.unmodifiable(_notices);
+  final List<WebworkDiagnosticNotice> _notices = [];
+
+  /// Returns the pending notices and empties the queue.
+  List<WebworkDiagnosticNotice> takeNotices() {
+    if (_notices.isEmpty) return const [];
+    final taken = List<WebworkDiagnosticNotice>.unmodifiable(_notices);
+    _notices.clear();
+    return taken;
+  }
+
+  /// Logs a finding and keeps its sentence for the shell.
+  ///
+  /// Both halves from one object, so the field map that reaches D3 §7 and the
+  /// sentence that reaches the user cannot drift apart.
+  void _report(WebworkDiagnosticNotice notice) {
+    diagnostics.log(notice.event);
+    _notices.add(notice);
+  }
+
+  /// Records a refused write. No notice: the caller already returns `false`,
+  /// and the panel that asked for the write is what tells the user.
+  void _log(String operation, String action, String reason) {
+    diagnostics.log(WebworkDiagnosticEvent(
+      operation: operation,
+      level: WebworkDiagnosticLevel.warn,
+      fields: {
+        'locator': container.locator,
+        'action': action,
+        'reason': reason,
+      },
+    ));
   }
 
   /// Reads one D3 §1.2 group, falling back to [fallback] when it cannot be
@@ -272,14 +340,23 @@ class WebworkAppSettings {
     String message,
     void Function(WebworkKdbxSettingsStore store) write,
   ) async {
-    if (!isWritable) return false;
     try {
+      // No `isWritable` guard, for the reason [hydrate] has none: `load`
+      // raises the same exception, so the guard was the one exit that reported
+      // nothing.
       write(container.store ?? await container.load());
       await container.save(message: message);
       return true;
-    } on WebworkKeyRequiredException {
+    } on WebworkKeyRequiredException catch (error) {
+      // Fails **closed**: nothing is written, so a container this device cannot
+      // open is never replaced by one holding only what this session changed.
+      // The caller reports the refusal to the user; this is the record a
+      // support reader needs, since "my setting did not stick" arrives long
+      // after the snack bar has gone.
+      _log('settings.write.locked', message, error.reason);
       return false;
-    } on WebworkStorageException {
+    } on WebworkStorageException catch (error) {
+      _log('settings.write.unreadable', message, '${error.runtimeType}');
       return false;
     }
   }
@@ -296,8 +373,11 @@ class WebworkAppSettings {
   /// [WebworkTokenRequiredException]; a second exception here would only
   /// obscure it.
   Future<WebworkToken?> tokenFor(String host) async {
-    if (!isWritable) return null;
     try {
+      // No `isWritable` guard, for the reason [hydrate] has none. Unlogged,
+      // unlike the other two paths: this is called once per backend
+      // authentication rather than once per launch, and the caller's own
+      // exception is the better-placed report.
       final store = container.store ?? await container.load();
       return await WebworkKdbxTokenStore(store).tokenFor(host);
     } on WebworkKeyRequiredException {

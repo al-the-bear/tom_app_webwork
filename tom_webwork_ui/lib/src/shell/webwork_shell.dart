@@ -59,10 +59,12 @@ class _WebworkShellState extends State<WebworkShell> {
     _app?.annotations?.removeListener(_onAnnotationsChanged);
     _app?.ai.removeListener(_onAiChanged);
     _app?.scripts.removeListener(_onScriptsChanged);
+    _app?.removeListener(_onAppChanged);
     _app = app;
     app.annotations?.addListener(_onAnnotationsChanged);
     app.ai.addListener(_onAiChanged);
     app.scripts.addListener(_onScriptsChanged);
+    app.addListener(_onAppChanged);
     // A notice can arrive before this widget first mounts — the selector probes
     // its transports at start-up, and start-up is exactly when none is
     // reachable. Draining once here is what makes "the shell shows it" true of
@@ -76,6 +78,31 @@ class _WebworkShellState extends State<WebworkShell> {
     // while the tree that owns the navigator is still resolving dependencies.
     final annotations = app.annotations;
     if (annotations != null) _showAnnotationNotices(annotations);
+    // And the composition root's own queue, for the same reason: the D3 §1.4
+    // bootstrap runs before the first frame, so a settings container that would
+    // not open is reported to a shell that does not exist yet.
+    _onAppChanged();
+  }
+
+  /// Surfaces whatever the composition root reported, then consumes it.
+  ///
+  /// The root logs its own event (the notice carries both halves), so this is
+  /// the *showing* half only — and consuming on display is what makes "once per
+  /// launch" hold across rebuilds rather than per frame.
+  void _onAppChanged() {
+    final app = _app;
+    if (app == null || app.notices.isEmpty) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      final messenger = ScaffoldMessenger.maybeOf(context);
+      if (messenger == null) return;
+      for (final notice in app.takeNotices()) {
+        messenger.showSnackBar(SnackBar(
+          key: const Key('webwork-app-notice'),
+          content: Text(notice.message),
+        ));
+      }
+    });
   }
 
   /// Reports whatever the controller could not open.
@@ -172,6 +199,7 @@ class _WebworkShellState extends State<WebworkShell> {
     _app?.annotations?.removeListener(_onAnnotationsChanged);
     _app?.ai.removeListener(_onAiChanged);
     _app?.scripts.removeListener(_onScriptsChanged);
+    _app?.removeListener(_onAppChanged);
     super.dispose();
   }
 

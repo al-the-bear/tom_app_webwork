@@ -372,6 +372,14 @@ class _WebworkAppState extends State<WebworkApp> {
       diagnostics: _diagnostics,
     );
     await settings.hydrate();
+    // Whatever hydration could not do is the user's to know, and this is the
+    // hand-off: the settings layer logged its own events, and the shell — the
+    // one permanent widget — shows the sentences. Drained before the `mounted`
+    // check below, because the notices live on the app state and survive this
+    // widget going away mid-hydration.
+    for (final notice in settings.takeNotices()) {
+      _app.reportNotice(notice);
+    }
     // The `keys` group exists only once the container has been read; before
     // then the controller keeps its in-session store, which is the truthful
     // state rather than a stub that answers null for a key that is on disk.

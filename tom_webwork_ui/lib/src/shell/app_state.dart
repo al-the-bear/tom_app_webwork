@@ -86,6 +86,37 @@ class WebworkAppState extends ChangeNotifier {
   /// same answer.
   final WebworkAnnotationEditorRegistry annotationEditors;
 
+  /// Findings the composition root wants a person to see once.
+  ///
+  /// The shell already drains three notice queues, and each belongs to a
+  /// controller the shell itself owns. This is the fourth kind: something a
+  /// **composition root** discovered, about a subsystem the shell may not name
+  /// (S26). The D3 §1.4 settings bootstrap is the first — a wiped keychain
+  /// leaves the settings container unopenable, and the shell has no business
+  /// knowing what a settings container is.
+  ///
+  /// A [WebworkDiagnosticNotice] rather than a string, because a finding like
+  /// this has to be **both shown and logged**: the root logs the event and
+  /// hands over the same object carrying the sentence, so the two cannot drift.
+  /// The shell consumes on display, which is what makes "once per launch" hold
+  /// across rebuilds — a warning re-raised on every frame is one a user learns
+  /// to dismiss unread.
+  List<WebworkDiagnosticNotice> get notices => List.unmodifiable(_notices);
+  final List<WebworkDiagnosticNotice> _notices = [];
+
+  void reportNotice(WebworkDiagnosticNotice notice) {
+    _notices.add(notice);
+    notifyListeners();
+  }
+
+  /// Returns the pending notices and empties the queue.
+  List<WebworkDiagnosticNotice> takeNotices() {
+    if (_notices.isEmpty) return const [];
+    final taken = List<WebworkDiagnosticNotice>.unmodifiable(_notices);
+    _notices.clear();
+    return taken;
+  }
+
   /// The document-lifecycle command handlers (icon bar / overlay cluster). The
   /// standalone app sets these; when `null` the corresponding buttons disable.
   WebworkShellActions? actions;
