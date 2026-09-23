@@ -287,6 +287,22 @@ more than one document at once:
   per-document `WebworkUndoStack` is recording. Both are covered end to end in
   `tom_webwork_app`, because a test that needs the real board needs a package
   this one may not name (S26).
+- **The D3 §1.2 `locations` picker** — `showWebworkLocationPicker`, the sheet
+  that stands in front of the platform's own file dialog. It lives here because
+  both composition roots need it and it is ordinary shell chrome, but it is
+  raised by a **lifecycle command** and never by the shell: the registry is
+  reached through the settings container, which is what `WebworkShellActions`'
+  membership rule puts on the host side.
+
+  It answers **three** different things and a caller must tell them apart —
+  `null` is dismissal, the **empty string** is "browse from anywhere", and a
+  locator means "start there". Collapsing the first two would make Escape open
+  a file dialog, which is the opposite of what Escape means. Forgetting a row
+  removes it from the sheet immediately rather than when a settings write
+  returns, because on a build that persists nothing nothing ever returns; the
+  row says *Forget* and not *Delete*, since the group is a list of places the
+  shell offers and not a list of places the user is allowed to open.
+
 - **Print / export and copy-with-formatting (D5 §7/§8)** — `runWebworkPrint`
   with the W17 dialog (scope, target, three chrome switches) and
   `runWebworkCopyWithFormatting`. Both reachable from the icon bar *and* from
