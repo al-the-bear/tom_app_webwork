@@ -26,6 +26,19 @@ dependencies:
   #
   # Return to pub.dev once both are upstreamed.
   #
+  # The fork has a working copy in this workspace: `tom_ai/xternal/tom_kdbx`,
+  # a submodule of `tom_ai` beside the other forked upstreams, checked out
+  # DETACHED at the series head and left alone by the fleet skills (no `main`
+  # ref, so they treat it as pinned). To change the fork: in that directory,
+  # `git checkout tom/2.4.2-patches`, commit, bump `version:` to the next
+  # `2.4.2+tom.N`, push, `git checkout --detach`, commit the moved gitlink in
+  # `tom_ai`; then `dart pub upgrade kdbx` here, which is the only thing that
+  # moves the lock's `resolved-ref`. The pin below stays a git ref — never a
+  # path to that working copy — because a path override would make this
+  # package build against whatever that checkout happens to hold
+  # (`wonecodeprp5_kdbx_supply_chain_test.dart`, and the workspace's
+  # no-path-override rule).
+  #
   # The repository is named `tom_kdbx`, NOT `tom_kdbx.dart`. Both URLs resolve,
   # because GitHub keeps a rename redirect — but only this spelling is the
   # repository's own name, and a redirect stops working the day someone creates
