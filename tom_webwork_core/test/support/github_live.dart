@@ -499,6 +499,18 @@ Future<List<GitHubGitCommit>> gitHubCommitChain(
 /// up inside two), so exceeding it is a finding rather than a slow day.
 const liveSettleTimeout = Duration(seconds: 30);
 
+/// Above this, a settle that **succeeded** says what it cost.
+///
+/// The settles are silent on success, so a run in which every one needed
+/// twelve seconds and a run in which every one returned on the first read look
+/// identical — and a read-your-writes window that is widening shows up first as
+/// a [liveSettleTimeout] failure, with no earlier signal that it had been
+/// creeping toward it. Two seconds is above the ordinary case (a replica
+/// normally catches up inside two) and far below the deadline. The line is an
+/// observation, not a warning: colouring a slow settle as a fault teaches
+/// people to filter it.
+const liveSettleSlowAfter = Duration(seconds: 2);
+
 /// The shared poll cadence behind every settle helper.
 ///
 /// Backoff rather than a fixed interval so the common case — visible on the
@@ -515,6 +527,14 @@ class _Settle {
 
   _Settle(Duration timeout) : _deadline = DateTime.now().add(timeout);
 
+  /// Says what a successful settle cost, once, when it took longer than
+  /// [slowAfter]; silent otherwise. [what] names what was waited for.
+  void reportIfSlow(String what, Duration slowAfter) {
+    if (elapsed <= slowAfter) return;
+    // ignore: avoid_print — the observation is the point of this line.
+    print('live settle: $what became visible after $spent');
+  }
+
   Duration get elapsed => DateTime.now().difference(_started);
 
   bool get expired => !DateTime.now().isBefore(_deadline);
@@ -528,6 +548,33 @@ class _Settle {
 
   String get spent => '${attempts + 1} reads over '
       '${(elapsed.inMilliseconds / 1000).toStringAsFixed(1)} s';
+}
+
+/// The one poll loop behind every settle helper.
+///
+/// Reads with [read] until [done] accepts the value, backing off between
+/// looks; fails with [describeFailure]'s message at [timeout], and on success
+/// reports the cost when it exceeded [slowAfter]. One loop, so the three
+/// helpers cannot disagree about how a settle ends — the failure message and
+/// the success report are both said here, from the same numbers.
+Future<T> _settleUntil<T>({
+  required String what,
+  required Future<T> Function() read,
+  required bool Function(T value) done,
+  required String Function(T last, String spent) describeFailure,
+  required Duration timeout,
+  required Duration slowAfter,
+}) async {
+  final settle = _Settle(timeout);
+  while (true) {
+    final value = await read();
+    if (done(value)) {
+      settle.reportIfSlow(what, slowAfter);
+      return value;
+    }
+    if (settle.expired) fail(describeFailure(value, settle.spent));
+    await settle.wait();
+  }
 }
 
 /// Waits until [reader] itself can see [expected] as the head of [locator].
@@ -563,26 +610,23 @@ Future<void> settleObject(
   String locator, {
   required String expected,
   Duration timeout = liveSettleTimeout,
-}) async {
-  final settle = _Settle(timeout);
-  String? observed;
-  while (true) {
-    observed = await reader.headOf(locator);
-    if (observed == expected) return;
-    if (settle.expired) {
-      fail(
-        'GitHub never served the object this client is about to read.\n'
-        '  locator:  $locator\n'
-        '  expected: $expected\n'
-        '  observed: ${observed == null ? '<nothing at that path yet — the '
-            'commit has not reached this client>' : '$observed <a different '
-            'object is there>'}\n'
-        '  after:    ${settle.spent}',
-      );
-    }
-    await settle.wait();
-  }
-}
+  Duration slowAfter = liveSettleSlowAfter,
+}) =>
+    _settleUntil<String?>(
+      what: locator,
+      read: () => reader.headOf(locator),
+      done: (observed) => observed == expected,
+      describeFailure: (observed, spent) =>
+          'GitHub never served the object this client is about to read.\n'
+          '  locator:  $locator\n'
+          '  expected: $expected\n'
+          '  observed: ${observed == null ? '<nothing at that path yet — the '
+              'commit has not reached this client>' : '$observed <a different '
+              'object is there>'}\n'
+          '  after:    $spent',
+      timeout: timeout,
+      slowAfter: slowAfter,
+    );
 
 /// Waits until [branch] reports a head other than [previous], and returns it.
 ///
@@ -601,25 +645,23 @@ Future<String> settleBranchPast(
   required String branch,
   required String previous,
   Duration timeout = liveSettleTimeout,
-}) async {
-  final settle = _Settle(timeout);
-  while (true) {
-    final head =
-        await gitHubHeadOrNull(client, owner: owner, repo: repo, branch: branch);
-    if (head != null && head != previous) return head;
-    if (settle.expired) {
-      fail(
-        'GitHub never moved the branch past the commit that was superseded.\n'
-        '  branch:     $owner/$repo@$branch\n'
-        '  superseded: $previous\n'
-        '  observed:   ${head == null ? '<no such branch yet>' : '$head <still '
-            'the superseded commit>'}\n'
-        '  after:      ${settle.spent}',
-      );
-    }
-    await settle.wait();
-  }
-}
+  Duration slowAfter = liveSettleSlowAfter,
+}) async =>
+    (await _settleUntil<String?>(
+      what: 'branch $owner/$repo@$branch',
+      read: () =>
+          gitHubHeadOrNull(client, owner: owner, repo: repo, branch: branch),
+      done: (head) => head != null && head != previous,
+      describeFailure: (head, spent) =>
+          'GitHub never moved the branch past the commit that was superseded.\n'
+          '  branch:     $owner/$repo@$branch\n'
+          '  superseded: $previous\n'
+          '  observed:   ${head == null ? '<no such branch yet>' : '$head <still '
+              'the superseded commit>'}\n'
+          '  after:      $spent',
+      timeout: timeout,
+      slowAfter: slowAfter,
+    ))!;
 
 /// Waits until [branch]'s first-parent chain is at least [expected] long, and
 /// returns it.
@@ -635,30 +677,27 @@ Future<List<GitHubGitCommit>> settleCommitCount(
   required String branch,
   required int expected,
   Duration timeout = liveSettleTimeout,
-}) async {
-  final settle = _Settle(timeout);
-  var chain = <GitHubGitCommit>[];
-  while (true) {
-    chain = await gitHubCommitChain(
-      client,
-      owner: owner,
-      repo: repo,
-      branch: branch,
+  Duration slowAfter = liveSettleSlowAfter,
+}) =>
+    _settleUntil<List<GitHubGitCommit>>(
+      what: 'history of $owner/$repo@$branch',
+      read: () => gitHubCommitChain(
+        client,
+        owner: owner,
+        repo: repo,
+        branch: branch,
+      ),
+      done: (chain) => chain.length >= expected,
+      describeFailure: (chain, spent) =>
+          'GitHub never grew the history to the commits that were written.\n'
+          '  branch:   $owner/$repo@$branch\n'
+          '  expected: $expected commits\n'
+          '  observed: ${chain.length} — '
+          '${chain.map((c) => c.message).toList()}\n'
+          '  after:    $spent',
+      timeout: timeout,
+      slowAfter: slowAfter,
     );
-    if (chain.length >= expected) return chain;
-    if (settle.expired) {
-      fail(
-        'GitHub never grew the history to the commits that were written.\n'
-        '  branch:   $owner/$repo@$branch\n'
-        '  expected: $expected commits\n'
-        '  observed: ${chain.length} — '
-        '${chain.map((c) => c.message).toList()}\n'
-        '  after:    ${settle.spent}',
-      );
-    }
-    await settle.wait();
-  }
-}
 
 // ── Serialising the live suites ──────────────────────────────────────────────
 

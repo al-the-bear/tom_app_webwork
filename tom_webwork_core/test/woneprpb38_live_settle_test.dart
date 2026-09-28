@@ -194,6 +194,58 @@ void main() {
     });
   });
 
+  group('woneprpc131 a slow settle reports its cost on the success path', () {
+    /// Everything [body] prints, captured rather than let through.
+    Future<List<String>> printsOf(Future<void> Function() body) async {
+      final lines = <String>[];
+      await runZoned(body,
+          zoneSpecification: ZoneSpecification(
+            print: (self, parent, zone, line) => lines.add(line),
+          ));
+      return lines;
+    }
+
+    test(
+        'WONEPRPC131-1: a settle that returned on its first read prints '
+        'nothing [0928]', () async {
+      final lines = await printsOf(() => settleObject(
+          ScriptedReader([shaWritten]), 'doc',
+          expected: shaWritten));
+      expect(lines, isEmpty,
+          reason: 'a green run whose settles were immediate says nothing extra');
+    });
+
+    test(
+        'WONEPRPC131-2: a settle past the threshold prints its cost exactly '
+        'once, naming the locator [0928]', () async {
+      // Three reads is two waits (200 ms, then 300 ms) — past a 100 ms
+      // threshold, and nowhere near the deadline.
+      final lines = await printsOf(() => settleObject(
+            ScriptedReader([null, shaPrevious, shaWritten]),
+            'github:o/r@b/handbook.webwork',
+            expected: shaWritten,
+            slowAfter: const Duration(milliseconds: 100),
+          ));
+      expect(lines, hasLength(1));
+      expect(lines.single, contains('github:o/r@b/handbook.webwork'));
+      expect(lines.single, contains('3 reads'));
+      expect(lines.single, isNot(contains(RegExp('warn|fail|error',
+          caseSensitive: false))),
+          reason: 'a slow settle is an observation, not a fault — colouring it '
+              'as one teaches people to filter it');
+    });
+
+    test(
+        'WONEPRPC131-3: under the threshold a converging settle stays quiet '
+        '[0928]', () async {
+      final lines = await printsOf(() => settleObject(
+          ScriptedReader([null, shaWritten]), 'doc',
+          expected: shaWritten));
+      expect(lines, isEmpty,
+          reason: 'the default threshold (2 s) is above the ordinary case');
+    });
+  });
+
   group('woneprpb38 LiveGitHubLock', () {
     // A name of its own: taking the real lock here would serialise this offline
     // test against a live suite that may be running, which is both slow and a
