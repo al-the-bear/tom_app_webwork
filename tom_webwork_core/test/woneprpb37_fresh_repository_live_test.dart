@@ -17,6 +17,24 @@
 ///    branch, or `main` regardless? [WONEPRPB37-L1] compares the branch that
 ///    appears against the `default_branch` GitHub declared while the repository
 ///    still had none.
+///
+///    **That comparison discriminates only on an account whose new-repository
+///    default is not `main`, and a test cannot arrange one.** GitHub refuses to
+///    change `default_branch` on a repository with no commits — `422`, "Cannot
+///    update default branch for an empty repository. Please init the
+///    repository and push first." (probed 2026-09-28) — so a fresh repository
+///    always declares the *account's* default, and the only way to make L1
+///    distinguish the two answers is the account setting (Settings →
+///    Repositories → Repository default branch). That setting is not readable
+///    through the API, and a non-empty repository's declared branch is no
+///    evidence of it — forks inherit their upstream's, and a first push can
+///    set another. The direct evidence is the account's two *empty*
+///    repositories, which no push has touched: one created 2020-05 declares
+///    `master`, one created 2020-12 declares `main`. So this account's default
+///    is most likely `main`, and on it L1 proves the save lands on the declared
+///    branch while saying nothing about whether `main` is assumed. Set the
+///    account default to something distinctive, such as `trunk`, before a run
+///    to get that answer.
 /// 2. What happens when the locator names a branch that is **not** the default?
 ///    [WONEPRPB37-L2] answers it, and the answer is worth knowing: the
 ///    repository ends with two unrelated histories.
@@ -231,12 +249,9 @@ void main() {
           reason: 'the initializing commit is the root of the history');
 
       // The question the fake could only encode: the branch that appears is the
-      // one GitHub *declared*, not `main` by assumption. On an account whose
-      // new-repository default is `main` the two coincide, so the name is
-      // reported to make the run say which case it exercised.
-      // ignore: avoid_print — which branch was observed is the finding.
-      print('WONEPRPB37-L1: declared default branch = '
-          '"${scratch.declaredDefaultBranch}"');
+      // one GitHub *declared*, not `main` by assumption. Whether this can tell
+      // the two apart depends on the account's default branch setting, which a
+      // test cannot change — see question 1 in the library doc.
       expect(
         await gitHubHeadOrNull(
           admin,
