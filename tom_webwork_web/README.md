@@ -60,11 +60,14 @@ to write.
 
 **The journal is the one thing a browser build persists, and it is the one
 thing tested in a browser.** D3 §4's commit queue and the D11 §7.3 annotation
-queues both ride `BrowserStorageBundleMedium` over `localStorage` — chosen over
-IndexedDB for a reason that is the interface rather than a preference:
-`BundleMedium` is **synchronous** and IndexedDB has no synchronous API at all.
-(D3 §5's "IndexedDB" is about the content *cache*, a different thing with a
-different interface.)
+queues both ride `BrowserStorageBundleMedium` over `localStorage`. It works, it
+satisfies the atomic-write contract in one step (`setItem` replaces a key's
+whole value), and it is exercised on real Chrome — but its roughly 5 MB origin
+bound is now a cost the design *chooses*: `BundleMedium` is asynchronous, so
+IndexedDB would fit the interface too, and whether to move is an open decision
+(`woneprpd159`, with what a full store should do in `woneprpd157`). (D3 §5's
+"IndexedDB" is about the content *cache*, a different thing with a different
+interface.)
 
 Until `woneprpc117` that medium was compiled and never executed. Every test ran
 on the VM, where `session_storage_stub.dart` substitutes a
@@ -141,9 +144,8 @@ See the D3 §5 amendment recorded in `wave1.spec_technical_design.webwork.md`.
   which is the same value a refused download returns, so the shell has one case
   to handle rather than two.
 - **`src/session_storage*.dart`** — the D3 §4 journal's medium, over
-  `localStorage`. Not IndexedDB, and the reason is the interface rather than a
-  preference: `BundleMedium` is synchronous and IndexedDB has no synchronous
-  API. The conditional import is what lets the package be tested at all, since
+  `localStorage` (see above for why, and for the open IndexedDB question). The
+  conditional import is what lets the package be tested at all, since
   a library importing `package:web` does not compile on the VM.
 - **`src/content_views.dart`** — the same five content views the desktop root
   registers. Deliberately parallel rather than shared: extracting the two would
