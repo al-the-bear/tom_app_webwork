@@ -41,6 +41,8 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:test/test.dart';
+import 'package:tom_webwork_core/tom_webwork_core.dart'
+    show WebworkAiTransportErrorKind, WebworkAiTransportException;
 import 'package:tom_webwork_ai/tom_webwork_ai.dart';
 
 import 'support/node_runtime.dart';

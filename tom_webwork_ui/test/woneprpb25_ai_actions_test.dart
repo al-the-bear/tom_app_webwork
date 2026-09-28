@@ -60,6 +60,10 @@ class _FakeProvider implements WebworkAiProvider {
 
   String reply = 'generated line one\ngenerated line two';
 
+  /// When set, the next completion fails its stream with this error, as a
+  /// transport does once a request is under way.
+  Object? failWith;
+
   final List<WebworkAiRequest> requests = [];
 
   @override
@@ -86,6 +90,8 @@ class _FakeProvider implements WebworkAiProvider {
     if (!available) {
       throw UnsupportedError('complete() on an unavailable provider');
     }
+    final failure = failWith;
+    if (failure != null) return Stream.error(failure);
     return Stream.value(reply);
   }
 
@@ -144,6 +150,7 @@ WebworkDocument _doc() {
   bool available = true,
   Stream<String>? notices,
   Future<bool> Function(WebworkAiSettings)? persistAi,
+  WebworkDiagnostics diagnostics = const WebworkNullDiagnostics(),
 }) {
   final provider = _FakeProvider(available: available);
   final keys = WebworkKeyController(
@@ -161,6 +168,7 @@ WebworkDocument _doc() {
       provider: provider,
       notices: notices,
       persistSettings: persistAi,
+      diagnostics: diagnostics,
       // The settings section needs something to discover for, or it is absent.
       discoverWorkspaces: () async => const [],
     ),
@@ -366,6 +374,94 @@ void main() {
               'out. Insertion as a section needs a structural inverse the '
               'mutation API owns (woneprpb27).');
       expect(h.app.undoFor(locator)!.undoCount, 0);
+    });
+  });
+
+  group('woneprpc138 a failed request is explained, not dumped', () {
+    // The §5 panel used to render `Text('$error')`. For the failure a first-run
+    // user is most likely to meet — a backend that accepts the request and then
+    // goes quiet — that put a Dart class name, an internal transport id and an
+    // enum member into a document editor. The message half is written for a
+    // user; the rest belongs in the D3 §7 log, and has to reach it, or it is
+    // simply lost.
+    Future<void> summarizeFailing(
+      WidgetTester tester,
+      ({WebworkAppState app, _FakeProvider provider}) h,
+      Object failure,
+    ) async {
+      h.provider.failWith = failure;
+      await _open(tester, h.app, idText);
+      await _openMenu(tester);
+      await tester.tap(find.byKey(const Key('webwork-ai-summarize')));
+      await tester.pumpAndSettle();
+    }
+
+    const stalled = WebworkAiTransportException(
+      WebworkAiTransportErrorKind.timeout,
+      'The AI server accepted the request and then sent nothing for 120s.',
+      transportId: 'standalone-node',
+    );
+
+    testWidgets('WONEPRPC138-1: a stalled backend shows its sentence and no '
+        'type name', (tester) async {
+      final h = _harness();
+      await summarizeFailing(tester, h, stalled);
+
+      final shown = find.byKey(const Key('webwork-ai-error'));
+      expect(shown, findsOneWidget);
+      final text = tester.widget<Text>(shown).data!;
+      expect(text, stalled.message);
+      for (final leak in [
+        'WebworkAiTransportException',
+        'standalone-node',
+        'timeout)',
+        'Exception',
+      ]) {
+        expect(text, isNot(contains(leak)), reason: 'leaked "$leak"');
+      }
+      // §8: a stalled request says nothing about reachability.
+      expect(text.toLowerCase(), isNot(contains('unavailable')));
+    });
+
+    testWidgets('WONEPRPC138-2: the transport id and kind reach diagnostics',
+        (tester) async {
+      final log = WebworkInMemoryDiagnostics();
+      final h = _harness(diagnostics: log);
+      await summarizeFailing(tester, h, stalled);
+
+      final events =
+          log.events.where((e) => e.operation == 'ai.request.failed').toList();
+      expect(events, hasLength(1));
+      expect(events.single.level, WebworkDiagnosticLevel.warn);
+      expect(events.single.fields, {
+        'task': WebworkAiTask.summarize.name,
+        'transport': 'standalone-node',
+        'kind': 'timeout',
+        'message': stalled.message,
+      });
+    });
+
+    testWidgets('WONEPRPC138-3: an unexpected error shows a generic sentence '
+        'and logs only its type', (tester) async {
+      final log = WebworkInMemoryDiagnostics();
+      final h = _harness(diagnostics: log);
+      // A toString that carries content, as an arbitrary error may.
+      await summarizeFailing(
+          tester, h, StateError('leaked prompt text: Chapter 1'));
+
+      final text =
+          tester.widget<Text>(find.byKey(const Key('webwork-ai-error'))).data!;
+      expect(text, isNot(contains('StateError')));
+      expect(text, isNot(contains('leaked prompt text')));
+      expect(text, isNot(contains('Bad state')));
+
+      final event = log.events
+          .singleWhere((e) => e.operation == 'ai.request.failed');
+      expect(event.level, WebworkDiagnosticLevel.error);
+      expect(event.fields, {
+        'task': WebworkAiTask.summarize.name,
+        'error': 'StateError',
+      });
     });
   });
 

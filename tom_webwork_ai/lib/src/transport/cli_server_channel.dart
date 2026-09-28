@@ -23,6 +23,7 @@ library;
 import 'dart:async';
 
 import 'package:tom_vscode_scripting_api/tom_vscode_scripting_api.dart';
+import 'package:tom_webwork_core/tom_webwork_core.dart';
 
 import 'ai_transport.dart';
 

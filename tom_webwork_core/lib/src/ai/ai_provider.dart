@@ -7,6 +7,8 @@
 /// port.
 library;
 
+import 'ai_error.dart';
+
 /// The kind of assistance requested, driving prompt framing and which
 /// integration point invoked the provider (spec_ai_integration §5).
 enum WebworkAiTask {
@@ -125,6 +127,11 @@ abstract class WebworkAiProvider {
   /// Streams the completion for [request] token-by-token so the editor can
   /// render progressively. Implementations that lack completion support
   /// (`capabilities.canComplete == false`) throw [UnsupportedError].
+  ///
+  /// A request that fails once started fails the stream with a
+  /// [WebworkAiTransportException], and with nothing else: its `message` is
+  /// what a §5 surface shows, so an implementation that let some other error
+  /// escape would put a raw `toString()` in front of the user.
   Stream<String> complete(WebworkAiRequest request);
 
   /// Returns an embedding vector for [text], used by semantic search.

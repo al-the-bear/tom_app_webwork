@@ -117,6 +117,13 @@ this package is only the Anthropic implementation of that port.
   distinction a user needs lives in the message. Two transports, three causes,
   one kind.
 
+  `WebworkAiTransportException` and its kind are **declared in
+  `tom_webwork_core`**, beside the provider port, not here. They are the one
+  failure type a provider's stream carries, and the shell has to recognise
+  them: a §5 surface shows a stated failure's `message` and nothing else, and
+  the shell may not name this package (S26). A type it could not name would
+  only reach the user through `toString()`, which is a log line.
+
 The package deliberately holds **no HTTP client and no credential store**. The
 far end owns the Anthropic key in both paths: Webwork either never sees it
 (hosted) or hands it straight into a child process's environment and forgets it

@@ -254,7 +254,13 @@ more than one document at once:
   the same D2 §2.3 mutation API the in-place editors use, so the document's own
   recorder holds the inverse: a private AI undo path would be exactly the second
   write path seam S8 forbids, and a sink handing the inverse back would be the
-  second *reversal* path S8-R forbids.
+  second *reversal* path S8-R forbids. A **failed request** shows one sentence
+  and never an exception: `WebworkAiController.describeFailure` renders a
+  `WebworkAiTransportException` as its `message` and anything else as a generic
+  sentence, and `run` has already logged the failure to the D3 §7 port as
+  `ai.request.failed` — the transport id and kind for a stated failure, only the
+  runtime type for anything else, whose text may carry what it was built from.
+  Neither says "AI is unavailable": one request failing is not the §8 gate.
 - **Undo / redo (D2 §7)** — `WebworkAppState.undo` / `.redo` per document
   locator, surfaced as the icon-bar pair and as a `CallbackShortcuts` layer on
   `WebworkShell` covering both platform spellings (Ctrl-Z / Cmd-Z, and both

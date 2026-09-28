@@ -253,12 +253,66 @@ class WebworkAiController extends ChangeNotifier {
   /// Joined rather than surfaced as a stream because every wave-1 §5 point
   /// previews a *whole* answer before the user accepts it (§7): a token-by-token
   /// preview would be motion without a decision to make.
+  ///
+  /// A failure is logged here, once, before it is rethrown: the §5 surface
+  /// that asked shows only [describeFailure]'s sentence, so the transport id
+  /// and kind that make a failure diagnosable have to go to the D3 §7 sink or
+  /// they go nowhere.
   Future<String> run(WebworkAiRequest request) async {
     final buffer = StringBuffer();
-    await for (final chunk in _provider.complete(request)) {
-      buffer.write(chunk);
+    try {
+      await for (final chunk in _provider.complete(request)) {
+        buffer.write(chunk);
+      }
+    } catch (error) {
+      _logFailure(request, error);
+      rethrow;
     }
     return buffer.toString();
+  }
+
+  /// The sentence a §5 surface shows for a failed request.
+  ///
+  /// A [WebworkAiTransportException] is a failure the provider *stated*, and
+  /// its `message` is written for a user (§4 rule 3 keeps it free of content
+  /// and credentials). Anything else is a failure nobody described, and its
+  /// `toString()` is neither safe nor meaningful to show — it names a runtime
+  /// type and may carry whatever the error was built from — so it becomes one
+  /// generic sentence pointing at the log.
+  ///
+  /// Neither is phrased as "AI is unavailable": this is one request failing,
+  /// and §8 reserves unavailability for the gate.
+  String describeFailure(Object error) => switch (error) {
+        WebworkAiTransportException(:final message) => message,
+        _ => 'The AI request failed. The details were written to the '
+            'diagnostics log.',
+      };
+
+  void _logFailure(WebworkAiRequest request, Object error) {
+    // Structural fields only. The transport's message is safe to log by the
+    // same §4 rule-3 contract that makes it safe to show; an unexpected
+    // error's text is not, so only its type is recorded.
+    diagnostics.log(switch (error) {
+      WebworkAiTransportException(:final kind, :final transportId, :final message) =>
+        WebworkDiagnosticEvent(
+          operation: 'ai.request.failed',
+          level: WebworkDiagnosticLevel.warn,
+          fields: {
+            'task': request.task.name,
+            'transport': transportId,
+            'kind': kind.name,
+            'message': message,
+          },
+        ),
+      _ => WebworkDiagnosticEvent(
+          operation: 'ai.request.failed',
+          level: WebworkDiagnosticLevel.error,
+          fields: {
+            'task': request.task.name,
+            'error': error.runtimeType.toString(),
+          },
+        ),
+    });
   }
 
   void _onNotice(String message) {

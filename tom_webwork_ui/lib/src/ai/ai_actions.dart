@@ -206,7 +206,8 @@ class _AiActionDialog extends StatefulWidget {
 class _AiActionDialogState extends State<_AiActionDialog> {
   WebworkAppState? _app;
   String? _answer;
-  Object? _error;
+  /// The sentence shown for a failed request — never the error itself.
+  String? _error;
 
   /// §5.2 only: which todo item the request is about.
   String? _targetItemId;
@@ -289,7 +290,7 @@ class _AiActionDialogState extends State<_AiActionDialog> {
       });
     } catch (error) {
       if (!mounted) return;
-      setState(() => _error = error);
+      setState(() => _error = app.ai.describeFailure(error));
     }
   }
 
@@ -439,8 +440,8 @@ class _AiActionDialogState extends State<_AiActionDialog> {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             if (widget.action == WebworkAiAction.todoExecution) _targetPicker(),
-            if (_error != null)
-              Text('$_error')
+            if (_error case final error?)
+              Text(error, key: const Key('webwork-ai-error'))
             else if (answer == null)
               const Center(child: CircularProgressIndicator())
             else if (widget.action == WebworkAiAction.categorize)
