@@ -934,8 +934,8 @@ List<SeamViolation> _auditInverseConstruction(String webworkRoot) {
   // Named construction (`WebworkSectionEdit.capture(`) and bare construction
   // (`WebworkSectionEdit(`) alike, for every variant the sealed family has.
   final construction = RegExp(
-    r'\bWebwork(?:SectionEdit|SectionCreation|SectionRemoval|'
-    r'ChildrenEdit|PreferencesEdit|MutationGroup)\s*(?:\.\w+\s*)?\(',
+    r'\bWebwork(?:SectionEdit|SectionAdded|SectionRemoved|'
+    r'ChildrenEdit|PreferencesEdit|ConflictEdit|MutationGroup)\s*(?:\.\w+\s*)?\(',
   );
   final declarer = p.normalize(p.join(
       webworkRoot, 'tom_webwork_core', 'lib/src/model/mutation.dart'));

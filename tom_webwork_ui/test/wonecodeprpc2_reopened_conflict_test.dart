@@ -235,6 +235,54 @@ void main() {
     expect(find.text('1 conflict'), findsNothing);
   });
 
+  testWidgets('WONECODEPRPD3-1: undoing a confirmed resolution restores the '
+      'section AND the conflict record; redo retires both [0929]',
+      (tester) async {
+    // Confirming does two things — the section swap and the record's
+    // retirement — and they are one gesture. Before wonecodeprpd3 the second
+    // had no inverse, so undo produced a document unsettled in content and
+    // settled in its record: the old section back, the conflict flag gone,
+    // and the next save storing it that way.
+    final state = buildState();
+    addTearDown(state.dispose);
+    await tester.pumpWidget(host(state));
+    final locator = await raceAndLeaveUnresolved(tester, state);
+    await reopen(tester, state, locator);
+    final live = state.workspace.documents[locator]!;
+    final before = live.conflictFor(idIntro)!;
+
+    await tester.tap(find.byKey(const Key('webwork-sync-indicator')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('webwork-merge-take-superseded')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('webwork-merge-confirm')));
+    await tester.pumpAndSettle();
+    expect(live.sections[idIntro]!.content['text'], 'theirs');
+    expect(live.hasConflicts, isFalse);
+    expect(state.undoFor(locator)!.undoCount, 1, reason: 'one gesture');
+
+    await state.undo(locator);
+    await tester.pumpAndSettle();
+
+    expect(live.sections[idIntro]!.content['text'], 'ours',
+        reason: 'the section the merge kept is back');
+    expect(live.hasConflicts, isTrue,
+        reason: 'and so is the document\'s memory that it is unsettled');
+    final restored = live.conflictFor(idIntro)!;
+    expect(restored.loser, before.loser);
+    expect(restored.retained?.content['text'], before.retained?.content['text'],
+        reason: 're-recorded whole, so it can be resolved again');
+    expect(state.sync.hasConflicts, isTrue,
+        reason: 'the shell relays the record back into its queue');
+
+    await state.redo(locator);
+    await tester.pumpAndSettle();
+
+    expect(live.sections[idIntro]!.content['text'], 'theirs');
+    expect(live.hasConflicts, isFalse);
+    expect(state.sync.hasConflicts, isFalse);
+  });
+
   testWidgets('WONECODEPRPC2-5: a live conflict and its record occupy one row, '
       'not two [0917]', (tester) async {
     // The merge writes a record for every conflict it flags, so during a save

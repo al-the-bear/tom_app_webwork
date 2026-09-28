@@ -771,17 +771,31 @@ class WebworkDocument {
   /// Records that [sectionId] was settled automatically and still needs a
   /// person — §8.4. Called by the merge, which is the only thing that can know
   /// it; [retained] is the losing state, which the next save stores and names.
-  void recordConflict(
+  ///
+  /// Returns the inverse — the record this one superseded, or its absence —
+  /// like every other §2.3 write, so a record that arrives inside a group (an
+  /// undo re-recording it, a merge applied as one group) is undone with the
+  /// group. The merge's own call lands on the freshly built merged document,
+  /// which has no recorder, so nothing reaches a user's history from there.
+  WebworkConflictEdit recordConflict(
     WebworkConflictRecord record, {
+    String label = 'Record conflict',
     WebworkChangeOrigin origin = WebworkChangeOrigin.merge,
   }) {
+    final inverse = WebworkConflictEdit(
+      sectionId: record.sectionId,
+      label: label,
+      previousRecord: _conflicts[record.sectionId],
+    );
     _conflicts[record.sectionId] = record;
     _dirty = true;
+    _record(inverse);
     _emit(WebworkChangeEvent(
       sectionId: record.sectionId,
       kind: WebworkChangeKind.conflictsChanged,
       origin: origin,
     ));
+    return inverse;
   }
 
   /// Removes the record for [sectionId] — §8.4's "resolving a conflict removes
@@ -789,20 +803,32 @@ class WebworkDocument {
   ///
   /// Deliberately does **not** touch history or the live section: accepting a
   /// side is an ordinary section mutation the caller makes first, and this
-  /// records only that nobody has to look at it again. Returns whether there
-  /// was anything to resolve.
-  bool resolveConflict(
+  /// records only that nobody has to look at it again. Returns the inverse —
+  /// which re-records the conflict — or `null` when there was nothing to
+  /// resolve. D5 §5's confirm runs both the section swap and this call in
+  /// **one** group, so undo restores the section *and* the document's memory
+  /// that it is unsettled; a resolution undone one half at a time would be a
+  /// document unsettled in content and settled in its record.
+  WebworkConflictEdit? resolveConflict(
     String sectionId, {
+    String label = 'Resolve conflict',
     WebworkChangeOrigin origin = WebworkChangeOrigin.user,
   }) {
-    if (_conflicts.remove(sectionId) == null) return false;
+    final removed = _conflicts.remove(sectionId);
+    if (removed == null) return null;
+    final inverse = WebworkConflictEdit(
+      sectionId: sectionId,
+      label: label,
+      previousRecord: removed,
+    );
     _dirty = true;
+    _record(inverse);
     _emit(WebworkChangeEvent(
       sectionId: sectionId,
       kind: WebworkChangeKind.conflictsChanged,
       origin: origin,
     ));
-    return true;
+    return inverse;
   }
 
   /// Adopts [records] as the stored set — the stores' load path, which is not

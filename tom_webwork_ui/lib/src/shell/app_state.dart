@@ -452,11 +452,19 @@ class WebworkAppState extends ChangeNotifier {
   /// reviewed, which from their seat is the bug §8.4 set out to close.
   ///
   /// The relay goes through `recordConflicts`, the one documented way into the
-  /// queue, rather than a second entry beside it — and it is deliberately
-  /// **additive**. Retiring a flag stays the D5 §5 view's job, because the view
-  /// is the one exit D28 §8 allows; mirroring the document's set here would
-  /// give the queue a second way to empty and put the two out of step the first
-  /// time they disagreed.
+  /// queue, rather than a second entry beside it — and it is **additive** for
+  /// everything the view can retire. A rich merge conflict leaves the queue
+  /// through the D5 §5 view alone, the one exit D28 §8 allows; mirroring that
+  /// set here would give the queue a second way to empty and put the two out of
+  /// step the first time they disagreed.
+  ///
+  /// A §8.4 **record** is the one thing that can leave the document without
+  /// the view: undoing a resolution re-records it and **redo** retires it again
+  /// (D2 §7, wonecodeprpd3), and a D32 script or D35 agent can resolve one
+  /// through the DOM. So a record the document no longer holds is retired here,
+  /// by identity and only for its own section. That is not a second exit that
+  /// can disagree with the first — the document's record set is the authority
+  /// the relay admits from, so the queue must never hold a record it lacks.
   ///
   /// The subscription is per model rather than per locator because the model is
   /// what emits: a §8.3 merge — from a save or a sync cycle — *replaces* the
@@ -484,8 +492,21 @@ class WebworkAppState extends ChangeNotifier {
   }
 
   void _relayConflicts(String locator, WebworkDocument document) {
+    _retireDroppedRecords(locator, document);
     if (!document.hasConflicts) return;
     sync.recordConflicts(locator, document.conflicts);
+  }
+
+  /// Retires every flagged §8.4 record whose section the document no longer
+  /// lists as unsettled. Records only: a rich conflict is the view's to retire.
+  void _retireDroppedRecords(String locator, WebworkDocument document) {
+    final flagged = sync.statusFor(locator)?.conflicts;
+    if (flagged == null) return;
+    for (final record in flagged.whereType<WebworkConflictRecord>().toList()) {
+      if (document.conflictFor(record.sectionId) == null) {
+        sync.resolvedRecord(locator, record);
+      }
+    }
   }
 
   @override

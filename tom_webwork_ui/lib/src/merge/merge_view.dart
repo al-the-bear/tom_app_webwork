@@ -249,6 +249,13 @@ class _WebworkMergeViewState extends State<WebworkMergeView> {
           // up with a section that differs from the peer's copy in exactly the
           // field that decides the next merge — re-raising the conflict they
           // just settled.
+          //
+          // The record's retirement is the **third step of the same group**.
+          // Confirming is one decision, and D2 §7 makes one decision one undo
+          // entry; with the retirement outside the group, undo put the old
+          // section back while the document went on claiming it was settled —
+          // unsettled content under a settled record, which is the one
+          // combination §8.4 exists to prevent (wonecodeprpd3).
           document.runGroup('Resolve conflict', () {
             document.detachSection(
               sectionId,
@@ -257,14 +264,14 @@ class _WebworkMergeViewState extends State<WebworkMergeView> {
             if (section != null) {
               document.attachSection(section, label: 'Resolve conflict');
             }
+            // §8.4: "resolving a conflict removes its record". After the
+            // write, because the record is the document's memory that nobody
+            // has looked at this section yet — and until the chosen version
+            // is in, that is still true. Without this the queue would empty on
+            // screen and stay full on disk, and the conflict would be waiting
+            // again the next time the document was opened.
+            document.resolveConflict(sectionId);
           });
-          // §8.4: "resolving a conflict removes its record". After the write,
-          // because the record is the document's memory that nobody has looked
-          // at this section yet — and until the chosen version is in, that is
-          // still true. Without this the queue would empty on screen and stay
-          // full on disk, and the conflict would be waiting again the next time
-          // the document was opened.
-          document.resolveConflict(sectionId);
         }
         app.sync.resolved(row.locator, sectionId: sectionId);
 

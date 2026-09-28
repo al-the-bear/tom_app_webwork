@@ -79,7 +79,13 @@ more than one document at once:
   design: `recordConflicts` is the **one** entry for a conflict and
   `showWebworkMergeView` the one exit, so save-time and sync-cycle conflicts
   share a single queue — which is what makes "D28 adds no new conflict UI"
-  structural rather than a convention.
+  structural rather than a convention. **Confirming a resolution is one undo
+  entry**: the section swap and the §8.4 record's retirement run in one group,
+  so undo brings back the previous section *and* the record, and redo retires
+  both again (D2 §7). That is also the one case where a record leaves the queue
+  without the view — `WebworkAppState`'s relay retires a record the document
+  itself no longer holds, by identity, so the queue never lists a conflict the
+  document has settled.
 - **Collaboration stores (D11)** — `WebworkAnnotationController` holds one
   `WebworkAnnotationStore` per **folder**, refcounted by the documents that need
   it, because §1.1 scopes a collaboration file to a folder while the shell opens

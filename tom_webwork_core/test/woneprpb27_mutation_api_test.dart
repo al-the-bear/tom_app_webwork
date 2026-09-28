@@ -148,7 +148,7 @@ void main() {
 
       doc.recordConflict(WebworkConflictRecord(sectionId: 's1'));
       expect(doc.hasConflicts, isTrue);
-      expect(doc.resolveConflict('s1'), isTrue);
+      expect(doc.resolveConflict('s1'), isNotNull);
 
       expect(events.map((e) => e.kind), [
         WebworkChangeKind.conflictsChanged,

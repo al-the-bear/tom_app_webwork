@@ -171,11 +171,11 @@ void main() async {
 
       final doc = await store.load(medium);
       final historyBefore = ((await store.historyFiles(medium, idIntro))).toSet();
-      expect(doc.resolveConflict(idIntro), isTrue);
+      expect(doc.resolveConflict(idIntro), isNotNull);
       expect(doc.hasConflicts, isFalse);
       expect(doc.dirty, isTrue);
       // Resolving the same conflict twice says so rather than pretending.
-      expect(doc.resolveConflict(idIntro), isFalse);
+      expect(doc.resolveConflict(idIntro), isNull);
 
       await store.save(doc, medium, now: DateTime.utc(2026, 8, 2, 9, 50, 0));
       final manifest = await medium.readString(WebworkBundleStore.manifestFileName);
@@ -282,7 +282,7 @@ void main() async {
       final historyLength = entry.history.length;
       final retainedIndex = int.parse(doc.conflictFor(idIntro)!.loser!);
 
-      expect(doc.resolveConflict(idIntro), isTrue);
+      expect(doc.resolveConflict(idIntro), isNotNull);
       kdbxStore.writeInto(doc, file);
 
       // Gone, not blanked: mode a omits the manifest key when there is nothing

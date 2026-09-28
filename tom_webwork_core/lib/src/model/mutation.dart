@@ -1,4 +1,5 @@
 import 'change_event.dart';
+import 'conflict.dart';
 import 'document.dart';
 import 'section.dart';
 
@@ -250,6 +251,51 @@ class WebworkPreferencesEdit extends WebworkMutation {
 
   @override
   String toString() => 'WebworkPreferencesEdit($label: $group)';
+}
+
+/// The inverse of a change to a section's §8.4 conflict record — the record
+/// as it stood before, or its absence (`null`).
+///
+/// A record is document state like any other field, and D5 §5's confirm is
+/// **one** gesture that does two things: swaps the live section for the chosen
+/// version and retires the record. Without this variant the second half had no
+/// inverse, so undoing a resolution put the old section back while the
+/// document went on claiming it was settled — the one combination §8.4 exists
+/// to prevent, reachable with two keystrokes. Restoring the record restores the
+/// document's memory that nobody has confirmed this section.
+///
+/// [previousRecord] is carried whole (loser locator and retained state) because
+/// a re-recorded conflict has to be as resolvable as the original: a record
+/// without its retained side would send the merge view back to a two-pane
+/// degradation the user never saw the first time.
+class WebworkConflictEdit extends WebworkMutation {
+  final String sectionId;
+
+  @override
+  final String label;
+
+  final WebworkConflictRecord? previousRecord;
+
+  WebworkConflictEdit({
+    required this.sectionId,
+    required this.label,
+    required WebworkConflictRecord? previousRecord,
+  }) : previousRecord = previousRecord?.clone();
+
+  @override
+  void _applyInverse(WebworkDocument document) {
+    final record = previousRecord;
+    if (record == null) {
+      document.resolveConflict(sectionId, origin: WebworkChangeOrigin.undo);
+    } else {
+      document.recordConflict(record.clone(), origin: WebworkChangeOrigin.undo);
+    }
+  }
+
+  @override
+  String toString() =>
+      'WebworkConflictEdit($label on $sectionId, '
+      '${previousRecord == null ? "none" : "record"} before)';
 }
 
 /// A composite of steps applied in order and undone **newest-first** (§7).
