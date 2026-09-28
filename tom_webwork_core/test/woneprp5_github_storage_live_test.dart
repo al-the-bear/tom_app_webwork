@@ -37,7 +37,8 @@
 /// The suites are also **serialised against one another** ([LiveGitHubLock]):
 /// `dart test` runs them concurrently by default, and two suites loading one
 /// repository at once widen its read-after-write window, which is a different
-/// problem from the write race the branch already solves. Every read that
+/// problem from the write race the branch already solves. The lock is a ref in
+/// the scratch repository, so it holds across machines as well as within one. Every read that
 /// depends on a write this suite just made is preceded by a [settleObject] at
 /// the seam.
 ///

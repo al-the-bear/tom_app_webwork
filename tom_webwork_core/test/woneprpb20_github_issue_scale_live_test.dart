@@ -96,10 +96,12 @@
 ///
 /// [LiveGitHubLock] is still taken, as the guard for every path that is not the
 /// runner: a plain `dart test` over the package starts the live suites together
-/// whenever a credential is in the environment, and there the lock is the only
-/// thing between two suites and one repository. Queueing there is correct but
-/// can outlast a `setUpAll`; a loud timeout is the acceptable failure, two
-/// suites on one repository is not.
+/// whenever a credential is in the environment, and a second machine using the
+/// same token starts its own. The lock is a ref in the scratch repository, taken
+/// and heartbeated by fast-forward pushes, so it serialises suites **across
+/// hosts**, not only within one. Queueing there is correct but can outlast a
+/// `setUpAll`; a loud timeout is the acceptable failure, two suites on one
+/// repository is not.
 @Timeout(Duration(minutes: 30))
 library;
 

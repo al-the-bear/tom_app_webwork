@@ -69,7 +69,8 @@
 ///
 /// `GITHUB_TEST_REPO` is deliberately unused — the repositories are made here.
 ///
-/// It still takes the [LiveGitHubLock] the other live suites hold. Its own
+/// It still takes the [LiveGitHubLock] the other live suites hold — a ref in
+/// the scratch repository, so it serialises across machines. Its own
 /// repositories cannot be raced by anyone, but the *token* is shared, and two
 /// live suites hammering one token is what widens GitHub's read-your-writes
 /// window into the intermittent failures woneprpb38 removed. The library

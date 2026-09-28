@@ -31,12 +31,13 @@
 library;
 
 import 'dart:async';
-import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:test/test.dart';
+import 'package:tom_github_api/tom_github_api.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 
+import 'support/fake_github_server.dart';
 import 'support/github_live.dart';
 
 const shaWritten = 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa';
@@ -246,113 +247,183 @@ void main() {
     });
   });
 
-  group('woneprpb38 LiveGitHubLock', () {
-    // A name of its own: taking the real lock here would serialise this offline
-    // test against a live suite that may be running, which is both slow and a
-    // way for a token-free run to be blocked by a token-bearing one.
-    final name = 'webwork_live_github_test_$pid.lock';
-    final file = LiveGitHubLock.fileFor(name);
+  group('woneprpb38 LiveGitHubLock (on the remote, woneprpc132)', () {
+    // Two clients on one fake server stand in for two machines: each holds its
+    // own connection and neither shares state with the other except through
+    // the repository — which is the whole point of moving the lock there.
+    late FakeGitHubServer server;
+    const slug = 'al-the-bear/lock-test';
+    const fast = Duration(milliseconds: 20);
 
-    tearDown(() {
-      if (file.existsSync()) file.deleteSync();
+    GitHubApiClient host() => GitHubApiClient(
+          token: 'test-token',
+          httpClient: server.client,
+          baseUrl: FakeGitHubServer.baseUrl,
+          retryPolicy: GitHubRetryPolicy.none,
+          minMutativeInterval: Duration.zero,
+        );
+
+    Future<LiveGitHubLock> take(
+      String suite,
+      GitHubApiClient client, {
+      Duration staleAfter = const Duration(minutes: 5),
+      Duration heartbeat = const Duration(minutes: 5),
+      Duration maxWait = const Duration(seconds: 10),
+    }) =>
+        LiveGitHubLock.acquire(
+          suite,
+          client: client,
+          repoSlug: slug,
+          staleAfter: staleAfter,
+          heartbeat: heartbeat,
+          poll: fast,
+          maxWait: maxWait,
+        );
+
+    String? head() => server.repo(slug).refs[LiveGitHubLock.ref];
+
+    Future<String> messageOfHead(GitHubApiClient client) async => (await client
+            .git
+            .getCommit(owner: 'al-the-bear', repo: 'lock-test', sha: head()!))
+        .message;
+
+    setUp(() {
+      server = FakeGitHubServer();
+      server.repo(slug);
     });
 
     test(
-        'WONEPRPB38-06: a second holder waits for the first and gets the lock '
-        'when it is released [0905]', () async {
-      final first = await LiveGitHubLock.acquire('suite-a', name: name);
+        'WONEPRPB38-06: a second host waits for the first and gets the lock '
+        'when it is released [0928]', () async {
+      final a = host(), b = host();
+      final first = await take('suite-a', a);
 
       var secondHeld = false;
-      final second = LiveGitHubLock.acquire('suite-b', name: name)
-          .then((lock) {
+      final second = take('suite-b', b).then((lock) {
         secondHeld = true;
         return lock;
       });
-
-      // Long enough for several acquire attempts at the 100–300 ms retry
-      // cadence, and well inside the staleness window, so the only reason the
-      // second is still waiting is that the first holds the lock.
-      await Future<void>.delayed(const Duration(milliseconds: 700));
-      expect(secondHeld, isFalse, reason: 'the lock is exclusive');
+      await Future<void>.delayed(const Duration(milliseconds: 300));
+      expect(secondHeld, isFalse, reason: 'the lock is exclusive across hosts');
 
       await first.release();
       await (await second).release();
       expect(secondHeld, isTrue);
-      expect(file.existsSync(), isFalse, reason: 'released means gone');
+      expect(head(), isNull, reason: 'released means the ref is gone');
     });
 
     test(
-        'WONEPRPB38-07: a lock left behind by a run that died is broken by the '
-        'next waiter [0905]', () async {
-      // A file with no heartbeat behind it — exactly what a killed run leaves.
-      // Without the break it would block the next run for the length of the
-      // wait, which on a CI machine means the suite that was supposed to be
-      // serialised is simply never run.
-      file.writeAsStringSync('suite-dead pid=1 at=long-ago\n');
+        'WONEPRPB38-07: a lock left by a run that died is taken over once it '
+        'has not moved for the stale window [0928]', () async {
+      final dead = host();
+      // What a killed run leaves: a lock that nothing heartbeats.
+      final corpse = await take('suite-dead', dead);
+      corpse.detachForTest();
 
-      final taken = await LiveGitHubLock.acquire(
-        'suite-live',
-        name: name,
-        staleAfter: const Duration(milliseconds: 200),
-      );
-
-      expect(file.readAsStringSync(), startsWith('suite-live'));
+      final live = host();
+      final taken = await take('suite-live', live,
+          staleAfter: const Duration(milliseconds: 150));
+      expect(await messageOfHead(live), startsWith('suite-live'));
       await taken.release();
     });
 
     test(
-        'WONEPRPB38-08: a held lock is not broken while it keeps beating '
-        '[0905]', () async {
-      // The other half of WONEPRPB38-07, and the one that would make the lock
-      // useless if it were wrong: a staleness break that fires on a *live*
-      // holder hands the repository to two suites at once, which is the state
-      // the lock exists to prevent.
-      final holder = await LiveGitHubLock.acquire(
-        'suite-a',
-        name: name,
-        staleAfter: const Duration(milliseconds: 300),
-        heartbeat: const Duration(milliseconds: 60),
-      );
+        'WONEPRPB38-08: a lock is not taken over while its holder keeps '
+        'beating [0928]', () async {
+      final holder = await take('suite-a', host(),
+          heartbeat: const Duration(milliseconds: 40));
 
       var broken = false;
-      unawaited(LiveGitHubLock.acquire(
-        'suite-b',
-        name: name,
-        staleAfter: const Duration(milliseconds: 300),
-        heartbeat: const Duration(milliseconds: 60),
-      ).then((lock) async {
+      unawaited(take('suite-b', host(),
+              staleAfter: const Duration(milliseconds: 200))
+          .then((lock) async {
         broken = true;
         await lock.release();
       }));
 
-      // Several staleness windows' worth of beating.
-      await Future<void>.delayed(const Duration(milliseconds: 1200));
-      expect(broken, isFalse);
-      expect(file.readAsStringSync(), startsWith('suite-a'));
+      // Several stale windows of beating: the waiter sees the head move.
+      await Future<void>.delayed(const Duration(milliseconds: 900));
+      expect(broken, isFalse,
+          reason: 'breaking a live holder hands the repository to two suites');
+      expect(holder.lost, isFalse);
 
       await holder.release();
-      // Let the waiter take and release it, so the tearDown is not racing it.
-      await Future<void>.delayed(const Duration(milliseconds: 500));
+      await Future<void>.delayed(const Duration(milliseconds: 300));
+      expect(broken, isTrue, reason: 'and the waiter gets it on release');
     });
 
     test(
-        'WONEPRPB38-09: giving up waiting fails with the holder named [0905]',
-        () async {
-      final holder = await LiveGitHubLock.acquire('suite-a', name: name);
-
+        'WONEPRPB38-09: giving up waiting fails with the holder named '
+        '[0928]', () async {
+      final holder = await take('suite-a', host());
       final message = await failureOf(() async {
-        final lock = await LiveGitHubLock.acquire(
-          'suite-b',
-          name: name,
-          maxWait: const Duration(milliseconds: 300),
-        );
+        final lock = await take('suite-b', host(),
+            maxWait: const Duration(milliseconds: 200));
         await lock.release();
       });
-
       expect(message, isNotNull);
       expect(message, contains('suite-a'),
           reason: 'a run blocked for half an hour must say by whom');
       await holder.release();
+    });
+
+    test(
+        'WONEPRPC132-1: a takeover that loses the race to another breaker is '
+        'refused, and the loser keeps waiting [0928]', () async {
+      final a = host();
+      final corpse = await take('suite-dead', a);
+      corpse.detachForTest();
+      final stale = head()!;
+
+      // A rival breaker's takeover: a commit on top of the stale head, which
+      // the fake lands in the instant before ours is applied — the one
+      // interleaving a timing-based test cannot produce on demand.
+      final rival = (await a.git.createCommit(
+        owner: 'al-the-bear',
+        repo: 'lock-test',
+        message: 'suite-rival took it',
+        treeSha: (await a.git.getCommit(
+                owner: 'al-the-bear', repo: 'lock-test', sha: stale))
+            .treeSha,
+        parentShas: [stale],
+      ))
+          .sha;
+      server.beforeRefUpdate = () => server.repo(slug).refs[LiveGitHubLock.ref] =
+          rival;
+
+      final c = host();
+      final lock = await take('suite-c', c,
+          staleAfter: const Duration(milliseconds: 100));
+
+      final mine = await c.git
+          .getCommit(owner: 'al-the-bear', repo: 'lock-test', sha: head()!);
+      expect(mine.message, startsWith('suite-c'));
+      expect(mine.parentShas, [rival],
+          reason: 'its first takeover (from the dead run) must have been '
+              'refused — a forced push would have silently overwritten the '
+              'rival and left two holders — so it waited out the rival\'s lock '
+              'too and took over from *that*');
+      await lock.release();
+    });
+
+    test(
+        'WONEPRPC132-2: a holder whose lock was taken over learns it, and its '
+        'release does not delete the new holder\'s lock [0928]', () async {
+      final slow = await take('suite-slow', host(),
+          heartbeat: const Duration(hours: 1));
+      // It stops beating (a suspended laptop), so another host takes over.
+      final other = await take('suite-other', host(),
+          staleAfter: const Duration(milliseconds: 100));
+
+      await slow.beatForTest();
+      expect(slow.lost, isTrue,
+          reason: 'its next beat is not a fast-forward from its own head');
+
+      await slow.release();
+      expect(head(), isNotNull,
+          reason: 'releasing a lost lock must leave the new holder\'s ref');
+      await other.release();
+      expect(head(), isNull);
     });
   });
 }

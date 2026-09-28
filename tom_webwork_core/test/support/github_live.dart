@@ -23,7 +23,6 @@ import 'package:tom_github_api/tom_github_api.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 
 import 'github_live_config.dart';
-import 'workspace_roots.dart';
 
 export 'github_live_config.dart';
 
@@ -701,169 +700,302 @@ Future<List<GitHubGitCommit>> settleCommitCount(
 
 // ── Serialising the live suites ──────────────────────────────────────────────
 
-/// The one lock every live GitHub suite holds while it runs.
+/// The one lock every live GitHub suite holds while it runs — **on the remote**,
+/// so it serialises suites across machines, not only within one.
 ///
-/// The live suites already isolate their *branches*, which removes the write
-/// race. What they cannot isolate is the thing that made them intermittent: two
-/// suites loading one repository at once **widen its read-after-write window**,
-/// so each makes the other's just-written objects take longer to become
-/// visible. Measured at HEAD with all other work stashed — the two suites pass
-/// alone and fail together, in a subset that moves between runs.
+/// The live suites isolate their *branches*, which removes the write race. What
+/// they cannot isolate is what made them intermittent: two clients loading one
+/// repository at once **widen its read-after-write window**, so each makes the
+/// other's just-written objects take longer to become visible — measured at
+/// HEAD, the suites pass alone and fail together in a subset that moves between
+/// runs. That is a property of the *repository*, and some contention is wider
+/// still: a secondary rate limit and the 30-a-minute search budget are
+/// **account**-wide, so a suite that earns a limit refuses every other client
+/// of the token. A lock scoped to one machine addresses only the case that was
+/// first reproduced; two hosts — or a developer and a nightly job — sharing a
+/// token would collide with the lock held on both sides and nothing looking
+/// wrong.
 ///
-/// `dart test` runs suites concurrently by default and has no per-tag
-/// concurrency, so the serialisation has to be expressed by the suites
-/// themselves. A lock file rather than `RandomAccessFile.lock`, because POSIX
-/// record locks are held per **process** and `dart test` runs its VM suites as
-/// isolates of one process — the OS lock would simply be granted twice and the
-/// suites would run concurrently while appearing to be serialised, which is
-/// worse than not locking at all.
+/// So the lock is a ref, [ref], in the shared scratch repository, and the
+/// arbitration is GitHub's own compare-and-swap. Taking a free lock is
+/// `POST /git/refs` (refused with 422 if the ref exists). Every heartbeat is a
+/// new commit whose parent is the holder's previous one, pushed **non-forced**:
+/// GitHub accepts it only as a fast-forward, so a holder whose lock was taken
+/// over learns so on its next beat. Breaking a lock that has stopped beating
+/// is the same move from the other side — a commit on top of the stale head,
+/// pushed non-forced — so of two waiters breaking at once exactly one succeeds.
+/// Deleting a ref has no such guard, which is why nothing but the holder's own
+/// release ever deletes it.
 ///
-/// The holder heartbeats the file, and a waiter breaks a lock that has stopped
-/// beating. That is what keeps a killed run from blocking the next one for the
-/// length of a suite timeout, without needing to guess whether a recorded pid is
-/// still alive.
+/// **Staleness is judged by the waiter's clock alone**: a lock is stale when
+/// its head has not moved for [staleAfter] of the *waiter's* own observation.
+/// No timestamp written on one host is compared with a clock on another.
+///
+/// The remote side costs little: the holder writes two git-data objects per
+/// heartbeat, which are not content creation, and a waiter polls with
+/// conditional reads, which are answered `304` and cost no primary quota.
 class LiveGitHubLock {
-  /// How long a lock may go unheartbeated before a waiter breaks it.
-  static const staleAfter = Duration(seconds: 10);
+  /// The ref every live suite contends for, in the scratch repository.
+  static const ref = 'webwork-live/lock';
 
-  /// How often the holder touches the file. Comfortably inside [staleAfter], so
-  /// a busy machine missing a beat does not lose the lock.
-  static const heartbeat = Duration(seconds: 2);
+  /// How long a waiter must see the lock's head unchanged before breaking it.
+  /// Several heartbeats, so a slow network or a busy machine does not lose it.
+  static const staleAfter = Duration(minutes: 3);
+
+  /// How often the holder moves the ref.
+  static const heartbeat = Duration(seconds: 30);
+
+  /// How often a waiter looks.
+  static const poll = Duration(seconds: 5);
 
   /// How long a waiter waits before giving up. Longer than the longest live
   /// suite, because the whole point is to queue behind one.
   static const maxWait = Duration(minutes: 30);
 
-  /// The lock every live GitHub suite takes.
-  ///
-  /// Membership is asserted rather than asserted-in-prose: `woneprpc80`'s guard
-  /// derives it from the live gate, so a suite that reaches GitHub and skips
-  /// the lock fails a test rather than a reader's attention.
-  static const fileName = 'webwork_live_github.lock';
-
-  final File _file;
-  final String _suite;
+  final GitHubApiClient _client;
+  final bool _ownsClient;
+  final String _owner;
+  final String _repo;
+  final String _treeSha;
+  final String _label;
+  String _head;
+  bool _lost = false;
+  bool _released = false;
   Timer? _pulse;
 
-  LiveGitHubLock._(this._file, this._suite);
+  LiveGitHubLock._(
+    this._client,
+    this._ownsClient,
+    this._owner,
+    this._repo,
+    this._treeSha,
+    this._label,
+    this._head,
+  );
 
-  /// Where the lock with [name] lives. Exposed so the lock's own test can look
-  /// at the file it is manipulating.
-  static File fileFor(String name) => File('${_ztmp().path}/$name');
+  /// Whether a heartbeat found the lock taken over. A holder cannot abort its
+  /// own suite from a timer, so this is reported rather than thrown.
+  bool get lost => _lost;
 
   /// Takes the lock, waiting for whoever holds it.
   ///
   /// **This is the guard, not the schedule.** The sanctioned way to run the
   /// live suites is `tool/run_live_tests.dart`, which passes `--concurrency=1`
-  /// and therefore never contends here. What this defends is every other path —
-  /// chiefly a plain `dart test` over the package, which starts the live suites
-  /// together whenever a credential is in the environment.
+  /// and therefore never contends here *within one machine*. What this defends
+  /// is every other path: a plain `dart test` with a credential set, and any
+  /// second machine using the same token.
   ///
   /// Waiting here is correct and can be slow, and the slowness cannot be
   /// engineered away from inside a suite. A library-level `@Timeout` does
   /// **not** bound `setUpAll` — measured, a 45-second `setUpAll` survives a
-  /// 20-second library timeout — so a queueing suite cannot buy itself room,
-  /// and ordering the queue would not help either: seven of these suites total
-  /// about fifteen minutes, so fair or unfair somebody waits longer than a
-  /// `setUpAll` is allowed to take. A loud timeout on an unsanctioned path is
-  /// the acceptable failure; two suites on one repository is not.
+  /// 20-second library timeout — so a queueing suite cannot buy itself room. A
+  /// loud timeout on an unsanctioned path is the acceptable failure; two suites
+  /// on one repository is not.
   ///
-  /// The three timings are parameters rather than constants **only** so this
-  /// class can be tested: a test of the staleness break that had to wait
-  /// [staleAfter] real seconds, or that used the real lock file, would either be
-  /// slow or would serialise itself against a live suite it knows nothing about.
-  /// Every live suite calls this with the defaults.
+  /// [client] and [repoSlug] default to the live credential and scratch
+  /// repository. The timings are parameters **only** so the lock can be tested
+  /// against the fake server without real minutes passing; every live suite
+  /// calls this with the defaults.
   static Future<LiveGitHubLock> acquire(
     String suite, {
-    String name = fileName,
+    GitHubApiClient? client,
+    String? repoSlug,
     Duration staleAfter = staleAfter,
     Duration heartbeat = heartbeat,
+    Duration poll = poll,
     Duration maxWait = maxWait,
   }) async {
-    final file = fileFor(name);
+    final owns = client == null;
+    final api = client ?? GitHubApiClient(token: _liveToken());
+    final slug = repoSlug ?? _liveRepo();
+    final owner = slug.split('/').first;
+    final repo = slug.split('/').last;
+    final label = '$suite host=${Platform.localHostname} pid=$pid';
+
+    final blob = await api.git.createBlob(
+      owner: owner,
+      repo: repo,
+      bytes: Uint8List.fromList(
+          utf8.encode('Held by a Webwork live test run. Safe to delete only '
+              'when no live test is running.\n')),
+    );
+    final tree = await api.git.createTree(
+      owner: owner,
+      repo: repo,
+      entries: [GitHubTreeEntry(path: 'LOCK', sha: blob)],
+    );
+    Future<String> commitOn(List<String> parents) async => (await api.git
+            .createCommit(
+          owner: owner,
+          repo: repo,
+          message: '$label at=${DateTime.now().toUtc().toIso8601String()}',
+          treeSha: tree.sha,
+          parentShas: parents,
+        ))
+        .sha;
+
     final jitter = Random();
     final deadline = DateTime.now().add(maxWait);
+    String? seen;
+    var seenSince = DateTime.now();
+    String? etag;
     while (true) {
+      // A free lock: create the ref. 422 means somebody holds it.
       try {
-        await file.create(exclusive: true);
-        final lock = LiveGitHubLock._(file, suite);
-        lock._beat();
-        // Read back once: a waiter that broke a lock in the same instant could
-        // have deleted ours between the create and the write.
-        if (file.readAsStringSync().startsWith(suite)) {
-          lock._pulse = Timer.periodic(heartbeat, (_) => lock._beat());
-          return lock;
-        }
-      } on FileSystemException {
-        _breakIfStale(file, staleAfter);
+        final first = await commitOn(const []);
+        await api.git
+            .createRef(owner: owner, repo: repo, ref: ref, sha: first);
+        return LiveGitHubLock._(api, owns, owner, repo, tree.sha, label, first)
+          .._start(heartbeat);
+      } on GitHubValidationException {
+        // Held. Fall through to watch it.
       }
+
+      final read = await api.git.getRefConditional(
+        owner: owner,
+        repo: repo,
+        ref: ref,
+        ifNoneMatch: etag,
+      ).then<GitHubConditional<GitHubGitRef>?>((r) => r,
+          onError: (Object e) => e is GitHubNotFoundException ? null : throw e);
+      if (read != null) {
+        etag = read.etag ?? etag;
+        final head = read.notModified ? seen : read.value!.sha;
+        if (head != seen) {
+          seen = head;
+          seenSince = DateTime.now();
+        } else if (head != null &&
+            DateTime.now().difference(seenSince) >= staleAfter) {
+          // Take it over by fast-forward from the stale head: of two breakers,
+          // only the first to push succeeds.
+          final mine = await commitOn([head]);
+          try {
+            await api.git.updateRef(
+                owner: owner, repo: repo, ref: ref, sha: mine);
+            final holder = await _holderOf(api, owner, repo, head);
+            // ignore: avoid_print — a broken lock is a thing a run must be
+            // able to explain afterwards.
+            print('LiveGitHubLock: took over a lock that had not moved for '
+                '${staleAfter.inSeconds} s (last held by: $holder)');
+            return LiveGitHubLock._(
+                api, owns, owner, repo, tree.sha, label, mine)
+              .._start(heartbeat);
+          } on GitHubValidationException {
+            // Another waiter broke it first; watch the new holder.
+            seen = null;
+          }
+        }
+      }
+
       if (DateTime.now().isAfter(deadline)) {
+        final holder = seen == null
+            ? '<unknown>'
+            : await _holderOf(api, owner, repo, seen);
+        if (owns) api.close();
         fail(
           'Waited ${maxWait.inSeconds} s for the live-GitHub lock '
-          '(${file.path}) and never got it. It is held by: '
-          '${_read(file)?.trim() ?? '<unreadable>'}.',
+          '($slug refs/$ref) and never got it. It is held by: $holder.',
         );
       }
       await Future<void>.delayed(
-        Duration(milliseconds: 100 + jitter.nextInt(200)),
+        poll + Duration(milliseconds: jitter.nextInt(1 + poll.inMilliseconds ~/ 4)),
       );
     }
   }
 
   /// Releases the lock. Safe to call twice.
   Future<void> release() async {
+    if (_released) return;
     _pulse?.cancel();
     _pulse = null;
-    // Only our own: a lock we already lost to a staleness break belongs to
-    // whoever took it, and deleting it would hand the repository to a third.
-    if ((_read(_file) ?? '').startsWith(_suite)) {
-      try {
-        _file.deleteSync();
-      } on FileSystemException {
-        // Already gone; nothing to release.
+    try {
+      // Only our own: a lock taken over belongs to whoever took it, and
+      // deleting it would hand the repository to a third party. Ownership is
+      // proved by a *write*, not a read: a ref read can be served by a lagging
+      // replica, while a fast-forward the primary accepts means the ref was
+      // ours at that instant — and a takeover needs [staleAfter] of stillness,
+      // which a ref just moved cannot have.
+      await _beat();
+      if (!_lost) {
+        await _client.git.deleteRef(owner: _owner, repo: _repo, ref: ref);
       }
+    } on GitHubException {
+      // Already gone, or unreachable: a lock nobody moves goes stale and is
+      // broken by the next waiter, which is exactly the crashed-run path.
+    } finally {
+      _released = true;
+      if (_ownsClient) _client.close();
     }
   }
 
-  void _beat() {
+  /// Stops this holder heartbeating without releasing — what a killed or
+  /// suspended run looks like from the remote. Test-only.
+  void detachForTest() {
+    _pulse?.cancel();
+    _pulse = null;
+    _released = true;
+    if (_ownsClient) _client.close();
+  }
+
+  /// Runs one heartbeat now. Test-only.
+  Future<void> beatForTest() => _beat();
+
+  void _start(Duration heartbeat) {
+    _pulse = Timer.periodic(heartbeat, (_) => unawaited(_beat()));
+  }
+
+  Future<void> _beat() async {
+    if (_lost || _released) return;
     try {
-      _file.writeAsStringSync(
-        '$_suite pid=$pid at=${DateTime.now().toIso8601String()}\n',
-      );
-    } on FileSystemException {
-      // The file was broken out from under us. The next read-back or release
-      // notices; a heartbeat is not the place to fail a suite.
+      final next = (await _client.git.createCommit(
+        owner: _owner,
+        repo: _repo,
+        message: '$_label at=${DateTime.now().toUtc().toIso8601String()}',
+        treeSha: _treeSha,
+        parentShas: [_head],
+      ))
+          .sha;
+      await _client.git
+          .updateRef(owner: _owner, repo: _repo, ref: ref, sha: next);
+      _head = next;
+    } on GitHubValidationException {
+      // Not a fast-forward from our own last beat: somebody took the lock over.
+      _lost = true;
+      _pulse?.cancel();
+      // ignore: avoid_print — the run must be able to say why it overlapped.
+      print('LiveGitHubLock: lost the lock ($_label) — another run took it '
+          'over after it stopped moving');
+    } on GitHubException {
+      // A transient failure: the next beat tries again, well inside staleAfter.
     }
   }
 
-  static void _breakIfStale(File file, Duration staleAfter) {
+  static Future<String> _holderOf(
+      GitHubApiClient api, String owner, String repo, String sha) async {
     try {
-      final age = DateTime.now().difference(file.statSync().modified);
-      if (age <= staleAfter) return;
-      // ignore: avoid_print — a broken lock is a thing a run must be able to
-      // explain afterwards.
-      print('LiveGitHubLock: breaking a lock last heartbeated '
-          '${age.inSeconds} s ago (${_read(file)?.trim()})');
-      file.deleteSync();
-    } on FileSystemException {
-      // Released while we looked at it — the retry will take it.
+      final commit = await api.git.getCommit(owner: owner, repo: repo, sha: sha);
+      return commit.message.trim();
+    } on GitHubException {
+      return '<unreadable>';
     }
   }
 
-  static String? _read(File file) {
-    try {
-      return file.readAsStringSync();
-    } on FileSystemException {
-      return null;
+  static String _liveToken() {
+    final token = GitHubLiveConfig.fromEnvironment()?.token ?? githubRepoAdminToken;
+    if (token == null) {
+      fail('LiveGitHubLock needs a credential: set $githubTokenVar or '
+          '$githubRepoAdminTokenVar.');
     }
+    return token;
   }
 
-  /// The workspace's `ztmp`, where the live-GitHub lock lives.
-  ///
-  /// The walk that finds it is shared (`workspace_roots.dart`) rather than
-  /// written here, because three suites and this helper all used to derive a
-  /// root and each did it differently.
-  static Directory _ztmp() => workspaceZtmp();
+  /// The scratch repository — read from the environment directly, because
+  /// the suite with its own credential has no [GitHubLiveConfig] and still
+  /// contends for the same lock.
+  static String _liveRepo() {
+    final repo = Platform.environment[githubRepoVar];
+    return (repo == null || repo.isEmpty) ? defaultGitHubTestRepo : repo;
+  }
 }
 
 /// A repository this run **created**, and will delete again.

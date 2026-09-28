@@ -46,7 +46,8 @@
 /// one that showed why: two live suites loading the same repository at once
 /// widen GitHub's read-your-writes window until a just-pushed commit is
 /// routinely invisible to the client that is about to read it. So the live
-/// suites also hold a [LiveGitHubLock] and run one at a time, and every write
+/// suites also hold a [LiveGitHubLock] — a ref in the scratch repository, so
+/// across machines too — and run one at a time, and every write
 /// is followed by an explicit [settleObject] / [settleBranchPast] at the seam
 /// before the read that depends on it. Neither is a blanket wait: a settle
 /// names the sha it is waiting for and fails loudly with both shas when the

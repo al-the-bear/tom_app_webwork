@@ -152,9 +152,9 @@ void main() {
     test(
         'C80-03: the lock\'s own test is excluded by the rule, not by an '
         'exemption [0922]', () {
-      // The one suite that must NOT take the shared lock: it manipulates a
-      // lock file of its own, and taking the real one would make it wait for
-      // whatever it was about to test. It falls outside the rule already,
+      // The one suite that must NOT take the shared lock: it exercises the lock
+      // against a fake server of its own, and taking the real one would make
+      // it wait for whatever it was about to test. It falls outside the rule already,
       // because it needs no live credential — which is why this file carries
       // no exemption list at all. Asserted so that a future edit giving it a
       // credential gate is caught rather than silently admitted.
@@ -163,7 +163,7 @@ void main() {
       expect(ownTest!.contains(_liveGate), isFalse,
           reason: 'it takes no live credential, so the rule does not reach it');
       expect(ownTest.contains(_takesLock), isTrue,
-          reason: 'it does exercise the lock — with a name of its own');
+          reason: 'it does exercise the lock — against a fake server');
     });
   });
 }

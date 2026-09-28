@@ -51,7 +51,8 @@
 /// have the account refused for a while; and — because L1 needs a document on
 /// a per-run branch — `WEBWORK_ALLOW_WIDE_TOKEN=1` on a classic PAT (see
 /// `testaccounts.webwork.md` §1.3). Serialised against every other live suite
-/// by `LiveGitHubLock`, since a limit earned here is account-wide.
+/// — on every machine sharing the token — by `LiveGitHubLock`, a ref in the
+/// scratch repository, since a limit earned here is account-wide.
 @Timeout(Duration(minutes: 75))
 library;
 

@@ -490,6 +490,14 @@ class FakeGitHubServer {
         return _createRef(r, body);
       case ('PATCH', 'refs'):
         return _updateRef(r, rest.sublist(2).join('/'), body);
+      // GitHub answers 204 for a deleted ref and 422 for one that does not
+      // exist ("Reference does not exist").
+      case ('DELETE', 'refs'):
+        final ref = rest.sublist(2).join('/');
+        if (r.refs.remove(ref) == null) {
+          return _json(422, {'message': 'Reference does not exist'});
+        }
+        return http.Response('', 204);
       case ('GET', 'commits'):
         return _getCommit(rest[2]);
       case ('POST', 'commits'):
@@ -596,6 +604,11 @@ class FakeGitHubServer {
     }
     final sha = body['sha'] as String;
     final force = body['force'] as bool? ?? false;
+    // GitHub updates only a ref that exists; creating one is `POST /git/refs`.
+    // Answering 200 here would let a stale holder resurrect a released ref.
+    if (!r.refs.containsKey(ref)) {
+      return _json(422, {'message': 'Reference does not exist'});
+    }
     if (!force && !_isAncestor(r.refs[ref], sha)) {
       return _json(422, {
         'message': 'Update is not a fast forward',

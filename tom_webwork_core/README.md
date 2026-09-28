@@ -893,7 +893,11 @@ reproduce is still readable afterwards.
 
 A plain `dart test` over the package does not serialise them. With a credential
 in the environment it starts them together, and what stands between two suites
-and one repository is then `LiveGitHubLock`, which every live suite takes.
+and one repository is then `LiveGitHubLock`, which every live suite takes. The
+lock is a ref in the scratch repository (`refs/webwork-live/lock`), taken with a
+create and heartbeated and broken by fast-forward pushes, so it also serialises
+suites on **different machines** sharing the token — which the runner's
+`--concurrency=1` cannot, since it orders suites on one machine only.
 Queueing on it is correct but slow, and it can outlast a `setUpAll` — a timeout
 on that path is the intended loud failure, not a defect to tune away. The
 serialisation cannot be moved into the suites themselves: a library-level
