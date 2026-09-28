@@ -30,8 +30,8 @@ library;
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
-import 'package:tom_webwork_ui/tom_webwork_ui.dart';
 
+import 'support/collaboration_sync_client.dart';
 import 'support/memory_remote.dart';
 
 const folder = 'mem:/library';
@@ -51,104 +51,13 @@ WebworkComment comment(String id, String body) => WebworkComment(
       body: body,
     );
 
-/// The real [WebworkAnnotationStoreBase] over a medium of its own.
-///
-/// A medium rather than the remote, and that is the point rather than a
-/// shortcut: once the folder is on the loop the store must not write at all, so
-/// where its own persistence *would* have gone is irrelevant — and making it a
-/// different place is what lets [_Store.persists] prove it never went there.
-final class _Store extends WebworkAnnotationStoreBase {
-  _Store(this.scope);
-
-  @override
-  final WebworkAnnotationScope scope;
-
-  int persists = 0;
-
-  @override
-  Future<void> loadAll() async {}
-
-  @override
-  Future<void> persist(Set<String> sections) async => persists++;
-
-  @override
-  Future<void> retireSource() async {}
-}
-
-/// One device: its own storage view onto the shared remote, its own scheduler,
-/// its own controllers.
-class _Client {
-  final MemoryStorage storage;
-  late final WebworkSyncScheduler scheduler;
-  late final WebworkSyncController sync;
-  late final WebworkAnnotationController annotations;
-  final Map<WebworkAnnotationScope, _Store> stores = {};
-
-  /// Set to refuse the sidecar backend, so a folder resolves to Issues.
-  bool issuesOnly = false;
-
-  _Client(MemoryRemote remote) : storage = MemoryStorage(remote) {
-    scheduler = WebworkSyncScheduler();
-    sync = WebworkSyncController(
-      scheduler: scheduler,
-      journal: WebworkMemoryCommitJournal(),
-      documentStore: WebworkDocumentStore(backends: [storage]),
-    );
-    annotations = WebworkAnnotationController(
-      settings: WebworkCollaborationSettings(),
-      sync: sync,
-      createStore: (scope, backend) {
-        final store = stores.putIfAbsent(scope, () => _Store(scope));
-        return WebworkAnnotationStoreResult(
-          store,
-          container: backend == WebworkAnnotationBackend.githubIssues
-              ? null
-              : WebworkCollaborationChoice(
-                  form: WebworkCollaborationForm.yaml,
-                  discovery: WebworkCollaborationDiscovery(
-                    scope: scope,
-                    present: const {},
-                  ),
-                ),
-        );
-      },
-      syncUnits: (scope, store, form) => WebworkCollaborationSyncUnit(
-        annotations: store as WebworkAnnotationStoreBase,
-        storage: storage,
-        folder: scope.folder,
-      ),
-    );
-  }
-
-  String get sidecar =>
-      WebworkCollaborationForm.yaml.locatorIn(folder);
-
-  _Store storeFor(String folder) =>
-      stores[WebworkAnnotationScope(folder)]!;
-
-  bool _disposed = false;
-
-  Future<void> dispose() async {
-    if (_disposed) return;
-    _disposed = true;
-    annotations.dispose();
-    // A microtask, because the controller's own teardown untracks each folder
-    // through a `Future` it cannot await — `ChangeNotifier.dispose` is
-    // synchronous. Letting it land before the sync controller goes is what a
-    // composition root does by disposing in this order.
-    await Future<void>.delayed(Duration.zero);
-    sync.dispose();
-    await scheduler.dispose();
-  }
-}
-
 void main() {
   late MemoryRemote remote;
-  late _Client a;
+  late CollaborationSyncClient a;
 
   setUp(() {
     remote = MemoryRemote();
-    a = _Client(remote);
+    a = CollaborationSyncClient(remote);
   });
 
   tearDown(() => a.dispose());
@@ -157,9 +66,9 @@ void main() {
     test(
         'WONEPRPC65-01: opening a folder puts its collaboration container on '
         'the loop [0921]', () async {
-      expect(a.sync.isTracked(a.sidecar), isFalse);
+      expect(a.sync.isTracked(a.sidecarIn(folder)), isFalse);
       await a.annotations.retain(locator);
-      expect(a.sync.isTracked(a.sidecar), isTrue,
+      expect(a.sync.isTracked(a.sidecarIn(folder)), isTrue,
           reason: 'the unit existed and was unit-tested for two months with '
               'no production code constructing one');
     });
@@ -188,23 +97,23 @@ void main() {
       // not the last: a unit that left on the first would strand the second.
       await a.annotations.retain(locator);
       await a.annotations.retain(other);
-      expect(a.sync.isTracked(a.sidecar), isTrue);
+      expect(a.sync.isTracked(a.sidecarIn(folder)), isTrue);
 
       await a.annotations.release(locator);
-      expect(a.sync.isTracked(a.sidecar), isTrue);
+      expect(a.sync.isTracked(a.sidecarIn(folder)), isTrue);
 
       await a.annotations.release(other);
-      expect(a.sync.isTracked(a.sidecar), isFalse);
+      expect(a.sync.isTracked(a.sidecarIn(folder)), isFalse);
     });
 
     test(
         'WONEPRPC65-04: disposing the controller takes every folder off the '
         'loop [0921]', () async {
       await a.annotations.retain(locator);
-      expect(a.sync.isTracked(a.sidecar), isTrue);
+      expect(a.sync.isTracked(a.sidecarIn(folder)), isTrue);
 
       await a.dispose();
-      expect(a.sync.isTracked(a.sidecar), isFalse,
+      expect(a.sync.isTracked(a.sidecarIn(folder)), isFalse,
           reason: 'a unit outliving its store would poll a container nobody '
               'holds');
     });
@@ -262,7 +171,7 @@ void main() {
     test(
         'WONEPRPC65-08: an annotation written here is read there after one '
         'tick [0921]', () async {
-      final b = _Client(remote);
+      final b = CollaborationSyncClient(remote);
       addTearDown(b.dispose);
 
       await a.annotations.retain(locator);
@@ -286,7 +195,7 @@ void main() {
       );
       // And the container really is on the remote, written by the unit rather
       // than by either store.
-      expect(remote.exists(a.sidecar), isTrue);
+      expect(remote.exists(a.sidecarIn(folder)), isTrue);
       expect(a.storeFor(folder).persists, 0);
       expect(b.storeFor(folder).persists, 0);
     });
