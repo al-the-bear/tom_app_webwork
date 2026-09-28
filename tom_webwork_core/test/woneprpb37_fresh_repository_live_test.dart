@@ -10,34 +10,60 @@
 /// repository, created and deleted per test.
 ///
 /// It matters because it is the first thing a new user does: point Webwork at a
-/// repository they just made and press save. Two questions the fake can only
-/// encode, not answer:
+/// repository they just made and press save.
+///
+/// ## These tests have never executed
+///
+/// **WONEPRPB37-L1, L2 and L3 have not run once, anywhere.** Nothing below is a
+/// finding; each is a question the suite is written to answer and has not yet
+/// answered. The reason is a credential, not a defect: creating and deleting
+/// repositories needs a token that no fleet machine holds. Measured
+/// 2026-09-28, `GITHUB_TEST_ADMIN_TOKEN` is set on none of mbp, bomber,
+/// bigbeast or legiondary01, and the shared fleet token (classic, `repo` without
+/// `delete_repo`) is refused by the preflight before anything is created — so
+/// the suite reports **skipped**, naming the variable, and the bootstrap path is
+/// verified offline only (WONEPRP11-01..03 against `FakeGitHubServer`). Minting
+/// the token is a human act on the account's settings page; until it is done,
+/// read every test title below as the *expected* answer, not an observed one.
+///
+/// The one fact here that *was* observed on the real service is the precondition
+/// the whole path rests on: a repository with no commits refuses every git-data
+/// write with `409`, so the contents API has to author the first commit.
+///
+/// The three open questions:
 ///
 /// 1. Does the contents API create the repository's **declared** default
 ///    branch, or `main` regardless? [WONEPRPB37-L1] compares the branch that
 ///    appears against the `default_branch` GitHub declared while the repository
 ///    still had none.
 ///
-///    **That comparison discriminates only on an account whose new-repository
-///    default is not `main`, and a test cannot arrange one.** GitHub refuses to
-///    change `default_branch` on a repository with no commits — `422`, "Cannot
-///    update default branch for an empty repository. Please init the
-///    repository and push first." (probed 2026-09-28) — so a fresh repository
-///    always declares the *account's* default, and the only way to make L1
-///    distinguish the two answers is the account setting (Settings →
-///    Repositories → Repository default branch). That setting is not readable
-///    through the API, and a non-empty repository's declared branch is no
-///    evidence of it — forks inherit their upstream's, and a first push can
+///    **Even once it runs, that comparison discriminates only on an account
+///    whose new-repository default is not `main`, and a test cannot arrange
+///    one.** GitHub refuses to change `default_branch` on a repository with no
+///    commits — `422`, "Cannot update default branch for an empty repository.
+///    Please init the repository and push first." (probed 2026-09-28) — so a
+///    fresh repository always declares the *account's* default, and the only
+///    way to make L1 distinguish the two answers is the account setting
+///    (Settings → Repositories → Repository default branch). That setting is not
+///    readable through the API, and a non-empty repository's declared branch is
+///    no evidence of it — forks inherit their upstream's, and a first push can
 ///    set another. The direct evidence is the account's two *empty*
 ///    repositories, which no push has touched: one created 2020-05 declares
 ///    `master`, one created 2020-12 declares `main`. So this account's default
-///    is most likely `main`, and on it L1 proves the save lands on the declared
-///    branch while saying nothing about whether `main` is assumed. Set the
-///    account default to something distinctive, such as `trunk`, before a run
-///    to get that answer.
+///    is most likely `main`, and on it L1 would show that the save lands on the
+///    declared branch while saying nothing about whether `main` is assumed. Set
+///    the account default to something distinctive, such as `trunk`, before a
+///    run to get that answer.
 /// 2. What happens when the locator names a branch that is **not** the default?
-///    [WONEPRPB37-L2] answers it, and the answer is worth knowing: the
-///    repository ends with two unrelated histories.
+///    [WONEPRPB37-L2] expects the repository to end with two unrelated
+///    histories — the initializing commit on the default branch, and a separate
+///    root commit on the named one. That is what the offline fake encodes; the
+///    real service has not been asked.
+/// 3. Does a second device, saving into the repository the first one just
+///    initialized, see the commit and **not** bootstrap again? [WONEPRPB37-L3]
+///    counts initializing commits to find out. The risk it is written against is
+///    replica lag: a second device whose read misses the first commit would
+///    take the empty-repository path a second time.
 ///
 /// ## Running it
 ///
@@ -95,7 +121,7 @@ final t0 = DateTime.utc(2026, 7, 28, 9);
 ///
 /// Pinned as a literal because it is what tells a bootstrap commit from a save
 /// commit in a history that has both, and counting bootstraps is the whole of
-/// [WONEPRPB37-L3].
+/// [WONEPRPB37-L3]'s question.
 const bootstrapMessage = 'webwork: initialize repository';
 
 WebworkDocument sampleDoc() {
