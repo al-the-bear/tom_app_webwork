@@ -640,6 +640,141 @@ void main() {
     });
   });
 
+  group('E: "Sync now" is batched like the timer', () {
+    // The manual path used to call `syncNow()` on every engine, each reading
+    // its own head: the per-document request budget the batch exists to
+    // remove, on the one path a user can repeat on demand.
+
+    test(
+        'C123-1: Sync now over N documents on one backend is one head read and '
+        'N cycles [0928]', () async {
+      final shell = await Shell.of(documents: 4);
+      addTearDown(shell.dispose);
+
+      await shell.scheduler.syncAll();
+
+      expect(shell.mem.headsOfCalls, 1);
+      expect(shell.mem.headOfCalls, 0,
+          reason: 'each cycle is handed the head the batch already read');
+      for (final engine in shell.engines.values) {
+        expect(engine.status.lastSyncedAt, isNotNull,
+            reason: 'a manual sync cycles every document, including a clean '
+                'one — it is how a user asks to be told the truth about a '
+                'document they suspect is stale');
+      }
+    });
+
+    test('C123-2: two backends are one head read each [0928]', () async {
+      final shell = await Shell.of(documents: 2, altDocuments: 3);
+      addTearDown(shell.dispose);
+
+      await shell.scheduler.syncAll();
+
+      expect(shell.mem.headsOfCalls, 1);
+      expect(shell.alt.headsOfCalls, 1);
+      expect(shell.mem.headOfCalls + shell.alt.headOfCalls, 0);
+    });
+
+    test(
+        'C123-3: a document outside the enabled targets, with sync disabled, '
+        'is still synced [0928]', () async {
+      final shell = await Shell.of(documents: 1, altDocuments: 1);
+      addTearDown(shell.dispose);
+      shell.scheduler.applySettings(
+          WebworkSyncSettings(enabled: false, targets: {'alt:'}));
+
+      await shell.scheduler.tick();
+      expect(shell.mem.headsOfCalls + shell.alt.headsOfCalls, 0,
+          reason: 'the background loop honours the policy');
+
+      await shell.scheduler.syncAll();
+
+      expect(shell.engine(memLocator(1)).status.lastSyncedAt, isNotNull,
+          reason: "a user's explicit request outranks a background policy");
+      expect(shell.mem.headsOfCalls, 1);
+    });
+
+    test(
+        'C123-4: a refusal met during the manual read defers exactly as on '
+        'the timer path, and cycles nothing on that backend [0928]', () async {
+      final shell = await Shell.of(documents: 3, altDocuments: 1);
+      addTearDown(shell.dispose);
+      shell.mem.rateLimitedUntil = at(30);
+
+      await shell.scheduler.syncAll();
+
+      expect(shell.scheduler.deferredUntil, at(30));
+      expect(shell.mem.headsOfCalls, 1);
+      expect(shell.mem.headOfCalls, 0,
+          reason: 'every cycle would spend a request to be refused the same '
+              'way — one refusal, not four');
+      for (var n = 1; n <= 3; n++) {
+        expect(shell.engine(memLocator(n)).status.rateLimitedUntil, at(30));
+      }
+      expect(shell.engine(altLocator(1)).status.lastSyncedAt, isNotNull,
+          reason: 'the other backend is synced regardless');
+    });
+
+    test(
+        'C123-5: pressing Sync now during a standing wait asks once, and an '
+        'answer retires the wait and syncs [0928]', () async {
+      final shell = await Shell.of(documents: 2);
+      addTearDown(shell.dispose);
+      shell.mem.rateLimitedUntil = at(30);
+      await shell.scheduler.tick();
+      shell.mem.rateLimitedUntil = null;
+      shell.resetCounts();
+
+      await shell.scheduler.syncAll();
+
+      expect(shell.mem.headsOfCalls, 1,
+          reason: 'the button ignores the wait — the user asked');
+      expect(shell.scheduler.deferredUntil, isNull,
+          reason: 'the remote answered, so the wait is over');
+      expect(shell.engine(memLocator(1)).status.isRateLimited, isFalse);
+      expect(shell.engine(memLocator(1)).status.lastSyncedAt, isNotNull);
+    });
+
+    test(
+        'C123-6: on an unreachable backend a document with local work still '
+        'tries; a clean one spends nothing [0928]',
+        () async {
+      final shell = await Shell.of(documents: 2);
+      addTearDown(shell.dispose);
+      shell.edit(memLocator(1), 'queue me', when: at(1));
+      shell.mem.readsFail = true;
+      shell.mem.writesFail = true;
+
+      await shell.scheduler.syncAll();
+
+      expect(shell.mem.headsOfCalls, 1);
+      expect(shell.mem.headOfCalls, 1,
+          reason: "exactly the dirty document's own attempt — the clean one "
+              'was told by the batch and has nothing to deliver');
+      expect(shell.engine(memLocator(1)).status.offline, isTrue);
+      expect(shell.engine(memLocator(1)).state, WebworkSyncState.dirty,
+          reason: 'the edit is still owed; nothing was built, so nothing is '
+              'journaled until a read succeeds (C123-7)');
+      expect(shell.engine(memLocator(2)).status.offline, isTrue);
+    });
+
+    test(
+        'C123-7: when reads work and writes do not, Sync now journals the '
+        'edit [0928]', () async {
+      final shell = await Shell.of(documents: 2);
+      addTearDown(shell.dispose);
+      shell.edit(memLocator(1), 'queue me', when: at(1));
+      shell.mem.goOffline();
+
+      await shell.scheduler.syncAll();
+
+      expect(shell.mem.headsOfCalls, 1);
+      expect(shell.engine(memLocator(1)).status.pendingCount, 1,
+          reason: 'D3 §4 — the offline edit is journaled, which is what a '
+              'user pressing Sync now on a flaky connection most needs');
+    });
+  });
+
   group('C: the transport verdict is total', () {
     test(
         'B35-10: an outage followed by a quota refusal leaves exactly one '

@@ -232,24 +232,31 @@ class WebworkSyncScheduler {
 
   /// The D28 §8 manual "Sync now", across the whole workspace.
   ///
-  /// Deliberately ignores [WebworkSyncSettings.enabled] and
-  /// [WebworkSyncSettings.targets]: both describe what happens *automatically*,
-  /// and a user who presses the button has said what they want more clearly
-  /// than a background policy can. Sequential for the same reason [_tick] is —
-  /// twenty simultaneous cycles is the burst a secondary rate limit exists to
-  /// punish.
-  Future<void> syncAll() async {
-    for (final engine in _engines.values.toList()) {
-      await engine.syncNow();
-      _defer(engine.unit.storage, engine.status.rateLimitedUntil);
-    }
-  }
+  /// Batched exactly as the timer is — one `headsOf` per backend, each engine
+  /// handed its head — because this is the path a user can repeat on demand,
+  /// and a burst of per-document head reads repeated on demand is what a
+  /// secondary rate limit exists to punish. It runs through the same [_run] as
+  /// the timer so the two loops cannot drift apart again.
+  ///
+  /// Three differences from the timer, each deliberate:
+  ///
+  /// * It ignores [WebworkSyncSettings.enabled] and
+  ///   [WebworkSyncSettings.targets]: both describe what happens
+  ///   *automatically*, and a user who presses the button has said what they
+  ///   want more clearly than a background policy can.
+  /// * It asks a backend that is inside a wait. The user asked; one refused
+  ///   request is the honest answer, and an answered one retires the wait.
+  /// * On a backend that answered, it cycles **every** document rather than
+  ///   the ones [WebworkSyncEngine.needsCycle] selects — a manual sync is also
+  ///   how a user asks to be told the truth about a document they suspect is
+  ///   stale.
+  Future<void> syncAll() => _run(_engines.keys.toList(), manual: true);
 
   Future<void> _tick() async {
     if (_engines.isEmpty || !_settings.enabled) return;
 
     // Retire the waits whose reset has passed; the rest decide, per backend,
-    // below.
+    // in [_run].
     final now = _clock();
     _deferrals.removeWhere((_, until) => !until.isAfter(now));
 
@@ -258,21 +265,27 @@ class WebworkSyncScheduler {
     // off must stop spending requests, not merely stop merging.
     final due = _engines.keys.where(_settings.syncsLocator).toList();
     if (due.isEmpty) return;
+    await _run(due, manual: false);
+  }
 
+  /// One batched pass over [locators]: a head read per backend, then the
+  /// cycles, sequentially.
+  Future<void> _run(List<String> locators, {required bool manual}) async {
     final heads = <String, String?>{};
+    final answered = <WebworkStorage>{};
 
     // One request per backend, not per document — the whole point. The backend
     // is asked of the unit rather than looked up in a document store, because
     // a collaboration sidecar (D28 §9) is a unit with a backend and no document
     // format for a store to resolve.
     final byBackend = <WebworkStorage, List<String>>{};
-    for (final locator in due) {
+    for (final locator in locators) {
       final engine = _engines[locator];
       if (engine == null) continue;
-      // A backend still inside its wait is not asked — and neither are its
-      // documents cycled, since every one of them would spend a request to be
-      // refused the same way. Other backends are unaffected.
-      if (_deferrals.containsKey(engine.unit.storage)) continue;
+      // On the timer, a backend still inside its wait is not asked — and
+      // neither are its documents cycled, since every one of them would spend
+      // a request to be refused the same way. Other backends are unaffected.
+      if (!manual && _deferrals.containsKey(engine.unit.storage)) continue;
       byBackend.putIfAbsent(engine.unit.storage, () => []).add(locator);
     }
 
@@ -280,8 +293,13 @@ class WebworkSyncScheduler {
       try {
         heads.addAll(await group.key.headsOf(group.value));
         _lastError = null;
-        // Answered. Nothing else would retire a standing wait or outage: a
-        // quiet document never cycles on its own, so its indicator would read
+        answered.add(group.key);
+        // An answer is proof the quota is back, so a wait this backend was
+        // under is over — only reachable on the manual path, which asks a
+        // waiting backend.
+        _deferrals.remove(group.key);
+        // Nothing else would retire a standing wait or outage: a quiet
+        // document never cycles on its own, so its indicator would read
         // "Paused until 14:20" or "Offline" indefinitely.
         for (final locator in group.value) {
           _engines[locator]?.recordHeadsAnswered();
@@ -307,8 +325,8 @@ class WebworkSyncScheduler {
         // whose remote head is unknown, so a quiet document never cycles,
         // never meets the outage, and would report `Synced` against a remote
         // nobody has reached. An engine with local work still cycles below,
-        // fails its own request, and records its own verdict — which is the
-        // same verdict, now with its own evidence.
+        // fails its own request, and journals its commit (D3 §4) — which is
+        // the reason not to skip it, on either path.
         _lastError = error;
         for (final locator in group.value) {
           _engines[locator]?.recordUnreachable(error);
@@ -319,16 +337,21 @@ class WebworkSyncScheduler {
     // Sequentially, on purpose: firing every due document's cycle at once is
     // precisely the burst that trips a secondary rate limit, and the work is
     // not latency-critical.
-    for (final locator in due) {
+    for (final locator in locators) {
       final engine = _engines[locator];
       if (engine == null) continue; // Closed while the heads were in flight.
+      final storage = engine.unit.storage;
       // One rule for a waiting backend, whoever set the wait: the batch above,
       // an earlier tick, or an earlier document's own cycle in this one.
-      if (_deferrals.containsKey(engine.unit.storage)) continue;
+      if (_deferrals.containsKey(storage)) continue;
       final head = heads[locator];
-      if (!engine.needsCycle(head)) continue;
+      // A manual sync forces a cycle only where the backend answered; on an
+      // unreachable one it would spend a request per clean document to learn
+      // what the batch already said.
+      final forced = manual && answered.contains(storage);
+      if (!forced && !engine.needsCycle(head)) continue;
       await engine.syncNow(knownRemoteHead: head);
-      _defer(engine.unit.storage, engine.status.rateLimitedUntil);
+      _defer(storage, engine.status.rateLimitedUntil);
     }
   }
 
