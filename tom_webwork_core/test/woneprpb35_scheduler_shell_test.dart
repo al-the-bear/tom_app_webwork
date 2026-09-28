@@ -515,6 +515,131 @@ void main() {
     });
   });
 
+  group('D: a wait belongs to the backend that asked for it', () {
+    // The scheduler already groups by backend for the request; the wait it
+    // produced was a single field, so one backend's quota stalled every other
+    // backend's documents — including a local folder, which cannot rate-limit
+    // anything.
+
+    test(
+        'C122-1: one backend refusing does not stop the next tick reaching '
+        'the other [0928]', () async {
+      final shell = await Shell.of(documents: 2, altDocuments: 2);
+      addTearDown(shell.dispose);
+      shell.mem.rateLimitedUntil = at(30);
+      await shell.scheduler.tick();
+      shell.resetCounts();
+
+      Shell.now = at(1);
+      await otherDeviceEdits(shell.altRemote, altLocator(1), 'moved elsewhere',
+          when: at(1));
+      await shell.scheduler.tick();
+
+      expect(shell.alt.headsOfCalls, 1,
+          reason: 'the healthy backend is asked on every tick, as it would be '
+              'with no throttled neighbour at all');
+      expect(shell.mem.headsOfCalls, 0,
+          reason: 'the throttled one is not asked before its reset');
+      expect(
+        shell.engine(altLocator(1)).status.lastSyncedAt,
+        isNotNull,
+        reason: "the healthy backend's moved document was actually pulled",
+      );
+    });
+
+    test(
+        'C122-2: `deferredUntil` reports the latest wait, so "paused until" '
+        'never promises a recovery that has not happened [0928]', () async {
+      final shell = await Shell.of(documents: 1, altDocuments: 1);
+      addTearDown(shell.dispose);
+      shell.mem.rateLimitedUntil = at(30);
+      shell.alt.rateLimitedUntil = at(10);
+
+      await shell.scheduler.tick();
+
+      expect(shell.scheduler.deferredUntil, at(30));
+    });
+
+    test(
+        'C122-3: the timer re-arms on the earliest wait, and on the poll '
+        'interval while any backend is healthy [0928]', () async {
+      final shell = await Shell.of(documents: 1, altDocuments: 1);
+      addTearDown(shell.dispose);
+      shell.mem.rateLimitedUntil = at(30);
+      shell.alt.rateLimitedUntil = at(60);
+      await shell.scheduler.tick();
+
+      expect(shell.scheduler.nextDelay, const Duration(minutes: 30),
+          reason: 'wake when the first backend is due, not the last');
+
+      final healthy = await Shell.of(documents: 1, altDocuments: 1);
+      addTearDown(healthy.dispose);
+      healthy.mem.rateLimitedUntil = at(30);
+      await healthy.scheduler.tick();
+
+      expect(healthy.scheduler.nextDelay, healthy.scheduler.pollInterval,
+          reason: 'a backend that is answering is due every interval');
+    });
+
+    test(
+        'C122-4: an expired wait is dropped, and the aggregate falls to the '
+        'next one still standing [0928]', () async {
+      final shell = await Shell.of(documents: 1, altDocuments: 1);
+      addTearDown(shell.dispose);
+      shell.mem.rateLimitedUntil = at(30);
+      shell.alt.rateLimitedUntil = at(60);
+      await shell.scheduler.tick();
+
+      shell.mem.rateLimitedUntil = null;
+      Shell.now = at(31);
+      shell.resetCounts();
+      await shell.scheduler.tick();
+
+      expect(shell.mem.headsOfCalls, 1, reason: 'its reset has passed');
+      expect(shell.alt.headsOfCalls, 0, reason: 'its reset has not');
+      expect(shell.scheduler.deferredUntil, at(60));
+    });
+
+    test(
+        'C122-6: a document with local work on a waiting backend is not '
+        'cycled before the reset, while its healthy neighbour is [0928]',
+        () async {
+      final shell = await Shell.of(documents: 1, altDocuments: 1);
+      addTearDown(shell.dispose);
+      shell.mem.rateLimitedUntil = at(30);
+      await shell.scheduler.tick();
+
+      shell.edit(memLocator(1), 'waiting', when: at(1));
+      shell.edit(altLocator(1), 'going', when: at(1));
+      Shell.now = at(2);
+      shell.resetCounts();
+      await shell.scheduler.tick();
+
+      expect(shell.mem.headOfCalls, 0,
+          reason: 'every request before the reset is one more refusal');
+      expect(shell.engine(memLocator(1)).state, WebworkSyncState.dirty);
+      expect(shell.engine(altLocator(1)).state, WebworkSyncState.clean,
+          reason: 'the healthy backend pushed its edit on the same tick');
+    });
+
+    test(
+        'C122-5: closing the last document on a throttled backend retires '
+        'that backend\'s wait [0928]', () async {
+      final shell = await Shell.of(documents: 1, altDocuments: 1);
+      addTearDown(shell.dispose);
+      shell.mem.rateLimitedUntil = at(30);
+      await shell.scheduler.tick();
+      expect(shell.scheduler.deferredUntil, at(30));
+
+      await shell.closeDocument(memLocator(1));
+
+      expect(shell.scheduler.deferredUntil, isNull,
+          reason: 'no open document is waiting on it, so the status line '
+              'must not keep saying "paused"');
+      expect(shell.scheduler.nextDelay, shell.scheduler.pollInterval);
+    });
+  });
+
   group('C: the transport verdict is total', () {
     test(
         'B35-10: an outage followed by a quota refusal leaves exactly one '

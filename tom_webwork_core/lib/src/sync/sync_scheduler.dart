@@ -16,6 +16,8 @@ library;
 
 import 'dart:async';
 
+import 'package:meta/meta.dart';
+
 import '../storage/storage.dart';
 import 'sync_engine.dart';
 import 'sync_settings.dart';
@@ -50,7 +52,14 @@ class WebworkSyncScheduler {
   Timer? _timer;
   bool _running = false;
   Future<void>? _inFlight;
-  DateTime? _deferUntil;
+  /// When each backend's quota is expected back.
+  ///
+  /// Keyed by backend because the wait belongs to the backend that asked for
+  /// it. [_tick] already groups its head read by backend; a single
+  /// scheduler-wide field turned one backend's quota into a stall for every
+  /// other backend's documents — a local folder, which cannot rate-limit
+  /// anything, waiting fifteen minutes on a GitHub repository's quota.
+  final Map<WebworkStorage, DateTime> _deferrals = {};
   Object? _lastError;
 
   WebworkSyncScheduler({
@@ -89,8 +98,20 @@ class WebworkSyncScheduler {
   /// Every engine's status transitions, on one stream.
   Stream<WebworkSyncStatus> get statuses => _statuses.stream;
 
-  /// When the backend's quota is expected back, or null when not throttled.
-  DateTime? get deferredUntil => _deferUntil;
+  /// When the **last** throttled backend's quota is expected back, or null
+  /// when none is throttled.
+  ///
+  /// The latest rather than the earliest because this feeds the D28 §8
+  /// workspace line, and "paused until" must not promise a recovery that has
+  /// not happened yet: at the earliest instant, the other backend is still
+  /// refusing. The *timer* wants the earliest, and takes it ([_nextDelay]).
+  DateTime? get deferredUntil {
+    DateTime? latest;
+    for (final until in _deferrals.values) {
+      if (latest == null || until.isAfter(latest)) latest = until;
+    }
+    return latest;
+  }
 
   /// Why the last tick could not read heads, or null when it could.
   Object? get lastError => _lastError;
@@ -114,6 +135,7 @@ class WebworkSyncScheduler {
   Future<void> remove(String locator) async {
     _engines.remove(locator);
     await _forwards.remove(locator)?.cancel();
+    _pruneDeferrals();
     _reschedule();
   }
 
@@ -170,11 +192,37 @@ class WebworkSyncScheduler {
     });
   }
 
+  /// How long the timer will wait before the next tick.
+  @visibleForTesting
+  Duration get nextDelay => _nextDelay();
+
+  /// Wakes when the **first** backend is due, not the last.
+  ///
+  /// A backend with open documents and no wait is due every interval, so any
+  /// such backend puts the timer on the plain cadence. Only when every
+  /// backend is waiting does the timer sleep past it — to the earliest reset.
   Duration _nextDelay() {
-    final until = _deferUntil;
-    if (until == null) return pollInterval;
-    final wait = until.difference(_clock());
+    DateTime? earliest;
+    for (final storage in _activeBackends()) {
+      final until = _deferrals[storage];
+      if (until == null) return pollInterval;
+      if (earliest == null || until.isBefore(earliest)) earliest = until;
+    }
+    if (earliest == null) return pollInterval;
+    final wait = earliest.difference(_clock());
     return wait > pollInterval ? wait : pollInterval;
+  }
+
+  Set<WebworkStorage> _activeBackends() =>
+      {for (final engine in _engines.values) engine.unit.storage};
+
+  /// Drops the waits of backends no open document is on any more.
+  ///
+  /// Without this a closed document's backend would go on reporting "paused"
+  /// through [deferredUntil] for a wait nothing is subject to.
+  void _pruneDeferrals() {
+    final active = _activeBackends();
+    _deferrals.removeWhere((storage, _) => !active.contains(storage));
   }
 
   /// Runs one batched tick now. Concurrent calls share the one in flight.
@@ -193,16 +241,17 @@ class WebworkSyncScheduler {
   Future<void> syncAll() async {
     for (final engine in _engines.values.toList()) {
       await engine.syncNow();
-      _defer(engine.status.rateLimitedUntil);
+      _defer(engine.unit.storage, engine.status.rateLimitedUntil);
     }
   }
 
   Future<void> _tick() async {
     if (_engines.isEmpty || !_settings.enabled) return;
 
-    final until = _deferUntil;
-    if (until != null && until.isAfter(_clock())) return;
-    _deferUntil = null;
+    // Retire the waits whose reset has passed; the rest decide, per backend,
+    // below.
+    final now = _clock();
+    _deferrals.removeWhere((_, until) => !until.isAfter(now));
 
     // Documents outside the enabled targets are filtered here rather than at
     // the cycle, so they cost no head read either — a target the user turned
@@ -211,7 +260,6 @@ class WebworkSyncScheduler {
     if (due.isEmpty) return;
 
     final heads = <String, String?>{};
-    final throttled = <String>{};
 
     // One request per backend, not per document — the whole point. The backend
     // is asked of the unit rather than looked up in a document store, because
@@ -221,6 +269,10 @@ class WebworkSyncScheduler {
     for (final locator in due) {
       final engine = _engines[locator];
       if (engine == null) continue;
+      // A backend still inside its wait is not asked — and neither are its
+      // documents cycled, since every one of them would spend a request to be
+      // refused the same way. Other backends are unaffected.
+      if (_deferrals.containsKey(engine.unit.storage)) continue;
       byBackend.putIfAbsent(engine.unit.storage, () => []).add(locator);
     }
 
@@ -244,9 +296,8 @@ class WebworkSyncScheduler {
         // have met it directly. Without this the whole backend's documents
         // report `Synced` while nothing syncs, which is worse than the request
         // budget the batching saved.
-        _defer(error.resetAt);
+        _defer(group.key, error.resetAt);
         _lastError = error;
-        throttled.addAll(group.value);
         for (final locator in group.value) {
           _engines[locator]?.recordRateLimit(error);
         }
@@ -269,20 +320,22 @@ class WebworkSyncScheduler {
     // precisely the burst that trips a secondary rate limit, and the work is
     // not latency-critical.
     for (final locator in due) {
-      if (throttled.contains(locator)) continue;
       final engine = _engines[locator];
       if (engine == null) continue; // Closed while the heads were in flight.
+      // One rule for a waiting backend, whoever set the wait: the batch above,
+      // an earlier tick, or an earlier document's own cycle in this one.
+      if (_deferrals.containsKey(engine.unit.storage)) continue;
       final head = heads[locator];
       if (!engine.needsCycle(head)) continue;
       await engine.syncNow(knownRemoteHead: head);
-      _defer(engine.status.rateLimitedUntil);
+      _defer(engine.unit.storage, engine.status.rateLimitedUntil);
     }
   }
 
-  void _defer(DateTime? until) {
+  void _defer(WebworkStorage storage, DateTime? until) {
     if (until == null) return;
-    final current = _deferUntil;
-    if (current == null || until.isAfter(current)) _deferUntil = until;
+    final current = _deferrals[storage];
+    if (current == null || until.isAfter(current)) _deferrals[storage] = until;
   }
 
   Future<void> dispose() async {
