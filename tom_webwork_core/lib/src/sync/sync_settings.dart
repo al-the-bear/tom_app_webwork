@@ -12,6 +12,7 @@ library;
 import 'package:yaml/yaml.dart' as yaml;
 
 import '../model/errors.dart';
+import '../storage/backoff_policy.dart';
 import '../yaml/section_codec.dart';
 import '../yaml/yaml_writer.dart';
 
@@ -113,7 +114,16 @@ class WebworkSyncSettings {
   /// first time it writes the settings file back.
   final String? relayAccount;
 
+  /// How long a backend holds off after a rate limit that stated no instant.
+  ///
+  /// Bound to settings rather than left as constants because the defaults
+  /// were measured on one account, and the only other way to correct them for
+  /// a different one would be a rebuild. The scheduler delivers it to every
+  /// backend it drives ([WebworkStorage.adoptBackoff]).
+  final WebworkBackoffPolicy backoff;
+
   const WebworkSyncSettings._({
+    required this.backoff,
     required this.enabled,
     required this.pollInterval,
     required this.requestedPollInterval,
@@ -128,8 +138,10 @@ class WebworkSyncSettings {
     Set<String> targets = const {},
     Map<String, WebworkSyncDirection> directions = const {},
     String? relayAccount,
+    WebworkBackoffPolicy backoff = WebworkBackoffPolicy.defaults,
   }) =>
       WebworkSyncSettings._(
+        backoff: backoff,
         enabled: enabled,
         pollInterval:
             pollInterval < minPollInterval ? minPollInterval : pollInterval,
@@ -179,8 +191,10 @@ class WebworkSyncSettings {
     Map<String, WebworkSyncDirection>? directions,
     String? relayAccount,
     bool clearRelayAccount = false,
+    WebworkBackoffPolicy? backoff,
   }) =>
       WebworkSyncSettings(
+        backoff: backoff ?? this.backoff,
         enabled: enabled ?? this.enabled,
         // The *request* is what carries forward — copying the clamped value
         // would let a floor change silently become permanent.
@@ -198,6 +212,15 @@ class WebworkSyncSettings {
   static const _keyTargets = 'targets';
   static const _keyDirection = 'direction';
   static const _keyRelayAccount = 'relayAccount';
+  static const _keyBackoff = 'backoff';
+  static const _keyThrottleFallback = 'throttleFallback';
+  static const _keyBlockFallback = 'blockFallback';
+  static const _keyJitterPercent = 'jitterPercent';
+  static const _backoffKeys = {
+    _keyThrottleFallback,
+    _keyBlockFallback,
+    _keyJitterPercent,
+  };
 
   static const _knownKeys = {
     _keyEnabled,
@@ -205,6 +228,7 @@ class WebworkSyncSettings {
     _keyTargets,
     _keyDirection,
     _keyRelayAccount,
+    _keyBackoff,
   };
 
   /// Parses a `webwork.content` fragment. A null or blank fragment is
@@ -324,13 +348,69 @@ class WebworkSyncSettings {
       relay = value;
     }
 
+    var backoff = WebworkBackoffPolicy.defaults;
+    if (raw.containsKey(_keyBackoff)) {
+      backoff = _decodeBackoff(raw[_keyBackoff], location: location);
+    }
+
     return WebworkSyncSettings(
       enabled: enabled,
       pollInterval: poll,
       targets: targets,
       directions: directions,
       relayAccount: relay,
+      backoff: backoff,
     );
+  }
+
+  static WebworkBackoffPolicy _decodeBackoff(
+    Object? value, {
+    String? location,
+  }) {
+    if (value is! Map) {
+      throw WebworkFormatException(
+        'sync setting "$_keyBackoff" must be a mapping, found '
+        '${value.runtimeType}',
+        location: location,
+      );
+    }
+    for (final key in value.keys) {
+      if (_backoffKeys.contains(key)) continue;
+      throw WebworkFormatException(
+        'unknown sync setting "$_keyBackoff.$key"',
+        location: location,
+      );
+    }
+    int whole(String key, int fallback) {
+      if (!value.containsKey(key)) return fallback;
+      final v = value[key];
+      if (v is! int) {
+        throw WebworkFormatException(
+          'sync setting "$_keyBackoff.$key" must be a whole number, found $v',
+          location: location,
+        );
+      }
+      return v;
+    }
+
+    final policy = WebworkBackoffPolicy(
+      throttleFallback: Duration(
+          seconds: whole(_keyThrottleFallback,
+              WebworkBackoffPolicy.defaultThrottleFallback.inSeconds)),
+      blockFallback: Duration(
+          seconds: whole(_keyBlockFallback,
+              WebworkBackoffPolicy.defaultBlockFallback.inSeconds)),
+      jitterPercent:
+          whole(_keyJitterPercent, WebworkBackoffPolicy.defaultJitterPercent),
+    );
+    final problem = policy.problem;
+    if (problem != null) {
+      throw WebworkFormatException(
+        'sync setting "$_keyBackoff": $problem',
+        location: location,
+      );
+    }
+    return policy;
   }
 
   /// The plain map form. Only non-default values are emitted, so a settings
@@ -348,6 +428,18 @@ class WebworkSyncSettings {
               key: directions[key]!.name,
           },
         if (relayAccount != null) _keyRelayAccount: relayAccount,
+        if (!backoff.isDefault)
+          _keyBackoff: {
+            if (backoff.throttleFallback !=
+                WebworkBackoffPolicy.defaultThrottleFallback)
+              _keyThrottleFallback: backoff.throttleFallback.inSeconds,
+            if (backoff.blockFallback !=
+                WebworkBackoffPolicy.defaultBlockFallback)
+              _keyBlockFallback: backoff.blockFallback.inSeconds,
+            if (backoff.jitterPercent !=
+                WebworkBackoffPolicy.defaultJitterPercent)
+              _keyJitterPercent: backoff.jitterPercent,
+          },
       };
 
   /// The canonical fragment (§3.4, sorted keys) — byte-identical wherever it
@@ -364,5 +456,6 @@ class WebworkSyncSettings {
       '${pollIntervalWasClamped ? ' (asked ${requestedPollInterval.inSeconds}s)' : ''}'
       '${targets.isEmpty ? '' : ', targets: ${targets.length}'}'
       '${directions.isEmpty ? '' : ', directions: ${directions.length}'}'
-      '${relayAccount == null ? '' : ', relay: $relayAccount'})';
+      '${relayAccount == null ? '' : ', relay: $relayAccount'}'
+      '${backoff.isDefault ? '' : ', $backoff'})';
 }

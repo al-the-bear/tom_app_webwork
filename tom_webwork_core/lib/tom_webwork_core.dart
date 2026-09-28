@@ -117,6 +117,7 @@ export 'src/settings/roaming_preferences.dart';
 export 'src/settings/secret_store.dart';
 export 'src/settings/location_registry.dart';
 export 'src/settings/storage_location.dart';
+export 'src/storage/backoff_policy.dart';
 export 'src/storage/commit_progress.dart';
 export 'src/storage/document_codec.dart';
 export 'src/storage/document_format.dart';

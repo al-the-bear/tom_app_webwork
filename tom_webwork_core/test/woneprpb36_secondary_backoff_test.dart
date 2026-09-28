@@ -156,7 +156,7 @@ class Workspace {
 Duration _wait(WebworkRateLimitException error) =>
     error.resetAt!.difference(now);
 
-Future<WebworkRateLimitException> _refused(
+Future<WebworkRateLimitException> refused(
   ({FakeGitHubServer server, WebworkGitHubStorage storage}) b,
 ) async {
   try {
@@ -181,7 +181,7 @@ void main() {
       b.server.canned
           .add(secondaryRateLimited(retryAfter: const Duration(seconds: 60)));
 
-      final error = await _refused(b);
+      final error = await refused(b);
 
       expect(_wait(error), const Duration(seconds: 60));
     });
@@ -198,9 +198,9 @@ void main() {
       final b = backend();
       b.server.canned.add(secondaryRateLimited());
 
-      final error = await _refused(b);
+      final error = await refused(b);
 
-      expect(_wait(error), b.storage.secondaryLimitFallback);
+      expect(_wait(error), b.storage.backoff.throttleFallback);
       expect(_wait(error), const Duration(minutes: 1));
     });
 
@@ -215,9 +215,9 @@ void main() {
       final b = backend();
       b.server.canned.add(secondaryRateLimited(blocked: true));
 
-      final error = await _refused(b);
+      final error = await refused(b);
 
-      expect(_wait(error), b.storage.contentCreationBlockFallback);
+      expect(_wait(error), b.storage.backoff.blockFallback);
       expect(_wait(error), const Duration(minutes: 15));
     });
 
@@ -230,7 +230,7 @@ void main() {
       b.server.canned.add(secondaryRateLimited(
           blocked: true, retryAfter: const Duration(seconds: 30)));
 
-      final error = await _refused(b);
+      final error = await refused(b);
 
       expect(_wait(error), const Duration(seconds: 30));
     });
@@ -246,12 +246,12 @@ void main() {
       // second refusal.
       final wide = backend(jitter: 1);
       wide.server.canned.add(secondaryRateLimited());
-      expect(_wait(await _refused(wide)), const Duration(seconds: 75),
+      expect(_wait(await refused(wide)), const Duration(seconds: 75),
           reason: 'the full spread is a quarter of the base wait, added');
 
       final narrow = backend(jitter: 0);
       narrow.server.canned.add(secondaryRateLimited());
-      expect(_wait(await _refused(narrow)), const Duration(seconds: 60),
+      expect(_wait(await refused(narrow)), const Duration(seconds: 60),
           reason: 'no spread is no change — never shorter');
     });
 
@@ -265,7 +265,7 @@ void main() {
       b.server.canned
           .add(rateLimited(now.add(const Duration(minutes: 3))));
 
-      final error = await _refused(b);
+      final error = await refused(b);
 
       expect(error.resetAt, now.add(const Duration(minutes: 3)),
           reason: 'the stated instant, untouched — even with the jitter '

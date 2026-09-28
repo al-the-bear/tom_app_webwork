@@ -6,6 +6,7 @@ import 'package:meta/meta.dart';
 import 'package:tom_github_api/tom_github_api.dart';
 
 import '../store/bundle_medium.dart';
+import '../storage/backoff_policy.dart';
 import '../storage/document_format.dart';
 import '../storage/commit_progress.dart';
 import '../storage/lfs_pointer.dart';
@@ -172,39 +173,17 @@ class WebworkGitHubStorage extends WebworkStorage {
   /// ceiling by `WONECODEPRPC13-01`, which needs no network.
   Duration refReplicaWindow = const Duration(seconds: 10);
 
-  /// How long to hold off after a secondary rate limit GitHub stated no
-  /// `Retry-After` on.
+  /// How long to hold off after a rate limit GitHub stated no instant for.
   ///
-  /// GitHub's own guidance for a secondary limit is "wait at least one
-  /// minute", and that is the whole justification for the number. What the
-  /// field is really for is the *distinction* it makes possible: the sync loop
-  /// only defers a backend it was given a wait for, so without a fallback a
-  /// secondary limit — the one a polling loop actually earns, since it is about
-  /// bursts — produces a refusal that defers nothing, and the loop returns at
-  /// the poll interval to be refused again. That is not "we invented no wait";
-  /// it is a wait invented silently out of the poll cadence. Naming it is the
-  /// honest version of what was happening anyway.
-  Duration secondaryLimitFallback = const Duration(minutes: 1);
+  /// From the D3 §1.2 `sync` group, delivered by the scheduler through
+  /// [adoptBackoff]; [WebworkBackoffPolicy.defaults] until it is.
+  WebworkBackoffPolicy get backoff => _backoff;
+  WebworkBackoffPolicy _backoff = WebworkBackoffPolicy.defaults;
 
-  /// The same, for the abuse-detection block rather than the ordinary throttle.
-  ///
-  /// Fifteen minutes because that is where it was measured (woneprpb20): an
-  /// unpaced burst earned a content-creation block that was still in force a
-  /// quarter of an hour later. Treating it as a one-minute throttle costs
-  /// fourteen futile polls, each a request that can only be refused, on exactly
-  /// the account that has just been told it is issuing too many.
-  Duration contentCreationBlockFallback = const Duration(minutes: 15);
+  @override
+  void adoptBackoff(WebworkBackoffPolicy policy) => _backoff = policy;
 
-  /// Spread added to a secondary-limit wait, as a fraction of it.
-  ///
-  /// Present for the reason [GitHubRetryPolicy.jitterFraction] is, one layer
-  /// out: the in-request retry de-synchronises the attempts inside one call,
-  /// and this de-synchronises the *next poll* of every client that was refused
-  /// together. Without it a fleet sharing an account converges on one instant
-  /// and re-earns the limit at it.
-  static const secondaryLimitJitter = 0.25;
-
-  /// Samples [secondaryLimitJitter], in `[0, 1)`. Injectable for tests.
+  /// Samples the [backoff] jitter, in `[0, 1)`. Injectable for tests.
   double Function() jitterSource = _defaultJitter;
 
   static final _random = math.Random();
@@ -214,7 +193,7 @@ class WebworkGitHubStorage extends WebworkStorage {
   /// The instant everything time-dependent in this backend is measured from.
   ///
   /// Injectable for the reason `WebworkSyncScheduler`'s clock is: this layer
-  /// *chooses* a wait ([secondaryLimitFallback], [contentCreationBlockFallback])
+  /// *chooses* a wait ([backoff])
   /// and holds a write authority for [refReplicaWindow], so "wait until a
   /// stated time" is a behaviour here rather than a passthrough — and a
   /// behaviour measured against the real clock is either a sleep or a
@@ -980,8 +959,8 @@ class WebworkGitHubStorage extends WebworkStorage {
   ///
   /// GitHub's `Retry-After` when it stated one, and otherwise the fallback for
   /// the kind of refusal this is — a throttle and a content-creation block
-  /// clear on different scales (see [contentCreationBlockFallback]). Either way
-  /// the wait is spread by [secondaryLimitJitter], additively, so several
+  /// clear on different scales (see [WebworkBackoffPolicy.blockFallback]).
+  /// Either way the wait is spread by the [backoff] jitter, additively, so several
   /// clients refused by the same limit at the same moment do not return to it
   /// at the same moment.
   ///
@@ -992,11 +971,11 @@ class WebworkGitHubStorage extends WebworkStorage {
   DateTime _secondaryResetAt(GitHubSecondaryRateLimitException error) {
     final base = error.retryAfter ??
         (error.blockedFromContentCreation
-            ? contentCreationBlockFallback
-            : secondaryLimitFallback);
+            ? _backoff.blockFallback
+            : _backoff.throttleFallback);
     return _clock().add(GitHubRetryPolicy.jittered(
       base,
-      fraction: secondaryLimitJitter,
+      fraction: _backoff.jitterFraction,
       sample: jitterSource(),
     ));
   }

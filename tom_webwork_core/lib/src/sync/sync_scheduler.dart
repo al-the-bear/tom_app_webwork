@@ -86,6 +86,12 @@ class WebworkSyncScheduler {
     for (final engine in _engines.entries) {
       engine.value.direction = settings.directionFor(engine.key);
     }
+    // The backoff reaches the backends that already exist; one joining later
+    // adopts it in [add]. Between them a backend never runs on a policy the
+    // user has since changed.
+    for (final storage in _activeBackends()) {
+      storage.adoptBackoff(settings.backoff);
+    }
     _reschedule();
   }
 
@@ -123,6 +129,7 @@ class WebworkSyncScheduler {
   void add(WebworkSyncEngine engine) {
     engine.stop();
     engine.direction = _settings.directionFor(engine.locator);
+    _backendOf(engine)?.adoptBackoff(_settings.backoff);
     _engines[engine.locator] = engine;
     _forwards[engine.locator] = engine.statuses.listen((status) {
       if (!_statuses.isClosed) _statuses.add(status);
@@ -214,7 +221,24 @@ class WebworkSyncScheduler {
   }
 
   Set<WebworkStorage> _activeBackends() =>
-      {for (final engine in _engines.values) engine.unit.storage};
+      {for (final engine in _engines.values) ?_backendOf(engine)};
+
+  /// The backend [engine]'s unit is on, or null when no configured backend
+  /// handles its locator.
+  ///
+  /// The one place the scheduler resolves a backend, and total on purpose. An
+  /// unresolvable unit has nothing to batch and nothing to configure, and it
+  /// must not take the loop down with it: grouping by backend used to resolve
+  /// every unit inline, so one such document aborted the tick — and `add` —
+  /// for every other document in the workspace. Its own cycle still meets the
+  /// failure and reports it on its status, which is where it belongs.
+  WebworkStorage? _backendOf(WebworkSyncEngine engine) {
+    try {
+      return engine.unit.storage;
+    } on WebworkStorageException {
+      return null;
+    }
+  }
 
   /// Drops the waits of backends no open document is on any more.
   ///
@@ -285,8 +309,10 @@ class WebworkSyncScheduler {
       // On the timer, a backend still inside its wait is not asked — and
       // neither are its documents cycled, since every one of them would spend
       // a request to be refused the same way. Other backends are unaffected.
-      if (!manual && _deferrals.containsKey(engine.unit.storage)) continue;
-      byBackend.putIfAbsent(engine.unit.storage, () => []).add(locator);
+      final storage = _backendOf(engine);
+      if (storage == null) continue;
+      if (!manual && _deferrals.containsKey(storage)) continue;
+      byBackend.putIfAbsent(storage, () => []).add(locator);
     }
 
     for (final group in byBackend.entries) {
@@ -340,18 +366,20 @@ class WebworkSyncScheduler {
     for (final locator in locators) {
       final engine = _engines[locator];
       if (engine == null) continue; // Closed while the heads were in flight.
-      final storage = engine.unit.storage;
+      final storage = _backendOf(engine);
       // One rule for a waiting backend, whoever set the wait: the batch above,
       // an earlier tick, or an earlier document's own cycle in this one.
-      if (_deferrals.containsKey(storage)) continue;
+      if (storage != null && _deferrals.containsKey(storage)) continue;
       final head = heads[locator];
-      // A manual sync forces a cycle only where the backend answered; on an
-      // unreachable one it would spend a request per clean document to learn
-      // what the batch already said.
-      final forced = manual && answered.contains(storage);
+      // A manual sync forces a cycle where the backend answered — and where
+      // there is no backend at all, because the cycle is how the user is told
+      // so. On an unreachable backend it would spend a request per clean
+      // document to learn what the batch already said.
+      final forced =
+          manual && (storage == null || answered.contains(storage));
       if (!forced && !engine.needsCycle(head)) continue;
       await engine.syncNow(knownRemoteHead: head);
-      _defer(storage, engine.status.rateLimitedUntil);
+      if (storage != null) _defer(storage, engine.status.rateLimitedUntil);
     }
   }
 

@@ -417,6 +417,7 @@ class WebworkSyncSettingsSection extends StatelessWidget {
         _PollIntervalField(settings: settings, onChanged: apply),
         _TargetsField(settings: settings, onChanged: apply),
         _DirectionList(settings: settings, onChanged: apply),
+        _BackoffFields(settings: settings, onChanged: apply),
         // Shown only after a write was actually refused. D3 §1.2 keeps settings
         // in an encrypted container and §1.3 permits no plaintext copy, so
         // before any P8 key exists there is nowhere to put them — the edit is
@@ -550,6 +551,165 @@ class _TargetsFieldState extends State<_TargetsField> {
       onSubmitted: _submit,
     ),
   );
+}
+
+/// The rate-limit backoff (D3 §1.2 `sync.backoff`), collapsed by default.
+///
+/// **Exposed rather than left file-only, and the reason is where the file
+/// is.** The `sync` group lives in `settings.webwork.kdbx`, an encrypted
+/// container whose key is minted per device and held in the platform secret
+/// store (D3 §1.4). Nobody hand-edits that file, so "settings-file-only" would
+/// mean "unreachable" — and the person who needs these numbers is by
+/// definition already in trouble, on an account the defaults were not
+/// measured on.
+///
+/// The case against exposing them is real and is answered in the control
+/// rather than by hiding it: lowering a fallback mostly earns a *longer* block,
+/// so the block says so, validation refuses an inverted pair, and the measured
+/// defaults are one button away.
+class _BackoffFields extends StatefulWidget {
+  final WebworkSyncSettings settings;
+  final ValueChanged<WebworkSyncSettings> onChanged;
+
+  const _BackoffFields({required this.settings, required this.onChanged});
+
+  @override
+  State<_BackoffFields> createState() => _BackoffFieldsState();
+}
+
+class _BackoffFieldsState extends State<_BackoffFields> {
+  late final _throttle = TextEditingController();
+  late final _block = TextEditingController();
+  late final _jitter = TextEditingController();
+  String? _problem;
+
+  WebworkBackoffPolicy get _policy => widget.settings.backoff;
+
+  @override
+  void initState() {
+    super.initState();
+    _show(_policy);
+  }
+
+  @override
+  void didUpdateWidget(_BackoffFields old) {
+    super.didUpdateWidget(old);
+    // A change from elsewhere — restoring the defaults, a settings reload —
+    // must be what the fields show, not the last thing typed.
+    if (old.settings.backoff != _policy) _show(_policy);
+  }
+
+  void _show(WebworkBackoffPolicy policy) {
+    _throttle.text = policy.throttleFallback.inSeconds.toString();
+    _block.text = policy.blockFallback.inMinutes.toString();
+    _jitter.text = policy.jitterPercent.toString();
+  }
+
+  @override
+  void dispose() {
+    _throttle.dispose();
+    _block.dispose();
+    _jitter.dispose();
+    super.dispose();
+  }
+
+  void _submit([String? _]) {
+    final throttle = int.tryParse(_throttle.text.trim());
+    final block = int.tryParse(_block.text.trim());
+    final jitter = int.tryParse(_jitter.text.trim());
+    if (throttle == null || block == null || jitter == null) {
+      setState(() => _problem = 'Each value must be a whole number');
+      return;
+    }
+    final next = WebworkBackoffPolicy(
+      throttleFallback: Duration(seconds: throttle),
+      blockFallback: Duration(minutes: block),
+      jitterPercent: jitter,
+    );
+    final problem = next.problem;
+    setState(() => _problem = problem == null
+        ? null
+        : '${problem[0].toUpperCase()}${problem.substring(1)}');
+    if (problem != null) return;
+    widget.onChanged(widget.settings.copyWith(backoff: next));
+  }
+
+  Widget _field(Key key, TextEditingController controller, String label) =>
+      Padding(
+        padding: const EdgeInsets.fromLTRB(16, 4, 16, 4),
+        child: TextField(
+          key: key,
+          controller: controller,
+          keyboardType: TextInputType.number,
+          decoration: InputDecoration(isDense: true, labelText: label),
+          onSubmitted: _submit,
+        ),
+      );
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return ExpansionTile(
+      key: const Key('webwork-settings-sync-backoff'),
+      dense: true,
+      title: const Text('Rate-limit backoff (advanced)'),
+      subtitle: Text(
+        _policy.isDefault
+            ? 'Measured defaults'
+            : 'Custom: ${_policy.throttleFallback.inSeconds}s / '
+                '${_policy.blockFallback.inMinutes} min / '
+                '${_policy.jitterPercent}%',
+      ),
+      children: [
+        Padding(
+          padding: const EdgeInsets.fromLTRB(16, 0, 16, 4),
+          child: Text(
+            'How long to pause a GitHub backend when it rate-limits without '
+            'saying for how long. Shorter waits usually earn a longer block: '
+            'change these only if the defaults are measurably wrong for this '
+            'account.',
+            style: theme.textTheme.bodySmall,
+          ),
+        ),
+        _field(const Key('webwork-settings-sync-backoff-throttle'), _throttle,
+            'Throttle wait (seconds)'),
+        _field(const Key('webwork-settings-sync-backoff-block'), _block,
+            'Block wait (minutes)'),
+        _field(const Key('webwork-settings-sync-backoff-jitter'), _jitter,
+            'Spread (percent, added)'),
+        if (_problem != null)
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 0, 16, 4),
+            child: Text(
+              _problem!,
+              key: const Key('webwork-settings-sync-backoff-problem'),
+              style: TextStyle(color: theme.colorScheme.error),
+            ),
+          ),
+        OverflowBar(
+          alignment: MainAxisAlignment.end,
+          children: [
+            TextButton(
+              key: const Key('webwork-settings-sync-backoff-defaults'),
+              onPressed: _policy.isDefault
+                  ? null
+                  : () {
+                      setState(() => _problem = null);
+                      widget.onChanged(widget.settings
+                          .copyWith(backoff: WebworkBackoffPolicy.defaults));
+                    },
+              child: const Text('Restore measured defaults'),
+            ),
+            TextButton(
+              key: const Key('webwork-settings-sync-backoff-apply'),
+              onPressed: _submit,
+              child: const Text('Apply'),
+            ),
+          ],
+        ),
+      ],
+    );
+  }
 }
 
 /// Per-document direction (D28 §11), one row per open document.

@@ -1,6 +1,7 @@
 import 'dart:typed_data';
 
 import '../store/bundle_medium.dart';
+import 'backoff_policy.dart';
 import 'commit_progress.dart';
 
 /// What a path inside a container is.
@@ -249,6 +250,15 @@ class WebworkRateLimitException extends WebworkStorageException {
 /// [WebworkChangeset] recording work identically over a directory on disk and
 /// a tree in a git repository.
 abstract class WebworkStorage {
+  /// Adopts how long to hold off after a rate limit that stated no instant.
+  ///
+  /// A no-op for a backend that never chooses a wait — a local filesystem
+  /// cannot be rate-limited. Delivered by the sync scheduler whenever the
+  /// `sync` settings change and whenever a backend joins it, so a settings
+  /// change reaches a backend that already exists without the composition
+  /// root having to remember to forward it.
+  void adoptBackoff(WebworkBackoffPolicy policy) {}
+
   /// The revision of a container that exists but holds nothing.
   ///
   /// Committing an empty changeset has to return *some* revision, and a
