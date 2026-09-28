@@ -23,14 +23,13 @@
 ///
 /// ## Running it
 ///
-/// Doubly gated. The token alone is not enough, because creating and deleting
-/// repositories is a wider permission than any other live suite needs — a
-/// fine-grained PAT needs **Administration: write** on top of Contents, and a
-/// classic PAT needs `delete_repo`, which `repo` does not imply.
+/// It reads **its own** credential, not the round-trip suites' token, because
+/// creating and deleting repositories is a wider permission than any other live
+/// suite needs — a fine-grained PAT needs **Administration: write** on top of
+/// Contents, and a classic PAT needs `delete_repo`, which `repo` does not imply.
 ///
 /// ```bash
-/// export GITHUB_TEST_TOKEN=…              # + Administration: write
-/// export WEBWORK_REPO_ADMIN_TEST=1        # the explicit opt-in
+/// export GITHUB_TEST_ADMIN_TOKEN=…        # repo + delete_repo, or fine-grained
 /// dart test test/woneprpb37_fresh_repository_live_test.dart
 /// ```
 ///
@@ -38,12 +37,13 @@
 /// **account**-level rather than repository-level: it creates and deletes
 /// whole repositories, so a fine-grained PAT needs Administration: write on
 /// the *account* and a classic PAT needs `delete_repo` **on top of** `repo`
-/// (which does not imply it). The fleet's classic PAT carries `repo` and
-/// **not** `delete_repo`, so this suite has never run on it — and the
-/// `WEBWORK_REPO_ADMIN_TEST` opt-in below is a second gate for a reason: a
-/// developer who configured a credential for the round-trip suites has not
-/// thereby agreed to let a test create repositories in their account. See
-/// `support/github_live_config.dart`.
+/// (which does not imply it). That permission sits on a token exactly one
+/// suite reads, `GITHUB_TEST_ADMIN_TOKEN`: on the shared token every
+/// credentialed machine could delete repositories, and configuring the shared
+/// token is not agreeing to have a test create repositories in the account —
+/// configuring this one is. A classic token lacking `delete_repo` is refused
+/// **before anything is created**, since it would make a repository it cannot
+/// then remove. See `support/github_live_config.dart`.
 ///
 /// Every repository is private, named `webwork-live-bootstrap-<epoch-ms>`, and
 /// deleted in `tearDown`. A deletion failure is **raised**, not swallowed: an
@@ -117,28 +117,44 @@ WebworkDocument withIntro(WebworkDocument doc, String text, {required DateTime a
 }
 
 void main() {
-  final config = GitHubLiveConfig.fromEnvironment();
-  if (config == null || !githubRepoAdminEnabled) {
+  final adminToken = githubRepoAdminToken;
+  if (adminToken == null) {
     registerLiveSkip(
       'WONEPRPB37-BOOTSTRAP',
       'the fresh-repository bootstrap',
-      extraVars: ['$githubRepoAdminVar=1'],
+      tokenVar: githubRepoAdminTokenVar,
       because: 'This suite creates and deletes whole repositories in the '
           "token's own account, which needs Administration: write on a "
-          'fine-grained PAT (or delete_repo on a classic one)',
+          'fine-grained PAT (or repo + delete_repo on a classic one), on a '
+          'token of its own',
     );
     return;
   }
-  final token = config.token;
+  final token = adminToken;
 
   late GitHubApiClient admin;
   late LiveGitHubLock lock;
+  // Set only once the lock and client exist: a refused credential fails in
+  // `setUpAll` before either is made, and the teardown must not then turn one
+  // clear failure into two by touching an uninitialised `late`.
+  var acquired = false;
 
   setUpAll(() async {
+    // Before anything is created: a classic token without `delete_repo` would
+    // make a repository here and then be unable to remove it.
+    final credential = await probeGitHubCredential(token);
+    if (credential != null) {
+      // ignore: avoid_print
+      print('repo-admin credential: ${credential.describe()}');
+      final refusal = gitHubRepoAdminRefusal(credential);
+      if (refusal != null) fail(refusal);
+    }
     lock = await LiveGitHubLock.acquire('woneprpb37-bootstrap');
     admin = GitHubApiClient(token: token);
+    acquired = true;
   });
   tearDownAll(() async {
+    if (!acquired) return;
     admin.close();
     await lock.release();
   });

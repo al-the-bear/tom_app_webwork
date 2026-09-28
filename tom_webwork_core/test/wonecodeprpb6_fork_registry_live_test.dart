@@ -102,7 +102,7 @@ const anchorFork = 'al-the-bear/tom_kdbx';
 const repairEnvVar = 'WEBWORK_FORK_REGISTRY_REPAIR';
 
 /// Whether [repairEnvVar] says yes. `0` is a no, so it can sit set-but-off in a
-/// shell profile — the same shape [githubRepoAdminVar] uses next door.
+/// shell profile — the same shape [githubEarnSecondaryLimitVar] uses next door.
 bool get repairRequested {
   final value = Platform.environment[repairEnvVar];
   return value != null && value.isNotEmpty && value != '0';

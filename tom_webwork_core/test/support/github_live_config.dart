@@ -61,18 +61,10 @@ import 'dart:io';
 /// Three things need more than the set above, and each already has its own
 /// gate, so the contract's structure needed no change: `transferIssue` wants
 /// Issues: write on **two** repositories ([githubRepo2Var]); creating and
-/// deleting repositories wants **account**-level Administration
-/// ([githubRepoAdminVar]) — a repository-scoped token cannot reach
+/// deleting repositories wants **account**-level Administration, on its own
+/// token ([githubRepoAdminTokenVar]) — a repository-scoped token cannot reach
 /// `POST /user/repos` at all; and the Projects v2 GraphQL suite wants
 /// user/org-level Projects, which is not a repository permission.
-///
-/// Three things need more, and each already has its own gate, so the contract's
-/// structure needed no change: `transferIssue` wants Issues: write on **two**
-/// repositories ([githubRepo2Var]); creating and deleting repositories wants
-/// **account**-level Administration ([githubRepoAdminVar]) — a
-/// repository-scoped token cannot reach `POST /user/repos` at all; and the
-/// Projects v2 GraphQL suite wants user/org-level Projects, which is not a
-/// repository permission.
 ///
 /// **The refusal is checked, not assumed** — see
 /// `GitHubLiveBranch._assertCredentialScope`, whose decision half
@@ -89,28 +81,58 @@ const githubRepo2Var = 'GITHUB_TEST_REPO_2';
 /// The workspace's shared scratch repository.
 const defaultGitHubTestRepo = 'al-the-bear/tom_github_api_test';
 
-/// The opt-in for suites that **create and delete whole repositories**.
+/// The credential for suites that **create and delete whole repositories** —
+/// a token of its own, never [githubTokenVar].
 ///
-/// A second gate rather than a wider default, because this is the one thing in
-/// the live suite that needs a permission the rest does not: a fine-grained PAT
-/// needs Administration: write, and a classic PAT needs `delete_repo` on top of
-/// `repo` (which does not imply it — see [GitHubApiClient.deleteRepository]).
-/// A developer who configured [githubTokenVar] for the ordinary round-trip
-/// suites has *not* thereby agreed to let a test create repositories in their
-/// account, so the agreement is asked for separately.
-const githubRepoAdminVar = 'WEBWORK_REPO_ADMIN_TEST';
+/// This is the one thing in the live suites that needs a permission the rest
+/// do not: a fine-grained PAT needs account-level **Administration: write**
+/// (plus Contents), and a classic PAT needs `delete_repo` on top of `repo`
+/// (which does not imply it — see [GitHubApiClient.deleteRepository]). Putting
+/// that on the token every live suite already reads would let every
+/// credentialed machine delete repositories; on a variable of its own it sits
+/// on a token exactly one suite reads. Configuring it is also the agreement: a
+/// developer who set [githubTokenVar] for the round-trip suites has not agreed
+/// to let a test create repositories in their account, and a developer who
+/// set this one has, so no separate opt-in is needed.
+const githubRepoAdminTokenVar = 'GITHUB_TEST_ADMIN_TOKEN';
 
-/// Whether [githubRepoAdminVar] says yes. `0` is a no, so the variable can be
-/// left set-but-off in a shell profile.
-bool get githubRepoAdminEnabled {
-  final value = Platform.environment[githubRepoAdminVar];
-  return value != null && value.isNotEmpty && value != '0';
+/// The repository-administration token, or null when [githubRepoAdminTokenVar]
+/// is unset or empty.
+String? get githubRepoAdminToken {
+  final value = Platform.environment[githubRepoAdminTokenVar];
+  return (value == null || value.isEmpty) ? null : value;
+}
+
+/// Why [credential] must not be used to create repositories, or null when it
+/// may.
+///
+/// Decided before anything is created, because the failure it prevents is
+/// asymmetric and permanent: `POST /user/repos` needs only `repo`, and
+/// `DELETE /repos/{o}/{r}` needs `delete_repo`, so a classic token with the
+/// first and not the second makes a repository in a real account and then
+/// cannot remove it. A fine-grained token is let through — its permissions are
+/// not reported on the wire, and refusing it would refuse the intended
+/// credential; a deletion it cannot perform is raised by
+/// `GitHubScratchRepository.dispose`, loudly, rather than swallowed.
+String? gitHubRepoAdminRefusal(GitHubCredentialClass credential) {
+  if (credential.isFineGrained) return null;
+  final missing = [
+    if (!credential.scopes.contains('repo')) '`repo` (to create)',
+    if (!credential.scopes.contains('delete_repo')) '`delete_repo` (to delete)',
+  ];
+  if (missing.isEmpty) return null;
+  return '$githubRepoAdminTokenVar is a ${credential.describe()}, which lacks '
+      '${missing.join(' and ')}. This suite creates a repository per test and '
+      'deletes it afterwards; without both it would leave repositories behind '
+      'in a real account, so nothing has been created. Add the missing scope '
+      'to the token, or use a fine-grained PAT with account-level '
+      'Administration: write plus Contents: read & write.';
 }
 
 /// The opt-in for the one live suite that **deliberately earns a secondary
 /// rate limit** (`woneprpc126`).
 ///
-/// A second gate for the reason [githubRepoAdminVar] is one: configuring
+/// A gate of its own for the reason [githubRepoAdminTokenVar] is: configuring
 /// [githubTokenVar] for the round-trip suites is not agreeing to have the
 /// account refused by GitHub for a while. The limit is account-wide, so while
 /// it holds every other client of the token — other live suites, `gh`, a
@@ -263,8 +285,15 @@ class GitHubLiveConfig {
 /// packages register live skips now and a suite that is silently off is
 /// indistinguishable from one that passed. If the two worded it differently, a
 /// reader scanning a run for "skipped" would find one of them.
-String liveSkipTitle(String what, {List<String> extraVars = const []}) =>
-    'set ${[githubTokenVar, ...extraVars].join(' and ')} to run $what';
+///
+/// [tokenVar] is the credential variable that enables the suite — the shared
+/// [githubTokenVar] for every suite but one, which reads its own.
+String liveSkipTitle(
+  String what, {
+  List<String> extraVars = const [],
+  String tokenVar = githubTokenVar,
+}) =>
+    'set ${[tokenVar, ...extraVars].join(' and ')} to run $what';
 
 /// Why a live suite did not run, for the reporter's `skip:` field.
 ///
@@ -274,7 +303,11 @@ String liveSkipTitle(String what, {List<String> extraVars = const []}) =>
 String liveSkipReason({
   List<String> extraVars = const [],
   String? because,
+  String tokenVar = githubTokenVar,
 }) =>
-    'set ${[githubTokenVar, ...extraVars].join(' and ')} (and optionally '
-    '$githubRepoVar, default $defaultGitHubTestRepo) to enable'
+    'set ${[tokenVar, ...extraVars].join(' and ')}'
+    // Only the shared token's suites work in the scratch repository; the one
+    // with its own credential makes its repositories itself.
+    '${tokenVar == githubTokenVar ? ' (and optionally $githubRepoVar, default '
+        '$defaultGitHubTestRepo)' : ''} to enable'
     '${because == null ? '' : '. $because'}';

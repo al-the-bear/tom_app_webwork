@@ -40,11 +40,14 @@ void registerLiveSkip(
   String what, {
   List<String> extraVars = const [],
   String? because,
+  String tokenVar = githubTokenVar,
 }) {
   test(
-    '$id: skipped — ${liveSkipTitle(what, extraVars: extraVars)} [0728]',
+    '$id: skipped — '
+    '${liveSkipTitle(what, extraVars: extraVars, tokenVar: tokenVar)} [0728]',
     () {},
-    skip: liveSkipReason(extraVars: extraVars, because: because),
+    skip: liveSkipReason(
+        extraVars: extraVars, because: because, tokenVar: tokenVar),
   );
 }
 
@@ -256,6 +259,35 @@ class _NonClosingClient extends http.BaseClient {
 String liveRunPrefix() =>
     'webwork-test/${DateTime.now().toUtc().millisecondsSinceEpoch}';
 
+/// Classifies [token] from the headers of one authenticated request, or null
+/// when the probe itself failed.
+///
+/// `GET /` costs the core budget and returns no repository data; the headers
+/// are the point. A probe that FAILS is not a refusal — a network blip, or an
+/// endpoint that stops echoing the header, must not stop a live run that would
+/// otherwise work. A contract is enforced on what was learned, never on the
+/// absence of learning. Shared by every credential preflight so there is one
+/// probe, not one per gate.
+Future<GitHubCredentialClass?> probeGitHubCredential(String token) async {
+  final client = http.Client();
+  try {
+    final response = await client.get(
+      Uri.parse('https://api.github.com/'),
+      headers: {
+        'Authorization': 'Bearer $token',
+        'Accept': 'application/vnd.github+json',
+        'X-GitHub-Api-Version': '2022-11-28',
+      },
+    );
+    if (response.statusCode >= 400) return null;
+    return classifyGitHubCredential(response.headers);
+  } catch (_) {
+    return null;
+  } finally {
+    client.close();
+  }
+}
+
 /// A throwaway branch that one live suite owns for the length of its run.
 ///
 /// The live suites already address distinct *paths*, but a path is not the
@@ -313,24 +345,8 @@ class GitHubLiveBranch {
     // sets, and the one the refusal tells them how to replace.
     final token = GitHubLiveConfig.fromEnvironment()?.token;
     if (token == null) return;
-    final http.Client client = http.Client();
-    GitHubCredentialClass credential;
-    try {
-      final response = await client.get(
-        Uri.parse('https://api.github.com/'),
-        headers: {
-          'Authorization': 'Bearer $token',
-          'Accept': 'application/vnd.github+json',
-          'X-GitHub-Api-Version': '2022-11-28',
-        },
-      );
-      if (response.statusCode >= 400) return;
-      credential = classifyGitHubCredential(response.headers);
-    } catch (_) {
-      return;
-    } finally {
-      client.close();
-    }
+    final credential = await probeGitHubCredential(token);
+    if (credential == null) return;
     // ignore: avoid_print
     print('live credential: ${credential.describe()}');
     final refusal = gitHubCredentialRefusal(
@@ -818,7 +834,7 @@ class LiveGitHubLock {
 /// all — the state of having *no commits*. A branch cannot be emptied back into
 /// it, so the fixture has to be a whole repository.
 ///
-/// Gated on [githubRepoAdminVar]: see there for why the ordinary live-suite
+/// Needs its own credential, [githubRepoAdminTokenVar]: see there for why the ordinary live-suite
 /// credential is not enough.
 class GitHubScratchRepository {
   final GitHubApiClient client;
