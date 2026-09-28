@@ -495,6 +495,48 @@ The unit derives its locator from the codec's form, so the two cannot disagree:
 a YAML reader handed KDBX bytes reports a parse error about a file the user
 believes is fine.
 
+## The batched head read and its waits (D28 §4)
+
+The scheduler reads every open unit's remote head in **one request per
+backend**, which is what makes the poll loop affordable. It is also what takes
+that read's outcome out of each engine's reach: `needsCycle` is false for a
+clean unit whose remote head is unknown, so a *quiet* document never cycles and
+never meets a failure the batch met. So the batch reports each of its three
+outcomes to every engine it covered, one call per outcome —
+`recordHeadsAnswered()`, `recordRateLimit(refusal)`, `recordUnreachable(error)`
+— and the answered call retires whichever of the other two is standing, since an
+outage has no reset instant of its own. At most one transport verdict stands at
+a time; a key-blocked unit is left alone by both halves.
+
+Waits are held **per backend**: a backend inside its wait is neither asked nor
+cycled, and every other backend carries on — a local folder does not wait on a
+GitHub repository's quota. The timer wakes on the **earliest** wait (or the poll
+interval while any backend is answering); `deferredUntil`, which the D28 §8
+status line reads, reports the **latest**, so "paused until" never promises a
+recovery that has not happened. "Sync now" (`syncAll`) runs through the same
+batched pass, differing in exactly three written ways: it ignores `enabled` and
+`targets`, it asks a waiting backend, and on a backend that answered it cycles
+every unit rather than the ones `needsCycle` selects. A unit whose locator no
+configured backend handles is skipped by the pass rather than aborting it, and
+reports its own failure when it cycles.
+
+**How long a backend waits is a setting.** When GitHub states no instant, the
+wait comes from `WebworkBackoffPolicy` — a throttle fallback, a block fallback
+and a percentage spread — carried by the `sync` group's `backoff` mapping and
+handed to every backend by the scheduler through `WebworkStorage.adoptBackoff`,
+a no-op for a backend that never chooses a wait. A refusal that states no
+instant still reads as a wait, until the next poll. `WebworkGitHubStorage`
+reads time through an injected `clock`, so these waits are asserted as exact
+instants rather than tolerance windows.
+
+**What the waits are for was measured** by the opt-in live suite
+`woneprpc126_secondary_limit_live_test.dart` (`WEBWORK_EARN_SECONDARY_LIMIT=1`).
+A content-creation **block** refuses issue and comment writes and **not**
+git-data writes, so the sync loop cannot meet one from its own traffic. What it
+can meet is GitHub's points **throttle**, which ~900 conditional head reads earn
+without spending primary quota. Both cleared in roughly 70–113 s for a client
+that stopped at the first refusal.
+
 ## Scripting and diagnostics ports (D32, D3 §7)
 
 Core owns the **scripting contract** and none of its implementation: the D32

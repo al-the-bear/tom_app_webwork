@@ -443,6 +443,15 @@ knows the group exists, so adding a group is adding a widget to one list and
 never an edit to the panel's plumbing. Wave 1 ships five — `identity`,
 `preferences`, `sync`, `collaboration` and `ai`.
 
+The `sync` section carries a collapsed **rate-limit backoff** block — the
+throttle and block waits and their spread, used when GitHub refuses without
+saying for how long. It is exposed rather than left to the settings file because
+that file is an encrypted KDBX container nobody hand-edits, so "file-only" would
+mean "unreachable" for exactly the person who needs it. The control guards
+itself instead: it says in words that shorter waits usually earn longer blocks,
+refuses a block wait shorter than the throttle wait with the reason, and offers
+the measured defaults as one button.
+
 The `preferences` section is the one group that writes through **no feature
 controller**. Every other section reaches the controller that *uses* the value;
 this group's consumer is the composition **root**, which applies the theme to
