@@ -28,11 +28,16 @@ class WebworkBackoffPolicy {
   /// The same, for the abuse-detection block rather than the ordinary
   /// throttle.
   ///
-  /// Fifteen minutes by default because that is where it was measured: an
-  /// unpaced burst earned a content-creation block that was still in force a
-  /// quarter of an hour later. Treating it as a one-minute throttle costs
-  /// fourteen futile polls, each a request that can only be refused, on
-  /// exactly the account that has just been told it is issuing too many.
+  /// Fifteen minutes by default, calibrated on a client that **kept sending**
+  /// after the refusal: an unpaced burst earned a content-creation block still
+  /// in force a quarter of an hour later.
+  ///
+  /// Two later measurements bound how much this value matters (`woneprpc126`,
+  /// re-run by that live suite): a client that stops at the first refusal —
+  /// which the sync loop does, since it defers — saw a block clear in 70 to
+  /// 113 seconds; and git-data writes, which are all the sync loop makes, were
+  /// not refused while a block was in force. So on the storage path this is a
+  /// conservative wait for a refusal that path has not been seen to receive.
   final Duration blockFallback;
 
   /// Spread added to a secondary-limit wait, as a whole percentage of it.

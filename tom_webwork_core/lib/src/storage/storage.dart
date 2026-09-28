@@ -193,10 +193,16 @@ enum WebworkRateLimitKind {
   /// a burst. Clears on the scale of a minute.
   throttle,
 
-  /// A block earned by a burst, which clears on a far longer scale: measured
-  /// at twenty-four minutes for a content-creation block (woneprpb20). Worth
-  /// distinguishing because the user's answer to it is different — a throttle
-  /// is waited out, a block is gone and come back later.
+  /// A content-creation block, earned by a burst of writes.
+  ///
+  /// How long it lasts depends on what the client does next: one that kept
+  /// sending after the refusal saw it hold for fifteen to twenty-four minutes
+  /// (woneprpb20); one that stopped at the first refusal saw it clear in 70 to
+  /// 113 seconds, three times out of three (`woneprpc126`). Worth keeping
+  /// distinct from [throttle] because the user's answer to it differs.
+  ///
+  /// It is issue and comment writes that meet it; git-data writes were
+  /// measured to go through while one was in force.
   blocked,
 }
 

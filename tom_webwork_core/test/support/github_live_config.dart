@@ -107,6 +107,22 @@ bool get githubRepoAdminEnabled {
   return value != null && value.isNotEmpty && value != '0';
 }
 
+/// The opt-in for the one live suite that **deliberately earns a secondary
+/// rate limit** (`woneprpc126`).
+///
+/// A second gate for the reason [githubRepoAdminVar] is one: configuring
+/// [githubTokenVar] for the round-trip suites is not agreeing to have the
+/// account refused by GitHub for a while. The limit is account-wide, so while
+/// it holds every other client of the token — other live suites, `gh`, a
+/// running Webwork — is refused too, and an escalation to a content-creation
+/// block can last tens of minutes.
+const githubEarnSecondaryLimitVar = 'WEBWORK_EARN_SECONDARY_LIMIT';
+
+bool get githubEarnSecondaryLimitEnabled {
+  final value = Platform.environment[githubEarnSecondaryLimitVar];
+  return value != null && value.isNotEmpty && value != '0';
+}
+
 /// The opt-out for a credential wider than the live contract.
 ///
 /// Set it and a classic PAT carrying `repo` is accepted with a warning instead
