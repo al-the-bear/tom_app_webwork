@@ -676,9 +676,9 @@ void main() {
       // is emitted **only** when `includePartialMessages` is set; without it
       // the sole messages in a run are `system/init`, the finished assistant
       // message, and the result — so between accepting the query and producing
-      // its first token an extended-thinking model says *nothing*, and a
-      // 60-second bound would abandon it. Requesting partial messages is what
-      // makes "nothing at all for a minute" mean a dead far end rather than a
+      // its first token an extended-thinking model says *nothing*, and the
+      // bound would abandon it. Requesting partial messages is what makes
+      // "nothing at all for two minutes" mean a dead far end rather than a
       // busy one.
       final server = await FakeAiServer.start();
       addTearDown(server.stop);
@@ -730,14 +730,27 @@ void main() {
           reason: 'a thinking model must not be mistaken for a dead one');
     });
 
+    test('the default stall bound keeps an order of magnitude over the '
+        'largest gap a real completion was measured to leave', () {
+      // The largest silence observed between two consecutive messages of a
+      // real completion (2026-09-28): 8.3 s, a pause between `thinking_delta`
+      // bursts of Opus 4.5 thinking on a 32k budget over a 170k-token context,
+      // through the standalone server. The prefill before `message_start` at
+      // that context size was 7.8 s. The bound is a liveness test, so it has
+      // to sit far enough above ordinary silence that variance under API load
+      // does not read as death — ten times the measured maximum is the floor.
+      const largestMeasuredGap = Duration(milliseconds: 8300);
+      expect(defaultAiStallTimeout, greaterThanOrEqualTo(largestMeasuredGap * 10));
+    });
+
     test('the standalone transport applies its own stall bound too', () async {
       // The bound lives in the shared channel, but each transport has to hand
       // its `stallTimeout` to the channel it builds — and the rest of this
       // group drives the hosted path only. A `_buildChannel` that dropped the
-      // argument would leave this path on the 60s default and nothing here
-      // would notice, which is the wrong place for a silent regression: the
-      // indefinite stall was *measured* on the standalone path, against the
-      // real Agent SDK.
+      // argument would leave this path on the production default and nothing
+      // here would notice, which is the wrong place for a silent regression:
+      // the long silent retry was *measured* on the standalone path, against
+      // the real Agent SDK.
       final transport = StandaloneNodeAiTransport(
         nodeExecutable: Platform.resolvedExecutable,
         serverScript: 'test/support/fake_ai_server_hang.dart',

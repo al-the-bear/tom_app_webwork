@@ -30,16 +30,31 @@ import 'ai_transport.dart';
 /// declared stalled.
 ///
 /// A **gap**, not a total budget — see [CliServerAiChannel.stallTimeout] for
-/// why that distinction is the whole design. The value is generous because the
-/// bound is reset by *any* `SdkMessage`, `system/init` and partial-message
-/// events included: a far end that is working says something long before a
-/// minute is out, so anything this quiet has stopped rather than slowed.
+/// why that distinction is the whole design. The bound is reset by *any*
+/// `SdkMessage`, `system/init` and partial-message events included.
 ///
-/// That last sentence is only true because the query sets
-/// `includePartialMessages` — without it a thinking model is silent until its
-/// answer is complete, and this constant would be a cap on model latency
-/// wearing the name of a liveness bound.
-const defaultAiStallTimeout = Duration(seconds: 60);
+/// **Measured, 2026-09-28.** The largest silence between two consecutive
+/// messages of a real completion was **8.3 s**: a pause between
+/// `thinking_delta` bursts of Opus 4.5 (Agent SDK 0.1.77, the standalone
+/// server) thinking on a 32k budget over a 170k-token context — the size the
+/// D13 context assembler is allowed to reach. The other long silence is
+/// prefill, before `message_start`: 1.8 s at 50k tokens, 7.8 s at 170k.
+/// Over the hosted path (Agent SDK 0.3.282, Opus 5.5, 223k tokens, 16k
+/// thinking budget) the largest gap was 2.2 s, because that SDK also emits
+/// `system/thinking_tokens` progress events while the model thinks. A
+/// 188-second completion arrived with no gap above 8.3 s — which is why this
+/// is a gap and not a budget: a one-minute budget would have killed it.
+///
+/// **Why 120 s.** Ten times the measured maximum is the floor (a test pins
+/// it): the bound has to sit far enough above ordinary silence that API load
+/// and larger thinking budgets do not read as death. The cost of the margin is
+/// only how long a genuinely dead far end takes to be reported.
+///
+/// All of that holds only because the query sets `includePartialMessages` —
+/// without it a thinking model is silent until its answer is complete, and
+/// this constant would be a cap on model latency wearing the name of a
+/// liveness bound.
+const defaultAiStallTimeout = Duration(seconds: 120);
 
 /// A connected CLI-server endpoint, reduced to the one operation the AI
 /// adapter needs.

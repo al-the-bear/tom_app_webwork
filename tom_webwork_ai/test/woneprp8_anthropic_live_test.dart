@@ -174,7 +174,7 @@ void main() {
         apiKey: 'sk-ant-invalid-key-for-a-wire-test',
         startupTimeout: const Duration(seconds: 60),
         // Short on purpose: the silence here is permanent, so waiting the
-        // production minute would only spend a minute learning that.
+        // production two minutes would only spend them learning that.
         stallTimeout: const Duration(seconds: 10),
         onStderr: (line) => printOnFailure('[server] $line'),
       );
