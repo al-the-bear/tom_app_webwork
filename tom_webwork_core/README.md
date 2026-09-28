@@ -910,9 +910,12 @@ GitHub serves ref reads from replicas and gives no read-after-write guarantee,
 so a poll issued moments after a push can still be answered with the pre-push
 sha. The backend handles this: an accepted ref write is compare-and-swapped
 against the primary, so `WebworkGitHubStorage` records what that write
-established and, for a bounded `refReplicaWindow`, declines the two answers it
-knows are behind — the superseded commit, and a 404 after its own create. What
-it cannot compensate for is *another device's* write, which is simply not
-readable yet; the poll loop converges on a later tick, which is D28 §4's
-invariant that push only shortens latency. Whether any intermittency survives
-under concurrent load is tracked as quest todo `wonecodeprpc7`.
+established and, for a bounded `refReplicaWindow` after its last write,
+declines every answer it knows is behind — any commit it moved the branch past
+(the whole chain, so two quick writes do not leave the commit two behind
+trusted), a 404 after its own create, and a cached snapshot a `304` would serve
+once it has written past it. After the window a replica still lagging is
+believed, which is what lets a genuine force-push rewind be honoured. What it
+cannot compensate for is *another device's* write, which is simply not readable
+yet; the poll loop converges on a later tick, which is D28 §4's invariant that
+push only shortens latency.
