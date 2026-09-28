@@ -337,20 +337,21 @@ void main() {
       final createdOne = await store.create(one, sampleDoc(), now: t0);
       final createdTwo = await store.create(two, sampleDoc(), now: t0);
 
-      // The seam this test has actually been seen to fail at: `headsOf`
-      // answering `[<sha>, null]` — a null for a path that had just been
-      // committed. Both settles are needed and they are not redundant: the
-      // second commit's tree contains the first document too, so once `two` is
-      // visible `one` is visible with it, but a replica that has neither would
-      // satisfy neither settle. Settling both states the requirement rather
-      // than relying on that containment.
-      await settleObject(storage, one, expected: createdOne.head);
-      await settleObject(storage, two, expected: createdTwo.head);
-
+      // No settle here, deliberately: this read is the client's guarantee
+      // under test, not a seam to wait out. Right after its own writes, a
+      // client must not report a document it just created as missing, however
+      // far behind the replica that answers is — within `refReplicaWindow` the
+      // write authority refuses every commit this client wrote past (the
+      // shape `[<sha>, null]` was once observed here; woneprpc134 reproduces
+      // the mechanisms). A settle would make that guarantee unobservable.
       final heads = await storage.headsOf([one, two]);
       expect(heads.keys.toSet(), {one, two},
           reason: "keyed by the caller's own locator strings");
-      expect(heads.values, everyElement(isNotNull));
+      expect(heads[one], createdOne.head,
+          reason: 'the first create, answered right after the second');
+      expect(heads[two], createdTwo.head,
+          reason: 'the document just written must be reported, not retracted '
+              'by a replica that has not seen it');
 
       // THE QUOTA CLAIM, asserted rather than measured out of band.
       //

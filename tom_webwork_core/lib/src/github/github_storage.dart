@@ -781,7 +781,17 @@ class WebworkGitHubStorage extends WebworkStorage {
         }
         rethrow;
       }
-      if (ref.notModified && cached != null) return cached;
+      if (ref.notModified && cached != null) {
+        // A 304 says the *replica* has not moved since that snapshot — not
+        // that the branch has not. If this client has since written past the
+        // cached commit, the cache is history. That happens: a read that began
+        // before our commit and finished after it installs the older snapshot
+        // over the one the commit landed. Checked here rather than at install
+        // time because every use of the cache sits behind a ref read, so this
+        // is the one place a stale cache could be served, whatever put it
+        // there.
+        return await _authoritative(loc, cached.commitSha) ?? cached;
+      }
 
       final overridden = await _authoritative(loc, ref.value!.sha);
       if (overridden != null) return overridden;
@@ -835,10 +845,18 @@ class WebworkGitHubStorage extends WebworkStorage {
     _authorities.removeWhere(
       (_, held) => now.difference(held.landedAt) >= refReplicaWindow,
     );
+    // Extend the chain when this write continues from our own previous head;
+    // start afresh when someone else moved the branch in between, since their
+    // commits are not ours to call history.
+    final previous = _authorities[loc.repoKey];
     _authorities[loc.repoKey] = _WriteAuthority(
       commitSha: commitSha,
       treeSha: treeSha,
-      supersededCommitSha: superseded,
+      superseded: {
+        if (previous != null && previous.commitSha == superseded)
+          ...previous.superseded,
+        superseded,
+      },
       landedAt: now,
     );
   }
@@ -849,28 +867,31 @@ class WebworkGitHubStorage extends WebworkStorage {
   /// [refSha] is null for a 404 — the shape a replica takes when it has not
   /// seen a ref *create* yet.
   ///
-  /// The proof is narrow on purpose. Only two answers are refused: the exact
-  /// commit our own accepted write superseded, and "no branch" after our own
-  /// write created one. Git moves a ref forward, and the primary accepted our
-  /// update from that parent, so neither answer can describe the current
-  /// branch. Anything else — including a third party's commit landing on top
+  /// **What is guaranteed.** Within [refReplicaWindow] of this client's last
+  /// accepted write to the branch, no answer naming a commit this client wrote
+  /// past is believed — any of them, not only the last one, so two quick
+  /// writes do not leave the commit two behind trusted — and neither is "no
+  /// branch" after our write created it. Git moves a ref forward and the
+  /// primary accepted each update from its parent, so none of those answers can
+  /// describe the current branch. The same rule applies to a cached snapshot a
+  /// `304` would otherwise serve.
+  ///
+  /// **What is not.** Anything else — including a third party's commit on top
   /// of ours — is believed immediately, so this narrows what we trust rather
-  /// than widening it, and it expires ([refReplicaWindow]) so that a genuine
-  /// force-push rewind is honoured rather than pinned out of sight.
+  /// than widening it. And after the window, a replica still serving history
+  /// *is* believed: the window is what lets a genuine force-push rewind be
+  /// honoured rather than pinned out of sight. A replica lagging longer than
+  /// the window therefore can answer with the branch as it was before our
+  /// write; the window's floor is the measured replica tail
+  /// (`wonecodeprpc13`), and `woneprpc134` reproduces the boundary.
   Future<_TreeSnapshot?> _authoritative(
     WebworkGitHubLocator loc,
     String? refSha,
   ) async {
-    final authority = _authorities[loc.repoKey];
-    if (authority == null) return null;
-    if (_clock().difference(authority.landedAt) >= refReplicaWindow) {
-      _authorities.remove(loc.repoKey);
+    final authority = _liveAuthority(loc);
+    if (authority == null || !authority.superseded.contains(refSha)) {
       return null;
     }
-    final historical = refSha == null
-        ? authority.supersededCommitSha == null
-        : refSha == authority.supersededCommitSha;
-    if (!historical) return null;
 
     final cached = _snapshots[loc.repoKey];
     if (cached != null && cached.commitSha == authority.commitSha) return cached;
@@ -899,6 +920,18 @@ class WebworkGitHubStorage extends WebworkStorage {
     );
     _snapshots[loc.repoKey] = snapshot;
     return snapshot;
+  }
+
+  /// The authority for [loc] if it is still inside [refReplicaWindow]; an
+  /// expired one is dropped.
+  _WriteAuthority? _liveAuthority(WebworkGitHubLocator loc) {
+    final authority = _authorities[loc.repoKey];
+    if (authority == null) return null;
+    if (_clock().difference(authority.landedAt) >= refReplicaWindow) {
+      _authorities.remove(loc.repoKey);
+      return null;
+    }
+    return authority;
   }
 
   /// Turns a GitHub-shaped failure into a storage-shaped one, so callers
@@ -998,22 +1031,29 @@ class _Request {
 /// What one accepted ref write established about a branch.
 ///
 /// Not a cache — a fact. The primary refused to move the ref unless our commit
-/// descended from [supersededCommitSha], so afterwards the branch *is* at
-/// [commitSha]; a read that says otherwise is behind, not newer.
+/// descended from the head it replaced, so afterwards the branch *is* at
+/// [commitSha] and everything in [superseded] is behind it; a read that
+/// answers with one of those is behind, not newer.
 class _WriteAuthority {
   final String commitSha;
   final String treeSha;
 
-  /// What the ref held before. Null when our write **created** it, which is the
-  /// case a stale replica reports as a 404.
-  final String? supersededCommitSha;
+  /// Every commit this client has moved the branch past while the window was
+  /// open — the whole chain, not only the last step. `null` stands for "the
+  /// branch did not exist", which is what a replica that has not seen our
+  /// create answers with a 404.
+  ///
+  /// A set rather than a single sha because two writes inside the window make
+  /// the commit *two* behind just as historical as the one behind it, and a
+  /// replica serving it is equally behind.
+  final Set<String?> superseded;
 
   final DateTime landedAt;
 
   const _WriteAuthority({
     required this.commitSha,
     required this.treeSha,
-    required this.supersededCommitSha,
+    required this.superseded,
     required this.landedAt,
   });
 }
