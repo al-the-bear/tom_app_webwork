@@ -476,13 +476,15 @@ void main() {
       expect(reopened.document.sections[idIntro]!.content['text'], 'original');
     });
 
-    test('WONEPRP11-16: an unreachable backend leaves an idle document alone '
-        'and lets a busy one record its own outage [0728]', () async {
+    test('WONEPRP11-16: an unreachable backend tells an idle document without '
+        'spending its request, and lets a busy one find out itself [0928]',
+        () async {
       final ws = await Workspace.of(2);
       addTearDown(ws.dispose);
       ws.edit(1, 'work at risk', when: at(1));
       ws.storage.readsFail = true;
       ws.storage.writesFail = true;
+      ws.storage.headOfCalls = 0;
 
       await ws.scheduler.tick();
 
@@ -494,9 +496,19 @@ void main() {
       );
       expect(
         ws.engine(2).status.offline,
-        isFalse,
-        reason: 'it had nothing at stake, so it spent no request',
+        isTrue,
+        reason: 'the batch met the outage on its behalf — an idle document '
+            'never cycles, so without being told it would read "Synced" '
+            'against a remote nobody has reached',
       );
+      expect(
+        ws.engine(2).state,
+        WebworkSyncState.clean,
+        reason: 'being told cost it nothing: no cycle, so no local work',
+      );
+      expect(ws.storage.headOfCalls, 1,
+          reason: 'one request beyond the shared batch, and it is the busy '
+              "document's own — the idle one was told, not cycled");
     });
   });
 }

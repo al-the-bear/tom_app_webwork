@@ -151,7 +151,7 @@ void main() {
         WebworkRateLimitKind.blocked,
       );
 
-      w.engines.single.recordRateLimit(null);
+      w.engines.single.recordHeadsAnswered();
 
       expect(w.engines.single.status.rateLimitedUntil, isNull);
       expect(w.engines.single.status.rateLimitKind, isNull);
@@ -160,7 +160,7 @@ void main() {
     test('C69-15: a cycle that succeeds clears the kind with the wait '
         '[0921]', () async {
       // The other clearing path, and the one a running loop actually takes.
-      // `recordRateLimit(null)` is the scheduler telling an engine the quota
+      // `recordHeadsAnswered()` is the scheduler telling an engine the quota
       // is back (C69-06); this is the engine finding out for itself by
       // completing a cycle. A kind that survived here would leave a status
       // carrying a limit's name with no limit — incoherent rather than merely
@@ -200,9 +200,27 @@ void main() {
         (status) => seen.add(status.rateLimitKind),
       );
 
-      w.engines.single.recordRateLimit(at, kind: WebworkRateLimitKind.throttle);
-      w.engines.single.recordRateLimit(at, kind: WebworkRateLimitKind.blocked);
-      w.engines.single.recordRateLimit(at, kind: WebworkRateLimitKind.blocked);
+      w.engines.single.recordRateLimit(
+        WebworkRateLimitException(
+          w.engines.single.locator,
+          kind: WebworkRateLimitKind.throttle,
+          resetAt: at,
+        ),
+      );
+      w.engines.single.recordRateLimit(
+        WebworkRateLimitException(
+          w.engines.single.locator,
+          kind: WebworkRateLimitKind.blocked,
+          resetAt: at,
+        ),
+      );
+      w.engines.single.recordRateLimit(
+        WebworkRateLimitException(
+          w.engines.single.locator,
+          kind: WebworkRateLimitKind.blocked,
+          resetAt: at,
+        ),
+      );
       await Future<void>.delayed(Duration.zero);
       await sub.cancel();
 

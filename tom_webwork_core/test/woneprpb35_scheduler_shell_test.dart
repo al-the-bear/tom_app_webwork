@@ -361,6 +361,160 @@ void main() {
     });
   });
 
+  group('B\': an unreachable batch reaches the engines it could not ask', () {
+    // The mirror of group B for the outage branch. The asymmetry that makes it
+    // more than a copy: a quota refusal carries its own retraction instant, an
+    // outage carries none — so the only thing that can clear it for a quiet
+    // document is the next batch that succeeds.
+
+    test(
+        'B35-14: every document on an unreachable backend reports the outage, '
+        'and none reports a wait [0928]', () async {
+      final shell = await Shell.of(documents: 3);
+      addTearDown(shell.dispose);
+      shell.mem.readsFail = true;
+
+      await shell.scheduler.tick();
+
+      for (final engine in shell.engines.values) {
+        final status = engine.status;
+        expect(status.offline, isTrue,
+            reason: 'a quiet document never cycles, so the batch is the only '
+                'place this outage is ever met — without this it reads '
+                '"Synced" against a remote nobody has reached');
+        expect(status.isRateLimited, isFalse,
+            reason: 'nothing answered, so there is no instant to wait for');
+        expect(status.lastError, isA<WebworkStorageException>(),
+            reason: 'the verdict travels with its evidence');
+        expect(status.state, WebworkSyncState.clean,
+            reason: 'unreachable is a transport verdict, not local work');
+        expect(status.pendingCount, 0,
+            reason: 'nothing was built, so nothing is journaled');
+      }
+    });
+
+    test(
+        'B35-15: a quiet document that never cycles has its outage retired by '
+        'the next batch that succeeds [0928]', () async {
+      final shell = await Shell.of(documents: 2);
+      addTearDown(shell.dispose);
+      shell.mem.readsFail = true;
+      await shell.scheduler.tick();
+      expect(shell.engine(memLocator(1)).status.offline, isTrue);
+
+      shell.mem.readsFail = false;
+      Shell.now = at(5);
+      shell.resetCounts();
+      await shell.scheduler.tick();
+
+      final status = shell.engine(memLocator(1)).status;
+      expect(status.offline, isFalse,
+          reason: 'an outage has no reset instant; the remote answering the '
+              'next batch is the only retraction a quiet document will ever '
+              'receive');
+      expect(status.lastError, isNull);
+      expect(status.state, WebworkSyncState.clean);
+      expect(shell.mem.headOfCalls, 0,
+          reason: 'retired without the document cycling — a cycle is the '
+              'request the batching exists not to spend');
+    });
+
+    test(
+        'B35-16: an unreachable backend does not touch the engines of a '
+        'healthy one [0928]', () async {
+      final shell = await Shell.of(documents: 2, altDocuments: 2);
+      addTearDown(shell.dispose);
+      shell.mem.readsFail = true;
+
+      await shell.scheduler.tick();
+
+      expect(shell.engine(memLocator(1)).status.offline, isTrue);
+      expect(shell.engine(altLocator(1)).status.offline, isFalse);
+      expect(shell.engine(altLocator(1)).status.lastError, isNull);
+    });
+
+    test(
+        'B35-17: a document waiting out a quota is offline, not waiting, once '
+        'the batch cannot reach the remote at all [0928]', () async {
+      final shell = await Shell.of(documents: 1);
+      addTearDown(shell.dispose);
+      final locator = memLocator(1);
+      shell.mem.rateLimitedUntil = at(30);
+      await shell.scheduler.tick();
+      expect(shell.engine(locator).status.isRateLimited, isTrue);
+
+      // The quota lapses and the backend goes dark.
+      shell.mem.rateLimitedUntil = null;
+      shell.mem.readsFail = true;
+      Shell.now = at(31);
+      await shell.scheduler.tick();
+
+      final status = shell.engine(locator).status;
+      expect(status.offline, isTrue);
+      expect(status.isRateLimited, isFalse,
+          reason: 'at most one transport verdict at a time — a stale wait '
+              'beside a fresh outage is the class of bug the total verdict '
+              'removed');
+      expect(status.rateLimitKind, isNull);
+    });
+
+    test(
+        'B35-19: a refusal that states no instant still reads as a wait, '
+        'until the next poll [0928]', () async {
+      // `resetAt` is nullable on the exception. Before, the scheduler passed
+      // it straight through, and a null reset was byte-for-byte the call that
+      // *clears* a wait — so a backend that refused without a time made its
+      // documents read `Synced`.
+      final shell = await Shell.of(documents: 1);
+      addTearDown(shell.dispose);
+      final refusing = _RefusingWithoutInstant(shell.memRemote);
+      final engine = WebworkSyncEngine(
+        unit: WebworkDocumentSyncUnit(
+          store: WebworkDocumentStore(backends: [refusing]),
+          open: shell.opens[memLocator(1)]!,
+        ),
+        journal: WebworkMemoryCommitJournal(),
+        clock: () => Shell.now,
+      );
+      addTearDown(engine.dispose);
+      final scheduler = WebworkSyncScheduler(clock: () => Shell.now)
+        ..add(engine);
+      addTearDown(scheduler.dispose);
+
+      await scheduler.tick();
+
+      final status = engine.status;
+      expect(status.isRateLimited, isTrue,
+          reason: 'refused is refused, whether or not a time was stated');
+      expect(status.rateLimitedUntil, t0.add(engine.pollInterval),
+          reason: 'the loop re-polls at its own interval when no wait is '
+              'stated, so that is the instant to show');
+      expect(status.offline, isFalse);
+    });
+
+    test(
+        'B35-18: a document blocked on its key is not re-labelled offline by '
+        'an unreachable batch [0928]', () async {
+      final shell = await Shell.of(documents: 1);
+      addTearDown(shell.dispose);
+      final locator = memLocator(1);
+      await otherDeviceEdits(shell.memRemote, locator, 'from elsewhere',
+          when: at(5));
+      shell.mem.keyRequiredReason = 'no key configured for this file';
+      await shell.engine(locator).syncNow();
+      expect(shell.engine(locator).status.needsKey, isTrue);
+
+      shell.mem.readsFail = true;
+      await shell.scheduler.tick();
+
+      final status = shell.engine(locator).status;
+      expect(status.needsKey, isTrue,
+          reason: 'the key prompt is the one state a user can act on, and '
+              'the outage does not make the wrong key right');
+      expect(status.offline, isFalse);
+    });
+  });
+
   group('C: the transport verdict is total', () {
     test(
         'B35-10: an outage followed by a quota refusal leaves exactly one '
@@ -458,4 +612,18 @@ void main() {
           'from elsewhere');
     });
   });
+}
+
+/// A backend whose batched head read is refused with no stated reset — the
+/// shape `WebworkRateLimitException.resetAt` permits and the GitHub tier
+/// happens never to produce.
+class _RefusingWithoutInstant extends MemoryStorage {
+  _RefusingWithoutInstant(super.remote);
+
+  @override
+  Future<Map<String, String?>> headsOf(Iterable<String> locators) async =>
+      throw WebworkRateLimitException(
+        locators.first,
+        kind: WebworkRateLimitKind.throttle,
+      );
 }

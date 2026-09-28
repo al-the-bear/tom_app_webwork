@@ -297,9 +297,9 @@ void main() {
       expect(labelOf(tester, locA), resetLabel);
 
       // A document with nothing to say never cycles on its own, so nothing but
-      // the next successful *batch* can retire its wait. Without the clearing
-      // half of `recordRateLimit` the indicator would read "Paused until 14:20"
-      // at half past three.
+      // the next successful *batch* can retire its wait. Without
+      // `recordHeadsAnswered` the indicator would read "Paused until 14:20" at
+      // half past three.
       now = DateTime.utc(2026, 9, 5, 15, 30);
       storage.refuseUntil = null;
       await state.sync.scheduler!.tick();
@@ -307,6 +307,57 @@ void main() {
 
       expect(labelOf(tester, locA), 'Synced');
       expect(find.text(resetLabel), findsNothing);
+    });
+  });
+
+  // ─────────────────────────────────────────────────────────────────────────
+  group('an unreachable backend reads as an outage, even on a quiet document',
+      () {
+    testWidgets(
+        'WONEPRPC121-1: a document with nothing to push reads "Offline" once '
+        'the batch cannot reach its backend', (tester) async {
+      final storage = ThrottledStorage();
+      final state = buildState(storage);
+      addTearDown(state.dispose);
+      await tester.pumpWidget(host(state));
+      state.workspace.openDocument(opened(locA));
+      await tester.pump();
+      await state.sync.scheduler!.tick();
+      await tester.pump();
+      expect(labelOf(tester, locA), 'Synced');
+
+      // Nothing local to push, so this document never cycles: the batch is the
+      // only thing that meets the outage, and without being told it would go
+      // on reading "Synced" against a remote nobody has reached.
+      storage.unreachable = true;
+      await state.sync.scheduler!.tick();
+      await tester.pump();
+
+      expect(labelOf(tester, locA), 'Offline');
+    });
+
+    testWidgets(
+        'WONEPRPC121-2: the backend coming back returns it to "Synced" without '
+        'the document cycling', (tester) async {
+      final storage = ThrottledStorage()..unreachable = true;
+      final state = buildState(storage);
+      addTearDown(state.dispose);
+      await tester.pumpWidget(host(state));
+      state.workspace.openDocument(opened(locA));
+      await tester.pump();
+      await state.sync.scheduler!.tick();
+      await tester.pump();
+      expect(labelOf(tester, locA), 'Offline');
+
+      // An outage has no reset instant, so the next answered batch is the only
+      // retraction a quiet document ever receives.
+      storage.unreachable = false;
+      now = now.add(const Duration(minutes: 5));
+      await state.sync.scheduler!.tick();
+      await tester.pump();
+
+      expect(labelOf(tester, locA), 'Synced');
+      expect(find.text('Offline'), findsNothing);
     });
   });
 

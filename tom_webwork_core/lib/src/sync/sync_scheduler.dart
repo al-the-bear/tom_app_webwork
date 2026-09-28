@@ -228,11 +228,11 @@ class WebworkSyncScheduler {
       try {
         heads.addAll(await group.key.headsOf(group.value));
         _lastError = null;
-        // The quota is back. Nothing else would retire the wait: a quiet
-        // document never cycles on its own, so its indicator would read
-        // "Paused until 14:20" indefinitely.
+        // Answered. Nothing else would retire a standing wait or outage: a
+        // quiet document never cycles on its own, so its indicator would read
+        // "Paused until 14:20" or "Offline" indefinitely.
         for (final locator in group.value) {
-          _engines[locator]?.recordRateLimit(null);
+          _engines[locator]?.recordHeadsAnswered();
         }
       } on WebworkRateLimitException catch (error) {
         // Do not cycle this backend's documents at all: every one of them
@@ -248,17 +248,20 @@ class WebworkSyncScheduler {
         _lastError = error;
         throttled.addAll(group.value);
         for (final locator in group.value) {
-          _engines[locator]?.recordRateLimit(
-            error.resetAt,
-            kind: error.kind,
-            error: error,
-          );
+          _engines[locator]?.recordRateLimit(error);
         }
       } on WebworkStorageException catch (error) {
-        // Unreachable. Leave the heads unknown; an engine with local work
-        // will cycle, fail its own request and record its own `offline`,
-        // and an engine with nothing at stake correctly does nothing.
+        // Unreachable. Tell every engine in the group, for the reason the
+        // refusal branch does: `needsCycle` is false for a clean document
+        // whose remote head is unknown, so a quiet document never cycles,
+        // never meets the outage, and would report `Synced` against a remote
+        // nobody has reached. An engine with local work still cycles below,
+        // fails its own request, and records its own verdict — which is the
+        // same verdict, now with its own evidence.
         _lastError = error;
+        for (final locator in group.value) {
+          _engines[locator]?.recordUnreachable(error);
+        }
       }
     }
 

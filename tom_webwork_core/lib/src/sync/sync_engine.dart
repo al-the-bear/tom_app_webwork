@@ -294,53 +294,98 @@ class WebworkSyncEngine {
     _publish();
   }
 
-  /// Records that the **batched** head read of D28 §4 was refused by a quota,
-  /// or — with a null [resetAt] — that it has since succeeded.
+  // ── The batched head read ───────────────────────────────────────────────
+  //
+  // D28 §4 batches one head read across a workspace (D-WONEPRP11-2), which is
+  // what makes the loop affordable — and what takes that read's outcome out of
+  // every engine's own reach. On a per-document timer each engine would meet a
+  // refusal or an outage itself; batched, a quiet document never cycles and so
+  // never meets either, and reports `Synced` while nothing syncs. The three
+  // methods below are the way back in: one per thing the batch can report.
+  //
+  // Public with exactly one caller, the [WebworkSyncScheduler], and justified
+  // on the same terms as [recordConflicts]: the fact is real, it happened to
+  // *this* unit, and the only other route to it is the very cycle the
+  // scheduler exists not to spend.
+
+  /// The batch was refused by a quota.
   ///
-  /// Public with exactly one caller, the [WebworkSyncScheduler], and justified
-  /// on the same terms as [recordConflicts]: the fact is real, it happened to
-  /// *this* unit, and the only other route to it is the very cycle the
-  /// scheduler exists not to spend. Batching one head read across a workspace
-  /// is what makes the loop affordable (D-WONEPRP11-2), and it is also what
-  /// takes the refusal out of each engine's own reach — so without this, every
-  /// document on a throttled backend reads `Synced` while nothing syncs. That
-  /// is a regression introduced *by* the batching: on a per-document timer each
-  /// engine would have met the refusal itself.
+  /// Takes the refusal itself rather than its fields, so the one decision
+  /// about a refusal that states no instant ([_waitFor]) is made here and not
+  /// by each caller.
   ///
-  /// The clear half matters as much as the set half. A quiet document never
-  /// cycles on its own, so nothing else would ever retire the wait, and the
-  /// indicator would read "Paused until 14:20" long after 14:20 — the same
-  /// staleness the wait was introduced to prevent, inverted.
-  ///
-  /// Setting also clears [status.offline]: the remote answered, in words, at a
-  /// stated time. Clearing also drops [status.lastError], which — given that a
-  /// verdict is assigned totally (see [_verdict]) — can only be the refusal
-  /// being retired.
-  void recordRateLimit(
-    DateTime? resetAt, {
-    WebworkRateLimitKind? kind,
-    Object? error,
-  }) {
-    if (resetAt == null) {
-      if (_rateLimitedUntil == null) return;
-      _rateLimitedUntil = null;
-      _rateLimitKind = null;
-      _lastError = null;
-    } else {
-      // The kind is part of what changed: the same reset instant arriving as
-      // a block rather than a throttle is a different thing to show, so
-      // treating it as "no news" would leave the old label under the new
-      // limit.
-      if (_rateLimitedUntil == resetAt &&
-          _rateLimitKind == kind &&
-          !_offline) {
-        return;
-      }
-      _rateLimitedUntil = resetAt;
-      _rateLimitKind = kind;
-      _offline = false;
-      _lastError = error ?? _lastError;
+  /// Clears [status.offline]: the remote answered, in words.
+  void recordRateLimit(WebworkRateLimitException refusal) {
+    final resetAt = _waitFor(refusal);
+    final kind = refusal.kind;
+    // The kind is part of what changed: the same reset instant arriving as a
+    // block rather than a throttle is a different thing to show, so treating
+    // it as "no news" would leave the old label under the new limit.
+    if (_rateLimitedUntil == resetAt && _rateLimitKind == kind && !_offline) {
+      return;
     }
+    _rateLimitedUntil = resetAt;
+    _rateLimitKind = kind;
+    _offline = false;
+    _lastError = refusal;
+    _publish();
+  }
+
+  /// When a refusal lets us try again.
+  ///
+  /// A backend that refuses without stating an instant has still refused, and
+  /// the engine's only representation of "refused" is a wait. Returning null
+  /// here would be indistinguishable from "not refused" and the document would
+  /// read `Synced` while nothing syncs. The loop re-polls at its own interval
+  /// when no wait is stated, so that is the honest instant to show.
+  DateTime _waitFor(WebworkRateLimitException refusal) =>
+      refusal.resetAt ?? _clock().add(pollInterval);
+
+  /// The batch could not reach the remote at all.
+  ///
+  /// Not the twin of [recordRateLimit] it looks like: a refusal carries its
+  /// own retraction instant, an outage carries none. It is retracted only by
+  /// [recordHeadsAnswered] — for a quiet document, the next tick's batch.
+  ///
+  /// A key-blocked engine is left alone. The key prompt is the one state a user
+  /// can act on, an outage does not make a wrong key right, and supplying the
+  /// key cycles immediately ([keySupplied]), which meets the outage directly if
+  /// it is still there.
+  void recordUnreachable(Object error) {
+    if (_keyRequired != null) return;
+    if (_offline && _rateLimitedUntil == null) {
+      // Still dark. Keep the newest evidence, but do not republish an
+      // unchanged verdict on every tick of an outage.
+      _lastError = error;
+      return;
+    }
+    _offline = true;
+    // At most one transport verdict at a time (see [_verdict]): a wait left
+    // beside a fresh outage would outlive the answer it described.
+    _rateLimitedUntil = null;
+    _rateLimitKind = null;
+    _lastError = error;
+    _publish();
+  }
+
+  /// The batch was answered: the remote is reachable and not refusing us.
+  ///
+  /// Retires whichever of the two batch verdicts is standing. Nothing else
+  /// would: a quiet document never cycles on its own, so a wait would read
+  /// "Paused until 14:20" long after 14:20, and an outage would read "Offline"
+  /// indefinitely after the network came back — the staleness each verdict was
+  /// introduced to prevent, inverted.
+  ///
+  /// Leaves [needsKey] alone, for the reason [recordUnreachable] does: a
+  /// reachable remote says nothing about whether the key is right.
+  void recordHeadsAnswered() {
+    if (!_offline && _rateLimitedUntil == null) return;
+    _offline = false;
+    _rateLimitedUntil = null;
+    _rateLimitKind = null;
+    // A verdict is assigned totally (see [_verdict]), so the error standing
+    // beside it can only be its evidence, and goes with it.
+    _lastError = null;
     _publish();
   }
 
@@ -437,7 +482,7 @@ class WebworkSyncEngine {
       // everything. Polling again before the reset is what keeps it refusing,
       // so the wait is surfaced for the scheduler to honour.
       _verdict(
-        rateLimitedUntil: error.resetAt,
+        rateLimitedUntil: _waitFor(error),
         rateLimitKind: error.kind,
         error: error,
       );
