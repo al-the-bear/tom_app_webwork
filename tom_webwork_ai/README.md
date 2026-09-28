@@ -73,9 +73,14 @@ this package is only the Anthropic implementation of that port.
   nothing at all for `defaultAiStallTimeout` is abandoned as
   `WebworkAiTransportErrorKind.timeout`. The bound is a *gap*, not a total
   budget — every message resets it, so a long completion is never cut off while
-  a dead one is — and it exists because the far end can accept a query and never
-  terminate it: with an invalid credential the Agent SDK emits `system/init` and
-  then goes silent indefinitely. That is also why the query sets
+  a dead one is — and it exists because the far end can accept a query and then
+  say nothing for longer than a caller should wait: with an invalid credential
+  the pinned Agent SDK (0.1.77) emits `system/init` and then stays silent for
+  about three minutes while it retries the 401 invisibly. Newer SDKs announce
+  each retry as a `system/api_retry` event, and the channel treats one carrying
+  a 401 as the answer — a `remote` failure at once, with the query cancelled —
+  rather than sitting through the retries; any other retry is liveness. That is
+  also why the query sets
   `includePartialMessages`: without it a thinking model is silent until its
   answer is complete, and the gap bound would be a cap on model latency wearing
   a liveness bound's name. Partial messages count as life and are otherwise

@@ -54,10 +54,14 @@ class CliServerAiChannel {
   /// [WebworkAiTransportErrorKind.timeout].
   ///
   /// **Why a bound exists at all.** The far end can accept a query and then
-  /// never terminate it. That is not hypothetical: with an invalid credential
-  /// the Agent SDK emits `system/init` and then goes quiet indefinitely,
-  /// swallowing an authentication failure that the Anthropic API itself
-  /// reports in a fifth of a second. Without a bound the stream never closes,
+  /// stay silent far longer than any caller should wait. That is not
+  /// hypothetical: with an invalid credential Agent SDK 0.1.77 — the version
+  /// this package's server pins — emits `system/init` and then says nothing
+  /// for about three minutes while it retries the 401 invisibly, reporting
+  /// only afterwards a failure the Anthropic API itself states in a fifth of a
+  /// second. Newer SDKs announce each retry instead (see
+  /// [isCredentialRejection]), but the bound does not exist for that one
+  /// defect: any far end can die mid-run. Without it the stream never closes,
   /// the caller waits forever, and §8's availability gate — which reacts only
   /// to a *reported* failure — never learns anything is wrong.
   ///
@@ -120,28 +124,32 @@ class CliServerAiChannel {
     StreamSubscription<SdkMessage>? subscription;
     Timer? stall;
 
-    /// Ends the completion because nothing has arrived for [stallTimeout].
-    void abandonAsStalled() {
+    /// Ends the completion with [failure] and aborts the remote query.
+    void abandon(WebworkAiTransportException failure) {
+      stall?.cancel();
       stall = null;
       if (controller.isClosed) return;
       final sub = subscription;
       subscription = null;
 
-      controller.addError(WebworkAiTransportException(
-        WebworkAiTransportErrorKind.timeout,
-        'The AI server accepted the request and then sent nothing for '
-        '${stallTimeout.inSeconds}s.',
-        transportId: transportId,
-      ));
+      controller.addError(failure);
       controller.close();
 
       // Reported first, cancelled second, and the cancel is not awaited. The
       // caller already has its answer, and a cancel that itself hung would
-      // reinstate exactly the hang this timer exists to end. Sending it at all
-      // matters: without it every stall leaves a Claude Code grandchild still
-      // thinking for a caller that has stopped listening.
+      // reinstate exactly the hang this path exists to end. Sending it at all
+      // matters: without it every abandoned run leaves a Claude Code
+      // grandchild still working for a caller that has stopped listening.
       if (sub != null) unawaited(sub.cancel());
     }
+
+    /// Ends the completion because nothing has arrived for [stallTimeout].
+    void abandonAsStalled() => abandon(WebworkAiTransportException(
+          WebworkAiTransportErrorKind.timeout,
+          'The AI server accepted the request and then sent nothing for '
+          '${stallTimeout.inSeconds}s.',
+          transportId: transportId,
+        ));
 
     /// Restarts the silence clock. Called for **every** message, not only for
     /// text: `system/init` and partial-message events are evidence of life
@@ -187,6 +195,17 @@ class CliServerAiChannel {
       subscription = query.listen(
         (message) {
           if (controller.isClosed) return;
+          if (message is SdkSystemEvent &&
+              isCredentialRejection(message.raw)) {
+            abandon(WebworkAiTransportException(
+              WebworkAiTransportErrorKind.remote,
+              'The AI provider rejected the credential '
+              '(HTTP ${message.raw['error_status'] ?? 401}). Check the API key '
+              'or sign-in the AI server uses.',
+              transportId: transportId,
+            ));
+            return;
+          }
           noteLiveness();
           switch (message) {
             case SdkAssistantMessage():
@@ -235,6 +254,26 @@ class CliServerAiChannel {
 
     return controller.stream;
   }
+
+  /// Whether a `system` event is the SDK announcing that the API rejected the
+  /// credential.
+  ///
+  /// The SDK reports a failed API call it intends to retry as a
+  /// `system/api_retry` event carrying the HTTP status and a classification.
+  /// Most of those are worth waiting through — an overloaded or failing server
+  /// recovers, and the run then succeeds. A **401** does not: the SDK retries
+  /// it all the same (measured on 0.3.284: ten attempts over about three
+  /// minutes, then an error result), and every attempt resets the stall bound.
+  /// Waiting would report after three minutes what the first event already
+  /// said, so the first one is taken as the answer.
+  ///
+  /// Deliberately narrow: only the status and classification a rejected key
+  /// was *observed* to produce. Other non-recoverable classes the SDK may name
+  /// are not guessed at; they still terminate, through the SDK's own error
+  /// result.
+  static bool isCredentialRejection(Map<String, dynamic> raw) =>
+      raw['subtype'] == 'api_retry' &&
+      (raw['error_status'] == 401 || raw['error'] == 'authentication_failed');
 
   /// Maps an error raised by the Agent SDK layer onto the seam's error type.
   Object _translate(Object error) => switch (error) {

@@ -520,11 +520,12 @@ void main() {
 
     test('a far end that accepts and then goes quiet is a timeout, not a hang',
         () async {
-      // Measured against the real Agent SDK (woneprpb39): given a syntactically
-      // plausible but invalid credential it emits `system/init` and then stalls
-      // **indefinitely** — no result, no error, no CLI stderr — while the same
-      // key put to api.anthropic.com by curl is rejected with HTTP 401 in
-      // 0.2s. So the far end can accept a query and never terminate it, and
+      // Measured against the real Agent SDK 0.1.77: given a syntactically
+      // plausible but invalid credential it emits `system/init` and then says
+      // **nothing for about three minutes** — no result, no error, no CLI
+      // stderr — while it retries the 401 invisibly, whereas the same key put
+      // to api.anthropic.com by curl is rejected in 0.2s. A far end can
+      // likewise accept a query and never terminate it at all, and
       // without a bound of our own the caller waits forever: the stream never
       // closes, `complete()` never returns, and §8's gate — which reacts only
       // to a *reported* failure — never learns anything is wrong. The `timeout`
@@ -561,6 +562,81 @@ void main() {
           reason: 'giving up locally must also abort the query remotely — '
               'otherwise every stall leaks a CLI grandchild that goes on '
               'thinking for a caller that has stopped listening');
+    });
+
+    test('a credential the API rejects is a remote failure, reported at once',
+        () async {
+      // Measured against the real Agent SDK (0.3.284, 2026-09-28): an invalid
+      // key produces `system/api_retry` events carrying `error_status: 401` and
+      // `error: authentication_failed` within a quarter of a second, and the
+      // SDK then retries the 401 ten times over about three minutes before
+      // concluding. Every retry resets the stall bound, so a channel that
+      // treated them as mere liveness would sit through all ten to report
+      // what the first one already said — and a short bound would report it
+      // as `timeout`, which names the wrong remedy. The rejection is stated;
+      // the channel acts on the statement.
+      final server = await FakeAiServer.start(
+        behaviour: FakeAiServerBehaviour.rejectCredential,
+        dripInterval: const Duration(milliseconds: 100),
+      );
+      addTearDown(server.stop);
+
+      final transport = HostedCliServerAiTransport(
+        minPort: server.port,
+        maxPort: server.port,
+        // Far longer than the test may take: an answer arriving at all proves
+        // it did not come from the stall bound.
+        stallTimeout: const Duration(minutes: 5),
+      );
+      await transport.connect();
+      addTearDown(transport.close);
+
+      final started = DateTime.now();
+      await expectLater(
+        transport
+            .complete(const WebworkAiCompletionRequest(prompt: 'x'))
+            .toList(),
+        throwsA(isA<WebworkAiTransportException>()
+            .having((e) => e.kind, 'kind', WebworkAiTransportErrorKind.remote)
+            .having((e) => e.message, 'message', contains('401'))),
+      );
+      expect(DateTime.now().difference(started),
+          lessThan(const Duration(seconds: 5)),
+          reason: 'the first rejection is the answer; waiting out the retries '
+              'learns nothing');
+
+      await Future<void>.delayed(const Duration(milliseconds: 300));
+      expect(server.cancelled, isNotEmpty,
+          reason: 'the SDK would go on retrying a key that cannot succeed '
+              'for a caller that has its answer');
+    });
+
+    test('a transient retry is liveness, not a failure', () async {
+      // The narrow half of the test above: `api_retry` is also how the SDK
+      // reports an overloaded or failing server it expects to recover from,
+      // and those runs do recover. Only a credential rejection is terminal.
+      final server = await FakeAiServer.start(
+        behaviour: FakeAiServerBehaviour.retryThenAnswer,
+        replies: const ['recovered.'],
+        dripInterval: const Duration(milliseconds: 200),
+        thinkingBeats: 5,
+      );
+      addTearDown(server.stop);
+
+      // Below the whole run (~1200ms) and above one gap (200ms): the retries
+      // themselves must keep the completion alive.
+      final transport = HostedCliServerAiTransport(
+        minPort: server.port,
+        maxPort: server.port,
+        stallTimeout: const Duration(milliseconds: 700),
+      );
+      await transport.connect();
+      addTearDown(transport.close);
+
+      final deltas = await transport
+          .complete(const WebworkAiCompletionRequest(prompt: 'x'))
+          .toList();
+      expect(deltas.join(), 'recovered.');
     });
 
     test('the stall bound measures the gap between messages, not the whole run',

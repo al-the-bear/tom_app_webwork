@@ -58,6 +58,22 @@ enum FakeAiServerBehaviour {
 
   /// Accept the query and never answer, so cancellation can be observed.
   hang,
+
+  /// What the Agent SDK does with a credential the API rejects: `system/init`,
+  /// then one `system/api_retry` event per [FakeAiServer.dripInterval]
+  /// carrying `error_status: 401` / `error: authentication_failed`, for as
+  /// long as the query is left running.
+  ///
+  /// Shape copied from a real run (SDK 0.3.284, 2026-09-28): the real one
+  /// gives up after ten attempts and about three minutes, which this fixture
+  /// does not bother to imitate — the point is that the rejection is *stated*
+  /// on the first event, not that it is eventually concluded.
+  rejectCredential,
+
+  /// A transient failure the SDK recovers from: [FakeAiServer.thinkingBeats]
+  /// `system/api_retry` events carrying `error_status: 529` /
+  /// `error: server_error`, then the answer.
+  retryThenAnswer,
 }
 
 class FakeAiServer {
@@ -126,7 +142,13 @@ class FakeAiServer {
     return server;
   }
 
-  Future<void> stop() => _server.close();
+  /// Set by [stop], so an open-ended behaviour stops writing.
+  bool _stopped = false;
+
+  Future<void> stop() {
+    _stopped = true;
+    return _server.close();
+  }
 
   void _handle(Socket socket) {
     var buffer = <int>[];
@@ -204,6 +226,12 @@ class FakeAiServer {
             unawaited(_thinkAloud(socket, streamId));
           case FakeAiServerBehaviour.hang:
             break;
+          case FakeAiServerBehaviour.rejectCredential:
+            unawaited(_retry(socket, streamId,
+                status: 401, error: 'authentication_failed', beats: null));
+          case FakeAiServerBehaviour.retryThenAnswer:
+            unawaited(_retry(socket, streamId,
+                status: 529, error: 'server_error', beats: thinkingBeats));
         }
       case 'agentSdk.cancelVce':
         cancelled.add(params['streamId'] as String);
@@ -251,6 +279,50 @@ class FakeAiServer {
         'message': {
           'type': 'stream_event',
           'event': {'type': 'ping'},
+        },
+      });
+    }
+    _notify(socket, {
+      'streamId': streamId,
+      'message': {
+        'type': 'assistant',
+        'message': {
+          'content': [
+            {'type': 'text', 'text': replies.join()},
+          ],
+        },
+      },
+    });
+    _notify(socket, {'streamId': streamId, 'done': true});
+  }
+
+  /// Emits `system/init` and then `system/api_retry` events, [beats] of them
+  /// followed by the answer, or — with [beats] null — until the query is
+  /// cancelled or the socket closes.
+  Future<void> _retry(
+    Socket socket,
+    String streamId, {
+    required int status,
+    required String error,
+    required int? beats,
+  }) async {
+    _notify(socket, {
+      'streamId': streamId,
+      'message': {'type': 'system', 'subtype': 'init'},
+    });
+    for (var attempt = 1; beats == null || attempt <= beats; attempt++) {
+      await Future<void>.delayed(dripInterval);
+      if (cancelled.contains(streamId) || _stopped) return;
+      _notify(socket, {
+        'streamId': streamId,
+        'message': {
+          'type': 'system',
+          'subtype': 'api_retry',
+          'attempt': attempt,
+          'max_retries': 10,
+          'retry_delay_ms': dripInterval.inMilliseconds,
+          'error_status': status,
+          'error': error,
         },
       });
     }
