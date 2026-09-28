@@ -110,15 +110,18 @@ WebworkDocument edited(
   FakeGitHubServer server,
   WebworkGitHubStorage storage,
   WebworkDocumentStore store,
-}) harness({String defaultBranch = 'main'}) {
+}) harness({String defaultBranch = 'main', DateTime Function()? clock}) {
   final server = FakeGitHubServer();
   server.repo('al-the-bear/docs').defaultBranch = defaultBranch;
-  final storage = WebworkGitHubStorage.withClient(GitHubApiClient(
-    token: 'test-token',
-    httpClient: server.client,
-    baseUrl: FakeGitHubServer.baseUrl,
-    minMutativeInterval: Duration.zero,
-  ));
+  final storage = WebworkGitHubStorage.withClient(
+    GitHubApiClient(
+      token: 'test-token',
+      httpClient: server.client,
+      baseUrl: FakeGitHubServer.baseUrl,
+      minMutativeInterval: Duration.zero,
+    ),
+    clock: clock,
+  );
   final store = WebworkDocumentStore(
     backends: [storage],
     codecs: [
@@ -1447,8 +1450,12 @@ void main() {
     test(
         'WONECODEPRPB5-04: a genuinely rewound branch is honoured, so the '
         'discriminator cannot pin a head forever [0802]', () async {
-      final h = harness();
-      h.storage.refReplicaWindow = const Duration(milliseconds: 50);
+      // The storage's clock, advanced by hand: the window is a duration, and
+      // asserting "after it" against the real clock means sleeping past it
+      // with slack — the pattern that is either slow or flaky.
+      var now = DateTime.utc(2026, 8, 2, 12);
+      final h = harness(clock: () => now);
+      final window = h.storage.refReplicaWindow;
       final first = await h.store.create(one, sampleDoc(), now: t0);
       final rewindTo = h.server.repo('al-the-bear/docs').refs['heads/main']!;
 
@@ -1463,8 +1470,13 @@ void main() {
       // exactly the one our own save superseded — indistinguishable from a
       // stale replica by inspection, and separated from it only by time.
       h.server.repo('al-the-bear/docs').refs['heads/main'] = rewindTo;
-      await Future<void>.delayed(const Duration(milliseconds: 80));
 
+      now = now.add(window - const Duration(milliseconds: 1));
+      expect(await h.storage.headOf(one), isNot(first.head),
+          reason: 'inside the window the rewind still reads as a stale '
+              'replica, however close to its end');
+
+      now = now.add(const Duration(milliseconds: 1));
       expect(await h.storage.headOf(one), first.head,
           reason: 'once the window closes the ref is the truth again');
     });

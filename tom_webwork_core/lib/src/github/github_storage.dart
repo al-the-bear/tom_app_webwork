@@ -211,14 +211,33 @@ class WebworkGitHubStorage extends WebworkStorage {
 
   static double _defaultJitter() => _random.nextDouble();
 
-  WebworkGitHubStorage({required WebworkTokenSource tokens})
-      : _tokens = tokens;
+  /// The instant everything time-dependent in this backend is measured from.
+  ///
+  /// Injectable for the reason `WebworkSyncScheduler`'s clock is: this layer
+  /// *chooses* a wait ([secondaryLimitFallback], [contentCreationBlockFallback])
+  /// and holds a write authority for [refReplicaWindow], so "wait until a
+  /// stated time" is a behaviour here rather than a passthrough — and a
+  /// behaviour measured against the real clock is either a sleep or a
+  /// tolerance window, which hides the off-by-a-few-seconds regression it is
+  /// wide enough to survive.
+  final DateTime Function() _clock;
+
+  WebworkGitHubStorage({
+    required WebworkTokenSource tokens,
+    DateTime Function()? clock,
+  })  : _tokens = tokens,
+        _clock = clock ?? _utcNow;
 
   /// A backend over an already-authenticated client. For tests and for a
   /// caller that obtained a token some other way.
-  WebworkGitHubStorage.withClient(GitHubApiClient client)
-      : _tokens = null,
-        _client = client;
+  WebworkGitHubStorage.withClient(
+    GitHubApiClient client, {
+    DateTime Function()? clock,
+  })  : _tokens = null,
+        _client = client,
+        _clock = clock ?? _utcNow;
+
+  static DateTime _utcNow() => DateTime.now().toUtc();
 
   @override
   bool handles(String locator) => WebworkGitHubLocator.matches(locator);
@@ -833,7 +852,7 @@ class WebworkGitHubStorage extends WebworkStorage {
     // branch written once and never read again kept its record for the life of
     // the process. Doing it here costs a walk of a map whose live population is
     // "branches written in the last few seconds".
-    final now = DateTime.now();
+    final now = _clock();
     _authorities.removeWhere(
       (_, held) => now.difference(held.landedAt) >= refReplicaWindow,
     );
@@ -841,7 +860,7 @@ class WebworkGitHubStorage extends WebworkStorage {
       commitSha: commitSha,
       treeSha: treeSha,
       supersededCommitSha: superseded,
-      landedAt: DateTime.now(),
+      landedAt: now,
     );
   }
 
@@ -865,7 +884,7 @@ class WebworkGitHubStorage extends WebworkStorage {
   ) async {
     final authority = _authorities[loc.repoKey];
     if (authority == null) return null;
-    if (DateTime.now().difference(authority.landedAt) >= refReplicaWindow) {
+    if (_clock().difference(authority.landedAt) >= refReplicaWindow) {
       _authorities.remove(loc.repoKey);
       return null;
     }
@@ -975,7 +994,7 @@ class WebworkGitHubStorage extends WebworkStorage {
         (error.blockedFromContentCreation
             ? contentCreationBlockFallback
             : secondaryLimitFallback);
-    return DateTime.now().add(GitHubRetryPolicy.jittered(
+    return _clock().add(GitHubRetryPolicy.jittered(
       base,
       fraction: secondaryLimitJitter,
       sample: jitterSource(),

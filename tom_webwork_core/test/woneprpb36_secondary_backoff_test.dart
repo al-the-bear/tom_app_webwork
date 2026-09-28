@@ -40,6 +40,14 @@ const idIntro = 'b36c9e21-2222-4a5b-8c6d-000000000002';
 
 final t0 = DateTime.utc(2026, 9, 5, 9);
 
+/// The one clock every component in this file reads — storage, scheduler and
+/// engine alike. A wait is the behaviour under test, so it is asserted as an
+/// exact instant against this, never as a window against the real clock: a
+/// window wide enough to survive a slow machine is wide enough to hide a
+/// regression of a few seconds.
+DateTime now = t0;
+DateTime clock() => now;
+
 String locatorFor(int n) => 'github:al-the-bear/docs/doc$n.webwork';
 
 WebworkDocument seedDoc() {
@@ -74,14 +82,16 @@ WebworkDocument seedDoc() {
 }) {
   final server = FakeGitHubServer();
   server.repo('al-the-bear/docs');
-  final storage = WebworkGitHubStorage.withClient(GitHubApiClient(
-    token: 'test-token',
-    httpClient: server.client,
-    baseUrl: FakeGitHubServer.baseUrl,
-    retryPolicy: GitHubRetryPolicy.none,
-    minMutativeInterval: Duration.zero,
-  ))
-    ..jitterSource = () => jitter;
+  final storage = WebworkGitHubStorage.withClient(
+    GitHubApiClient(
+      token: 'test-token',
+      httpClient: server.client,
+      baseUrl: FakeGitHubServer.baseUrl,
+      retryPolicy: GitHubRetryPolicy.none,
+      minMutativeInterval: Duration.zero,
+    ),
+    clock: clock,
+  )..jitterSource = () => jitter;
   return (server: server, storage: storage);
 }
 
@@ -104,7 +114,7 @@ class Workspace {
       backends: [b.storage],
       codecs: const [WebworkBundleDocumentCodec()],
     );
-    final scheduler = WebworkSyncScheduler();
+    final scheduler = WebworkSyncScheduler(clock: clock);
     final engines = <WebworkSyncEngine>[];
     final opens = <WebworkOpenDocument>[];
     for (var n = 1; n <= documents; n++) {
@@ -114,6 +124,7 @@ class Workspace {
       final engine = WebworkSyncEngine(
         unit: WebworkDocumentSyncUnit(store: store, open: open),
         journal: WebworkMemoryCommitJournal(),
+        clock: clock,
       );
       opens.add(open);
       engines.add(engine);
@@ -141,12 +152,9 @@ class Workspace {
   }
 }
 
-/// The wait [error] asks for, measured from now. Rounded to whole seconds
-/// because the storage stamps `resetAt` off the real clock — there is no
-/// injectable one on that path, and inventing one to make an assertion tidy
-/// would be a production seam that exists only for a test.
-int _waitSeconds(WebworkRateLimitException error) =>
-    error.resetAt!.difference(DateTime.now()).inMilliseconds ~/ 1000;
+/// The wait [error] asks for, measured from the test clock — exactly.
+Duration _wait(WebworkRateLimitException error) =>
+    error.resetAt!.difference(now);
 
 Future<WebworkRateLimitException> _refused(
   ({FakeGitHubServer server, WebworkGitHubStorage storage}) b,
@@ -160,6 +168,8 @@ Future<WebworkRateLimitException> _refused(
 }
 
 void main() {
+  setUp(() => now = t0);
+
   group('B36 a secondary limit states a wait', () {
     test(
         'B36-1: a Retry-After is obeyed to the second — it is the backend\'s '
@@ -173,8 +183,7 @@ void main() {
 
       final error = await _refused(b);
 
-      expect(error.resetAt, isNotNull);
-      expect(_waitSeconds(error), inInclusiveRange(58, 60));
+      expect(_wait(error), const Duration(seconds: 60));
     });
 
     test(
@@ -191,7 +200,8 @@ void main() {
 
       final error = await _refused(b);
 
-      expect(_waitSeconds(error), inInclusiveRange(58, 60));
+      expect(_wait(error), b.storage.secondaryLimitFallback);
+      expect(_wait(error), const Duration(minutes: 1));
     });
 
     test(
@@ -207,7 +217,8 @@ void main() {
 
       final error = await _refused(b);
 
-      expect(_waitSeconds(error), inInclusiveRange(14 * 60, 15 * 60));
+      expect(_wait(error), b.storage.contentCreationBlockFallback);
+      expect(_wait(error), const Duration(minutes: 15));
     });
 
     test(
@@ -221,7 +232,7 @@ void main() {
 
       final error = await _refused(b);
 
-      expect(_waitSeconds(error), inInclusiveRange(28, 30));
+      expect(_wait(error), const Duration(seconds: 30));
     });
 
     test(
@@ -235,11 +246,13 @@ void main() {
       // second refusal.
       final wide = backend(jitter: 1);
       wide.server.canned.add(secondaryRateLimited());
-      expect(_waitSeconds(await _refused(wide)), inInclusiveRange(73, 75));
+      expect(_wait(await _refused(wide)), const Duration(seconds: 75),
+          reason: 'the full spread is a quarter of the base wait, added');
 
       final narrow = backend(jitter: 0);
       narrow.server.canned.add(secondaryRateLimited());
-      expect(_waitSeconds(await _refused(narrow)), inInclusiveRange(58, 60));
+      expect(_wait(await _refused(narrow)), const Duration(seconds: 60),
+          reason: 'no spread is no change — never shorter');
     });
 
     test(
@@ -250,11 +263,13 @@ void main() {
       // choose and nothing to spread.
       final b = backend(jitter: 1);
       b.server.canned
-          .add(rateLimited(DateTime.now().add(const Duration(minutes: 3))));
+          .add(rateLimited(now.add(const Duration(minutes: 3))));
 
       final error = await _refused(b);
 
-      expect(_waitSeconds(error), inInclusiveRange(3 * 60 - 5, 3 * 60));
+      expect(error.resetAt, now.add(const Duration(minutes: 3)),
+          reason: 'the stated instant, untouched — even with the jitter '
+              'source pinned to its maximum');
     });
   });
 
@@ -278,7 +293,7 @@ void main() {
       expect(status.offline, isFalse,
           reason: 'the remote answered — it is refusing, not absent');
       expect(status.isRateLimited, isTrue);
-      expect(status.rateLimitedUntil, isNotNull);
+      expect(status.rateLimitedUntil, now.add(const Duration(seconds: 60)));
       expect(status.pendingCount, 0,
           reason: 'a wait is not a lost write');
       expect(status.state, WebworkSyncState.dirty,
@@ -303,11 +318,7 @@ void main() {
 
       await ws.scheduler.tick();
 
-      expect(ws.scheduler.deferredUntil, isNotNull);
-      expect(
-        ws.scheduler.deferredUntil!.difference(DateTime.now()).inSeconds,
-        inInclusiveRange(50, 60),
-      );
+      expect(ws.scheduler.deferredUntil, now.add(const Duration(seconds: 60)));
       for (final engine in ws.engines) {
         expect(engine.status.pendingCount, 0,
             reason: 'nothing was journaled — nothing was lost');
@@ -328,11 +339,7 @@ void main() {
 
       await ws.scheduler.tick();
 
-      expect(ws.scheduler.deferredUntil, isNotNull);
-      expect(
-        ws.scheduler.deferredUntil!.difference(DateTime.now()).inSeconds,
-        inInclusiveRange(50, 60),
-      );
+      expect(ws.scheduler.deferredUntil, now.add(const Duration(seconds: 60)));
     });
 
     test(
@@ -352,6 +359,32 @@ void main() {
       expect(ws.server.requestLog.length, spent,
           reason: 'the second tick must not spend a request to be refused '
               'again');
+    });
+
+    test(
+        'B36-11: the wait is honoured to the second and not a second longer '
+        '[0928]', () async {
+      // Only assertable with an injected clock: the boundary is the behaviour,
+      // and a real clock can only approach it from one side with slack.
+      final ws = await Workspace.of(2);
+      addTearDown(ws.dispose);
+      ws.storage.jitterSource = () => 0;
+      ws.server.canned.add(secondaryRateLimited());
+      await ws.scheduler.tick();
+      final reset = now.add(const Duration(minutes: 1));
+      expect(ws.scheduler.deferredUntil, reset);
+
+      now = reset.subtract(const Duration(seconds: 1));
+      final before = ws.server.requestLog.length;
+      await ws.scheduler.tick();
+      expect(ws.server.requestLog.length, before,
+          reason: 'one second early is still inside the wait');
+
+      now = reset;
+      await ws.scheduler.tick();
+      expect(ws.server.requestLog.length, greaterThan(before),
+          reason: 'at the reset instant the backend is asked again');
+      expect(ws.scheduler.deferredUntil, isNull);
     });
   });
 }
