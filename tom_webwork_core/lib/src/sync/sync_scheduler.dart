@@ -295,9 +295,6 @@ class WebworkSyncScheduler {
   /// One batched pass over [locators]: a head read per backend, then the
   /// cycles, sequentially.
   Future<void> _run(List<String> locators, {required bool manual}) async {
-    final heads = <String, String?>{};
-    final answered = <WebworkStorage>{};
-
     // One request per backend, not per document — the whole point. The backend
     // is asked of the unit rather than looked up in a document store, because
     // a collaboration sidecar (D28 §9) is a unit with a backend and no document
@@ -314,6 +311,26 @@ class WebworkSyncScheduler {
       if (!manual && _deferrals.containsKey(storage)) continue;
       byBackend.putIfAbsent(storage, () => []).add(locator);
     }
+
+    // The head read and the cycles are one pass on each backend taking part,
+    // so what the batch established about a branch is not asked again by
+    // every document the batch then converges (D28 §4).
+    Future<void> Function() pass =
+        () => _batchAndCycle(locators, byBackend, manual: manual);
+    for (final storage in byBackend.keys) {
+      final inner = pass;
+      pass = () => storage.withinPass(inner);
+    }
+    await pass();
+  }
+
+  Future<void> _batchAndCycle(
+    List<String> locators,
+    Map<WebworkStorage, List<String>> byBackend, {
+    required bool manual,
+  }) async {
+    final heads = <String, String?>{};
+    final answered = <WebworkStorage>{};
 
     for (final group in byBackend.entries) {
       try {

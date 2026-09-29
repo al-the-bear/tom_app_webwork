@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:math' as math;
 import 'dart:typed_data';
@@ -744,6 +745,40 @@ class WebworkGitHubStorage extends WebworkStorage {
   /// Null means the branch does not exist yet, which is how a document is
   /// created in an empty repository.
   Future<_TreeSnapshot?> _snapshot(WebworkGitHubLocator loc) async {
+    final pass = Zone.current[_passKey] as _Pass?;
+    if (pass == null) return _validatedSnapshot(loc);
+
+    // Identity, not equality: the pass vouches for the very object it
+    // validated. A save drops the cache before it reads, and a landed commit
+    // installs a snapshot of its own, so in both cases what is cached is no
+    // longer what the pass saw and the ref is asked again.
+    final cached = _snapshots[loc.repoKey];
+    if (cached != null && identical(pass.validated[loc.repoKey], cached)) {
+      return cached;
+    }
+    final snapshot = await _validatedSnapshot(loc);
+    if (snapshot == null) {
+      pass.validated.remove(loc.repoKey);
+    } else {
+      pass.validated[loc.repoKey] = snapshot;
+    }
+    return snapshot;
+  }
+
+  /// Distinguishes this instance's passes from another's: the key is the
+  /// zone value's name, and two backends over one repository are two clients.
+  final Object _passKey = Object();
+
+  @override
+  Future<T> withinPass<T>(Future<T> Function() body) {
+    // A pass inside a pass is the same pass. The scheduler opens one per
+    // backend around the whole tick; anything nested adds no knowledge.
+    if (Zone.current[_passKey] != null) return body();
+    return runZoned(body, zoneValues: {_passKey: _Pass()});
+  }
+
+  /// [_snapshot] as it is outside a pass: one conditional ref read, always.
+  Future<_TreeSnapshot?> _validatedSnapshot(WebworkGitHubLocator loc) async {
     await authenticate();
     final cached = _snapshots[loc.repoKey];
     final locator = loc.toString();
@@ -1066,6 +1101,14 @@ class _WriteAuthority {
 /// the whole surface the backend used — so bounding the cache changed no call
 /// site. Least-recently-used order is the insertion order of a Dart map, kept
 /// current by removing and re-inserting on every read.
+/// What one pass has validated: per branch, the snapshot a ref read confirmed.
+///
+/// It holds references and decides nothing. Whether a snapshot may be served
+/// is decided in `_snapshot`, against the cache as it is at that moment.
+class _Pass {
+  final Map<String, _TreeSnapshot> validated = {};
+}
+
 class _SnapshotCache {
   /// Read for [WebworkGitHubStorage.maxCachedTreeEntries] at eviction time, so
   /// a test (or a composition root) can set the budget after construction and
