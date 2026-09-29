@@ -156,7 +156,7 @@ void main() {
       // inverse the index hands back and the one the stack holds are the
       // *same* object, which is the property that stops them drifting.
       await stack.undo();
-      expect(WebworkTodoIndex.build(sections: [section]).byId('body-1')!.todo
+      expect(WebworkTodoIndex.build(sections: [section]).byId('body-1')!.payload
           .status, WebworkTodoStatus.notStarted);
     });
   });

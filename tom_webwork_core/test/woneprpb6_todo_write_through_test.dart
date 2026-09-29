@@ -119,7 +119,7 @@ void main() {
 
       expect(storedItem(section, idItemA).status, WebworkTodoStatus.completed,
           reason: 'the write landed in the body, not merely in the index');
-      expect(edit.source, WebworkTodoSource.section);
+      expect(edit.source, WebworkIndexSource.section);
       expect(edit.sectionId, idTasks);
       expect(edit.todoId, idItemA);
     });
@@ -221,7 +221,7 @@ void main() {
 
       final edit = (await index.toggleDone(idAnchored))!;
 
-      expect(edit.source, WebworkTodoSource.collaboration);
+      expect(edit.source, WebworkIndexSource.collaboration);
       expect(edit.sectionId, idIntro);
       expect(storedAnnotation(store, idIntro, idAnchored).todo.status,
           WebworkTodoStatus.completed);
@@ -348,9 +348,9 @@ void main() {
 
       await index.setStatus(idItemA, WebworkTodoStatus.completed);
 
-      expect(index.byId(idItemA)!.todo.status, WebworkTodoStatus.blocked,
+      expect(index.byId(idItemA)!.payload.status, WebworkTodoStatus.blocked,
           reason: 'the snapshot that performed the write is not patched');
-      expect(index.rebuild().byId(idItemA)!.todo.status,
+      expect(index.rebuild().byId(idItemA)!.payload.status,
           WebworkTodoStatus.completed,
           reason: 're-reading the origin is the only way a write shows up');
     });
@@ -366,10 +366,10 @@ void main() {
       );
 
       await index.setStatus(idAnchored, WebworkTodoStatus.completed);
-      expect(index.byId(idAnchored)!.todo.status, WebworkTodoStatus.inProgress);
+      expect(index.byId(idAnchored)!.payload.status, WebworkTodoStatus.inProgress);
 
       final rebuilt = index.rebuild();
-      expect(rebuilt.byId(idAnchored)!.todo.status,
+      expect(rebuilt.byId(idAnchored)!.payload.status,
           WebworkTodoStatus.completed);
 
       // The rebuilt index must still be able to write — and with the same
@@ -402,7 +402,7 @@ void main() {
           WebworkTodoStatus.completed);
 
       final rebuilt = index.rebuild();
-      expect(rebuilt.done.map((e) => e.todo.id), [idItemA, idAnchored]);
+      expect(rebuilt.done.map((e) => e.payload.id), [idItemA, idAnchored]);
       await store.dispose();
     });
   });

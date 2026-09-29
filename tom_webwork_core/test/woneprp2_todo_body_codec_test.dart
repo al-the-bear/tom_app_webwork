@@ -418,33 +418,33 @@ void main() async {
 
       expect(index.entries.length, 5);
       expect(
-        index.entries.where((e) => e.source == WebworkTodoSource.collaboration).length,
+        index.entries.where((e) => e.source == WebworkIndexSource.collaboration).length,
         1,
       );
       final anchored =
-          index.entries.firstWhere((e) => e.source == WebworkTodoSource.collaboration);
+          index.entries.firstWhere((e) => e.source == WebworkIndexSource.collaboration);
       expect(anchored.sectionId, idOther);
-      expect(anchored.todo.title, 'Anchored note');
+      expect(anchored.payload.title, 'Anchored note');
     });
 
     test(
         'WONEPRP2-17: the index exposes the full shared field set, verbatim '
         'estimate included [0727]', () {
       final index = WebworkTodoIndex.build(sections: [todoSection()]);
-      final entry = index.entries.firstWhere((e) => e.todo.id == idItemA);
-      expect(entry.todo, fullItem());
-      expect(entry.todo.estimate, 'P1D');
-      expect(entry.todo.tags, ['milestone-alpha', 'codec']);
-      expect(entry.todo.dependencies, [idItemB, idItemC]);
+      final entry = index.entries.firstWhere((e) => e.payload.id == idItemA);
+      expect(entry.payload, fullItem());
+      expect(entry.payload.estimate, 'P1D');
+      expect(entry.payload.tags, ['milestone-alpha', 'codec']);
+      expect(entry.payload.dependencies, [idItemB, idItemC]);
       expect(entry.sectionId, idTasks);
-      expect(entry.source, WebworkTodoSource.section);
+      expect(entry.source, WebworkIndexSource.section);
     });
 
     test('WONEPRP2-18: the done group is identified by the shared enums [0727]',
         () {
       final index = WebworkTodoIndex.build(sections: [todoSection()]);
-      expect(index.open.map((e) => e.todo.id), [idItemA, idItemB]);
-      expect(index.done.map((e) => e.todo.id), [idItemC]);
+      expect(index.open.map((e) => e.payload.id), [idItemA, idItemB]);
+      expect(index.done.map((e) => e.payload.id), [idItemC]);
     });
   });
 

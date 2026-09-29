@@ -62,7 +62,7 @@ class WebworkBoardView extends StatefulWidget {
   /// happened to write it last.
   ///
   /// Unused for a **section** card: a C3 body item carries no envelope, which
-  /// is the same asymmetry the card's `WebworkTodoSource` exists for.
+  /// is the same asymmetry the card's `WebworkIndexSource` exists for.
   final String author;
 
   /// The `kanban` section holding the board body.
@@ -490,7 +490,7 @@ class _WebworkBoardViewState extends State<WebworkBoardView> {
                   // list that never held it.
                   if (!widget.readOnly &&
                       card.kind == WebworkCardKind.item &&
-                      card.source == WebworkTodoSource.section)
+                      card.source == WebworkIndexSource.section)
                     IconButton(
                       key: const Key('webwork-board-promote'),
                       icon: const Icon(Icons.call_split),

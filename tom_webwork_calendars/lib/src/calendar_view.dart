@@ -69,7 +69,7 @@ class WebworkCalendarView extends StatefulWidget {
   /// `webworkSectionPlainText` resolves against `content.appointments`.
   final ValueChanged<String?>? onBlockSelected;
 
-  final void Function(WebworkSection section, WebworkCalendarEvent event)?
+  final void Function(WebworkSection section, WebworkIndexEntry<WebworkAppointment> event)?
   onOpenSection;
 
   final DateTime? initialFocusedDay;
@@ -136,9 +136,9 @@ class WebworkCalendarViewState extends State<WebworkCalendarView> {
   /// shell an id belonging to a different section, and the annotation written
   /// against it would quote nothing. Both halves are checked: the event must
   /// come from *this* section, and the id must resolve in its body.
-  void _report(WebworkCalendarEvent event) {
+  void _report(WebworkIndexEntry<WebworkAppointment> event) {
     final section = widget.section;
-    final id = event.appointment.id;
+    final id = event.payload.id;
     final anchored =
         section != null &&
         event.sectionId == section.id &&
@@ -158,7 +158,7 @@ class WebworkCalendarViewState extends State<WebworkCalendarView> {
   /// Opens [event]'s section: fires [WebworkCalendarView.onOpenSection] and
   /// shows the overlay editor (the section rendered in place over the
   /// calendar; closing returns to the calendar unchanged).
-  void openEvent(WebworkCalendarEvent event) {
+  void openEvent(WebworkIndexEntry<WebworkAppointment> event) {
     _report(event);
     final section = widget.scope.resolver(WebworkRef.section(event.sectionId));
     if (section == null) return;
@@ -166,7 +166,7 @@ class WebworkCalendarViewState extends State<WebworkCalendarView> {
     showDialog<void>(
       context: context,
       builder: (context) => Dialog(
-        key: ValueKey('overlay-${event.appointment.id}'),
+        key: ValueKey('overlay-${event.payload.id}'),
         child: Padding(
           padding: const EdgeInsets.all(16),
           child: Column(
@@ -220,10 +220,10 @@ class WebworkCalendarViewState extends State<WebworkCalendarView> {
   /// Collaboration-sourced events are excluded by source: their `sectionId`
   /// names the section they are *anchored on*, which is emphatically not
   /// where the appointment lives — D11 owns writing to the annotation store.
-  WebworkSection? _editableSection(WebworkCalendarEvent event) {
+  WebworkSection? _editableSection(WebworkIndexEntry<WebworkAppointment> event) {
     final section = _createTarget();
     if (section == null) return null;
-    if (event.source != WebworkEventSource.section) return null;
+    if (event.source != WebworkIndexSource.section) return null;
     return section.id == event.sectionId ? section : null;
   }
 
@@ -285,12 +285,12 @@ class WebworkCalendarViewState extends State<WebworkCalendarView> {
 
   Future<void> _runAction(
     _OccurrenceAction action,
-    WebworkCalendarEvent event,
+    WebworkIndexEntry<WebworkAppointment> event,
   ) async {
     final section = _editableSection(event);
     if (section == null) return;
-    final id = event.appointment.id;
-    final occurrenceStart = event.appointment.start;
+    final id = event.payload.id;
+    final occurrenceStart = event.payload.start;
     final series = _index.seriesOf(id);
     if (series == null) return;
 
@@ -315,7 +315,7 @@ class WebworkCalendarViewState extends State<WebworkCalendarView> {
       case _OccurrenceAction.editOccurrence:
         final edited = await showWebworkAppointmentEditor(
           context,
-          initial: event.appointment,
+          initial: event.payload,
           heading: 'This occurrence',
           // A detached occurrence does not recur (§4.4), so offering a repeat
           // control would offer to split a second series out of an exception.
@@ -375,7 +375,7 @@ class WebworkCalendarViewState extends State<WebworkCalendarView> {
   @override
   Widget build(BuildContext context) {
     final dayEvents = _selectedDay == null
-        ? const <WebworkCalendarEvent>[]
+        ? const <WebworkIndexEntry<WebworkAppointment>>[]
         : _index.eventsOnLocalDay(_selectedDay!);
     final canCreate = _createTarget() != null;
     // **A body that fills has to say what it does when nothing bounds it.**
@@ -413,7 +413,7 @@ class WebworkCalendarViewState extends State<WebworkCalendarView> {
                 _formatButton(CalendarFormat.week, 'Week'),
               ],
             ),
-            TableCalendar<WebworkCalendarEvent>(
+            TableCalendar<WebworkIndexEntry<WebworkAppointment>>(
               firstDay: _firstDay,
               lastDay: _lastDay,
               focusedDay: _focusedDay,
@@ -445,12 +445,12 @@ class WebworkCalendarViewState extends State<WebworkCalendarView> {
                       key: event.key,
                       dense: true,
                       leading: Icon(
-                        event.source == WebworkEventSource.collaboration
+                        event.source == WebworkIndexSource.collaboration
                             ? Icons.people_outline
                             : Icons.event,
                       ),
-                      title: Text(event.appointment.title),
-                      subtitle: Text(_when(event.appointment)),
+                      title: Text(event.payload.title),
+                      subtitle: Text(_when(event.payload)),
                       trailing: _occurrenceMenu(event),
                       onTap: () => openEvent(event),
                     ),
@@ -479,9 +479,9 @@ class WebworkCalendarViewState extends State<WebworkCalendarView> {
 
   /// The §4.4 action menu for one day-list row, or `null` when the row is not
   /// editable.
-  Widget? _occurrenceMenu(WebworkCalendarEvent event) {
+  Widget? _occurrenceMenu(WebworkIndexEntry<WebworkAppointment> event) {
     if (_editableSection(event) == null) return null;
-    final series = _index.seriesOf(event.appointment.id);
+    final series = _index.seriesOf(event.payload.id);
     if (series == null) return null;
     final repeats = series.recurrence != null;
     return PopupMenuButton<_OccurrenceAction>(

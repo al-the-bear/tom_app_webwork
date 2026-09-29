@@ -1,4 +1,4 @@
-/// CI entry point for the sixteen package-boundary seams (woneprpb16,
+/// CI entry point for the seventeen package-boundary seams (woneprpb16,
 /// woneprpb27, woneprpb30, woneprpc8, woneprpc13).
 ///
 /// D12 §8 requires the licence direction to be enforced mechanically rather
@@ -60,6 +60,8 @@ void main(List<String> arguments) {
         auditScriptToolSet(webworkRoot),
     'TEST-ROOT a test finds its roots by landmark, not by counting':
         auditTestRootDerivation(webworkRoot),
+    'S5       one cross-cutting index contract, and no bespoke index':
+        auditIndexContract(webworkRoot),
   };
 
   var failed = 0;
@@ -79,5 +81,5 @@ void main(List<String> arguments) {
     stderr.writeln('\n$failed package-boundary violation(s).');
     exit(1);
   }
-  if (!quiet) stdout.writeln('\nAll sixteen package boundaries hold.');
+  if (!quiet) stdout.writeln('\nAll seventeen package boundaries hold.');
 }

@@ -113,7 +113,7 @@ void main() {
       final edit = (await _index(store, author: 'alexis')
           .setStatus('body-1', WebworkTodoStatus.completed))!;
 
-      expect(edit.source, WebworkTodoSource.section);
+      expect(edit.source, WebworkIndexSource.section);
       expect(edit.contentEdit, isNotNull);
       expect(_envelopeOf(store).author, 'someone-else',
           reason: 'the anchored todo was not the one edited');

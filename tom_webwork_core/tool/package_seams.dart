@@ -2088,6 +2088,103 @@ List<SeamViolation> auditTestRootDerivation(String webworkRoot) {
   return violations;
 }
 
+// ---------------------------------------------------------------------------
+// Seam 17 — one cross-cutting index contract (S5)
+// ---------------------------------------------------------------------------
+
+/// The name of the contract, and of the mixin an instance takes it through.
+const indexContract = 'WebworkIndex';
+const indexContractMixin = 'WebworkIndexQuery';
+
+/// Every class named as an index is an instance of the one contract.
+///
+/// The arc requires the cross-cutting aggregations to be instances of one
+/// `build` / `query` / `valueOf` contract and prohibits a bespoke one, because
+/// a later specification replaces them with one dataset index: with a
+/// contract that is an implementation swapped under the call sites, and
+/// without one it is a rewrite of every consumer at once.
+///
+/// **What counts as an index** is decided by name — a class whose name ends
+/// in `Index` — because the thing being prevented is somebody writing
+/// `WebworkMilestoneIndex` from the nearest neighbour. It must take the
+/// contract (`with WebworkIndexQuery<…>` or `implements WebworkIndex<…>`)
+/// and declare a `build` factory, which is the part of the contract an
+/// interface cannot carry.
+///
+/// Comments are stripped first, so prose may name an index that does not
+/// exist yet.
+List<SeamViolation> auditIndexContract(String webworkRoot) {
+  final violations = <SeamViolation>[];
+  final declaration = RegExp(
+    r'^(?:abstract |final |base |sealed |interface )*class (\w+Index)\b'
+    r'([^{]*)\{',
+    multiLine: true,
+  );
+  var contractSeen = false;
+  final instances = <String>[];
+
+  for (final pubspec in packagesIn(webworkRoot)) {
+    if (!pubspec.name.startsWith('tom_webwork_')) continue;
+    final lib = Directory(p.join(pubspec.directory, 'lib'));
+    if (!lib.existsSync()) continue;
+    final files = lib
+        .listSync(recursive: true)
+        .whereType<File>()
+        .where((f) => f.path.endsWith('.dart'))
+        .toList()
+      ..sort((a, b) => a.path.compareTo(b.path));
+    for (final file in files) {
+      final source = stripDartComments(file.readAsStringSync());
+      if (RegExp('interface class $indexContract<').hasMatch(source)) {
+        contractSeen = true;
+      }
+      final relative = p.relative(file.path, from: webworkRoot);
+      for (final match in declaration.allMatches(source)) {
+        final name = match.group(1)!;
+        if (name == indexContract) continue;
+        final clauses = match.group(2)!;
+        final takesContract =
+            RegExp('\\b(?:$indexContractMixin|$indexContract)<')
+                .hasMatch(clauses);
+        if (!takesContract) {
+          violations.add(SeamViolation(
+            'S5',
+            '$relative declares $name, which is not an instance of '
+                '$indexContract. A cross-cutting index takes the one '
+                'contract (`with $indexContractMixin<T>`), so that its '
+                'consumers can be moved to the index that replaces it.',
+          ));
+          continue;
+        }
+        instances.add(name);
+        if (!RegExp('factory $name\\.build\\(').hasMatch(source)) {
+          violations.add(SeamViolation(
+            'S5',
+            '$relative declares $name with no `build` factory. `build` is '
+                'the part of the contract an interface cannot carry.',
+          ));
+        }
+      }
+    }
+  }
+
+  if (!contractSeen) {
+    violations.add(SeamViolation(
+      'S5',
+      'no $indexContract contract was found under $webworkRoot, so the check '
+          'proved nothing. The contract moved or was renamed.',
+    ));
+  } else if (instances.length < 2) {
+    violations.add(SeamViolation(
+      'S5',
+      'only ${instances.length} instance of $indexContract was found; the '
+          'todo and the event aggregation make two at the least, so the walk '
+          'or the naming rule changed.',
+    ));
+  }
+  return violations;
+}
+
 List<SeamViolation> auditAllSeams({
   required String webworkRoot,
   required String workspaceRoot,
@@ -2109,6 +2206,7 @@ List<SeamViolation> auditAllSeams({
       ...auditFormulaCatalogDispatch(webworkRoot),
       ...auditScriptToolSet(webworkRoot),
       ...auditTestRootDerivation(webworkRoot),
+      ...auditIndexContract(webworkRoot),
     ];
 
 /// The `app_webwork` directory, resolved from a file inside `tom_webwork_core`.

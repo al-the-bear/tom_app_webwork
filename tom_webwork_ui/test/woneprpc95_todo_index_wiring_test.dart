@@ -78,7 +78,7 @@ void main() {
 
       final index = state.todoIndexFor('a.webwork');
       expect(index, isNotNull);
-      expect(index!.entries.map((e) => e.todo.title), ['Alpha']);
+      expect(index!.entries.map((e) => e.payload.title), ['Alpha']);
 
       // No re-index call, no rebuild, no widget: the write emits and the
       // shell's one subscription folds it in.
@@ -89,7 +89,7 @@ void main() {
         ],
       });
 
-      expect(state.todoIndexFor('a.webwork')!.entries.map((e) => e.todo.title),
+      expect(state.todoIndexFor('a.webwork')!.entries.map((e) => e.payload.title),
           ['Renamed', 'Beta']);
     });
 
@@ -132,7 +132,7 @@ void main() {
           {'id': 'i1', 'title': 'After the close', 'status': 'not-started'},
         ],
       });
-      expect(held.entries.map((e) => e.todo.title), ['Alpha']);
+      expect(held.entries.map((e) => e.payload.title), ['Alpha']);
     });
 
     test('WONEPRPC95-10: a replaced model is indexed instead of as well '
@@ -155,7 +155,7 @@ void main() {
       state.workspace.openDocument(
           WebworkOpenDocument(locator: 'a.webwork', document: merged));
 
-      expect(state.todoIndexFor('a.webwork')!.entries.map((e) => e.todo.title),
+      expect(state.todoIndexFor('a.webwork')!.entries.map((e) => e.payload.title),
           ['Converged']);
 
       // And the superseded model no longer reaches it.
@@ -164,7 +164,7 @@ void main() {
           {'id': 'i1', 'title': 'From the old model', 'status': 'not-started'},
         ],
       });
-      expect(state.todoIndexFor('a.webwork')!.entries.map((e) => e.todo.title),
+      expect(state.todoIndexFor('a.webwork')!.entries.map((e) => e.payload.title),
           ['Converged']);
     });
 

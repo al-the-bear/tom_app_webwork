@@ -33,13 +33,13 @@ void main() {
   // The index itself is `tom_webwork_core`'s — the D9 §6.2 export reads it
   // from the shell, which may not name this package.
   final index = WebworkEventIndex.build(sections: [section]);
-  print(index.events.length); // 1 — one stored appointment…
+  print(index.entries.length); // 1 — one stored appointment…
 
   // …expanded live into the occurrences of the day asked for.
   print(index.eventsOn(DateTime.utc(2026, 7, 22)).length); // 1
   print(index.eventsOn(DateTime.utc(2026, 7, 29)).length); // 0 — an exception
   final occurrence = index.eventsOn(DateTime.utc(2026, 8, 5)).single;
-  print(occurrence.appointment.start); // 2026-08-05 09:00:00.000Z
+  print(occurrence.payload.start); // 2026-08-05 09:00:00.000Z
 
   // What this package adds: the widget key that occurrence carries, which is
   // per-occurrence rather than per-appointment — a weekly series paints four

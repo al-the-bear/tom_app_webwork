@@ -1,7 +1,9 @@
 import '../collaboration/annotation_edit.dart';
 import '../collaboration/annotation_store.dart';
 import '../ical/icalendar.dart';
+import '../query/index_contract.dart';
 import 'annotation.dart';
+import 'board.dart';
 import 'collaboration.dart';
 import 'change_event.dart';
 import 'document.dart';
@@ -10,46 +12,6 @@ import 'section.dart';
 import 'section_index_target.dart';
 import 'todo.dart';
 import 'todo_list.dart';
-
-/// Where an aggregated todo came from.
-enum WebworkTodoSource {
-  /// An item stored in a C3 `todo` section's body (§2.1).
-  section,
-
-  /// A section-anchored todo from the §6.1 sidecar collaboration file.
-  collaboration,
-}
-
-/// One aggregated todo: the item plus the section it belongs to.
-///
-/// For [WebworkTodoSource.section] entries [sectionId] is the todo section
-/// holding the item; for [WebworkTodoSource.collaboration] entries it is the
-/// section the todo is *anchored on*. In both cases "open this todo" means
-/// "open that section".
-class WebworkTodoEntry {
-  final WebworkTodo todo;
-  final String sectionId;
-  final WebworkTodoSource source;
-
-  const WebworkTodoEntry({
-    required this.todo,
-    required this.sectionId,
-    required this.source,
-  });
-
-  @override
-  bool operator ==(Object other) =>
-      other is WebworkTodoEntry &&
-      other.todo == todo &&
-      other.sectionId == sectionId &&
-      other.source == source;
-
-  @override
-  int get hashCode => Object.hash(todo, sectionId, source);
-
-  @override
-  String toString() => 'WebworkTodoEntry(${source.name} $sectionId ${todo.id})';
-}
 
 /// The inverse of one write through [WebworkTodoIndex] (D8 §3.3).
 ///
@@ -78,7 +40,7 @@ sealed class WebworkTodoEdit {
     required this.sectionId,
   });
 
-  WebworkTodoSource get source;
+  WebworkIndexSource get source;
 
   /// The section-body inverse, or null when the write touched no body.
   WebworkSectionEdit? get contentEdit => null;
@@ -109,7 +71,7 @@ final class WebworkSectionTodoEdit extends WebworkTodoEdit {
   }) : super(label: contentEdit.label, sectionId: section.id);
 
   @override
-  WebworkTodoSource get source => WebworkTodoSource.section;
+  WebworkIndexSource get source => WebworkIndexSource.section;
 
   @override
   Future<void> undo() async => webworkUndoSectionEdit(section, contentEdit);
@@ -131,8 +93,8 @@ final class WebworkCollaborationTodoEdit extends WebworkTodoEdit {
     required WebworkAnnotationEdit edit,
     required super.sectionId,
     required super.label,
-  })  : _edit = edit,
-        super(todoId: edit.annotationId);
+  }) : _edit = edit,
+       super(todoId: edit.annotationId);
 
   /// The reversal to hand to `WebworkUndoStack.recordAnnotation`.
   ///
@@ -148,7 +110,7 @@ final class WebworkCollaborationTodoEdit extends WebworkTodoEdit {
   WebworkAnnotationEdit get annotationEdit => _edit;
 
   @override
-  WebworkTodoSource get source => WebworkTodoSource.collaboration;
+  WebworkIndexSource get source => WebworkIndexSource.collaboration;
 
   /// Applies the reversal and keeps what it produced, so calling this twice is
   /// undo-then-redo — the same one-code-path shape `WebworkUndoStack` uses, so
@@ -175,7 +137,7 @@ final class WebworkCollaborationTodoEdit extends WebworkTodoEdit {
 ///
 /// The index is also the **one write path** for a todo whose origin the caller
 /// should not have to know: [apply] (and the [setStatus] / [setPriority] /
-/// [toggleDone] conveniences built on it) route by [WebworkTodoEntry.source] —
+/// [toggleDone] conveniences built on it) route by [WebworkIndexEntry<WebworkTodo>.source] —
 /// a section item through the section body, an anchored todo through
 /// [WebworkAnnotationStore] — and return the matching [WebworkTodoEdit].
 ///
@@ -202,7 +164,26 @@ final class WebworkCollaborationTodoEdit extends WebworkTodoEdit {
 /// write invisible until its event arrives, an anchored write visible the
 /// instant it lands. One index with two freshness rules is a thing every
 /// consumer has to know about and one of them will not.
-class WebworkTodoIndex {
+/// A todo's own property [key], or null when it is unset or not a todo's.
+///
+/// The one place a todo's fields are given their property names. The index
+/// answers `valueOf` with it and the board's item lookup reads the same
+/// function, so `status` cannot mean the wire name in one and the enum in
+/// the other.
+Object? webworkTodoProperty(WebworkTodo todo, String key) => switch (key) {
+      'id' => todo.id,
+      'title' => todo.title,
+      'description' => todo.description,
+      WebworkMatchCondition.keyStatus => todo.status.wire,
+      WebworkMatchCondition.keyPriority => todo.priority?.wire,
+      WebworkMatchCondition.keyDue => todo.due,
+      'estimate' => todo.estimate,
+      'tags' => todo.tags,
+      'dependencies' => todo.dependencies,
+      _ => null,
+    };
+
+class WebworkTodoIndex with WebworkIndexQuery<WebworkTodo> {
   static const _codec = WebworkTodoCodec();
 
   /// The sections this index covers, in the order they were given — which is
@@ -230,28 +211,61 @@ class WebworkTodoIndex {
     this._clock,
   );
 
+  late final WebworkIndexSections _sectionFacts = WebworkIndexSections(
+    () => _sections,
+  );
+
+  /// The todo's own fields by their D8 §2.1 names, and the two section
+  /// facets. `status` and `priority` answer their wire names, which is what
+  /// the §5.2 grammar compares.
+  @override
+  Set<String> get properties => const {
+    ...WebworkIndexSections.properties,
+    'id',
+    'title',
+    'description',
+    WebworkMatchCondition.keyStatus,
+    WebworkMatchCondition.keyPriority,
+    WebworkMatchCondition.keyDue,
+    'estimate',
+    'tags',
+    'dependencies',
+  };
+
+  @override
+  Object? valueOf(WebworkIndexEntry<WebworkTodo> entry, String key) =>
+      webworkTodoProperty(entry.payload, key) ??
+      _sectionFacts.valueOf(entry.sectionId, key);
+
   /// Every aggregated todo: section items in body order, then anchored todos.
   ///
   /// Computed rather than stored — see the class doc. The parses behind it are
   /// cached, so this walks and wraps but never re-reads a body.
-  List<WebworkTodoEntry> get entries {
-    final out = <WebworkTodoEntry>[];
+  @override
+  List<WebworkIndexEntry<WebworkTodo>> get entries {
+    final out = <WebworkIndexEntry<WebworkTodo>>[];
     for (final section in _sections) {
       for (final item in _items[section.id] ?? const <WebworkTodo>[]) {
-        out.add(WebworkTodoEntry(
-          todo: item,
-          sectionId: section.id,
-          source: WebworkTodoSource.section,
-        ));
+        out.add(
+          WebworkIndexEntry<WebworkTodo>(
+            payload: item,
+            id: item.id,
+            sectionId: section.id,
+            source: WebworkIndexSource.section,
+          ),
+        );
       }
     }
     for (final bucket in _anchored.entries) {
       for (final todo in bucket.value) {
-        out.add(WebworkTodoEntry(
-          todo: todo,
-          sectionId: bucket.key,
-          source: WebworkTodoSource.collaboration,
-        ));
+        out.add(
+          WebworkIndexEntry<WebworkTodo>(
+            payload: todo,
+            id: todo.id,
+            sectionId: bucket.key,
+            source: WebworkIndexSource.collaboration,
+          ),
+        );
       }
     }
     return out;
@@ -261,9 +275,9 @@ class WebworkTodoIndex {
   /// belongs to or is anchored on — what [WebworkEventIndex.toICalEvents] is
   /// for appointments.
   List<WebworkICalTodo> toICalTodos() => [
-        for (final e in entries)
-          WebworkICalTodo(todo: e.todo, sectionId: e.sectionId),
-      ];
+    for (final e in entries)
+      WebworkICalTodo(todo: e.payload, sectionId: e.sectionId),
+  ];
 
   /// Builds the index from the open documents' todo [sections] and the
   /// folder's [annotations] store (if present).
@@ -286,23 +300,22 @@ class WebworkTodoIndex {
     WebworkAnnotationStore? annotations,
     String? author,
     DateTime Function()? clock,
-  }) =>
-      WebworkTodoIndex._(
-        [...sections],
-        {
-          for (final section in sections)
-            if (section.type == WebworkSectionType.todo)
-              section.id: _codec.listFromSection(section).items,
-        },
-        {
-          if (annotations != null)
-            for (final bucket in annotations.allSections())
-              bucket.key: [for (final t in bucket.value.todos) t.todo],
-        },
-        annotations,
-        author,
-        clock ?? DateTime.now,
-      );
+  }) => WebworkTodoIndex._(
+    [...sections],
+    {
+      for (final section in sections)
+        if (section.type == WebworkSectionType.todo)
+          section.id: _codec.listFromSection(section).items,
+    },
+    {
+      if (annotations != null)
+        for (final bucket in annotations.allSections())
+          bucket.key: [for (final t in bucket.value.todos) t.todo],
+    },
+    annotations,
+    author,
+    clock ?? DateTime.now,
+  );
 
   /// A fresh index over the same origins, re-parsing every body.
   ///
@@ -311,11 +324,11 @@ class WebworkTodoIndex {
   /// built to route one write by id and for a caller with no stream in reach.
   /// A held index converges through [applyEvent] instead and never needs this.
   WebworkTodoIndex rebuild() => WebworkTodoIndex.build(
-        sections: _sections,
-        annotations: _annotations,
-        author: _author,
-        clock: _clock,
-      );
+    sections: _sections,
+    annotations: _annotations,
+    author: _author,
+    clock: _clock,
+  );
 
   // ── §8.2 convergence ────────────────────────────────────────────────────
 
@@ -377,10 +390,13 @@ class WebworkTodoIndex {
     if (annotations == null) return false;
     _anchored
       ..clear()
-      ..addEntries(annotations.allSections().map((bucket) => MapEntry(
-            bucket.key,
-            [for (final t in bucket.value.todos) t.todo],
-          )));
+      ..addEntries(
+        annotations.allSections().map(
+          (bucket) => MapEntry(bucket.key, [
+            for (final t in bucket.value.todos) t.todo,
+          ]),
+        ),
+      );
     return true;
   }
 
@@ -393,20 +409,22 @@ class WebworkTodoIndex {
   WebworkAnnotationStore? get annotationStore => _annotations;
 
   /// Entries in the done group (`completed` / `cancelled`).
-  Iterable<WebworkTodoEntry> get done => entries.where((e) => e.todo.isDone);
+  Iterable<WebworkIndexEntry<WebworkTodo>> get done =>
+      entries.where((e) => e.payload.isDone);
 
   /// Entries outside the done group.
-  Iterable<WebworkTodoEntry> get open => entries.where((e) => !e.todo.isDone);
+  Iterable<WebworkIndexEntry<WebworkTodo>> get open =>
+      entries.where((e) => !e.payload.isDone);
 
   /// Entries carrying [tag] — the facet D19 projects milestone membership on.
-  Iterable<WebworkTodoEntry> withTag(String tag) =>
-      entries.where((e) => e.todo.tags.contains(tag));
+  Iterable<WebworkIndexEntry<WebworkTodo>> withTag(String tag) =>
+      entries.where((e) => e.payload.tags.contains(tag));
 
   /// The entry for todo [id], or null. Todo ids are unique across the index:
   /// they are the annotation anchor `blockId` and the board anchor qualifier.
-  WebworkTodoEntry? byId(String id) {
+  WebworkIndexEntry<WebworkTodo>? byId(String id) {
     for (final entry in entries) {
-      if (entry.todo.id == id) return entry;
+      if (entry.payload.id == id) return entry;
     }
     return null;
   }
@@ -443,9 +461,12 @@ class WebworkTodoIndex {
   }) {
     final entry = _requireEntry(todoId);
     return switch (entry.source) {
-      WebworkTodoSource.section => _writeSection(entry, mutate, label),
-      WebworkTodoSource.collaboration =>
-        _writeCollaboration(entry, mutate, label),
+      WebworkIndexSource.section => _writeSection(entry, mutate, label),
+      WebworkIndexSource.collaboration => _writeCollaboration(
+        entry,
+        mutate,
+        label,
+      ),
     };
   }
 
@@ -457,9 +478,11 @@ class WebworkTodoIndex {
   Future<WebworkTodoEdit?> setPriority(
     String todoId,
     WebworkTodoPriority? priority,
-  ) =>
-      apply(todoId, (draft) => draft.priority = priority,
-          label: 'Set priority');
+  ) => apply(
+    todoId,
+    (draft) => draft.priority = priority,
+    label: 'Set priority',
+  );
 
   /// The D8 §4 checkbox action: `not-started` ↔ `completed`, and nothing else.
   ///
@@ -468,7 +491,7 @@ class WebworkTodoIndex {
   /// which is why this is a named operation rather than a `setStatus` call the
   /// checkbox has to spell out — and why its labels read as the user's action.
   Future<WebworkTodoEdit?> toggleDone(String todoId) {
-    final done = _requireEntry(todoId).todo.isDone;
+    final done = _requireEntry(todoId).payload.isDone;
     return apply(
       todoId,
       (draft) => draft.status = done
@@ -478,7 +501,7 @@ class WebworkTodoIndex {
     );
   }
 
-  WebworkTodoEntry _requireEntry(String todoId) {
+  WebworkIndexEntry<WebworkTodo> _requireEntry(String todoId) {
     final entry = byId(todoId);
     if (entry == null) {
       throw StateError('No todo "$todoId" in this index');
@@ -487,21 +510,23 @@ class WebworkTodoIndex {
   }
 
   Future<WebworkTodoEdit?> _writeSection(
-    WebworkTodoEntry entry,
+    WebworkIndexEntry<WebworkTodo> entry,
     void Function(WebworkTodo draft) mutate,
     String label,
   ) async {
     final section = _sections.where((s) => s.id == entry.sectionId).firstOrNull;
     if (section == null) {
       throw StateError(
-          'Section "${entry.sectionId}" is no longer among the indexed '
-          'sections, so todo "${entry.todo.id}" cannot be written');
+        'Section "${entry.sectionId}" is no longer among the indexed '
+        'sections, so todo "${entry.payload.id}" cannot be written',
+      );
     }
     final list = _codec.listFromSection(section);
-    final item = list.byId(entry.todo.id);
+    final item = list.byId(entry.payload.id);
     if (item == null) {
       throw StateError(
-          'Todo "${entry.todo.id}" is no longer in section "${section.id}"');
+        'Todo "${entry.payload.id}" is no longer in section "${section.id}"',
+      );
     }
     mutate(item);
     // The inverse comes back **from the write**, never captured here
@@ -522,29 +547,33 @@ class WebworkTodoIndex {
     return WebworkSectionTodoEdit(
       section: section,
       contentEdit: undo,
-      todoId: entry.todo.id,
+      todoId: entry.payload.id,
     );
   }
 
   Future<WebworkTodoEdit?> _writeCollaboration(
-    WebworkTodoEntry entry,
+    WebworkIndexEntry<WebworkTodo> entry,
     void Function(WebworkTodo draft) mutate,
     String label,
   ) async {
     final store = _annotations;
     if (store == null) {
-      throw StateError('This index was built without an annotation store, so '
-          'collaboration todo "${entry.todo.id}" cannot be written');
+      throw StateError(
+        'This index was built without an annotation store, so '
+        'collaboration todo "${entry.payload.id}" cannot be written',
+      );
     }
     await store.loadSection(entry.sectionId);
     final previous = store
         .annotationsFor(entry.sectionId)
         .todos
-        .where((t) => t.id == entry.todo.id)
+        .where((t) => t.id == entry.payload.id)
         .firstOrNull;
     if (previous == null) {
-      throw StateError('Todo "${entry.todo.id}" is no longer anchored on '
-          'section "${entry.sectionId}"');
+      throw StateError(
+        'Todo "${entry.payload.id}" is no longer anchored on '
+        'section "${entry.sectionId}"',
+      );
     }
     // A copy, not the stored payload: `annotationsFor` freezes the *lists*, not
     // the items in them, so editing in place would destroy the very value the

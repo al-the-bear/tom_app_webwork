@@ -147,9 +147,9 @@ void main() {
           for (final card in open.cards) card.title: card.source,
         },
         {
-          'From the body': WebworkTodoSource.section,
-          'Anchored on prose': WebworkTodoSource.collaboration,
-          'Anchored on the list': WebworkTodoSource.collaboration,
+          'From the body': WebworkIndexSource.section,
+          'Anchored on prose': WebworkIndexSource.collaboration,
+          'Anchored on the list': WebworkIndexSource.collaboration,
         },
       );
     });
@@ -161,7 +161,7 @@ void main() {
 
       final open = _project(document, board).columns.first;
       expect(open.cards.map((c) => c.title), ['From the body']);
-      expect(open.cards.single.source, WebworkTodoSource.section);
+      expect(open.cards.single.source, WebworkIndexSource.section);
     });
 
     test('WONEPRPC17-3: a section card and a placeholder carry no source '
@@ -198,8 +198,8 @@ void main() {
       expect(focus.cards.map((c) => c.title),
           ['From the body', 'Anchored on prose']);
       expect(focus.cards.map((c) => c.source), [
-        WebworkTodoSource.section,
-        WebworkTodoSource.collaboration,
+        WebworkIndexSource.section,
+        WebworkIndexSource.collaboration,
       ]);
 
       // And the anchor each card reports is the one that pinned it: the
@@ -225,7 +225,7 @@ void main() {
       final focus =
           _project(document, board, annotations: store).columns.last;
       expect(focus.cards.single.title, 'From the body');
-      expect(focus.cards.single.source, WebworkTodoSource.section);
+      expect(focus.cards.single.source, WebworkIndexSource.section);
     });
   });
 
@@ -253,10 +253,10 @@ void main() {
       final anchoredEdit =
           (await index.setStatus('anch-1', WebworkTodoStatus.completed))!;
 
-      expect(bodyEdit.source, WebworkTodoSource.section);
+      expect(bodyEdit.source, WebworkIndexSource.section);
       expect(bodyEdit.contentEdit, isNotNull,
           reason: 'a body write is a section write, so the document records it');
-      expect(anchoredEdit.source, WebworkTodoSource.collaboration);
+      expect(anchoredEdit.source, WebworkIndexSource.collaboration);
       expect(anchoredEdit.contentEdit, isNull,
           reason: 'a store write touches no section body — which is why the '
               "document's recorder never sees it (woneprpd21)");

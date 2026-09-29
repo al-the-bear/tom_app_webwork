@@ -56,7 +56,7 @@ void main() {
       final index = indexOf([localAt('late', 23)]);
 
       expect(
-        index.eventsOnLocalDay(DateTime(2026, 7, 22)).map((e) => e.appointment.id),
+        index.eventsOnLocalDay(DateTime(2026, 7, 22)).map((e) => e.payload.id),
         ['late'],
         reason: 'D9 §3.2: the grid square the user reads is a local day',
       );
@@ -69,7 +69,7 @@ void main() {
 
       expect(index.eventsOnLocalDay(DateTime(2026, 7, 21)), isEmpty);
       expect(
-        index.eventsOnLocalDay(DateTime(2026, 7, 22)).map((e) => e.appointment.id),
+        index.eventsOnLocalDay(DateTime(2026, 7, 22)).map((e) => e.payload.id),
         ['early'],
       );
     });
@@ -82,13 +82,13 @@ void main() {
       final index = indexOf([localAt('before', 23), localAt('after', 0)]);
 
       final local22 =
-          index.eventsOnLocalDay(DateTime(2026, 7, 22)).map((e) => e.appointment.id);
+          index.eventsOnLocalDay(DateTime(2026, 7, 22)).map((e) => e.payload.id);
       expect(local22, ['after', 'before'],
           reason: 'both were typed on the 22nd, in local hours 00 and 23');
 
       final utc22 = index
           .eventsOn(DateTime.utc(2026, 7, 22))
-          .map((e) => e.appointment.id)
+          .map((e) => e.payload.id)
           .toList();
       expect(utc22, isNot(local22.toList()),
           reason: 'the two frames genuinely disagree here, which is why the '
@@ -110,7 +110,7 @@ void main() {
       ]);
 
       expect(
-        index.eventsOnLocalDay(DateTime(2026, 7, 22)).map((e) => e.appointment.id),
+        index.eventsOnLocalDay(DateTime(2026, 7, 22)).map((e) => e.payload.id),
         ['holiday'],
       );
       expect(index.eventsOnLocalDay(DateTime(2026, 7, 21)), isEmpty,
@@ -190,7 +190,7 @@ void main() {
       expect(
         index
             .eventsOnLocalDay(DateTime(2026, 7, 22, 12).toUtc())
-            .map((e) => e.appointment.id),
+            .map((e) => e.payload.id),
         ['noon'],
         reason: 'the grid hands local dates, but a caller with an instant '
             'should not have to convert it first',

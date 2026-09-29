@@ -3,7 +3,7 @@
 ///
 /// - [webworkCalendarEventKey] — the widget key one occurrence of a series
 ///   carries. The index that produces the events (`WebworkEventIndex` /
-///   `WebworkCalendarEvent`, aggregating §5.3 calendar sections and §6.1
+///   its entries, aggregating §5.3 calendar sections and §6.1
 ///   sidecar-collaboration appointments keyed by section UUID) is in
 ///   `tom_webwork_core`: the D9 §6.2 export reads it from the shell, which may
 ///   not name this package. Only the key needs a widget tree.

@@ -6,6 +6,7 @@
 /// legitimately appear in two columns at once (§6.4).
 library;
 
+import '../query/index_contract.dart';
 import '../categories/category_resolver.dart';
 import '../collaboration/annotation_store.dart';
 import '../query/property_query.dart';
@@ -58,7 +59,7 @@ class WebworkBoardCard {
   /// does not reach. A surface that guessed the origin from `section.type`
   /// would be right for every anchored todo except the ones anchored on a todo
   /// section, which is the ordinary case.
-  final WebworkTodoSource? source;
+  final WebworkIndexSource? source;
 
   /// The section headline resp. the item title — the value §5.3 `headline`
   /// sorts on (§6.3).
@@ -217,8 +218,8 @@ class WebworkBoardProjection {
         item,
         categories,
         body == null
-            ? WebworkTodoSource.collaboration
-            : WebworkTodoSource.section,
+            ? WebworkIndexSource.collaboration
+            : WebworkIndexSource.section,
       ));
     }
     return cards;
@@ -278,10 +279,10 @@ class WebworkBoardProjection {
       for (final candidate in [
         if (section.type == WebworkSectionType.todo)
           for (final item in _todoCodec.listFromSection(section).items)
-            (item: item, source: WebworkTodoSource.section),
+            (item: item, source: WebworkIndexSource.section),
         if (annotations != null)
           for (final annotated in annotations.annotationsFor(section.id).todos)
-            (item: annotated.todo, source: WebworkTodoSource.collaboration),
+            (item: annotated.todo, source: WebworkIndexSource.collaboration),
       ]) {
         final item = candidate.item;
         if (!query.matches(itemLookup(section, item, categories))) continue;
@@ -321,10 +322,7 @@ class WebworkBoardProjection {
       (key) => switch (key) {
             WebworkMatchCondition.keyType => section.type.name,
             WebworkMatchCondition.keyCategory => categories,
-            WebworkMatchCondition.keyStatus => item.status.wire,
-            WebworkMatchCondition.keyPriority => item.priority?.wire,
-            WebworkMatchCondition.keyDue => item.due,
-            _ => null,
+            _ => webworkTodoProperty(item, key),
           };
 
   static WebworkPropertySorter<WebworkBoardCard> _sorterFor(
@@ -363,7 +361,7 @@ class WebworkBoardProjection {
     WebworkSection section,
     WebworkTodo item,
     Set<String> categories,
-    WebworkTodoSource source,
+    WebworkIndexSource source,
   ) =>
       WebworkBoardCard(
         kind: WebworkCardKind.item,

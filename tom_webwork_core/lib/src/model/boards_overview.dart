@@ -13,6 +13,9 @@
 /// exactly where it would otherwise have grown.
 library;
 
+import '../query/index_contract.dart';
+import 'appointment.dart';
+import 'todo.dart';
 import '../categories/category_resolver.dart';
 import '../collaboration/annotation_store.dart';
 import 'event_index.dart';
@@ -59,12 +62,12 @@ class WebworkBoardListing {
 
 /// One todo the open set aggregates, with the document it is reachable from.
 ///
-/// Wraps [WebworkTodoEntry] rather than restating it: the todo, its section and
+/// Wraps [WebworkIndexEntry<WebworkTodo>] rather than restating it: the todo, its section and
 /// its origin are the D8 §3 index's answer and stay that answer. What this adds
 /// is the locator, which is the one thing a document-scoped index cannot know.
 class WebworkWorkspaceTodo {
   final String documentLocator;
-  final WebworkTodoEntry entry;
+  final WebworkIndexEntry<WebworkTodo> entry;
 
   /// The section the todo lives in (C3) or is anchored on (D11), and that
   /// section's **effective** categories — the two inputs D8 §5.2's evaluator
@@ -83,14 +86,14 @@ class WebworkWorkspaceTodo {
   });
 
   String get sectionId => entry.sectionId;
-  WebworkTodoSource get source => entry.source;
+  WebworkIndexSource get source => entry.source;
 
   /// Whether [condition] accepts this todo, evaluated through the **D8 §5.2
   /// grammar itself** (seam S6) rather than by reading fields here. A second
   /// evaluator is a second set of answers about `due: this-week`.
   bool matches(WebworkMatchCondition condition, {required DateTime today}) =>
       condition.lower(today: today).matches(
-            WebworkBoardProjection.itemLookup(section, entry.todo, categories),
+            WebworkBoardProjection.itemLookup(section, entry.payload, categories),
           );
 
   @override
@@ -104,7 +107,7 @@ class WebworkWorkspaceTodo {
   int get hashCode => Object.hash(documentLocator, entry);
 
   @override
-  String toString() => 'WebworkWorkspaceTodo($documentLocator ${entry.todo.id})';
+  String toString() => 'WebworkWorkspaceTodo($documentLocator ${entry.payload.id})';
 }
 
 /// One calendar event in the open set, with the document it opens from.
@@ -116,7 +119,7 @@ class WebworkWorkspaceTodo {
 /// panel §9 gives the cross-cutting views to.
 class WebworkWorkspaceEvent {
   final String documentLocator;
-  final WebworkCalendarEvent event;
+  final WebworkIndexEntry<WebworkAppointment> event;
 
   const WebworkWorkspaceEvent({
     required this.documentLocator,
@@ -124,7 +127,7 @@ class WebworkWorkspaceEvent {
   });
 
   String get sectionId => event.sectionId;
-  WebworkEventSource get source => event.source;
+  WebworkIndexSource get source => event.source;
 
   @override
   bool operator ==(Object other) =>
@@ -137,7 +140,7 @@ class WebworkWorkspaceEvent {
 
   @override
   String toString() =>
-      'WebworkWorkspaceEvent($documentLocator ${event.appointment.id})';
+      'WebworkWorkspaceEvent($documentLocator ${event.payload.id})';
 }
 
 /// Boards, todos and events across every open document (D8 §9).
@@ -283,7 +286,7 @@ class WebworkBoardsOverview {
             sections: document.value.sections.values.toList(),
             annotations: annotationsFor?.call(locator),
           );
-      for (final event in eventIndex.events) {
+      for (final event in eventIndex.entries) {
         if (sectionOwner[event.sectionId] != locator) continue;
         events.add(
             WebworkWorkspaceEvent(documentLocator: locator, event: event));
@@ -329,15 +332,15 @@ class WebworkBoardsOverview {
       final byDocument = a.documentLocator.compareTo(b.documentLocator);
       if (byDocument != 0) return byDocument;
       final bySection = a.sectionId.compareTo(b.sectionId);
-      return bySection != 0 ? bySection : a.entry.todo.id.compareTo(b.entry.todo.id);
+      return bySection != 0 ? bySection : a.entry.payload.id.compareTo(b.entry.payload.id);
     });
 
     events.sort((a, b) {
       final byStart =
-          a.event.appointment.start.compareTo(b.event.appointment.start);
+          a.event.payload.start.compareTo(b.event.payload.start);
       return byStart != 0
           ? byStart
-          : a.event.appointment.id.compareTo(b.event.appointment.id);
+          : a.event.payload.id.compareTo(b.event.payload.id);
     });
 
     return WebworkBoardsOverview._(

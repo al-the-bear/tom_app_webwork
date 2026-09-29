@@ -1,51 +1,11 @@
 import '../collaboration/annotation_store.dart';
 import '../ical/icalendar.dart';
+import '../query/index_contract.dart';
 import 'appointment.dart';
 import 'change_event.dart';
 import 'document.dart';
 import 'section.dart';
 import 'section_index_target.dart';
-
-/// Where a calendar event came from.
-enum WebworkEventSource {
-  /// An appointment stored in a calendar section's §5.3 body.
-  section,
-
-  /// A section-anchored appointment from the §6.1 sidecar collaboration file.
-  collaboration,
-}
-
-/// One event on the calendar: an appointment plus the section it belongs to.
-///
-/// For [WebworkEventSource.section] events, [sectionId] is the calendar
-/// section holding the appointment; for [WebworkEventSource.collaboration]
-/// events it is the section the appointment is *anchored on* — in both cases
-/// "open the event" means "open that section".
-class WebworkCalendarEvent {
-  final WebworkAppointment appointment;
-  final String sectionId;
-  final WebworkEventSource source;
-
-  const WebworkCalendarEvent({
-    required this.appointment,
-    required this.sectionId,
-    required this.source,
-  });
-
-  @override
-  bool operator ==(Object other) =>
-      other is WebworkCalendarEvent &&
-      other.appointment == appointment &&
-      other.sectionId == sectionId &&
-      other.source == source;
-
-  @override
-  int get hashCode => Object.hash(appointment, sectionId, source);
-
-  @override
-  String toString() =>
-      'WebworkCalendarEvent(${source.name} $sectionId ${appointment.id})';
-}
 
 /// Aggregates §5.3 calendar sections and the §6.1 collaboration sidecar into
 /// one queryable event set.
@@ -62,7 +22,7 @@ class WebworkCalendarEvent {
 /// The one thing that stayed behind is the widget key for an occurrence
 /// (`webworkCalendarEventKey`), which is exactly the part that needs a widget
 /// tree.
-class WebworkEventIndex {
+class WebworkEventIndex with WebworkIndexQuery<WebworkAppointment> {
   static const _codec = WebworkCalendarCodec();
 
   /// The sections this index covers, in the order they were given.
@@ -77,7 +37,11 @@ class WebworkEventIndex {
 
   final WebworkAnnotationStore? _annotations;
 
-  List<WebworkCalendarEvent>? _events;
+  List<WebworkIndexEntry<WebworkAppointment>>? _events;
+
+  late final WebworkIndexSections _sectionFacts = WebworkIndexSections(
+    () => _sections,
+  );
 
   WebworkEventIndex._(
     this._sections,
@@ -97,27 +61,67 @@ class WebworkEventIndex {
   /// convergence point ([applyEvent], [refreshAnnotations]): there is no input
   /// that can change without passing through one of them that was not already
   /// able to go stale in the caches themselves.
-  List<WebworkCalendarEvent> get events => _events ??= _materialise();
+  @override
+  List<WebworkIndexEntry<WebworkAppointment>> get entries =>
+      _events ??= _materialise();
 
-  List<WebworkCalendarEvent> _materialise() {
-    final out = <WebworkCalendarEvent>[];
+  /// The appointment's own fields by their D9 §2.2 names, and the two section
+  /// facets. An appointment has no status, priority or due date, so a
+  /// condition naming one matches no event.
+  @override
+  Set<String> get properties => const {
+    ...WebworkIndexSections.properties,
+    'id',
+    'title',
+    'start',
+    'end',
+    'allDay',
+    'description',
+    'location',
+    'recurrence',
+  };
+
+  @override
+  Object? valueOf(WebworkIndexEntry<WebworkAppointment> entry, String key) {
+    final appointment = entry.payload;
+    return switch (key) {
+      'id' => appointment.id,
+      'title' => appointment.title,
+      'start' => appointment.start,
+      'end' => appointment.end,
+      'allDay' => appointment.allDay,
+      'description' => appointment.description,
+      'location' => appointment.location,
+      'recurrence' => appointment.recurrence,
+      _ => _sectionFacts.valueOf(entry.sectionId, key),
+    };
+  }
+
+  List<WebworkIndexEntry<WebworkAppointment>> _materialise() {
+    final out = <WebworkIndexEntry<WebworkAppointment>>[];
     for (final section in _sections) {
       for (final appointment
           in _stored[section.id] ?? const <WebworkAppointment>[]) {
-        out.add(WebworkCalendarEvent(
-          appointment: appointment,
-          sectionId: section.id,
-          source: WebworkEventSource.section,
-        ));
+        out.add(
+          WebworkIndexEntry<WebworkAppointment>(
+            payload: appointment, id: appointment.id,
+
+            sectionId: section.id,
+            source: WebworkIndexSource.section,
+          ),
+        );
       }
     }
     for (final bucket in _anchored.entries) {
       for (final appointment in bucket.value) {
-        out.add(WebworkCalendarEvent(
-          appointment: appointment,
-          sectionId: bucket.key,
-          source: WebworkEventSource.collaboration,
-        ));
+        out.add(
+          WebworkIndexEntry<WebworkAppointment>(
+            payload: appointment, id: appointment.id,
+
+            sectionId: bucket.key,
+            source: WebworkIndexSource.collaboration,
+          ),
+        );
       }
     }
     out.sort(_byStartThenId);
@@ -195,10 +199,11 @@ class WebworkEventIndex {
     if (annotations == null) return false;
     _anchored
       ..clear()
-      ..addEntries(annotations.allSections().map((bucket) => MapEntry(
-            bucket.key,
-            [...bucket.value.appointments],
-          )));
+      ..addEntries(
+        annotations.allSections().map(
+          (bucket) => MapEntry(bucket.key, [...bucket.value.appointments]),
+        ),
+      );
     _events = null;
     return true;
   }
@@ -254,8 +259,8 @@ class WebworkEventIndex {
   /// (D9 §4.2), so a row alone cannot answer "does this repeat?". The §4.4
   /// occurrence actions all need the series, and this is where they get it.
   WebworkAppointment? seriesOf(String appointmentId) {
-    for (final e in events) {
-      if (e.appointment.id == appointmentId) return e.appointment;
+    for (final e in entries) {
+      if (e.payload.id == appointmentId) return e.payload;
     }
     return null;
   }
@@ -266,12 +271,13 @@ class WebworkEventIndex {
   /// materialized as its own event carrying *that occurrence's* start and
   /// end — otherwise a weekly meeting would paint its first start on every
   /// day it recurs. Multi-day appointments appear on every day they span.
-  List<WebworkCalendarEvent> eventsOn(DateTime day) {
-    final result = <WebworkCalendarEvent>[
-      for (final e in events)
-        for (final occurrence in e.appointment.occurrencesOn(day))
-          WebworkCalendarEvent(
-            appointment: occurrence,
+  List<WebworkIndexEntry<WebworkAppointment>> eventsOn(DateTime day) {
+    final result = <WebworkIndexEntry<WebworkAppointment>>[
+      for (final e in entries)
+        for (final occurrence in e.payload.occurrencesOn(day))
+          WebworkIndexEntry<WebworkAppointment>(
+            payload: occurrence, id: occurrence.id,
+
             sectionId: e.sectionId,
             source: e.source,
           ),
@@ -296,19 +302,20 @@ class WebworkEventIndex {
   ///
   /// The §4.2 expander is untouched and stays UTC-only: this computes the UTC
   /// window the local day occupies and asks the expander about that.
-  List<WebworkCalendarEvent> eventsOnLocalDay(DateTime day) {
+  List<WebworkIndexEntry<WebworkAppointment>> eventsOnLocalDay(DateTime day) {
     final local = day.isUtc ? day.toLocal() : day;
     final from = DateTime(local.year, local.month, local.day);
     final to = from.add(const Duration(days: 1));
     final utcDay = DateTime.utc(day.year, day.month, day.day);
 
-    final result = <WebworkCalendarEvent>[];
-    for (final e in events) {
-      if (e.appointment.allDay) {
-        for (final occurrence in e.appointment.occurrencesOn(utcDay)) {
+    final result = <WebworkIndexEntry<WebworkAppointment>>[];
+    for (final e in entries) {
+      if (e.payload.allDay) {
+        for (final occurrence in e.payload.occurrencesOn(utcDay)) {
           result.add(
-            WebworkCalendarEvent(
-              appointment: occurrence,
+            WebworkIndexEntry<WebworkAppointment>(
+              payload: occurrence, id: occurrence.id,
+
               sectionId: e.sectionId,
               source: e.source,
             ),
@@ -319,12 +326,12 @@ class WebworkEventIndex {
       // One duration of slack before the window, for the same reason
       // `occurrencesOn` opens early: a long occurrence can start before the day
       // and still cover it.
-      final starts = e.appointment.occurrencesIn(
-        from.toUtc().subtract(e.appointment.duration),
+      final starts = e.payload.occurrencesIn(
+        from.toUtc().subtract(e.payload.duration),
         to.toUtc(),
       );
       for (final start in starts) {
-        final occurrence = e.appointment.occurrenceAt(start);
+        final occurrence = e.payload.occurrenceAt(start);
         // Half-open interval overlap: `[start, end)` against `[from, to)`.
         // An occurrence that ends exactly at local midnight belongs to the day
         // it ran in, not to the next one — so the end must be strictly after
@@ -339,8 +346,9 @@ class WebworkEventIndex {
                 !occurrence.start.isBefore(windowFrom));
         if (!covers) continue;
         result.add(
-          WebworkCalendarEvent(
-            appointment: occurrence,
+          WebworkIndexEntry<WebworkAppointment>(
+            payload: occurrence, id: occurrence.id,
+
             sectionId: e.sectionId,
             source: e.source,
           ),
@@ -351,16 +359,17 @@ class WebworkEventIndex {
     return result;
   }
 
-  static int _byStartThenId(WebworkCalendarEvent a, WebworkCalendarEvent b) {
-    final byStart = a.appointment.start.compareTo(b.appointment.start);
-    return byStart != 0
-        ? byStart
-        : a.appointment.id.compareTo(b.appointment.id);
+  static int _byStartThenId(
+    WebworkIndexEntry<WebworkAppointment> a,
+    WebworkIndexEntry<WebworkAppointment> b,
+  ) {
+    final byStart = a.payload.start.compareTo(b.payload.start);
+    return byStart != 0 ? byStart : a.payload.id.compareTo(b.payload.id);
   }
 
   /// The events as iCalendar export entries (section anchor preserved).
   List<WebworkICalEvent> toICalEvents() => [
-    for (final e in events)
-      WebworkICalEvent(appointment: e.appointment, sectionId: e.sectionId),
+    for (final e in entries)
+      WebworkICalEvent(appointment: e.payload, sectionId: e.sectionId),
   ];
 }

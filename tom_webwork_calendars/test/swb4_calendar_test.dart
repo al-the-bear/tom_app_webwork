@@ -140,7 +140,7 @@ WebworkSection? resolve(WebworkRef ref) => switch (ref.sectionId) {
     };
 
 Widget host(WebworkEventIndex index,
-    {void Function(WebworkSection, WebworkCalendarEvent)? onOpenSection,
+    {void Function(WebworkSection, WebworkIndexEntry<WebworkAppointment>)? onOpenSection,
     DateTime? focusedDay}) {
   return MaterialApp(
     home: Scaffold(
@@ -232,9 +232,9 @@ void main() {
       // 23rd; it must NOT be listed on the 22nd…
       expect(row('a2', a2Start), findsNothing);
       // …but occurs on every day it spans (23rd and 24th).
-      expect(index.eventsOn(DateTime.utc(2026, 7, 23)).map((e) => e.appointment.id),
+      expect(index.eventsOn(DateTime.utc(2026, 7, 23)).map((e) => e.payload.id),
           contains('a2'));
-      expect(index.eventsOn(DateTime.utc(2026, 7, 24)).map((e) => e.appointment.id),
+      expect(index.eventsOn(DateTime.utc(2026, 7, 24)).map((e) => e.payload.id),
           contains('a2'));
     });
 
@@ -251,7 +251,7 @@ void main() {
       expect(row('c1', c1Start), findsOneWidget);
       final collabEvents = index
           .eventsOn(DateTime.utc(2026, 7, 22))
-          .where((e) => e.source == WebworkEventSource.collaboration);
+          .where((e) => e.source == WebworkIndexSource.collaboration);
       // The sidecar appointment is keyed by (anchored on) the todo section.
       expect(collabEvents.single.sectionId, idTodo);
     });
@@ -307,11 +307,11 @@ void main() {
         (tester) async {
       final index = WebworkEventIndex.build(sections: [recurringSection()]);
       // Week 1: the series start itself.
-      expect(index.eventsOn(DateTime.utc(2026, 7, 22)).single.appointment.start,
+      expect(index.eventsOn(DateTime.utc(2026, 7, 22)).single.payload.start,
           DateTime.utc(2026, 7, 22, 9));
       // Week 3: the occurrence carries its own start/end, not the series'.
       final third =
-          index.eventsOn(DateTime.utc(2026, 8, 5)).single.appointment;
+          index.eventsOn(DateTime.utc(2026, 8, 5)).single.payload;
       expect(third.start, DateTime.utc(2026, 8, 5, 9));
       expect(third.end, DateTime.utc(2026, 8, 5, 10));
       expect(third.id, 'r1', reason: 'occurrences keep the series identity');
@@ -336,7 +336,7 @@ void main() {
   group('CAL-3 selecting an event opens the section (overlay pattern)', () {
     testWidgets('CAL-3.1: section event opens its calendar section',
         (tester) async {
-      final opened = <(WebworkSection, WebworkCalendarEvent)>[];
+      final opened = <(WebworkSection, WebworkIndexEntry<WebworkAppointment>)>[];
       final index =
           WebworkEventIndex.build(sections: [calendarSection()]);
       await tester.pumpWidget(
@@ -347,7 +347,7 @@ void main() {
 
       expect(opened, hasLength(1));
       expect(opened.single.$1.id, idCal);
-      expect(opened.single.$2.appointment.id, 'a1');
+      expect(opened.single.$2.payload.id, 'a1');
       // The overlay renders the section over the calendar…
       expect(find.byKey(const ValueKey('overlay-a1')), findsOneWidget);
       expect(find.text('Team calendar'), findsOneWidget);

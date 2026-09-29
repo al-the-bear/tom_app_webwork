@@ -68,7 +68,7 @@ WebworkDocument doc() {
 }
 
 List<String> titlesOf(WebworkEventIndex? index) =>
-    (index?.events ?? const []).map((e) => e.appointment.title).toList();
+    (index?.entries ?? const []).map((e) => e.payload.title).toList();
 
 void main() {
   group('WONEPRPC96 the shell holds a converged event index', () {

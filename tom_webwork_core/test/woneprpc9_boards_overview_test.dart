@@ -168,12 +168,12 @@ void main() {
         locatorB: withCalendar(idRootB, idCalB, 'Retro'),
       });
 
-      expect(index.events.map((e) => e.event.appointment.title),
+      expect(index.events.map((e) => e.event.payload.title),
           ['Retro', 'Standup'],
           reason: 'ordered by (start, id) across documents — both start at '
               '09:00Z, so the id breaks the tie');
       expect(
-        {for (final e in index.events) e.event.appointment.id: e.documentLocator},
+        {for (final e in index.events) e.event.payload.id: e.documentLocator},
         {'Standup': locatorA, 'Retro': locatorB},
         reason: 'D9 §5 gives the workspace view the full index; the locator is '
             'what lets a row open the right document',
@@ -199,14 +199,14 @@ void main() {
       );
 
       final anchored =
-          index.events.where((e) => e.event.appointment.id == 'anchored');
+          index.events.where((e) => e.event.payload.id == 'anchored');
       expect(anchored, hasLength(1),
           reason: 'one folder store serving two open documents is claimed once');
       expect(anchored.single.documentLocator, locatorA);
       expect(anchored.single.sectionId, idTextA,
           reason: 'a sidecar event opens the section it is anchored on — the '
               '§5 open-section pattern');
-      expect(anchored.single.source, WebworkEventSource.collaboration);
+      expect(anchored.single.source, WebworkIndexSource.collaboration);
     });
 
     test('WONEPRPC12-9: a recurring appointment appears ONCE, as its series',
@@ -283,11 +283,11 @@ void main() {
         locatorB: documentB(),
       });
 
-      final byId = {for (final t in index.todos) t.entry.todo.id: t};
+      final byId = {for (final t in index.todos) t.entry.payload.id: t};
       expect(byId.keys, containsAll(['a-1', 'a-2', 'b-1']));
       expect(byId['a-1']!.documentLocator, locatorA);
       expect(byId['b-1']!.documentLocator, locatorB);
-      expect(byId['b-1']!.source, WebworkTodoSource.section);
+      expect(byId['b-1']!.source, WebworkIndexSource.section);
     });
 
     test('WONEPRPC9-4: an anchored todo is claimed by the document holding its '
@@ -311,7 +311,7 @@ void main() {
         );
 
         final anchored =
-            index.todos.where((t) => t.entry.todo.id == 'anchored-1').toList();
+            index.todos.where((t) => t.entry.payload.id == 'anchored-1').toList();
         expect(anchored, hasLength(1),
             reason: 'a folder store serving two open documents is walked once');
         expect(anchored.single.documentLocator, locatorA,
@@ -321,7 +321,7 @@ void main() {
         expect(anchored.single.sectionId, idTextA,
             reason: 'an anchored todo opens the section it is *about*, which '
                 'is not a todo section');
-        expect(anchored.single.source, WebworkTodoSource.collaboration);
+        expect(anchored.single.source, WebworkIndexSource.collaboration);
       }
     });
 
@@ -333,7 +333,7 @@ void main() {
         annotationsFor: (_) => store,
       );
 
-      expect(index.todos.map((t) => t.entry.todo.id), isNot(contains('anchored-2')),
+      expect(index.todos.map((t) => t.entry.payload.id), isNot(contains('anchored-2')),
           reason: 'its only action — open that section — is the one thing it '
               'cannot do');
       expect(index.unreachableAnchoredTodos, 1,
@@ -346,7 +346,7 @@ void main() {
         documents: {locatorA: documentA()},
       );
 
-      expect(index.todos.every((t) => t.source == WebworkTodoSource.section),
+      expect(index.todos.every((t) => t.source == WebworkIndexSource.section),
           isTrue);
       expect(index.unreachableAnchoredTodos, 0,
           reason: 'a local-only workspace has no sidecar, which is not a '
@@ -373,7 +373,7 @@ void main() {
             .todosMatching(const WebworkMatchCondition(
               statuses: [WebworkTodoStatus.completed],
             ))
-            .map((t) => t.entry.todo.id),
+            .map((t) => t.entry.payload.id),
         ['a-2'],
       );
       expect(
@@ -381,7 +381,7 @@ void main() {
             .todosMatching(const WebworkMatchCondition(
               statuses: [WebworkTodoStatus.blocked],
             ))
-            .map((t) => t.entry.todo.id),
+            .map((t) => t.entry.payload.id),
         ['b-1'],
         reason: 'the filter spans documents like the list it filters',
       );
@@ -427,7 +427,7 @@ void main() {
         today: DateTime.utc(2026, 7, 1),
       );
 
-      expect(thisWeek.map((t) => t.entry.todo.id), ['soon']);
+      expect(thisWeek.map((t) => t.entry.payload.id), ['soon']);
     });
 
     test('WONEPRPC9-8c: grouping by document preserves the list order', () {
@@ -440,7 +440,7 @@ void main() {
       expect(grouped.keys, [locatorA, locatorB],
           reason: 'groups appear in the order the sorted list reaches them, '
               'not in the order the documents were opened');
-      expect(grouped[locatorA]!.map((t) => t.entry.todo.id), ['a-1', 'a-2']);
+      expect(grouped[locatorA]!.map((t) => t.entry.payload.id), ['a-1', 'a-2']);
     });
 
     test('WONEPRPC9-8d: a todo carries its section\'s effective categories',
@@ -475,7 +475,7 @@ void main() {
         index
             .todosMatching(
                 const WebworkMatchCondition(categories: ['project-alpha']))
-            .map((t) => t.entry.todo.id),
+            .map((t) => t.entry.payload.id),
         ['x'],
       );
     });
@@ -495,8 +495,8 @@ void main() {
           reason: 'iteration order of the open set is not display order; a '
               'panel that reordered on every rebuild would move rows under '
               'the pointer');
-      expect(first.todos.map((t) => t.entry.todo.id),
-          second.todos.map((t) => t.entry.todo.id));
+      expect(first.todos.map((t) => t.entry.payload.id),
+          second.todos.map((t) => t.entry.payload.id));
     });
   });
 }

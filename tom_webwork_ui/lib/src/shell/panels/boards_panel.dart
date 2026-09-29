@@ -60,7 +60,7 @@ class _WebworkBoardsPanelState extends State<WebworkBoardsPanel> {
     );
     final matched = index.todosMatching(_condition);
     final todos =
-        _openOnly ? matched.where((t) => !t.entry.todo.isDone) : matched;
+        _openOnly ? matched.where((t) => !t.entry.payload.isDone) : matched;
     final grouped = index.groupTodos(todos);
     final theme = Theme.of(context);
 
@@ -191,15 +191,15 @@ class _WebworkBoardsPanelState extends State<WebworkBoardsPanel> {
                 ),
                 for (final todo in group.value)
                   ListTile(
-                    key: Key('webwork-boards-todo-${todo.entry.todo.id}'),
+                    key: Key('webwork-boards-todo-${todo.entry.payload.id}'),
                     dense: true,
                     leading: Icon(
-                      todo.entry.todo.isDone
+                      todo.entry.payload.isDone
                           ? Icons.check_box_outlined
                           : Icons.check_box_outline_blank,
                       size: 18,
                     ),
-                    title: Text(todo.entry.todo.title,
+                    title: Text(todo.entry.payload.title,
                         overflow: TextOverflow.ellipsis),
                     // The origin is named rather than implied: an anchored todo
                     // opens the section it is *about*, which is not a todo
@@ -227,15 +227,15 @@ class _WebworkBoardsPanelState extends State<WebworkBoardsPanel> {
                 ),
                 for (final event in index.events)
                   ListTile(
-                    key: Key('webwork-boards-event-${event.event.appointment.id}'),
+                    key: Key('webwork-boards-event-${event.event.payload.id}'),
                     dense: true,
                     leading: Icon(
-                      event.source == WebworkEventSource.collaboration
+                      event.source == WebworkIndexSource.collaboration
                           ? Icons.people_outline
                           : Icons.event,
                       size: 18,
                     ),
-                    title: Text(event.event.appointment.title,
+                    title: Text(event.event.payload.title,
                         overflow: TextOverflow.ellipsis),
                     subtitle: Text(
                       '${event.documentLocator} · ${event.source.name}',

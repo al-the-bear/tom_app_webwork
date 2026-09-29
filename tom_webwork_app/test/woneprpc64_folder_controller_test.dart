@@ -180,17 +180,17 @@ void main() {
 
     expect(
       built.todos.entries
-          .where((e) => e.source == WebworkTodoSource.collaboration)
+          .where((e) => e.source == WebworkIndexSource.collaboration)
           .single
-          .todo
+          .payload
           .id,
       idTodo,
     );
     expect(
-      built.events.events
-          .where((e) => e.source == WebworkEventSource.collaboration)
+      built.events.entries
+          .where((e) => e.source == WebworkIndexSource.collaboration)
           .single
-          .appointment
+          .payload
           .id,
       idAppointment,
     );
@@ -218,17 +218,17 @@ void main() {
 
     expect(
       built.todos.entries
-          .where((e) => e.source == WebworkTodoSource.collaboration)
+          .where((e) => e.source == WebworkIndexSource.collaboration)
           .single
-          .todo
+          .payload
           .title,
       'Check the folder',
     );
     expect(
-      built.events.events
-          .where((e) => e.source == WebworkEventSource.collaboration)
+      built.events.entries
+          .where((e) => e.source == WebworkIndexSource.collaboration)
           .single
-          .appointment
+          .payload
           .title,
       'Review call',
     );
@@ -252,9 +252,9 @@ void main() {
     );
     expect(
       built.todos.entries
-          .where((e) => e.source == WebworkTodoSource.collaboration)
+          .where((e) => e.source == WebworkIndexSource.collaboration)
           .single
-          .todo
+          .payload
           .id,
       idTodo,
       reason: 'and the annotations are still the ones that were written',

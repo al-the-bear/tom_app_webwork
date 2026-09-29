@@ -210,7 +210,7 @@ void main() {
         workspaceRoot: offending,
       ).map((v) => v.seam).toSet();
 
-      expect(seams, containsAll(<String>['S7', 'S2', 'D35-2', 'TEST-ROOT']),
+      expect(seams, containsAll(<String>['S7', 'S2', 'D35-2', 'TEST-ROOT', 'S5']),
           reason: 'a seam the aggregate does not call is a seam CI does not '
               'run, whatever its own test says');
     });
