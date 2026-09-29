@@ -44,6 +44,26 @@
 ///
 /// The library timeout is what lets `setUpAll` queue for the lock: it would
 /// otherwise run under the 30-second default and be killed while waiting.
+///
+/// **`WONEPRP5-L4` has failed once and has not been reproduced.** It was red
+/// in one run and its assertion message was lost with that run's output. On
+/// 2026-09-29 it was run **20 times** through `tool/run_live_tests.dart
+/// --repeat`, which keeps every run's full output, and was green 20 times —
+/// after 11 consecutive green runs when it was first met. That is a bound of
+/// under 1 in 20 and not an absence.
+///
+/// Four mechanisms are ruled out, so do not start from them: drift in the
+/// attempt count (stable at 2 across stale-read depths 0 to 3, in both states
+/// of the replica window); contention on the ref between suites (the branch
+/// is per run); [settleObject] giving up quietly (it fails with the locator,
+/// both shas and the time spent); and the write authority expiring while
+/// [settleObject] polls (the fake gives `attempts: 2` in every combination).
+///
+/// If it is red again: run it through the harness, which prints the failing
+/// block last, and read the `storage decided:` lines this suite prints after
+/// a test — the storage reports every ref answer it refused or believed
+/// although it was behind its own write. Do not widen the `attempts`
+/// assertion. The count is the claim: A must lose the race and converge.
 @Timeout(Duration(minutes: 30))
 library;
 
@@ -141,6 +161,7 @@ void main() {
   late LiveGitHubLock lock;
   late WebworkGitHubStorage storage;
   late WebworkDocumentStore store;
+  late WebworkInMemoryDiagnostics decided;
 
   setUpAll(() async {
     lock = await LiveGitHubLock.acquire('woneprp5-storage');
@@ -160,10 +181,12 @@ void main() {
   });
 
   setUp(() {
+    decided = WebworkInMemoryDiagnostics();
     storage = WebworkGitHubStorage(
       tokens: InMemoryTokenSource([
         WebworkToken(host: WebworkGitHubStorage.host, secret: token),
       ]),
+      diagnostics: decided,
     );
     store = WebworkDocumentStore(
       backends: [storage],
@@ -178,7 +201,17 @@ void main() {
     );
   });
 
-  tearDown(() => store.close());
+  tearDown(() {
+    // What the storage decided about a ref answer that was behind its own
+    // write. Printed for every test, green or red: a red one is explained by
+    // it, and a green one that printed any is a replica seen lagging.
+    for (final event in decided.events) {
+      if (event.operation.startsWith('github.ref.')) {
+        print('storage decided: ${event.operation} ${event.fields}');
+      }
+    }
+    return store.close();
+  });
 
   /// A locator on this run's own branch.
   ///
