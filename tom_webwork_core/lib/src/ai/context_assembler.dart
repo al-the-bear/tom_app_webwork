@@ -10,8 +10,8 @@
 library;
 
 import '../model/document.dart';
+import '../model/password_exclusion.dart';
 import '../model/ref_resolver.dart';
-import '../model/section.dart';
 import '../serialize/print_job.dart';
 
 /// Metadata describing how a context was assembled (D13 §3).
@@ -138,7 +138,7 @@ class WebworkAiContextAssembler {
   ) {
     for (final page in rendering.pages) {
       final section = document.sections[page.sectionId];
-      if (section == null || section.type != WebworkSectionType.password) {
+      if (section == null || !webworkWithholdsPasswordContent(section)) {
         continue;
       }
       final lines = page.text.split('\n').where((l) => l.trim().isNotEmpty);

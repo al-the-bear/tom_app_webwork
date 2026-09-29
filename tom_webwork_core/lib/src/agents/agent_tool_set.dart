@@ -17,6 +17,7 @@ import 'package:uuid/uuid.dart';
 
 import '../model/errors.dart';
 import '../model/script.dart';
+import '../model/password_exclusion.dart';
 import '../model/section.dart';
 import '../scripting/dom.dart';
 import '../search/search.dart';
@@ -34,7 +35,7 @@ const _sectionCodec = SectionCodec();
 /// as `E_INVALID_ARGUMENT` ("unknown or non-permitted type").
 final List<String> webworkAgentCreatableTypes = [
   for (final type in WebworkSectionType.values)
-    if (type != WebworkSectionType.password) type.name,
+    if (!webworkTypeWithholdsContent(type)) type.name,
 ];
 
 /// The closed wave-1 registry (D35 §3).

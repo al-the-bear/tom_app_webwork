@@ -440,7 +440,7 @@ stack as two separate entries. A gesture spanning two writes needs a **group on
 the document** (`runGroupAsync`), which is the only form the stack can observe.
 
 `tool/check_package_seams.dart` is the command that runs the audit; it reports
-**nineteen** boundaries. Beside S8 and S8-R above: **S8-A**, the same obligation for the D11
+**twenty** boundaries. Beside S8 and S8-R above: **S8-A**, the same obligation for the D11
 §3 collaboration store, whose nine mutators return `Future<void>` and so leave a
 direct caller with no way back — a human-authored annotation write goes through
 `WebworkAnnotationEdit`, the §8.1 annotation panel and the D8 §3.3 todo
@@ -481,7 +481,13 @@ present on a workstation and absent elsewhere, so a test that read it would
 pass or skip by location. A check that needs both sides is a workspace script
 (`_bin/check_change_vocabulary.py`, `_bin/check_fork_names.py`,
 `_bin/check_fork_pins.py`). Comments count; markdown does not, so a README may
-say where a specification lives —
+say where a specification lives — **S9**, one password exclusion: in the
+trees that produce content from a section (`lib/src/serialize`, `search`,
+`yaml`, `ai`, `scripting` and `agents` here, and the whole of
+`tom_webwork_scripts` and `tom_webwork_ai`) no file compares a type against
+`password`. It asks `webworkWithholdsPasswordContent`
+(`lib/src/model/password_exclusion.dart`). A table key or a switch arm naming
+the type is left alone, and so is what a user interface offers —
 and the scripting framing vocabulary described next. `specification.webwork.md` §6.8
 classifies all 33 integration seams as mechanical, test or prose, so a seam that
 is *not* audited says so rather than being missing.

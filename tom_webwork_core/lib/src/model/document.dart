@@ -5,6 +5,7 @@ import 'change_event.dart';
 import 'conflict.dart';
 import 'errors.dart';
 import 'mutation.dart';
+import 'password_exclusion.dart';
 import 'preferences.dart';
 import 'ref.dart';
 import 'ref_resolver.dart';
@@ -1168,7 +1169,7 @@ String? webworkStrippedHeadline(String warning) =>
 PasswordStripResult stripPasswordSections(WebworkDocument doc) {
   final removedIds = {
     for (final section in doc.sections.values)
-      if (section.type == WebworkSectionType.password) section.id,
+      if (webworkWithholdsPasswordContent(section)) section.id,
   };
   final kept = <String, WebworkSection>{};
   for (final section in doc.sections.values) {

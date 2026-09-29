@@ -1,5 +1,6 @@
 import '../serialize/section_projection.dart';
 import '../serialize/serialized_block.dart';
+import 'password_exclusion.dart';
 import 'section.dart';
 
 /// The C8 `password` type's serialize behaviour (D10 + D5 §7/§8) — the
@@ -33,5 +34,5 @@ class WebworkPasswordCodec {
   /// [isRoot] is whether the section *is* the run's root. A password section
   /// that is the root renders its Title; one found in a subtree does not.
   static bool reachedByTraversal(WebworkSection section, {required bool isRoot}) =>
-      section.type == WebworkSectionType.password && !isRoot;
+      webworkWithholdsPasswordContent(section) && !isRoot;
 }

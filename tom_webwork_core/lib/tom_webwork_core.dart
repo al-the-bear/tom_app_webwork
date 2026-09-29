@@ -77,6 +77,7 @@ export 'src/model/document.dart';
 export 'src/model/errors.dart';
 export 'src/model/event_index.dart';
 export 'src/model/password.dart';
+export 'src/model/password_exclusion.dart';
 export 'src/model/preferences.dart';
 export 'src/model/recurrence.dart';
 export 'src/model/ref.dart';

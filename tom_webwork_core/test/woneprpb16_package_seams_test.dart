@@ -373,6 +373,104 @@ void main() {
       expect(auditInterpreterConfinement(empty), isEmpty);
     });
 
+    test(
+        'WONEPRPD69-1: the real tree asks one question where content is '
+        'projected [0930]', () {
+      expect(auditPasswordExclusion(webworkRoot), isEmpty,
+          reason: 'a tree that projects asks webworkWithholdsPasswordContent '
+              'and does not compare a type against password');
+    });
+
+    test(
+        'WONEPRPD69-2: a comparison in a projecting tree fires; a table key, '
+        'a switch arm and a user interface do not [0930]', () {
+      const home = 'bool webworkWithholdsPasswordContent(s) => true;\n';
+      final offending = fixture({
+        'tom_webwork_core/pubspec.yaml': pubspec('tom_webwork_core'),
+        passwordExclusionHome: home,
+        // The two spellings of the comparison, and the string form.
+        'tom_webwork_core/lib/src/serialize/by_enum.dart':
+            'bool a(s) => s.type == WebworkSectionType.password;\n',
+        'tom_webwork_core/lib/src/agents/by_enum_reversed.dart':
+            'bool b(s) => WebworkSectionType.password != s.type;\n',
+        'tom_webwork_core/lib/src/search/by_name.dart':
+            "bool c(s) => s.type.name == 'password';\n",
+        'tom_webwork_scripts/pubspec.yaml': pubspec('tom_webwork_scripts'),
+        'tom_webwork_scripts/lib/src/host.dart':
+            'bool d(s) =>\n    s.type ==\n        WebworkSectionType.password;\n',
+        // Asking the predicate is the design.
+        'tom_webwork_core/lib/src/yaml/codec.dart':
+            'bool e(s) => webworkWithholdsPasswordContent(s);\n',
+        // A total table and an exhaustive switch state the type's projection.
+        'tom_webwork_core/lib/src/search/table.dart':
+            'final t = {WebworkSectionType.password: none};\n',
+        'tom_webwork_core/lib/src/yaml/arms.dart':
+            'Object f(s) => switch (s.type) {\n'
+                '  WebworkSectionType.password => const {},\n};\n',
+        // A comment may explain the rule.
+        'tom_webwork_core/lib/src/ai/explained.dart':
+            '// never write type == WebworkSectionType.password here\n'
+                'void g() {}\n',
+        // Outside the projecting trees the question is a different one.
+        'tom_webwork_core/lib/src/kdbx/store.dart':
+            'bool h(s) => s.type == WebworkSectionType.password;\n',
+        'tom_webwork_ui/pubspec.yaml': pubspec('tom_webwork_ui'),
+        'tom_webwork_ui/lib/src/shell/icon.dart':
+            'bool i(s) => s.type == WebworkSectionType.password;\n',
+      });
+
+      final violations = auditPasswordExclusion(offending);
+      final messages = violations.map((v) => v.message).join('\n');
+      expect(violations.every((v) => v.seam == 'S9'), isTrue);
+      expect(violations, hasLength(4), reason: messages);
+      for (final name in [
+        'by_enum.dart',
+        'by_enum_reversed.dart',
+        'by_name.dart',
+        'host.dart',
+      ]) {
+        expect(messages, contains(name));
+      }
+      for (final name in [
+        'codec.dart',
+        'table.dart',
+        'arms.dart',
+        'explained.dart',
+        'store.dart',
+        'icon.dart',
+      ]) {
+        expect(messages, isNot(contains(name)));
+      }
+    });
+
+    test(
+        'WONEPRPD69-3: a renamed predicate, a tree in which nothing asks it, '
+        'and an empty tree each fail [0930]', () {
+      final renamed = fixture({
+        'tom_webwork_core/pubspec.yaml': pubspec('tom_webwork_core'),
+        passwordExclusionHome: 'bool webworkIsSecret(s) => true;\n',
+        'tom_webwork_core/lib/src/yaml/codec.dart':
+            'bool e(s) => webworkWithholdsPasswordContent(s);\n',
+      });
+      expect(auditPasswordExclusion(renamed).single.message,
+          contains('renamed or moved'));
+
+      final unasked = fixture({
+        'tom_webwork_core/pubspec.yaml': pubspec('tom_webwork_core'),
+        passwordExclusionHome:
+            'bool webworkWithholdsPasswordContent(s) => true;\n',
+        'tom_webwork_core/lib/src/yaml/codec.dart': 'void e() {}\n',
+      });
+      expect(auditPasswordExclusion(unasked).single.message,
+          contains('no file in a projecting tree asks'));
+
+      final empty = fixture({'.keep': ''});
+      expect(
+        auditPasswordExclusion(empty).map((v) => v.message).join('\n'),
+        allOf(contains('proved nothing'), contains('renamed or moved')),
+      );
+    });
+
     test('WONEPRPB16-20a: the real tree has exactly one walk [0918]', () {
       expect(auditSingleWalk(webworkRoot), isEmpty,
           reason: 'only tom_webwork_core/lib/src/serialize may name the §7 '

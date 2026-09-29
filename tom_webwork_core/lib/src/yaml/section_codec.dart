@@ -1,5 +1,6 @@
 import 'package:yaml/yaml.dart' as yaml;
 
+import '../model/password_exclusion.dart';
 import '../model/ref.dart';
 import '../model/section.dart';
 import 'yaml_writer.dart';
@@ -27,7 +28,7 @@ class SectionCodec {
   /// comparison. Withheld rather than rejected, so a section that acquired a
   /// marker before its type changed still saves.
   Map<String, Object?> toMap(WebworkSection section) {
-    final isPassword = section.type == WebworkSectionType.password;
+    final isPassword = webworkWithholdsPasswordContent(section);
     final presentation = section.presentation;
     return {
       'id': section.id,

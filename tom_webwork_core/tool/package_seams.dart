@@ -1437,6 +1437,119 @@ List<SeamViolation> auditSingleWalk(String webworkRoot) {
 }
 
 // ---------------------------------------------------------------------------
+// Seam S9 — one password exclusion
+// ---------------------------------------------------------------------------
+
+/// The `lib/` trees that **project**: that produce content from a section.
+///
+/// Relative to the `app_webwork` directory. Six directories of core and the
+/// two packages whose whole business is to hand a document's content to
+/// something outside it.
+const List<String> passwordProjectingTrees = [
+  'tom_webwork_core/lib/src/serialize',
+  'tom_webwork_core/lib/src/search',
+  'tom_webwork_core/lib/src/yaml',
+  'tom_webwork_core/lib/src/ai',
+  'tom_webwork_core/lib/src/scripting',
+  'tom_webwork_core/lib/src/agents',
+  'tom_webwork_scripts/lib',
+  'tom_webwork_ai/lib',
+];
+
+/// Where the one predicate is declared.
+const String passwordExclusionHome =
+    'tom_webwork_core/lib/src/model/password_exclusion.dart';
+
+/// Seam S9 — **one password exclusion**, in the half of the tree that
+/// projects.
+///
+/// S9's sentence was "per-feature `if (type == password)` checks are
+/// prohibited", and `lib/` compares against the type in some two dozen
+/// places. Most of them ask what a user interface offers: an icon, a view
+/// mode, a menu left out. A ban on those would be wrong, and a rule the tree
+/// crosses everywhere is a rule nobody checks.
+///
+/// The form that is checked: in a tree that projects, no file **compares** a
+/// type against `password` — by the enum or by its name as a string. It asks
+/// `webworkWithholdsPasswordContent`. D35's scope-bound proxy (S31) is built
+/// in one of those trees, so it inherits the rule by where it is.
+///
+/// **Naming the type as the key of a table or the arm of a switch is not a
+/// comparison**, and is left alone. A projection registry is total over the
+/// section types, so the `password` entry is where the type's projection is
+/// stated to be nothing; without it a tenth type, or this one, would fail at
+/// the registry's own guard.
+///
+/// What it cannot see is a comparison written some other way — a `switch`
+/// with a `default`, a lookup in a set. The runtime half covers the outcome:
+/// the projections, the fragment and the context are each tested to yield
+/// nothing for a password section.
+List<SeamViolation> auditPasswordExclusion(String webworkRoot) {
+  final violations = <SeamViolation>[];
+  const predicate = 'webworkWithholdsPasswordContent';
+  final comparison = RegExp(
+    r'(?:[!=]=\s*WebworkSectionType\s*\.\s*password\b)'
+    r'|(?:WebworkSectionType\s*\.\s*password\s*[!=]=)'
+    r"""|(?:[!=]=\s*['"]password['"])"""
+    r"""|(?:['"]password['"]\s*[!=]=)""",
+  );
+
+  var walked = 0;
+  var asked = false;
+  for (final tree in passwordProjectingTrees) {
+    final directory = Directory(p.join(webworkRoot, tree));
+    if (!directory.existsSync()) continue;
+    for (final file in directory.listSync(recursive: true).whereType<File>()) {
+      if (!file.path.endsWith('.dart')) continue;
+      walked++;
+      final source = stripDartComments(file.readAsStringSync());
+      if (source.contains(predicate) ||
+          source.contains('webworkTypeWithholdsContent')) {
+        asked = true;
+      }
+      if (!comparison.hasMatch(source)) continue;
+      violations.add(SeamViolation(
+        'S9',
+        '${p.relative(file.path, from: webworkRoot)} compares a section type '
+            'against password. This tree produces content from a section, so '
+            'the question is whether the content is withheld: ask '
+            '`$predicate(section)`, which is the one place that is decided.',
+      ));
+    }
+  }
+
+  // Anti-vacuity, in three parts: there was something to walk, the predicate
+  // is still declared where it lives, and something that projects still asks
+  // it. Without the last, a tree that had stopped excluding anything would
+  // pass.
+  if (walked == 0) {
+    violations.add(SeamViolation(
+      'S9',
+      'no projecting tree was found under $webworkRoot, so the check proved '
+          'nothing.',
+    ));
+  }
+  final home = File(p.join(webworkRoot, passwordExclusionHome));
+  if (!home.existsSync() ||
+      !stripDartComments(home.readAsStringSync())
+          .contains('bool $predicate(')) {
+    violations.add(SeamViolation(
+      'S9',
+      '$passwordExclusionHome does not declare $predicate; the predicate has '
+          'been renamed or moved, so the ban above now passes vacuously.',
+    ));
+  }
+  if (walked > 0 && !asked) {
+    violations.add(SeamViolation(
+      'S9',
+      'no file in a projecting tree asks $predicate, so nothing that '
+          'projects is withholding a password section by the one rule.',
+    ));
+  }
+  return violations;
+}
+
+// ---------------------------------------------------------------------------
 // Driver
 // ---------------------------------------------------------------------------
 
@@ -2624,6 +2737,7 @@ List<SeamViolation> auditAllSeams({
       ...auditIndexContract(webworkRoot),
       ...auditSpawnDeadlines(webworkRoot),
       ...auditAiStateIndependence(webworkRoot),
+      ...auditPasswordExclusion(webworkRoot),
     ];
 
 /// The `app_webwork` directory, resolved from a file inside `tom_webwork_core`.
