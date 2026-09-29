@@ -1,0 +1,11 @@
+
+# Flutter-generated platform build configuration. Written by `flutter pub get`
+# / `flutter build` with this machine's absolute paths (SDK, project root), so
+# a committed copy is wrong on every other host. Flutter's own ios/ and macos/
+# templates ignore exactly these; this app carries no platform .gitignore.
+ios/Flutter/Generated.xcconfig
+ios/Flutter/ephemeral/
+ios/Flutter/flutter_export_environment.sh
+ios/Runner/GeneratedPluginRegistrant.*
+macos/Flutter/ephemeral/
+macos/Flutter/GeneratedPluginRegistrant.swift
