@@ -779,6 +779,16 @@ once per tick however many documents the tick converges.
 an evicted branch is read again within `thrashWindow` — the sign that the
 budget is below the working set. The budget does not adapt to either.
 
+**And it reports a ref answer that is behind its own write.** Within
+`refReplicaWindow` of a write, an answer naming a commit this client wrote
+past is refused, and logged as `github.ref.behind-refused` at info. Past the
+window the same answer is believed, and logged as `github.ref.behind-believed`
+at warn: a replica that lagged longer than the window, or a force-push back
+onto that commit. The storage cannot tell which and says what it saw —
+`branch`, `ref`, `head`, `ageMs`, `windowMs`. The record of a write is kept
+for `refLagWatch` after its window so that this can be said, decides nothing
+in that time, and is retired by the first read that meets it.
+
 ## Scripting and diagnostics ports (D32, D3 §7)
 
 Core owns the **scripting contract** and none of its implementation: the D32

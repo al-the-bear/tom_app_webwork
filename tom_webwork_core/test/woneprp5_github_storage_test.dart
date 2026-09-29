@@ -1194,6 +1194,8 @@ void main() {
         'not left until someone reads that branch [0802]', () async {
       final h = client();
       h.storage.refReplicaWindow = Duration.zero;
+      // A dead record is otherwise kept a little longer, to report on.
+      h.storage.refLagWatch = Duration.zero;
       repoOf(h.server, 'o/a', 1);
       repoOf(h.server, 'o/b', 1);
 

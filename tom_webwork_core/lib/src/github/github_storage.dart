@@ -110,8 +110,11 @@ class WebworkGitHubStorage extends WebworkStorage {
   /// authority to save space is exactly the defect the authority exists to
   /// prevent. An entry is dead once [refReplicaWindow] has passed, so the live
   /// population is "branches this client wrote to in the last few seconds" —
-  /// which bounds itself, provided the dead ones actually go. They are swept on
-  /// every write rather than only when a read happens to look at that key.
+  /// which bounds itself, provided the dead ones actually go. A dead entry is
+  /// kept for [refLagWatch] more, deciding nothing, so that the first read
+  /// after the window can say whether the answer it believed was one this
+  /// client had written past. Then it is swept, on every write rather than only
+  /// when a read happens to look at that key.
   final Map<String, _WriteAuthority> _authorities = {};
 
   /// How much tree [_snapshots] may hold, counted in entries across every
@@ -228,6 +231,21 @@ class WebworkGitHubStorage extends WebworkStorage {
   /// poll at. Both bounds are asserted: the floor by the live measurement, the
   /// ceiling by `WONECODEPRPC13-01`, which needs no network.
   Duration refReplicaWindow = const Duration(seconds: 10);
+
+  /// How long after [refReplicaWindow] has passed a write is still remembered,
+  /// for reporting only.
+  ///
+  /// Past the window an answer naming a commit this client wrote past is
+  /// believed — that is the window's trade-off. It is also the only evidence
+  /// there is that a replica lagged longer than the window, and with the
+  /// record gone nothing could say so: the read looks exactly like a peer
+  /// having reverted the branch. So the record outlives its authority by this
+  /// long, and the first read to meet it reports `github.ref.behind-believed`
+  /// and retires it.
+  ///
+  /// Two minutes, because the read that would observe it is the next poll and
+  /// the shortest interval the loop polls at is one minute.
+  Duration refLagWatch = const Duration(minutes: 2);
 
   /// How long to hold off after a rate limit GitHub stated no instant for.
   ///
@@ -1056,19 +1074,26 @@ class WebworkGitHubStorage extends WebworkStorage {
     String treeSha,
     String? superseded,
   ) {
-    // Sweep first. An authority is dead once `refReplicaWindow` has passed, but
-    // `_authoritative` only ever retires the key it was asked about — so a
-    // branch written once and never read again kept its record for the life of
-    // the process. Doing it here costs a walk of a map whose live population is
-    // "branches written in the last few seconds".
+    // Sweep first. A record is finished once `refReplicaWindow` and
+    // `refLagWatch` have both passed, but `_authoritative` only ever retires
+    // the key it was asked about — so a branch written once and never read
+    // again kept its record for the life of the process. Doing it here costs a
+    // walk of a map whose population is "branches written in the last few
+    // minutes".
     final now = _clock();
+    final kept = refReplicaWindow + refLagWatch;
     _authorities.removeWhere(
-      (_, held) => now.difference(held.landedAt) >= refReplicaWindow,
+      (_, held) => now.difference(held.landedAt) >= kept,
     );
     // Extend the chain when this write continues from our own previous head;
     // start afresh when someone else moved the branch in between, since their
-    // commits are not ours to call history.
-    final previous = _authorities[loc.repoKey];
+    // commits are not ours to call history. A record that is only being
+    // watched has no chain to extend: its commits are past the window.
+    final held = _authorities[loc.repoKey];
+    final previous = held != null &&
+            now.difference(held.landedAt) < refReplicaWindow
+        ? held
+        : null;
     _authorities[loc.repoKey] = _WriteAuthority(
       commitSha: commitSha,
       treeSha: treeSha,
@@ -1104,14 +1129,51 @@ class WebworkGitHubStorage extends WebworkStorage {
   /// the window therefore can answer with the branch as it was before our
   /// write; the window's floor is the measured replica tail
   /// (`wonecodeprpc13`), and `woneprpc134` reproduces the boundary.
+  ///
+  /// **What is said.** Both decisions are reported to [diagnostics], because
+  /// the knowledge exists only here and only at this moment: a refused answer
+  /// as `github.ref.behind-refused` (info — the guard working is not a fault),
+  /// and an answer believed although this client had written past it as
+  /// `github.ref.behind-believed` (warn). The second is either a replica that
+  /// lagged longer than the window or a force-push back onto that commit; the
+  /// storage cannot tell which, and says what it saw. Commit ids and an age,
+  /// never content.
   Future<_TreeSnapshot?> _authoritative(
     WebworkGitHubLocator loc,
     String? refSha,
   ) async {
-    final authority = _liveAuthority(loc);
-    if (authority == null || !authority.superseded.contains(refSha)) {
+    final authority = _authorities[loc.repoKey];
+    if (authority == null) return null;
+    final now = _clock();
+    final age = now.difference(authority.landedAt);
+    final behind = authority.superseded.contains(refSha);
+    Map<String, Object?> fields() => {
+          'branch': loc.repoKey,
+          'ref': refSha ?? 'absent',
+          'head': authority.commitSha,
+          'ageMs': age.inMilliseconds,
+          'windowMs': refReplicaWindow.inMilliseconds,
+        };
+    if (age >= refReplicaWindow) {
+      // Its authority is over, and so is the watch: one report per write.
+      _authorities.remove(loc.repoKey);
+      if (behind) {
+        diagnostics.log(WebworkDiagnosticEvent(
+          operation: 'github.ref.behind-believed',
+          level: WebworkDiagnosticLevel.warn,
+          at: now,
+          fields: fields(),
+        ));
+      }
       return null;
     }
+    if (!behind) return null;
+    diagnostics.log(WebworkDiagnosticEvent(
+      operation: 'github.ref.behind-refused',
+      level: WebworkDiagnosticLevel.info,
+      at: now,
+      fields: fields(),
+    ));
 
     final cached = _snapshots[loc.repoKey];
     if (cached != null && cached.commitSha == authority.commitSha) return cached;
@@ -1140,18 +1202,6 @@ class WebworkGitHubStorage extends WebworkStorage {
     );
     _snapshots[loc.repoKey] = snapshot;
     return snapshot;
-  }
-
-  /// The authority for [loc] if it is still inside [refReplicaWindow]; an
-  /// expired one is dropped.
-  _WriteAuthority? _liveAuthority(WebworkGitHubLocator loc) {
-    final authority = _authorities[loc.repoKey];
-    if (authority == null) return null;
-    if (_clock().difference(authority.landedAt) >= refReplicaWindow) {
-      _authorities.remove(loc.repoKey);
-      return null;
-    }
-    return authority;
   }
 
   /// Turns a GitHub-shaped failure into a storage-shaped one, so callers
