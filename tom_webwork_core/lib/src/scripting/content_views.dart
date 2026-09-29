@@ -803,6 +803,7 @@ class WebworkCalendarContentView extends WebworkContentView {
       allDay: current.allDay,
       description: description ?? current.description,
       location: location ?? current.location,
+      createdIn: current.createdIn,
       recurrence: current.recurrence,
       exceptions: current.exceptions,
     );

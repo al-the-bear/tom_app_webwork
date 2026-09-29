@@ -77,6 +77,13 @@ day. All-day events are exempt (§3.3) and are matched against their stored date
 in both. The §4.2 expander is untouched and stays UTC-only; the local query
 computes the UTC window the local day occupies and asks the expander about that.
 
+**How an appointment's time is said** is one function, `webworkDescribeTimes`
+(D9 §3.5): UTC always; the wall clock of the place it was created in,
+when the appointment's `createdIn` offset records one; and the device's, when
+the caller is a screen and passes its frame. The D5 §7 projection passes none,
+so print, copy, a published site and an agent tool write the same text on
+every machine. `createdIn` travels as `X-WEBWORK-CREATED-IN` in iCalendar.
+
 **A calendar day has a frame.** An instant has no day of its own, so every
 editing transform that turns one into a day takes a `WebworkTimeFrame` —
 `WebworkAppointmentEditing.setAllDay`, `WebworkOccurrenceEdit.replaceSeries` —

@@ -61,6 +61,7 @@ export 'src/ical/ical_import.dart';
 export 'src/ical/icalendar.dart';
 export 'src/model/annotation.dart';
 export 'src/model/appointment.dart';
+export 'src/model/appointment_times.dart';
 export 'src/model/board.dart';
 export 'src/model/board_drop.dart';
 export 'src/model/board_projection.dart';

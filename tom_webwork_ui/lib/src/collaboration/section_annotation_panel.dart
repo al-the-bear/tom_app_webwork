@@ -674,6 +674,8 @@ class _WebworkSectionAnnotationPanelState
       title: '',
       start: start,
       end: start.add(const Duration(hours: 1)),
+      createdIn: WebworkAppointment.encodeOffset(
+          WebworkTimeFrame.device.offsetAt(start)),
     );
     final result = await edit(context, draft);
     if (result == null) return;
@@ -714,7 +716,7 @@ class _WebworkSectionAnnotationPanelState
             overflow: TextOverflow.ellipsis,
           ),
           subtitle: Text(
-            WebworkAppointment.encodeTime(appointment.start),
+            webworkDescribeTimes(appointment, local: WebworkTimeFrame.device),
             style: theme.textTheme.labelSmall,
           ),
           onTap: widget.readOnly || edit == null

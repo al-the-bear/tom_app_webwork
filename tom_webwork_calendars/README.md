@@ -27,6 +27,11 @@ appointment model (D9, strategy §2.3 C5):
   the day the two differ at the series start. "Until" is a day, and a timed
   series ends when that day ends on the device.
 
+  The day list and the editor say a time with
+  `webworkDescribeTimes(…, local: WebworkTimeFrame.device)`: in UTC, on the
+  device, and where the appointment was created when that is a third place.
+  An appointment made here records the device's offset as its `createdIn`.
+
   **The suite asserts in the device's frame and says so.** A test that says
   "these events are on the 22nd" is speaking of the day a user reads, so its
   fixtures are wall-clock times on this machine — `at(2026, 7, 22, 9)` in

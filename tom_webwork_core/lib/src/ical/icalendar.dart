@@ -143,6 +143,7 @@ class WebworkICalendarCodec {
     'RRULE',
     'EXDATE',
     'X-WEBWORK-SECTION',
+    'X-WEBWORK-CREATED-IN',
   };
 
   static const Set<String> _todoProperties = {
@@ -218,6 +219,9 @@ class WebworkICalendarCodec {
             '${a.exceptions.map((e) => _encodeInstant(e, a.allDay)).join(',')}',
       if (event.sectionId != null)
         'X-WEBWORK-SECTION:${_escape(event.sectionId!)}',
+      // The instants above are UTC, which every reader agrees on; this is
+      // the wall clock their author meant (D9 §6.1).
+      if (a.createdIn != null) 'X-WEBWORK-CREATED-IN:${a.createdIn}',
       'END:VEVENT',
     ];
   }
@@ -407,6 +411,21 @@ class WebworkICalendarCodec {
     final description = byName['DESCRIPTION']?.first.value;
     final location = byName['LOCATION']?.first.value;
     final sectionId = byName['X-WEBWORK-SECTION']?.first.value;
+    String? createdIn = byName['X-WEBWORK-CREATED-IN']?.first.value;
+    if (createdIn != null) {
+      try {
+        WebworkAppointment.parseOffset(createdIn);
+      } on FormatException {
+        report.add(
+          WebworkICalWarningKind.droppedProperty,
+          'X-WEBWORK-CREATED-IN "$createdIn" is not an offset; the event is '
+          'imported without it.',
+          uid: uid,
+          dedupe: 'created-in|$uid',
+        );
+        createdIn = null;
+      }
+    }
 
     return WebworkICalEvent(
       appointment: WebworkAppointment(
@@ -417,6 +436,7 @@ class WebworkICalendarCodec {
         end: end,
         description: description == null ? null : _unescape(description),
         location: location == null ? null : _unescape(location),
+        createdIn: createdIn,
         recurrence: recurrence,
         exceptions: exceptions,
       ),

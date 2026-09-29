@@ -70,6 +70,10 @@ class WebworkTimeFrame {
     return DateTime.utc(w.year, w.month, w.day);
   }
 
+  /// This frame's offset from UTC at [instant].
+  Duration offsetAt(DateTime instant) =>
+      offset ?? instant.toLocal().timeZoneOffset;
+
   /// How many days this frame's date of [instant] is ahead of its UTC date:
   /// -1, 0 or 1.
   int dayShift(DateTime instant) {
@@ -196,6 +200,7 @@ class WebworkOccurrenceEdit {
         end: edited.end,
         description: edited.description,
         location: edited.location,
+        createdIn: edited.createdIn,
       ),
     ];
   }
@@ -243,6 +248,7 @@ class WebworkOccurrenceEdit {
             end: edited.end,
             description: edited.description,
             location: edited.location,
+            createdIn: edited.createdIn,
             recurrence: edited.recurrence,
             exceptions: existing.allDay == edited.allDay
                 ? existing.exceptions
@@ -296,6 +302,7 @@ class WebworkOccurrenceEdit {
         end: a.end,
         description: a.description,
         location: a.location,
+        createdIn: a.createdIn,
         recurrence: a.recurrence,
         exceptions: exceptions,
       );
@@ -349,6 +356,7 @@ class WebworkAppointmentEditing {
       end: convert(appointment.end, defaultEndHour),
       description: appointment.description,
       location: appointment.location,
+      createdIn: appointment.createdIn,
       recurrence: appointment.recurrence,
       exceptions: [
         for (final e in appointment.exceptions) convert(e, defaultStartHour),

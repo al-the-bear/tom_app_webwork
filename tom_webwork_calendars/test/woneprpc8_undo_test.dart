@@ -58,6 +58,8 @@ Widget host(WebworkSection section) => MaterialApp(
     );
 
 Future<void> save(WidgetTester tester) async {
+  await tester.ensureVisible(find.byKey(const ValueKey('appointment-save')));
+  await tester.pumpAndSettle();
   await tester.tap(find.byKey(const ValueKey('appointment-save')));
   await tester.pumpAndSettle();
 }

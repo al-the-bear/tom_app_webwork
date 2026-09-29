@@ -283,6 +283,9 @@ class WebworkCalendarViewState extends State<WebworkCalendarView> {
         title: 'New event',
         start: start,
         end: start.add(const Duration(hours: 1)),
+        // Where it is being created is here, and now is when that is known.
+        createdIn: WebworkAppointment.encodeOffset(
+            WebworkTimeFrame.device.offsetAt(start)),
       ),
       heading: 'New appointment',
       submitLabel: 'Create',
@@ -529,16 +532,9 @@ class WebworkCalendarViewState extends State<WebworkCalendarView> {
     );
   }
 
-  /// The day-list "when" line. All-day appointments are timezone-free
-  /// calendar dates (D9 §3.3) and their stored `end` is the **inclusive**
-  /// last day, so a one-day event reads as a single date.
-  static String _when(WebworkAppointment a) {
-    if (!a.allDay) {
-      return '${WebworkAppointment.encodeTime(a.start)}'
-          ' – ${WebworkAppointment.encodeTime(a.end)}';
-    }
-    final from = WebworkAppointment.encodeDate(a.start);
-    final to = WebworkAppointment.encodeDate(a.end);
-    return from == to ? '$from (all day)' : '$from – $to (all day)';
-  }
+  /// The day-list "when" line (D9 §3.5): UTC, the device's clock, and the
+  /// clock of the place the appointment was created in when that is a third
+  /// thing. An all-day appointment is a date and reads as one.
+  static String _when(WebworkAppointment a) =>
+      webworkDescribeTimes(a, local: WebworkTimeFrame.device);
 }

@@ -109,6 +109,7 @@ class _WebworkAppointmentEditorState extends State<WebworkAppointmentEditor> {
       end: _draft.end,
       description: _emptyToNull(_description.text),
       location: _emptyToNull(_location.text),
+      createdIn: _draft.createdIn,
       recurrence: widget.showRecurrence ? _draft.recurrence : null,
       exceptions: widget.showRecurrence ? _draft.exceptions : const [],
     ));
@@ -169,6 +170,17 @@ class _WebworkAppointmentEditorState extends State<WebworkAppointmentEditor> {
             onChanged: (value) => setState(() => _draft.end = value),
             validator: _endNotBefore,
           ),
+          if (!_draft.allDay)
+            Padding(
+              padding: const EdgeInsets.only(top: 6),
+              // The fields above are the device's clock. This is the same
+              // moment as everyone else reads it (D9 §3.5).
+              child: Text(
+                webworkDescribeTimes(_draft, local: WebworkTimeFrame.device),
+                key: const ValueKey('appointment-times'),
+                style: Theme.of(context).textTheme.bodySmall,
+              ),
+            ),
           const SizedBox(height: 8),
           TextFormField(
             key: const ValueKey('appointment-location'),

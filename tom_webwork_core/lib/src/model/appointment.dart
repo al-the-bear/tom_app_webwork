@@ -3,6 +3,7 @@ import '../serialize/section_projection.dart';
 import '../serialize/serialized_block.dart';
 import 'document.dart';
 import 'mutation.dart';
+import 'appointment_times.dart';
 import 'recurrence.dart';
 import 'section.dart';
 
@@ -32,6 +33,15 @@ class WebworkAppointment {
   String? description;
   String? location;
 
+  /// The UTC offset of the place this appointment was created in, as
+  /// `+02:00` (D9 §2.2) — or null when nothing recorded one.
+  ///
+  /// An **offset, not a zone**: §3 keeps timezone identifiers out of 1.0, and
+  /// an offset is what the creating device knew for certain. It changes
+  /// nothing about when the appointment is; it is what lets a reader
+  /// elsewhere see the wall clock its author meant.
+  final String? createdIn;
+
   final bool _allDay;
   DateTime _start;
   DateTime _end;
@@ -47,6 +57,7 @@ class WebworkAppointment {
     bool allDay = false,
     this.description,
     this.location,
+    this.createdIn,
     String? recurrence,
     List<DateTime> exceptions = const [],
   })  : _allDay = allDay,
@@ -63,6 +74,33 @@ class WebworkAppointment {
           'Appointment $id ends before it starts (${encodeTime(_start)})');
     }
     _exceptions = _sortedExceptions(exceptions);
+    if (createdIn != null) parseOffset(createdIn!);
+  }
+
+  static final RegExp _offset = RegExp(r'^([+-])(\d{2}):(\d{2})$');
+
+  /// The offset `+02:00` names. Throws [FormatException] for anything that is
+  /// not an offset a place on Earth keeps (−12:00 … +14:00).
+  static Duration parseOffset(String value) {
+    final match = _offset.firstMatch(value);
+    final minutes = match == null
+        ? null
+        : int.parse(match.group(2)!) * 60 + int.parse(match.group(3)!);
+    if (match == null ||
+        int.parse(match.group(3)!) > 59 ||
+        minutes! > (match.group(1) == '-' ? 12 * 60 : 14 * 60)) {
+      throw FormatException(
+          'An offset is written "+hh:mm" between -12:00 and +14:00: "$value"');
+    }
+    return Duration(minutes: match.group(1) == '-' ? -minutes : minutes);
+  }
+
+  /// [offset] as `+02:00`. Zero is `+00:00`.
+  static String encodeOffset(Duration offset) {
+    final minutes = offset.inMinutes.abs();
+    String p2(int v) => v.toString().padLeft(2, '0');
+    return '${offset.isNegative ? '-' : '+'}'
+        '${p2(minutes ~/ 60)}:${p2(minutes % 60)}';
   }
 
   /// Whether this is an all-day appointment (date-only start/end).
@@ -134,6 +172,7 @@ class WebworkAppointment {
         end: _end,
         description: description,
         location: location,
+        createdIn: createdIn,
         recurrence: _recurrence,
         exceptions: _exceptions,
       );
@@ -184,6 +223,7 @@ class WebworkAppointment {
         if (_allDay) 'allDay': true,
         if (description != null) 'description': description,
         if (location != null) 'location': location,
+        if (createdIn != null) 'createdIn': createdIn,
         if (_recurrence != null) 'recurrence': _recurrence,
         if (_exceptions.isNotEmpty)
           'exceptions': [for (final e in _exceptions) _encode(e)],
@@ -199,6 +239,7 @@ class WebworkAppointment {
     'allDay',
     'description',
     'location',
+    'createdIn',
     'recurrence',
     'exceptions',
   };
@@ -229,6 +270,7 @@ class WebworkAppointment {
       end: _parseInstant(end.toString(), allDay, 'end'),
       description: map['description'] as String?,
       location: map['location'] as String?,
+      createdIn: map['createdIn'] as String?,
       recurrence: map['recurrence'] as String?,
       exceptions: [
         for (final e in (map['exceptions'] as List? ?? const []))
@@ -315,6 +357,7 @@ class WebworkAppointment {
       end: s.add(duration),
       description: description,
       location: location,
+      createdIn: createdIn,
     );
   }
 
@@ -328,12 +371,13 @@ class WebworkAppointment {
       other._end == _end &&
       other.description == description &&
       other.location == location &&
+      other.createdIn == createdIn &&
       other._recurrence == _recurrence &&
       _sameInstants(other._exceptions, _exceptions);
 
   @override
   int get hashCode => Object.hash(id, title, _allDay, _start, _end, description,
-      location, _recurrence, Object.hashAll(_exceptions));
+      location, createdIn, _recurrence, Object.hashAll(_exceptions));
 
   @override
   String toString() => 'WebworkAppointment($id "$title" '
@@ -428,9 +472,9 @@ class WebworkCalendarCodec {
       const WebworkPlainTextEmitter().emit(project(appointments));
 
   static String _line(WebworkAppointment a) {
-    final when = a.start == a.end
-        ? a._encode(a.start)
-        : '${a._encode(a.start)}–${a._encode(a.end)}';
+    // No device frame: a projection is read by whoever receives the document,
+    // so it states the two times that are true for every reader (D5 §7).
+    final when = webworkDescribeTimes(a);
     final tail = <String>[
       if (a.location != null) '@ ${a.location}',
       if (a.recurrence != null) 'repeats ${a.recurrence}',

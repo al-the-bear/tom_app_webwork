@@ -251,6 +251,8 @@ void main() {
 
       await t.tap(find.byKey(const ValueKey('calendar-add')));
       await t.pumpAndSettle();
+      await t.ensureVisible(find.byKey(const ValueKey('appointment-save')));
+      await t.pumpAndSettle();
       await t.tap(find.byKey(const ValueKey('appointment-save')));
       await t.pumpAndSettle();
 
