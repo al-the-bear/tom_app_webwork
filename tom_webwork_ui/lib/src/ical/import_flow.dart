@@ -35,11 +35,8 @@ String webworkICalWarningKindLabel(WebworkICalWarningKind kind) =>
 
 /// Runs the import against the section the active tab is showing.
 ///
-/// Returns the inverse of the applied write, or `null` when the user cancelled
-/// at either step. The inverse is *returned* rather than pushed onto an undo
-/// stack because the D2 §2.3 mutation API does not exist yet (woneprpb27) —
-/// when it lands, this operation already has its per-step inverse to hand and
-/// pushing it is a one-line change, not a redesign.
+/// Returns nothing: the import is recorded on the document's own history as
+/// one entry, whichever sections and annotations it wrote.
 ///
 /// [pickFile] is the host's native picker; when omitted the source dialog
 /// offers pasting alone, which is also what makes the flow testable and what
@@ -87,8 +84,21 @@ Future<void> runWebworkICalendarImport(
     return;
   }
 
-  final plan =
-      WebworkICalImportPlan.compute(import: decoded, target: section);
+  // The folder's collaboration store, when one is open. An anchored component
+  // that belongs on a section which cannot hold it in its body goes there, and
+  // the plan has to know before the review whether it can — an anchor that
+  // cannot be honoured is part of the report.
+  final locator = tab!.documentLocator;
+  final annotations = app.annotations?.storeFor(locator);
+  final history = app.undoFor(locator);
+  await annotations?.load();
+  if (!context.mounted) return;
+
+  final plan = WebworkICalImportPlan.compute(
+    import: decoded,
+    target: section,
+    annotations: annotations,
+  );
   // Re-checked rather than carried over from the guard above: the decode's
   // failure path awaits a notice, so `context` is only provably fresh on the
   // path that did not take it.
@@ -100,13 +110,26 @@ Future<void> runWebworkICalendarImport(
   final destination = await showWebworkICalImportReview(context, plan);
   if (destination == null || !context.mounted) return;
 
-  // The inverse is not returned, and that is the point. `applyTo` writes
-  // through the D2 §2.3 mutation API, so the document's recorder — the shell's
-  // `WebworkUndoStack` — already holds this as one entry. Handing the caller a
-  // second way to reverse the same operation would be two encodings of one
-  // fact, and the one nobody wires up is the one that rots (it did: every call
-  // site dropped it).
-  plan.applyTo(section, destination: destination);
+  // The inverse is not returned, and that is the point. The document half
+  // writes through the D2 §2.3 mutation API and the annotation half through
+  // the D11 §3.5 edit, and both land on the document's `WebworkUndoStack` as
+  // one entry. Handing the caller a second way to reverse the same operation
+  // would be two encodings of one fact.
+  if (history == null) {
+    // A host with no history bound to this document. Nothing the plan routed
+    // to the store can be written reversibly, and the plan was computed with
+    // a store only when a controller exists — which binds a history too.
+    plan.applyTo(section, destination: destination);
+    return;
+  }
+  await plan.apply(
+    section,
+    destination: destination,
+    annotations: annotations,
+    author: app.annotations?.author ?? '',
+    now: DateTime.now().toUtc(),
+    history: history,
+  );
 }
 
 /// Where the `.ics` comes from: pasted text, or the host's file picker.
@@ -359,10 +382,15 @@ class _ReviewDialogState extends State<_ReviewDialog> {
     final tasks = destination is WebworkICalTodoDeclined || todoCount == 0
         ? null
         : 'Importing $todoCount task${todoCount == 1 ? '' : 's'}.';
-    if (appointments == null && tasks == null) {
+    final anchored = plan.anchoredCount == 0
+        ? null
+        : 'Returning ${plan.anchoredCount} anchored item'
+            '${plan.anchoredCount == 1 ? '' : 's'} to the section'
+            '${plan.anchoredCount == 1 ? '' : 's'} they name.';
+    if (appointments == null && tasks == null && anchored == null) {
       return 'Nothing in this file can be imported here.';
     }
-    return [?appointments, ?tasks].join(' ');
+    return [?appointments, ?tasks, ?anchored].join(' ');
   }
 }
 

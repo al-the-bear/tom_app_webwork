@@ -158,6 +158,25 @@ class WebworkUndoStack implements WebworkMutationRecorder {
     ));
   }
 
+  /// Runs [body] so that everything it records is **one** history entry.
+  ///
+  /// For a gesture whose writes do not all land in the document. A document
+  /// group ([WebworkDocument.beginGroup]) makes several document mutations one
+  /// inverse, and cannot hold a collaboration write, which is not a document
+  /// mutation. The manager can: both producers push into it, so a group opened
+  /// here collects a document entry and any number of annotation entries and
+  /// commits them as one composite — undone newest-first, redone in order.
+  ///
+  /// A body that records nothing leaves no entry.
+  Future<T> group<T>(String label, Future<T> Function() body) async {
+    manager.beginUndoGroup(label: label);
+    try {
+      return await body();
+    } finally {
+      manager.endUndoGroup();
+    }
+  }
+
   /// Detaches from [document] and releases the manager's listenables.
   ///
   /// Clears [WebworkDocument.recorder] only when it is still this stack: a

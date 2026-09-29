@@ -15,12 +15,17 @@ library;
 
 import 'package:uuid/uuid.dart';
 
+import '../collaboration/annotation_edit.dart';
+import '../collaboration/annotation_store.dart';
+import '../model/annotation.dart';
 import '../model/appointment.dart';
+import '../model/collaboration.dart';
 import '../model/document.dart';
 import '../model/mutation.dart';
 import '../model/section.dart';
 import '../model/todo.dart';
 import '../model/todo_list.dart';
+import '../model/undo.dart';
 import 'icalendar.dart';
 
 /// Where an import puts the `VTODO`s it decoded (woneprpc6).
@@ -122,6 +127,28 @@ class WebworkICalImportPlan {
   /// exact silence this whole flow removes.
   final List<WebworkICalTodo> unplacedTodos;
 
+  /// Appointments anchored on a calendar section **other than the target**,
+  /// by that section's id. They go into that section's body.
+  final Map<String, List<WebworkAppointment>> appointmentsElsewhere;
+
+  /// Todos anchored on a C3 section, by that section's id. They go into that
+  /// section's body, and the destination picker is not asked about them.
+  final Map<String, List<WebworkTodo>> todosElsewhere;
+
+  /// Appointments that go to the folder's annotation store, each anchored on
+  /// the section its [WebworkICalEvent.sectionId] names.
+  final List<WebworkICalEvent> annotatedAppointments;
+
+  /// Todos that go to the folder's annotation store, anchored likewise.
+  final List<WebworkICalTodo> annotatedTodos;
+
+  /// One entry per `X-WEBWORK-SECTION` anchor that could not be honoured.
+  ///
+  /// The component is still imported — into the target, or offered to the
+  /// destination picker — so what is lost is where it belonged, and §6.2's
+  /// premise is that a reinterpretation is announced.
+  final List<WebworkICalWarning> lostAnchors;
+
   /// C3 sections in the same document that [unplacedTodos] could be written
   /// into, in document order.
   ///
@@ -136,10 +163,24 @@ class WebworkICalImportPlan {
     required this.updated,
     required this.unplacedTodos,
     required this.todoTargets,
+    required this.appointmentsElsewhere,
+    required this.todosElsewhere,
+    required this.annotatedAppointments,
+    required this.annotatedTodos,
+    required this.lostAnchors,
   });
 
-  /// Everything the decode reinterpreted or discarded (D9 §6.2).
-  List<WebworkICalWarning> get warnings => import.warnings;
+  /// Everything the decode reinterpreted or discarded (D9 §6.2), followed by
+  /// the anchors this document could not honour.
+  List<WebworkICalWarning> get warnings => [...import.warnings, ...lostAnchors];
+
+  /// How many components go back to a section their anchor names, rather than
+  /// to the target or the picker.
+  int get anchoredCount =>
+      appointmentsElsewhere.values.fold<int>(0, (n, l) => n + l.length) +
+      todosElsewhere.values.fold<int>(0, (n, l) => n + l.length) +
+      annotatedAppointments.length +
+      annotatedTodos.length;
 
   /// Whether the *calendar* section would be written. A file of nothing but
   /// `VTODO`s is empty by this measure and still worth importing, because a
@@ -153,6 +194,7 @@ class WebworkICalImportPlan {
   /// calendar section and everything into the destination.
   bool wouldWrite(WebworkICalTodoDestination destination) =>
       !isEmpty ||
+      anchoredCount > 0 ||
       (unplacedTodos.isNotEmpty && destination is! WebworkICalTodoDeclined);
 
   /// Appointments the apply would end up storing (new plus replaced).
@@ -176,22 +218,84 @@ class WebworkICalImportPlan {
   ///
   /// Throws [ArgumentError] when [target] is not a calendar section — the
   /// caller picked the wrong destination, which is a bug and not a warning.
+  ///
+  /// **Where an anchored component goes.** `X-WEBWORK-SECTION` names the
+  /// section a component is owned by or anchored on (D9 §6.1), and the file
+  /// does not say which of the two. So the section decides: a component goes
+  /// into the named section's **body** when that section can hold it — a
+  /// calendar an appointment, a todo list a todo — and to [annotations],
+  /// anchored on that section, when it cannot. One exception: an id the store
+  /// already holds on that section is updated there, since that is what it is.
+  ///
+  /// [annotations] is the folder's collaboration store, **already loaded**;
+  /// this reads it and writes nothing. Null means the folder has none open.
+  /// An anchor naming a section that is not in the document, or needing a
+  /// store that is absent, cannot be honoured: the component is imported as
+  /// if unanchored and the anchor is listed in [lostAnchors].
   static WebworkICalImportPlan compute({
     required WebworkICalImport import,
     required WebworkSection target,
+    WebworkAnnotationStore? annotations,
   }) {
     const codec = WebworkCalendarCodec();
     final storedIds = {
       for (final a in codec.appointmentsFromSection(target)) a.id,
     };
+    final document = target.document;
+    final lostAnchors = <WebworkICalWarning>[];
+
+    /// Where [anchor] sends a component of [bodyType], or null to treat it as
+    /// unanchored.
+    _Route? route(
+      String? anchor,
+      String uid,
+      WebworkSectionType bodyType,
+      bool Function(WebworkSectionAnnotations bucket) held,
+    ) {
+      if (anchor == null || anchor == target.id) return null;
+      final section = document?.sections[anchor];
+      if (section == null) {
+        lostAnchors.add(_lostAnchor(uid, anchor,
+            'which is not in this document'));
+        return null;
+      }
+      final inStore =
+          annotations != null && held(annotations.annotationsFor(anchor));
+      if (section.type == bodyType && !inStore) return _Route.body;
+      if (annotations == null) {
+        lostAnchors.add(_lostAnchor(uid, anchor,
+            'and no collaboration store is open for this folder to hold an '
+            'annotation on it'));
+        return null;
+      }
+      return _Route.annotation;
+    }
 
     final added = <WebworkAppointment>[];
     final updated = <WebworkAppointment>[];
+    final appointmentsElsewhere = <String, List<WebworkAppointment>>{};
+    final annotatedAppointments = <WebworkICalEvent>[];
     // Last occurrence of a repeated UID wins, so a file that names the same
     // event twice plans one write rather than an order-dependent two.
     final seen = <String, int>{};
     for (final event in import.events) {
       final appointment = event.appointment;
+      final anchor = event.sectionId;
+      switch (route(anchor, appointment.id, WebworkSectionType.calendar,
+          (b) => b.appointments.any((a) => a.id == appointment.id))) {
+        case _Route.body:
+          final list = appointmentsElsewhere.putIfAbsent(anchor!, () => []);
+          list.removeWhere((a) => a.id == appointment.id);
+          list.add(appointment);
+          continue;
+        case _Route.annotation:
+          annotatedAppointments
+              .removeWhere((e) => e.appointment.id == appointment.id);
+          annotatedAppointments.add(event);
+          continue;
+        case null:
+          break;
+      }
       final bucket = storedIds.contains(appointment.id) ? updated : added;
       final at = seen[appointment.id];
       if (at != null) {
@@ -202,15 +306,48 @@ class WebworkICalImportPlan {
       bucket.add(appointment);
     }
 
+    final unplaced = <WebworkICalTodo>[];
+    final todosElsewhere = <String, List<WebworkTodo>>{};
+    final annotatedTodos = <WebworkICalTodo>[];
+    for (final entry in import.todos) {
+      final anchor = entry.sectionId;
+      switch (route(anchor, entry.todo.id, WebworkSectionType.todo,
+          (b) => b.todos.any((t) => t.id == entry.todo.id))) {
+        case _Route.body:
+          final list = todosElsewhere.putIfAbsent(anchor!, () => []);
+          list.removeWhere((t) => t.id == entry.todo.id);
+          list.add(entry.todo);
+        case _Route.annotation:
+          annotatedTodos.removeWhere((t) => t.todo.id == entry.todo.id);
+          annotatedTodos.add(entry);
+        case null:
+          unplaced.add(entry);
+      }
+    }
+
     return WebworkICalImportPlan._(
       import: import,
       targetId: target.id,
       added: List.unmodifiable(added),
       updated: List.unmodifiable(updated),
-      unplacedTodos: List.unmodifiable(import.todos),
+      unplacedTodos: List.unmodifiable(unplaced),
       todoTargets: List.unmodifiable(_todoTargetsOf(target)),
+      appointmentsElsewhere: Map.unmodifiable(appointmentsElsewhere),
+      todosElsewhere: Map.unmodifiable(todosElsewhere),
+      annotatedAppointments: List.unmodifiable(annotatedAppointments),
+      annotatedTodos: List.unmodifiable(annotatedTodos),
+      lostAnchors: List.unmodifiable(lostAnchors),
     );
   }
+
+  static WebworkICalWarning _lostAnchor(
+          String uid, String anchor, String why) =>
+      WebworkICalWarning(
+        kind: WebworkICalWarningKind.droppedProperty,
+        uid: uid,
+        message: 'X-WEBWORK-SECTION anchors this on section $anchor, $why; '
+            'it is imported without the anchor',
+      );
 
   /// Every C3 section of [target]'s document, in `sections` iteration order.
   ///
@@ -269,11 +406,143 @@ class WebworkICalImportPlan {
     WebworkMutationGroup? group;
     try {
       _writeAppointments(target);
+      _writeElsewhere(document);
       _writeTodos(document, target, destination);
     } finally {
       group = document.endGroup();
     }
     return group.isEmpty ? null : group;
+  }
+
+  /// The whole import: the document half of [applyTo] and the annotation half
+  /// of [applyAnnotations], as **one** history entry.
+  ///
+  /// A document group cannot hold a collaboration write, so the two halves
+  /// meet in [history]'s manager, where both are recorded
+  /// ([WebworkUndoStack.group]). [history] is the stack of [target]'s own
+  /// document — the one its recorder already is.
+  ///
+  /// The store is flushed after the entry is recorded, and a flush that fails
+  /// is reported through the stack rather than thrown: the annotations were
+  /// applied, and only their delivery was not (D11 §7.3).
+  Future<void> apply(
+    WebworkSection target, {
+    WebworkICalTodoDestination destination = const WebworkICalTodoDeclined(),
+    WebworkAnnotationStore? annotations,
+    required String author,
+    required DateTime now,
+    required WebworkUndoStack history,
+  }) async {
+    final edits = await history.group('Import calendar', () async {
+      applyTo(target, destination: destination);
+      if (annotations == null) return const <WebworkAnnotationEdit>[];
+      final edits =
+          await applyAnnotations(annotations, author: author, now: now);
+      edits.forEach(history.recordAnnotation);
+      return edits;
+    });
+    if (edits.isEmpty) return;
+    try {
+      await annotations!.flush();
+    } catch (error) {
+      history.onDeliveryFailure(webworkAnnotationDeliveryNotice(
+        scope: annotations!.scope.folder,
+        sectionId: edits.first.sectionId,
+        label: 'Import calendar',
+        error: error,
+      ));
+    }
+  }
+
+  /// Writes [annotatedAppointments] and [annotatedTodos] to [annotations],
+  /// returning one reversal per annotation that changed.
+  ///
+  /// Through [WebworkAnnotationEdit], the one authoring path (D11 §3.5). An
+  /// annotation the store already holds is updated and one it does not is
+  /// added; one that is already equal to what the file says produces no edit
+  /// and is **not re-stamped**, so re-importing a file moves nothing.
+  ///
+  /// An imported todo has no envelope of its own — the file carries none — so
+  /// a new one is created by [author] at [now], and an updated one keeps its
+  /// creation and is stamped as edited by [author].
+  Future<List<WebworkAnnotationEdit>> applyAnnotations(
+    WebworkAnnotationStore annotations, {
+    required String author,
+    required DateTime now,
+  }) async {
+    const label = 'Import calendar';
+    final edits = <WebworkAnnotationEdit>[];
+    for (final event in annotatedAppointments) {
+      final section = event.sectionId!;
+      final held = annotations
+          .annotationsFor(section)
+          .appointments
+          .any((a) => a.id == event.appointment.id);
+      final edit = held
+          ? await WebworkAppointmentAnnotationEdit.update(
+              annotations, section, event.appointment,
+              label: label)
+          : await WebworkAppointmentAnnotationEdit.add(
+              annotations, section, event.appointment,
+              label: label);
+      if (edit != null) edits.add(edit);
+    }
+    for (final entry in annotatedTodos) {
+      final section = entry.sectionId!;
+      final held = annotations
+          .annotationsFor(section)
+          .todos
+          .where((t) => t.id == entry.todo.id)
+          .firstOrNull;
+      final edit = held == null
+          ? await WebworkTodoAnnotationEdit.add(
+              annotations,
+              section,
+              WebworkAnnotatedTodo(
+                todo: entry.todo,
+                envelope:
+                    WebworkAnnotationEnvelope(created: now, author: author),
+              ),
+              label: label)
+          : await WebworkTodoAnnotationEdit.update(
+              annotations, section, held.withTodo(entry.todo),
+              label: label, editedAt: now, author: author);
+      if (edit != null) edits.add(edit);
+    }
+    return edits;
+  }
+
+  /// Merges the components anchored on other sections into those sections'
+  /// bodies, by the rule the target's own merge uses.
+  void _writeElsewhere(WebworkDocument document) {
+    const calendars = WebworkCalendarCodec();
+    for (final entry in appointmentsElsewhere.entries) {
+      final section = document.sections[entry.key]!;
+      final incoming = {for (final a in entry.value) a.id: a};
+      calendars.storeAppointmentsInSection(
+        section,
+        [
+          for (final stored in calendars.appointmentsFromSection(section))
+            incoming.remove(stored.id) ?? stored,
+          ...incoming.values,
+        ],
+        label: 'Import calendar',
+      );
+    }
+    const todos = WebworkTodoCodec();
+    for (final entry in todosElsewhere.entries) {
+      final section = document.sections[entry.key]!;
+      final incoming = {for (final t in entry.value) t.id: t};
+      todos.storeListInSection(
+        section,
+        WebworkTodoList(items: [
+          for (final stored in todos.listFromSection(section).items)
+            incoming.remove(stored.id) ?? stored,
+          ...incoming.values,
+        ]),
+        label: 'Import calendar',
+      );
+    }
   }
 
   WebworkSectionEdit? _writeAppointments(WebworkSection target) {
@@ -355,3 +624,6 @@ class WebworkICalImportPlan {
   }
 
 }
+
+/// Where an anchor sends a component.
+enum _Route { body, annotation }
