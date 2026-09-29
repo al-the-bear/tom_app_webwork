@@ -67,6 +67,7 @@ Future<void> openView(
 }
 
 void main() {
+  woneprpd71();
   group('WONEPRPC58 the D5 §5 view opens on a reopened §8.4 record', () {
     testWidgets(
         'C58-W1: a record carrying its superseded state shows both sides '
@@ -141,6 +142,130 @@ void main() {
       expect(state.sync.hasConflicts, isFalse,
           reason: 'resolving clears the record, which is what stops an '
               'unreachable snapshot becoming a permanent conflicted state');
+    });
+  });
+}
+
+// ── woneprpd71 ──────────────────────────────────────────────────────────────
+
+/// Opens the view over a queue of two: a record whose superseded state is
+/// gone, recorded FIRST, and one that carries it.
+Future<WebworkAppState> openMixed(WidgetTester tester) async {
+  final state = harness.buildState(syncing: false);
+  addTearDown(state.dispose);
+  await tester.pumpWidget(launcher(state));
+  state.workspace.openDocument(harness.opened(locA));
+  state.sync.recordConflicts(locA, [
+    WebworkConflictRecord(sectionId: harness.idIntro, loser: '3'),
+    WebworkConflictRecord(
+      sectionId: harness.idRoot,
+      loser: '4',
+      retained: WebworkSection(
+        id: harness.idRoot,
+        headline: 'Older root',
+        type: WebworkSectionType.container,
+        created: DateTime.utc(2026),
+        modified: DateTime.utc(2026),
+      ),
+    ),
+  ]);
+  await tester.pump();
+  return state;
+}
+
+void woneprpd71() {
+  group('WONEPRPD71 a conflict with nothing to compare', () {
+    testWidgets(
+        'D71-W1: the status line counts it as any other conflict [0930]',
+        (tester) async {
+      final state = await openMixed(tester);
+      final line =
+          WebworkSyncPresentation.forWorkspace(state.sync.aggregate);
+      expect(line.label, '2 conflicts');
+      expect(line.opensMergeView, isTrue);
+    });
+
+    testWidgets(
+        'D71-W2: the queue puts the conflict that can be compared first, and '
+        'the other says there is nothing to compare [0930]', (tester) async {
+      await openMixed(tester);
+      await tester.tap(find.byKey(const Key('c58-launch')));
+      await tester.pumpAndSettle();
+
+      final tiles = tester
+          .widgetList<ListTile>(find.descendant(
+            of: find.byKey(const Key('webwork-merge-conflict-list')),
+            matching: find.byType(ListTile),
+          ))
+          .toList();
+      expect(tiles, hasLength(2));
+      String subtitle(ListTile tile) => (tile.subtitle! as Text).data!;
+      expect(subtitle(tiles[0]), isNot(contains('nothing to compare')));
+      expect(subtitle(tiles[1]), contains('nothing to compare'));
+      // The first is the one opened.
+      expect(tiles[0].selected, isTrue);
+      expect(find.byKey(const Key('webwork-merge-absent')), findsNothing);
+    });
+
+    testWidgets(
+        'D71-W3: a side that cannot be shown cannot be taken, and the one '
+        'button says what it does [0930]', (tester) async {
+      final state = harness.buildState(syncing: false);
+      addTearDown(state.dispose);
+      await openView(
+        tester,
+        state,
+        WebworkConflictRecord(sectionId: harness.idIntro, loser: '3'),
+      );
+
+      expect(find.byKey(const Key('webwork-merge-take-superseded')),
+          findsNothing,
+          reason: 'its null is not a deletion; taking it would delete a '
+              'section nobody decided to remove');
+      expect(find.byKey(const Key('webwork-merge-take-kept')), findsNothing);
+      expect(find.textContaining('Delete ('), findsNothing);
+      expect(
+        find.descendant(
+          of: find.byKey(const Key('webwork-merge-confirm')),
+          matching: find.text('Keep this version'),
+        ),
+        findsOneWidget,
+      );
+
+      await tester.tap(find.byKey(const Key('webwork-merge-confirm')));
+      await tester.pumpAndSettle();
+      expect(state.sync.aggregate.conflictCount, 0);
+      expect(
+        state.workspace.documents[locA]!.sections[harness.idIntro],
+        isNotNull,
+      );
+    });
+
+    testWidgets(
+        'D71-W4: a record that carries both sides keeps both buttons and the '
+        'ordinary Confirm [0930]', (tester) async {
+      final state = harness.buildState(syncing: false);
+      addTearDown(state.dispose);
+      await openView(
+        tester,
+        state,
+        WebworkConflictRecord(
+          sectionId: harness.idIntro,
+          loser: '3',
+          retained: losing(),
+        ),
+      );
+
+      expect(find.byKey(const Key('webwork-merge-take-kept')), findsOneWidget);
+      expect(find.byKey(const Key('webwork-merge-take-superseded')),
+          findsOneWidget);
+      expect(
+        find.descendant(
+          of: find.byKey(const Key('webwork-merge-confirm')),
+          matching: find.text('Confirm'),
+        ),
+        findsOneWidget,
+      );
     });
   });
 }

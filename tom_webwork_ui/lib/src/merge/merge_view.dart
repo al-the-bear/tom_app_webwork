@@ -125,18 +125,31 @@ class _WebworkMergeViewState extends State<WebworkMergeView> {
   WebworkMergeResolution _resolutionFor(_ConflictRow row) =>
       _resolutions.putIfAbsent(row.key, () => row.seed);
 
-  List<_ConflictRow> _rows(WebworkAppState app) => [
-        for (final group in app.sync.conflicts)
-          if (widget.locator == null || group.locator == widget.locator)
-            for (final conflict in group.conflicts)
-              _ConflictRow.of(
-                locator: group.locator,
-                conflict: conflict,
-                // A reopened §8.4 record carries only the version that *lost*;
-                // the one that won is whatever the live document holds now.
-                document: app.workspace.documents[group.locator],
-              ),
-      ];
+  /// The queue, with the conflicts that offer a comparison first.
+  ///
+  /// A conflict a person can decide between is worth their attention before
+  /// one where a side cannot be shown and the only decision is to keep what
+  /// is there. Within each half the order is the queue's own.
+  List<_ConflictRow> _rows(WebworkAppState app) {
+    final rows = [
+      for (final group in app.sync.conflicts)
+        if (widget.locator == null || group.locator == widget.locator)
+          for (final conflict in group.conflicts)
+            _ConflictRow.of(
+              locator: group.locator,
+              conflict: conflict,
+              // A reopened §8.4 record carries only the version that *lost*;
+              // the one that won is whatever the live document holds now.
+              document: app.workspace.documents[group.locator],
+            ),
+    ];
+    return [
+      for (final row in rows)
+        if (row.comparable) row,
+      for (final row in rows)
+        if (!row.comparable) row,
+    ];
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -393,6 +406,13 @@ sealed class _ConflictRow {
   /// The decision this row starts on.
   WebworkMergeResolution get seed;
 
+  /// Whether every side can be shown, so that there is something to compare.
+  ///
+  /// False for a §8.4 record whose superseded state is no longer in the
+  /// container (D1 §9.6). A side that *deleted* the section can be shown: it
+  /// is a version, and taking it is a decision.
+  bool get comparable => sides.every((side) => !side.unreachable);
+
   static String _join(List<String> parts) => parts.join('\u0000');
 
   static String _when(DateTime? at) =>
@@ -498,7 +518,8 @@ final class _RecordRow extends _SectionScopedRow {
   @override
   String get subtitle => '${kept?.type.name ?? conflict.retained?.type.name ?? '?'}'
       ' · ${_ConflictRow._when(kept?.modified)}'
-      ' · unresolved from an earlier session';
+      ' · unresolved from an earlier session'
+      '${conflict.retained == null ? ' · nothing to compare' : ''}';
 
   @override
   List<_Side> get sides => [
@@ -601,6 +622,9 @@ class _Side {
   final String? absentBecause;
 
   const _Side(this.label, this.value, {this.absentBecause});
+
+  /// Whether this side cannot be shown, as distinct from having deleted.
+  bool get unreachable => value == null && absentBecause != null;
 }
 
 // ── Chrome ────────────────────────────────────────────────────────────────
@@ -770,7 +794,14 @@ class _MergeDetail extends StatelessWidget {
         ),
         const Divider(height: 1),
         _DecisionBar(
-          sides: sides,
+          // A side that cannot be shown cannot be taken. Its null is not a
+          // deletion, and a button that offered it as one would delete a
+          // section nobody decided to remove.
+          sides: [
+            for (final side in sides)
+              if (!side.unreachable) side,
+          ],
+          keepsWhatIsThere: !row.comparable,
           current: resolution,
           onResolutionChanged: onResolutionChanged,
           onConfirm: onConfirm,
@@ -968,7 +999,13 @@ class _DecisionBar extends StatelessWidget {
   /// acted is one they cannot take into account.
   final bool needsSave;
 
+  /// Whether a side of this conflict cannot be shown, so that the decision
+  /// on offer is to keep the version there is. The bar then says that, and
+  /// does not look like a choice between two things.
+  final bool keepsWhatIsThere;
+
   const _DecisionBar({
+    required this.keepsWhatIsThere,
     required this.sides,
     required this.current,
     required this.onResolutionChanged,
@@ -993,8 +1030,13 @@ class _DecisionBar extends StatelessWidget {
           runSpacing: 8,
           crossAxisAlignment: WrapCrossAlignment.center,
           children: [
+            // One side and nothing edited: there is nothing to take that is
+            // not already the result.
             for (final side in sides)
-              OutlinedButton(
+              if (!(keepsWhatIsThere &&
+                  sides.length == 1 &&
+                  current.source == side.label))
+                OutlinedButton(
                 key: Key('webwork-merge-take-${side.label}'),
                 onPressed: () => onResolutionChanged(
                   WebworkMergeResolution(
@@ -1019,7 +1061,11 @@ class _DecisionBar extends StatelessWidget {
             FilledButton(
               key: const Key('webwork-merge-confirm'),
               onPressed: onConfirm,
-              child: const Text('Confirm'),
+              child: Text(
+                keepsWhatIsThere && current.source == 'kept' && !current.deletes
+                    ? 'Keep this version'
+                    : 'Confirm',
+              ),
             ),
             // Only when it is true and only when the user cannot otherwise
             // know: a line that is always there is a line nobody reads, and

@@ -82,6 +82,12 @@ more than one document at once:
   workspace-aggregate, including the "N pending changes" offline state. The
   controller is always present and simply empty for a local-only workspace, so
   no call site null-checks it.
+- **A conflict with nothing to compare (D5 §5, D1 §9.6)** — a §8.4 record
+  read back without its superseded state is listed after the conflicts that
+  can be compared, and its row says "nothing to compare". The side that
+  cannot be shown has no take-button, since its absence is not a deletion,
+  and the confirming button reads "Keep this version". The status line counts
+  it as any other conflict.
 - **Three-way merge view (D5 §5)** — `showWebworkMergeView` renders base / ours
   / theirs through this same content-view registry with `readOnly: true`, and
   degrades to two panes when the base is missing. It is joined to sync by
