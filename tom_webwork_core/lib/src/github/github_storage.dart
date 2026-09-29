@@ -6,6 +6,7 @@ import 'dart:typed_data';
 import 'package:meta/meta.dart';
 import 'package:tom_github_api/tom_github_api.dart';
 
+import '../diagnostics/diagnostics.dart';
 import '../store/bundle_medium.dart';
 import '../storage/backoff_policy.dart';
 import '../storage/document_format.dart';
@@ -14,6 +15,7 @@ import '../storage/lfs_pointer.dart';
 import '../storage/object_ceiling.dart';
 import '../storage/storage.dart';
 import '../storage/token_source.dart';
+import '../sync/sync_settings.dart';
 import 'github_locator.dart';
 
 /// Webwork documents committed straight into a GitHub repository (D3 §2.3).
@@ -132,7 +134,36 @@ class WebworkGitHubStorage extends WebworkStorage {
   /// something like twenty megabytes. That is a lot to hold and a little to
   /// cap — and capping it is the whole point, because the alternative is not a
   /// smaller cache but every tree the session ever read.
+  ///
+  /// Neither bound is measured, because the deciding quantity is how large the
+  /// user's repositories are. So the cache **reports** instead
+  /// ([diagnostics]): every eviction, and separately the case that means the
+  /// budget is too small — see [thrashWindow]. The budget does not adapt to
+  /// what is reported. A cache sized by recent request history would be a
+  /// second control loop inside the sync loop; this one says what happened and
+  /// a person decides.
   int maxCachedTreeEntries = 100000;
+
+  /// How soon after its eviction a branch has to be wanted again for that to
+  /// count as **thrash** rather than housekeeping.
+  ///
+  /// An eviction is ordinary: a repository opened this morning and not touched
+  /// since is what the budget is for. A branch evicted and read again before
+  /// the next poll would have come round is different — it was in use, the
+  /// budget is below the working set, and every tick is paying a commit read
+  /// and a tree read for the last tick's evictions. That is the signal
+  /// [maxCachedTreeEntries] should be set from, so it is logged as a warning
+  /// where an eviction is logged at debug.
+  ///
+  /// The default poll interval, as the stand-in for "one tick". The interval
+  /// in force is the scheduler's business and may be shorter; a window that is
+  /// too long reports a little thrash that was not, which is the cheaper error
+  /// for a signal whose job is to be noticed.
+  Duration thrashWindow = WebworkSyncSettings.defaultPollInterval;
+
+  /// Where cache evictions are reported (D3 §7). A discard unless a
+  /// composition root binds one.
+  final WebworkDiagnostics diagnostics;
 
   /// How long a landed write out-ranks a ref read that contradicts it.
   ///
@@ -228,6 +259,7 @@ class WebworkGitHubStorage extends WebworkStorage {
   WebworkGitHubStorage({
     required WebworkTokenSource tokens,
     DateTime Function()? clock,
+    this.diagnostics = const WebworkNullDiagnostics(),
   })  : _tokens = tokens,
         _clock = clock ?? _utcNow;
 
@@ -236,6 +268,7 @@ class WebworkGitHubStorage extends WebworkStorage {
   WebworkGitHubStorage.withClient(
     GitHubApiClient client, {
     DateTime Function()? clock,
+    this.diagnostics = const WebworkNullDiagnostics(),
   })  : _tokens = null,
         _client = client,
         _clock = clock ?? _utcNow;
@@ -650,7 +683,9 @@ class WebworkGitHubStorage extends WebworkStorage {
     int defaultBranches,
     int emptyRepos,
     int authorities,
+    int evictionsRemembered,
   }) get cacheSizes => (
+        evictionsRemembered: _snapshots.evictionsRemembered,
         snapshots: _snapshots.length,
         treeEntries: _snapshots.heldEntries,
         defaultBranches: _defaultBranches.length,
@@ -1141,9 +1176,18 @@ class _SnapshotCache {
   final Map<String, _TreeSnapshot> _held = {};
   int _entries = 0;
 
+  /// Branch → when the budget evicted it, kept only to recognise thrash.
+  ///
+  /// Bounded by [WebworkGitHubStorage.thrashWindow]: an entry leaves when the
+  /// branch is read again, and the rest are swept on every eviction, so what
+  /// is held is "branches evicted within the last window".
+  final Map<String, DateTime> _evictedAt = {};
+
   _SnapshotCache(this._owner);
 
   int get length => _held.length;
+
+  int get evictionsRemembered => _evictedAt.length;
 
   /// Tree entries across every cached branch — the quantity the budget is in.
   int get heldEntries => _entries;
@@ -1158,14 +1202,66 @@ class _SnapshotCache {
     _drop(key);
     _held[key] = value;
     _entries += value.tree.entries.length;
+    final now = _owner._clock();
+    final evictedAt = _evictedAt.remove(key);
+
     while (_entries > _owner.maxCachedTreeEntries && _held.length > 1) {
       // Never the last one: a repository whose tree exceeds the whole budget
       // would otherwise evict itself the instant it was cached, and the client
       // would re-read it on every single operation. Holding one oversized
       // snapshot is the lesser failure, and it is still a bound.
-      _drop(_held.keys.first);
+      _evict(_held.keys.first, now);
+    }
+
+    // After the evictions this install caused, so the totals are the ones the
+    // cache is left with.
+    if (evictedAt != null) {
+      final goneFor = now.difference(evictedAt);
+      if (goneFor < _owner.thrashWindow) {
+        _owner.diagnostics.log(WebworkDiagnosticEvent(
+          operation: 'github.snapshot.thrash',
+          level: WebworkDiagnosticLevel.warn,
+          at: now,
+          fields: {
+            'branch': key,
+            'entries': value.tree.entries.length,
+            'goneForMs': goneFor.inMilliseconds,
+            ..._totals,
+          },
+        ));
+      }
     }
   }
+
+  /// Drops [key] because the budget requires it, and says so.
+  ///
+  /// Distinct from [remove] and [_drop], which are a caller discarding a
+  /// snapshot it no longer trusts — a save does that before it reads — and
+  /// are not evictions: nothing about the budget caused them.
+  void _evict(String key, DateTime now) {
+    final gone = _held[key]!;
+    _drop(key);
+    _evictedAt.removeWhere(
+      (_, at) => now.difference(at) >= _owner.thrashWindow,
+    );
+    _evictedAt[key] = now;
+    _owner.diagnostics.log(WebworkDiagnosticEvent(
+      operation: 'github.snapshot.evicted',
+      level: WebworkDiagnosticLevel.debug,
+      at: now,
+      fields: {
+        'branch': key,
+        'entries': gone.tree.entries.length,
+        ..._totals,
+      },
+    ));
+  }
+
+  Map<String, Object?> get _totals => {
+        'heldEntries': _entries,
+        'heldSnapshots': _held.length,
+        'budget': _owner.maxCachedTreeEntries,
+      };
 
   _TreeSnapshot? remove(String key) {
     final gone = _held[key];
@@ -1175,6 +1271,7 @@ class _SnapshotCache {
 
   void clear() {
     _held.clear();
+    _evictedAt.clear();
     _entries = 0;
   }
 

@@ -174,6 +174,15 @@ class _WebworkAppState extends State<WebworkApp> {
     // lazily, on first use of the backend that needs it, which is long after
     // start-up in practice and never at all in a local-only session.
     _tokens = WebworkAppTokenSource(() => _settings);
+    // The default location, resolved before the first frame because the first
+    // thing worth logging happens during start-up. D3 §7.1 puts the location in
+    // *device* settings, which are read after the first frame — so `_hydrate`
+    // publishes this path there (making it discoverable, which is the point of
+    // §7.1 naming that file) and repoints the sink if the device already states
+    // another.
+    _diagnostics = WebworkFileDiagnostics(
+      path: '${widget.dataDirectory}/logs/webwork.log',
+    );
     // The composition root — not the shell — decides which storage backends
     // exist (D3 §5). This is the desktop build, so it registers both wave-1
     // tiers: the local filesystem and GitHub (D3 §2.3). A web build would
@@ -190,7 +199,7 @@ class _WebworkAppState extends State<WebworkApp> {
     // (woneprpc76).
     _storageBackends = [
       const LocalFileSystemStorage(),
-      WebworkGitHubStorage(tokens: _tokens),
+      WebworkGitHubStorage(tokens: _tokens, diagnostics: _diagnostics),
     ];
     // Which codecs exist is this root's decision, like the backends above:
     // the desktop build opens encrypted documents, so it registers the KDBX
@@ -219,15 +228,6 @@ class _WebworkAppState extends State<WebworkApp> {
     // and never inside a document bundle, where a queue of undelivered commits
     // would be pushed to the remote *as part of* the document it is still
     // waiting to deliver.
-    // The default location, resolved before the first frame because the first
-    // thing worth logging happens during start-up. D3 §7.1 puts the location in
-    // *device* settings, which are read after the first frame — so `_hydrate`
-    // publishes this path there (making it discoverable, which is the point of
-    // §7.1 naming that file) and repoints the sink if the device already states
-    // another.
-    _diagnostics = WebworkFileDiagnostics(
-      path: '${widget.dataDirectory}/logs/webwork.log',
-    );
     _deviceMedium = DirectoryBundleMedium(Directory(widget.dataDirectory));
     _journal = WebworkMediumCommitJournal(medium: _deviceMedium);
     // The D13 §2.3 transports, in preference order: a running VS Code first

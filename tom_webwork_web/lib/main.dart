@@ -117,7 +117,9 @@ class _WebworkWebAppState extends State<WebworkWebApp> {
       keys: _keys,
       backends: const [],
       store: WebworkDocumentStore(
-        backends: [WebworkGitHubStorage(tokens: _tokens)],
+        backends: [
+          WebworkGitHubStorage(tokens: _tokens, diagnostics: _diagnostics),
+        ],
         codecs: const [WebworkBundleDocumentCodec()],
       ),
     );
