@@ -88,6 +88,14 @@ browser test. The discriminator is real: run those files on the VM and the
 queued commit does not survive its reload, because the stub mints a fresh empty
 medium per call.
 
+`test/browser/medium_bytes_test.dart` hands the medium **bytes**. The journal
+gives it YAML text, which is UTF-8 by the time it arrives, so the journal's
+cases cannot see an encoding fault. This one writes every byte value and a
+64 KiB block that is not UTF-8, reads them back through a second medium, and
+reads `localStorage` itself to see that what is stored is the base64 of what
+was written. It also holds the prefix: a key that only starts like the
+namespace is not in it.
+
 The D3 §1.2 `locations` group is **in-session** here for the same reason, and
 that is the honest answer rather than a shortfall: a registry that claimed to
 persist would be claiming something the platform cannot do. Opening a second
