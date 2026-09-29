@@ -19,7 +19,7 @@ appointment model (D9, strategy §2.3 C5):
   several rows in a month and they cannot share a key. It is the only part of
   the event index that needs a widget tree, which is why it is the only part
   that lives here.
-- **`WebworkEventIndex` / `WebworkCalendarEvent` are in `tom_webwork_core`** —
+- **`WebworkEventIndex` and its entries are in `tom_webwork_core`** —
   the aggregation of the two places an appointment can live (a calendar
   section's §5.3 body, and the §6.1 sidecar collaboration file keyed by section
   UUID) plus the §4.2 live recurrence expansion. They moved there for the same
@@ -70,13 +70,13 @@ void main() {
   // The index itself is `tom_webwork_core`'s — the D9 §6.2 export reads it
   // from the shell, which may not name this package.
   final index = WebworkEventIndex.build(sections: [section]);
-  print(index.events.length); // 1 — one stored appointment…
+  print(index.entries.length); // 1 — one stored appointment…
 
   // …expanded live into the occurrences of the day asked for.
   print(index.eventsOn(DateTime.utc(2026, 7, 22)).length); // 1
   print(index.eventsOn(DateTime.utc(2026, 7, 29)).length); // 0 — an exception
   final occurrence = index.eventsOn(DateTime.utc(2026, 8, 5)).single;
-  print(occurrence.appointment.start); // 2026-08-05 09:00:00.000Z
+  print(occurrence.payload.start); // 2026-08-05 09:00:00.000Z
 
   // What this package adds: the widget key that occurrence carries, which is
   // per-occurrence rather than per-appointment — a weekly series paints four

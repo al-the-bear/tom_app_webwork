@@ -43,7 +43,21 @@ anchored todos; `WebworkEventIndex` aggregates §5.3 calendar bodies and §6.1
 sidecar appointments and expands recurrences live (§4.2). The consumers that
 settle the question have no widget tree: the D9 §6.2 iCalendar export is driven
 from `tom_webwork_ui`, which may not name a content-type package, and the
-D19/D20 planners are plain Dart. Both offer their contents as export
+D19/D20 planners are plain Dart.
+
+Both are **instances of one contract**, `WebworkIndex<T>` (seam S5): `entries`
+is what an index holds, each a `WebworkIndexEntry<T>` carrying its payload, its
+id, the section it belongs to and whether it came from a body or from the
+collaboration file; `query` takes the D8 §5.2 `match:` condition and is
+implemented once, over `valueOf`; `valueOf(entry, key)` is the property lookup
+and answers null for an unset property and for a key the instance does not
+carry, `properties` saying which keys it does. `build` is a factory on each
+instance. A consumer written against the contract reads either index, which
+is what lets the dataset index that replaces them be swapped in under the call
+sites. The package audit fails on a class named as an index that is not an
+instance.
+
+Both offer their contents as export
 components (`toICalEvents`, `toICalTodos`), each carrying the section it
 belongs to or is anchored on.
 
@@ -334,7 +348,7 @@ drop assembled a group nobody could see while its two writes reached the undo
 stack as two separate entries. A gesture spanning two writes needs a **group on
 the document** (`runGroupAsync`), which is the only form the stack can observe.
 
-`tool/check_package_seams.dart` is the command CI runs; it reports **sixteen**
+`tool/check_package_seams.dart` is the command CI runs; it reports **seventeen**
 boundaries. Beside S8 and S8-R above: **S8-A**, the same obligation for the D11
 §3 collaboration store, whose nine mutators return `Future<void>` and so leave a
 direct caller with no way back — a human-authored annotation write goes through
@@ -351,7 +365,9 @@ the transport without the bookkeeping its entry point owns — **D35-2**, the
 rule that `tom_webwork_scripts` may not name the *full* D35 tool registry
 (a script's set is that registry filtered by `needsScriptExecution`, so the
 agent → script → agent guard follows the declaration rather than a second
-list) — **TEST-ROOT**, the one seam about tests rather than about `lib/`: no
+list) — **S5**, the rule that every class named as an index is an
+instance of the one `WebworkIndex` contract and declares a `build` factory —
+**TEST-ROOT**, the one seam about tests rather than about `lib/`: no
 test in any package derives a real directory by climbing a fixed number of
 levels (`Directory('..')`, a `join` with an upward segment, `.parent` off the
 working directory). A count is right at one depth, and what a test reaches for
