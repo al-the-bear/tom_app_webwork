@@ -262,10 +262,13 @@ stream per section" — the cost being that an orphan section is not editable.
 
 `WebworkMutation` is a **sealed** family (`WebworkSectionEdit`,
 `WebworkChildrenEdit`, `WebworkSectionAdded`, `WebworkSectionRemoved`,
-`WebworkPreferencesEdit`, `WebworkMutationGroup`), because a deletion cannot be
-expressed as "this section, before" — and because sealing makes a seventh
-operation a compile-time hole in every consumer rather than a silently
-unhandled case. A write that changes nothing returns `null`: it emits no event
+`WebworkPreferencesEdit`, `WebworkConflictEdit`, `WebworkMutationGroup`),
+because a deletion cannot be expressed as "this section, before" — and because
+sealing makes a new operation a compile-time hole in every consumer rather than
+a silently unhandled case. `WebworkConflictEdit` is the inverse of a change to a
+section's D1 §8.4 conflict record: `recordConflict` and `resolveConflict` are
+§2.3 writes like any other, so resolving a conflict is undone together with the
+section write it confirmed. A write that changes nothing returns `null`: it emits no event
 and records no history, since an undo entry that undoes nothing costs a keypress
 to discover, and §8.3 reconciles on `modified`, so a stamp bumped by a no-op is
 a merge outcome changed by a no-op.
