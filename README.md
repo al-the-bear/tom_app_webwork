@@ -18,6 +18,7 @@ serialized two ways over **one** in-memory model: a plaintext YAML bundle
 | [`tom_webwork_scripts`](tom_webwork_scripts/) | The script host — the D32 `ScriptHost` port over the D4rt interpreter, and the one package that may name an interpreter | D32, D33 |
 | [`tom_webwork_ai`](tom_webwork_ai/) | The AI adapter — one Anthropic provider over one transport seam | D13 |
 | [`tom_webwork_ui`](tom_webwork_ui/) | The application shell — desktop/tablet and phone layouts, panes and tabs, sync status, merge view, print/export | D4, D5, D28 §8 |
+| [`tom_webwork_views`](tom_webwork_views/) | The one content-view registration — the call both composition roots make to put the editors into the shell's registry | D4, D6 §1 |
 | [`tom_webwork_app`](tom_webwork_app/) | The standalone **desktop** composition root — the shell over the local filesystem and GitHub | D3, D4 |
 | [`tom_webwork_web`](tom_webwork_web/) | The **browser** composition root — the same shell over GitHub alone; a separate root rather than a flag, because every decision a root makes differs | D3 §5 |
 | [`tom_webwork_forge`](tom_webwork_forge/) | The **Tom Forge** adapter — `ForgeWebworkEditor`, on the Webwork side of the licence boundary because it depends on both shells. Its undo/redo seam is complete; the rest of the adapter is named in its README | D12 |
@@ -36,7 +37,9 @@ cross-cutting index live there and only its editor lives in the type package.
 The KDBX serializer sits behind its own library entry point, so a plaintext
 build links no `kdbx`. Content editors reach the shell through a registry, so
 `tom_webwork_ui` depends on `tom_webwork_core` and nothing else. The
-composition happens in `tom_webwork_app`.
+composition happens in the two roots, `tom_webwork_app` and
+`tom_webwork_web`, which register the same editors through
+`tom_webwork_views`.
 
 ## License
 
@@ -46,6 +49,11 @@ constraint, not a default: the dependency arrow therefore runs **Webwork →
 Tom Forge and never the reverse**, so that Tom Forge stays
 BSD-3-Clause/proprietary. The Forge integration lives in a Webwork-side
 package (`tom_webwork_forge`), not inside `tom_forge_ui`.
+
+The full text is in [`LICENSE`](LICENSE), and every package carries the same
+text beside its own README, so a package taken out of this repository still
+carries its grant. The licence covers this repository only; Tom Forge and the
+other repositories of the workspace state their own terms.
 
 Quest context: `_ai/quests/webwork/` — start with `overview.webwork.md` and
 `specification.webwork.md`.

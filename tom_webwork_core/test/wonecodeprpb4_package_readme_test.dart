@@ -396,5 +396,34 @@ void main() {
               '${texts.entries.map((e) => "${e.key} "
                   "(${e.value.length} bytes)").join(", ")}');
     });
+
+    test('the repository root carries the same licence text', () {
+      // A repository is conveyed as a repository: a clone or a tarball whose
+      // top level states no terms sends the reader into a subdirectory to
+      // find any. The per-package files cover a package extracted on its own;
+      // this covers the tree as a whole, and holds it to the same bytes.
+      final root = File(p.join(_repoRoot.path, 'LICENSE'));
+      expect(root.existsSync(), isTrue,
+          reason: 'the repository root has no LICENSE. Copy the text every '
+              'package carries.');
+      final differing = [
+        for (final package in packages)
+          if (File(p.join(package.path, 'LICENSE')).readAsStringSync() !=
+              root.readAsStringSync())
+            p.basename(package.path),
+      ];
+      expect(differing, isEmpty,
+          reason: 'the root LICENSE differs from the text in: '
+              '${differing.join(", ")}');
+    });
+
+    test('the repository README names the licence file it relies on', () {
+      final readme =
+          File(p.join(_repoRoot.path, 'README.md')).readAsStringSync();
+      expect(readme, contains('GPL-3.0-or-later'));
+      expect(readme, contains('[`LICENSE`](LICENSE)'),
+          reason: 'the root README states the licence and should point at '
+              'the text that grants it');
+    });
   });
 }
