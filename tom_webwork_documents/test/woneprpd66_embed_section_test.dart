@@ -335,6 +335,16 @@ void main() {
     final section = rig.document.sections[idNote]!;
     final scope = rig.state.renderScopeFor(rig.document);
 
+    final offered = WebworkDocumentEditor.menuItemsFor(
+      WebworkContentViewContext(
+        scope: scope,
+        section: section,
+        mode: WebworkViewMode.rendered,
+        onEmbedSection: (_) async {},
+      ),
+    );
+    expect(offered.map((item) => item.name), contains(webworkEmbedMenuName));
+
     for (final data in [
       WebworkContentViewContext(
         scope: scope,
@@ -350,14 +360,10 @@ void main() {
         mode: WebworkViewMode.rendered,
       ),
     ]) {
-      await tester.pumpWidget(MaterialApp(
-        home: Scaffold(body: WebworkDocumentEditor(data: data)),
-      ));
-      await tester.pumpAndSettle();
-      final slash = editorWidget(tester)
-          .characterShortcutEvents
-          .singleWhere((event) => event.character == '/');
-      expect(identical(slash, slashCommand), isTrue);
+      expect(
+        WebworkDocumentEditor.menuItemsFor(data).map((item) => item.name),
+        isNot(contains(webworkEmbedMenuName)),
+      );
     }
   });
 }

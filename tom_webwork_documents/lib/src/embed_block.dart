@@ -46,7 +46,9 @@ class WebworkEmbedBlockComponentBuilder extends BlockComponentBuilder {
 
   @override
   BlockComponentValidate get validate =>
-      (node) => node.attributes[webworkEmbedRefKey] is String;
+      (node) =>
+          node.type == webworkEmbedBlockType &&
+          node.attributes[webworkEmbedRefKey] is String;
 }
 
 class WebworkEmbedBlockComponentWidget extends BlockComponentStatefulWidget {

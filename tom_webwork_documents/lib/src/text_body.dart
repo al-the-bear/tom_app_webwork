@@ -22,73 +22,151 @@ class WebworkTextSectionBody extends StatelessWidget {
 
   final WebworkContentViewContext data;
 
-  /// Rebases a stored heading level into the host's scope (§3.7).
-  ///
-  /// At depth 0 — a tab, a merge pane — this is the identity, which is the
-  /// whole reason depth 0 is the default: a section drawn as itself is not
-  /// rebased at all.
-  WebworkRebasedHeading _rebase(int storedLevel) =>
-      WebworkRebasedHeading.under(data.depth, storedLevel);
-
   @override
   Widget build(BuildContext context) {
-    final blocks = (data.section.content['blocks'] as List?) ?? const [];
+    // Core's one walk of the body (D5 §7). It is total over the D6 §2.2 block
+    // set, and what it hands over is a sealed set of blocks, so the `switch`
+    // below is total too: a block added to either does not compile here.
+    final blocks =
+        const WebworkRichTextCodec().project(data.section.content);
+    final rows = <Widget>[];
+    var ordinal = 0;
+    for (final block in blocks) {
+      ordinal = block is WebworkListItemBlock && block.ordered
+          ? ordinal + 1
+          : 0;
+      rows.add(_render(context, block, ordinal));
+    }
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       mainAxisSize: MainAxisSize.min,
+      children: rows,
+    );
+  }
+
+  static const double _indentStep = 16;
+
+  Widget _indented(int indent, Widget child) => indent <= 0
+      ? child
+      : Padding(
+          padding: EdgeInsets.only(left: indent * _indentStep),
+          child: child,
+        );
+
+  Widget _render(
+    BuildContext context,
+    WebworkSerializedBlock block,
+    int ordinal,
+  ) =>
+      switch (block) {
+        // The projection's level counts the section headline as 1; the
+        // stored level is one less, and §3.7 rebases that into the host.
+        WebworkHeadingBlock(:final level, :final text) => WebworkHeadline(
+            heading: WebworkRebasedHeading.under(data.depth, level - 1),
+            text: text,
+          ),
+        WebworkParagraphBlock(:final indent, :final quote) => _indented(
+            indent,
+            quote
+                ? Container(
+                    key: const Key('webwork-block-quote'),
+                    padding: const EdgeInsets.only(left: 8),
+                    decoration: const BoxDecoration(
+                      border: Border(left: BorderSide(width: 3)),
+                    ),
+                    child: _text(block.runs),
+                  )
+                : _text(block.runs),
+          ),
+        WebworkListItemBlock(:final indent, :final checked, :final ordered) =>
+          _indented(
+            indent,
+            checked != null
+                ? _TodoBlockRow(checked: checked, text: block.text)
+                : _text(block.runs, prefix: ordered ? '$ordinal. ' : '• '),
+          ),
+        WebworkCodeBlock(:final source) => Text(
+            source,
+            key: const Key('webwork-block-code'),
+            style: const TextStyle(fontFamily: 'monospace'),
+          ),
+        WebworkTableBlock() => _table(block),
+        WebworkDividerBlock() => const Divider(),
+        WebworkPageBreakBlock() => const Row(
+            key: Key('webwork-block-page-break'),
+            children: [
+              Expanded(child: Divider()),
+              Padding(
+                padding: EdgeInsets.symmetric(horizontal: 8),
+                child: Text('page break', style: TextStyle(fontSize: 11)),
+              ),
+              Expanded(child: Divider()),
+            ],
+          ),
+        WebworkImageBlock(:final alt) =>
+          Text(alt.isEmpty ? '[image]' : '[image: $alt]'),
+        WebworkMarkerBlock(:final text) => Text(
+            text,
+            style: const TextStyle(fontStyle: FontStyle.italic),
+          ),
+        WebworkEmbedBlock(:final ref) => ref.sectionId.isEmpty
+            ? const Text('[webwork-embed without ref]')
+            : WebworkEmbedView(
+                refString: ref.encode(),
+                scope: data.scope,
+                // The nested section renders one level below this one. At
+                // depth 0 that is level 1, the first level a host can offer.
+                depth: data.depth + 1,
+                // Forwarded, not reconstructed: the frame put this section
+                // into the path before calling here, so the D5 §6 cycle
+                // guard survives the hop out of the frame and back into it.
+                ancestors: data.ancestors,
+              ),
+      };
+
+  Widget _table(WebworkTableBlock table) {
+    if (table.rows.isEmpty) return const SizedBox.shrink();
+    final width = table.rows
+        .map((row) => row.length)
+        .fold<int>(0, (a, b) => b > a ? b : a);
+    return Table(
+      key: const Key('webwork-block-table'),
+      border: TableBorder.all(width: 0.5),
+      defaultColumnWidth: const IntrinsicColumnWidth(),
       children: [
-        for (final block in blocks) _renderBlock(block as Map),
+        for (var row = 0; row < table.rows.length; row++)
+          TableRow(
+            children: [
+              for (var column = 0; column < width; column++)
+                Padding(
+                  padding: const EdgeInsets.all(4),
+                  child: _text(table.runsAt(row, column)),
+                ),
+            ],
+          ),
       ],
     );
   }
 
-  Widget _renderBlock(Map block) {
-    final type = block['type'] as String?;
-    final blockData = (block['data'] as Map?) ?? const {};
-    switch (type) {
-      case 'heading':
-        final storedLevel = (blockData['level'] as int?) ?? 1;
-        return WebworkHeadline(
-          heading: _rebase(storedLevel),
-          text: _deltaText(blockData),
-        );
-      case 'paragraph':
-        return Text(_deltaText(blockData));
-      case 'bulleted_list':
-        return Text('• ${_deltaText(blockData)}');
-      case 'todo_list':
-        return _TodoBlockRow(
-          checked: (blockData['checked'] as bool?) ?? false,
-          text: _deltaText(blockData),
-        );
-      case webworkEmbedBlockType:
-        final refString = blockData[webworkEmbedRefKey] as String?;
-        if (refString == null) {
-          return const Text('[webwork-embed without ref]');
-        }
-        return WebworkEmbedView(
-          refString: refString,
-          scope: data.scope,
-          // The nested section renders one level below this one. At depth 0 —
-          // a tab — that is level 1, the first level a host can offer.
-          depth: data.depth + 1,
-          // Forwarded, not reconstructed: the frame put this section into the
-          // path before calling here, so the D5 §6 cycle guard survives the
-          // hop out of the frame and back into it.
-          ancestors: data.ancestors,
-        );
-      default:
-        return Text('[${type ?? 'unknown'} block]');
-    }
-  }
-
-  static String _deltaText(Map data) {
-    final delta = (data['delta'] as List?) ?? const [];
-    return delta
-        .cast<Map>()
-        .map((op) => op['insert']?.toString() ?? '')
-        .join();
-  }
+  /// Runs of text with their D6 §2.3 marks.
+  static Widget _text(List<WebworkInlineSpan> runs, {String prefix = ''}) =>
+      Text.rich(TextSpan(children: [
+        if (prefix.isNotEmpty) TextSpan(text: prefix),
+        for (final run in runs)
+          TextSpan(
+            text: run.text,
+            style: TextStyle(
+              fontWeight: run.bold ? FontWeight.bold : null,
+              fontStyle: run.italic ? FontStyle.italic : null,
+              fontFamily: run.code ? 'monospace' : null,
+              decoration: TextDecoration.combine([
+                if (run.underline || run.href != null)
+                  TextDecoration.underline,
+                if (run.strikethrough) TextDecoration.lineThrough,
+              ]),
+            ),
+          ),
+      ]));
 }
 
 /// A `todo_list` **block** inside a rich-text body.

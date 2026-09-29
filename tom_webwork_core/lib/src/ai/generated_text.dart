@@ -26,6 +26,7 @@ library;
 
 import 'package:uuid/uuid.dart';
 
+import '../model/rich_text_sets.dart';
 import '../model/document.dart';
 import '../model/mutation.dart';
 import '../model/rich_text.dart';
@@ -114,7 +115,7 @@ WebworkSectionEdit? _applyToRichText(WebworkSection section, String text) {
   for (final line in webworkGeneratedTextLines(text)) {
     list.add({
       'id': _uuid.v4(),
-      'type': 'paragraph',
+      'type': WebworkBlockType.paragraph.wire,
       'data': {
         'delta': [
           {'insert': line},

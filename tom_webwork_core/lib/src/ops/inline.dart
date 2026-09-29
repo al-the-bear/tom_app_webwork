@@ -15,6 +15,7 @@ library;
 
 import '../formula/formula_engine.dart';
 import '../formula/formula_rewrite.dart';
+import '../model/rich_text_sets.dart';
 import '../model/appointment.dart';
 import '../model/document.dart';
 import '../model/ref.dart';

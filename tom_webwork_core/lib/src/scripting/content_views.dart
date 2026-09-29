@@ -33,6 +33,7 @@
 library;
 
 import '../formula/formula_engine.dart';
+import '../model/rich_text_sets.dart';
 import '../model/appointment.dart';
 import '../model/board.dart';
 import '../model/dataset.dart';
@@ -98,7 +99,7 @@ class WebworkTextBlock {
   final Map<String, Object?> _raw;
 
   /// The D6 §2.2 block type (`paragraph`, `heading`, `webwork_embed`, …).
-  String get type => _raw['type']?.toString() ?? 'paragraph';
+  String get type => _raw['type']?.toString() ?? WebworkBlockType.paragraph.wire;
 
   /// The block's stable id (D2 §4.1's anchor), or null for a block authored
   /// before ids were stamped.
@@ -254,7 +255,7 @@ class WebworkTextContentView extends WebworkContentView {
   /// exists because "append a paragraph" should not require a script author to
   /// know that the end of the list is `blocks.length`.
   WebworkTextBlock appendParagraph(String text) =>
-      insertBlock(_blocks.length, 'paragraph', text: text);
+      insertBlock(_blocks.length, WebworkBlockType.paragraph.wire, text: text);
 
   /// Replaces the text of the block at [index], **keeping its id**.
   ///

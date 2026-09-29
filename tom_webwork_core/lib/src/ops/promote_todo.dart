@@ -15,6 +15,7 @@
 /// in place as an embedded section" — not a stub item left in the list.
 library;
 
+import '../model/rich_text_sets.dart';
 import '../model/rich_text.dart';
 import '../model/section.dart';
 import '../model/todo.dart';
@@ -150,7 +151,7 @@ Map<String, Object?> _textContent(
       for (final item in items)
         {
           'id': nextId(),
-          'type': 'todo_list',
+          'type': WebworkBlockType.todoList.wire,
           'data': {
             'checked': item.isDone,
             'delta': [

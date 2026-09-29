@@ -50,6 +50,24 @@ class WebworkDocumentEditor extends StatefulWidget {
 
   final WebworkContentViewContext data;
 
+  /// How the editor package's image entry is known among its menu items.
+  static const _imageKeyword = 'image';
+
+  /// The entries of the selection menu for [data].
+  ///
+  /// The menu makes blocks of the D6 §2.2 set and no other. The editor
+  /// package's image entry makes its own `image` block, which is not in the
+  /// set, so it is left out. "Embed section…" is there where there is a shell
+  /// to run it and the body can be edited (D6 §3.2).
+  static List<SelectionMenuItem> menuItemsFor(WebworkContentViewContext data) {
+    final embed = data.onEmbedSection;
+    return [
+      for (final item in standardSelectionMenuItems)
+        if (!item.keywords.contains(_imageKeyword)) item,
+      if (embed != null && !data.readOnly) webworkEmbedMenuItem(onEmbed: embed),
+    ];
+  }
+
   @override
   State<WebworkDocumentEditor> createState() => _WebworkDocumentEditorState();
 }
@@ -213,22 +231,13 @@ class _WebworkDocumentEditorState extends State<WebworkDocumentEditor> {
 
   /// The editor's character shortcuts, with "Embed section…" in the
   /// selection menu where there is a shell to run it (D6 §3.2).
-  List<CharacterShortcutEvent> _characterShortcuts() {
-    final embed = widget.data.onEmbedSection;
-    if (embed == null || widget.data.readOnly) {
-      return standardCharacterShortcutEvents;
-    }
-    return [
-      for (final event in standardCharacterShortcutEvents)
-        if (event.character == slashCommand.character)
-          customSlashCommand([
-            ...standardSelectionMenuItems,
-            webworkEmbedMenuItem(onEmbed: embed),
-          ])
-        else
-          event,
-    ];
-  }
+  List<CharacterShortcutEvent> _characterShortcuts() => [
+        for (final event in standardCharacterShortcutEvents)
+          if (event.character == slashCommand.character)
+            customSlashCommand(WebworkDocumentEditor.menuItemsFor(widget.data))
+          else
+            event,
+      ];
 
   @override
   Widget build(BuildContext context) {

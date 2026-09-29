@@ -471,6 +471,142 @@ void main() {
       );
     });
 
+    test(
+        'WONEPRPD70-1: the real tree writes no block and no inline attribute '
+        'outside the two declared sets [0930]', () {
+      expect(auditClosedBlockSet(webworkRoot), isEmpty);
+    });
+
+    test(
+        'WONEPRPD70-2: the sets are read from the source that declares them '
+        '[0930]', () {
+      final source =
+          File(p.join(webworkRoot, closedSetsHome)).readAsStringSync();
+      expect(declaredWireNames(source, 'WebworkBlockType'), {
+        'paragraph',
+        'heading',
+        'bulleted_list',
+        'numbered_list',
+        'todo_list',
+        'quote',
+        'divider',
+        'code',
+        'table',
+        'webwork_embed',
+        'webwork_page_break',
+        'webwork_image',
+        'web_embed',
+      });
+      expect(declaredWireNames(source, 'WebworkDeltaAttribute'), {
+        'bold',
+        'italic',
+        'underline',
+        'strikethrough',
+        'code',
+        'href',
+        'font_color',
+        'bg_color',
+      });
+    });
+
+    test(
+        'WONEPRPD70-3: a literal block, a literal attribute and a block of '
+        "one's own each fire; naming a member does not [0930]", () {
+      const home = "const String webworkEmbedBlockType = 'webwork_embed';\n"
+          "enum WebworkBlockType {\n  paragraph('paragraph'),\n"
+          "  code('code'),\n  embed(webworkEmbedBlockType);\n"
+          '  final String wire;\n  const WebworkBlockType(this.wire);\n}\n'
+          "enum WebworkDeltaAttribute {\n  bold('bold'),\n  code('code');\n"
+          '  final String wire;\n  const WebworkDeltaAttribute(this.wire);\n}\n';
+      final offending = fixture({
+        'tom_webwork_core/pubspec.yaml': pubspec('tom_webwork_core'),
+        closedSetsHome: home,
+        // Core is not exempt outside the home file.
+        'tom_webwork_core/lib/src/ops/make.dart':
+            "Map m() => {'type': 'paragraph'};\n",
+        'tom_webwork_documents/pubspec.yaml': pubspec('tom_webwork_documents'),
+        'tom_webwork_documents/lib/src/draw.dart':
+            "void d(t) { switch (t) { case 'webwork_embed': } }\n",
+        'tom_webwork_documents/lib/src/compare.dart':
+            "bool c(b) => b['type'] == 'code';\n",
+        'tom_webwork_documents/lib/src/mark.dart':
+            "void k(e) => e.toggleAttribute('bold');\n",
+        'tom_webwork_documents/lib/src/mark_code.dart':
+            "bool k(attributes) => attributes['code'] == true;\n",
+        'tom_webwork_documents/lib/src/own_block.dart':
+            "const String calloutBlockType = 'callout';\n",
+        'tom_webwork_documents/lib/src/own_keys.dart':
+            "class CalloutBlockKeys { static const type = 'callout'; }\n",
+        'tom_webwork_documents/lib/src/own_builder.dart':
+            'class CalloutBuilder extends BlockComponentBuilder {}\n',
+        // Naming a member is the design.
+        'tom_webwork_documents/lib/src/embed.dart':
+            'class EmbedBuilder extends BlockComponentBuilder {\n'
+                '  bool v(n) => n.type == webworkEmbedBlockType;\n}\n',
+        'tom_webwork_documents/lib/src/named.dart':
+            "Map m() => {'type': WebworkBlockType.paragraph.wire};\n",
+        // A word that is also a block's name, where no type goes.
+        'tom_webwork_ui/pubspec.yaml': pubspec('tom_webwork_ui'),
+        'tom_webwork_ui/lib/src/toolbar.dart':
+            "final ids = ['paragraph', 'code'];\n",
+        // A comment may explain the rule, and a test may build a body.
+        'tom_webwork_ui/lib/src/explained.dart':
+            "// never write 'type': 'paragraph' or 'bold' here\nvoid f() {}\n",
+        'tom_webwork_documents/test/body_test.dart':
+            "final b = {'type': 'paragraph', 'a': 'bold'};\n",
+      });
+
+      final violations = auditClosedBlockSet(offending);
+      final messages = violations.map((v) => v.message).join('\n');
+      expect(violations.every((v) => v.seam == 'S20'), isTrue);
+      expect(violations, hasLength(8), reason: messages);
+      for (final name in [
+        'make.dart',
+        'draw.dart',
+        'compare.dart',
+        'mark.dart',
+        'mark_code.dart',
+        'own_block.dart',
+        'own_keys.dart',
+        'own_builder.dart',
+      ]) {
+        expect(messages, contains('/$name'));
+      }
+      for (final name in [
+        'embed.dart',
+        'named.dart',
+        'toolbar.dart',
+        'explained.dart',
+        'body_test.dart',
+      ]) {
+        expect(messages, isNot(contains('/$name')));
+      }
+    });
+
+    test(
+        'WONEPRPD70-4: a script block or a script attribute in the set fires '
+        '(S33), and a set that cannot be read fails [0930]', () {
+      final withScript = fixture({
+        'tom_webwork_core/pubspec.yaml': pubspec('tom_webwork_core'),
+        closedSetsHome: "enum WebworkBlockType {\n  paragraph('paragraph'),\n"
+            "  script('script');\n}\n"
+            "enum WebworkDeltaAttribute {\n  bold('bold'),\n"
+            "  run('script_run');\n}\n",
+      });
+      final found = auditClosedBlockSet(withScript);
+      expect(found.map((v) => v.seam), everyElement('S33'));
+      expect(found, hasLength(2));
+
+      final renamed = fixture({
+        'tom_webwork_core/pubspec.yaml': pubspec('tom_webwork_core'),
+        closedSetsHome: "enum WebworkBlocks {\n  paragraph('paragraph');\n}\n",
+      });
+      expect(auditClosedBlockSet(renamed).single.message,
+          contains('proved nothing'));
+      expect(auditClosedBlockSet(fixture({'.keep': ''})).single.message,
+          contains('proved nothing'));
+    });
+
     test('WONEPRPB16-20a: the real tree has exactly one walk [0918]', () {
       expect(auditSingleWalk(webworkRoot), isEmpty,
           reason: 'only tom_webwork_core/lib/src/serialize may name the §7 '

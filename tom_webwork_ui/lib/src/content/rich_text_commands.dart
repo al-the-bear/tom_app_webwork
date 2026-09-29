@@ -1,4 +1,5 @@
 import 'package:flutter/foundation.dart';
+import 'package:tom_webwork_core/tom_webwork_core.dart';
 
 /// D6 §4: the commands of the single rich-text toolbar, and the seam a
 /// rich-text body registers on to receive them.
@@ -15,17 +16,20 @@ import 'package:flutter/foundation.dart';
 
 /// The inline marks of D6 §2.3 that are on or off.
 enum WebworkRichTextMark {
-  bold('bold', 'Bold'),
-  italic('italic', 'Italic'),
-  underline('underline', 'Underline'),
-  strikethrough('strikethrough', 'Strikethrough'),
-  code('code', 'Inline code');
+  bold(WebworkDeltaAttribute.bold, 'Bold'),
+  italic(WebworkDeltaAttribute.italic, 'Italic'),
+  underline(WebworkDeltaAttribute.underline, 'Underline'),
+  strikethrough(WebworkDeltaAttribute.strikethrough, 'Strikethrough'),
+  code(WebworkDeltaAttribute.code, 'Inline code');
 
-  /// The D6 §2.3 attribute name.
-  final String attribute;
+  /// The member of the closed D6 §2.3 set this mark is.
+  final WebworkDeltaAttribute delta;
   final String label;
 
-  const WebworkRichTextMark(this.attribute, this.label);
+  /// The D6 §2.3 attribute name.
+  String get attribute => delta.wire;
+
+  const WebworkRichTextMark(this.delta, this.label);
 }
 
 /// What a block can be turned into.

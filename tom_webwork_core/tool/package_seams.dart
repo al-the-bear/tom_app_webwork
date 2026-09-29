@@ -1550,6 +1550,154 @@ List<SeamViolation> auditPasswordExclusion(String webworkRoot) {
 }
 
 // ---------------------------------------------------------------------------
+// Seams S20 and S33 — the closed block and delta sets
+// ---------------------------------------------------------------------------
+
+/// Where D6 §2.2's blocks and §2.3's inline attributes are declared.
+const String closedSetsHome =
+    'tom_webwork_core/lib/src/model/rich_text_sets.dart';
+
+/// The wire names one enum of [closedSetsHome] declares, read from its
+/// source.
+///
+/// A member is `name('wire'` or `name(constant`, and a constant is resolved
+/// against the `const String … = '…'` declarations of the same file.
+Set<String> declaredWireNames(String source, String enumName) {
+  final body = RegExp('enum\\s+$enumName\\s*\\{(.*?);', dotAll: true)
+      .firstMatch(source)
+      ?.group(1);
+  if (body == null) return const {};
+  final constants = {
+    for (final match
+        in RegExp(r"const\s+String\s+(\w+)\s*=\s*'([^']+)'").allMatches(source))
+      match.group(1)!: match.group(2)!,
+  };
+  final names = <String>{};
+  for (final match
+      in RegExp(r"\b\w+\(\s*(?:'([^']+)'|(\w+))").allMatches(body)) {
+    final literal = match.group(1);
+    final resolved = literal ?? constants[match.group(2)];
+    if (resolved != null) names.add(resolved);
+  }
+  return names;
+}
+
+/// Seams S20 and S33 — **the block set and the inline attribute set are
+/// closed**, and declared in one file.
+///
+/// S20 says a later consumer adds no block and no inline attribute; S33 says
+/// the `script` type adds neither. Both were held by nobody having added one:
+/// the sets were prose in D6 and string literals in the code, so a new member
+/// had nothing to be compared against.
+///
+/// They are two enums in [closedSetsHome] now, and this reads their wire
+/// names **from that file's source**. In the `lib/` of every `tom_webwork_*`
+/// package, outside that file:
+///
+///  * no block's wire name is written as a literal where a block's type goes
+///    — a `case`, a `'type':` entry, a comparison with a `type`;
+///  * no inline attribute's wire name is written as a literal at all (`code`
+///    is a common word, so for it only where an attribute is named);
+///  * nothing declares a block of its own: a constant named as a block type,
+///    a `…BlockKeys` class, or a block component builder in a file that names
+///    no member of the set.
+///
+/// And in the home file, no member's wire name says `script`.
+///
+/// The arms of the dispatch need no walk. Core's projection switches over the
+/// enum with no `default`, and the read-only body over the sealed blocks that
+/// produces, so a member with no arm does not compile.
+List<SeamViolation> auditClosedBlockSet(String webworkRoot) {
+  final violations = <SeamViolation>[];
+  final home = File(p.join(webworkRoot, closedSetsHome));
+  final homeSource =
+      home.existsSync() ? stripDartComments(home.readAsStringSync()) : '';
+  final blocks = declaredWireNames(homeSource, 'WebworkBlockType');
+  final attributes = declaredWireNames(homeSource, 'WebworkDeltaAttribute');
+
+  // Anti-vacuity: with no set read, every ban below is a ban on nothing.
+  if (blocks.isEmpty || attributes.isEmpty) {
+    violations.add(SeamViolation(
+      'S20',
+      '$closedSetsHome declares no WebworkBlockType or no '
+          'WebworkDeltaAttribute that could be read; the sets have been '
+          'renamed or moved, so the check proved nothing.',
+    ));
+    return violations;
+  }
+  for (final name in {...blocks, ...attributes}) {
+    if (name.contains('script')) {
+      violations.add(SeamViolation(
+        'S33',
+        '$closedSetsHome declares `$name`. There is no script block and no '
+            'script attribute: a script is a section, embedded through the '
+            'embed block.',
+      ));
+    }
+  }
+
+  String alternatives(Iterable<String> names) =>
+      names.map(RegExp.escape).join('|');
+  final quotedBlock = "['\"](?:${alternatives(blocks)})['\"]";
+  final blockInTypePosition = RegExp(
+    '(?:\\bcase\\s+$quotedBlock)'
+    "|(?:['\"]type['\"]\\s*:\\s*$quotedBlock)"
+    "|(?:\\btype(?:['\"]\\])?\\s*[!=]=\\s*$quotedBlock)",
+  );
+  final unambiguous = attributes.where((name) => name != 'code');
+  final attributeLiteral = RegExp(
+    "(?:['\"](?:${alternatives(unambiguous)})['\"])"
+    "|(?:(?:toggleAttribute\\(|[aA]ttributes\\[)\\s*['\"]code['\"])",
+  );
+  final declaresBlock = RegExp(
+    r"(?:\bconst\s+(?:String\s+)?\w*[bB]lockType\w*\s*=\s*['" '"' r"])"
+    r'|(?:\bclass\s+\w*BlockKeys\b)',
+  );
+  final builder = RegExp(r'\bclass\s+\w+\s+extends\s+BlockComponentBuilder\b');
+  final namesTheSet =
+      RegExp(r'\bWebworkBlockType\.|\bwebworkEmbedBlockType\b');
+
+  for (final pubspec in packagesIn(webworkRoot)) {
+    if (!pubspec.name.startsWith('tom_webwork_')) continue;
+    final lib = Directory(p.join(pubspec.directory, 'lib'));
+    if (!lib.existsSync()) continue;
+    for (final file in lib.listSync(recursive: true).whereType<File>()) {
+      if (!file.path.endsWith('.dart')) continue;
+      if (p.equals(file.path, home.path)) continue;
+      final source = stripDartComments(file.readAsStringSync());
+      final where =
+          '${pubspec.name}/${p.relative(file.path, from: pubspec.directory)}';
+      if (blockInTypePosition.hasMatch(source)) {
+        violations.add(SeamViolation(
+          'S20',
+          '$where writes a block type as a literal. The block set is declared '
+              'in $closedSetsHome: name the member, as '
+              '`WebworkBlockType.<member>.wire`.',
+        ));
+      }
+      if (attributeLiteral.hasMatch(source)) {
+        violations.add(SeamViolation(
+          'S20',
+          '$where writes an inline attribute as a literal. The attribute set '
+              'is declared in $closedSetsHome: name the member, as '
+              '`WebworkDeltaAttribute.<member>.wire`.',
+        ));
+      }
+      if (declaresBlock.hasMatch(source) ||
+          (builder.hasMatch(source) && !namesTheSet.hasMatch(source))) {
+        violations.add(SeamViolation(
+          'S20',
+          '$where declares a block of its own. D6 §2.2 is closed: a block is '
+              'a member of WebworkBlockType, added in $closedSetsHome by an '
+              'amendment to the specification.',
+        ));
+      }
+    }
+  }
+  return violations;
+}
+
+// ---------------------------------------------------------------------------
 // Driver
 // ---------------------------------------------------------------------------
 
@@ -2738,6 +2886,7 @@ List<SeamViolation> auditAllSeams({
       ...auditSpawnDeadlines(webworkRoot),
       ...auditAiStateIndependence(webworkRoot),
       ...auditPasswordExclusion(webworkRoot),
+      ...auditClosedBlockSet(webworkRoot),
     ];
 
 /// The `app_webwork` directory, resolved from a file inside `tom_webwork_core`.

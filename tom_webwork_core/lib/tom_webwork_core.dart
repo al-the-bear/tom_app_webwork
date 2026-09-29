@@ -84,6 +84,7 @@ export 'src/model/ref.dart';
 export 'src/model/rebased_heading.dart';
 export 'src/model/ref_resolver.dart';
 export 'src/model/rich_text.dart';
+export 'src/model/rich_text_sets.dart';
 export 'src/model/script.dart';
 export 'src/model/section.dart';
 export 'src/model/section_index_target.dart';

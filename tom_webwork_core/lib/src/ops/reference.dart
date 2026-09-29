@@ -7,6 +7,7 @@ library;
 
 import 'package:path/path.dart' as p;
 
+import '../model/rich_text_sets.dart';
 import '../model/ref.dart';
 import '../model/ref_resolver.dart';
 import '../model/rich_text.dart';

@@ -17,6 +17,7 @@ library;
 
 import '../formula/formula_engine.dart';
 import '../formula/formula_rewrite.dart';
+import '../model/rich_text_sets.dart';
 import '../model/appointment.dart';
 import '../model/ref.dart';
 import '../model/rich_text.dart';
@@ -332,7 +333,7 @@ class _Job {
 
 Map<String, Object?> _paragraph(String id, String text) => {
       'id': id,
-      'type': 'paragraph',
+      'type': WebworkBlockType.paragraph.wire,
       'data': {
         'delta': [
           {'insert': text},
@@ -352,7 +353,7 @@ Map<String, Object?> _tableBlock(
   final width = rows.fold<int>(0, (w, r) => r.length > w ? r.length : w);
   return {
     'id': newId(),
-    'type': 'table',
+    'type': WebworkBlockType.table.wire,
     'data': {'colsLen': width, 'rowsLen': rows.length},
     'children': [
       for (var row = 0; row < rows.length; row++)
@@ -510,7 +511,7 @@ WebworkExtraction _fromText(_Job job, WebworkBlockRange selection) {
                 title: lines[i].first,
                 description:
                     lines[i].length > 1 ? lines[i].skip(1).join('\n') : null,
-                status: selected[i]['type'] == 'todo_list' &&
+                status: selected[i]['type'] == WebworkBlockType.todoList.wire &&
                         (selected[i]['data'] as Map?)?['checked'] == true
                     ? WebworkTodoStatus.completed
                     : WebworkTodoStatus.notStarted,
@@ -522,7 +523,7 @@ WebworkExtraction _fromText(_Job job, WebworkBlockRange selection) {
     case WebworkSectionType.spreadsheet:
       final rows = <List<String>>[];
       for (var i = 0; i < selected.length; i++) {
-        if (selected[i]['type'] == 'table') {
+        if (selected[i]['type'] == WebworkBlockType.table.wire) {
           final projected = _rich.project({
             'blocks': [selected[i]],
           });
@@ -1026,7 +1027,7 @@ WebworkExtraction _fromScript(_Job job, WebworkLineRange selection) {
         content: _textBody([
           {
             'id': job.newId(),
-            'type': 'code',
+            'type': WebworkBlockType.code.wire,
             'data': {
               'language': script.language,
               'delta': [

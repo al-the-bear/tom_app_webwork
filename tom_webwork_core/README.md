@@ -440,7 +440,7 @@ stack as two separate entries. A gesture spanning two writes needs a **group on
 the document** (`runGroupAsync`), which is the only form the stack can observe.
 
 `tool/check_package_seams.dart` is the command that runs the audit; it reports
-**twenty** boundaries. Beside S8 and S8-R above: **S8-A**, the same obligation for the D11
+**twenty-one** boundaries. Beside S8 and S8-R above: **S8-A**, the same obligation for the D11
 §3 collaboration store, whose nine mutators return `Future<void>` and so leave a
 direct caller with no way back — a human-authored annotation write goes through
 `WebworkAnnotationEdit`, the §8.1 annotation panel and the D8 §3.3 todo
@@ -487,7 +487,12 @@ trees that produce content from a section (`lib/src/serialize`, `search`,
 `tom_webwork_scripts` and `tom_webwork_ai`) no file compares a type against
 `password`. It asks `webworkWithholdsPasswordContent`
 (`lib/src/model/password_exclusion.dart`). A table key or a switch arm naming
-the type is left alone, and so is what a user interface offers —
+the type is left alone, and so is what a user interface offers — **S20/S33**,
+the closed sets: D6 §2.2's blocks and §2.3's inline attributes are
+`WebworkBlockType` and `WebworkDeltaAttribute` in
+`lib/src/model/rich_text_sets.dart`, and outside that file no `lib/` writes a
+block's name as a literal where a type goes, writes an attribute's name as a
+literal, or declares a block of its own; neither set has a `script` member —
 and the scripting framing vocabulary described next. `specification.webwork.md` §6.8
 classifies all 33 integration seams as mechanical, test or prose, so a seam that
 is *not* audited says so rather than being missing.

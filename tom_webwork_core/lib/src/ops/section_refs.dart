@@ -7,10 +7,10 @@
 /// questions about all four, so they are answered from one list.
 library;
 
+import '../model/rich_text_sets.dart';
 import '../model/document.dart';
 import '../model/ref.dart';
 import '../model/ref_resolver.dart';
-import '../model/rich_text.dart';
 import '../model/section.dart';
 
 /// The D33 §6.3 marker: a `//` line comment carrying a reference string.

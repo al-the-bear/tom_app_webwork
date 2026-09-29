@@ -19,7 +19,9 @@ from Webwork's own persistence (strategy §2.3 C1):
   or a script is visible in the editor. It ships **no formatting UI**: D6 §4
   makes the shell icon bar's formatting group the single rich-text toolbar.
 - **`WebworkTextSectionBody`** — the same blocks drawn as widgets, which is
-  what a section embedded **inside a host** gets. It rebases stored heading
+  what a section embedded **inside a host** gets. It draws what core's one
+  walk of the body hands over, so it covers every block of the D6 §2.2 set
+  and cannot fall behind it. It rebases stored heading
   levels by the §3.7 depth, which an `AppFlowyEditor` cannot do.
 - **`webwork-embed` custom block** — a `BlockComponentBuilder` +
   `SelectionMenuItem` whose payload is a unified

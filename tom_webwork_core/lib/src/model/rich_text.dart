@@ -2,19 +2,13 @@ import '../serialize/plain_text_emitter.dart';
 import '../serialize/section_projection.dart';
 import '../serialize/serialized_block.dart';
 import 'ref.dart';
+import 'rich_text_sets.dart';
 import 'section.dart';
 
 /// Rich-text content schema identifier stored in `content.format` (§5.3): the
 /// body of a `text` section is the `appflowy_editor` document JSON,
 /// YAML-encoded on save.
 const String webworkDocFormat = 'appflowy-doc/1';
-
-/// Node type of the custom `webwork-embed` block (D6 §2.2) — a `$ref` to
-/// another section, expanded in place by the §7 visitor.
-const String webworkEmbedBlockType = 'webwork_embed';
-
-/// Attribute of [webworkEmbedBlockType] holding the encoded [WebworkRef].
-const String webworkEmbedRefKey = 'ref';
 
 /// The C1 `text` body's **projection** into the D5 §7 IR — the type's own
 /// rendering, and the only one.
@@ -94,25 +88,31 @@ class WebworkRichTextCodec {
     final runs = _runs(attributes['delta']);
     final text = webworkSpanText(runs);
 
-    switch (type) {
-      case 'heading':
+    // Total over the block set: a block added to D6 §2.2 has no arm here, and
+    // that does not compile. A name outside the set is the `null` arm.
+    switch (WebworkBlockType.tryParse(type)) {
+      case WebworkBlockType.paragraph:
+        if (text.isNotEmpty) {
+          out.add(WebworkParagraphBlock.rich(runs, indent: indent));
+        }
+      case WebworkBlockType.heading:
         // Local level: the section headline is 1, so a document-level `h1`
         // inside the body is a level-2 heading of the section.
         final level = (attributes['level'] as num?)?.toInt() ?? 1;
         out.add(WebworkHeadingBlock.rich(level + 1, runs));
-      case 'bulleted_list':
+      case WebworkBlockType.bulletedList:
         out.add(WebworkListItemBlock.rich(runs, indent: indent));
-      case 'numbered_list':
+      case WebworkBlockType.numberedList:
         out.add(WebworkListItemBlock.rich(runs, indent: indent, ordered: true));
-      case 'todo_list':
+      case WebworkBlockType.todoList:
         out.add(WebworkListItemBlock.rich(
           runs,
           indent: indent,
           checked: attributes['checked'] == true,
         ));
-      case 'quote':
+      case WebworkBlockType.quote:
         out.add(WebworkParagraphBlock.rich(runs, indent: indent, quote: true));
-      case 'code':
+      case WebworkBlockType.code:
         // Deliberately **not** rich: a code block's content is literal, and an
         // emitter that put a `<strong>` inside a `<pre>` would be rendering a
         // mark the reader has to assume is part of the code.
@@ -120,30 +120,28 @@ class WebworkRichTextCodec {
           language: (attributes['language'] as String?) ?? '',
           source: text,
         ));
-      case 'divider':
+      case WebworkBlockType.divider:
         out.add(const WebworkDividerBlock());
-      case 'webwork_page_break':
-        // §2.2 declares it and D5 §8 promises to honour it; until woneprpc24
-        // the projection had no case for it, so the one block whose whole
-        // purpose is to reach the print backend never reached the IR at all.
+      case WebworkBlockType.pageBreak:
         out.add(const WebworkPageBreakBlock());
-      case 'table':
-        // A §2.2 table is a grid of cell nodes held as *children*. Without a
-        // case here it fell to `default`, which emits nothing for a node with
-        // no delta — and then the children walk below rendered every cell as a
-        // loose indented paragraph, so a two-by-two table printed as four
-        // stray lines.
+      case WebworkBlockType.table:
+        // A §2.2 table is a grid of cell nodes held as *children*.
         out.add(_table(node, attributes));
         // Explicitly **not** walked below: the cells are the table.
         return;
-      case 'image':
-      case 'webwork_image':
+      case WebworkBlockType.image:
         out.add(WebworkImageBlock(
           url: attributes['url'] as String?,
-          assetId: attributes['assetId'] as String?,
+          assetId: attributes['asset'] as String?,
           alt: (attributes['alt'] as String?) ?? '',
         ));
-      case webworkEmbedBlockType:
+      case WebworkBlockType.webEmbed:
+        // D29's block, read and not drawn in this wave: what it says, if it
+        // says anything.
+        if (text.isNotEmpty) {
+          out.add(WebworkParagraphBlock.rich(runs, indent: indent));
+        }
+      case WebworkBlockType.embed:
         // The projection marks *where* the embed sits and *what* it points at;
         // expanding it is the visitor's job, because only the visitor knows
         // the §6 host level, the depth budget, and the ancestor path.
@@ -156,10 +154,9 @@ class WebworkRichTextCodec {
           headline: '',
           blocks: const [],
         ));
-      case 'page':
-        // A nested page node is a container of children, not content itself.
-        break;
-      default:
+      case null:
+        // Outside the set. It degrades to its text and does not disappear: a
+        // body written by a newer build must still print.
         if (text.isNotEmpty) {
           out.add(WebworkParagraphBlock.rich(runs, indent: indent));
         }
@@ -288,37 +285,28 @@ class WebworkRichTextCodec {
   /// can.
   static WebworkInlineSpan _span(String text, Object? attributes) {
     if (attributes is! Map) return WebworkInlineSpan(text);
-    bool flag(String key) => attributes[key] == true;
-    String? string(String key) {
-      final value = attributes[key];
+    bool flag(WebworkDeltaAttribute key) => attributes[key.wire] == true;
+    String? string(WebworkDeltaAttribute key) {
+      final value = attributes[key.wire];
       return value is String && value.isNotEmpty ? value : null;
     }
 
-    const known = {
-      'bold',
-      'italic',
-      'underline',
-      'strikethrough',
-      'code',
-      'href',
-      'font_color',
-      'bg_color',
-    };
     final extra = <String, Object?>{
       for (final entry in attributes.entries)
-        if (!known.contains('${entry.key}')) '${entry.key}': entry.value,
+        if (WebworkDeltaAttribute.tryParse('${entry.key}') == null)
+          '${entry.key}': entry.value,
     };
 
     return WebworkInlineSpan(
       text,
-      bold: flag('bold'),
-      italic: flag('italic'),
-      underline: flag('underline'),
-      strikethrough: flag('strikethrough'),
-      code: flag('code'),
-      href: string('href'),
-      fontColor: string('font_color'),
-      bgColor: string('bg_color'),
+      bold: flag(WebworkDeltaAttribute.bold),
+      italic: flag(WebworkDeltaAttribute.italic),
+      underline: flag(WebworkDeltaAttribute.underline),
+      strikethrough: flag(WebworkDeltaAttribute.strikethrough),
+      code: flag(WebworkDeltaAttribute.code),
+      href: string(WebworkDeltaAttribute.href),
+      fontColor: string(WebworkDeltaAttribute.fontColor),
+      bgColor: string(WebworkDeltaAttribute.bgColor),
       extra: extra,
     );
   }
