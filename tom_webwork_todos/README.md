@@ -109,14 +109,15 @@ is scoped to exactly what needs a widget tree.
   it and neither can be guessed from the section. **Promotion** moves an item
   out of `content.items`, which an anchored todo was never in — and the obvious
   proxy, `section.type == todo`, is wrong for precisely the ordinary case, an
-  anchored todo hanging on a todo list. And the **undo entry's label**: a
-  collaboration facet edit lands in the annotation store, which the document's
-  recorder does not see, so the only document write in that gesture is the
-  un-pin. The group is therefore named `Unpin card` rather than `Move card` —
-  an entry that claimed to reverse a move and did not would be worse than one
-  that claims less. Whether the store half should join the history at all is
-  `woneprpd21`; it cannot be settled here, because `WebworkMutation` is sealed
-  and a new variant is a D2 §2.3 spec change.
+  anchored todo hanging on a todo list. And **where the facet edit is
+  recorded**: a collaboration facet edit lands in the annotation store, which
+  is not a document mutation and cannot join the document group. It joins the
+  history instead — the board records the annotation edit on the document's
+  undo stack inside one history group — so a drop is one `Move card` entry
+  whichever store the todo lives in, and one Undo reverses pin, facets and
+  envelope together. A failure is shown in a dialog that says what was
+  attempted, why it failed and what it left behind: a move that could not be
+  made, and a move made here that could not be delivered.
 
 ## Entry point
 

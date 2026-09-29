@@ -1574,11 +1574,11 @@ List<SeamViolation> auditReferenceConstruction(String webworkRoot) {
 ///   backends; a copy is not an edit and has no inverse a user would want.
 /// * `sync_unit.dart` — §7.2 merge replay, which is the remote's writes
 ///   arriving, not this device's.
-/// * `todo_index.dart` — the D8 §3.3 write-through. This one **is** authoring,
-///   it computes its own inverse (`WebworkCollaborationTodoEdit`), and nothing
-///   puts that inverse where a user can reach it. That is `woneprpd21`, and
-///   listing it here is what keeps it visible instead of indistinguishable
-///   from the three that are legitimately exempt.
+/// * `todo_index.dart` — the D8 §3.3 write-through. This one **is** authoring:
+///   it writes through `WebworkAnnotationEdit` and hands the edit back
+///   (`WebworkCollaborationTodoEdit.annotationEdit`), and its caller records
+///   it on the history. It is listed because it names the mutators' store,
+///   not because it goes around the path.
 List<SeamViolation> auditAnnotationAuthoringPath(String webworkRoot) {
   final violations = <SeamViolation>[];
   const mutators = [
