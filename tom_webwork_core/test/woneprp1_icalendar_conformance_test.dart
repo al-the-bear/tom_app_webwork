@@ -1026,6 +1026,138 @@ void main() {
       });
     });
 
+    group('caldav_nextcloud_tasks.ics (self-hosted Nextcloud, collection '
+        'export)', () {
+      late final String raw = read('caldav_nextcloud_tasks.ics');
+      late final result = _codec.decode(raw);
+
+      WebworkTodo titled(String title) => result.todos
+          .map((t) => t.todo)
+          .singleWhere((t) => t.title.startsWith(title));
+
+      test('the export is CRLF throughout, where Radicale sent bare LF', () {
+        expect(raw, contains('\r\n'));
+        expect(raw.replaceAll('\r\n', ''), isNot(contains('\n')),
+            reason: 'no bare LF anywhere: a re-save through an editor that '
+                'normalises line endings would show here');
+      });
+
+      test('the envelope is the server\'s own, not the writing client\'s', () {
+        // The objects were PUT with a PRODID of their own. The collection
+        // export is assembled by sabre/dav, which is the evidence that these
+        // bytes were serialized by the server and not passed through.
+        expect(raw, contains('PRODID:-//SabreDAV//SabreDAV//EN\r\n'));
+        expect(raw, contains('X-WR-CALNAME:Fixture Tasks\r\n'));
+        expect(raw, isNot(contains('webwork fixture writer')));
+        expect('BEGIN:VCALENDAR'.allMatches(raw), hasLength(1),
+            reason: 'seven stored objects, one exported calendar');
+      });
+
+      test('lines are folded mid-word at octet 75', () {
+        // The writing client folded this same line at a word boundary. The
+        // server folded it again, by count.
+        expect(raw, contains('and check the r\r\n eturn policy.'));
+        for (final line in raw.split('\r\n')) {
+          expect(line.length, lessThanOrEqualTo(75), reason: line);
+        }
+      });
+
+      test('a TZID is used with no VTIMEZONE block to define it', () {
+        // Radicale hoisted a VTIMEZONE per TZID. This server sends the
+        // parameter and nothing to resolve it against, so a decoder that
+        // required the block would lose two due dates.
+        expect(raw, contains('DUE;TZID=Europe/Madrid:20261005T170000'));
+        expect(raw, isNot(contains('BEGIN:VTIMEZONE')));
+        expect(
+            result.warnings
+                .where((w) => w.kind == WebworkICalWarningKind.assumedUtc),
+            hasLength(2));
+        expect(titled('Draft the release notes').due,
+            DateTime.utc(2026, 10, 5));
+      });
+
+      test('seven VTODOs and no VEVENT', () {
+        expect(result.todos, hasLength(7));
+        expect(result.events, isEmpty);
+      });
+
+      test('all four wire statuses arrive as their D8 status', () {
+        expect(titled('Draft the release notes').status,
+            WebworkTodoStatus.notStarted);
+        expect(titled('Review the merge view').status,
+            WebworkTodoStatus.inProgress);
+        expect(titled('Archive the old fixtures').status,
+            WebworkTodoStatus.completed);
+        expect(titled('Rename the settings group').status,
+            WebworkTodoStatus.cancelled);
+      });
+
+      test('the 0–9 priority scale lands in its bands, and 0 is no priority',
+          () {
+        expect(titled('Draft the release notes').priority,
+            WebworkTodoPriority.critical); // 1
+        expect(titled('Order the test devices').priority,
+            WebworkTodoPriority.high); // 3
+        expect(titled('Review the merge view').priority,
+            WebworkTodoPriority.medium); // 5
+        expect(titled('Write the long summary').priority,
+            WebworkTodoPriority.low); // 7
+        expect(titled('Archive the old fixtures').priority,
+            WebworkTodoPriority.low); // 9
+        expect(titled('Rename the settings group').priority, isNull); // 0
+      });
+
+      test('DUE as a date, as a UTC instant and absent', () {
+        expect(raw, contains('DUE;VALUE=DATE:20261012\r\n'));
+        expect(titled('Order the test devices').due,
+            DateTime.utc(2026, 10, 12));
+        expect(titled('Review the merge view').due, DateTime.utc(2026, 10, 7));
+        expect(titled('Rename the settings group').due, isNull);
+      });
+
+      test('a folded, escaped DESCRIPTION decodes to the text that was '
+          'written', () {
+        expect(
+            titled('Order the test devices').description,
+            'Two phones, one tablet; ask for the invoice, and check the '
+            'return policy.\nSecond line.');
+        expect(
+            titled('Write the long summary').title,
+            'Write the long summary that is certainly going to be folded by '
+            'any server which folds at seventy-five octets, as the RFC asks');
+      });
+
+      test('foreign UIDs are kept verbatim', () {
+        expect(
+            result.todos.map((t) => t.todo.id),
+            contains(
+                '41037968-c091-49e2-ad8f-180e7ec163e8@fixture.example.com'));
+        expect(result.todos.map((t) => t.todo.id).toSet(), hasLength(7));
+      });
+
+      test('what a task carries that D8 does not model is dropped WITH a '
+          'report, once per name', () {
+        final dropped = result.warnings
+            .where((w) => w.kind == WebworkICalWarningKind.droppedProperty)
+            .map((w) => w.message)
+            .toList();
+        for (final name in [
+          'RRULE',
+          'VALARM',
+          'CATEGORIES',
+          'COMPLETED',
+          'DTSTART',
+        ]) {
+          expect(dropped.where((m) => m.contains(name)), hasLength(1),
+              reason: name);
+        }
+        // A recurring task is imported as one todo, and says so.
+        expect(
+            result.todos.where((t) => t.todo.title == 'Weekly backlog review'),
+            hasLength(1));
+      });
+    });
+
     group('google_holidays_public.ics (Google Calendar public feed)', () {
       late final String raw = read('google_holidays_public.ics');
 
