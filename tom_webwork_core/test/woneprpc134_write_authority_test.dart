@@ -131,10 +131,15 @@ void main() {
       codecs: const [WebworkBundleDocumentCodec()],
     );
     await store.create(one, p5.sampleDoc(), now: t0);
+    // Somebody else commits, so the branch is at a commit this backend has no
+    // listing for. Without it the read below would find the ref naming the
+    // commit its own save landed and reuse that listing, fetching no tree —
+    // and the tree fetch is where this test holds the read.
+    server.commitFiles('al-the-bear/docs', {'README.md': 'elsewhere'});
     final c1 = headOf(server);
 
-    // A full read of the branch (the landed snapshot carries no ETag, so this
-    // reads the ref and then the tree), held at its tree fetch while at C1.
+    // A full read of the branch (the ref and then the tree), held at its tree
+    // fetch while at C1.
     holdNextTreeRead = true;
     final slowRead = storage.headsOf([one]);
     await readAtGate.future;

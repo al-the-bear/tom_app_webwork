@@ -92,6 +92,8 @@ export 'src/structure/section_picker.dart';
 export 'src/structure/structure_dialogs.dart';
 export 'src/structure/structure_flow.dart';
 export 'src/shell/app_state.dart';
+export 'src/shell/cache_controller.dart';
+export 'src/shell/panels/cache_settings_section.dart';
 export 'src/shell/preferences_controller.dart';
 export 'src/shell/host_io.dart';
 export 'src/shell/shell_actions.dart';

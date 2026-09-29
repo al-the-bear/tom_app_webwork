@@ -14,6 +14,7 @@ import '../storage/commit_progress.dart';
 import '../storage/lfs_pointer.dart';
 import '../storage/object_ceiling.dart';
 import '../storage/storage.dart';
+import '../storage/storage_cache.dart';
 import '../storage/token_source.dart';
 import '../sync/sync_settings.dart';
 import 'github_locator.dart';
@@ -256,10 +257,37 @@ class WebworkGitHubStorage extends WebworkStorage {
   /// wide enough to survive.
   final DateTime Function() _clock;
 
+  /// The D3 §3 on-disk cache, or null for a backend that remembers only for
+  /// the session.
+  ///
+  /// A **floor** under the in-memory caches rather than a replacement for
+  /// them: everything above still decides what may be served, and this is
+  /// where a snapshot is found when the process has never read the branch and
+  /// where a blob is found when nobody has fetched it since launch.
+  ///
+  /// * A **blob** is served from here without asking, because its key is its
+  ///   content.
+  /// * A **snapshot** is never served from here on its own word. It supplies
+  ///   the ETag for a conditional ref read and the tree for a ref that turns
+  ///   out to name the commit it was taken at, so it saves the tree read and
+  ///   not the question — except when the backend cannot be reached at all,
+  ///   which is D3 §4's offline read.
+  /// * A **default branch** is asked for once per session as before, and read
+  ///   from here only when that cannot be answered.
+  final WebworkStorageCache? cache;
+
+  /// Branches whose durable snapshot has been looked for this session.
+  ///
+  /// Once per branch, so that a caller which *drops* the in-memory snapshot to
+  /// force a read — a save does — gets a read, and not the dropped snapshot
+  /// handed back from disk.
+  final Set<String> _hydrated = {};
+
   WebworkGitHubStorage({
     required WebworkTokenSource tokens,
     DateTime Function()? clock,
     this.diagnostics = const WebworkNullDiagnostics(),
+    this.cache,
   })  : _tokens = tokens,
         _clock = clock ?? _utcNow;
 
@@ -269,6 +297,7 @@ class WebworkGitHubStorage extends WebworkStorage {
     GitHubApiClient client, {
     DateTime Function()? clock,
     this.diagnostics = const WebworkNullDiagnostics(),
+    this.cache,
   })  : _tokens = null,
         _client = client,
         _clock = clock ?? _utcNow;
@@ -343,13 +372,51 @@ class WebworkGitHubStorage extends WebworkStorage {
     String path,
     String sha,
   ) async {
+    // Content-addressed, so a hit needs no revalidation (D3 §3.1) — and no
+    // LFS check either, since only bytes that passed it are stored.
+    final held = await cache?.readBlob(sha);
+    if (held != null) return held;
+    await authenticate();
     final bytes = await _wrap(
       locator,
       'read $path',
       () => _api.git.getBlob(owner: loc.owner, repo: loc.repo, sha: sha),
     );
     webworkRefuseLfsPointer(locator, path, bytes, remedy: _lfsRemedy);
+    await cache?.writeBlob(sha, bytes, opaque: _isOpaque(path));
     return bytes;
+  }
+
+  /// Whether the file at [path] is already encrypted, and so is cached as the
+  /// bytes it is (D3 §3.2).
+  ///
+  /// By suffix rather than by format detection: most paths read here are
+  /// members of a bundle, which are not documents and have no format.
+  static bool _isOpaque(String path) =>
+      path.toLowerCase().endsWith(WebworkDocumentFormat.kdbx.extension);
+
+  static const _metaRoot = 'github';
+
+  static List<String> _snapshotKey(WebworkGitHubLocator loc) =>
+      [_metaRoot, loc.owner, loc.repo, 'branches', loc.branch!];
+
+  static List<String> _defaultBranchKey(WebworkGitHubLocator loc) =>
+      [_metaRoot, loc.owner, loc.repo, 'default-branch'];
+
+  /// Gives [snapshot] its durable floor.
+  Future<void> _remember(
+    WebworkGitHubLocator loc,
+    _TreeSnapshot snapshot,
+  ) async {
+    await cache?.writeMeta(_snapshotKey(loc), snapshot.toRecord());
+  }
+
+  /// The durable snapshot for [loc], read at most once per session.
+  Future<_TreeSnapshot?> _hydrate(WebworkGitHubLocator loc) async {
+    final held = cache;
+    if (held == null || !_hydrated.add(loc.repoKey)) return null;
+    final record = await held.readMeta(_snapshotKey(loc));
+    return record == null ? null : _TreeSnapshot.fromRecord(record);
   }
 
   /// What a reader can actually do about it here — which is not "fetch it
@@ -437,6 +504,10 @@ class WebworkGitHubStorage extends WebworkStorage {
     final objectsTotal = changeset.writes.length;
 
     final entries = <GitHubTreeEntry>[];
+    // What this save uploaded, by the sha GitHub gave it — stored once the
+    // commit has landed, so the next read of what was just written round-trips
+    // nothing (D3 §3.1).
+    final written = <String, ({String path, Uint8List bytes})>{};
     for (final write in changeset.writes.entries) {
       final path = write.key == WebworkChangeset.containerPath
           ? loc.path
@@ -458,6 +529,7 @@ class WebworkGitHubStorage extends WebworkStorage {
       bytesDone += write.value.length;
       objectsDone++;
       entries.add(GitHubTreeEntry(path: path, sha: sha));
+      written[sha] = (path: path, bytes: write.value);
     }
     // `currentPath` drops to null while the tree, commit and ref steps run.
     // That is not "done" — the ref has not moved — and a reader that renders
@@ -549,6 +621,14 @@ class WebworkGitHubStorage extends WebworkStorage {
         tree: full,
       );
       _snapshots[loc.repoKey] = landed;
+      await _remember(loc, landed);
+      for (final blob in written.entries) {
+        await cache?.writeBlob(
+          blob.key,
+          blob.value.bytes,
+          opaque: _isOpaque(blob.value.path),
+        );
+      }
       final head = landed.objectShaFor(loc.path);
       if (head == null) {
         throw WebworkStorageException(
@@ -600,6 +680,9 @@ class WebworkGitHubStorage extends WebworkStorage {
       // pre-delete commit would report the document as present again.
       _recordAuthority(loc, commit.sha, tree.sha, snapshot.commitSha);
       _snapshots.remove(loc.repoKey);
+      // The listing on disk still names what was just deleted, and offline it
+      // would be served.
+      await cache?.removeMeta(_snapshotKey(loc));
     });
   }
 
@@ -643,6 +726,7 @@ class WebworkGitHubStorage extends WebworkStorage {
     // to a list of three takes: every other site that touches the group was
     // updated and this one was not.
     _emptyRepos.clear();
+    _hydrated.clear();
   }
 
   /// What this backend's own HTTP client has spent, and how much of it was
@@ -731,12 +815,24 @@ class WebworkGitHubStorage extends WebworkStorage {
     await authenticate();
     final cached = _defaultBranches[parsed.repoSlug];
     if (cached != null) return parsed.withBranch(cached);
-    final branch = await _wrap(
-      locator,
-      'read the default branch of ${parsed.repoSlug}',
-      () => _api.getDefaultBranch(owner: parsed.owner, repo: parsed.repo),
-    );
+    final String branch;
+    try {
+      branch = await _wrap(
+        locator,
+        'read the default branch of ${parsed.repoSlug}',
+        () => _api.getDefaultBranch(owner: parsed.owner, repo: parsed.repo),
+      );
+    } on WebworkUnreachableException {
+      // Asked first and read from disk only when nobody answers: a default
+      // branch can be changed, and there is no conditional form of the
+      // question that would let the stored answer be confirmed for free.
+      final record = await cache?.readMeta(_defaultBranchKey(parsed));
+      final remembered = record?['branch'];
+      if (remembered is! String) rethrow;
+      return parsed.withBranch(remembered);
+    }
     _defaultBranches[parsed.repoSlug] = branch;
+    await cache?.writeMeta(_defaultBranchKey(parsed), {'branch': branch});
     return parsed.withBranch(branch);
   }
 
@@ -838,7 +934,7 @@ class WebworkGitHubStorage extends WebworkStorage {
   /// [_snapshot] as it is outside a pass: one conditional ref read, always.
   Future<_TreeSnapshot?> _validatedSnapshot(WebworkGitHubLocator loc) async {
     await authenticate();
-    final cached = _snapshots[loc.repoKey];
+    final cached = _snapshots[loc.repoKey] ?? await _hydrate(loc);
     final locator = loc.toString();
 
     return _wrap(locator, 'read ${loc.repoKey}', () async {
@@ -873,8 +969,28 @@ class WebworkGitHubStorage extends WebworkStorage {
           return null;
         }
         rethrow;
+      } on FormatException {
+        rethrow;
+      } on Exception catch (error) {
+        // No answer at all, as distinct from a refusal — and the one case in
+        // which what the device holds is served unvalidated (D3 §4). A save
+        // that reaches here with a snapshot still fails: its first upload
+        // meets the same silence, and the store journals it.
+        if (cached == null) rethrow;
+        diagnostics.log(WebworkDiagnosticEvent(
+          operation: 'github.snapshot.served-offline',
+          level: WebworkDiagnosticLevel.info,
+          at: _clock(),
+          fields: {
+            'branch': loc.repoKey,
+            'error': error.runtimeType.toString(),
+          },
+        ));
+        return _snapshots[loc.repoKey] = cached;
       }
       if (ref.notModified && cached != null) {
+        // A snapshot that came from disk is in memory from here on.
+        _snapshots[loc.repoKey] = cached;
         // A 304 says the *replica* has not moved since that snapshot — not
         // that the branch has not. If this client has since written past the
         // cached commit, the cache is history. That happens: a read that began
@@ -888,6 +1004,16 @@ class WebworkGitHubStorage extends WebworkStorage {
 
       final overridden = await _authoritative(loc, ref.value!.sha);
       if (overridden != null) return overridden;
+
+      if (cached != null && cached.commitSha == ref.value!.sha) {
+        // The ref names the commit the tree was listed at, and a commit's
+        // tree does not change: the listing is current, and all that was
+        // missing is the ETag that lets the next read ask for free.
+        final confirmed = cached.withEtag(ref.etag);
+        _snapshots[loc.repoKey] = confirmed;
+        await _remember(loc, confirmed);
+        return confirmed;
+      }
 
       final commit = await _api.git.getCommit(
         owner: loc.owner,
@@ -914,6 +1040,7 @@ class WebworkGitHubStorage extends WebworkStorage {
         refEtag: ref.etag,
       );
       _snapshots[loc.repoKey] = snapshot;
+      await _remember(loc, snapshot);
       return snapshot;
     });
   }
@@ -1076,6 +1203,24 @@ class WebworkGitHubStorage extends WebworkStorage {
       throw WebworkStorageException(
         locator,
         'GitHub could not $operation',
+        cause: error,
+      );
+    } on FormatException catch (error) {
+      // An answer, and an unreadable one — which is not silence, so it is not
+      // something a cached copy may stand in for.
+      throw WebworkStorageException(
+        locator,
+        'GitHub answered $operation with something that could not be read',
+        cause: error,
+      );
+    } on Exception catch (error) {
+      // Not GitHub's answer but the absence of one: the transport failed
+      // before a response existed. Named, because it is the one failure a
+      // cached copy may stand in for, and because a raw socket error would
+      // pass every `on WebworkStorageException` between here and the shell.
+      throw WebworkUnreachableException(
+        locator,
+        'GitHub could not be reached to $operation',
         cause: error,
       );
     }
@@ -1293,6 +1438,59 @@ class _TreeSnapshot {
     required this.tree,
     this.refEtag,
   });
+
+  _TreeSnapshot withEtag(String? etag) => _TreeSnapshot(
+        commitSha: commitSha,
+        treeSha: treeSha,
+        tree: tree,
+        refEtag: etag,
+      );
+
+  /// The D3 §3.1 `meta/` record: the listing, the head it was taken at, and
+  /// the ETag that revalidates it.
+  Map<String, Object?> toRecord() => {
+        'commit': commitSha,
+        'tree': treeSha,
+        if (refEtag != null) 'etag': refEtag,
+        'entries': [
+          for (final entry in tree.entries)
+            {
+              'path': entry.path,
+              'mode': entry.mode.code,
+              'type': entry.type,
+              'sha': entry.sha,
+              if (entry.size != null) 'size': entry.size,
+            },
+        ],
+      };
+
+  /// Null for a record that is not one — the cache is disposable, so a record
+  /// this build cannot read is a record that is not there.
+  static _TreeSnapshot? fromRecord(Map<String, Object?> record) {
+    final commit = record['commit'];
+    final tree = record['tree'];
+    final entries = record['entries'];
+    if (commit is! String || tree is! String || entries is! List) return null;
+    try {
+      return _TreeSnapshot(
+        commitSha: commit,
+        treeSha: tree,
+        refEtag: record['etag'] as String?,
+        tree: GitHubTree(
+          sha: tree,
+          truncated: false,
+          entries: [
+            for (final entry in entries)
+              GitHubTreeEntry.fromJson(
+                (entry as Map).cast<String, dynamic>(),
+              ),
+          ],
+        ),
+      );
+    } on Object {
+      return null;
+    }
+  }
 
   GitHubTreeEntry? entryAt(String path) {
     for (final entry in tree.entries) {

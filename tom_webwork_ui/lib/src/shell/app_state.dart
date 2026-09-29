@@ -14,6 +14,7 @@ import '../lifecycle/lifecycle_controller.dart';
 import '../navigation/tree.dart';
 import '../scripting/script_controller.dart';
 import '../sync/sync_controller.dart';
+import 'cache_controller.dart';
 import 'preferences_controller.dart';
 import 'shell_actions.dart';
 
@@ -71,6 +72,10 @@ class WebworkAppState extends ChangeNotifier {
   /// applied to the `MaterialApp` above this tree. See
   /// [WebworkPreferencesController].
   final WebworkPreferencesController preferences;
+
+  /// The D3 §3 on-disk cache's settings, or null for a build that keeps no
+  /// cache on disk — in which case the settings panel has no section for it.
+  final WebworkCacheController? cache;
 
   /// The D3 §7.1 device-local log, or null when this build keeps none.
   ///
@@ -187,6 +192,7 @@ class WebworkAppState extends ChangeNotifier {
     this.actions,
     this.annotations,
     this.diagnosticsLog,
+    this.cache,
     WebworkPreferencesController? preferences,
     WebworkContentViewRegistry? registry,
     WebworkAnnotationEditorRegistry? annotationEditors,

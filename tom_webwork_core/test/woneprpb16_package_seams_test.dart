@@ -140,7 +140,7 @@ void main() {
                 '$codecBase {}\n',
       };
 
-  /// The four core entry points, each importing nothing. The baseline every
+  /// The five core entry points, each importing nothing. The baseline every
   /// entry-point fixture starts from, so a test only has to state its own
   /// deviation.
   Map<String, String> coreEntryPoints() => {
@@ -152,6 +152,8 @@ void main() {
             "library;\nimport 'package:tom_github_api/tom_github_api.dart';\n",
         'tom_webwork_core/lib/tom_webwork_io.dart':
             "library;\nimport 'dart:io';\n",
+        'tom_webwork_core/lib/tom_webwork_cipher.dart':
+            "library;\nimport 'package:pointycastle/export.dart';\n",
       };
 
   group('woneprpb16 package boundaries — the real tree', () {

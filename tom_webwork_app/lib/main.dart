@@ -13,6 +13,7 @@ import 'package:tom_webwork_ui/tom_webwork_ui.dart';
 
 import 'src/annotation_stores.dart';
 import 'src/app_settings.dart';
+import 'src/device_cache.dart';
 import 'package:tom_webwork_views/tom_webwork_views.dart';
 import 'src/diagnostics_log.dart';
 import 'src/local_file_actions.dart';
@@ -116,6 +117,11 @@ class _WebworkAppState extends State<WebworkApp> {
   /// This device's own storage — the D3 §4 commit journal and the D11 §7.3
   /// annotation queues both live under it.
   late final BundleMedium _deviceMedium;
+
+  /// The D3 §3 on-disk cache: what has been read from GitHub, kept so the next
+  /// launch does not fetch it again and so a launch with no network can still
+  /// open it.
+  late final WebworkDeviceCache _cache;
   late final WebworkAiTransportSelector _aiTransports;
 
   /// The D32 §4.1 script host this build links.
@@ -197,9 +203,21 @@ class _WebworkAppState extends State<WebworkApp> {
     // the annotation factory needs the same set, and two lists is how the
     // sidecar came to be built over a backend that could not reach its folder
     // (woneprpc76).
+    //
+    // Only the GitHub tier is given the D3 §3 cache. A local file is already
+    // where a cached copy of it would be.
+    _cache = WebworkDeviceCache(
+      dataDirectory: widget.dataDirectory,
+      secrets: widget.secrets ?? const WebworkPlatformSecretStore(),
+      diagnostics: _diagnostics,
+    );
     _storageBackends = [
       const LocalFileSystemStorage(),
-      WebworkGitHubStorage(tokens: _tokens, diagnostics: _diagnostics),
+      WebworkGitHubStorage(
+        tokens: _tokens,
+        diagnostics: _diagnostics,
+        cache: _cache.cache,
+      ),
     ];
     // Which codecs exist is this root's decision, like the backends above:
     // the desktop build opens encrypted documents, so it registers the KDBX
@@ -276,6 +294,7 @@ class _WebworkAppState extends State<WebworkApp> {
       // reveal it. A fact plus one command, which is why it is its own small
       // port rather than three more members on `WebworkShellActions`.
       diagnosticsLog: WebworkDesktopDiagnosticsLog(_diagnostics),
+      cache: _cache.controller,
       // D11 §1.1: one collaboration store per **folder**, shared by every
       // document in it. The controller does the scoping and the refcounting;
       // the factory below is the only part that has to know the three
@@ -379,13 +398,23 @@ class _WebworkAppState extends State<WebworkApp> {
   /// would therefore find nothing and then unlock nothing — the ordering here
   /// is the one the spec's key hierarchy dictates, not a preference.
   Future<void> _hydrate() async {
-    final settings = await WebworkAppSettings.local(
-      keys: _documentKeys,
-      secrets: widget.secrets ?? const WebworkPlatformSecretStore(),
-      directory: widget.dataDirectory,
-      diagnostics: _diagnostics,
-    );
-    await settings.hydrate();
+    final WebworkAppSettings settings;
+    WebworkDeviceSettings? device;
+    try {
+      settings = await WebworkAppSettings.local(
+        keys: _documentKeys,
+        secrets: widget.secrets ?? const WebworkPlatformSecretStore(),
+        directory: widget.dataDirectory,
+        diagnostics: _diagnostics,
+      );
+      device = settings.device;
+      await settings.hydrate();
+    } finally {
+      // The cache waits on this, and a read waits on the cache — so it is
+      // told on every exit, including the one where the settings did not
+      // load, where it runs on the platform defaults.
+      await _cache.adopt(device);
+    }
     // Whatever hydration could not do is the user's to know, and this is the
     // hand-off: the settings layer logged its own events, and the shell — the
     // one permanent widget — shows the sentences. Drained before the `mounted`

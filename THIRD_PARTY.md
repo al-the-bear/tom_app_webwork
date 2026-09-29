@@ -79,6 +79,7 @@ original authors published.
 | `meta` | <https://pub.dev/packages/meta>, the Dart project authors | BSD-3-Clause | `tom_webwork_core` |
 | `path` | <https://pub.dev/packages/path>, the Dart project authors | BSD-3-Clause | `tom_webwork_core` |
 | `path_provider` | <https://pub.dev/packages/path_provider>, the Flutter Authors | BSD-3-Clause | `tom_webwork_app` |
+| `pointycastle` | <https://pub.dev/packages/pointycastle>, The Legion of the Bouncy Castle Inc. | MIT | `tom_webwork_core` |
 | `pluto_grid` | <https://pub.dev/packages/pluto_grid>, PlutoGrid | MIT | `tom_webwork_spreadsheets` |
 | `table_calendar` | <https://pub.dev/packages/table_calendar>, Aleksander Woźniak | Apache-2.0 | `tom_webwork_calendars` |
 | `uuid` | <https://pub.dev/packages/uuid>, Yulian Kuncheff | MIT | `tom_webwork_core`, `_ui`, `_app`, `_todos`, `_calendars`, `_scripts` |

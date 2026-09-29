@@ -67,6 +67,10 @@ class WebworkWebApp extends StatefulWidget {
   State<WebworkWebApp> createState() => _WebworkWebAppState();
 }
 
+/// How much the session's D3 §3 cache may hold. It is memory, in a tab, so
+/// it is sized like memory rather than like a disk.
+const _sessionCacheBytes = 64 << 20;
+
 class _WebworkWebAppState extends State<WebworkWebApp> {
   late final WebworkKeyController _keys;
   late final InMemoryTokenSource _tokens;
@@ -118,7 +122,23 @@ class _WebworkWebAppState extends State<WebworkWebApp> {
       backends: const [],
       store: WebworkDocumentStore(
         backends: [
-          WebworkGitHubStorage(tokens: _tokens, diagnostics: _diagnostics),
+          WebworkGitHubStorage(
+            tokens: _tokens,
+            diagnostics: _diagnostics,
+            // The D3 §3 cache, held in memory for the session. D3 §3.2 wants
+            // a web cache sealed under a key in the platform secret store,
+            // and a browser has none: a key kept in the storage the cache is
+            // in seals nothing. So nothing read is written to the browser's
+            // storage, and what the cache buys here is that a section read
+            // once in a session is not fetched again in it.
+            cache: WebworkStorageCache(
+              medium: MemoryBundleMedium(),
+              policy: () async => const WebworkCachePolicy(
+                quotaBytes: _sessionCacheBytes,
+              ),
+              diagnostics: _diagnostics,
+            ),
+          ),
         ],
         codecs: const [WebworkBundleDocumentCodec()],
       ),

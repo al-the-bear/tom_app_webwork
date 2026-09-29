@@ -550,6 +550,14 @@ tidiness — the failure would otherwise arrive later as `unreachable`, which
 reads as "the editor is not running". Two windows on one workspace contribute
 **one** row, since a pin selects a workspace and cannot tell them apart.
 
+The **cache** section (`WebworkCacheSettingsSection`) is device settings, like
+the diagnostics one: the D3 §3.1 limit in MiB, the D3 §3.2 "Encrypt cached
+files" switch, what the cache holds now, and a button that empties it. It
+reads and writes through `WebworkCacheController`, whose `persist`, `clear` and
+`heldBytes` callbacks the composition root binds — the cache's medium, its key
+and the device file are the root's. It is absent when `WebworkAppState.cache`
+is null, which is a build that keeps no cache on disk.
+
 ## Entry point
 
 `package:tom_webwork_ui/tom_webwork_ui.dart` — the only one. It depends on

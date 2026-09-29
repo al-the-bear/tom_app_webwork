@@ -475,6 +475,8 @@ const entryPointRules = <EntryPointRule>[
       'dcli',
       'flutter',
       'dart:io',
+      // D3 §3.2's cipher is optional, so its implementation is too.
+      'pointycastle',
     },
     bannedUris: {
       // D2 §7's reuse is the undo contract, not the Forge shell: the default
@@ -495,6 +497,12 @@ const entryPointRules = <EntryPointRule>[
     entryPoint: 'lib/tom_webwork_github.dart',
     banned: {'kdbx'},
     required: {'tom_github_api'},
+  ),
+  EntryPointRule(
+    package: 'tom_webwork_core',
+    entryPoint: 'lib/tom_webwork_cipher.dart',
+    banned: {'kdbx', 'tom_github_api', 'http', 'dart:io', 'flutter'},
+    required: {'pointycastle'},
   ),
   EntryPointRule(
     package: 'tom_webwork_core',

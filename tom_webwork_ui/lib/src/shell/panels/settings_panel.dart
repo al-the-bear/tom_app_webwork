@@ -10,9 +10,10 @@
 /// and the `ai` group (D13 §9); the rest arrive with the features that own
 /// them.
 ///
-/// The last section is the odd one and says so where it is declared: D3 §7.1's
-/// log location is **device** settings, not a §1.2 user group, so it is read
-/// from the host rather than from the settings container.
+/// The last two sections are the odd ones and say so where they are declared:
+/// the D3 §3 cache and D3 §7.1's log location are **device** settings, not
+/// §1.2 user groups, so they are read from the host rather than from the
+/// settings container.
 library;
 
 import 'package:flutter/material.dart';
@@ -24,6 +25,7 @@ import '../../collaboration/backend_migration_panel.dart';
 import '../../collaboration/backend_prose.dart';
 import '../app_state.dart';
 import '../preferences_controller.dart';
+import 'cache_settings_section.dart';
 
 /// What the identity section says under *Display name*.
 ///
@@ -46,6 +48,7 @@ class WebworkSettingsPanel extends StatelessWidget {
     WebworkSyncSettingsSection(),
     WebworkCollaborationSettingsSection(),
     WebworkAiSettingsSection(),
+    WebworkCacheSettingsSection(),
     WebworkDiagnosticsSettingsSection(),
   ];
 

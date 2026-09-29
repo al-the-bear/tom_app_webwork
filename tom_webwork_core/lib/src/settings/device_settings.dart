@@ -51,6 +51,12 @@ class WebworkDeviceSettings {
   /// will not open, which is one of the situations somebody reads a log for.
   static const diagnosticsLogPathKey = 'diagnosticsLogPath';
 
+  /// D3 §3.1: how many bytes of file content this device's cache may hold.
+  static const cacheQuotaBytesKey = 'cacheQuotaBytes';
+
+  /// D3 §3.2: whether plaintext cache files are sealed on this device.
+  static const cacheEncryptionKey = 'cacheEncryption';
+
   final String locator;
   final WebworkStorage storage;
 
@@ -101,6 +107,26 @@ class WebworkDeviceSettings {
 
   set diagnosticsLogPath(String? path) =>
       this[diagnosticsLogPathKey] = path;
+
+  /// D3 §3.1: the cache quota, or null when this device states none and the
+  /// platform default applies. A value that is not a positive whole number
+  /// states nothing.
+  int? get cacheQuotaBytes {
+    final value = _values[cacheQuotaBytesKey];
+    return value is int && value > 0 ? value : null;
+  }
+
+  set cacheQuotaBytes(int? bytes) => this[cacheQuotaBytesKey] = bytes;
+
+  /// D3 §3.2: whether the cache is sealed, or null when this device states
+  /// nothing and the platform default applies — off where the platform has
+  /// disk encryption to rely on, on where it has none.
+  bool? get cacheEncryption {
+    final value = _values[cacheEncryptionKey];
+    return value is bool ? value : null;
+  }
+
+  set cacheEncryption(bool? sealed) => this[cacheEncryptionKey] = sealed;
 
   /// Reads the file, treating "no file" as "an empty file".
   ///

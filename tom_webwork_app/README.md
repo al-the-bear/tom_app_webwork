@@ -153,6 +153,30 @@ it cannot join the post-frame hydration — it has to exist before the first syn
 tick can fail a push, and a journal that arrived a few frames late would be a
 journal that missed the one save it was there for.
 
+## The on-disk cache (D3 §3)
+
+What has been read from GitHub is kept in `<dataDirectory>/cache/` — `blobs/`
+and `meta/`, and nothing else — so the next launch does not fetch it again and
+a launch with no network still opens it. `WebworkDeviceCache`
+(`src/device_cache.dart`) owns it. The commit journal is beside that directory
+and not inside it, so emptying the cache, from the Settings panel or by
+deleting the directory, removes nothing that cannot be fetched again.
+
+The cache is built with the backends, before device settings have been read,
+and does nothing until `adopt(device)` has told it what the device chose:
+
+| Device setting | Default | Meaning |
+| --- | --- | --- |
+| `cacheQuotaBytes` | 1 GiB | how much `blobs/` may hold |
+| `cacheEncryption` | off | seal cached files with AES-256-GCM |
+
+Encryption is off by default because a desktop has disk encryption to rely on
+(FileVault, BitLocker, LUKS). Switched on, the key is minted into the platform
+keychain under `webwork.cache.key`; when the keychain will not hold one, the
+build keeps **no** cache rather than a plaintext one and logs
+`cache.key.unavailable`. Encrypted documents are cached as the encrypted
+containers they are in either case.
+
 ## Running it
 
 ```bash

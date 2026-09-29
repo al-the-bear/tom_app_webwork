@@ -58,6 +58,14 @@ in-session store, and persists nothing. §1.4's rule that a web build MUST NOT
 write a key to browser storage in plaintext is honoured by there being no key
 to write.
 
+**The D3 §3 cache is held in memory, for the session.** D3 §3.2 wants a web
+cache sealed under a key in the platform secret store, and a browser has none;
+a key kept in the same browser storage as the cache seals nothing. So this root
+gives the GitHub backend a `WebworkStorageCache` over a `MemoryBundleMedium`
+with a 64 MiB quota: a section read once in a session is not fetched again in
+it, nothing that was read is written to browser storage, and a document cannot
+be opened offline after a reload. The Settings panel has no cache section here.
+
 **The journal is the one thing a browser build persists, and it is the one
 thing tested in a browser.** D3 §4's commit queue and the D11 §7.3 annotation
 queues both ride `BrowserStorageBundleMedium` over `localStorage`. It works, it

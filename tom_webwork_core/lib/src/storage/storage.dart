@@ -92,6 +92,22 @@ class WebworkStorageException implements Exception {
       'WebworkStorageException($locator): $message${cause == null ? '' : ' ($cause)'}';
 }
 
+/// The backend could not be reached at all: no answer, as distinct from an
+/// answer that was a refusal.
+///
+/// Its own type because it is the one failure a cache can stand in for (D3
+/// §4: "reads are served from the cache"). A refusal is the backend's word on
+/// the matter and serving a cached copy over it would contradict the backend;
+/// silence says nothing, so what the device already holds is the best
+/// available answer.
+class WebworkUnreachableException extends WebworkStorageException {
+  const WebworkUnreachableException(
+    super.locator,
+    super.message, {
+    super.cause,
+  });
+}
+
 /// Nothing exists at [locator].
 class WebworkContainerNotFoundException extends WebworkStorageException {
   const WebworkContainerNotFoundException(String locator)

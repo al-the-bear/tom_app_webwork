@@ -567,6 +567,73 @@ inside a pass it serves the snapshot that pass validated, by identity, without
 asking again. `commit` and `delete` are outside the bargain and read the ref
 regardless.
 
+## The on-disk cache (D3 §3)
+
+`WebworkStorageCache` keeps what a backend has read where the next process can
+find it. It is built over a `BundleMedium` of its own — a directory, browser
+storage or memory, as the composition root decides — and has two areas:
+
+| Area | Holds | Keyed by | Served |
+| --- | --- | --- | --- |
+| `blobs/` | file contents | content address (the git blob sha) | without asking: a sha is content |
+| `meta/` | tree listings, branch heads, ETags | backend key (`github/<owner>/<repo>/branches/<branch>`) | only as the backend decides |
+
+```dart
+final cache = WebworkStorageCache(
+  medium: DirectoryBundleMedium(Directory('$dataDirectory/cache')),
+  policy: () async => WebworkCachePolicy(quotaBytes: 1 << 30, cipher: cipher),
+);
+final github = WebworkGitHubStorage(tokens: tokens, cache: cache);
+```
+
+**What the GitHub backend does with it.** A blob is read from the cache and
+written to it on the way past. A snapshot from `meta/` is never served on its
+own word: it supplies the ETag for a conditional ref read and the listing for a
+ref that names the commit it was taken at, so it saves the tree read and not
+the question. A document opened in one process therefore opens in the next with
+conditional ref reads that are answered `304` and nothing else —
+`requestCounts.requests == requestCounts.notModified`. A save stores the blobs
+it uploaded and the listing it landed (write-through). The local filesystem
+backend takes no cache: a local file is already where a cached copy of it would
+be.
+
+**Offline.** When the backend cannot be reached at all the transport failure is
+a `WebworkUnreachableException`, and a read is answered from what the device
+holds: the snapshot from `meta/`, the default branch from `meta/`, the blobs
+from `blobs/`. A refusal — a rate limit, a rejected credential — is an answer
+and is never papered over with a cached copy. A save attempted offline still
+fails at its first upload, as a `WebworkCommitFailedException` the engine
+journals.
+
+**Eviction.** `blobs/` is held under `WebworkCachePolicy.quotaBytes` by
+dropping the least recently used blobs first
+(`WebworkCachePolicy.desktopQuotaBytes` is 1 GiB, `handheldQuotaBytes` 256
+MiB). `meta/` is outside the quota and is never evicted. A blob larger than the
+whole quota is not stored.
+
+**Encryption (D3 §3.2).** A `.webwork.kdbx` container is cached as the
+encrypted bytes it is, under any policy. Everything else is plaintext unless the
+policy carries a `WebworkCacheCipher`, in which case blobs and `meta/` records
+are sealed. `WebworkAesGcmCacheCipher` (in `tom_webwork_cipher.dart`) is
+AES-256-GCM with a random nonce per file; `forDevice(secrets)` keeps its key in
+the `WebworkSecretStore` under `webwork.cache.key`, minting it on first use.
+`adopt(policy)` changes the policy while running, and turning sealing on or off
+empties the cache. The baseline protection for an unsealed cache is the
+device's own disk encryption (FileVault, LUKS, BitLocker, iOS data protection).
+
+**Disposable.** A missing, torn or undecipherable file is a miss and a failed
+write is a write that did not happen — neither reaches the caller. Deleting the
+cache, or any file in it, costs a re-read. The D3 §4 commit journal is not in
+the cache's medium.
+
+That an ETag kept by one process is honoured for the next is an assumption
+about GitHub, so `test/woneprpd26_storage_cache_live_test.dart` executes it
+against a real repository: the third launch over one cache opens the document
+on requests that are all answered `304`.
+
+The two device settings are `WebworkDeviceSettings.cacheQuotaBytes` and
+`cacheEncryption`; both answer null when the device states nothing.
+
 ## Sync units and container codecs (D28 §9, D11 §2)
 
 What the D28 loop converges is a **sync unit**, not a document. §9's sentence is
@@ -948,13 +1015,14 @@ verdicts and that is the one place a document is named.
 
 ## Entry points
 
-Four libraries, split by what they force a consumer to link:
+Five libraries, split by what they force a consumer to link:
 
 | Library | Pulls in | For |
 | --- | --- | --- |
 | `package:tom_webwork_core/tom_webwork_core.dart` | nothing beyond `yaml` / `archive` | the model, the bundle store, search/TOC/merge — the plaintext path, **`kdbx`-free, network-free and `dart:io`-free** |
 | `package:tom_webwork_core/tom_webwork_kdbx.dart` | `kdbx` (GPL-3.0) | the KDBX container: `WebworkKdbxStore`, `WebworkKeyProvider` (the KDBX binding of the key port), the settings store |
 | `package:tom_webwork_core/tom_webwork_github.dart` | `tom_github_api` + an HTTP stack | GitHub-backed storage (D3 §2.3) and issue-thread annotations (D11 §6) |
+| `package:tom_webwork_core/tom_webwork_cipher.dart` | `pointycastle` | D3 §3.2's cache encryption: `WebworkAesGcmCacheCipher` |
 | `package:tom_webwork_core/tom_webwork_io.dart` | `dart:io` | the local filesystem: `LocalFileSystemStorage`, `DirectoryBundleMedium`, the directory save/load pair — and the D3 §7.1 rolling log, `WebworkFileDiagnostics` |
 
 The split is load-bearing, not cosmetic. Importing the first alone is what
