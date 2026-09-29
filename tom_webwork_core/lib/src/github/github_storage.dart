@@ -156,11 +156,34 @@ class WebworkGitHubStorage extends WebworkStorage {
   ///   same tail — so the lag is a property of the service at that moment and
   ///   not of which replica a connection is pinned to.
   ///
+  /// **Measured again under load, 2026-09-29**, because those 85 cycles were
+  /// all taken in a repository nothing else was writing to, and the defect the
+  /// window exists for was met while several writers were. Three runs of 85
+  /// cycles each, the same day, in one repository:
+  ///
+  /// | concurrent writers | their commits | stale at all | max |
+  /// |---|---|---|---|
+  /// | 0 | — | 0 of 85 | 0 ms |
+  /// | 2 | 102 | 0 of 85 | 0 ms |
+  /// | 4 | 154 | 0 of 85 | 0 ms |
+  ///
+  /// The second client's arm matched in all three (one read at 1 ms). No
+  /// writer was refused, so the load ran for the whole of each measurement.
+  /// The writers committed to branches of their own; the timed branch has one
+  /// writer by construction, since the authority covers our *own* write.
+  ///
+  /// What that settles and what it does not. Load in the repository did not
+  /// produce a tail: 256 concurrent commits moved nothing. It does not show
+  /// that load cannot *lengthen* a tail, because on that day there was no tail
+  /// to lengthen — the quiet arm saw none either. Across all 340 measured
+  /// cycles the longest read-back remains the 902 ms of the first run, so the
+  /// floor stands where it was.
+  ///
   /// The distribution does not, by itself, set the number, and that is the
   /// substantive finding: it gives a floor, and the rest is the shape of the
   /// costs. Too short and `wonecodeprpb5`'s defect returns — a head silently
-  /// retracted, which is a correctness bug — and 85 quiet writes are a sample,
-  /// not a bound on what a loaded service does. Too long costs remarkably
+  /// retracted, which is a correctness bug — and 340 writes are a sample,
+  /// not a bound on what the service does. Too long costs remarkably
   /// little, because [_authoritative] refuses exactly two answers: the commit
   /// our own write superseded, and "no branch" after our own create. A rewind
   /// is therefore hidden only when the force-push lands *precisely* back on the

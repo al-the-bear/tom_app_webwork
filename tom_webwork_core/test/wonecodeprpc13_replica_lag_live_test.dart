@@ -33,7 +33,28 @@
 /// ```bash
 /// export GITHUB_TEST_TOKEN=…   # Contents: read & write
 /// dart test test/wonecodeprpc13_replica_lag_live_test.dart
+/// WEBWORK_LAG_SAMPLES=85 WEBWORK_LAG_LOAD=2 \
+///     dart test test/wonecodeprpc13_replica_lag_live_test.dart   # under load
 /// ```
+///
+/// **The loaded arm** (wonecodeprpd14). A quiet branch in a quiet repository
+/// is the wrong condition to take the floor from: the defect the window exists
+/// for was met while several suites were committing into one repository at
+/// once. `WEBWORK_LAG_LOAD=n` starts `n` further writers, each a client of its
+/// own landing ordinary commits on a scratch branch of its own, for as long as
+/// the measurement runs. The timed branch is still written only by the timed
+/// client, so what changes is what the *repository* is doing and nothing else.
+///
+/// The load is other writers and deliberately not a faster reader. Hammering
+/// the ref endpoint earns a secondary rate limit, and the samples would then
+/// time the backoff. Each writer paces itself at [_loadInterval] per mutation,
+/// which is derived from the writer count so the run stays under GitHub's
+/// per-minute points budget, and every writer stops for good at the first refusal — a run that
+/// met one says so in its report instead of continuing to push.
+///
+/// The live suites cannot supply this load themselves any more: they are
+/// serialised by [LiveGitHubLock], so "run them all at once" now means "run
+/// them in a queue".
 ///
 /// **Which credential** (woneprpc77). The requirement is **Contents: read &
 /// write** on the scratch repository — a permission set, not a kind of token.
@@ -83,6 +104,89 @@ import 'support/github_live.dart';
 /// four of them, so each sample costs upwards of four seconds.
 int get _samples =>
     int.tryParse(Platform.environment['WEBWORK_LAG_SAMPLES'] ?? '') ?? 25;
+
+/// How many concurrent writers load the repository while the lag is timed.
+int get _loadWriters =>
+    int.tryParse(Platform.environment['WEBWORK_LAG_LOAD'] ?? '') ?? 0;
+
+/// The gap a load writer leaves between two mutations.
+///
+/// Set from the budget rather than chosen. A mutation costs five points
+/// against 900 a minute and the timed client spends about 300 of them, so the
+/// writers share 450 between them and the reads have the rest: two writers
+/// pace at two seconds, four at three.
+Duration get _loadInterval {
+  final writers = _loadWriters < 1 ? 1 : _loadWriters;
+  final seconds = (writers * 5 * 60 / 450).ceil();
+  return Duration(seconds: seconds < 2 ? 2 : seconds);
+}
+
+/// One load writer: a client and a branch of its own, committing until told to
+/// stop.
+class _LoadWriter {
+  final GitHubApiClient client;
+  final GitHubLiveBranch branch;
+  int landed = 0;
+
+  /// Why it stopped early, or null when it ran until asked to stop.
+  String? refusal;
+
+  bool _stop = false;
+  Future<void>? _running;
+
+  _LoadWriter(this.client, this.branch);
+
+  void start(int index) => _running = _run(index);
+
+  Future<void> _run(int index) async {
+    try {
+      while (!_stop) {
+        final before = await client.git.getRef(
+          owner: branch.owner,
+          repo: branch.repo,
+          ref: 'heads/${branch.name}',
+        );
+        final blob = await client.git.createBlob(
+          owner: branch.owner,
+          repo: branch.repo,
+          bytes: Uint8List.fromList('load $index/${landed + 1}\n'.codeUnits),
+        );
+        final tree = await client.git.createTree(
+          owner: branch.owner,
+          repo: branch.repo,
+          entries: [GitHubTreeEntry(path: 'load/$index.txt', sha: blob)],
+          baseTreeSha: before.sha,
+        );
+        final commit = await client.git.createCommit(
+          owner: branch.owner,
+          repo: branch.repo,
+          message: 'wonecodeprpd14: load $index/${landed + 1}',
+          treeSha: tree.sha,
+          parentShas: [before.sha],
+        );
+        await client.git.updateRef(
+          owner: branch.owner,
+          repo: branch.repo,
+          ref: 'heads/${branch.name}',
+          sha: commit.sha,
+        );
+        landed++;
+      }
+    } on GitHubException catch (error) {
+      // Any refusal ends this writer. A writer that retried would be the
+      // burst this arm is built not to be.
+      refusal = '${error.runtimeType} (${error.statusCode})';
+    }
+  }
+
+  Future<void> stop() async {
+    if (_stop) return;
+    _stop = true;
+    await _running;
+    await branch.dispose();
+    client.close();
+  }
+}
 
 /// The poll cadence, which is also the measurement's resolution.
 ///
@@ -137,6 +241,8 @@ void main() {
     late GitHubApiClient observer;
     late GitHubLiveBranch branch;
 
+    final load = <_LoadWriter>[];
+
     late LiveGitHubLock lock;
     setUpAll(() async {
       lock = await LiveGitHubLock.acquire('wonecodeprpc13-replica-lag');
@@ -155,9 +261,28 @@ void main() {
         repoSlug: config.repo,
         suite: 'lag',
       );
+      for (var i = 1; i <= _loadWriters; i++) {
+        final writer = GitHubApiClient(
+          token: config.token,
+          minMutativeInterval: _loadInterval,
+        );
+        load.add(_LoadWriter(
+          writer,
+          await GitHubLiveBranch.create(
+            writer,
+            repoSlug: config.repo,
+            suite: 'lagload$i',
+          ),
+        ));
+      }
     });
 
     tearDownAll(() async {
+      // Idempotent: the test stops them itself so the report can say what
+      // they did, and this covers a test that threw before it got there.
+      for (final writer in load) {
+        await writer.stop();
+      }
       await branch.dispose();
       client.close();
       await lock.release();
@@ -250,6 +375,10 @@ void main() {
       final own = <Duration>[], other = <Duration>[];
       var ownStale = 0, otherStale = 0, ownLost = 0, otherLost = 0;
 
+      for (var i = 0; i < load.length; i++) {
+        load[i].start(i + 1);
+      }
+
       for (var n = 1; n <= _samples; n++) {
         final result = await sample(n);
         final a = result.own;
@@ -268,6 +397,17 @@ void main() {
         }
       }
 
+      for (final writer in load) {
+        await writer.stop();
+      }
+      final loadReport = load.isEmpty
+          ? 'Load: none — the repository was otherwise quiet.'
+          : 'Load: ${load.length} concurrent writer(s) on branches of their '
+              'own, ${load.map((w) => w.landed).join(" + ")} commits landed '
+              'during the measurement'
+              '${load.any((w) => w.refusal != null) ? "; STOPPED EARLY: "
+                  "${load.map((w) => w.refusal ?? "ran to the end").join(", ")}" : ""}.';
+
       expect(own, isNotEmpty,
           reason: 'every sample timed out, which is a finding about the '
               'account or the network rather than about replica lag');
@@ -279,8 +419,16 @@ void main() {
           'resolution, configured window ${window.inSeconds}s.\n'
           'Every figure is an UPPER BOUND: the elapsed time at which a read '
           'was issued that came back truthful.\n'
+          '$loadReport\n'
           '${_report("writer reads back  ", own, ownStale, ownLost)}\n'
           '${_report("second client reads", other, otherStale, otherLost)}');
+
+      // A loaded run that lost its load measured a quiet repository for part
+      // of the time, and must not be read as the loaded distribution.
+      expect(load.where((w) => w.refusal != null), isEmpty,
+          reason: 'a load writer was refused and stopped, so the samples '
+              'after that point were taken without the load this run was '
+              'asked for');
 
       expect(ownLost, 0,
           reason: 'a ref that never caught up inside ${_ceiling.inSeconds}s is '
