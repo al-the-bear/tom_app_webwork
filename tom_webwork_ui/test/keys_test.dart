@@ -5,6 +5,7 @@ library;
 import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:tom_webwork_core/tom_webwork_core.dart';
 import 'package:tom_webwork_core/tom_webwork_kdbx.dart';
 import 'package:tom_webwork_ui/tom_webwork_ui.dart';
 
@@ -140,15 +141,21 @@ void main() {
       final store = InMemoryWebworkKeyStore();
       await store.saveDefaultKey(const WebworkKeyMaterial(passphrase: 'root'));
 
-      final controller = WebworkKeyController(
-          provider: WebworkKeyProvider(), store: store);
+      final documents = WebworkKeyProvider();
+      final controller =
+          WebworkKeyController(provider: documents, store: store);
       await controller.hydrate();
 
       // Splitting the P8 scopes must not make a single-key setup stop opening
       // its sidecars, so the collaboration scope inherits until it is told
-      // otherwise.
-      expect(controller.collaborationProvider.defaultKey,
-          same(controller.provider.defaultKey));
+      // otherwise. The scope is a second registry of the same binding, and it
+      // holds the same key — compared by what the key *is*, since each
+      // registry derives its own credentials from the material.
+      final collaboration =
+          controller.collaborationProvider as WebworkKeyProvider;
+      expect(collaboration, isNot(same(documents)));
+      expect(collaboration.defaultKey!.getHash(),
+          documents.defaultKey!.getHash());
     });
 
     test('a configured collaboration default is kept independent', () async {
@@ -157,13 +164,18 @@ void main() {
       await store.saveCollaborationDefaultKey(
           const WebworkKeyMaterial(passphrase: 'shared'));
 
+      final documents = WebworkKeyProvider();
+      final collaboration = WebworkKeyProvider();
       final controller = WebworkKeyController(
-          provider: WebworkKeyProvider(), store: store);
+        provider: documents,
+        collaborationProvider: collaboration,
+        store: store,
+      );
       await controller.hydrate();
 
-      expect(controller.collaborationProvider.defaultKey, isNotNull);
-      expect(controller.collaborationProvider.defaultKey,
-          isNot(same(controller.provider.defaultKey)));
+      expect(collaboration.hasDefault, isTrue);
+      expect(collaboration.defaultKey!.getHash(),
+          isNot(documents.defaultKey!.getHash()));
     });
 
     test('hydrate skips an override whose key file was never read', () async {

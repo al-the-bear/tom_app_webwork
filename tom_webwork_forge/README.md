@@ -72,7 +72,7 @@ host contract.
 ## Example
 
 ```dart
-import 'package:tom_webwork_core/tom_webwork_kdbx.dart';
+import 'package:tom_webwork_core/tom_webwork_core.dart';
 import 'package:tom_webwork_forge/tom_webwork_forge.dart';
 import 'package:tom_webwork_ui/tom_webwork_ui.dart';
 
@@ -83,7 +83,7 @@ import 'package:tom_webwork_ui/tom_webwork_ui.dart';
 /// and which content views exist stays a composition-root decision.
 ForgeWebworkEditor hostWebworkInForge(String locator) {
   final keys = WebworkKeyController(
-    provider: WebworkKeyProvider(),
+    provider: WebworkMemoryKeyRegistry(),
     store: InMemoryWebworkKeyStore(),
   );
   final app = WebworkAppState(

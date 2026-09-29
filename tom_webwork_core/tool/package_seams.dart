@@ -177,8 +177,61 @@ Iterable<String> directiveUris(String source) sync* {
         trimmed.startsWith('@')) {
       continue;
     }
+    // The continuation lines of a directive. A conditional import puts its
+    // alternative on a line of its own — `if (dart.library.io) 'x.dart'` — and
+    // that alternative is linked on the platform it names, so it is a
+    // dependency like any other. Treating the line as "the first declaration"
+    // ended the scan there and dropped every directive after it.
+    final conditional = _conditionalUri.firstMatch(trimmed);
+    if (conditional != null) {
+      yield conditional.group(1)!;
+      continue;
+    }
+    if (_directiveContinuation.hasMatch(trimmed)) continue;
     return; // first real declaration — directives are done
   }
+}
+
+final _conditionalUri = RegExp(r"""^if\s*\([^)]*\)\s*['"]([^'"]+)['"]""");
+final _directiveContinuation =
+    RegExp(r'^(?:show|hide|as|deferred)\b|^[A-Za-z_$][\w$]*\s*[,;]');
+
+/// The import closure of [entryPoint] **across the Webwork packages**: every
+/// file reached, mapped to the URIs it names that the walk did not follow.
+///
+/// [importClosureOf] stops at its own package, which is the right question for
+/// an entry point's own seams. This one answers the question a composition
+/// root poses — *what does this build link?* — so a `package:tom_webwork_*`
+/// URI is followed into the sibling package under [webworkRoot], and only
+/// `dart:` URIs and packages outside the product are leaves.
+Map<String, Set<String>> workspaceImportClosureOf(
+  String entryPoint,
+  String webworkRoot,
+) {
+  final closure = <String, Set<String>>{};
+  final queue = <String>[p.normalize(p.absolute(entryPoint))];
+  while (queue.isNotEmpty) {
+    final file = queue.removeLast();
+    if (closure.containsKey(file)) continue;
+    final handle = File(file);
+    if (!handle.existsSync()) continue;
+    final leaves = <String>{};
+    for (final uri in directiveUris(handle.readAsStringSync())) {
+      if (uri.startsWith('package:tom_webwork_')) {
+        final slash = uri.indexOf('/');
+        final package = uri.substring('package:'.length, slash);
+        queue.add(p.normalize(
+          p.join(webworkRoot, package, 'lib', uri.substring(slash + 1)),
+        ));
+      } else if (uri.startsWith('dart:') || uri.startsWith('package:')) {
+        leaves.add(uri);
+      } else if (!uri.contains(':')) {
+        queue.add(p.normalize(p.join(p.dirname(file), uri)));
+      }
+    }
+    closure[file] = leaves;
+  }
+  return closure;
 }
 
 /// The import closure of [entryPoint] **within its own package**: every file

@@ -100,6 +100,12 @@ class WebworkApp extends StatefulWidget {
 
 class _WebworkAppState extends State<WebworkApp> {
   late final WebworkKeyController _keys;
+
+  /// The KDBX binding of the two P8 registries. Held here, not read back off
+  /// the controller: the shell's key surface is typed on the `kdbx`-free port,
+  /// and the codecs and stores below need the binding itself.
+  late final WebworkKeyProvider _documentKeys;
+  late final WebworkKeyProvider _collaborationKeys;
   late final WebworkTokenSource _tokens;
   /// The storage backends this build offers, resolved by locator.
   late final List<WebworkStorage> _storageBackends;
@@ -156,9 +162,11 @@ class _WebworkAppState extends State<WebworkApp> {
     // lives *inside* `settings.webwork.kdbx`, whose own key comes from the
     // platform secret store, so the container is read first and the keys it
     // holds arrive after the first frame.
+    _documentKeys = WebworkKeyProvider();
+    _collaborationKeys = WebworkKeyProvider();
     _keys = WebworkKeyController(
-      provider: WebworkKeyProvider(),
-      collaborationProvider: WebworkKeyProvider(),
+      provider: _documentKeys,
+      collaborationProvider: _collaborationKeys,
       store: InMemoryWebworkKeyStore(),
     );
     // Credentials come from the settings container, which is hydrated after the
@@ -184,9 +192,16 @@ class _WebworkAppState extends State<WebworkApp> {
       const LocalFileSystemStorage(),
       WebworkGitHubStorage(tokens: _tokens),
     ];
+    // Which codecs exist is this root's decision, like the backends above:
+    // the desktop build opens encrypted documents, so it registers the KDBX
+    // codec over the document registry. The shell registers none.
     _lifecycle = WebworkLifecycleController(
       keys: _keys,
       backends: _storageBackends,
+      codecs: [
+        const WebworkBundleDocumentCodec(),
+        WebworkKdbxDocumentCodec(keys: _documentKeys),
+      ],
     );
     // The scheduler owns the clock and nothing else (D28 §9): it drives whatever
     // units it is given — documents and collaboration sidecars alike — and asks
@@ -270,7 +285,7 @@ class _WebworkAppState extends State<WebworkApp> {
         settings: WebworkCollaborationSettings(),
         diagnostics: _diagnostics,
         createStore: webworkAnnotationStores(
-          keys: _keys.collaborationProvider,
+          keys: _collaborationKeys,
           tokens: _tokens,
           settings: () => _settings,
           journalMedium: _deviceMedium,
@@ -285,7 +300,7 @@ class _WebworkAppState extends State<WebworkApp> {
         // name. A build without KDBX binds none and the action is absent there
         // rather than present and failing.
         convertContainer: webworkCollaborationConverter(
-          keys: _keys.collaborationProvider,
+          keys: _collaborationKeys,
         ),
         // D28 §9: the folder's collaboration container joins the same loop the
         // documents are on, in **either** §4.2 form. Bound here and not in the
@@ -296,7 +311,7 @@ class _WebworkAppState extends State<WebworkApp> {
         sync: sync,
         syncUnits: webworkCollaborationSyncUnits(
           documents: _lifecycle.store,
-          keys: _keys.collaborationProvider,
+          keys: _collaborationKeys,
         ),
         // The D11 §5 pin, on the same terms as the sync group above: the shell
         // does not decide where settings live, so it asks. Without this a
@@ -365,7 +380,7 @@ class _WebworkAppState extends State<WebworkApp> {
   /// is the one the spec's key hierarchy dictates, not a preference.
   Future<void> _hydrate() async {
     final settings = await WebworkAppSettings.local(
-      keys: _keys.provider,
+      keys: _documentKeys,
       secrets: widget.secrets ?? const WebworkPlatformSecretStore(),
       directory: widget.dataDirectory,
       diagnostics: _diagnostics,

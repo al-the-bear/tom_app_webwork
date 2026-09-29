@@ -2,7 +2,10 @@ import 'dart:typed_data';
 
 import 'package:kdbx/kdbx.dart';
 
+import '../keys/key_material.dart';
+import '../keys/key_registry.dart';
 import '../storage/storage.dart';
+import 'key_credentials.dart';
 
 /// Per-file KDBX key management (P8).
 ///
@@ -10,11 +13,29 @@ import '../storage/storage.dart';
 /// covers normal documents and collaboration files; if it fails to open a
 /// specific file, the app prompts for that file's key and registers it here
 /// as a per-file override.
-class WebworkKeyProvider {
+///
+/// The KDBX binding of [WebworkKeyRegistry]: the shell registers key
+/// *material* through the port, and this turns it into the credentials the
+/// codecs and stores behind `tom_webwork_kdbx.dart` open containers with.
+class WebworkKeyProvider implements WebworkKeyRegistry {
   Credentials? defaultKey;
   final Map<String, Credentials> _overrides = {};
 
   WebworkKeyProvider({this.defaultKey});
+
+  @override
+  bool get hasDefault => defaultKey != null;
+
+  @override
+  void registerDefault(WebworkKeyMaterial? material) =>
+      defaultKey = material?.toCredentials();
+
+  @override
+  void registerKeyFor(String locator, WebworkKeyMaterial material) =>
+      setKeyFor(locator, material.toCredentials());
+
+  @override
+  WebworkKeyProvider newScope() => WebworkKeyProvider();
 
   /// Registers a per-file key override for [locator].
   void setKeyFor(String locator, Credentials credentials) =>
@@ -25,12 +46,14 @@ class WebworkKeyProvider {
   /// The in-memory half of "forget this file's key": without it, a forget that
   /// removed only the persisted copy would keep opening the file for the rest
   /// of the session and appear to have done nothing until the next launch.
+  @override
   void removeKeyFor(String locator) => _overrides.remove(locator);
 
   /// The key that would be tried for [locator]: per-file override first,
   /// then the default key.
   Credentials? keyFor(String locator) => _overrides[locator] ?? defaultKey;
 
+  @override
   bool hasOverrideFor(String locator) => _overrides.containsKey(locator);
 
   /// Opens the KDBX file at [locator] from [bytes].

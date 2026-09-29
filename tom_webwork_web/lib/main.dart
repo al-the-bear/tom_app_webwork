@@ -3,13 +3,12 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 import 'package:tom_webwork_core/tom_webwork_github.dart';
-// Linked, never exercised. `WebworkKeyController` — the shell's own P8 surface,
-// which every root must build — is typed on `WebworkKeyProvider`, and that type
-// lives behind this entry point because it holds `kdbx`'s `Credentials`. So a
-// browser build links `package:kdbx` whether or not it can use it. It can link
-// it: dart2js compiles the library cleanly. What it cannot do is *run* it, and
-// this root never asks it to — no KDBX codec is registered below.
-import 'package:tom_webwork_core/tom_webwork_kdbx.dart';
+// No `tom_webwork_kdbx.dart`. `package:kdbx` links under dart2js and then
+// throws on the first container it touches, so this root registers no KDBX
+// codec — and since the shell's P8 surface is typed on the `kdbx`-free
+// `WebworkKeyRegistry` port, it does not link the library either. The import
+// closure of this file is asserted not to reach it
+// (`test/wonecodeprpd7_kdbx_free_root_test.dart`).
 import 'package:tom_webwork_ui/tom_webwork_ui.dart';
 
 import 'src/annotation_stores.dart';
@@ -101,8 +100,9 @@ class _WebworkWebAppState extends State<WebworkWebApp> {
     // supplied through the W11 prompt lasts the session, which is the honest
     // behaviour for a build that must not persist key material (§1.4).
     _keys = WebworkKeyController(
-      provider: WebworkKeyProvider(),
-      collaborationProvider: WebworkKeyProvider(),
+      // Holds what the W11 prompt collects and opens nothing: there is no
+      // KDBX codec in this build for a key to be used by.
+      provider: WebworkMemoryKeyRegistry(),
       store: InMemoryWebworkKeyStore(),
     );
     _tokens = widget.tokens ?? InMemoryTokenSource();

@@ -1,5 +1,4 @@
 import 'package:tom_webwork_core/tom_webwork_core.dart';
-import 'package:tom_webwork_core/tom_webwork_kdbx.dart';
 
 import '../keys/key_controller.dart';
 
@@ -20,23 +19,25 @@ import '../keys/key_controller.dart';
 /// alone: a default here would be a platform decision taken in the shell, which
 /// is the one place that must not fork per platform. The composition root
 /// decides and the shell is told.
+///
+/// The same holds for **codecs**. The shell registers none of its own: the
+/// encrypted codec lives behind `tom_webwork_kdbx.dart`, which a build that
+/// cannot run `package:kdbx` must be able to leave unlinked, so a root that
+/// wants `.webwork.kdbx` documents passes the KDBX codec in [codecs]. Left
+/// empty, the store serves plaintext bundles only and **refuses an encrypted
+/// locator by name** ("No document codec handles … containers") — a root that
+/// forgot the codec finds out at the first open, not by silence.
 class WebworkLifecycleController {
   final WebworkDocumentStore store;
   final WebworkKeyController keys;
 
   WebworkLifecycleController({
-    required WebworkKeyController keys,
+    required this.keys,
     required List<WebworkStorage> backends,
+    List<WebworkDocumentCodec> codecs = const [],
     WebworkDocumentStore? store,
-  })  : keys = keys,
-        store = store ??
-            WebworkDocumentStore(
-              backends: backends,
-              codecs: [
-                const WebworkBundleDocumentCodec(),
-                WebworkKdbxDocumentCodec(keys: keys.provider),
-              ],
-            );
+  }) : store = store ??
+            WebworkDocumentStore(backends: backends, codecs: codecs);
 
   // ── Create ────────────────────────────────────────────────────────────────
 

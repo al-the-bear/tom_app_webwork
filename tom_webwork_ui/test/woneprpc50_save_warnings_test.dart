@@ -104,8 +104,9 @@ WebworkDocument seed({bool withPassword = false}) {
 }
 
 WebworkAppState buildState({bool warningCodec = true}) {
+  final provider = WebworkKeyProvider();
   final keys = WebworkKeyController(
-    provider: WebworkKeyProvider(),
+    provider: provider,
     store: InMemoryWebworkKeyStore(),
   );
   return WebworkAppState(
@@ -120,7 +121,7 @@ WebworkAppState buildState({bool warningCodec = true}) {
             const _WarningCodec(WebworkBundleDocumentCodec())
           else
             const WebworkBundleDocumentCodec(),
-          WebworkKdbxDocumentCodec(keys: keys.provider),
+          WebworkKdbxDocumentCodec(keys: provider),
         ],
       ),
     ),

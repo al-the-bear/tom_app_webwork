@@ -28,7 +28,8 @@ import 'package:kdbx/kdbx.dart';
 
 import '../storage/storage.dart';
 import 'kdbx_settings_store.dart';
-import 'key_store.dart';
+import '../keys/key_material.dart';
+import '../keys/key_store.dart';
 
 /// [WebworkKeyStore] over the settings container's `keys` group.
 class WebworkKdbxKeyStore implements WebworkKeyStore {

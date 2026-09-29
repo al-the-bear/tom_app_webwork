@@ -1,24 +1,32 @@
-import 'package:tom_webwork_core/tom_webwork_kdbx.dart';
+import 'package:tom_webwork_core/tom_webwork_core.dart';
 
-/// Drives the P8 per-file key flow (spec_app_shell §4.2) on top of the core
-/// [WebworkKeyProvider] and a [WebworkKeyStore].
+/// Drives the P8 per-file key flow (spec_app_shell §4.2) on top of a core
+/// [WebworkKeyRegistry] and a [WebworkKeyStore].
 ///
 /// Responsibilities:
-/// * hydrate the providers from the persisted default keys + per-file overrides
-///   (the D3 §1.2 `keys` group) once the settings container is open;
-/// * turn user-supplied [WebworkKeyMaterial] (from the key-prompt dialog W11)
-///   into kdbx [Credentials], register them as a per-file override, and
-///   optionally persist them ("remember for this file");
+/// * hydrate the registries from the persisted default keys + per-file
+///   overrides (the D3 §1.2 `keys` group) once the settings container is open;
+/// * register user-supplied [WebworkKeyMaterial] (from the key-prompt dialog
+///   W11) as a per-file override, and optionally persist it ("remember for
+///   this file");
 /// * expose the same flow for both documents and collaboration sidecars.
 ///
-/// **Two providers, one flow.** P8 gives documents and collaboration files
+/// **Typed on the port, not on a binding.** The registries are
+/// [WebworkKeyRegistry], stated in key material, so the shell names no `kdbx`
+/// type. Which binding a build has — the KDBX provider that opens containers,
+/// or the in-memory one for a build with no KDBX codec — is decided by the
+/// composition root, like its storage backends and document codecs. That is
+/// what lets the browser root build this controller without linking
+/// `package:kdbx`, which it could link and never run.
+///
+/// **Two registries, one flow.** P8 gives documents and collaboration files
 /// *separate* default keys — the `keys` group stores them as two scopes — but
 /// the overwhelmingly common case is one key for both. So
-/// [collaborationProvider] falls back to the document default whenever no
+/// [collaborationProvider] follows the document default whenever no
 /// collaboration default is configured: splitting the scopes must not make a
 /// single-key setup stop opening its sidecars. Per-file **overrides** are
-/// registered in both providers, because an override is keyed by locator and a
-/// locator is unambiguous — there is nothing for the caller to get wrong.
+/// registered in both, because an override is keyed by locator and a locator
+/// is unambiguous — there is nothing for the caller to get wrong.
 ///
 /// **The store is late-bound.** It arrives as an in-session store and is
 /// replaced with the settings-container one after the D3 §1.4 bootstrap: the
@@ -28,26 +36,32 @@ import 'package:tom_webwork_core/tom_webwork_kdbx.dart';
 /// start-up to wait on that read; a mutable one lets the first frame run with
 /// no keys and gain them a moment later, which is what actually happens.
 class WebworkKeyController {
-  final WebworkKeyProvider provider;
+  final WebworkKeyRegistry provider;
 
-  /// The provider collaboration sidecars are opened through (D11).
+  /// The registry collaboration sidecars are opened through (D11).
   ///
   /// A distinct object rather than [provider], so a user who has configured a
   /// separate collaboration key gets it — and [hydrate] copies the document
-  /// default across when they have not.
-  final WebworkKeyProvider collaborationProvider;
+  /// default across when they have not. Defaults to a second scope of
+  /// [provider]'s own binding.
+  final WebworkKeyRegistry collaborationProvider;
 
   /// Where keys are persisted. Replaced once the settings container is open.
   WebworkKeyStore store;
 
+  /// The document default as last registered, kept so the collaboration
+  /// registry can follow it: the port states keys as material, and material is
+  /// what a second registry has to be given.
+  WebworkKeyMaterial? _documentDefault;
+
   WebworkKeyController({
     required this.provider,
     required this.store,
-    WebworkKeyProvider? collaborationProvider,
-  }) : collaborationProvider = collaborationProvider ?? WebworkKeyProvider();
+    WebworkKeyRegistry? collaborationProvider,
+  }) : collaborationProvider = collaborationProvider ?? provider.newScope();
 
   /// Loads the persisted default keys and per-file overrides into the
-  /// providers. Call after the settings container has been opened, and again
+  /// registries. Call after the settings container has been opened, and again
   /// whenever [store] is replaced.
   ///
   /// Material that names a key file which could not be read is **skipped**
@@ -57,20 +71,21 @@ class WebworkKeyController {
   Future<void> hydrate() async {
     final documentDefault = await store.loadDefaultKey();
     if (documentDefault != null && documentDefault.isResolvable) {
-      provider.defaultKey = documentDefault.toCredentials();
+      provider.registerDefault(documentDefault);
+      _documentDefault = documentDefault;
     }
     final collaborationDefault = await store.loadCollaborationDefaultKey();
-    collaborationProvider.defaultKey =
-        (collaborationDefault != null && collaborationDefault.isResolvable)
-            ? collaborationDefault.toCredentials()
-            : provider.defaultKey;
+    collaborationProvider.registerDefault(
+      (collaborationDefault != null && collaborationDefault.isResolvable)
+          ? collaborationDefault
+          : _documentDefault,
+    );
 
     final overrides = await store.loadOverrides();
     for (final entry in overrides.entries) {
       if (!entry.value.isResolvable) continue;
-      final credentials = entry.value.toCredentials();
-      provider.setKeyFor(entry.key, credentials);
-      collaborationProvider.setKeyFor(entry.key, credentials);
+      provider.registerKeyFor(entry.key, entry.value);
+      collaborationProvider.registerKeyFor(entry.key, entry.value);
     }
   }
 
@@ -81,14 +96,14 @@ class WebworkKeyController {
     WebworkKeyMaterial material, {
     bool persist = true,
   }) async {
-    final credentials = material.toCredentials();
-    provider.defaultKey = credentials;
+    provider.registerDefault(material);
+    _documentDefault = material;
     // Kept in step: without a collaboration default of its own, the sidecar
-    // provider *is* following the document key, and a stale copy would leave it
-    // on the key the user just replaced.
+    // registry *is* following the document key, and a stale copy would leave
+    // it on the key the user just replaced.
     final collaborationDefault = await store.loadCollaborationDefaultKey();
     if (collaborationDefault == null || !collaborationDefault.isResolvable) {
-      collaborationProvider.defaultKey = credentials;
+      collaborationProvider.registerDefault(material);
     }
     if (persist) await store.saveDefaultKey(material);
   }
@@ -99,7 +114,7 @@ class WebworkKeyController {
     WebworkKeyMaterial material, {
     bool persist = true,
   }) async {
-    collaborationProvider.defaultKey = material.toCredentials();
+    collaborationProvider.registerDefault(material);
     if (persist) await store.saveCollaborationDefaultKey(material);
   }
 
@@ -111,9 +126,8 @@ class WebworkKeyController {
     WebworkKeyMaterial material, {
     bool remember = true,
   }) async {
-    final credentials = material.toCredentials();
-    provider.setKeyFor(locator, credentials);
-    collaborationProvider.setKeyFor(locator, credentials);
+    provider.registerKeyFor(locator, material);
+    collaborationProvider.registerKeyFor(locator, material);
     if (remember) await store.saveOverride(locator, material);
   }
 

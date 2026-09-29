@@ -14,7 +14,6 @@ library;
 import 'package:flutter/material.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 import 'package:tom_webwork_core/tom_webwork_github.dart';
-import 'package:tom_webwork_core/tom_webwork_kdbx.dart'; // linked, not exercised
 import 'package:tom_webwork_ui/tom_webwork_ui.dart';
 import 'package:tom_webwork_web/src/content_views.dart';
 import 'package:tom_webwork_web/src/github_actions.dart';
@@ -23,7 +22,7 @@ import 'package:tom_webwork_web/src/session_storage.dart';
 void main() {
   final tokens = InMemoryTokenSource(); // session only — no container
   final keys = WebworkKeyController(
-    provider: WebworkKeyProvider(),
+    provider: WebworkMemoryKeyRegistry(), // holds keys, opens nothing
     store: InMemoryWebworkKeyStore(), // in-session, permanently
   );
 

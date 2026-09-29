@@ -429,11 +429,17 @@ more than one document at once:
   would learn to skip.
 - **Keys (P8)** — `WebworkKeyController`: the *flow* around a key (hydrate,
   prompt, remember, forget), over a `WebworkKeyStore` the composition root
-  supplies. The **port itself is not here** — `WebworkKeyStore` and
-  `WebworkKeyMaterial` live in `tom_webwork_core` behind the kdbx entry point,
-  because the D3 §1.2 `keys` group is read by things with no widget tree: the
-  §1.4 bootstrap runs before any UI exists, and a sync loop opens a container
-  with no prompt available. The shell keeps what genuinely needs a shell.
+  supplies. The **port itself is not here** — `WebworkKeyStore`,
+  `WebworkKeyMaterial` and `WebworkKeyRegistry` live in `tom_webwork_core`'s
+  default entry point, because the D3 §1.2 `keys` group is read by things with
+  no widget tree: the §1.4 bootstrap runs before any UI exists, and a sync loop
+  opens a container with no prompt available. The shell keeps what genuinely
+  needs a shell, and **names no `kdbx` type**: the controller is typed on the
+  registry port, and whether a build binds the KDBX provider or the in-memory
+  registry is its root's decision. For the same reason
+  `WebworkLifecycleController` registers no codec of its own — a root that
+  opens encrypted documents passes the KDBX codec in `codecs`, and one that
+  does not gets an encrypted locator refused by name.
 
   The controller holds **two** providers, because P8 gives documents and
   collaboration sidecars independent default keys. The collaboration one
@@ -504,12 +510,14 @@ Flutter and `tom_webwork_core`, and on nothing else.
 ```dart
 import 'package:flutter/material.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
-import 'package:tom_webwork_core/tom_webwork_kdbx.dart';
 import 'package:tom_webwork_ui/tom_webwork_ui.dart';
 
 void main() {
   final keys = WebworkKeyController(
-    provider: WebworkKeyProvider(),
+    // Which key registry a build has is a composition-root decision. This
+    // one holds what the key prompt collects and opens nothing, so the
+    // example links no `kdbx`.
+    provider: WebworkMemoryKeyRegistry(),
     store: InMemoryWebworkKeyStore(),
   );
   final state = WebworkAppState(

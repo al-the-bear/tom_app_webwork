@@ -96,12 +96,14 @@ platform changes the screen for the session and is gone at reload. A hardcoded
 `ThemeMode.system` — which is what stood here — would have made the panel's
 claim a lie on this platform alone.
 
-`package:kdbx` is nevertheless a **linked** dependency of this package, because
-`WebworkKeyController` — the shell's P8 surface, which every root builds — is
-typed on `WebworkKeyProvider`, and that class holds `kdbx`'s `Credentials`. It
-is linked and never exercised: no KDBX codec is registered, the actions refuse
-an encrypted locator in front of the dialog with the reason, and the store
-refuses it behind.
+`package:kdbx` is **not linked** by this build. `WebworkKeyController` — the
+shell's P8 surface, which every root builds — is typed on the `kdbx`-free
+`WebworkKeyRegistry` port, and this root gives it `WebworkMemoryKeyRegistry`,
+which holds what the key prompt collects and opens nothing. No KDBX codec is
+registered, the actions refuse an encrypted locator in front of the dialog with
+the reason, and the store refuses it behind. That this root's import closure
+does not reach `package:kdbx` is asserted by
+`tom_webwork_core/test/wonecodeprpd7_key_port_test.dart`.
 
 See the D3 §5 amendment recorded in `wave1.spec_technical_design.webwork.md`.
 
@@ -182,7 +184,6 @@ the sync loop are the same objects; every line below differs.
 import 'package:flutter/material.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 import 'package:tom_webwork_core/tom_webwork_github.dart';
-import 'package:tom_webwork_core/tom_webwork_kdbx.dart'; // linked, not exercised
 import 'package:tom_webwork_ui/tom_webwork_ui.dart';
 import 'package:tom_webwork_web/src/content_views.dart';
 import 'package:tom_webwork_web/src/github_actions.dart';
@@ -191,7 +192,7 @@ import 'package:tom_webwork_web/src/session_storage.dart';
 void main() {
   final tokens = InMemoryTokenSource(); // session only — no container
   final keys = WebworkKeyController(
-    provider: WebworkKeyProvider(),
+    provider: WebworkMemoryKeyRegistry(), // holds keys, opens nothing
     store: InMemoryWebworkKeyStore(), // in-session, permanently
   );
 

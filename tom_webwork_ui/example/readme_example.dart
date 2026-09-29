@@ -8,12 +8,14 @@ library;
 
 import 'package:flutter/material.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
-import 'package:tom_webwork_core/tom_webwork_kdbx.dart';
 import 'package:tom_webwork_ui/tom_webwork_ui.dart';
 
 void main() {
   final keys = WebworkKeyController(
-    provider: WebworkKeyProvider(),
+    // Which key registry a build has is a composition-root decision. This
+    // one holds what the key prompt collects and opens nothing, so the
+    // example links no `kdbx`.
+    provider: WebworkMemoryKeyRegistry(),
     store: InMemoryWebworkKeyStore(),
   );
   final state = WebworkAppState(

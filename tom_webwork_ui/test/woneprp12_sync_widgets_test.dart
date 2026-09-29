@@ -184,16 +184,19 @@ WebworkAppState buildState({
   bool keyBlocked = false,
   Future<bool> Function(WebworkSyncSettings)? persistSettings,
 }) {
+  // Held by name: the controller is typed on the kdbx-free port, and the
+  // storage double and the codec below need the KDBX binding itself.
+  final provider = WebworkKeyProvider();
   final keys = WebworkKeyController(
-    provider: WebworkKeyProvider(),
+    provider: provider,
     store: InMemoryWebworkKeyStore(),
   );
   final documentStore = WebworkDocumentStore(
-    backends: [keyBlocked ? _KeyBlockedStorage(keys.provider) : _DeadStorage()],
+    backends: [keyBlocked ? _KeyBlockedStorage(provider) : _DeadStorage()],
     codecs: keyBlocked
         ? [
             const WebworkBundleDocumentCodec(),
-            WebworkKdbxDocumentCodec(keys: keys.provider),
+            WebworkKdbxDocumentCodec(keys: provider),
           ]
         : const [],
   );

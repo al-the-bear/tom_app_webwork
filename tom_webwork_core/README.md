@@ -684,10 +684,19 @@ documents carry their own P8 keys. `ensure()` is idempotent and writes the
 device file only when the handle changed, so a wiped keychain re-mints the
 secret without orphaning a handle a restored keychain might have brought back.
 
-The **P8 key port** (`WebworkKeyMaterial`, `WebworkKeyStore`) lives here rather
-than in the shell for the same reason: the `keys` group is read by things with
-no widget tree — the bootstrap runs before any UI exists, and a sync loop opens
-a container with no prompt available. `WebworkKeyMaterial` keeps `isEmpty` and
+The **P8 key port** (`WebworkKeyMaterial`, `WebworkKeyStore`,
+`WebworkKeyRegistry`) lives here rather than in the shell for the same reason:
+the `keys` group is read by things with no widget tree — the bootstrap runs
+before any UI exists, and a sync loop opens a container with no prompt
+available. It is in the **default** entry point and names no `kdbx` type: keys
+are stated as material, and turning material into `Credentials` is an extension
+behind `tom_webwork_kdbx.dart`. `WebworkKeyRegistry` is what the shell's key
+controller drives; `WebworkKeyProvider` is its KDBX binding, which opens
+containers, and `WebworkMemoryKeyRegistry` the binding for a build with no KDBX
+codec, which holds keys and opens nothing. Which one a build has is a
+composition-root decision, so a root that cannot run `package:kdbx` — the
+browser one — does not link it; `wonecodeprpd7_key_port_test.dart` walks that
+root's import closure across packages to keep it so. `WebworkKeyMaterial` keeps `isEmpty` and
 `isResolvable` apart because a `keys` entry stores a key file's *locator*, never
 its bytes (§1.3), so material read back from settings routinely names a file it
 has not opened; that is what lets a start-up skip such an entry rather than
@@ -819,7 +828,7 @@ Four libraries, split by what they force a consumer to link:
 | Library | Pulls in | For |
 | --- | --- | --- |
 | `package:tom_webwork_core/tom_webwork_core.dart` | nothing beyond `yaml` / `archive` | the model, the bundle store, search/TOC/merge — the plaintext path, **`kdbx`-free, network-free and `dart:io`-free** |
-| `package:tom_webwork_core/tom_webwork_kdbx.dart` | `kdbx` (GPL-3.0) | the KDBX container: `WebworkKdbxStore`, `WebworkKeyProvider`, the settings store |
+| `package:tom_webwork_core/tom_webwork_kdbx.dart` | `kdbx` (GPL-3.0) | the KDBX container: `WebworkKdbxStore`, `WebworkKeyProvider` (the KDBX binding of the key port), the settings store |
 | `package:tom_webwork_core/tom_webwork_github.dart` | `tom_github_api` + an HTTP stack | GitHub-backed storage (D3 §2.3) and issue-thread annotations (D11 §6) |
 | `package:tom_webwork_core/tom_webwork_io.dart` | `dart:io` | the local filesystem: `LocalFileSystemStorage`, `DirectoryBundleMedium`, the directory save/load pair — and the D3 §7.1 rolling log, `WebworkFileDiagnostics` |
 

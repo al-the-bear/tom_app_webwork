@@ -17,8 +17,9 @@ import 'package:flutter/material.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 import 'package:tom_webwork_core/tom_webwork_github.dart';
 import 'package:tom_webwork_core/tom_webwork_io.dart';
-// `WebworkKeyProvider` holds kdbx's `Credentials`, so the P8 surface every
-// root builds lives behind this entry point (S26).
+// The KDBX binding: this root opens encrypted documents, so it links the
+// codec, the stores and `WebworkKeyProvider` from behind this entry point
+// (S26). The shell itself names none of them.
 import 'package:tom_webwork_core/tom_webwork_kdbx.dart';
 import 'package:tom_webwork_ui/tom_webwork_ui.dart';
 
@@ -42,10 +43,14 @@ WebworkAppState buildDesktopRoot() {
   //    §1.2 `keys` group once the settings container is open — that group lives
   //    *inside* `settings.webwork.kdbx`, so there is nothing to bind until the
   //    §1.4 bootstrap has minted the key that opens it. Two providers, because
-  //    documents and collaboration sidecars have independent defaults.
+  //    documents and collaboration sidecars have independent defaults — and
+  //    held by name, because the controller is typed on the `kdbx`-free port
+  //    while the codec and the stores below need the binding itself.
+  final documentKeys = WebworkKeyProvider();
+  final collaborationKeys = WebworkKeyProvider();
   final keys = WebworkKeyController(
-    provider: WebworkKeyProvider(),
-    collaborationProvider: WebworkKeyProvider(),
+    provider: documentKeys,
+    collaborationProvider: collaborationKeys,
     store: InMemoryWebworkKeyStore(),
   );
 
@@ -63,6 +68,12 @@ WebworkAppState buildDesktopRoot() {
   final lifecycle = WebworkLifecycleController(
     keys: keys,
     backends: storageBackends,
+    // Which codecs exist is a root decision like the backends. The shell
+    // registers none; without this entry an encrypted locator is refused.
+    codecs: [
+      const WebworkBundleDocumentCodec(),
+      WebworkKdbxDocumentCodec(keys: documentKeys),
+    ],
   );
 
   final app = WebworkAppState(
@@ -96,7 +107,7 @@ WebworkAppState buildDesktopRoot() {
         // The collaboration scope, not the document one: a shared folder's
         // sidecar is routinely opened by people who cannot open every
         // document in it.
-        keys: keys.collaborationProvider,
+        keys: collaborationKeys,
         tokens: tokens,
         settings: () => settings,
         // Device-local, and durable: D11 §7.3 promises that an annotation
@@ -112,7 +123,7 @@ WebworkAppState buildDesktopRoot() {
       // A build without KDBX binds none, and the action is absent there rather
       // than present and failing.
       convertContainer: webworkCollaborationConverter(
-        keys: keys.collaborationProvider,
+        keys: collaborationKeys,
       ),
     ),
   );
