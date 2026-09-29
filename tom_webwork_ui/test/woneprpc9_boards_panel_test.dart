@@ -240,6 +240,56 @@ void main() {
         reason: 'a section todo opens the C3 section that holds it');
   });
 
+  testWidgets('WONEPRPD10-1: a todo row is a way to the todo, not a way to '
+      'change it (D8 §9.2)', (t) async {
+    final app = await openBoth(t, annotations: true);
+    final panel = find.byType(WebworkBoardsPanel);
+    final before = {
+      for (final locator in [locatorA, locatorB])
+        locator: {
+          for (final section
+              in app.workspace.documents[locator]!.sections.values)
+            section.id: '${section.content}',
+        },
+    };
+
+    // No row carries a control that edits its todo: a checkbox that is
+    // present and inert is worse than none. The panel's own filter controls
+    // are not rows and change nothing but what is listed.
+    final rows = find.descendant(
+      of: panel,
+      matching: find.byWidgetPredicate((w) =>
+          w.key is ValueKey<String> &&
+          (w.key! as ValueKey<String>)
+              .value
+              .startsWith('webwork-boards-todo-')),
+    );
+    expect(rows, findsWidgets, reason: 'anti-vacuity: there are rows to check');
+    for (final control in [Checkbox, CheckboxListTile, TextField, Switch]) {
+      expect(find.descendant(of: rows, matching: find.byType(control)),
+          findsNothing,
+          reason: '$control inside a todo row');
+    }
+
+    await t.tap(find.byKey(const Key('webwork-boards-todo-a-1')));
+    await t.pumpAndSettle();
+
+    for (final locator in [locatorA, locatorB]) {
+      final document = app.workspace.documents[locator]!;
+      expect(
+        {
+          for (final section in document.sections.values)
+            section.id: '${section.content}',
+        },
+        before[locator],
+        reason: 'selecting a row navigates; $locator is as it was',
+      );
+      expect(app.workspace.isDirty(locator), isFalse);
+      expect(app.undoFor(locator)!.undoCount, 0,
+          reason: 'navigation is not an edit and leaves no history entry');
+    }
+  });
+
   testWidgets('WONEPRPC9-13: the done group is shown by default and hideable',
       (t) async {
     await openBoth(t);
