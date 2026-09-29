@@ -289,7 +289,11 @@ a merge outcome changed by a no-op.
 `dart:io` libraries stay out of this package's web-linkable default barrel.
 **Redo is derived rather than stored**: `captureInverses` collects what applying
 a mutation inverts, so the captured group *is* the redo, and undo and redo are
-literally the same closure. `group(label, body)` makes everything a body
+literally the same closure. A group that spans an `await`
+(`WebworkDocument.runGroupAsync`) collects the writes made in its own context
+and no others, so a script run and a gesture in one document are two entries;
+a callback registered outside the body joins it by running in its zone.
+`group(label, body)` makes everything a body
 records **one** entry — the document's inverses and any annotation edits
 together, since a document group cannot hold a collaboration write. The history is per document and is dropped when the
 model is replaced, because inverses captured against a superseded model may name
