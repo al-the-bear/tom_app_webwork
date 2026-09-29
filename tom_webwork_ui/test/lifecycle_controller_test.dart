@@ -22,10 +22,16 @@ WebworkLifecycleController controller({Credentials? defaultKey}) {
     provider: provider,
     store: InMemoryWebworkKeyStore(),
   );
+  // The codecs a desktop root registers. The shell registers none of its own,
+  // so a controller built without them serves plaintext bundles only.
   return WebworkLifecycleController(
-      keys: keys,
-      backends: const [LocalFileSystemStorage()],
-    );
+    keys: keys,
+    backends: const [LocalFileSystemStorage()],
+    codecs: [
+      const WebworkBundleDocumentCodec(),
+      WebworkKdbxDocumentCodec(keys: provider),
+    ],
+  );
 }
 
 WebworkDocument docWithPassword() {
@@ -154,6 +160,35 @@ void main() {
         () => withoutKey.open(at('a.webwork.kdbx')),
         throwsA(isA<WebworkKeyRequiredException>()),
       );
+    });
+  });
+
+  group('codecs are the root\'s to register (wonecodeprpd7)', () {
+    test('with no KDBX codec an encrypted locator is refused by name',
+        () async {
+      final keys = WebworkKeyController(
+        provider: WebworkMemoryKeyRegistry(),
+        store: InMemoryWebworkKeyStore(),
+      );
+      final bundleOnly = WebworkLifecycleController(
+        keys: keys,
+        backends: const [LocalFileSystemStorage()],
+      );
+      await expectLater(
+        bundleOnly.create(at('vault.webwork.kdbx'), docWithPassword()),
+        throwsA(isA<WebworkStorageException>().having(
+          (e) => '$e',
+          'message',
+          contains('No document codec handles .webwork.kdbx containers'),
+        )),
+      );
+      // And the plaintext forms are untouched by the absence.
+      final created = await bundleOnly.create(
+        at('notes.webwork'),
+        bundleOnly.newDocument(
+            title: 'Notes', rootId: idRoot, categories: const []),
+      );
+      expect(created.locator, endsWith('notes.webwork'));
     });
   });
 

@@ -40,24 +40,42 @@ WebworkDocument _doc() {
   return d;
 }
 
-WebworkKeyController _keys() => WebworkKeyController(
-      provider: WebworkKeyProvider(),
-      store: InMemoryWebworkKeyStore(),
-    );
+/// A device's key controller and lifecycle, wired as a desktop root wires
+/// them: the KDBX provider behind the port, and the KDBX codec registered over
+/// that same provider. The shell registers no codec of its own.
+({WebworkKeyController keys, WebworkLifecycleController lifecycle}) _wiring(
+  MemoryRemote remote,
+) {
+  final provider = WebworkKeyProvider();
+  final keys = WebworkKeyController(
+    provider: provider,
+    store: InMemoryWebworkKeyStore(),
+  );
+  return (
+    keys: keys,
+    lifecycle: WebworkLifecycleController(
+      keys: keys,
+      backends: [MemoryStorage(remote)],
+      codecs: [
+        const WebworkBundleDocumentCodec(),
+        WebworkKdbxDocumentCodec(keys: provider),
+      ],
+    ),
+  );
+}
 
 /// The vault on the remote, written under [right], and the open document that
 /// write left behind — its head and base are the container's, so a later save
 /// of it is an ordinary save rather than a merge against an unknown ancestor.
 Future<({MemoryRemote remote, WebworkOpenDocument open})> _existingVault() async {
   final remote = MemoryRemote();
-  final keys = _keys();
-  await keys.registerOverride(
+  final wiring = _wiring(remote);
+  await wiring.keys.registerOverride(
     locator,
     const WebworkKeyMaterial(passphrase: right),
   );
   final open = WebworkOpenDocument(locator: locator, document: _doc());
-  await WebworkLifecycleController(keys: keys, backends: [MemoryStorage(remote)])
-      .save(open);
+  await wiring.lifecycle.save(open);
   return (remote: remote, open: open);
 }
 
@@ -67,14 +85,11 @@ Future<({MemoryRemote remote, WebworkOpenDocument open})> _existingVault() async
   ({MemoryRemote remote, WebworkOpenDocument open}) vault,
 ) {
   final remote = vault.remote;
-  final keys = _keys();
+  final wiring = _wiring(remote);
   final app = WebworkAppState(
     workspace: WebworkWorkspaceController(),
-    lifecycle: WebworkLifecycleController(
-      keys: keys,
-      backends: [MemoryStorage(remote)],
-    ),
-    keys: keys,
+    lifecycle: wiring.lifecycle,
+    keys: wiring.keys,
   );
   final open = vault.open;
   app.workspace.openDocument(open);
