@@ -13,7 +13,23 @@ appointment model (D9, strategy §2.3 C5):
   offset moves the day itself. The grid follows: `WebworkCalendarView` holds
   its focused and selected days as **local** dates and asks
   `WebworkEventIndex.eventsOnLocalDay`, since a month cell asking the UTC
-  question paints a 23:00 event one square to the left.
+  question paints a 23:00 event one square to the left. A square is a
+  **date**: the grid names it by year, month and day, and those fields are
+  taken as they are rather than read as a moment, which west of UTC would be
+  the evening before.
+
+  Where the editor turns an instant into a day it passes
+  `WebworkTimeFrame.device` to the core transform — the all-day toggle, a
+  series replaced in the other form — so the day produced is the day its own
+  date field was showing. The repeat control does the same for the days a
+  rule names: a timed series is stored against its UTC start, so `BYDAY` is a
+  UTC weekday, and the control shows and takes the device's, converting by
+  the day the two differ at the series start. "Until" is a day, and a timed
+  series ends when that day ends on the device.
+
+  The suite is meant to pass in any zone: `TZ=America/New_York flutter test`
+  and `TZ=Asia/Tokyo flutter test` are the two that find a day read in the
+  wrong frame.
 - **`webworkCalendarEventKey`** — the widget key one *occurrence* carries.
   Per-occurrence rather than per-appointment, because a weekly series paints
   several rows in a month and they cannot share a key. It is the only part of

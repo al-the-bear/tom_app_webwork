@@ -427,9 +427,10 @@ void main() {
       final a = storedById(section, 'd1');
       expect(a.allDay, isFalse);
       // The last *included* day keeps its place: 09:00 on the 22nd through
-      // 17:00 on the 23rd, not a midnight that would drop a day.
-      expect(a.start, DateTime.utc(2026, 7, 22, 9));
-      expect(a.end, DateTime.utc(2026, 7, 23, 17));
+      // 17:00 on the 23rd, not a midnight that would drop a day — and they
+      // are the device's nine and five, which is the clock the editor shows.
+      expect(a.start, DateTime(2026, 7, 22, 9).toUtc());
+      expect(a.end, DateTime(2026, 7, 23, 17).toUtc());
     });
 
     testWidgets('EDIT-3.4: an end before the start is refused', (tester) async {

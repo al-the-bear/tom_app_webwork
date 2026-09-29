@@ -77,6 +77,15 @@ day. All-day events are exempt (§3.3) and are matched against their stored date
 in both. The §4.2 expander is untouched and stays UTC-only; the local query
 computes the UTC window the local day occupies and asks the expander about that.
 
+**A calendar day has a frame.** An instant has no day of its own, so every
+editing transform that turns one into a day takes a `WebworkTimeFrame` —
+`WebworkAppointmentEditing.setAllDay`, `WebworkOccurrenceEdit.replaceSeries` —
+and defaults to `WebworkTimeFrame.utc`, which is what keeps a caller with no
+user in front of it deterministic. An editor passes `WebworkTimeFrame.device`;
+a test passes `WebworkTimeFrame.fixed(offset)`. `WebworkRecurrenceEditing.shiftDays`
+converts the days a rule names between the UTC days it is stored in and the
+days a frame reads.
+
 **Structural operations (D5 §1–§3)** are three functions over the D2 mutation
 API, each one undo group and each refusing before it writes anything:
 

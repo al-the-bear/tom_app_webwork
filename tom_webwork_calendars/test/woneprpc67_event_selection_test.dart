@@ -74,8 +74,8 @@ Future<WebworkAnnotationStore> annotationStore() async {
         WebworkAppointment(
           id: 'a1',
           title: 'Collides with the body',
-          start: DateTime.utc(2026, 7, 22, 16),
-          end: DateTime.utc(2026, 7, 22, 17),
+          start: DateTime.utc(2026, 7, 22, 12),
+          end: DateTime.utc(2026, 7, 22, 13),
         ),
       );
   final medium = MemoryBundleMedium();
@@ -183,7 +183,7 @@ void main() {
       tester,
     ) async {
       await pumpCalendar(tester);
-      final colliding = row('a1', DateTime.utc(2026, 7, 22, 16));
+      final colliding = row('a1', DateTime.utc(2026, 7, 22, 12));
       expect(
         colliding,
         findsOneWidget,

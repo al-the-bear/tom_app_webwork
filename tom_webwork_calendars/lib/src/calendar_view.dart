@@ -72,6 +72,9 @@ class WebworkCalendarView extends StatefulWidget {
   final void Function(WebworkSection section, WebworkIndexEntry<WebworkAppointment> event)?
   onOpenSection;
 
+  /// The day the grid opens on — a **date**: its year, month and day are
+  /// taken as they are, whatever zone the value is flagged with. Today when
+  /// null.
   final DateTime? initialFocusedDay;
 
   @override
@@ -107,7 +110,7 @@ class WebworkCalendarViewState extends State<WebworkCalendarView> {
     // The grid's days are *calendar* days the user reads, so they are held as
     // local dates (D9 §3.2). Stored instants stay UTC; only the grid's notion
     // of "which square" is local, and `eventsOnLocalDay` is what bridges them.
-    final initial = widget.initialFocusedDay?.toLocal() ?? DateTime.now();
+    final initial = widget.initialFocusedDay ?? DateTime.now();
     _focusedDay = DateTime(initial.year, initial.month, initial.day);
     _selectedDay = _focusedDay;
     _index = widget.index;
@@ -120,6 +123,15 @@ class WebworkCalendarViewState extends State<WebworkCalendarView> {
     // is the authority on which sections are in play.
     if (!identical(widget.index, oldWidget.index)) _index = widget.index;
   }
+
+  /// The events of one square of the grid.
+  ///
+  /// The grid names a square by a **date** — year, month, day — and hands it
+  /// over as a UTC midnight. That is not a moment: read as one, west of UTC it
+  /// is the evening before, and every square would show its neighbour's
+  /// events. So the fields are taken as the date they are.
+  List<WebworkIndexEntry<WebworkAppointment>> _eventsOnSquare(DateTime day) =>
+      _index.eventsOnLocalDay(DateTime(day.year, day.month, day.day));
 
   String _mintId() => widget.newAppointmentId?.call() ?? const Uuid().v4();
 
@@ -350,6 +362,7 @@ class WebworkCalendarViewState extends State<WebworkCalendarView> {
             current,
             appointmentId: id,
             edited: edited,
+            frame: WebworkTimeFrame.device,
           ),
         );
     }
@@ -376,7 +389,7 @@ class WebworkCalendarViewState extends State<WebworkCalendarView> {
   Widget build(BuildContext context) {
     final dayEvents = _selectedDay == null
         ? const <WebworkIndexEntry<WebworkAppointment>>[]
-        : _index.eventsOnLocalDay(_selectedDay!);
+        : _eventsOnSquare(_selectedDay!);
     final canCreate = _createTarget() != null;
     // **A body that fills has to say what it does when nothing bounds it.**
     // The §3.7 section frame lays its body out inside a `Column`, which hands
@@ -420,7 +433,7 @@ class WebworkCalendarViewState extends State<WebworkCalendarView> {
               calendarFormat: _calendarFormat,
               headerStyle: const HeaderStyle(formatButtonVisible: false),
               selectedDayPredicate: (day) => isSameDay(_selectedDay, day),
-              eventLoader: _index.eventsOnLocalDay,
+              eventLoader: _eventsOnSquare,
               onDaySelected: (selectedDay, focusedDay) => setState(() {
                 _selectedDay = selectedDay;
                 _focusedDay = focusedDay;

@@ -30,6 +30,7 @@ class WebworkRecurrenceField extends StatefulWidget {
     required this.allDay,
     required this.onChanged,
     required this.seriesStart,
+    this.frame = WebworkTimeFrame.device,
   });
 
   /// The current RRULE value, verbatim; `null` for "does not repeat".
@@ -43,6 +44,11 @@ class WebworkRecurrenceField extends StatefulWidget {
   /// Seeds the defaults, so "monthly" starts on the day the series starts
   /// rather than on the 1st.
   final DateTime seriesStart;
+
+  /// Whose day the controls show. A timed series is stored against its UTC
+  /// start, so the days its rule names are UTC days; the user reads the
+  /// device's. An all-day series is timezone-free and has no frame (§3.3).
+  final WebworkTimeFrame frame;
 
   @override
   State<WebworkRecurrenceField> createState() => _WebworkRecurrenceFieldState();
@@ -77,7 +83,16 @@ class _WebworkRecurrenceFieldState extends State<WebworkRecurrenceField> {
   late int _ordinalWeekday;
   _EndMode _endMode = _EndMode.never;
   int _count = 10;
+  /// The last day of the series, timezone-free, as the user reads it.
   late DateTime _until;
+
+  /// How far the shown day is ahead of the stored (UTC) one.
+  late final int _shift =
+      widget.allDay ? 0 : widget.frame.dayShift(widget.seriesStart);
+
+  DateTime _shownDate(DateTime instant) => widget.allDay
+      ? DateTime.utc(instant.year, instant.month, instant.day)
+      : widget.frame.dateOf(instant);
 
   late final TextEditingController _intervalController;
   late final TextEditingController _countController;
@@ -85,14 +100,17 @@ class _WebworkRecurrenceFieldState extends State<WebworkRecurrenceField> {
   @override
   void initState() {
     super.initState();
-    final start = widget.seriesStart.toUtc();
+    final start = _shownDate(widget.seriesStart.toUtc());
     _monthDay = start.day;
     _ordinalWeekday = start.weekday;
     _until = DateTime.utc(start.year + 1, start.month, start.day);
 
-    final rule = widget.value == null
+    final stored = widget.value == null
         ? null
         : WebworkRecurrenceRule.tryParse(widget.value!);
+    final rule = stored == null
+        ? null
+        : WebworkRecurrenceEditing.shiftDays(stored, _shift);
     if (rule != null) {
       _freq = rule.freq;
       _interval = rule.interval;
@@ -114,7 +132,7 @@ class _WebworkRecurrenceFieldState extends State<WebworkRecurrenceField> {
         _count = rule.count!;
       } else if (rule.until != null) {
         _endMode = _EndMode.until;
-        _until = rule.until!;
+        _until = _shownDate(rule.until!);
       }
     }
     _intervalController = TextEditingController(text: '$_interval');
@@ -153,15 +171,20 @@ class _WebworkRecurrenceFieldState extends State<WebworkRecurrenceField> {
           _monthDay,
       ],
     );
-    widget.onChanged(rule.format(allDay: widget.allDay));
+    widget.onChanged(WebworkRecurrenceEditing.shiftDays(rule, -_shift)
+        .format(allDay: widget.allDay));
   }
 
   /// A timed `UNTIL` bounds the *whole* chosen day, so a series that ends "on
   /// the 31st" includes the 31st's occurrence rather than stopping the night
   /// before it.
+  ///
+  /// The day is the one the user picked, so for a timed series it ends when
+  /// that day ends **in the frame they read it in**.
   DateTime _boundedUntil() => widget.allDay
       ? DateTime.utc(_until.year, _until.month, _until.day)
-      : DateTime.utc(_until.year, _until.month, _until.day, 23, 59, 59);
+      : widget.frame
+          .instant(_until.year, _until.month, _until.day, 23, 59, 59);
 
   static List<int> _sorted(Set<int> days) => days.toList()..sort();
 
@@ -410,6 +433,8 @@ class _WebworkRecurrenceFieldState extends State<WebworkRecurrenceField> {
             child: WebworkDateField(
               key: const ValueKey('recurrence-until'),
               label: 'Until',
+              // A day, not a moment: shown exactly as held.
+              local: false,
               value: _until,
               onChanged: (value) => setState(() {
                 _until = value;

@@ -16,6 +16,70 @@ library;
 import 'appointment.dart';
 import 'recurrence.dart';
 
+/// The reference frame a **calendar day** is read in.
+///
+/// Storage is UTC (D9 §3) and an instant has no day of its own: 01:00Z on the
+/// 23rd is the evening of the 22nd five hours west. Every transform that turns
+/// an instant into a day, or a day into an instant, therefore has to be told
+/// whose day — and is told through this, rather than assuming one.
+///
+/// [utc] is the default everywhere, which is what keeps a sync job and an
+/// agent deterministic: their answer does not depend on the clock of the
+/// machine they run on. An editor passes [device], because the day a user is
+/// reading is the device's.
+class WebworkTimeFrame {
+  /// A frame at a fixed [offset] from UTC.
+  const WebworkTimeFrame.fixed(Duration this.offset);
+
+  const WebworkTimeFrame._device() : offset = null;
+
+  /// The storage frame.
+  static const WebworkTimeFrame utc = WebworkTimeFrame.fixed(Duration.zero);
+
+  /// The zone of the machine this runs on, daylight saving included.
+  static const WebworkTimeFrame device = WebworkTimeFrame._device();
+
+  /// The offset from UTC, or null for [device], whose offset depends on the
+  /// instant.
+  final Duration? offset;
+
+  /// The wall clock [instant] shows in this frame, as a UTC-flagged value
+  /// whose fields are that wall clock.
+  DateTime wall(DateTime instant) {
+    final offset = this.offset;
+    if (offset != null) return instant.toUtc().add(offset);
+    final local = instant.toLocal();
+    return DateTime.utc(local.year, local.month, local.day, local.hour,
+        local.minute, local.second);
+  }
+
+  /// The instant at which this frame's wall clock reads the given fields.
+  DateTime instant(int year, int month, int day,
+      [int hour = 0, int minute = 0, int second = 0]) {
+    final offset = this.offset;
+    if (offset != null) {
+      return DateTime.utc(year, month, day, hour, minute, second)
+          .subtract(offset);
+    }
+    return DateTime(year, month, day, hour, minute, second).toUtc();
+  }
+
+  /// The date [instant] falls on in this frame, timezone-free (UTC midnight).
+  DateTime dateOf(DateTime instant) {
+    final w = wall(instant);
+    return DateTime.utc(w.year, w.month, w.day);
+  }
+
+  /// How many days this frame's date of [instant] is ahead of its UTC date:
+  /// -1, 0 or 1.
+  int dayShift(DateTime instant) {
+    final u = instant.toUtc();
+    return dateOf(instant)
+        .difference(DateTime.utc(u.year, u.month, u.day))
+        .inDays;
+  }
+}
+
 /// Whether the recurrence editor can present [rrule] as a set of controls.
 ///
 /// D9 §4.3 is "degrade, never delete": a rule outside the §4.1 subset stays on
@@ -27,6 +91,38 @@ class WebworkRecurrenceEditing {
 
   static bool isInterpretable(String? rrule) =>
       rrule == null || WebworkRecurrenceRule.tryParse(rrule) != null;
+
+  /// [rule] with every day it names moved by [days] (-1, 0 or 1).
+  ///
+  /// A rule is stored against the UTC start (D9 §3), so its `BYDAY` and
+  /// `BYMONTHDAY` name **UTC** days. An editor shows the day the user reads,
+  /// which is [WebworkTimeFrame.dayShift] away; this is the conversion between
+  /// the two, applied one way on load and the other on save.
+  ///
+  /// Exact for a weekday. For a day of the month it is exact while both days
+  /// exist in every month and lie in the same one; across a month boundary
+  /// (the 31st in one frame is the 1st in the other) a UTC rule cannot say
+  /// what the user means, and the day wraps within the month.
+  static WebworkRecurrenceRule shiftDays(WebworkRecurrenceRule rule, int days) {
+    if (days == 0) return rule;
+    final byDay = [
+      for (final d in rule.byDay)
+        WebworkByDay((d.weekday - 1 + days) % 7 + 1, d.ordinal),
+    ]..sort((a, b) {
+        final byOrdinal = (a.ordinal ?? 0).compareTo(b.ordinal ?? 0);
+        return byOrdinal != 0 ? byOrdinal : a.weekday.compareTo(b.weekday);
+      });
+    return WebworkRecurrenceRule(
+      freq: rule.freq,
+      interval: rule.interval,
+      count: rule.count,
+      until: rule.until,
+      byDay: byDay,
+      byMonthDay: [
+        for (final d in rule.byMonthDay) (d - 1 + days) % 31 + 1,
+      ]..sort(),
+    );
+  }
 }
 
 /// The D9 §4.4 occurrence actions over a calendar body's appointment list.
@@ -123,10 +219,15 @@ class WebworkOccurrenceEdit {
   /// exception list as belonging to the series identity, not to its timing.
   /// Exceptions that no longer name an occurrence simply stop matching, which
   /// is what RFC 5545 says a stale EXDATE does.
+  ///
+  /// When the edit changed the series' form, the kept exceptions change form
+  /// with it, reading their day in [frame] — the frame the edit itself was
+  /// made in, so an exception still names the occurrence it cancelled.
   static List<WebworkAppointment> replaceSeries(
     List<WebworkAppointment> appointments, {
     required String appointmentId,
     required WebworkAppointment edited,
+    WebworkTimeFrame frame = WebworkTimeFrame.utc,
   }) {
     final existing = _require(appointments, appointmentId);
     return [
@@ -143,7 +244,17 @@ class WebworkOccurrenceEdit {
             description: edited.description,
             location: edited.location,
             recurrence: edited.recurrence,
-            exceptions: _carryOver(existing.exceptions, edited.allDay),
+            exceptions: existing.allDay == edited.allDay
+                ? existing.exceptions
+                : [
+                    for (final e in existing.exceptions)
+                      WebworkAppointmentEditing.convertInstant(
+                        e,
+                        allDay: edited.allDay,
+                        hour: WebworkAppointmentEditing.defaultStartHour,
+                        frame: frame,
+                      ),
+                  ],
           ),
     ];
   }
@@ -155,13 +266,6 @@ class WebworkOccurrenceEdit {
     }
     throw ArgumentError.value(id, 'appointmentId', 'No such appointment');
   }
-
-  /// The exceptions of a series whose all-day form may have changed, put into
-  /// the form the new one requires (the constructor rejects a mismatch).
-  static List<DateTime> _carryOver(List<DateTime> exceptions, bool allDay) => [
-        for (final e in exceptions)
-          if (allDay) DateTime.utc(e.year, e.month, e.day) else e,
-      ];
 
   static DateTime _requireOccurrence(
       WebworkAppointment series, DateTime occurrenceStart) {
@@ -223,15 +327,19 @@ class WebworkAppointmentEditing {
   ///
   /// Exceptions change form alongside the event: an EXDATE has to equal an
   /// occurrence start to match one, and the occurrence starts have just moved.
+  ///
+  /// [frame] is whose day is meant. To all-day, an instant becomes the date it
+  /// falls on **in that frame**; to timed, a date becomes that hour **of that
+  /// frame's** day. The default is UTC, so a caller with no user in front of
+  /// it gets the same answer on every machine.
   static WebworkAppointment setAllDay(
-      WebworkAppointment appointment, bool allDay) {
+    WebworkAppointment appointment,
+    bool allDay, {
+    WebworkTimeFrame frame = WebworkTimeFrame.utc,
+  }) {
     if (appointment.allDay == allDay) return appointment;
-    DateTime convert(DateTime t, int hour) {
-      final u = t.toUtc();
-      return allDay
-          ? DateTime.utc(u.year, u.month, u.day)
-          : DateTime.utc(u.year, u.month, u.day, hour);
-    }
+    DateTime convert(DateTime t, int hour) =>
+        convertInstant(t, allDay: allDay, hour: hour, frame: frame);
 
     return WebworkAppointment(
       id: appointment.id,
@@ -246,5 +354,19 @@ class WebworkAppointmentEditing {
         for (final e in appointment.exceptions) convert(e, defaultStartHour),
       ],
     );
+  }
+
+  /// One instant of an appointment changing form: to the date it falls on in
+  /// [frame] when [allDay], and otherwise — [value] being a timezone-free
+  /// date — to [hour] o'clock of that date in [frame].
+  static DateTime convertInstant(
+    DateTime value, {
+    required bool allDay,
+    required int hour,
+    WebworkTimeFrame frame = WebworkTimeFrame.utc,
+  }) {
+    if (allDay) return frame.dateOf(value);
+    final date = value.toUtc();
+    return frame.instant(date.year, date.month, date.day, hour);
   }
 }

@@ -77,7 +77,12 @@ class _WebworkAppointmentEditorState extends State<WebworkAppointmentEditor> {
   }
 
   void _setAllDay(bool allDay) => setState(() {
-        _draft = WebworkAppointmentEditing.setAllDay(_draft, allDay);
+        // The day the user is reading is the device's (D9 §3.2).
+        _draft = WebworkAppointmentEditing.setAllDay(
+          _draft,
+          allDay,
+          frame: WebworkTimeFrame.device,
+        );
       });
 
   /// `end >= start`, in whichever form the draft is currently in.
@@ -182,7 +187,12 @@ class _WebworkAppointmentEditorState extends State<WebworkAppointmentEditor> {
             WebworkRecurrenceField(
               // Rebuilt from scratch when the form flips, because `UNTIL` has
               // to change value type with it (RFC 5545 ties it to `DTSTART`).
-              key: ValueKey('recurrence-${_draft.allDay}'),
+              //
+              // And when the start crosses midnight in one frame and not the
+              // other, because the days the rule names are shown in the
+              // device's frame and stored in UTC.
+              key: ValueKey('recurrence-${_draft.allDay}-'
+                  '${_draft.allDay ? 0 : WebworkTimeFrame.device.dayShift(_draft.start)}'),
               value: _draft.recurrence,
               allDay: _draft.allDay,
               seriesStart: _draft.start,
