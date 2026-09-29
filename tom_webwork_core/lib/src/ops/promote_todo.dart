@@ -199,15 +199,13 @@ Map<String, Object?> _textContent(
 /// `todo → calendar`: each item becomes an **all-day** appointment on its due
 /// date (D5 §2, D9 §9), `start = end = due`.
 ///
-/// **An undated item refuses the whole promotion.** D5 §2 wants the target
-/// editor opened so the user completes the date, and forbids the extraction
-/// from inventing data — but `WebworkAppointment` requires `start` and `end`,
-/// so there is no appointment to open an editor *on*. The two remaining
-/// choices were to invent a date (forbidden outright) or to extract the dated
-/// items and leave the rest (a partial operation, which is what
-/// `WebworkBoardDrop.plan` refuses to be). Refusing with the items named is the
-/// third: nothing is invented, nothing is half-done, and the user is told
-/// exactly which items to date first. The model gap is `woneprpd12`.
+/// **An undated item refuses the whole promotion**, which is D5 §2 rule 1: an
+/// extraction never invents data and is never partial, and where the target
+/// cannot hold the incomplete result it is refused with the items named.
+/// `WebworkAppointment` requires `start` and `end`, so a calendar is such a
+/// target — there is no appointment with an unset date to open an editor on.
+/// Inventing a date is forbidden, and extracting only the dated items is the
+/// partial operation `WebworkBoardDrop.plan` also refuses to be.
 Map<String, Object?> _calendarContent(
   List<WebworkTodo> items,
   List<String> lossy,

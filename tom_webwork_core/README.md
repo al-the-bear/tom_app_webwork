@@ -79,12 +79,10 @@ computes the UTC window the local day occupies and asks the expander about that.
 
 `webworkPromoteTodoItems` (D8 §3.4) is the first caller `extractToEmbedded`
 has ever had, and therefore the first row of the D5 §2 type matrix with an
-implementation behind it. `todo → calendar` is where the matrix and the model
-disagree: §2 wants an undated item to produce a target whose editor opens for
-completion, and forbids inventing data — but `WebworkAppointment` requires
-`start` and `end`, so there is no appointment to open an editor on. It refuses
-the whole promotion and names the undated items, rather than inventing a date
-(forbidden) or extracting only the dated half (a partial operation).
+implementation behind it. `todo → calendar` refuses a selection containing an
+undated item and names the items (D5 §2 rule 1): `WebworkAppointment` requires
+`start` and `end`, so the target cannot hold the missing field, and the
+extraction neither invents a date nor extracts only the dated half.
 
 `WebworkBoardsOverview` also carries the **workspace-level calendar view**
 (D9 §5): *"the calendar editor of a calendar section shows that section's own
