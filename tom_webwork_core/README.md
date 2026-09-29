@@ -517,6 +517,24 @@ both-present state, manufactured. S26 does not reach it either, for the same
 reason: the plaintext codec is in the default barrel because a plaintext-only
 build needs it.
 
+## What is unsaved, and what a refusal says
+
+**The history knows whether an entry is unsaved.** `WebworkDocument.saveCount`
+counts every time the document is brought level with what is stored, and a
+history entry notes the count when it takes effect. `WebworkUndoStack
+.hasUnsaved(label)` is therefore a comparison of two numbers: true for an
+entry that is in effect and took effect after the last save. Undoing it
+withdraws the answer and a save by any path retires it. The shell asks it
+whether a conflict resolution (`webworkResolveConflictLabel`) is among the
+changes a close would discard.
+
+**A refused lifecycle command is one notice.** `webworkStorageFailureNotice`
+turns whatever an open, a create or a save met into a
+`WebworkDiagnosticNotice`: the storage layer's own sentence to show, and
+fields to log that carry the locator and the failure's type and never the
+sentence. `webworkStorageFailureIsRetryable` is true only for a backend that
+did not answer or asked to wait.
+
 ## What a bundle left out (D1 §5.3, §9.3)
 
 A plaintext save strips password sections and every reference to them, so the
