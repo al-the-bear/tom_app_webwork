@@ -1,9 +1,9 @@
 /// wonecodeprpc16 — the roots are found, not counted.
 ///
-/// `wonecodeprpb6` derived the workspace root as `Directory.current` plus
+/// A suite once derived the workspace root as `Directory.current` plus
 /// `../..`. The count is right at exactly one depth, and the thing it reaches
 /// for is *optional* — a standalone `app_webwork` checkout genuinely has no
-/// `_ai` mount — so being wrong does not raise. It skips, with a message that
+/// workspace above it — so being wrong does not raise. It skips, with a message that
 /// says "standalone checkout" about a checkout that is nothing of the kind.
 ///
 /// These tests are about that property and not about the real tree: each builds

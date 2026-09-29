@@ -1,12 +1,17 @@
-/// Finding the two directories above this package that tests reach into, by
+/// Finding the two directories above this package that tests need, by
 /// **landmark** rather than by counting `..` segments.
+///
+/// What is reached for up there is scratch space (`ztmp`) and the sibling code
+/// repositories the package audit compares. Nothing in this repository reads
+/// the workspace's AI-state layer: a check that needs both that layer and this
+/// code is a workspace script, which is the only thing that sees both.
 ///
 /// Four sites used to derive a root by appending `..` to `Directory.current`,
 /// each with its own count — one, two, or two-and-a-path. Every one of them
 /// encodes the same unwritten assumption: that the package sits exactly where
 /// it sits today. Move `app_webwork` one level deeper and each silently
 /// addresses a different directory, and because the things being looked for are
-/// *optional* (a standalone checkout genuinely has no `_ai` mount), the failure
+/// *optional* (a standalone checkout genuinely has no workspace above it), the failure
 /// is not an error — it is a **skip for a reason that is not true**. That is
 /// the same shape the suites' own anti-vacuity guards exist to prevent, one
 /// level up from where they look.
@@ -35,12 +40,13 @@ import 'dart:io';
 
 import 'package:path/path.dart' as p;
 
-/// The workspace root — the directory holding `.tom_metadata/`, `_ai` and the
-/// project trees — or null when the run is not inside one.
+/// The workspace root — the directory holding `.tom_metadata/` and the project
+/// trees — or null when the run is not inside one.
 ///
 /// Null is a real answer and not a failure: `app_webwork` is a repository of
-/// its own and can be cloned on its own, and a suite that reaches for the `_ai`
-/// mount has to be able to say "there is no workspace here" rather than guess.
+/// its own and can be cloned on its own, and a suite that reaches for the
+/// workspace has to be able to say "there is no workspace here" rather than
+/// guess.
 Directory? findWorkspaceRoot({Directory? from}) =>
     _walkUp(from ?? Directory.current, (dir) => Directory(p.join(dir.path, '.tom_metadata')).existsSync());
 

@@ -1,4 +1,4 @@
-/// CI entry point for the eighteen package-boundary seams (woneprpb16,
+/// The command that audits the nineteen package-boundary seams (woneprpb16,
 /// woneprpb27, woneprpb30, woneprpc8, woneprpc13).
 ///
 /// D12 §8 requires the licence direction to be enforced mechanically rather
@@ -64,6 +64,8 @@ void main(List<String> arguments) {
         auditIndexContract(webworkRoot),
     'TEST-DEADLINE a test that spawns a child bounds itself':
         auditSpawnDeadlines(webworkRoot),
+    'AI-STATE nothing here reaches into the AI-state layer':
+        auditAiStateIndependence(webworkRoot),
   };
 
   var failed = 0;
@@ -83,5 +85,5 @@ void main(List<String> arguments) {
     stderr.writeln('\n$failed package-boundary violation(s).');
     exit(1);
   }
-  if (!quiet) stdout.writeln('\nAll eighteen package boundaries hold.');
+  if (!quiet) stdout.writeln('\nAll nineteen package boundaries hold.');
 }

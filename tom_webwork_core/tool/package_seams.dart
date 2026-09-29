@@ -2514,6 +2514,92 @@ List<SeamViolation> auditSpawnDeadlines(String webworkRoot) {
   return violations;
 }
 
+// ---------------------------------------------------------------------------
+// Seam 19 — nothing here reaches into the AI-state layer (AI-STATE)
+// ---------------------------------------------------------------------------
+
+/// The AI-state layer's folder name, assembled so that this file does not
+/// itself contain it.
+final aiStateFolder = ['_', 'ai'].join();
+
+/// The folder named as a path segment or a bare word — not as part of an
+/// identifier such as a field called `_aiTransports`, nor of a package name.
+final _aiStateReference =
+    RegExp('(?<![A-Za-z0-9_])${RegExp.escape(aiStateFolder)}(?![A-Za-z0-9_])');
+
+const _sourceExtensions = {
+  '.dart', '.yaml', '.yml', '.json', '.sh', '.ps1', '.js', '.mjs', '.cjs',
+  '.py', '.cc', '.cpp', '.h', '.swift', '.cmake', '.txt',
+};
+
+const _generatedDirectories = {
+  '.git', '.dart_tool', 'build', 'node_modules', 'ephemeral', '.idea',
+  'Pods', '.symlinks',
+};
+
+/// No code, test, tool or build file in this repository names the workspace's
+/// AI-state folder.
+///
+/// The repository is code and can be cloned on its own. The AI-state layer is
+/// a different repository, mounted beside it on a workstation and absent
+/// anywhere else, and it holds plans and specifications rather than anything a
+/// build consumes. A test that reads it passes or skips depending on where it
+/// was run, and a build step that reads it does not build elsewhere. A check
+/// that needs both is a workspace script, which is the only thing that sees
+/// both.
+///
+/// Comments count: a comment that gives a path into that layer is a pointer
+/// somebody follows. Markdown does not — a README may say where a
+/// specification lives.
+List<SeamViolation> auditAiStateIndependence(String webworkRoot) {
+  final violations = <SeamViolation>[];
+  var scanned = 0;
+
+  void walk(Directory directory) {
+    final entries = directory.listSync(followLinks: false)
+      ..sort((a, b) => a.path.compareTo(b.path));
+    for (final entry in entries) {
+      final name = p.basename(entry.path);
+      if (entry is Directory) {
+        if (!_generatedDirectories.contains(name)) walk(entry);
+        continue;
+      }
+      if (entry is! File) continue;
+      if (!_sourceExtensions.contains(p.extension(name))) continue;
+      if (name == 'pubspec.lock') continue;
+      final String text;
+      try {
+        text = entry.readAsStringSync();
+      } on FileSystemException {
+        continue; // Not text.
+      }
+      scanned++;
+      final lines = text.split('\n');
+      for (var i = 0; i < lines.length; i++) {
+        if (!_aiStateReference.hasMatch(lines[i])) continue;
+        violations.add(SeamViolation(
+          'AI-STATE',
+          '${p.relative(entry.path, from: webworkRoot)}:${i + 1} names the '
+              'AI-state folder — `${lines[i].trim()}`. Nothing in this '
+              'repository reads, writes or points into that layer; a check '
+              'that needs it is a workspace script.',
+        ));
+      }
+    }
+  }
+
+  final root = Directory(webworkRoot);
+  if (root.existsSync()) walk(root);
+  if (scanned == 0) {
+    violations.add(SeamViolation(
+      'AI-STATE',
+      'no source file was found under $webworkRoot, so the check proved '
+          'nothing.',
+    ));
+  }
+  return violations;
+}
+
 List<SeamViolation> auditAllSeams({
   required String webworkRoot,
   required String workspaceRoot,
@@ -2537,6 +2623,7 @@ List<SeamViolation> auditAllSeams({
       ...auditTestRootDerivation(webworkRoot),
       ...auditIndexContract(webworkRoot),
       ...auditSpawnDeadlines(webworkRoot),
+      ...auditAiStateIndependence(webworkRoot),
     ];
 
 /// The `app_webwork` directory, resolved from a file inside `tom_webwork_core`.

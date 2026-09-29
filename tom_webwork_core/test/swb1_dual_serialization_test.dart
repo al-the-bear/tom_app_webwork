@@ -1,8 +1,7 @@
 /// swb1 — Validation experiment SP-FMT: dual serialization
 /// (YAML bundle + KDBX container) over one `tom_webwork_core` model.
 ///
-/// Covers the ten assertions of quest todo `swb1`
-/// (`_ai/quests/webwork/todos.webwork.todo.yaml`).
+/// Covers the ten assertions of the SP-FMT validation experiment.
 library;
 
 import 'dart:io';

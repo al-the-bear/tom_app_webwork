@@ -148,9 +148,9 @@ where D11 §6.1 asks for 2×.
 1. Raise `WebworkGitHubIssueAnnotationStore.defaultListConsistencyWindow` in
    `tom_webwork_core/lib/src/github/github_issue_store.dart` to
    **${wanted.inSeconds} s**.
-2. Record this measurement as an amendment in **D11 §6.1** of
-   `_ai/quests/webwork/wave1.spec_collaboration.webwork.md`, beside the
-   existing ones, so the series showing the lag growing with the repository
+2. Record this measurement as an amendment in **D11 §6.1** of the
+   collaboration specification (`wave1.spec_collaboration.webwork.md`), beside
+   the existing ones, so the series showing the lag growing with the repository
    stays readable.
 
 **This is a spec amendment, not a build break.** The suite is account-gated and

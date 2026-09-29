@@ -817,8 +817,9 @@ void main() {
             '${corpus.length} sections it no longer is. Raise '
             '`WebworkGitHubIssueAnnotationStore.defaultListConsistencyWindow` '
             '(lib/src/github/github_issue_store.dart) to '
-            '${nextConsistencyWindow(worst).inSeconds} s and amend D11 §6.1 in '
-            '_ai/quests/webwork/wave1.spec_collaboration.webwork.md. This is a '
+            '${nextConsistencyWindow(worst).inSeconds} s and amend D11 §6.1 of '
+            'the collaboration specification '
+            '(wave1.spec_collaboration.webwork.md). This is a '
             'spec amendment, not a build break — see the AMENDMENT REQUESTED '
             'block above and in ${report.file.path}',
       );

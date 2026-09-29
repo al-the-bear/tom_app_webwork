@@ -37,7 +37,7 @@ void main() {
         "final root = Directory('UP');",
         "final f = File('UP/tom_webwork_core/pubspec.yaml');",
         "final d = Directory(\"UP/tom_webwork_core/lib\").listSync();",
-        "final f = File(\n    'UP/UP/_ai/x.md',\n);",
+        "final f = File(\n    'UP/UP/notes/x.md',\n);",
       ]) {
         expect(upwardPathDerivations(snippet(source)), isNotEmpty,
             reason: snippet(source));
@@ -48,7 +48,7 @@ void main() {
         'wherever in the arguments the climb is', () {
       for (final source in [
         "final root = p.join(Directory.current.path, 'UP', 'UP');",
-        "final root = p.normalize(p.join(here, 'UP/UP/_ai'));",
+        "final root = p.normalize(p.join(here, 'UP/UP/notes'));",
         "final f = File(p.join(Directory.current.path, 'UP', 'x.yaml'));",
         "final root = p.canonicalize('UP');",
       ]) {

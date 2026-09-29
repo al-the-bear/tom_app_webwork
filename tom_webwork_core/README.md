@@ -181,6 +181,25 @@ look*: ask D2 §8.2's partition rather than testing `sectionId == null` (a
 `childrenChanged` (items and appointments live in `content`), and let the
 document rather than the mutation say what the section now holds.
 
+**The change kinds.** `WebworkDocument.changes` emits one of these, and
+`WebworkChangeEvent.isSectionScoped` answers the Scope column:
+
+<!-- change-kinds -->
+| Kind | Scope | `sectionId` |
+| ---- | ----- | ----------- |
+| `added` | section | the new section |
+| `removed` | section | the removed section |
+| `contentChanged` | section | the section |
+| `metaChanged` | section | the section |
+| `childrenChanged` | section | the parent |
+| `preferencesChanged` | document | **null** |
+| `conflictsChanged` | document | the anchor section |
+<!-- /change-kinds -->
+
+The table is checked against events the mutation API emits
+(`test/woneprpc92_change_vocabulary_test.dart`), so a kind added without a row
+fails there.
+
 It **computes no inverse of its own**. A section write goes through the type's
 codec into `webworkWriteContent`, which routes to the owning document's §2.3
 `updateContent` — so the inverse, the `modified` bump, the dirty flag, the §8.2
@@ -420,8 +439,8 @@ drop assembled a group nobody could see while its two writes reached the undo
 stack as two separate entries. A gesture spanning two writes needs a **group on
 the document** (`runGroupAsync`), which is the only form the stack can observe.
 
-`tool/check_package_seams.dart` is the command CI runs; it reports **eighteen**
-boundaries. Beside S8 and S8-R above: **S8-A**, the same obligation for the D11
+`tool/check_package_seams.dart` is the command that runs the audit; it reports
+**nineteen** boundaries. Beside S8 and S8-R above: **S8-A**, the same obligation for the D11
 §3 collaboration store, whose nine mutators return `Future<void>` and so leave a
 direct caller with no way back — a human-authored annotation write goes through
 `WebworkAnnotationEdit`, the §8.1 annotation panel and the D8 §3.3 todo
@@ -455,7 +474,14 @@ Equal bounds are not a tie — the harness timer starts earlier, so it always
 wins, abandons the body mid-wait and leaves a live child. A spawning file is
 one that calls `Process.start`/`run`/`runSync` **or names a declaration from a
 file that does**, in any package, so a suite that only builds a transport which
-spawns is found as well —
+spawns is found as well — **AI-STATE**, the rule that no code, test, tool or
+build file in this repository names the workspace's AI-state folder: the
+repository can be cloned on its own and that layer is another repository,
+present on a workstation and absent elsewhere, so a test that read it would
+pass or skip by location. A check that needs both sides is a workspace script
+(`_bin/check_change_vocabulary.py`, `_bin/check_fork_names.py`,
+`_bin/check_fork_pins.py`). Comments count; markdown does not, so a README may
+say where a specification lives —
 and the scripting framing vocabulary described next. `specification.webwork.md` §6.8
 classifies all 33 integration seams as mechanical, test or prose, so a seam that
 is *not* audited says so rather than being missing.

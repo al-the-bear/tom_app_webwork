@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "webwork-manifest/1.0",
   "title": "Webwork bundle manifest (webwork.yaml)",
-  "description": "Validates the root manifest of a Webwork plaintext YAML bundle. Normative source: _ai/quests/webwork/wave1.specification.webwork.md §5.3, with §5.6 (assets), §5.7 (preferences), §8.4 (conflicts) and §9.3 (warnings) owning the optional keys.",
+  "description": "Validates the root manifest of a Webwork plaintext YAML bundle. Normative source: the Webwork file-format specification (D1) §5.3, with §5.6 (assets), §5.7 (preferences), §8.4 (conflicts) and §9.3 (warnings) owning the optional keys.",
   "type": "object",
   "required": ["webwork"],
   "additionalProperties": false,
