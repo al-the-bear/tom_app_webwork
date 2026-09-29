@@ -172,6 +172,9 @@ class X {}
         'tom_webwork_spreadsheets',
         'tom_webwork_todos',
         'tom_webwork_calendars',
+        // The composition package both roots call: the browser root reaches
+        // the editors through it, so it has to stay kdbx-free too.
+        'tom_webwork_views',
       ]) {
         final barrel = at(package, p.join('lib', '$package.dart'));
         expect(File(barrel).existsSync(), isTrue, reason: '$package has moved');

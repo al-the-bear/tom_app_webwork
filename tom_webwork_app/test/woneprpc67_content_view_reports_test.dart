@@ -18,7 +18,7 @@ library;
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:tom_webwork_app/src/content_views.dart';
+import 'package:tom_webwork_views/tom_webwork_views.dart';
 import 'package:tom_webwork_calendars/tom_webwork_calendars.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 import 'package:tom_webwork_documents/tom_webwork_documents.dart';

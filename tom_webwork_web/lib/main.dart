@@ -12,7 +12,7 @@ import 'package:tom_webwork_core/tom_webwork_github.dart';
 import 'package:tom_webwork_ui/tom_webwork_ui.dart';
 
 import 'src/annotation_stores.dart';
-import 'src/content_views.dart';
+import 'package:tom_webwork_views/tom_webwork_views.dart';
 import 'src/github_actions.dart';
 import 'src/session_storage.dart';
 
@@ -178,7 +178,7 @@ class _WebworkWebAppState extends State<WebworkWebApp> {
       // cannot start.
     );
     _app.actions = WebworkGitHubActions(_app);
-    registerWebworkWebContentViews(_app);
+    registerWebworkContentViews(_app);
     _scheduler.start();
   }
 

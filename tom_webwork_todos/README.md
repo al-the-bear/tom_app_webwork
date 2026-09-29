@@ -128,7 +128,7 @@ todo model, the board model, the projection and the drop planner are all in
 ## Registration
 
 The editors are registered into the shell's `WebworkContentViewRegistry` by the
-**composition root** (`tom_webwork_app`), not by `tom_webwork_ui` — that seam is
+**composition roots**, through `tom_webwork_views`, not by `tom_webwork_ui` — that seam is
 what keeps the shell on `tom_webwork_core` alone.
 
 ## Example

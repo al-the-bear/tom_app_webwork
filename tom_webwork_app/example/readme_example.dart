@@ -29,7 +29,7 @@ import 'package:tom_webwork_ui/tom_webwork_ui.dart';
 // the reader is standing.
 import 'package:tom_webwork_app/src/annotation_stores.dart';
 import 'package:tom_webwork_app/src/app_settings.dart';
-import 'package:tom_webwork_app/src/content_views.dart';
+import 'package:tom_webwork_views/tom_webwork_views.dart';
 import 'package:tom_webwork_app/src/local_file_actions.dart';
 
 WebworkAppState buildDesktopRoot() {

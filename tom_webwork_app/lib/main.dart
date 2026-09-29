@@ -13,7 +13,7 @@ import 'package:tom_webwork_ui/tom_webwork_ui.dart';
 
 import 'src/annotation_stores.dart';
 import 'src/app_settings.dart';
-import 'src/content_views.dart';
+import 'package:tom_webwork_views/tom_webwork_views.dart';
 import 'src/diagnostics_log.dart';
 import 'src/local_file_actions.dart';
 import 'src/secret_store.dart';

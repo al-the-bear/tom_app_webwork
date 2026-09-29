@@ -1,0 +1,37 @@
+name: tom_webwork_views
+description: >-
+  Webwork content-view registration: the one function that wires the
+  content-type editors into the tom_webwork_ui shell's registry, called by
+  every composition root. License: GPL-3.0-or-later.
+publish_to: none
+version: 0.1.0
+repository: https://github.com/al-the-bear/tom_app_webwork
+
+environment:
+  sdk: ^3.10.8
+
+dependencies:
+  flutter:
+    sdk: flutter
+  tom_webwork_core:
+    path: ../tom_webwork_core
+  # The registry the editors are registered into, and the annotation panel's
+  # two editor slots.
+  tom_webwork_ui:
+    path: ../tom_webwork_ui
+  # The four content-type packages whose editors are registered. They depend
+  # on core and the shell, never on each other (arc §5); this package is where
+  # they meet.
+  tom_webwork_documents:
+    path: ../tom_webwork_documents
+  tom_webwork_spreadsheets:
+    path: ../tom_webwork_spreadsheets
+  tom_webwork_calendars:
+    path: ../tom_webwork_calendars
+  tom_webwork_todos:
+    path: ../tom_webwork_todos
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^6.0.0

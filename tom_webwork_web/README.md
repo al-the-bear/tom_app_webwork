@@ -149,10 +149,11 @@ See the D3 §5 amendment recorded in `wave1.spec_technical_design.webwork.md`.
   `localStorage` (see above for why, and for the open IndexedDB question). The
   conditional import is what lets the package be tested at all, since
   a library importing `package:web` does not compile on the VM.
-- **`src/content_views.dart`** — the same five content views the desktop root
-  registers. Deliberately parallel rather than shared: extracting the two would
-  need a package both roots depend on, and the desktop root was out of scope
-  for the change that created this one.
+- **The content editors** are not a file here: both roots call
+  `registerWebworkContentViews` from `tom_webwork_views`, so this build
+  registers exactly what the desktop one does. An editor that stops building
+  for the browser fails this root's `flutter build web`, which is the finding
+  the root exists to produce.
 
 ## Building
 
@@ -185,7 +186,7 @@ import 'package:flutter/material.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 import 'package:tom_webwork_core/tom_webwork_github.dart';
 import 'package:tom_webwork_ui/tom_webwork_ui.dart';
-import 'package:tom_webwork_web/src/content_views.dart';
+import 'package:tom_webwork_views/tom_webwork_views.dart';
 import 'package:tom_webwork_web/src/github_actions.dart';
 import 'package:tom_webwork_web/src/session_storage.dart';
 
@@ -217,7 +218,7 @@ void main() {
     // `ai` omitted: both D13 transports are local processes a tab cannot start.
   );
   app.actions = WebworkGitHubActions(app);
-  registerWebworkWebContentViews(app);
+  registerWebworkContentViews(app);
 
   runApp(MaterialApp(
     home: WebworkAppScope(

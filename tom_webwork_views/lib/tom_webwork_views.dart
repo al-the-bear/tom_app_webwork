@@ -1,21 +1,9 @@
-/// Wires the production content-type editors into the shell's
-/// [WebworkContentViewRegistry] for the **web** root.
+/// The one registration of Webwork's content-type editors.
 ///
-/// Deliberately parallel to `tom_webwork_app/lib/src/content_views.dart` rather
-/// than shared with it. Registering the same set is the point of this root
-/// existing — a content view that does not build for web is exactly the finding
-/// a web build is supposed to produce — but the registration is *composition*,
-/// and a composition root states what its own build contains. Extracting the
-/// two into one place would need a package both roots can depend on, and the
-/// desktop root is out of scope here; the duplication is recorded rather than
-/// left to be discovered.
-///
-/// The registered set is identical to the desktop one, and that is the
-/// assertion: `text`, `todo`, `kanban`, `spreadsheet`, `calendar`, plus the
-/// D11 §8 annotation panel's two injected editor slots. `container` and
-/// `password` keep the read-only fallback — and on web `password` can never be
-/// more than that anyway, since P7 puts password sections in KDBX and KDBX does
-/// not run here.
+/// A **composition** package: it names the four content-type packages and the
+/// shell, and holds the single function every composition root calls. It is not
+/// part of the shell — `tom_webwork_ui` may name none of the editors — and it
+/// is not a root: it chooses no storage backend, no key binding and no store.
 library;
 
 import 'package:flutter/material.dart';
@@ -26,7 +14,70 @@ import 'package:tom_webwork_spreadsheets/tom_webwork_spreadsheets.dart';
 import 'package:tom_webwork_todos/tom_webwork_todos.dart';
 import 'package:tom_webwork_ui/tom_webwork_ui.dart';
 
-void registerWebworkWebContentViews(WebworkAppState app) {
+/// Wires the production content-type editors into the shell's
+/// [WebworkContentViewRegistry].
+///
+/// Called by every composition root — the desktop one and the browser one make
+/// the same call — so `tom_webwork_ui` stays on `tom_webwork_core` alone and
+/// never hard-depends on `appflowy_editor` / `pluto_grid` / `table_calendar`
+/// (the §1.2 registry seam), and so the set of registered editors is stated
+/// once. A root that registered its own copy could ship a build quietly
+/// missing an editor, which is the failure a second root exists to detect.
+///
+/// Registered types:
+///
+/// * `text` → [WebworkDocumentEditor], the D6 `appflowy_editor` body, at
+///   depth 0 (a tab, a merge pane); [WebworkTextSectionBody] inside a host,
+///   where the blocks are drawn as widgets so their heading levels can rebase
+///   by the context's §3.7 depth — which an `AppFlowyEditor` cannot do;
+/// * `spreadsheet` → [WebworkSheetGrid], the editing PlutoGrid (edits recalc
+///   and write back through the section body);
+/// * `calendar` → [WebworkCalendarView] over a [WebworkEventIndex] built from
+///   the section's own §5.3 appointments **and** the folder's D11 §6.1 sidecar
+///   appointments, with the D9 §7 editing surface;
+/// * `todo` → [WebworkTodoChecklist], the D8 §4 checklist editor;
+/// * `kanban` → [WebworkBoardView], the D8 §7 board, projecting body items and
+///   anchored D11 todos alike;
+/// * `script` → [WebworkScriptSectionBody], the D33 §3.7 editor, which comes
+///   from the shell rather than a content package because C9 has none.
+///
+/// The two aggregating types take `data.annotations` — the store for the
+/// document's folder, resolved once by the shell (D11 §1.1). They are the two
+/// that would otherwise show a *partial* answer: a calendar missing the sidecar
+/// appointments and a board missing the collaboration todos both look complete
+/// while being wrong, which is worse than being empty.
+///
+/// `container` and `password` keep the read-only fallback until their
+/// dedicated editors land (C8 is D10).
+///
+/// It also fills the D11 §8 annotation panel's two editor slots
+/// ([WebworkAnnotationEditorRegistry]) — the todo row and the appointment
+/// dialog — for the same reason and through the same kind of seam. A panel with
+/// empty slots degrades quietly (its add buttons are simply disabled), so the
+/// registration is asserted in
+/// this package's `test/woneprpb19_annotation_editor_wiring_test.dart` rather
+/// than trusted.
+///
+/// In every case a `source` view mode renders a read-only content dump; the
+/// per-type widgets own the `rendered` surface. A `readOnly` context — what the
+/// D5 §5 merge view hands in for its base/ours/theirs panes — is passed to
+/// every registered body that has an editing mode: the spreadsheet grid, the
+/// checklist, the board and the calendar. [WebworkTextSectionBody] renders
+/// only and is read-only already.
+///
+/// Every body is handed `data.scope` rather than a resolver a root builds:
+/// the shell owns `renderScopeFor`, so "resolve against this document, then
+/// against every other open one" is decided once instead of once per root, and
+/// the registry travels into an embed's recursion with it.
+///
+/// None of the editing bodies hands a root an inverse, and there is nothing
+/// to bind. Every one of those writes goes through the D2 §2.3 mutation API,
+/// which records its own inverse on the owning document, so a sink wired up
+/// here would hold a second copy of the same fact — the double bookkeeping seam
+/// S8 exists to prevent. What a gesture spanning two bodies needs is a *group*
+/// on the document (`runGroupAsync`), not a collector in the host: a group is
+/// the only form the undo stack can observe.
+void registerWebworkContentViews(WebworkAppState app) {
   Widget renderedOrSource(
     WebworkContentViewContext data,
     Widget Function() rendered,

@@ -23,23 +23,17 @@ dependencies:
   # store owns and closes — so it cannot share the storage backend's.
   tom_github_api:
     path: ../../tom_ai/devops/tom_github_api
-  # Three of the four entry points: the default, `tom_webwork_github.dart`, and
-  # `tom_webwork_kdbx.dart` — the last only because the shell's own
-  # `WebworkKeyController` is typed on a class that lives behind it. It LINKS
-  # under dart2js; it is never exercised (see README). `tom_webwork_io.dart` is
-  # the one that must stay out: it imports `dart:io` and would not link at all.
+  # Two of the four entry points: the default and `tom_webwork_github.dart`.
+  # `tom_webwork_kdbx.dart` stays out — `package:kdbx` links under dart2js and
+  # cannot run, and the shell's key surface is typed on a kdbx-free port — and
+  # so does `tom_webwork_io.dart`, which imports `dart:io` and would not link.
   tom_webwork_core:
     path: ../tom_webwork_core
   tom_webwork_ui:
     path: ../tom_webwork_ui
-  tom_webwork_documents:
-    path: ../tom_webwork_documents
-  tom_webwork_spreadsheets:
-    path: ../tom_webwork_spreadsheets
-  tom_webwork_calendars:
-    path: ../tom_webwork_calendars
-  tom_webwork_todos:
-    path: ../tom_webwork_todos
+  # The content editors, through the one registration both roots call.
+  tom_webwork_views:
+    path: ../tom_webwork_views
 
 dev_dependencies:
   flutter_test:

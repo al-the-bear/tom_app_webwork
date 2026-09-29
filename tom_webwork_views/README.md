@@ -1,0 +1,84 @@
+# tom_webwork_views
+
+The **one registration** of Webwork's content-type editors into the shell.
+
+Every composition root has to tell the shell which editor draws which section
+type. The desktop root and the browser root need the *same* answer — that is
+the point of a second root existing, since an editor that does not build for
+the browser is exactly the finding a browser build is there to produce. They
+used to hold a copy each, about 170 identical lines, because the desktop root
+imports `dart:io` and the browser root cannot depend on it. This package is the
+place both can depend on.
+
+## What is here
+
+- **`registerWebworkContentViews(app)`** — registers the editors for the six
+  section types that have one, and fills the annotation panel's two editor
+  slots:
+
+  | Section type | Editor | From |
+  | --- | --- | --- |
+  | `text` | `WebworkDocumentEditor` at depth 0; `WebworkTextSectionBody` inside a host | `tom_webwork_documents` |
+  | `spreadsheet` | `WebworkSheetGrid` | `tom_webwork_spreadsheets` |
+  | `calendar` | `WebworkCalendarView` over a `WebworkEventIndex` | `tom_webwork_calendars` |
+  | `todo` | `WebworkTodoChecklist` | `tom_webwork_todos` |
+  | `kanban` | `WebworkBoardView` | `tom_webwork_todos` |
+  | `script` | `WebworkScriptSectionBody` | `tom_webwork_ui` — C9 has no Flutter package of its own |
+
+  `container` and `password` keep the shell's read-only fallback.
+
+## What is deliberately not here
+
+- **Nothing a root decides.** No storage backend, no key binding, no document
+  codec, no annotation store. A root still states what its build contains; this
+  package only removes the one statement that was the same in every root.
+- **Nothing of the shell.** `tom_webwork_ui` names none of the editors and does
+  not depend on this package. The arrow runs root → views → shell.
+
+## Entry point
+
+`package:tom_webwork_views/tom_webwork_views.dart` — the only one. It pulls in
+Flutter, the shell and the four content-type packages, and through them
+`appflowy_editor`, `pluto_grid` and `table_calendar`.
+
+## Example
+
+```dart
+import 'package:flutter/material.dart';
+import 'package:tom_webwork_core/tom_webwork_core.dart';
+import 'package:tom_webwork_ui/tom_webwork_ui.dart';
+import 'package:tom_webwork_views/tom_webwork_views.dart';
+
+void main() {
+  final keys = WebworkKeyController(
+    provider: WebworkMemoryKeyRegistry(),
+    store: InMemoryWebworkKeyStore(),
+  );
+  final app = WebworkAppState(
+    workspace: WebworkWorkspaceController(),
+    // No storage backends here: which exist is a root's decision (D3 §5).
+    lifecycle: WebworkLifecycleController(keys: keys, backends: const []),
+    keys: keys,
+  );
+
+  // The one call every composition root makes. After it, `text`, `todo`,
+  // `kanban`, `spreadsheet`, `calendar` and `script` sections render through
+  // their real editors, and the annotation panel can add a todo or an
+  // appointment.
+  registerWebworkContentViews(app);
+
+  runApp(MaterialApp(
+    home: WebworkAppScope(state: app, child: const WebworkShell()),
+  ));
+}
+```
+
+The compiled form is `example/readme_example.dart`.
+
+License: GPL-3.0-or-later (all `tom_webwork_*` packages adopt the
+`kdbx` / `appflowy_editor` license as the product license).
+
+Quest context: `_ai/quests/webwork/` (D4 §1.2, the content-view registry seam).
+
+Status: 0.1.0 — green under `flutter test`, with no network, credential or
+device needed.

@@ -15,7 +15,7 @@ import 'package:flutter/material.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 import 'package:tom_webwork_core/tom_webwork_github.dart';
 import 'package:tom_webwork_ui/tom_webwork_ui.dart';
-import 'package:tom_webwork_web/src/content_views.dart';
+import 'package:tom_webwork_views/tom_webwork_views.dart';
 import 'package:tom_webwork_web/src/github_actions.dart';
 import 'package:tom_webwork_web/src/session_storage.dart';
 
@@ -47,7 +47,7 @@ void main() {
     // `ai` omitted: both D13 transports are local processes a tab cannot start.
   );
   app.actions = WebworkGitHubActions(app);
-  registerWebworkWebContentViews(app);
+  registerWebworkContentViews(app);
 
   runApp(MaterialApp(
     home: WebworkAppScope(

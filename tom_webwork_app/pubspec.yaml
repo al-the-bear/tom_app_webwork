@@ -42,6 +42,9 @@ dependencies:
     path: ../tom_webwork_calendars
   tom_webwork_todos:
     path: ../tom_webwork_todos
+  # The one content-view registration, shared with the browser root.
+  tom_webwork_views:
+    path: ../tom_webwork_views
   # The D13 provider, named here and nowhere else: `tom_webwork_ui` consumes
   # the port from `tom_webwork_core` (S26), so the concrete Anthropic adapter
   # and its transports are a composition-root decision like the storage

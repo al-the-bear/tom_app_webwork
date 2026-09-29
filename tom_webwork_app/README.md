@@ -64,10 +64,11 @@ implementations the shell's seams ask for.
   picker and a save panel: the `.ics` review, the export's scope choice and the
   encode are all the shell's.
 - **`registerWebworkContentViews`** — wires the production content editors into
-  the shell's `WebworkContentViewRegistry`. This lives in the **app**, not in
-  `tom_webwork_ui`, which is why the shell stays on `tom_webwork_core` alone
-  and never hard-depends on `appflowy_editor` / `pluto_grid` /
-  `table_calendar`. Registered: `text` → `WebworkDocumentEditor` at depth 0 and
+  the shell's `WebworkContentViewRegistry`. It comes from
+  **`tom_webwork_views`**, the one registration this root and the browser root
+  both call, not from `tom_webwork_ui` — which is why the shell stays on
+  `tom_webwork_core` alone and never hard-depends on `appflowy_editor` /
+  `pluto_grid` / `table_calendar`. Registered: `text` → `WebworkDocumentEditor` at depth 0 and
   `WebworkTextSectionBody` inside a host (the D6 editor cannot rebase heading
   levels, and a §3.7 embed needs it to — woneprpc56), `todo` →
   `WebworkTodoChecklist`, `spreadsheet` → `WebworkSheetGrid`, `calendar` →
@@ -297,7 +298,7 @@ import 'package:tom_webwork_ui/tom_webwork_ui.dart';
 // the reader is standing.
 import 'package:tom_webwork_app/src/annotation_stores.dart';
 import 'package:tom_webwork_app/src/app_settings.dart';
-import 'package:tom_webwork_app/src/content_views.dart';
+import 'package:tom_webwork_views/tom_webwork_views.dart';
 import 'package:tom_webwork_app/src/local_file_actions.dart';
 
 WebworkAppState buildDesktopRoot() {
