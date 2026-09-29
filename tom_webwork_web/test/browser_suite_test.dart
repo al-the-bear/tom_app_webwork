@@ -56,10 +56,10 @@ void main() {
       expect(
         result.exitCode,
         0,
-        reason: 'the browser-only suite failed. It is the only place '
-            '`BrowserStorageBundleMedium` is executed, so a red here means the '
-            'web root\'s D3 §4 journal is not durable — the one property it '
-            'exists for.\n'
+        reason: 'the browser-only suite failed. It is the only place the '
+            'two browser halves are executed rather than compiled: '
+            '`BrowserStorageBundleMedium`, on which the D3 §4 journal\'s '
+            'durability rests, and the export\'s download.\n'
             'stdout:\n${result.stdout}\nstderr:\n${result.stderr}',
       );
 

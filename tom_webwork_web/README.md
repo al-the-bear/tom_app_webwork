@@ -144,7 +144,13 @@ See the D3 §5 amendment recorded in `wave1.spec_technical_design.webwork.md`.
   `download` attribute over a blob URL. Conditionally imported for the reason
   below, and off-web it returns null — "this process could not offer the file",
   which is the same value a refused download returns, so the shell has one case
-  to handle rather than two.
+  to handle rather than two. It is **executed**, not only
+  compiled: `test/browser/download_test.dart` runs on Chrome with the
+  anchor's `click` replaced by one that reads the URL at that instant, so it
+  shows the URL was alive when the click needed it, that it yielded the
+  exported text under the stated type, and that it is revoked afterwards. What
+  a page cannot see is a file arriving on disk, and whether an engine starts a
+  download from a detached anchor; neither is claimed.
 - **`src/session_storage*.dart`** — the D3 §4 journal's medium, over
   `localStorage` (see above for why, and for the open IndexedDB question). The
   conditional import is what lets the package be tested at all, since
