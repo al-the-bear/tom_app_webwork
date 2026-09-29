@@ -88,6 +88,9 @@ export 'src/lifecycle/lifecycle_controller.dart';
 export 'src/lifecycle/save_flow.dart';
 
 // Shell.
+export 'src/structure/section_picker.dart';
+export 'src/structure/structure_dialogs.dart';
+export 'src/structure/structure_flow.dart';
 export 'src/shell/app_state.dart';
 export 'src/shell/preferences_controller.dart';
 export 'src/shell/host_io.dart';

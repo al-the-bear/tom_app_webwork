@@ -255,7 +255,7 @@ void main() {
           newSectionId: idNew,
           target: WebworkTodoExtractionTarget.calendar,
         ),
-        throwsA(isA<WebworkTodoExtractionRefused>()
+        throwsA(isA<WebworkExtractionRefused>()
             .having((e) => e.itemIds, 'itemIds', ['i1'])),
         reason: 'D5 §2 forbids inventing data, an appointment requires a date, '
             'and extracting only the dated half would be a partial operation',

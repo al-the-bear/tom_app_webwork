@@ -1,3 +1,7 @@
+import '../model/document.dart';
+import '../model/ref.dart';
+import '../model/ref_resolver.dart';
+import '../model/section.dart';
 import '../model/sheet.dart';
 import 'formula_functions.dart';
 
@@ -63,15 +67,50 @@ class BoolLiteral extends FormulaNode {
   const BoolLiteral(this.value);
 }
 
+/// One cell, D7 §2.2 — with its `$` markers — optionally in another sheet
+/// (§2.3).
+///
+/// The `$` flags are carried and never evaluated: §2.2 makes them matter to
+/// structural rewriting and copy/fill only. They are on the node because a
+/// rewrite that re-emitted `$A$1` as `A1` would silently change what the next
+/// fill does.
 class CellReference extends FormulaNode {
   final CellAddress address;
-  const CellReference(this.address);
+  final bool absoluteColumn;
+  final bool absoluteRow;
+
+  /// The §2.3 quoted reference string of the sheet this cell lives in, or null
+  /// for the formula's own sheet.
+  final String? sheet;
+
+  const CellReference(
+    this.address, {
+    this.absoluteColumn = false,
+    this.absoluteRow = false,
+    this.sheet,
+  });
 }
 
 class RangeReference extends FormulaNode {
   final CellAddress start;
   final CellAddress end;
-  const RangeReference(this.start, this.end);
+  final bool startAbsoluteColumn;
+  final bool startAbsoluteRow;
+  final bool endAbsoluteColumn;
+  final bool endAbsoluteRow;
+
+  /// See [CellReference.sheet].
+  final String? sheet;
+
+  const RangeReference(
+    this.start,
+    this.end, {
+    this.startAbsoluteColumn = false,
+    this.startAbsoluteRow = false,
+    this.endAbsoluteColumn = false,
+    this.endAbsoluteRow = false,
+    this.sheet,
+  });
 
   /// All addresses in the rectangle, row-major.
   List<CellAddress> expand() => [
@@ -209,18 +248,16 @@ class FormulaParser {
       case 'string':
         _advance();
         return StringLiteral(token.text);
+      case 'sheet':
+        _advance();
+        if (_current.type != 'cell') {
+          throw const FormatException(
+              'Expected a cell after the sheet reference in formula');
+        }
+        return _reference(_advance().text, token.text);
       case 'cell':
         _advance();
-        final start = CellAddress.parse(token.text);
-        if (_current.type == 'op' && _current.text == ':') {
-          _advance();
-          if (_current.type != 'cell') {
-            throw FormatException('Expected cell after ":" in range');
-          }
-          final end = CellAddress.parse(_advance().text);
-          return RangeReference(start, end);
-        }
-        return CellReference(start);
+        return _reference(token.text, null);
       case 'ident':
         _advance();
         final upper = token.text.toUpperCase();
@@ -246,6 +283,36 @@ class FormulaParser {
         throw FormatException('Unexpected "${token.text}" in formula');
     }
   }
+
+  /// A cell or a range starting at [first], in [sheet] when that is set.
+  FormulaNode _reference(String first, String? sheet) {
+    final start = _Cell.parse(first);
+    if (_current.type == 'op' && _current.text == ':') {
+      _advance();
+      if (_current.type != 'cell') {
+        throw const FormatException('Expected cell after ":" in range');
+      }
+      final end = _Cell.parse(_advance().text);
+      return RangeReference(
+        start.address,
+        end.address,
+        startAbsoluteColumn: start.absoluteColumn,
+        startAbsoluteRow: start.absoluteRow,
+        endAbsoluteColumn: end.absoluteColumn,
+        endAbsoluteRow: end.absoluteRow,
+        sheet: sheet,
+      );
+    }
+    return CellReference(
+      start.address,
+      absoluteColumn: start.absoluteColumn,
+      absoluteRow: start.absoluteRow,
+      sheet: sheet,
+    );
+  }
+
+  static final RegExp _cellToken =
+      RegExp(r'^\$?[A-Z]+\$?[1-9][0-9]*(?![A-Za-z0-9_$])');
 
   static List<_Token> _tokenize(String source) {
     final tokens = <_Token>[];
@@ -288,13 +355,32 @@ class FormulaParser {
         tokens.add(_Token('string', buffer.toString()));
         continue;
       }
-      // Cell references and identifiers (function names, TRUE/FALSE).
+      // §2.3: a quoted reference string, then `!`, names another sheet.
+      if (char == "'") {
+        final close = source.indexOf("'", i + 1);
+        if (close < 0) {
+          throw const FormatException(
+              'Unterminated sheet reference in formula');
+        }
+        if (close + 1 >= source.length || source[close + 1] != '!') {
+          throw const FormatException(
+              'Expected "!" after the sheet reference in formula');
+        }
+        tokens.add(_Token('sheet', source.substring(i + 1, close)));
+        i = close + 2;
+        continue;
+      }
+      // Cell references (§2.2, `$` included), then identifiers.
+      final cellMatch = _cellToken.firstMatch(source.substring(i));
+      if (cellMatch != null) {
+        tokens.add(_Token('cell', cellMatch.group(0)!));
+        i += cellMatch.end;
+        continue;
+      }
       final wordMatch =
           RegExp(r'^[A-Za-z_][A-Za-z0-9_]*').firstMatch(source.substring(i));
       if (wordMatch != null) {
-        final word = wordMatch.group(0)!;
-        final isCell = RegExp(r'^[A-Z]+[1-9][0-9]*$').hasMatch(word);
-        tokens.add(_Token(isCell ? 'cell' : 'ident', word));
+        tokens.add(_Token('ident', wordMatch.group(0)!));
         i += wordMatch.end;
         continue;
       }
@@ -323,15 +409,16 @@ class FormulaParser {
     return tokens;
   }
 
-  /// All cell addresses a formula depends on (ranges expanded).
+  /// All cell addresses **of its own sheet** a formula depends on (ranges
+  /// expanded). A §2.3 reference into another sheet is not one of them.
   static Set<CellAddress> dependencies(FormulaNode node) {
     final out = <CellAddress>{};
     void walk(FormulaNode n) {
       switch (n) {
-        case CellReference(:final address):
-          out.add(address);
-        case RangeReference():
-          out.addAll(n.expand());
+        case CellReference(:final address, :final sheet):
+          if (sheet == null) out.add(address);
+        case RangeReference(:final sheet):
+          if (sheet == null) out.addAll(n.expand());
         case UnaryOp(:final operand):
           walk(operand);
         case BinaryOp(:final left, :final right):
@@ -349,6 +436,107 @@ class FormulaParser {
   }
 }
 
+/// A cell token split into its address and its two `$` markers.
+class _Cell {
+  final CellAddress address;
+  final bool absoluteColumn;
+  final bool absoluteRow;
+
+  const _Cell(this.address, this.absoluteColumn, this.absoluteRow);
+
+  static final RegExp _pattern = RegExp(r'^(\$?)([A-Z]+)(\$?)([1-9][0-9]*)$');
+
+  static _Cell parse(String token) {
+    final match = _pattern.firstMatch(token);
+    if (match == null) throw FormatException('Not a cell reference: "$token"');
+    return _Cell(
+      CellAddress.parse('${match.group(2)}${match.group(4)}'),
+      match.group(1)!.isNotEmpty,
+      match.group(3)!.isNotEmpty,
+    );
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Printer — the inverse of the parser
+// ---------------------------------------------------------------------------
+
+/// Emits a formula AST as D7 §2 source, with the leading `=`.
+///
+/// The inverse of [FormulaParser.parse] up to whitespace and redundant
+/// parentheses: the AST keeps neither, so the printer re-derives the
+/// parentheses an expression **needs** from operator precedence. It exists for
+/// structural rewriting — a reference can only be moved by parsing the
+/// formula, changing the node and printing it again; doing it on the string
+/// rewrites the `A1` inside `"see A1"` too.
+String webworkFormulaSource(FormulaNode node) => '=${_print(node, 0)}';
+
+/// The reference text of one cell — `$A$1`, `B2` — without any sheet prefix.
+String webworkCellReferenceText(
+  CellAddress address, {
+  bool absoluteColumn = false,
+  bool absoluteRow = false,
+}) =>
+    '${absoluteColumn ? r'$' : ''}'
+    '${CellAddress.lettersFromColumnIndex(address.column)}'
+    '${absoluteRow ? r'$' : ''}${address.row}';
+
+const Map<String, int> _precedence = {
+  '=': 1, '<>': 1, '<': 1, '<=': 1, '>': 1, '>=': 1,
+  '&': 2,
+  '+': 3, '-': 3,
+  '*': 4, '/': 4,
+  '^': 5,
+};
+
+String _print(FormulaNode node, int parent) {
+  switch (node) {
+    case NumberLiteral(:final value):
+      return FormulaEvaluator.displayValue(value);
+    case StringLiteral(:final value):
+      return '"${value.replaceAll('"', '""')}"';
+    case BoolLiteral(:final value):
+      return value ? 'TRUE' : 'FALSE';
+    case CellReference():
+      final prefix = node.sheet == null ? '' : "'${node.sheet}'!";
+      return '$prefix${webworkCellReferenceText(
+        node.address,
+        absoluteColumn: node.absoluteColumn,
+        absoluteRow: node.absoluteRow,
+      )}';
+    case RangeReference():
+      final prefix = node.sheet == null ? '' : "'${node.sheet}'!";
+      final start = webworkCellReferenceText(
+        node.start,
+        absoluteColumn: node.startAbsoluteColumn,
+        absoluteRow: node.startAbsoluteRow,
+      );
+      final end = webworkCellReferenceText(
+        node.end,
+        absoluteColumn: node.endAbsoluteColumn,
+        absoluteRow: node.endAbsoluteRow,
+      );
+      return '$prefix$start:$end';
+    case UnaryOp(:final op, :final operand):
+      // Unary binds tighter than every binary operator, so its operand needs
+      // parentheses whenever it is one.
+      final text = '$op${_print(operand, 6)}';
+      return parent > 6 ? '($text)' : text;
+    case BinaryOp(:final op, :final left, :final right):
+      final own = _precedence[op] ?? 0;
+      // `^` is right-associative; every other operator is left-associative.
+      // The side an equal-precedence child would *not* have parsed on is the
+      // side that needs the parentheses.
+      final rightAssociative = op == '^';
+      final l = _print(left, rightAssociative ? own + 1 : own);
+      final r = _print(right, rightAssociative ? own : own + 1);
+      final text = '$l$op$r';
+      return own < parent ? '($text)' : text;
+    case FunctionCall(:final name, :final arguments):
+      return '$name(${arguments.map((a) => _print(a, 0)).join(',')})';
+  }
+}
+
 // ---------------------------------------------------------------------------
 // Evaluator
 // ---------------------------------------------------------------------------
@@ -361,7 +549,19 @@ class FormulaParser {
 class FormulaEvaluator {
   final Object? Function(CellAddress address) lookup;
 
-  const FormulaEvaluator(this.lookup);
+  /// The lookup for a cell of **another** sheet (D7 §2.3), by that sheet's
+  /// quoted reference string. Null where nothing can reach one, in which case
+  /// every such reference is `#REF!` — §2.3's answer for an unresolvable
+  /// target.
+  final Object? Function(String sheet, CellAddress address)? crossLookup;
+
+  const FormulaEvaluator(this.lookup, {this.crossLookup});
+
+  Object? _valueAt(String? sheet, CellAddress address) {
+    if (sheet == null) return lookup(address);
+    final cross = crossLookup;
+    return cross == null ? FormulaError.ref : cross(sheet, address);
+  }
 
   Object? evaluate(FormulaNode node) {
     switch (node) {
@@ -371,8 +571,8 @@ class FormulaEvaluator {
         return value;
       case BoolLiteral(:final value):
         return value;
-      case CellReference(:final address):
-        final value = lookup(address);
+      case CellReference(:final address, :final sheet):
+        final value = _valueAt(sheet, address);
         // A section cell used as a scalar is #VALUE! (like text in
         // arithmetic).
         return value is OpaqueCellValue ? FormulaError.value : value;
@@ -418,7 +618,9 @@ class FormulaEvaluator {
   /// One argument, evaluated — a range as the list of its values.
   Object? _argument(FormulaNode node) {
     if (node is RangeReference) {
-      return [for (final address in node.expand()) lookup(address)];
+      return [
+        for (final address in node.expand()) _valueAt(node.sheet, address),
+      ];
     }
     return evaluate(node);
   }
@@ -451,7 +653,16 @@ class SheetEngine {
   /// evidence for tests; includes the edited cell itself).
   List<CellAddress> lastRecalculated = const [];
 
-  SheetEngine(this.sheet) {
+  /// Resolves a D7 §2.3 reference to the section it names, or null.
+  final WebworkSection? Function(WebworkRef ref)? resolveSection;
+
+  /// The id of the section [sheet] is the body of, when it has one. Needed
+  /// only to recognise a cross-section cycle that comes back to it.
+  final String? selfId;
+
+  /// [resolveSection] is what makes a §2.3 reference evaluate; without it every
+  /// one is `#REF!`.
+  SheetEngine(this.sheet, {this.resolveSection, this.selfId}) {
     for (final entry in sheet.cells.entries) {
       _index(entry.key, entry.value);
     }
@@ -569,7 +780,10 @@ class SheetEngine {
       if (inCycle || _detectCycleFrom(address)) {
         _computed[address] = FormulaError.cycle;
       } else {
-        _computed[address] = FormulaEvaluator(_lookup).evaluate(_asts[address]!);
+        _computed[address] = FormulaEvaluator(
+          _lookup,
+          crossLookup: (sheet, cell) => _crossLookup(address, sheet, cell),
+        ).evaluate(_asts[address]!);
       }
       state[address] = 2;
     }
@@ -593,6 +807,34 @@ class SheetEngine {
     return walk(start);
   }
 
+  /// The engine over a `spreadsheet` section's body, resolving §2.3
+  /// references through the section's own document and [resolver].
+  factory SheetEngine.forSection(
+    WebworkSection section, {
+    WebworkDocumentResolver resolver = const WebworkNoExternalDocuments(),
+  }) {
+    final WebworkDocument? document = section.document;
+    return SheetEngine(
+      const WebworkSheetCodec().sheetFromSection(section),
+      resolveSection: document == null
+          ? null
+          : (ref) => document.resolveRef(ref, resolver: resolver),
+      selfId: section.id,
+    );
+  }
+
+  /// A cell of another sheet (§2.3), read while evaluating [from].
+  Object? _crossLookup(CellAddress from, String reference, CellAddress address) {
+    final resolve = resolveSection;
+    if (resolve == null) return FormulaError.ref;
+    return _CrossSheets(this, resolve).read(
+      reference,
+      address,
+      resolve,
+      {(selfId ?? '', from)},
+    );
+  }
+
   Object? _lookup(CellAddress address) {
     final cell = sheet.cells[address];
     if (cell == null) return null; // empty
@@ -601,5 +843,78 @@ class SheetEngine {
       SheetCellKind.formula => _computed[address],
       SheetCellKind.value => cell.value,
     };
+  }
+}
+
+
+/// Evaluation that follows §2.3 references from sheet to sheet.
+///
+/// Cell by cell and on demand, because a cycle across sections is a cycle of
+/// **cells** (§4.3): two sheets that read each other are not one, and a sheet
+/// extracted out of another reads its host as a matter of course.
+class _CrossSheets {
+  final SheetEngine _origin;
+  final WebworkSection? Function(WebworkRef ref) _resolve;
+  final Map<String, WebworkSheet> _sheets = {};
+
+  _CrossSheets(this._origin, this._resolve);
+
+  Object? read(
+    String reference,
+    CellAddress address,
+    WebworkSection? Function(WebworkRef ref) resolve,
+    Set<(String, CellAddress)> active,
+  ) {
+    final WebworkRef ref;
+    try {
+      ref = WebworkRef.parse(reference);
+    } on FormatException {
+      return FormulaError.ref;
+    }
+    final target = resolve(ref);
+    if (target == null || target.type != WebworkSectionType.spreadsheet) {
+      return FormulaError.ref;
+    }
+    return _cell(target, address, active);
+  }
+
+  Object? _cell(
+    WebworkSection section,
+    CellAddress address,
+    Set<(String, CellAddress)> active,
+  ) {
+    // The origin's own sheet is the live one, edits and all.
+    final sheet = section.id == _origin.selfId
+        ? _origin.sheet
+        : _sheets.putIfAbsent(
+            section.id,
+            () => const WebworkSheetCodec().sheetFromSection(section),
+          );
+    final cell = sheet.cells[address];
+    if (cell == null) return null;
+    switch (cell.kind) {
+      case SheetCellKind.section:
+        return opaqueCellValue;
+      case SheetCellKind.value:
+        return cell.value;
+      case SheetCellKind.formula:
+        final key = (section.id, address);
+        if (active.contains(key)) return FormulaError.cycle;
+        final FormulaNode ast;
+        try {
+          ast = FormulaParser.parse(cell.formula!);
+        } on FormatException {
+          return FormulaError.generic;
+        }
+        final within = {...active, key};
+        final document = section.document;
+        WebworkSection? resolve(WebworkRef ref) =>
+            document?.resolveRef(ref) ?? _resolve(ref);
+        return FormulaEvaluator(
+          (local) => _cell(section, local, within),
+          crossLookup: (reference, remote) =>
+              read(reference, remote, resolve, within),
+        ).evaluate(ast);
+    }
   }
 }

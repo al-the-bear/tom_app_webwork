@@ -3,6 +3,7 @@ import 'package:tom_webwork_core/tom_webwork_core.dart';
 
 import '../ical/export_flow.dart';
 import '../lifecycle/save_flow.dart';
+import '../structure/structure_flow.dart';
 import '../sync/sync_indicator.dart';
 import 'app_state.dart';
 
@@ -129,6 +130,46 @@ class WebworkIconBar extends StatelessWidget {
                     ? null
                     : () => actions.copyWithFormatting(context),
               ),
+            ],
+            // §2.4 group 4, Structure. Present-but-disabled with the reason as
+            // the tooltip, on the undo/redo rule: the three apply to sections
+            // in general, so "not this one" is a state and the reason is what
+            // a reader needs. The §3.1 reduced phone row holds them in its
+            // overflow menu instead.
+            if (compact)
+              PopupMenuButton<WebworkStructureAction>(
+                key: const Key('webwork-action-overflow'),
+                tooltip: 'More',
+                icon: const Icon(Icons.more_vert, size: 18),
+                onSelected: (action) => action.run(context),
+                itemBuilder: (context) => [
+                  for (final action in webworkStructureActions(active))
+                    PopupMenuItem(
+                      key: Key('webwork-action-${action.id}'),
+                      value: action,
+                      enabled: action.unavailable == null,
+                      child: ListTile(
+                        dense: true,
+                        leading: Icon(action.icon, size: 18),
+                        title: Text(action.label),
+                        subtitle: action.unavailable == null
+                            ? null
+                            : Text(action.unavailable!),
+                      ),
+                    ),
+                ],
+              ),
+            if (!compact) ...[
+              const VerticalDivider(width: 8, indent: 8, endIndent: 8),
+              for (final action in webworkStructureActions(active))
+                IconButton(
+                  key: Key('webwork-action-${action.id}'),
+                  tooltip: action.unavailable ?? action.label,
+                  icon: Icon(action.icon, size: 18),
+                  onPressed: action.unavailable != null
+                      ? null
+                      : () => action.run(context),
+                ),
             ],
             if (actions != null && onCalendar)
               IconButton(

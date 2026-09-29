@@ -43,6 +43,13 @@ class WebworkScriptController extends ChangeNotifier {
   ScriptingPermissionSet _settings;
   String? _pendingNotice;
 
+  /// How a script's embed marker into **another document** resolves when its
+  /// source is spliced (D33 §6.3). The shell binds its workspace; without one,
+  /// such a marker compiles as the comment it is.
+  WebworkDocumentResolver resolver = const WebworkNoExternalDocuments();
+
+  WebworkDocumentResolver get _resolver => resolver;
+
   /// Run state, by document locator then by section id.
   ///
   /// Nested rather than keyed by a joined string, because [forgetDocument]
@@ -183,7 +190,17 @@ class WebworkScriptController extends ChangeNotifier {
       return null;
     }
 
-    final source = const WebworkScriptCodec().scriptFromSection(section).source;
+    // D33 §6.3: what compiles is the source with the script sections that
+    // were extracted out of it put back in place, so extraction does not
+    // change what the script does.
+    final WebworkSplicedScript spliced;
+    try {
+      spliced = webworkSpliceScript(section, resolver: _resolver);
+    } on WebworkScriptSpliceRefused catch (refused) {
+      _refuse(locator, section.id, 'Not run: ${refused.reason}', 'splice');
+      return null;
+    }
+    final source = spliced.source;
     final run = _Run();
     (_runs[locator] ??= {})[section.id] = run;
     notifyListeners();
@@ -221,9 +238,42 @@ class WebworkScriptController extends ChangeNotifier {
     if (!identical(_runFor(locator, section.id), run)) return result;
     run
       ..state = WebworkScriptRunState.finished
-      ..result = result;
+      ..result = _inAuthoredLines(result, spliced, section.id);
     notifyListeners();
     return result;
+  }
+
+  /// [result] with every frame counted in the section its line was written
+  /// in, rather than in the spliced source the host compiled.
+  static WebworkScriptResult _inAuthoredLines(
+    WebworkScriptResult result,
+    WebworkSplicedScript spliced,
+    String sectionId,
+  ) {
+    final error = result.error;
+    if (error == null || error.frames.isEmpty) return result;
+    return WebworkScriptResult(
+      record: result.record,
+      value: result.value,
+      output: result.output,
+      error: WebworkScriptError(
+        error.message,
+        kind: error.kind,
+        frames: [
+          for (final frame in error.frames)
+            switch (spliced.origin(frame.line)) {
+              null => frame,
+              final origin => WebworkScriptFrame(
+                  line: origin.line,
+                  column: frame.column,
+                  member: frame.member,
+                  sectionId:
+                      origin.sectionId == sectionId ? null : origin.sectionId,
+                ),
+            },
+        ],
+      ),
+    );
   }
 
   /// Asks the in-flight run to stop (§5.4's Cancel control).

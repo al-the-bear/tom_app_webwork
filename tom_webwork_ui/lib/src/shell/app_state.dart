@@ -209,6 +209,7 @@ class WebworkAppState extends ChangeNotifier {
     annotations?.addListener(_onSyncChanged);
     this.ai.addListener(_onSyncChanged);
     this.scripts.addListener(_onSyncChanged);
+    this.scripts.resolver = workspace.resolver;
     _syncIndex();
   }
 

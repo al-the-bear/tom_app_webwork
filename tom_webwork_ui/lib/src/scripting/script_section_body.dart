@@ -109,7 +109,16 @@ class _WebworkScriptSectionBodyState extends State<WebworkScriptSectionBody> {
   /// answer than doing nothing while the reader watches.
   void _jumpTo(WebworkScriptFrame frame) {
     final lines = _text.text.split('\n');
-    final index = (frame.line - 1).clamp(0, lines.length - 1);
+    // A frame inside a section spliced into this one (D33 §6.3) has no line
+    // of its own here; what stands for it in this source is its marker.
+    final embedded = frame.sectionId;
+    final marker = embedded == null
+        ? -1
+        : lines.indexWhere((line) =>
+            webworkScriptEmbedMarker.firstMatch(line)?.group(2) ==
+            WebworkRef.section(embedded).encode());
+    final index = (marker >= 0 ? marker : frame.line - 1)
+        .clamp(0, lines.length - 1);
     var offset = 0;
     for (var i = 0; i < index; i++) {
       offset += lines[i].length + 1;

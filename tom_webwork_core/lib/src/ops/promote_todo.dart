@@ -20,6 +20,7 @@ import '../model/section.dart';
 import '../model/todo.dart';
 import '../model/todo_list.dart';
 import 'extract.dart';
+import 'extraction.dart';
 
 /// The §2 matrix row: which types a todo selection may become.
 ///
@@ -28,41 +29,6 @@ import 'extract.dart';
 /// that could name one would make the refusal a run-time check rather than a
 /// compile-time impossibility.
 enum WebworkTodoExtractionTarget { todo, text, calendar }
-
-/// What a promotion produced.
-class WebworkTodoExtraction {
-  /// The new section, already attached and referenced from the host.
-  final WebworkSection section;
-
-  /// Items whose facets did not survive the conversion, by id.
-  ///
-  /// Empty for `todo` (verbatim) and for `text` (the §3.1 projection renders
-  /// every facet it has). Non-empty only where a target genuinely cannot hold
-  /// something — and where it cannot hold a *required* field the promotion is
-  /// refused instead, so this list never means "data was dropped in silence".
-  final List<String> lossyItems;
-
-  const WebworkTodoExtraction({
-    required this.section,
-    this.lossyItems = const [],
-  });
-}
-
-/// Raised when a selection cannot become [target] — D5 §2's "a programmatic
-/// attempt MUST be refused with the reason named".
-class WebworkTodoExtractionRefused implements Exception {
-  final WebworkTodoExtractionTarget target;
-  final String reason;
-
-  /// The items the refusal is about, by id, so a caller can point at them.
-  final List<String> itemIds;
-
-  const WebworkTodoExtractionRefused(this.target, this.reason,
-      {this.itemIds = const []});
-
-  @override
-  String toString() => 'WebworkTodoExtractionRefused($target): $reason';
-}
 
 const _todoCodec = WebworkTodoCodec();
 
@@ -75,7 +41,7 @@ const _todoCodec = WebworkTodoCodec();
 /// One undo group: the items leave the host, the section arrives, and the
 /// host's `$ref` slot appears, together. A partial undo would leave either an
 /// orphan section or a list missing items with nowhere to be.
-WebworkTodoExtraction webworkPromoteTodoItems({
+WebworkExtraction webworkPromoteTodoItems({
   required WebworkSection host,
   required List<String> itemIds,
   required String newSectionId,
@@ -149,7 +115,7 @@ WebworkTodoExtraction webworkPromoteTodoItems({
     );
   });
 
-  return WebworkTodoExtraction(section: section, lossyItems: lossy);
+  return WebworkExtraction(section: section, lossyItems: lossy);
 }
 
 /// §3.4's derived headline: the first item's title, capped at 80 characters.
@@ -215,8 +181,9 @@ Map<String, Object?> _calendarContent(
       if (item.due == null) item.id,
   ];
   if (undated.isNotEmpty) {
-    throw WebworkTodoExtractionRefused(
-      WebworkTodoExtractionTarget.calendar,
+    throw WebworkExtractionRefused(
+      WebworkSectionType.todo,
+      WebworkSectionType.calendar,
       'an appointment needs a date, and ${undated.length} of the selected '
           'item${undated.length == 1 ? ' has' : 's have'} no due date. Set one '
           'first, or promote them to a todo or text section.',

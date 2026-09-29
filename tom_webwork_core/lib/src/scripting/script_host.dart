@@ -117,9 +117,20 @@ class WebworkScriptFrame {
   /// where a line number is only a coordinate into it.
   final String? member;
 
-  const WebworkScriptFrame({required this.line, this.column, this.member});
+  /// The section whose source [line] counts into, when that is **not** the
+  /// section that was run — a frame inside a section spliced into it (D33
+  /// §6.3). Null for the script's own lines.
+  final String? sectionId;
+
+  const WebworkScriptFrame({
+    required this.line,
+    this.column,
+    this.member,
+    this.sectionId,
+  });
 
   Map<String, Object?> toMap() => {
+        if (sectionId != null) 'sectionId': sectionId,
         'line': line,
         if (column != null) 'column': column,
         if (member != null) 'member': member,
@@ -136,11 +147,15 @@ class WebworkScriptFrame {
         line: map['line']! as int,
         column: map['column'] as int?,
         member: map['member'] as String?,
+        sectionId: map['sectionId'] as String?,
       );
 
   @override
   String toString() {
-    final at = column == null ? 'line $line' : 'line $line:$column';
+    final position = column == null ? 'line $line' : 'line $line:$column';
+    final at = sectionId == null
+        ? position
+        : '$position of an embedded section';
     return member == null ? at : '$member ($at)';
   }
 }

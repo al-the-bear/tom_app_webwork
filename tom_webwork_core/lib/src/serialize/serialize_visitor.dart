@@ -305,9 +305,16 @@ class _Run {
 
     // §7: a container's children are the traversal, but an *embedded* child of
     // any section is part of its page and must travel with it (§8).
+    //
+    // A body that marks the place of an embed itself expands it there. Its
+    // slot is then the same reference a second time, not a second embed.
+    final placed = {
+      for (final block in projected)
+        if (block is WebworkEmbedBlock) block.ref,
+    };
     final embedded = [
       for (final child in section.children)
-        if (child.embedded) child.ref,
+        if (child.embedded && !placed.contains(child.ref)) child.ref,
     ];
 
     return [

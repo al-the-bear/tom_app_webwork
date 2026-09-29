@@ -127,7 +127,12 @@ class WebworkSheetGridState extends State<WebworkSheetGrid> {
   void initState() {
     super.initState();
     _sheet = _codec.sheetFromSection(widget.section);
-    _engine = SheetEngine(_sheet);
+    final document = widget.section.document;
+    _engine = SheetEngine(
+      _sheet,
+      resolveSection: document?.resolveRef,
+      selfId: widget.section.id,
+    );
   }
 
   /// Applies a raw edit (as a user typing into the cell would) and refreshes

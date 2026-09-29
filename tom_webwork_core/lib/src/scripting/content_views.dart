@@ -397,7 +397,7 @@ class WebworkSheetContentView extends WebworkContentView {
   /// and a script's own write between two reads must be visible in the second.
   /// The cost is a parse of the body's formulas, which is the same cost the
   /// grid pays when a section is opened.
-  SheetEngine get _liveEngine => SheetEngine(_sheet);
+  SheetEngine get _liveEngine => SheetEngine.forSection(section.rawSection);
 
   /// Highest row number holding a cell, or 0 for an empty sheet.
   int get rowCount => _sheet.maxRow;
@@ -413,7 +413,7 @@ class WebworkSheetContentView extends WebworkContentView {
     return WebworkCellHandle(
       address.encode(),
       sheet.cells[address],
-      SheetEngine(sheet),
+      _liveEngine,
     );
   }
 

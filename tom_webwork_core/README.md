@@ -77,12 +77,48 @@ day. All-day events are exempt (§3.3) and are matched against their stored date
 in both. The §4.2 expander is untouched and stays UTC-only; the local query
 computes the UTC window the local day occupies and asks the expander about that.
 
-`webworkPromoteTodoItems` (D8 §3.4) is the first caller `extractToEmbedded`
-has ever had, and therefore the first row of the D5 §2 type matrix with an
-implementation behind it. `todo → calendar` refuses a selection containing an
-undated item and names the items (D5 §2 rule 1): `WebworkAppointment` requires
-`start` and `end`, so the target cannot hold the missing field, and the
+**Structural operations (D5 §1–§3)** are three functions over the D2 mutation
+API, each one undo group and each refusing before it writes anything:
+
+- `webworkExtractSelection` performs the whole D5 §2 matrix. A selection is
+  one of six shapes (`WebworkBlockRange`, `WebworkCellRange`,
+  `WebworkItemSelection`, `WebworkAppointmentSelection`, `WebworkChildRange`,
+  `WebworkLineRange`), and `webworkExtractionTargets` is the matrix itself —
+  exhaustive over the section types, so a type added later has to be given a
+  row. An unlisted pair raises `WebworkExtractionRefused` with its reason;
+  `webworkPromoteTodoItems` (D8 §3.4) is the todo row.
+- `webworkInlineEmbedded` is the inverse: extract-then-inline returns the body
+  it started from. A part of another type is converted by the same matrix,
+  read from the part's side, except where inlining would destroy what
+  extraction only sets aside — a sheet's formulas, or a script's source.
+  `webworkReferenceSites` answers who else references a part, which is the
+  sharing question a caller asks first.
+- `webworkInsertReference` adds a reference to a section that already exists
+  and refuses one that would make a section embed itself, naming the cycle
+  (`webworkReferenceCycle`).
+
+Every extraction leaves an **embedded child slot**. A host whose body is
+positional also marks the place in the body — a `webwork_embed` block in a
+text body, a section cell in a sheet, a `// webwork:embed` marker in a script
+— and `webworkOutgoingRefs` lists every reference a section holds, wherever it
+holds it. The serialize visitor expands an embed once, where the body places
+it.
+
+A calendar target refuses a selection containing an undated unit and names it
+(D5 §2 rule 1): `WebworkAppointment` requires `start` and `end`, so the
 extraction neither invents a date nor extracts only the dated half.
+
+Moving sheet cells needs formulas that can be **read and written back**, so
+the formula grammar carries D7 §2.2's `$` markers and §2.3's cross-section
+references (`='#<uuid>'!B2`), `webworkFormulaSource` prints an AST as source,
+and `webworkRewriteFormula` moves references by rewriting nodes rather than
+text. A reference into another sheet evaluates through
+`SheetEngine.forSection`; a cycle across sheets is a cycle of cells.
+
+`webworkSpliceScript` is D33 §6.3: a script's source with the script sections
+extracted out of it put back in place, and a line map from every spliced line
+to the section it was written in. Extraction therefore does not change what a
+script does.
 
 `WebworkBoardsOverview` also carries the **workspace-level calendar view**
 (D9 §5): *"the calendar editor of a calendar section shows that section's own

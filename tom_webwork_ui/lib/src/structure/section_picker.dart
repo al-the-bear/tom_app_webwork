@@ -1,0 +1,234 @@
+/// The section picker (D5 §3.2, D6 §3.2): the sections of every open
+/// document, a filter, and a locator entry for a document that is not open.
+///
+/// It returns a reference that **resolves** and has been checked: a pick that
+/// would make a section embed itself is shown as unavailable with the cycle
+/// named, and a document that is not open is opened before its section can be
+/// chosen — a target that cannot be read cannot be checked.
+library;
+
+import 'package:flutter/material.dart';
+import 'package:tom_webwork_core/tom_webwork_core.dart';
+
+import '../shell/app_state.dart';
+import 'structure_dialogs.dart';
+import 'structure_flow.dart';
+
+/// What the picker returned.
+class WebworkPickedReference {
+  final WebworkRef ref;
+
+  /// Whether the reference is an embedded section rather than a sub-section.
+  final bool embedded;
+
+  const WebworkPickedReference(this.ref, {this.embedded = true});
+}
+
+/// The reference from the document at [fromLocator] to [sectionId] of the
+/// document at [toLocator]: bare `#<uuid>` inside one document, and the
+/// locator the workspace resolves otherwise.
+WebworkRef webworkReferenceBetween({
+  required String fromLocator,
+  required String toLocator,
+  required String sectionId,
+}) =>
+    fromLocator == toLocator
+        ? WebworkRef.section(sectionId)
+        : WebworkRef.section(sectionId).toExternal(toLocator);
+
+/// Asks for a section to reference from [host], a section of the document
+/// open at [fromLocator].
+///
+/// A dialog is built above the shell's scope, so the workspace is handed in
+/// rather than looked up, and [opener] is the context the key prompt of a
+/// document being opened is raised from.
+Future<WebworkPickedReference?> showWebworkSectionPicker(
+  BuildContext context, {
+  required WebworkAppState app,
+  required String fromLocator,
+  required WebworkSection host,
+}) =>
+    showDialog<WebworkPickedReference>(
+      context: context,
+      builder: (_) => _SectionPicker(
+        app: app,
+        opener: context,
+        fromLocator: fromLocator,
+        host: host,
+      ),
+    );
+
+class _SectionPicker extends StatefulWidget {
+  const _SectionPicker({
+    required this.app,
+    required this.opener,
+    required this.fromLocator,
+    required this.host,
+  });
+
+  final WebworkAppState app;
+  final BuildContext opener;
+  final String fromLocator;
+  final WebworkSection host;
+
+  @override
+  State<_SectionPicker> createState() => _SectionPickerState();
+}
+
+class _SectionPickerState extends State<_SectionPicker> {
+  final TextEditingController _filter = TextEditingController();
+  final TextEditingController _locator = TextEditingController();
+  bool _embedded = true;
+  String? _problem;
+  bool _opening = false;
+
+  @override
+  void dispose() {
+    _filter.dispose();
+    _locator.dispose();
+    super.dispose();
+  }
+
+  Future<void> _open() async {
+    final locator = _locator.text.trim();
+    if (locator.isEmpty) return;
+    setState(() {
+      _opening = true;
+      _problem = null;
+    });
+    final document = await webworkOpenForReference(widget.opener, locator);
+    if (!mounted) return;
+    setState(() {
+      _opening = false;
+      _problem = document == null
+          ? 'That document could not be opened, so none of its sections can '
+              'be referenced.'
+          : null;
+      if (document != null) _locator.clear();
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final app = widget.app;
+    final resolver = app.workspace.resolver;
+    final needle = _filter.text.trim().toLowerCase();
+    final theme = Theme.of(context);
+
+    final rows = <Widget>[];
+    for (final entry in app.workspace.documents.entries) {
+      final matching = [
+        for (final section in entry.value.sections.values)
+          if (section.type != WebworkSectionType.password &&
+              !identical(section, widget.host) &&
+              (needle.isEmpty ||
+                  section.headline.toLowerCase().contains(needle)))
+            section,
+      ];
+      if (matching.isEmpty) continue;
+      rows.add(Padding(
+        padding: const EdgeInsets.fromLTRB(16, 8, 16, 2),
+        child: Text(entry.key, style: theme.textTheme.labelSmall),
+      ));
+      for (final section in matching) {
+        final ref = webworkReferenceBetween(
+          fromLocator: widget.fromLocator,
+          toLocator: entry.key,
+          sectionId: section.id,
+        );
+        final cycle = webworkReferenceCycle(
+          host: widget.host,
+          ref: ref,
+          resolver: resolver,
+        );
+        rows.add(ListTile(
+          key: Key('webwork-pick-${section.id}'),
+          dense: true,
+          enabled: cycle == null,
+          title: Text(section.headline.isEmpty ? section.id : section.headline),
+          subtitle: Text(cycle == null
+              ? webworkSectionTypeLabel(section.type)
+              : 'Would embed itself: ${[
+                  for (final s in cycle)
+                    s.headline.isEmpty ? s.id : s.headline,
+                ].join(' → ')}'),
+          onTap: cycle != null
+              ? null
+              : () => Navigator.of(context)
+                  .pop(WebworkPickedReference(ref, embedded: _embedded)),
+        ));
+      }
+    }
+
+    return AlertDialog(
+      key: const Key('webwork-section-picker'),
+      title: const Text('Insert reference'),
+      content: SizedBox(
+        width: 460,
+        height: 420,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            TextField(
+              key: const Key('webwork-pick-filter'),
+              controller: _filter,
+              decoration: const InputDecoration(
+                labelText: 'Filter by headline',
+                prefixIcon: Icon(Icons.search, size: 18),
+              ),
+              onChanged: (_) => setState(() {}),
+            ),
+            Expanded(
+              child: rows.isEmpty
+                  ? const Center(child: Text('No section matches.'))
+                  : ListView(children: rows),
+            ),
+            Row(
+              children: [
+                Expanded(
+                  child: TextField(
+                    key: const Key('webwork-pick-locator'),
+                    controller: _locator,
+                    decoration: const InputDecoration(
+                      labelText: 'Open another document (locator)',
+                    ),
+                    onSubmitted: (_) => _open(),
+                  ),
+                ),
+                TextButton(
+                  key: const Key('webwork-pick-open'),
+                  onPressed: _opening ? null : _open,
+                  child: const Text('Open'),
+                ),
+              ],
+            ),
+            if (_problem != null)
+              Padding(
+                padding: const EdgeInsets.only(top: 4),
+                child: Text(
+                  _problem!,
+                  key: const Key('webwork-pick-problem'),
+                  style: TextStyle(color: theme.colorScheme.error),
+                ),
+              ),
+            CheckboxListTile(
+              key: const Key('webwork-pick-embedded'),
+              dense: true,
+              contentPadding: EdgeInsets.zero,
+              controlAffinity: ListTileControlAffinity.leading,
+              value: _embedded,
+              title: const Text('Embedded (shown in place)'),
+              onChanged: (on) => setState(() => _embedded = on ?? true),
+            ),
+          ],
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.of(context).pop(),
+          child: const Text('Cancel'),
+        ),
+      ],
+    );
+  }
+}

@@ -344,6 +344,29 @@ more than one document at once:
   the long-press menu is theirs. The icon bar itself scrolls rather than
   overflowing: it has grown three times, and "which button leaves" is the wrong
   question to have to answer about a desktop row rendered narrow.
+- **The Structure group (D4 §2.4, D5 §1–§3)** — `runWebworkExtract`,
+  `runWebworkInline` and `runWebworkInsertReference`, offered by the icon bar
+  and, on the §3.1 reduced phone row, by its overflow menu. One list,
+  `webworkStructureActions`, feeds both, so the two cannot offer different
+  things. They need no host: each writes to a document that is already open.
+
+  A button that does not apply is **disabled with the reason as its tooltip**
+  — a section with no reference has nothing to inline, a password section is
+  never extracted from, a board sends the reader to the card's own "Promote to
+  section". The dialogs decide nothing about content: what may be selected,
+  what it may become and why a pair is withheld all come from core, so a dialog
+  cannot offer what the operation would refuse on principle. A refusal that
+  depends on the content — an undated block sent to a calendar — is shown with
+  its reason and the units it is about, and nothing is changed.
+
+  The extract dialog opens on the block, item, appointment or cell the
+  section's editor last reported. The inline dialog states who else references
+  the part among the open documents, and always says that documents which are
+  not open cannot be checked; a shared part is offered as a **copy** and never
+  as a move. The section picker (`showWebworkSectionPicker`) lists the
+  sections of every open document, filters by headline, shows a pick that
+  would close a cycle as unavailable with the cycle named, and opens a
+  document that is not open before any of its sections can be chosen.
 - **iCalendar import / export (D9 §6.2)** — `runWebworkICalendarImport` and
   `runWebworkICalendarExport`, both driven from the icon bar and appearing
   **with** a section they apply to rather than sitting permanently disabled:

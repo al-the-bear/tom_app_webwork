@@ -231,9 +231,14 @@ class WebworkSheetCodec {
   /// projection names the position and stops. Formula errors print as their
   /// Excel code (`#DIV/0!`), because a printed sheet that silently blanks its
   /// broken cells is worse than one that admits them.
-  List<WebworkSerializedBlock> project(WebworkSheet sheet) {
+  ///
+  /// [engine] is supplied by a caller that can resolve D7 §2.3 references —
+  /// [projectBody] does — and built over the sheet alone otherwise, in which
+  /// case a reference into another sheet prints as `#REF!`.
+  List<WebworkSerializedBlock> project(WebworkSheet sheet,
+      {SheetEngine? engine}) {
     if (sheet.cells.isEmpty) return const [];
-    final engine = SheetEngine(sheet);
+    engine ??= SheetEngine(sheet);
     final maxColumn = sheet.cells.keys
         .map((a) => a.column)
         .reduce((a, b) => a > b ? a : b);
@@ -250,7 +255,13 @@ class WebworkSheetCodec {
   /// [project] over a `spreadsheet` section — the [WebworkSectionProjection]
   /// the §7 registry binds.
   List<WebworkSerializedBlock> projectBody(WebworkProjectionContext context) =>
-      project(sheetFromSection(context.section));
+      project(
+        sheetFromSection(context.section),
+        engine: SheetEngine.forSection(
+          context.section,
+          resolver: context.resolver,
+        ),
+      );
 
   /// The plain-text flavor of [project] — derived, never written twice.
   List<String> plainTextLines(WebworkSheet sheet) =>
