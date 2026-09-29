@@ -57,20 +57,57 @@ class SectionCodec {
   ///
   /// Rule 1 fixes the key order inside `content` to "the key order defined by
   /// the per-type schema (§7)", and §7 says the same from its side: "keys
-  /// appear in the listed order". That is a claim about **every** type with a
-  /// body, and only `dataset` is enforced here so far — it is the type whose
-  /// order a writer is most able to get wrong, because D25 §10.2 nests a second
-  /// order inside it (each record's keys follow the schema list) and its body
-  /// is assembled rather than authored.
+  /// appear in the listed order". History diffing, change detection and merge
+  /// equality compare fragments byte-wise, so a body whose order followed
+  /// insertion order was deterministic only while one writer built it — an
+  /// editor and an import, or an agent tool and the UI, assembling the same
+  /// body in different orders produced two files for one document, read as an
+  /// edit on every save.
   ///
-  /// For the other types the content is passed through, so their order is still
-  /// whatever the caller's map happened to hold. That is a real gap in §3.4
-  /// conformance rather than a decision — it is simply narrower work than this
-  /// one, and doing it needs the §7 key list for each of the six.
+  /// Each body-bearing type therefore has its §7 list here: known keys in the
+  /// listed order, then anything the list does not name **sorted by code
+  /// point** (§3.4's woneprp9 rule — a reader that does not know a key must
+  /// still preserve it, and insertion order would make the bytes depend on the
+  /// order a writer happened to learn it). The same rule orders the item
+  /// mappings §7 lists beneath a body (a todo item, a kanban column, an
+  /// appointment, a column or row definition) and sorts the open mappings
+  /// (`cells`, keyed by address; a column's `match`, whose vocabulary D8 owns).
+  /// `text.blocks` is the dialect's own list and is left opaque, as §7.1 says.
+  ///
+  /// Total by construction: a value that is not the shape its schema describes
+  /// is passed through untouched, so a wave-1 build re-saves a section it does
+  /// not fully understand rather than corrupting one it could have preserved.
+  /// `container` has no body and `password` never serializes one (§7.6).
   Map<String, Object?> _canonicalContent(WebworkSection section) =>
-      section.type == WebworkSectionType.dataset
-          ? _canonicalDatasetBody(section.content)
-          : section.content;
+      switch (section.type) {
+        WebworkSectionType.dataset => _canonicalDatasetBody(section.content),
+        WebworkSectionType.text =>
+          _orderedMapping(section.content, const ['format', 'blocks']),
+        WebworkSectionType.spreadsheet =>
+          _canonicalSpreadsheetBody(section.content),
+        WebworkSectionType.todo => _orderedMapping(
+            section.content,
+            const ['items'],
+            nested: {'items': (v) => _orderedItems(v, _todoItemKeys)},
+          ),
+        WebworkSectionType.kanban => _orderedMapping(
+            section.content,
+            const ['sort', 'columns'],
+            nested: {'columns': _canonicalKanbanColumns},
+          ),
+        WebworkSectionType.calendar => _orderedMapping(
+            section.content,
+            const ['appointments'],
+            nested: {
+              'appointments': (v) => _orderedItems(v, _appointmentKeys),
+            },
+          ),
+        WebworkSectionType.script =>
+          _orderedMapping(section.content, const ['language', 'source']),
+        WebworkSectionType.container ||
+        WebworkSectionType.password =>
+          section.content,
+      };
 
   /// Serializes a section to its canonical YAML fragment.
   String encode(WebworkSection section) => emitYamlDocument(toMap(section));
@@ -108,6 +145,114 @@ class SectionCodec {
     );
   }
 }
+
+/// §7.3's shared todo field set, "emitted in exactly this order".
+const _todoItemKeys = [
+  'id',
+  'title',
+  'description',
+  'status',
+  'priority',
+  'due',
+  'estimate',
+  'tags',
+  'dependencies',
+];
+
+/// §7.5's appointment keys, in the order the three examples list them.
+const _appointmentKeys = [
+  'id',
+  'title',
+  'allDay',
+  'start',
+  'end',
+  'description',
+  'location',
+  'recurrence',
+  'exceptions',
+];
+
+/// §7.4's column keys: a condition column is `name, match, sort`, a manual
+/// column `name, manual, order`; one list serves both.
+const _kanbanColumnKeys = ['name', 'match', 'sort', 'manual', 'order'];
+
+/// [known] keys first in their listed order, then the rest sorted by code
+/// point; [nested] rewrites a named key's value. Anything that is not a
+/// string-keyed mapping is returned untouched.
+Map<String, Object?> _orderedMapping(
+  Map<Object?, Object?> mapping,
+  List<String> known, {
+  Map<String, Object? Function(Object?)> nested = const {},
+}) {
+  final map = <String, Object?>{
+    for (final entry in mapping.entries)
+      if (entry.key case final String key) key: entry.value,
+  };
+  Object? valueOf(String key) =>
+      nested[key] == null ? map[key] : nested[key]!(map[key]);
+  return {
+    for (final key in known)
+      if (map.containsKey(key)) key: valueOf(key),
+    for (final key in _sortedRemainder(map.keys, known)) key: valueOf(key),
+  };
+}
+
+/// A list of item mappings, each ordered by [keys]; a non-list, or an item
+/// that is not a mapping, passes through.
+Object? _orderedItems(Object? items, List<String> keys) {
+  if (items is! List) return items;
+  return [
+    for (final item in items)
+      if (item is Map<Object?, Object?>) _orderedMapping(item, keys) else item,
+  ];
+}
+
+/// An open mapping (§3.4 woneprp9): every key sorted by code point, with
+/// [nested] applied to each value.
+Object? _sortedMapping(Object? value, {Object? Function(Object?)? nested}) {
+  if (value is! Map<Object?, Object?>) return value;
+  return _orderedMapping(
+    value,
+    const [],
+    nested: nested == null
+        ? const {}
+        : {for (final key in value.keys) if (key is String) key: nested},
+  );
+}
+
+Object? _canonicalKanbanColumns(Object? columns) {
+  if (columns is! List) return columns;
+  return [
+    for (final column in columns)
+      if (column is Map<Object?, Object?>)
+        _orderedMapping(
+          column,
+          _kanbanColumnKeys,
+          nested: {'match': (v) => _sortedMapping(v)},
+        )
+      else
+        column,
+  ];
+}
+
+/// §7.2: `columns, rows, cells`; a column is `key, width`, a row `key,
+/// height`; `cells` is keyed by address and so sorts as an open mapping, and a
+/// cell holds exactly one of `value`, `formula`, `$ref`.
+Map<String, Object?> _canonicalSpreadsheetBody(Map<String, Object?> content) =>
+    _orderedMapping(
+      content,
+      const ['columns', 'rows', 'cells'],
+      nested: {
+        'columns': (v) => _orderedItems(v, const ['key', 'width']),
+        'rows': (v) => _orderedItems(v, const ['key', 'height']),
+        'cells': (v) => _sortedMapping(
+              v,
+              nested: (cell) => cell is Map<Object?, Object?>
+                  ? _orderedMapping(cell, const ['value', 'formula', r'$ref'])
+                  : cell,
+            ),
+      },
+    );
 
 /// The D25 §10.2 key order for a `dataset` body, with §3.1's computed
 /// properties withheld.
