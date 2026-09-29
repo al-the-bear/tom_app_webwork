@@ -17,7 +17,7 @@ more than one document at once:
 - **`WebworkWorkspaceController.resolver`** — the open documents as a
   `WebworkDocumentResolver`, which is what every surface that follows a
   cross-document `$ref` is given: the Explorer tree, the breadcrumb, the §6 TOC
-  panel, the D13 context assembler and both §8 export flows. It is live rather
+  panel, the D13 context assembler and both §8 export flows — all of which render through the one §7 walk. It is live rather
   than a snapshot, because `documents` builds a fresh map on every read — fine
   for a one-off, wrong in a render path called per frame and wrong again for a
   resolver held across an `await` while another document opens.

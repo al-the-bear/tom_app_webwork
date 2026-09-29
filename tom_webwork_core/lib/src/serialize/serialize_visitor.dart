@@ -35,6 +35,16 @@ enum WebworkSerializeTarget {
 
   /// Static-site generation (D29).
   htmlSite,
+
+  /// The text a model is given (D13 §3).
+  ///
+  /// The one target whose **content** differs, and in one place only: a
+  /// password section reached by the walk contributes its **Title**, where
+  /// every other target leaves it out. D13 §4 rule 1 permits a title and
+  /// forbids a field, and a model asked to summarize a subtree is told more
+  /// by "Bank login" than by a gap. Its fields are in no projection, for any
+  /// target.
+  context,
 }
 
 /// The knobs §7/§8 expose to a caller.
@@ -211,7 +221,8 @@ class _Run {
   }) {
     // §8: a password section reached by traversal is excluded outright; one
     // that *is* the root renders its Title and nothing else (S9).
-    if (WebworkPasswordCodec.reachedByTraversal(section, isRoot: isRoot)) {
+    if (profile.target != WebworkSerializeTarget.context &&
+        WebworkPasswordCodec.reachedByTraversal(section, isRoot: isRoot)) {
       warnings.add('Password section "${section.headline}" was excluded from '
           'the output; password sections are included only when explicitly '
           'selected.');

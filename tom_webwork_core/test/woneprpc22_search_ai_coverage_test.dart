@@ -173,11 +173,8 @@ void main() {
   });
 
   group('D13 §3 context assembly reaches all nine types', () {
-    String contextFor({Map<WebworkSectionType, WebworkSectionTextExtractor>?
-        extractors}) =>
-        WebworkAiContextAssembler(extractors: extractors)
-            .assemble(buildDoc(), idRoot)
-            .text;
+    String contextFor() =>
+        const WebworkAiContextAssembler().assemble(buildDoc(), idRoot).text;
 
     test(
         'WONEPRPC22-6: a script\'s source reaches the model\'s context [0918]',
@@ -207,13 +204,17 @@ void main() {
     });
 
     test(
-        'WONEPRPC22-9: an override map cannot remove an extractor here either '
+        'WONEPRPC22-9: there is no extractor map here to remove one from '
         '[0918]', () {
-      final context = contextFor(extractors: {
-        WebworkSectionType.text: (section) => 'REPLACED',
-      });
+      // The assembler holds no per-type table of its own: what reaches a
+      // model is the §7 projection, whose registry is total by its own guard.
+      // So a type cannot be dropped from the context without being dropped
+      // from print and copy, where it would be seen.
+      final context = contextFor();
       expect(context, contains('isStale'));
       expect(context, contains('Acme'));
+      expect(context, contains('```dart'),
+          reason: 'a script reaches the model as §7 renders it');
     });
   });
 

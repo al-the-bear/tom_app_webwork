@@ -19,6 +19,7 @@ import 'html_document_emitter.dart';
 import 'html_emitter.dart';
 import 'plain_text_emitter.dart';
 import 'serialize_visitor.dart';
+import 'serialized_block.dart';
 
 /// Where §8 output goes.
 ///
@@ -258,4 +259,97 @@ String _fileName(WebworkDocument document, String rootId) {
       : (title.isNotEmpty ? title : 'section');
   final slug = base.replaceAll(RegExp(r'[^A-Za-z0-9._-]+'), '-');
   return '${slug.isEmpty ? 'section' : slug}.html';
+}
+
+/// One section of a context rendering: its text, and where it sits.
+class WebworkContextPage {
+  /// The section this page is. For a reference that did not resolve, the id
+  /// the reference names.
+  final String sectionId;
+
+  /// Section ids from the rendering's root to this page, inclusive.
+  final List<String> path;
+
+  /// The page's heading level, rebased to the root (D5 §6).
+  final int headingLevel;
+
+  /// The plain-text flavor of the page: its heading, a blank line, its body.
+  final String text;
+
+  const WebworkContextPage({
+    required this.sectionId,
+    required this.path,
+    required this.headingLevel,
+    required this.text,
+  });
+}
+
+/// The §7 rendering a model's context is assembled from (D13 §3).
+class WebworkContextRendering {
+  /// In walk order; the first is the root.
+  final List<WebworkContextPage> pages;
+  final List<String> warnings;
+  final Set<String> unloadedDocuments;
+
+  const WebworkContextRendering({
+    required this.pages,
+    this.warnings = const [],
+    this.unloadedDocuments = const {},
+  });
+}
+
+/// Renders [rootId] and everything under it as the text a model is given.
+///
+/// The third entrance to the one walk, beside [webworkRenderPrint] and
+/// [webworkRenderClipboard]: same visitor, same projections, the plain-text
+/// flavor. It returns **pages** rather than one string because its caller
+/// truncates, and what it drops is a section.
+///
+/// **Framing.** A page's heading is its first block, and the emitter writes
+/// blocks one line after another. Markdown needs a blank line to keep a
+/// heading apart from the paragraph under it, so that line is put in here,
+/// once, where a page becomes text.
+///
+/// A reference that does not resolve and a cycle are pages too, each a marker
+/// line: a model is told that something it might have expected is not there.
+WebworkContextRendering webworkRenderContext({
+  required WebworkDocument document,
+  required String rootId,
+  WebworkDocumentResolver resolver = const WebworkNoExternalDocuments(),
+  WebworkSerializeVisitor? visitor,
+}) {
+  final stream = (visitor ?? WebworkSerializeVisitor()).serialize(
+    document,
+    rootId,
+    profile: const WebworkSerializeProfile(
+      target: WebworkSerializeTarget.context,
+    ),
+    resolver: resolver,
+  );
+  const emitter = WebworkPlainTextEmitter();
+  return WebworkContextRendering(
+    pages: [
+      for (final page in stream.pages)
+        WebworkContextPage(
+          sectionId: page.sectionId,
+          path: page.path,
+          headingLevel: page.headingLevel,
+          text: _framed(emitter, page.blocks),
+        ),
+    ],
+    warnings: stream.warnings,
+    unloadedDocuments: stream.unloadedDocuments,
+  );
+}
+
+String _framed(
+  WebworkPlainTextEmitter emitter,
+  List<WebworkSerializedBlock> blocks,
+) {
+  if (blocks.isEmpty || blocks.first is! WebworkHeadingBlock) {
+    return emitter.emitText(blocks);
+  }
+  final heading = emitter.emitText([blocks.first]);
+  final body = emitter.emitText(blocks.sublist(1));
+  return body.isEmpty ? heading : '$heading\n\n$body';
 }

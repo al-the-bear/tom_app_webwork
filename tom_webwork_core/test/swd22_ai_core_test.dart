@@ -171,11 +171,23 @@ void main() {
       expect(result.text, isNot(contains('example.com')));
     });
 
-    test('a mis-registered password extractor fails loudly (assert backstop)',
-        () {
-      final leaky = WebworkAiContextAssembler(extractors: {
-        WebworkSectionType.password: (s) => s.content['password'] as String,
-      });
+    test('a rendering that gives a password section a body fails loudly '
+        '(assert backstop)', () {
+      // The guarantee is structural: no §7 projection holds a password's
+      // fields. The assertion checks the structure is still that, so what is
+      // shown here is a rendering nothing in the product produces.
+      final leaky = WebworkAiContextAssembler(
+        renderer: ({required document, required rootId, required resolver}) =>
+            WebworkContextRendering(pages: [
+          WebworkContextPage(
+            sectionId: rootId,
+            path: [rootId],
+            headingLevel: 1,
+            text: '# My login\n\n'
+                '${document.sections[rootId]!.content['password']}',
+          ),
+        ]),
+      );
       final d = WebworkDocument(rootId: idPassword)
         ..adoptSection(WebworkSection(
           id: idPassword,
@@ -185,6 +197,19 @@ void main() {
         ));
       // In asserts-enabled test runs the backstop rejects the leak.
       expect(() => leaky.assemble(d, idPassword), throwsA(isA<AssertionError>()));
+    });
+
+    test('a password section that IS the focus is its title and nothing else',
+        () {
+      final d = WebworkDocument(rootId: idPassword)
+        ..adoptSection(WebworkSection(
+          id: idPassword,
+          headline: 'My login',
+          type: WebworkSectionType.password,
+          content: {'username': 'admin', 'password': 'hunter2'},
+        ));
+      expect(WebworkAiContextAssembler().assemble(d, idPassword).text,
+          '# My login');
     });
 
     test('cuts cycles at the closing edge', () {

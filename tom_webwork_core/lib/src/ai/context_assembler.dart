@@ -1,16 +1,20 @@
-/// The pure context assembler (spec_ai_integration §3). Given a focus section
-/// it produces a Markdown-structured, **password-free**, scope-rebased text
-/// block that a feature attaches to a [WebworkAiRequest]. It is pure (no I/O,
-/// deterministic) and lives in `tom_webwork_core` so the privacy guarantee is
-/// enforced structurally, at the point that turns sections into text.
+/// The context assembler (D13 §3). Given a focus section it produces the
+/// text a feature attaches to a [WebworkAiRequest], and says what it left out.
+///
+/// It holds **no walk and no projection**. The text is the D5 §7 rendering —
+/// the same visitor and the same per-type projections that print and copy
+/// use, in the plain-text flavor — so a model is told what a reader is shown:
+/// a sheet's computed values, a task's status and due date, a script as a
+/// fenced region. What is here is what only a model's context needs: a
+/// budget, and an assertion.
 library;
 
-import '../model/ref_resolver.dart';
 import '../model/document.dart';
+import '../model/ref_resolver.dart';
 import '../model/section.dart';
-import '../search/section_text.dart';
+import '../serialize/print_job.dart';
 
-/// Metadata describing how a context was assembled (spec_ai_integration §3).
+/// Metadata describing how a context was assembled (D13 §3).
 class WebworkAiContextMetadata {
   /// Rough token estimate of the assembled text (chars / 4).
   final int approxTokens;
@@ -18,7 +22,8 @@ class WebworkAiContextMetadata {
   /// Whether the assembler dropped material to fit `maxContextTokens`.
   final bool truncated;
 
-  /// Section ids elided by truncation, outermost first.
+  /// The sections dropped, outermost first. A reference that did not resolve
+  /// is a section here too, by the id the reference names.
   final List<String> elidedSectionIds;
 
   const WebworkAiContextMetadata({
@@ -39,42 +44,49 @@ class WebworkAiAssembledContext {
   });
 }
 
-/// Builds AI request context from the document tree (spec_ai_integration §3).
-///
-/// The focus section becomes Markdown level 1; its descendants rebase relative
-/// to it (level 2, 3, …) — the same scope-rebasing the serialize-to-rich-text
-/// visitor uses, so the model sees a self-contained excerpt rather than
-/// absolute document depths. Body text comes exclusively from the
-/// password-safe [defaultSectionTextExtractors] (overridable), which return
-/// `''` for [WebworkSectionType.password]; the assembler additionally asserts
-/// no password body ever reaches the output, so a mis-registered extractor
-/// fails loudly instead of leaking.
-class WebworkAiContextAssembler {
-  final Map<WebworkSectionType, WebworkSectionTextExtractor> _extractors;
+/// How the assembler obtains the §7 rendering. [webworkRenderContext] in
+/// every build; a test supplies another to show what the assertion refuses.
+typedef WebworkContextRenderer = WebworkContextRendering Function({
+  required WebworkDocument document,
+  required String rootId,
+  required WebworkDocumentResolver resolver,
+});
 
-  WebworkAiContextAssembler({
-    Map<WebworkSectionType, WebworkSectionTextExtractor>? extractors,
-  }) : _extractors = {
-          ...defaultSectionTextExtractors(),
-          ...?extractors,
-        };
+WebworkContextRendering _render({
+  required WebworkDocument document,
+  required String rootId,
+  required WebworkDocumentResolver resolver,
+}) =>
+    webworkRenderContext(
+      document: document,
+      rootId: rootId,
+      resolver: resolver,
+    );
+
+/// Builds AI request context from the document tree (D13 §3).
+class WebworkAiContextAssembler {
+  final WebworkContextRenderer _renderer;
+
+  const WebworkAiContextAssembler({WebworkContextRenderer renderer = _render})
+      : _renderer = renderer;
 
   /// Assembles context for [focusId] within [document].
   ///
-  /// The walk is depth-first pre-order over resolved children (internal and
-  /// external), rebasing headline levels to the focus and cutting cycles at the
-  /// closing edge — mirroring [WebworkTocVisitor]. When [maxContextTokens] is
-  /// positive and the full text exceeds it, whole outer-scope sections are
-  /// dropped first (the focus and its nearest descendants are kept) and their
-  /// ids recorded in [WebworkAiContextMetadata.elidedSectionIds].
+  /// The focus is Markdown level 1 and everything under it is rebased to it
+  /// (D5 §6), so the model sees a self-contained excerpt.
+  ///
+  /// When [maxContextTokens] is positive and the text exceeds it, whole
+  /// sections are dropped from the **end** of the walk — the material
+  /// furthest from the focus — until it fits. The focus itself is always
+  /// kept. What was dropped is in
+  /// [WebworkAiContextMetadata.elidedSectionIds].
   WebworkAiAssembledContext assemble(
     WebworkDocument document,
     String focusId, {
     WebworkDocumentResolver resolver = const WebworkNoExternalDocuments(),
     int maxContextTokens = 0,
   }) {
-    final focus = document.sections[focusId];
-    if (focus == null) {
+    if (!document.sections.containsKey(focusId)) {
       return const WebworkAiAssembledContext(
         text: '',
         metadata: WebworkAiContextMetadata(
@@ -85,30 +97,23 @@ class WebworkAiContextAssembler {
       );
     }
 
-    final blocks = <_SectionBlock>[];
-    _visit(
+    final rendering = _renderer(
       document: document,
-      section: focus,
-      level: 1,
-      ancestors: {focus.id},
+      rootId: focusId,
       resolver: resolver,
-      out: blocks,
     );
+    assert(_passwordsAreTitlesOnly(document, rendering, resolver));
 
-    // Truncate by dropping outermost (deepest, last-emitted) blocks first,
-    // always keeping the focus (blocks.first).
     final elided = <String>[];
-    var kept = blocks;
+    var kept = rendering.pages;
     if (maxContextTokens > 0) {
-      while (kept.length > 1 &&
-          _tokens(_render(kept)) > maxContextTokens) {
-        final dropped = kept.last;
-        elided.add(dropped.sectionId);
+      while (kept.length > 1 && _tokens(_join(kept)) > maxContextTokens) {
+        elided.add(kept.last.sectionId);
         kept = kept.sublist(0, kept.length - 1);
       }
     }
 
-    final text = _render(kept);
+    final text = _join(kept);
     return WebworkAiAssembledContext(
       text: text,
       metadata: WebworkAiContextMetadata(
@@ -119,76 +124,38 @@ class WebworkAiContextAssembler {
     );
   }
 
-  void _visit({
-    required WebworkDocument document,
-    required WebworkSection section,
-    required int level,
-    required Set<String> ancestors,
-    required WebworkDocumentResolver resolver,
-    required List<_SectionBlock> out,
-  }) {
-    out.add(_blockFor(section, level));
-
-    for (final child in section.children) {
-      final resolved =
-          document.resolveRef(child.ref, resolver: resolver);
-      if (resolved == null) continue; // unresolved refs contribute nothing
-      if (ancestors.contains(resolved.id)) continue; // cut cycles
-      _visit(
-        document: document,
-        section: resolved,
-        level: level + 1,
-        ancestors: {...ancestors, resolved.id},
-        resolver: resolver,
-        out: out,
-      );
-    }
-  }
-
-  _SectionBlock _blockFor(WebworkSection section, int level) {
-    final extractor = _extractors[section.type];
-    final body = extractor == null ? '' : extractor(section);
-    // Structural privacy backstop: password bodies must be empty. A
-    // mis-registered extractor is a bug that must fail loudly, not leak.
-    assert(
-      section.type != WebworkSectionType.password || body.isEmpty,
-      'Password section ${section.id} produced non-empty AI context body; '
-      'password content must never be assembled for a model.',
-    );
-    return _SectionBlock(
-      sectionId: section.id,
-      level: level,
-      headline: section.headline,
-      body: section.type == WebworkSectionType.password ? '' : body,
-    );
-  }
-
-  String _render(List<_SectionBlock> blocks) {
-    final buffer = StringBuffer();
-    for (final block in blocks) {
-      if (buffer.isNotEmpty) buffer.write('\n\n');
-      buffer.write('${'#' * block.level} ${block.headline}');
-      if (block.body.isNotEmpty) {
-        buffer.write('\n\n${block.body}');
+  /// D13 §4 rule 1's assertion.
+  ///
+  /// The guarantee is structural and is not made here: a password section's
+  /// fields are in no §7 projection, so there is nothing to filter. This
+  /// checks that the structure is still what it is believed to be — that the
+  /// page of a password section is its heading line and nothing else. It
+  /// fails if a projection is ever registered that emits a body for one.
+  static bool _passwordsAreTitlesOnly(
+    WebworkDocument document,
+    WebworkContextRendering rendering,
+    WebworkDocumentResolver resolver,
+  ) {
+    for (final page in rendering.pages) {
+      final section = document.sections[page.sectionId];
+      if (section == null || section.type != WebworkSectionType.password) {
+        continue;
+      }
+      final lines = page.text.split('\n').where((l) => l.trim().isNotEmpty);
+      if (lines.length > 1) {
+        throw AssertionError(
+          'Password section ${section.id} rendered ${lines.length} lines of '
+          'AI context; a password section contributes its title and nothing '
+          'else (D13 §4 rule 1).',
+        );
       }
     }
-    return buffer.toString();
+    return true;
   }
 
-  /// Approximate token count: ~4 characters per token (spec_ai_integration §3).
-  int _tokens(String text) => (text.length / 4).ceil();
-}
+  static String _join(List<WebworkContextPage> pages) =>
+      pages.map((page) => page.text).join('\n\n');
 
-class _SectionBlock {
-  final String sectionId;
-  final int level;
-  final String headline;
-  final String body;
-
-  const _SectionBlock({
-    required this.sectionId,
-    required this.level,
-    required this.headline,
-    required this.body,
-  });
+  /// Approximate token count: ~4 characters per token (D13 §3).
+  static int _tokens(String text) => (text.length / 4).ceil();
 }
