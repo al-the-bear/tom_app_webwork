@@ -10,6 +10,16 @@ import 'app_state.dart';
 /// The top icon bar of basic editing actions (spec_app_shell §2.4). The
 /// document-lifecycle actions (new/open/save) delegate to the host-supplied
 /// [WebworkShellActions]; when none is set they are disabled.
+///
+/// **The §3.1 reduced phone row is a curation, and this is its rule.** A
+/// button leaves the row when the phone offers the same action somewhere
+/// **anchored**: a place that is where it is, whatever the user has done to
+/// the screen. The Explorer's long-press menu is anchored to the tree, so
+/// print and copy leave. The §3.2 overlay cluster is not: it is dragged to
+/// whichever corner the user likes and dims when left alone, so an action
+/// whose only other home is the cluster stays in the row. That is `New` and
+/// `Save`, and `Save` is in §3.1's own list besides. `Open` has no second
+/// affordance at all. The row scrolls, so the rule is never about width.
 class WebworkIconBar extends StatelessWidget {
   /// When true, renders the reduced icon row used on phones (§3.1).
   final bool compact;
@@ -48,20 +58,17 @@ class WebworkIconBar extends StatelessWidget {
         scrollDirection: Axis.horizontal,
         child: Row(
           children: [
-            // Dropped from the §3.1 reduced phone row, and it is the right one to
-            // drop: the §3.2 overlay cluster carries create-document, so this is
-            // the only button here with a second phone affordance. `Open` has
-            // none — the overlay's switch-document moves between documents that
-            // are *already* open — so it stays.
-            if (!compact)
-              IconButton(
-                key: const Key('webwork-action-new'),
-                tooltip: 'New document',
-                icon: const Icon(Icons.note_add_outlined, size: 18),
-                onPressed: actions == null
-                    ? null
-                    : () => actions.newDocument(context),
-              ),
+            // In the reduced row too. The §3.2 cluster also creates a
+            // document, and the cluster is not anchored.
+            IconButton(
+              key: const Key('webwork-action-new'),
+              tooltip: 'New document',
+              icon: const Icon(Icons.note_add_outlined, size: 18),
+              onPressed:
+                  actions == null ? null : () => actions.newDocument(context),
+            ),
+            // The cluster's switch-document moves between documents that are
+            // *already* open, so this has no second affordance.
             IconButton(
               key: const Key('webwork-action-open'),
               tooltip: 'Open document',
@@ -77,6 +84,10 @@ class WebworkIconBar extends StatelessWidget {
               // Enabled on an active tab alone, unlike its neighbours: saving
               // needs no host, so a shell with no [WebworkShellActions] can still
               // save what it has open.
+              //
+              // In the reduced row although the §3.2 cluster saves too: the
+              // cluster is not anchored, and this is the one action whose
+              // absence costs work rather than time.
               onPressed: !hasActive ? null : () => runWebworkSave(context),
             ),
             const VerticalDivider(width: 8, indent: 8, endIndent: 8),
@@ -107,12 +118,9 @@ class WebworkIconBar extends StatelessWidget {
             // statement that the action does not apply here.
             //
 
-            // Both are dropped from the §3.1 reduced phone row on the criterion
-            // that dropped `New` — a button leaves this row when it has a
-            // second phone affordance — and these two have one: the Explorer's
-            // long-press menu carries them at any node, which is also the §8
-            // "invokable at any node of the tree" surface. Not a width
-            // workaround; the row above scrolls. The reduced row is a curation.
+            // Both leave the §3.1 reduced phone row: the Explorer's long-press
+            // menu carries them at any node, which is anchored, and is also
+            // the §8 "invokable at any node of the tree" surface.
             if (!compact) ...[
               IconButton(
                 key: const Key('webwork-action-print'),

@@ -345,9 +345,11 @@ more than one document at once:
   `plainTextOnly` and the flow says so, an unformatted paste being otherwise
   indistinguishable from the feature being broken.
 
-  Both are dropped from the §3.1 reduced phone row on the criterion that dropped
-  `New` — a button leaves that row when it has a second phone affordance, and
-  the long-press menu is theirs. The icon bar itself scrolls rather than
+  Both leave the §3.1 reduced phone row. The row's rule is that a button
+  leaves when the phone offers the same action somewhere **anchored**, and the
+  long-press menu is anchored to the tree. The §3.2 overlay cluster is not —
+  the user drags it to any corner — so `New` and `Save`, which the cluster
+  also carries, stay in the row. The icon bar itself scrolls rather than
   overflowing: it has grown three times, and "which button leaves" is the wrong
   question to have to answer about a desktop row rendered narrow.
 - **Letting go of a store or a subscription** — one rule, shared with the
