@@ -20,6 +20,8 @@ import 'package:tom_webwork_calendars/tom_webwork_calendars.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 import 'package:tom_webwork_ui/tom_webwork_ui.dart';
 
+import 'support/frame.dart';
+
 const idCal = '11111111-1111-4111-8111-111111111111';
 const mintedId = '99999999-9999-4999-8999-999999999999';
 
@@ -48,8 +50,8 @@ WebworkSection plainSection() => sectionWith([
       {
         'id': 'a1',
         'title': 'Standup',
-        'start': '2026-07-22T09:00:00Z',
-        'end': '2026-07-22T09:15:00Z',
+        'start': wire(2026, 7, 22, 9),
+        'end': wire(2026, 7, 22, 9, 15),
       },
     ]);
 
@@ -58,8 +60,8 @@ WebworkSection weeklySection() => sectionWith([
       {
         'id': 'r1',
         'title': 'Weekly sync',
-        'start': '2026-07-22T09:00:00Z',
-        'end': '2026-07-22T10:00:00Z',
+        'start': wire(2026, 7, 22, 9),
+        'end': wire(2026, 7, 22, 10),
         'recurrence': 'FREQ=WEEKLY;COUNT=4',
       },
     ]);
@@ -72,8 +74,8 @@ WebworkSection customRuleSection() => sectionWith([
       {
         'id': 'x1',
         'title': 'Board meeting',
-        'start': '2026-07-14T09:00:00Z',
-        'end': '2026-07-14T11:00:00Z',
+        'start': wire(2026, 7, 14, 9),
+        'end': wire(2026, 7, 14, 11),
         'recurrence': outOfSubset,
       },
     ]);
@@ -84,8 +86,8 @@ WebworkSection customRuleSection() => sectionWith([
 /// ended at `utc(2026, 8, 12)` would end at midnight and drop that day's 09:00
 /// occurrence — the last of a `COUNT=4` series. Naming the window once keeps
 /// every count in these tests measured against the same span.
-final windowFrom = DateTime.utc(2026, 7, 22);
-final windowTo = DateTime.utc(2026, 8, 12, 23, 59, 59);
+final windowFrom = at(2026, 7, 22);
+final windowTo = at(2026, 8, 12, 23, 59, 59);
 
 const _codec = WebworkCalendarCodec();
 
@@ -115,7 +117,7 @@ Widget host(
           readOnly: readOnly,
           onChanged: onChanged,
           newAppointmentId: () => mintedId,
-          initialFocusedDay: focusedDay ?? DateTime.utc(2026, 7, 22, 9),
+          initialFocusedDay: focusedDay ?? day(2026, 7, 22),
         ),
       ),
     );
@@ -183,7 +185,7 @@ void main() {
       await tester.pumpWidget(host(section));
       await tester.pumpAndSettle();
 
-      await pickMenu(tester, 'a1', DateTime.utc(2026, 7, 22, 9),
+      await pickMenu(tester, 'a1', at(2026, 7, 22, 9),
           'occurrence-edit-series');
       await pickDropdown(tester, 'recurrence-freq', 'Weekly');
       await save(tester);
@@ -197,7 +199,7 @@ void main() {
       await tester.pumpWidget(host(section));
       await tester.pumpAndSettle();
 
-      await pickMenu(tester, 'a1', DateTime.utc(2026, 7, 22, 9),
+      await pickMenu(tester, 'a1', at(2026, 7, 22, 9),
           'occurrence-edit-series');
       await pickDropdown(tester, 'recurrence-freq', 'Weekly');
       await tester.enterText(
@@ -214,8 +216,14 @@ void main() {
 
       // Fixed part order (§2.3's determinism argument applied to the rule):
       // two ways of building the same rule must produce the same bytes.
-      expect(storedById(section, 'a1').recurrence,
-          'FREQ=WEEKLY;INTERVAL=2;COUNT=6;BYDAY=MO,WE');
+      //
+      // Monday and Wednesday are the days the user ticked, on the device; the
+      // stored rule names the UTC days those are.
+      expect(
+        storedById(section, 'a1').recurrence,
+        storedRule(
+            'FREQ=WEEKLY;INTERVAL=2;COUNT=6;BYDAY=MO,WE', at(2026, 7, 22, 9)),
+      );
     });
 
     testWidgets('EDIT-1.3: the emitted rule is one the expander reads back',
@@ -224,7 +232,7 @@ void main() {
       await tester.pumpWidget(host(section));
       await tester.pumpAndSettle();
 
-      await pickMenu(tester, 'a1', DateTime.utc(2026, 7, 22, 9),
+      await pickMenu(tester, 'a1', at(2026, 7, 22, 9),
           'occurrence-edit-series');
       await pickDropdown(tester, 'recurrence-freq', 'Weekly');
       await save(tester);
@@ -245,14 +253,14 @@ void main() {
     testWidgets('EDIT-2.1: cancelling one occurrence appends an EXDATE',
         (tester) async {
       final section = weeklySection();
-      await tester.pumpWidget(host(section, focusedDay: DateTime.utc(2026, 7, 29, 9)));
+      await tester.pumpWidget(host(section, focusedDay: day(2026, 7, 29)));
       await tester.pumpAndSettle();
 
-      await pickMenu(tester, 'r1', DateTime.utc(2026, 7, 29, 9),
+      await pickMenu(tester, 'r1', at(2026, 7, 29, 9),
           'occurrence-delete-one');
 
       final series = storedById(section, 'r1');
-      expect(series.exceptions, [DateTime.utc(2026, 7, 29, 9)]);
+      expect(series.exceptions, [at(2026, 7, 29, 9)]);
       // The series itself is untouched — a cancellation is an exception to the
       // rule, not a rewrite of it.
       expect(series.recurrence, 'FREQ=WEEKLY;COUNT=4');
@@ -261,18 +269,18 @@ void main() {
     testWidgets('EDIT-2.2: the cancelled day loses its row, the others keep theirs',
         (tester) async {
       final section = weeklySection();
-      await tester.pumpWidget(host(section, focusedDay: DateTime.utc(2026, 7, 29, 9)));
+      await tester.pumpWidget(host(section, focusedDay: day(2026, 7, 29)));
       await tester.pumpAndSettle();
 
       expect(find.byKey(webworkCalendarEventKey(
-              'r1', DateTime.utc(2026, 7, 29, 9))),
+              'r1', at(2026, 7, 29, 9))),
           findsOneWidget);
 
-      await pickMenu(tester, 'r1', DateTime.utc(2026, 7, 29, 9),
+      await pickMenu(tester, 'r1', at(2026, 7, 29, 9),
           'occurrence-delete-one');
 
       expect(find.byKey(webworkCalendarEventKey(
-              'r1', DateTime.utc(2026, 7, 29, 9))),
+              'r1', at(2026, 7, 29, 9))),
           findsNothing);
       // COUNT is spent by the rule before exceptions are applied (RFC 5545),
       // so cancelling one of four leaves three — it does not pull a fifth in.
@@ -283,11 +291,11 @@ void main() {
     testWidgets('EDIT-2.3: editing one occurrence detaches it and excludes it',
         (tester) async {
       final section = weeklySection();
-      await tester.pumpWidget(host(section, focusedDay: DateTime.utc(2026, 7, 29, 9)));
+      await tester.pumpWidget(host(section, focusedDay: day(2026, 7, 29)));
       await tester.pumpAndSettle();
 
       await pickMenu(
-          tester, 'r1', DateTime.utc(2026, 7, 29, 9), 'occurrence-edit-one');
+          tester, 'r1', at(2026, 7, 29, 9), 'occurrence-edit-one');
       // A detached occurrence does not recur, so the control is not offered.
       expect(find.byKey(const ValueKey('recurrence-editor')), findsNothing);
       await tester.enterText(
@@ -295,11 +303,11 @@ void main() {
       await save(tester);
 
       expect(storedById(section, 'r1').exceptions,
-          [DateTime.utc(2026, 7, 29, 9)]);
+          [at(2026, 7, 29, 9)]);
       final detached = storedById(section, mintedId);
       expect(detached.title, 'Sync (moved)');
       expect(detached.recurrence, isNull);
-      expect(detached.start, DateTime.utc(2026, 7, 29, 9));
+      expect(detached.start, at(2026, 7, 29, 9));
     });
 
     testWidgets('EDIT-2.4: deleting the series removes it entirely',
@@ -308,7 +316,7 @@ void main() {
       await tester.pumpWidget(host(section));
       await tester.pumpAndSettle();
 
-      await pickMenu(tester, 'r1', DateTime.utc(2026, 7, 22, 9),
+      await pickMenu(tester, 'r1', at(2026, 7, 22, 9),
           'occurrence-delete-series');
 
       expect(stored(section), isEmpty);
@@ -320,16 +328,16 @@ void main() {
         {
           'id': 'r1',
           'title': 'Weekly sync',
-          'start': '2026-07-22T09:00:00Z',
-          'end': '2026-07-22T10:00:00Z',
+          'start': wire(2026, 7, 22, 9),
+          'end': wire(2026, 7, 22, 10),
           'recurrence': 'FREQ=WEEKLY;COUNT=4',
-          'exceptions': ['2026-07-29T09:00:00Z'],
+          'exceptions': [wire(2026, 7, 29, 9)],
         },
       ]);
       await tester.pumpWidget(host(section));
       await tester.pumpAndSettle();
 
-      await pickMenu(tester, 'r1', DateTime.utc(2026, 7, 22, 9),
+      await pickMenu(tester, 'r1', at(2026, 7, 22, 9),
           'occurrence-edit-series');
       await tester.enterText(
           find.byKey(const ValueKey('appointment-title')), 'Team sync');
@@ -338,7 +346,7 @@ void main() {
       final series = storedById(section, 'r1');
       expect(series.title, 'Team sync');
       // §4.4: re-anchoring a series does not un-cancel what was cancelled.
-      expect(series.exceptions, [DateTime.utc(2026, 7, 29, 9)]);
+      expect(series.exceptions, [at(2026, 7, 29, 9)]);
     });
 
     testWidgets('EDIT-2.6: a non-recurring event offers no occurrence actions',
@@ -347,7 +355,7 @@ void main() {
       await tester.pumpWidget(host(section));
       await tester.pumpAndSettle();
 
-      await tester.tap(rowMenu('a1', DateTime.utc(2026, 7, 22, 9)));
+      await tester.tap(rowMenu('a1', at(2026, 7, 22, 9)));
       await tester.pumpAndSettle();
 
       expect(find.byKey(const ValueKey('occurrence-edit-one')), findsNothing);
@@ -364,7 +372,7 @@ void main() {
       await tester.pumpWidget(host(section));
       await tester.pumpAndSettle();
 
-      await pickMenu(tester, 'a1', DateTime.utc(2026, 7, 22, 9),
+      await pickMenu(tester, 'a1', at(2026, 7, 22, 9),
           'occurrence-edit-series');
       await tapIn(tester, 'appointment-allday');
       await tester.pumpAndSettle();
@@ -391,7 +399,7 @@ void main() {
       await tester.pumpWidget(host(section));
       await tester.pumpAndSettle();
 
-      await pickMenu(tester, 'a1', DateTime.utc(2026, 7, 22, 9),
+      await pickMenu(tester, 'a1', at(2026, 7, 22, 9),
           'occurrence-edit-series');
       expect(find.byKey(const ValueKey('appointment-start-time')),
           findsOneWidget);
@@ -438,7 +446,7 @@ void main() {
       await tester.pumpWidget(host(section));
       await tester.pumpAndSettle();
 
-      await pickMenu(tester, 'a1', DateTime.utc(2026, 7, 22, 9),
+      await pickMenu(tester, 'a1', at(2026, 7, 22, 9),
           'occurrence-edit-series');
       await tester.enterText(
           find.byKey(const ValueKey('appointment-end-date')), '2026-07-21');
@@ -448,7 +456,7 @@ void main() {
 
       // The dialog is still up and the section untouched.
       expect(find.byKey(const ValueKey('appointment-editor')), findsOneWidget);
-      expect(storedById(section, 'a1').end, DateTime.utc(2026, 7, 22, 9, 15));
+      expect(storedById(section, 'a1').end, at(2026, 7, 22, 9, 15));
     });
   });
 
@@ -457,10 +465,10 @@ void main() {
         (tester) async {
       final section = customRuleSection();
       await tester
-          .pumpWidget(host(section, focusedDay: DateTime.utc(2026, 7, 14, 9)));
+          .pumpWidget(host(section, focusedDay: day(2026, 7, 14)));
       await tester.pumpAndSettle();
 
-      await pickMenu(tester, 'x1', DateTime.utc(2026, 7, 14, 9),
+      await pickMenu(tester, 'x1', at(2026, 7, 14, 9),
           'occurrence-edit-series');
 
       expect(find.byKey(const ValueKey('recurrence-custom')), findsOneWidget);
@@ -477,10 +485,10 @@ void main() {
       expect(before['recurrence'], outOfSubset);
 
       await tester
-          .pumpWidget(host(section, focusedDay: DateTime.utc(2026, 7, 14, 9)));
+          .pumpWidget(host(section, focusedDay: day(2026, 7, 14)));
       await tester.pumpAndSettle();
 
-      await pickMenu(tester, 'x1', DateTime.utc(2026, 7, 14, 9),
+      await pickMenu(tester, 'x1', at(2026, 7, 14, 9),
           'occurrence-edit-series');
       await tester.enterText(
           find.byKey(const ValueKey('appointment-title')), 'Supervisory board');
@@ -498,16 +506,16 @@ void main() {
         (tester) async {
       final section = customRuleSection();
       await tester
-          .pumpWidget(host(section, focusedDay: DateTime.utc(2026, 7, 14, 9)));
+          .pumpWidget(host(section, focusedDay: day(2026, 7, 14)));
       await tester.pumpAndSettle();
 
       // §4.3 renders the base occurrence only, and that occurrence is as
       // cancellable as any other: an unreadable rule is not an unusable event.
-      await pickMenu(tester, 'x1', DateTime.utc(2026, 7, 14, 9),
+      await pickMenu(tester, 'x1', at(2026, 7, 14, 9),
           'occurrence-delete-one');
 
       expect(storedById(section, 'x1').exceptions,
-          [DateTime.utc(2026, 7, 14, 9)]);
+          [at(2026, 7, 14, 9)]);
       expect(storedById(section, 'x1').recurrence, outOfSubset);
     });
   });
@@ -552,7 +560,7 @@ void main() {
       await tester.pumpWidget(host(section, onChanged: () => changes++));
       await tester.pumpAndSettle();
 
-      await pickMenu(tester, 'r1', DateTime.utc(2026, 7, 22, 9),
+      await pickMenu(tester, 'r1', at(2026, 7, 22, 9),
           'occurrence-delete-one');
 
       expect(stack.undoCount, 1);
@@ -569,11 +577,11 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.byKey(const ValueKey('calendar-add')), findsNothing);
-      expect(rowMenu('r1', DateTime.utc(2026, 7, 22, 9)), findsNothing);
+      expect(rowMenu('r1', at(2026, 7, 22, 9)), findsNothing);
       // The event itself still renders and still opens (CAL-3.1's contract).
       expect(
           find.byKey(
-              webworkCalendarEventKey('r1', DateTime.utc(2026, 7, 22, 9))),
+              webworkCalendarEventKey('r1', at(2026, 7, 22, 9))),
           findsOneWidget);
     });
 
@@ -583,15 +591,15 @@ void main() {
         {
           'id': 'a1',
           'title': 'Standup',
-          'start': '2026-07-22T09:00:00Z',
-          'end': '2026-07-22T09:15:00Z',
+          'start': wire(2026, 7, 22, 9),
+          'end': wire(2026, 7, 22, 9, 15),
           'location': 'Room 1',
         },
       ]);
       await tester.pumpWidget(host(section));
       await tester.pumpAndSettle();
 
-      await pickMenu(tester, 'a1', DateTime.utc(2026, 7, 22, 9),
+      await pickMenu(tester, 'a1', at(2026, 7, 22, 9),
           'occurrence-edit-series');
       await tester.enterText(
           find.byKey(const ValueKey('appointment-location')), '');

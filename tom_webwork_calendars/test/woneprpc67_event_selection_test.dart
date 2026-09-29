@@ -20,6 +20,8 @@ import 'package:tom_webwork_calendars/tom_webwork_calendars.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 import 'package:tom_webwork_ui/tom_webwork_ui.dart';
 
+import 'support/frame.dart';
+
 const idCal = '11111111-6767-4111-8111-111111111111';
 const idTodo = '22222222-6767-4222-8222-222222222222';
 
@@ -32,8 +34,8 @@ WebworkSection calendarSection() => WebworkSection(
       {
         'id': 'a1',
         'title': 'Review',
-        'start': '2026-07-22T09:00:00Z',
-        'end': '2026-07-22T10:00:00Z',
+        'start': wire(2026, 7, 22, 9),
+        'end': wire(2026, 7, 22, 10),
       },
     ],
   },
@@ -57,8 +59,8 @@ Future<WebworkAnnotationStore> annotationStore() async {
         WebworkAppointment(
           id: 'c1',
           title: 'Launch review meeting',
-          start: DateTime.utc(2026, 7, 22, 14),
-          end: DateTime.utc(2026, 7, 22, 15),
+          start: at(2026, 7, 22, 14),
+          end: at(2026, 7, 22, 15),
         ),
       );
   // Carries the id `a1`, which this calendar's own body also uses. Nothing
@@ -74,8 +76,8 @@ Future<WebworkAnnotationStore> annotationStore() async {
         WebworkAppointment(
           id: 'a1',
           title: 'Collides with the body',
-          start: DateTime.utc(2026, 7, 22, 12),
-          end: DateTime.utc(2026, 7, 22, 13),
+          start: at(2026, 7, 22, 12),
+          end: at(2026, 7, 22, 13),
         ),
       );
   final medium = MemoryBundleMedium();
@@ -131,7 +133,7 @@ void main() {
               ),
               section: section,
               scope: testScope(),
-              initialFocusedDay: DateTime.utc(2026, 7, 22, 9),
+              initialFocusedDay: day(2026, 7, 22),
               onBlockSelected: reports.add,
             ),
           ),
@@ -144,7 +146,7 @@ void main() {
       tester,
     ) async {
       await pumpCalendar(tester);
-      await tester.tap(row('a1', DateTime.utc(2026, 7, 22, 9)));
+      await tester.tap(row('a1', at(2026, 7, 22, 9)));
       await tester.pumpAndSettle();
 
       expect(reports.last, 'a1');
@@ -166,7 +168,7 @@ void main() {
           reason: 'the premise: the aggregated row is actually shown here',
         );
 
-        await tester.tap(row('c1', DateTime.utc(2026, 7, 22, 14)));
+        await tester.tap(row('c1', at(2026, 7, 22, 14)));
         await tester.pumpAndSettle();
 
         expect(
@@ -183,7 +185,7 @@ void main() {
       tester,
     ) async {
       await pumpCalendar(tester);
-      final colliding = row('a1', DateTime.utc(2026, 7, 22, 12));
+      final colliding = row('a1', at(2026, 7, 22, 12));
       expect(
         colliding,
         findsOneWidget,
@@ -210,13 +212,13 @@ void main() {
       tester,
     ) async {
       await pumpCalendar(tester);
-      await tester.tap(row('a1', DateTime.utc(2026, 7, 22, 9)));
+      await tester.tap(row('a1', at(2026, 7, 22, 9)));
       await tester.pumpAndSettle();
       final after = reports.length;
       // Close the overlay the first tap opened, then tap the same row again.
       await tester.tapAt(const Offset(10, 10));
       await tester.pumpAndSettle();
-      await tester.tap(row('a1', DateTime.utc(2026, 7, 22, 9)));
+      await tester.tap(row('a1', at(2026, 7, 22, 9)));
       await tester.pumpAndSettle();
       expect(reports.length, after);
     });
@@ -238,7 +240,7 @@ void main() {
                 index: WebworkEventIndex.build(sections: [calendarSection()]),
                 section: calendarSection(),
                 scope: testScope(),
-                initialFocusedDay: DateTime.utc(2026, 7, 22, 9),
+                initialFocusedDay: day(2026, 7, 22),
               ),
             ),
           ),
@@ -261,7 +263,7 @@ void main() {
       // the overlay routinely contains a calendar. This is the case the
       // unbounded-height defect was reachable from in the running app.
       await pumpCalendar(tester);
-      await tester.tap(row('a1', DateTime.utc(2026, 7, 22, 9)));
+      await tester.tap(row('a1', at(2026, 7, 22, 9)));
       await tester.pumpAndSettle();
 
       expect(tester.takeException(), isNull);
@@ -270,7 +272,7 @@ void main() {
 
     testWidgets('C67-29: disposing clears the anchor [0921]', (tester) async {
       await pumpCalendar(tester);
-      await tester.tap(row('a1', DateTime.utc(2026, 7, 22, 9)));
+      await tester.tap(row('a1', at(2026, 7, 22, 9)));
       await tester.pumpAndSettle();
       expect(reports.last, 'a1');
 

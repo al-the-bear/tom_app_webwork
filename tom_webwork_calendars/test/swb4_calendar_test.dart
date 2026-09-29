@@ -16,6 +16,8 @@ import 'package:tom_webwork_calendars/tom_webwork_calendars.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 import 'package:tom_webwork_ui/tom_webwork_ui.dart';
 
+import 'support/frame.dart';
+
 const idCal = '11111111-1111-4111-8111-111111111111';
 const idTodo = '22222222-2222-4222-8222-222222222222';
 const idText = '33333333-3333-4333-8333-333333333333';
@@ -32,14 +34,14 @@ WebworkSection calendarSection() => WebworkSection(
             // D9 §2.2 fixes the timed form at second precision — there is no
             // no-seconds shorthand, so that the §2.3 byte-identical
             // round-trip has exactly one input form.
-            'start': '2026-07-22T09:00:00Z',
-            'end': '2026-07-22T10:00:00Z',
+            'start': wire(2026, 7, 22, 9),
+            'end': wire(2026, 7, 22, 10),
           },
           {
             'id': 'a2',
             'title': 'Offsite',
-            'start': '2026-07-23T08:00:00Z',
-            'end': '2026-07-24T17:00:00Z',
+            'start': wire(2026, 7, 23, 8),
+            'end': wire(2026, 7, 24, 17),
             'location': 'Berlin',
           },
         ],
@@ -56,10 +58,10 @@ WebworkSection recurringSection() => WebworkSection(
           {
             'id': 'r1',
             'title': 'Weekly sync',
-            'start': '2026-07-22T09:00:00Z',
-            'end': '2026-07-22T10:00:00Z',
+            'start': wire(2026, 7, 22, 9),
+            'end': wire(2026, 7, 22, 10),
             'recurrence': 'FREQ=WEEKLY;COUNT=4',
-            'exceptions': ['2026-07-29T09:00:00Z'],
+            'exceptions': [wire(2026, 7, 29, 9)],
           },
         ],
       },
@@ -105,8 +107,8 @@ WebworkCollaboration collaboration() {
   collab.bucketFor(idTodo).appointments.add(WebworkAppointment(
         id: 'c1',
         title: 'Launch review meeting',
-        start: DateTime.utc(2026, 7, 22, 14),
-        end: DateTime.utc(2026, 7, 22, 15),
+        start: at(2026, 7, 22, 14),
+        end: at(2026, 7, 22, 15),
       ));
   return collab;
 }
@@ -148,7 +150,7 @@ Widget host(WebworkEventIndex index,
         index: index,
         scope: testScope(resolve),
         onOpenSection: onOpenSection,
-        initialFocusedDay: focusedDay ?? DateTime.utc(2026, 7, 22, 9),
+        initialFocusedDay: focusedDay ?? day(2026, 7, 22),
       ),
     ),
   );
@@ -159,9 +161,9 @@ Widget host(WebworkEventIndex index,
 Finder row(String appointmentId, DateTime occurrenceStart) =>
     find.byKey(webworkCalendarEventKey(appointmentId, occurrenceStart));
 
-final a1Start = DateTime.utc(2026, 7, 22, 9);
-final a2Start = DateTime.utc(2026, 7, 23, 8);
-final c1Start = DateTime.utc(2026, 7, 22, 14);
+final a1Start = at(2026, 7, 22, 9);
+final a2Start = at(2026, 7, 23, 8);
+final c1Start = at(2026, 7, 22, 14);
 
 void main() {
   const calendarCodec = WebworkCalendarCodec();
@@ -174,8 +176,8 @@ void main() {
           calendarCodec.appointmentsFromSection(calendarSection());
       expect(appointments, hasLength(2));
       expect(appointments[0].id, 'a1');
-      expect(appointments[0].start, DateTime.utc(2026, 7, 22, 9));
-      expect(appointments[0].end, DateTime.utc(2026, 7, 22, 10));
+      expect(appointments[0].start, at(2026, 7, 22, 9));
+      expect(appointments[0].end, at(2026, 7, 22, 10));
       expect(appointments[1].location, 'Berlin');
     });
 
@@ -214,8 +216,50 @@ void main() {
         start: DateTime.parse('2026-07-22T11:00:00.123+02:00'),
         end: DateTime.parse('2026-07-22T12:00:00.456+02:00'),
       );
+      // An instant and its wire form: nothing here is a day, so nothing here
+      // has a frame.
       expect(a.start, DateTime.utc(2026, 7, 22, 9));
       expect(WebworkAppointment.encodeTime(a.end), '2026-07-22T10:00:00Z');
+    });
+
+    test('CAL-1.6: the §2.2 wire form is the canonical string, literally',
+        () {
+      // The day-grouping tests derive their fixtures from the device's clock,
+      // so they cannot say what the bytes are. This one does, and touches no
+      // day: literal in, literal out.
+      const body = {
+        'appointments': [
+          // In the order the codec writes: by start, then id.
+          {
+            'id': 'w2',
+            'title': 'All day',
+            'start': '2026-07-22',
+            'end': '2026-07-23',
+            'allDay': true,
+          },
+          {
+            'id': 'w1',
+            'title': 'Timed',
+            'start': '2026-07-22T09:00:00Z',
+            'end': '2026-07-22T10:00:00Z',
+            'recurrence': 'FREQ=WEEKLY;COUNT=4',
+            'exceptions': ['2026-07-29T09:00:00Z'],
+          },
+        ],
+      };
+      final parsed = calendarCodec.appointmentsFromContent(body);
+      expect(parsed.last.start, DateTime.utc(2026, 7, 22, 9));
+      expect(parsed.last.exceptions, [DateTime.utc(2026, 7, 29, 9)]);
+      expect(parsed.first.end, DateTime.utc(2026, 7, 23));
+      expect(calendarCodec.contentFromAppointments(parsed), body);
+    });
+
+    test('CAL-1.7: a fixture in the suite\'s frame is still in canonical form',
+        () {
+      for (final a in (calendarSection().content['appointments']! as List)) {
+        expect((a as Map)['start'], matches(canonicalTimestamp));
+        expect(a['end'], matches(canonicalTimestamp));
+      }
     });
   });
 
@@ -232,9 +276,9 @@ void main() {
       // 23rd; it must NOT be listed on the 22nd…
       expect(row('a2', a2Start), findsNothing);
       // …but occurs on every day it spans (23rd and 24th).
-      expect(index.eventsOn(DateTime.utc(2026, 7, 23)).map((e) => e.payload.id),
+      expect(index.eventsOnLocalDay(day(2026, 7, 23)).map((e) => e.payload.id),
           contains('a2'));
-      expect(index.eventsOn(DateTime.utc(2026, 7, 24)).map((e) => e.payload.id),
+      expect(index.eventsOnLocalDay(day(2026, 7, 24)).map((e) => e.payload.id),
           contains('a2'));
     });
 
@@ -250,7 +294,7 @@ void main() {
       expect(row('a1', a1Start), findsOneWidget);
       expect(row('c1', c1Start), findsOneWidget);
       final collabEvents = index
-          .eventsOn(DateTime.utc(2026, 7, 22))
+          .eventsOnLocalDay(day(2026, 7, 22))
           .where((e) => e.source == WebworkIndexSource.collaboration);
       // The sidecar appointment is keyed by (anchored on) the todo section.
       expect(collabEvents.single.sectionId, idTodo);
@@ -307,27 +351,27 @@ void main() {
         (tester) async {
       final index = WebworkEventIndex.build(sections: [recurringSection()]);
       // Week 1: the series start itself.
-      expect(index.eventsOn(DateTime.utc(2026, 7, 22)).single.payload.start,
-          DateTime.utc(2026, 7, 22, 9));
+      expect(index.eventsOnLocalDay(day(2026, 7, 22)).single.payload.start,
+          at(2026, 7, 22, 9));
       // Week 3: the occurrence carries its own start/end, not the series'.
       final third =
-          index.eventsOn(DateTime.utc(2026, 8, 5)).single.payload;
-      expect(third.start, DateTime.utc(2026, 8, 5, 9));
-      expect(third.end, DateTime.utc(2026, 8, 5, 10));
+          index.eventsOnLocalDay(day(2026, 8, 5)).single.payload;
+      expect(third.start, at(2026, 8, 5, 9));
+      expect(third.end, at(2026, 8, 5, 10));
       expect(third.id, 'r1', reason: 'occurrences keep the series identity');
       // Week 2 is an EXDATE — the series does not occur at all.
-      expect(index.eventsOn(DateTime.utc(2026, 7, 29)), isEmpty);
+      expect(index.eventsOnLocalDay(day(2026, 7, 29)), isEmpty);
 
       // And the day list shows the occurrence, keyed by its own start.
-      await tester.pumpWidget(host(index, focusedDay: DateTime.utc(2026, 8, 5, 9)));
-      expect(row('r1', DateTime.utc(2026, 8, 5, 9)), findsOneWidget);
-      expect(row('r1', DateTime.utc(2026, 7, 22, 9)), findsNothing);
+      await tester.pumpWidget(host(index, focusedDay: day(2026, 8, 5)));
+      expect(row('r1', at(2026, 8, 5, 9)), findsOneWidget);
+      expect(row('r1', at(2026, 7, 22, 9)), findsNothing);
     });
 
     testWidgets('CAL-2.6: an all-day event reads as a date, not a timestamp',
         (tester) async {
       final index = WebworkEventIndex.build(sections: [allDaySection()]);
-      await tester.pumpWidget(host(index, focusedDay: DateTime.utc(2026, 7, 22, 9)));
+      await tester.pumpWidget(host(index, focusedDay: day(2026, 7, 22)));
       expect(find.text('2026-07-22 (all day)'), findsOneWidget);
       expect(find.textContaining('T00:00:00Z'), findsNothing);
     });
@@ -404,8 +448,8 @@ void main() {
         title: 'Planning; part 1, part 2\nwith a second line '
             'and a title long enough that the SUMMARY property must be '
             'folded across several physical lines per RFC 5545 §3.1',
-        start: DateTime.utc(2026, 7, 25, 9),
-        end: DateTime.utc(2026, 7, 25, 10),
+        start: at(2026, 7, 25, 9),
+        end: at(2026, 7, 25, 10),
         description: r'Back\slash and, commas; semicolons',
       );
       final ics = icalCodec.encode(

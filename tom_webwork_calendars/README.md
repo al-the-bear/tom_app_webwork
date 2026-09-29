@@ -27,9 +27,14 @@ appointment model (D9, strategy §2.3 C5):
   the day the two differ at the series start. "Until" is a day, and a timed
   series ends when that day ends on the device.
 
-  The suite is meant to pass in any zone: `TZ=America/New_York flutter test`
-  and `TZ=Asia/Tokyo flutter test` are the two that find a day read in the
-  wrong frame.
+  **The suite asserts in the device's frame and says so.** A test that says
+  "these events are on the 22nd" is speaking of the day a user reads, so its
+  fixtures are wall-clock times on this machine — `at(2026, 7, 22, 9)` in
+  `test/support/frame.dart` — and everything compared with them is derived
+  from the same expression. The wire form is tested apart from any day, on
+  literal strings. `tool/test_in_zones.sh` runs the suite once per zone from
+  UTC-11 to UTC+14; a machine has one zone, and a day read in the wrong frame
+  shows only in the others.
 - **`webworkCalendarEventKey`** — the widget key one *occurrence* carries.
   Per-occurrence rather than per-appointment, because a weekly series paints
   several rows in a month and they cannot share a key. It is the only part of

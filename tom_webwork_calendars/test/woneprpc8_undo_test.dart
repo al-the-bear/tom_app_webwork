@@ -14,6 +14,8 @@ import 'package:tom_webwork_calendars/tom_webwork_calendars.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 import 'package:tom_webwork_ui/tom_webwork_ui.dart';
 
+import 'support/frame.dart';
+
 const idCal = '44444444-4444-4444-8444-444444444444';
 const mintedId = '55555555-5555-4555-8555-555555555555';
 const _codec = WebworkCalendarCodec();
@@ -34,8 +36,8 @@ WebworkSection weeklySection() => sectionWith([
       {
         'id': 'r1',
         'title': 'Weekly sync',
-        'start': '2026-07-22T09:00:00Z',
-        'end': '2026-07-22T10:00:00Z',
+        'start': wire(2026, 7, 22, 9),
+        'end': wire(2026, 7, 22, 10),
         'recurrence': 'FREQ=WEEKLY;COUNT=4',
       },
     ]);
@@ -50,7 +52,7 @@ Widget host(WebworkSection section) => MaterialApp(
           scope: testScope((ref) => ref.sectionId == section.id ? section : null),
           section: section,
           newAppointmentId: () => mintedId,
-          initialFocusedDay: DateTime.utc(2026, 7, 22),
+          initialFocusedDay: day(2026, 7, 22),
         ),
       ),
     );
@@ -116,9 +118,9 @@ void main() {
     await t.pumpWidget(host(section));
     await t.pumpAndSettle();
     await pickMenu(
-        t, 'r1', DateTime.utc(2026, 7, 22, 9), 'occurrence-delete-one');
+        t, 'r1', at(2026, 7, 22, 9), 'occurrence-delete-one');
 
-    expect(stored(section).single.exceptions, [DateTime.utc(2026, 7, 22, 9)],
+    expect(stored(section).single.exceptions, [at(2026, 7, 22, 9)],
         reason: '§4.4 detaches the occurrence as an exception rather than '
             'rewriting the series');
     expect(stack.undoCount, 1);
@@ -129,7 +131,7 @@ void main() {
     // …and forward again, because a §4.4 action the user cannot reinstate is
     // an escape hatch rather than an edit.
     await stack.redo();
-    expect(stored(section).single.exceptions, [DateTime.utc(2026, 7, 22, 9)]);
+    expect(stored(section).single.exceptions, [at(2026, 7, 22, 9)]);
   });
 
   testWidgets('WONEPRPC8-10: two edits are two entries, undone newest first',
