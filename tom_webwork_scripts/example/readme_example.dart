@@ -36,18 +36,25 @@ int main() {
 }
 ''';
 
-  final result = await WebworkD4rtScriptHost().run(WebworkScriptRun(
-    document: document,
-    source: WebworkScriptSource(
-      source: program,
-      sourceHash: webworkScriptSourceHash(program),
-    ),
-  ));
+  // Whoever builds the host releases it. It keeps a worker isolate resident
+  // between runs, and a process does not exit while one is alive.
+  final host = WebworkD4rtScriptHost();
+  try {
+    final result = await host.run(WebworkScriptRun(
+      document: document,
+      source: WebworkScriptSource(
+        source: program,
+        sourceHash: webworkScriptSourceHash(program),
+      ),
+    ));
 
-  if (!result.ok) {
-    print('${result.status.name}: ${result.error!.message}');
+    if (!result.ok) {
+      print('${result.status.name}: ${result.error!.message}');
+    }
+    print(result.record.toDiagnostics());
+  } finally {
+    await host.dispose();
   }
-  print(result.record.toDiagnostics());
 }
 
 /// A two-section document for the run above to walk: a container root with one

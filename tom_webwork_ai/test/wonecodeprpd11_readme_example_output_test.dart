@@ -1,0 +1,58 @@
+/// What the README example prints, asserted.
+///
+/// `wonecodeprpb4_package_readme_test.dart` holds the README's fences to
+/// `example/readme_example.dart` verbatim, and the analyzer holds that file to
+/// the API. Neither shows that the example produces what its trailing comments
+/// say it produces. This does: it runs the example's own `main()` and asserts
+/// the lines. The expectations are written here rather than parsed out of the
+/// comments, so the test states a claim of its own and does not agree with the
+/// example by construction.
+library;
+
+import 'dart:async';
+import 'dart:io';
+
+import 'package:test/test.dart';
+import 'package:tom_webwork_ai/tom_webwork_ai.dart';
+
+import '../example/readme_example.dart' as example;
+
+/// Runs [body] and returns every line it printed, in order.
+///
+/// A zone rather than a subprocess: the point is the values, and a subprocess
+/// re-resolves the package to learn them.
+Future<List<String>> _printed(FutureOr<void> Function() body) async {
+  final lines = <String>[];
+  await runZoned(
+    () async => body(),
+    zoneSpecification: ZoneSpecification(
+      print: (self, parent, zone, line) => lines.addAll(line.split('\n')),
+    ),
+  );
+  return lines;
+}
+
+void main() {
+  test('WONECODEPRPD11-2: the AI example prints the assembled context and, '
+      'with no AI server present, stops at the shut gate', () async {
+    // The example builds its own transports, so what it reaches is a fact
+    // about the machine. Where a server would answer, running it is a real,
+    // paid completion and its output is a model's — neither belongs in a
+    // suite, so the precondition is checked and said rather than assumed.
+    final responders = await discoverHostedAiWorkspaces();
+    if (responders.isNotEmpty ||
+        Platform.environment.containsKey('ANTHROPIC_API_KEY')) {
+      markTestSkipped('an AI backend is reachable from this machine '
+          '(${responders.length} hosted responder(s), or an API key in the '
+          'environment); the example would stream a real completion');
+      return;
+    }
+
+    expect(await _printed(example.main), [
+      '# Release notes',
+      '',
+      'The formula engine now recalculates transitively.',
+      'AI unavailable',
+    ]);
+  });
+}
