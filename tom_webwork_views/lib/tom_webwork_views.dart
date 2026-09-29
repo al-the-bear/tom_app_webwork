@@ -87,6 +87,9 @@ void registerWebworkContentViews(WebworkAppState app) {
 
   // The D6 editor at depth 0; the §3.7 read-only body inside a host.
   //
+  // That an embed is read-only is D6 §3.3 as amended: an embed is a view, and
+  // the frame's "open in a tab" control is where it is edited.
+  //
   // Not a second type dispatch — `depth` is exactly the fact this branch reads,
   // and it is on the context for this kind of decision. The split is forced by
   // the rebasing: `AppFlowyEditor` renders a heading at the level the block

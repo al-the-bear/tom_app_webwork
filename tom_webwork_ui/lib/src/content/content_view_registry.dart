@@ -182,8 +182,8 @@ class WebworkContentViewContext {
   /// The same rendering, for [section] one level deeper — what a host builds
   /// to draw a section embedded inside the one it is drawing.
   ///
-  /// Read-only and annotation-free by construction. An embed is a *view* of a
-  /// section that lives somewhere else: editing it here would write through a
+  /// Read-only and annotation-free by construction (D6 §3.3). An embed is a
+  /// *view* of a section that lives somewhere else: editing it here would write through a
   /// host that does not own it, and an annotation is anchored on the section's
   /// own frame rather than on every place it happens to appear.
   WebworkContentViewContext embed(WebworkSection section, {int? depth}) =>

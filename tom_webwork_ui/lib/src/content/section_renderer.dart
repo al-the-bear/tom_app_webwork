@@ -138,6 +138,13 @@ class WebworkSectionView extends StatelessWidget {
         onOpen: open == null ? null : () => open(section),
       );
     }
+    final open = scope.onOpenSection;
+    final headline = section.headline.isEmpty
+        ? null
+        : WebworkHeadline(
+            heading: WebworkRebasedHeading.at(depth),
+            text: section.headline,
+          );
     return Padding(
       // Scope-aware indentation: one step per level below the root headline.
       padding: EdgeInsets.only(left: (depth - 1).clamp(0, 10) * _indentStep),
@@ -145,10 +152,27 @@ class WebworkSectionView extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         mainAxisSize: MainAxisSize.min,
         children: [
-          if (section.headline.isNotEmpty)
-            WebworkHeadline(
-              heading: WebworkRebasedHeading.at(depth),
-              text: section.headline,
+          // D6 §3.3: a section drawn here is a view of it, and is edited in
+          // its own tab. The control is what makes that one step.
+          if (open == null)
+            ?headline
+          else
+            Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                if (headline != null) Flexible(child: headline),
+                Tooltip(
+                  message: 'Open "${_name(section)}" in a tab to edit it',
+                  child: InkWell(
+                    key: Key('webwork-embed-edit-${section.id}'),
+                    onTap: () => open(section),
+                    child: const Padding(
+                      padding: EdgeInsets.all(4),
+                      child: Icon(Icons.open_in_new, size: 14),
+                    ),
+                  ),
+                ),
+              ],
             ),
           // The one table. An unregistered type reaches
           // `WebworkFallbackSectionBody`, which says so — one failure, in one

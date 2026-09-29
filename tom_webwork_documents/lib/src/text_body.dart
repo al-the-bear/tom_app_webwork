@@ -14,8 +14,9 @@ import 'package:tom_webwork_ui/tom_webwork_ui.dart';
 /// Read-only by nature. `WebworkContentViewContext.readOnly` is not consulted
 /// because there is nothing here to withhold — this draws blocks and offers no
 /// affordance to change one. The editing surface for a `text` section is the
-/// `appflowy_editor` instance the D6 editor stands up; this is what a tab, a
-/// merge pane and an embed all show.
+/// `appflowy_editor` instance the D6 editor stands up, in the section's own
+/// tab; this is what a section embedded inside a host shows (D6 §3.3: an
+/// embed is a view).
 class WebworkTextSectionBody extends StatelessWidget {
   const WebworkTextSectionBody({super.key, required this.data});
 
