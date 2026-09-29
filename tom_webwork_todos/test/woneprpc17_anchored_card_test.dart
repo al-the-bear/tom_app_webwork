@@ -153,7 +153,7 @@ void main() {
   });
 
   testWidgets('WONEPRPC17-9: an UNPINNED anchored drop writes the store and '
-      'records nothing', (t) async {
+      'is one undoable move', (t) async {
     final board = _boardSection();
     final document = _document([_todoSection(), board]);
     final stack = WebworkUndoStack(document);
@@ -174,13 +174,21 @@ void main() {
       WebworkTodoStatus.completed,
       reason: 'the write-through routes it to its own store',
     );
-    // No document write happened at all — nothing was pinned — and an empty
-    // group is dropped rather than pushed. Honest by construction.
-    expect(stack.undoCount, 0);
+    // No document write happened — nothing was pinned — so the entry holds
+    // the annotation edit alone, and it is still an entry (woneprpd8).
+    expect(stack.undoCount, 1);
+
+    await t.runAsync(stack.undo);
+    await t.pumpAndSettle();
+
+    expect(
+      store.annotationsFor(_idTodos).todos.single.todo.status,
+      WebworkTodoStatus.notStarted,
+    );
   });
 
-  testWidgets('WONEPRPC17-10: a PINNED anchored drop records the un-pin, and '
-      'the entry says so', (t) async {
+  testWidgets('WONEPRPC17-10: a PINNED anchored drop is one "Move card", and '
+      'undoing it restores the pin AND the status', (t) async {
     final board = _boardSection(pinned: ['#$_idTodos!anch-1']);
     final document = _document([_todoSection(), board]);
     final stack = WebworkUndoStack(document);
@@ -208,21 +216,27 @@ void main() {
     );
     expect(stack.undoCount, 1);
 
-    await stack.undo();
+    await t.runAsync(stack.undo);
     await t.pumpAndSettle();
 
-    // The whole point of the label. Undoing this restores the pin and leaves
-    // the status changed, so the entry must not claim to be the move —
-    // `woneprpd21` carries whether the store half should join it.
+    // The entry is the move, and now it is one: the annotation edit is on the
+    // same history entry as the un-pin (woneprpd8), so the name is true at
+    // both ends.
     expect(labels, isNotEmpty);
-    expect(labels.every((l) => l == 'Unpin card'), isTrue,
-        reason: 'the history must not call this a move: undoing it restores '
-            'the pin and leaves the status changed');
+    expect(labels.every((l) => l == 'Move card'), isTrue);
     expect(
       store.annotationsFor(_idTodos).todos.single.todo.status,
-      WebworkTodoStatus.completed,
-      reason: 'the store half is outside the document history — asserted so '
-          'the boundary is visible rather than assumed',
+      WebworkTodoStatus.notStarted,
+      reason: 'one Undo reverses the whole gesture',
+    );
+    expect(
+      const WebworkBoardCodec()
+          .boardFromSection(board)
+          .columns
+          .expand((c) => c.order)
+          .map((a) => '$a'),
+      contains(contains('#$_idTodos!anch-1')),
+      reason: 'and the pin is back',
     );
   });
 
