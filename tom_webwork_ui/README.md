@@ -42,7 +42,10 @@ more than one document at once:
   is the one signal that the hierarchy went deeper than it could be shown
   (`WebworkHeadline` is handed core's `WebworkRebasedHeading`, the level and
   whether it was clamped) — leaves the stored section
-  unchanged, and takes the **body** from the registry — since woneprpc55 there is
+  unchanged, stops at D5 §6's two refusals (a **collapsed embed** past depth 8
+  opens its section as a tab through `WebworkRenderScope.onOpenSection`, which
+  the shell supplies and a standalone rendering leaves unset; a **cycle**
+  offers nothing), and takes the **body** from the registry — since woneprpc55 there is
   one type-dispatch table in the shell, not two. The registry's `readOnly` flag
   already argued the general case; `WebworkContentViewContext.depth` is the same
   position about scope, with **depth 0 meaning "as itself"** (a tab, a merge

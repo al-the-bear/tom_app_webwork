@@ -34,9 +34,20 @@ class WebworkRenderScope {
   /// through the open set.
   final WebworkSectionResolver resolver;
 
+  /// Opens a section as a tab of its own, or null where there is no shell to
+  /// open one in.
+  ///
+  /// What a collapsed embed marker offers (D5 §6): the section it declined to
+  /// draw is real and can be read, only not here. It is on the scope, and not
+  /// looked up from the widget tree, so that the frame stays a widget over a
+  /// section, a depth and a scope — it renders with no shell above it, and
+  /// then offers nothing.
+  final void Function(WebworkSection section)? onOpenSection;
+
   const WebworkRenderScope({
     required this.document,
     required this.registry,
     required this.resolver,
+    this.onOpenSection,
   });
 }

@@ -318,7 +318,25 @@ class WebworkAppState extends ChangeNotifier {
         registry: registry,
         resolver: (ref) =>
             document.resolveRef(ref, resolver: workspace.resolver),
+        onOpenSection: openSectionInTab,
       );
+
+  /// Opens [section] as a tab in the active pane (D5 §6), in whichever open
+  /// document holds it.
+  ///
+  /// Found by identity and not by id. A collapsed embed may have been reached
+  /// through a cross-document reference, so the section's document is not
+  /// necessarily the one the rendering is rooted in, and an id alone does not
+  /// say which: two open documents can each hold a section with one id, a
+  /// copy and its original. A section no open document holds opens nothing.
+  void openSectionInTab(WebworkSection section) {
+    for (final entry in workspace.documents.entries) {
+      if (identical(entry.value.sections[section.id], section)) {
+        workspace.openSection(locator: entry.key, sectionId: section.id);
+        return;
+      }
+    }
+  }
 
   /// The converged D8 §3.3 todo index for [locator], or null when it is not
   /// open. What the Boards panel aggregates over.

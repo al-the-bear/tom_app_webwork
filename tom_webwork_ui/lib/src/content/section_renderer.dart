@@ -119,17 +119,23 @@ class WebworkSectionView extends StatelessWidget {
     // here, so there is nothing to expand into. A depth cut-off is a
     // collapsed one: the content is real and reachable, just not here.
     if (ancestors.contains(section.id)) {
+      // Nothing to open: the section is already on screen, further up.
       return _EmbedMarker(
+        key: const Key('webwork-embed-cycle'),
         icon: Icons.sync_problem,
         label: 'cycle: ${_name(section)}',
         depth: depth,
       );
     }
     if (depth > maxEmbedDepth) {
+      final open = scope.onOpenSection;
       return _EmbedMarker(
+        key: const Key('webwork-embed-collapsed'),
         icon: Icons.unfold_more,
         label: 'embed too deep: ${_name(section)}',
         depth: depth,
+        openLabel: 'Open "${_name(section)}" in a tab',
+        onOpen: open == null ? null : () => open(section),
       );
     }
     return Padding(
@@ -175,19 +181,47 @@ class WebworkSectionView extends StatelessWidget {
 /// Deliberately not a bare `Text`: the two reasons a reference stops here are
 /// structural facts about the document, and a line of grey prose in the middle
 /// of a body reads as content that happens to be oddly worded.
+///
+/// The two differ in what they offer. A collapsed embed names a section that
+/// exists and was not drawn, so it opens that section as a tab when there is a
+/// shell to open it in. A cycle names a section that is already on screen
+/// further up, and offers nothing: a step that leads back to where the reader
+/// is goes nowhere.
 class _EmbedMarker extends StatelessWidget {
   const _EmbedMarker({
+    super.key,
     required this.icon,
     required this.label,
     required this.depth,
+    this.openLabel,
+    this.onOpen,
   });
 
   final IconData icon;
   final String label;
   final int depth;
 
+  /// What activating the marker does, said to a pointer and to a screen
+  /// reader.
+  final String? openLabel;
+  final VoidCallback? onOpen;
+
   @override
   Widget build(BuildContext context) {
+    final marker = _line(context);
+    final open = onOpen;
+    if (open == null) return marker;
+    return Tooltip(
+      message: openLabel ?? '',
+      child: InkWell(
+        key: const Key('webwork-embed-open'),
+        onTap: open,
+        child: marker,
+      ),
+    );
+  }
+
+  Widget _line(BuildContext context) {
     final theme = Theme.of(context);
     return Padding(
       padding: EdgeInsets.only(
@@ -208,6 +242,11 @@ class _EmbedMarker extends StatelessWidget {
               ),
             ),
           ),
+          if (onOpen != null) ...[
+            const SizedBox(width: 4),
+            Icon(Icons.open_in_new,
+                size: 12, color: theme.colorScheme.onSurfaceVariant),
+          ],
         ],
       ),
     );
