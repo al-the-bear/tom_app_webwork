@@ -517,6 +517,15 @@ both-present state, manufactured. S26 does not reach it either, for the same
 reason: the plaintext codec is in the default barrel because a plaintext-only
 build needs it.
 
+## Where a heading lands (D5 §6)
+
+`WebworkRebasedHeading` is the one place a heading's level is decided:
+`min(H + n, 6)`, and whether it had to be clamped. The two travel together,
+because a heading deeper than six is not a level-6 heading. It is a bold
+paragraph, and a caller handed only the number cannot tell the two apart. The
+serialize visitor and the on-screen frame both ask it, so the exported
+document and the screen draw the same line.
+
 ## What is unsaved, and what a refusal says
 
 **The history knows whether an entry is unsaved.** `WebworkDocument.saveCount`

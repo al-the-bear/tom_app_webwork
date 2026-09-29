@@ -29,24 +29,40 @@ import 'render_scope.dart';
 
 /// A headline rendered at a scope-rebased level (§3.7).
 ///
-/// [level] is the *rendered* level (1..6) after rebasing to the host context —
-/// the stored section is unchanged; only the display level is rebased. Tests
-/// assert scope-awareness by querying this widget's [level].
+/// The stored section is unchanged; only what is drawn is rebased. It is
+/// handed the rebase's whole answer and not a level, because a heading that
+/// had to be clamped is **not** a level-6 heading (D5 §6): it is drawn as a
+/// bold paragraph, at the size of the text around it. That is the one signal
+/// a reader gets that the hierarchy went deeper than it could be shown.
 class WebworkHeadline extends StatelessWidget {
-  const WebworkHeadline({super.key, required this.level, required this.text});
+  const WebworkHeadline({super.key, required this.heading, required this.text});
 
-  /// Rendered headline level, already rebased and clamped to 1..6.
-  final int level;
+  /// Where the heading landed, and whether it fitted.
+  final WebworkRebasedHeading heading;
   final String text;
+
+  /// The rendered level, 1 to 6.
+  int get level => heading.level;
+
+  /// Whether this is drawn as a bold paragraph and not as a heading.
+  bool get clamped => heading.clamped;
 
   static const List<double> _fontSizes = [28, 24, 20, 18, 16, 14];
 
   @override
   Widget build(BuildContext context) {
+    if (clamped) {
+      return Text(
+        text,
+        key: const Key('webwork-headline-clamped'),
+        // No size: a paragraph's, whatever that is where this is drawn.
+        style: const TextStyle(fontWeight: FontWeight.bold),
+      );
+    }
     return Text(
       text,
       style: TextStyle(
-        fontSize: _fontSizes[level.clamp(1, 6) - 1],
+        fontSize: _fontSizes[level - 1],
         fontWeight: FontWeight.bold,
       ),
     );
@@ -124,7 +140,10 @@ class WebworkSectionView extends StatelessWidget {
         mainAxisSize: MainAxisSize.min,
         children: [
           if (section.headline.isNotEmpty)
-            WebworkHeadline(level: depth.clamp(1, 6), text: section.headline),
+            WebworkHeadline(
+              heading: WebworkRebasedHeading.at(depth),
+              text: section.headline,
+            ),
           // The one table. An unregistered type reaches
           // `WebworkFallbackSectionBody`, which says so — one failure, in one
           // place, instead of a silent `[<type> section <uuid>]` here and a

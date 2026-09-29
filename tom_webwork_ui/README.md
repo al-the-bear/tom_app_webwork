@@ -37,7 +37,11 @@ more than one document at once:
 - **`WebworkSectionView` / `WebworkHeadline` / `WebworkRenderScope`** — the §3.7
   scope-aware **frame**, beside the registry above for the same reason: it draws
   *any* type, so it belongs to no single content-type package. It rebases
-  headline levels and indentation to the host context, leaves the stored section
+  headline levels and indentation to the host context — a heading deeper than
+  level 6 is drawn as a **bold paragraph** and not as a level-6 heading, which
+  is the one signal that the hierarchy went deeper than it could be shown
+  (`WebworkHeadline` is handed core's `WebworkRebasedHeading`, the level and
+  whether it was clamped) — leaves the stored section
   unchanged, and takes the **body** from the registry — since woneprpc55 there is
   one type-dispatch table in the shell, not two. The registry's `readOnly` flag
   already argued the general case; `WebworkContentViewContext.depth` is the same

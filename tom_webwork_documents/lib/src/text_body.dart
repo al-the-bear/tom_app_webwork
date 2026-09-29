@@ -26,7 +26,8 @@ class WebworkTextSectionBody extends StatelessWidget {
   /// At depth 0 — a tab, a merge pane — this is the identity, which is the
   /// whole reason depth 0 is the default: a section drawn as itself is not
   /// rebased at all.
-  int _rebase(int storedLevel) => (data.depth + storedLevel).clamp(1, 6);
+  WebworkRebasedHeading _rebase(int storedLevel) =>
+      WebworkRebasedHeading.under(data.depth, storedLevel);
 
   @override
   Widget build(BuildContext context) {
@@ -47,7 +48,7 @@ class WebworkTextSectionBody extends StatelessWidget {
       case 'heading':
         final storedLevel = (blockData['level'] as int?) ?? 1;
         return WebworkHeadline(
-          level: _rebase(storedLevel),
+          heading: _rebase(storedLevel),
           text: _deltaText(blockData),
         );
       case 'paragraph':

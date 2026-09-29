@@ -1,4 +1,5 @@
 import '../model/document.dart';
+import '../model/rebased_heading.dart';
 import '../model/password.dart';
 import '../model/ref.dart';
 import '../model/ref_resolver.dart';
@@ -508,10 +509,8 @@ class _Run {
           'which is not loaded; its content was not included.';
 
   /// §6 normative arithmetic: `min(H + n, 6)`.
-  static int _level(int hostLevel, int localLevel) {
-    final sum = hostLevel + localLevel;
-    return sum < 6 ? sum : 6;
-  }
+  static int _level(int hostLevel, int localLevel) =>
+      WebworkRebasedHeading.under(hostLevel, localLevel).level;
 
   /// One heading, rebased by §6 — **the only place** a heading level is
   /// decided.
@@ -525,8 +524,10 @@ class _Run {
     int hostLevel,
     int localLevel,
     String text,
-  ) =>
-      hostLevel + localLevel <= 6
-          ? WebworkHeadingBlock(_level(hostLevel, localLevel), text)
-          : WebworkParagraphBlock(text, strong: true);
+  ) {
+    final rebased = WebworkRebasedHeading.under(hostLevel, localLevel);
+    return rebased.clamped
+        ? WebworkParagraphBlock(text, strong: true)
+        : WebworkHeadingBlock(rebased.level, text);
+  }
 }
