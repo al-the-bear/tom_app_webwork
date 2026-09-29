@@ -8,6 +8,7 @@ import '../content/content_view_registry.dart';
 import '../controller/workspace_controller.dart';
 import '../navigation/tree.dart';
 import '../scripting/script_actions.dart';
+import '../structure/structure_flow.dart';
 import 'app_state.dart';
 
 /// The common section-editor frame (spec_app_shell §1.2, Option C): breadcrumb
@@ -80,6 +81,14 @@ class WebworkSectionEditor extends StatelessWidget {
               // D6 §4, wired where block selection is and for its reason: a
               // tab is the one rendering a user edits, so its body is the one
               // the formatting group may command.
+              // D6 §3.2: the body's own "Embed section…" runs the shell's
+              // flow, for this tab's section and the block the body names.
+              onEmbedSection: (afterBlockId) => runWebworkEmbedSection(
+                context,
+                locator: tab.documentLocator,
+                section: section,
+                afterBlockId: afterBlockId,
+              ),
               onRichTextBody: (body) => _deferred(() {
                 if (body == null) {
                   final held = app.richText.sinkFor(

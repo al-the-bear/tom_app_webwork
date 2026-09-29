@@ -3,13 +3,6 @@ import 'package:flutter/material.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 import 'package:tom_webwork_ui/tom_webwork_ui.dart';
 
-/// Creates a `webwork-embed` editor node whose payload is an encoded
-/// section reference (`[<document-locator>]#<section-uuid>`).
-Node webworkEmbedNode({required String ref}) => Node(
-      type: webworkEmbedBlockType,
-      attributes: {webworkEmbedRefKey: ref},
-    );
-
 /// Block component builder for the custom `webwork-embed` block
 /// (strategy §2.3 C1, point s): registered under
 /// [webworkEmbedBlockType] in the editor's `blockComponentBuilders`,
@@ -189,30 +182,34 @@ class _WebworkEmbedBlockComponentWidgetState
   TextDirection textDirection() => TextDirection.ltr;
 }
 
-/// Inserts a `webwork-embed` node with [ref] at the current selection.
-void insertWebworkEmbed(EditorState editorState, String ref) {
-  final selection = editorState.selection;
-  if (selection == null) {
-    return;
-  }
-  final transaction = editorState.transaction
-    ..insertNode(selection.end.path, webworkEmbedNode(ref: ref));
-  editorState.apply(transaction);
-}
+/// The name of the selection-menu entry that embeds a section (D6 §3.2).
+const String webworkEmbedMenuName = 'Embed section…';
 
-/// Slash-menu ("/") item that inserts a `webwork-embed` block.
+/// Selection-menu ("/") item that embeds a section (D6 §3.2).
 ///
-/// [refProvider] supplies the reference to embed (in the app this opens a
-/// section picker; tests inject a fixed ref).
+/// It inserts nothing itself. [onEmbed] is the shell's flow — the section
+/// picker, the cycle check and core's one write of the child slot and the
+/// block together — and is handed the id of the **top-level** block the caret
+/// is in, after which the embed is placed. A caret inside a nested list item
+/// names the list item's outermost ancestor: an embed is a block of the body,
+/// and the body's blocks are what core positions among.
+///
+/// The editor sees the embed when the section changes underneath it, as it
+/// sees any write it did not make.
 SelectionMenuItem webworkEmbedMenuItem({
-  required String Function() refProvider,
+  required Future<void> Function(String? afterBlockId) onEmbed,
 }) {
   return SelectionMenuItem(
-    getName: () => 'Webwork embed',
+    getName: () => webworkEmbedMenuName,
     icon: (editorState, isSelected, style) => const Icon(Icons.link, size: 18),
     keywords: ['embed', 'webwork', 'section', 'ref'],
     handler: (editorState, menuService, context) {
-      insertWebworkEmbed(editorState, refProvider());
+      final selection = editorState.selection;
+      final block = selection == null || selection.start.path.isEmpty
+          ? null
+          : editorState.document.nodeAtPath([selection.start.path.first]);
+      menuService.dismiss();
+      onEmbed(block?.id);
     },
   );
 }

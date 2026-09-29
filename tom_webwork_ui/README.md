@@ -375,6 +375,12 @@ more than one document at once:
   `webworkStructureActions`, feeds both, so the two cannot offer different
   things. They need no host: each writes to a document that is already open.
 
+  `runWebworkEmbedSection` is the same flow for a body that asks on its own
+  behalf (D6 §3.2): the text editor's "Embed section…" reaches it through
+  `WebworkContentViewContext.onEmbedSection`, naming its section and the block
+  to place the embed after. The picker then puts no "embedded or sub-section"
+  question.
+
   A button that does not apply is **disabled with the reason as its tooltip**
   — a section with no reference has nothing to inline, a password section is
   never extracted from, a board sends the reader to the card's own "Promote to

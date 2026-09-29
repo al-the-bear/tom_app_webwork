@@ -25,7 +25,10 @@ from Webwork's own persistence (strategy §2.3 C1):
   `SelectionMenuItem` whose payload is a unified
   `[<document-locator>]#<section-uuid>` reference; the referenced section —
   of any type (text, todo, …) — renders inline through Webwork's own frame,
-  and nested embeds compose.
+  and nested embeds compose. The menu item, "Embed section…", is in the
+  editor of a tab. It inserts nothing: it hands
+  `WebworkContentViewContext.onEmbedSection` the id of the outermost block
+  the caret is in, and the shell's picker and core's one write do the rest.
 
 **Formatting** is not drawn here. D6 §4 makes the shell icon bar's formatting
 group the single rich-text toolbar, so `WebworkDocumentEditor` builds none of

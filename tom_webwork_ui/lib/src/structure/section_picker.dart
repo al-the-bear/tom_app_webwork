@@ -47,6 +47,7 @@ Future<WebworkPickedReference?> showWebworkSectionPicker(
   required WebworkAppState app,
   required String fromLocator,
   required WebworkSection host,
+  bool embedOnly = false,
 }) =>
     showDialog<WebworkPickedReference>(
       context: context,
@@ -55,6 +56,7 @@ Future<WebworkPickedReference?> showWebworkSectionPicker(
         opener: context,
         fromLocator: fromLocator,
         host: host,
+        embedOnly: embedOnly,
       ),
     );
 
@@ -64,7 +66,12 @@ class _SectionPicker extends StatefulWidget {
     required this.opener,
     required this.fromLocator,
     required this.host,
+    required this.embedOnly,
   });
+
+  /// Whether the pick is always an embedded section: the question the
+  /// editor's "Embed section…" asks has one answer, so it is not put.
+  final bool embedOnly;
 
   final WebworkAppState app;
   final BuildContext opener;
@@ -162,7 +169,7 @@ class _SectionPickerState extends State<_SectionPicker> {
 
     return AlertDialog(
       key: const Key('webwork-section-picker'),
-      title: const Text('Insert reference'),
+      title: Text(widget.embedOnly ? 'Embed section' : 'Insert reference'),
       content: SizedBox(
         width: 460,
         height: 420,
@@ -211,7 +218,7 @@ class _SectionPickerState extends State<_SectionPicker> {
                   style: TextStyle(color: theme.colorScheme.error),
                 ),
               ),
-            CheckboxListTile(
+            if (!widget.embedOnly) CheckboxListTile(
               key: const Key('webwork-pick-embedded'),
               dense: true,
               contentPadding: EdgeInsets.zero,

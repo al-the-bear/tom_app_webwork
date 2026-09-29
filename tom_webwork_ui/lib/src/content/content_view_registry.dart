@@ -150,6 +150,20 @@ class WebworkContentViewContext {
   /// read-only, and there is nothing in them to format.
   final ValueChanged<WebworkRichTextCommandSink?> onRichTextBody;
 
+  /// Asks the shell to embed a section into [section] (D6 §3.2), after the
+  /// block named, or at the end when it names none. Null when there is no
+  /// shell to ask.
+  ///
+  /// The body does not insert the embed itself. An embed is a reference, and
+  /// a reference is a child slot **and** its place in the body, written as one
+  /// undo group by core (D5 §3.2); the section picker, the cycle check and the
+  /// form of the locator are the shell's. A body that put the block in on its
+  /// own would leave a place with no slot behind it.
+  ///
+  /// Null in every rendering but a tab's, so a body offers the command only
+  /// where it is the section's own editor.
+  final Future<void> Function(String? afterBlockId)? onEmbedSection;
+
   const WebworkContentViewContext({
     required this.scope,
     required this.section,
@@ -162,6 +176,7 @@ class WebworkContentViewContext {
     this.author = WebworkIdentity.unknownAuthorId,
     this.onBlockSelected = _discardBlockSelection,
     this.onRichTextBody = _discardRichTextBody,
+    this.onEmbedSection,
   });
 
   /// The same rendering, for [section] one level deeper — what a host builds

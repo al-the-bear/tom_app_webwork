@@ -211,6 +211,25 @@ class _WebworkDocumentEditorState extends State<WebworkDocumentEditor> {
     super.dispose();
   }
 
+  /// The editor's character shortcuts, with "Embed section…" in the
+  /// selection menu where there is a shell to run it (D6 §3.2).
+  List<CharacterShortcutEvent> _characterShortcuts() {
+    final embed = widget.data.onEmbedSection;
+    if (embed == null || widget.data.readOnly) {
+      return standardCharacterShortcutEvents;
+    }
+    return [
+      for (final event in standardCharacterShortcutEvents)
+        if (event.character == slashCommand.character)
+          customSlashCommand([
+            ...standardSelectionMenuItems,
+            webworkEmbedMenuItem(onEmbed: embed),
+          ])
+        else
+          event,
+    ];
+  }
+
   @override
   Widget build(BuildContext context) {
     final unreadable = _unreadable;
@@ -221,6 +240,7 @@ class _WebworkDocumentEditorState extends State<WebworkDocumentEditor> {
       key: ValueKey(widget.data.section.id),
       editorState: _editorState,
       editable: !widget.data.readOnly,
+      characterShortcutEvents: _characterShortcuts(),
       blockComponentBuilders: {
         ...standardBlockComponentBuilderMap,
         // The embed block renders the referenced section through the §3.7

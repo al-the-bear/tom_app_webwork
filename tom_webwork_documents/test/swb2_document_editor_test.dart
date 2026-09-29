@@ -419,32 +419,29 @@ void main() {
   group('swb2 SP-DOC — selection menu insertion (assertion 2)', () {
     test('SWB2-11: SelectionMenuItem is registrable and named [2026-07-20]',
         () {
-      final item = webworkEmbedMenuItem(refProvider: () => '#$idTodo');
-      expect(item.name, 'Webwork embed');
+      final item = webworkEmbedMenuItem(onEmbed: (_) async {});
+      expect(item.name, 'Embed section…');
       expect(item.allKeywords, containsAll(['embed', 'webwork', 'section']));
     });
 
-    test('SWB2-12: insertWebworkEmbed inserts the node at the selection '
-        '[2026-07-20]', () async {
+    test('SWB2-12: an embed core inserted is read by the editor at its '
+        'place, and survives the YAML round-trip [2026-07-20]', () async {
       final doc = sampleDoc();
-      final editorState = EditorState(
-        document: const WebworkBlocksCodec()
-            .documentFromSection(doc.sections[idHost]!),
+      final section = doc.sections[idHost]!;
+      var minted = 0;
+      webworkInsertReference(
+        host: section,
+        ref: WebworkRef.section(idTodo),
+        newId: () => 'swb2-embed-${minted++}',
+        blockIndex: 1,
       );
-      editorState.selection = Selection.collapsed(
-        Position(path: [1], offset: 0),
-      );
-      insertWebworkEmbed(editorState, '#$idTodo');
 
-      final node = editorState.document.nodeAtPath([1]);
+      const codec = WebworkBlocksCodec();
+      final node = codec.documentFromSection(section).nodeAtPath([1]);
       expect(node, isNotNull);
       expect(node!.type, webworkEmbedBlockType);
       expect(node.attributes[webworkEmbedRefKey], '#$idTodo');
 
-      // The inserted node persists through the YAML round-trip.
-      final section = doc.sections[idHost]!;
-      const codec = WebworkBlocksCodec();
-      codec.storeDocumentInSection(section, editorState.document);
       const sectionCodec = SectionCodec();
       final decoded = sectionCodec.decode(sectionCodec.encode(section));
       final reloaded = codec.documentFromSection(decoded);

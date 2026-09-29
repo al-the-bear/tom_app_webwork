@@ -229,6 +229,54 @@ Future<bool> runWebworkInsertReference(BuildContext context) async {
   final app = WebworkAppState.of(context);
   final active = _active(app);
   if (active == null) return false;
+  final reported = app.blockSelection;
+  return _insertReference(
+    context,
+    app: app,
+    locator: active.locator,
+    section: active.section,
+    anchor: reported != null &&
+            reported.appliesTo(active.locator, active.section.id)
+        ? reported.blockId
+        : null,
+    embedOnly: false,
+  );
+}
+
+/// D6 §3.2: embeds a section into [section], a section of the document open
+/// at [locator], after the block [afterBlockId] — what a body's own "Embed
+/// section…" command runs.
+///
+/// The same picker, the same checks and the same write as
+/// [runWebworkInsertReference]. It differs in who says where: the body that
+/// asked names its own section and block, where the icon bar reads the active
+/// tab and the selection last reported.
+///
+/// Returns whether a section was embedded.
+Future<bool> runWebworkEmbedSection(
+  BuildContext context, {
+  required String locator,
+  required WebworkSection section,
+  String? afterBlockId,
+}) =>
+    _insertReference(
+      context,
+      app: WebworkAppState.of(context),
+      locator: locator,
+      section: section,
+      anchor: afterBlockId,
+      embedOnly: true,
+    );
+
+Future<bool> _insertReference(
+  BuildContext context, {
+  required WebworkAppState app,
+  required String locator,
+  required WebworkSection section,
+  required String? anchor,
+  required bool embedOnly,
+}) async {
+  final active = (locator: locator, section: section);
   final unavailable = webworkReferenceUnavailable(active.section);
   if (unavailable != null) {
     await showWebworkStructureNotice(context,
@@ -240,14 +288,10 @@ Future<bool> runWebworkInsertReference(BuildContext context) async {
     app: app,
     fromLocator: active.locator,
     host: active.section,
+    embedOnly: embedOnly,
   );
   if (picked == null || !context.mounted) return false;
 
-  final reported = app.blockSelection;
-  final anchor =
-      reported != null && reported.appliesTo(active.locator, active.section.id)
-          ? reported.blockId
-          : null;
   try {
     webworkInsertReference(
       host: active.section,
