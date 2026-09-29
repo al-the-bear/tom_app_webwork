@@ -75,7 +75,16 @@ List<WebworkICalExportScope> webworkICalExportScopesFor(
     WebworkICalExportScope.tasks,
     WebworkICalExportScope.document,
   ],
-  _ => const [],
+  // Listed, not defaulted, so a tenth section type has to be decided here
+  // rather than silently getting no export. A board shows todos and holds
+  // none, so it has no items of its own to write.
+  WebworkSectionType.text ||
+  WebworkSectionType.spreadsheet ||
+  WebworkSectionType.kanban ||
+  WebworkSectionType.password ||
+  WebworkSectionType.container ||
+  WebworkSectionType.dataset ||
+  WebworkSectionType.script => const [],
 };
 
 /// The human-readable label for one scope, and the one definition of it.
