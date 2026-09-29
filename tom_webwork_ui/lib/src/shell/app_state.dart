@@ -128,6 +128,52 @@ class WebworkAppState extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// Documents whose missing sections have been reported in this session.
+  final Set<String> _strippedReported = {};
+
+  /// Says, once, that the container [document] was read from had to leave
+  /// sections out.
+  ///
+  /// **Once per document per session.** A document reopened ten times in a
+  /// session says it once; a document opened in a new session, or on another
+  /// machine, says it again. The set is never emptied on close for that
+  /// reason, and it is not persisted: whether somebody has read the sentence
+  /// is not a fact a device can know.
+  ///
+  /// **A notice, not a dialog.** The save side asks before it strips, because
+  /// the user has just acted and can still choose. Here they opened a file.
+  /// Nothing can be chosen, so nothing should have to be dismissed.
+  ///
+  /// Reported where a document enters the workspace and not by a caller of
+  /// `open`, so every way in — the open dialog, a restored session, a
+  /// reference that pulled a document in — says it.
+  void _reportStripped(String locator, WebworkDocument document) {
+    if (document.storedWarnings.isEmpty) return;
+    if (!_strippedReported.add(locator)) return;
+    final named = [
+      for (final warning in document.storedWarnings)
+        if (webworkStrippedHeadline(warning) case final headline?)
+          '"$headline"',
+    ];
+    final count = document.storedWarnings.length;
+    final which = named.isEmpty
+        ? ''
+        : named.length <= 3
+            ? ': ${named.join(', ')}'
+            : ': ${named.take(3).join(', ')} and ${named.length - 3} more';
+    _notices.add(WebworkDiagnosticNotice(
+      operation: 'document.opened.incomplete',
+      level: WebworkDiagnosticLevel.info,
+      fields: {'locator': locator, 'sections': count},
+      message: '"$locator" was saved without '
+          '${count == 1 ? 'a password section' : '$count password sections'}'
+          '$which. A plaintext document cannot hold them, so they are not '
+          'in it. The encrypted document they were saved from still is.',
+    ));
+    // No `notifyListeners`: this runs inside the pass a workspace change
+    // started, and that pass ends in one.
+  }
+
   /// Returns the pending notices and empties the queue.
   List<WebworkDiagnosticNotice> takeNotices() {
     if (_notices.isEmpty) return const [];
@@ -377,6 +423,7 @@ class WebworkAppState extends ChangeNotifier {
   /// against a model nobody is editing any more, and a surviving index answers
   /// searches from text the converged document may no longer contain.
   void _bindModel(String locator, WebworkDocument document) {
+    _reportStripped(locator, document);
     final existing = _undo[locator];
     if (existing != null && identical(existing.document, document)) return;
     existing?.dispose();

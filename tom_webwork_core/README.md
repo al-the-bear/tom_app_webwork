@@ -517,6 +517,19 @@ both-present state, manufactured. S26 does not reach it either, for the same
 reason: the plaintext codec is in the default barrel because a plaintext-only
 build needs it.
 
+## What a bundle left out (D1 §5.3, §9.3)
+
+A plaintext save strips password sections and every reference to them, so the
+bundle it writes is consistent and looks complete. The manifest's `warnings:`
+list is the only place it says otherwise, and it is **standing**: a save
+writes what the old manifest held together with what it collected itself, so
+opening the bundle and saving an edit does not erase the record.
+
+A load hands the list to the document as `WebworkDocument.storedWarnings`.
+`webworkStrippedHeadline` reads the section's headline out of one entry. A
+save's own result carries only what that save did. A KDBX container strips
+nothing, and a document read from one has an empty list.
+
 ## The storage port (D3 §2)
 
 `WebworkStorage` is what a document is read from and committed to, and four of

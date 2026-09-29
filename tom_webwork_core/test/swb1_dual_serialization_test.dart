@@ -269,7 +269,7 @@ void main() async {
       expect(result.warnings, hasLength(1));
       expect(result.warnings.single, contains(idLogin));
       expect(result.warnings.single, contains('KDBX-only'));
-      expect(await store.manifestWarnings(medium), result.warnings);
+      expect((await store.load(medium)).storedWarnings, result.warnings);
 
       final reloaded = await store.load(medium);
       expect(reloaded.sections.containsKey(idLogin), isFalse);

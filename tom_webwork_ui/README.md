@@ -560,6 +560,14 @@ reads and writes through `WebworkCacheController`, whose `persist`, `clear` and
 and the device file are the root's. It is absent when `WebworkAppState.cache`
 is null, which is a build that keeps no cache on disk.
 
+## A document that was saved without some of its sections
+
+A bundle that had to leave password sections out says so when it is opened:
+`WebworkAppState` reports a notice the first time that document enters the
+workspace in a session, naming the sections by headline. It is a notice and
+not a dialog, because nothing can be chosen. A document reopened in the same
+session says nothing further; a new session says it again.
+
 ## Entry point
 
 `package:tom_webwork_ui/tom_webwork_ui.dart` — the only one. It depends on

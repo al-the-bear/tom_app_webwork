@@ -141,6 +141,15 @@ class WebworkBundleStore {
           medium, entry.key, timestamp, codec.encode(entry.value));
     }
 
+    // What this bundle has to say about itself, which outlives the save that
+    // first said it. A bundle reopened and saved again holds no password
+    // section to strip, so `strip.warnings` is empty — and writing only that
+    // would erase the one record that sections are missing, at the first edit
+    // anybody made.
+    final standing = [
+      ...?oldManifest?.warnings.where((w) => !strip.warnings.contains(w)),
+      ...strip.warnings,
+    ];
     final warnings = [...strip.warnings];
     final conflicts = await _storeConflicts(
       doc,
@@ -170,18 +179,18 @@ class WebworkBundleStore {
           // before the key existed.
           if (stripped.preferences.isNotEmpty)
             'preferences': stripped.preferences.toMap(),
-          if (strip.warnings.isNotEmpty) 'warnings': strip.warnings,
+          if (standing.isNotEmpty) 'warnings': standing,
           if (conflicts.isNotEmpty) 'conflicts': conflicts,
         },
       }),
     );
     doc.markClean();
-    // The manifest above carries `strip.warnings` only, and the *result*
-    // carries both. The difference is durability: a stripped password section
-    // is a standing property of this bundle, which `manifestWarnings` reads
-    // back on every open; a conflict the writer could not record is a fact
-    // about **this save**, and writing it into the file would have it reported
-    // again every time the document is opened.
+    // The manifest above carries the strip warnings only, and the *result*
+    // carries what this save did. The difference is durability: a stripped
+    // password section is a standing property of this bundle, which a load
+    // hands to the document as `storedWarnings`; a conflict the writer could
+    // not record is a fact about **this save**, and writing it into the file
+    // would have it reported again every time the document is opened.
     return BundleSaveResult(version: newVersion, warnings: warnings);
   }
 
@@ -197,6 +206,7 @@ class WebworkBundleStore {
       formatVersion: manifest.formatVersion,
       version: manifest.version,
       preferences: manifest.preferences,
+      storedWarnings: manifest.warnings,
     );
     for (final entry in manifest.sections.entries) {
       final section = codec.decode(await medium.readString(entry.value));
@@ -222,10 +232,6 @@ class WebworkBundleStore {
     doc.markClean();
     return doc;
   }
-
-  /// Warnings listed in the bundle manifest (e.g. stripped passwords).
-  Future<List<String>> manifestWarnings(BundleMedium medium) async =>
-      (await _readManifest(medium))?.warnings ?? const [];
 
   /// History file paths for [sectionId], oldest first.
   Future<List<String>> historyFiles(

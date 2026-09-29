@@ -85,13 +85,25 @@ class WebworkDocument {
   bool get dirty => _dirty;
   bool _dirty = false;
 
+  /// What the container this document was read from records about itself:
+  /// the sections a plaintext save had to leave out (P7).
+  ///
+  /// A fact about the **container**, read once at load. Stripping removes the
+  /// sections and every reference to them, so the document is consistent and
+  /// looks complete; this list is the only place it says that it is not.
+  /// Empty for a document that was not read from a container, and for a KDBX
+  /// one, which strips nothing.
+  final List<String> storedWarnings;
+
   WebworkDocument({
     required this.rootId,
     Map<String, WebworkSection>? sections,
     WebworkPreferences preferences = WebworkPreferences.empty,
     this.formatVersion = currentFormatVersion,
     this.version = 0,
-  })  : _sections = sections ?? {},
+    List<String> storedWarnings = const [],
+  })  : storedWarnings = List.unmodifiable(storedWarnings),
+        _sections = sections ?? {},
         _preferences = preferences {
     for (final section in _sections.values) {
       section.applyOwner(this);
@@ -1146,6 +1158,13 @@ class PasswordStripResult {
 /// artefact nobody edits, and running it through the §2.3 API would produce a
 /// stream of events and inverses for a document that has no consumers and no
 /// undo stack.
+/// The headline a strip warning names, or null for a warning of another kind.
+///
+/// The warning is the manifest's own sentence and is kept whole. This reads
+/// the one part a notice repeats.
+String? webworkStrippedHeadline(String warning) =>
+    RegExp(r'^Password section \S+ \("(.*)"\) was stripped').firstMatch(warning)?[1];
+
 PasswordStripResult stripPasswordSections(WebworkDocument doc) {
   final removedIds = {
     for (final section in doc.sections.values)
