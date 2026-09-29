@@ -43,7 +43,17 @@ anchored todos; `WebworkEventIndex` aggregates §5.3 calendar bodies and §6.1
 sidecar appointments and expands recurrences live (§4.2). The consumers that
 settle the question have no widget tree: the D9 §6.2 iCalendar export is driven
 from `tom_webwork_ui`, which may not name a content-type package, and the
-D19/D20 planners are plain Dart.
+D19/D20 planners are plain Dart. Both offer their contents as export
+components (`toICalEvents`, `toICalTodos`), each carrying the section it
+belongs to or is anchored on.
+
+`WebworkICalImportPlan` is the other direction, in two steps: `compute` says
+what an import would do and `apply` does it. An `X-WEBWORK-SECTION` anchor is
+honoured — the component goes into the named section's body when that section
+can hold it, and to the annotation store, anchored on that section, when it
+cannot — and an anchor that cannot be honoured is in the plan's warnings
+before anything is written. `apply` records the document writes and the
+annotation writes as one history entry.
 
 `WebworkEventIndex` answers the same question in two frames, and the split is
 D9 §3's: `eventsOn` partitions by **UTC** day, which is right for storage, and
@@ -279,7 +289,9 @@ a merge outcome changed by a no-op.
 `dart:io` libraries stay out of this package's web-linkable default barrel.
 **Redo is derived rather than stored**: `captureInverses` collects what applying
 a mutation inverts, so the captured group *is* the redo, and undo and redo are
-literally the same closure. The history is per document and is dropped when the
+literally the same closure. `group(label, body)` makes everything a body
+records **one** entry — the document's inverses and any annotation edits
+together, since a document group cannot hold a collaboration write. The history is per document and is dropped when the
 model is replaced, because inverses captured against a superseded model may name
 sections a §8.3-converged one does not have. Its depth is a **Webwork** number
 rather than the manager's default — `webworkUndoHistoryDepth`, 1000, measured

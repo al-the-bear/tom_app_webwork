@@ -345,18 +345,24 @@ more than one document at once:
   overflowing: it has grown three times, and "which button leaves" is the wrong
   question to have to answer about a desktop row rendered narrow.
 - **iCalendar import / export (D9 §6.2)** — `runWebworkICalendarImport` and
-  `runWebworkICalendarExport`, both driven from the icon bar and both appearing
-  **with** a calendar section rather than sitting permanently disabled. The host
+  `runWebworkICalendarExport`, both driven from the icon bar and appearing
+  **with** a section they apply to rather than sitting permanently disabled:
+  the import with a calendar section, the export with a calendar section or a
+  task list. The host
   contributes one function each — a source and a destination — because reaching
   a file is the only part of either the shell cannot do. The two are
   deliberately not symmetric: the import reviews before it applies, because
   `decode` reinterprets a foreign file and has something to report, while
   `encode` is a lossless writer of our own model and has nothing. What the
-  export asks instead is the one decision it genuinely has — this calendar
-  section's own body, or everything `WebworkEventIndex` aggregates for the
-  document including the §6.1 sidecar. The narrow scope is the default and the
-  one that round-trips; the wide one exports the *view*, which is a different
-  answer rather than a longer one.
+  export asks instead is the one decision it genuinely has: how much to write.
+  `webworkICalExportScopesFor` says what a section can offer — a calendar its
+  own body, the calendar view `WebworkEventIndex` aggregates, or the whole
+  document; a task list its own items as `VTODO`s, or the whole document — and
+  is total over the section types. The narrowest scope is the default and the
+  one that round-trips. The import **honours `X-WEBWORK-SECTION`**: it hands
+  the plan the folder's annotation store, lists any anchor it cannot honour in
+  the review, applies the document and annotation halves as one history
+  entry, and then **opens the section the tasks were written into**.
 - **Diagnostics (D3 §7.1)** — `WebworkDiagnosticsLog`, a port with one fact
   and one command: where this build's rolling log is, whether it stopped, and
   a request to reveal it. Null when the build keeps none, which is the
