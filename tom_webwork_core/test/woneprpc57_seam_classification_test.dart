@@ -197,6 +197,12 @@ void main() {
         'tom_webwork_scripts/pubspec.yaml': pubspec('tom_webwork_scripts'),
         'tom_webwork_scripts/lib/bridges.dart':
             'void f() { webworkAgentTools.require(n); }',
+        // A test that finds its root by counting.
+        'tom_webwork_core/test/support/workspace_roots.dart':
+            'Object findWebworkRepoRoot() => 1;',
+        'tom_webwork_core/test/counting_test.dart':
+            "void main() { Directory('\u002e\u002e'); }"
+                .replaceAll(r'\u002e', '.'),
       });
 
       final seams = auditAllSeams(
@@ -204,7 +210,7 @@ void main() {
         workspaceRoot: offending,
       ).map((v) => v.seam).toSet();
 
-      expect(seams, containsAll(<String>['S7', 'S2', 'D35-2']),
+      expect(seams, containsAll(<String>['S7', 'S2', 'D35-2', 'TEST-ROOT']),
           reason: 'a seam the aggregate does not call is a seam CI does not '
               'run, whatever its own test says');
     });

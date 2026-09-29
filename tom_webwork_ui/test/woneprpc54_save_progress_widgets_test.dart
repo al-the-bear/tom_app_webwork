@@ -26,6 +26,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 import 'package:tom_webwork_ui/tom_webwork_ui.dart';
 
+import 'support/workspace_roots.dart';
 import 'woneprp12_sync_widgets_test.dart' as harness;
 
 const locA = '/ws/a.webwork';
@@ -280,8 +281,8 @@ void main() {
       // construction changed nothing and the mutation did not fire. The
       // invariant is about the *parameter list*, so this reads the parameter
       // list.
-      final declaration =
-          File('../tom_webwork_core/lib/src/sync/sync_state.dart');
+      final declaration = File('${findWebworkRepoRoot().path}'
+          '/tom_webwork_core/lib/src/sync/sync_state.dart');
       final controller = File('lib/src/sync/sync_controller.dart');
       expect(declaration.existsSync(), isTrue,
           reason: 'anti-vacuity: no declaration, nothing compared');

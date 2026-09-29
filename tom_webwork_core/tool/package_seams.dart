@@ -1914,6 +1914,180 @@ List<SeamViolation> auditScriptToolSet(String webworkRoot) {
   return violations;
 }
 
+// ---------------------------------------------------------------------------
+// Seam 16 — a test finds its roots by landmark, not by counting (TEST-ROOT)
+// ---------------------------------------------------------------------------
+
+/// One place a source derives a directory by climbing.
+class UpwardDerivation {
+  const UpwardDerivation(this.line, this.text);
+
+  /// One-based.
+  final int line;
+  final String text;
+}
+
+/// A quoted literal that climbs: `..` alone, or as a path segment.
+final _climbingLiteral = RegExp(
+  r'''r?(['"])(?:\.\.|\.\./(?:(?!\1).)*|(?:(?!\1).)*/\.\.(?:/(?:(?!\1).)*)?)\1''',
+);
+
+/// The calls whose argument is a path on this machine.
+final _pathCall = RegExp(
+  r'\b(?:File|Directory|Link|join|joinAll|normalize|canonicalize|absolute)'
+  r'\s*\(',
+);
+
+/// Climbing from the working directory without a literal at all.
+final _parentOfCurrent =
+    RegExp(r'Directory\s*\.\s*current(?:\s*\.\s*absolute)?\s*\.\s*parent\b');
+
+/// An interpolated working directory with a climb after it.
+final _interpolatedClimb =
+    RegExp(r'''\$\{?\s*Directory\.current[^'"\n]*/\.\.(?:['"/])''');
+
+final _directiveLine = RegExp(r'^\s*(?:import|export|part)\s');
+
+/// Every place [source] derives a real directory by climbing a fixed number
+/// of levels.
+///
+/// **What is matched is the shape, not the characters.** The two dots appear
+/// legitimately all over a test suite — in a directive, which the compiler
+/// resolves against the file; in a locator inside a document under test,
+/// which is data; in a cascade and a spread. The defect is narrower: a path
+/// *on this machine*, built by counting. So a finding is a climbing literal
+/// **inside the arguments of a call that takes a path** (`File`, `Directory`,
+/// `join`, `normalize` and their kin), or a climb from `Directory.current` by
+/// `.parent` or by interpolation.
+///
+/// Comments are stripped first, so a doc comment may still spell the rule out.
+List<UpwardDerivation> upwardPathDerivations(String source) {
+  final stripped = stripDartComments(source);
+  final found = <int, String>{};
+
+  int lineOf(int offset) =>
+      '\n'.allMatches(stripped.substring(0, offset)).length + 1;
+  String textOf(int line) => stripped.split('\n')[line - 1].trim();
+
+  bool inDirective(int offset) {
+    final start = stripped.lastIndexOf('\n', offset == 0 ? 0 : offset - 1) + 1;
+    // A directive may wrap, so look back to the statement's first line.
+    final statementStart = stripped.lastIndexOf(';', offset) + 1;
+    final head = stripped.substring(
+        statementStart < start ? statementStart : start, offset);
+    return _directiveLine.hasMatch(head.trimLeft().isEmpty
+        ? stripped.substring(start, offset)
+        : '${head.trimLeft()} ');
+  }
+
+  for (final call in _pathCall.allMatches(stripped)) {
+    final arguments = _argumentsFrom(stripped, call.end);
+    for (final literal in _climbingLiteral.allMatches(arguments)) {
+      final line = lineOf(call.end + literal.start);
+      found[line] = textOf(line);
+    }
+  }
+  for (final pattern in [_parentOfCurrent, _interpolatedClimb]) {
+    for (final match in pattern.allMatches(stripped)) {
+      if (inDirective(match.start)) continue;
+      final line = lineOf(match.start);
+      found[line] = textOf(line);
+    }
+  }
+
+  final lines = found.keys.toList()..sort();
+  return [for (final line in lines) UpwardDerivation(line, found[line]!)];
+}
+
+/// The text between the parenthesis that ends at [open] and its match.
+///
+/// Counts parentheses and steps over string literals, so a `)` inside a path
+/// does not end the call early. Returns what is left of the source when the
+/// call never closes — a syntax error is the analyzer's to report.
+String _argumentsFrom(String source, int open) {
+  var depth = 1;
+  var i = open;
+  while (i < source.length && depth > 0) {
+    final c = source[i];
+    if (c == "'" || c == '"') {
+      i++;
+      while (i < source.length && source[i] != c) {
+        if (source[i] == r'\') i++;
+        i++;
+      }
+    } else if (c == '(') {
+      depth++;
+    } else if (c == ')') {
+      depth--;
+    }
+    i++;
+  }
+  return source.substring(open, i > source.length ? source.length : i);
+}
+
+/// No test under any `tom_webwork_*` package derives a root by counting.
+///
+/// `test/support/workspace_roots.dart` finds the repository and the workspace
+/// by landmark, and is correct from any depth. A count is correct at one. The
+/// difference does not show as a failure: what a test reaches for up there is
+/// usually optional, so a wrong root produces a skip whose stated reason is
+/// untrue, which reads exactly like a pass.
+///
+/// Scoped to `test/`. A tool under `tool/` is run from a stated directory by
+/// a stated command and imports no test support.
+List<SeamViolation> auditTestRootDerivation(String webworkRoot) {
+  final violations = <SeamViolation>[];
+  var scanned = 0;
+
+  for (final pubspec in packagesIn(webworkRoot)) {
+    if (!pubspec.name.startsWith('tom_webwork_')) continue;
+    final tests = Directory(p.join(pubspec.directory, 'test'));
+    if (!tests.existsSync()) continue;
+    final files = tests
+        .listSync(recursive: true)
+        .whereType<File>()
+        .where((f) => f.path.endsWith('.dart'))
+        .toList()
+      ..sort((a, b) => a.path.compareTo(b.path));
+    for (final file in files) {
+      scanned++;
+      final relative = p.relative(file.path, from: webworkRoot);
+      for (final found in upwardPathDerivations(file.readAsStringSync())) {
+        violations.add(SeamViolation(
+          'TEST-ROOT',
+          '$relative:${found.line} derives a path by climbing — '
+              '`${found.text}`. A count is right at one depth; use '
+              'findWebworkRepoRoot() or findWorkspaceRoot() from '
+              'test/support/workspace_roots.dart, which are right at any.',
+        ));
+      }
+    }
+  }
+
+  if (scanned == 0) {
+    violations.add(SeamViolation(
+      'TEST-ROOT',
+      'no test files were found under any tom_webwork_* package, so the '
+          'check proved nothing.',
+    ));
+    return violations;
+  }
+
+  final helper = File(p.join(
+      webworkRoot, 'tom_webwork_core', 'test', 'support',
+      'workspace_roots.dart'));
+  if (!helper.existsSync() ||
+      !helper.readAsStringSync().contains('findWebworkRepoRoot')) {
+    violations.add(SeamViolation(
+      'TEST-ROOT',
+      'tom_webwork_core/test/support/workspace_roots.dart does not declare '
+          'findWebworkRepoRoot, so this rule forbids a shape and points at a '
+          'remedy that is not there.',
+    ));
+  }
+  return violations;
+}
+
 List<SeamViolation> auditAllSeams({
   required String webworkRoot,
   required String workspaceRoot,
@@ -1934,6 +2108,7 @@ List<SeamViolation> auditAllSeams({
       ...auditStoreTransportHooks(webworkRoot),
       ...auditFormulaCatalogDispatch(webworkRoot),
       ...auditScriptToolSet(webworkRoot),
+      ...auditTestRootDerivation(webworkRoot),
     ];
 
 /// The `app_webwork` directory, resolved from a file inside `tom_webwork_core`.

@@ -318,7 +318,7 @@ drop assembled a group nobody could see while its two writes reached the undo
 stack as two separate entries. A gesture spanning two writes needs a **group on
 the document** (`runGroupAsync`), which is the only form the stack can observe.
 
-`tool/check_package_seams.dart` is the command CI runs; it reports **fifteen**
+`tool/check_package_seams.dart` is the command CI runs; it reports **sixteen**
 boundaries. Beside S8 and S8-R above: **S8-A**, the same obligation for the D11
 §3 collaboration store, whose nine mutators return `Future<void>` and so leave a
 direct caller with no way back — a human-authored annotation write goes through
@@ -335,7 +335,15 @@ the transport without the bookkeeping its entry point owns — **D35-2**, the
 rule that `tom_webwork_scripts` may not name the *full* D35 tool registry
 (a script's set is that registry filtered by `needsScriptExecution`, so the
 agent → script → agent guard follows the declaration rather than a second
-list) — and the scripting framing vocabulary described next. `specification.webwork.md` §6.8
+list) — **TEST-ROOT**, the one seam about tests rather than about `lib/`: no
+test in any package derives a real directory by climbing a fixed number of
+levels (`Directory('..')`, a `join` with an upward segment, `.parent` off the
+working directory). A count is right at one depth, and what a test reaches for
+up there is usually optional, so a wrong root is a skip whose stated reason is
+untrue; `test/support/workspace_roots.dart` finds both roots by landmark. The
+check matches the *shape* — a climbing literal inside a call that takes a path
+— so a directive, or a locator inside a document under test, is left alone —
+and the scripting framing vocabulary described next. `specification.webwork.md` §6.8
 classifies all 33 integration seams as mechanical, test or prose, so a seam that
 is *not* audited says so rather than being missing.
 

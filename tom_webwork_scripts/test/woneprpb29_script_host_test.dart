@@ -23,6 +23,8 @@ import 'package:test/test.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 import 'package:tom_webwork_scripts/tom_webwork_scripts.dart';
 
+import 'support/workspace_roots.dart';
+
 const idRoot = '7f3c9e21-1111-4a5b-8c6d-000000000001';
 const idNote = '7f3c9e21-2222-4a5b-8c6d-000000000002';
 const idNew1 = '7f3c9e21-3333-4a5b-8c6d-000000000003';
@@ -363,9 +365,10 @@ void main() {
 
   // ───────────────────────────────────────────────────────────────────────
   group('R5 interpreter confinement (arc §5 rule 4)', () {
+    final core = '${findWebworkRepoRoot().path}/tom_webwork_core';
+
     test('B29-15: core declares neither tom_d4rt nor dcli', () {
-      final pubspec =
-          File('../tom_webwork_core/pubspec.yaml').readAsStringSync();
+      final pubspec = File('$core/pubspec.yaml').readAsStringSync();
       // Only the dependency sections — the prose in `description:` may
       // legitimately name the interpreter it does not link.
       final deps = pubspec.substring(pubspec.indexOf('\ndependencies:'));
@@ -376,7 +379,7 @@ void main() {
     test('B29-16: no file in core imports an interpreter', () {
       final offenders = <String>[];
       for (final entity
-          in Directory('../tom_webwork_core/lib').listSync(recursive: true)) {
+          in Directory('$core/lib').listSync(recursive: true)) {
         if (entity is! File || !entity.path.endsWith('.dart')) continue;
         final text = entity.readAsStringSync();
         for (final line in text.split('\n')) {
