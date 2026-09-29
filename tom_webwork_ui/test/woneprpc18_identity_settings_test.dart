@@ -190,6 +190,34 @@ void main() {
         findsOneWidget);
   });
 
+  testWidgets('WONEPRPD22-1: the field says where the name is shown, and '
+      'that annotations show the id', (tester) async {
+    final built = _state();
+    addTearDown(built.app.dispose);
+    await tester.pumpWidget(_host(built.app));
+
+    final field = tester.widget<TextField>(
+        find.byKey(const Key('webwork-settings-identity-name')));
+    expect(field.decoration!.helperText, webworkDisplayNameHelp);
+    expect(webworkDisplayNameHelp, contains('shown only here'));
+    expect(webworkDisplayNameHelp, contains("author's id"));
+    // The sentence is no use cut off: it is given the lines it needs.
+    expect(field.decoration!.helperMaxLines, greaterThanOrEqualTo(3));
+  });
+
+  testWidgets('WONEPRPD22-2: setting a display name changes nobody\'s '
+      'author, the user\'s own included', (tester) async {
+    final built = _state();
+    addTearDown(built.app.dispose);
+    await tester.pumpWidget(_host(built.app));
+
+    await _fill(tester, 'alexis', 'Alexis K');
+
+    expect(built.app.annotations!.identity.displayName, 'Alexis K');
+    expect(built.app.annotations!.author, 'alexis',
+        reason: 'what is stamped, and therefore what is shown, is the id');
+  });
+
   testWidgets('WONEPRPC18-15: no annotation controller, no identity section',
       (tester) async {
     final built = _state(withAnnotations: false);

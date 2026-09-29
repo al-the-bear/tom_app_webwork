@@ -25,6 +25,18 @@ import '../../collaboration/backend_prose.dart';
 import '../app_state.dart';
 import '../preferences_controller.dart';
 
+/// What the identity section says under *Display name*.
+///
+/// D3 §1.2: an annotation shows its author's **id**, for every author and on
+/// every backend. Webwork can resolve its own display name and nobody else's
+/// — a remote annotation carries an id, and there is no directory to turn it
+/// into a name — so showing the local name would put "Alexis K" on one row
+/// and `dana` on the next. The name is kept in the settings for a surface
+/// that can name everyone.
+const String webworkDisplayNameHelp =
+    'Kept in your settings and shown only here. Every annotation shows its '
+    "author's id, yours included, because Webwork knows no one else's name.";
+
 class WebworkSettingsPanel extends StatelessWidget {
   const WebworkSettingsPanel({super.key});
 
@@ -161,7 +173,11 @@ class _IdentityFieldsState extends State<_IdentityFields> {
             decoration: const InputDecoration(
               isDense: true,
               labelText: 'Display name',
-              helperText: 'Shown here. Annotations carry the id.',
+              // Said where it is set (D3 §1.2): the one place a user could
+              // conclude the field is broken is the one place that can tell
+              // them it is not.
+              helperText: webworkDisplayNameHelp,
+              helperMaxLines: 4,
             ),
             onSubmitted: (_) => _commit(),
           ),

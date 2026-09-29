@@ -335,6 +335,22 @@ void main() {
     });
 
     testWidgets(
+        'WONEPRPD22-3: the panel shows the id on the user\'s own comment, '
+        'and the display name nowhere', (tester) async {
+      final store = _MemoryStore(WebworkAnnotationScope.forDocument(locator));
+      final h = _harness(store);
+      await tester.pumpWidget(_host(h.app));
+      await tester.pumpAndSettle();
+      await _writeComment(tester, 'mine');
+
+      // The comment is on stage, so what is not found beside it is not there.
+      expect(find.textContaining('mine'), findsWidgets);
+      expect(find.textContaining(identity.authorId), findsWidgets);
+      expect(find.textContaining(identity.displayName), findsNothing,
+          reason: 'D3 §1.2: ids for every author, the user\'s own included');
+    });
+
+    testWidgets(
         'WONEPRPC61-08: an anchored todo is attributed the same way, and an '
         'edit re-stamps the envelope with the editor [0921]', (tester) async {
       final store = _MemoryStore(WebworkAnnotationScope.forDocument(locator));

@@ -136,7 +136,11 @@ more than one document at once:
   handle, so stamping a renameable display name locally would make one person
   two authors depending on which backend a folder used. The settings panel's
   `identity` section is the only place either field is set and the only consumer
-  of `displayName`; it edits both because the difference is invisible everywhere
+  of `displayName`, **by decision** (D3 §1.2): every annotation shows its
+  author's id, the user's own included, since Webwork can resolve its own
+  display name and nobody else's and a list naming one author and numbering
+  the next reads as a defect. The section says so under the field. It edits
+  both because the difference is invisible everywhere
   else and a user who renames the wrong one finds out when somebody reads a
   merge view. A refused write is applied and *said*, on the same terms the sync
   group's is — D3 §1.3 permits no plaintext settings copy, so before a P8 key
