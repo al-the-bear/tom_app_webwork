@@ -331,6 +331,11 @@ class WebworkMutationGroup extends WebworkMutation {
   String toString() => 'WebworkMutationGroup($label, ${_steps.length} steps)';
 }
 
+/// The label of the one history entry a confirmed conflict resolution makes
+/// (D5 §5). Named, because it is read back: the history is asked whether an
+/// entry with this label is among the unsaved changes.
+const webworkResolveConflictLabel = 'Resolve conflict';
+
 /// Where completed top-level mutations go.
 ///
 /// The document records inverses; it does not keep a stack. That separation is

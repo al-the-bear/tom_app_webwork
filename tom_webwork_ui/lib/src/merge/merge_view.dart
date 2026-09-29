@@ -256,13 +256,16 @@ class _WebworkMergeViewState extends State<WebworkMergeView> {
           // section back while the document went on claiming it was settled —
           // unsettled content under a settled record, which is the one
           // combination §8.4 exists to prevent (wonecodeprpd3).
-          document.runGroup('Resolve conflict', () {
+          document.runGroup(webworkResolveConflictLabel, () {
             document.detachSection(
               sectionId,
-              label: 'Resolve conflict',
+              label: webworkResolveConflictLabel,
             );
             if (section != null) {
-              document.attachSection(section, label: 'Resolve conflict');
+              document.attachSection(
+                section,
+                label: webworkResolveConflictLabel,
+              );
             }
             // §8.4: "resolving a conflict removes its record". After the
             // write, because the record is the document's memory that nobody

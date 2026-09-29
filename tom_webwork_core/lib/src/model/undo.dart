@@ -131,12 +131,45 @@ class WebworkUndoStack implements WebworkMutationRecorder {
   @override
   void record(WebworkMutation mutation) {
     final reversible = _Reversible(document, mutation);
+    final applied = _Applied(mutation.label, document.saveCount);
+    _applied.add(applied);
+    // Twice the history's depth: an entry the manager has dropped can no
+    // longer change state, and one this old has been dropped.
+    if (_applied.length > webworkUndoHistoryDepth * 2) _applied.removeAt(0);
     _push(UndoEntry(
       label: mutation.label,
-      undo: reversible.flip,
-      redo: reversible.flip,
+      undo: () async {
+        await reversible.flip();
+        applied.undoneAt = document.saveCount;
+      },
+      redo: () async {
+        await reversible.flip();
+        // Undone and redone with no save in between: what is stored is what
+        // it was, so the entry is as saved or unsaved as it was before.
+        if (applied.undoneAt != document.saveCount) {
+          applied.since = document.saveCount;
+        }
+        applied.undoneAt = null;
+      },
     ));
   }
+
+  final List<_Applied> _applied = [];
+
+  /// Whether a document entry labelled [label] is in effect and has not been
+  /// saved.
+  ///
+  /// Read off the history and the document's own [WebworkDocument.saveCount],
+  /// not off a flag somebody sets: an entry counts when it is applied — not
+  /// undone — and was applied after the last save. So undoing it withdraws the
+  /// answer, redoing it restores it, and a save by any path retires it.
+  ///
+  /// Collaboration entries are never counted. They are delivered when they are
+  /// made and are not part of what a document save writes.
+  bool hasUnsaved(String label) => _applied.any((entry) =>
+      entry.label == label &&
+      entry.undoneAt == null &&
+      entry.since == document.saveCount);
 
   /// Receives the reversal of a **collaboration** write (D11 §3).
   ///
@@ -215,6 +248,16 @@ class WebworkUndoStack implements WebworkMutationRecorder {
     if (identical(document.recorder, this)) document.recorder = null;
     manager.dispose();
   }
+}
+
+/// When a document entry was put into effect, as the document's save count
+/// at that moment, and the count at which it was undone while it is.
+class _Applied {
+  final String label;
+  int since;
+  int? undoneAt;
+
+  _Applied(this.label, this.since);
 }
 
 /// One history entry's mutable state: the mutation that the *next* application

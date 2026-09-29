@@ -104,7 +104,19 @@ class WebworkDocument {
 
   /// Records that the in-memory state now matches what is stored. Called by
   /// the stores after a load and after a successful save.
-  void markClean() => _dirty = false;
+  void markClean() {
+    _dirty = false;
+    _saveCount++;
+  }
+
+  /// How many times this document has been brought level with what is stored.
+  ///
+  /// A history entry notes the count when it is applied, so "applied since the
+  /// last save" is a comparison of two numbers and needs nobody to tell the
+  /// history that a save happened. Every save path ends in [markClean], which
+  /// is why the count is kept here and not by a caller of one of them.
+  int get saveCount => _saveCount;
+  int _saveCount = 0;
 
   // ── §7 grouping ─────────────────────────────────────────────────────────
 
@@ -887,7 +899,7 @@ class WebworkDocument {
   /// document unsettled in content and settled in its record.
   WebworkConflictEdit? resolveConflict(
     String sectionId, {
-    String label = 'Resolve conflict',
+    String label = webworkResolveConflictLabel,
     WebworkChangeOrigin origin = WebworkChangeOrigin.user,
   }) {
     final removed = _conflicts.remove(sectionId);

@@ -314,16 +314,38 @@ Future<bool> showWebworkStripWarning(
 }
 
 /// The close-with-unsaved-changes dialog.
+///
+/// Given the document's [history] it says when a **conflict resolution** is
+/// among the unsaved changes, because discarding one is not like discarding
+/// typing. A conflicting save stores the merge's own answer, and resolving
+/// retires the conflict's record. So what a discard leaves stored is a
+/// version the user overrode, which nothing will ever ask about again.
+///
+/// Discard keeps the weight it has for any other change, on purpose. A dialog
+/// that makes one kind of discard harder teaches that the other kind is safe.
+/// The sentence is what differs.
 Future<WebworkDirtyChoice> showWebworkDirtyDialog(
   BuildContext context,
-  String locator,
-) async {
+  String locator, {
+  WebworkUndoStack? history,
+}) async {
+  final resolved = history?.hasUnsaved(webworkResolveConflictLabel) ?? false;
   final choice = await showDialog<WebworkDirtyChoice>(
     context: context,
     builder: (context) => AlertDialog(
       scrollable: true,
       title: const Text('Unsaved changes'),
-      content: Text('"$locator" has unsaved changes.'),
+      content: Text(
+        resolved
+            ? '"$locator" has unsaved changes, including a conflict you '
+                'resolved. If you discard them, the stored document keeps '
+                'the merged version and not the one you chose, and the '
+                'conflict will not be shown again.'
+            : '"$locator" has unsaved changes.',
+        key: Key(resolved
+            ? 'webwork-dirty-with-resolution'
+            : 'webwork-dirty-plain'),
+      ),
       actions: [
         TextButton(
           onPressed: () => Navigator.pop(context, WebworkDirtyChoice.cancel),

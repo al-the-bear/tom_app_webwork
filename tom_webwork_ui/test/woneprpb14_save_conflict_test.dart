@@ -371,6 +371,96 @@ void main() {
     expect(state.workspace.isDirty(locator), isFalse);
   });
 
+  // ── WONEPRPD57: the backstop, at the close ─────────────────────────────
+
+  /// Raises the close-dirty dialog as a closing tab would, with the document's
+  /// own history, and leaves through Cancel.
+  Future<void> askToClose(
+    WidgetTester tester,
+    WebworkAppState state,
+    String locator,
+  ) async {
+    final context = tester.element(find.byType(Scaffold).first);
+    showWebworkDirtyDialog(
+      context,
+      locator,
+      history: state.undoFor(locator),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('Discard'), findsOneWidget);
+    expect(find.text('Save'), findsOneWidget);
+  }
+
+  Future<void> cancel(WidgetTester tester) async {
+    await tester.tap(find.text('Cancel'));
+    await tester.pumpAndSettle();
+  }
+
+  testWidgets(
+      'WONEPRPD57-W1: closing with only a resolution unsaved names it, and '
+      'after the save it is an ordinary dialog again', (tester) async {
+    final state = buildState();
+    addTearDown(state.dispose);
+    await tester.pumpWidget(host(state));
+    final locator = await raceOnIntro(tester, state);
+
+    await tester.tap(find.byKey(const Key('webwork-action-save')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('webwork-merge-take-theirs')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('webwork-merge-confirm')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('webwork-merge-close')));
+    await tester.pumpAndSettle();
+
+    await askToClose(tester, state, locator);
+    expect(find.byKey(const Key('webwork-dirty-with-resolution')),
+        findsOneWidget);
+    expect(find.textContaining('a conflict you resolved'), findsOneWidget);
+    expect(find.textContaining('keeps the merged version'), findsOneWidget);
+    await cancel(tester);
+
+    // Undone, the resolution is not among the changes any more.
+    await state.undo(locator);
+    await tester.pumpAndSettle();
+    await askToClose(tester, state, locator);
+    expect(find.byKey(const Key('webwork-dirty-plain')), findsOneWidget);
+    await cancel(tester);
+    await state.redo(locator);
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byKey(const Key('webwork-action-save')));
+    await tester.pumpAndSettle();
+    state.workspace.documents[locator]!
+        .updateHeadline(idIntro, 'Renamed after the save');
+    await tester.pumpAndSettle();
+    await askToClose(tester, state, locator);
+    expect(find.byKey(const Key('webwork-dirty-plain')), findsOneWidget,
+        reason: 'the resolution is stored; only the rename is not');
+    await cancel(tester);
+  });
+
+  testWidgets(
+      'WONEPRPD57-W2: closing with an ordinary edit does not mention a '
+      'resolution, and neither does a dialog given no history',
+      (tester) async {
+    final state = buildState();
+    addTearDown(state.dispose);
+    await tester.pumpWidget(host(state));
+    final locator = await raceOnIntro(tester, state);
+
+    await askToClose(tester, state, locator);
+    expect(find.byKey(const Key('webwork-dirty-plain')), findsOneWidget);
+    expect(find.textContaining('you resolved'), findsNothing);
+    await cancel(tester);
+
+    final context = tester.element(find.byType(Scaffold).first);
+    showWebworkDirtyDialog(context, locator);
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('webwork-dirty-plain')), findsOneWidget);
+    await cancel(tester);
+  });
+
   test('B14-11: the statement appears for exactly one of the four cases', () {
     // Decided as a function because three of the four combinations need a
     // scheduler or a sidecar store to reach through the widget, and a rule
