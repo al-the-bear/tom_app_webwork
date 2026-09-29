@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 
+import '../ical/export_flow.dart';
 import '../lifecycle/save_flow.dart';
 import '../sync/sync_indicator.dart';
 import 'app_state.dart';
@@ -25,9 +26,12 @@ class WebworkIconBar extends StatelessWidget {
     // iCalendar buttons appear with the calendar rather than sitting
     // permanently disabled: an affordance that is never enabled teaches
     // nothing about when it would be.
-    final onCalendar =
-        tab != null &&
-        app.workspace.sectionFor(tab)?.type == WebworkSectionType.calendar;
+    final active = tab == null ? null : app.workspace.sectionFor(tab);
+    final onCalendar = active?.type == WebworkSectionType.calendar;
+    // The export also appears with a task list, which has items to write and
+    // no calendar to import into.
+    final canExport =
+        active != null && webworkICalExportScopesFor(active).isNotEmpty;
     final undo = tab == null ? null : app.undoFor(tab.documentLocator);
 
     return SizedBox(
@@ -126,20 +130,20 @@ class WebworkIconBar extends StatelessWidget {
                     : () => actions.copyWithFormatting(context),
               ),
             ],
-            if (actions != null && onCalendar) ...[
+            if (actions != null && onCalendar)
               IconButton(
                 key: const Key('webwork-action-import-ical'),
                 tooltip: 'Import iCalendar (.ics)',
                 icon: const Icon(Icons.event_available_outlined, size: 18),
                 onPressed: () => actions.importICalendar(context),
               ),
+            if (actions != null && canExport)
               IconButton(
                 key: const Key('webwork-action-export-ical'),
                 tooltip: 'Export iCalendar (.ics)',
                 icon: const Icon(Icons.ios_share_outlined, size: 18),
                 onPressed: () => actions.exportICalendar(context),
               ),
-            ],
             // Renders nothing at all in a local-only workspace, so the divider
             // that introduces it is conditional on the same fact.
             if (app.sync.isSyncing) ...[

@@ -1,5 +1,6 @@
 import '../collaboration/annotation_edit.dart';
 import '../collaboration/annotation_store.dart';
+import '../ical/icalendar.dart';
 import 'annotation.dart';
 import 'collaboration.dart';
 import 'change_event.dart';
@@ -255,6 +256,14 @@ class WebworkTodoIndex {
     }
     return out;
   }
+
+  /// The entries as iCalendar export components, each carrying the section it
+  /// belongs to or is anchored on — what [WebworkEventIndex.toICalEvents] is
+  /// for appointments.
+  List<WebworkICalTodo> toICalTodos() => [
+        for (final e in entries)
+          WebworkICalTodo(todo: e.todo, sectionId: e.sectionId),
+      ];
 
   /// Builds the index from the open documents' todo [sections] and the
   /// folder's [annotations] store (if present).

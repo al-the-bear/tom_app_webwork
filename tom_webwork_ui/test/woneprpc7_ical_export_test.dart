@@ -370,7 +370,12 @@ void main() {
     await t.tap(find.byKey(const Key('webwork-action-export-ical')));
     await t.pumpAndSettle();
 
-    for (final scope in WebworkICalExportScope.values) {
+    // The scopes a calendar is offered, not every scope there is: the task
+    // scope belongs to a task list (woneprpd6).
+    final offered = webworkICalExportScopesFor(
+        built.app.workspace.documents[_locator]!.sections[_idCalendar]!);
+    expect(offered, hasLength(3));
+    for (final scope in offered) {
       expect(find.text(webworkICalExportScopeLabel(scope)), findsOneWidget);
     }
     expect(built.actions.saves, 0,

@@ -6,11 +6,16 @@
 /// dialog here would be a modal that says "yes" — chrome about chrome, and the
 /// kind that teaches a user to dismiss the *import's* report unread.
 ///
-/// What is left is the one decision an export genuinely has: how much of the
-/// calendar to write. A calendar section's §5.3 body is not the whole of what a
-/// user sees on the calendar — the §6.1 sidecar contributes section-anchored
+/// What is left is the one decision an export genuinely has: how much to
+/// write. A calendar section's §5.3 body is not the whole of what a user sees
+/// on the calendar — the §6.1 sidecar contributes section-anchored
 /// appointments to the same view — so "export this calendar" is ambiguous until
 /// asked.
+///
+/// **Tasks leave the same way.** The action appears with a task-list section
+/// as it does with a calendar one, and writes that list's items as `VTODO`s.
+/// From either, the widest scope writes the whole document: every appointment
+/// and every task, body and annotation alike.
 library;
 
 import 'package:flutter/material.dart';
@@ -37,7 +42,41 @@ enum WebworkICalExportScope {
   /// operation and not a mistake — but it is not the identity, which is why
   /// the two scopes are offered rather than one being picked for the user.
   aggregate,
+
+  /// The active task-list section's own items, as `VTODO`s.
+  ///
+  /// The counterpart of [section] for a C3 section, and it round-trips the
+  /// same way: every component names the list it came from and goes back into
+  /// it.
+  tasks,
+
+  /// Everything in the document: every calendar section's appointments, every
+  /// task list's items, and the folder's annotations of both kinds.
+  ///
+  /// One file, complete. It belongs to no one section, so it is offered from
+  /// whichever of the two the export was started on.
+  document,
 }
+
+/// The scopes an export started on [section] can offer, narrowest first.
+///
+/// A scope is offered where it means something: a task list has no calendar to
+/// export and a calendar has no items. Empty for a section that holds neither,
+/// which is how the action comes to be absent there.
+List<WebworkICalExportScope> webworkICalExportScopesFor(
+  WebworkSection section,
+) => switch (section.type) {
+  WebworkSectionType.calendar => const [
+    WebworkICalExportScope.section,
+    WebworkICalExportScope.aggregate,
+    WebworkICalExportScope.document,
+  ],
+  WebworkSectionType.todo => const [
+    WebworkICalExportScope.tasks,
+    WebworkICalExportScope.document,
+  ],
+  _ => const [],
+};
 
 /// The human-readable label for one scope, and the one definition of it.
 ///
@@ -48,6 +87,10 @@ String webworkICalExportScopeLabel(WebworkICalExportScope scope) =>
       WebworkICalExportScope.section => 'This calendar section only',
       WebworkICalExportScope.aggregate =>
         'Everything on this calendar (includes shared appointments)',
+      WebworkICalExportScope.tasks => 'This task list only',
+      WebworkICalExportScope.document =>
+        'The whole document (every appointment and every task, shared ones '
+            'included)',
     };
 
 /// Runs the export against the section the active tab is showing.
@@ -67,11 +110,16 @@ Future<void> runWebworkICalendarExport(
   final tab = app.workspace.activeTab;
   final section = tab == null ? null : app.workspace.sectionFor(tab);
 
-  if (section == null || section.type != WebworkSectionType.calendar) {
+  final scopes = section == null
+      ? const <WebworkICalExportScope>[]
+      : webworkICalExportScopesFor(section);
+  if (section == null || scopes.isEmpty) {
     await _showNotice(
       context,
-      title: 'No calendar section open',
-      message: 'Open the calendar section you want to export, then try again.',
+      title: 'Nothing to export here',
+      message:
+          'Open the calendar or task list you want to export, then try '
+          'again.',
     );
     return;
   }
@@ -79,39 +127,53 @@ Future<void> runWebworkICalendarExport(
     await _showNotice(
       context,
       title: 'Cannot write files',
-      message: 'This build has no way to save a file. Open the document in the '
+      message:
+          'This build has no way to save a file. Open the document in the '
           'desktop app to export it.',
     );
     return;
   }
 
-  final scope = await showWebworkICalExportScopeDialog(context);
+  final scope = await showWebworkICalExportScopeDialog(context, scopes: scopes);
   if (scope == null || !context.mounted) return;
 
   final document = app.workspace.documentFor(tab!)!;
-  final index = _indexFor(app, tab.documentLocator, document, section, scope);
+  final events = _eventsFor(app, tab.documentLocator, document, section, scope);
+  final todos = _todosFor(app, tab.documentLocator, document, section, scope);
   final ics = const WebworkICalendarCodec().encode(
-    events: index.toICalEvents(),
+    events: events,
+    todos: todos,
     // Real interchange, so a real stamp: the codec's epoch default exists to
     // make test output comparable, and a file handed to a third-party client
     // claiming it was written in 1970 is a file that sorts wrong everywhere.
     dtStamp: DateTime.now().toUtc(),
   );
 
-  final written = await saveFile(_fileNameFor(section, scope), ics);
+  final written = await saveFile(_fileNameFor(document, section, scope), ics);
   if (written == null || !context.mounted) return;
 
   // A snack bar, not a dialog. The two refusals above are dialogs because they
   // are failures the user has to do something else about; this is a
   // confirmation of something that already succeeded, and demanding an
   // acknowledgement for it is how a second export becomes two extra taps.
-  ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-    content: Text(
-      key: const Key('webwork-ical-export-done'),
-      '${index.events.length} appointment'
-      '${index.events.length == 1 ? '' : 's'} exported to $written.',
+  ScaffoldMessenger.of(context).showSnackBar(
+    SnackBar(
+      content: Text(
+        key: const Key('webwork-ical-export-done'),
+        '${_counted(events.length, todos.length)} exported to $written.',
+      ),
     ),
-  ));
+  );
+}
+
+/// "3 appointments", "2 tasks", or both — naming only what the scope covers,
+/// so a task-list export does not report "0 appointments".
+String _counted(int events, int todos) {
+  String of(int n, String noun) => '$n $noun${n == 1 ? '' : 's'}';
+  return [
+    if (events > 0 || todos == 0) of(events, 'appointment'),
+    if (todos > 0) of(todos, 'task'),
+  ].join(' and ');
 }
 
 /// The event set [scope] names.
@@ -120,64 +182,117 @@ Future<void> runWebworkICalendarExport(
 /// that a bare `WebworkCalendarCodec` call would also answer. One path, so the
 /// two scopes cannot disagree about what an event *is* — the anchors the
 /// exported `X-WEBWORK-SECTION` carries come from the index in both.
-WebworkEventIndex _indexFor(
+List<WebworkICalEvent> _eventsFor(
   WebworkAppState app,
   String locator,
   WebworkDocument document,
   WebworkSection section,
   WebworkICalExportScope scope,
-) =>
-    switch (scope) {
-      WebworkICalExportScope.section =>
-        WebworkEventIndex.build(sections: [section]),
-      // The shell's **converged** index when it has one. This scope is the
-      // document-wide D9 §5 view, which is precisely what the shell holds, so
-      // building a second one here would be a second place deciding what the
-      // aggregate scope *is*. The fallback is for a host with no held index —
-      // and it drops the pre-filter the old form carried, because the index
-      // keeps the calendars itself (`woneprpc64`): a filter repeated at every
-      // call site is a filter one call site will omit.
-      WebworkICalExportScope.aggregate => app.eventIndexFor(locator) ??
-          WebworkEventIndex.build(
-            sections: document.sections.values.toList(),
-            annotations: app.annotationsFor(locator),
-          ),
-    };
+) => switch (scope) {
+  WebworkICalExportScope.tasks => const [],
+  WebworkICalExportScope.section => WebworkEventIndex.build(
+    sections: [section],
+  ).toICalEvents(),
+  // The shell's **converged** index when it has one. This scope is the
+  // document-wide D9 §5 view, which is precisely what the shell holds, so
+  // building a second one here would be a second place deciding what the
+  // aggregate scope *is*. The fallback is for a host with no held index —
+  // and it drops the pre-filter the old form carried, because the index
+  // keeps the calendars itself (`woneprpc64`): a filter repeated at every
+  // call site is a filter one call site will omit.
+  WebworkICalExportScope.aggregate || WebworkICalExportScope.document =>
+    (app.eventIndexFor(locator) ??
+            WebworkEventIndex.build(
+              sections: document.sections.values.toList(),
+              annotations: app.annotationsFor(locator),
+            ))
+        .toICalEvents(),
+};
 
-/// `<headline-slug>.ics`, or `<headline-slug>-calendar.ics` for the aggregate.
+/// The task set [scope] names. Through `WebworkTodoIndex` in both cases, for
+/// the reason the events go through theirs: one definition of what a todo is
+/// and where it belongs.
 ///
-/// Derived from the section rather than from the document because the export is
-/// a calendar-section action, and a user who exported two calendars from one
-/// document would otherwise get two files with the same name.
-String _fileNameFor(WebworkSection section, WebworkICalExportScope scope) {
-  final slug = section.headline.trim().isEmpty
-      ? 'calendar'
-      : section.headline.trim().replaceAll(RegExp(r'[^A-Za-z0-9._-]+'), '-');
-  return scope == WebworkICalExportScope.aggregate ? '$slug-all.ics' : '$slug.ics';
+/// The two calendar scopes write no tasks. "Everything on this calendar" is a
+/// statement about the calendar view, which shows none.
+List<WebworkICalTodo> _todosFor(
+  WebworkAppState app,
+  String locator,
+  WebworkDocument document,
+  WebworkSection section,
+  WebworkICalExportScope scope,
+) => switch (scope) {
+  WebworkICalExportScope.section ||
+  WebworkICalExportScope.aggregate => const [],
+  WebworkICalExportScope.tasks => WebworkTodoIndex.build(
+    sections: [section],
+  ).toICalTodos(),
+  WebworkICalExportScope.document =>
+    (app.todoIndexFor(locator) ??
+            WebworkTodoIndex.build(
+              sections: document.sections.values.toList(),
+              annotations: app.annotationsFor(locator),
+            ))
+        .toICalTodos(),
+};
+
+/// `<headline-slug>.ics`; `<headline-slug>-all.ics` for the aggregate;
+/// `<document-slug>-document.ics` for the whole document.
+///
+/// The section scopes are named after the section, because a user who
+/// exported two calendars from one document would otherwise get two files
+/// with the same name. The document scope is named after the document, since
+/// it is the same file whichever section it was started on.
+String _fileNameFor(
+  WebworkDocument document,
+  WebworkSection section,
+  WebworkICalExportScope scope,
+) {
+  String slug(String headline, String fallback) => headline.trim().isEmpty
+      ? fallback
+      : headline.trim().replaceAll(RegExp(r'[^A-Za-z0-9._-]+'), '-');
+  final ofSection = slug(
+    section.headline,
+    section.type == WebworkSectionType.todo ? 'tasks' : 'calendar',
+  );
+  return switch (scope) {
+    WebworkICalExportScope.section ||
+    WebworkICalExportScope.tasks => '$ofSection.ics',
+    WebworkICalExportScope.aggregate => '$ofSection-all.ics',
+    WebworkICalExportScope.document =>
+      '${slug(document.sections[document.rootId]?.headline ?? '', 'document')}'
+          '-document.ics',
+  };
 }
 
 /// Asks how much to export. Returns null when the user cancelled.
+///
+/// [scopes] is what the section the export was started on can offer, narrowest
+/// first ([webworkICalExportScopesFor]).
 Future<WebworkICalExportScope?> showWebworkICalExportScopeDialog(
-  BuildContext context,
-) {
+  BuildContext context, {
+  required List<WebworkICalExportScope> scopes,
+}) {
   return showDialog<WebworkICalExportScope>(
     context: context,
-    builder: (context) => const _ScopeDialog(),
+    builder: (context) => _ScopeDialog(scopes: scopes),
   );
 }
 
 class _ScopeDialog extends StatefulWidget {
-  const _ScopeDialog();
+  final List<WebworkICalExportScope> scopes;
+
+  const _ScopeDialog({required this.scopes});
 
   @override
   State<_ScopeDialog> createState() => _ScopeDialogState();
 }
 
 class _ScopeDialogState extends State<_ScopeDialog> {
-  /// The narrower scope is the default, and it is the one that round-trips.
+  /// The narrowest scope is the default, and it is the one that round-trips.
   /// An export that quietly included a colleague's shared appointments would
   /// be a disclosure the user did not ask for.
-  WebworkICalExportScope _scope = WebworkICalExportScope.section;
+  late WebworkICalExportScope _scope = widget.scopes.first;
 
   @override
   Widget build(BuildContext context) {
@@ -194,7 +309,7 @@ class _ScopeDialogState extends State<_ScopeDialog> {
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              for (final scope in WebworkICalExportScope.values)
+              for (final scope in widget.scopes)
                 RadioListTile<WebworkICalExportScope>(
                   key: Key('webwork-ical-export-scope-${scope.name}'),
                   dense: true,
