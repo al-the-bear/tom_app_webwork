@@ -1,0 +1,112 @@
+# Third-party software
+
+Webwork is licensed under GPL-3.0-or-later; the text is in
+[`LICENSE`](LICENSE). That licence covers Webwork's own code. This file lists
+the work of others that Webwork is built on, and the terms each of them set.
+
+It lists the **direct** dependencies of every `tom_webwork_*` package — the
+union of what the three shipped roots (`tom_webwork_app`, `tom_webwork_web`,
+`tom_webwork_forge`) link. Development-only dependencies are not conveyed with
+the product and are not listed. Transitive packages are not listed here: a
+Flutter build collects the licence text of every package it links, transitive
+ones included, into the application it produces.
+
+The list is maintained by hand and checked by
+`tom_webwork_core/test/wonecodeprpd10_third_party_test.dart`, which fails when a
+package declares a dependency that has no row here, or a row names a dependency
+nothing declares.
+
+## Modified third-party work
+
+Webwork consumes three packages in a form that differs from what their
+original authors published.
+
+### `kdbx` — GPL-3.0
+
+- **Upstream:** <https://github.com/authpass/kdbx.dart>, by the AuthPass
+  project. Version 2.4.2.
+- **Modified.** Webwork uses the fork
+  <https://github.com/al-the-bear/tom_kdbx>, branch `tom/2.4.2-patches`,
+  version `2.4.2+tom.2`. The branch is upstream 2.4.2 plus these changes:
+  - 2026-07-22 — a public UUID-assignment API on `KdbxObject`;
+  - 2026-09-17 — `KdbxCustomData.remove`, completing the map-like surface;
+  - 2026-09-29 — a build-tool marker file; no change to the library.
+- **Where the changes are:** the commits on that branch after upstream's
+  2.4.2. Each is a single-purpose commit.
+- **Used by:** `tom_webwork_core`, behind the `tom_webwork_kdbx.dart` entry
+  point only.
+
+### `appflowy_editor` — AGPL-3.0 or MPL-2.0
+
+- **Upstream:** <https://github.com/AppFlowy-IO/appflowy-editor>, by AppFlowy
+  and its contributors. Version 6.2.0. Upstream releases all of its code under
+  both the GNU Affero General Public License version 3 and the Mozilla Public
+  License 2.0.
+- **Modified.** Webwork uses the fork
+  <https://github.com/al-the-bear/tom_appflowy_editor>, branch
+  `tom/6.2.0-flutter-3.44`. The branch is the published 6.2.0 plus one change:
+  - 2026-07-20 — `TextInputClient.onFocusReceived` implemented, which
+    Flutter 3.44 and later require.
+- **Where the changes are:** the commits on that branch after the 6.2.0
+  import. The modified source files remain under upstream's terms; the MPL-2.0
+  text is at <https://mozilla.org/MPL/2.0/>.
+- **Used by:** `tom_webwork_documents`.
+
+### `tom_d4rt` — MIT
+
+- **Upstream:** d4rt, by Moustapha Kodjo Amadou, first published in 2025.
+  Copyright (c) 2025 Moustapha Kodjo Amadou.
+- **Modified.** `tom_d4rt` is an extended clone of d4rt, published on pub.dev
+  and developed at <https://github.com/al-the-bear/tom_d4rt>, whose history
+  holds the changes.
+- **Used by:** `tom_webwork_scripts`.
+
+## Dart and Flutter packages
+
+| Package | Upstream | Licence | Used by |
+| --- | --- | --- | --- |
+| `flutter` | The Flutter SDK — <https://github.com/flutter/flutter>, the Flutter Authors | BSD-3-Clause | every Flutter package |
+| `kdbx` | see *Modified third-party work* | GPL-3.0 | `tom_webwork_core` |
+| `appflowy_editor` | see *Modified third-party work* | AGPL-3.0 or MPL-2.0 | `tom_webwork_documents` |
+| `tom_d4rt` | see *Modified third-party work* | MIT | `tom_webwork_scripts` |
+| `analyzer` | <https://pub.dev/packages/analyzer>, the Dart project authors | BSD-3-Clause | `tom_webwork_scripts` |
+| `archive` | <https://pub.dev/packages/archive>, Brendan Duncan | MIT | `tom_webwork_core` |
+| `collection` | <https://pub.dev/packages/collection>, the Dart project authors | BSD-3-Clause | `tom_webwork_documents` |
+| `crypto` | <https://pub.dev/packages/crypto>, the Dart project authors | BSD-3-Clause | `tom_webwork_scripts` |
+| `cupertino_icons` | <https://pub.dev/packages/cupertino_icons>, Vladimir Kharlampidi and the Flutter Authors | MIT | `tom_webwork_app`, `tom_webwork_web` |
+| `file_selector` | <https://pub.dev/packages/file_selector>, the Flutter Authors | BSD-3-Clause | `tom_webwork_app` |
+| `flutter_secure_storage` | <https://pub.dev/packages/flutter_secure_storage>, German Saprykin | BSD-3-Clause | `tom_webwork_app` |
+| `meta` | <https://pub.dev/packages/meta>, the Dart project authors | BSD-3-Clause | `tom_webwork_core` |
+| `path` | <https://pub.dev/packages/path>, the Dart project authors | BSD-3-Clause | `tom_webwork_core` |
+| `path_provider` | <https://pub.dev/packages/path_provider>, the Flutter Authors | BSD-3-Clause | `tom_webwork_app` |
+| `pluto_grid` | <https://pub.dev/packages/pluto_grid>, PlutoGrid | MIT | `tom_webwork_spreadsheets` |
+| `table_calendar` | <https://pub.dev/packages/table_calendar>, Aleksander Woźniak | Apache-2.0 | `tom_webwork_calendars` |
+| `uuid` | <https://pub.dev/packages/uuid>, Yulian Kuncheff | MIT | `tom_webwork_core`, `_ui`, `_app`, `_todos`, `_calendars`, `_scripts` |
+| `web` | <https://pub.dev/packages/web>, the Dart project authors | BSD-3-Clause | `tom_webwork_web` |
+| `yaml` | <https://pub.dev/packages/yaml>, the Dart project authors and Kirill Simonov | MIT | `tom_webwork_core`, `_documents`, `_spreadsheets` |
+| `tom_d4rt_dcli` | <https://github.com/al-the-bear/tom_d4rt>, Peter Nicolai Alexis Kyaw | BSD-3-Clause | `tom_webwork_scripts` |
+| `tom_github_api` | Tom workspace, Peter Nicolai Alexis Kyaw | BSD-3-Clause | `tom_webwork_core`, `_app`, `_web` |
+| `tom_vscode_scripting_api` | Tom workspace, Peter Nicolai Alexis Kyaw | BSD-3-Clause | `tom_webwork_ai` |
+| `tom_forge_core` | Tom Forge, Peter Nicolai Alexis Kyaw | stated by Tom Forge | `tom_webwork_core`, `tom_webwork_forge` |
+| `tom_forge_ui` | Tom Forge, Peter Nicolai Alexis Kyaw | stated by Tom Forge | `tom_webwork_forge` |
+| `tom_editors_shared` | Tom Forge, Peter Nicolai Alexis Kyaw | stated by Tom Forge | `tom_webwork_forge` |
+
+The last six rows are by Webwork's own author. They are listed because they
+are separate works with their own terms: Webwork depends on them and they
+never depend on Webwork, so Webwork's licence does not extend to them.
+
+## The AI server payload
+
+The desktop application ships a Node.js program beside its executable, under
+`ai/`. It runs as a separate process and is absent from the browser build.
+`webwork_ai_server.js` is Webwork's own; what it loads is not.
+
+| Package | Upstream | Licence |
+| --- | --- | --- |
+| `@anthropic-ai/claude-agent-sdk` | Anthropic PBC — <https://www.npmjs.com/package/@anthropic-ai/claude-agent-sdk> | **Not open source.** © Anthropic PBC, all rights reserved; use is subject to Anthropic's legal agreements, <https://code.claude.com/docs/en/legal-and-compliance> |
+| `zod` | <https://github.com/colinhacks/zod>, Colin McDonnell | MIT — installed with the SDK |
+| `ripgrep` | <https://github.com/BurntSushi/ripgrep>, Andrew Gallant | MIT or Unlicense — a binary the SDK carries under `vendor/ripgrep/`, with its `COPYING` |
+
+The payload carries each of these with the licence files its publisher
+shipped. The Claude Agent SDK is neither covered by Webwork's GPL-3.0 licence
+nor relicensed by it.
