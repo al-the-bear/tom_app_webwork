@@ -15,6 +15,7 @@ library;
 
 import 'package:flutter/material.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
+import 'package:uuid/uuid.dart';
 
 import '../shell/app_state.dart';
 
@@ -120,6 +121,7 @@ Future<void> runWebworkICalendarImport(
     // to the store can be written reversibly, and the plan was computed with
     // a store only when a controller exists — which binds a history too.
     plan.applyTo(section, destination: destination);
+    _reveal(app, locator, plan, destination);
     return;
   }
   await plan.apply(
@@ -130,6 +132,30 @@ Future<void> runWebworkICalendarImport(
     now: DateTime.now().toUtc(),
     history: history,
   );
+  _reveal(app, locator, plan, destination);
+}
+
+/// Opens the section the tasks were written into.
+///
+/// An import that put tasks somewhere other than the section being looked at
+/// has otherwise nothing to show for it: the calendar tab stays focused, and
+/// a section the import *created* is one the user has never seen and would
+/// have to go and find. Nothing is revealed when nothing was written there —
+/// a declined destination, or a file with no unanchored tasks.
+void _reveal(
+  WebworkAppState app,
+  String locator,
+  WebworkICalImportPlan plan,
+  WebworkICalTodoDestination destination,
+) {
+  if (plan.unplacedTodos.isEmpty) return;
+  final sectionId = switch (destination) {
+    WebworkICalTodoDeclined() => null,
+    WebworkICalTodoSection(:final sectionId) => sectionId,
+    WebworkICalNewTodoSection(:final sectionId) => sectionId,
+  };
+  if (sectionId == null) return;
+  app.workspace.openSection(locator: locator, sectionId: sectionId);
 }
 
 /// Where the `.ics` comes from: pasted text, or the host's file picker.
@@ -237,8 +263,9 @@ const _newSectionId = '+';
 /// Headline of the section [WebworkICalNewTodoSection] creates.
 ///
 /// Fixed rather than prompted for. The review dialog is a review; adding a name
-/// field would make it an authoring surface for one field of one section that
-/// the shell can rename like any other the moment the import lands.
+/// field would make it an authoring surface for one field of one section. The
+/// import opens the section it created, so renaming it is the next thing in
+/// front of the user rather than something to go and find.
 const webworkICalNewTodoSectionHeadline = 'Imported tasks';
 
 class _ReviewDialog extends StatefulWidget {
@@ -256,12 +283,19 @@ class _ReviewDialogState extends State<_ReviewDialog> {
   /// the thing a user sees first, rather than a state they have to get back to.
   String _destinationId = _declineId;
 
+  /// The UUID a created section will get. Minted here rather than by the
+  /// plan, because the flow has to open that section afterwards and can only
+  /// open what it can name.
+  final String _createdId = const Uuid().v4();
+
   WebworkICalImportPlan get plan => widget.plan;
 
   WebworkICalTodoDestination get _destination => switch (_destinationId) {
         _declineId => const WebworkICalTodoDeclined(),
-        _newSectionId => const WebworkICalNewTodoSection(
-            headline: webworkICalNewTodoSectionHeadline),
+        _newSectionId => WebworkICalNewTodoSection(
+            headline: webworkICalNewTodoSectionHeadline,
+            sectionId: _createdId,
+          ),
         final id => WebworkICalTodoSection(id),
       };
 
@@ -356,7 +390,7 @@ class _ReviewDialogState extends State<_ReviewDialog> {
                 for (final target in plan.todoTargets)
                   DropdownMenuItem(
                     value: target.sectionId,
-                    child: Text(target.headline),
+                    child: Text(target.label),
                   ),
                 const DropdownMenuItem(
                   value: _newSectionId,

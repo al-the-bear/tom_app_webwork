@@ -82,16 +82,30 @@ class WebworkICalTodoTarget {
   final String sectionId;
   final String headline;
 
-  const WebworkICalTodoTarget({required this.sectionId, required this.headline});
+  /// What a picker shows for this target: [headline], made distinguishable.
+  ///
+  /// The headline alone wherever that names one section. Where two targets
+  /// share a headline the label adds where the section sits — the headlines of
+  /// its ancestors — and, for two that share a parent as well, the start of
+  /// the UUID. Computed across the whole list, because whether a headline is
+  /// ambiguous is a fact about the list and not about the entry.
+  final String label;
+
+  const WebworkICalTodoTarget({
+    required this.sectionId,
+    required this.headline,
+    String? label,
+  }) : label = label ?? headline;
 
   @override
   bool operator ==(Object other) =>
       other is WebworkICalTodoTarget &&
       other.sectionId == sectionId &&
-      other.headline == headline;
+      other.headline == headline &&
+      other.label == label;
 
   @override
-  int get hashCode => Object.hash(sectionId, headline);
+  int get hashCode => Object.hash(sectionId, headline, label);
 
   @override
   String toString() => 'WebworkICalTodoTarget($headline @$sectionId)';
@@ -358,13 +372,52 @@ class WebworkICalImportPlan {
   static List<WebworkICalTodoTarget> _todoTargetsOf(WebworkSection target) {
     final document = target.document;
     if (document == null) return const [];
-    return [
+    final sections = [
       for (final section in document.sections.values)
-        if (section.type == WebworkSectionType.todo)
-          WebworkICalTodoTarget(
-            sectionId: section.id,
-            headline: section.headline.isEmpty ? section.id : section.headline,
-          ),
+        if (section.type == WebworkSectionType.todo) section,
+    ];
+    String headlineOf(WebworkSection s) =>
+        s.headline.isEmpty ? s.id : s.headline;
+
+    /// Ancestor headlines from the root down, joined for display.
+    String pathOf(WebworkSection section) {
+      final path = <String>[];
+      final seen = <String>{section.id};
+      var slot = document.slotOf(section.id);
+      while (slot != null && seen.add(slot.parentId)) {
+        final parent = document.sections[slot.parentId];
+        if (parent == null) break;
+        path.insert(0, headlineOf(parent));
+        slot = document.slotOf(parent.id);
+      }
+      return path.join(' / ');
+    }
+
+    final byHeadline = <String, int>{};
+    for (final s in sections) {
+      byHeadline.update(headlineOf(s), (n) => n + 1, ifAbsent: () => 1);
+    }
+    final withPath = {
+      for (final s in sections)
+        s.id: byHeadline[headlineOf(s)] == 1
+            ? headlineOf(s)
+            : pathOf(s).isEmpty
+                ? headlineOf(s)
+                : '${headlineOf(s)} — ${pathOf(s)}',
+    };
+    final byLabel = <String, int>{};
+    for (final label in withPath.values) {
+      byLabel.update(label, (n) => n + 1, ifAbsent: () => 1);
+    }
+    return [
+      for (final s in sections)
+        WebworkICalTodoTarget(
+          sectionId: s.id,
+          headline: headlineOf(s),
+          label: byLabel[withPath[s.id]] == 1
+              ? withPath[s.id]
+              : '${withPath[s.id]} (${s.id.substring(0, 8)})',
+        ),
     ];
   }
 
