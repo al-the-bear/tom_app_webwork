@@ -133,6 +133,11 @@ void main() {
 
   late GitHubApiClient owner;
   late GitHubLiveBranch scratchBranch;
+  // False until `setUpAll` has made the branch. A run the credential
+  // preflight refuses never does, and `tearDownAll` runs all the same: it
+  // must still reach the lock's release, or the next suite waits for the
+  // lock to go stale.
+  var scratchBranchMade = false;
   late LiveGitHubLock lock;
   late WebworkGitHubStorage storage;
   late WebworkDocumentStore store;
@@ -145,10 +150,11 @@ void main() {
       repoSlug: config.repo,
       suite: 'storage',
     );
+    scratchBranchMade = true;
   });
 
   tearDownAll(() async {
-    await scratchBranch.dispose();
+    if (scratchBranchMade) await scratchBranch.dispose();
     owner.close();
     await lock.release();
   });

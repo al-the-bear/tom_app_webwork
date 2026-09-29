@@ -89,6 +89,11 @@ void main() {
 
   late GitHubApiClient client;
   late GitHubLiveBranch branch;
+  // False until `setUpAll` has made the branch. A run the credential
+  // preflight refuses never does, and `tearDownAll` runs all the same: it
+  // must still reach the lock's release, or the next suite waits for the
+  // lock to go stale.
+  var branchMade = false;
   late WebworkGitHubStorage storage;
 
   late LiveGitHubLock lock;
@@ -100,13 +105,14 @@ void main() {
       repoSlug: config.repo,
       suite: 'b15',
     );
+    branchMade = true;
     storage = WebworkGitHubStorage.withClient(client);
   });
 
   tearDownAll(() async {
     // Order matters, and only in one direction: the storage shares this suite's
     // client, so closing it first would leave the branch undeletable.
-    await branch.dispose();
+    if (branchMade) await branch.dispose();
     storage.close();
     await lock.release();
   });

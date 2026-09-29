@@ -314,6 +314,11 @@ void main() {
   // a bug in that backend hide itself.
   late GitHubApiClient observer;
   late GitHubLiveBranch scratchBranch;
+  // False until `setUpAll` has made the branch. A run the credential
+  // preflight refuses never does, and `tearDownAll` runs all the same: it
+  // must still reach the lock's release, or the next suite waits for the
+  // lock to go stale.
+  var scratchBranchMade = false;
   late LiveGitHubLock lock;
 
   final devices = <Device>[];
@@ -399,10 +404,11 @@ void main() {
       repoSlug: config.repo,
       suite: 'sync',
     );
+    scratchBranchMade = true;
   });
 
   tearDownAll(() async {
-    await scratchBranch.dispose();
+    if (scratchBranchMade) await scratchBranch.dispose();
     observer.close();
     await lock.release();
   });

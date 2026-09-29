@@ -131,6 +131,11 @@ void main() {
   late LiveGitHubLock lock;
   late GitHubApiClient observer;
   late GitHubLiveBranch branch;
+  // False until `setUpAll` has made the branch. A run the credential
+  // preflight refuses never does, and `tearDownAll` runs all the same: it
+  // must still reach the lock's release, or the next suite waits for the
+  // lock to go stale.
+  var branchMade = false;
   late int probeIssue;
 
   setUpAll(() async {
@@ -141,6 +146,7 @@ void main() {
       repoSlug: config.repo,
       suite: 'secondary',
     );
+    branchMade = true;
     final found = await observer.listIssues(
       owner: owner,
       repo: repo,
@@ -162,7 +168,7 @@ void main() {
   });
 
   tearDownAll(() async {
-    await branch.dispose();
+    if (branchMade) await branch.dispose();
     observer.close();
     await lock.release();
   });

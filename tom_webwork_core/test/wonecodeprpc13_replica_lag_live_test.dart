@@ -240,6 +240,11 @@ void main() {
     late GitHubApiClient client;
     late GitHubApiClient observer;
     late GitHubLiveBranch branch;
+    // False until `setUpAll` has made the branch. A run the credential
+    // preflight refuses never does, and `tearDownAll` runs all the same: it
+    // must still reach the lock's release, or the next suite waits for the
+    // lock to go stale.
+    var branchMade = false;
 
     final load = <_LoadWriter>[];
 
@@ -261,6 +266,7 @@ void main() {
         repoSlug: config.repo,
         suite: 'lag',
       );
+      branchMade = true;
       for (var i = 1; i <= _loadWriters; i++) {
         final writer = GitHubApiClient(
           token: config.token,
@@ -283,7 +289,7 @@ void main() {
       for (final writer in load) {
         await writer.stop();
       }
-      await branch.dispose();
+      if (branchMade) await branch.dispose();
       client.close();
       await lock.release();
       observer.close();
