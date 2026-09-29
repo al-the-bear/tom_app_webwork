@@ -314,10 +314,49 @@ class WebworkCodeBlock extends WebworkSerializedBlock {
 
 /// A table. [rows] is row-major; when [hasHeader] the first row is the header.
 class WebworkTableBlock extends WebworkSerializedBlock {
+  /// Each cell's plain text — always the concatenation of its runs when the
+  /// table carries any.
   final List<List<String>> rows;
   final bool hasHeader;
 
-  const WebworkTableBlock(this.rows, {this.hasHeader = false});
+  /// Each cell's inline runs, in the shape of [rows], or empty when the table
+  /// carries no inline structure.
+  ///
+  /// Empty is the default for the reason it is on the other three blocks: a
+  /// projection whose cells are values — a sheet, a dataset — hands over
+  /// strings, stays `const`, and gets one unstyled run per cell from [runsAt].
+  final List<List<List<WebworkInlineSpan>>> cells;
+
+  const WebworkTableBlock(this.rows, {this.hasHeader = false})
+      : cells = const [];
+
+  /// A table whose cells carry inline formatting.
+  factory WebworkTableBlock.rich(
+    List<List<List<WebworkInlineSpan>>> cells, {
+    bool hasHeader = false,
+  }) {
+    final merged = [
+      for (final row in cells) [for (final cell in row) webworkMergeSpans(cell)],
+    ];
+    return WebworkTableBlock._(
+      [
+        for (final row in merged) [for (final cell in row) webworkSpanText(cell)],
+      ],
+      merged,
+      hasHeader,
+    );
+  }
+
+  const WebworkTableBlock._(this.rows, this.cells, this.hasHeader);
+
+  /// The inline runs of the cell at [row], [column] — one unstyled run for a
+  /// plain table, and none for a cell that is empty or outside the grid.
+  List<WebworkInlineSpan> runsAt(int row, int column) {
+    if (row >= rows.length || column >= rows[row].length) return const [];
+    if (cells.isNotEmpty) return cells[row][column];
+    final text = rows[row][column];
+    return text.isEmpty ? const [] : [WebworkInlineSpan(text)];
+  }
 }
 
 /// A horizontal rule.

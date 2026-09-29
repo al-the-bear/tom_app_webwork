@@ -260,8 +260,20 @@ The reason this cost the other eight content types nothing is one property:
 **`text` is still the plain concatenation and `spans` defaults to empty.** A
 projection that hands over a string gets one unstyled run, and the §5.2
 extractors, the D11 quote projection and the woneprpb7 equality assertions see
-exactly what they always saw. The one place it could not reach is a table cell,
-whose payload is a grid of strings rather than a string (`woneprpd27`).
+exactly what they always saw.
+
+A **table** carries runs per cell on the same terms. `WebworkTableBlock(rows)`
+takes a grid of strings and stays `const`, which is what the sheet and dataset
+projections build — their cells are values. `WebworkTableBlock.rich(cells)`
+takes a grid of runs, which is what a D6 §2.2 `table` block projects to, so a
+bold word or a link in a cell reaches both flavors. `rows` is always the words
+and `runsAt(row, column)` always the runs, one unstyled run for a plain cell.
+
+A Markdown table row is one line and a `|` ends a cell, so the plain-text flavor
+makes every cell safe to sit in one, whichever projection built the table
+(`WebworkPlainTextEmitter.tableCell`): a pipe is written `\|`, including inside
+a code span or a link target, and a line break becomes a space. The HTML flavor
+renders the pipe as it is and the break as `<br>`.
 
 **A cross-document reference resolves through a port, not a map.** §7 requires
 the visitor to be pure and synchronous *and* calls for lazy ref resolution;

@@ -84,8 +84,8 @@ class WebworkHtmlEmitter {
           '<pre><code class="language-${escape(language)}">'
           '${escape(source)}</code></pre>',
         );
-      case WebworkTableBlock(:final rows, :final hasHeader):
-        _emitTable(rows, hasHeader, out);
+      case WebworkTableBlock():
+        _emitTable(block, out);
       case WebworkDividerBlock():
         out.writeln('<hr>');
       case WebworkImageBlock(:final url, :final assetId, :final alt):
@@ -114,19 +114,25 @@ class WebworkHtmlEmitter {
     }
   }
 
-  void _emitTable(List<List<String>> rows, bool hasHeader, StringBuffer out) {
+  void _emitTable(WebworkTableBlock table, StringBuffer out) {
+    final rows = table.rows;
     if (rows.isEmpty) return;
+    // A cell goes through the span renderer every other block uses, so the
+    // nesting order is one order. A line break inside a cell is a `<br>`, as
+    // it is inside a paragraph.
+    String row(int index, String tag) => [
+          for (var column = 0; column < rows[index].length; column++)
+            '<$tag>'
+                '${spans(table.runsAt(index, column)).replaceAll('\n', '<br>')}'
+                '</$tag>',
+        ].join();
     out.writeln('<table>');
-    if (hasHeader) {
-      out.writeln(
-        '<thead><tr>'
-        '${rows.first.map((c) => '<th>${escape(c)}</th>').join()}'
-        '</tr></thead>',
-      );
+    if (table.hasHeader) {
+      out.writeln('<thead><tr>${row(0, 'th')}</tr></thead>');
     }
     out.writeln('<tbody>');
-    for (final row in hasHeader ? rows.skip(1) : rows) {
-      out.writeln('<tr>${row.map((c) => '<td>${escape(c)}</td>').join()}</tr>');
+    for (var index = table.hasHeader ? 1 : 0; index < rows.length; index++) {
+      out.writeln('<tr>${row(index, 'td')}</tr>');
     }
     out.writeln('</tbody>');
     out.writeln('</table>');

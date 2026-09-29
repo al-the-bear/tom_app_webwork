@@ -62,7 +62,7 @@ class WebworkPlainTextEmitter {
       ..._lines(source),
       '```',
     ],
-    WebworkTableBlock(:final rows, :final hasHeader) => _table(rows, hasHeader),
+    WebworkTableBlock() => _table(block),
     WebworkDividerBlock() => ['---'],
     WebworkImageBlock(:final url, :final assetId, :final alt) => [
       '![$alt](${url ?? assetId ?? ''})',
@@ -74,17 +74,39 @@ class WebworkPlainTextEmitter {
     WebworkPageBreakBlock() => const [],
   };
 
-  List<String> _table(List<List<String>> rows, bool hasHeader) {
+  List<String> _table(WebworkTableBlock table) {
+    final rows = table.rows;
     if (rows.isEmpty) return const [];
     final width = rows.map((r) => r.length).reduce((a, b) => a > b ? a : b);
-    String row(List<String> cells) =>
-        '| ${[for (var i = 0; i < width; i++) i < cells.length ? cells[i] : ''].join(' | ')} |';
+    String row(int index) => '| ${[
+          for (var column = 0; column < width; column++)
+            tableCell(table.runsAt(index, column)),
+        ].join(' | ')} |';
     return [
-      row(rows.first),
-      if (hasHeader) '| ${List.filled(width, '---').join(' | ')} |',
-      for (final r in rows.skip(1)) row(r),
+      row(0),
+      if (table.hasHeader) '| ${List.filled(width, '---').join(' | ')} |',
+      for (var index = 1; index < rows.length; index++) row(index),
     ];
   }
+
+  /// One table cell: [runs] as Markdown, made safe to sit between two pipes.
+  ///
+  /// A Markdown table row is one line and a `|` ends a cell, so a cell holding
+  /// either would produce a table with the wrong number of columns or rows —
+  /// silently, since it still parses. Two rules, for every table whatever
+  /// projected it:
+  ///
+  /// * `|` is written `\|`. That is the table syntax's own escape, and it is
+  ///   applied to the rendered cell rather than to the text, because the row
+  ///   is split on pipes *before* inline content is read — so a pipe inside a
+  ///   code span or a link target needs it exactly as one in prose does.
+  /// * A line break becomes a space. The alternative spelling, `<br>`, is HTML
+  ///   in the flavor whose job is not to be HTML — the objection that keeps
+  ///   underline out of [spans]. The words survive and the break does not; the
+  ///   HTML flavor keeps it.
+  static String tableCell(List<WebworkInlineSpan> runs) => spans(runs)
+      .replaceAll(RegExp(r'\r\n|\r|\n'), ' ')
+      .replaceAll('|', r'\|');
 
   /// Renders [runs] as Markdown.
   ///

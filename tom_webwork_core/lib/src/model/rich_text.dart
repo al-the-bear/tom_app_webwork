@@ -179,11 +179,8 @@ class WebworkRichTextCodec {
   /// its shape because one attribute was missing would be worse than one laid
   /// out in reading order.
   ///
-  /// **Cell text is flattened.** `WebworkTableBlock` holds strings, and giving
-  /// it spans would change the shape the sheet and dataset projections build,
-  /// which is exactly what this change was able to avoid everywhere else.
-  /// A bold word in a table cell therefore prints unbold; closing that is
-  /// `woneprpd27`.
+  /// Cells keep their inline runs, so a bold word or a link in a cell reaches
+  /// both flavors as it does from a paragraph.
   static WebworkTableBlock _table(
     Map<Object?, Object?> node,
     Map<Object?, Object?> attributes,
@@ -200,7 +197,7 @@ class WebworkRichTextCodec {
         _position(cell, 'rowPosition') != null &&
         _position(cell, 'colPosition') != null);
 
-    final grid = <int, Map<int, String>>{};
+    final grid = <int, Map<int, List<WebworkInlineSpan>>>{};
     for (var index = 0; index < cells.length; index++) {
       final cell = cells[index];
       final row = positioned
@@ -209,16 +206,19 @@ class WebworkRichTextCodec {
       final column = positioned
           ? _position(cell, 'colPosition')!
           : (columns > 0 ? index % columns : index);
-      (grid[row] ??= {})[column] = _cellText(cell);
+      (grid[row] ??= {})[column] = _cellRuns(cell);
     }
 
     final rows = grid.keys.toList()..sort();
     final width = grid.values
         .expand((row) => row.keys)
         .fold<int>(0, (a, b) => b + 1 > a ? b + 1 : a);
-    return WebworkTableBlock([
+    return WebworkTableBlock.rich([
       for (final row in rows)
-        [for (var column = 0; column < width; column++) grid[row]![column] ?? ''],
+        [
+          for (var column = 0; column < width; column++)
+            grid[row]![column] ?? const <WebworkInlineSpan>[],
+        ],
     ]);
   }
 
@@ -228,19 +228,24 @@ class WebworkRichTextCodec {
     return value is num ? value.toInt() : null;
   }
 
-  /// One cell's text: its own delta plus every descendant's, in order.
+  /// One cell's runs: its own delta plus every descendant's, in order.
   ///
   /// A cell in the editor's dialect holds paragraph children rather than a
   /// delta of its own, so reading only the cell's `delta` would render an empty
-  /// grid.
-  static String _cellText(Map<Object?, Object?> cell) {
-    final parts = <String>[];
+  /// grid. Blocks inside one cell are joined by an unstyled space: a cell is
+  /// one line in both flavors, and the space belongs to neither neighbour's
+  /// formatting.
+  static List<WebworkInlineSpan> _cellRuns(Map<Object?, Object?> cell) {
+    final runs = <WebworkInlineSpan>[];
     void walk(Object? node) {
       if (node is Map) {
         final data = node['data'];
         if (data is Map) {
-          final text = webworkSpanText(_runs(data['delta']));
-          if (text.isNotEmpty) parts.add(text);
+          final own = _runs(data['delta']);
+          if (own.isNotEmpty) {
+            if (runs.isNotEmpty) runs.add(const WebworkInlineSpan(' '));
+            runs.addAll(own);
+          }
         }
         walk(node['children']);
       } else if (node is List) {
@@ -251,7 +256,7 @@ class WebworkRichTextCodec {
     }
 
     walk(cell);
-    return parts.join(' ');
+    return runs;
   }
 
   /// A delta's text runs, **with their D6 §2.3 attributes**.
