@@ -2,7 +2,14 @@
 
 #include <optional>
 
+#include <flutter/standard_method_codec.h>
+
+#include <cstdint>
+#include <string>
+#include <vector>
+
 #include "flutter/generated_plugin_registrant.h"
+#include "webwork_clipboard_win32.h"
 
 FlutterWindow::FlutterWindow(const flutter::DartProject& project)
     : project_(project) {}
@@ -25,6 +32,45 @@ bool FlutterWindow::OnCreate() {
     return false;
   }
   RegisterPlugins(flutter_controller_->engine());
+
+  // Method `place`: {html: bytes (a CF_HTML payload), text: string}. Answers
+  // whether both formats were placed. The placing itself is in
+  // webwork_clipboard_win32.cpp, which names no Flutter type.
+  clipboard_channel_ =
+      std::make_unique<flutter::MethodChannel<flutter::EncodableValue>>(
+          flutter_controller_->engine()->messenger(),
+          "tom_webwork_app/clipboard",
+          &flutter::StandardMethodCodec::GetInstance());
+  clipboard_channel_->SetMethodCallHandler(
+      [this](const flutter::MethodCall<flutter::EncodableValue>& call,
+             std::unique_ptr<flutter::MethodResult<flutter::EncodableValue>>
+                 result) {
+        if (call.method_name() != "place") {
+          result->NotImplemented();
+          return;
+        }
+        const auto* args =
+            std::get_if<flutter::EncodableMap>(call.arguments());
+        const std::vector<uint8_t>* html = nullptr;
+        const std::string* text = nullptr;
+        if (args != nullptr) {
+          auto html_it = args->find(flutter::EncodableValue("html"));
+          auto text_it = args->find(flutter::EncodableValue("text"));
+          if (html_it != args->end()) {
+            html = std::get_if<std::vector<uint8_t>>(&html_it->second);
+          }
+          if (text_it != args->end()) {
+            text = std::get_if<std::string>(&text_it->second);
+          }
+        }
+        if (html == nullptr || text == nullptr) {
+          result->Error("bad-arguments",
+                        "place takes {html: bytes, text: string}");
+          return;
+        }
+        result->Success(flutter::EncodableValue(
+            WebworkClipboardPlace(GetHandle(), *html, *text)));
+      });
   SetChildContent(flutter_controller_->view()->GetNativeWindow());
 
   flutter_controller_->engine()->SetNextFrameCallback([&]() {
@@ -40,6 +86,7 @@ bool FlutterWindow::OnCreate() {
 }
 
 void FlutterWindow::OnDestroy() {
+  clipboard_channel_ = nullptr;
   if (flutter_controller_) {
     flutter_controller_ = nullptr;
   }

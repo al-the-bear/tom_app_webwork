@@ -253,21 +253,45 @@ file is not deleted: the opener returns as soon as the handoff succeeds, long
 before the browser has read it, and deleting it here is a race whose loser is a
 blank print preview.
 
-**The clipboard** is the one place in the product that shells out. Flutter's own
-`Clipboard` carries plain text and nothing else, so the rich flavor has to come
-from the platform, and on macOS `osascript` can place both in a single act —
-`set the clipboard to {string:…, «class HTML»:«data HTML…»}` — which is what the
-last-writer-wins rule requires. The script goes to a file rather than through
-`-e`, because a hex-encoded HTML document is the size of a chapter and `ARG_MAX`
-is not.
+**The clipboard.** Flutter's own `Clipboard` carries plain text and nothing
+else, so the rich flavor has to come from the platform. A clipboard is
+last-writer-wins, so both flavors are placed in **one act** on every platform,
+and `placeWebworkClipboard` answers `both` on all three:
 
-Linux and Windows report `plainTextOnly`, which the §7 flow then *says*. Both
-are possible in principle — `xclip` sets one target per invocation, Windows
-needs a CF_HTML descriptor header — but neither is something to write blind on a
-platform this build is not exercised on: an untested clipboard path does not
-fail loudly, it produces a corrupt paste that looks like the document's fault.
-Closing them is `woneprpd23`, and the likely answer is D21's already-chosen
-`super_clipboard` rather than more shell-outs.
+| Platform | Who places them | How |
+| --- | --- | --- |
+| macOS | `osascript` | one statement, `set the clipboard to {string:…, «class HTML»:«data HTML…»}`. The script goes to a file rather than through `-e`, because a hex-encoded HTML document is the size of a chapter and `ARG_MAX` is not |
+| Linux | the runner itself | it is already a GTK application, so it takes the ownership and offers `text/html` and every plain-text target (`linux/runner/webwork_clipboard_gtk.cc`) |
+| Windows | the runner itself | it is already a Win32 window, so it opens the clipboard once and sets `CF_UNICODETEXT` and `HTML Format` (`windows/runner/webwork_clipboard_win32.cpp`) |
+
+On Linux and Windows the shell reaches the runner over one method channel,
+`tom_webwork_app/clipboard`. There is no second process and no package: a
+helper program that has to stay alive to serve a selection, and a plugin that
+builds through a Rust toolchain on every machine, were both the price of not
+using the clipboard owner the platform already has.
+
+What can be wrong is built in Dart, as pure functions over two strings, and
+tested without a clipboard: the AppleScript program, the Windows line endings,
+and the **CF_HTML payload** — a descriptor of four byte offsets into itself,
+written ten digits wide so its own length does not depend on the values it
+states. A runner that refuses, raises or is not there leaves the plain flavor
+and the flow says one flavor; it never claims both.
+
+**What has been observed, and on what.** `tool/clipboard_check/run.sh`
+exercises the native halves inside containers, so it never touches the
+clipboard of the machine it runs on:
+
+- *Linux* — against a real X server. Both flavors are read back by another
+  program byte-identical, under `text/html` and `UTF8_STRING`; the runner lets
+  go without a warning when another program copies; and the runner's own
+  sources compile and link against Flutter's embedder.
+- *Windows* — cross-compiled and run under **Wine**. Both formats are read back
+  through the Win32 API byte-identical, and Wine's own CF_HTML reader, applying
+  the descriptor's offsets, yields exactly the fragment. `flutter_window.cpp`
+  compiles against Flutter's C++ wrapper headers.
+
+Wine is Wine's implementation of the clipboard, not Windows'. A paste into a
+program on a Windows machine has not been observed.
 
 ## Entry point
 

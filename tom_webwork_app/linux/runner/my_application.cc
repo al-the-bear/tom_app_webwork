@@ -6,13 +6,51 @@
 #endif
 
 #include "flutter/generated_plugin_registrant.h"
+#include "webwork_clipboard_gtk.h"
 
 struct _MyApplication {
   GtkApplication parent_instance;
   char** dart_entrypoint_arguments;
+  // Held for the life of the application: a channel that is released stops
+  // answering.
+  FlMethodChannel* clipboard_channel;
 };
 
 G_DEFINE_TYPE(MyApplication, my_application, GTK_TYPE_APPLICATION)
+
+// `tom_webwork_app/clipboard`, method `place`: {html: bytes, text: string}.
+// Answers whether GTK took the ownership. The placing itself is in
+// webwork_clipboard_gtk.cc, which names no Flutter type.
+static void clipboard_method_call_cb(FlMethodChannel* channel,
+                                     FlMethodCall* method_call,
+                                     gpointer user_data) {
+  g_autoptr(FlMethodResponse) response = nullptr;
+  if (g_strcmp0(fl_method_call_get_name(method_call), "place") != 0) {
+    response = FL_METHOD_RESPONSE(fl_method_not_implemented_response_new());
+  } else {
+    FlValue* args = fl_method_call_get_args(method_call);
+    FlValue* html = nullptr;
+    FlValue* text = nullptr;
+    if (fl_value_get_type(args) == FL_VALUE_TYPE_MAP) {
+      html = fl_value_lookup_string(args, "html");
+      text = fl_value_lookup_string(args, "text");
+    }
+    if (html == nullptr || text == nullptr ||
+        fl_value_get_type(html) != FL_VALUE_TYPE_UINT8_LIST ||
+        fl_value_get_type(text) != FL_VALUE_TYPE_STRING) {
+      response = FL_METHOD_RESPONSE(fl_method_error_response_new(
+          "bad-arguments", "place takes {html: bytes, text: string}",
+          nullptr));
+    } else {
+      gboolean placed = webwork_clipboard_place(
+          fl_value_get_uint8_list(html), fl_value_get_length(html),
+          fl_value_get_string(text));
+      g_autoptr(FlValue) result = fl_value_new_bool(placed);
+      response = FL_METHOD_RESPONSE(fl_method_success_response_new(result));
+    }
+  }
+  fl_method_call_respond(method_call, response, nullptr);
+}
 
 // Called when first Flutter frame received.
 static void first_frame_cb(MyApplication* self, FlView* view) {
@@ -75,6 +113,13 @@ static void my_application_activate(GApplication* application) {
 
   fl_register_plugins(FL_PLUGIN_REGISTRY(view));
 
+  g_autoptr(FlStandardMethodCodec) codec = fl_standard_method_codec_new();
+  self->clipboard_channel = fl_method_channel_new(
+      fl_engine_get_binary_messenger(fl_view_get_engine(view)),
+      "tom_webwork_app/clipboard", FL_METHOD_CODEC(codec));
+  fl_method_channel_set_method_call_handler(
+      self->clipboard_channel, clipboard_method_call_cb, self, nullptr);
+
   gtk_widget_grab_focus(GTK_WIDGET(view));
 }
 
@@ -121,6 +166,7 @@ static void my_application_shutdown(GApplication* application) {
 static void my_application_dispose(GObject* object) {
   MyApplication* self = MY_APPLICATION(object);
   g_clear_pointer(&self->dart_entrypoint_arguments, g_strfreev);
+  g_clear_object(&self->clipboard_channel);
   G_OBJECT_CLASS(my_application_parent_class)->dispose(object);
 }
 
