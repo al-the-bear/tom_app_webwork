@@ -18,7 +18,7 @@ library;
 import 'package:flutter/widgets.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 
-import '../keys/key_prompt.dart';
+import 'open_flow.dart';
 import '../merge/merge_view.dart';
 import '../shell/app_state.dart';
 import '../shell/dialogs.dart';
@@ -94,10 +94,14 @@ Future<WebworkSaveResult?> runWebworkSave(BuildContext context) async {
   // it, so it reports here. Cleared in a `finally` — a save that threw is a
   // save no longer in flight, and a bar left over a stopped document is a
   // worse report than none.
-  final result = await withWebworkKeyFlow(
+  // Through the shared step, so a save the backend refuses is reported as an
+  // open is: the storage layer's own sentence, and "Try again" only where
+  // trying again can end differently.
+  final result = await runWebworkStorageStep<WebworkSaveResult>(
     context,
-    open.locator,
-    () async {
+    step: WebworkStorageStep.save,
+    locator: open.locator,
+    action: () async {
       try {
         return await app.lifecycle.save(
           open,

@@ -42,54 +42,24 @@ class WebworkLocalFileActions implements WebworkShellActions {
       : _uuid = uuid ?? const Uuid();
 
   WebworkWorkspaceController get _ws => app.workspace;
-  WebworkLifecycleController get _lifecycle => app.lifecycle;
 
   @override
-  Future<void> newDocument(BuildContext context) async {
-    final request = await showWebworkCreateDialog(context);
-    if (request == null || !context.mounted) return;
-
-    final locator = await _pickSaveLocation(
-      context,
-      request.format,
-      request.title,
-    );
-    if (locator == null || !context.mounted) return;
-
-    final document = _lifecycle.newDocument(
-      title: request.title,
-      rootId: _uuid.v4(),
-      // D1 §5.1 — the roaming `preferences` group's default categories. The
-      // canonical form, because that group treats them as a set.
-      categories: app.preferences.preferences.canonicalCategories,
-    );
-
-    final open = await _withKeyFlow(
-      context,
-      locator,
-      () => _lifecycle.create(locator, document),
-    );
-    if (open == null) return;
-    // Registered only once the document actually landed. A locator the user
-    // picked and the write then refused is not a place they keep documents.
-    await _remember(locator);
-    if (context.mounted) _ws.openDocument(open);
-  }
+  Future<void> newDocument(BuildContext context) => runWebworkCreate(
+        context,
+        pickLocator: (context, request) =>
+            _pickSaveLocation(context, request.format, request.title),
+        newId: _uuid.v4,
+        onCreated: _remember,
+      );
 
   @override
-  Future<void> openDocument(BuildContext context) async {
-    final locator = await _pickOpenLocation(context);
-    if (locator == null || !context.mounted) return;
-
-    final open = await _withKeyFlow(
-      context,
-      locator,
-      () => _lifecycle.open(locator),
-    );
-    if (open == null) return;
-    await _remember(locator);
-    if (context.mounted) _ws.openDocument(open);
-  }
+  Future<void> openDocument(BuildContext context) => runWebworkOpen(
+        context,
+        // The flow — the P8 key prompt, and the report when the backend
+        // refuses — is the shell's. This host supplies the picker.
+        pickLocator: _pickOpenLocation,
+        onOpened: _remember,
+      );
 
   /// Registers the folder [locator] sits in as a D3 §1.2 location.
   ///
@@ -187,16 +157,6 @@ class WebworkLocalFileActions implements WebworkShellActions {
   }
 
   // ── Internals ─────────────────────────────────────────────────────────────
-
-  /// The shared P8 key flow (`withWebworkKeyFlow`), named locally because every
-  /// lifecycle command needs it and the shell owns it: a key-blocked sync cycle
-  /// prompts through the same helper, so the two paths cannot drift.
-  Future<T?> _withKeyFlow<T>(
-    BuildContext context,
-    String locator,
-    Future<T> Function() action,
-  ) =>
-      withWebworkKeyFlow(context, locator, action);
 
   /// Picks a document to open, starting from a registered location when the
   /// user chooses one.

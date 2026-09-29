@@ -155,6 +155,7 @@ class _WebworkWebAppState extends State<WebworkWebApp> {
       workspace: WebworkWorkspaceController(),
       lifecycle: _lifecycle,
       keys: _keys,
+      diagnostics: _diagnostics,
       sync: WebworkSyncController(
         scheduler: _scheduler,
         journal: _journal,

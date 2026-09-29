@@ -85,6 +85,14 @@ class WebworkAppState extends ChangeNotifier {
   /// absent when it is null.
   final WebworkDiagnosticsLog? diagnosticsLog;
 
+  /// Where the shell's own findings are recorded (D3 §7).
+  ///
+  /// The root's sink, for what the shell itself meets: a document that could
+  /// not be opened is shown by the shell, so the shell is what has the event
+  /// to log. Discards by default, so a root that binds nothing behaves the
+  /// same and records nothing.
+  final WebworkDiagnostics diagnostics;
+
   /// The D11 collaboration registry, or null when the composition root wired no
   /// annotation backend.
   ///
@@ -238,6 +246,7 @@ class WebworkAppState extends ChangeNotifier {
     this.actions,
     this.annotations,
     this.diagnosticsLog,
+    this.diagnostics = const WebworkNullDiagnostics(),
     this.cache,
     WebworkPreferencesController? preferences,
     WebworkContentViewRegistry? registry,

@@ -138,6 +138,7 @@ export 'src/storage/lfs_pointer.dart';
 export 'src/storage/object_ceiling.dart';
 export 'src/storage/recording_medium.dart';
 export 'src/storage/storage.dart';
+export 'src/storage/storage_failure.dart';
 export 'src/storage/storage_cache.dart';
 export 'src/storage/token_source.dart';
 export 'src/store/bundle_medium.dart';

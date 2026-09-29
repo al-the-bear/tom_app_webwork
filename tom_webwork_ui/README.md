@@ -560,6 +560,26 @@ reads and writes through `WebworkCacheController`, whose `persist`, `clear` and
 and the device file are the root's. It is absent when `WebworkAppState.cache`
 is null, which is a build that keeps no cache on disk.
 
+## A document that could not be opened, created or saved
+
+`runWebworkOpen`, `runWebworkCreate` and `runWebworkSave` are the three
+lifecycle commands, and all three run their storage call through
+`runWebworkStorageStep`. A host supplies what it alone can do — a file picker,
+a locator field — and the shell does the rest, so both composition roots
+report a refusal the same way.
+
+A refusal is a **dialog** carrying the storage layer's own sentence and the
+locator: the user asked for a document and there is none. **"Try again" is
+offered only where it can end differently** — the backend did not answer, or
+asked to wait. Nothing at the locator, a Git LFS pointer and a file that is not
+a Webwork container are facts about what is stored, and the same request meets
+the same fact. The failure is logged from the same notice that is shown
+(`document.open.failed`, `.create.failed`, `.save.failed`), with the locator
+and the failure's type and never its sentence.
+
+A host passes `explain` for a failure only it can explain: the browser root
+answers a missing token with its own sign-in.
+
 ## A document that was saved without some of its sections
 
 A bundle that had to leave password sections out says so when it is opened:

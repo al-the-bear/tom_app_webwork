@@ -137,8 +137,8 @@ Future<void> create(
   await tester.pumpAndSettle();
   // A create that could not land reports itself, and the command does not
   // finish until the report is dismissed.
-  if (find.byKey(const Key('webwork-web-storage-error')).evaluate().isNotEmpty) {
-    await tester.tap(find.text('OK'));
+  if (find.byKey(const Key('webwork-storage-failure')).evaluate().isNotEmpty) {
+    await tester.tap(find.text('Close'));
     await tester.pumpAndSettle();
   }
   await done;

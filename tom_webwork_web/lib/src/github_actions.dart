@@ -58,73 +58,62 @@ class WebworkGitHubActions implements WebworkShellActions {
         locations = locations ?? InMemoryWebworkLocationRegistry();
 
   WebworkWorkspaceController get _ws => app.workspace;
-  WebworkLifecycleController get _lifecycle => app.lifecycle;
 
   @override
-  Future<void> newDocument(BuildContext context) async {
-    final request = await showWebworkCreateDialog(context);
-    if (request == null || !context.mounted) return;
-    if (!await _formatIsUsable(context, request.format)) return;
-    if (!context.mounted) return;
-
-    // A registered repository if the user picks one, so the only part they
-    // type is the document's own name. `github:owner/repo` is the least
-    // memorable and most typo-prone address in wave 1, and a typo'd locator is
-    // indistinguishable from an unrecognised one.
-    final prefix = await _pickPrefix(context);
-    if (prefix == null || !context.mounted) return;
-    final locator = await _askForLocator(
-      context,
-      title: 'New document on GitHub',
-      // The suffix the chosen format requires, pre-filled so the one part the
-      // user cannot get wrong is the one the format layer cares about.
-      initial: '${prefix.isEmpty ? 'github:owner/repo' : prefix}'
-          '/${_slug(request.title)}${request.format.extension}',
-    );
-    if (locator == null || !context.mounted) return;
-
-    final document = _lifecycle.newDocument(
-      title: request.title,
-      rootId: newId(),
-      // D1 §5.1 — the roaming `preferences` group's default categories. The
-      // canonical form, because that group treats them as a set. Session-only
-      // here, like every preference on this root.
-      categories: app.preferences.preferences.canonicalCategories,
-    );
-    final open = await _guard(
-      context,
-      () => _lifecycle.create(locator, document),
-    );
-    if (open == null) return;
-    // Registered only once the document actually landed: a locator the user
-    // typed and the write then refused is not a place they keep documents.
-    await _remember(locator);
-    if (context.mounted) _ws.openDocument(open);
-  }
+  Future<void> newDocument(BuildContext context) => runWebworkCreate(
+        context,
+        pickLocator: (context, request) async {
+          if (!await _formatIsUsable(context, request.format)) return null;
+          if (!context.mounted) return null;
+          // A registered repository if the user picks one, so the only part
+          // they type is the document's own name. `github:owner/repo` is the
+          // least memorable and most typo-prone address in wave 1, and a
+          // typo'd locator is indistinguishable from an unrecognised one.
+          final prefix = await _pickPrefix(context);
+          if (prefix == null || !context.mounted) return null;
+          return _askForLocator(
+            context,
+            title: 'New document on GitHub',
+            // The suffix the chosen format requires, pre-filled so the one
+            // part the user cannot get wrong is the one the format layer
+            // cares about.
+            initial: '${prefix.isEmpty ? 'github:owner/repo' : prefix}'
+                '/${_slug(request.title)}${request.format.extension}',
+          );
+        },
+        newId: newId,
+        onCreated: _remember,
+        explain: _explain,
+      );
 
   @override
-  Future<void> openDocument(BuildContext context) async {
-    final prefix = await _pickPrefix(context);
-    if (prefix == null || !context.mounted) return;
-    final locator = await _askForLocator(
-      context,
-      title: 'Open a document from GitHub',
-      initial: prefix.isEmpty ? 'github:' : '$prefix/',
-    );
-    if (locator == null || !context.mounted) return;
-    if (!await _formatIsUsable(
-      context,
-      WebworkDocumentFormat.fromLocator(locator),
-    )) {
-      return;
-    }
-    if (!context.mounted) return;
+  Future<void> openDocument(BuildContext context) => runWebworkOpen(
+        context,
+        pickLocator: (context) async {
+          final prefix = await _pickPrefix(context);
+          if (prefix == null || !context.mounted) return null;
+          final locator = await _askForLocator(
+            context,
+            title: 'Open a document from GitHub',
+            initial: prefix.isEmpty ? 'github:' : '$prefix/',
+          );
+          if (locator == null || !context.mounted) return null;
+          final usable = await _formatIsUsable(
+            context,
+            WebworkDocumentFormat.fromLocator(locator),
+          );
+          return usable ? locator : null;
+        },
+        onOpened: _remember,
+        explain: _explain,
+      );
 
-    final open = await _guard(context, () => _lifecycle.open(locator));
-    if (open == null) return;
-    await _remember(locator);
-    if (context.mounted) _ws.openDocument(open);
-  }
+  /// The one failure this host can explain and the shell cannot: a missing
+  /// token is answered by a sign-in that only this root has.
+  String? _explain(Object error) => error is WebworkTokenRequiredException
+      ? 'No GitHub token for this session. Use "Sign in" in the status line '
+          'and try again.'
+      : null;
 
   /// Offers the registered repositories, or goes straight through when none is.
   ///
@@ -289,47 +278,6 @@ class WebworkGitHubActions implements WebworkShellActions {
     );
     return false;
   }
-
-  /// Runs [action], reporting a storage failure as a dialog.
-  ///
-  /// The desktop host wraps its lifecycle calls in the P8 key flow; there is
-  /// nothing to wrap here, because the only format this build opens is
-  /// plaintext and a plaintext bundle has no key. What it does need is the
-  /// other half the desktop gets for free from a file picker: a locator typed
-  /// by hand can name a repository that does not exist, and a browser build
-  /// always needs a token it may not have yet.
-  Future<T?> _guard<T>(
-    BuildContext context,
-    Future<T> Function() action,
-  ) async {
-    try {
-      return await action();
-    } on WebworkTokenRequiredException {
-      if (context.mounted) {
-        await _report(context, 'No GitHub token for this session. Use '
-            '"Sign in" in the status line and try again.');
-      }
-      return null;
-    } on WebworkStorageException catch (e) {
-      if (context.mounted) await _report(context, e.message);
-      return null;
-    }
-  }
-
-  Future<void> _report(BuildContext context, String message) => showDialog<void>(
-        context: context,
-        builder: (context) => AlertDialog(
-          key: const Key('webwork-web-storage-error'),
-          title: const Text('Could not reach the document'),
-          content: Text(message),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(context),
-              child: const Text('OK'),
-            ),
-          ],
-        ),
-      );
 
   /// Asks for a `github:owner/repo[@branch]/path` locator.
   ///

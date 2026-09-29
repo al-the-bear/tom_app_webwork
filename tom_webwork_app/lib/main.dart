@@ -294,6 +294,7 @@ class _WebworkAppState extends State<WebworkApp> {
       // reveal it. A fact plus one command, which is why it is its own small
       // port rather than three more members on `WebworkShellActions`.
       diagnosticsLog: WebworkDesktopDiagnosticsLog(_diagnostics),
+      diagnostics: _diagnostics,
       cache: _cache.controller,
       // D11 §1.1: one collaboration store per **folder**, shared by every
       // document in it. The controller does the scoping and the refcounting;
