@@ -109,6 +109,9 @@ void main() {
         'webwork',
         reason: 'the value has to survive the fragment, not just the object',
       );
+      // The section is on stage, so a notice that is not found is not there.
+      expect(find.byKey(const Key('webwork-settings-ai-workspace-webwork')),
+          findsOneWidget);
       expect(find.byKey(const Key('webwork-settings-ai-unsaved')), findsNothing);
     });
 

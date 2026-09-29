@@ -150,6 +150,11 @@ void main() {
     expect(built.written.single.displayName, 'Alexis K');
     // Adopted, so the *next* annotation is attributed without a restart.
     expect(built.app.annotations!.author, 'alexis');
+    // The panel is a list and three of its sections are off stage on this
+    // surface, where a finder cannot see them. The section this is about is
+    // on stage, so its missing notice is missing and not merely unseen.
+    expect(find.byKey(const Key('webwork-settings-identity-id')),
+        findsOneWidget);
     expect(find.byKey(const Key('webwork-settings-identity-unsaved')),
         findsNothing);
   });
