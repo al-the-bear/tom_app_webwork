@@ -365,6 +365,20 @@ class WebworkDocumentStore {
   }
 
   /// Re-reads the container and folds it into [open] per section UUID.
+  ///
+  /// **When there is no container, there is nothing to fold.** A lost race
+  /// does not imply that *this document* moved: on a backend whose
+  /// compare-and-swap is on something wider — a git branch — a stranger saving
+  /// a different document loses it for us too. So the container may not exist,
+  /// either because ours is a first save or because it was deleted remotely
+  /// since we read it. Theirs is then empty, the working copy is already the
+  /// whole truth, and the retry is a create.
+  ///
+  /// That is decided from the head, **before** any read, and never by catching
+  /// the read's failure: a container that is there and cannot be read — a
+  /// corrupt bundle, a KDBX whose key this device does not hold — is a
+  /// different fact, and a retry that wrote over it would destroy the
+  /// evidence.
   Future<void> _converge(
     WebworkStorage storage,
     WebworkDocumentCodec codec,
@@ -374,6 +388,13 @@ class WebworkDocumentStore {
   ) async {
     // Same head-before-content ordering as `open`, and for the same reason.
     final head = await storage.headOf(open.locator);
+    if (head == null) {
+      open.head = null;
+      // Nothing is shared with a container that is not there, so every
+      // section is an addition — the state a handle is created in.
+      open.base = WebworkDocument(rootId: open.document.rootId);
+      return;
+    }
     final theirs = await codec.read(storage, open.locator);
     final result = mergeDocuments(open.document, theirs, base: open.base);
     open.document = result.merged;
