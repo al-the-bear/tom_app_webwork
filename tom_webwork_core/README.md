@@ -620,9 +620,11 @@ of its own", never "skip the check". A save enforces the backend ceiling and
 large asset must still be saveable wherever the backend can take it, because a
 save is not authoring.
 
-**`commit` reports progress, optionally.** GitHub's git-data path runs at
-~1.5 MiB/s, one request per blob — invisible for text-sized documents and ~27 s
-for a D21 asset near the blob ceiling. `WebworkCommitProgress` is announced
+**`commit` reports progress, optionally.** GitHub's git-data path takes one
+request per blob — invisible for text-sized documents, and between 7 and 27 s
+for a D21 asset near the blob ceiling (measured at ~1.5 MiB/s in August 2026
+and at 4.7 to 5.9 MiB/s on 2026-09-30). About five seconds more pass after the
+last object, while the tree, the commit and the ref are written. `WebworkCommitProgress` is announced
 before each object and counted after. Granularity is per object and that is a
 real limit rather than an oversight, which is why the report carries
 `currentPath` and `currentBytes`: for a single large asset the bar does not

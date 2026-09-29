@@ -1,12 +1,17 @@
 /// How far a commit has got, for the D28 §8 status surface.
 ///
-/// **Why this exists.** woneprpb15 measured GitHub's git-data throughput at
-/// ~1.5 MiB/s end to end, one request per blob, sequential. For the
-/// text-sized documents wave 1 saves that is invisible; with a D21 asset near
-/// the 41,820,160 B blob ceiling it is ~27 s inside one atomic commit. The
-/// D28 §8 indicator reports sync *state* and a pending-change count, and
-/// neither moves during those 27 s — so the only inference available to a user
-/// is that it has hung.
+/// **Why this exists.** GitHub's git-data API takes one request per blob,
+/// sequentially, and a large one takes seconds: measured at ~1.5 MiB/s in
+/// August 2026 (woneprpb15) and at 4.7 to 5.9 MiB/s on 2026-09-30
+/// (woneprpd62), so a D21 asset near the 41,820,160 B blob ceiling is between
+/// 7 and 27 s inside one atomic commit. For the text-sized documents wave 1
+/// saves that is invisible. The D28 §8 indicator reports sync *state* and a
+/// pending-change count, and neither moves during those seconds — so the only
+/// inference available to a user is that it has hung.
+///
+/// About five seconds more pass after the last object, while the tree, the
+/// commit and the ref are written, whatever the size of the save. That is
+/// what a report with no [currentPath] stands for.
 ///
 /// **Granularity is per object, and that is a real limit rather than an
 /// oversight.** The GitHub backend uploads one blob per request, so
