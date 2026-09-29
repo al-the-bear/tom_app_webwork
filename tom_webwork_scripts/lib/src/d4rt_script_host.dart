@@ -227,7 +227,11 @@ class WebworkD4rtScriptHost implements WebworkScriptHost {
     try {
       final worker = await _worker();
       final done = Completer<Map<String, Object?>>();
-      _current = _CurrentRun(runId, sink, done, run.onOutput, transcript);
+      // The run's own context, captured here because this is inside the
+      // group's body and the port listener is not: it was registered when the
+      // worker was spawned, which may have been several runs ago.
+      _current = _CurrentRun(
+          runId, sink, done, run.onOutput, transcript, Zone.current);
       worker.requests.send(WebworkScriptRequest(
         runId: runId,
         // Encoded through `SectionCodec`, which withholds a password
@@ -363,8 +367,10 @@ class WebworkD4rtScriptHost implements WebworkScriptHost {
           // nobody.
           if (current == null || current.runId != parts[1]) return;
           try {
-            current.sink
-                .apply(WebworkDomCommand.fromMap(parts[2]! as Map));
+            // In the run's context, so the write joins the run's undo group
+            // and not whatever else has a group open on this document.
+            current.context.run(() => current.sink
+                .apply(WebworkDomCommand.fromMap(parts[2]! as Map)));
           } catch (e) {
             // The owner rejected a write the replica accepted. That is a bug in
             // one of the two, not a script error — but it is still a failed run,
@@ -391,7 +397,13 @@ class WebworkD4rtScriptHost implements WebworkScriptHost {
           // Handed on **before** it is anything else's: §5.4 asks the panel to
           // update while the run is in flight, and a caller that only saw the
           // settled transcript could not.
-          current.onOutput?.call(line);
+          //
+          // Outside the run's context, always. A worker is spawned inside the
+          // first run that needs one, so this listener would otherwise carry
+          // that run's context and the caller's callback would run in it —
+          // and whatever the caller wrote there would join the run's undo
+          // group. What a caller does with a line is the caller's.
+          Zone.root.run(() => current.onOutput?.call(line));
         case WebworkScriptMessage.done:
           final current = _current;
           if (current == null || current.runId != parts[1]) return;
@@ -592,7 +604,11 @@ class _Worker {
 
 /// The run the port listener is currently serving.
 class _CurrentRun {
-  _CurrentRun(this.runId, this.sink, this.done, this.onOutput, this.transcript);
+  _CurrentRun(this.runId, this.sink, this.done, this.onOutput, this.transcript,
+      this.context);
+
+  /// The zone the run's group body is running in.
+  final Zone context;
 
   final String runId;
   final WebworkLocalDomSink sink;

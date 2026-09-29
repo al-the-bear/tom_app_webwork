@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:tom_forge_core/tom_forge_undo.dart';
 
 import '../collaboration/annotation_edit.dart';
@@ -129,7 +131,7 @@ class WebworkUndoStack implements WebworkMutationRecorder {
   @override
   void record(WebworkMutation mutation) {
     final reversible = _Reversible(document, mutation);
-    manager.push(UndoEntry(
+    _push(UndoEntry(
       label: mutation.label,
       undo: reversible.flip,
       redo: reversible.flip,
@@ -151,7 +153,7 @@ class WebworkUndoStack implements WebworkMutationRecorder {
   /// reversal belongs.
   void recordAnnotation(WebworkAnnotationEdit edit) {
     final reversible = _ReversibleAnnotation(edit, onDeliveryFailure);
-    manager.push(UndoEntry(
+    _push(UndoEntry(
       label: edit.label,
       undo: reversible.flip,
       redo: reversible.flip,
@@ -168,12 +170,39 @@ class WebworkUndoStack implements WebworkMutationRecorder {
   /// commits them as one composite — undone newest-first, redone in order.
   ///
   /// A body that records nothing leaves no entry.
+  ///
+  /// **It collects what is recorded in its own context, and nothing else** —
+  /// the rule [WebworkDocument.runGroupAsync] follows, one layer up and for
+  /// the same reason. The body spans an `await`, so a keystroke or a script
+  /// run can be recorded while it is open, and the manager's own group would
+  /// take those too. The body runs in a zone of its own and an entry joins
+  /// the group only when it is recorded there.
   Future<T> group<T>(String label, Future<T> Function() body) async {
-    manager.beginUndoGroup(label: label);
+    final collected = <UndoEntry>[];
+    final T result;
     try {
-      return await body();
+      result = await runZoned(body, zoneValues: {_groupZone: collected});
     } finally {
-      manager.endUndoGroup();
+      // Recorded even when the body threw: what it recorded before failing
+      // happened, and an act with no entry cannot be reversed.
+      if (collected.length == 1) {
+        _push(collected.single);
+      } else if (collected.isNotEmpty) {
+        _push(CompositeUndoEntry(entries: collected, label: label));
+      }
+    }
+    return result;
+  }
+
+  final Object _groupZone = Object();
+
+  /// To the group open in this context, or to the history.
+  void _push(UndoEntry entry) {
+    final open = Zone.current[_groupZone] as List<UndoEntry>?;
+    if (open != null) {
+      open.add(entry);
+    } else {
+      manager.push(entry);
     }
   }
 

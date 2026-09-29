@@ -110,6 +110,10 @@ class WebworkDocument {
 
   /// Opens a composite group; every inverse produced until the matching
   /// [endGroup] becomes a step of it. Groups nest.
+  ///
+  /// For a group that opens and closes inside one synchronous call. One that
+  /// spans an `await` is [runGroupAsync]'s, which keeps other actors' writes
+  /// out.
   WebworkMutationGroup beginGroup(String label) {
     final group = WebworkMutationGroup(label);
     _openGroups.add(group);
@@ -149,18 +153,35 @@ class WebworkDocument {
     }
   }
 
-  /// The asynchronous form of [runGroup], with identical semantics.
+  /// The asynchronous form of [runGroup]: one group, rolled back newest-first
+  /// and recording nothing if [body] throws.
   ///
   /// It exists because a script run is asynchronous *by construction*: D32 §6.2
   /// puts the interpreter in a worker isolate, so the group that spans the run
-  /// has to outlive a synchronous call. The two cannot be one method — `async`
-  /// is a colour, not an option — but the part that is easy to get wrong, the
-  /// rollback, is shared ([_rollbackGroup]) rather than written twice.
+  /// has to outlive a synchronous call.
+  ///
+  /// **It collects the writes made in its own context, and no others.** A
+  /// group that spans an `await` is open while other things happen — a second
+  /// run, a gesture, a keystroke — and a group that took whatever arrived
+  /// would put one actor's writes into another's undo entry. So [body] runs in
+  /// a zone of its own, and a write joins this group only when it is made
+  /// there. A write made anywhere else goes where it would have gone had this
+  /// group not been open. Groups opened inside [body], of either kind, are
+  /// part of it.
+  ///
+  /// A callback registered **outside** [body] — a port listener set up before
+  /// the run — fires in the context it was registered in. To write on this
+  /// group's behalf it has to be run in the group's zone: capture
+  /// `Zone.current` inside [body] and call `zone.run`.
   Future<T> runGroupAsync<T>(String label, Future<T> Function() body) async {
-    final group = beginGroup(label);
+    final group = WebworkMutationGroup(label);
+    final parent = Zone.current[_groupZone] as WebworkMutationGroup?;
+    _asyncParents[group] = parent;
+    _openGroups.add(group);
     try {
-      final result = await body();
-      endGroup();
+      final result = await runZoned(body, zoneValues: {_groupZone: group});
+      _closeAsync(group);
+      if (group.isNotEmpty) _record(group);
       return result;
     } catch (_) {
       _rollbackGroup(group);
@@ -168,8 +189,62 @@ class WebworkDocument {
     }
   }
 
+  /// Names this document's groups in a zone. Per document, so a run over one
+  /// document says nothing about writes to another.
+  final Object _groupZone = Object();
+
+  /// The asynchronous groups that are open, each with the asynchronous group
+  /// it was opened inside, if any. A group in [_openGroups] and not here is a
+  /// synchronous one.
+  final Map<WebworkMutationGroup, WebworkMutationGroup?> _asyncParents = {};
+
+  /// Removes [group] and any asynchronous group opened inside it that is
+  /// still open. Not a pop: two asynchronous groups need not close in the
+  /// order they opened.
+  void _closeAsync(WebworkMutationGroup group) {
+    final gone = {group};
+    for (var grew = true; grew;) {
+      grew = false;
+      for (final entry in _asyncParents.entries) {
+        if (gone.contains(entry.value) && gone.add(entry.key)) grew = true;
+      }
+    }
+    _openGroups.removeWhere(gone.contains);
+    _asyncParents.removeWhere((g, _) => gone.contains(g));
+  }
+
+  /// Whether the current context may write into the asynchronous [group]:
+  /// it is that group's zone, or the zone of a group opened inside it.
+  bool _inContextOf(WebworkMutationGroup group) {
+    for (var g = Zone.current[_groupZone] as WebworkMutationGroup?;
+        g != null;
+        g = _asyncParents[g]) {
+      if (identical(g, group)) return true;
+    }
+    return false;
+  }
+
+  /// The group a write made here and now belongs to, innermost first, or null
+  /// when it belongs to none.
+  ///
+  /// A synchronous group is opened and closed inside one call, so nothing
+  /// else can run while it is open and the innermost one is the writer's. An
+  /// asynchronous one is skipped unless this is its context.
+  WebworkMutationGroup? _groupForThisWrite() {
+    for (final group in _openGroups.reversed) {
+      if (!_asyncParents.containsKey(group)) return group;
+      if (_inContextOf(group)) return group;
+    }
+    return null;
+  }
+
   /// Discards [group] and everything it applied, newest-first.
   void _rollbackGroup(WebworkMutationGroup group) {
+    if (_asyncParents.containsKey(group)) {
+      _closeAsync(group);
+      group.undo(this);
+      return;
+    }
     // Pop *this* group and everything it opened and did not close, so a body
     // that threw mid-group cannot leave the stack unbalanced.
     final index = _openGroups.indexOf(group);
@@ -254,8 +329,9 @@ class WebworkDocument {
       return;
     }
     if (_silenced > 0) return;
-    if (_openGroups.isNotEmpty) {
-      _openGroups.last.add(mutation);
+    final group = _groupForThisWrite();
+    if (group != null) {
+      group.add(mutation);
       return;
     }
     recorder?.record(mutation);
