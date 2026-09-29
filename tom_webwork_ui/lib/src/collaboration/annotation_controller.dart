@@ -1083,8 +1083,9 @@ class WebworkAnnotationController extends ChangeNotifier {
       // The swap. Everything up to here left the folder untouched, so a failure
       // above is a folder still on its old backend with a discarded target —
       // which is the only failure mode that loses nothing.
-      await entry.subscription?.cancel();
-      entry.subscription = null;
+      // Not awaited: a cancel takes effect when it is called (see
+      // `_FolderEntry.detach`).
+      entry.detach();
       // The source leaves the loop with the folder it served; the target joins
       // on its own terms. A migration *to* the Issues backend therefore takes
       // the folder off the loop and puts nothing back, which is right — an
@@ -1233,17 +1234,10 @@ class WebworkAnnotationController extends ChangeNotifier {
     _probes.remove(scope);
     final retired = entry.store;
     entry.detach();
-    // Its `dispose` is **not** awaited either, for the same reason and one
-    // more. All it does for these two backends is close a broadcast change
-    // stream — neither the sidecar nor the KDBX store holds an OS handle, both
-    // reading and writing per operation — so ordering the conversion behind a
-    // stream's done event orders two unrelated things. And that await is
-    // unsatisfiable where it would have to run: under `testWidgets`,
-    // `StreamController.broadcast().close()` does not complete, so a
-    // conversion driven from a widget — the only way a user drives one — would
-    // hang in every widget test of it. The one thing that genuinely had to
-    // finish first, the flush, is awaited above.
-    unawaited(retired.dispose());
+    // Disposed like every other store the controller lets go of: awaited.
+    // Closing a change stream completes wherever it is awaited; what does not
+    // is a subscription's `cancel()`, which `detach` therefore never awaits.
+    await retired.dispose();
 
     try {
       final reached = await convert(scope, target);
@@ -1467,6 +1461,16 @@ class _FolderEntry {
   /// teardown, and awaiting it costs the one thing that matters: under
   /// `testWidgets` it does not complete, so a flow that awaited it could never
   /// be driven from a widget in a test.
+  ///
+  /// **This is the one rule for letting go of a store**, here and in the sync
+  /// layer: a subscription's `cancel()` is never awaited; a store's `dispose()`
+  /// and a **broadcast** stream controller's `close()` are, and they complete.
+  /// Measured, per case, under `testWidgets`: the future `cancel()` returns
+  /// does not complete for a broadcast, a synchronous broadcast or a
+  /// single-subscription stream; a broadcast controller's `close()` completes
+  /// with a live listener, with a cancelled one and with none; a
+  /// single-subscription controller's does not once its listener is gone,
+  /// which is why there is none on these paths.
   ///
   /// Split out of [close] because a conversion needs exactly this half.
   void detach() {

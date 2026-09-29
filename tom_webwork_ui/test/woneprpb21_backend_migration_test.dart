@@ -43,19 +43,17 @@ const _folder = 'github:al-the-bear/docs';
 const _idIntro = '11111111-1111-4111-8111-111111111111';
 const _idTasks = '22222222-2222-4222-8222-222222222222';
 
-/// Tap [key] and let the action it starts actually finish.
+/// Tap [key] and let the action it starts finish.
 ///
-/// `pumpAndSettle` is not enough on its own here, and the reason is worth
-/// stating because it looks like flakiness: a migration is a chain of futures
-/// that schedules **no frames** while it is in flight, so the fake clock has
-/// nothing to advance and settling returns with the copy half-done. `runAsync`
-/// puts the tap on the real event loop, where that chain completes; the
-/// following `pumpAndSettle` then renders the result.
+/// A plain tap and a settle, on the test's own clock. That is enough because
+/// nothing on the path from the button to the report awaits a subscription's
+/// `cancel()`: the future a cancel returns never completes under this clock,
+/// and one awaited cancel is all it takes for the flow to stop where it stands
+/// while `pumpAndSettle` returns as if it had finished. A store's `dispose()`,
+/// which the retirement does await, closes a stream controller, and that
+/// completes here (`woneprpd20_store_release_test.dart` holds both facts).
 Future<void> _press(WidgetTester tester, String key) async {
-  await tester.runAsync(() async {
-    await tester.tap(find.byKey(Key(key)));
-    await Future<void>.delayed(Duration.zero);
-  });
+  await tester.tap(find.byKey(Key(key)));
   await tester.pumpAndSettle();
 }
 

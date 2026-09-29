@@ -648,7 +648,7 @@ class WebworkSyncEngine {
   /// would accumulate one listener per open, each feeding a dead engine.
   Future<void> dispose() async {
     stop();
-    await _edits?.cancel();
+    unawaited(_edits?.cancel());
     _edits = null;
     await unit.dispose();
     await _statuses.close();

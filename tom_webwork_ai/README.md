@@ -209,6 +209,11 @@ License: GPL-3.0-or-later (all `tom_webwork_*` packages adopt the
 
 Quest context: `_ai/quests/webwork/` (D13 §2, §6, §8).
 
+Run this package's suite with `dart test`, not `flutter test`: the
+standalone-transport tests stand an interpreter in for the server through
+`Platform.resolvedExecutable`, which under `flutter test` is `flutter_tester`
+and cannot be run that way.
+
 Status: 0.1.0 — green under `dart test`, which needs no network, no credential
 and no editor.
 

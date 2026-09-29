@@ -141,7 +141,11 @@ class WebworkSyncScheduler {
   /// disposed — whoever created it owns it.
   Future<void> remove(String locator) async {
     _engines.remove(locator);
-    await _forwards.remove(locator)?.cancel();
+    // A cancel takes effect when it is called. The future it returns is about
+    // the stream's own teardown, and it is not awaited anywhere in Webwork:
+    // under a widget test's clock it never completes, so whatever followed the
+    // await would silently never run.
+    unawaited(_forwards.remove(locator)?.cancel());
     _pruneDeferrals();
     _reschedule();
   }
@@ -409,7 +413,7 @@ class WebworkSyncScheduler {
   Future<void> dispose() async {
     stop();
     for (final forward in _forwards.values) {
-      await forward.cancel();
+      unawaited(forward.cancel());
     }
     _forwards.clear();
     _engines.clear();

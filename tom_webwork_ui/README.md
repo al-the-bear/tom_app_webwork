@@ -346,6 +346,16 @@ more than one document at once:
   the long-press menu is theirs. The icon bar itself scrolls rather than
   overflowing: it has grown three times, and "which button leaves" is the wrong
   question to have to answer about a desktop row rendered narrow.
+- **Letting go of a store or a subscription** — one rule, shared with the
+  sync layer in core: a subscription's `cancel()` is **never awaited**; a
+  store's `dispose()` and a broadcast controller's `close()` are. A cancel
+  takes effect when it is called, and on a widget test's clock the future it
+  returns does not complete — a flow that awaited one stopped where it stood
+  while `pumpAndSettle` returned as though it had finished. Every stream
+  controller in the shell's reach is a broadcast one.
+  `woneprpd20_store_release_test.dart` drives release, migration, retirement
+  and the sync teardown on the test clock; a static test in `tom_webwork_core`
+  refuses an awaited cancel.
 - **The Structure group (D4 §2.4, D5 §1–§3)** — `runWebworkExtract`,
   `runWebworkInline` and `runWebworkInsertReference`, offered by the icon bar
   and, on the §3.1 reduced phone row, by its overflow menu. One list,

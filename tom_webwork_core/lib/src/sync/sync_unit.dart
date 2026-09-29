@@ -201,7 +201,7 @@ final class WebworkDocumentSyncUnit implements WebworkSyncUnit {
 
   @override
   Future<void> dispose() async {
-    await _source?.cancel();
+    unawaited(_source?.cancel());
     _source = null;
     await _edits.close();
   }
@@ -504,7 +504,7 @@ final class WebworkCollaborationSyncUnit implements WebworkSyncUnit {
     // unit whose locator is already tracked, and that one never claimed
     // anything.
     annotations.releaseContainer(this);
-    await _source?.cancel();
+    unawaited(_source?.cancel());
     _source = null;
     await _edits.close();
   }
