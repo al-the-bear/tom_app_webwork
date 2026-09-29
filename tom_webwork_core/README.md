@@ -452,6 +452,21 @@ move, and naming the object is what separates "working on something large" from
 "hung". Intra-object progress needs a streamed request body, and a consumed
 stream cannot be re-sent, which would break `GitHubRetryPolicy`'s replay.
 
+**A lost race does not imply a container to re-read.** `WebworkDocumentStore`
+converges after a refused commit by asking for the container's head first. With
+no head there is no container — a first save, or a document deleted remotely
+since it was read — so nothing is read or merged and the retry writes every
+section. The GitHub backend's compare-and-swap is on the branch, so a stranger
+saving a different document is enough to lose it. Absence is never inferred
+from a failed read: a container that is present and unreadable fails the save.
+
+**`withinPass(body)`** is a scope in which reads may share what the scope has
+already established about the remote. The default runs `body`. The GitHub
+backend validates its cached tree with a conditional ref read on every call;
+inside a pass it serves the snapshot that pass validated, by identity, without
+asking again. `commit` and `delete` are outside the bargain and read the ref
+regardless.
+
 ## Sync units and container codecs (D28 §9, D11 §2)
 
 What the D28 loop converges is a **sync unit**, not a document. §9's sentence is
@@ -539,6 +554,16 @@ git-data writes, so the sync loop cannot meet one from its own traffic. What it
 can meet is GitHub's points **throttle**, which ~900 conditional head reads earn
 without spending primary quota. Both cleared in roughly 70–113 s for a client
 that stopped at the first refusal.
+
+**A tick is one pass.** The scheduler wraps each tick's head read and cycles in
+`withinPass` on every backend taking part, so a branch is asked for its ref
+once per tick however many documents the tick converges.
+
+**The GitHub backend reports its cache.** Given a `diagnostics` sink it logs
+`github.snapshot.evicted` at debug for every snapshot the
+`maxCachedTreeEntries` budget drops, and `github.snapshot.thrash` at warn when
+an evicted branch is read again within `thrashWindow` — the sign that the
+budget is below the working set. The budget does not adapt to either.
 
 ## Scripting and diagnostics ports (D32, D3 §7)
 
