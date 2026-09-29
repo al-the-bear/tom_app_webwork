@@ -211,6 +211,9 @@ Future<void> exportWith(
   WidgetTester tester,
   WebworkICalExportScope scope,
 ) async {
+  // The bar scrolls, and this button sits after the formatting group.
+  await tester.ensureVisible(find.byKey(const Key('webwork-action-export-ical')));
+  await tester.pump();
   await tester.tap(find.byKey(const Key('webwork-action-export-ical')));
   await tester.pumpAndSettle();
   await tester.tap(find.byKey(Key('webwork-ical-export-scope-${scope.name}')));
@@ -354,6 +357,9 @@ void main() {
   testWidgets('cancelling the scope dialog writes nothing', (t) async {
     final built = await openCalendar(t);
 
+    // The bar scrolls, and this button sits after the formatting group.
+    await t.ensureVisible(find.byKey(const Key('webwork-action-export-ical')));
+    await t.pump();
     await t.tap(find.byKey(const Key('webwork-action-export-ical')));
     await t.pumpAndSettle();
     await t.tap(find.byKey(const Key('webwork-ical-export-cancel')));
@@ -367,6 +373,9 @@ void main() {
       (t) async {
     final built = await openCalendar(t);
 
+    // The bar scrolls, and this button sits after the formatting group.
+    await t.ensureVisible(find.byKey(const Key('webwork-action-export-ical')));
+    await t.pump();
     await t.tap(find.byKey(const Key('webwork-action-export-ical')));
     await t.pumpAndSettle();
 
@@ -399,6 +408,9 @@ void main() {
   testWidgets('a build that cannot write files says so', (t) async {
     final built = await openCalendar(t, canWrite: false);
 
+    // The bar scrolls, and this button sits after the formatting group.
+    await t.ensureVisible(find.byKey(const Key('webwork-action-export-ical')));
+    await t.pump();
     await t.tap(find.byKey(const Key('webwork-action-export-ical')));
     await t.pumpAndSettle();
 

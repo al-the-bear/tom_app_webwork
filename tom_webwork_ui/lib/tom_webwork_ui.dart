@@ -17,6 +17,7 @@ export 'src/controller/workspace_controller.dart';
 export 'src/content/content_view_registry.dart';
 export 'src/content/embed_ref.dart';
 export 'src/content/render_scope.dart';
+export 'src/content/rich_text_commands.dart';
 export 'src/content/section_renderer.dart';
 
 // Navigation.
@@ -103,6 +104,7 @@ export 'src/shell/desktop_shell.dart';
 export 'src/shell/phone_shell.dart';
 export 'src/shell/editor_pane.dart';
 export 'src/shell/section_editor.dart';
+export 'src/shell/formatting_group.dart';
 export 'src/shell/icon_bar.dart';
 export 'src/shell/status_line.dart';
 export 'src/shell/overlay_cluster.dart';

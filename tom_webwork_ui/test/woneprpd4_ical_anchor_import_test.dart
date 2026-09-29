@@ -144,6 +144,9 @@ Future<WebworkAppState> openCalendar(
 }
 
 Future<void> reachReview(WidgetTester tester) async {
+  // The bar scrolls, and this button sits after the formatting group.
+  await tester.ensureVisible(find.byKey(const Key('webwork-action-import-ical')));
+  await tester.pump();
   await tester.tap(find.byKey(const Key('webwork-action-import-ical')));
   await tester.pumpAndSettle();
   await tester.tap(find.byKey(const Key('webwork-ical-source-file')));
@@ -175,6 +178,9 @@ void main() {
     expect(bucket.todos.single.todo.title, 'Fix the wording');
     expect(state.undoFor(_locator)!.undoCount, 1);
 
+    // The import scrolled the bar to its own button; bring this one back.
+    await t.ensureVisible(find.byKey(const Key('webwork-action-undo')));
+    await t.pump();
     await t.tap(find.byKey(const Key('webwork-action-undo')));
     await t.pumpAndSettle();
 

@@ -164,6 +164,9 @@ Future<({WebworkAppState app, _Actions actions})> open(
 }
 
 Future<void> exportWith(WidgetTester t, WebworkICalExportScope scope) async {
+  // The bar scrolls, and this button sits after the formatting group.
+  await t.ensureVisible(find.byKey(const Key('webwork-action-export-ical')));
+  await t.pump();
   await t.tap(find.byKey(const Key('webwork-action-export-ical')));
   await t.pumpAndSettle();
   await t.tap(find.byKey(Key('webwork-ical-export-scope-${scope.name}')));
@@ -191,6 +194,9 @@ void main() {
   testWidgets('a task list is offered its own scope and the document, and '
       'neither calendar scope', (t) async {
     await open(t, _idTodos);
+    // The bar scrolls, and this button sits after the formatting group.
+    await t.ensureVisible(find.byKey(const Key('webwork-action-export-ical')));
+    await t.pump();
     await t.tap(find.byKey(const Key('webwork-action-export-ical')));
     await t.pumpAndSettle();
 
@@ -203,6 +209,9 @@ void main() {
   testWidgets('a calendar is offered the document too, and not the task '
       'scope', (t) async {
     await open(t, _idCalendar);
+    // The bar scrolls, and this button sits after the formatting group.
+    await t.ensureVisible(find.byKey(const Key('webwork-action-export-ical')));
+    await t.pump();
     await t.tap(find.byKey(const Key('webwork-action-export-ical')));
     await t.pumpAndSettle();
 

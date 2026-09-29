@@ -145,6 +145,9 @@ List<WebworkTodo> todosIn(WebworkAppState state, String sectionId) =>
         .items;
 
 Future<void> reachReview(WidgetTester tester) async {
+  // The bar scrolls, and this button sits after the formatting group.
+  await tester.ensureVisible(find.byKey(const Key('webwork-action-import-ical')));
+  await tester.pump();
   await tester.tap(find.byKey(const Key('webwork-action-import-ical')));
   await tester.pumpAndSettle();
   await tester.tap(find.byKey(const Key('webwork-ical-source-file')));
@@ -189,6 +192,9 @@ void main() {
     await t.tap(find.byKey(const Key('webwork-ical-review-apply')));
     await t.pumpAndSettle();
 
+    // The import scrolled the bar to its own button; bring this one back.
+    await t.ensureVisible(find.byKey(const Key('webwork-action-undo')));
+    await t.pump();
     await t.tap(find.byKey(const Key('webwork-action-undo')));
     await t.pumpAndSettle();
 
@@ -259,6 +265,9 @@ void main() {
     await t.pumpAndSettle();
     expect(state.undoFor(_locator)!.undoCount, 1);
 
+    // The import scrolled the bar to its own button; bring this one back.
+    await t.ensureVisible(find.byKey(const Key('webwork-action-undo')));
+    await t.pump();
     await t.tap(find.byKey(const Key('webwork-action-undo')));
     await t.pumpAndSettle();
 

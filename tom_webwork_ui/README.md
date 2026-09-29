@@ -567,6 +567,27 @@ reads and writes through `WebworkCacheController`, whose `persist`, `clear` and
 and the device file are the root's. It is absent when `WebworkAppState.cache`
 is null, which is a build that keeps no cache on disk.
 
+## The rich-text toolbar (D6 §4)
+
+`WebworkFormattingGroup` is the third group of the icon bar and the only
+formatting UI in the product. It commands the rich-text body of the active tab
+through a seam, because the shell may not name the package that implements
+one:
+
+- `WebworkRichTextCommand` — the closed command set: toggle a mark, set a
+  link, set a text or background colour, set a block (paragraph, heading 1–6,
+  quote, the three lists), indent, outdent, insert a divider.
+- `WebworkRichTextCommandSink` — what a body implements. It reports what the
+  selection is, so a control shows itself as on, and performs a command.
+- `WebworkContentViewContext.onRichTextBody` — how a body hands its sink over.
+  Wired for a tab's rendering only, as block selection is.
+- `WebworkRichTextFocus` — which body is commanded: the active tab's, and no
+  other.
+
+With no body registered the group is disabled, not absent. Losing focus does
+not withdraw a body. On the phone the row has one Formatting button, which
+opens the same group as a sheet (`showWebworkFormattingSheet`).
+
 ## A document that could not be opened, created or saved
 
 `runWebworkOpen`, `runWebworkCreate` and `runWebworkSave` are the three

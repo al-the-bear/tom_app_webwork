@@ -8,6 +8,7 @@ import '../collaboration/annotation_controller.dart';
 import '../collaboration/annotation_editors.dart';
 import '../content/content_view_registry.dart';
 import '../content/render_scope.dart';
+import '../content/rich_text_commands.dart';
 import '../controller/workspace_controller.dart';
 import '../keys/key_controller.dart';
 import '../lifecycle/lifecycle_controller.dart';
@@ -194,6 +195,10 @@ class WebworkAppState extends ChangeNotifier {
   /// standalone app sets these; when `null` the corresponding buttons disable.
   WebworkShellActions? actions;
 
+  /// The rich-text body the formatting group commands (D6 §4), when one is
+  /// registered.
+  final WebworkRichTextFocus richText = WebworkRichTextFocus();
+
   /// The block a content-type editor last reported as selected (D2 §4.1), or
   /// null for a section-level anchor. See [setBlockSelection].
   WebworkBlockSelection? get blockSelection => _blockSelection;
@@ -271,6 +276,7 @@ class WebworkAppState extends ChangeNotifier {
     this.ai.addListener(_onSyncChanged);
     this.scripts.addListener(_onSyncChanged);
     this.scripts.resolver = workspace.resolver;
+    richText.addListener(notifyListeners);
     _syncIndex();
   }
 
@@ -597,6 +603,8 @@ class WebworkAppState extends ChangeNotifier {
     annotations?.removeListener(_onSyncChanged);
     ai.removeListener(_onSyncChanged);
     scripts.removeListener(_onSyncChanged);
+    richText.removeListener(notifyListeners);
+    richText.dispose();
     // The controller's own state only; the **host** belongs to whoever built
     // it (D32 §1.2, and the resident worker isolate it holds).
     scripts.dispose();

@@ -145,6 +145,9 @@ List<WebworkAppointment> storedIn(WebworkAppState state) =>
 
 /// Walks the flow as far as the review dialog: tap import, choose the file.
 Future<void> reachReview(WidgetTester tester) async {
+  // The bar scrolls, and this button sits after the formatting group.
+  await tester.ensureVisible(find.byKey(const Key('webwork-action-import-ical')));
+  await tester.pump();
   await tester.tap(find.byKey(const Key('webwork-action-import-ical')));
   await tester.pumpAndSettle();
   await tester.tap(find.byKey(const Key('webwork-ical-source-file')));
@@ -284,6 +287,9 @@ void main() {
         reason: 'the import put an entry on this document history, so the '
             'affordance that reverses it must be enabled');
 
+    // The import scrolled the bar to its own button; bring this one back.
+    await t.ensureVisible(undoButton);
+    await t.pump();
     await t.tap(undoButton);
     await t.pumpAndSettle();
 
@@ -299,6 +305,9 @@ void main() {
       (t) async {
     final state = await openCalendar(t, _ImportActions(_foreignIcs));
 
+    // The bar scrolls, and this button sits after the formatting group.
+    await t.ensureVisible(find.byKey(const Key('webwork-action-import-ical')));
+    await t.pump();
     await t.tap(find.byKey(const Key('webwork-action-import-ical')));
     await t.pumpAndSettle();
     await t.enterText(

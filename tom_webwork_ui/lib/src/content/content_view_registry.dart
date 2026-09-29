@@ -3,6 +3,7 @@ import 'package:tom_webwork_core/tom_webwork_core.dart';
 
 import '../controller/workspace_controller.dart';
 import 'render_scope.dart';
+import 'rich_text_commands.dart';
 
 /// The data a content-type body editor needs to render one open tab
 /// (spec_app_shell §1.2, Option C: one common section frame, pluggable bodies).
@@ -139,6 +140,16 @@ class WebworkContentViewContext {
   /// or its section was replaced.
   final ValueChanged<String?> onBlockSelected;
 
+  /// Hands the shell this view's rich-text body (D6 §4), or withdraws it with
+  /// null.
+  ///
+  /// A view with a multi-line rich-text body calls it when the body is given a
+  /// selection and again, with null, when the view goes away. The formatting
+  /// group of the icon bar then commands that body. Defaults to discarding,
+  /// which every rendering but a tab's keeps: an embed and a merge pane are
+  /// read-only, and there is nothing in them to format.
+  final ValueChanged<WebworkRichTextCommandSink?> onRichTextBody;
+
   const WebworkContentViewContext({
     required this.scope,
     required this.section,
@@ -150,6 +161,7 @@ class WebworkContentViewContext {
     this.annotations,
     this.author = WebworkIdentity.unknownAuthorId,
     this.onBlockSelected = _discardBlockSelection,
+    this.onRichTextBody = _discardRichTextBody,
   });
 
   /// The same rendering, for [section] one level deeper — what a host builds
@@ -173,6 +185,8 @@ class WebworkContentViewContext {
 /// The default [WebworkContentViewContext.onBlockSelected] — a rendering that
 /// is not the one being edited reports nothing.
 void _discardBlockSelection(String? blockId) {}
+
+void _discardRichTextBody(WebworkRichTextCommandSink? body) {}
 
 /// Builds the body widget for one section. The heavy content packages
 /// (`tom_webwork_documents`, `_spreadsheets`, `_calendars`, …) register these

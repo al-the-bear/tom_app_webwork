@@ -6,6 +6,7 @@ import '../lifecycle/save_flow.dart';
 import '../structure/structure_flow.dart';
 import '../sync/sync_indicator.dart';
 import 'app_state.dart';
+import 'formatting_group.dart';
 
 /// The top icon bar of basic editing actions (spec_app_shell §2.4). The
 /// document-lifecycle actions (new/open/save) delegate to the host-supplied
@@ -56,7 +57,20 @@ class WebworkIconBar extends StatelessWidget {
       // solved properly.
       child: SingleChildScrollView(
         scrollDirection: Axis.horizontal,
-        child: Row(
+        // The §3.1 reduced row holds seven buttons and a phone's title area
+        // holds about three hundred pixels, so there they are drawn narrower.
+        // The desktop row keeps its buttons as they are and scrolls.
+        child: IconButtonTheme(
+          data: IconButtonThemeData(
+            style: compact
+                ? IconButton.styleFrom(
+                    minimumSize: const Size(36, 40),
+                    padding: EdgeInsets.zero,
+                    tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                  )
+                : null,
+          ),
+          child: Row(
           children: [
             // In the reduced row too. The §3.2 cluster also creates a
             // document, and the cluster is not anchored.
@@ -139,6 +153,26 @@ class WebworkIconBar extends StatelessWidget {
                     : () => actions.copyWithFormatting(context),
               ),
             ],
+            // §2.4 group 3, Formatting: D6 §4's single rich-text toolbar. On
+            // the §3.1 reduced row it is one button that opens the group as a
+            // sheet, which is what §3.1 asks; it has no other phone
+            // affordance, so it does not leave the row.
+            if (!compact)
+              const VerticalDivider(width: 8, indent: 8, endIndent: 8),
+            if (compact)
+              IconButton(
+                key: const Key('webwork-action-formatting'),
+                tooltip: 'Formatting',
+                icon: const Icon(Icons.text_format, size: 18),
+                onPressed: tab == null ||
+                        app.richText.sinkFor(
+                                tab.documentLocator, tab.sectionId) ==
+                            null
+                    ? null
+                    : () => showWebworkFormattingSheet(context),
+              )
+            else
+              const WebworkFormattingGroup(),
             // §2.4 group 4, Structure. Present-but-disabled with the reason as
             // the tooltip, on the undo/redo rule: the three apply to sections
             // in general, so "not this one" is a state and the reason is what
@@ -208,6 +242,7 @@ class WebworkIconBar extends StatelessWidget {
               ),
             ],
           ],
+          ),
         ),
       ),
     );

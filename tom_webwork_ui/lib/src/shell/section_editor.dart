@@ -77,6 +77,22 @@ class WebworkSectionEditor extends StatelessWidget {
                         blockId: blockId,
                       ),
               ),
+              // D6 §4, wired where block selection is and for its reason: a
+              // tab is the one rendering a user edits, so its body is the one
+              // the formatting group may command.
+              onRichTextBody: (body) => _deferred(() {
+                if (body == null) {
+                  final held = app.richText.sinkFor(
+                      tab.documentLocator, section.id);
+                  if (held != null) app.richText.withdraw(held);
+                } else {
+                  app.richText.register(
+                    body,
+                    locator: tab.documentLocator,
+                    sectionId: section.id,
+                  );
+                }
+              }),
             ),
           ),
         ),
@@ -246,14 +262,16 @@ class _CompactViewModeToggle extends StatelessWidget {
 /// place also means one behaviour — four independently-written frame guards
 /// would be four chances to omit one, and the omission only shows up under the
 /// particular timing that triggers it.
-void _reportBlockSelection(WebworkAppState app, WebworkBlockSelection? value) {
+void _reportBlockSelection(WebworkAppState app, WebworkBlockSelection? value) =>
+    _deferred(() => app.setBlockSelection(value));
+
+/// Runs [report] now, or after the frame when one is being built.
+void _deferred(VoidCallback report) {
   final phase = SchedulerBinding.instance.schedulerPhase;
   if (phase == SchedulerPhase.idle ||
       phase == SchedulerPhase.postFrameCallbacks) {
-    app.setBlockSelection(value);
+    report();
     return;
   }
-  SchedulerBinding.instance.addPostFrameCallback(
-    (_) => app.setBlockSelection(value),
-  );
+  SchedulerBinding.instance.addPostFrameCallback((_) => report());
 }

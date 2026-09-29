@@ -8,6 +8,7 @@ import 'package:tom_webwork_ui/tom_webwork_ui.dart';
 
 import 'blocks_codec.dart';
 import 'embed_block.dart';
+import 'rich_text_sink.dart';
 
 /// The D6 editor: an `appflowy_editor` body over one Webwork `text` section.
 ///
@@ -41,7 +42,9 @@ import 'embed_block.dart';
 /// group the single rich-text toolbar and says a content type MUST NOT ship a
 /// second one, so the floating toolbars `appflowy_editor` can provide are
 /// deliberately not enabled. Keyboard shortcuts are not a formatting UI and
-/// are left on.
+/// are left on. What it does instead is hand the shell a
+/// [WebworkEditorRichTextSink] once it has a selection, so that the group
+/// commands this body.
 class WebworkDocumentEditor extends StatefulWidget {
   const WebworkDocumentEditor({super.key, required this.data});
 
@@ -55,6 +58,11 @@ class _WebworkDocumentEditorState extends State<WebworkDocumentEditor> {
   static const _codec = WebworkBlocksCodec();
 
   late EditorState _editorState;
+
+  /// This body, as the formatting group commands it; null for a read-only or
+  /// unreadable one, which has nothing to format.
+  WebworkEditorRichTextSink? _sink;
+  bool _registered = false;
 
   /// Why the body could not be read, or null when it was.
   String? _unreadable;
@@ -115,6 +123,7 @@ class _WebworkDocumentEditorState extends State<WebworkDocumentEditor> {
     _written = Map<String, Object?>.from(widget.data.section.content);
     _editorState.selectionNotifier.addListener(_reportSelection);
     if (!widget.data.readOnly) {
+      _sink = WebworkEditorRichTextSink(_editorState);
       // **`TransactionTime.after` only.** `transactionStream` emits twice for
       // one transaction — once before it is applied and once after — and a
       // listener that ignores the time writes back both times. That is not
@@ -144,6 +153,14 @@ class _WebworkDocumentEditorState extends State<WebworkDocumentEditor> {
   /// section-level anchor is the weaker but true answer.
   void _reportSelection() {
     final selection = _editorState.selectionNotifier.value;
+    // D6 §4: the body is the shell's to command from its first selection on.
+    // Not withdrawn when the selection goes — that is what happens when the
+    // toolbar is pointed at.
+    final sink = _sink;
+    if (selection != null && sink != null && !_registered) {
+      _registered = true;
+      widget.data.onRichTextBody(sink);
+    }
     if (selection == null) {
       widget.data.onBlockSelected(null);
       return;
@@ -178,6 +195,10 @@ class _WebworkDocumentEditorState extends State<WebworkDocumentEditor> {
     _transactions?.cancel();
     _transactions = null;
     _editorState.selectionNotifier.removeListener(_reportSelection);
+    if (_registered) widget.data.onRichTextBody(null);
+    _registered = false;
+    _sink?.dispose();
+    _sink = null;
     _editorState.dispose();
   }
 

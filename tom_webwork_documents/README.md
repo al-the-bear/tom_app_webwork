@@ -27,6 +27,15 @@ from Webwork's own persistence (strategy §2.3 C1):
   of any type (text, todo, …) — renders inline through Webwork's own frame,
   and nested embeds compose.
 
+**Formatting** is not drawn here. D6 §4 makes the shell icon bar's formatting
+group the single rich-text toolbar, so `WebworkDocumentEditor` builds none of
+the editor package's toolbars. It hands the shell a
+`WebworkEditorRichTextSink` once it has a selection, and the group commands
+the editor through it: each command is an editor transaction, and every
+transaction is written through the D2 §2.3 mutation API. The sink remembers
+the editor's last selection, because the editor drops it when the toolbar is
+pointed at.
+
 The **scope-aware frame** the embed block draws through — `WebworkSectionView`
 / `WebworkHeadline`, which rebase headline levels and indentation to the host
 context (§3.7) without touching the stored section — is **not this package's**.
