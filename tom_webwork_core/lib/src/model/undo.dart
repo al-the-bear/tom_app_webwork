@@ -225,7 +225,22 @@ class _ReversibleAnnotation {
   _ReversibleAnnotation(this._current, this._onDeliveryFailure);
 
   Future<void> flip() async {
-    _current = await _current.undo();
+    try {
+      _current = await _current.undo();
+    } catch (error) {
+      // The reversal itself was refused, which is a different fact from one
+      // that was applied and not delivered. Reported and not rethrown, for
+      // the same reason: the manager drops an entry whose undo throws, and in
+      // a composite that would take the document's half of the step with it.
+      // The edit keeps its direction, so the same step can be tried again.
+      _onDeliveryFailure(webworkAnnotationReversalNotice(
+        scope: _current.store.scope.folder,
+        sectionId: _current.sectionId,
+        label: _current.label,
+        error: error,
+      ));
+      return;
+    }
     try {
       await _current.store.flush();
     } catch (error) {
@@ -244,6 +259,34 @@ class _ReversibleAnnotation {
 }
 
 void _discardDeliveryFailure(WebworkDiagnosticNotice notice) {}
+
+/// The D3 §7 finding for an annotation reversal the store **refused**.
+///
+/// Distinct from [webworkAnnotationDeliveryNotice]: there the annotation
+/// changed and the change did not travel; here it did not change at all. A
+/// history entry may span a document and an annotation (a board drop on an
+/// anchored card, an import), so the sentence says which half moved — a user
+/// who pressed Undo once has to be told when they got half of it.
+WebworkDiagnosticNotice webworkAnnotationReversalNotice({
+  required String scope,
+  required String sectionId,
+  required String label,
+  required Object error,
+}) =>
+    WebworkDiagnosticNotice(
+      operation: 'annotation.reverse',
+      level: WebworkDiagnosticLevel.error,
+      fields: {
+        'scope': scope,
+        'section': sectionId,
+        'label': label,
+        'error': error.runtimeType.toString(),
+      },
+      message: '“$label” could not be reversed for the annotation on section '
+          '$sectionId in $scope: $error. The annotation keeps the value it '
+          'had; any change to the document in the same step was reversed. '
+          'Reversing the step again will retry the annotation.',
+    );
 
 /// The D3 §7 finding for an annotation write that was applied locally and
 /// refused or lost on the way to its backend.

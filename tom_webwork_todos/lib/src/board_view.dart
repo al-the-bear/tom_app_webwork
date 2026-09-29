@@ -219,35 +219,86 @@ class _WebworkBoardViewState extends State<WebworkBoardView> {
     // reach a group opened on the old one. What remains is a script run, which
     // is a user-initiated interleaving that `runGroupAsync` already exposes for
     // its own caller.
-    // Labelled by what the entry will actually reverse. A section card's two
-    // writes are both the document's, so undoing the group undoes the gesture.
-    // A collaboration card's facet edit landed in the annotation store, which
-    // the document's recorder does not see (D2 §7 is document-scoped) — so the
-    // only thing in this group is the un-pin, and calling it "Move card" would
-    // put an entry in the history that claims to reverse a move and does not.
-    // Whether that edit *should* be undoable is `woneprpd21`; until it is
-    // settled, the history says what it does.
-    final label = card.source == WebworkTodoSource.collaboration
-        ? 'Unpin card'
-        : 'Move card';
-    await widget.document.runGroupAsync(label, () async {
-      // Null when the derived facets were already the card's — dropping a
-      // card back onto the column it is already in. Nothing to do and nothing
-      // to undo; the un-pin below still runs, because a card *pinned* into a
-      // manual column and dropped onto its own condition column is asking to
-      // be un-pinned even though its facets do not move.
-      await index.apply(card.itemId!, plan.applyTo, label: 'Move card');
-      if (!mounted) return;
-      _mutateBoard(
-        'Unpin card',
-        (b) {
-          for (final c in b.columns) {
-            if (c.manual) c.order.remove(card.anchor);
+    //
+    // An anchored card's facet edit lands in the folder's annotation store,
+    // which is not a document mutation and so cannot join the document group.
+    // It joins the **history** instead: the document's recorder is the undo
+    // stack, both kinds of write are recorded on it, and a group opened there
+    // commits them as one entry (D2 §7). One Undo then reverses the whole
+    // gesture whichever store the todo lives in.
+    const label = 'Move card';
+    final history = widget.document.recorder;
+    WebworkAnnotationEdit? stored;
+
+    Future<void> gesture() => widget.document.runGroupAsync(label, () async {
+          // Null when the derived facets were already the card's — dropping a
+          // card back onto the column it is already in. Nothing to do and
+          // nothing to undo; the un-pin below still runs, because a card
+          // *pinned* into a manual column and dropped onto its own condition
+          // column is asking to be un-pinned even though its facets do not
+          // move.
+          final edit =
+              await index.apply(card.itemId!, plan.applyTo, label: label);
+          if (edit is WebworkCollaborationTodoEdit) {
+            stored = edit.annotationEdit;
+            if (history is WebworkUndoStack) history.recordAnnotation(stored!);
           }
-        },
-        notify: false,
-      );
-    });
+          if (!mounted) return;
+          _mutateBoard(
+            'Unpin card',
+            (b) {
+              for (final c in b.columns) {
+                if (c.manual) c.order.remove(card.anchor);
+              }
+            },
+            notify: false,
+          );
+        });
+
+    try {
+      await (history is WebworkUndoStack
+          ? history.group(label, gesture)
+          : gesture());
+    } catch (error) {
+      // The document group rolled itself back, so nothing of the gesture is
+      // left in the document. An annotation write that landed before the
+      // failure stays, and the message says so rather than implying a clean
+      // refusal.
+      if (mounted) {
+        await _explain(
+          title: 'The card was not moved',
+          message: 'Moving “${card.item!.title}” to “${column.name}” failed: '
+              '$error.\n\n'
+              '${stored == null ? 'Nothing was changed.' : 'The task itself '
+                  'was updated in the shared annotations before the failure '
+                  'and keeps its new value; the board was left as it was. '
+                  'Undo reverses the task.'}',
+        );
+        setState(() {});
+      }
+      return;
+    }
+
+    // Delivery is a second question (D11 §7.3): the annotation changed here
+    // whether or not the change reached the backend.
+    final written = stored;
+    if (written != null) {
+      try {
+        await written.store.flush();
+      } catch (error) {
+        if (mounted) {
+          await _explain(
+            title: 'Moved here, not yet shared',
+            message: '“${card.item!.title}” was moved to “${column.name}” on '
+                'this device, and the change could not be sent to the shared '
+                'annotations of ${written.store.scope.folder}: $error.\n\n'
+                'Other people will not see the move until it is delivered. '
+                'It is kept and will be sent again when the backend can be '
+                'reached.',
+          );
+        }
+      }
+    }
     if (!mounted) return;
 
     // Announced once, for the whole gesture. It fires even when the document
@@ -274,6 +325,26 @@ class _WebworkBoardViewState extends State<WebworkBoardView> {
     );
     if (mounted) setState(() {});
   }
+
+  /// A failure, as a dialog: what was attempted, why it failed and what it
+  /// left behind. A snack bar is for a refusal the user caused and can read
+  /// in passing; this is for something they have to know happened.
+  Future<void> _explain({required String title, required String message}) =>
+      showDialog<void>(
+        context: context,
+        builder: (context) => AlertDialog(
+          key: const Key('webwork-board-failure'),
+          scrollable: true,
+          title: Text(title),
+          content: Text(message),
+          actions: [
+            FilledButton(
+              onPressed: () => Navigator.pop(context),
+              child: const Text('OK'),
+            ),
+          ],
+        ),
+      );
 
   void _refuse(String reason) {
     final messenger = ScaffoldMessenger.maybeOf(context);

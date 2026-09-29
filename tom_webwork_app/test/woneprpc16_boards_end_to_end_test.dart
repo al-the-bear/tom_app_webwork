@@ -389,12 +389,22 @@ void main() {
       ['i1', 'i2', 'i3'],
       reason: 'an anchored todo is not in any body, so none may have grown one',
     );
-    // The boundary this path runs into, asserted so it is visible rather than
-    // assumed. A collaboration-origin edit has no `contentEdit`, so the
-    // document's recorder gets nothing and the shell's undo cannot reverse it
-    // — deliberate today and not obviously right; `woneprpd21` carries the
-    // decision, and whoever settles it updates this line.
-    expect(app.undoFor(_locatorA)!.undoCount, 0);
+    // One history entry, on the document whose board made the gesture. The
+    // write is not a document mutation, so it is recorded as an annotation
+    // edit on the same stack — and the shell's own Undo reverses it.
+    expect(app.undoFor(_locatorA)!.undoCount, 1);
+    await tester.runAsync(app.undoFor(_locatorA)!.undo);
+    await tester.pumpAndSettle();
+    expect(
+      store.annotationsFor(_idTodosA).todos.single.todo.status,
+      WebworkTodoStatus.notStarted,
+    );
+    await tester.runAsync(app.undoFor(_locatorA)!.redo);
+    await tester.pumpAndSettle();
+    expect(
+      store.annotationsFor(_idTodosA).todos.single.todo.status,
+      WebworkTodoStatus.completed,
+    );
 
     // The document is NOT dirty, and this is the half of that pair that is
     // settled. The write went to the annotation store; nothing in the document

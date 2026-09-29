@@ -295,25 +295,10 @@ void main() {
     });
   });
 
-  group('§7 board — the half a document group cannot reach', () {
-    testWidgets(
-        'WONEPRPC8-7: an ANCHORED card\'s facet edit is outside the entry '
-        '(woneprpd8)', (t) async {
-      // The drop's group is a `WebworkDocument` group, and a D11 annotation is
-      // not a document mutation: the store write happens, is reversible through
-      // `WebworkTodoEdit.undo()`, and has no form the undo stack can hold. So
-      // an anchored drop leaves the board half on the history and the facet
-      // half off it.
-      //
-      // Pinned rather than fixed, because the fix is a new kind of undo entry —
-      // a D2 §7 design question, filed as `woneprpd8`. What must not happen is
-      // that WONEPRPC8-4 is read as "every drop is one entry" when one shape of
-      // drop is not.
-      final medium = MemoryBundleMedium();
-      final store = WebworkSidecarAnnotationStore(
-        medium: medium,
-        scope: const WebworkAnnotationScope('/folder'),
-      );
+  group('§7 board — an anchored card is one entry too (woneprpd8)', () {
+    Future<({_Store store, WebworkUndoStack stack})> anchoredBoard(
+        WidgetTester t) async {
+      final store = _Store(const WebworkAnnotationScope('/folder'));
       await store.load();
       await store.addTodo(
         idText,
@@ -342,26 +327,102 @@ void main() {
         section: board,
         scope: testScope((ref) => document.resolveRef(ref)),
         annotations: store,
+        author: 'grace',
       )));
       expect(find.text('Review the draft'), findsOneWidget,
           reason: 'the anchored todo has to reach the board, or the drop below '
               'is not the case being described');
+      return (store: store, stack: stack);
+    }
+
+    WebworkAnnotatedTodo anchored(_Store store) =>
+        store.annotationsFor(idText).todos.single;
+
+    testWidgets(
+        'WONEPRPC8-7: a drop on an ANCHORED card is one entry, and Undo '
+        'restores the annotation — payload and envelope', (t) async {
+      // A D11 annotation is not a document mutation, so it cannot join the
+      // document group. It joins the history: both kinds of write are
+      // recorded on the one stack, and a group opened there commits them as
+      // one entry.
+      final b = await anchoredBoard(t);
+      final before = anchored(b.store);
 
       await dragCardOnto(
           t, find.text('Review the draft'), find.text('Celebrate'));
 
-      expect(
-        store.annotationsFor(idText).todos.single.todo.status,
-        WebworkTodoStatus.completed,
-        reason: 'the write-through reached the store',
-      );
-      expect(stack.undoCount, 0,
-          reason: 'nothing the document holds changed — the card was never '
-              'pinned, so the board body is untouched and the store write is '
-              'the whole of the gesture. `woneprpd8` is about making that '
-              'reachable from the history at all');
+      expect(anchored(b.store).todo.status, WebworkTodoStatus.completed);
+      expect(anchored(b.store).envelope.author, 'grace');
+      expect(b.stack.undoCount, 1);
+
+      await t.runAsync(b.stack.undo);
+      await t.pumpAndSettle();
+
+      expect(anchored(b.store), before,
+          reason: 'the envelope too: an undone edit that kept a newer stamp '
+              'would win a later merge against the value it was undone to');
+      expect(b.stack.undoCount, 0);
+      expect(b.stack.redoCount, 1);
+
+      await t.runAsync(b.stack.redo);
+      await t.pumpAndSettle();
+
+      expect(anchored(b.store).todo.status, WebworkTodoStatus.completed);
+    });
+
+    testWidgets(
+        'WONEPRPC8-8: a move that could not be delivered says why and what '
+        'it affects, and stays in the history', (t) async {
+      final b = await anchoredBoard(t);
+      b.store.refusal = StateError('the backend is unreachable');
+
+      await dragCardOnto(
+          t, find.text('Review the draft'), find.text('Celebrate'));
+
+      final dialog = find.byKey(const Key('webwork-board-failure'));
+      expect(dialog, findsOneWidget);
+      String shown() => t
+          .widgetList<Text>(
+              find.descendant(of: dialog, matching: find.byType(Text)))
+          .map((w) => w.data ?? '')
+          .join('\n');
+      expect(shown(), contains('Review the draft'), reason: 'what');
+      expect(shown(), contains('the backend is unreachable'), reason: 'why');
+      expect(shown(), contains('/folder'), reason: 'where');
+      expect(shown(), contains('Other people will not see the move'),
+          reason: 'what it affects');
+
+      expect(anchored(b.store).todo.status, WebworkTodoStatus.completed,
+          reason: 'applied here, which is what the message says');
+      expect(b.stack.undoCount, 1,
+          reason: 'a failed send must not cost the act its place in the '
+              'history');
     });
   });
+}
+
+/// A store whose backend can be made to refuse, which a medium-backed one
+/// cannot: the question is what the board says when delivery fails.
+final class _Store extends WebworkAnnotationStoreBase {
+  _Store(this.scope);
+
+  @override
+  final WebworkAnnotationScope scope;
+
+  /// Thrown by the next delivery, and by every one after it, while set.
+  Object? refusal;
+
+  @override
+  Future<void> loadAll() async {}
+
+  @override
+  Future<void> persist(Set<String> sections) async {
+    final refused = refusal;
+    if (refused != null) throw refused;
+  }
+
+  @override
+  Future<void> retireSource() async {}
 }
 
 /// A scope whose registry carries a stub body for the one type these tests
