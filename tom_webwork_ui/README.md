@@ -223,7 +223,9 @@ more than one document at once:
   rather than instead of it.
 - **Annotation panel (D11 §8.1)** — `WebworkSectionAnnotationPanel`, the surface
   the three annotation kinds are authored from, and the **only** one a comment
-  can be written from at all. It lives here rather than in a content package
+  can be written from at all. An appointment's time is said as it is
+  everywhere (D9 §3.5): in UTC, on the device, and where it was created; one
+  made from the panel records the device's offset as its `createdIn`. It lives here rather than in a content package
   because it dispatches over any section type; the D8 §4 todo control and the
   D9 §7 appointment editor are therefore **injected** through
   `WebworkAnnotationEditorRegistry`, exactly as section bodies are through
@@ -396,8 +398,13 @@ more than one document at once:
   a `BuildContext`, and folding this in would have meant every widget-test fake
   implementing three members about a log it has nothing to do with, since
   `implements` inherits no bodies and a default would have bought nothing.
-- **Scripting (D32, D33 §5)** — `WebworkScriptController` holds a
-  `WebworkScriptHost`, the **core port**, so the shell runs scripts without
+- **Scripting (D32, D33 §5)** — a run is handed the **spliced** source (D33
+  §6.3): the script sections extracted out of a script are put back in place
+  before the host compiles, so extraction does not change what runs. A
+  splice that cannot be made — a script that embeds itself — is a refusal
+  with the reason, not a run of half a program, and a frame comes back
+  counted in the section its line was written in. `WebworkScriptController`
+  holds a `WebworkScriptHost`, the **core port**, so the shell runs scripts without
   naming `tom_webwork_scripts` or an interpreter (S26, arc §5 rule 4); the
   composition root builds the host and **owns its teardown**, because it holds
   a resident worker isolate and nothing else in the process knows about it. The

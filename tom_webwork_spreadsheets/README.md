@@ -9,7 +9,10 @@ The **Flutter half of Webwork's spreadsheet content type**, and only that half
   scope-aware frame text embeds use, not a second one (§3.7), so the body comes
   from the one content-view registry. The grid takes a `WebworkRenderScope`
   rather than a bare resolver: the frame needs the registry and the rooting
-  document too, and §3.7 rendering recurses.
+  document too, and §3.7 rendering recurses. A formula that reads a cell of
+  **another sheet** (D7 §2.3, `='#<uuid>'!B2`) is resolved through the
+  section's own document, which is what keeps a sheet extracted out of
+  another computing what it computed before.
 
 The **model** (`WebworkSheet` / `WebworkSheetCodec`) and the **formula engine**
 (`FormulaParser` / `FormulaEvaluator` / `SheetEngine`) live in
