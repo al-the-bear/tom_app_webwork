@@ -2193,6 +2193,327 @@ List<SeamViolation> auditIndexContract(String webworkRoot) {
   return violations;
 }
 
+// ---------------------------------------------------------------------------
+// Seam 18 — a test that spawns a child bounds itself (TEST-DEADLINE)
+// ---------------------------------------------------------------------------
+
+/// How many times its largest inner bound a spawning file's harness bound has
+/// to be.
+///
+/// Not "larger than". A test that waits for a child is bounded twice — by the
+/// wait it states and by the harness — and the harness timer starts earlier:
+/// it covers `setUp`, fixture binds and every spawn before the one being
+/// waited on. Equal bounds are therefore not a tie. The harness always wins,
+/// abandons the body mid-wait and leaves a live child, and the failure is
+/// reported by the layer that knows least about why.
+const spawnDeadlineRatio = 2;
+
+/// A direct spawn.
+final _processSpawn = RegExp(r'\bProcess\s*\.\s*(?:start|run|runSync)\s*\(');
+
+final _declaredClass = RegExp(
+  r'^(?:(?:abstract|final|sealed|base|interface)\s+)*class\s+(\w+)',
+  multiLine: true,
+);
+
+/// A top-level function: a return type and a name at column zero.
+final _declaredFunction = RegExp(
+  r'^[A-Za-z_][\w<>?,\[\]. ]*?\s+(\w+)\s*(?:<[^>\n]*>)?\(',
+  multiLine: true,
+);
+
+const _notAFunction = {'if', 'for', 'while', 'switch', 'return', 'await'};
+
+final _libraryTimeout = RegExp(r'^@Timeout\s*\(', multiLine: true);
+final _durationArguments = RegExp(r'(?:const\s+)?Duration\s*\(');
+final _durationPart =
+    RegExp(r'\b(hours|minutes|seconds|milliseconds)\s*:\s*(\d+)');
+final _innerLiteral = RegExp(r'\b\w*[sS]tartupTimeout\s*:\s*|\.timeout\s*\(\s*');
+final _testCall = RegExp(r'\b(?:test|testWidgets)\s*\(');
+final _perTestTimeout = RegExp(r'\btimeout\s*:\s*(?:const\s+)?Timeout\s*\(');
+
+/// The duration written at the head of [text], when it is a `Duration(...)`
+/// of whole literal parts. Null for anything computed.
+Duration? _leadingDuration(String text) {
+  final head = _durationArguments.matchAsPrefix(text.trimLeft());
+  if (head == null) return null;
+  final trimmed = text.trimLeft();
+  final arguments = _argumentsFrom(trimmed, head.end);
+  var total = Duration.zero;
+  var parts = 0;
+  for (final part in _durationPart.allMatches(arguments)) {
+    final amount = int.parse(part.group(2)!);
+    total += switch (part.group(1)!) {
+      'hours' => Duration(hours: amount),
+      'minutes' => Duration(minutes: amount),
+      'seconds' => Duration(seconds: amount),
+      _ => Duration(milliseconds: amount),
+    };
+    parts++;
+  }
+  return parts == 0 ? null : total;
+}
+
+/// The names a file that spawns declares: its classes and its top-level
+/// functions.
+///
+/// By file rather than by declaration. Attributing a spawn to the one
+/// function that holds it needs a parser; attributing it to the file needs
+/// none and errs in the direction that costs a one-line annotation rather
+/// than the one that misses a child.
+Set<String> _declaredNames(String stripped) => {
+      for (final match in _declaredClass.allMatches(stripped)) match.group(1)!,
+      for (final match in _declaredFunction.allMatches(stripped))
+        if (!_notAFunction.contains(match.group(1))) match.group(1)!,
+    };
+
+/// What one test file does about children, read from its source.
+class SpawningTestFile {
+  SpawningTestFile({
+    required this.path,
+    required this.direct,
+    required this.through,
+  });
+
+  /// Relative to the repository.
+  final String path;
+
+  /// Whether the file itself calls `Process.start`/`run`/`runSync`.
+  final bool direct;
+
+  /// The spawning declarations the file names, from any package.
+  final List<String> through;
+}
+
+/// Every test file under a `tom_webwork_*` package that starts a child —
+/// itself, or by naming something that does.
+///
+/// **The indirect half is the point.** A suite that builds a transport which
+/// spawns a server contains no `Process.` at all, and it was exactly such a
+/// file the original flake was reported in. So the detector is not a marker
+/// naming one class: every `lib/` and test-support file that spawns
+/// contributes the names it declares, and a test that calls one of them is a
+/// spawning test, whichever package either lives in.
+List<SpawningTestFile> spawningTestFiles(String webworkRoot) {
+  final packages = [
+    for (final pubspec in packagesIn(webworkRoot))
+      if (pubspec.name.startsWith('tom_webwork_')) pubspec,
+  ];
+
+  List<File> dartFilesIn(String directory) {
+    final dir = Directory(directory);
+    if (!dir.existsSync()) return const [];
+    return dir
+        .listSync(recursive: true)
+        .whereType<File>()
+        .where((f) => f.path.endsWith('.dart'))
+        .toList()
+      ..sort((a, b) => a.path.compareTo(b.path));
+  }
+
+  final spawners = <String>{};
+  for (final package in packages) {
+    for (final file in [
+      ...dartFilesIn(p.join(package.directory, 'lib')),
+      ...dartFilesIn(p.join(package.directory, 'test')),
+    ]) {
+      if (file.path.endsWith('_test.dart')) continue;
+      final stripped = stripDartComments(file.readAsStringSync());
+      if (_processSpawn.hasMatch(stripped)) {
+        spawners.addAll(_declaredNames(stripped));
+      }
+    }
+  }
+  final naming = spawners.isEmpty
+      ? null
+      : RegExp('\\b(${spawners.map(RegExp.escape).join('|')})\\s*\\(');
+
+  final found = <SpawningTestFile>[];
+  for (final package in packages) {
+    for (final file in dartFilesIn(p.join(package.directory, 'test'))) {
+      if (!file.path.endsWith('_test.dart')) continue;
+      final stripped = stripDartComments(file.readAsStringSync());
+      final direct = _processSpawn.hasMatch(stripped);
+      final through = naming == null
+          ? const <String>[]
+          : ({for (final m in naming.allMatches(stripped)) m.group(1)!}
+              .toList()
+            ..sort());
+      if (!direct && through.isEmpty) continue;
+      found.add(SpawningTestFile(
+        path: p.relative(file.path, from: webworkRoot).replaceAll(r'\', '/'),
+        direct: direct,
+        through: through,
+      ));
+    }
+  }
+  return found;
+}
+
+/// The value of the constant [name], searched for in [sources].
+Duration? _constantDuration(String name, Iterable<String> sources) {
+  final declaration = RegExp('\\b${RegExp.escape(name)}\\s*=\\s*');
+  for (final source in sources) {
+    for (final match in declaration.allMatches(source)) {
+      final value = _leadingDuration(source.substring(match.end));
+      if (value != null) return value;
+    }
+  }
+  return null;
+}
+
+/// The inner bounds [text] states: every `…startupTimeout:` argument and
+/// every `.timeout(…)` call. [unread] collects the ones that could not be
+/// evaluated.
+List<Duration> _innerBounds(
+  String text,
+  Iterable<String> constants,
+  List<String> unread,
+) {
+  final bounds = <Duration>[];
+  for (final match in _innerLiteral.allMatches(text)) {
+    final rest = text.substring(match.end);
+    final literal = _leadingDuration(rest);
+    if (literal != null) {
+      bounds.add(literal);
+      continue;
+    }
+    final identifier = RegExp(r'^([A-Za-z_]\w*)\b').firstMatch(rest);
+    final resolved = identifier == null
+        ? null
+        : _constantDuration(identifier.group(1)!, constants);
+    if (resolved != null) {
+      bounds.add(resolved);
+    } else {
+      unread.add(rest.split('\n').first.trim());
+    }
+  }
+  return bounds;
+}
+
+Duration? _largest(Iterable<Duration> durations) =>
+    durations.isEmpty ? null : durations.reduce((a, b) => a > b ? a : b);
+
+/// Every test file that spawns a child states a library-level harness bound,
+/// and every harness bound is at least [spawnDeadlineRatio] times the largest
+/// wait it covers.
+///
+/// Three findings:
+///
+/// * a spawning file with no `@Timeout(Duration(…))` on its library — it runs
+///   under the runner's default, which nobody chose;
+/// * a library bound below the ratio for the file's largest inner bound;
+/// * a per-test `timeout:` below the ratio for an inner bound stated in that
+///   same test, since a per-test bound replaces the library's.
+///
+/// An inner bound is a `…startupTimeout:` argument or a `.timeout(…)` call.
+/// One that cannot be evaluated is a finding too: a bound the check cannot
+/// read is a bound it did not check.
+List<SeamViolation> auditSpawnDeadlines(String webworkRoot) {
+  final violations = <SeamViolation>[];
+  final spawning = spawningTestFiles(webworkRoot);
+
+  if (spawning.isEmpty) {
+    return [
+      SeamViolation(
+        'TEST-DEADLINE',
+        'no test file that spawns a child was found under any tom_webwork_* '
+            'package, so the check proved nothing.',
+      ),
+    ];
+  }
+  if (spawning.every((file) => file.through.isEmpty)) {
+    violations.add(SeamViolation(
+      'TEST-DEADLINE',
+      'no test file was found to spawn through a declaration, only '
+          'directly — the indirect half of the detector matched nothing.',
+    ));
+  }
+
+  final constantsByPackage = <String, List<String>>{};
+  List<String> constantsFor(String package) =>
+      constantsByPackage.putIfAbsent(package, () {
+        final sources = <String>[];
+        for (final sub in const ['test', 'lib']) {
+          final dir = Directory(p.join(webworkRoot, package, sub));
+          if (!dir.existsSync()) continue;
+          for (final file in dir.listSync(recursive: true).whereType<File>()) {
+            if (file.path.endsWith('.dart')) {
+              sources.add(stripDartComments(file.readAsStringSync()));
+            }
+          }
+        }
+        return sources;
+      });
+
+  String seconds(Duration d) => '${d.inMilliseconds / 1000}s';
+
+  for (final file in spawning) {
+    final source = File(p.join(webworkRoot, file.path)).readAsStringSync();
+    final stripped = stripDartComments(source);
+    final constants = constantsFor(file.path.split('/').first);
+    final how = file.direct
+        ? 'spawns a child'
+        : 'spawns a child through ${file.through.join(', ')}';
+
+    final annotation = _libraryTimeout.firstMatch(stripped);
+    final library = annotation == null
+        ? null
+        : _leadingDuration(_argumentsFrom(stripped, annotation.end));
+    if (library == null) {
+      violations.add(SeamViolation(
+        'TEST-DEADLINE',
+        '${file.path} $how and ${annotation == null ? 'declares no '
+                'library-level @Timeout' : 'declares a library-level '
+                '@Timeout that is not a Duration of literal parts'}. Add '
+            '`@Timeout(Duration(seconds: N))` above its `library;`, with N '
+            'at least $spawnDeadlineRatio times the longest wait it states.',
+      ));
+      continue;
+    }
+
+    final unread = <String>[];
+    final largest = _largest(_innerBounds(stripped, constants, unread));
+    for (final text in unread) {
+      violations.add(SeamViolation(
+        'TEST-DEADLINE',
+        '${file.path} states a wait the check cannot read — `$text`. Write '
+            'it as a Duration of literal parts, or as a constant declared as '
+            'one.',
+      ));
+    }
+    if (largest != null && library < largest * spawnDeadlineRatio) {
+      violations.add(SeamViolation(
+        'TEST-DEADLINE',
+        '${file.path}: its harness bound ${seconds(library)} is not '
+            '$spawnDeadlineRatio times its longest wait ${seconds(largest)}, '
+            'so that wait can never be the one that fires.',
+      ));
+    }
+
+    for (final call in _testCall.allMatches(stripped)) {
+      final arguments = _argumentsFrom(stripped, call.end);
+      final own = _perTestTimeout.firstMatch(arguments);
+      if (own == null) continue;
+      final bound =
+          _leadingDuration(_argumentsFrom(arguments, own.end));
+      if (bound == null) continue;
+      final inner = _largest(_innerBounds(arguments, constants, []));
+      if (inner != null && bound < inner * spawnDeadlineRatio) {
+        final line =
+            '\n'.allMatches(stripped.substring(0, call.start)).length + 1;
+        violations.add(SeamViolation(
+          'TEST-DEADLINE',
+          '${file.path}:$line: the test\'s own timeout ${seconds(bound)} is '
+              'not $spawnDeadlineRatio times the wait ${seconds(inner)} it '
+              'states.',
+        ));
+      }
+    }
+  }
+  return violations;
+}
+
 List<SeamViolation> auditAllSeams({
   required String webworkRoot,
   required String workspaceRoot,
@@ -2215,6 +2536,7 @@ List<SeamViolation> auditAllSeams({
       ...auditScriptToolSet(webworkRoot),
       ...auditTestRootDerivation(webworkRoot),
       ...auditIndexContract(webworkRoot),
+      ...auditSpawnDeadlines(webworkRoot),
     ];
 
 /// The `app_webwork` directory, resolved from a file inside `tom_webwork_core`.

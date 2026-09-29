@@ -17,8 +17,12 @@
 /// running, reports the exit as the child dying on its own. One slow start,
 /// three failures, and the loudest of them naming a crash that never happened.
 ///
-/// Both halves are fixed here and both are asserted: the deadlines are ordered,
-/// and a close during startup says it was a close.
+/// Both halves are fixed and both are asserted: the deadlines are ordered, and
+/// a close during startup says it was a close. That **every** spawning test
+/// file orders its deadlines is checked for the whole product by the package
+/// audit's TEST-DEADLINE seam (`tom_webwork_core/tool/package_seams.dart`);
+/// what is here is the contract suite's own pair of constants and the
+/// transport's behaviour.
 ///
 /// **Deadline.** this file spawns children of its own, so it lives under the same rule it checks.
 @Timeout(Duration(seconds: 90))
@@ -32,43 +36,6 @@ import 'package:tom_webwork_core/tom_webwork_core.dart'
 import 'package:tom_webwork_ai/tom_webwork_ai.dart';
 
 import 'support/spawn_timings.dart';
-
-/// The literal in a `@Timeout(Duration(seconds: N))` annotation, or null.
-Duration? _annotatedTimeout(String source) {
-  final match =
-      RegExp(r'@Timeout\(Duration\(seconds:\s*(\d+)\)\)').firstMatch(source);
-  return match == null ? null : Duration(seconds: int.parse(match.group(1)!));
-}
-
-/// Every test file that builds the transport that spawns a child.
-List<String> _spawningTestFiles() => [
-      for (final entity in Directory('test').listSync(recursive: true))
-        if (entity is File && entity.path.endsWith('_test.dart'))
-          if (entity.readAsStringSync().contains(spawningMarker))
-            entity.path.replaceAll(r'\', '/'),
-    ]..sort();
-
-/// The largest startup bound a file uses, reading both the shared constant and
-/// any literal still in place.
-Duration? _largestStartupBound(String source) {
-  var largest = 0;
-  if (source.contains('startupTimeout: spawnStartupTimeout')) {
-    largest = spawnStartupTimeout.inSeconds;
-  }
-  for (final match in RegExp(
-          r'startupTimeout:\s*const Duration\(seconds:\s*(\d+)\)')
-      .allMatches(source)) {
-    final seconds = int.parse(match.group(1)!);
-    if (seconds > largest) largest = seconds;
-  }
-  for (final match in RegExp(
-          r'startupTimeout:\s*Duration\(seconds:\s*(\d+)\)')
-      .allMatches(source)) {
-    final seconds = int.parse(match.group(1)!);
-    if (seconds > largest) largest = seconds;
-  }
-  return largest == 0 ? null : Duration(seconds: largest);
-}
 
 void main() {
   group('the two deadlines are ordered', () {
@@ -87,66 +54,6 @@ void main() {
           greaterThanOrEqualTo(spawnStartupTimeout.inSeconds * 2),
           reason: 'the margin has to cover what the body does outside the '
               'startup wait: two `node --version` spawns and a socket bind');
-    });
-
-    test(
-        'WONEPRPC25-2: every file that spawns a child declares a harness bound '
-        'larger than its own startup bound [0918]', () {
-      // The rule, applied to files **discovered** rather than listed. A list is
-      // a thing a new file can be left off, and the file most likely to be left
-      // off is the one somebody wrote in a hurry to reproduce a spawn problem.
-      final offenders = <String>[];
-      for (final file in _spawningTestFiles()) {
-        final source = File(file).readAsStringSync();
-        final harness = _annotatedTimeout(source);
-        final startup = _largestStartupBound(source);
-        if (harness == null) {
-          offenders.add('$file: no @Timeout(Duration(seconds: N))');
-          continue;
-        }
-        if (startup == null) continue;
-        if (harness.inSeconds < startup.inSeconds * spawnDeadlineRatio) {
-          offenders.add('$file: harness ${harness.inSeconds}s is not '
-              '${spawnDeadlineRatio}x its startup bound '
-              '${startup.inSeconds}s');
-        }
-      }
-      expect(offenders, isEmpty,
-          reason: 'a spawning file whose harness bound does not clear its '
-              'startup bound is one whose startup bound can never fire');
-    });
-
-    test(
-        'WONEPRPC25-3: the discovery finds the files it is supposed to [0918]',
-        () {
-      // Anti-vacuity. A marker that stopped matching would leave the rule above
-      // passing perfectly over nothing at all — which is exactly how a guard
-      // becomes decoration.
-      final found = _spawningTestFiles();
-      expect(found, isNotEmpty);
-      expect(
-        found,
-        containsAll(<String>[
-          'test/woneprp8_transport_contract_test.dart',
-          'test/woneprp8_privacy_conformance_test.dart',
-        ]),
-      );
-    });
-
-    test(
-        'WONEPRPC25-4: no spawning site still hard-codes the contract suite\'s '
-        'startup bound [0918]', () {
-      // One number, one place, for the two files the flake was reported in. A
-      // site that kept its own literal would be a site the ordering rule does
-      // not cover.
-      for (final file in const [
-        'test/woneprp8_transport_contract_test.dart',
-        'test/woneprp8_privacy_conformance_test.dart',
-      ]) {
-        expect(File(file).readAsStringSync(),
-            isNot(contains('startupTimeout: const Duration')),
-            reason: '$file must use spawnStartupTimeout');
-      }
     });
   });
 

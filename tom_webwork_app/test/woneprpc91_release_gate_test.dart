@@ -15,6 +15,10 @@
 /// "Unknown platform" and a release pipeline reading the exit code would have
 /// been told the build was unshippable for the wrong reason, on every run,
 /// including the good ones.
+///
+/// **Deadline.** This file spawns a child — it runs the packaging tool — so it states its own
+/// harness bound (seam TEST-DEADLINE).
+@Timeout(Duration(minutes: 3))
 library;
 
 import 'dart:io';

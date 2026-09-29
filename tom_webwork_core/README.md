@@ -420,7 +420,7 @@ drop assembled a group nobody could see while its two writes reached the undo
 stack as two separate entries. A gesture spanning two writes needs a **group on
 the document** (`runGroupAsync`), which is the only form the stack can observe.
 
-`tool/check_package_seams.dart` is the command CI runs; it reports **seventeen**
+`tool/check_package_seams.dart` is the command CI runs; it reports **eighteen**
 boundaries. Beside S8 and S8-R above: **S8-A**, the same obligation for the D11
 §3 collaboration store, whose nine mutators return `Future<void>` and so leave a
 direct caller with no way back — a human-authored annotation write goes through
@@ -447,6 +447,15 @@ up there is usually optional, so a wrong root is a skip whose stated reason is
 untrue; `test/support/workspace_roots.dart` finds both roots by landmark. The
 check matches the *shape* — a climbing literal inside a call that takes a path
 — so a directive, or a locator inside a document under test, is left alone —
+**TEST-DEADLINE**, the other seam about tests: a test file that spawns a child
+declares a library-level `@Timeout(Duration(…))` at least twice the longest
+wait it states (a `…startupTimeout:` argument or a `.timeout(…)` call), and a
+per-test `timeout:` is held to the same ratio against the waits in that test.
+Equal bounds are not a tie — the harness timer starts earlier, so it always
+wins, abandons the body mid-wait and leaves a live child. A spawning file is
+one that calls `Process.start`/`run`/`runSync` **or names a declaration from a
+file that does**, in any package, so a suite that only builds a transport which
+spawns is found as well —
 and the scripting framing vocabulary described next. `specification.webwork.md` §6.8
 classifies all 33 integration seams as mechanical, test or prose, so a seam that
 is *not* audited says so rather than being missing.

@@ -16,6 +16,10 @@
 /// It also pins the §7.1 sentence nobody else can: the location lives in
 /// **device** settings, which means the root both honours one stated there and
 /// publishes the default when none is.
+///
+/// **Deadline.** This file spawns a child — the longest test here reveals a file through the platform opener — so it states its own
+/// harness bound (seam TEST-DEADLINE).
+@Timeout(Duration(seconds: 120))
 library;
 
 import 'dart:convert';

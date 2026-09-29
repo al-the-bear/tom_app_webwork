@@ -6,6 +6,10 @@
 /// here is the *program* — an unescaped quote truncates the plain flavor, a
 /// mis-encoded byte corrupts every character above ASCII — and that is a pure
 /// function of two strings.
+///
+/// **Deadline.** This file spawns a child — it names the clipboard placement, which runs a platform program — so it states its own
+/// harness bound (seam TEST-DEADLINE).
+@Timeout(Duration(seconds: 60))
 library;
 
 import 'dart:convert';

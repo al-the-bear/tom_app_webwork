@@ -42,6 +42,10 @@
 /// because it is the one nobody sees at the entry point; a third-party package
 /// pulling in `dart:io` is a dependency decision rather than a slip, and is
 /// caught by guard 1 once a Flutter web build runs it.
+///
+/// **Deadline.** This file spawns a child — it runs a dart2js compile — so it states its own
+/// harness bound (seam TEST-DEADLINE).
+@Timeout(Duration(minutes: 2))
 library;
 
 import 'dart:io';

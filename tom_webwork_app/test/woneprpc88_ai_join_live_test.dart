@@ -42,6 +42,10 @@
 /// and reported as `timeout` rather than as a missing credential. So a failure
 /// here is not automatically a defect in Webwork; read the message before
 /// believing it. `woneprpd111` covers making that distinction cheap.
+///
+/// **Deadline.** This file spawns a child — it starts the standalone AI server, whose startup wait is 60 s — so it states its own
+/// harness bound (seam TEST-DEADLINE).
+@Timeout(Duration(minutes: 8))
 library;
 
 import 'dart:async';

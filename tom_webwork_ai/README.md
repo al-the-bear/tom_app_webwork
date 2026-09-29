@@ -245,13 +245,15 @@ the child dying on its own. One slow start produced a timeout, a second failure
 naming a phantom crash, and a third in the next file whose privacy guard
 refused to claim a pass it had not earned.
 
-The rule is now `harness >= 2 × startup`, and it is **checked rather than
-remembered**: `test/woneprpc25_spawn_deadline_test.dart` discovers the files
-that spawn — by the transport they build, not by a `Process.start` grep, because
-the privacy suite spawns only indirectly — and requires each to declare a
-file-level `@Timeout` that clears its own startup bound. `package:test` parses
-that annotation itself and accepts only a literal, so the number cannot *be* the
-shared constant; it is checked against it instead.
+The rule is `harness >= 2 × startup`, and it is **checked rather than
+remembered**, for every `tom_webwork_*` package: the package audit's
+TEST-DEADLINE seam (`tom_webwork_core/tool/package_seams.dart`) discovers the
+test files that spawn — directly, or by naming a declaration from a file that
+does, because the privacy suite spawns only through the transport it builds —
+and requires each to declare a library-level `@Timeout` that clears its own
+startup bound. `package:test` parses that annotation itself and accepts only a
+literal, so the number cannot *be* the shared constant; it is checked against
+it instead.
 
 This is deliberately not "raise the timeout until it passes". `spawnStartupTimeout`
 is unchanged at 30s, so the load at which a start is judged too slow is exactly

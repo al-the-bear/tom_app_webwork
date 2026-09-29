@@ -7,6 +7,10 @@
 /// the lines. The expectations are written here rather than parsed out of the
 /// comments, so the test states a claim of its own and does not agree with the
 /// example by construction.
+///
+/// **Deadline.** This file spawns a child — it runs the README example as a process, bounded at 90 s — so it states its own
+/// harness bound (seam TEST-DEADLINE).
+@Timeout(Duration(minutes: 3))
 library;
 
 import 'dart:async';

@@ -9,6 +9,10 @@
 ///
 /// The runners' own halves are native code. The Linux one was driven against
 /// a real X server; see the package README for what was observed.
+///
+/// **Deadline.** This file spawns a child — it names the clipboard placement, which runs a platform program — so it states its own
+/// harness bound (seam TEST-DEADLINE).
+@Timeout(Duration(seconds: 60))
 library;
 
 import 'dart:convert';

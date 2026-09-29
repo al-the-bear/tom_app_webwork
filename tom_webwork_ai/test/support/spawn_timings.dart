@@ -51,21 +51,3 @@ const spawnTestTimeout = Duration(seconds: 90);
 /// The invariant, as a value a test can assert rather than a comment a reader
 /// has to trust.
 bool get spawnDeadlinesAreOrdered => spawnStartupTimeout < spawnTestTimeout;
-
-/// How much larger a spawning file's harness bound must be than the largest
-/// startup bound it uses.
-///
-/// Two, and the reason is arithmetic rather than taste: the harness timer is
-/// running during everything the startup wait is not — `setUp`, the fixture
-/// server's bind, and the two `node --version` spawns `probe()` and `connect()`
-/// each perform before the server is spawned at all. One times over is not a
-/// margin, it is the tie that caused this.
-const spawnDeadlineRatio = 2;
-
-/// The marker a spawning test file is recognised by: it builds the transport
-/// that starts a child.
-///
-/// Discovery rather than a registered list, deliberately. A list is a thing a
-/// new file can be left off, and the file most likely to be left off is the one
-/// somebody wrote in a hurry to reproduce a spawn problem.
-const spawningMarker = 'StandaloneNodeAiTransport(';
