@@ -262,7 +262,11 @@ more than one document at once:
   only** (§7.2, D2 §4.2). A password section takes section-level annotations
   only and never offers its field contents for quoting (D10 §7) — structurally,
   since `webworkSectionPlainText` yields nothing for a password section however
-  it is called. The panel asks the store for its section once
+  it is called. The panel **says what an annotation anchors on** (D11 §8.1 as
+  amended): the header and the draft name the section or quote the block's
+  first line — the same projection the quote inserts — and a listed annotation
+  carries a badge for a resolvable block anchor and another for an orphaned
+  one; a reply anchors where its thread does. The panel asks the store for its section once
   (`loadSection`), which the GitHub Issues backend needs to find the issue at
   all — without it the panel showed an Issues-backed section as empty. The shell's Collaboration area stacks this panel over the
   read-only folder-wide index, so there is exactly one authoring path. Every

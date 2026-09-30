@@ -151,6 +151,67 @@ class _WebworkSectionAnnotationPanelState
         : null;
   }
 
+  /// What a block anchor is shown as: the first line of the same projection
+  /// the quote inserts (`webworkSectionPlainText`), clipped — or null for a
+  /// block the section resolves but that projects no text.
+  ///
+  /// The same projection on purpose (D11 §8.1 as amended): a second excerpt
+  /// rule would be a second place the two could disagree about what a block
+  /// *is*, and the quote is what the user already sees a block rendered as.
+  String? _anchorExcerpt(String blockId) {
+    final section = _section;
+    if (section == null || _isPassword) return null;
+    final text = webworkSectionPlainText(section, blockId: blockId);
+    final line = text
+        .split('\n')
+        .map((l) => l.trim())
+        .firstWhere((l) => l.isNotEmpty, orElse: () => '');
+    if (line.isEmpty) return null;
+    return line.length <= _excerptLength
+        ? line
+        : '${line.substring(0, _excerptLength - 1)}…';
+  }
+
+  static const _excerptLength = 60;
+
+  /// One sentence naming what an annotation with [blockId] anchors on.
+  ///
+  /// Three answers, kept distinct because they are three different outcomes
+  /// for the user: the section; a block, quoted; a block the section holds
+  /// but that has no text to quote (an empty heading, a cell holding only a
+  /// formula that computes to nothing). The third is the honest case that
+  /// used to read as the first.
+  String _anchorSentence(String? blockId) {
+    if (blockId == null) return 'Anchors on the section';
+    final excerpt = _anchorExcerpt(blockId);
+    return excerpt == null
+        ? 'Anchors on a block with no text'
+        : 'Anchors on “$excerpt”';
+  }
+
+  /// The anchor a draft will be written with.
+  ///
+  /// A **reply** inherits its thread root's anchor rather than taking the
+  /// current selection: the thread is one conversation about one place, and a
+  /// reply anchored on whatever happened to be selected when it was typed
+  /// would badge differently from the comment it answers. An **edit** keeps
+  /// the comment's own anchor. Only a new comment reads the selection.
+  String? _draftBlockId(_Draft draft) {
+    switch (draft.kind) {
+      case _DraftKind.comment:
+        return _anchorBlockId;
+      case _DraftKind.reply:
+      case _DraftKind.edit:
+        final store = _app.annotationsFor(widget.documentLocator);
+        return store
+            ?.annotationsFor(widget.sectionId)
+            .comments
+            .where((c) => c.id == draft.targetId)
+            .firstOrNull
+            ?.blockId;
+    }
+  }
+
   void _closeDraft() {
     _body.clear();
     _draft = null;
@@ -299,7 +360,14 @@ class _WebworkSectionAnnotationPanelState
         children: [
           Expanded(
             child: Text(
-              blockId == null ? 'Section' : 'Block',
+              // What a new annotation will attach to, said before the draft
+              // opens: the cases where an editor deliberately declines to
+              // report — an unstamped block, an empty cell, another section's
+              // calendar row — are exactly where a user expects block
+              // precision and would otherwise not learn they are not getting
+              // it until the comment was already filed.
+              _anchorSentence(blockId),
+              key: const Key('webwork-annotation-anchor'),
               style: theme.textTheme.labelSmall,
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
@@ -351,6 +419,18 @@ class _WebworkSectionAnnotationPanelState
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
+          // The anchor **this draft** will be written with — which for a reply
+          // or an edit is the thread's, not the selection's.
+          Padding(
+            padding: const EdgeInsets.only(bottom: 4),
+            child: Text(
+              _anchorSentence(_draftBlockId(draft)),
+              key: const Key('webwork-comment-draft-anchor'),
+              style: theme.textTheme.labelSmall,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+            ),
+          ),
           TextField(
             key: const Key('webwork-comment-draft'),
             controller: _body,
@@ -406,8 +486,9 @@ class _WebworkSectionAnnotationPanelState
   /// (D10 §7).
   void _quote() {
     final section = _section;
-    if (section == null || _isPassword) return;
-    final blockId = _anchorBlockId;
+    final draft = _draft;
+    if (section == null || _isPassword || draft == null) return;
+    final blockId = _draftBlockId(draft);
     final quoted = blockId == null
         ? section.headline
         : webworkSectionPlainText(section, blockId: blockId);
@@ -422,7 +503,7 @@ class _WebworkSectionAnnotationPanelState
     final body = _body.text.trim();
     if (draft == null || body.isEmpty) return;
     final author = _author;
-    final blockId = _anchorBlockId;
+    final blockId = _draftBlockId(draft);
 
     setState(_closeDraft);
     await _write(store, () async {
@@ -508,6 +589,7 @@ class _WebworkSectionAnnotationPanelState
           comment: root,
           isReply: false,
           orphanedAnchor: _isOrphaned(root, anchors),
+          anchorExcerpt: _excerptOf(root.blockId),
           readOnly: widget.readOnly,
           onEdit: () => setState(() {
             _body.text = root.body;
@@ -537,6 +619,7 @@ class _WebworkSectionAnnotationPanelState
             comment: reply,
             isReply: true,
             orphanedAnchor: _isOrphaned(reply, anchors),
+            anchorExcerpt: _excerptOf(reply.blockId),
             readOnly: widget.readOnly,
             onEdit: () => setState(() {
               _body.text = reply.body;
@@ -579,6 +662,7 @@ class _WebworkSectionAnnotationPanelState
                 comment: c,
                 isReply: false,
                 orphanedAnchor: _isOrphaned(c, anchors),
+                anchorExcerpt: _excerptOf(c.blockId),
                 readOnly: widget.readOnly,
                 onEdit: null,
                 onReply: null,
@@ -605,6 +689,9 @@ class _WebworkSectionAnnotationPanelState
 
   static bool _isOrphaned(WebworkComment c, Set<String> anchors) =>
       c.blockId != null && !anchors.contains(c.blockId);
+
+  String? _excerptOf(String? blockId) =>
+      blockId == null ? null : _anchorExcerpt(blockId);
 
   // ── todos (§1.3) ─────────────────────────────────────────────────────────
 
@@ -643,9 +730,13 @@ class _WebworkSectionAnnotationPanelState
       for (final annotated in todos)
         Row(
           children: [
-            if (annotated.envelope.blockId != null &&
-                !anchors.contains(annotated.envelope.blockId))
-              _OrphanBadge(id: annotated.id),
+            if (annotated.envelope.blockId != null)
+              anchors.contains(annotated.envelope.blockId)
+                  ? _AnchorBadge(
+                      id: annotated.id,
+                      excerpt: _excerptOf(annotated.envelope.blockId),
+                    )
+                  : _OrphanBadge(id: annotated.id),
             Expanded(
               // A build with no registered editor still *shows* the todo:
               // hiding an annotation is the one thing §7.2 rules out, and an
@@ -821,6 +912,10 @@ class _CommentTile extends StatelessWidget {
   final WebworkComment comment;
   final bool isReply;
   final bool orphanedAnchor;
+
+  /// The anchored block's first line, or null: for a section-level comment,
+  /// an orphaned one, or a block with no text.
+  final String? anchorExcerpt;
   final bool readOnly;
   final VoidCallback? onEdit;
   final VoidCallback? onReply;
@@ -831,6 +926,7 @@ class _CommentTile extends StatelessWidget {
     required this.comment,
     required this.isReply,
     required this.orphanedAnchor,
+    this.anchorExcerpt,
     required this.readOnly,
     required this.onEdit,
     required this.onReply,
@@ -849,7 +945,13 @@ class _CommentTile extends StatelessWidget {
         children: [
           Row(
             children: [
-              if (orphanedAnchor) _OrphanBadge(id: comment.id),
+              // A block-anchored comment is told apart from a section-level
+              // one in the list, and an orphaned anchor from both: three
+              // outcomes, three renderings, none of them silent.
+              if (orphanedAnchor)
+                _OrphanBadge(id: comment.id)
+              else if (comment.blockId != null)
+                _AnchorBadge(id: comment.id, excerpt: anchorExcerpt),
               Expanded(
                 child: Text(
                   comment.author,
@@ -905,6 +1007,28 @@ class _CommentTile extends StatelessWidget {
       ),
     );
   }
+}
+
+/// Marks an annotation anchored on a block the section still holds, and says
+/// which: the block's first line, as the quote would render it.
+class _AnchorBadge extends StatelessWidget {
+  final String id;
+  final String? excerpt;
+
+  const _AnchorBadge({required this.id, required this.excerpt});
+
+  @override
+  Widget build(BuildContext context) => Tooltip(
+    key: Key('webwork-anchor-block-$id'),
+    message: excerpt == null
+        ? 'Anchored on a block with no text.'
+        : 'Anchored on “$excerpt”',
+    child: Icon(
+      Icons.link,
+      size: 14,
+      color: Theme.of(context).colorScheme.primary,
+    ),
+  );
 }
 
 /// Marks an annotation whose block anchor no longer resolves.
