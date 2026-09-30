@@ -306,9 +306,31 @@ prose.text;                                    // the words, through the §7 wal
 
 One view per section type — `TextView`, `SheetView`, `TodoView`, `KanbanView`,
 `CalendarView`, `PasswordView`, `ScriptView`, `DatasetView`, and a bodyless one
-for `container`. Every write is one `updateContent` through the same sink the
-structural handles use, so a view adds no second write path and the whole run
-stays one undo group.
+for `container`. Every write goes through the same sink the structural handles
+use, so a view adds no second write path and the whole run stays one undo
+group. Nearly every write is one `updateContent`; the exception is
+`SheetView`'s `insertRow` / `deleteRow` / `insertColumn` / `deleteColumn`,
+each **one** `restructureSheet` command whose replay performs the whole D7 §6
+rewrite on the worker's replica and on the document alike. What a run cannot
+reach — sheets in other open documents, the folder's annotation anchors — it
+reports in `WebworkScriptResult.sheetShifts`, and the shell follows those into
+the same Undo.
+
+The **`formula` namespace** is the D34 §5.2 surface over the same function
+objects the grid evaluates with: the 24 catalog functions under the rename
+table, the single-range aliases, the operators, the literal constructors and
+`formula.sheet(ref)`, which reads another spreadsheet section of the run's
+document by 0-based index. Results reach a script as plain Dart — a number, a
+string, a bool, null for a blank, a list for a range — so they can be used in
+ordinary expressions; an error stays a `FormulaError` the script can hold, read
+`token` from and pass back, because flattened to text it would stop
+propagating:
+
+```dart
+var total = formula.rangeSum(numbers.range(0, 0, 2, 0)) + 1;
+var other = formula.sheet('#<uuid>');
+var broken = formula.add(formula.error('#REF!'), 1);   // still #REF!
+```
 
 The bridged names are the spec's (`TodoView`), not the Dart class's
 (`WebworkTodoContentView`): a script author is writing against D32 §2.4, and the

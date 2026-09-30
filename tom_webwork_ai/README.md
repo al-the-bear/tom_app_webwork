@@ -125,7 +125,12 @@ this package is only the Anthropic implementation of that port.
   (`test/woneprpd103_unreachable_messages_test.dart`). The one exemption with a
   user-visible cause is a standalone server that dies before it is ready: only
   the child knows why, so its last stderr lines go into the message, whether or
-  not a stderr sink is bound.
+  not a stderr sink is bound. The exit code and those lines arrive on different
+  pipes and the exit can come first, so the report waits for stderr to close —
+  bounded by `StandaloneNodeAiTransport.stderrDrainBound` (2 s), because a
+  grandchild that inherited the pipe can hold it open after the child is gone.
+  Composed without the wait, the report said "wrote nothing to stderr" once in
+  twenty suite runs.
 
   `WebworkAiTransportException` and its kind are **declared in
   `tom_webwork_core`**, beside the provider port, not here. They are the one

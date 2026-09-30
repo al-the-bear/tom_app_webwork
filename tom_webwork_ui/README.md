@@ -699,6 +699,19 @@ workspace in a session, naming the sections by headline. It is a notice and
 not a dialog, because nothing can be chosen. A document reopened in the same
 session says nothing further; a new session says it again.
 
+## A row or column operation across documents (D7 §6)
+
+`runWebworkSheetShift` performs a D7 §6 insert or delete as **one** entry in the
+history of the document the gesture was made in. Core rewrites the sheet and
+the sheets of its own document; this adds what only the workspace can reach —
+sheets in the other open documents that read this one, whose inverses are
+captured and joined with `WebworkUndoStack.recordForeign`, and the annotation
+anchors in the folder's store. A render scope carries it as
+`restructureSheet`, which the grid's context menu calls. A script run that
+restructured a sheet is followed the same way: `runWebworkScriptSection` opens
+a history group around the run and hands the shifts the run reports to
+`followWebworkSheetShifts`, so the run and what it moved elsewhere are one Undo.
+
 ## Entry point
 
 `package:tom_webwork_ui/tom_webwork_ui.dart` — the only one. It depends on
