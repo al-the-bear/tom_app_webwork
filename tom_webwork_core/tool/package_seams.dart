@@ -477,6 +477,9 @@ const entryPointRules = <EntryPointRule>[
       'dart:io',
       // D3 §3.2's cipher is optional, so its implementation is too.
       'pointycastle',
+      // Core takes a hash as given. The one use of `crypto` in this package
+      // is the fake server behind `tom_webwork_testing.dart`.
+      'crypto',
     },
     bannedUris: {
       // D2 §7's reuse is the undo contract, not the Forge shell: the default
@@ -509,6 +512,14 @@ const entryPointRules = <EntryPointRule>[
     entryPoint: 'lib/tom_webwork_io.dart',
     banned: {'kdbx', 'tom_github_api'},
     required: {'dart:io'},
+  ),
+  // Test support shared between packages. It is a fake of a service, so it
+  // names no backend of the product and runs where any suite runs.
+  EntryPointRule(
+    package: 'tom_webwork_core',
+    entryPoint: 'lib/tom_webwork_testing.dart',
+    banned: {'kdbx', 'tom_github_api', 'flutter', 'dart:io'},
+    required: {'http'},
   ),
 ];
 

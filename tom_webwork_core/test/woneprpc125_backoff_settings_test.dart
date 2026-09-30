@@ -10,7 +10,7 @@ library;
 import 'package:test/test.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 
-import 'support/fake_github_server.dart';
+import 'package:tom_webwork_core/tom_webwork_testing.dart';
 import 'support/memory_remote.dart';
 import 'woneprpb36_secondary_backoff_test.dart' as b36;
 

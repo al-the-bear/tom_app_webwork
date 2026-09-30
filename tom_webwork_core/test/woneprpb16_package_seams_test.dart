@@ -140,7 +140,7 @@ void main() {
                 '$codecBase {}\n',
       };
 
-  /// The five core entry points, each importing nothing. The baseline every
+  /// The six core entry points, each importing nothing. The baseline every
   /// entry-point fixture starts from, so a test only has to state its own
   /// deviation.
   Map<String, String> coreEntryPoints() => {
@@ -154,6 +154,8 @@ void main() {
             "library;\nimport 'dart:io';\n",
         'tom_webwork_core/lib/tom_webwork_cipher.dart':
             "library;\nimport 'package:pointycastle/export.dart';\n",
+        'tom_webwork_core/lib/tom_webwork_testing.dart':
+            "library;\nimport 'package:http/http.dart';\n",
       };
 
   group('woneprpb16 package boundaries — the real tree', () {
@@ -232,6 +234,24 @@ void main() {
       // Reached two libraries deep, through a relative directive — the
       // failure mode nobody sees when reading the entry point.
       expect(violations.single.seam, 'S26');
+    });
+
+    test(
+        'WONEPRPD74-S1: the default barrel reaching the test support, or '
+        'crypto, is caught (S26) [0930]', () {
+      final root = fixture({
+        ...coreEntryPoints(),
+        'tom_webwork_core/lib/tom_webwork_core.dart':
+            "library;\nexport 'src/testing/fake.dart';\n",
+        'tom_webwork_core/lib/src/testing/fake.dart':
+            "import 'package:crypto/crypto.dart';\n"
+                "import 'package:http/http.dart';\n",
+      });
+
+      final messages =
+          auditEntryPoints(root).map((v) => v.message).join('\n');
+      expect(messages, contains('crypto'));
+      expect(messages, contains('http'));
     });
 
     test(

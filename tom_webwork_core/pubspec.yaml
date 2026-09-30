@@ -48,6 +48,12 @@ dependencies:
   # repository's own name, and a redirect stops working the day someone creates
   # a new repo under the freed-up name. Do not "correct" it to match upstream's
   # `kdbx.dart`. `wonecodeprp5_kdbx_supply_chain_test.dart` enforces this.
+  # Both for `tom_webwork_testing.dart` alone, the fake GitHub server the
+  # suites of this package and of the composition roots run against: `crypto`
+  # for content-addressed object shas, `http` for the injected client. The
+  # default entry point reaches neither, and the seam audit holds that.
+  crypto: ^3.0.0
+  http: ^1.2.0
   kdbx:
     git:
       url: https://github.com/al-the-bear/tom_kdbx.git
@@ -81,10 +87,6 @@ dependencies:
   yaml: ^3.1.0
 
 dev_dependencies:
-  # The fake GitHub git-data server the storage tests run against: `crypto`
-  # for content-addressed object shas, `http` for the injected client.
-  crypto: ^3.0.0
-  http: ^1.2.0
   json_schema: ^5.2.2
   lints: ^6.0.0
   test: ^1.25.6

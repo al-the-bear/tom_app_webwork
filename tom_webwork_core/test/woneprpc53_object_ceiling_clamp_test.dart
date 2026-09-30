@@ -31,7 +31,7 @@ import 'package:tom_webwork_core/tom_webwork_core.dart';
 import 'package:tom_webwork_core/tom_webwork_github.dart';
 import 'package:tom_webwork_core/tom_webwork_io.dart';
 
-import 'support/fake_github_server.dart';
+import 'package:tom_webwork_core/tom_webwork_testing.dart';
 
 /// A backend that declares a small ceiling, so "refused here, accepted there"
 /// is a property of the backend rather than of a big fixture.

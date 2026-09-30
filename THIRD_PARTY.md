@@ -74,10 +74,11 @@ original authors published.
 | `analyzer` | <https://pub.dev/packages/analyzer>, the Dart project authors | BSD-3-Clause | `tom_webwork_scripts` |
 | `archive` | <https://pub.dev/packages/archive>, Brendan Duncan | MIT | `tom_webwork_core` |
 | `collection` | <https://pub.dev/packages/collection>, the Dart project authors | BSD-3-Clause | `tom_webwork_documents` |
-| `crypto` | <https://pub.dev/packages/crypto>, the Dart project authors | BSD-3-Clause | `tom_webwork_scripts` |
+| `crypto` | <https://pub.dev/packages/crypto>, the Dart project authors | BSD-3-Clause | `tom_webwork_scripts`; `tom_webwork_core`, for its test-support entry point only |
 | `cupertino_icons` | <https://pub.dev/packages/cupertino_icons>, Vladimir Kharlampidi and the Flutter Authors | MIT | `tom_webwork_app`, `tom_webwork_web` |
 | `file_selector` | <https://pub.dev/packages/file_selector>, the Flutter Authors | BSD-3-Clause | `tom_webwork_app` |
 | `flutter_secure_storage` | <https://pub.dev/packages/flutter_secure_storage>, German Saprykin | BSD-3-Clause | `tom_webwork_app` |
+| `http` | <https://pub.dev/packages/http>, the Dart project authors | BSD-3-Clause | `tom_webwork_core`, for its test-support entry point only |
 | `meta` | <https://pub.dev/packages/meta>, the Dart project authors | BSD-3-Clause | `tom_webwork_core` |
 | `path` | <https://pub.dev/packages/path>, the Dart project authors | BSD-3-Clause | `tom_webwork_core` |
 | `path_provider` | <https://pub.dev/packages/path_provider>, the Flutter Authors | BSD-3-Clause | `tom_webwork_app` |

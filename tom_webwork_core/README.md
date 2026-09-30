@@ -1133,7 +1133,7 @@ verdicts and that is the one place a document is named.
 
 ## Entry points
 
-Five libraries, split by what they force a consumer to link:
+Six libraries, split by what they force a consumer to link:
 
 | Library | Pulls in | For |
 | --- | --- | --- |
@@ -1141,7 +1141,17 @@ Five libraries, split by what they force a consumer to link:
 | `package:tom_webwork_core/tom_webwork_kdbx.dart` | `kdbx` (GPL-3.0) | the KDBX container: `WebworkKdbxStore`, `WebworkKeyProvider` (the KDBX binding of the key port), the settings store |
 | `package:tom_webwork_core/tom_webwork_github.dart` | `tom_github_api` + an HTTP stack | GitHub-backed storage (D3 §2.3) and issue-thread annotations (D11 §6) |
 | `package:tom_webwork_core/tom_webwork_cipher.dart` | `pointycastle` | D3 §3.2's cache encryption: `WebworkAesGcmCacheCipher` |
+| `package:tom_webwork_core/tom_webwork_testing.dart` | `http`, `crypto` | **test support shared between packages**, and nothing a product links: `FakeGitHubServer` |
 | `package:tom_webwork_core/tom_webwork_io.dart` | `dart:io` | the local filesystem: `LocalFileSystemStorage`, `DirectoryBundleMedium`, the directory save/load pair — and the D3 §7.1 rolling log, `WebworkFileDiagnostics` |
+
+**Sharing a test helper between packages.** A package's `test/` directory
+cannot be imported from another package, so a helper two packages' suites need
+is in `lib/src/testing/` and exported from `tom_webwork_testing.dart`. A
+suite imports it as `package:tom_webwork_core/tom_webwork_testing.dart`; a
+package that did not already depend on core declares it as a dev dependency.
+A helper one package uses stays in that package's `test/support/`. The default
+entry point reaches neither `http` nor `crypto`, and the seam audit holds
+that.
 
 The split is load-bearing, not cosmetic. Importing the first alone is what
 keeps a plaintext-only build free of the GPL `kdbx` dependency and of any

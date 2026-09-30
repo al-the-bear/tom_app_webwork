@@ -26,7 +26,7 @@ import 'package:test/test.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 import 'package:tom_webwork_core/tom_webwork_github.dart';
 
-import 'support/fake_github_server.dart';
+import 'package:tom_webwork_core/tom_webwork_testing.dart';
 import 'woneprpb36_secondary_backoff_test.dart' as b36;
 
 Future<WebworkRateLimitException> refused(

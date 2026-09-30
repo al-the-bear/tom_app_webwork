@@ -74,6 +74,39 @@ class _WebworkSectionAnnotationPanelState
   _Draft? _draft;
   bool _showResolved = false;
 
+  /// The store and section whose annotations this panel last asked for.
+  WebworkAnnotationStore? _askedStore;
+  String? _askedSection;
+
+  /// Asks [store] for everything anchored on the section shown (D11 §3).
+  ///
+  /// A store may know a folder's sections long before it holds what is said
+  /// about each: the Issues backend fetches a section's comments on request,
+  /// one request per issue. A panel that only read `annotationsFor` showed
+  /// nothing of a colleague's comments until the user wrote one of their own,
+  /// every mutator being what asked. A store that loads a folder in one act
+  /// answers at once.
+  ///
+  /// Asked once per store and section. A failure is left for the next
+  /// question: the store records a transport failure itself (§7.3), and a
+  /// section left unloaded is loaded by the first write.
+  void _ask(WebworkAnnotationStore store) {
+    if (identical(store, _askedStore) && _askedSection == widget.sectionId) {
+      return;
+    }
+    _askedStore = store;
+    _askedSection = widget.sectionId;
+    final section = widget.sectionId;
+    store.loadSection(section).then((_) {
+      if (mounted && section == widget.sectionId) setState(() {});
+    }, onError: (Object _) {
+      if (identical(store, _askedStore) && _askedSection == section) {
+        _askedStore = null;
+        _askedSection = null;
+      }
+    });
+  }
+
   @override
   void dispose() {
     _body.dispose();
@@ -200,6 +233,7 @@ class _WebworkSectionAnnotationPanelState
     if (store == null) {
       return _notice(theme, 'Collaboration is not configured for this folder.');
     }
+    _ask(store);
 
     final bucket = store.annotationsFor(widget.sectionId);
     final anchors = _section == null

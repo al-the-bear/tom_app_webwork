@@ -33,7 +33,7 @@ import 'package:tom_webwork_core/tom_webwork_core.dart';
 import 'package:tom_webwork_core/tom_webwork_github.dart';
 import 'package:tom_webwork_core/tom_webwork_kdbx.dart';
 
-import 'support/fake_github_server.dart';
+import 'package:tom_webwork_core/tom_webwork_testing.dart';
 
 const idRoot = '7f3c9e21-1111-4a5b-8c6d-000000000001';
 const idIntro = '7f3c9e21-2222-4a5b-8c6d-000000000002';
