@@ -305,11 +305,28 @@ class WebworkConflictEdit extends WebworkMutation {
 /// groups. Undoing it is one act for the user and a reverse replay for the
 /// document, which is the property that lets a failed run be rolled back to
 /// the exact pre-run state without a snapshot.
+///
+/// **A group keeps one field edit per section — the first** (woneprpd123). A
+/// [WebworkSectionEdit] restores every field of its section, and the steps are
+/// undone newest-first, so of all the edits a group holds for one section the
+/// one applied *last* — the first recorded — alone decides the result; the
+/// others are overwritten before anything reads them. Nothing else in a group
+/// reads a section's fields: structure steps carry `children`, and a removal
+/// snapshots the section itself. So dropping the later ones changes no
+/// outcome — of an undo, of the redo captured from it, or of a failed run's
+/// rollback — and it is what bounds the group. Measured
+/// (`tool/measure_group_retention.dart`), a script loop at the §6.2 budget
+/// rewriting a 4 KB body held +451 MB of previous bodies in one entry, and a
+/// loop appending to one grew with the square of its length (+1.8 GB at
+/// 10 000 writes); with this rule both hold one previous body per section.
 class WebworkMutationGroup extends WebworkMutation {
   @override
   final String label;
 
   final List<WebworkMutation> _steps = [];
+
+  /// Sections that already have their field edit in [_steps].
+  final Set<String> _editedSections = {};
 
   WebworkMutationGroup(this.label);
 
@@ -318,7 +335,12 @@ class WebworkMutationGroup extends WebworkMutation {
   bool get isEmpty => _steps.isEmpty;
   bool get isNotEmpty => _steps.isNotEmpty;
 
-  void add(WebworkMutation step) => _steps.add(step);
+  void add(WebworkMutation step) {
+    if (step is WebworkSectionEdit && !_editedSections.add(step.sectionId)) {
+      return;
+    }
+    _steps.add(step);
+  }
 
   @override
   void _applyInverse(WebworkDocument document) {

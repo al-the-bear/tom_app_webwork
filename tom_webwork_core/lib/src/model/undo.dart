@@ -29,6 +29,12 @@ import 'mutation.dart';
 /// size walk on every keystroke, which is a cost paid always to improve a case
 /// that is rare.
 ///
+/// **A group is one entry, and a group is bounded separately**: it keeps one
+/// field edit per section, the first (`WebworkMutationGroup.add`). Without
+/// that, a script run at its mutation budget made one entry hold hundreds of
+/// megabytes, which no entry count can see; with it, a group costs one
+/// previous body per section it touches. See `tool/measure_group_retention.dart`.
+///
 /// **Reaching it is silent, deliberately.** The obvious alternative — telling
 /// the user the history was truncated — fires on *every* keystroke once the
 /// bound is reached, because every subsequent write drops one more entry. A
