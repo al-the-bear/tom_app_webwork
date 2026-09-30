@@ -117,6 +117,16 @@ this package is only the Anthropic implementation of that port.
   distinction a user needs lives in the message. Two transports, three causes,
   one kind.
 
+  Because the message is what the user gets, **every** place this package
+  raises `unreachable` is held to saying what to fix: a test walks `lib/`,
+  finds each site, and requires it to be classified — a remedy site whose
+  message names the fix, or an exemption with its reason — and asserts the
+  count, so a new site with a bare message fails
+  (`test/woneprpd103_unreachable_messages_test.dart`). The one exemption with a
+  user-visible cause is a standalone server that dies before it is ready: only
+  the child knows why, so its last stderr lines go into the message, whether or
+  not a stderr sink is bound.
+
   `WebworkAiTransportException` and its kind are **declared in
   `tom_webwork_core`**, beside the provider port, not here. They are the one
   failure type a provider's stream carries, and the shell has to recognise
