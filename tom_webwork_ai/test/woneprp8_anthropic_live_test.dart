@@ -44,6 +44,13 @@
 /// A plain `dart test` runs neither, so the default run needs no network, no
 /// credential, and no editor.
 ///
+/// **Either live half probes first** (woneprpd111): one tiny completion with a
+/// short bound, through `probeWebworkAiModel`. A model answering runs the
+/// tests; a transport that connects with no model behind it — the ordinary
+/// uncredentialed case — SKIPS them with a sentence naming the credential,
+/// rather than waiting out the stall bound to report a `timeout`; a transport
+/// that cannot be reached fails, because the variable asked for it.
+///
 /// A third group sits between the two: it spawns the **real**
 /// `webwork_ai_server.js` with a deliberately invalid key. That needs Node and
 /// `npm install`, but no credential and no network round-trip worth the name,
@@ -61,6 +68,7 @@ import 'dart:io';
 
 import 'package:test/test.dart';
 import 'package:tom_vscode_scripting_api/tom_vscode_scripting_api.dart';
+import 'package:tom_webwork_ai/live_probe.dart';
 import 'package:tom_webwork_ai/tom_webwork_ai.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 
@@ -87,6 +95,22 @@ const _fixtureAnswer = 'ANSWERED-BY-THE-SECOND-WINDOW';
 /// is about the pipeline rather than about the model's prose.
 const _prompt =
     'Reply with exactly the word WEBWORK and nothing else. No punctuation.';
+
+/// The one rule for a live AI test (woneprpd111): run when a model answered,
+/// SKIP naming the credential when the transport connected and no model did,
+/// and FAIL when the transport itself was unreachable — the variable asked
+/// for it to be reachable, so that is a finding.
+bool _skipWithoutModel(WebworkAiProbe probe) {
+  switch (probe.outcome) {
+    case WebworkAiProbeOutcome.answered:
+      return false;
+    case WebworkAiProbeOutcome.noModel:
+      markTestSkipped(probe.detail);
+      return true;
+    case WebworkAiProbeOutcome.unreachable:
+      fail('the live transport could not be reached: ${probe.detail}');
+  }
+}
 
 bool _enabled(String name) {
   final value = Platform.environment[name];
@@ -120,6 +144,55 @@ Future<void> _expectRealCompletion(WebworkAiTransport transport) async {
 }
 
 void main() {
+  group('woneprpd111 the probe tells a missing model from a missing server',
+      () {
+    final node = findNodeForTests();
+    final script = resolveDefaultServerScript();
+    final installed =
+        Directory('${File(script).parent.path}/node_modules').existsSync();
+    if (node == null || !installed) {
+      test('WONEPRPD111-P1: skipped — needs Node >= 20 and `npm install` '
+          '[0930]', () {}, skip: 'no Node >= 20 or no npm install');
+      return;
+    }
+
+    test(
+        'WONEPRPD111-P1: a reachable server with an unusable credential is '
+        '"no model" within the bound, not a two-minute timeout [0930]',
+        () async {
+      // An invalid key: the server starts, the transport connects, and the
+      // pinned Agent SDK retries the 401 silently — the exact shape of the
+      // 2026-09-22 run that waited out the stall bound.
+      const bound = Duration(seconds: 10);
+      final probe = await probeWebworkAiModel(
+        StandaloneNodeAiTransport(
+          nodeExecutable: node,
+          serverScript: script,
+          apiKey: 'sk-ant-invalid-woneprpd111',
+          startupTimeout: const Duration(seconds: 60),
+        ),
+        bound: bound,
+      );
+      // ignore: avoid_print
+      print('WONEPRPD111-P1 probe: $probe');
+      expect(probe.outcome, WebworkAiProbeOutcome.noModel);
+      expect(probe.detail, contains('credential'));
+      expect(probe.elapsed, lessThan(bound + const Duration(seconds: 30)),
+          reason: 'startup plus the bound, and nothing like the stall bound');
+    }, timeout: const Timeout(Duration(minutes: 2)));
+
+    test('WONEPRPD111-P2: an unreachable transport is not "no model" [0930]',
+        () async {
+      final probe = await probeWebworkAiModel(StandaloneNodeAiTransport(
+        nodeExecutable: node,
+        serverScript: '${Directory.systemTemp.path}/no-such-server.js',
+      ));
+      expect(probe.outcome, WebworkAiProbeOutcome.unreachable,
+          reason: 'a live run asked for a reachable transport; not finding one '
+              'is a failure, never a skip');
+    });
+  });
+
   group('the shipped server speaks the wire (no credential needed)', () {
     final node = findNodeForTests();
     final script = resolveDefaultServerScript();
@@ -260,9 +333,11 @@ void main() {
 
   group('standalone (own Node process)', () {
     // Only the live opt-in gates this: see the library doc for why the key does
-    // not. A credential that the SDK cannot find surfaces as a failing test,
-    // which is the right outcome — a run asked for with $_liveVar and unable to
-    // authenticate is a finding, not a reason to skip.
+    // not. A credential the SDK cannot use is found by the probe below and
+    // SKIPS with a sentence naming it (woneprpd111): what the variable asserts
+    // is a reachable transport, and a transport that is reachable but has no
+    // model behind it used to fail after the full stall bound with a
+    // `timeout`, which named the wrong thing. An unreachable one still fails.
     if (!_enabled(_liveVar)) {
       test(
         'WONEPRP8-LIVE-STANDALONE: skipped — set $_liveVar to run a real '
@@ -289,7 +364,23 @@ void main() {
       return;
     }
 
+    // woneprpd111: one tiny completion first, so a reachable server with no
+    // model behind it is a skip naming the credential rather than minutes of
+    // waiting for a `timeout`.
+    late final WebworkAiProbe probe;
+    setUpAll(() async {
+      probe = await probeWebworkAiModel(StandaloneNodeAiTransport(
+        nodeExecutable: node,
+        serverScript: script,
+        apiKey: Platform.environment[_keyVar],
+        startupTimeout: const Duration(seconds: 60),
+      ));
+      // ignore: avoid_print
+      print('WONEPRPD111 standalone probe: $probe');
+    });
+
     test('returns a real Anthropic completion', () async {
+      if (_skipWithoutModel(probe)) return;
       expect(File(script).existsSync(), isTrue,
           reason: 'the standalone server was not found at "$script"; run '
               '`npm install` in tom_webwork_ai/node');
@@ -319,7 +410,17 @@ void main() {
       return;
     }
 
+    late final WebworkAiProbe probe;
+    setUpAll(() async {
+      probe = await probeWebworkAiModel(HostedCliServerAiTransport(
+        workspaceName: Platform.environment[_workspaceVar],
+      ));
+      // ignore: avoid_print
+      print('WONEPRPD111 hosted probe: $probe');
+    });
+
     test('returns a real Anthropic completion', () async {
+      if (_skipWithoutModel(probe)) return;
       await _expectRealCompletion(HostedCliServerAiTransport(
         // Optional: pin the scan to one workspace when several VS Code windows
         // are open, so the test does not talk to whichever answered first.

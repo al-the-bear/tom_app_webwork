@@ -36,12 +36,13 @@
 ///
 /// **A satisfied gate is not a credentialed backend.** Both variables mean "a
 /// transport should be reachable", and a reachable transport can still have no
-/// model behind it: measured on 2026-09-22 with the CLI server running and no
-/// Anthropic credential available to it, the server accepted the query and sent
-/// nothing for 60 s — `woneprpb39`'s stall bound firing exactly as designed,
-/// and reported as `timeout` rather than as a missing credential. So a failure
-/// here is not automatically a defect in Webwork; read the message before
-/// believing it. `woneprpd111` covers making that distinction cheap.
+/// model behind it. So the group probes first (`probeWebworkAiModel`,
+/// `package:tom_webwork_ai/live_probe.dart`, where the rule is stated once): a
+/// model answering runs the tests; a transport that connects and has no model
+/// behind it SKIPS them with a sentence naming the credential; a transport that
+/// cannot be reached still fails. Measured 2026-09-30: +2.6 s credentialed, and
+/// an unusable key skips both tests after 30 s instead of failing after two
+/// 120 s stalls (woneprpd111).
 ///
 /// **Deadline.** This file spawns a child — it starts the standalone AI server, whose startup wait is 60 s — so it states its own
 /// harness bound (seam TEST-DEADLINE).
@@ -53,6 +54,7 @@ import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:tom_webwork_ai/live_probe.dart';
 import 'package:tom_webwork_ai/tom_webwork_ai.dart';
 import 'package:tom_webwork_views/tom_webwork_views.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
@@ -224,7 +226,27 @@ void main() {
     late WebworkAiTransportSelector selector;
     late WebworkAiProvider provider;
 
+    /// Why the join cannot be exercised here, or null when a model answers.
+    ///
+    /// woneprpd111: the transports are probed in the selector's own order and
+    /// the first one that can be reached decides — a model answering runs the
+    /// tests; a reachable transport with no model behind it SKIPS them with a
+    /// sentence naming the credential, instead of every test waiting out its
+    /// own two-minute bound to report a timeout. A transport that cannot be
+    /// reached at all is left to fail below, as a live run should.
+    String? noModel;
+
     setUpAll(() async {
+      for (final transport in _transports()) {
+        final probe = await probeWebworkAiModel(transport);
+        // ignore: avoid_print
+        print('WONEPRPD111 probe: $probe');
+        if (probe.outcome == WebworkAiProbeOutcome.unreachable) continue;
+        if (probe.outcome == WebworkAiProbeOutcome.noModel) {
+          noModel = probe.detail;
+        }
+        break;
+      }
       selector = WebworkAiTransportSelector(_transports());
       await selector.initialize();
       provider = AnthropicWebworkAiProvider(selector: selector);
@@ -241,6 +263,10 @@ void main() {
     testWidgets(
         'WONEPRPC88-L1: §5.1 generate reaches a real model and its answer '
         'reaches the document, reversibly', (tester) async {
+      if (noModel != null) {
+        markTestSkipped(noModel!);
+        return;
+      }
       final ai = controller();
       expect(ai.isAvailable, isTrue,
           reason: 'the gate must be open before the surface can be asked '
@@ -291,6 +317,10 @@ void main() {
     testWidgets(
         'WONEPRPC88-L2: §5.3 categorize — whatever the model returned reaches '
         '`section.categories` as PLAIN names', (tester) async {
+      if (noModel != null) {
+        markTestSkipped(noModel!);
+        return;
+      }
       // The one §5 point whose answer must be parsed. A model that ignores the
       // "no + or - prefixes" instruction writes an inheritance operator into a
       // category list, and D2 §3 reads `+x` as "add to inherited" rather than
