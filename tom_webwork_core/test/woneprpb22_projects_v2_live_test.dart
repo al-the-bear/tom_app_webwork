@@ -58,9 +58,9 @@
 @Timeout(Duration(minutes: 30))
 library;
 
+
 import 'dart:convert';
 
-import 'package:http/http.dart' as http;
 import 'package:test/test.dart';
 import 'package:tom_github_api/tom_github_api.dart';
 
@@ -503,26 +503,34 @@ void main() {
 
     test(
       'WONEPRPC81-3: deleting the content leaves the item REDACTED with null '
-      'content, and then removes the item [0922]',
+      'content — a tombstone GitHub removed within seconds on 2026-09-22 and '
+      'kept for over a minute on 2026-09-30 [0930]',
       () async {
         if (!hasProjectScope()) return;
 
         projectId = await github.createProject('woneprpc81 redacted');
 
-        // REDACTED-by-deletion is a TRANSIENT of one to three seconds, and it
-        // cannot be sampled through `GitHubApiClient` at all — see
-        // [_GitHub.readItemRaw]. Every GraphQL document goes over POST, POST
-        // is what the client's mutative gate keys on, and the gate serialises
-        // and spaces by a second. Twenty reads launched 250 ms apart came back
-        // twenty GONEs, including the one issued before the delete had even
-        // been sent, because none of them actually reached GitHub until the
-        // queue ahead of them had drained.
+        // REDACTED-by-deletion is a TRANSIENT of a few seconds, and it cannot
+        // be sampled through the PACED client — see [_GitHub.readItemRaw].
+        // Every GraphQL document goes over POST, POST is what the client's
+        // mutative gate keys on, and the gate serialises and spaces by a
+        // second. Twenty reads launched 250 ms apart came back twenty GONEs,
+        // including the one issued before the delete had even been sent,
+        // because none of them actually reached GitHub until the queue ahead
+        // of them had drained.
         //
         // So: the delete goes through the paced client, because it is a real
         // content change and the pacing is what keeps this account off
-        // GitHub's secondary limits; the reads go through the raw one, on a
-        // fixed cadence, awaited together. The sampling resolution is then
-        // the cadence rather than the round-trip time.
+        // GitHub's secondary limits; the reads go through a second client
+        // with the pacing off (woneprpd95 — still the client, not a raw
+        // `http.Client`), on a fixed cadence, awaited together. The sampling
+        // resolution is then the cadence rather than the round-trip time.
+        //
+        // Forty samples, not twenty: the delete lands up to one pacing
+        // interval after it is sent, and the tombstone was measured standing
+        // at the twentieth sample (~5 s) on 2026-09-30 — the window has to
+        // outlast the transient, or the last sample says REDACTED about a
+        // tombstone that was going to go.
         final doomed = await github.createDisposableIssue(
           config.repo,
           'woneprpc81 redacted probe',
@@ -533,7 +541,7 @@ void main() {
 
         final deleting = github.deleteIssueNode(doomed.nodeId);
         final reads = <Future<Map<String, dynamic>?>>[];
-        for (var i = 0; i < 20; i++) {
+        for (var i = 0; i < 40; i++) {
           reads.add(github.readItemRaw(itemId));
           await Future<void>.delayed(const Duration(milliseconds: 250));
         }
@@ -555,20 +563,35 @@ void main() {
         expect(
           observed,
           contains('REDACTED/null'),
-          reason: 'REDACTED was never sampled across 20 reads at a 250 ms '
-              'cadence, which covers 5 s either side of a window measured at '
-              '~1-3 s. A consistent miss at this resolution means GitHub now '
+          reason: 'REDACTED was never sampled across 40 reads at a 250 ms '
+              'cadence, which covers 10 s over a window measured at ~1-5 s. '
+              'A consistent miss at this resolution means GitHub now '
               'removes the item atomically with its content, leaving REDACTED '
               'reachable only by the permission-asymmetry cause this account '
               'cannot produce — record that in research §3.8 rather than '
               'loosening this. Observed: ${observed.join(' ')}',
         );
+        // Whether the tombstone GOES is recorded, not demanded. On 2026-09-22
+        // every run saw GONE inside 5 s (a "self-erasing tombstone"); on
+        // 2026-09-30 four runs — 20, 40 and 120 samples, the last over 60 s —
+        // saw REDACTED at every sample after the transition, and a read
+        // through the PACED client afterwards agreed, so two transports say
+        // the same thing and the change is GitHub's. The connector guidance
+        // is unchanged either way: a REDACTED item has null content and there
+        // is nothing to reconcile against, so "skip it" is the only safe
+        // behaviour whether it goes in five seconds or stays for a minute.
+        // ignore: avoid_print
+        print('WONEPRPC81-3 tombstone at the last sample: ${observed.last}');
+        final afterwards = await github.readItem(itemId);
+        // ignore: avoid_print
+        print('WONEPRPC81-3 through the paced client afterwards: '
+            '${afterwards == null ? 'GONE' : '${afterwards['type']}/${afterwards['content'] == null ? 'null' : 'content'}'}');
         expect(
-          observed.last,
-          'GONE',
-          reason: 'REDACTED-by-deletion is a self-erasing tombstone, which is '
-              'what makes "skip it" the only safe connector behaviour — there '
-              'is nothing left to reconcile against',
+          {observed.last, afterwards == null ? 'GONE' : 'REDACTED/null'},
+          anyOf(equals({'GONE'}), equals({'REDACTED/null'})),
+          reason: 'the two transports must agree about the tombstone; '
+              'a disagreement would mean the sampling client saw something '
+              'the paced one did not, i.e. the measurement and not GitHub',
         );
         expect(
           observed.toSet().difference({'REDACTED/null', 'GONE', 'ISSUE/Issue'}),
@@ -648,40 +671,31 @@ class _HookAttempt {
 /// assertions about GitHub's replies and anything that hid a query would hide
 /// the thing under test.
 class _GitHub {
-  static const _root = 'https://api.github.com';
-
   final String token;
   final GitHubApiClient api;
 
-  /// The one raw call left, and it is not GraphQL: reading a token's
-  /// `x-oauth-scopes` needs a **response header** from `GET /user`, which the
-  /// API client does not expose. Filed as `woneprpd95` rather than widened
-  /// here — a credential-class accessor is a REST concern and belongs beside
-  /// the other REST ones, not smuggled in by the suite that wanted it.
-  final http.Client _raw = http.Client();
+  /// A second client with the mutative pacing **off**, for one measurement
+  /// (`readItemRaw`) that samples a state lasting one to three seconds and
+  /// cannot afford the paced client's one-read-per-second floor. Still the
+  /// client — auth, retries and the rate-limit headers stay in one place —
+  /// and the mutations never go through it. This is what replaced the raw
+  /// `http.Client` the file used to hold for the same reason (woneprpd95).
+  final GitHubApiClient unpaced;
 
-  _GitHub(this.token) : api = GitHubApiClient(token: token);
-
-  Map<String, String> get _headers => {
-        'authorization': 'Bearer $token',
-        'accept': 'application/vnd.github+json',
-        'content-type': 'application/json',
-        'user-agent': 'webwork-woneprpb22',
-      };
+  _GitHub(this.token)
+      : api = GitHubApiClient(token: token),
+        unpaced = GitHubApiClient(token: token, minMutativeInterval: Duration.zero);
 
   void close() {
     api.close();
-    _raw.close();
+    unpaced.close();
   }
+  /// The comma-separated `x-oauth-scopes` header, empty for a fine-grained
+  /// PAT — read through the client (`woneprpd95`), which is what removed the
+  /// last raw `http.Client` from this file: no suite holds one now.
+  Future<String> tokenScopes() async =>
+      (await api.credential()).scopes.join(', ');
 
-  /// The comma-separated `x-oauth-scopes` header, empty for a fine-grained PAT.
-  Future<String> tokenScopes() async {
-    final response = await _raw.get(Uri.parse('$_root/user'), headers: _headers);
-    if (response.statusCode != 200) {
-      throw StateError('GET /user → ${response.statusCode}: ${response.body}');
-    }
-    return response.headers['x-oauth-scopes'] ?? '';
-  }
 
   /// Posts a GraphQL document through the client.
   ///
@@ -819,19 +833,11 @@ class _GitHub {
   /// delete still goes through the gate, because it is a real content change
   /// and the pacing exists for exactly that.
   Future<Map<String, dynamic>?> readItemRaw(String itemId) async {
-    final response = await _raw.post(
-      Uri.parse('$_root/graphql'),
-      headers: _headers,
-      body: jsonEncode({
-        'query': 'query { node(id: "$itemId") '
-            '{ ... on ProjectV2Item { $_itemProjection } } }',
-      }),
+    final response = await unpaced.graphql(
+      'query { node(id: "$itemId") '
+      '{ ... on ProjectV2Item { $_itemProjection } } }',
     );
-    if (response.statusCode != 200) {
-      throw StateError('graphql → ${response.statusCode}: ${response.body}');
-    }
-    final body = jsonDecode(response.body) as Map<String, dynamic>;
-    final node = (body['data'] as Map<String, dynamic>?)?['node'];
+    final node = response.data?['node'];
     return node == null ? null : (node as Map).cast<String, dynamic>();
   }
 
@@ -844,20 +850,12 @@ class _GitHub {
     String repoSlug,
     String title,
   ) async {
-    final (owner, repo) = _splitSlug(repoSlug);
-    final created = await _raw.post(
-      Uri.parse('$_root/repos/$owner/$repo/issues'),
-      headers: _headers,
-      body: jsonEncode({
-        'title': '$title ${DateTime.now().toUtc().millisecondsSinceEpoch}',
-        'body': 'Created by WONEPRPC81-3 and deleted by it moments later.',
-      }),
+    final created = await api.createIssue(
+      repoSlug: repoSlug,
+      title: '$title ${DateTime.now().toUtc().millisecondsSinceEpoch}',
+      body: 'Created by WONEPRPC81-3 and deleted by it moments later.',
     );
-    if (created.statusCode != 201) {
-      throw StateError('create issue → ${created.statusCode}: ${created.body}');
-    }
-    final json = jsonDecode(created.body) as Map<String, dynamic>;
-    return (nodeId: json['node_id'] as String, number: json['number'] as int);
+    return (nodeId: created.nodeId!, number: created.number);
   }
 
   /// Permanently deletes an issue. The only destructive call in this suite.
@@ -918,87 +916,55 @@ class _GitHub {
   /// none. Reused rather than always created because GitHub cannot delete an
   /// issue — only close it — so every run would seed the repository forever.
   Future<_Issue> anOpenIssue(String repoSlug) async {
-    final (owner, repo) = _splitSlug(repoSlug);
-    final listed = await _raw.get(
-      Uri.parse('$_root/repos/$owner/$repo/issues?state=open&per_page=1'),
-      headers: _headers,
-    );
-    if (listed.statusCode != 200) {
-      throw StateError('list issues → ${listed.statusCode}: ${listed.body}');
-    }
-    final issues = (jsonDecode(listed.body) as List).cast<Map<String, dynamic>>();
-    final existing = issues.where((i) => i['pull_request'] == null).toList();
-    if (existing.isNotEmpty) return _issueOf(existing.first);
-
-    final created = await _raw.post(
-      Uri.parse('$_root/repos/$owner/$repo/issues'),
-      headers: _headers,
-      body: jsonEncode({
-        'title': 'woneprpb22 Projects v2 wire check',
-        'body': 'Attach target for the Projects v2 live suite. Safe to close.',
-      }),
-    );
-    if (created.statusCode != 201) {
-      throw StateError('create issue → ${created.statusCode}: ${created.body}');
-    }
-    return _issueOf(jsonDecode(created.body) as Map<String, dynamic>);
+    // The client already filters pull requests out of a listing.
+    final listed = await api.listIssues(repoSlug: repoSlug, state: 'open', perPage: 1);
+    if (listed.isNotEmpty) return _issueOf(listed.first);
+    return _issueOf(await api.createIssue(
+      repoSlug: repoSlug,
+      title: 'woneprpb22 Projects v2 wire check',
+      body: 'Attach target for the Projects v2 live suite. Safe to close.',
+    ));
   }
 
-  Future<_Issue> issue(String repoSlug, int number) async {
-    final (owner, repo) = _splitSlug(repoSlug);
-    final response = await _raw.get(
-      Uri.parse('$_root/repos/$owner/$repo/issues/$number'),
-      headers: _headers,
-    );
-    if (response.statusCode != 200) {
-      throw StateError('get issue → ${response.statusCode}: ${response.body}');
-    }
-    return _issueOf(jsonDecode(response.body) as Map<String, dynamic>);
-  }
+  Future<_Issue> issue(String repoSlug, int number) async =>
+      _issueOf(await api.getIssue(repoSlug: repoSlug, number: number));
 
   Future<_HookAttempt> createHook(
     String owner,
     String repo,
     List<String> events,
   ) async {
-    final response = await _raw.post(
-      Uri.parse('$_root/repos/$owner/$repo/hooks'),
-      headers: _headers,
-      body: jsonEncode({
-        'name': 'web',
-        'active': false,
-        'events': events,
-        'config': {
-          // Never called: the hook is inactive and deleted in teardown. The
-          // question is whether GitHub *accepts the event*, which it answers
-          // at creation time.
-          'url': 'https://example.invalid/woneprpb22',
-          'content_type': 'json',
-        },
-      }),
-    );
-    final id = response.statusCode == 201
-        ? (jsonDecode(response.body) as Map<String, dynamic>)['id'] as int
-        : null;
-    return _HookAttempt(
-      status: response.statusCode,
-      body: response.body,
-      hookId: id,
-    );
+    try {
+      final hook = await api.createWebhook(
+        owner: owner,
+        repo: repo,
+        events: events,
+        // Never called: the hook is inactive and deleted in teardown. The
+        // question is whether GitHub *accepts the event*, which it answers
+        // at creation time.
+        active: false,
+        url: 'https://example.invalid/woneprpb22',
+      );
+      return _HookAttempt(status: 201, body: hook.toString(), hookId: hook.id);
+    } on GitHubException catch (error) {
+      // The refusal IS the measurement: its status and GitHub's own words —
+      // which name the event in the body's `errors`, not in the top-level
+      // message ("Validation Failed"), so the decoded body is what is kept.
+      return _HookAttempt(
+        status: error.statusCode,
+        body: jsonEncode(error.responseBody ?? {'message': error.message}),
+      );
+    }
   }
 
-  Future<void> deleteHook(String owner, String repo, int id) async {
-    await _raw.delete(
-      Uri.parse('$_root/repos/$owner/$repo/hooks/$id'),
-      headers: _headers,
-    );
-  }
+  Future<void> deleteHook(String owner, String repo, int id) =>
+      api.deleteWebhook(owner: owner, repo: repo, id: id);
 
-  static _Issue _issueOf(Map<String, dynamic> json) => _Issue(
-        number: json['number'] as int,
-        nodeId: json['node_id'] as String,
-        state: json['state'] as String,
-        title: json['title'] as String,
+  static _Issue _issueOf(GitHubIssue issue) => _Issue(
+        number: issue.number,
+        nodeId: issue.nodeId!,
+        state: issue.state,
+        title: issue.title,
       );
 }
 

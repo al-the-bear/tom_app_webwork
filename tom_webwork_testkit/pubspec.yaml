@@ -22,6 +22,11 @@ dependencies:
   # does.
   tom_webwork_core:
     path: ../tom_webwork_core
+  # The live-credential contract wraps the client's own `GitHubCredential`
+  # rather than re-reading the headers: the fact is the client's, the policy
+  # over it is this package's. Declared the way core declares it.
+  tom_github_api:
+    path: ../../tom_ai/devops/tom_github_api
 
 dev_dependencies:
   lints: ^6.0.0

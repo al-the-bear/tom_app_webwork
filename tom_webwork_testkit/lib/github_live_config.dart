@@ -13,6 +13,7 @@
 // declares no tests of its own.
 library;
 
+import 'package:tom_github_api/tom_github_api.dart';
 import 'dart:io';
 
 /// A credential for the live suites. **The requirement is a set of
@@ -160,18 +161,21 @@ bool get githubWideTokenAllowed {
 /// omits the header entirely for a **fine-grained** one, whose permissions are
 /// per-repository and not expressible as a scope list.
 class GitHubCredentialClass {
-  /// True when no `x-oauth-scopes` header came back.
-  final bool isFineGrained;
+  /// The fact, as the client parsed it (`GitHubCredential`, `tom_github_api`):
+  /// the parsing is an API matter and lives there; what the live suites
+  /// refuse on the strength of it is workspace policy and lives here.
+  final GitHubCredential credential;
 
-  /// The classic token's scopes, lowercased and trimmed. Always empty for a
-  /// fine-grained token — it has permissions, not scopes, and they are not
-  /// reported on the wire.
-  final List<String> scopes;
+  const GitHubCredentialClass(this.credential);
 
-  const GitHubCredentialClass({
-    required this.isFineGrained,
-    required this.scopes,
-  });
+  /// True when no `x-oauth-scopes` header came back — the fine-grained
+  /// family, by inference. **Unverified:** no fleet host holds one
+  /// (`woneprpd54` mints it); the client states the same caveat.
+  bool get isFineGrained => credential.isFineGrained;
+
+  /// The classic token's scopes, lowercased and trimmed; empty for a
+  /// fine-grained token.
+  List<String> get scopes => credential.scopes;
 
   /// Whether this credential can write to **every repository the account can
   /// reach**, rather than to the scratch repository alone.
@@ -185,14 +189,7 @@ class GitHubCredentialClass {
       !isFineGrained &&
       (scopes.contains('repo') || scopes.contains('public_repo'));
 
-  String describe() {
-    if (isFineGrained) {
-      return 'fine-grained PAT (permissions are per-repository and are not '
-          'reported on the wire)';
-    }
-    final listed = scopes.isEmpty ? '(none)' : scopes.join(', ');
-    return 'classic PAT with scopes: $listed';
-  }
+  String describe() => credential.describe();
 }
 
 /// Classifies a credential from the headers of any authenticated response.
@@ -201,25 +198,11 @@ class GitHubCredentialClass {
 /// without a token — which matters more than usual here, because the thing it
 /// decides is a *refusal*, and a refusal that has only ever been exercised
 /// against one real token is a refusal nobody can predict.
-GitHubCredentialClass classifyGitHubCredential(Map<String, String> headers) {
-  // Header names arrive lowercased from `package:http`, but a caller may hand
-  // us a map from somewhere else; matching case-insensitively costs nothing and
-  // removes a way to be silently wrong.
-  String? raw;
-  for (final entry in headers.entries) {
-    if (entry.key.toLowerCase() == 'x-oauth-scopes') {
-      raw = entry.value;
-      break;
-    }
-  }
-  if (raw == null) return const GitHubCredentialClass(isFineGrained: true, scopes: []);
-  final scopes = raw
-      .split(',')
-      .map((s) => s.trim().toLowerCase())
-      .where((s) => s.isNotEmpty)
-      .toList(growable: false);
-  return GitHubCredentialClass(isFineGrained: false, scopes: scopes);
-}
+GitHubCredentialClass classifyGitHubCredential(
+  Map<String, String> headers, {
+  String login = '',
+}) =>
+    GitHubCredentialClass(GitHubCredential.fromHeaders(headers, login: login));
 
 /// What a live suite should do when handed [credential].
 ///

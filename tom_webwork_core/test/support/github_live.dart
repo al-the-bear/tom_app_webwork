@@ -261,25 +261,17 @@ String liveRunPrefix() =>
 /// Classifies [token] from the headers of one authenticated request, or null
 /// when the probe itself failed.
 ///
-/// `GET /` costs the core budget and returns no repository data; the headers
-/// are the point. A probe that FAILS is not a refusal — a network blip, or an
+/// `GET /user` costs the core budget and returns the login; the headers are
+/// the point, and the client reads them (`GitHubApiClient.credential`), so
+/// no suite holds an `http.Client` of its own for one header any more. A probe that FAILS is not a refusal — a network blip, or an
 /// endpoint that stops echoing the header, must not stop a live run that would
 /// otherwise work. A contract is enforced on what was learned, never on the
 /// absence of learning. Shared by every credential preflight so there is one
 /// probe, not one per gate.
 Future<GitHubCredentialClass?> probeGitHubCredential(String token) async {
-  final client = http.Client();
+  final client = GitHubApiClient(token: token);
   try {
-    final response = await client.get(
-      Uri.parse('https://api.github.com/'),
-      headers: {
-        'Authorization': 'Bearer $token',
-        'Accept': 'application/vnd.github+json',
-        'X-GitHub-Api-Version': '2022-11-28',
-      },
-    );
-    if (response.statusCode >= 400) return null;
-    return classifyGitHubCredential(response.headers);
+    return GitHubCredentialClass(await client.credential());
   } catch (_) {
     return null;
   } finally {
