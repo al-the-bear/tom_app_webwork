@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 
+import '../ai/ai_indicator.dart';
 import '../collaboration/annotation_indicator.dart';
 import '../sync/sync_indicator.dart';
 import 'app_state.dart';
@@ -114,6 +115,9 @@ class WebworkStatusLine extends StatelessWidget {
                   Flexible(
                     child: WebworkAnnotationIndicator(controller: annotations),
                   ),
+                // D13 §8: why AI is unavailable, on screen rather than behind a
+                // hover over a greyed-out button; absent while it is available.
+                Flexible(child: WebworkAiIndicator(controller: app.ai)),
                 const SizedBox(width: 8),
                 Flexible(
                   child: _Field(

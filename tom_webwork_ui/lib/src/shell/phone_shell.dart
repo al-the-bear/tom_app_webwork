@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../ai/ai_indicator.dart';
 import '../sync/sync_indicator.dart';
 import '../sync/sync_presentation.dart';
 import 'app_state.dart';
@@ -120,6 +121,7 @@ class _CompactStatus extends StatelessWidget {
             // Icon only: the phone strip has no room for "Offline — 3 pending
             // changes", and the details sheet below carries the full line.
             const WebworkSyncIndicator(iconOnly: true),
+            WebworkAiIndicator(controller: app.ai, iconOnly: true),
             IconButton(
               tooltip: 'Details',
               icon: const Icon(Icons.info_outline, size: 18),
@@ -183,6 +185,20 @@ class _DetailsSheet extends StatelessWidget {
             title: const Text('Unsaved changes'),
             subtitle: Text(dirty ? 'Yes' : 'No'),
           ),
+          // D13 §8 (woneprpd106): the phone strip has room for an icon only,
+          // so the reason is read here, in the sheet that strip opens.
+          if (app.ai.statusReason case final reason?)
+            ListTile(
+              key: const Key('webwork-details-ai'),
+              title: const Text('AI'),
+              subtitle: Text(reason),
+              trailing: app.ai.retryAvailability == null
+                  ? null
+                  : TextButton(
+                      onPressed: app.ai.isRetrying ? null : app.ai.retry,
+                      child: const Text('Try again'),
+                    ),
+            ),
           if (status != null)
             ListTile(
               key: const Key('webwork-details-sync'),

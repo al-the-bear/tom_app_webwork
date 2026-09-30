@@ -365,6 +365,10 @@ class _WebworkAppState extends State<WebworkApp> {
         discoverWorkspaces: discoverHostedAiWorkspaces,
         persistSettings: (settings) async =>
             await _settings?.persistAi(settings) ?? false,
+        // D13 §8's explicit retry, behind the status-line indicator
+        // (woneprpd106). The selector re-reports its outcome, so a retry that
+        // fails says why again.
+        retryAvailability: _aiTransports.retry,
       ),
       // D32/D33 §5. The shell gets the **port**; the interpreter stays behind
       // it, which is what keeps `tom_webwork_ui` free of `tom_d4rt` (arc §5

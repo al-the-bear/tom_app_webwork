@@ -28,6 +28,7 @@ export 'src/navigation/tree.dart';
 // `tom_webwork_ai`, which the shell may not name (S26) — the composition root
 // injects it.
 export 'src/ai/ai_controller.dart';
+export 'src/ai/ai_indicator.dart';
 export 'src/ai/ai_actions.dart';
 
 // Collaboration (D11): the folder-scoped annotation store registry, its status

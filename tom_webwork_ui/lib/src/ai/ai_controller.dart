@@ -38,9 +38,10 @@ class WebworkAiController extends ChangeNotifier {
     this.diagnostics = const WebworkNullDiagnostics(),
     this.discoverWorkspaces,
     this.persistSettings,
+    this.retryAvailability,
     WebworkAiSettings settings = WebworkAiSettings.defaults,
-  })  : _provider = provider ?? const UnavailableWebworkAiProvider(),
-        _settings = settings {
+  }) : _provider = provider ?? const UnavailableWebworkAiProvider(),
+       _settings = settings {
     if (notices != null) {
       _noticeSubscription = notices.listen(_onNotice);
     }
@@ -55,7 +56,7 @@ class WebworkAiController extends ChangeNotifier {
   /// local process, so there is nothing to discover and the settings section
   /// is absent rather than empty.
   final Future<List<WebworkAiWorkspaceCandidate>> Function()?
-      discoverWorkspaces;
+  discoverWorkspaces;
 
   /// Writes the D3 §1.2 `ai` group, answering whether it landed.
   ///
@@ -65,6 +66,59 @@ class WebworkAiController extends ChangeNotifier {
   /// — §1.3 permits no plaintext copy, so before any P8 key exists there is
   /// nowhere to put them, and the edit is live but will not survive a restart.
   final Future<bool> Function(WebworkAiSettings settings)? persistSettings;
+
+  /// Asks the transports again whether one can serve, answering whether one
+  /// can now (D13 §8's explicit retry).
+  ///
+  /// A callback for the S26 reason [discoverWorkspaces] is one: the selector
+  /// that performs it lives in `tom_webwork_ai`, which the shell may not name.
+  /// Null is a real answer — a build with nothing to retry — and the status
+  /// indicator then states the reason without offering an action it cannot
+  /// perform.
+  final Future<bool> Function()? retryAvailability;
+
+  bool _retrying = false;
+  bool _disposed = false;
+
+  /// Whether a [retry] is in flight.
+  bool get isRetrying => _retrying;
+
+  /// What the D4 §3 status line shows about AI, or null when it shows nothing
+  /// (woneprpd106).
+  ///
+  /// Null in three cases, each for a reason. AI is available — nothing to say.
+  /// The user switched it off — their decision, which the settings section
+  /// already states; an indicator repeating it on every screen would nag about
+  /// a choice. The build configured no provider — a build decision (D13 §8:
+  /// "not configured" accuses nothing), which is the browser root; a
+  /// permanent indicator there would be a defect report about a design.
+  /// Otherwise it is the retained [unavailableReason], which is the whole
+  /// point: the reason is on screen rather than behind a hover.
+  String? get statusReason {
+    if (!switchFor(null).isOn) return null;
+    final reason = unavailableReason;
+    if (reason == null || reason == webworkAiNotConfiguredReason) return null;
+    return reason;
+  }
+
+  /// Retries the transports once, if this build can (D13 §8).
+  ///
+  /// Refused while one is in flight rather than queued: a second probe
+  /// answers the same question a second later and costs a port scan. The
+  /// listeners hear about the start and the end, so the indicator can show
+  /// that it is trying.
+  Future<void> retry() async {
+    final again = retryAvailability;
+    if (again == null || _retrying) return;
+    _retrying = true;
+    notifyListeners();
+    try {
+      await again();
+    } finally {
+      _retrying = false;
+      if (!_disposed) notifyListeners();
+    }
+  }
 
   /// Where a §8 unavailability episode is recorded (D3 §7.1).
   ///
@@ -87,8 +141,6 @@ class WebworkAiController extends ChangeNotifier {
     _provider = value;
     notifyListeners();
   }
-
-
 
   /// The §8 gate, and the only one.
   ///
@@ -119,9 +171,9 @@ class WebworkAiController extends ChangeNotifier {
   /// A null document is the app-wide question rather than a document that opted
   /// out — a caller with no document in hand gets the global answer.
   WebworkAiSwitch switchFor(WebworkDocument? document) => webworkAiSwitchFor(
-        settings: _settings,
-        preferences: document?.preferences,
-      );
+    settings: _settings,
+    preferences: document?.preferences,
+  );
 
   /// The §8 gate **for a document**: reachable, and not switched off by either
   /// layer.
@@ -283,17 +335,22 @@ class WebworkAiController extends ChangeNotifier {
   /// Neither is phrased as "AI is unavailable": this is one request failing,
   /// and §8 reserves unavailability for the gate.
   String describeFailure(Object error) => switch (error) {
-        WebworkAiTransportException(:final message) => message,
-        _ => 'The AI request failed. The details were written to the '
-            'diagnostics log.',
-      };
+    WebworkAiTransportException(:final message) => message,
+    _ =>
+      'The AI request failed. The details were written to the '
+          'diagnostics log.',
+  };
 
   void _logFailure(WebworkAiRequest request, Object error) {
     // Structural fields only. The transport's message is safe to log by the
     // same §4 rule-3 contract that makes it safe to show; an unexpected
     // error's text is not, so only its type is recorded.
     diagnostics.log(switch (error) {
-      WebworkAiTransportException(:final kind, :final transportId, :final message) =>
+      WebworkAiTransportException(
+        :final kind,
+        :final transportId,
+        :final message,
+      ) =>
         WebworkDiagnosticEvent(
           operation: 'ai.request.failed',
           level: WebworkDiagnosticLevel.warn,
@@ -305,13 +362,13 @@ class WebworkAiController extends ChangeNotifier {
           },
         ),
       _ => WebworkDiagnosticEvent(
-          operation: 'ai.request.failed',
-          level: WebworkDiagnosticLevel.error,
-          fields: {
-            'task': request.task.name,
-            'error': error.runtimeType.toString(),
-          },
-        ),
+        operation: 'ai.request.failed',
+        level: WebworkDiagnosticLevel.error,
+        fields: {
+          'task': request.task.name,
+          'error': error.runtimeType.toString(),
+        },
+      ),
     });
   }
 
@@ -328,17 +385,20 @@ class WebworkAiController extends ChangeNotifier {
     // child inherits it from the environment. Restoring the structure would
     // mean widening the port the root maps *through*, which is D13's call and
     // not this controller's.
-    diagnostics.log(WebworkDiagnosticEvent(
-      operation: 'ai.unavailable',
-      level: WebworkDiagnosticLevel.warn,
-      fields: {'reason': message},
-    ));
+    diagnostics.log(
+      WebworkDiagnosticEvent(
+        operation: 'ai.unavailable',
+        level: WebworkDiagnosticLevel.warn,
+        fields: {'reason': message},
+      ),
+    );
     _pendingNotice = message;
     notifyListeners();
   }
 
   @override
   void dispose() {
+    _disposed = true;
     _noticeSubscription?.cancel();
     super.dispose();
   }
