@@ -427,6 +427,18 @@ class WebworkSyncController extends ChangeNotifier {
     return engine;
   }
 
+  /// Puts work that waits for a transport on the loop (D28 §9), and says
+  /// whether there is a loop to put it on.
+  bool trackRetry(WebworkSyncRetry member) {
+    final source = scheduler;
+    if (_disposed || source == null) return false;
+    source.addRetry(member);
+    return true;
+  }
+
+  /// Takes the member registered under [key] off the loop.
+  void untrackRetry(String key) => scheduler?.removeRetry(key);
+
   /// Takes a closed document off the loop and drops its status.
   ///
   /// The status goes whether or not there is a loop. A workspace with no remote

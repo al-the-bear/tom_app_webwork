@@ -551,12 +551,20 @@ class WebworkAnnotationController extends ChangeNotifier {
   /// remembered on the entry so the untrack cannot be a second derivation of
   /// something that may since have changed form.
   ///
-  /// A folder with no container (the Issues backend) registers nothing: there
-  /// is no CAS object and no head, so the loop has nothing to compare.
+  /// A folder with no container (the Issues backend) has no CAS object and no
+  /// head, so the loop has nothing to compare. It joins as a **retry**
+  /// instead (woneprpd75): its D11 §7.3 queue is tried again on every tick
+  /// that finds something in it, so an annotation written offline reaches the
+  /// service once it can, with nobody having to ask.
   void _trackSync(WebworkAnnotationScope scope, _FolderEntry entry) {
     final loop = sync;
     final build = _syncUnits;
     final container = entry.container;
+    if (loop != null && container == null) {
+      final retry = _FolderRetry(this, scope, entry);
+      if (loop.trackRetry(retry)) entry.retryKey = retry.key;
+      return;
+    }
     if (loop == null || build == null || container == null) return;
     final unit = build(scope, entry.store, container.form);
     if (unit == null) return;
@@ -570,6 +578,11 @@ class WebworkAnnotationController extends ChangeNotifier {
   /// Takes [entry]'s container off the loop. Safe for an entry that never
   /// joined it.
   Future<void> _untrackSync(_FolderEntry entry) async {
+    final retry = entry.retryKey;
+    if (retry != null) {
+      entry.retryKey = null;
+      sync?.untrackRetry(retry);
+    }
     final locator = entry.syncLocator;
     if (locator == null) return;
     entry.syncLocator = null;
@@ -1370,17 +1383,25 @@ class WebworkAnnotationController extends ChangeNotifier {
         .where((e) => e.value.store.offlineFailures.isNotEmpty)
         .toList();
     for (final folder in folders) {
-      try {
-        await folder.value.store.retryUndelivered();
-      } catch (error) {
-        _errors.add(WebworkAnnotationError(
-          scope: folder.key,
-          error: error,
-          stackTrace: StackTrace.current,
-        ));
-      }
+      await _retryFolder(folder.key, folder.value);
     }
     if (!_disposed) notifyListeners();
+  }
+
+  /// One folder's retry, reported the way [retryUndelivered] reports it.
+  Future<void> _retryFolder(
+    WebworkAnnotationScope scope,
+    _FolderEntry entry,
+  ) async {
+    try {
+      await entry.store.retryUndelivered();
+    } catch (error) {
+      _errors.add(WebworkAnnotationError(
+        scope: scope,
+        error: error,
+        stackTrace: StackTrace.current,
+      ));
+    }
   }
 
   /// Re-reads the stores and repaints.
@@ -1448,6 +1469,9 @@ class _FolderEntry {
   /// folder holds *now* rather than the one the unit was tracked under.
   String? syncLocator;
 
+  /// The key this folder's §7.3 queue is on the loop under, else null.
+  String? retryKey;
+
   StreamSubscription<WebworkAnnotationChange>? subscription;
 
   _FolderEntry({required this.store, required this.backend, this.container});
@@ -1482,5 +1506,30 @@ class _FolderEntry {
   Future<void> close() async {
     detach();
     await store.dispose();
+  }
+}
+
+/// A folder's D11 §7.3 queue, as the D28 loop wakes it.
+///
+/// Reported through the controller, so that a refusal reaches the user as it
+/// does from the indicator, and the indicator is redrawn when a queue empties.
+final class _FolderRetry implements WebworkSyncRetry {
+  _FolderRetry(this._controller, this._scope, this._entry);
+
+  final WebworkAnnotationController _controller;
+  final WebworkAnnotationScope _scope;
+  final _FolderEntry _entry;
+
+  @override
+  String get key => 'annotations:${_scope.folder}';
+
+  @override
+  bool get hasPending => _entry.store.offlineFailures.isNotEmpty;
+
+  @override
+  Future<void> retry() async {
+    if (_controller._disposed) return;
+    await _controller._retryFolder(_scope, _entry);
+    if (!_controller._disposed) _controller.refresh();
   }
 }

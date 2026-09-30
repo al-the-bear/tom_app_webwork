@@ -23,6 +23,28 @@ import 'sync_engine.dart';
 import 'sync_settings.dart';
 import 'sync_state.dart';
 
+/// Work that waits for a transport, and that the loop tries again (D28 §9).
+///
+/// Not a container. A [WebworkSyncEngine] converges a thing that has a head
+/// and is committed under compare-and-swap; this has neither. It is the D11
+/// §7.3 queue of a folder whose annotations are issues: writes made while the
+/// service could not be reached, which nothing delivered until somebody made
+/// another write or selected the indicator.
+///
+/// The loop is the product's one mechanism for "try again later", so the
+/// queue is put on it and no second timer exists.
+abstract interface class WebworkSyncRetry {
+  /// What identifies this member: the folder, for an annotation queue.
+  String get key;
+
+  /// Whether anything is waiting. Asked on every tick, so it costs nothing.
+  bool get hasPending;
+
+  /// Tries to deliver what is waiting. Completes normally while the transport
+  /// is still down: the work stays queued, which is the answer it had.
+  Future<void> retry();
+}
+
 /// Drives many [WebworkSyncEngine]s off one timer and one head check per tick.
 ///
 /// This is also where the D3 §1.2 `sync` group is *applied*. The settings do
@@ -45,6 +67,7 @@ class WebworkSyncScheduler {
   final DateTime Function() _clock;
 
   final Map<String, WebworkSyncEngine> _engines = {};
+  final Map<String, WebworkSyncRetry> _retries = {};
   final StreamController<WebworkSyncStatus> _statuses =
       StreamController<WebworkSyncStatus>.broadcast();
   final Map<String, StreamSubscription<WebworkSyncStatus>> _forwards = {};
@@ -150,6 +173,20 @@ class WebworkSyncScheduler {
     _reschedule();
   }
 
+  /// Puts [member]'s waiting work under this scheduler's clock.
+  void addRetry(WebworkSyncRetry member) {
+    _retries[member.key] = member;
+    _reschedule();
+  }
+
+  /// Stops waking the member registered under [key].
+  void removeRetry(String key) {
+    if (_retries.remove(key) != null) _reschedule();
+  }
+
+  /// The members [addRetry] registered.
+  Iterable<WebworkSyncRetry> get retries => _retries.values;
+
   // ── Scheduling ──────────────────────────────────────────────────────────
 
   /// Whether the shell wants the loop running.
@@ -190,7 +227,8 @@ class WebworkSyncScheduler {
   void _reschedule() {
     _timer?.cancel();
     _timer = null;
-    if (!_running || !_settings.enabled || _engines.isEmpty) return;
+    if (!_running || !_settings.enabled) return;
+    if (_engines.isEmpty && _retries.isEmpty) return;
     _schedule(_nextDelay());
   }
 
@@ -278,10 +316,30 @@ class WebworkSyncScheduler {
   ///   the ones [WebworkSyncEngine.needsCycle] selects — a manual sync is also
   ///   how a user asks to be told the truth about a document they suspect is
   ///   stale.
-  Future<void> syncAll() => _run(_engines.keys.toList(), manual: true);
+  Future<void> syncAll() async {
+    await _run(_engines.keys.toList(), manual: true);
+    await _retryPending();
+  }
+
+  /// Wakes every member that has work waiting, one after the other.
+  ///
+  /// After the containers, and sequentially, for the reason the cycles are:
+  /// a burst is what a secondary rate limit punishes. A member that throws
+  /// does not stop the others; what it threw is kept in [lastError].
+  Future<void> _retryPending() async {
+    for (final member in _retries.values.toList()) {
+      if (!_retries.containsKey(member.key) || !member.hasPending) continue;
+      try {
+        await member.retry();
+      } catch (error) {
+        _lastError = error;
+      }
+    }
+  }
 
   Future<void> _tick() async {
-    if (_engines.isEmpty || !_settings.enabled) return;
+    if (!_settings.enabled) return;
+    if (_engines.isEmpty) return _retryPending();
 
     // Retire the waits whose reset has passed; the rest decide, per backend,
     // in [_run].
@@ -292,8 +350,8 @@ class WebworkSyncScheduler {
     // the cycle, so they cost no head read either — a target the user turned
     // off must stop spending requests, not merely stop merging.
     final due = _engines.keys.where(_settings.syncsLocator).toList();
-    if (due.isEmpty) return;
-    await _run(due, manual: false);
+    if (due.isNotEmpty) await _run(due, manual: false);
+    await _retryPending();
   }
 
   /// One batched pass over [locators]: a head read per backend, then the
@@ -417,6 +475,7 @@ class WebworkSyncScheduler {
     }
     _forwards.clear();
     _engines.clear();
+    _retries.clear();
     await _statuses.close();
   }
 }

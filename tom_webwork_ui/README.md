@@ -119,8 +119,10 @@ more than one document at once:
   loop** (`sync` + a root-supplied unit factory, because the encrypted codec
   sits behind an entry point the shell may not name): membership follows the
   store exactly — an open joins, the last close leaves, and a §5 migration or
-  §4.2 conversion re-tracks under the new locator. An issue-backed folder joins
-  nothing. While a unit is alive the store writes **nothing** and clears
+  §4.2 conversion re-tracks under the new locator. An issue-backed folder has
+  no container and joins as a **retry member** (`WebworkSyncRetry`): its D11
+  §7.3 queue is tried on every tick that finds something waiting, and the
+  indicator is redrawn when it empties. While a unit is alive the store writes **nothing** and clears
   nothing, which is D11 §9 criterion 17's one-writer rule enforced by the
   unit's existence rather than by a branch a root has to remember. A backend that cannot be
   opened is **reported** (`WebworkShell` raises the dialog) and never swapped
