@@ -145,6 +145,12 @@ void registerWebworkContentViews(WebworkAppState app) {
           section: data.section,
           scope: data.scope,
           annotations: data.annotations,
+          // The shell's converged index for the document the board is in, so
+          // a drop and the Boards area read one index (D8 §3.3, seam S5).
+          todoIndex: switch (app.workspace.locatorOf(data.document)) {
+            final locator? => app.todoIndexFor(locator),
+            null => null,
+          },
           author: data.author,
           readOnly: data.readOnly,
           onChanged: data.onChanged,

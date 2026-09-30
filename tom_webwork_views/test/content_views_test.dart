@@ -218,6 +218,24 @@ void main() {
     expect(find.text('Write the spec'), findsOneWidget);
   });
 
+  testWidgets(
+      'WONEPRPD119-V1: the board holds the shell\'s converged todo index '
+      '[0930]', (tester) async {
+    final state = buildState();
+    addTearDown(state.dispose);
+    await tester.pumpWidget(host(state));
+    state.workspace.openDocument(opened('a.webwork'));
+    state.workspace.openSection(locator: 'a.webwork', sectionId: idBoard);
+    await tester.pump();
+
+    final board =
+        tester.widget<WebworkBoardView>(find.byType(WebworkBoardView));
+    expect(board.todoIndex, isNotNull);
+    expect(identical(board.todoIndex, state.todoIndexFor('a.webwork')), isTrue,
+        reason: 'a drop and the Boards area read one index (seam S5), not '
+            'a second one built per gesture');
+  });
+
   testWidgets('the source view mode shows a read-only content dump',
       (tester) async {
     final state = buildState();

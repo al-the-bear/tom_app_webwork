@@ -42,6 +42,7 @@ class WebworkBoardView extends StatefulWidget {
     required this.section,
     required this.scope,
     this.annotations,
+    this.todoIndex,
     this.author = WebworkIdentity.unknownAuthorId,
     this.readOnly = false,
     this.today,
@@ -61,6 +62,19 @@ class WebworkBoardView extends StatefulWidget {
   /// came from. Passing it to one and not the other would produce cards that
   /// cannot be dropped.
   final WebworkAnnotationStore? annotations;
+
+  /// The D8 §3.3 index a drop routes its write through — the shell's
+  /// **converged** one for this document (`WebworkAppState.todoIndexFor`), so
+  /// the board and the Boards area read one index and cannot give two answers
+  /// about one todo (seam S5).
+  ///
+  /// Null where there is no shell to hold one — a board rendered on its own,
+  /// or in a test — and then a drop builds one over [document] and
+  /// [annotations], which is the same answer at the cost of parsing every
+  /// todo body once per gesture. It must be converged when supplied: a stale
+  /// index would route a drop to a section the todo has left, which is why
+  /// `byId` is checked before the write.
+  final WebworkTodoIndex? todoIndex;
 
   /// Who a write to an **anchored** todo is attributed to (D11 §1.2).
   ///
@@ -204,11 +218,12 @@ class _WebworkBoardViewState extends State<WebworkBoardView> {
     // the body: a todo has **one** write path, and only the index knows whether
     // the item behind a card lives in a section body or in the folder's
     // collaboration file. A drop and a checklist row therefore cannot drift.
-    final index = WebworkTodoIndex.build(
-      sections: widget.document.sections.values.toList(),
-      annotations: widget.annotations,
-      author: widget.author,
-    );
+    final index = widget.todoIndex ??
+        WebworkTodoIndex.build(
+          sections: widget.document.sections.values.toList(),
+          annotations: widget.annotations,
+          author: widget.author,
+        );
     if (index.byId(card.itemId!) == null) {
       _refuse('The card\'s item is no longer in its section.');
       return;
