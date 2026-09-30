@@ -171,6 +171,7 @@ Future<int> main(List<String> args) async {
     // timestamp, which is the habit this tool exists to remove.
     final buffer = StringBuffer();
     var exitCode = 0;
+    final deaths = <LiveTestFailure>[];
     for (final group in groups) {
       // `flutter test` leaves its `flutter_tester` host alive after it exits.
       // One per invocation is invisible; `--repeat 10` accumulates ten live
@@ -237,19 +238,36 @@ Future<int> main(List<String> args) async {
         stdoutEncoding: null,
         stderrEncoding: null,
       );
+      var leaked = 0;
       if (group.isFlutter) {
         final reaped = _reapLeakedTesters(before);
+        leaked = reaped.length;
         if (reaped.isNotEmpty) {
           buffer.writeln('run_live_tests: reaped ${reaped.length} leaked '
               'flutter_tester process(es) left by `flutter test`: '
               '${reaped.join(', ')}');
         }
       }
-      buffer.writeln('── ${group.package} ─────────────────────────────');
-      buffer.writeln(decodeProcessOutput(
+      final text = decodeProcessOutput(
         result.stdout as List<int>,
         result.stderr as List<int>,
-      ));
+      );
+      buffer.writeln('── ${group.package} ─────────────────────────────');
+      buffer.writeln(text);
+      // A child ended by a signal wrote no `[E]`; say what ended it, in the
+      // log and in the failures re-printed last (woneprpd99).
+      final death = describeProcessDeath(
+        package: group.package,
+        exitCode: result.exitCode,
+        output: text,
+        leakedTesters: leaked,
+      );
+      if (death != null) {
+        buffer
+          ..writeln('run_live_tests: ${death.test}')
+          ..writeln(death.detail);
+        deaths.add(death);
+      }
       if (result.exitCode != 0) exitCode = result.exitCode;
     }
     final output = buffer.toString();
@@ -257,7 +275,7 @@ Future<int> main(List<String> args) async {
     final log = File('${dir.path}/run-${run.toString().padLeft(3, '0')}.log');
     log.writeAsStringSync(output);
 
-    final found = extractFailures(output);
+    final found = [...extractFailures(output), ...deaths];
     if (result.exitCode != 0 || found.isNotEmpty) {
       failedRuns.add(run);
       failures[run] = found;
@@ -284,9 +302,10 @@ Future<int> main(List<String> args) async {
     }
   }
   if (failures.values.any((f) => f.isEmpty) && failedRuns.isNotEmpty) {
-    stdout.writeln('\nrun_live_tests: a run was red but printed no [E] block — '
-        'read the log itself; the process may have died before the reporter '
-        'wrote one.');
+    // A signal is named above as a process death, so this is only reached by
+    // a child that EXITED non-zero on its own and printed no block.
+    stdout.writeln('\nrun_live_tests: a run was red but printed no [E] block and '
+        'was not ended by a signal — read the log itself.');
   }
   return tally.allGreen ? 0 : 1;
 }

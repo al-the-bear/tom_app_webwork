@@ -239,3 +239,72 @@ String liveLogDirName(DateTime at) {
   return '${u.year}${two(u.month)}${two(u.day)}T'
       '${two(u.hour)}${two(u.minute)}${two(u.second)}';
 }
+
+/// The names of the POSIX signals a test child is plausibly ended by.
+const _signalNames = {
+  1: 'SIGHUP',
+  2: 'SIGINT',
+  6: 'SIGABRT',
+  9: 'SIGKILL',
+  11: 'SIGSEGV',
+  15: 'SIGTERM',
+};
+
+/// Attributes a test process that was ended by a signal, or null when it was
+/// not (woneprpd99).
+///
+/// THE FAILURE THIS NAMES. Twice in twelve live runs the `tom_webwork_app`
+/// section stopped mid-test with no `[E]`, no assertion and nothing on stderr,
+/// and the runner could say only "the process may have died". Reproduced
+/// deliberately under this runner's exact capture, the signature belongs to one
+/// cause and not to the suites: **SIGKILL to the `flutter test` tool** stops
+/// stdout mid-test, writes nothing to stderr, and leaves the `flutter_tester`
+/// host running — which is what the reaper then found (`reaped 1`). Every
+/// in-suite candidate was tried and each fails legibly instead: an error in the
+/// root zone, a late unawaited error, a `runAsync` body still in flight, even
+/// the tester calling `exit` — all print an `[E]` or a stderr block, and none
+/// leaks a tester. SIGTERM prints a failure too. So a suite cannot turn this
+/// into a message, because SIGKILL is not catchable and it is not the suite's
+/// process that receives it; what CAN be done is to stop calling it "may have
+/// died" when `Process.run` has the exit code in hand.
+///
+/// [exitCode] is the child's, negative for a signal on POSIX. [output] is what
+/// it printed, for the last test that started. [leakedTesters] is how many
+/// test hosts outlived it — the corroboration that the TOOL was killed and not
+/// the host.
+LiveTestFailure? describeProcessDeath({
+  required String package,
+  required int exitCode,
+  required String output,
+  int leakedTesters = 0,
+}) {
+  if (exitCode >= 0) return null;
+  final signal = -exitCode;
+  final name = _signalNames[signal] ?? 'signal $signal';
+  final started = output
+      .split('\n')
+      .where(_reporterLine.hasMatch)
+      .map((l) =>
+          l.replaceFirst(RegExp(r'^\d\d:\d\d \+\d+( ~\d+)?( -\d+)?: '), ''))
+      .where((l) => !l.startsWith('loading ') && !l.contains('tests passed'))
+      .toList();
+  final running = started.isEmpty ? '(no test had started)' : started.last;
+  return LiveTestFailure(
+    test: '$package: the test process was ended by $name (exit code $exitCode) '
+        '[process death]',
+    detail: [
+      '  The reporter wrote nothing after this, because it was not given the '
+          'chance to.',
+      '  Running when it ended: $running',
+      if (leakedTesters > 0)
+        '  $leakedTesters test host(s) outlived it, so the TOOL was ended and '
+            'the host was not — the suite under test did not crash.'
+      else
+        '  No test host outlived it.',
+      if (signal == 9)
+        '  SIGKILL cannot be caught and did not come from the suite: it is sent '
+            'from outside the test tree — another process, or the OS. Nothing in '
+            'the suites can turn it into an assertion (woneprpd99).',
+    ].join('\n'),
+  );
+}
