@@ -118,6 +118,18 @@ class StandaloneNodeAiTransport implements WebworkAiTransport {
   CliServerAiChannel? _channel;
   StreamSubscription<String>? _stderrSub;
 
+  /// Completes when the child's stderr closes — see [stderrDrainBound].
+  Completer<void>? _stderrDrained;
+
+  /// How long an early-exit report waits for the child's stderr to close.
+  ///
+  /// The exit code and the last lines arrive on different pipes, and the exit
+  /// can win; a report composed at that moment says "wrote nothing to stderr"
+  /// about a child that stated its cause. Bounded rather than unconditional,
+  /// because a grandchild holding the inherited pipe keeps it open after the
+  /// child has gone.
+  static const stderrDrainBound = Duration(seconds: 2);
+
   /// The child's most recent stderr lines, kept whether or not [onStderr] is
   /// bound: when it dies before it is ready, these say WHY, and the exit code
   /// alone does not (woneprpd103).
@@ -282,6 +294,8 @@ class StandaloneNodeAiTransport implements WebworkAiTransport {
     }
     _process = process;
 
+    final stderrDrained = Completer<void>();
+    _stderrDrained = stderrDrained;
     _stderrSub = process.stderr
         .transform(utf8.decoder)
         .transform(const LineSplitter())
@@ -289,6 +303,10 @@ class StandaloneNodeAiTransport implements WebworkAiTransport {
       _stderrTail.add(line);
       if (_stderrTail.length > _stderrTailLines) _stderrTail.removeAt(0);
       onStderr?.call(line);
+    }, onDone: () {
+      if (!stderrDrained.isCompleted) stderrDrained.complete();
+    }, onError: (Object _) {
+      if (!stderrDrained.isCompleted) stderrDrained.complete();
     });
 
     final int port;
@@ -390,7 +408,18 @@ class StandaloneNodeAiTransport implements WebworkAiTransport {
       }
     });
 
-    unawaited(process.exitCode.then((code) {
+    unawaited(process.exitCode.then((code) async {
+      if (ready.isCompleted) return;
+      // The exit code and the child's last stderr lines travel on different
+      // pipes, and the exit routinely arrives first — measured: one run in
+      // twenty reported "wrote nothing to stderr" for a child that had written
+      // its cause. So the report waits for stderr to close, bounded, because a
+      // grandchild that inherited the pipe can hold it open after the child
+      // itself is gone.
+      await _stderrDrained?.future.timeout(
+        stderrDrainBound,
+        onTimeout: () {},
+      );
       if (ready.isCompleted) return;
       ready.completeError(WebworkAiTransportException(
         WebworkAiTransportErrorKind.unreachable,

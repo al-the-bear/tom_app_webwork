@@ -256,5 +256,77 @@ void main() {
           ? 'a POSIX shell script stands in for node'
           : null,
     );
+
+    // woneprpd134. The exit code and the child's stderr travel on different
+    // pipes, and the exit can arrive first: under load, one full-suite run in
+    // twenty reported "wrote nothing to stderr" for a child that had written
+    // its cause, and a stress of this scenario lost the cause 4 times in 200.
+    // Both tests below make the ordering deterministic with a grandchild that
+    // inherits the stderr pipe, so the pipe outlives the child.
+
+    Future<WebworkAiTransportException> earlyExit(String body) async {
+      final dir = Directory.systemTemp.createTempSync('woneprpd134');
+      addTearDown(() => dir.deleteSync(recursive: true));
+      final script = File('${dir.path}/server.mjs')..writeAsStringSync('');
+      final node = File('${dir.path}/fake-node')
+        ..writeAsStringSync(
+          '#!/bin/sh\n'
+          'if [ "\$1" = "--version" ]; then echo "fake"; exit 0; fi\n'
+          '$body'
+          'exit 7\n',
+        );
+      Process.runSync('chmod', ['755', node.path]);
+      final transport = StandaloneNodeAiTransport(
+        nodeExecutable: node.path,
+        serverScript: script.path,
+        startupTimeout: const Duration(seconds: 10),
+      );
+      addTearDown(transport.close);
+      final error = await transport.connect().then<Object?>(
+        (_) => null,
+        onError: (Object e) => e,
+      );
+      return error! as WebworkAiTransportException;
+    }
+
+    test(
+      'D134-01: stderr that arrives after the exit code is still in the '
+      'report [0930]',
+      () async {
+        final e = await earlyExit(
+          '(sleep 0.3; echo "Error: late cause" >&2) &\n',
+        );
+        expect(e.message, contains('exited with code 7'));
+        expect(e.message, contains('late cause'),
+            reason: 'the report was composed before stderr had drained');
+      },
+      skip: Platform.isWindows
+          ? 'a POSIX shell script stands in for node'
+          : null,
+    );
+
+    test(
+      'D134-02: a pipe held open by a grandchild delays the report by the '
+      'bound, not indefinitely [0930]',
+      () async {
+        final watch = Stopwatch()..start();
+        final e = await earlyExit(
+          'echo "Error: early cause" >&2\n'
+          '(sleep 15) &\n',
+        );
+        watch.stop();
+        expect(e.message, contains('early cause'));
+        expect(
+          watch.elapsed,
+          lessThan(StandaloneNodeAiTransport.stderrDrainBound +
+              const Duration(seconds: 3)),
+          reason: 'the report must not wait for a pipe the child no longer '
+              'holds',
+        );
+      },
+      skip: Platform.isWindows
+          ? 'a POSIX shell script stands in for node'
+          : null,
+    );
   });
 }
