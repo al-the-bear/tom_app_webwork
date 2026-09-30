@@ -23,6 +23,24 @@ const scaleOptInVar = 'WEBWORK_SCALE_TEST';
 /// `owner/repo` of the corpus repository.
 const scaleRepoVar = 'WEBWORK_SCALE_REPO';
 
+/// The retirement's own opt-in, beyond [scaleOptInVar].
+///
+/// A retirement is as irreversible as a create: the surplus issues are closed
+/// and stripped of the family label and the body marker, so the walk and the
+/// search stop seeing them and only a human can find them again. A second
+/// variable, never implied by the first, because the first is already an
+/// hour of quota and the second is the only thing that ever *reduces* the
+/// corpus (woneprpd91).
+const scaleRetireVar = 'WEBWORK_SCALE_RETIRE';
+
+/// Minutes the retirement stage may spend before stopping cleanly, or unset
+/// for no bound. A retirement of several hundred issues is longer than one
+/// command's patience; the stage is resumable by construction (a retired
+/// issue is no longer family-labelled, so the next run does not list it),
+/// and stopping on its own releases the live lock rather than leaving it to
+/// go stale.
+const scaleRetireBudgetVar = 'WEBWORK_SCALE_RETIRE_BUDGET';
+
 /// How many annotated sections the corpus should hold.
 const scaleSizeVar = 'WEBWORK_SCALE_SECTIONS';
 
@@ -172,8 +190,8 @@ and cannot show the one thing the numbers exist for: whether the lag is still
 inside the window as the corpus gets bigger. The series is the evidence; one
 number is an anecdote.
 
-| run (UTC) | repository | corpus | worst lag | window | margin | verdict |
-| --- | --- | --- | --- | --- | --- | --- |
+| run (UTC) | repository | corpus | worst lag | window | margin | verdict | retired | after |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
 ''';
 
 /// The verdict a run reached about the consistency window.
@@ -202,13 +220,31 @@ String scaleLedgerRow({
   required Duration? worst,
   required Duration window,
   required ScaleVerdict verdict,
+  required int retired,
+  required int after,
 }) {
   final margin = worst == null
       ? '—'
       : '${marginOf(worst: worst, window: window).toStringAsFixed(2)}×';
   return '| ${_stamp(at)} | `$repository` | $corpus | '
       '${worst == null ? '—' : _s(worst)} | ${_s(window)} | $margin | '
-      '${verdict.label} |';
+      '${verdict.label} | $retired | $after |';
+}
+
+/// Which family-labelled issues a retirement closes: the **newest** beyond
+/// [target], by issue number, so the oldest [target] stay as the stable
+/// corpus and what goes is what the latest runs added.
+///
+/// [numbers] in any order; the answer is ascending. Empty at or below the
+/// target — a retirement never takes the corpus under what S1 would seed
+/// back, which would be paying twice for nothing.
+List<int> surplusToRetire({
+  required Iterable<int> numbers,
+  required int target,
+}) {
+  final sorted = numbers.toList()..sort();
+  if (sorted.length <= target) return const [];
+  return sorted.sublist(target);
 }
 
 /// The per-run report's file name: one file per run, named by when it ran.

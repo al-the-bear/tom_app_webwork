@@ -164,6 +164,8 @@ void main() {
         at: at,
         repository: 'al-the-bear/tom_webwork_livetest',
         corpus: 465,
+        retired: 0,
+        after: 465,
         worst: const Duration(milliseconds: 6400),
         window: const Duration(seconds: 15),
         verdict: ScaleVerdict.ok,
@@ -171,7 +173,7 @@ void main() {
       expect(measured, startsWith('| 2026-09-22 01:23:45Z |'));
       expect(measured.split('\n'), hasLength(1),
           reason: 'a row that wrapped would break the table it is appended to');
-      expect('|'.allMatches(measured), hasLength(8));
+      expect('|'.allMatches(measured), hasLength(10));
       expect(measured, contains('6.4 s'));
       expect(measured, contains('2.34×'));
       expect(measured, contains('| ok |'));
@@ -180,6 +182,8 @@ void main() {
         at: at,
         repository: 'al-the-bear/tom_webwork_livetest',
         corpus: 0,
+        retired: 0,
+        after: 0,
         worst: null,
         window: const Duration(seconds: 15),
         verdict: ScaleVerdict.notMeasured,
@@ -187,7 +191,7 @@ void main() {
       // A blank cell in a series reads as "nothing changed", which is the one
       // thing a run that did not measure the lag does not claim.
       expect(unmeasured, contains('not measured'));
-      expect('|'.allMatches(unmeasured), hasLength(8));
+      expect('|'.allMatches(unmeasured), hasLength(10));
 
       expect(scaleLedgerHeader, contains('| run (UTC) |'));
       expect(scaleLedgerHeader.trimRight(), endsWith('| --- |'),

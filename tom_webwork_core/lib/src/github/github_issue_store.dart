@@ -761,44 +761,7 @@ final class WebworkGitHubIssueAnnotationStore extends WebworkAnnotationStoreBase
     // request log reads the same twice.
     final ordered = _issueNumbers.keys.toList()..sort();
     for (final sectionId in ordered) {
-      final number = _issueNumbers[sectionId]!;
-      final issue = await _guard(
-        sectionId,
-        'read issue #$number before retiring it',
-        () => client.getIssue(owner: owner, repo: repo, number: number),
-      );
-
-      final body = issue.body ?? '';
-      if (sectionIdOf(body) == sectionId) {
-        await _guard(
-          sectionId,
-          'neutralise the section marker on issue #$number',
-          () => client.updateIssue(
-            owner: owner,
-            repo: repo,
-            number: number,
-            body: retireIssueBody(body, sectionId),
-          ),
-        );
-      }
-
-      // Only the labels the issue actually carries: GitHub answers 404 for a
-      // label that is not on the issue, so removing blind would turn a resumed
-      // retirement into a failure.
-      final present = issue.labels.map((l) => l.name).toSet();
-      for (final label in [familyLabel, sectionLabel(sectionId)]) {
-        if (!present.contains(label)) continue;
-        await _guard(
-          sectionId,
-          'remove the label "$label" from issue #$number',
-          () => client.removeLabelFromIssue(
-            owner: owner,
-            repo: repo,
-            issueNumber: number,
-            label: label,
-          ),
-        );
-      }
+      await retireIssue(sectionId: sectionId, number: _issueNumbers[sectionId]!);
     }
 
     // Every cache keyed by section is now a claim about a folder this store no
@@ -1120,6 +1083,61 @@ final class WebworkGitHubIssueAnnotationStore extends WebworkAnnotationStoreBase
       );
       ids.remove(comment.id);
       _threadChanged(sectionId);
+    }
+  }
+
+  /// Makes one issue undiscoverable as [sectionId]'s annotation source: the
+  /// body marker is neutralised (so the marker search stops matching it) and
+  /// the family and section labels are removed (so the label walk stops
+  /// listing it). The thread and its prose survive; nothing is deleted, and
+  /// the issue is not closed — that is a caller's decision, not a
+  /// retirement's.
+  ///
+  /// Public because a **corpus** has to be brought back to size the same way
+  /// a folder is retired (D11 §5): the scale suite grows its repository by
+  /// ~130 issues a run and GitHub cannot delete one, so the only way down is
+  /// this, per surplus issue, and a second copy of these steps would be the
+  /// one that stopped agreeing with the walk and the search (woneprpd91).
+  Future<void> retireIssue({
+    required String sectionId,
+    required int number,
+  }) async {
+    final issue = await _guard(
+      sectionId,
+      'read issue #$number before retiring it',
+      () => client.getIssue(owner: owner, repo: repo, number: number),
+    );
+
+    final body = issue.body ?? '';
+    if (sectionIdOf(body) == sectionId) {
+      await _guard(
+        sectionId,
+        'neutralise the section marker on issue #$number',
+        () => client.updateIssue(
+          owner: owner,
+          repo: repo,
+          number: number,
+          body: retireIssueBody(body, sectionId),
+        ),
+      );
+    }
+
+    // Only the labels the issue actually carries: GitHub answers 404 for a
+    // label that is not on the issue, so removing blind would turn a resumed
+    // retirement into a failure.
+    final present = issue.labels.map((l) => l.name).toSet();
+    for (final label in [familyLabel, sectionLabel(sectionId)]) {
+      if (!present.contains(label)) continue;
+      await _guard(
+        sectionId,
+        'remove the label "$label" from issue #$number',
+        () => client.removeLabelFromIssue(
+          owner: owner,
+          repo: repo,
+          issueNumber: number,
+          label: label,
+        ),
+      );
     }
   }
 

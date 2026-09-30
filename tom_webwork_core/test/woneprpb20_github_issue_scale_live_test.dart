@@ -240,6 +240,12 @@ void main() {
   final target = int.tryParse(Platform.environment[scaleSizeVar] ?? '') ??
       defaultScaleSections;
   final arms = scaleArms(Platform.environment[scaleArmsVar]);
+  // The retirement's own opt-in: never implied by the suite's.
+  final retire = Platform.environment[scaleRetireVar] == '1';
+  final retireBudget = Duration(
+    minutes: int.tryParse(Platform.environment[scaleRetireBudgetVar] ?? '') ??
+        0,
+  );
   final owner = slug.split('/')[0];
   final repo = slug.split('/')[1];
   final token = config.token;
@@ -266,6 +272,11 @@ void main() {
   /// and S3 skipped every arm, so both passed while measuring nothing. A
   /// mislabelled measurement is a bad report; a vacuous green is a bad test.
   List<String>? observed;
+
+  /// What S7 retired this run, and the corpus it left — the two ledger
+  /// columns that show the series holding at its target instead of climbing.
+  var retiredThisRun = 0;
+  int? corpusAfter;
 
   /// The corpus as **this** stage observes it, walked once per run.
   ///
@@ -378,6 +389,8 @@ void main() {
       worst: worstLag,
       window: WebworkGitHubIssueAnnotationStore.defaultListConsistencyWindow,
       verdict: verdict,
+      retired: retiredThisRun,
+      after: corpusAfter ?? observed?.length ?? 0,
     ));
     client.close();
     counter.close();
@@ -859,5 +872,75 @@ void main() {
           reason: 'a duplicate is the failure mode of a too-short consistency '
               'window, and nothing merges it');
     }, timeout: const Timeout(Duration(minutes: 15)));
+
+    // **After S6, and the order is load-bearing.** S4 and S5 measure a create
+    // and have no further use for what they created; S6 is the one stage that
+    // wants every issue the repository has ever held. So the run's own
+    // creations are retired at its end, once S6 has seen them — S7 before S6
+    // would hide from the duplicate check exactly the issues most likely to
+    // be duplicates (woneprpd91).
+    test(
+        'WONEPRPB20-S7: the corpus is brought back to its target — the newest '
+        'surplus issues retired and closed (opt-in, $scaleRetireVar=1) [0930]',
+        () async {
+      report.heading('S7 — retirement of the surplus');
+      if (!retire) {
+        report.line('- not requested: set $scaleRetireVar=1 to retire the '
+            'surplus. A retirement is as irreversible as a create.');
+        return;
+      }
+      final all = await client.listAllIssues(
+        owner: owner,
+        repo: repo,
+        state: 'all',
+        labels: const [WebworkGitHubIssueAnnotationStore.familyLabel],
+      );
+      final sectionOf = <int, String>{
+        for (final issue in all)
+          if (WebworkGitHubIssueAnnotationStore.sectionIdOf(issue.body)
+              case final String id)
+            issue.number: id,
+      };
+      final surplus =
+          surplusToRetire(numbers: sectionOf.keys, target: target);
+      report.line('- ${sectionOf.length} annotated sections, target $target: '
+          '${surplus.length} to retire'
+          '${retireBudget > Duration.zero ? ', budget $retireBudget' : ''}');
+      if (surplus.isEmpty) {
+        corpusAfter = sectionOf.length;
+        return;
+      }
+
+      final store = storeOn();
+      addTearDown(store.dispose);
+      final deadline =
+          retireBudget > Duration.zero ? DateTime.now().add(retireBudget) : null;
+      final m = await measure('retire ${surplus.length} issues', () async {
+        for (final number in surplus) {
+          if (deadline != null && DateTime.now().isAfter(deadline)) break;
+          // The same steps a folder retirement performs (D11 §5), per issue,
+          // then closed — closing is the corpus's decision, not the store's.
+          await store.retireIssue(sectionId: sectionOf[number]!, number: number);
+          await client.closeIssue(owner: owner, repo: repo, number: number);
+          retiredThisRun++;
+        }
+      });
+      report.line('- retired $retiredThisRun of ${surplus.length} '
+          '(${retiredThisRun == 0 ? 0 : (m.elapsed.inMilliseconds / retiredThisRun).round()} ms each)');
+      if (retiredThisRun < surplus.length) {
+        report.line('- **${surplus.length - retiredThisRun} still surplus**: '
+            'the budget ran out; the next run resumes, since a retired issue '
+            'is no longer family-labelled');
+      }
+
+      // Re-observed, not computed: the walk is what every later run trusts.
+      observed = null;
+      corpusAfter = (await observedCorpus()).length;
+      report.line('- corpus after: $corpusAfter');
+      if (retiredThisRun == surplus.length) {
+        expect(corpusAfter, target,
+            reason: 'a full retirement leaves the corpus at its target');
+      }
+    }, timeout: const Timeout(Duration(hours: 2)));
   });
 }
