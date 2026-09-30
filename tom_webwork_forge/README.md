@@ -47,8 +47,18 @@ is in the same position — and it is not fixable from this side, because
 ## What is not here yet
 
 The rest of D12, each piece with a todo of its own: §2.2 undo-history
-metadata, §5 hosted keys and settings (and with them print/export in Forge),
-and §6 diagnostics.
+metadata, persisting hosted settings and remembered keys, and print/export in
+Forge.
+
+## Keys, settings and problems when hosted
+
+Pass the Forge app's navigator key to `WebworkForgeModule(navigatorKey: …)`.
+A document whose KDBX container needs a key then raises Webwork's own masked
+key dialog on that navigator, and the key goes to the module's one
+`WebworkKeyController` — never to Forge's config, storage or secrets. The
+config panel is the standalone settings panel. Warnings and errors from
+Webwork's diagnostics port appear in Forge's Problems panel
+(`WebworkForgeDiagnostics`), filed under the document they name.
 
 ## Registering it with a Forge shell
 

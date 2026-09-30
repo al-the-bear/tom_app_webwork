@@ -57,7 +57,7 @@ void main() {
     dir = Directory.systemTemp.createTempSync('woneprpd128');
     zip = '${dir.path}/handbook.webwork.zip';
     bundle = '${dir.path}/notes.webwork';
-    final app = webworkForgeDefaultApp();
+    final app = webworkForgeDefaultApp(WebworkForgeHosting.fresh());
     for (final locator in [zip, bundle]) {
       await app.lifecycle.save(
         WebworkOpenDocument(locator: locator, document: _doc()),

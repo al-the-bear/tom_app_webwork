@@ -4,7 +4,8 @@ import 'package:file_picker/file_picker.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:tom_forge_core/tom_forge_core.dart' show EditorListChangeEvent;
+import 'package:tom_forge_core/tom_forge_core.dart'
+    show EditorListChangeEvent, ForgeDiagnosticCollection;
 import 'package:tom_forge_ui/tom_forge_ui.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 import 'package:tom_webwork_core/tom_webwork_io.dart';
@@ -12,29 +13,57 @@ import 'package:tom_webwork_core/tom_webwork_kdbx.dart';
 import 'package:tom_webwork_ui/tom_webwork_ui.dart';
 import 'package:tom_webwork_views/tom_webwork_views.dart';
 
+import 'forge_diagnostics.dart';
 import 'forge_webwork_editor.dart';
 
-/// The hosted workspace a Forge shell gets for one opened document — the
-/// standalone desktop root's wiring, minus what is D12 §5's (hosted keys and
-/// settings, `woneprpd129`): local-filesystem storage, the bundle and KDBX
-/// codecs, and the one content-view registration both roots call.
-WebworkAppState webworkForgeDefaultApp() {
-  final provider = WebworkKeyProvider();
-  final keys = WebworkKeyController(
-    provider: provider,
-    store: InMemoryWebworkKeyStore(),
-  );
+/// What every document state the module creates shares: the keys, which
+/// belong to the user's session rather than to one document, and the §6
+/// diagnostics sink.
+class WebworkForgeHosting {
+  const WebworkForgeHosting({
+    required this.keys,
+    required this.keyProvider,
+    required this.diagnostics,
+  });
+
+  /// Hosting with keys of its own and no diagnostics — for a state that is not
+  /// one of the module's documents, such as a tool writing a document.
+  factory WebworkForgeHosting.fresh() {
+    final provider = WebworkKeyProvider();
+    return WebworkForgeHosting(
+      keys: WebworkKeyController(
+        provider: provider,
+        store: InMemoryWebworkKeyStore(),
+      ),
+      keyProvider: provider,
+      diagnostics: const WebworkNullDiagnostics(),
+    );
+  }
+
+  final WebworkKeyController keys;
+
+  /// The KDBX binding [keys] resolves through, which the KDBX codec needs.
+  final WebworkKeyProvider keyProvider;
+  final WebworkDiagnostics diagnostics;
+}
+
+/// The hosted workspace for one opened document — the standalone desktop
+/// root's wiring over the module's shared [WebworkForgeHosting]:
+/// local-filesystem storage, the bundle and KDBX codecs, and the one
+/// content-view registration both roots call.
+WebworkAppState webworkForgeDefaultApp(WebworkForgeHosting hosting) {
   final app = WebworkAppState(
     workspace: WebworkWorkspaceController(),
     lifecycle: WebworkLifecycleController(
-      keys: keys,
+      keys: hosting.keys,
       backends: const [LocalFileSystemStorage()],
       codecs: [
         const WebworkBundleDocumentCodec(),
-        WebworkKdbxDocumentCodec(keys: provider),
+        WebworkKdbxDocumentCodec(keys: hosting.keyProvider),
       ],
     ),
-    keys: keys,
+    keys: hosting.keys,
+    diagnostics: hosting.diagnostics,
   );
   registerWebworkContentViews(app);
   return app;
@@ -55,10 +84,32 @@ WebworkAppState webworkForgeDefaultApp() {
 /// it reads a file as text — something a directory bundle, a ZIP and an
 /// encrypted container would not survive.
 class WebworkForgeModule extends ForgeModule {
-  WebworkForgeModule({WebworkAppState Function()? createApp})
-      : _createApp = createApp ?? webworkForgeDefaultApp;
+  WebworkForgeModule({
+    this.navigatorKey,
+    WebworkKeyStore? keyStore,
+    WebworkAppState Function(WebworkForgeHosting hosting)? createApp,
+  })  : _createApp = createApp ?? webworkForgeDefaultApp,
+        _keyStore = keyStore ?? InMemoryWebworkKeyStore();
 
-  final WebworkAppState Function() _createApp;
+  /// The Forge shell's navigator — the host's dialog surface (D12 §5). The
+  /// key prompt is shown on it; without it a document that needs a key is
+  /// reported instead of prompted for.
+  final GlobalKey<NavigatorState>? navigatorKey;
+
+  final WebworkAppState Function(WebworkForgeHosting hosting) _createApp;
+
+  final WebworkKeyStore _keyStore;
+  final WebworkKeyProvider _keyProvider = WebworkKeyProvider();
+
+  /// The P8 keys, shared by every document this module opens and held by
+  /// Webwork's own key store: a key entered in the prompt goes here and
+  /// nowhere else — never into Forge's config, storage or secrets (§5).
+  late final WebworkKeyController keys =
+      WebworkKeyController(provider: _keyProvider, store: _keyStore);
+
+  /// The §6 binding, created on [activate] from the shell's diagnostics.
+  WebworkDiagnostics _diagnostics = const WebworkNullDiagnostics();
+  ForgeDiagnosticCollection? _collection;
   ForgeShellApi? _shell;
   final Map<String, ForgeWebworkEditor> _open = {};
   final List<StreamSubscription<Object?>> _subscriptions = [];
@@ -83,6 +134,9 @@ class WebworkForgeModule extends ForgeModule {
   @override
   void activate(ForgeShellApi shell) {
     _shell = shell;
+    final collection = shell.diagnostics.createCollection('webwork');
+    _collection = collection;
+    _diagnostics = WebworkForgeDiagnostics(collection);
     _subscriptions
       ..add(shell.systemState.onEditorsChanged.listen(_onEditorsChanged))
       ..add(shell.systemState.onFocusChanged.listen((_) => _refreshActive()))
@@ -106,6 +160,9 @@ class WebworkForgeModule extends ForgeModule {
     _open.clear();
     activeEditor.value = null;
     _status.value = '';
+    _collection?.dispose();
+    _collection = null;
+    _diagnostics = const WebworkNullDiagnostics();
     _shell = null;
   }
 
@@ -173,14 +230,30 @@ class WebworkForgeModule extends ForgeModule {
       shell.layout.openEditor(existing, existing.uri);
       return existing;
     }
-    final app = _createApp();
+    final app = _createApp(WebworkForgeHosting(
+      keys: keys,
+      keyProvider: _keyProvider,
+      diagnostics: _diagnostics,
+    ));
     try {
-      final open = await app.lifecycle.open(locator);
+      final open = await _openWithKey(app, locator);
+      if (open == null) {
+        app.dispose();
+        return null;
+      }
       app.workspace.openDocument(open);
     } catch (error) {
       app.dispose();
-      await shell.notifications
-          .showError('Webwork could not open "$locator": $error');
+      // One notice, two destinations, as in the standalone shell: the event to
+      // the §6 log (and so to Forge's Problems panel), the sentence to the
+      // user.
+      final notice = webworkStorageFailureNotice(
+        step: WebworkStorageStep.open,
+        locator: locator,
+        error: error,
+      );
+      _diagnostics.log(notice.event);
+      await shell.notifications.showError(notice.message);
       return null;
     }
     final editor = ForgeWebworkEditor(app: app, documentLocator: locator);
@@ -188,6 +261,37 @@ class WebworkForgeModule extends ForgeModule {
     shell.layout.openEditor(editor, editor.uri);
     _refreshActive();
     return editor;
+  }
+
+  /// Opens [locator], asking for its P8 key whenever the store reports that no
+  /// key it holds opens it (§5).
+  ///
+  /// The prompt is Webwork's own masked key dialog shown on the shell's
+  /// navigator — the host's dialog surface — rather than Forge's generic input
+  /// box, which would show a passphrase in clear. What the user enters goes
+  /// straight to [keys]. Null when the user cancels, or when there is no
+  /// navigator to ask on; the latter rethrows so the caller reports it.
+  Future<WebworkOpenDocument?> _openWithKey(
+      WebworkAppState app, String locator) async {
+    while (true) {
+      try {
+        return await app.lifecycle.open(locator);
+      } on WebworkKeyRequiredException catch (e) {
+        final context = navigatorKey?.currentContext;
+        if (context == null || !context.mounted) rethrow;
+        final request = await showWebworkKeyDialog(
+          context,
+          locator: locator,
+          reason: e.reason,
+        );
+        if (request == null) return null;
+        await keys.registerOverride(
+          locator,
+          request.material,
+          remember: request.remember,
+        );
+      }
+    }
   }
 
   // ── Actions (§4.1) ──
