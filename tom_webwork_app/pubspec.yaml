@@ -73,6 +73,11 @@ dependencies:
 dev_dependencies:
   flutter_test:
     sdk: flutter
+  # Tests that need a real binding and a real clock — a press that starts a
+  # real script run and waits for it (integration_test/). Run with
+  # `flutter test integration_test -d macos`.
+  integration_test:
+    sdk: flutter
   flutter_lints: ^6.0.0
   path: ^1.9.0
   # Test support shared between the packages' suites.

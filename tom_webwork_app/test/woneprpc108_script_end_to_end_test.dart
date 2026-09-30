@@ -83,6 +83,12 @@ int main() {
 /// press test is about is the *wiring* — the frame bar's menu reaching the
 /// controller over the body this root registered — and that answer arrives
 /// before any interpreter is involved.
+///
+/// That a press yields a *finished real run* is therefore not inferred from
+/// this test and E1 together: `integration_test/woneprpd146_press_run_test.dart`
+/// presses Run on the integration binding, where the clock is real, waits for
+/// the real host's verdict and asserts the one undo entry. This test and E1
+/// stay because they are fast and fail for different reasons.
 class _StalledScriptHost implements WebworkScriptHost {
   final List<WebworkScriptRun> runs = [];
 
@@ -169,7 +175,8 @@ void main() {
     // a run kicked off by a tap can only be awaited by the fake clock — which
     // is what made the first version of this test hang rather than fail. That
     // is a property of the harness and not of the product, so the tap gets its
-    // own test below and this one takes the route that can finish.
+    // own test below and this one takes the route that can finish. The two
+    // joined — a press that finishes a real run — are the integration test's.
     final result = await tester.runAsync(() => open.app.scripts.run(
           document: open.doc,
           locator: _locator,
@@ -202,7 +209,9 @@ void main() {
     //
     // It asserts that a run *started* and what it carried, not that one
     // finished — see [_StalledScriptHost] for why a real host cannot be
-    // pressed from inside `testWidgets` at all.
+    // pressed from inside `testWidgets` at all, and
+    // `integration_test/woneprpd146_press_run_test.dart` for the press that
+    // does wait for a real run.
     tester.view.physicalSize = const Size(1600, 1000);
     tester.view.devicePixelRatio = 1.0;
     addTearDown(tester.view.reset);

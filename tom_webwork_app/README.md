@@ -294,6 +294,20 @@ The **collaboration** one is its neighbour: a folder's store is created by the
 factory this root supplies, so only here can a sidecar appointment be seen
 reaching a calendar section the shell opened.
 
+The **script** one is split across two harnesses, because `testWidgets` runs a
+test in a fake-async zone where a future cannot complete while a worker isolate
+is working. `test/woneprpc108_script_end_to_end_test.dart` proves the press
+reaches the controller (against a host that never answers) and, separately,
+that a real run started from the controller leaves one undo entry.
+`integration_test/woneprpd146_press_run_test.dart` joins the two on the
+integration binding, where the clock is real: it presses Run in the section
+frame, waits for the real D4rt host's verdict and undoes the run in one step.
+It needs a device and is run by hand, not by `testkit :test`:
+
+```bash
+flutter test integration_test -d macos
+```
+
 ## Printing and the clipboard (D5 §7/§8)
 
 Both are host capabilities the shell borrows, and this root's answers are
