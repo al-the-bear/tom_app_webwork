@@ -45,6 +45,16 @@ import 'rich_text_sink.dart';
 /// are left on. What it does instead is hand the shell a
 /// [WebworkEditorRichTextSink] once it has a selection, so that the group
 /// commands this body.
+///
+/// **It requires a bounded height**, and is the one registered body that
+/// does not meet D6 §1's unbounded-layout obligation itself: `AppFlowyEditor`
+/// stands up an `Overlay` of its own for its floating toolbars, and an
+/// overlay asserts on infinite constraints whatever `shrinkWrap` says — an
+/// upstream fact, not a choice here. So it is built only where the height is
+/// bounded — a tab and a D5 §5 merge pane, both of which bound their body —
+/// and the §3.7 frame, the one host that hands a body an unbounded height,
+/// draws [WebworkTextSectionBody] for a `text` section instead. That body is
+/// the type's unbounded rendering, and is what is held to the obligation.
 class WebworkDocumentEditor extends StatefulWidget {
   const WebworkDocumentEditor({super.key, required this.data});
 

@@ -84,6 +84,11 @@ class WebworkBoardView extends StatefulWidget {
 
   final bool readOnly;
 
+  /// The height the columns take where nothing bounds the board (D6 §1): a
+  /// horizontal list of vertical lists has no intrinsic height, so the
+  /// unbounded arm is a band rather than a shrink-wrap.
+  static const double embeddedHeight = 360;
+
   /// Fixes the reference date for relative `due` windows; defaults to today.
   final DateTime? today;
 
@@ -582,12 +587,9 @@ class _WebworkBoardViewState extends State<WebworkBoardView> {
     );
   }
 
-  /// The height a board takes where nothing bounds it.
-  static const double embeddedHeight = 360;
-
   Widget _fill({required bool bounded, required Widget child}) => bounded
       ? Expanded(child: child)
-      : SizedBox(height: embeddedHeight, child: child);
+      : SizedBox(height: WebworkBoardView.embeddedHeight, child: child);
 
   Widget _columns(WebworkBoardProjection projection) => ListView.builder(
             scrollDirection: Axis.horizontal,

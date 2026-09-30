@@ -71,6 +71,19 @@ class WebworkSheetCellView extends StatelessWidget {
 /// through [SheetEngine.setRaw], which recalculates dependents, and the
 /// section content is rewritten on every change (no separate save step).
 class WebworkSheetGrid extends StatefulWidget {
+  /// The height a grid of [rows] rows takes where nothing bounds it (D6 §1):
+  /// header plus rows plus the grid's own chrome, capped so a large sheet
+  /// embedded in a host is a scrolling band rather than the whole page.
+  static double embeddedHeight(int rows) {
+    const chrome =
+        2 * (PlutoGridSettings.gridPadding + PlutoGridSettings.gridBorderWidth);
+    final natural = PlutoGridSettings.rowTotalHeight * (rows + 1) + chrome;
+    return natural < maxEmbeddedHeight ? natural : maxEmbeddedHeight;
+  }
+
+  /// The cap on [embeddedHeight].
+  static const double maxEmbeddedHeight = 400;
+
   const WebworkSheetGrid({
     this.onBlockSelected,
     super.key,
@@ -243,22 +256,12 @@ class WebworkSheetGridState extends State<WebworkSheetGrid> {
     return LayoutBuilder(
       builder: (context, constraints) => constraints.hasBoundedHeight
           ? grid
-          : SizedBox(height: embeddedHeight(rows), child: grid),
+          : SizedBox(
+              height: WebworkSheetGrid.embeddedHeight(rows),
+              child: grid,
+            ),
     );
   }
-
-  /// The height a grid of [rows] rows takes where nothing bounds it: header
-  /// plus rows plus the grid's own chrome, capped so a large sheet embedded in
-  /// a host is a scrolling band rather than the whole page.
-  static double embeddedHeight(int rows) {
-    const chrome = 2 * (PlutoGridSettings.gridPadding +
-        PlutoGridSettings.gridBorderWidth);
-    final natural = PlutoGridSettings.rowTotalHeight * (rows + 1) + chrome;
-    return natural < maxEmbeddedHeight ? natural : maxEmbeddedHeight;
-  }
-
-  /// The cap on [embeddedHeight].
-  static const double maxEmbeddedHeight = 400;
 
   /// The grid's state manager once loaded (test hook).
   PlutoGridStateManager? get stateManager => _stateManager;
