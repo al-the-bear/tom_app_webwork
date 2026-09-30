@@ -204,9 +204,11 @@ Future<int> main(List<String> args) async {
           // fair or unfair, somebody waits longer than a `setUpAll` is allowed
           // to take.
           //
-          // And the budget it is charged against is not one we set: measured,
-          // a library `@Timeout` does NOT bound `setUpAll` at all (a 45-second
-          // `setUpAll` survives a 20-second library timeout), so the suites
+          // And the budget it is charged against is not one we set: `setUpAll`
+          // is bounded by a fixed twelve minutes — `package:test_api`'s
+          // Declarer REPLACES the synthetic test's timeout with
+          // `Timeout(Duration(minutes: 12))` (woneprpd98) — so no annotation
+          // and no flag but `--ignore-timeouts` reaches it, and the suites
           // cannot buy themselves room to queue in.
           //
           // The lock stays, for every path that is not this one — a plain

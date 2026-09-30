@@ -34,7 +34,13 @@
 ///
 /// And a suite cannot buy itself room to wait in. **Measured: a library-level
 /// `@Timeout` does not bound `setUpAll` at all** — a 45-second `setUpAll`
-/// survives a 20-second library timeout. The first version of this guard
+/// survives a 20-second library timeout. **Why, from the source (woneprpd98):**
+/// `package:test_api`'s `Declarer` builds the `(setUpAll)` synthetic test with
+/// `_metadata.change(timeout: const Timeout(Duration(minutes: 12)))`, a
+/// replacement, so every configured timeout is overridden for it and the
+/// bound is twelve minutes fixed — which is the `TimeoutException after
+/// 0:12:00` both killed suites reported. C80-06 pins that to the resolved
+/// source. The first version of this guard
 /// asserted that every live suite carried `@Timeout` *because* it let
 /// `setUpAll` queue; the annotation is worth having for a suite's own long
 /// tests, but that rationale was false, and a guard defending a property
@@ -55,10 +61,12 @@
 library;
 
 import 'dart:io';
+import 'dart:isolate';
 
 import 'package:test/test.dart';
-import 'package:tom_webwork_testkit/github_live_config.dart';
 import 'package:tom_webwork_testkit/workspace_roots.dart';
+
+import 'support/github_live.dart';
 
 import '../tool/live_test_log.dart';
 
@@ -209,6 +217,47 @@ void main() {
           contains('if(!webworkLiveEnabled(env))returnnull;'),
           reason: 'GitHubLiveConfig.fromEnvironment must refuse without '
               '$webworkLiveVar — the gate the two checks above assume');
+    });
+
+    test(
+        'C80-06: setUpAll is bounded by package:test\'s own fixed twelve '
+        'minutes, pinned to the resolved source [0930]', () async {
+      // The mechanism behind the "12:00" both killed suites reported, read
+      // from the declarer this run actually resolves rather than from a
+      // memory of it: the synthetic `(setUpAll)` test is given
+      // `Timeout(Duration(minutes: 12))` by REPLACEMENT, so the library
+      // `@Timeout`, a factor, `--timeout` and a per-test `timeout:` are all
+      // overridden for it. The README and `LiveGitHubLock.acquire` state
+      // this as fact; a `package:test` release that changed it would make
+      // them false, and this is where that would be found.
+      final uri = await Isolate.resolvePackageUri(
+        Uri.parse('package:test_api/src/backend/declarer.dart'),
+      );
+      expect(uri, isNotNull, reason: 'test_api is resolvable under dart test');
+      final flat = File.fromUri(uri!)
+          .readAsStringSync()
+          .replaceAll(RegExp(r'\s+'), '');
+      expect(flat, contains('constTimeout(Duration(minutes:12))'),
+          reason: 'the declarer\'s synthetic-test timeout is no longer a '
+              'fixed twelve minutes; the README live-suite paragraph and '
+              'LiveGitHubLock.acquire say it is');
+      expect(flat, contains("_prefix('(setUpAll)'),_metadata.change(timeout:_timeout)"),
+          reason: 'the (setUpAll) synthetic test no longer REPLACES its '
+              'timeout with that constant; the docs say it does');
+    });
+
+    test(
+        'C80-07: the lock gives up before the harness kills the waiter '
+        '[0930]', () {
+      // A waiter waits in `setUpAll`, and C80-06 says what bounds that: a
+      // fixed twelve minutes. A `maxWait` at or past it is a wait nobody
+      // reaches — the suite dies as `Test timed out` with no word of whose
+      // run it queued behind, which is what both kills on 2026-09-22 looked
+      // like. Under the bound, the lock times out first and says so.
+      expect(LiveGitHubLock.maxWait, lessThan(const Duration(minutes: 12)),
+          reason: 'LiveGitHubLock.maxWait must stay under package:test\'s '
+              'fixed twelve-minute setUpAll bound, or its own timeout message '
+              'is never the one a waiter sees');
     });
 
     test(

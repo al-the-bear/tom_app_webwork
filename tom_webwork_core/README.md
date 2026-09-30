@@ -1317,10 +1317,18 @@ suites on **different machines** sharing the token — which the runner's
 `--concurrency=1` cannot, since it orders suites on one machine only.
 Queueing on it is correct but slow, and it can outlast a `setUpAll` — a timeout
 on that path is the intended loud failure, not a defect to tune away. The
-serialisation cannot be moved into the suites themselves: a library-level
-`@Timeout` does not bound `setUpAll`, so a suite cannot buy itself room to wait
-in, and ordering the queue would not help either, since the suites together
-total about fifteen minutes.
+serialisation cannot be moved into the suites themselves: **`setUpAll` is
+bounded by twelve minutes, fixed.** `package:test_api`'s `Declarer` builds the
+`(setUpAll)` synthetic test with `_metadata.change(timeout: const
+Timeout(Duration(minutes: 12)))` — a replacement, not a default — so the
+library `@Timeout`, a `Timeout.factor`, the `--timeout` flag and a per-test
+`timeout:` are all overridden for it rather than ignored; only
+`--ignore-timeouts` lifts it, and that lifts every timeout in the run. That is
+the whole of what killed two suites at exactly 12:00 under a full `dart test`
+(woneprpd98; C80-06 pins the constant to the resolved `test_api` source, so a
+release that changes it fails here rather than in a suite header). A suite
+therefore cannot buy itself room to wait in, and ordering the queue would not
+help either, since the suites together total about fifteen minutes.
 
 One caveat applies to the live GitHub suites when they *are* credentialed.
 GitHub serves ref reads from replicas and gives no read-after-write guarantee,

@@ -740,9 +740,16 @@ class LiveGitHubLock {
   /// How often a waiter looks.
   static const poll = Duration(seconds: 5);
 
-  /// How long a waiter waits before giving up. Longer than the longest live
-  /// suite, because the whole point is to queue behind one.
-  static const maxWait = Duration(minutes: 30);
+  /// How long a waiter waits before giving up.
+  ///
+  /// Under `package:test`'s own fixed bound (woneprpd98): `(setUpAll)` is
+  /// killed at twelve minutes whatever is configured, and this was thirty —
+  /// a wait the harness never let a waiter reach, so a queued suite died as
+  /// `Test timed out after 12 minutes` with no word of whose run it had been
+  /// waiting for. At eleven the lock gives up first, with its own sentence.
+  /// Longer than the longest single live suite (measured under woneprpc80),
+  /// because the whole point is to queue behind one.
+  static const maxWait = Duration(minutes: 11);
 
   final GitHubApiClient _client;
   final bool _ownsClient;
@@ -779,11 +786,18 @@ class LiveGitHubLock {
   /// reach this), and any second machine using the same token.
   ///
   /// Waiting here is correct and can be slow, and the slowness cannot be
-  /// engineered away from inside a suite. A library-level `@Timeout` does
-  /// **not** bound `setUpAll` — measured, a 45-second `setUpAll` survives a
-  /// 20-second library timeout — so a queueing suite cannot buy itself room. A
-  /// loud timeout on an unsanctioned path is the acceptable failure; two suites
-  /// on one repository is not.
+  /// engineered away from inside a suite. **`setUpAll` is bounded by twelve
+  /// minutes, fixed** (woneprpd98): `package:test_api`'s `Declarer` builds
+  /// the `(setUpAll)` synthetic test with `_metadata.change(timeout: const
+  /// Timeout(Duration(minutes: 12)))` — a *replacement*, so the library
+  /// `@Timeout`, a `Timeout.factor`, the `--timeout` flag and a per-test
+  /// `timeout:` are all overridden rather than ignored (which is why a
+  /// 45-second `setUpAll` survives a 20-second library timeout, and why two
+  /// suites died at exactly 12:00). Only `--ignore-timeouts` lifts it, and
+  /// that lifts every timeout in the run. So a queueing suite cannot buy
+  /// itself room, and the runner's `--concurrency=1` is the only schedule. A
+  /// loud timeout on an unsanctioned path is the acceptable failure; two
+  /// suites on one repository is not.
   ///
   /// [client] and [repoSlug] default to the live credential and scratch
   /// repository. The timings are parameters **only** so the lock can be tested
