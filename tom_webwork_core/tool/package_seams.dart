@@ -1802,6 +1802,210 @@ List<SeamViolation> auditTestSupportSharing(String webworkRoot) {
 }
 
 // ---------------------------------------------------------------------------
+// Seam CONTEXT-GAP — a State's context is not read across an await
+// ---------------------------------------------------------------------------
+
+/// One place a `State` reads its `context` (or calls `setState`) after an
+/// `await`, with no `mounted` check between.
+class ContextGapFinding {
+  final int awaitLine;
+  final int useLine;
+  final String text;
+
+  const ContextGapFinding(this.awaitLine, this.useLine, this.text);
+}
+
+/// The members of each class in [source] that read `context` without being
+/// handed one: a getter, or a method with no `BuildContext` parameter, whose
+/// body names `context` or `setState` — and, transitively, any such member
+/// that uses one of those.
+///
+/// Line-based and deliberately so: the question is answered by the shape of
+/// the text, as the lint answers its own, and a parser would give the same
+/// answer at a cost that is not repaid.
+Set<String> contextReaders(String source) {
+  final members = <String, String>{};
+  final head = RegExp(
+    r'\n  (?!static\b)[\w<>?][\w<>?, ]*\s+(?:get\s+)?(\w+)(\([^)]*\))?\s*'
+    r'(?:async\s*)?(=>|\{)',
+  );
+  for (final match in head.allMatches(source)) {
+    final name = match.group(1)!;
+    final params = match.group(2) ?? '';
+    if (params.contains('BuildContext')) continue;
+    if (const {'build', 'createState', 'initState', 'dispose'}.contains(name)) {
+      continue;
+    }
+    final String body;
+    if (match.group(3) == '{') {
+      final end = source.indexOf('\n  }', match.end);
+      body = source.substring(match.end, end < 0 ? source.length : end);
+    } else {
+      final end = source.indexOf(';', match.end);
+      body = source.substring(match.end, end < 0 ? source.length : end);
+    }
+    members[name] = body;
+  }
+  final word = RegExp(r'\bcontext\b|\bsetState\(');
+  final readers = {
+    for (final entry in members.entries)
+      if (word.hasMatch(entry.value)) entry.key,
+  };
+  var grew = true;
+  while (grew) {
+    grew = false;
+    final pattern = RegExp(
+        '\\b(?:${readers.map(RegExp.escape).join('|')})\\b');
+    for (final entry in members.entries) {
+      if (readers.contains(entry.key)) continue;
+      if (readers.isNotEmpty && pattern.hasMatch(entry.value)) {
+        readers.add(entry.key);
+        grew = true;
+      }
+    }
+  }
+  return readers;
+}
+
+/// The places in [source] where, after an `await`, a context reader is used
+/// before any `mounted` check.
+///
+/// The statement that holds the `await` is skipped whole: `context` handed
+/// to the awaited call is read before the gap, not across it. The scan stops
+/// at a `mounted` check, at the end of the block the `await` is in, and at
+/// the end of the member.
+/// The bodies of the `State` classes in [source], each with the line its
+/// body starts on. Only a `State` has a `context` of its own to read across
+/// a gap; a `StatelessWidget` is handed one and the lint sees that.
+List<({int firstLine, String body})> stateClassBodies(String source) {
+  final out = <({int firstLine, String body})>[];
+  for (final match
+      in RegExp(r'\nclass \w+\s+extends\s+State<[^{]*\{').allMatches(source)) {
+    final end = source.indexOf('\n}', match.end);
+    final body = source.substring(match.end, end < 0 ? source.length : end);
+    final firstLine = '\n'.allMatches(source.substring(0, match.end)).length;
+    out.add((firstLine: firstLine, body: body));
+  }
+  return out;
+}
+
+List<ContextGapFinding> contextGaps(String source) {
+  final findings = <ContextGapFinding>[];
+  for (final state in stateClassBodies(source)) {
+    for (final found in _gapsIn(state.body)) {
+      findings.add(ContextGapFinding(
+        found.awaitLine + state.firstLine,
+        found.useLine + state.firstLine,
+        found.text,
+      ));
+    }
+  }
+  return findings;
+}
+
+List<ContextGapFinding> _gapsIn(String source) {
+  final readers = contextReaders(source);
+  final use = RegExp(
+    '\\bcontext\\b|\\bsetState\\('
+    '${readers.isEmpty ? '' : '|\\b(?:${readers.map(RegExp.escape).join('|')})\\b'}',
+  );
+  final lines = source.split('\n');
+  final findings = <ContextGapFinding>[];
+  for (var i = 0; i < lines.length; i++) {
+    final line = lines[i];
+    final trimmed = line.trim();
+    if (trimmed.startsWith('//') || !RegExp(r'\bawait\b').hasMatch(line)) {
+      continue;
+    }
+    final indent = line.length - line.trimLeft().length;
+    var k = i;
+    while (k < lines.length &&
+        !lines[k].trimRight().endsWith(';') &&
+        !lines[k].trimRight().endsWith('{')) {
+      k++;
+    }
+    for (var j = k + 1; j < lines.length; j++) {
+      final next = lines[j];
+      final text = next.trim();
+      final depth = next.length - next.trimLeft().length;
+      if (text.startsWith('}') && (depth < indent || depth <= 2)) break;
+      if (text.contains('mounted')) break;
+      if (text.isEmpty || text.startsWith('//')) continue;
+      if (text.contains('BuildContext')) continue;
+      if (use.hasMatch(next)) {
+        findings.add(ContextGapFinding(i + 1, j + 1, text));
+        break;
+      }
+    }
+  }
+  return findings;
+}
+
+/// No `State` in any Flutter package reads its `context` across an `await`
+/// through a member the lint cannot see.
+///
+/// `use_build_context_synchronously` is on in every Flutter package here and
+/// catches a `context` named directly after an `await`. It does not catch
+/// one read through a getter or a parameterless method: measured, a
+/// `get _theme => Theme.of(context)` used after an `await` passes the
+/// analyzer. That is the shape the D11 §8.1 panel had — `_app` is
+/// `WebworkAppState.of(context)` — and it threw out of an async gap the
+/// first time a write took seconds rather than a microtask, taking the flush
+/// after it with it.
+///
+/// `setState` is a reader too. The lint says nothing about it, and one after
+/// a dialog the widget did not survive throws the same way.
+///
+/// The remedy is the lint's: resolve before the `await`, or check `mounted`.
+List<SeamViolation> auditContextAcrossAwait(String webworkRoot) {
+  final violations = <SeamViolation>[];
+  var scanned = 0;
+  var sawAGetterReader = false;
+
+  for (final pubspec in packagesIn(webworkRoot)) {
+    if (!pubspec.name.startsWith('tom_webwork_')) continue;
+    final lib = Directory(p.join(pubspec.directory, 'lib'));
+    if (!lib.existsSync()) continue;
+    for (final file in lib.listSync(recursive: true).whereType<File>()) {
+      if (!file.path.endsWith('.dart')) continue;
+      final source = stripDartComments(file.readAsStringSync());
+      if (!source.contains('await') || !source.contains('extends State<')) {
+        continue;
+      }
+      scanned++;
+      for (final state in stateClassBodies(source)) {
+        if (contextReaders(state.body).isNotEmpty) sawAGetterReader = true;
+      }
+      for (final found in contextGaps(source)) {
+        violations.add(SeamViolation(
+          'CONTEXT-GAP',
+          '${p.relative(file.path, from: webworkRoot)}:${found.useLine} reads '
+              'the context after the await on line ${found.awaitLine} — '
+              '`${found.text}`. Resolve what is needed before the await, or '
+              'check `mounted` first.',
+        ));
+      }
+    }
+  }
+
+  if (scanned == 0) {
+    violations.add(SeamViolation(
+      'CONTEXT-GAP',
+      'no lib file holds a State that awaits anywhere under $webworkRoot, '
+          'so the check proved nothing.',
+    ));
+  } else if (!sawAGetterReader) {
+    violations.add(SeamViolation(
+      'CONTEXT-GAP',
+      'no member reading `context` through a getter or a parameterless '
+          'method was found, so the half of this rule the lint cannot see '
+          'has nothing to look at — the reader detection has broken.',
+    ));
+  }
+  return violations;
+}
+
+// ---------------------------------------------------------------------------
 // Driver
 // ---------------------------------------------------------------------------
 
@@ -2993,6 +3197,7 @@ List<SeamViolation> auditAllSeams({
       ...auditPasswordExclusion(webworkRoot),
       ...auditClosedBlockSet(webworkRoot),
       ...auditTestSupportSharing(webworkRoot),
+      ...auditContextAcrossAwait(webworkRoot),
     ];
 
 /// The `app_webwork` directory, resolved from a file inside `tom_webwork_core`.

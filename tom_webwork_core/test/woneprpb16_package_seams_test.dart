@@ -315,6 +315,117 @@ void main() {
     });
 
     test(
+        'WONEPRPD80-1: no State in the real tree reads its context across '
+        'an await, through a getter or directly [0930]', () {
+      expect(auditContextAcrossAwait(webworkRoot), isEmpty);
+    });
+
+    test(
+        'WONEPRPD80-2: a read through a getter, a setState, and a member two '
+        'calls away each fire after an await; a mounted check and a context '
+        'handed to the awaited call do not [0930]', () {
+      const widget = "import 'package:flutter/material.dart';\n"
+          'class W extends StatefulWidget {\n'
+          '  const W({super.key});\n'
+          '  @override\n'
+          '  State<W> createState() => _S();\n'
+          '}\n';
+      final offending = fixture({
+        'tom_webwork_ui/pubspec.yaml': pubspec('tom_webwork_ui'),
+        'tom_webwork_ui/lib/src/getter.dart': '$widget'
+            'class _S extends State<W> {\n'
+            '  ThemeData get _theme => Theme.of(context);\n'
+            '  Future<void> go() async {\n'
+            '    await Future<void>.delayed(Duration.zero);\n'
+            '    _theme.hashCode;\n'
+            '  }\n'
+            '  @override\n'
+            '  Widget build(BuildContext context) => const SizedBox();\n'
+            '}\n',
+        'tom_webwork_ui/lib/src/set_state.dart': '$widget'
+            'class _S extends State<W> {\n'
+            '  var _n = 0;\n'
+            '  Future<void> go() async {\n'
+            '    final ok = await showDialog<bool>(\n'
+            '      context: context,\n'
+            '      builder: (context) => const SizedBox(),\n'
+            '    );\n'
+            '    if (ok != true) return;\n'
+            '    setState(() => _n++);\n'
+            '  }\n'
+            '  @override\n'
+            '  Widget build(BuildContext context) => Text(\'\$_n\');\n'
+            '}\n',
+        'tom_webwork_ui/lib/src/two_away.dart': '$widget'
+            'class _S extends State<W> {\n'
+            '  ThemeData get _theme => Theme.of(context);\n'
+            '  Color _color() => _theme.primaryColor;\n'
+            '  Future<void> go() async {\n'
+            '    await Future<void>.delayed(Duration.zero);\n'
+            '    _color();\n'
+            '  }\n'
+            '  @override\n'
+            '  Widget build(BuildContext context) => const SizedBox();\n'
+            '}\n',
+        // The design: resolved before, or guarded.
+        'tom_webwork_ui/lib/src/guarded.dart': '$widget'
+            'class _S extends State<W> {\n'
+            '  ThemeData get _theme => Theme.of(context);\n'
+            '  Future<void> go() async {\n'
+            '    final before = _theme;\n'
+            '    await Future<void>.delayed(Duration.zero);\n'
+            '    before.hashCode;\n'
+            '    if (!mounted) return;\n'
+            '    _theme.hashCode;\n'
+            '    setState(() {});\n'
+            '  }\n'
+            '  @override\n'
+            '  Widget build(BuildContext context) => const SizedBox();\n'
+            '}\n',
+        // Not a State: the lint sees this one.
+        'tom_webwork_ui/lib/src/flow.dart':
+            "import 'package:flutter/material.dart';\n"
+            'Future<void> run(BuildContext context) async {\n'
+            '  await Future<void>.delayed(Duration.zero);\n'
+            '  Theme.of(context);\n'
+            '}\n',
+      });
+
+      final violations = auditContextAcrossAwait(offending);
+      final messages = violations.map((v) => v.message).join('\n');
+      expect(violations.every((v) => v.seam == 'CONTEXT-GAP'), isTrue);
+      expect(violations, hasLength(3), reason: messages);
+      expect(messages, contains('getter.dart:11'));
+      expect(messages, contains('set_state.dart:15'));
+      expect(messages, contains('two_away.dart:12'));
+      expect(messages, isNot(contains('guarded.dart')));
+      expect(messages, isNot(contains('flow.dart')));
+    });
+
+    test(
+        'WONEPRPD80-3: a tree with no State that awaits, and one where no '
+        'getter reads a context, each fail [0930]', () {
+      final none = fixture({
+        'tom_webwork_ui/pubspec.yaml': pubspec('tom_webwork_ui'),
+        'tom_webwork_ui/lib/src/plain.dart': 'void f() {}\n',
+      });
+      expect(auditContextAcrossAwait(none).single.message,
+          contains('proved nothing'));
+
+      final noGetter = fixture({
+        'tom_webwork_ui/pubspec.yaml': pubspec('tom_webwork_ui'),
+        'tom_webwork_ui/lib/src/direct.dart':
+            'class _S extends State<W> {\n'
+            '  Future<void> go() async {\n'
+            '    await Future<void>.delayed(Duration.zero);\n'
+            '  }\n'
+            '}\n',
+      });
+      expect(auditContextAcrossAwait(noGetter).single.message,
+          contains('reader detection has broken'));
+    });
+
+    test(
         'WONEPRPB16-5: a renamed or deleted entry point is a violation, not a '
         'silent pass (S26) [0803]', () {
       final files = coreEntryPoints()

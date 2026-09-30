@@ -151,7 +151,7 @@ class _WebworkDateFieldState extends State<WebworkDateField> {
     if (picked == null) return;
     final composed = _compose(picked.year, picked.month, picked.day);
     widget.onChanged(composed);
-    setState(() => _controller.text = _text);
+    if (mounted) setState(() => _controller.text = _text);
   }
 
   @override

@@ -274,7 +274,8 @@ class _WebworkBoardViewState extends State<WebworkBoardView> {
                   'and keeps its new value; the board was left as it was. '
                   'Undo reverses the task.'}',
         );
-        setState(() {});
+        // The dialog was modal, and the board may have been closed under it.
+        if (mounted) setState(() {});
       }
       return;
     }

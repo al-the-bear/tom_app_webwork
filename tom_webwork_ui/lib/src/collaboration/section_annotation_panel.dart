@@ -182,7 +182,12 @@ class _WebworkSectionAnnotationPanelState
     // throwing. That is the right way round: the write itself still happens
     // and still flushes, and an exception out of an async gap would take the
     // flush with it.
-    final undo = mounted ? _app.undoFor(widget.documentLocator) : null;
+    // Both resolved here, and neither read again after the awaits below:
+    // `_app` reads `context`, which throws once this state is gone, and the
+    // lint that catches a `context` across an async gap does not see a read
+    // through a getter (woneprpd80).
+    final app = mounted ? _app : null;
+    final undo = app?.undoFor(widget.documentLocator);
     final edit = await write();
     // Null is "nothing changed", which the D11 §7.2 stamp makes a real answer
     // rather than a tidy one: an identical rewrite would move this device
@@ -199,7 +204,7 @@ class _WebworkSectionAnnotationPanelState
       // Applied locally, not delivered — D11 §7.3's two questions, kept apart
       // here as they are on the reversal. Thrown, this reached the button's
       // handler as an unhandled async error and the user saw nothing at all.
-      _app.annotations?.reportDeliveryFailure(
+      app?.annotations?.reportDeliveryFailure(
         store.scope,
         webworkAnnotationDeliveryNotice(
           scope: store.scope.folder,

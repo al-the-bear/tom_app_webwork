@@ -533,7 +533,7 @@ class _WebworkBackendMigrationPanelState
         ],
       ),
     );
-    if (confirmed != true) return;
+    if (confirmed != true || !mounted) return;
     setState(() {
       _running = true;
       _failure = null;
@@ -610,7 +610,7 @@ class _WebworkBackendMigrationPanelState
         ],
       ),
     );
-    if (confirmed != true) return;
+    if (confirmed != true || !mounted) return;
     // Cleared here as every other act clears it: the message names a state the
     // folder was in, and a retirement that succeeds has moved past it. Left
     // standing, a failed copy's "the copy did not finish" survives the
