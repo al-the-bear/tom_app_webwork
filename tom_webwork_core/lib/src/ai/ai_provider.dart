@@ -7,6 +7,7 @@
 /// port.
 library;
 
+import '../agents/agent_binding.dart';
 import 'ai_error.dart';
 
 /// The kind of assistance requested, driving prompt framing and which
@@ -26,6 +27,10 @@ enum WebworkAiTask {
 
   /// Summarize a section or subtree.
   summarize,
+
+  /// D35: an agent run — the model acts on the document through the tool
+  /// binding the request carries.
+  agent,
 }
 
 /// What a concrete provider can do (spec_ai_integration §2.2). The UI reads
@@ -90,11 +95,20 @@ class WebworkAiRequest {
   /// carry section content.
   final Map<String, Object?> parameters;
 
+  /// The D35 §7.3 tool binding — `{invocation, registry}` — for a request
+  /// that may call document tools; null for every other request.
+  ///
+  /// Present only when the provider reports
+  /// [WebworkAiCapabilities.canUseTools]: a provider that reports false never
+  /// sees one. Per request, so an invocation's scope and consent end with it.
+  final WebworkAgentToolBinding? toolBinding;
+
   const WebworkAiRequest({
     required this.task,
     required this.prompt,
     this.context = '',
     this.parameters = const {},
+    this.toolBinding,
   });
 }
 

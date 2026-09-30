@@ -1337,10 +1337,31 @@ sizes, and has no field that could hold content.
 under the UTC day it was written, never rewritten, with whole days deleted
 after `agentTools.auditRetentionDays` (default 90).
 
-What is **not** here yet is the §7 presentations. The context leaves `resolve`
-overridable, because the D31 §2 scope gates and the D13
-§4 rule 2 AI gate are per-document verdicts and that is the one place a document
-is named.
+**The agent-facing presentations (D35 §7)** are generated from the same
+registry, so no presentation holds a tool list of its own:
+
+- `WebworkAgentToolBinding` is the per-request `{invocation, registry}` a
+  tool-capable provider receives on `WebworkAiRequest.toolBinding`. It renders
+  native declarations (`{name, description, input_schema}`) and dispatches the
+  model's calls back through `WebworkAgentToolRegistry.invoke`. A refusal is
+  answered to the model rather than thrown, each call is a numbered step, and a
+  call after a failed one is refused rather than performed.
+- `WebworkInProcessMcpServer` is the MCP presentation. It is a JSON-RPC handler
+  called directly (`initialize`, `ping`, `tools/list`, `tools/call`) and binds
+  nothing.
+- `WebworkAgentRun.execute` is the §7.4 multi-call run. The model runs inside
+  one D2 group per offered document (`runAtomically`), so a failed call or an
+  unreachable model rolls everything back and names the 1-based step. A
+  successful run is previewed in place while the groups are open, and keeping
+  it leaves one undo entry per document written; the audit is staged and
+  committed once the run's fate is known.
+- `WebworkAgentRun.dryRun` performs planned steps on clones.
+
+A document whose effective AI state is off is offered with `aiEnabled: false`
+and every call reaching it is `E_AI_DISABLED`. A script run's result is bounded
+to the provider's budget (`webworkBoundScriptResult`). The context leaves
+`resolve` overridable, because the D31 §2 scope gates are per-document verdicts
+and that is the one place a document is named.
 
 ## Entry points
 

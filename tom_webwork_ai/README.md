@@ -163,6 +163,15 @@ zone after the test body, or in effect a far end that stops reading — would
 hold the close for ever, and the standalone transport kills its child only
 after the channel closes. Past the bound the socket finishes on its own.
 
+## Document tools (D35 §7.3)
+
+Both transports report `canUseTools: false`: the CLI-server wire has no route
+for a tool call to come back to the app, so neither can drive the D35 agent
+surface yet, and the shell's agent action stays absent. A request that carries a
+`toolBinding` anyway is refused by `AnthropicWebworkAiProvider` **before
+anything is sent**, because the prompt without its tools would run an agent
+that cannot act while appearing to.
+
 ## Entry point
 
 `package:tom_webwork_ai/tom_webwork_ai.dart` — the only one. It is plain Dart

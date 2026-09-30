@@ -19,7 +19,8 @@ import 'package:tom_webwork_views/tom_webwork_views.dart';
 import 'package:tom_webwork_web/src/github_actions.dart';
 import 'package:tom_webwork_web/src/session_storage.dart';
 
-void main() {
+Future<void> main() async {
+  WidgetsFlutterBinding.ensureInitialized();
   final tokens = InMemoryTokenSource(); // session only — no container
   final keys = WebworkKeyController(
     provider: WebworkMemoryKeyRegistry(), // holds keys, opens nothing
@@ -27,6 +28,8 @@ void main() {
   );
 
   final app = WebworkAppState(
+    // D35 §6: the agent audit trail, in its own localStorage namespace.
+    audit: await WebworkMediumAuditLog.open(openBrowserMedium('webwork.audit')),
     workspace: WebworkWorkspaceController(),
     keys: keys,
     lifecycle: WebworkLifecycleController(

@@ -6,6 +6,7 @@ import 'package:uuid/uuid.dart';
 import '../controller/workspace_controller.dart';
 import '../shell/app_state.dart';
 import '../shell/created_section_notice.dart';
+import 'agent_run_dialog.dart';
 
 /// The D13 §5 integration points wave 1 ships.
 ///
@@ -25,6 +26,10 @@ enum WebworkAiAction {
 
   /// §5.5 — summarize the subtree. Previewed and copied out, never written.
   summarize,
+
+  /// D35 §7.4 — an agent run over the open documents, through the tool
+  /// binding. Present only when the provider reports `canUseTools` (§7.3).
+  agent,
 }
 
 extension on WebworkAiAction {
@@ -33,6 +38,7 @@ extension on WebworkAiAction {
         WebworkAiAction.todoExecution => 'Help complete task…',
         WebworkAiAction.categorize => 'Suggest categories…',
         WebworkAiAction.summarize => 'Summarize…',
+        WebworkAiAction.agent => 'Ask the agent…',
       };
 
   String get menuKey => switch (this) {
@@ -40,6 +46,7 @@ extension on WebworkAiAction {
         WebworkAiAction.todoExecution => 'webwork-ai-todo',
         WebworkAiAction.categorize => 'webwork-ai-categorize',
         WebworkAiAction.summarize => 'webwork-ai-summarize',
+        WebworkAiAction.agent => 'webwork-ai-agent',
       };
 
   WebworkAiTask get task => switch (this) {
@@ -47,6 +54,7 @@ extension on WebworkAiAction {
         WebworkAiAction.todoExecution => WebworkAiTask.todoExecution,
         WebworkAiAction.categorize => WebworkAiTask.categorize,
         WebworkAiAction.summarize => WebworkAiTask.summarize,
+        WebworkAiAction.agent => WebworkAiTask.agent,
       };
 
   /// Whether accepting the answer writes into **this** section.
@@ -56,7 +64,8 @@ extension on WebworkAiAction {
   /// the one it describes. The spec says so in its own words — the summary "is
   /// **not** auto-written" — and the D2 §2.3 `createSection` path it does take
   /// puts it in a **sibling**, under its own button.
-  bool get isApplicable => this != WebworkAiAction.summarize;
+  bool get isApplicable =>
+      this != WebworkAiAction.summarize && this != WebworkAiAction.agent;
 
   String prompt(WebworkSection section) => switch (this) {
         WebworkAiAction.generate =>
@@ -70,6 +79,8 @@ extension on WebworkAiAction {
               'or "-" inheritance prefixes.',
         WebworkAiAction.summarize =>
           'Summarize this section and everything beneath it.',
+        // The user writes the instruction; the agent dialog asks for it.
+        WebworkAiAction.agent => '',
       };
 }
 
@@ -110,6 +121,9 @@ class WebworkAiActionButton extends StatelessWidget {
         WebworkAiAction.todoExecution,
       WebworkAiAction.categorize,
       WebworkAiAction.summarize,
+      // D35 §7.3: absent, not disabled, for a provider that cannot use tools
+      // — no later edit can make it a control that fails when pressed.
+      if (app.ai.provider.capabilities.canUseTools) WebworkAiAction.agent,
     ];
 
     final ai = app.ai;
@@ -150,12 +164,18 @@ class WebworkAiActionButton extends StatelessWidget {
             child: Text(action.label),
           ),
       ],
-      onSelected: (action) => showWebworkAiAction(
-        context,
-        locator: tab.documentLocator,
-        sectionId: section.id,
-        action: action,
-      ),
+      onSelected: (action) => action == WebworkAiAction.agent
+          ? showWebworkAgentRun(
+              context,
+              locator: tab.documentLocator,
+              sectionId: section.id,
+            )
+          : showWebworkAiAction(
+              context,
+              locator: tab.documentLocator,
+              sectionId: section.id,
+              action: action,
+            ),
     );
   }
 }
@@ -361,7 +381,9 @@ class _AiActionDialogState extends State<_AiActionDialog> {
           ],
           label: widget.action.label,
         );
-      case WebworkAiAction.summarize:
+      // An agent run is applied by its own dialog, through the run's group,
+      // and never reaches this one.
+      case WebworkAiAction.summarize || WebworkAiAction.agent:
         return;
     }
 

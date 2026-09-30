@@ -601,6 +601,19 @@ reads and writes through `WebworkCacheController`, whose `persist`, `clear` and
 and the device file are the root's. It is absent when `WebworkAppState.cache`
 is null, which is a build that keeps no cache on disk.
 
+## Agent runs (D35 §7.4)
+
+The AI menu's **Ask the agent…** appears only when the provider reports
+`canUseTools`. It is absent otherwise, never a control that fails. It takes an
+instruction and, when the user ticks the script box, asks for the §5.2 grant.
+It offers every open document to the agent with its own AI verdict
+(`webworkAgentBindingFor`) and runs through core's `WebworkAgentRun`. The user
+sees the changes in place and the list of tool calls, and chooses **Keep
+changes** (one undo entry per document written) or **Discard** (nothing
+kept). A run with a refused call is never offered for keeping; the dialog
+names the step. No wave-1 transport carries tool calls yet, so the action is
+not visible with the shipped transports.
+
 ## The agent audit trail (D35 §6)
 
 `WebworkAppState.audit` holds the trail for this process. A composition root

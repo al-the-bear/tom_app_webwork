@@ -370,6 +370,19 @@ class WebworkAgentToolRegistry {
   ) {
     final tool = this[name];
     if (tool != null) return tool.call(context, arguments);
+    return refuse(context, name, arguments, () => require(name));
+  }
+
+  /// Refuses a call to [name] with whatever [refusal] throws, **recording**
+  /// the refusal as a call — for a presentation that must turn a call away
+  /// without running any tool (an unknown name, a run that has already
+  /// failed), and must not let it vanish from the §6 trail.
+  static FutureOr<Object?> refuse(
+    WebworkAgentToolContext context,
+    String name,
+    Map<String, Object?> arguments,
+    Object? Function() refusal,
+  ) {
     // Bounded: the name is the caller's string, and the trail records
     // identifiers, not whatever a caller chose to send in their place.
     final recorded = name.length <= 64 ? name : '${name.substring(0, 64)}…';
@@ -382,7 +395,7 @@ class WebworkAgentToolRegistry {
       ),
       context,
       arguments,
-      () => require(name),
+      refusal,
     );
   }
 
@@ -412,6 +425,12 @@ class WebworkAgentDocument {
   /// rather than of one document.
   final bool writable;
 
+  /// The D13 §4 rule 2 verdict for this document: false when its effective AI
+  /// state is off. Every call that names or resolves such a document is
+  /// refused with `E_AI_DISABLED` — the document is offered, so the caller is
+  /// told why rather than told it does not exist.
+  final bool aiEnabled;
+
   final WebworkDocument _document;
 
   WebworkAgentDocument({
@@ -419,6 +438,7 @@ class WebworkAgentDocument {
     required this.dom,
     required WebworkDocument document,
     this.writable = true,
+    this.aiEnabled = true,
   }) : _document = document;
 
   /// The root section's headline — what D35 §3.2 calls a document's `title`.
@@ -503,8 +523,53 @@ class WebworkAgentToolContext {
     final document = _resolve(locator);
     // The §6 entry names the document the call reached, however it was named.
     webworkAuditDocumentResolved(document.locator);
+    if (!document.aiEnabled) {
+      throw const WebworkAgentToolException(
+        WebworkAgentErrorCode.aiDisabled,
+        'AI is turned off for this document.',
+      );
+    }
     return document;
   }
+
+  /// Runs [body] with every offered document's writes collected into one
+  /// group per document, labelled [label] (D35 §7.4, D31 §3.1).
+  ///
+  /// The run is **atomic across documents**: if [body] throws, every group is
+  /// rolled back newest-first and nothing it wrote remains anywhere; if it
+  /// returns, each document that was written holds exactly one undo entry for
+  /// the whole run.
+  Future<T> runAtomically<T>(String label, Future<T> Function() body) {
+    Future<T> nest(int i) => i == documents.length
+        ? body()
+        : documents[i]._document.runGroupAsync(label, () => nest(i + 1));
+    return nest(0);
+  }
+
+  /// A context over **copies** of the offered documents, for the D31 §3.2 dry
+  /// run: the same invocation and the same proxy rules, a scratch audit log,
+  /// and nothing a call does reaching the real documents.
+  ///
+  /// Always the base context, so a script step is never executed by a dry run
+  /// — simulating code means running it.
+  WebworkAgentToolContext dryRunCopy() => WebworkAgentToolContext(
+        invocation: invocation,
+        audit: WebworkMemoryAuditLog(),
+        entryPoint: entryPoint,
+        documents: [
+          for (final document in documents)
+            () {
+              final copy = document._document.clone();
+              return WebworkAgentDocument(
+                locator: document.locator,
+                dom: WebworkScopedDom(copy, WebworkLocalDomSink(copy)),
+                document: copy,
+                writable: document.writable,
+                aiEnabled: document.aiEnabled,
+              );
+            }(),
+        ],
+      );
 
   WebworkAgentDocument _resolve(String? locator) {
     if (documents.isEmpty) {
@@ -591,7 +656,14 @@ class WebworkHostedAgentToolContext extends WebworkAgentToolContext {
   /// under, as for any run.
   final ScriptingPermissionSet settings;
 
+  /// D35 §8.3 / D13 §3: what a run returns to the model — its `returnValue`
+  /// and `log[]` — is a send of document-derived content, and is truncated to
+  /// this budget, the provider's `maxContextTokens`, with the elision stated
+  /// in the result rather than done silently.
+  final int maxResultTokens;
+
   WebworkHostedAgentToolContext({
+    required this.maxResultTokens,
     required super.documents,
     required super.invocation,
     required super.audit,
@@ -660,9 +732,46 @@ class WebworkHostedAgentToolContext extends WebworkAgentToolContext {
     }
     return {
       'outcome': 'ok',
-      if (result.value != null) 'returnValue': result.value,
-      'log': log,
+      ...webworkBoundScriptResult(
+        result.value,
+        log,
+        maxTokens: maxResultTokens,
+      ),
       'mutationCount': result.record.mutationCount,
     };
   }
+}
+
+/// Bounds a script run's `returnValue` and `log[]` to [maxTokens] (D35 §8.3,
+/// at D13 §3's four characters to a token).
+///
+/// The return value comes first, because it is what the caller asked the run
+/// for; the log fills what is left, oldest line first. What does not fit is
+/// **counted**, never silently dropped: `returnValueElided` when the value
+/// alone is over budget, `logElided` with the number of lines left out.
+Map<String, Object?> webworkBoundScriptResult(
+  Object? value,
+  List<String> log, {
+  required int maxTokens,
+}) {
+  var budget = maxTokens * 4;
+  final out = <String, Object?>{};
+  if (value != null) {
+    final size = jsonEncode(value).length;
+    if (size <= budget) {
+      out['returnValue'] = value;
+      budget -= size;
+    } else {
+      out['returnValueElided'] = true;
+    }
+  }
+  final kept = <String>[];
+  for (final line in log) {
+    if (line.length + 1 > budget) break;
+    kept.add(line);
+    budget -= line.length + 1;
+  }
+  out['log'] = kept;
+  if (kept.length < log.length) out['logElided'] = log.length - kept.length;
+  return out;
 }

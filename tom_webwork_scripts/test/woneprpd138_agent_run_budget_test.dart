@@ -54,6 +54,7 @@ Future<Object?> runAsAgent(
   WebworkD4rtScriptHost host,
 ) async {
   final context = WebworkHostedAgentToolContext(
+    maxResultTokens: 180000,
     audit: WebworkMemoryAuditLog(),
     invocation: invocation,
     host: host,

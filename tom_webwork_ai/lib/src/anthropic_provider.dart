@@ -65,6 +65,16 @@ class AnthropicWebworkAiProvider implements WebworkAiProvider {
   /// the transport already emits text deltas.
   @override
   Stream<String> complete(WebworkAiRequest request) {
+    // D35 §7.3: a provider that reports no tool use never sees a tool
+    // declaration. Reaching here with one is a caller that skipped the
+    // capability check, and sending the prompt without the tools would run an
+    // agent that cannot act while appearing to.
+    if (request.toolBinding != null && !capabilities.canUseTools) {
+      throw UnsupportedError(
+        'This AI provider cannot use document tools; check '
+        'capabilities.canUseTools before binding them.',
+      );
+    }
     final transport = selector.active;
     if (transport == null) {
       // §8: features are gated off, so reaching here is a caller bug rather

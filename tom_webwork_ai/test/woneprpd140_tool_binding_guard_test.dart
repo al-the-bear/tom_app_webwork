@@ -1,0 +1,103 @@
+/// woneprpd140 — D35 §7.3: a provider that reports no tool use never sees a
+/// tool declaration. The wave-1 transports report `canUseTools: false`, so a
+/// request carrying a binding is refused before anything is sent — sending the
+/// prompt without its tools would run an agent that cannot act while appearing
+/// to.
+library;
+
+import 'package:test/test.dart';
+import 'package:tom_webwork_ai/tom_webwork_ai.dart';
+import 'package:tom_webwork_core/tom_webwork_core.dart';
+
+class _Transport implements WebworkAiTransport {
+  int completions = 0;
+
+  @override
+  String get id => 'fixture';
+  @override
+  WebworkAiCapabilities get capabilities => const WebworkAiCapabilities(
+    canComplete: true,
+    canEmbed: false,
+    canUseTools: false,
+    maxContextTokens: 1000,
+  );
+  @override
+  bool get isConnected => true;
+  @override
+  String? get unavailableReason => null;
+  @override
+  String? get selectionNotice => null;
+  @override
+  Future<bool> probe() async => true;
+  @override
+  Future<void> connect() async {}
+  @override
+  Stream<String> complete(WebworkAiCompletionRequest request) {
+    completions++;
+    return Stream.value('answer');
+  }
+
+  @override
+  Future<void> close() async {}
+}
+
+void main() {
+  test(
+    'WONEPRPD140-A1: a binding on a provider without tools is refused',
+    () async {
+      final transport = _Transport();
+      final selector = WebworkAiTransportSelector([transport]);
+      await selector.initialize();
+      addTearDown(selector.dispose);
+      final provider = AnthropicWebworkAiProvider(selector: selector);
+      expect(provider.capabilities.canUseTools, isFalse);
+
+      final document = WebworkDocument(rootId: 'root')
+        ..adoptSection(
+          WebworkSection(
+            id: 'root',
+            headline: 'Root',
+            type: WebworkSectionType.container,
+          ),
+        );
+      final binding = WebworkAgentToolBinding(
+        context: WebworkAgentToolContext(
+          invocation: WebworkAgentInvocation.mint(),
+          audit: WebworkMemoryAuditLog(),
+          documents: [
+            WebworkAgentDocument(
+              locator: 'doc.webwork',
+              dom: WebworkScopedDom(document, WebworkLocalDomSink(document)),
+              document: document,
+            ),
+          ],
+        ),
+      );
+
+      expect(
+        () => provider.complete(
+          WebworkAiRequest(
+            task: WebworkAiTask.agent,
+            prompt: 'do things',
+            toolBinding: binding,
+          ),
+        ),
+        throwsUnsupportedError,
+      );
+      expect(transport.completions, 0, reason: 'nothing was sent');
+
+      // Without a binding the same provider answers as before.
+      expect(
+        await provider
+            .complete(
+              const WebworkAiRequest(
+                task: WebworkAiTask.summarize,
+                prompt: 'x',
+              ),
+            )
+            .join(),
+        'answer',
+      );
+    },
+  );
+}

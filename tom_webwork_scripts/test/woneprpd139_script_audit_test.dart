@@ -70,6 +70,7 @@ WebworkHostedAgentToolContext contextFor(
   WebworkD4rtScriptHost host,
   WebworkAuditLog audit,
 ) => WebworkHostedAgentToolContext(
+  maxResultTokens: 180000,
   audit: audit,
   invocation: WebworkAgentInvocation.withScriptExecution(
     residualRiskShown: webworkAgentResidualRiskStatement,

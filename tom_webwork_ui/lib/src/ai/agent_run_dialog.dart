@@ -1,0 +1,312 @@
+/// D35 §7.4 in the shell: an agent run, previewed before it is kept.
+///
+/// Offered only when the provider reports `canUseTools` (§7.3) — absent
+/// otherwise, never a control that fails when pressed. The run is core's
+/// [WebworkAgentRun]: every call the model makes lands in one group per
+/// document, the user sees the result in place while deciding, accepting keeps
+/// one undo entry per document written, and rejecting — or any call being
+/// refused — is the compound rollback.
+library;
+
+import 'dart:async';
+
+import 'package:flutter/material.dart';
+import 'package:tom_webwork_core/tom_webwork_core.dart';
+
+import '../shell/app_state.dart';
+import 'agent_grant_dialog.dart';
+
+/// The binding for one agent request over the documents [app] has open.
+///
+/// Every open document is offered, each with its own D13 §4 rule 2 verdict,
+/// so a call reaching a document with AI off is told so rather than told the
+/// document does not exist. Calls record into a staging log that
+/// [WebworkAgentRun] commits to [WebworkAppState.audit] when the run ends.
+WebworkAgentToolBinding webworkAgentBindingFor(
+  WebworkAppState app,
+  WebworkAgentInvocation invocation,
+) {
+  final documents = [
+    for (final entry in app.workspace.documents.entries)
+      WebworkAgentDocument(
+        locator: entry.key,
+        dom: WebworkScopedDom(entry.value, WebworkLocalDomSink(entry.value)),
+        document: entry.value,
+        aiEnabled: app.ai.isAvailableFor(entry.value, locator: entry.key),
+      ),
+  ];
+  final staging = WebworkMemoryAuditLog();
+  final context = app.scripts.isAvailable
+      ? WebworkHostedAgentToolContext(
+          documents: documents,
+          invocation: invocation,
+          audit: staging,
+          host: app.scripts.host,
+          settings: app.scripts.settings,
+          maxResultTokens: app.ai.provider.capabilities.maxContextTokens,
+        )
+      : WebworkAgentToolContext(
+          documents: documents,
+          invocation: invocation,
+          audit: staging,
+        );
+  return WebworkAgentToolBinding(context: context);
+}
+
+/// Opens the agent dialog over the section [sectionId] of [locator].
+Future<void> showWebworkAgentRun(
+  BuildContext context, {
+  required String locator,
+  required String sectionId,
+}) {
+  final state = WebworkAppState.of(context);
+  return showDialog<void>(
+    context: context,
+    barrierDismissible: false,
+    builder: (_) => WebworkAppScope(
+      state: state,
+      child: _AgentRunDialog(locator: locator, sectionId: sectionId),
+    ),
+  );
+}
+
+enum _Phase { asking, running, previewing, finished }
+
+class _AgentRunDialog extends StatefulWidget {
+  const _AgentRunDialog({required this.locator, required this.sectionId});
+
+  final String locator;
+  final String sectionId;
+
+  @override
+  State<_AgentRunDialog> createState() => _AgentRunDialogState();
+}
+
+class _AgentRunDialogState extends State<_AgentRunDialog> {
+  final _instruction = TextEditingController();
+  var _allowScripts = false;
+  var _phase = _Phase.asking;
+  WebworkAgentRunOutcome? _preview;
+  Completer<bool>? _decision;
+  String? _result;
+
+  @override
+  void dispose() {
+    _instruction.dispose();
+    // A dialog torn down mid-preview has not been accepted.
+    final decision = _decision;
+    if (decision != null && !decision.isCompleted) decision.complete(false);
+    super.dispose();
+  }
+
+  Future<void> _start() async {
+    final app = WebworkAppState.of(context);
+    final instruction = _instruction.text.trim();
+    if (instruction.isEmpty) return;
+    final WebworkAgentInvocation invocation;
+    if (_allowScripts) {
+      // §5.2: consent is a per-invocation act, asked for here, every time.
+      final granted = await showWebworkScriptExecutionGrant(context, app.ai);
+      if (granted == null || !mounted) return;
+      invocation = granted;
+    } else {
+      invocation = app.ai.mintInvocation();
+    }
+    final document = app.workspace.documents[widget.locator];
+    final section = document?.sections[widget.sectionId];
+    if (document == null || section == null) return;
+    final assembled = WebworkAiContextAssembler().assemble(
+      document,
+      section.id,
+      resolver: app.workspace.resolver,
+      maxContextTokens: app.ai.provider.capabilities.maxContextTokens,
+    );
+    setState(() => _phase = _Phase.running);
+
+    final outcome = await WebworkAgentRun.execute(
+      binding: webworkAgentBindingFor(app, invocation),
+      audit: app.audit,
+      label: 'Agent: ${_short(instruction)}',
+      drive: (binding) => app.ai.run(
+        WebworkAiRequest(
+          task: WebworkAiTask.agent,
+          prompt: instruction,
+          context: assembled.text,
+          toolBinding: binding,
+        ),
+      ),
+      confirm: (preview) {
+        final decision = Completer<bool>();
+        if (!mounted) return Future.value(false);
+        setState(() {
+          _phase = _Phase.previewing;
+          _preview = preview;
+          _decision = decision;
+        });
+        return decision.future;
+      },
+    );
+    if (!mounted) return;
+    setState(() {
+      _phase = _Phase.finished;
+      _preview = outcome;
+      _result = _describe(app, outcome);
+    });
+  }
+
+  String _describe(WebworkAppState app, WebworkAgentRunOutcome outcome) {
+    switch (outcome.status) {
+      case WebworkAgentRunStatus.accepted:
+        return outcome.steps.isEmpty
+            ? 'The agent made no changes.'
+            : 'Kept. Each document the agent changed has one undo step for '
+                  'the whole run.';
+      case WebworkAgentRunStatus.rejected:
+        return 'Discarded. Nothing the agent did was kept.';
+      case WebworkAgentRunStatus.rolledBack:
+        final failed = outcome.failedStep;
+        if (failed != null) {
+          final step = outcome.steps[failed - 1];
+          return 'Step $failed (${step.toolName}) was refused: '
+              '${step.error!.message} Nothing the agent did was kept.';
+        }
+        return '${app.ai.describeFailure(outcome.error ?? 'failed')} '
+            'Nothing the agent did was kept.';
+    }
+  }
+
+  static String _short(String text) =>
+      text.length <= 40 ? text : '${text.substring(0, 40)}…';
+
+  void _decide(bool keep) {
+    _decision?.complete(keep);
+    _decision = null;
+    setState(() => _phase = _Phase.running);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final app = WebworkAppState.of(context);
+    return AlertDialog(
+      key: const Key('webwork-agent-run'),
+      title: const Text('Ask the agent'),
+      content: SizedBox(
+        width: 560,
+        child: SingleChildScrollView(child: _body(app)),
+      ),
+      actions: switch (_phase) {
+        _Phase.asking => [
+          TextButton(
+            key: const Key('webwork-agent-run-cancel'),
+            onPressed: () => Navigator.of(context).pop(),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            key: const Key('webwork-agent-run-start'),
+            onPressed: _start,
+            child: const Text('Run'),
+          ),
+        ],
+        _Phase.running => const [],
+        _Phase.previewing => [
+          TextButton(
+            key: const Key('webwork-agent-run-reject'),
+            onPressed: () => _decide(false),
+            child: const Text('Discard'),
+          ),
+          FilledButton(
+            key: const Key('webwork-agent-run-accept'),
+            onPressed: () => _decide(true),
+            child: const Text('Keep changes'),
+          ),
+        ],
+        _Phase.finished => [
+          FilledButton(
+            key: const Key('webwork-agent-run-close'),
+            onPressed: () => Navigator.of(context).pop(),
+            child: const Text('Close'),
+          ),
+        ],
+      },
+    );
+  }
+
+  Widget _body(WebworkAppState app) {
+    switch (_phase) {
+      case _Phase.asking:
+        return Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            TextField(
+              key: const Key('webwork-agent-run-instruction'),
+              controller: _instruction,
+              autofocus: true,
+              minLines: 2,
+              maxLines: 6,
+              decoration: const InputDecoration(
+                labelText: 'What should the agent do?',
+              ),
+            ),
+            if (app.scripts.isAvailable)
+              CheckboxListTile(
+                key: const Key('webwork-agent-run-allow-scripts'),
+                contentPadding: EdgeInsets.zero,
+                value: _allowScripts,
+                onChanged: (v) => setState(() => _allowScripts = v ?? false),
+                title: const Text('Let it run scripts for this action'),
+                subtitle: const Text(
+                  'You will be asked to confirm, with what '
+                  'that allows.',
+                ),
+              ),
+            const SizedBox(height: 8),
+            const Text(
+              'You will see what it changed before anything is '
+              'kept.',
+            ),
+          ],
+        );
+      case _Phase.running:
+        return const Padding(
+          padding: EdgeInsets.all(24),
+          child: Center(child: CircularProgressIndicator()),
+        );
+      case _Phase.previewing:
+      case _Phase.finished:
+        final outcome = _preview!;
+        return Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            if (_result != null)
+              Padding(
+                padding: const EdgeInsets.only(bottom: 8),
+                child: Text(
+                  _result!,
+                  key: const Key('webwork-agent-run-result'),
+                ),
+              ),
+            if (outcome.answer.isNotEmpty) ...[
+              Text(outcome.answer, key: const Key('webwork-agent-run-answer')),
+              const SizedBox(height: 8),
+            ],
+            Text(
+              '${outcome.steps.length} tool calls',
+              style: Theme.of(context).textTheme.labelLarge,
+            ),
+            for (final step in outcome.steps)
+              ListTile(
+                key: Key('webwork-agent-run-step-${step.index}'),
+                dense: true,
+                leading: Icon(step.ok ? Icons.check : Icons.block),
+                title: Text('${step.index}. ${step.toolName}'),
+                subtitle: step.error == null
+                    ? null
+                    : Text('${step.error!.code.wire}: ${step.error!.message}'),
+              ),
+          ],
+        );
+    }
+  }
+}

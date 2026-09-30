@@ -35,6 +35,7 @@
 library;
 
 export 'src/agents/agent_audit.dart';
+export 'src/agents/agent_binding.dart';
 export 'src/agents/agent_invocation.dart';
 export 'src/agents/agent_tool.dart';
 export 'src/agents/agent_tool_set.dart';
