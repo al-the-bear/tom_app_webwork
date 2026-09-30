@@ -29,6 +29,11 @@ from Webwork's own persistence (strategy §2.3 C1):
   walk of the body hands over, so it covers every block of the D6 §2.2 set
   and cannot fall behind it. It rebases stored heading
   levels by the §3.7 depth, which an `AppFlowyEditor` cannot do.
+  It never calls `onBlockSelected`: its blocks would resolve, and a report
+  would anchor on a section that is not the tab's subject, since this body is
+  only ever built inside a host (D2 §4.1). It renders where nothing bounds its
+  height, and that is the `text` type's unbounded rendering
+  (`test/woneprpd82_editor_renders_unbounded_test.dart`).
 - **`webwork-embed` custom block** — a `BlockComponentBuilder` +
   `SelectionMenuItem` whose payload is a unified
   `[<document-locator>]#<section-uuid>` reference; the referenced section —
@@ -41,11 +46,6 @@ from Webwork's own persistence (strategy §2.3 C1):
   the editor shows when `/` is typed. It makes blocks of the D6 §2.2 set and
   no other: the editor package's image entry is left out, because the block
   it makes is not in the set.
-  It never calls `onBlockSelected`: its blocks would resolve, and a report
-  would anchor on a section that is not the tab's subject, since this body is
-  only ever built inside a host (D2 §4.1). It renders where nothing bounds its
-  height, and that is the `text` type's unbounded rendering
-  (`test/woneprpd82_editor_renders_unbounded_test.dart`).
 
 **Formatting** is not drawn here. D6 §4 makes the shell icon bar's formatting
 group the single rich-text toolbar, so `WebworkDocumentEditor` builds none of
