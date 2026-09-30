@@ -76,6 +76,7 @@ original authors published.
 | `collection` | <https://pub.dev/packages/collection>, the Dart project authors | BSD-3-Clause | `tom_webwork_documents` |
 | `crypto` | <https://pub.dev/packages/crypto>, the Dart project authors | BSD-3-Clause | `tom_webwork_scripts`; `tom_webwork_testkit`, which is test support and is not shipped |
 | `cupertino_icons` | <https://pub.dev/packages/cupertino_icons>, Vladimir Kharlampidi and the Flutter Authors | MIT | `tom_webwork_app`, `tom_webwork_web` |
+| `file_picker` | <https://pub.dev/packages/file_picker>, Miguel Ruivo | MIT | `tom_webwork_forge` |
 | `file_selector` | <https://pub.dev/packages/file_selector>, the Flutter Authors | BSD-3-Clause | `tom_webwork_app` |
 | `flutter_secure_storage` | <https://pub.dev/packages/flutter_secure_storage>, German Saprykin | BSD-3-Clause | `tom_webwork_app` |
 | `http` | <https://pub.dev/packages/http>, the Dart project authors | BSD-3-Clause | `tom_webwork_testkit`, which is test support and is not shipped |

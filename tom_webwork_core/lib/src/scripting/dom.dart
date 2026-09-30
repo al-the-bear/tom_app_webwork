@@ -4,6 +4,7 @@ import '../model/board_projection.dart';
 import '../model/document.dart';
 import '../model/ref.dart';
 import '../model/section.dart';
+import '../ops/sheet_structure.dart';
 import 'content_views.dart';
 import 'dom_command.dart';
 
@@ -60,11 +61,28 @@ class WebworkLocalDomSink implements WebworkDomSink {
   int get mutationCount => _count;
   int _count = 0;
 
+  /// The D7 §6 row/column operations applied, in order.
+  ///
+  /// A run's world is one document, so what a shift moves outside it — sheets
+  /// in other open documents, the folder's annotation anchors — is left for
+  /// the owner of those stores, which reads this.
+  List<WebworkSheetShiftRecord> get sheetShifts =>
+      List.unmodifiable(_sheetShifts);
+  final List<WebworkSheetShiftRecord> _sheetShifts = [];
+
   @override
   void apply(WebworkDomCommand command) {
     if (_count >= budget) throw WebworkDomBudgetException(budget);
     _count++;
     applyWebworkDomCommand(document, command);
+    if (command.kind == WebworkDomCommandKind.restructureSheet) {
+      _sheetShifts.add(WebworkSheetShiftRecord(
+        command.args['id']! as String,
+        WebworkSheetShift.fromMap(
+          Map<String, Object?>.from(command.args['shift']! as Map),
+        ),
+      ));
+    }
   }
 }
 
@@ -245,6 +263,16 @@ class WebworkSectionHandle {
         WebworkDomCommand(WebworkDomCommandKind.updateHeadline, {
           'id': id,
           'headline': value,
+        }),
+      );
+
+  /// Applies a D7 §6 row/column operation to this spreadsheet — the whole
+  /// rewrite, as one command. Reached through the `spreadsheet` view's four
+  /// members; on any other section type the replay refuses and the run fails.
+  void applySheetShift(WebworkSheetShift shift) => _sink.apply(
+        WebworkDomCommand(WebworkDomCommandKind.restructureSheet, {
+          'id': id,
+          'shift': shift.toMap(),
         }),
       );
 

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 
 import '../controller/workspace_controller.dart';
+import '../content/sheet_shift_flow.dart';
 import '../shell/app_state.dart';
 import 'script_result_presentation.dart';
 
@@ -103,9 +104,14 @@ class WebworkScriptActionButton extends StatelessWidget {
 /// deliberately **not** a second run path: everything it does is look the
 /// document up and call the one controller.
 ///
-/// It opens no undo group. The host opens exactly one for the whole run
-/// (D32 §3.1, D33 §5.6), and a second here would make the outer one reversible
-/// on its own and the inner one invisible.
+/// It opens no document group — the host opens exactly one for the whole run
+/// (D32 §3.1, D33 §5.6), and a second would make the outer one reversible on
+/// its own and the inner one invisible. It opens a **history** group around
+/// the run instead, which is a different thing: a D7 §6 row or column
+/// operation the script made has consequences the run could not reach (sheets
+/// in other open documents, the folder's annotation anchors), and those are
+/// written here, after the run, into the same entry. A run that made none
+/// records exactly the one entry it always did.
 void runWebworkScriptSection(
   WebworkAppState app, {
   required String locator,
@@ -113,15 +119,29 @@ void runWebworkScriptSection(
 }) {
   final document = app.workspace.documents[locator];
   if (document == null) return;
+  final history = app.undoFor(locator);
   // Not awaited: a run is bounded by the host's own deadline and reports
   // itself through the controller, which every surface is listening to. An
   // await here would give the caller a second place to handle a failure the
   // §5.4 panel already states.
-  app.scripts.run(
-    document: document,
-    locator: locator,
-    section: section,
-  );
+  if (history == null) {
+    app.scripts.run(document: document, locator: locator, section: section);
+    return;
+  }
+  final label =
+      section.headline.isEmpty ? 'Script run' : 'Run "${section.headline}"';
+  history.group(label, () async {
+    final result = await app.scripts.run(
+      document: document,
+      locator: locator,
+      section: section,
+    );
+    if (result == null || !result.ok || result.sheetShifts.isEmpty) {
+      return const <WebworkAnnotationEdit>[];
+    }
+    return followWebworkSheetShifts(app, locator, history, result.sheetShifts);
+  }).then((edits) => deliverWebworkSheetShiftAnnotations(
+      app, locator, history, edits, label));
 }
 
 /// The locator [document] is open under, or null.

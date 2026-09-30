@@ -678,7 +678,7 @@ WebworkExtraction _fromSheet(_Job job, WebworkCellRange selection) {
   // now pointing into the new sheet, and the section cell holding the place.
   const origin = CellAddress(0, 1);
   final hostRef = "#${job.host.id}";
-  final remaining = WebworkSheet(columns: sheet.columns);
+  final remaining = WebworkSheet(columns: sheet.columns, rows: sheet.rows);
   for (final entry in sheet.cells.entries) {
     if (rect.contains(entry.key)) continue;
     final formula = entry.value.formula;

@@ -18,6 +18,7 @@ import '../sync/sync_controller.dart';
 import 'cache_controller.dart';
 import 'preferences_controller.dart';
 import 'shell_actions.dart';
+import '../content/sheet_shift_flow.dart';
 
 /// The composition root the shell widgets read from: the workspace state, the
 /// document lifecycle, the key flow, the content-view registry, and the derived
@@ -348,6 +349,8 @@ class WebworkAppState extends ChangeNotifier {
             document.resolveRef(ref, resolver: workspace.resolver),
         onOpenSection: openSectionInTab,
         categoryDefaults: categoryDefaults,
+        restructureSheet: (section, shift) =>
+            runWebworkSheetShift(this, section, shift),
       );
 
   /// Opens [section] as a tab in the active pane (D5 §6), in whichever open

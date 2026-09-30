@@ -593,6 +593,16 @@ BridgedClass _sheetViewBridge() => BridgedClass(
         ),
         'clearCell': (_, target, positional, named, typeArgs) =>
             (target as WebworkSheetContentView).clearCell(positional[0]! as String),
+        'insertRow': (_, target, positional, named, typeArgs) =>
+            (target as WebworkSheetContentView).insertRow(positional[0]! as int),
+        'deleteRow': (_, target, positional, named, typeArgs) =>
+            (target as WebworkSheetContentView).deleteRow(positional[0]! as int),
+        'insertColumn': (_, target, positional, named, typeArgs) =>
+            (target as WebworkSheetContentView)
+                .insertColumn(positional[0]! as int),
+        'deleteColumn': (_, target, positional, named, typeArgs) =>
+            (target as WebworkSheetContentView)
+                .deleteColumn(positional[0]! as int),
       },
     );
 

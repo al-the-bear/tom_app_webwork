@@ -221,6 +221,23 @@ class WebworkUndoStack implements WebworkMutationRecorder {
     ));
   }
 
+  /// Receives the reversal of a write to **another** document that this
+  /// document's gesture caused — the D7 §6 rewrite of sheets elsewhere that
+  /// read a sheet here.
+  ///
+  /// The other document's mutation API computed [mutation] and was kept from
+  /// recording it ([WebworkDocument.captureInverses]), because the gesture is
+  /// this document's and its one entry must reverse the whole of it. The entry
+  /// flips [other], so undoing here restores the formulas there too.
+  void recordForeign(WebworkDocument other, WebworkMutation mutation) {
+    final reversible = _Reversible(other, mutation);
+    _push(UndoEntry(
+      label: mutation.label,
+      undo: reversible.flip,
+      redo: reversible.flip,
+    ));
+  }
+
   /// Runs [body] so that everything it records is **one** history entry.
   ///
   /// For a gesture whose writes do not all land in the document. A document

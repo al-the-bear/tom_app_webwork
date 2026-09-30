@@ -136,9 +136,19 @@ class WebworkSheetGridState extends State<WebworkSheetGrid> {
   /// The engine driving this grid (exposed for tests and toolbars).
   SheetEngine get engine => _engine;
 
+  /// The body [_sheet] was read from. A body the section holds that is not
+  /// this one was written by something else — an undo, a merge, a script, a
+  /// D7 §6 row or column operation — and the grid reloads rather than go on
+  /// showing, and then writing back, a sheet the section no longer holds.
+  Map<String, Object?>? _seen;
+
   @override
   void initState() {
     super.initState();
+    _load();
+  }
+
+  void _load() {
     _sheet = _codec.sheetFromSection(widget.section);
     final document = widget.section.document;
     _engine = SheetEngine(
@@ -146,6 +156,55 @@ class WebworkSheetGridState extends State<WebworkSheetGrid> {
       resolveSection: document?.resolveRef,
       selfId: widget.section.id,
     );
+    _seen = widget.section.content;
+  }
+
+  @override
+  void didUpdateWidget(WebworkSheetGrid oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (!identical(widget.section, oldWidget.section) ||
+        !identical(widget.section.content, _seen)) {
+      _load();
+      _editGeneration++;
+    }
+  }
+
+  /// Applies a D7 §6 row or column operation — through the shell when there
+  /// is one, so that the other open documents and the annotation anchors
+  /// follow and the whole of it is one Undo; through core alone otherwise.
+  Future<void> restructure(WebworkSheetShift shift) async {
+    final viaShell = widget.scope.restructureSheet;
+    if (viaShell != null) {
+      await viaShell(widget.section, shift);
+    } else {
+      webworkRestructureSheet(widget.section, shift);
+    }
+    if (!mounted) return;
+    setState(() {
+      _load();
+      _editGeneration++;
+    });
+    widget.onChanged?.call();
+  }
+
+  /// Opens D7 §5.3's row and column commands for the cell at [address], at
+  /// [position] in global coordinates — what a right-click on a cell does.
+  Future<void> showCommands(CellAddress address, Offset position) async {
+    final overlay =
+        Overlay.of(context).context.findRenderObject()! as RenderBox;
+    final chosen = await showMenu<WebworkSheetShift>(
+      context: context,
+      position: RelativeRect.fromRect(
+        position & const Size(1, 1),
+        Offset.zero & overlay.size,
+      ),
+      items: [
+        for (final (label, shift) in webworkSheetCommandsAt(address))
+          PopupMenuItem(value: shift, child: Text(label)),
+      ],
+    );
+    if (chosen == null || !mounted) return;
+    await restructure(chosen);
   }
 
   /// Applies a raw edit (as a user typing into the cell would) and refreshes
@@ -167,6 +226,7 @@ class WebworkSheetGridState extends State<WebworkSheetGrid> {
     );
     // Null means the recalculated sheet serialized to the body that was already
     // stored: retyping a cell's existing value is a keystroke, not an edit.
+    _seen = widget.section.content;
     if (undo == null) return;
     widget.onChanged?.call();
   }
@@ -235,6 +295,17 @@ class WebworkSheetGridState extends State<WebworkSheetGrid> {
         _detachSelection();
         _stateManager = event.stateManager..addListener(_reportSelection);
       },
+      // D7 §5.3: the row and column commands are the cell's context menu. A
+      // read-only grid (a D5 §5 merge pane) offers none.
+      onRowSecondaryTap: widget.readOnly
+          ? null
+          : (event) => showCommands(
+              CellAddress(
+                CellAddress.columnIndexFromLetters(event.cell.column.field),
+                event.rowIdx + 1,
+              ),
+              event.offset,
+            ),
       onChanged: (event) {
         applyRawEdit(
           CellAddress(
@@ -313,4 +384,23 @@ class WebworkSheetGridState extends State<WebworkSheetGrid> {
     _detachSelection();
     super.dispose();
   }
+}
+
+/// D7 §5.3's row and column commands for the cell at [address], each with
+/// the D7 §6 operation it performs. Above and left insert at the cell's own
+/// index, which pushes the cell itself along.
+List<(String, WebworkSheetShift)> webworkSheetCommandsAt(CellAddress address) {
+  final row = address.row - 1;
+  final column = address.column;
+  return [
+    ('Insert row above', WebworkSheetShift.insertRows(row)),
+    ('Insert row below', WebworkSheetShift.insertRows(row + 1)),
+    ('Delete row ${address.row}', WebworkSheetShift.deleteRows(row)),
+    ('Insert column left', WebworkSheetShift.insertColumns(column)),
+    ('Insert column right', WebworkSheetShift.insertColumns(column + 1)),
+    (
+      'Delete column ${CellAddress.lettersFromColumnIndex(column)}',
+      WebworkSheetShift.deleteColumns(column),
+    ),
+  ];
 }

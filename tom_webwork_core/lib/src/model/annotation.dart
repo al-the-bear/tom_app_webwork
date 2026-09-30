@@ -82,6 +82,15 @@ class WebworkAnnotationEnvelope {
         blockId: blockId,
       );
 
+  /// The same envelope anchored at [blockId] — null for section level.
+  WebworkAnnotationEnvelope anchoredAt(String? blockId) =>
+      WebworkAnnotationEnvelope(
+        created: created,
+        updated: updated,
+        author: author,
+        blockId: blockId,
+      );
+
   /// The envelope keys, in the D11 §1.5 order, ready to be appended to a
   /// payload map.
   Map<String, Object?> toMap() => {

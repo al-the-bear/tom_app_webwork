@@ -256,6 +256,7 @@ class WebworkScriptController extends ChangeNotifier {
       record: result.record,
       value: result.value,
       output: result.output,
+      sheetShifts: result.sheetShifts,
       error: WebworkScriptError(
         error.message,
         kind: error.kind,

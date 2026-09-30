@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import '../model/document.dart';
+import '../ops/sheet_structure.dart';
 import 'cancellation.dart';
 import 'script_output.dart';
 import 'script_permissions.dart';
@@ -250,11 +251,20 @@ class WebworkScriptResult {
   /// by the shortest possible route.
   final WebworkScriptTranscript output;
 
+  /// The D7 §6 row/column operations the run applied and **kept** — empty for
+  /// a run that rolled back, whose shifts no longer exist.
+  ///
+  /// The run rewrote its own document; this is what lets its owner rewrite the
+  /// rest — sheets in other open documents and the folder's annotation anchors
+  /// — which a script cannot reach and D7 §6 still requires to move.
+  final List<WebworkSheetShiftRecord> sheetShifts;
+
   const WebworkScriptResult({
     required this.record,
     this.value,
     this.error,
     this.output = WebworkScriptTranscript.empty,
+    this.sheetShifts = const [],
   });
 
   ScriptRunStatus get status => record.status;

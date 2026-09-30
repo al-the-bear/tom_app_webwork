@@ -137,13 +137,32 @@ class WebworkSheetColumn {
   const WebworkSheetColumn({required this.key, this.width});
 }
 
+/// A D7 §1.1 per-row override: the row's height, set by dragging its divider.
+/// A row with no entry uses the §6 default.
+class WebworkSheetRow {
+  /// 1-based row number, as in an A1 address.
+  final int row;
+  final double? height;
+
+  const WebworkSheetRow({required this.row, this.height});
+}
+
 /// The in-memory spreadsheet body (§5.3 `type: spreadsheet`).
 class WebworkSheet {
   final List<WebworkSheetColumn> columns;
   final Map<CellAddress, WebworkSheetCell> cells;
 
-  WebworkSheet({required this.columns, Map<CellAddress, WebworkSheetCell>? cells})
-      : cells = cells ?? {};
+  /// The D7 §1.1 `rows:` overrides. Carried so that a write through the codec
+  /// keeps them, and so that a D7 §6 row operation can move them with their
+  /// rows.
+  final List<WebworkSheetRow> rows;
+
+  WebworkSheet({
+    required this.columns,
+    Map<CellAddress, WebworkSheetCell>? cells,
+    List<WebworkSheetRow>? rows,
+  })  : cells = cells ?? {},
+        rows = rows ?? [];
 
   /// Highest row number present, or 0 for an empty sheet.
   int get maxRow =>
@@ -173,7 +192,14 @@ class WebworkSheetCodec {
         (raw as Map).map((k, v) => MapEntry(k.toString(), v)),
       );
     });
-    return WebworkSheet(columns: columns, cells: cells);
+    final rows = [
+      for (final raw in (content['rows'] as List? ?? const []))
+        WebworkSheetRow(
+          row: int.parse('${(raw as Map)['key']}'),
+          height: (raw['height'] as num?)?.toDouble(),
+        ),
+    ];
+    return WebworkSheet(columns: columns, cells: cells, rows: rows);
   }
 
   WebworkSheet sheetFromSection(WebworkSection section) {
@@ -195,6 +221,17 @@ class WebworkSheetCodec {
             if (column.width != null) 'width': column.width,
           },
       ],
+      // Sorted numerically (§1.1), and omitted when empty so a sheet with no
+      // overrides keeps the body it always had.
+      if (sheet.rows.isNotEmpty)
+        'rows': [
+          for (final row in [...sheet.rows]
+            ..sort((a, b) => a.row.compareTo(b.row)))
+            {
+              'key': '${row.row}',
+              if (row.height != null) 'height': row.height,
+            },
+        ],
       'cells': {
         for (final address in sortedAddresses)
           address.encode(): sheet.cells[address]!.toMap(),

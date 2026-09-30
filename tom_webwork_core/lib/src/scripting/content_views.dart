@@ -44,6 +44,7 @@ import '../model/section.dart';
 import '../model/sheet.dart';
 import '../model/todo.dart';
 import '../model/todo_list.dart';
+import '../ops/sheet_structure.dart';
 import '../serialize/serialized_block.dart';
 import '../search/section_text.dart';
 import 'dom.dart';
@@ -376,15 +377,6 @@ class WebworkRangeHandle extends Iterable<WebworkCellHandle> {
 }
 
 /// The `spreadsheet` view (D32 §2.4).
-///
-/// **Row and column insertion/deletion are deliberately absent.** §2.4 requires
-/// them to perform the full D7 §6 rewrite — cell keys, formula references and
-/// annotation anchors, as one group — and states the rule they exist to keep: a
-/// script MUST NOT be able to produce a sheet D7 §6 would not. That rewrite is
-/// not implemented anywhere in the product yet, so offering the operation here
-/// would offer exactly the half of it that breaks the rule: renumbered cells
-/// with formulas still pointing at the old addresses. Absence keeps the
-/// guarantee; a partial implementation would spend it.
 class WebworkSheetContentView extends WebworkContentView {
   WebworkSheetContentView(super.section);
 
@@ -469,6 +461,27 @@ class WebworkSheetContentView extends WebworkContentView {
     sheet.cells.remove(CellAddress.parse(a1));
     _store(sheet);
   }
+
+  /// Inserts an empty row before the **0-based** row index [at] (row `at + 1`),
+  /// with the full D7 §6 rewrite: cells below move down, every formula that
+  /// read them — here and in the document's other sheets — still reads them,
+  /// and the run's owner moves the annotation anchors with them.
+  void insertRow(int at) =>
+      section.applySheetShift(WebworkSheetShift.insertRows(at));
+
+  /// Deletes the **0-based** row [at]. A reference to one of its cells becomes
+  /// `#REF!` (D7 §2.2); a range through it narrows.
+  void deleteRow(int at) =>
+      section.applySheetShift(WebworkSheetShift.deleteRows(at));
+
+  /// Inserts an empty column before the **0-based** column index [at]; widths
+  /// move with their columns.
+  void insertColumn(int at) =>
+      section.applySheetShift(WebworkSheetShift.insertColumns(at));
+
+  /// Deletes the **0-based** column [at].
+  void deleteColumn(int at) =>
+      section.applySheetShift(WebworkSheetShift.deleteColumns(at));
 
   /// The computed value of [a1] — a convenience over `cell(a1).value` that
   /// exists because it is what D34's lowered expressions read.

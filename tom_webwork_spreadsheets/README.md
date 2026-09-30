@@ -17,6 +17,15 @@ The **Flutter half of Webwork's spreadsheet content type**, and only that half
   embedded sheet, or a sheet in another sheet's cell — it takes its rows' own
   height, `WebworkSheetGrid.embeddedHeight(rows)`, capped at
   `maxEmbeddedHeight` above which it scrolls on its own (D6 §1).
+- **Row and column commands** (D7 §5.3) — the cell's context menu: insert a
+  row above or below, delete the row, insert a column left or right, delete
+  the column. Each is a D7 §6 operation, handed to the render scope's
+  `restructureSheet` where there is a shell (so other open documents and the
+  annotation anchors follow, as one Undo) and to core's
+  `webworkRestructureSheet` where there is not. A read-only grid offers none.
+  The grid **reloads** when its section's body is rewritten by anything else —
+  an undo, a merge, a script, a row operation — rather than writing back the
+  copy it held.
 
 The **model** (`WebworkSheet` / `WebworkSheetCodec`) and the **formula engine**
 (`FormulaParser` / `FormulaEvaluator` / `SheetEngine`) live in

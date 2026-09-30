@@ -2,6 +2,7 @@ import '../model/change_event.dart';
 import '../model/document.dart';
 import '../model/ref.dart';
 import '../model/section.dart';
+import '../ops/sheet_structure.dart';
 
 /// The closed set of writes a script can make (D32 §3.1).
 ///
@@ -28,7 +29,13 @@ enum WebworkDomCommandKind {
   updateTemplate,
   insertChild,
   removeChild,
-  moveChild;
+  moveChild,
+
+  /// A D7 §6 row/column insert or delete on a spreadsheet. One command rather
+  /// than an `updateContent` per affected sheet, so that the replay performs
+  /// the whole rewrite through the one implementation, and so that the owner
+  /// can tell which section moved and move what a script cannot reach.
+  restructureSheet;
 
   static WebworkDomCommandKind parse(String name) =>
       values.firstWhere(
@@ -176,6 +183,13 @@ void applyWebworkDomCommand(
         label: 'Script: remove child',
         origin: origin,
       );
+    case WebworkDomCommandKind.restructureSheet:
+      final section = document.sections[str('id')];
+      if (section == null) {
+        throw StateError('No section ${str('id')} to restructure');
+      }
+      final shift = WebworkSheetShift.fromMap(mapOf('shift')!);
+      webworkRestructureSheet(section, shift, label: 'Script: ${shift.label}');
     case WebworkDomCommandKind.moveChild:
       document.moveChild(
         str('fromParentId'),

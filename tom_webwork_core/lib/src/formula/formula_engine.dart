@@ -19,6 +19,11 @@ class FormulaError {
   static const name = FormulaError('#NAME?');
   static const generic = FormulaError('#ERROR!');
 
+  /// The fixed D7 §4.3 set. These are also the error **literals** a formula
+  /// may contain: D7 §2.2 writes `#REF!` into a formula in place of a
+  /// reference to a deleted cell, so the grammar has to read it back.
+  static const all = [div0, value, ref, cycle, name, generic];
+
   @override
   bool operator ==(Object other) => other is FormulaError && other.code == code;
 
@@ -118,6 +123,14 @@ class RangeReference extends FormulaNode {
           for (var col = start.column; col <= end.column; col++)
             CellAddress(col, row),
       ];
+}
+
+/// An error written into a formula as a literal — in practice `#REF!`, which
+/// D7 §2.2's row/column delete puts where a reference to a deleted cell was.
+/// It evaluates to itself, so it propagates like any error.
+class ErrorLiteral extends FormulaNode {
+  final FormulaError error;
+  const ErrorLiteral(this.error);
 }
 
 class UnaryOp extends FormulaNode {
@@ -248,6 +261,11 @@ class FormulaParser {
       case 'string':
         _advance();
         return StringLiteral(token.text);
+      case 'error':
+        _advance();
+        return ErrorLiteral(
+          FormulaError.all.firstWhere((e) => e.code == token.text),
+        );
       case 'sheet':
         _advance();
         if (_current.type != 'cell') {
@@ -353,6 +371,19 @@ class FormulaParser {
         }
         i++; // closing quote
         tokens.add(_Token('string', buffer.toString()));
+        continue;
+      }
+      // §4.3 error literals (`#REF!` and its siblings), matched exactly: a
+      // `#` that begins none of them is not a token.
+      if (char == '#') {
+        final error = FormulaError.all
+            .where((e) => source.startsWith(e.code, i))
+            .firstOrNull;
+        if (error == null) {
+          throw FormatException('Unexpected character "#" in formula');
+        }
+        tokens.add(_Token('error', error.code));
+        i += error.code.length;
         continue;
       }
       // §2.3: a quoted reference string, then `!`, names another sheet.
@@ -497,6 +528,8 @@ String _print(FormulaNode node, int parent) {
       return '"${value.replaceAll('"', '""')}"';
     case BoolLiteral(:final value):
       return value ? 'TRUE' : 'FALSE';
+    case ErrorLiteral(:final error):
+      return error.code;
     case CellReference():
       final prefix = node.sheet == null ? '' : "'${node.sheet}'!";
       return '$prefix${webworkCellReferenceText(
@@ -571,6 +604,8 @@ class FormulaEvaluator {
         return value;
       case BoolLiteral(:final value):
         return value;
+      case ErrorLiteral(:final error):
+        return error;
       case CellReference(:final address, :final sheet):
         final value = _valueAt(sheet, address);
         // A section cell used as a scalar is #VALUE! (like text in

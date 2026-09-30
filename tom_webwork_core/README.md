@@ -1155,6 +1155,32 @@ holds no per-function code — a catalog function added tomorrow appears in the
 `formula` namespace with no edit, and none can appear there that the grid does
 not also have.
 
+## Row and column operations (D7 §6)
+
+`lib/src/ops/sheet_structure.dart`. A `WebworkSheetShift` is one insert or
+delete of rows or columns at a **0-based** index, and it moves everything that
+names a cell by address:
+
+- the sheet's cells, its column definitions (re-lettered, widths travel with
+  their columns) and its `rows:` heights;
+- every reference to a moved cell — `$`-absolute ones too, since `$` governs
+  copy and fill and not structure; the markers are kept. A reference to a
+  deleted cell becomes the `#REF!` literal, which the formula grammar reads
+  back. A range keeps what survives of it, and is `#REF!` only when nothing
+  does;
+- the annotation anchors (D7 §7): an anchor on a deleted cell is made
+  section-level rather than left naming whatever moved into its address.
+
+The halves live where their stores are. `webworkRestructureSheet` writes the
+sheet and every sheet **of the same document** that reads it, as one D2 §2.3
+group — this is what a script run performs. `webworkRewriteForeignSheetReferences`
+rewrites readers in **other documents** with their inverses *captured*, and
+`WebworkUndoStack.recordForeign` joins them to the history of the document the
+gesture was made in, so a reading document gains no entry of its own.
+`webworkReanchorSheetAnnotations` moves the anchors as D11 §3.5 edits. The
+shell's `runWebworkSheetShift` puts all three into one Undo. Sheets that are
+not loaded are not rewritten — the documented D7 §6 limitation.
+
 ## The scripting DOM's typed content views
 
 `WebworkDom` gives a script the structural handles — document, section, child
@@ -1194,9 +1220,13 @@ says why at its declaration:
   hand-written flatteners before this and they disagreed; the search one joined
   delta *runs* with a space, so the two runs of one sentence were indexed with a
   double space inside.
-- **`WebworkSheetContentView` has no row or column operations.** §2.4 requires
-  them to perform the full D7 §6 rewrite, which exists nowhere yet; offering
-  them would offer exactly the half that breaks the rule they exist to keep.
+- **`WebworkSheetContentView`'s row and column members are one command each.**
+  `insertRow`/`deleteRow`/`insertColumn`/`deleteColumn` emit a single
+  `restructureSheet` command, whose replay runs `webworkRestructureSheet` — the
+  whole D7 §6 rewrite of the run's document — on the replica and on the owner
+  alike. What a run cannot reach (sheets in other open documents, the
+  annotation anchors) it reports in `WebworkScriptResult.sheetShifts`, for the
+  owner to follow inside the same Undo.
 - **`WebworkPasswordContentView` reports names, never values** — and inside a
   run reports none, because the snapshot withholds a password body entirely.
   It is built to be honest about a body it cannot see rather than to appear to

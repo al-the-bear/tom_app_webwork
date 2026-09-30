@@ -53,11 +53,22 @@ class WebworkRenderScope {
   /// what the empty default states.
   final Set<String> categoryDefaults;
 
+  /// Performs a D7 §6 row/column operation with the whole rewrite — the other
+  /// open documents' sheets and the annotation anchors included — as one
+  /// history entry, or null where there is no shell.
+  ///
+  /// A spreadsheet body with none restructures through core alone
+  /// (`webworkRestructureSheet`), which is everything that is reachable when
+  /// there is no workspace: no other documents and no annotation store.
+  final Future<void> Function(WebworkSection section, WebworkSheetShift shift)?
+  restructureSheet;
+
   const WebworkRenderScope({
     required this.document,
     required this.registry,
     required this.resolver,
     this.onOpenSection,
     this.categoryDefaults = const {},
+    this.restructureSheet,
   });
 }

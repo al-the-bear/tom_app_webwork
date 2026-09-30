@@ -185,6 +185,8 @@ class WebworkD4rtScriptHost implements WebworkScriptHost {
       value: value,
       error: error,
       output: transcript.settle(),
+      sheetShifts:
+          status == ScriptRunStatus.ok ? sink.sheetShifts : const [],
     );
     webworkLogScriptRun(diagnostics, result);
     return result;

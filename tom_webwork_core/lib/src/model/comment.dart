@@ -76,6 +76,21 @@ class WebworkComment {
         blockId: blockId,
       );
 
+  /// The same comment anchored at [blockId] — null for section level.
+  ///
+  /// Separate from [copyWith] because that cannot express "no anchor": a null
+  /// there means "keep this one".
+  WebworkComment anchoredAt(String? blockId) => WebworkComment(
+        id: id,
+        created: created,
+        updated: updated,
+        author: author,
+        blockId: blockId,
+        body: body,
+        replyTo: replyTo,
+        resolved: resolved,
+      );
+
   WebworkComment copyWith({
     String? body,
     DateTime? updated,
