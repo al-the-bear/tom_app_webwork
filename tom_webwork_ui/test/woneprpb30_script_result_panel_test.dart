@@ -61,7 +61,7 @@ Future<void> pump(
   WidgetTester tester, {
   required WebworkScriptRunState state,
   WebworkScriptResult? result,
-  Duration? runningFor,
+  Duration Function()? elapsed,
   VoidCallback? onCancel,
 }) =>
     tester.pumpWidget(MaterialApp(
@@ -69,7 +69,7 @@ Future<void> pump(
         body: WebworkScriptResultPanel(
           state: state,
           result: result,
-          runningFor: runningFor,
+          elapsed: elapsed,
           onCancel: onCancel,
           onExpandedChanged: (_) {},
         ),
@@ -204,7 +204,7 @@ void main() {
         tester,
         state: WebworkScriptRunState.running,
         result: resultOf(status: ScriptRunStatus.failed),
-        runningFor: const Duration(milliseconds: 1500),
+        elapsed: () => const Duration(milliseconds: 1500),
         onCancel: () {},
       );
 
@@ -222,7 +222,7 @@ void main() {
       await pump(
         tester,
         state: WebworkScriptRunState.running,
-        runningFor: const Duration(milliseconds: 300),
+        elapsed: () => const Duration(milliseconds: 300),
       );
       expect(find.text('Cancel'), findsNothing);
     });

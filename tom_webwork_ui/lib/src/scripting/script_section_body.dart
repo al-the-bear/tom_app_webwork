@@ -440,7 +440,8 @@ class _WebworkScriptSectionBodyState extends State<WebworkScriptSectionBody> {
     return WebworkScriptResultPanel(
       state: scripts.stateFor(locator, id),
       result: scripts.resultFor(locator, id),
-      runningFor: scripts.runningFor(locator, id),
+      // A clock, read by the panel on each tick while the run is in flight.
+      elapsed: () => scripts.runningFor(locator, id) ?? Duration.zero,
       output: scripts.transcriptFor(locator, id),
       onCancel: scripts.isRunning(locator, id)
           ? () => scripts.cancel(locator, id)

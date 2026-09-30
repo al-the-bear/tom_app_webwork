@@ -25,6 +25,8 @@
 /// tracked as woneprpc111.
 library;
 
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 
@@ -43,8 +45,16 @@ class WebworkScriptResultPanel extends StatelessWidget {
   /// but the verdict is hidden then, because the old verdict is not this run's.
   final WebworkScriptResult? result;
 
-  /// Elapsed time of the run in flight, if the caller is ticking one.
-  final Duration? runningFor;
+  /// The run in flight's elapsed time, **read on every tick** — a clock, not a
+  /// value. Null when the caller has none, in which case the header says
+  /// "Running…" with no time.
+  ///
+  /// A function because the number changes while nothing else does: the
+  /// controller notifies when a run starts and ends, and deliberately not on a
+  /// clock — a controller that ticked would rebuild every listener in the
+  /// shell for one label. So the ticking is here, in the one label that shows
+  /// it, and only while the run is in flight.
+  final Duration Function()? elapsed;
 
   /// Cancels the run in flight (§5.4). Absent when the caller holds no
   /// cancellation token, in which case no Cancel control is offered — a button
@@ -76,7 +86,7 @@ class WebworkScriptResultPanel extends StatelessWidget {
     super.key,
     required this.state,
     this.result,
-    this.runningFor,
+    this.elapsed,
     this.onCancel,
     this.output = WebworkScriptTranscript.empty,
     this.onFrameSelected,
@@ -167,12 +177,12 @@ class WebworkScriptResultPanel extends StatelessWidget {
     final color = running
         ? theme.colorScheme.primary
         : presentation?.color(context) ?? theme.colorScheme.onSurfaceVariant;
+    final style = theme.textTheme.labelLarge?.copyWith(color: color);
     final headline = running
-        ? runningFor == null
-            ? 'Running…'
-            : 'Running… ${(runningFor!.inMilliseconds / 1000)
-                .toStringAsFixed(1)} s'
-        : presentation?.headline ?? 'Idle';
+        ? elapsed == null
+            ? Text('Running…', style: style)
+            : _RunningClock(elapsed: elapsed!, style: style)
+        : Text(presentation?.headline ?? 'Idle', style: style);
 
     return Padding(
       padding: const EdgeInsets.all(12),
@@ -191,12 +201,7 @@ class WebworkScriptResultPanel extends StatelessWidget {
               color: color,
             ),
           const SizedBox(width: 8),
-          Expanded(
-            child: Text(
-              headline,
-              style: theme.textTheme.labelLarge?.copyWith(color: color),
-            ),
-          ),
+          Expanded(child: headline),
           if (running && onCancel != null)
             TextButton(onPressed: onCancel, child: const Text('Cancel')),
           if (!running && presentation != null && onExpandedChanged != null)
@@ -476,6 +481,55 @@ class _Frames extends StatelessWidget {
             ),
         ],
       ),
+    );
+  }
+}
+
+/// "Running… 3.4 s", advancing while it is on screen.
+///
+/// **The timer lives exactly as long as this widget,** and this widget exists
+/// only while the panel says a run is in flight: the header builds it for the
+/// running state and something else for every other, so the run ending is the
+/// widget being disposed, and disposal cancels the timer. A periodic rebuild
+/// that outlived its run would be invisible until somebody profiled.
+///
+/// A tenth of a second, because that is the precision it shows.
+class _RunningClock extends StatefulWidget {
+  const _RunningClock({required this.elapsed, required this.style});
+
+  final Duration Function() elapsed;
+  final TextStyle? style;
+
+  @override
+  State<_RunningClock> createState() => _RunningClockState();
+}
+
+class _RunningClockState extends State<_RunningClock> {
+  static const _tick = Duration(milliseconds: 100);
+
+  late final Timer _timer;
+
+  @override
+  void initState() {
+    super.initState();
+    _timer = Timer.periodic(_tick, (_) {
+      if (mounted) setState(() {});
+    });
+  }
+
+  @override
+  void dispose() {
+    _timer.cancel();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final seconds = widget.elapsed().inMilliseconds / 1000;
+    return Text(
+      'Running… ${seconds.toStringAsFixed(1)} s',
+      key: const Key('webwork-script-running-clock'),
+      style: widget.style,
     );
   }
 }
