@@ -33,6 +33,14 @@ class WebworkCollaborationFiles {
   /// the backend it syncs to.
   static const historyDir = '.history/collaboration';
 
+  /// What a D11 §5 **retirement** snapshot carries before its extension, as
+  /// in `<stamp>.retired.webwork.yaml`.
+  ///
+  /// A retirement snapshot is what a mis-targeted migration is recovered
+  /// from, so the §2.1 retention rule never removes one. The name is how the
+  /// rule knows which it is looking at.
+  static const retiredMarker = '.retired';
+
   /// The suffix that marks a KDBX **document** — what §4.2 looks for when it
   /// decides the default form for a folder that has no collaboration file yet.
   static const kdbxDocumentSuffix = '.webwork.kdbx';

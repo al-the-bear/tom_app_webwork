@@ -211,11 +211,12 @@ final class WebworkKdbxAnnotationStore extends WebworkAnnotationStoreBase {
     }
 
     final stamp = WebworkBundleStore.historyTimestamp(clock());
-    var path = '${WebworkCollaborationFiles.historyDir}/$stamp.webwork.kdbx';
+    const suffix = '${WebworkCollaborationFiles.retiredMarker}.webwork.kdbx';
+    var path = '${WebworkCollaborationFiles.historyDir}/$stamp$suffix';
     var counter = 1;
     while (await storage.headOf(_join(scope.folder, path)) != null) {
       path = '${WebworkCollaborationFiles.historyDir}/'
-          '${stamp}_$counter.webwork.kdbx';
+          '${stamp}_$counter$suffix';
       counter++;
     }
     await storage.commit(
@@ -327,8 +328,9 @@ final class WebworkKdbxAnnotationStore extends WebworkAnnotationStoreBase {
   /// can see.
   static void writeCollaboration(
     KdbxFile file,
-    WebworkCollaboration collaboration,
-  ) {
+    WebworkCollaboration collaboration, {
+    int historyDepth = webworkHistoryDepth,
+  }) {
     final group = file.body.rootGroup;
     final existing = <String, KdbxEntry>{
       for (final entry in group.entries)
@@ -351,6 +353,25 @@ final class WebworkKdbxAnnotationStore extends WebworkAnnotationStoreBase {
 
     for (final stale in existing.values) {
       file.deleteEntry(stale);
+    }
+    pruneHistory(file, historyDepth);
+  }
+
+  /// D11 §2.2's retention: each bucket keeps its newest [depth] versions.
+  ///
+  /// Every bucket in the file, the recycled ones with them: a bucket is
+  /// recycled with its history, and one that is never written again is the
+  /// one a walk of the live buckets would never bound.
+  static void pruneHistory(KdbxFile file, int depth) {
+    if (depth < 0) return;
+    for (final entry in file.body.rootGroup.getAllEntries()) {
+      if (!isBucketEntry(entry)) continue;
+      final surplus = entry.history.length - depth;
+      if (surplus <= 0) continue;
+      final kept = entry.history.sublist(surplus);
+      entry.history
+        ..clear()
+        ..addAll(kept);
     }
   }
 

@@ -148,7 +148,7 @@ void main() {
           reason: 'an emptied file would still claim the folder for §4.1');
       final stamp = WebworkBundleStore.historyTimestamp(t0);
       final snapshot = '${WebworkCollaborationFiles.historyDir}/'
-          '$stamp.webwork.yaml';
+          '$stamp.retired.webwork.yaml';
       expect(await medium.exists(snapshot), isTrue);
       expect(await medium.readString(snapshot), before,
           reason: 'retirement preserves; only the copy loses its claim');
@@ -245,7 +245,7 @@ void main() {
           isFalse);
       final stamp = WebworkBundleStore.historyTimestamp(t0);
       final snapshot = File('$folder/${WebworkCollaborationFiles.historyDir}/'
-          '$stamp.webwork.kdbx');
+          '$stamp.retired.webwork.kdbx');
       expect(snapshot.existsSync(), isTrue);
       // Bytes, not decoded content: the per-bucket KDBX history lives *inside*
       // the container, and a decoded snapshot would keep only the newest
@@ -264,7 +264,7 @@ void main() {
 
       final stamp = WebworkBundleStore.historyTimestamp(t0);
       final bytes = File('$folder/${WebworkCollaborationFiles.historyDir}/'
-              '$stamp.webwork.kdbx')
+              '$stamp.retired.webwork.kdbx')
           .readAsBytesSync();
       final file = await KdbxFormat().read(Uint8List.fromList(bytes), key('c'));
       expect(

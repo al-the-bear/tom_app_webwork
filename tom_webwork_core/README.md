@@ -439,6 +439,14 @@ drop assembled a group nobody could see while its two writes reached the undo
 stack as two separate entries. A gesture spanning two writes needs a **group on
 the document** (`runGroupAsync`), which is the only form the stack can observe.
 
+**How much history a collaboration file keeps (D11 §2.1, §2.2).** The
+plaintext sidecar keeps the file as a session found it, once, and any version
+another writer left; it does not keep a copy per write. It keeps the newest
+`webworkHistoryDepth` of those, and never removes a retirement snapshot, which
+is named `<stamp>.retired.webwork.yaml` (`….retired.webwork.kdbx` for the
+encrypted form). The encrypted container keeps each bucket's newest
+`webworkHistoryDepth` versions, recycled buckets included.
+
 `tool/check_package_seams.dart` is the command that runs the audit; it reports
 **twenty-one** boundaries. Beside S8 and S8-R above: **S8-A**, the same obligation for the D11
 §3 collaboration store, whose nine mutators return `Future<void>` and so leave a

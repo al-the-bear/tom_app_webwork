@@ -36,6 +36,17 @@ final class WebworkSidecarAnnotationStore extends WebworkAnnotationStoreBase {
   WebworkCollaboration _base = WebworkCollaboration();
   String? _baseText;
 
+  /// How many save snapshots `.history/collaboration/` keeps (D11 §2.1).
+  final int historyDepth;
+
+  /// Whether the file as this store first replaced it is in history already.
+  ///
+  /// History keeps the file as it stood **before a session's edits**, and
+  /// every version somebody else wrote. It does not keep a copy per edit: a
+  /// panel flushes on every annotation, and the file is copied whole, so a
+  /// copy per write is a copy of the folder's annotations per comment.
+  bool _sessionSnapshotted = false;
+
   /// Conflicts auto-resolved by the last [flush] (D11 §7.2). Surfaced rather
   /// than logged: the shell renders them in the section-scoped three-way merge
   /// view, and a silent auto-resolution is exactly the data loss the merge
@@ -46,6 +57,7 @@ final class WebworkSidecarAnnotationStore extends WebworkAnnotationStoreBase {
     required this.medium,
     required this.scope,
     DateTime Function()? clock,
+    this.historyDepth = webworkHistoryDepth,
   }) : clock = clock ?? (() => DateTime.now().toUtc());
 
   /// Whether this folder already holds a plaintext sidecar.
@@ -79,7 +91,8 @@ final class WebworkSidecarAnnotationStore extends WebworkAnnotationStoreBase {
         ? await medium.readString(WebworkCollaborationFiles.yaml)
         : null;
 
-    if (onDisk != _baseText) {
+    final foreign = onDisk != _baseText;
+    if (foreign) {
       final theirs =
           onDisk == null ? WebworkCollaboration() : _codec.decode(onDisk);
       final result = mergeAnnotations(state, theirs, base: _base);
@@ -90,8 +103,15 @@ final class WebworkSidecarAnnotationStore extends WebworkAnnotationStoreBase {
     }
 
     final text = _codec.encode(state);
-    if (onDisk != null && onDisk != text) {
+    // What is replaced is kept when it is not in history yet: the file as
+    // this session found it, and any version another writer left since.
+    // What this store wrote itself a moment ago is neither.
+    if (onDisk != null &&
+        onDisk != text &&
+        (foreign || !_sessionSnapshotted)) {
       await _snapshotHistory(onDisk);
+      _sessionSnapshotted = true;
+      await _pruneHistory();
     }
     await medium.writeString(WebworkCollaborationFiles.yaml, text);
     _baseText = text;
@@ -115,22 +135,50 @@ final class WebworkSidecarAnnotationStore extends WebworkAnnotationStoreBase {
   Future<void> retireSource() async {
     if (!await exists) return;
     await _snapshotHistory(
-        await medium.readString(WebworkCollaborationFiles.yaml));
+      await medium.readString(WebworkCollaborationFiles.yaml),
+      retired: true,
+    );
     await medium.delete(WebworkCollaborationFiles.yaml);
     _baseText = null;
     _base = WebworkCollaboration();
   }
 
-  Future<void> _snapshotHistory(String previous) async {
+  static const _extension = '.webwork.yaml';
+
+  Future<void> _snapshotHistory(String previous, {bool retired = false}) async {
     final stamp = WebworkBundleStore.historyTimestamp(clock());
-    var path = '${WebworkCollaborationFiles.historyDir}/$stamp.webwork.yaml';
+    final suffix =
+        '${retired ? WebworkCollaborationFiles.retiredMarker : ''}$_extension';
+    var path = '${WebworkCollaborationFiles.historyDir}/$stamp$suffix';
     var counter = 1;
     while (await medium.exists(path)) {
       path = '${WebworkCollaborationFiles.historyDir}/'
-          '${stamp}_$counter.webwork.yaml';
+          '${stamp}_$counter$suffix';
       counter++;
     }
     await medium.writeString(path, previous);
+  }
+
+  /// D11 §2.1's retention: the newest [historyDepth] save snapshots are kept.
+  ///
+  /// A retirement snapshot is never removed, and neither is a file of the
+  /// other container form, which is a retirement snapshot too. The stamp is
+  /// `YYYYMMDD'T'HHmmssSSS`, so the order of the names is the order of the
+  /// saves.
+  Future<void> _pruneHistory() async {
+    if (historyDepth < 0) return;
+    final saves = [
+      for (final path in await medium.listFiles())
+        if (path.startsWith('${WebworkCollaborationFiles.historyDir}/') &&
+            path.endsWith(_extension) &&
+            !path.endsWith(
+                '${WebworkCollaborationFiles.retiredMarker}$_extension'))
+          path,
+    ]..sort();
+    final surplus = saves.length - historyDepth;
+    for (final path in saves.take(surplus < 0 ? 0 : surplus)) {
+      await medium.delete(path);
+    }
   }
 
   /// Prior versions of the sidecar, oldest first — the whole-file history

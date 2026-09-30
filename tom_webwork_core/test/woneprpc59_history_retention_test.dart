@@ -169,7 +169,8 @@ void main() async {
       expect(
           await medium.exists('.history/collaboration/20260101T000000000.yaml'),
           isTrue,
-          reason: 'D11 §5 retirement owns that tree; a path with no section '
+          reason: 'that tree is the collaboration file\'s, and D11 §2.1 has '
+              'its own retention rule (woneprpd72); a path with no section '
               'segment is not a section\'s history');
     });
   });
