@@ -244,6 +244,16 @@ queue has more than one writer by construction, and a one-file queue numbered
 (woneprpd85). An append writes one new file and reads nothing; `pending()`
 lists the directory oldest-first; `complete(key)` deletes one file.
 
+**A flush is serialised, never shared.** Two `flush()` calls in flight both
+snapshotted the same dirty set and each persisted it — a wasted re-encode on
+the sidecar, two concurrent reconciles of one issue on the Issues backend. A
+waiter now follows the flush in flight and then flushes what is dirty *then*:
+each dirty section is written once, a section dirtied meanwhile is written by
+the next flush rather than dropped (sharing the first result would drop it,
+which is the opposite of `load()`'s shared walk and why that fix does not
+transfer), and a waiter behind a failed flush tries at once with the sections
+the failure left dirty, receiving its own verdict (woneprpd88).
+
 The D11 §5 backend switch has its two primitives here, because both are
 transports-and-model work rather than UI: `migrateAnnotations` copies one store
 into another and returns a report (including the count it **skipped** because
