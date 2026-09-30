@@ -119,26 +119,42 @@ class WebworkFileDiagnostics implements WebworkDiagnostics {
 
   /// Shifts `<path>.n` → `<path>.n+1`, drops the oldest, and frees `<path>`.
   void _rotate() {
-    // **Deleting the oldest is for the platform where rename does not
-    // overwrite.** On POSIX `renameSync` replaces an existing target, so
-    // removing this line changes nothing a test on macOS or Linux can see —
-    // recorded rather than hidden, because the mutation that removes it is
-    // expected to stay green here and would break Windows, where renaming onto
-    // an existing file throws.
+    // The oldest goes first, so that every move below lands on a name that is
+    // free. [_moveTo] insists on that on every platform — see there.
     final oldest = File('$_path.${generations - 1}');
     if (oldest.existsSync()) oldest.deleteSync();
     for (var n = generations - 2; n >= 1; n--) {
       final file = File('$_path.$n');
-      if (file.existsSync()) file.renameSync('$_path.${n + 1}');
+      if (file.existsSync()) _moveTo(file, '$_path.${n + 1}');
     }
     if (generations > 1) {
-      File(_path).renameSync('$_path.1');
+      _moveTo(File(_path), '$_path.1');
     } else {
       // One generation means the live file and nothing else, so rotation is a
       // truncation. Deleting and re-creating rather than keeping a `.1` nobody
       // asked for.
       File(_path).deleteSync();
     }
+  }
+
+  /// Renames [file] to [target], refusing when [target] exists.
+  ///
+  /// **Windows semantics on every platform.** POSIX `rename` replaces an
+  /// existing target and Windows refuses, so a rotation that relied on the
+  /// replacement would work on the machines the suite runs on and stop the
+  /// sink dead on the third rotation on Windows — silently, since a refused
+  /// write only sets [failure]. Refusing here makes the order of [_rotate]
+  /// load-bearing wherever it runs, so a rotation that renamed onto an
+  /// occupied name fails the generation tests on macOS and Linux as it would
+  /// on Windows, instead of there alone.
+  static void _moveTo(File file, String target) {
+    if (File(target).existsSync()) {
+      throw FileSystemException(
+        'log rotation would replace an existing generation',
+        target,
+      );
+    }
+    file.renameSync(target);
   }
 
   /// The one escape from JSON, and it carries a type rather than a value.

@@ -176,6 +176,25 @@ void main() {
           reason: '`first` was dropped rather than kept for ever');
     });
 
+    test(
+        'WONEPRPD149-1: rotation never renames onto an occupied name, so the '
+        'sink keeps writing through many rotations on every platform [1001]',
+        () {
+      // Windows refuses a rename onto an existing file, POSIX replaces it. The
+      // sink refuses on every platform, so the one ordering that keeps
+      // rotation working on Windows is checked on the machines that run this
+      // suite: without the oldest generation deleted first, the third rotation
+      // stops the sink here too.
+      final sink =
+          WebworkFileDiagnostics(path: path, maxBytes: 120, generations: 3);
+      for (var i = 0; i < 12; i++) {
+        sink.log(event('op$i'));
+      }
+      expect(sink.failure, isNull);
+      expect([for (final l in linesOf(path)) l['operation']], ['op11']);
+      expect([for (final l in linesOf('$path.2')) l['operation']], ['op9']);
+    });
+
     test('WONEPRPC109-7: one generation is a truncation, not a stray `.1` '
         '[0923]', () {
       final sink =

@@ -1042,7 +1042,10 @@ reaches the file — and a value that is not JSON-shaped is written as
 `<non-JSON TypeName>` rather than through `toString()`, which keeps the finding
 and leaks nothing a token's `toString()` would. The ceiling is checked **before**
 the append, so it is a ceiling rather than a line the file crosses and retreats
-from. A refused write **stops** the sink and keeps the reason (`failure`): it
+from. Rotation **never renames onto an existing file**, on any platform: POSIX
+would replace the target and Windows refuses, so the sink holds itself to the
+Windows rule and the order that satisfies it is checked where the suite runs.
+A refused write **stops** the sink and keeps the reason (`failure`): it
 cannot tell a transient fault from a full disk, and retrying per line turns the
 second into a stall on every operation that logs. And its `path` is settable,
 because §7.1 puts the location in *device* settings and those are read after the
