@@ -301,7 +301,8 @@ numbers.cell('B1').value;                      // the COMPUTED value
 var prose = document.require('<uuid>').view;   // TextView
 prose.appendParagraph('Added by a script.');
 prose.setBlockText(1, 'Rewritten.');           // keeps the block's anchor id
-prose.text;                                    // the words, through the §7 walk
+prose.text;                                    // this section's own words
+prose.expandedText;                            // as a reader sees it, embeds in place
 ```
 
 One view per section type — `TextView`, `SheetView`, `TodoView`, `KanbanView`,

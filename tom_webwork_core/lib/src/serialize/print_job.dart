@@ -244,6 +244,69 @@ WebworkClipboardRendering webworkRenderClipboard({
   );
 }
 
+/// What [webworkRenderText] answers: a section's words, embeds expanded.
+class WebworkTextRendering {
+  /// One entry per block, in reading order, the section's own headline not
+  /// among them.
+  final List<String> lines;
+  final List<String> warnings;
+
+  /// Documents the walk needed and did not have — a cross-document embed
+  /// whose document is not loaded reads as a marker until it is.
+  final Set<String> unloadedDocuments;
+
+  const WebworkTextRendering({
+    required this.lines,
+    this.warnings = const [],
+    this.unloadedDocuments = const {},
+  });
+
+  String get text => lines.join('\n');
+}
+
+/// The words of [rootId] as a reader would see them: its own body with every
+/// **embedded** section expanded in place (D5 §7, `thisPage` scope — its
+/// sub-sections are separate pages and not part of it), undecorated.
+///
+/// The fourth entrance to the one walk, beside [webworkRenderPrint],
+/// [webworkRenderClipboard] and [webworkRenderContext], and there for the same
+/// reason they are: a caller that wants what a section says must not start a
+/// walk of its own (seam S10), because a second walk is a second profile and
+/// two profiles is how two readings of one section come to differ. The D32
+/// text view reads through this. The clipboard target, so what a script reads
+/// is what a paste would carry: a password section contributes nothing.
+///
+/// The root's own headline is not a line — [WebworkTextContentView.text] never
+/// included it, and a section's text is its body. An embedded section's
+/// headline is, because on the page it is a heading the reader sees.
+WebworkTextRendering webworkRenderText({
+  required WebworkDocument document,
+  required String rootId,
+  WebworkDocumentResolver resolver = const WebworkNoExternalDocuments(),
+  WebworkSerializeVisitor? visitor,
+}) {
+  final stream = (visitor ?? WebworkSerializeVisitor()).serialize(
+    document,
+    rootId,
+    profile: const WebworkSerializeProfile(
+      scope: WebworkSerializeScope.thisPage,
+      target: WebworkSerializeTarget.clipboard,
+    ),
+    resolver: resolver,
+  );
+  final blocks = stream.pages.isEmpty
+      ? const <WebworkSerializedBlock>[]
+      : stream.pages.first.blocks;
+  final body = blocks.isNotEmpty && blocks.first is WebworkHeadingBlock
+      ? blocks.sublist(1)
+      : blocks;
+  return WebworkTextRendering(
+    lines: webworkSerializedTextLines(body),
+    warnings: stream.warnings,
+    unloadedDocuments: stream.unloadedDocuments,
+  );
+}
+
 /// A document's name is its **root section's headline** — the model carries no
 /// separate title field, and the shell names a document the same way.
 String _documentTitle(WebworkDocument document) =>

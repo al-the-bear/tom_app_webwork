@@ -1233,6 +1233,11 @@ says why at its declaration:
   hand-written flatteners before this and they disagreed; the search one joined
   delta *runs* with a space, so the two runs of one sentence were indexed with a
   double space inside.
+  `text` is the section's **own** words — an embed block has none, which is
+  also how the index counts them. `expandedLines` / `expandedText` are the
+  section as a reader sees it, embeds expanded in place, read through
+  `webworkRenderText` (a fourth §8 entry point, so the DOM never walks); a
+  reference that cannot be expanded is a marker line naming it, not a gap.
 - **`WebworkSheetContentView`'s row and column members are one command each.**
   `insertRow`/`deleteRow`/`insertColumn`/`deleteColumn` emit a single
   `restructureSheet` command, whose replay runs `webworkRestructureSheet` — the

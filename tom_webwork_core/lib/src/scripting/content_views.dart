@@ -46,6 +46,7 @@ import '../model/sheet.dart';
 import '../model/todo.dart';
 import '../model/todo_list.dart';
 import '../ops/sheet_structure.dart';
+import '../serialize/print_job.dart';
 import '../serialize/serialized_block.dart';
 import '../search/section_text.dart';
 import 'dom.dart';
@@ -164,14 +165,40 @@ class WebworkTextContentView extends WebworkContentView {
   List<WebworkSerializedBlock> get serialized =>
       const WebworkRichTextCodec().project(section.content);
 
-  /// The body's **undecorated** text, one entry per block.
+  /// The body's **undecorated** text, one entry per block — this section's
+  /// own words only.
+  ///
+  /// An embedded section is not in it: an embed block carries a reference and
+  /// no words, and the words it stands for belong to another section (which is
+  /// also how the D2 §5.2 index counts them). For the section as a reader
+  /// sees it, embeds included, read [expandedLines].
   List<String> get lines => const WebworkRichTextCodec()
       .textLines(section.content)
       .where((line) => line.isNotEmpty)
       .toList();
 
-  /// [lines] joined with newlines — what the section says.
+  /// [lines] joined with newlines — this section's own words.
   String get text => lines.join('\n');
+
+  /// The words a reader of this section sees, one entry per block: its body
+  /// with every embedded section expanded in place (D5 §7, the section's page
+  /// — its sub-sections are pages of their own and not included).
+  ///
+  /// Read through `webworkRenderText`, the §8 entry point, so it is the same
+  /// walk print and copy use. A reference that cannot be expanded — to a
+  /// section that is not there, to a document that is not loaded, or in a
+  /// cycle — is a **marker line** naming it, never a silent gap: a script
+  /// must be able to tell that something is missing from the answer. In a run,
+  /// the document is the run's replica, so an embed from another document
+  /// reads as that marker.
+  List<String> get expandedLines {
+    final document = section.rawSection.document;
+    if (document == null) return lines;
+    return webworkRenderText(document: document, rootId: section.id).lines;
+  }
+
+  /// [expandedLines] joined with newlines.
+  String get expandedText => expandedLines.join('\n');
 
   /// The body's blocks, in order.
   List<WebworkTextBlock> get blocks {

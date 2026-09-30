@@ -32,6 +32,25 @@ sealed class WebworkSerializedBlock {
 ///
 /// The `switch` is **exhaustive over the sealed set**, so a tenth block type is
 /// a compile error here instead of a block that silently contributes nothing.
+/// The words of [blocks], one entry per block, **with every embedded section
+/// expanded in place** — the undecorated flavor of what a reader sees.
+///
+/// [webworkSerializedBlockText] gives an embed no words of its own, which is
+/// right for the D2 §5.2 index (the embedded section is indexed on its own
+/// account) and wrong for a caller asking what a section *says*: the embedded
+/// section's words are part of it. So this recurses into an embed's blocks,
+/// which the §7 walk has already filled in. A reference the walk could not
+/// expand is a marker block and contributes its marker text, so a hole is
+/// named rather than silent. Empty entries are dropped.
+List<String> webworkSerializedTextLines(List<WebworkSerializedBlock> blocks) => [
+      for (final block in blocks)
+        if (block is WebworkEmbedBlock)
+          ...webworkSerializedTextLines(block.blocks)
+        else if (webworkSerializedBlockText(block) case final text
+            when text.isNotEmpty)
+          text,
+    ];
+
 String webworkSerializedBlockText(WebworkSerializedBlock block) =>
     switch (block) {
       WebworkHeadingBlock(:final text) => text,

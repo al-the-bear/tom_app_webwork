@@ -522,6 +522,10 @@ BridgedClass _textViewBridge() => BridgedClass(
         // body the same way a print does.
         'lines': (_, target) => (target as WebworkTextContentView).lines,
         'text': (_, target) => (target as WebworkTextContentView).text,
+        'expandedLines': (_, target) =>
+            (target as WebworkTextContentView).expandedLines,
+        'expandedText': (_, target) =>
+            (target as WebworkTextContentView).expandedText,
       },
       methods: {
         'appendParagraph': (_, target, positional, named, typeArgs) =>
