@@ -461,8 +461,50 @@ abstract base class WebworkAnnotationStoreBase
     if (journalled != null) await journalled;
   }
 
+  /// The flush in flight, so a second caller waits for it rather than
+  /// writing beside it.
+  Future<void>? _flushing;
+
+  /// **Serialised, not shared** — the opposite of [load]'s fix (woneprpc71),
+  /// and for a reason that is the same measurement read the other way. Two
+  /// callers arriving while a flush was in flight both snapshotted the same
+  /// dirty set and both called [persist] on it: for the sidecar a wasted
+  /// re-encode, for the Issues backend two concurrent reconciles of one issue
+  /// sharing one in-memory ancestor, whose cheapest bad outcome is a
+  /// duplicated comment. Sharing the first future would be wrong in the other
+  /// direction: a second flush is not asking for the same work, since a
+  /// section may have been dirtied after the first one snapshotted, and a
+  /// waiter that took the first result would silently drop it — the loss §7.3
+  /// forbids. So a waiter waits for the flush in flight and then flushes what
+  /// is dirty *then*: nothing is written twice, nothing is dropped.
+  ///
+  /// A waiter behind a flush that **failed** tries at once. The failure left
+  /// its sections dirty (that is what makes a failed flush retryable), so the
+  /// waiter inherits them; and a caller asking for a write deserves its own
+  /// verdict rather than the earlier caller's — if the backend is still down,
+  /// the waiter's own attempt says so to the waiter.
   @override
-  Future<void> flush() async {
+  Future<void> flush() {
+    final previous = _flushing;
+    final mine = _flushAfter(previous);
+    _flushing = mine;
+    return mine.whenComplete(() {
+      if (identical(_flushing, mine)) _flushing = null;
+    });
+  }
+
+  Future<void> _flushAfter(Future<void>? previous) async {
+    if (previous != null) {
+      try {
+        await previous;
+      } catch (_) {
+        // Reported to its own caller; this caller gets its own answer.
+      }
+    }
+    await _flushOnce();
+  }
+
+  Future<void> _flushOnce() async {
     // The unit owns the container while one exists (§9 criterion 17), so this
     // writes nothing and — just as important — clears nothing: the work stays
     // in `dirtySections`, which is what `hasLocalChanges` reads and what the
