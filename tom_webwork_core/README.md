@@ -375,6 +375,19 @@ values, not formulas, and the visitor runs headless in export backends, print
 jobs and D35 agent tools, none of which can reach an evaluator parked behind a
 Flutter widget package.
 
+## Which section types have an anchorable unit (D2 §4.1)
+
+`webworkSectionHasBlock` is the predicate an editor asks before reporting a
+block selection, and it is **exhaustive over `WebworkSectionType`**, so a new
+type has to be decided rather than defaulted. Five types have a unit — a
+`text` block, a `spreadsheet` cell, a `todo` item, a `calendar` appointment of
+the section's own, a `dataset` record. Four have none, each for a reason
+stated on the predicate: `kanban` (a card is another section's todo, anchored
+there by D8 §5.4), `script` (one block scalar), `container` (its units are
+sections) and `password` (D10 §7). `webworkSectionPlainText(blockId:)`
+resolves through the same lookups, so the two cannot disagree.
+`test/woneprpd81_anchorable_units_test.dart` holds the table.
+
 ## One write path (D2 §2.3 and §7)
 
 A section's fields are private. Every change goes through the document's

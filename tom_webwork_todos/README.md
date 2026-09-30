@@ -26,6 +26,11 @@ is scoped to exactly what needs a widget tree.
   open document, the `WebworkTodoIndex`, search and print all see the same body
   the editor sees.
 
+  Where nothing bounds its height — an embedded todo section, or the card's
+  section in the board's §7.2 overlay, both drawn through the §3.7 frame — it
+  **shrink-wraps** and lets the host scroll (D6 §1): the items are the body, so
+  all of them are laid out. It fills the height where there is one.
+
 - **`WebworkTodoRow`** — one todo, as the checklist renders it, factored out so
   it has exactly one implementation. It is deliberately **controlled**: it owns
   no state and reports every change, which is what lets the same widget serve a
@@ -44,7 +49,13 @@ is scoped to exactly what needs a widget tree.
 - **`WebworkBoardView`** — the §7 board. Columns render a
   `WebworkBoardProjection` recomputed on every build, which is what makes a
   relative `due` window and a condition-directed drop both correct with no
-  refresh step (§6).
+  refresh step (§6). Where nothing bounds its height the columns take a fixed
+  band, `WebworkBoardView.embeddedHeight` (D6 §1): a horizontal list of
+  vertical lists has no intrinsic height. It reports **no D2 §4.1 block
+  selection** and takes no reporter, by decision: a card is a todo that lives
+  in another section or in the D11 store, already anchored there by §5.4's
+  `#<section>!<item>`, and a report from a tab can only name the tab's own
+  section — so a comment about a card is written from the todo's own editor.
 
   Dragging a card onto a **condition** column goes through
   `WebworkBoardDrop.plan` first: single-valued `status:`/`priority:` facets

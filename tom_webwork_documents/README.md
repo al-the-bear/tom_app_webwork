@@ -18,6 +18,12 @@ from Webwork's own persistence (strategy §2.3 C1):
   reconciles when the section changes underneath it, so a shell undo, a merge
   or a script is visible in the editor. It ships **no formatting UI**: D6 §4
   makes the shell icon bar's formatting group the single rich-text toolbar.
+  It **requires a bounded height**, and is the one registered body exempt
+  from D6 §1's unbounded-layout obligation, by upstream fact: `AppFlowyEditor`
+  stands up an `Overlay` of its own, which asserts on infinite constraints
+  whatever `shrinkWrap` says. It is built only at depth 0 — a tab and a D5 §5
+  merge pane, both bounded — and the §3.7 frame draws the text body instead.
+
 - **`WebworkTextSectionBody`** — the same blocks drawn as widgets, which is
   what a section embedded **inside a host** gets. It draws what core's one
   walk of the body hands over, so it covers every block of the D6 §2.2 set
@@ -35,6 +41,11 @@ from Webwork's own persistence (strategy §2.3 C1):
   the editor shows when `/` is typed. It makes blocks of the D6 §2.2 set and
   no other: the editor package's image entry is left out, because the block
   it makes is not in the set.
+  It never calls `onBlockSelected`: its blocks would resolve, and a report
+  would anchor on a section that is not the tab's subject, since this body is
+  only ever built inside a host (D2 §4.1). It renders where nothing bounds its
+  height, and that is the `text` type's unbounded rendering
+  (`test/woneprpd82_editor_renders_unbounded_test.dart`).
 
 **Formatting** is not drawn here. D6 §4 makes the shell icon bar's formatting
 group the single rich-text toolbar, so `WebworkDocumentEditor` builds none of

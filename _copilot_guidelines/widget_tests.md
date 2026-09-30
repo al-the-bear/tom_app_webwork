@@ -127,3 +127,39 @@ both. It needs three things from the test that calls it:
 
 A dialog scrolls at the small sizes and fits at the large ones; it passes
 `mayFit: true`, which drops the first requirement and keeps the other two.
+
+## A body is asserted where nothing bounds it, in the package that owns it
+
+The D5 §3.7 section frame lays a body out inside a `Column`, which hands
+every non-flex child an **unbounded height**. A body built around `Expanded`
+does not look wrong there — it asserts during layout, and the section is a
+red box everywhere it is embedded and in the board's card overlay. Measured
+2026-09-30: the grid, the checklist and the board all asserted, and every
+test each had passed.
+
+### Why the owning suite did not see it
+
+Two shapes of test hid it, and both are ordinary:
+
+- **A bounded host.** `Scaffold(body: child)` bounds the child. Every test of
+  the three bodies used one.
+- **A stub body in an overlay test.** The board's overlay tests register a
+  stub `todo` body in their `WebworkContentViewRegistry` — legitimately, since
+  seam S26 keeps a content package from naming another — so the real
+  checklist was never drawn inside the frame by any test in its own package.
+
+### The rule
+
+Every registered body has a case in its own package that renders it inside
+a `SingleChildScrollView` (the cheapest unbounded context) and asserts its
+content is present — not merely that nothing threw. Where the body has a
+stated unbounded arm (a band, a cap), the case asserts that too by naming the
+constant. `tom_webwork_views` then embeds **every** type of the enum in a
+text host through the real registration
+(`woneprpd81_every_body_renders_embedded_test.dart`), which is the one place
+the real bodies meet the real frame.
+
+The fix belongs in the body, never in the frame: the frame's own `Column`
+re-unbounds whatever an ancestor decided. D6 §1 states the obligation; the
+calendar, the checklist, the grid, the board and the script body each carry
+their decision.

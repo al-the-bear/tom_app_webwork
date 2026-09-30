@@ -127,7 +127,10 @@ more than one document at once:
   unit's existence rather than by a branch a root has to remember. A backend that cannot be
   opened is **reported** (`WebworkShell` raises the dialog) and never swapped
   for the other one — §5 admits no fallback. Which backends exist is a
-  composition-root decision: the controller takes a store **factory**, and the
+  composition-root decision: the controller takes a store **factory**
+  (`(scope, backend, form)` — the controller is the one reader of the D3 §1.2
+  `collaboration` group and hands the factory the §4.2 form beside the §5
+  backend, so a root cannot bind one half of the group and not the other), and the
   factory hands back a `WebworkAnnotationStoreResult` rather than a bare store,
   because deciding a folder's §4.2 container form means *looking at the folder*
   and looking can find something worth saying. The §4.1 both-present case is
@@ -259,7 +262,9 @@ more than one document at once:
   only** (§7.2, D2 §4.2). A password section takes section-level annotations
   only and never offers its field contents for quoting (D10 §7) — structurally,
   since `webworkSectionPlainText` yields nothing for a password section however
-  it is called. The shell's Collaboration area stacks this panel over the
+  it is called. The panel asks the store for its section once
+  (`loadSection`), which the GitHub Issues backend needs to find the issue at
+  all — without it the panel showed an Issues-backed section as empty. The shell's Collaboration area stacks this panel over the
   read-only folder-wide index, so there is exactly one authoring path. Every
   mutation is undoable **and redoable** on the document's own history, and a
   flush that fails is **reported rather than thrown**: D11 §7.3 keeps what

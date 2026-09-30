@@ -12,7 +12,11 @@ The **Flutter half of Webwork's spreadsheet content type**, and only that half
   document too, and §3.7 rendering recurses. A formula that reads a cell of
   **another sheet** (D7 §2.3, `='#<uuid>'!B2`) is resolved through the
   section's own document, which is what keeps a sheet extracted out of
-  another computing what it computed before.
+  another computing what it computed before. A PlutoGrid lays itself out to
+  fill its constraints, so where nothing bounds the grid's height — an
+  embedded sheet, or a sheet in another sheet's cell — it takes its rows' own
+  height, `WebworkSheetGrid.embeddedHeight(rows)`, capped at
+  `maxEmbeddedHeight` above which it scrolls on its own (D6 §1).
 
 The **model** (`WebworkSheet` / `WebworkSheetCodec`) and the **formula engine**
 (`FormulaParser` / `FormulaEvaluator` / `SheetEngine`) live in

@@ -31,6 +31,25 @@ place both can depend on.
   view, drawn read-only with its headings rebased, and is edited in its own
   tab. `test/woneprpd67_embed_is_a_view_test.dart` holds it.
 
+  Two properties every body owes are asserted here **over the whole enum**,
+  because only here do the real bodies meet the real frame:
+
+  - **Block anchors (D2 §4.1).** Four registrations hand the body
+    `data.onBlockSelected` — the D6 editor (caret block), the grid (cell), the
+    checklist (row), the calendar (its own appointment). The rest report
+    nothing, each for a stated reason: the board has no unit of its own (a
+    card is another section's todo, anchored there by D8 §5.4), the script
+    body is one block scalar, the text body at depth ≥ 1 is an embed, and the
+    fallback that draws `container`, `password` and `dataset` has no selection
+    (the dataset's record *is* a unit; its wave-2 editor will offer it).
+    `webworkSectionHasBlock` in core is exhaustive over the enum and is where
+    each answer is decided.
+  - **Unbounded height (D6 §1).** The §3.7 frame hands a body an unbounded
+    height. `test/woneprpd81_every_body_renders_embedded_test.dart` embeds
+    every type in a text host and asserts it renders; the grid, the checklist
+    and the board all asserted there once, unseen by their own suites' stub
+    bodies.
+
 ## What is deliberately not here
 
 - **Nothing a root decides.** No storage backend, no key binding, no document
