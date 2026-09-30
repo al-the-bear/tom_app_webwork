@@ -58,6 +58,17 @@ dependencies:
   # availability gate is what the shell reads instead.
   tom_webwork_scripts:
     path: ../tom_webwork_scripts
+  # D33 §3's analyzer-backed script editor, mounted through the shell's
+  # `WebworkScriptSourceEditor` seam: `tom_webwork_ui` may not name it, so
+  # whether a build carries it is this root's decision. A Forge package by
+  # path, which is the permitted direction (Webwork → Forge); BSD-3 like the
+  # rest of its dependency path (D33 §3.6).
+  tom_dart_editor:
+    path: ../../tom_forge/tom_dart_editor
+  # D33 §3.6: the editor reaches `package:analyzer/src/…`, which carries no
+  # compatibility promise, so the analyzer is pinned to an exact version and
+  # moved only as a deliberate, tested change — never as a transitive float.
+  analyzer: 10.2.0
 
 dev_dependencies:
   flutter_test:
@@ -74,3 +85,8 @@ dev_dependencies:
 
 flutter:
   uses-material-design: true
+  # D33 §3.2 — the script editor's summary scope, built by
+  # tom_dart_editor_bundler from buildkit.yaml.
+  assets:
+    - assets/summaries/
+    - assets/summaries/webwork-script/

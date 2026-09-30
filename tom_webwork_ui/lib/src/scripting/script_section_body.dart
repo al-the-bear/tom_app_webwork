@@ -7,16 +7,25 @@ import '../shell/app_state.dart';
 import 'script_actions.dart';
 import 'script_controller.dart';
 import 'script_result_panel.dart';
+import 'script_source_editor.dart';
 
-/// The D33 §3.7 **degraded editor**: a plain monospaced source editor with
-/// line numbers, no analyzer, no completion and no diagnostics.
+/// The body of a D33 `script` section: the §3 analyzer-backed editor where the
+/// composition root supplies one ([WebworkAppState.scriptSourceEditor]), and
+/// the §3.7 **degraded editor** — plain monospaced source with line numbers,
+/// no analyzer — where it does not, or where the one it supplied declines or
+/// fails.
 ///
-/// §3.7 is explicit that this is *part of C9, not an outage*: "editing, saving,
-/// extraction, serialization and **execution** all work unchanged; only
-/// authoring assistance is lost." §3 wants `tom_dart_editor` — an analyzer-
-/// backed editor with a summary-fed `AnalysisDriver` — and mounting it is a
-/// separate piece of work; what makes the fallback legitimate rather than a
-/// stub is that everything except assistance is here.
+/// §3.7 is explicit that the fallback is *part of C9, not an outage*:
+/// "editing, saving, extraction, serialization and **execution** all work
+/// unchanged; only authoring assistance is lost." That holds because
+/// everything except the surface is this widget's: the writes, the
+/// reconciliation, the shortcut, the §5.4 panel and its jump work the same
+/// over either surface.
+///
+/// **Diagnostics are advisory** (§5.3). They are shown in a strip below the
+/// editor and read by nothing else: they are computed from the section's own
+/// source, so they are wrong by construction for a name a spliced section
+/// supplies (§3.4), and Run neither waits for them nor asks about them.
 ///
 /// **It lives in the shell rather than in a content-type package**, which is
 /// the one thing about it that needs saying. Every other body lives with its
@@ -52,6 +61,17 @@ class _WebworkScriptSectionBodyState extends State<WebworkScriptSectionBody> {
   /// caret the reader can see and type from.
   late final FocusNode _focus;
   late String _lastStored;
+
+  /// The analyzer-backed session, when the root supplied an editor and it
+  /// accepted this section; null means the §3.7 field is showing.
+  WebworkScriptEditorSession? _session;
+
+  /// Set once the root's editor declined or failed for this section, so a
+  /// rebuild does not try again and flicker between the two surfaces.
+  bool _fellBack = false;
+
+  List<WebworkScriptDiagnostic> _diagnostics = const [];
+  bool _diagnosticsOpen = false;
 
   @override
   void initState() {
@@ -90,6 +110,7 @@ class _WebworkScriptSectionBodyState extends State<WebworkScriptSectionBody> {
     // Subscribed rather than read in `build`, because the panel below reports a
     // run that is **in flight**: output arrives, elapsed time advances and the
     // verdict lands with nothing else in the tree rebuilding.
+    _openSession();
     final scripts = WebworkAppState.maybeOf(context)?.scripts;
     if (identical(scripts, _scripts)) return;
     _scripts?.removeListener(_onScripts);
@@ -99,6 +120,51 @@ class _WebworkScriptSectionBodyState extends State<WebworkScriptSectionBody> {
 
   void _onScripts() {
     if (mounted) setState(() {});
+  }
+
+  /// Mounts the root's analyzer-backed editor, once, if there is one and it
+  /// will take this section.
+  void _openSession() {
+    if (_session != null || _fellBack) return;
+    final editor = WebworkAppState.maybeOf(context)?.scriptSourceEditor;
+    if (editor == null) return;
+    final WebworkScriptEditorSession? session;
+    try {
+      session = editor.open(
+        initialSource: _lastStored,
+        readOnly: widget.data.readOnly,
+        onChanged: _writeSource,
+        onDiagnostics: (found) {
+          if (mounted) setState(() => _diagnostics = found);
+        },
+        onUnavailable: _fallBack,
+      );
+    } on Object {
+      // An editor that throws while opening is one that cannot analyse here;
+      // §3.6 says that is a fallback, not a failure of the section.
+      _fellBack = true;
+      return;
+    }
+    if (session == null) {
+      _fellBack = true;
+      return;
+    }
+    _session = session;
+  }
+
+  /// §3.6 / §3.7: the session failed after it opened. The plain field takes
+  /// over, over the source as it now is, and nothing is written — the field
+  /// is only being shown what is already stored.
+  void _fallBack() {
+    if (!mounted || _session == null) return;
+    final session = _session!;
+    _session = null;
+    _fellBack = true;
+    session.dispose();
+    setState(() {
+      _diagnostics = const [];
+      _text.value = TextEditingValue(text: _lastStored);
+    });
   }
 
   /// D33 §5.4's jump: activating a frame puts the caret on its line.
@@ -114,7 +180,7 @@ class _WebworkScriptSectionBodyState extends State<WebworkScriptSectionBody> {
   /// have been edited since the run, and landing at the last line is a better
   /// answer than doing nothing while the reader watches.
   void _jumpTo(WebworkScriptFrame frame) {
-    final lines = _text.text.split('\n');
+    final lines = _source.split('\n');
     // A frame inside a section spliced into this one (D33 §6.3) has no line
     // of its own here; what stands for it in this source is its marker.
     final embedded = frame.sectionId;
@@ -130,6 +196,11 @@ class _WebworkScriptSectionBodyState extends State<WebworkScriptSectionBody> {
       offset += lines[i].length + 1;
     }
     final column = ((frame.column ?? 1) - 1).clamp(0, lines[index].length);
+    final session = _session;
+    if (session != null) {
+      session.revealLine(index + 1, column + 1);
+      return;
+    }
     final target = (offset + column).clamp(0, _text.text.length).toInt();
     _text.selection = TextSelection.collapsed(offset: target);
     _focus.requestFocus();
@@ -146,6 +217,11 @@ class _WebworkScriptSectionBodyState extends State<WebworkScriptSectionBody> {
         _codec.scriptFromContent(widget.data.section.content).source;
     if (stored == _lastStored) return;
     _lastStored = stored;
+    final session = _session;
+    if (session != null) {
+      session.replaceSource(stored);
+      return;
+    }
     if (_text.text == stored) return;
     // The caret is restored where it can be. A reconciliation is somebody
     // else's edit landing underneath this one, so there is no honest mapping
@@ -161,15 +237,21 @@ class _WebworkScriptSectionBodyState extends State<WebworkScriptSectionBody> {
   /// Every keystroke writes, for the reason the D6 editor does: a debounce buys
   /// a tidier undo stack and pays with a window in which a save writes a
   /// document missing the last seconds of typing.
-  void _onTextChanged() {
+  void _onTextChanged() => _writeSource(_text.text);
+
+  /// The source as it stands in whichever surface is showing.
+  String get _source => _session == null ? _text.text : _lastStored;
+
+  /// One write per edit, from either surface.
+  void _writeSource(String source) {
     if (widget.data.readOnly) return;
-    if (_text.text == _lastStored) return;
-    _lastStored = _text.text;
+    if (source == _lastStored) return;
+    _lastStored = source;
     _codec.storeScriptInSection(
       widget.data.section,
       WebworkScript(
         language: _codec.scriptFromContent(widget.data.section.content).language,
-        source: _text.text,
+        source: source,
       ),
     );
     widget.data.onChanged?.call();
@@ -183,6 +265,7 @@ class _WebworkScriptSectionBodyState extends State<WebworkScriptSectionBody> {
   @override
   void dispose() {
     _scripts?.removeListener(_onScripts);
+    _session?.dispose();
     _focus.dispose();
     _text
       ..removeListener(_onTextChanged)
@@ -236,15 +319,16 @@ class _WebworkScriptSectionBodyState extends State<WebworkScriptSectionBody> {
             // looks wrong but an assertion during layout. Same decision, and
             // for the same reason, as the D9 day list.
             if (constraints.hasBoundedHeight)
-              Expanded(child: _editor_(mono, lineCount))
+              Expanded(child: _surface(mono, lineCount))
             else
               ConstrainedBox(
                 constraints: const BoxConstraints(
                   minHeight: _minEditorHeight,
                   maxHeight: _maxEditorHeight,
                 ),
-                child: _editor_(mono, lineCount),
+                child: _surface(mono, lineCount),
               ),
+            if (_diagnostics.isNotEmpty) _diagnosticsStrip(theme),
             if (app != null && _isOwnEditor) _panel(app),
           ],
         ),
@@ -260,6 +344,63 @@ class _WebworkScriptSectionBodyState extends State<WebworkScriptSectionBody> {
   /// off the bottom of an embedding host, which is the one place the panel
   /// would be unreachable rather than merely far away.
   static const _maxEditorHeight = 520.0;
+
+  /// The analyzer-backed session where one is mounted, the §3.7 field
+  /// otherwise.
+  Widget _surface(TextStyle? mono, int lineCount) {
+    final session = _session;
+    if (session == null) return _editor_(mono, lineCount);
+    return KeyedSubtree(
+      key: const Key('webwork-script-analyzed-source'),
+      child: session.build(context),
+    );
+  }
+
+  /// §3.5's diagnostics strip — collapsible, and **advisory** (§5.3): it says
+  /// so, because a reader who sees a red count next to a Run button will
+  /// otherwise assume one gates the other.
+  Widget _diagnosticsStrip(ThemeData theme) {
+    final errors = _diagnostics.where((d) => d.isError).length;
+    final summary = errors == _diagnostics.length
+        ? '$errors ${errors == 1 ? 'problem' : 'problems'}'
+        : '$errors errors, ${_diagnostics.length - errors} warnings';
+    return Container(
+      key: const Key('webwork-script-diagnostics'),
+      color: theme.colorScheme.surfaceContainerHighest,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          InkWell(
+            key: const Key('webwork-script-diagnostics-toggle'),
+            onTap: () => setState(() => _diagnosticsOpen = !_diagnosticsOpen),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+              child: Text(
+                '$summary — advisory: names a spliced section supplies show '
+                'here as undefined, and the run decides.',
+                style: theme.textTheme.bodySmall,
+              ),
+            ),
+          ),
+          if (_diagnosticsOpen)
+            for (final d in _diagnostics)
+              InkWell(
+                onTap: () => _session?.revealLine(d.line, d.column),
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 2, 8, 2),
+                  child: Text(
+                    '${d.line}:${d.column} ${d.message}',
+                    style: theme.textTheme.bodySmall?.copyWith(
+                      color: d.isError ? theme.colorScheme.error : null,
+                    ),
+                  ),
+                ),
+              ),
+        ],
+      ),
+    );
+  }
 
   Widget _editor_(TextStyle? mono, int lineCount) => Row(
         crossAxisAlignment: CrossAxisAlignment.stretch,

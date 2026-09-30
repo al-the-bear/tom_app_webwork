@@ -161,6 +161,24 @@ it cannot join the post-frame hydration — it has to exist before the first syn
 tick can fail a push, and a journal that arrived a few frames late would be a
 journal that missed the one save it was there for.
 
+## The script editor's summary scope (D33 §3.2)
+
+`main()` opens D33 §3's script editor before the first frame
+(`openWebworkDartScriptEditor` from `tom_webwork_views`, over this root's
+generated `SummaryScopes.initialize`) and passes the result in as
+`scriptEditor`. When the scope fails to load or fails the start-up probe,
+there is no editor: script sections keep the §3.7 plain editor, and the reason
+is logged as `script.editor.unavailable`.
+
+The scope is `buildkit.yaml`'s `dart-editor-bundler:` block, built from the
+analysis stub in `tom_webwork_scripts/script_api`. The bundles under
+`assets/summaries/` and `lib/generated/summary_scopes.g.dart` are committed
+build artefacts. Regenerate them after a bridge change, and delete
+`sdk_summary.sum` first after a Flutter upgrade, because the bundler reuses
+one it finds. `test/woneprpd143_script_editor_scope_test.dart` rebuilds them
+and fails while they lag. `analyzer` is pinned to an exact version, because the
+editor reaches its internal APIs (D33 §3.6).
+
 ## The on-disk cache (D3 §3)
 
 What has been read from GitHub is kept in `<dataDirectory>/cache/` — `blobs/`

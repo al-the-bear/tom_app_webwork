@@ -93,59 +93,13 @@ void registerWebworkScriptBridges(
   for (final bridge in webworkDomBridges()) {
     interpreter.registerBridgedClass(bridge, webworkScriptLibrary);
   }
-  // A getter rather than a variable so the handle is read at use time, and a
-  // **supplier** rather than an instance so registration outlives one run.
-  // The interpreter is resident (D32 §6.1): it is furnished once and executes
-  // many scripts, each against its own replica, so a `WebworkDom` captured here
-  // would be the first run's — and every later script would read a document
-  // nobody is editing. The laziness was always the point; the supplier is what
-  // makes it true across runs rather than only within one.
-  interpreter.registerGlobalGetter(
-    'document',
-    () => scope().dom.document,
-    webworkScriptLibrary,
-  );
-
-  // D34 §5.4 — the `formula` namespace, over the **same** catalog map the
-  // grid's evaluator dispatches through. Registered unconditionally and
-  // read-only: it exposes no scheduler, no dependency graph and no way to
-  // write, so there is nothing in it a permission would gate.
-  //
-  // Built per access over the run's document, so `formula.sheet(ref)`
-  // resolves a D7 §2.3 reference against the replica this run is reading —
-  // the supplier reason `document` above is a getter.
-  interpreter.registerGlobalGetter(
-    'formula',
-    () => WebworkFormulaNamespace(
-      document: scope().dom.document.root.rawSection.document,
-    ),
-    webworkScriptLibrary,
-  );
-
-  // D32 §4.1's `stdout`/`stderr`, and D33 §5.4's two streams.
-  //
-  // Registered here rather than reached through `dart:io`, and that is forced
-  // rather than preferred: the interpreter refuses `dart:io` outright unless
-  // the host calls `grant(FilesystemPermission.any)`, which this build does
-  // not — so `dart:io`'s `stderr` is not a thing a Webwork script can touch.
-  // Supplying the sinks is therefore the *only* way §5.4's second stream has a
-  // producer at all, and it has the property the spec actually wants: both
-  // streams arrive through one path, so their interleaving is a fact rather
-  // than a reconstruction.
-  //
-  // `print` is not here. It is captured in the worker by the enclosing zone,
-  // because d4rt's `print` calls Dart's, which routes through `Zone.print` —
-  // measured, not assumed.
-  interpreter.registerGlobalGetter(
-    'stdout',
-    () => WebworkScriptOutputSink(WebworkScriptStream.stdout, scope),
-    webworkScriptLibrary,
-  );
-  interpreter.registerGlobalGetter(
-    'stderr',
-    () => WebworkScriptOutputSink(WebworkScriptStream.stderr, scope),
-    webworkScriptLibrary,
-  );
+  for (final global in webworkScriptGlobals) {
+    interpreter.registerGlobalGetter(
+      global.name,
+      () => global.read(scope),
+      webworkScriptLibrary,
+    );
+  }
 
   if (permissions.dcliBridges) {
     DcliBridge.registerBridges(interpreter, webworkDcliLibrary);
@@ -162,13 +116,78 @@ void registerWebworkScriptBridges(
     for (final bridge in webworkAgentBridges()) {
       interpreter.registerBridgedClass(bridge, webworkAgentsLibrary);
     }
-    interpreter.registerGlobalGetter(
-      'agents',
-      () => WebworkScriptAgentToolbox(scope),
-      webworkAgentsLibrary,
-    );
+    for (final global in webworkAgentGlobals) {
+      interpreter.registerGlobalGetter(
+        global.name,
+        () => global.read(scope),
+        webworkAgentsLibrary,
+      );
+    }
   }
 }
+
+/// A top-level name a script library provides, and how it is read.
+///
+/// Declared as data so that one list serves both the interpreter's
+/// registration and the D33 §3.2 analysis stub (`webworkScriptApiStub`): a
+/// global registered here and missing from the stub would be reported as
+/// undefined in the editor while the run resolves it, which is the one
+/// direction of drift a reader cannot see.
+final class WebworkScriptGlobal {
+  const WebworkScriptGlobal(this.name, this.type, this.read);
+
+  final String name;
+
+  /// The bridged class name a script sees the value as.
+  final String type;
+
+  /// Read at use time, from the run's scope: the interpreter is resident
+  /// (D32 §6.1), so a value captured at registration would be the first run's.
+  final Object? Function(WebworkScriptRunScope Function() scope) read;
+}
+
+/// The globals of `package:webwork/webwork.dart`.
+///
+/// `document` is the run's document. `formula` is D34 §5.4's namespace over
+/// the **same** catalog the grid dispatches through — read-only, so nothing in
+/// it is gated — built per access over the run's document so a D7 §2.3
+/// reference resolves against the replica this run is reading. `stdout` and
+/// `stderr` are D32 §4.1's sinks and D33 §5.4's two streams. They are
+/// registered here rather than reached through `dart:io`, and that is forced:
+/// the interpreter refuses `dart:io` outright unless the host grants filesystem
+/// permission, which this build does not, so these are the only producers
+/// §5.4's second stream has. `print` is not here; the worker's zone captures
+/// it.
+final List<WebworkScriptGlobal> webworkScriptGlobals = [
+  WebworkScriptGlobal('document', 'Document', (scope) => scope().dom.document),
+  WebworkScriptGlobal(
+    'formula',
+    'Formula',
+    (scope) => WebworkFormulaNamespace(
+      document: scope().dom.document.root.rawSection.document,
+    ),
+  ),
+  WebworkScriptGlobal(
+    'stdout',
+    'OutputSink',
+    (scope) => WebworkScriptOutputSink(WebworkScriptStream.stdout, scope),
+  ),
+  WebworkScriptGlobal(
+    'stderr',
+    'OutputSink',
+    (scope) => WebworkScriptOutputSink(WebworkScriptStream.stderr, scope),
+  ),
+];
+
+/// The globals of `package:webwork/agents.dart` — registered only under
+/// `agentsApi`, like the library's classes.
+final List<WebworkScriptGlobal> webworkAgentGlobals = [
+  WebworkScriptGlobal(
+    'agents',
+    'AgentTools',
+    (scope) => WebworkScriptAgentToolbox(scope),
+  ),
+];
 
 /// The D35 tool surface a script sees: a toolbox and the refusal type.
 ///

@@ -11,13 +11,17 @@
 /// * `github_live_config.dart` — which credential a live suite reads, and
 ///   what it refuses one for;
 /// * `workspace_roots.dart` — the repository and the workspace, found by
-///   landmark.
+///   landmark;
+/// * `dart_cli.dart` — the Dart CLI a test may spawn;
+/// * `script_editor_summaries.dart` — whether a root's committed script-editor
+///   bundles are what the bundler builds now.
 ///
-/// This library exports all four.
+/// This library exports all six.
 library;
 
 export 'dart_cli.dart';
 export 'fake_github_server.dart';
 export 'github_live_config.dart';
 export 'memory_remote.dart';
+export 'script_editor_summaries.dart';
 export 'workspace_roots.dart';

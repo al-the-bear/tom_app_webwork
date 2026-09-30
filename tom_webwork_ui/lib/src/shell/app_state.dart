@@ -13,6 +13,7 @@ import '../controller/workspace_controller.dart';
 import '../keys/key_controller.dart';
 import '../lifecycle/lifecycle_controller.dart';
 import '../navigation/tree.dart';
+import '../scripting/script_source_editor.dart';
 import '../scripting/script_controller.dart';
 import '../sync/sync_controller.dart';
 import 'cache_controller.dart';
@@ -215,6 +216,13 @@ class WebworkAppState extends ChangeNotifier {
   /// The document-lifecycle command handlers (icon bar / overlay cluster). The
   /// standalone app sets these; when `null` the corresponding buttons disable.
   WebworkShellActions? actions;
+
+  /// D33 §3's analyzer-backed script editor, supplied by a composition root
+  /// that can mount one here; null keeps every `script` section on the §3.7
+  /// plain editor. A root decision rather than a shell dependency, because the
+  /// editor is a Forge package whose adoption D33 §3.6 conditions on the
+  /// build — its licence path, its platforms, in-memory analysis.
+  WebworkScriptSourceEditor? scriptSourceEditor;
 
   /// The rich-text body the formatting group commands (D6 §4), when one is
   /// registered.

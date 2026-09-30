@@ -30,6 +30,16 @@ dependencies:
     path: ../tom_webwork_calendars
   tom_webwork_todos:
     path: ../tom_webwork_todos
+  # D33 §3's analyzer-backed script editor, shared by both roots. The shell
+  # declares the seam and may not name it; a Forge package by path, which is
+  # the permitted direction (Webwork → Forge), BSD-3 like the rest of its
+  # dependency path (D33 §3.6).
+  tom_dart_editor:
+    path: ../../tom_forge/tom_dart_editor
+  # D33 §3.6: the editor reaches `package:analyzer/src/…`, which carries no
+  # compatibility promise, so the analyzer is pinned to an exact version and
+  # moved only as a deliberate, tested change.
+  analyzer: 10.2.0
 
 dev_dependencies:
   flutter_test:

@@ -34,11 +34,27 @@ dependencies:
   # The content editors, through the one registration both roots call.
   tom_webwork_views:
     path: ../tom_webwork_views
+  # D33 §3's script editor. Its session lives in tom_webwork_views, shared with
+  # the desktop root; this root names the package only because its generated
+  # `SummaryScopes` helper registers this root's own bundles (asset keys are
+  # package-relative). `test/woneprpd143_*` builds it for the browser.
+  tom_dart_editor:
+    path: ../../tom_forge/tom_dart_editor
+  # D33 §3.6: pinned exactly, because the editor reaches analyzer internals.
+  analyzer: 10.2.0
 
 dev_dependencies:
   flutter_test:
     sdk: flutter
   flutter_lints: ^6.0.0
+  # Test support shared between the packages' suites — here the script-editor
+  # summary staleness check both roots run.
+  tom_webwork_testkit:
+    path: ../tom_webwork_testkit
 
 flutter:
   uses-material-design: true
+  # D33 §3.2 — the script editor's summary scope (buildkit.yaml).
+  assets:
+    - assets/summaries/
+    - assets/summaries/webwork-script/

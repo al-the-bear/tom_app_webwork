@@ -94,6 +94,26 @@ entry that accepts or returns a `CompilationUnit`. Measured on a 6.4 kB script
 the parse is 2.2 ms of a 6.7–9 ms run, so the saving is real and it is not
 available from this side of the package boundary.
 
+## The analysis stub (`script_api/`)
+
+D33 §3's editor analyses a script against `script_api/`, a package named
+`webwork` whose two libraries **declare** what the bridges provide, since there
+is no source behind `package:webwork/webwork.dart`. It is generated, never
+hand-written:
+
+```bash
+dart run tool/write_script_api.dart
+```
+
+The generator reads the same `BridgedClass` values and the same global tables
+(`webworkScriptGlobals`, `webworkAgentGlobals`) that registration uses. The
+suite fails when the committed stub differs from a fresh render, and it
+analyses a real script against the stub (clean) and a misspelled one (not).
+The bridges record names and not signatures, so every member is `dynamic` and
+a method is a `dynamic` getter: the analyzer checks that a name exists, and the
+run checks how it is called. After regenerating, rebuild the editor's summary
+scope in both composition roots, as their `buildkit.yaml` says.
+
 ## The worker is resident
 
 The isolate outlives a run and serves many. It was spawned per run, which threw

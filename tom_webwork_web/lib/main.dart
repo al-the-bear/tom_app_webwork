@@ -11,6 +11,7 @@ import 'package:tom_webwork_core/tom_webwork_github.dart';
 // (`test/wonecodeprpd7_kdbx_free_root_test.dart`).
 import 'package:tom_webwork_ui/tom_webwork_ui.dart';
 
+import 'generated/summary_scopes.g.dart';
 import 'src/annotation_stores.dart';
 import 'package:tom_webwork_views/tom_webwork_views.dart';
 import 'src/github_actions.dart';
@@ -24,7 +25,13 @@ Future<void> main() async {
   // namespace of its own, because opening the stream lists its medium.
   final audit =
       await WebworkMediumAuditLog.open(openBrowserMedium('webwork.audit'));
-  runApp(WebworkWebApp(auditLog: audit));
+  // D33 §3.3: this root's summary scope, registered once and proved to
+  // analyse — in memory, which is the only way a browser can — before any
+  // script section is offered the editor.
+  final scriptEditor = await openWebworkDartScriptEditor(
+    initializeScopes: SummaryScopes.initialize,
+  );
+  runApp(WebworkWebApp(auditLog: audit, scriptEditor: scriptEditor));
 }
 
 /// The Webwork **browser** application: the `tom_webwork_ui` shell over the
@@ -75,9 +82,16 @@ class WebworkWebApp extends StatefulWidget {
   /// the in-memory log, which is not a record.
   final WebworkAuditLog auditLog;
 
+  /// D33 §3's analyzer-backed script editor, as [main] opened it, or null for
+  /// a session without one: `script` sections then keep the §3.7 editor. No
+  /// script runs in a browser — this root links no host — but a script is
+  /// still written here, and authoring assistance is what §3 is for.
+  final WebworkScriptEditorOpening? scriptEditor;
+
   const WebworkWebApp({
     super.key,
     required this.auditLog,
+    this.scriptEditor,
     this.tokens,
     this.journalMedium,
   });
@@ -226,6 +240,15 @@ class _WebworkWebAppState extends State<WebworkWebApp> {
     );
     _app.actions = WebworkGitHubActions(_app);
     registerWebworkContentViews(_app);
+    _app.scriptSourceEditor = widget.scriptEditor?.editor;
+    final editorReason = widget.scriptEditor?.unavailableReason;
+    if (editorReason != null) {
+      _diagnostics.log(WebworkDiagnosticEvent(
+        operation: 'script.editor.unavailable',
+        level: WebworkDiagnosticLevel.warn,
+        fields: {'reason': editorReason},
+      ));
+    }
     _scheduler.start();
     _removeUnloadGuard = installUnloadGuard(() => webworkWorkAtRisk(_app));
   }

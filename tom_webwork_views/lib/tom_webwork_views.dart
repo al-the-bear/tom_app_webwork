@@ -6,6 +6,8 @@
 /// is not a root: it chooses no storage backend, no key binding and no store.
 library;
 
+export 'src/script_editor.dart';
+
 import 'package:flutter/material.dart';
 import 'package:tom_webwork_calendars/tom_webwork_calendars.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';

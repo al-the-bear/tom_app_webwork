@@ -78,6 +78,7 @@ export 'src/ical/import_flow.dart';
 export 'src/scripting/script_actions.dart';
 export 'src/scripting/script_controller.dart';
 export 'src/scripting/script_section_body.dart';
+export 'src/scripting/script_source_editor.dart';
 export 'src/scripting/script_result_presentation.dart';
 export 'src/scripting/script_result_panel.dart';
 

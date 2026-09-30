@@ -601,6 +601,19 @@ reads and writes through `WebworkCacheController`, whose `persist`, `clear` and
 and the device file are the root's. It is absent when `WebworkAppState.cache`
 is null, which is a build that keeps no cache on disk.
 
+## The script editor seam (D33 §3)
+
+A `script` section's body mounts the analyzer-backed editor a composition root
+supplies (`WebworkAppState.scriptSourceEditor`, a `WebworkScriptSourceEditor`),
+and keeps the §3.7 plain editor where none is supplied, or where the one
+supplied declines, throws while opening, or reports itself unavailable. The
+shell names no editor package. The body keeps everything but the surface — the
+per-keystroke write through the mutation API, reconciliation when the document
+changes underneath, the §5.1 shortcut, the §5.4 panel and its jump — so each
+holds over either surface. Diagnostics appear in a strip that says they are
+advisory. Nothing on the run path reads them, because they are computed from
+the section's own source and are wrong for any name a spliced section supplies.
+
 ## Agent runs (D35 §7.4)
 
 The AI menu's **Ask the agent…** appears only when the provider reports

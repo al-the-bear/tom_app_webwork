@@ -14,6 +14,7 @@ import 'package:tom_webwork_ui/tom_webwork_ui.dart';
 import 'src/annotation_stores.dart';
 import 'src/app_settings.dart';
 import 'src/audit_log.dart';
+import 'generated/summary_scopes.g.dart';
 import 'src/device_cache.dart';
 import 'package:tom_webwork_views/tom_webwork_views.dart';
 import 'src/diagnostics_log.dart';
@@ -35,7 +36,16 @@ Future<void> main() async {
   // call made in the first frames must land in the persisted stream, not in a
   // log that arrived later.
   final audit = await openWebworkAuditLog(data.path);
-  runApp(WebworkApp(dataDirectory: data.path, auditLog: audit));
+  // D33 §3.3: the summary scope is registered once, at start-up, and proved to
+  // analyse before any section is offered the editor.
+  final scriptEditor = await openWebworkDartScriptEditor(
+    initializeScopes: SummaryScopes.initialize,
+  );
+  runApp(WebworkApp(
+    dataDirectory: data.path,
+    auditLog: audit,
+    scriptEditor: scriptEditor,
+  ));
 }
 
 /// The Webwork standalone application: builds the composition root
@@ -92,6 +102,13 @@ class WebworkApp extends StatefulWidget {
   /// `dispose()` is this implementation's and not the port's.
   final WebworkD4rtScriptHost? scriptHost;
 
+  /// D33 §3's analyzer-backed script editor, as [main] opened it, or null for
+  /// a build that runs without one — every `script` section then keeps the
+  /// §3.7 plain editor, which is a complete editor rather than an outage.
+  /// A parameter because opening it loads asset bundles, which is start-up IO
+  /// a widget test decides for itself.
+  final WebworkScriptEditorOpening? scriptEditor;
+
   /// The D35 §6 audit trail, opened by [main] over the device's own stream
   /// ([openWebworkAuditLog]).
   ///
@@ -108,6 +125,7 @@ class WebworkApp extends StatefulWidget {
     this.aiTransports,
     this.secrets,
     this.scriptHost,
+    this.scriptEditor,
   });
 
   @override
@@ -399,6 +417,18 @@ class _WebworkAppState extends State<WebworkApp> {
     );
     // Wire the local-filesystem lifecycle commands into the shell chrome.
     _app.actions = WebworkLocalFileActions(_app);
+    // D33 §3: the analyzer-backed editor where start-up proved it analyses;
+    // otherwise the §3.7 editor, and the reason in the D3 §7 log.
+    final opening = widget.scriptEditor;
+    _app.scriptSourceEditor = opening?.editor;
+    final reason = opening?.unavailableReason;
+    if (reason != null) {
+      _diagnostics.log(WebworkDiagnosticEvent(
+        operation: 'script.editor.unavailable',
+        level: WebworkDiagnosticLevel.warn,
+        fields: {'reason': reason},
+      ));
+    }
     // Register the production content-type editors (documents / spreadsheets /
     // calendars) into the shell's content-view registry (swd21).
     registerWebworkContentViews(_app);

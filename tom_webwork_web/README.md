@@ -179,6 +179,17 @@ See the D3 §5 amendment recorded in `wave1.spec_technical_design.webwork.md`.
   for the browser fails this root's `flutter build web`, which is the finding
   the root exists to produce.
 
+## The script editor
+
+The browser root links D33 §3's analyzer-backed script editor too. No script
+*runs* in a browser — this root links no host — but a script is still written
+here, and analysis runs in memory, which is the only way a browser can. It has
+its own summary scope (`buildkit.yaml`, `assets/summaries/`, the generated
+helper — asset keys are package-relative), byte-identical to the desktop
+root's and held to a fresh build by the same test. The package's suite runs
+`flutter build web --release` with the editor linked, which is the web build
+D33 §3.6 requires.
+
 ## Building
 
 ```bash

@@ -71,7 +71,7 @@ original authors published.
 | `kdbx` | see *Modified third-party work* | GPL-3.0 | `tom_webwork_core` |
 | `appflowy_editor` | see *Modified third-party work* | AGPL-3.0 or MPL-2.0 | `tom_webwork_documents` |
 | `tom_d4rt` | see *Modified third-party work* | MIT | `tom_webwork_scripts` |
-| `analyzer` | <https://pub.dev/packages/analyzer>, the Dart project authors | BSD-3-Clause | `tom_webwork_scripts` |
+| `analyzer` | <https://pub.dev/packages/analyzer>, the Dart project authors | BSD-3-Clause | `tom_webwork_scripts`, `tom_webwork_views`, `tom_webwork_app`, `tom_webwork_web` |
 | `archive` | <https://pub.dev/packages/archive>, Brendan Duncan | MIT | `tom_webwork_core` |
 | `collection` | <https://pub.dev/packages/collection>, the Dart project authors | BSD-3-Clause | `tom_webwork_documents` |
 | `crypto` | <https://pub.dev/packages/crypto>, the Dart project authors | BSD-3-Clause | `tom_webwork_scripts`; `tom_webwork_testkit`, which is test support and is not shipped |
@@ -92,9 +92,10 @@ original authors published.
 | `tom_d4rt_dcli` | <https://github.com/al-the-bear/tom_d4rt>, Peter Nicolai Alexis Kyaw | BSD-3-Clause | `tom_webwork_scripts` |
 | `tom_github_api` | Tom workspace, Peter Nicolai Alexis Kyaw | BSD-3-Clause | `tom_webwork_core`, `_app`, `_web` |
 | `tom_vscode_scripting_api` | Tom workspace, Peter Nicolai Alexis Kyaw | BSD-3-Clause | `tom_webwork_ai` |
-| `tom_forge_core` | Tom Forge, Peter Nicolai Alexis Kyaw | stated by Tom Forge | `tom_webwork_core`, `tom_webwork_forge` |
+| `tom_forge_core` | Tom Forge, Peter Nicolai Alexis Kyaw | BSD-3-Clause | `tom_webwork_core`, `tom_webwork_forge` |
 | `tom_forge_ui` | Tom Forge, Peter Nicolai Alexis Kyaw | stated by Tom Forge | `tom_webwork_forge` |
-| `tom_editors_shared` | Tom Forge, Peter Nicolai Alexis Kyaw | stated by Tom Forge | `tom_webwork_forge` |
+| `tom_editors_shared` | Tom Forge, Peter Nicolai Alexis Kyaw | BSD-3-Clause | `tom_webwork_forge` |
+| `tom_dart_editor` | Tom Forge, Peter Nicolai Alexis Kyaw | BSD-3-Clause | `tom_webwork_views`, `tom_webwork_app`, `tom_webwork_web` |
 
 The last six rows are by Webwork's own author. They are listed because they
 are separate works with their own terms: Webwork depends on them and they

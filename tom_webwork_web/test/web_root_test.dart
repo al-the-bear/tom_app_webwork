@@ -23,12 +23,18 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 import 'package:tom_webwork_ui/tom_webwork_ui.dart';
+import 'package:tom_webwork_views/tom_webwork_views.dart';
 import 'package:tom_webwork_web/main.dart';
 import 'package:tom_webwork_web/src/github_actions.dart';
 
 /// The app under test, with the two things a browser supplies replaced.
-Widget app({WebworkAuditLog? auditLog}) =>
-    WebworkWebApp(auditLog: auditLog ?? WebworkMemoryAuditLog());
+Widget app({
+  WebworkAuditLog? auditLog,
+  WebworkScriptEditorOpening? scriptEditor,
+}) => WebworkWebApp(
+  auditLog: auditLog ?? WebworkMemoryAuditLog(),
+  scriptEditor: scriptEditor,
+);
 
 /// The composition root's own [WebworkAppState], reached the way the shell
 /// reaches it.
@@ -36,6 +42,34 @@ WebworkAppState stateOf(WidgetTester tester) =>
     WebworkAppState.of(tester.element(find.byType(WebworkShell)));
 
 void main() {
+  testWidgets('WONEPRPD143-W1: the root binds the script editor it was given', (
+    tester,
+  ) async {
+    const editor = WebworkDartScriptEditor();
+    await tester.pumpWidget(
+      app(scriptEditor: (editor: editor, unavailableReason: null)),
+    );
+    await tester.pump();
+    expect(identical(stateOf(tester).scriptSourceEditor, editor), isTrue);
+  });
+
+  testWidgets(
+    'WONEPRPD143-W2: a failed opening leaves the §3.7 editor and logs why',
+    (tester) async {
+      await tester.pumpWidget(
+        app(
+          scriptEditor: (editor: null, unavailableReason: 'no summaries here'),
+        ),
+      );
+      await tester.pump();
+      final state = stateOf(tester);
+      expect(state.scriptSourceEditor, isNull);
+      final logged = (state.diagnostics as WebworkInMemoryDiagnostics).events
+          .where((e) => e.operation == 'script.editor.unavailable');
+      expect(logged.single.fields['reason'], 'no summaries here');
+    },
+  );
+
   testWidgets('WONEPRPD139-W1: the root binds the audit trail it was given', (
     tester,
   ) async {

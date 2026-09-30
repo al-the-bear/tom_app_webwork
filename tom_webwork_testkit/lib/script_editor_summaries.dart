@@ -1,0 +1,96 @@
+/// D33 §3.2's regeneration obligation for a composition root's committed
+/// script-editor summaries, as a check both roots' suites run.
+///
+/// Held by a test because this project runs no CI: a stale bundle does not
+/// fail loudly, it reports valid code as broken. The bundler is deterministic
+/// (measured: byte-identical output on repeated runs), so a rebuild that
+/// differs from what is committed is a real difference.
+library;
+
+import 'dart:io';
+
+import 'package:path/path.dart' as p;
+
+import 'dart_cli.dart';
+
+/// The two committed bundle files every root carries, relative to its
+/// `assets/summaries/`.
+const webworkScriptSummaryFiles = [
+  'sdk_summary.sum',
+  'webwork-script/packages.sum',
+];
+
+/// Rebuilds the `webwork-script` scope from scratch with the bundler and
+/// answers the committed files under [rootDirectory]`/assets/summaries/` that
+/// differ from the fresh build — empty when everything is current.
+///
+/// [rootDirectory] is the composition root's package directory; the analysis
+/// stub and the bundler are found beside it in the workspace.
+Future<List<String>> staleWebworkScriptSummaries(String rootDirectory) async {
+  final dart = requireWebworkDartCli('rebuild the script editor summaries');
+  final root = Directory(rootDirectory).absolute.path;
+  final stub = p.normalize(
+    p.join(root, '..', 'tom_webwork_scripts', 'script_api'),
+  );
+  final bundler = p.normalize(
+    p.join(
+      root,
+      '..',
+      '..',
+      'tom_forge',
+      'tom_dart_editor_bundler',
+      'bin',
+      'dart_editor_bundler.dart',
+    ),
+  );
+  final out = Directory.systemTemp.createTempSync('webwork-summaries-');
+  try {
+    final config = File(p.join(out.path, 'buildkit.yaml'))
+      ..writeAsStringSync('''
+dart-editor-bundler:
+  out-dir: out
+  generated-helper: helper.g.dart
+  sdk-summary: sdk_summary.sum
+  bundles:
+    - name: webwork-script
+      packages:
+        - $stub
+      implicit-imports:
+        - package:webwork/webwork.dart
+      allowed-package-prefixes:
+        - package:webwork/
+''');
+    final result = await Process.run(dart, [
+      'run',
+      bundler,
+      '--config',
+      config.path,
+    ]).timeout(const Duration(minutes: 3));
+    if (result.exitCode != 0) {
+      throw StateError(
+        'the bundler failed (exit ${result.exitCode}):\n'
+        '${result.stdout}\n${result.stderr}',
+      );
+    }
+    final stale = <String>[];
+    for (final name in webworkScriptSummaryFiles) {
+      final fresh = File(p.join(out.path, 'out', name)).readAsBytesSync();
+      final committed = File(p.join(root, 'assets', 'summaries', name));
+      if (!committed.existsSync() ||
+          !_same(committed.readAsBytesSync(), fresh)) {
+        stale.add(name);
+      }
+    }
+    return stale;
+  } finally {
+    out.deleteSync(recursive: true);
+  }
+}
+
+bool _same(List<int> a, List<int> b) {
+  if (a.length != b.length) return false;
+  for (var i = 0; i < a.length; i++) {
+    if (a[i] != b[i]) return false;
+  }
+  return true;
+}
