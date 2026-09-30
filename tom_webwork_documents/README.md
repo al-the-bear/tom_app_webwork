@@ -31,6 +31,10 @@ from Webwork's own persistence (strategy §2.3 C1):
   editor of a tab. It inserts nothing: it hands
   `WebworkContentViewContext.onEmbedSection` the id of the outermost block
   the caret is in, and the shell's picker and core's one write do the rest.
+- **The selection menu** — `WebworkDocumentEditor.menuItemsFor` is the list
+  the editor shows when `/` is typed. It makes blocks of the D6 §2.2 set and
+  no other: the editor package's image entry is left out, because the block
+  it makes is not in the set.
 
 **Formatting** is not drawn here. D6 §4 makes the shell icon bar's formatting
 group the single rich-text toolbar, so `WebworkDocumentEditor` builds none of

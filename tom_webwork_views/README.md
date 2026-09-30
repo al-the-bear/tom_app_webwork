@@ -27,6 +27,10 @@ place both can depend on.
 
   `container` and `password` keep the shell's read-only fallback.
 
+  The `text` split by depth is D6 §3.3: a section embedded in a host is a
+  view, drawn read-only with its headings rebased, and is edited in its own
+  tab. `test/woneprpd67_embed_is_a_view_test.dart` holds it.
+
 ## What is deliberately not here
 
 - **Nothing a root decides.** No storage backend, no key binding, no document
