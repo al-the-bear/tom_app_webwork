@@ -206,11 +206,15 @@ class WebworkScriptAgentToolbox {
   /// consent, which a script context never does — `tom_webwork_core`'s own
   /// suite is where that is asserted, because that is where the declarations
   /// live.
+  ///
+  /// Through [WebworkAgentToolRegistry.invoke], so a call naming a tool this
+  /// presentation does not offer is recorded as well as refused (D35 §6.3).
   Object? invoke(String name, [Object? arguments]) =>
-      webworkScriptAgentTools.require(name).call(
-            _scope().agents,
-            _plainMap(arguments) ?? const {},
-          );
+      webworkScriptAgentTools.invoke(
+        _scope().agents,
+        name,
+        _plainMap(arguments) ?? const {},
+      );
 }
 
 BridgedClass _agentToolboxBridge() => BridgedClass(

@@ -23,6 +23,7 @@ WebworkAgentToolContext contextWith(WebworkAgentInvocation invocation) {
       content: {'language': 'dart', 'source': 'int main() => 1;'},
     ));
   return WebworkAgentToolContext(
+    audit: WebworkMemoryAuditLog(),
     invocation: invocation,
     documents: [
       WebworkAgentDocument(

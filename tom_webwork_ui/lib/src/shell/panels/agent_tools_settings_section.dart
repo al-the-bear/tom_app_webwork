@@ -1,5 +1,6 @@
 /// The D35 §10 `agentTools` group: the budgets a script an agent runs is held
-/// to, and what allowing an agent to run one means.
+/// to, how long the §6 audit trail is kept, the way into its viewer, and what
+/// allowing an agent to run a script means.
 ///
 /// **Absent when no script host is linked** — with nothing that can run a
 /// script, a budget for one governs nothing.
@@ -14,6 +15,7 @@ import 'package:flutter/material.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 
 import '../../ai/ai_controller.dart';
+import '../../ai/audit_viewer.dart';
 import '../app_state.dart';
 
 class WebworkAgentToolsSettingsSection extends StatelessWidget {
@@ -25,15 +27,16 @@ class WebworkAgentToolsSettingsSection extends StatelessWidget {
     if (!app.scripts.isAvailable) return const SizedBox.shrink();
     return ListenableBuilder(
       listenable: app.ai,
-      builder: (context, _) => _AgentToolFields(ai: app.ai),
+      builder: (context, _) => _AgentToolFields(ai: app.ai, audit: app.audit),
     );
   }
 }
 
 class _AgentToolFields extends StatefulWidget {
-  const _AgentToolFields({required this.ai});
+  const _AgentToolFields({required this.ai, required this.audit});
 
   final WebworkAiController ai;
+  final WebworkAuditLog audit;
 
   @override
   State<_AgentToolFields> createState() => _AgentToolFieldsState();
@@ -42,6 +45,7 @@ class _AgentToolFields extends StatefulWidget {
 class _AgentToolFieldsState extends State<_AgentToolFields> {
   late final TextEditingController _steps;
   late final TextEditingController _seconds;
+  late final TextEditingController _days;
   String? _problem;
 
   WebworkAgentToolSettings get _settings => widget.ai.agentToolSettings;
@@ -52,26 +56,35 @@ class _AgentToolFieldsState extends State<_AgentToolFields> {
     _steps = TextEditingController(text: '${_settings.scriptStepBudget}');
     _seconds =
         TextEditingController(text: '${_settings.scriptTimeBudget.inSeconds}');
+    _days = TextEditingController(text: '${_settings.auditRetention.inDays}');
   }
 
   @override
   void dispose() {
     _steps.dispose();
     _seconds.dispose();
+    _days.dispose();
     super.dispose();
   }
 
   void _apply() {
     final steps = int.tryParse(_steps.text.trim());
     final seconds = int.tryParse(_seconds.text.trim());
-    if (steps == null || steps < 1 || seconds == null || seconds < 1) {
-      setState(() => _problem = 'Both budgets are whole numbers above zero.');
+    final days = int.tryParse(_days.text.trim());
+    if (steps == null ||
+        steps < 1 ||
+        seconds == null ||
+        seconds < 1 ||
+        days == null ||
+        days < 1) {
+      setState(() => _problem = 'Each value is a whole number above zero.');
       return;
     }
     setState(() => _problem = null);
     widget.ai.applyAgentToolSettings(_settings.copyWith(
       scriptStepBudget: steps,
       scriptTimeBudget: Duration(seconds: seconds),
+      auditRetention: Duration(days: days),
     ));
   }
 
@@ -123,6 +136,30 @@ class _AgentToolFieldsState extends State<_AgentToolFields> {
                 key: const Key('webwork-agent-budgets-apply'),
                 onPressed: _apply,
                 child: const Text('Apply'),
+              ),
+            ],
+          ),
+          const SizedBox(height: 8),
+          Row(
+            children: [
+              SizedBox(
+                width: 240,
+                child: TextField(
+                  key: const Key('webwork-agent-audit-retention'),
+                  controller: _days,
+                  keyboardType: TextInputType.number,
+                  decoration: const InputDecoration(
+                    labelText: 'Keep the audit trail for (days)',
+                  ),
+                  onSubmitted: (_) => _apply(),
+                ),
+              ),
+              const SizedBox(width: 12),
+              TextButton.icon(
+                key: const Key('webwork-agent-audit-open'),
+                icon: const Icon(Icons.fact_check_outlined),
+                label: const Text('View the audit trail'),
+                onPressed: () => showWebworkAuditViewer(context, widget.audit),
               ),
             ],
           ),

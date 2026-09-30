@@ -345,6 +345,7 @@ void _teardownTests() {
     final host = WebworkD4rtScriptHost();
 
     await tester.pumpWidget(WebworkApp(
+      auditLog: WebworkMemoryAuditLog(),
       aiTransports: const [],
       secrets: InMemoryWebworkSecretStore(),
       dataDirectory: dir.path,

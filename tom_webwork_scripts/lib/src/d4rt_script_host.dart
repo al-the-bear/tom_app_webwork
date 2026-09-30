@@ -187,6 +187,11 @@ class WebworkD4rtScriptHost implements WebworkScriptHost {
       output: transcript.settle(),
       sheetShifts:
           status == ScriptRunStatus.ok ? sink.sheetShifts : const [],
+      // A run that did not survive was rolled back by its group, the tool
+      // calls' writes with it (§6.3 keeps the record of the attempt).
+      agentAudit: status == ScriptRunStatus.ok
+          ? List.unmodifiable(transcript.audit)
+          : [for (final entry in transcript.audit) entry.asRolledBack()],
     );
     webworkLogScriptRun(diagnostics, result);
     return result;
@@ -419,6 +424,13 @@ class WebworkD4rtScriptHost implements WebworkScriptHost {
               abandonsWorker: true,
             );
           }
+        case WebworkScriptMessage.audit:
+          final current = _current;
+          if (current == null || current.runId != parts[1]) return;
+          current.transcript.audit.addAll([
+            for (final raw in parts[2]! as List)
+              WebworkAuditEntry.fromMap(raw as Map),
+          ]);
         case WebworkScriptMessage.output:
           final current = _current;
           // The same run-id rule the commands follow, and for the same reason:
@@ -661,6 +673,9 @@ class _CurrentRun {
 /// A run's output while it is being collected (D33 §5.4).
 class _Transcript {
   final List<WebworkScriptOutput> lines = [];
+
+  /// The D35 §6 entries of the agent tool calls the script made.
+  final List<WebworkAuditEntry> audit = [];
 
   /// How many lines the worker produced and did not send.
   int dropped = 0;

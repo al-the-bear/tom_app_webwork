@@ -27,15 +27,26 @@ import 'package:tom_webwork_web/main.dart';
 import 'package:tom_webwork_web/src/github_actions.dart';
 
 /// The app under test, with the two things a browser supplies replaced.
-Widget app() => const WebworkWebApp(journalMedium: null);
+Widget app({WebworkAuditLog? auditLog}) =>
+    WebworkWebApp(auditLog: auditLog ?? WebworkMemoryAuditLog());
 
 /// The composition root's own [WebworkAppState], reached the way the shell
 /// reaches it.
-WebworkAppState stateOf(WidgetTester tester) => WebworkAppState.of(
-      tester.element(find.byType(WebworkShell)),
-    );
+WebworkAppState stateOf(WidgetTester tester) =>
+    WebworkAppState.of(tester.element(find.byType(WebworkShell)));
 
 void main() {
+  testWidgets('WONEPRPD139-W1: the root binds the audit trail it was given', (
+    tester,
+  ) async {
+    final log = WebworkMemoryAuditLog();
+    await tester.pumpWidget(app(auditLog: log));
+    await tester.pump();
+    final state = stateOf(tester);
+    expect(identical(state.audit, log), isTrue);
+    expect(identical(state.scripts.audit, log), isTrue);
+  });
+
   testWidgets('WONECODEPRPC6-1: the shell boots with GitHub as the only '
       'backend [0917]', (tester) async {
     await tester.pumpWidget(app());
@@ -68,7 +79,8 @@ void main() {
     expect(
       () => state.lifecycle.store.codecFor('github:o/r/doc.webwork.kdbx'),
       throwsA(isA<WebworkStorageException>()),
-      reason: 'package:kdbx links under dart2js but throws Uint64 on the '
+      reason:
+          'package:kdbx links under dart2js but throws Uint64 on the '
           'first container it touches — a browser build must not offer it',
     );
     // The two plaintext bundle forms are the ones that work, and both do.
@@ -94,8 +106,11 @@ void main() {
       WebworkSectionType.spreadsheet,
       WebworkSectionType.calendar,
     ]) {
-      expect(registry.hasBuilderFor(type), isTrue,
-          reason: '${type.name} must render in the browser build too');
+      expect(
+        registry.hasBuilderFor(type),
+        isTrue,
+        reason: '${type.name} must render in the browser build too',
+      );
     }
   });
 

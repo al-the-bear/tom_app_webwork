@@ -66,9 +66,11 @@ with a 64 MiB quota: a section read once in a session is not fetched again in
 it, nothing that was read is written to browser storage, and a document cannot
 be opened offline after a reload. The Settings panel has no cache section here.
 
-**The journal is the one thing a browser build persists, and it is the one
-thing tested in a browser.** D3 §4's commit queue and the D11 §7.3 annotation
-queues both ride `BrowserStorageBundleMedium` over `localStorage`. It works, it
+**The journals are the only things a browser build persists, and they are
+tested in a browser.** D3 §4's commit queue and the D11 §7.3 annotation
+queues ride `BrowserStorageBundleMedium` over `localStorage`, and so does the
+D35 §6 agent audit trail, in a namespace of its own (`webwork.audit`) that
+`main()` opens before the first frame. It works, it
 satisfies the atomic-write contract in one step (`setItem` replaces a key's
 whole value), and it is exercised on real Chrome — but its roughly 5 MB origin
 bound is now a cost the design *chooses*: `BundleMedium` is asynchronous, so
@@ -212,7 +214,8 @@ import 'package:tom_webwork_views/tom_webwork_views.dart';
 import 'package:tom_webwork_web/src/github_actions.dart';
 import 'package:tom_webwork_web/src/session_storage.dart';
 
-void main() {
+Future<void> main() async {
+  WidgetsFlutterBinding.ensureInitialized();
   final tokens = InMemoryTokenSource(); // session only — no container
   final keys = WebworkKeyController(
     provider: WebworkMemoryKeyRegistry(), // holds keys, opens nothing
@@ -220,6 +223,8 @@ void main() {
   );
 
   final app = WebworkAppState(
+    // D35 §6: the agent audit trail, in its own localStorage namespace.
+    audit: await WebworkMediumAuditLog.open(openBrowserMedium('webwork.audit')),
     workspace: WebworkWorkspaceController(),
     keys: keys,
     lifecycle: WebworkLifecycleController(

@@ -17,24 +17,29 @@ import 'package:tom_webwork_web/main.dart';
 void main() {
   testWidgets('WONEPRPC114-W1: a theme chosen here applies, and reports '
       'itself unsaved [0923]', (tester) async {
-    await tester.pumpWidget(const WebworkWebApp());
+    await tester.pumpWidget(WebworkWebApp(auditLog: WebworkMemoryAuditLog()));
     await tester.pumpAndSettle();
 
     final app = WebworkAppState.of(tester.element(find.byType(WebworkShell)));
-    expect(tester.widget<MaterialApp>(find.byType(MaterialApp)).themeMode,
-        ThemeMode.system);
+    expect(
+      tester.widget<MaterialApp>(find.byType(MaterialApp)).themeMode,
+      ThemeMode.system,
+    );
 
     // No write path is bound here, so this is false — which is the panel's
     // "applied, but not saved".
     expect(
       await app.preferences.apply(
-          const WebworkRoamingPreferences(themeMode: WebworkThemeMode.dark)),
+        const WebworkRoamingPreferences(themeMode: WebworkThemeMode.dark),
+      ),
       isFalse,
     );
     await tester.pumpAndSettle();
 
     // …and "applied" is true, which is the half this root owns.
-    expect(tester.widget<MaterialApp>(find.byType(MaterialApp)).themeMode,
-        ThemeMode.dark);
+    expect(
+      tester.widget<MaterialApp>(find.byType(MaterialApp)).themeMode,
+      ThemeMode.dark,
+    );
   });
 }

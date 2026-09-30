@@ -28,11 +28,13 @@
 library;
 
 import 'dart:async';
+import 'dart:convert';
 
 import '../model/document.dart';
 import '../scripting/script_host.dart';
 import '../scripting/script_permissions.dart';
 import '../scripting/script_splice.dart';
+import 'agent_audit.dart';
 import 'agent_invocation.dart';
 import '../scripting/dom.dart';
 import '../search/search.dart';
@@ -43,40 +45,44 @@ import '../toc/toc.dart';
 /// construct a call that escalates its own permissions.
 enum WebworkAgentErrorCode {
   /// Schema violation, unknown tool, unknown type, malformed query.
-  invalidArgument('E_INVALID_ARGUMENT'),
+  invalidArgument('E_INVALID_ARGUMENT', 'invalid-argument'),
 
   /// The target id does not exist **in this handle**. Identical whether the id
   /// is unknown or is a structurally absent section (§4.3), so the surface is
   /// not an existence oracle.
-  notFound('E_NOT_FOUND'),
+  notFound('E_NOT_FOUND', 'not-found'),
 
   /// D31 §2 gate 3/4 — outside the invocation scope. Names the failed gate,
   /// never the target's type.
-  outOfScope('E_OUT_OF_SCOPE'),
+  outOfScope('E_OUT_OF_SCOPE', 'out-of-scope'),
 
   /// D31 §2 gate 2 — a write under a read-only invocation.
-  readOnly('E_READ_ONLY'),
+  readOnly('E_READ_ONLY', 'read-only'),
 
   /// A write whose transitive effect would reach a section not present in the
   /// handle (§4.4). Says exactly that, and never says `password`.
-  subtreeNotFullyVisible('E_SUBTREE_NOT_FULLY_VISIBLE'),
+  subtreeNotFullyVisible('E_SUBTREE_NOT_FULLY_VISIBLE', 'subtree-not-fully-visible'),
 
   /// Execution is not enabled for this invocation (§5).
-  scriptExecutionDisabled('E_SCRIPT_EXECUTION_DISABLED'),
+  scriptExecutionDisabled('E_SCRIPT_EXECUTION_DISABLED', 'script-execution-disabled'),
 
   /// The script threw or exceeded a budget; the run was rolled back.
-  scriptFailed('E_SCRIPT_FAILED'),
+  scriptFailed('E_SCRIPT_FAILED', 'script-failed'),
 
   /// A mutation step failed; the group was rolled back.
-  transactionFailed('E_TRANSACTION_FAILED'),
+  transactionFailed('E_TRANSACTION_FAILED', 'transaction-failed'),
 
   /// The document's effective AI state is off (D13 §4 rule 2).
-  aiDisabled('E_AI_DISABLED');
+  aiDisabled('E_AI_DISABLED', 'ai-disabled');
 
-  const WebworkAgentErrorCode(this.wire);
+  const WebworkAgentErrorCode(this.wire, this.auditReason);
 
   /// The stable `E_…` spelling every presentation reports.
   final String wire;
+
+  /// How the D35 §6 audit trail names a denial with this code, when the
+  /// refusal carries no truer reason of its own.
+  final String auditReason;
 }
 
 /// A refused tool call.
@@ -92,7 +98,21 @@ class WebworkAgentToolException implements Exception {
   /// and one argument is at fault. §3.6 requires that code to name it.
   final String? argument;
 
-  const WebworkAgentToolException(this.code, this.message, {this.argument});
+  /// The **true** reason, for the audit trail only (D35 §4.3, §6.2) — for
+  /// instance `password-excluded` behind an `E_NOT_FOUND`. Never rendered by
+  /// [toMap] or [toString]: the caller's refusal is the same whichever reason
+  /// is behind it, or the surface would be an existence oracle.
+  final String? _auditReason;
+
+  const WebworkAgentToolException(
+    this.code,
+    this.message, {
+    this.argument,
+    String? auditReason,
+  }) : _auditReason = auditReason;
+
+  /// What the audit records as the deny reason.
+  String get auditReason => _auditReason ?? code.auditReason;
 
   Map<String, Object?> toMap() => {
         'code': code.wire,
@@ -265,33 +285,41 @@ class WebworkAgentTool {
   /// [webworkScriptAgentTools] is this registry filtered by it.
   final bool needsScriptExecution;
 
-  final WebworkAgentToolInvoke invoke;
+  /// The body. Private, so the only way to run a tool is [call] — which is
+  /// what makes the D35 §6 trail complete by construction rather than by
+  /// every presentation remembering to record.
+  final WebworkAgentToolInvoke _invoke;
 
   const WebworkAgentTool({
     required this.name,
     required this.summary,
     required this.result,
-    required this.invoke,
+    required WebworkAgentToolInvoke invoke,
     this.arguments = WebworkToolSchema.empty,
     this.isWrite = false,
     this.needsScriptExecution = false,
-  });
+  }) : _invoke = invoke;
 
   /// Validates, gates, and dispatches — the §3.1 order, in one place so no
   /// presentation can skip a step.
+  ///
+  /// It is also where the D35 §6 audit entry is made — around all three steps,
+  /// so a call refused by validation, by a gate or by its own body is recorded
+  /// exactly as an applied one is, and no presentation can skip the trail.
   FutureOr<Object?> call(
     WebworkAgentToolContext context,
     Map<String, Object?> raw,
-  ) {
-    final validated = arguments.validate(raw);
-    if (isWrite && context.readOnly) {
-      throw WebworkAgentToolException(
-        WebworkAgentErrorCode.readOnly,
-        'This invocation is read-only.',
-      );
-    }
-    return invoke(context, validated);
-  }
+  ) =>
+      WebworkAuditRecording.run(this, context, raw, () {
+        final validated = arguments.validate(raw);
+        if (isWrite && context.readOnly) {
+          throw WebworkAgentToolException(
+            WebworkAgentErrorCode.readOnly,
+            'This invocation is read-only.',
+          );
+        }
+        return _invoke(context, validated);
+      });
 
   Map<String, Object?> toJsonSchema() => {
         'name': name,
@@ -327,6 +355,36 @@ class WebworkAgentToolRegistry {
         'No tool named "$name".',
         argument: 'name',
       ));
+
+  /// Calls the tool [name] names with [arguments] — **the** entry a
+  /// presentation uses.
+  ///
+  /// A name this registry does not hold is refused exactly as [require]
+  /// refuses it, and that refusal is recorded too: a call naming a tool that
+  /// does not exist is still a call (D35 §6.3), and it is the likeliest shape
+  /// of an agent probing the surface.
+  FutureOr<Object?> invoke(
+    WebworkAgentToolContext context,
+    String name,
+    Map<String, Object?> arguments,
+  ) {
+    final tool = this[name];
+    if (tool != null) return tool.call(context, arguments);
+    // Bounded: the name is the caller's string, and the trail records
+    // identifiers, not whatever a caller chose to send in their place.
+    final recorded = name.length <= 64 ? name : '${name.substring(0, 64)}…';
+    return WebworkAuditRecording.run(
+      WebworkAgentTool(
+        name: recorded,
+        summary: '',
+        result: '',
+        invoke: (_, _) => null,
+      ),
+      context,
+      arguments,
+      () => require(name),
+    );
+  }
 
   WebworkAgentToolRegistry where(bool Function(WebworkAgentTool) test) =>
       WebworkAgentToolRegistry([
@@ -408,10 +466,25 @@ class WebworkAgentToolContext {
   /// place `allowScriptExecution` exists.
   final WebworkAgentInvocation invocation;
 
+  /// Where every call made through this context is recorded (D35 §6).
+  final WebworkAuditLog audit;
+
+  /// Which surface the calls arrive on.
+  final WebworkAuditEntryPoint entryPoint;
+
   WebworkAgentToolContext({
     required this.documents,
     required this.invocation,
+    required this.audit,
+    this.entryPoint = WebworkAuditEntryPoint.agent,
   });
+
+  int _undoChain = 0;
+
+  /// The next position in this invocation's undo chain — the `undoRef` of an
+  /// applied mutation. One context serves one invocation, so the chain is the
+  /// context's.
+  int nextUndoRef() => _undoChain++;
 
   /// D31 §2 gate 2. Every `isWrite` tool refuses under it.
   bool get readOnly => invocation.readOnly;
@@ -427,6 +500,13 @@ class WebworkAgentToolContext {
   /// several open. So the rule is one sentence rather than a per-presentation
   /// default.
   WebworkAgentDocument resolve(String? locator) {
+    final document = _resolve(locator);
+    // The §6 entry names the document the call reached, however it was named.
+    webworkAuditDocumentResolved(document.locator);
+    return document;
+  }
+
+  WebworkAgentDocument _resolve(String? locator) {
     if (documents.isEmpty) {
       throw const WebworkAgentToolException(
         WebworkAgentErrorCode.notFound,
@@ -514,6 +594,8 @@ class WebworkHostedAgentToolContext extends WebworkAgentToolContext {
   WebworkHostedAgentToolContext({
     required super.documents,
     required super.invocation,
+    required super.audit,
+    super.entryPoint,
     required this.host,
     this.settings = ScriptingPermissionSet.empty,
   });
@@ -532,14 +614,19 @@ class WebworkHostedAgentToolContext extends WebworkAgentToolContext {
     }
     final section = document._document.sections[sectionId];
     if (section == null || document.hides(sectionId)) {
-      throw const WebworkAgentToolException(
+      throw WebworkAgentToolException(
         WebworkAgentErrorCode.notFound,
         'No such section.',
+        auditReason: section == null ? null : webworkAuditPasswordExcluded,
       );
     }
     // D33 §6.3: what runs is the source with its extracted parts put back,
     // exactly as a user's run of the same section would.
     final spliced = webworkSpliceScript(section);
+    // §6.3: the run's own writes are observed by the call that started it —
+    // the owner replays them inside this zone — and framed by the entries the
+    // report below adds.
+    webworkAuditScriptRunStarted();
     final result = await host.run(WebworkScriptRun(
       document: document._document,
       documentLocator: document.locator,
@@ -551,6 +638,20 @@ class WebworkHostedAgentToolContext extends WebworkAgentToolContext {
       timeBudget: invocation.timeBudget,
     ));
     final log = [for (final line in result.output.lines) line.text];
+    final mutationCount = result.record.mutationCount;
+    final sourceHash = result.record.sourceHash;
+    webworkAuditScriptRun(WebworkAuditScriptRun(
+      sectionId: sectionId,
+      sourceSha256: sourceHash.isEmpty ? null : sourceHash,
+      outcome: result.ok
+          ? WebworkAuditOutcome.applied
+          : mutationCount > 0
+              ? WebworkAuditOutcome.rolledBack
+              : WebworkAuditOutcome.failed,
+      mutationCount: mutationCount,
+      // A size, never the text (§6.2).
+      logBytes: utf8.encode(log.join('\n')).length,
+    ));
     if (!result.ok) {
       throw WebworkAgentToolException(
         WebworkAgentErrorCode.scriptFailed,

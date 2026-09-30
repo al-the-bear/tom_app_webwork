@@ -17,7 +17,15 @@ import 'src/github_actions.dart';
 import 'src/session_storage.dart';
 import 'src/unload_guard.dart';
 
-void main() => runApp(const WebworkWebApp());
+Future<void> main() async {
+  WidgetsFlutterBinding.ensureInitialized();
+  // The D35 §6 trail, opened before the first frame for the journal's reason:
+  // a call made in the first frames must land in the persisted stream. A
+  // namespace of its own, because opening the stream lists its medium.
+  final audit =
+      await WebworkMediumAuditLog.open(openBrowserMedium('webwork.audit'));
+  runApp(WebworkWebApp(auditLog: audit));
+}
 
 /// The Webwork **browser** application: the `tom_webwork_ui` shell over the
 /// GitHub storage backend alone (D3 §5).
@@ -62,7 +70,17 @@ class WebworkWebApp extends StatefulWidget {
   /// `main` leaves it null and gets `localStorage`.
   final BundleMedium? journalMedium;
 
-  const WebworkWebApp({super.key, this.tokens, this.journalMedium});
+  /// The D35 §6 audit trail — `localStorage` in [main], and required for the
+  /// reason the desktop root's is: the only default a widget could write is
+  /// the in-memory log, which is not a record.
+  final WebworkAuditLog auditLog;
+
+  const WebworkWebApp({
+    super.key,
+    required this.auditLog,
+    this.tokens,
+    this.journalMedium,
+  });
 
   @override
   State<WebworkWebApp> createState() => _WebworkWebAppState();
@@ -156,6 +174,7 @@ class _WebworkWebAppState extends State<WebworkWebApp> {
     _deviceMedium = widget.journalMedium ?? openBrowserMedium('webwork.journal');
     _journal = WebworkMediumCommitJournal(medium: _deviceMedium);
     _app = WebworkAppState(
+      audit: widget.auditLog,
       workspace: WebworkWorkspaceController(),
       lifecycle: _lifecycle,
       keys: _keys,

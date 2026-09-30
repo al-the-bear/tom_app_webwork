@@ -1,5 +1,5 @@
 /// The D35 §10 `agentTools` settings group — the run budgets of a tool-driven
-/// script.
+/// script, and how long the §6 audit trail keeps an entry.
 ///
 /// There is **no** `allowScriptExecution` here, and a fragment that carries one
 /// is refused rather than ignored: consent is per invocation (§5.2), and a
@@ -24,9 +24,14 @@ class WebworkAgentToolSettings {
   /// §3.5: the longest one tool-driven run may take.
   final Duration scriptTimeBudget;
 
+  /// §6.1: how long the audit trail keeps an entry. Entries older than this
+  /// are deleted, whole days at a time.
+  final Duration auditRetention;
+
   const WebworkAgentToolSettings({
     this.scriptStepBudget = defaultStepBudget,
     this.scriptTimeBudget = defaultTimeBudget,
+    this.auditRetention = defaultAuditRetention,
   });
 
   /// A thousand writes is far past what a document-editing script needs and
@@ -36,11 +41,16 @@ class WebworkAgentToolSettings {
   /// Thirty seconds: a tool call is something an agent waits on.
   static const defaultTimeBudget = Duration(seconds: 30);
 
+  /// Ninety days: long enough to look back over a quarter's agent activity,
+  /// short enough that the trail stays a record rather than an archive.
+  static const defaultAuditRetention = Duration(days: 90);
+
   static const defaults = WebworkAgentToolSettings();
 
   static const _keyStep = 'scriptStepBudget';
   static const _keyTime = 'scriptTimeBudgetMs';
-  static const _knownKeys = {_keyStep, _keyTime};
+  static const _keyRetention = 'auditRetentionDays';
+  static const _knownKeys = {_keyStep, _keyTime, _keyRetention};
 
   factory WebworkAgentToolSettings.decode(String? fragment, {String? location}) {
     if (fragment == null || fragment.trim().isEmpty) return defaults;
@@ -95,6 +105,9 @@ class WebworkAgentToolSettings {
       scriptTimeBudget: Duration(
         milliseconds: positive(_keyTime, defaultTimeBudget.inMilliseconds),
       ),
+      auditRetention: Duration(
+        days: positive(_keyRetention, defaultAuditRetention.inDays),
+      ),
     );
   }
 
@@ -103,6 +116,8 @@ class WebworkAgentToolSettings {
         if (scriptStepBudget != defaultStepBudget) _keyStep: scriptStepBudget,
         if (scriptTimeBudget != defaultTimeBudget)
           _keyTime: scriptTimeBudget.inMilliseconds,
+        if (auditRetention != defaultAuditRetention)
+          _keyRetention: auditRetention.inDays,
       };
 
   String encode() => emitYamlDocument(toMap());
@@ -110,18 +125,22 @@ class WebworkAgentToolSettings {
   WebworkAgentToolSettings copyWith({
     int? scriptStepBudget,
     Duration? scriptTimeBudget,
+    Duration? auditRetention,
   }) =>
       WebworkAgentToolSettings(
         scriptStepBudget: scriptStepBudget ?? this.scriptStepBudget,
         scriptTimeBudget: scriptTimeBudget ?? this.scriptTimeBudget,
+        auditRetention: auditRetention ?? this.auditRetention,
       );
 
   @override
   bool operator ==(Object other) =>
       other is WebworkAgentToolSettings &&
       other.scriptStepBudget == scriptStepBudget &&
-      other.scriptTimeBudget == scriptTimeBudget;
+      other.scriptTimeBudget == scriptTimeBudget &&
+      other.auditRetention == auditRetention;
 
   @override
-  int get hashCode => Object.hash(scriptStepBudget, scriptTimeBudget);
+  int get hashCode =>
+      Object.hash(scriptStepBudget, scriptTimeBudget, auditRetention);
 }

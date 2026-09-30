@@ -354,6 +354,16 @@ is the whole document (§4.7). Every **agent tool call** receives the proxy
 whatever the profile, so a user's script calling `agents.invoke` meets the same
 absence an agent does.
 
+## Audit entries of a script's agent tool calls (D35 §6.3)
+
+A user's script that calls `agents.invoke` records each call in a log inside the
+worker. Each batch goes back to the owner as a port message as the call ends, so
+a run the owner abandons still reports the calls it completed. They arrive on
+`WebworkScriptResult.agentAudit`, marked rolled back when the run did not
+survive; the caller appends them to its own log. An agent-initiated run needs
+none of this, because its writes are replayed inside the calling tool's zone and
+observed there.
+
 ## Budgets a tool-driven run is held to (D35 §10)
 
 `WebworkScriptRun` may carry its own `stepBudget` and `timeBudget`, which a

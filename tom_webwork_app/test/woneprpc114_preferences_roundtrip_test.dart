@@ -33,6 +33,7 @@ void main() {
     WebworkSecretStore secrets,
   ) async {
     await tester.pumpWidget(WebworkApp(
+      auditLog: WebworkMemoryAuditLog(),
       aiTransports: const [],
       secrets: secrets,
       dataDirectory: dir.path,

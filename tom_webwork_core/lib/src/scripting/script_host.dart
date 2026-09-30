@@ -1,3 +1,4 @@
+import '../agents/agent_audit.dart';
 import 'dart:async';
 
 import '../model/document.dart';
@@ -268,12 +269,21 @@ class WebworkScriptResult {
   /// — which a script cannot reach and D7 §6 still requires to move.
   final List<WebworkSheetShiftRecord> sheetShifts;
 
+  /// The D35 §6 entries of the agent tool calls the script made through the
+  /// agents corpus, numbered within the run — for the caller to [append] to
+  /// its audit log, which renumbers them. A run that did not survive reports
+  /// its applied mutations as rolled back, since the owner reversed them.
+  ///
+  /// [append]: WebworkAuditLog.append
+  final List<WebworkAuditEntry> agentAudit;
+
   const WebworkScriptResult({
     required this.record,
     this.value,
     this.error,
     this.output = WebworkScriptTranscript.empty,
     this.sheetShifts = const [],
+    this.agentAudit = const [],
   });
 
   ScriptRunStatus get status => record.status;

@@ -148,6 +148,12 @@ the app-support directory comes from a platform channel — a test that let any 
 them through would be asserting a property of the machine rather than of the
 composition.
 
+The D35 §6 audit trail follows the same rule. `main()` opens it under
+`<data>/audit/` (`openWebworkAuditLog`) before the first frame and passes it in as
+the **required** `auditLog`, because the only default the widget could write is
+the in-memory log, which is not a record. It has a folder of its own because
+opening the stream lists its medium, and the data directory also holds the cache.
+
 `dataDirectory` is **required, and resolved by `main()` before the first frame**
 rather than defaulted inside the widget. It covers everything device-local: the
 D3 §1.1 settings pair *and* the D3 §4 commit journal. The journal is the reason

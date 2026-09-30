@@ -13,6 +13,7 @@ import 'package:tom_webwork_ui/tom_webwork_ui.dart';
 
 import 'src/annotation_stores.dart';
 import 'src/app_settings.dart';
+import 'src/audit_log.dart';
 import 'src/device_cache.dart';
 import 'package:tom_webwork_views/tom_webwork_views.dart';
 import 'src/diagnostics_log.dart';
@@ -30,7 +31,11 @@ Future<void> main() async {
   // alternative is a nullable journal and a window in which offline work is not
   // durable.
   final data = await getApplicationSupportDirectory();
-  runApp(WebworkApp(dataDirectory: data.path));
+  // The D35 §6 trail is opened here for the journal's reason: an agent tool
+  // call made in the first frames must land in the persisted stream, not in a
+  // log that arrived later.
+  final audit = await openWebworkAuditLog(data.path);
+  runApp(WebworkApp(dataDirectory: data.path, auditLog: audit));
 }
 
 /// The Webwork standalone application: builds the composition root
@@ -87,9 +92,19 @@ class WebworkApp extends StatefulWidget {
   /// `dispose()` is this implementation's and not the port's.
   final WebworkD4rtScriptHost? scriptHost;
 
+  /// The D35 §6 audit trail, opened by [main] over the device's own stream
+  /// ([openWebworkAuditLog]).
+  ///
+  /// Required rather than defaulted, for the reason the D3 §4 journal is: the
+  /// only default a widget could write is the in-memory log, and a root that
+  /// quietly kept its accountability record in memory would fail the one
+  /// property the record exists for, in the configuration nobody wrote down.
+  final WebworkAuditLog auditLog;
+
   const WebworkApp({
     super.key,
     required this.dataDirectory,
+    required this.auditLog,
     this.aiTransports,
     this.secrets,
     this.scriptHost,
@@ -286,6 +301,7 @@ class _WebworkAppState extends State<WebworkApp> {
           await _settings?.persistSync(settings) ?? false,
     );
     _app = WebworkAppState(
+      audit: widget.auditLog,
       workspace: WebworkWorkspaceController(),
       lifecycle: _lifecycle,
       keys: _keys,

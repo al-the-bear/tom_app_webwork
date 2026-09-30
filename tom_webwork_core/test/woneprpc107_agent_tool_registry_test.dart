@@ -83,6 +83,7 @@ WebworkDocument sampleDoc() {
   final sink = WebworkLocalDomSink(document);
   return (
     context: WebworkAgentToolContext(
+      audit: WebworkMemoryAuditLog(),
       documents: [
         WebworkAgentDocument(
           locator: 'handbook.webwork',
@@ -654,6 +655,7 @@ void main() {
 
       final second = sampleDoc();
       final two = WebworkAgentToolContext(
+          audit: WebworkMemoryAuditLog(),
           invocation: WebworkAgentInvocation.mint(), documents: [
         ...h.context.documents,
         WebworkAgentDocument(
@@ -671,6 +673,7 @@ void main() {
           refusal(() =>
               WebworkAgentToolContext(
                       documents: const [],
+                      audit: WebworkMemoryAuditLog(),
                       invocation: WebworkAgentInvocation.mint())
                   .resolve(null)).code,
           WebworkAgentErrorCode.notFound);
@@ -684,6 +687,7 @@ class _RunningContext extends WebworkAgentToolContext {
   _RunningContext(List<WebworkAgentDocument> documents, this.ran)
       : super(
           documents: documents,
+          audit: WebworkMemoryAuditLog(),
           invocation: WebworkAgentInvocation.withScriptExecution(
             residualRiskShown: webworkAgentResidualRiskStatement,
           ),

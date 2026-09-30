@@ -1317,8 +1317,28 @@ never a setting. `WebworkHostedAgentToolContext` is the context over a real
 `WebworkScriptHost`: its `webwork_run_script` runs the section under
 `ScriptProfile.agent` with those budgets, so exceeding either rolls the run back.
 
-What is **not** here yet is the §6 audit trail and the §7 presentations. The
-context leaves `resolve` overridable, because the D31 §2 scope gates and the D13
+**Every call is recorded in the D35 §6 audit trail** (`WebworkAuditLog`, which
+every context requires). The entry is D31 §4's shape (`WebworkAuditEntry`), and
+it is made inside `WebworkAgentTool.call` around validation, the gates and the
+body. The body is private to the tool, so no presentation can run a tool
+without recording it. `WebworkAgentToolRegistry.invoke` records a call naming a
+tool that does not exist as well.
+
+Writes are seen where every DOM write happens, `applyWebworkDomCommand`, through
+an observer the recording installs as a zone value for the length of its call.
+So each D2 operation is one entry. An agent's script run is framed as the run,
+its mutations and a terminal entry, and a run that rolled back keeps its entries
+as `rolled-back`. A denial records the true reason — `password-excluded` behind
+an `E_NOT_FOUND` — through an audit-only field of the exception that the
+caller's refusal never renders. An entry holds operations, ids, digests and
+sizes, and has no field that could hold content.
+
+`WebworkMediumAuditLog` persists the trail on the device: one file per batch
+under the UTC day it was written, never rewritten, with whole days deleted
+after `agentTools.auditRetentionDays` (default 90).
+
+What is **not** here yet is the §7 presentations. The context leaves `resolve`
+overridable, because the D31 §2 scope gates and the D13
 §4 rule 2 AI gate are per-document verdicts and that is the one place a document
 is named.
 

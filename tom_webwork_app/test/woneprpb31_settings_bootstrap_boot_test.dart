@@ -30,6 +30,7 @@ void main() {
     final secrets = InMemoryWebworkSecretStore();
 
     await tester.pumpWidget(WebworkApp(
+      auditLog: WebworkMemoryAuditLog(),
       aiTransports: const [],
       secrets: secrets,
       dataDirectory: dir.path,
@@ -82,6 +83,7 @@ void main() {
 
     // Second launch, through the widget this time.
     await tester.pumpWidget(WebworkApp(
+      auditLog: WebworkMemoryAuditLog(),
       aiTransports: const [],
       secrets: secrets,
       dataDirectory: dir.path,
@@ -139,6 +141,7 @@ void main() {
     );
 
     await tester.pumpWidget(WebworkApp(
+      auditLog: WebworkMemoryAuditLog(),
       aiTransports: const [],
       secrets: secrets,
       dataDirectory: dir.path,

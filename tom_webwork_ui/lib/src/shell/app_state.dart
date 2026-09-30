@@ -282,7 +282,9 @@ class WebworkAppState extends ChangeNotifier {
     WebworkSyncController? sync,
     WebworkAiController? ai,
     WebworkScriptController? scripts,
-  })  : registry = registry ?? WebworkContentViewRegistry(),
+    WebworkAuditLog? audit,
+  })  : audit = audit ?? WebworkMemoryAuditLog(),
+        registry = registry ?? WebworkContentViewRegistry(),
         annotationEditors =
             annotationEditors ?? WebworkAnnotationEditorRegistry(),
         search = search ?? WebworkSearch(),
@@ -299,9 +301,24 @@ class WebworkAppState extends ChangeNotifier {
     this.ai.addListener(_onSyncChanged);
     this.scripts.addListener(_onSyncChanged);
     this.scripts.resolver = workspace.resolver;
+    this.scripts.audit = this.audit;
+    this.ai.addListener(_onAgentToolSettings);
+    _onAgentToolSettings();
     richText.addListener(notifyListeners);
     _syncIndex();
   }
+
+  /// The D35 §6 audit trail of every agent tool call made in this process.
+  ///
+  /// Built by the composition root over a device-local stream; the default is
+  /// the in-memory log, which a root must not ship with — each root's own
+  /// suite asserts it binds the persisted one.
+  final WebworkAuditLog audit;
+
+  /// Keeps the trail's retention on the `agentTools` setting (D35 §10),
+  /// however that setting arrived — hydrated at startup or edited in the panel.
+  void _onAgentToolSettings() =>
+      audit.applyRetention(ai.agentToolSettings.auditRetention);
 
   /// The D2 §7 undo history for [locator], or null when it is not open.
   ///
@@ -657,6 +674,7 @@ class WebworkAppState extends ChangeNotifier {
     sync.removeListener(_onSyncChanged);
     annotations?.removeListener(_onSyncChanged);
     ai.removeListener(_onSyncChanged);
+    ai.removeListener(_onAgentToolSettings);
     scripts.removeListener(_onSyncChanged);
     richText.removeListener(notifyListeners);
     richText.dispose();

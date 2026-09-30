@@ -601,6 +601,16 @@ reads and writes through `WebworkCacheController`, whose `persist`, `clear` and
 and the device file are the root's. It is absent when `WebworkAppState.cache`
 is null, which is a build that keeps no cache on disk.
 
+## The agent audit trail (D35 §6)
+
+`WebworkAppState.audit` holds the trail for this process. A composition root
+passes in the persisted one, and the script controller appends a script's agent
+tool calls to it. Its retention follows the `agentTools` setting, however that
+setting arrived. `WebworkAuditViewer`, opened from the Agent tools section of
+the settings panel, lists the record newest first and updates live. It filters
+by invocation, document and outcome, and shows operations, ids, reasons and
+sizes — never content, which the trail does not hold.
+
 ## Letting an agent run a script (D35 §5)
 
 `showWebworkScriptExecutionGrant` is the one place script execution is granted

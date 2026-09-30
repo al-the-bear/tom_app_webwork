@@ -21,6 +21,7 @@ void main() {
     addTearDown(() => dir.deleteSync(recursive: true));
 
     await tester.pumpWidget(WebworkApp(
+      auditLog: WebworkMemoryAuditLog(),
       aiTransports: const [],
       secrets: InMemoryWebworkSecretStore(),
       dataDirectory: dir.path,

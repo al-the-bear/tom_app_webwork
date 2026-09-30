@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import '../model/change_event.dart';
 import '../model/document.dart';
 import '../model/ref.dart';
@@ -89,6 +91,26 @@ void applyWebworkDomCommand(
   WebworkDomCommand command, {
   WebworkChangeOrigin origin = WebworkChangeOrigin.user,
 }) {
+  _applyCommand(document, command, origin);
+  // After the write, so an observer sees only writes that happened. The D35
+  // §6 audit recording is the observer: it installs itself for the duration
+  // of one tool call, and this is the one function every DOM write runs
+  // through on either side of the isolate boundary.
+  (Zone.current[webworkDomCommandObserverKey] as void Function(
+    WebworkDomCommand,
+  )?)
+      ?.call(command);
+}
+
+/// The zone key under which an observer of applied DOM commands is installed
+/// — `void Function(WebworkDomCommand)`. See [applyWebworkDomCommand].
+const webworkDomCommandObserverKey = #webworkDomCommandObserver;
+
+void _applyCommand(
+  WebworkDocument document,
+  WebworkDomCommand command,
+  WebworkChangeOrigin origin,
+) {
   final args = command.args;
   String str(String key) => args[key]! as String;
   String? strOrNull(String key) => args[key] as String?;

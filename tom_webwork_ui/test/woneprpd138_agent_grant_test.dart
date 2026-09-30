@@ -200,7 +200,7 @@ void main() {
       await tester.tap(find.byKey(const Key('webwork-agent-budgets-apply')));
       await tester.pumpAndSettle();
       expect(
-        find.text('Both budgets are whole numbers above zero.'),
+        find.text('Each value is a whole number above zero.'),
         findsOneWidget,
       );
       expect(state.ai.agentToolSettings, WebworkAgentToolSettings.defaults);

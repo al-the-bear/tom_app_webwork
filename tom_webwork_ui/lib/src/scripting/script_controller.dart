@@ -50,6 +50,10 @@ class WebworkScriptController extends ChangeNotifier {
 
   WebworkDocumentResolver get _resolver => resolver;
 
+  /// Where the agent tool calls a script made through the agents corpus are
+  /// recorded (D35 §6.3). The shell binds its log.
+  WebworkAuditLog audit = WebworkMemoryAuditLog();
+
   /// Run state, by document locator then by section id.
   ///
   /// Nested rather than keyed by a joined string, because [forgetDocument]
@@ -233,6 +237,9 @@ class WebworkScriptController extends ChangeNotifier {
     } finally {
       run.watch.stop();
     }
+    // Recorded whether or not anyone is still looking at the section: the
+    // trail is a record of what happened, not of what is on screen.
+    audit.append(result.agentAudit);
     // A tab closed mid-run dropped its entry; re-creating it here would put a
     // verdict back on a section nobody is looking at, and leave it there.
     if (!identical(_runFor(locator, section.id), run)) return result;

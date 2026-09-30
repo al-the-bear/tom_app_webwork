@@ -22,6 +22,7 @@ import '../model/section.dart';
 import '../scripting/dom.dart';
 import '../search/search.dart';
 import '../yaml/section_codec.dart';
+import 'agent_audit.dart';
 import 'agent_tool.dart';
 
 const _uuid = Uuid();
@@ -363,6 +364,16 @@ final _updateSection = WebworkAgentTool(
         'State at least one of "headline", "content" or "categories".',
       );
     }
+    // Checked before anything is written: the schema types the list, not its
+    // items, and a cast that failed after the headline had landed would leave
+    // half a call applied behind an error that names no argument.
+    if (categories != null && categories.any((c) => c is! String)) {
+      throw const WebworkAgentToolException(
+        WebworkAgentErrorCode.invalidArgument,
+        'Argument "categories" must be a list of strings.',
+        argument: 'categories',
+      );
+    }
     _write(() {
       if (headline != null) handle.headline = headline;
       if (content != null) handle.setContent(_bodyOf(content)!);
@@ -404,7 +415,7 @@ final _moveSection = WebworkAgentTool(
     final from =
         _requireSection(document, arguments['fromParentId']! as String);
     _requireSection(document, arguments['toParentId']! as String);
-    final fromIndex = _slotOf(from, sectionId);
+    final fromIndex = _slotOf(document, from, sectionId);
     _write(() => from.children.move(
           fromIndex,
           arguments['toIndex']! as int,
@@ -533,9 +544,12 @@ WebworkSectionHandle _requireSection(
   String id,
 ) =>
     document.dom.document.section(id) ??
-    (throw const WebworkAgentToolException(
+    (throw WebworkAgentToolException(
       WebworkAgentErrorCode.notFound,
       'No such section.',
+      // The caller is told the same thing either way; the §6 trail is told
+      // the truth (§4.3).
+      auditReason: document.hides(id) ? webworkAuditPasswordExcluded : null,
     ));
 
 /// [handle]'s D1 fragment as the proxy shows it: a child slot holding a
@@ -554,15 +568,21 @@ Map<String, Object?> _scopedFragment(WebworkSectionHandle handle) {
   return fragment;
 }
 
-int _slotOf(WebworkSectionHandle parent, String sectionId) {
+int _slotOf(
+  WebworkAgentDocument document,
+  WebworkSectionHandle parent,
+  String sectionId,
+) {
   final children = parent.children;
   for (var i = 0; i < children.length; i++) {
     if (children[i].isOpaque) continue;
     if (children[i].ref.sectionId == sectionId) return i;
   }
-  throw const WebworkAgentToolException(
+  throw WebworkAgentToolException(
     WebworkAgentErrorCode.notFound,
     'No such section.',
+    auditReason:
+        document.hides(sectionId) ? webworkAuditPasswordExcluded : null,
   );
 }
 
@@ -591,6 +611,8 @@ void _write(void Function() body) {
     throw WebworkAgentToolException(
       WebworkAgentErrorCode.subtreeNotFullyVisible,
       e.message,
+      // Wave 1 hides exactly one kind of section, so this is the truth.
+      auditReason: webworkAuditPasswordExcluded,
     );
   } on WebworkDomException catch (e) {
     throw WebworkAgentToolException(

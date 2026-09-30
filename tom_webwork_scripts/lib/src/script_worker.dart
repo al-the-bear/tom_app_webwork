@@ -85,6 +85,12 @@ abstract final class WebworkScriptMessage {
   /// that has not ended.
   static const output = 'output';
 
+  /// One batch of D35 §6 audit entries, from an agent tool call the script
+  /// made (`WebworkAuditEntry.toMap()` each). Sent as the call ends rather than
+  /// gathered into `done`, so a run the owner abandons still reports the calls
+  /// it had completed.
+  static const audit = 'audit';
+
   /// The run finished. Payload: `{status, value, error, droppedLines}`.
   static const done = 'done';
 }
@@ -284,10 +290,19 @@ class WebworkResidentScriptWorker {
         ]);
       }
 
+      // Every tool call the script makes is recorded (D35 §6.3); the owner
+      // holds the log, so each batch goes back as it is made.
+      final audit = WebworkMemoryAuditLog();
+      audit.appended.listen((batch) => _send([
+            WebworkScriptMessage.audit,
+            request.runId,
+            [for (final entry in batch) entry.toMap()],
+          ]));
       _current = WebworkScriptRunScope(
         output: emit,
         dom: dom,
         agents: WebworkAgentToolContext(
+          audit: audit,
           documents: [
             WebworkAgentDocument(
               locator: request.documentLocator ??

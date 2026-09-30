@@ -192,6 +192,7 @@ void main() {
       await seedContainer(secrets);
 
       await tester.pumpWidget(WebworkApp(
+        auditLog: WebworkMemoryAuditLog(),
         aiTransports: const [],
         secrets: WipedSecretStore(),
         dataDirectory: dir.path,
@@ -220,6 +221,7 @@ void main() {
       await seedContainer(secrets);
 
       await tester.pumpWidget(WebworkApp(
+        auditLog: WebworkMemoryAuditLog(),
         aiTransports: const [],
         secrets: WipedSecretStore(),
         dataDirectory: dir.path,
@@ -289,6 +291,7 @@ void main() {
       await seedContainer(secrets);
 
       await tester.pumpWidget(WebworkApp(
+        auditLog: WebworkMemoryAuditLog(),
         aiTransports: const [],
         secrets: secrets,
         dataDirectory: dir.path,
