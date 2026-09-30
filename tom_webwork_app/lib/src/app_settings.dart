@@ -350,22 +350,34 @@ class WebworkAppSettings implements WebworkLocationRegistry {
         (store) => store.locationStore.remove(locator));
   }
 
+  /// Writes the D35 §10 `agentTools` group — budgets and audit retention;
+  /// consent is never stored (§5.2).
+  Future<bool> persistAgentTools(WebworkAgentToolSettings settings) async {
+    agentTools = settings;
+    return _persist(
+      'Update agent tool settings',
+      (store) => store.agentToolSettings = settings,
+    );
+  }
+
+  /// Writes the D3 §1.2 `scripting` group — the D32 §4.3.2 ceiling every run
+  /// resolves against. It only ever withholds: the set is reduced against the
+  /// built-in defaults before it reaches here, so nothing stored can raise a
+  /// profile above them.
+  Future<bool> persistScripting(ScriptingPermissionSet settings) async {
+    scripting = settings;
+    return _persist(
+      'Update scripting settings',
+      (store) => store.scriptingSettings = settings,
+    );
+  }
+
   /// Writes the D3 §1.2 `ai` group.
   ///
   /// Returns whether it landed, for the reason [persistSync] does. The pin is
   /// worth keeping even when the editor it names is closed — a user configures
   /// settings and starts VS Code in whichever order suits them — so nothing
   /// here checks that the workspace is currently answering.
-  /// Writes the D35 §10 `agentTools` group — budgets only; consent is never
-  /// stored (§5.2).
-  Future<bool> persistAgentTools(WebworkAgentToolSettings settings) async {
-    agentTools = settings;
-    return _persist(
-      'Update agent tool budgets',
-      (store) => store.agentToolSettings = settings,
-    );
-  }
-
   Future<bool> persistAi(WebworkAiSettings settings) async {
     ai = settings;
     return _persist('Update AI settings', (store) => store.aiSettings = settings);

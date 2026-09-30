@@ -299,6 +299,46 @@ class ScriptingPermissionSet {
     return ScriptingPermissionSet._(byProfile);
   }
 
+  /// This set with [profile]'s narrowing replaced by [narrowing], which is
+  /// first reduced to what it can actually do against the built-in defaults.
+  ///
+  /// The reduction is what keeps a stored set honest. A `true` withholds
+  /// nothing, a capability the profile does not have by default cannot be
+  /// withheld further, and a timeout at or above the default shortens nothing
+  /// — so none of them is stored, and a set that states nothing about a
+  /// profile drops it. What remains is exactly what this layer withholds,
+  /// which is what a reader of the settings file needs to see.
+  ScriptingPermissionSet withProfile(
+    ScriptProfile profile,
+    ScriptPermissionsNarrowing narrowing,
+  ) {
+    final builtIn = ScriptPermissions.defaultsFor(profile);
+    bool? withheld(bool? stated, bool byDefault) =>
+        stated == false && byDefault ? false : null;
+    final timeout = narrowing.timeout;
+    final reduced = ScriptPermissionsNarrowing(
+      dcliBridges: withheld(narrowing.dcliBridges, builtIn.dcliBridges),
+      agentsApi: withheld(narrowing.agentsApi, builtIn.agentsApi),
+      allowSave: withheld(narrowing.allowSave, builtIn.allowSave),
+      timeout: timeout != null && timeout < builtIn.timeout ? timeout : null,
+    );
+    return ScriptingPermissionSet._({
+      for (final entry in _byProfile.entries)
+        if (entry.key != profile) entry.key: entry.value,
+      if (!reduced.isEmpty) profile: reduced,
+    });
+  }
+
+  @override
+  bool operator ==(Object other) =>
+      other is ScriptingPermissionSet &&
+      ScriptProfile.values.every(
+          (profile) => other.forProfile(profile) == forProfile(profile));
+
+  @override
+  int get hashCode => Object.hashAll(
+      [for (final profile in ScriptProfile.values) forProfile(profile)]);
+
   /// Parses a `webwork.content` fragment (the D3 §1.2 settings-group value).
   factory ScriptingPermissionSet.decode(String? fragment, {String? location}) {
     if (fragment == null || fragment.trim().isEmpty) return empty;

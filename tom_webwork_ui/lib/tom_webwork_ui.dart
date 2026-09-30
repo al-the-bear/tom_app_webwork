@@ -106,6 +106,7 @@ export 'src/shell/created_section_notice.dart';
 export 'src/shell/document_properties.dart';
 export 'src/shell/cache_controller.dart';
 export 'src/shell/panels/agent_tools_settings_section.dart';
+export 'src/shell/panels/scripting_settings_section.dart';
 export 'src/shell/panels/cache_settings_section.dart';
 export 'src/shell/preferences_controller.dart';
 export 'src/shell/host_io.dart';

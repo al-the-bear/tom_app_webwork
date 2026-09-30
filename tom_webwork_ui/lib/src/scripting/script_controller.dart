@@ -28,8 +28,14 @@ class WebworkScriptController extends ChangeNotifier {
     WebworkScriptHost? host,
     this.diagnostics = const WebworkNullDiagnostics(),
     ScriptingPermissionSet settings = ScriptingPermissionSet.empty,
+    this.persistSettings,
   })  : _host = host ?? const WebworkUnavailableScriptHost(),
         _settings = settings;
+
+  /// Writes the D3 §1.2 `scripting` group, answering whether it landed. A
+  /// callback because the shell does not decide where settings live (D3 §1.1);
+  /// null for a build with nowhere to keep them.
+  final Future<bool> Function(ScriptingPermissionSet settings)? persistSettings;
 
   /// Where a refusal is recorded (D3 §7.1).
   ///
@@ -80,9 +86,37 @@ class WebworkScriptController extends ChangeNotifier {
   /// guess at what the user's settings might say.
   ScriptingPermissionSet get settings => _settings;
 
-  set settings(ScriptingPermissionSet value) {
+  /// Whether the last [applySettings] reached the settings container; null
+  /// until one was attempted.
+  bool? get settingsPersisted => _settingsPersisted;
+  bool? _settingsPersisted;
+
+  /// Adopts the group read at start-up, **without writing it back** —
+  /// hydrating through the persisting path would author a settings revision
+  /// on every launch for a user who never opened the panel.
+  void adoptSettings(ScriptingPermissionSet value) {
+    if (value == _settings) return;
     _settings = value;
     notifyListeners();
+  }
+
+  /// A user's change: applied at once — the next run resolves against it —
+  /// and then persisted. Kept even when the write is refused, because a
+  /// ceiling just chosen should hold for this session whether or not there is
+  /// anywhere to remember it; [settingsPersisted] says which it was.
+  void applySettings(ScriptingPermissionSet value) {
+    _settings = value;
+    notifyListeners();
+    final persist = persistSettings;
+    if (persist == null) {
+      _settingsPersisted = false;
+      notifyListeners();
+      return;
+    }
+    persist(value).then((ok) {
+      _settingsPersisted = ok;
+      notifyListeners();
+    });
   }
 
   /// The D32 §1.2 gate, and the only one.

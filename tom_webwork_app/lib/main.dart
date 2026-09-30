@@ -413,6 +413,10 @@ class _WebworkAppState extends State<WebworkApp> {
       scripts: WebworkScriptController(
         host: _scriptHost,
         diagnostics: _diagnostics,
+        // D3 §1.1: where the ceiling is kept is this root's decision, as for
+        // every other group.
+        persistSettings: (settings) async =>
+            await _settings?.persistScripting(settings) ?? false,
       ),
     );
     // Wire the local-filesystem lifecycle commands into the shell chrome.
@@ -526,7 +530,7 @@ class _WebworkAppState extends State<WebworkApp> {
     // adopted because there is nothing to adopt: the group is read-only to the
     // app (no settings surface writes it yet), so there is no round trip to
     // avoid.
-    _app.scripts.settings = settings.scripting;
+    _app.scripts.adoptSettings(settings.scripting);
     await _reconcileLogLocation(settings);
   }
 

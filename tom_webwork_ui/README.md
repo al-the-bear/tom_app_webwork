@@ -646,6 +646,13 @@ answer and no settings switch, because consent is per invocation.
 `WebworkAiController.mintInvocation` answers the ordinary, ungranted
 invocation, under the current budgets.
 
+The settings panel's **Scripting** section, present only when a script host is
+linked, edits the D3 §1.2 `scripting` group: one block per profile, showing its
+built-in defaults and offering only to withhold. A capability a profile lacks
+is shown disabled with the reason, and a run can be shortened but not
+lengthened. It is applied through `WebworkScriptController.applySettings`,
+effective at once, persisted by the root, and a refused write is said.
+
 The settings panel's **Agent tools** section edits those budgets (the most
 changes per run, and the longest run) and states the same residual-risk
 sentence. It appears only when a script host is linked, since with nothing that
