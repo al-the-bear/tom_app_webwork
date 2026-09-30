@@ -640,6 +640,56 @@ void main() {
     });
   });
 
+  group('woneprpd109 the folder layer of the §4.2 AND', () {
+    testWidgets(
+        'D109-U1: a folder rule greys out AI for its documents with the global '
+        'switch and the document both on, and says why [0930]', (tester) async {
+      final h = _harness();
+      h.app.ai.applySettings(const WebworkAiSettings(
+        folderEnabled: {'/docs': false},
+      ));
+      await _open(tester, h.app, idText);
+
+      final button = tester.widget<PopupMenuButton<WebworkAiAction>>(
+          find.byKey(const Key('webwork-action-ai')));
+      expect(button.enabled, isFalse);
+      expect(button.tooltip, 'AI is switched off for this folder in settings.');
+      expect(h.app.ai.isAvailable, isTrue,
+          reason: 'the app-wide gate is open; only this folder is off');
+    });
+
+    testWidgets(
+        'D109-U2: the settings switch for an open document\'s folder writes '
+        'the rule, and switching it back removes the rule [0930]',
+        (tester) async {
+      final written = <WebworkAiSettings>[];
+      final h = _harness(persistAi: (settings) async {
+        written.add(settings);
+        return true;
+      });
+      h.app.workspace.openSection(locator: locator, sectionId: idText);
+      await tester.pumpWidget(_settingsHost(h.app));
+      await tester.pumpAndSettle();
+
+      final folder = find.byKey(const Key('webwork-settings-ai-folder-/docs'));
+      await tester.ensureVisible(folder);
+      await tester.pumpAndSettle();
+      await tester.tap(folder);
+      await tester.pumpAndSettle();
+      expect(h.app.ai.settings.folderEnabled, {'/docs': false});
+      expect(
+          WebworkAiSettings.decode(written.last.encode()).folderEnabled,
+          {'/docs': false},
+          reason: 'it has to survive the fragment');
+
+      await tester.tap(folder);
+      await tester.pumpAndSettle();
+      expect(h.app.ai.settings.folderEnabled, isEmpty,
+          reason: 'back to what the container says: no rule, not a '
+              'restatement of it');
+    });
+  });
+
   group('woneprpc86 §5.5 — the summary is inserted, not written in place', () {
     testWidgets(
         'WONEPRPC86-1: "Insert as section" creates a SIBLING after the '

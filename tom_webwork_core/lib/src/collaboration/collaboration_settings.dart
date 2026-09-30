@@ -17,6 +17,7 @@
 /// that claims to know what is on disk is a setting that goes stale.
 library;
 
+import '../settings/location_prefix.dart';
 import 'package:yaml/yaml.dart' as yaml;
 
 import '../model/errors.dart';
@@ -78,14 +79,8 @@ class WebworkCollaborationSettings {
   WebworkAnnotationBackend? backendFor(String folder) =>
       _longestPrefix(backends, folder);
 
-  static T? _longestPrefix<T>(Map<String, T> map, String folder) {
-    String? best;
-    for (final location in map.keys) {
-      if (!folder.startsWith(location)) continue;
-      if (best == null || location.length > best.length) best = location;
-    }
-    return best == null ? null : map[best];
-  }
+  static T? _longestPrefix<T>(Map<String, T> map, String folder) =>
+      webworkLongestLocationPrefix(map, folder);
 
   /// This settings object with [location]'s preference replaced. A null [form]
   /// removes the entry, so "no preference" has one stored representation.

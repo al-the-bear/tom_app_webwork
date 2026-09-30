@@ -116,7 +116,7 @@ class WebworkAiActionButton extends StatelessWidget {
     // The D13 §4.2 gate, not the app-wide one: a document may opt out of AI
     // while the transport is perfectly reachable, and §4.2 makes that opt-out
     // disable **all** AI features for that document.
-    final available = ai.isAvailableFor(doc);
+    final available = ai.isAvailableFor(doc, locator: tab.documentLocator);
     return PopupMenuButton<WebworkAiAction>(
       key: const Key('webwork-action-ai'),
       enabled: available,
@@ -128,7 +128,8 @@ class WebworkAiActionButton extends StatelessWidget {
       // ten closed ports, and a greyed-out button that blamed "no provider".
       tooltip: available
           ? 'AI actions'
-          : ai.unavailableReasonFor(doc) ?? 'AI is unavailable.',
+          : ai.unavailableReasonFor(doc, locator: tab.documentLocator) ??
+              'AI is unavailable.',
       icon: const Icon(Icons.auto_awesome_outlined, size: 18),
       // Compact, because the frame bar's height is the editor body's loss: an
       // icon button at its default 48 px tap target is taller than the compact

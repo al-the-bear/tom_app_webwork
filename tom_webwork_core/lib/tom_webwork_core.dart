@@ -128,6 +128,7 @@ export 'src/serialize/serialized_block.dart';
 export 'src/settings/ai_settings.dart';
 export 'src/settings/device_settings.dart';
 export 'src/settings/identity.dart';
+export 'src/settings/location_prefix.dart';
 export 'src/settings/roaming_preferences.dart';
 export 'src/settings/secret_store.dart';
 export 'src/settings/location_registry.dart';

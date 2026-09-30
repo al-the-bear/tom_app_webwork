@@ -25,6 +25,7 @@ import '../model/errors.dart';
 import '../model/preferences.dart';
 import '../yaml/section_codec.dart';
 import '../yaml/yaml_writer.dart';
+import 'location_prefix.dart';
 
 /// One VS Code CLI server that answered a discovery scan.
 ///
@@ -72,6 +73,9 @@ enum WebworkAiSwitch {
   /// The D13 §9 global master switch is off.
   offBySettings,
 
+  /// A D13 §9 `ai.folderEnabled` rule covering the document's folder is off.
+  offByFolder,
+
   /// This document carries the §4.2 opt-out.
   offByDocument;
 
@@ -79,16 +83,16 @@ enum WebworkAiSwitch {
 
   /// One sentence for the user, or null when nothing is off.
   String? get reason => switch (this) {
-        WebworkAiSwitch.on => null,
-        WebworkAiSwitch.offBySettings =>
-          'AI is switched off in settings.',
-        WebworkAiSwitch.offByDocument =>
-          'This document has AI switched off.',
-      };
+    WebworkAiSwitch.on => null,
+    WebworkAiSwitch.offBySettings => 'AI is switched off in settings.',
+    WebworkAiSwitch.offByFolder =>
+      'AI is switched off for this folder in settings.',
+    WebworkAiSwitch.offByDocument => 'This document has AI switched off.',
+  };
 }
 
-/// The D13 §4.2 effective state: the AND of the global switch and the
-/// document's own.
+/// The D13 §4.2 effective state: the AND of the global switch, the folder
+/// rule covering the document's folder, and the document's own.
 ///
 /// **Ordered, and the order is the answer a user needs.** Both layers can be
 /// off at once; reporting the settings layer first is right because it is the
@@ -104,11 +108,25 @@ enum WebworkAiSwitch {
 /// layer stating `false` still resolves off. That is the whole of the
 /// narrowing-only rule D32 §4.3.2 spells out for scripting, and it needs no
 /// algebra of its own for a single boolean.
+///
+/// Three layers — global, folder, document — reported in that order, which is
+/// the order of how far a user has to reach to change them: the settings
+/// panel's switch, then its per-folder rule, then the document itself. A null
+/// [folder] is the app-wide question, as a null [preferences] is.
+///
+/// The folder layer keeps the whole resolution narrowing-only: a folder rule
+/// that says `true` does not switch AI on, it only declines to switch it off,
+/// so a document from anyone's repository still meets the global switch and
+/// its own opt-out whatever the folder rules say.
 WebworkAiSwitch webworkAiSwitchFor({
   required WebworkAiSettings settings,
+  String? folder,
   WebworkPreferences? preferences,
 }) {
   if (!settings.enabled) return WebworkAiSwitch.offBySettings;
+  if (folder != null && !settings.enabledForFolder(folder)) {
+    return WebworkAiSwitch.offByFolder;
+  }
   if (preferences != null && !preferences.aiEnabled) {
     return WebworkAiSwitch.offByDocument;
   }
@@ -145,7 +163,44 @@ class WebworkAiSettings {
   /// a user did not ask for.
   final bool enabled;
 
-  const WebworkAiSettings({this.hostedWorkspace, this.enabled = true});
+  /// D13 §9 `ai.folderEnabled`: per storage location, whether AI is allowed
+  /// for documents in folders that location covers (woneprpd109).
+  ///
+  /// Keyed and resolved exactly as the `collaboration` group is — longest
+  /// location on a path boundary wins ([webworkLongestLocationPrefix]) — so a
+  /// rule on a repository covers every folder in it and a rule on a
+  /// sub-folder overrides it. That reuse was the user's decision: consent and
+  /// storage are different subjects, but "a setting about a place" is one
+  /// shape, and two rules for which place a setting reaches would be two
+  /// things for a user to learn. A folder no location covers is allowed.
+  final Map<String, bool> folderEnabled;
+
+  const WebworkAiSettings({
+    this.hostedWorkspace,
+    this.enabled = true,
+    this.folderEnabled = const {},
+  });
+
+  /// The folder layer's answer for [folder]: allowed unless the longest
+  /// covering rule says otherwise.
+  bool enabledForFolder(String folder) =>
+      webworkLongestLocationPrefix(folderEnabled, folder) ?? true;
+
+  /// This settings object with [location]'s folder rule replaced; null
+  /// removes it, so "no rule" has one stored representation.
+  WebworkAiSettings withFolderEnabled(String location, bool? allowed) {
+    final next = Map<String, bool>.from(folderEnabled);
+    if (allowed == null) {
+      next.remove(location);
+    } else {
+      next[location] = allowed;
+    }
+    return WebworkAiSettings(
+      hostedWorkspace: hostedWorkspace,
+      enabled: enabled,
+      folderEnabled: Map.unmodifiable(next),
+    );
+  }
 
   /// Nothing pinned.
   static const defaults = WebworkAiSettings();
@@ -153,22 +208,28 @@ class WebworkAiSettings {
   WebworkAiSettings copyWith({
     Object? hostedWorkspace = _unset,
     bool? enabled,
-  }) =>
-      WebworkAiSettings(
-        hostedWorkspace: identical(hostedWorkspace, _unset)
-            ? this.hostedWorkspace
-            // Sentinel rather than `??`, because null is a MEANINGFUL value
-            // here: "unpin" and "leave it alone" are different requests and a
-            // nullable parameter cannot tell them apart.
-            : hostedWorkspace as String?,
-        enabled: enabled ?? this.enabled,
-      );
+    Map<String, bool>? folderEnabled,
+  }) => WebworkAiSettings(
+    hostedWorkspace: identical(hostedWorkspace, _unset)
+        ? this.hostedWorkspace
+        // Sentinel rather than `??`, because null is a MEANINGFUL value
+        // here: "unpin" and "leave it alone" are different requests and a
+        // nullable parameter cannot tell them apart.
+        : hostedWorkspace as String?,
+    enabled: enabled ?? this.enabled,
+    folderEnabled: folderEnabled ?? this.folderEnabled,
+  );
 
   static const _unset = Object();
 
   static const _keyHostedWorkspace = 'hostedWorkspace';
   static const _keyEnabled = 'enabled';
-  static const _knownKeys = {_keyHostedWorkspace, _keyEnabled};
+  static const _keyFolderEnabled = 'folderEnabled';
+  static const _knownKeys = {
+    _keyHostedWorkspace,
+    _keyEnabled,
+    _keyFolderEnabled,
+  };
 
   /// Parses a `webwork.content` fragment. A null or blank fragment is
   /// [defaults] — "the group states nothing" and "the group states the
@@ -231,16 +292,51 @@ class WebworkAiSettings {
       enabled = value;
     }
 
-    return WebworkAiSettings(hostedWorkspace: hosted, enabled: enabled);
+    var folders = const <String, bool>{};
+    if (raw.containsKey(_keyFolderEnabled)) {
+      final value = raw[_keyFolderEnabled];
+      if (value is! Map) {
+        throw WebworkFormatException(
+          'ai setting "$_keyFolderEnabled" must be a mapping from location to '
+          'boolean, found ${value.runtimeType}',
+          location: location,
+        );
+      }
+      final parsed = <String, bool>{};
+      for (final entry in value.entries) {
+        final key = entry.key;
+        final allowed = entry.value;
+        if (key is! String || key.trim().isEmpty || allowed is! bool) {
+          throw WebworkFormatException(
+            'ai setting "$_keyFolderEnabled" maps a non-empty location to a '
+            'boolean; found $key: $allowed',
+            location: location,
+          );
+        }
+        parsed[key] = allowed;
+      }
+      folders = Map.unmodifiable(parsed);
+    }
+
+    return WebworkAiSettings(
+      hostedWorkspace: hosted,
+      enabled: enabled,
+      folderEnabled: folders,
+    );
   }
 
   // Only the non-default is written. An empty fragment and a fragment stating
   // the defaults must decode alike, so emitting `enabled: true` would put a key
   // in the file whose only job is to say nothing.
   Map<String, Object?> toMap() => {
-        if (hostedWorkspace != null) _keyHostedWorkspace: hostedWorkspace,
-        if (!enabled) _keyEnabled: false,
-      };
+    if (hostedWorkspace != null) _keyHostedWorkspace: hostedWorkspace,
+    if (!enabled) _keyEnabled: false,
+    if (folderEnabled.isNotEmpty)
+      _keyFolderEnabled: {
+        for (final key in folderEnabled.keys.toList()..sort())
+          key: folderEnabled[key],
+      },
+  };
 
   String encode() {
     final map = toMap();
@@ -248,15 +344,28 @@ class WebworkAiSettings {
   }
 
   @override
-  String toString() => 'WebworkAiSettings(enabled: $enabled, hostedWorkspace: '
-      '${hostedWorkspace ?? '<whichever answers>'})';
+  String toString() =>
+      'WebworkAiSettings(enabled: $enabled, hostedWorkspace: '
+      '${hostedWorkspace ?? '<whichever answers>'}, folderEnabled: '
+      '$folderEnabled)';
 
   @override
   bool operator ==(Object other) =>
       other is WebworkAiSettings &&
       other.hostedWorkspace == hostedWorkspace &&
-      other.enabled == enabled;
+      other.enabled == enabled &&
+      _sameRules(other.folderEnabled, folderEnabled);
+
+  static bool _sameRules(Map<String, bool> a, Map<String, bool> b) =>
+      a.length == b.length &&
+      a.entries.every((e) => b.containsKey(e.key) && b[e.key] == e.value);
 
   @override
-  int get hashCode => Object.hash(hostedWorkspace, enabled);
+  int get hashCode => Object.hash(
+    hostedWorkspace,
+    enabled,
+    Object.hashAllUnordered(
+      folderEnabled.entries.map((e) => Object.hash(e.key, e.value)),
+    ),
+  );
 }

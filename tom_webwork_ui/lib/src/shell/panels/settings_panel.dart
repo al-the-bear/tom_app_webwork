@@ -1137,6 +1137,29 @@ class _AiFieldsState extends State<_AiFields> {
           onChanged: (value) =>
               ai.applySettings(ai.settings.copyWith(enabled: value)),
         ),
+        // D13 §9 `ai.folderEnabled` (woneprpd109): one switch per folder of an
+        // open document, plus any location that carries a rule, so a rule on
+        // a folder that is closed now can still be seen and removed. Disabled
+        // while the global switch is off — that switch already wins.
+        for (final folder in _aiFolders(context, ai))
+          SwitchListTile(
+            key: Key('webwork-settings-ai-folder-$folder'),
+            dense: true,
+            title: Text(folder),
+            subtitle: Text(
+              ai.settings.folderEnabled.containsKey(folder)
+                  ? 'Rule set here.'
+                  : 'No rule here; follows the folder that contains it.',
+            ),
+            value: ai.settings.enabledForFolder(folder),
+            onChanged: ai.settings.enabled
+                ? (allowed) => ai.applySettings(_withFolder(
+                      ai.settings,
+                      folder,
+                      allowed,
+                    ))
+                : null,
+          ),
         RadioListTile<String?>(
           key: const Key('webwork-settings-ai-any'),
           dense: true,
@@ -1274,4 +1297,31 @@ class WebworkDiagnosticsSettingsSection extends StatelessWidget {
       ),
     );
   }
+}
+
+/// The folders the AI section offers a rule for: every open document's
+/// folder, and every location that already carries a rule.
+List<String> _aiFolders(BuildContext context, WebworkAiController ai) {
+  final app = WebworkAppState.maybeOf(context);
+  return {
+    if (app != null)
+      for (final locator in app.workspace.documents.keys)
+        WebworkAnnotationScope.forDocument(locator).folder,
+    ...ai.settings.folderEnabled.keys,
+  }.toList()
+    ..sort();
+}
+
+/// [settings] with [folder] allowed or not, storing a rule only where one is
+/// needed: switching a folder back to what its container already says
+/// removes its own rule rather than restating the container's.
+WebworkAiSettings _withFolder(
+  WebworkAiSettings settings,
+  String folder,
+  bool allowed,
+) {
+  final inherited = settings.withFolderEnabled(folder, null);
+  return inherited.enabledForFolder(folder) == allowed
+      ? inherited
+      : settings.withFolderEnabled(folder, allowed);
 }

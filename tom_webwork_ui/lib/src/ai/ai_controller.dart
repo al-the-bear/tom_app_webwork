@@ -160,8 +160,8 @@ class WebworkAiController extends ChangeNotifier {
       _provider.isAvailable &&
       _provider.capabilities.canComplete;
 
-  /// The D13 §4.2 switch for one document — the AND of the global setting and
-  /// the document's own opt-out.
+  /// The D13 §4.2 switch for one document — the AND of the global setting, the
+  /// folder rule covering [locator]'s folder, and the document's own opt-out.
   ///
   /// Separate from [isAvailable] because the two answer different questions and
   /// a caller usually needs both: reachability is a property of the machine,
@@ -170,15 +170,25 @@ class WebworkAiController extends ChangeNotifier {
   ///
   /// A null document is the app-wide question rather than a document that opted
   /// out — a caller with no document in hand gets the global answer.
-  WebworkAiSwitch switchFor(WebworkDocument? document) => webworkAiSwitchFor(
-    settings: _settings,
-    preferences: document?.preferences,
-  );
+  ///
+  /// [locator] is where the document is open from: a document does not know
+  /// its own location, and the folder layer is keyed by location. The folder
+  /// is derived by the one rule that already says which folder a document sits
+  /// in (D11 §4.1, `WebworkAnnotationScope.forDocument`), so "this folder" means
+  /// the same thing to a collaboration store and to an AI rule.
+  WebworkAiSwitch switchFor(WebworkDocument? document, {String? locator}) =>
+      webworkAiSwitchFor(
+        settings: _settings,
+        folder: locator == null
+            ? null
+            : WebworkAnnotationScope.forDocument(locator).folder,
+        preferences: document?.preferences,
+      );
 
-  /// The §8 gate **for a document**: reachable, and not switched off by either
+  /// The §8 gate **for a document**: reachable, and not switched off by any
   /// layer.
-  bool isAvailableFor(WebworkDocument? document) =>
-      isAvailable && switchFor(document).isOn;
+  bool isAvailableFor(WebworkDocument? document, {String? locator}) =>
+      isAvailable && switchFor(document, locator: locator).isOn;
 
   /// Whether the §6 semantic affordance may exist at all.
   ///
@@ -283,8 +293,8 @@ class WebworkAiController extends ChangeNotifier {
   /// can be off at once, and of the two it is the one the user chose and can
   /// undo. Telling someone who switched AI off that no backend could be reached
   /// sends them to look at their editor.
-  String? unavailableReasonFor(WebworkDocument? document) {
-    final state = switchFor(document);
+  String? unavailableReasonFor(WebworkDocument? document, {String? locator}) {
+    final state = switchFor(document, locator: locator);
     if (!state.isOn) return state.reason;
     if (isAvailable) return null;
     return _provider.unavailableReason;
