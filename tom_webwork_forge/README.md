@@ -17,32 +17,26 @@ same `tom_webwork_ui` pane the standalone app renders, and answers the D12 §3.1
 standard editing actions.
 
 The **undo/redo routing** is the part that is finished and guarded, because it
-is the part that fails silently. Forge has two undo entry points and they do not
-lead to the same place:
+is the part that fails silently. Forge has two undo entry points, and both now
+reach the active editor:
 
 | Entry point | Registered by | Goes to |
 | --- | --- | --- |
 | `forge.edit.undo` | the standard editing action set | `DefaultShellApi` → the **active editor**'s `EditorActionProvider` |
-| `edit.undo` | `tom_forge_app`'s Edit menu | `shellApi.undoManager` — Forge's own `DefaultUndoManager` |
+| `edit.undo` | `tom_forge_app`'s Edit menu | the active editor's `forge.edit.undo`, through the same route; Forge's own `DefaultUndoManager` only when no editor is active |
 
-This editor answers the first against the hosted document's D2 §7
+This editor answers both against the hosted document's D2 §7
 `WebworkUndoStack`, reached through `WebworkAppState.undo` — the *same* call the
 standalone icon bar and Ctrl-Z make. The two hosts therefore share a history
 implementation and not a history.
 
 **No shadow entry is pushed into Forge's manager**, and that is a decision. The
-text editors bridge (`ShellEditorIntegration.notifyTextEdit`) so `edit.undo`
-reaches them too. Webwork does not, because its history is per *document* and
+text editors bridge (`ShellEditorIntegration.notifyTextEdit`). Webwork does not, because its history is per *document* and
 composite-grouped: a shadow stack would be a second record of the same facts,
 and the two diverge the first time somebody uses Webwork's own undo button,
 which pops one and leaves the other standing. One history with one owner is the
-rule Webwork already applies to writes.
-
-The cost is stated rather than hidden: with a Webwork editor focused, Forge's
-`edit.undo` menu item still reaches Forge's manager, holding whatever another
-editor last pushed. That is a Forge arrangement — `ForgeYamlEditor` in tree mode
-is in the same position — and it is not fixable from this side, because
-`edit.undo` is registered by `tom_forge_app`, which may not know Webwork exists.
+rule Webwork already applies to writes. The Edit menu needs no bridge: it asks
+the active editor, as the keystroke does.
 
 ## What is not here yet
 
