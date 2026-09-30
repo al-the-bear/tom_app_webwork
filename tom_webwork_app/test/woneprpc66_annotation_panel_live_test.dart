@@ -45,7 +45,9 @@ import 'package:tom_webwork_core/tom_webwork_core.dart';
 import 'package:tom_webwork_core/tom_webwork_io.dart';
 import 'package:tom_webwork_core/tom_webwork_github.dart';
 import 'package:tom_webwork_core/tom_webwork_kdbx.dart';
+import 'package:tom_webwork_todos/tom_webwork_todos.dart';
 import 'package:tom_webwork_ui/tom_webwork_ui.dart';
+import 'package:tom_webwork_views/tom_webwork_views.dart';
 import 'package:uuid/uuid.dart';
 
 import 'package:tom_webwork_testkit/github_live_config.dart';
@@ -79,24 +81,6 @@ WebworkDocument document() {
   ));
   return doc;
 }
-
-/// A stand-in for the D8 §4 row the composition root registers.
-Widget stubTodoRow(BuildContext context, WebworkAnnotationTodoContext data) =>
-    Row(
-      children: [
-        Checkbox(
-          key: Key('todo-done-${data.todo.id}'),
-          value: data.todo.isDone,
-          onChanged: data.readOnly
-              ? null
-              : (_) => data.onChanged(data.todo.copy()
-                ..status = data.todo.isDone
-                    ? WebworkTodoStatus.notStarted
-                    : WebworkTodoStatus.completed),
-        ),
-        Expanded(child: Text(data.todo.title)),
-      ],
-    );
 
 void main() {
   final config = GitHubLiveConfig.fromEnvironment();
@@ -177,7 +161,13 @@ void main() {
       keys: keys,
       annotations: controller,
     );
-    app.annotationEditors.todoBuilder = stubTodoRow;
+    // The composition root's own registration, so the panel's todo slot holds
+    // the production D8 §4 row (`WebworkAnnotationTodoRow`) and not a
+    // lookalike — this is the only place that row meets real GitHub.
+    registerWebworkContentViews(app);
+    // The appointment editor stays stubbed: it is a modal dialog returning a
+    // `Future`, and driving a modal across a network round trip tests the
+    // dialog, not the join.
     app.annotationEditors.appointmentEditor = (context, initial) async =>
         initial.copy()..title = 'Edited by the panel';
     app.workspace.openDocument(
@@ -234,6 +224,30 @@ void main() {
       app.annotations!.storeForScope(scope)!
           as WebworkGitHubIssueAnnotationStore;
 
+  /// Waits for the panel's thread to **arrive**, then settles.
+  ///
+  /// Not `pumpAndSettle` alone: while `loadSection` is in flight against real
+  /// GitHub the panel shows its indeterminate loading spinner (D11 §8.1), which
+  /// animates for as long as the load takes. The load runs in real time,
+  /// outside the tester's fake clock, so a settle can never happen and times
+  /// out — correct UI, wrong wait (qr36). So the network is given real time in
+  /// `runAsync`, and the frames are pumped, until the loading key is gone;
+  /// only then is there anything to settle. The load itself must have been
+  /// started in real time as well — see [openPanel].
+  Future<void> threadArrived(WidgetTester tester) async {
+    const loading = Key('webwork-annotations-loading');
+    await tester.runAsync(() async {
+      for (var attempt = 0; attempt < 240; attempt++) {
+        await tester.pump();
+        if (find.byKey(loading).evaluate().isEmpty) return;
+        await Future<void>.delayed(const Duration(milliseconds: 250));
+      }
+      fail('the section\'s thread never arrived: the panel still showed '
+          '`webwork-annotations-loading` after 60 s of real time');
+    });
+    await tester.pumpAndSettle();
+  }
+
   /// Opens the folder and pumps the panel over it.
   Future<WebworkAppState> openPanel(
     WidgetTester tester, {
@@ -251,8 +265,12 @@ void main() {
       await state.annotations!.retain(locator);
       return state;
     }))!;
-    await tester.pumpWidget(host(app));
-    await tester.pumpAndSettle();
+    // The first build inside `runAsync` too: the panel asks the store for the
+    // section's thread from `build`, and a request started in the fake-async
+    // zone delivers its answer into that zone, where real time never reaches
+    // it — so the thread would never arrive however long the wait.
+    await tester.runAsync(() => tester.pumpWidget(host(app)));
+    await threadArrived(tester);
     return app;
   }
 
@@ -384,7 +402,9 @@ void main() {
     final todo = store.annotationsFor(sectionId).todos.single;
 
     // Completed through the D8 §4 control the root registers — the panel
-    // borrows it rather than growing a second form (§8.1 rule 3).
+    // borrows it rather than growing a second form (§8.1 rule 3). The
+    // production row, not a lookalike: this is where it meets real GitHub.
+    expect(find.byType(WebworkAnnotationTodoRow), findsOneWidget);
     await act(
       tester,
       () => tester.tap(find.byKey(Key('todo-done-${todo.id}'))),
