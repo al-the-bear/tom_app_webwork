@@ -44,10 +44,20 @@ class WebworkRenderScope {
   /// then offers nothing.
   final void Function(WebworkSection section)? onOpenSection;
 
+  /// The D2 §3.3 root-context categories a body resolves effective categories
+  /// against — a board's `category:` columns, today.
+  ///
+  /// The shell supplies the workspace's configured defaults
+  /// (`WebworkAppState.categoryDefaults`); a rendering with no shell above it
+  /// has no workspace to take them from and resolves against none, which is
+  /// what the empty default states.
+  final Set<String> categoryDefaults;
+
   const WebworkRenderScope({
     required this.document,
     required this.registry,
     required this.resolver,
     this.onOpenSection,
+    this.categoryDefaults = const {},
   });
 }

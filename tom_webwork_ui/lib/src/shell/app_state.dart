@@ -68,11 +68,31 @@ class WebworkAppState extends ChangeNotifier {
   /// the group describes truthfully, since its defaults *are* what a workspace
   /// with no settings container does.
   ///
-  /// It is the one §1.2 group with no controller of its own to live on, because
-  /// its consumer is the composition root rather than the shell — the theme is
-  /// applied to the `MaterialApp` above this tree. See
+  /// It is the one §1.2 group with no controller of its own to live on. The
+  /// theme is applied by the composition root to the `MaterialApp` above this
+  /// tree; the default categories are read here, as [categoryDefaults]. See
   /// [WebworkPreferencesController].
   final WebworkPreferencesController preferences;
+
+  /// The D2 §3.3 **root context** every open document resolves against: the
+  /// `preferences` group's default categories, as the set they mean.
+  ///
+  /// A section with no explicit categories inherits these, in the Search panel,
+  /// on a board and in the Boards area alike. They are a way of *viewing* the
+  /// open set, so they are applied where the shell resolves categories and
+  /// nowhere else — a headless caller (an export, a D35 tool) resolves against
+  /// the empty set, so its answer does not depend on whose settings it ran
+  /// under.
+  Set<String> get categoryDefaults =>
+      preferences.preferences.canonicalCategories.toSet();
+
+  /// The defaults the search subscriptions in [_indexFeeds] were opened with.
+  ///
+  /// `WebworkSearch.follow` holds its defaults for the life of the
+  /// subscription, so a change to the setting is not seen by an index that is
+  /// merely asked again: every open document has to be re-followed, which is
+  /// what [_onPreferencesChanged] does when this and [categoryDefaults] differ.
+  Set<String> _followedDefaults = const {};
 
   /// The D3 §3 on-disk cache's settings, or null for a build that keeps no
   /// cache on disk — in which case the settings panel has no section for it.
@@ -270,7 +290,9 @@ class WebworkAppState extends ChangeNotifier {
         ai = ai ?? WebworkAiController(),
         scripts = scripts ?? WebworkScriptController(),
         preferences = preferences ?? WebworkPreferencesController() {
+    _followedDefaults = categoryDefaults;
     workspace.addListener(_onWorkspaceChanged);
+    this.preferences.addListener(_onPreferencesChanged);
     this.sync.addListener(_onSyncChanged);
     annotations?.addListener(_onSyncChanged);
     this.ai.addListener(_onSyncChanged);
@@ -325,6 +347,7 @@ class WebworkAppState extends ChangeNotifier {
         resolver: (ref) =>
             document.resolveRef(ref, resolver: workspace.resolver),
         onOpenSection: openSectionInTab,
+        categoryDefaults: categoryDefaults,
       );
 
   /// Opens [section] as a tab in the active pane (D5 §6), in whichever open
@@ -478,12 +501,40 @@ class WebworkAppState extends ChangeNotifier {
     // because the two are inseparable — a listener opened after the index
     // would miss every event in between, and one opened before it would have
     // its work overwritten by the index that followed.
-    unawaited(_indexFeeds.remove(locator)?.cancel());
-    _indexFeeds[locator] = search.follow(locator, document);
+    _follow(locator, document);
     _todoIndexes[locator] = _buildTodoIndex(locator, document);
     _eventIndexes[locator] = _buildEventIndex(locator, document);
     _bindShellReactions(locator, document);
   }
+
+  /// (Re-)opens [locator]'s search subscription against [_followedDefaults].
+  void _follow(String locator, WebworkDocument document) {
+    unawaited(_indexFeeds.remove(locator)?.cancel());
+    _indexFeeds[locator] =
+        search.follow(locator, document, documentDefaults: _followedDefaults);
+  }
+
+  /// A `preferences` change: re-resolve every open document when the default
+  /// categories moved, and repaint either way.
+  ///
+  /// Only the search index holds its defaults; a board and the Boards area
+  /// project in `build`, reading [categoryDefaults] each time, so the repaint
+  /// is all they need. The index is the one a straightforward implementation
+  /// leaves behind, because asking it again returns the old resolution.
+  void _onPreferencesChanged() {
+    final next = categoryDefaults;
+    if (!_sameSet(next, _followedDefaults)) {
+      _followedDefaults = next;
+      for (final locator in _indexFeeds.keys.toList()) {
+        final document = workspace.documents[locator];
+        if (document != null) _follow(locator, document);
+      }
+    }
+    notifyListeners();
+  }
+
+  static bool _sameSet(Set<String> a, Set<String> b) =>
+      a.length == b.length && a.containsAll(b);
 
   /// Builds the D9 §5 workspace event index for [locator].
   WebworkEventIndex _buildEventIndex(String locator, WebworkDocument document) =>
@@ -599,6 +650,7 @@ class WebworkAppState extends ChangeNotifier {
   @override
   void dispose() {
     workspace.removeListener(_onWorkspaceChanged);
+    preferences.removeListener(_onPreferencesChanged);
     sync.removeListener(_onSyncChanged);
     annotations?.removeListener(_onSyncChanged);
     ai.removeListener(_onSyncChanged);

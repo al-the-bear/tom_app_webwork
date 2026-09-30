@@ -57,6 +57,7 @@ class _WebworkBoardsPanelState extends State<WebworkBoardsPanel> {
       // open document — per keystroke, on the frame the user is typing into.
       todoIndexFor: app.todoIndexFor,
       eventIndexFor: app.eventIndexFor,
+      documentDefaults: app.categoryDefaults,
     );
     final matched = index.todosMatching(_condition);
     final todos =

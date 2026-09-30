@@ -1,8 +1,9 @@
+import '../categories/category_resolver.dart';
 import '../model/board.dart';
+import '../model/board_projection.dart';
 import '../model/document.dart';
 import '../model/ref.dart';
 import '../model/section.dart';
-import '../query/property_query.dart';
 import 'content_views.dart';
 import 'dom_command.dart';
 
@@ -156,25 +157,27 @@ class WebworkDocumentHandle {
   /// thing in the same words. Item facets (`status`, `priority`, `due`) name
   /// todo items, not sections, and read as unset here — a query that uses only
   /// those matches nothing, which is the honest answer.
+  ///
+  /// `category:` reads a section's **effective** categories (D2 §3.3), as a
+  /// board column does — the stored list is only what the section adds to what
+  /// it inherits, and a script that asked it would disagree with the board
+  /// about the same `match:` block. A script is headless, so the root context
+  /// is empty rather than any workspace's configured defaults.
   List<WebworkSectionHandle> find(
     Map<String, Object?> match, {
     DateTime? today,
   }) {
     final condition = WebworkMatchCondition.fromMap(match);
     final query = condition.lower(today: today ?? DateTime.now().toUtc());
+    final effective =
+        const WebworkCategoryResolver().effectiveByPrimaryPath(_document);
     return [
       for (final section in _document.sections.values)
-        if (query.matches(_sectionLookup(section)))
+        if (query.matches(WebworkBoardProjection.sectionLookup(
+            section, effective[section.id] ?? const <String>{})))
           WebworkSectionHandle(section, _sink),
     ];
   }
-
-  static WebworkPropertyLookup _sectionLookup(WebworkSection section) =>
-      (key) => switch (key) {
-            WebworkMatchCondition.keyType => section.type.name,
-            WebworkMatchCondition.keyCategory => section.categories,
-            _ => null,
-          };
 
   /// §2.3 `createSection`, optionally slotting the new section under [parentId].
   WebworkSectionHandle createSection({

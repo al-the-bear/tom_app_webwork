@@ -550,6 +550,7 @@ class _WebworkBoardViewState extends State<WebworkBoardView> {
       boardSection: widget.section,
       annotations: widget.annotations,
       today: widget.today,
+      documentDefaults: widget.scope.categoryDefaults,
     );
 
     // The columns fill what is left where there is a bottom to fill to, and

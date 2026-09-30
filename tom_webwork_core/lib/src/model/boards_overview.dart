@@ -222,6 +222,10 @@ class WebworkBoardsOverview {
   /// section lives in exactly one document, so each anchored todo is claimed
   /// once no matter how many of its folder's documents are open.
   ///
+  /// [documentDefaults] is the D2 §3.3 root context the effective categories
+  /// resolve against — the shell's configured default categories, which a
+  /// board in a tab resolves against too, so a row and its card agree.
+  ///
   /// [todoIndexFor] supplies a **converged** `WebworkTodoIndex` for a locator,
   /// for a caller that holds one — which the shell does, fed from the §8.2
   /// stream. Without it this builds one per document per call, re-parsing
@@ -234,6 +238,7 @@ class WebworkBoardsOverview {
     WebworkAnnotationStore? Function(String locator)? annotationsFor,
     WebworkTodoIndex? Function(String locator)? todoIndexFor,
     WebworkEventIndex? Function(String locator)? eventIndexFor,
+    Set<String> documentDefaults = const {},
   }) {
     const resolver = WebworkCategoryResolver();
     final boards = <WebworkBoardListing>[];
@@ -244,7 +249,10 @@ class WebworkBoardsOverview {
     final categoriesById = <String, Set<String>>{};
 
     for (final entry in documents.entries) {
-      final effective = resolver.effectiveByPrimaryPath(entry.value);
+      final effective = resolver.effectiveByPrimaryPath(
+        entry.value,
+        documentDefaults: documentDefaults,
+      );
       for (final section in entry.value.sections.values) {
         sectionOwner[section.id] = entry.key;
         sectionById[section.id] = section;
