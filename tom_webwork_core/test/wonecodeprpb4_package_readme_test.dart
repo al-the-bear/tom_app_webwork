@@ -24,6 +24,11 @@
 /// equal the package's own `pubspec.yaml`. The point of the original todo was
 /// "do not leave a number in a README that nothing checks" — one checked
 /// number satisfies it better than a second unverifiable one.
+///
+/// **This is a text contract, not a compile check.** It holds the README's
+/// `## Example` to the example file byte for byte; a broken example passes it
+/// as long as the README carries the same broken code. That the examples
+/// COMPILE is `woneprpd104_examples_compile_test.dart`.
 library;
 
 import 'dart:io';
