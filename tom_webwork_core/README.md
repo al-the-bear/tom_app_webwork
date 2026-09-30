@@ -1286,8 +1286,8 @@ the `kdbx` / `appflowy_editor` license as the product license).
 Quest context: `_ai/quests/webwork/` (D1, D2, D3, D28; strategy §2.1, §5.1).
 
 Status: 0.1.0 — green under `dart test`. The live GitHub suites run when
-`GITHUB_TEST_TOKEN` is set and skip cleanly when it is not; see
-`testaccounts.webwork.md`.
+`GITHUB_TEST_TOKEN` **and** `WEBWORK_LIVE` are set and skip cleanly, naming
+both, when either is not; see `testaccounts.webwork.md`.
 
 **Run the live suites through `dart run tool/run_live_tests.dart`.** They all
 target one repository, one hourly REST budget, one 30/minute search budget and
@@ -1296,9 +1296,21 @@ apart, by passing `--concurrency=1`. It is also what retains each run's full
 output and re-prints the failing assertion last, so a failure that will not
 reproduce is still readable afterwards.
 
-A plain `dart test` over the package does not serialise them. With a credential
-in the environment it starts them together, and what stands between two suites
-and one repository is then `LiveGitHubLock`, which every live suite takes. The
+It is also what **switches them on**. Every live suite gates on `WEBWORK_LIVE`
+beside the credential, and the runner sets it for its child; a token alone is
+the normal state of a developer machine and of `testkit :test`, and until that
+gate existed it started every live suite at once — `LiveGitHubLock` kept two
+of them off one repository, but the suites together total about fifteen
+minutes, so the last to acquire outlived a `setUpAll` and was killed, twelve
+minutes in, with failures that were about scheduling and nothing else. Now a
+credentialed `dart test` over the package takes 17 s and reports each live
+suite as a skip naming both variables (woneprpd97; C80-04 and C80-05 hold the
+runner to setting it and the suites to gating on it). To run one suite
+directly, set it by hand: `WEBWORK_LIVE=1 dart test test/<suite>.dart`.
+
+A plain `dart test` with `WEBWORK_LIVE` set by hand does not serialise them.
+It starts them together, and what stands between two suites and one
+repository is then `LiveGitHubLock`, which every live suite takes. The
 lock is a ref in the scratch repository (`refs/webwork-live/lock`), taken with a
 create and heartbeated and broken by fast-forward pushes, so it also serialises
 suites on **different machines** sharing the token — which the runner's

@@ -25,6 +25,14 @@
 /// dart run tool/run_live_tests.dart --scale             # the scale check, whole
 /// ```
 ///
+/// **This runner is the only thing that switches the live suites on.** Every
+/// live suite gates on `WEBWORK_LIVE` beside the credential (woneprpd97), and
+/// the runner sets it for its child, so a plain `dart test` over a package —
+/// `testkit :test` on a credentialed machine — skips every live suite at once
+/// and says why, instead of starting them together and losing the last one
+/// to a `setUpAll` timeout twelve minutes later. To run one suite directly,
+/// set it by hand: `WEBWORK_LIVE=1 dart test test/<suite>.dart`.
+///
 /// `--scale` is the standing-check command (woneprpc73). The scale suites are
 /// gated on a second environment variable beyond the credential, because they
 /// permanently seed hundreds of issues and spend most of an hour's core quota —
@@ -42,6 +50,8 @@
 library;
 
 import 'dart:io';
+
+import 'package:tom_webwork_testkit/github_live_config.dart';
 
 import 'live_test_log.dart';
 import 'scale_check.dart';
@@ -200,9 +210,11 @@ Future<int> main(List<String> args) async {
           // cannot buy themselves room to queue in.
           //
           // The lock stays, for every path that is not this one — a plain
-          // `dart test` over the package still runs the live suites together
-          // whenever a credential is in the environment, and there the lock is
-          // the only thing standing between two suites and one repository.
+          // `dart test` over the package with `WEBWORK_LIVE` set by hand still
+          // runs the live suites together, and there the lock is the only
+          // thing standing between two suites and one repository. Without
+          // that variable the suites skip (woneprpd97), which is what makes
+          // a credentialed `testkit :test` cheap and legible.
           '--concurrency',
           '1',
           if (name != null) ...['--name', name],
@@ -212,7 +224,12 @@ Future<int> main(List<String> args) async {
         // size stay settable from the shell while the opt-in is the flag's to
         // give. Setting it here rather than asking the caller to export it is
         // what makes `--scale` one command instead of two.
-        environment: {if (scale) scaleOptInVar: '1'},
+        environment: {
+          // The live gate (woneprpd97): the suites run only when this is set
+          // beside the credential, and this runner is the sanctioned setter.
+          webworkLiveVar: '1',
+          if (scale) scaleOptInVar: '1',
+        },
         // Merged, and in order: a failure's message and the request that
         // caused it are the same story.
         stdoutEncoding: null,

@@ -774,8 +774,9 @@ class LiveGitHubLock {
   /// **This is the guard, not the schedule.** The sanctioned way to run the
   /// live suites is `tool/run_live_tests.dart`, which passes `--concurrency=1`
   /// and therefore never contends here *within one machine*. What this defends
-  /// is every other path: a plain `dart test` with a credential set, and any
-  /// second machine using the same token.
+  /// is every other path: a plain `dart test` with `WEBWORK_LIVE` set by hand
+  /// beside the credential (woneprpd97 — without it the suites skip and never
+  /// reach this), and any second machine using the same token.
   ///
   /// Waiting here is correct and can be slow, and the slowness cannot be
   /// engineered away from inside a suite. A library-level `@Timeout` does

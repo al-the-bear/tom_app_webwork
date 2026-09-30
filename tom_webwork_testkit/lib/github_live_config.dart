@@ -67,6 +67,40 @@ import 'dart:io';
 /// kind.
 const githubTokenVar = 'GITHUB_TEST_TOKEN';
 
+/// The opt-in that says **now**, where [githubTokenVar] only says *may*.
+///
+/// A token in the environment is the normal state of a developer machine — it
+/// is there for `gh`, for the app, for a runner started an hour ago — and it
+/// is what `testkit :test` inherits. Until this gate existed the token alone
+/// enabled every live suite, so a plain `dart test` over the package started
+/// all of them at once with a credential set: `LiveGitHubLock` then kept two
+/// suites off one repository, but the suites together total about fifteen
+/// minutes, so the last to acquire waited longer than a `setUpAll` may take
+/// and was killed — a twelve-minute run ending in failures that were about
+/// scheduling and nothing else, which is the shape of a flake (woneprpc80,
+/// woneprpd97).
+///
+/// So a live suite runs only when BOTH are set. `tool/run_live_tests.dart`
+/// sets this one for its child, which is what keeps the sanctioned path one
+/// command; a developer running one suite directly sets it by hand:
+///
+/// ```bash
+/// WEBWORK_LIVE=1 dart test test/woneprp5_github_storage_live_test.dart
+/// ```
+///
+/// A plain `dart test` with the token and without this reports every live
+/// suite as an immediate, legible skip naming both variables. The same shape
+/// as `WEBWORK_AI_LIVE` for the Anthropic suite, and as the scale and
+/// secondary-limit opt-ins: consent to a permission is not consent to spend
+/// the time.
+const webworkLiveVar = 'WEBWORK_LIVE';
+
+/// Whether [webworkLiveVar] is set in [environment] (default: this process').
+bool webworkLiveEnabled([Map<String, String>? environment]) {
+  final value = (environment ?? Platform.environment)[webworkLiveVar];
+  return value != null && value.isNotEmpty && value != '0';
+}
+
 /// `owner/repo` of a scratch repository the token can write to.
 const githubRepoVar = 'GITHUB_TEST_REPO';
 
@@ -92,8 +126,11 @@ const defaultGitHubTestRepo = 'al-the-bear/tom_github_api_test';
 const githubRepoAdminTokenVar = 'GITHUB_TEST_ADMIN_TOKEN';
 
 /// The repository-administration token, or null when [githubRepoAdminTokenVar]
-/// is unset or empty.
+/// is unset or empty — or when [webworkLiveVar] is not set, because the suite
+/// reading it reaches the real account like every other live suite and the
+/// gate is about *when*, not about which token.
 String? get githubRepoAdminToken {
+  if (!webworkLiveEnabled()) return null;
   final value = Platform.environment[githubRepoAdminTokenVar];
   return (value == null || value.isEmpty) ? null : value;
 }
@@ -239,15 +276,27 @@ class GitHubLiveConfig {
     this.repo2,
   });
 
-  /// Reads the environment, or returns null when [githubTokenVar] is unset.
+  /// Reads [environment] (default: this process'), or returns null when
+  /// [githubTokenVar] or [webworkLiveVar] is unset.
   ///
-  /// Only the token gates the suite: the repository has a workspace default,
-  /// and a token is the thing that cannot have one.
-  static GitHubLiveConfig? fromEnvironment() {
-    final token = Platform.environment[githubTokenVar];
+  /// Two gates, for two different facts: the token says the suite *may* reach
+  /// the account, and [webworkLiveVar] says it should do so *now* — the
+  /// runner sets the second for its child, and a developer sets it by hand
+  /// to run one suite directly. The repository has a workspace default and
+  /// gates nothing.
+  ///
+  /// `woneprpc80` derives lock membership from this call, so every suite that
+  /// gates here is also every suite the runner serialises and every suite
+  /// this gate holds — one rule, three consequences.
+  static GitHubLiveConfig? fromEnvironment({
+    Map<String, String>? environment,
+  }) {
+    final env = environment ?? Platform.environment;
+    if (!webworkLiveEnabled(env)) return null;
+    final token = env[githubTokenVar];
     if (token == null || token.isEmpty) return null;
-    final repo = Platform.environment[githubRepoVar];
-    final repo2 = Platform.environment[githubRepo2Var];
+    final repo = env[githubRepoVar];
+    final repo2 = env[githubRepo2Var];
     return GitHubLiveConfig(
       repo: (repo == null || repo.isEmpty) ? defaultGitHubTestRepo : repo,
       token: token,
@@ -270,7 +319,8 @@ String liveSkipTitle(
   List<String> extraVars = const [],
   String tokenVar = githubTokenVar,
 }) =>
-    'set ${[tokenVar, ...extraVars].join(' and ')} to run $what';
+    'set ${[tokenVar, webworkLiveVar, ...extraVars].join(' and ')} '
+    'to run $what';
 
 /// Why a live suite did not run, for the reporter's `skip:` field.
 ///
@@ -282,9 +332,12 @@ String liveSkipReason({
   String? because,
   String tokenVar = githubTokenVar,
 }) =>
-    'set ${[tokenVar, ...extraVars].join(' and ')}'
+    'set ${[tokenVar, webworkLiveVar, ...extraVars].join(' and ')}'
     // Only the shared token's suites work in the scratch repository; the one
     // with its own credential makes its repositories itself.
     '${tokenVar == githubTokenVar ? ' (and optionally $githubRepoVar, default '
         '$defaultGitHubTestRepo)' : ''} to enable'
+    // Said here because the skip is where a developer meets the gate: the
+    // runner sets it, and a direct `dart test` of one suite sets it by hand.
+    ' — $webworkLiveVar is what tool/run_live_tests.dart sets for its child'
     '${because == null ? '' : '. $because'}';

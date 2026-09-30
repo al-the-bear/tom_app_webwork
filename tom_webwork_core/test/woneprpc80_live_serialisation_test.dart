@@ -57,6 +57,8 @@ library;
 import 'dart:io';
 
 import 'package:test/test.dart';
+import 'package:tom_webwork_testkit/github_live_config.dart';
+import 'package:tom_webwork_testkit/workspace_roots.dart';
 
 import '../tool/live_test_log.dart';
 
@@ -72,6 +74,18 @@ const _concurrencyFlag = '--concurrency';
 /// Where that flag has to appear. The runner is the only component that both
 /// knows which suites are live and owns how they are scheduled.
 const _runnerPath = 'tool/run_live_tests.dart';
+
+/// A suite reading the credential past the gate. The gate lives inside
+/// `GitHubLiveConfig.fromEnvironment`, so a suite that reads the token itself
+/// would run on a credential alone — which is the state woneprpd97 removed.
+///
+/// Assembled from fragments rather than written out, because this file is
+/// itself in the discovered set (its name says "live") and a literal needle
+/// would find its own declaration — which the first run of C80-05 did.
+final _bypasses = [
+  "Platform.environment['" 'GITHUB_TEST_' "TOKEN']",
+  'Platform.environment[' 'githubToken' 'Var]',
+];
 
 void main() {
   group('woneprpc80 the live suites are serialised', () {
@@ -147,6 +161,54 @@ void main() {
               '00:09 to 12:00 and was killed — and no annotation could have '
               'saved it, because a library `@Timeout` does not bound '
               '`setUpAll`.');
+    });
+
+    test(
+        'C80-04: the runner is what switches the live suites on — it sets '
+        '$webworkLiveVar for its child [0930]', () {
+      // woneprpd97: the live suites gate on `WEBWORK_LIVE` beside the
+      // credential, so that a plain `dart test` with a token in the
+      // environment skips them at once instead of starting them together.
+      // That makes the runner the one sanctioned setter, and a runner that
+      // stopped setting it would run zero live suites and report green —
+      // exactly the tally-means-nothing failure it warns about for a missing
+      // token. Read out of the source, and the VALUE is checked: an entry that
+      // set it to '0' would satisfy a contains() and switch nothing on.
+      final flat = File(_runnerPath)
+          .readAsStringSync()
+          .replaceAll(RegExp(r'\s+'), '');
+      final set = RegExp("webworkLiveVar:('[^']*')").firstMatch(flat)?.group(1);
+      expect(set, "'1'",
+          reason: '$_runnerPath must pass `$webworkLiveVar: \'1\'` in the '
+              "child's environment; it is the only thing that switches the "
+              'live suites on');
+    });
+
+    test(
+        'C80-05: no live suite reads the credential past the gate [0930]', () {
+      // The gate is one call, so a suite that read `GITHUB_TEST_TOKEN` itself
+      // would run on the token alone and be the one suite `testkit :test`
+      // still starts. Scanned over the discovered suites — the same set C80-01
+      // derives membership from — and the lock's own support file is outside
+      // it on purpose: `LiveGitHubLock` reads the token to take the lock, and
+      // is only ever reached from a suite that gated first.
+      final bypassing = [
+        for (final entry in live.entries)
+          if (_bypasses.any(entry.value.contains)) entry.key,
+      ];
+      expect(bypassing, isEmpty,
+          reason: 'these suites read the credential directly and so run on '
+              'the token alone, past the $webworkLiveVar gate:\n'
+              '${bypassing.join('\n')}');
+      // And the gate itself is where it is claimed to be.
+      final gate = File(
+        '${findWebworkRepoRoot().path}/tom_webwork_testkit/lib/'
+        'github_live_config.dart',
+      ).readAsStringSync();
+      expect(gate.replaceAll(RegExp(r'\s+'), ''),
+          contains('if(!webworkLiveEnabled(env))returnnull;'),
+          reason: 'GitHubLiveConfig.fromEnvironment must refuse without '
+              '$webworkLiveVar — the gate the two checks above assume');
     });
 
     test(
