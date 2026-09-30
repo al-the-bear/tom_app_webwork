@@ -349,6 +349,9 @@ final class WebworkKdbxAnnotationStore extends WebworkAnnotationStoreBase {
         group.addEntry(entry);
       }
       writeBucket(entry, sectionId, bucket);
+      // The rule the document store keeps: a live entry is not recorded as
+      // permanently deleted, whatever another client did to the recycle bin.
+      file.clearDeletion(entry.uuid);
     }
 
     for (final stale in existing.values) {

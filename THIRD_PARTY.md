@@ -27,10 +27,12 @@ original authors published.
   project. Version 2.4.2.
 - **Modified.** Webwork uses the fork
   <https://github.com/al-the-bear/tom_kdbx>, branch `tom/2.4.2-patches`,
-  version `2.4.2+tom.2`. The branch is upstream 2.4.2 plus these changes:
+  version `2.4.2+tom.3`. The branch is upstream 2.4.2 plus these changes:
   - 2026-07-22 — a public UUID-assignment API on `KdbxObject`;
   - 2026-09-17 — `KdbxCustomData.remove`, completing the map-like surface;
   - 2026-09-29 — a build-tool marker file; no change to the library.
+  - 2026-09-30 — `KdbxDao.clearDeletion` and `isDeleted`, so that an object
+    put back into a file is not left recorded as deleted.
 - **Where the changes are:** the commits on that branch after upstream's
   2.4.2. Each is a single-purpose commit.
 - **Used by:** `tom_webwork_core`, behind the `tom_webwork_kdbx.dart` entry

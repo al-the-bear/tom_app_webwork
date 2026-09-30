@@ -237,43 +237,67 @@ void main() {
     });
 
     test(
-        'WONEPRPC60-07: the tombstone the other client left no longer names a '
-        'UUID this file holds [0921]', () async {
+        'WONEPRPC60-07: a section that returns after the bin was emptied is '
+        'no longer recorded as deleted, and the file says so after a reload '
+        '[0930]', () async {
       final store = WebworkKdbxStore();
-      var file = await sealed(store, docWith([0]));
+      var file = await sealed(store, docWith([0, 1]));
       store.writeInto(docWith(const <int>[]), file);
       purge(file, idAt(0));
+      purge(file, idAt(1));
+      file = await store.load(await store.saveBytes(file), testKey);
+      expect(file.isDeleted(kdbxUuidFromCanonical(idAt(0))), isTrue);
+
+      // `DeletedObjects` is how a KDBX client settles a deletion against an
+      // edit when it merges two copies: an object last modified before its
+      // record is removed. The entry minted here carries the section model's
+      // times, and a section that came back by §8.3 rule 3 was edited on the
+      // other device before this one deleted it. With the record left in
+      // place a foreign merge would delete the section a second time.
+      store.writeInto(docWith([0], body: 'returned'), file);
       file = await store.load(await store.saveBytes(file), testKey);
 
-      final tombstone = file.body.deletedObjects
-          .singleWhere((d) => canonicalFromKdbxUuid(d.uuid) == idAt(0));
-      final deletedAt = tombstone.deletionTime.get()!;
-      final entry = () {
-        store.writeInto(docWith([0], body: 'returned'), file);
-        return entriesFor(file, idAt(0)).single;
-      }();
+      expect(entriesFor(file, idAt(0)), hasLength(1));
+      expect(file.isDeleted(kdbxUuidFromCanonical(idAt(0))), isFalse);
+      expect(
+        file.isDeleted(kdbxUuidFromCanonical(idAt(1))),
+        isTrue,
+        reason: 'a section that did not return stays recorded as deleted',
+      );
+    });
 
-      // Why this is not merely untidy. `DeletedObjects` is how a KDBX client
-      // settles a deletion against an edit when it merges two copies, and the
-      // rule KeePass and KeePassXC apply is a time comparison: an object whose
-      // tombstone is *newer* than its last modification is removed. Our minted
-      // entry carries the section model's times (`_writeSection` sets both from
-      // `created`/`modified`), and a section that came back by §8.3 rule 3 was
-      // edited on the other device **before** this one deleted it — so the
-      // entry is reliably older than the purge, and a foreign merge would
-      // delete the restored section a second time.
-      //
-      // The remedy is to drop a tombstone this file now contradicts, which
-      // needs a supported removal API: `KdbxBody.deletedObjects` is
-      // `@visibleForTesting`, and reaching through it from here is the kind of
-      // downstream workaround for library-owned behaviour this workspace does
-      // not keep. It is a patch to the `al-the-bear/tom_kdbx` fork — woneprpd73.
-      expect(entry.times.lastModificationTime.get()!.isBefore(deletedAt), isFalse,
-          reason: 'either the entry is younger than the tombstone, or the '
-              'tombstone is gone — this asserts the first half');
-    },
-        skip: 'woneprpd73: needs a tombstone-removal API in the tom_kdbx fork. '
-            'Un-skip with that patch.');
+    test(
+        'WONEPRPC60-07b: a collaboration bucket that returns is not left '
+        'recorded as deleted either [0930]', () async {
+      final keys = WebworkKeyProvider(defaultKey: testKey);
+      final format = KdbxFormat();
+      final file = WebworkKdbxAnnotationStore.createContainer(
+        keys: keys,
+        format: format,
+        locator: 'mem:/notes/collaboration.webwork.kdbx',
+      );
+      WebworkCollaboration holding(String body) => WebworkCollaboration(
+            sections: {
+              idAt(0): WebworkSectionAnnotations(comments: [
+                WebworkComment(
+                  id: 'c',
+                  created: DateTime.utc(2026),
+                  author: 'alexis',
+                  body: body,
+                ),
+              ]),
+            },
+          );
+      WebworkKdbxAnnotationStore.writeCollaboration(file, holding('first'));
+      WebworkKdbxAnnotationStore.writeCollaboration(
+          file, WebworkCollaboration());
+      purge(file, idAt(0));
+      expect(file.isDeleted(kdbxUuidFromCanonical(idAt(0))), isTrue);
+
+      WebworkKdbxAnnotationStore.writeCollaboration(file, holding('again'));
+
+      expect(file.isDeleted(kdbxUuidFromCanonical(idAt(0))), isFalse);
+    });
 
     test(
         'WONEPRPC60-08: a UUID genuinely new to the container mints one entry '

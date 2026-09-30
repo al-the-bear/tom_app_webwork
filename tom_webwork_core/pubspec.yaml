@@ -23,8 +23,12 @@ dependencies:
   #      meta key could only be blanked. §8.4's `webwork.conflicts` must be
   #      able to disappear, because mode a omits `conflicts:` when there is
   #      nothing to say and §9 asks the two modes to spell "nothing" alike.
+  #   3. `KdbxDao.clearDeletion` / `isDeleted` — a `DeletedObjects` record
+  #      could be added and never removed. A section that returns after
+  #      another client emptied the recycle bin must not stay recorded as
+  #      deleted, or a client merging two copies deletes it again.
   #
-  # Return to pub.dev once both are upstreamed.
+  # Return to pub.dev once all three are upstreamed.
   #
   # The fork has a working copy in this workspace: `tom_ai/xternal/tom_kdbx`,
   # a submodule of `tom_ai` beside the other forked upstreams, checked out

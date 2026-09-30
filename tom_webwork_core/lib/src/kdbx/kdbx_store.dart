@@ -182,6 +182,12 @@ class WebworkKdbxStore {
         group.addEntry(entry);
       }
       _writeSection(section, entry);
+      // A live entry is not a deleted one. Another client may have emptied
+      // the recycle bin, which records the UUID as permanently deleted, and a
+      // client merging two copies removes an entry older than that record.
+      // One rule for every entry written: a restored entry never has a
+      // record, so it costs a lookup that finds nothing.
+      file.clearDeletion(entry.uuid);
       live[section.id] = entry;
     }
 
@@ -255,14 +261,8 @@ class WebworkKdbxStore {
   /// really was destroyed by that client, and starting a new one is the only
   /// thing left to do — see the WONEPRPC60 group.
   ///
-  /// One thing that purge leaves behind is **not** yet cleaned up: emptying a
-  /// recycle bin tombstones the entry in `DeletedObjects`, and the entry minted
-  /// in its place carries the section model's times, which for a section
-  /// returning by §8.3 rule 3 are older than the purge. A foreign client that
-  /// merges two copies of the file compares the two and would delete the
-  /// restored section again. Clearing a tombstone this file now contradicts
-  /// needs a removal API the `kdbx` fork does not expose — woneprpd73, with the
-  /// property already written as a skipped WONEPRPC60-07.
+  /// That purge also records the UUID in `DeletedObjects`. The write clears
+  /// the record for every entry it writes, minted or restored.
   KdbxEntry? _restoreFromRecycleBin(
     KdbxFile file,
     KdbxGroup group,
