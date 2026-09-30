@@ -407,11 +407,37 @@ class WebworkDocument {
   /// given a sibling any more than the root can, and distinguishing them buys a
   /// branch and no behaviour.
   ///
-  /// Returns the **first** slot found. A section reached through several `$ref`
-  /// children genuinely has several, and any of them is a defensible anchor for
-  /// an insert *beside* it — this does not claim to have found the only one.
-  /// In a tree, which is the ordinary shape, there is exactly one.
+  /// Returns the slot on the **first path in reading order** — a pre-order
+  /// walk from the root, children in order — which is the path the D4 §6.2
+  /// breadcrumb shows and the first place the Explorer lists the section. A
+  /// section reached through several `$ref` children genuinely has several
+  /// slots; the shell's tabs carry no path (D4 §2.2, woneprpd108), so the one
+  /// answer every "beside" action and the breadcrumb can agree on is this one.
+  /// It used to be the first slot in the section map's insertion order, which
+  /// could put an insert under a parent the breadcrumb was not naming.
+  ///
+  /// A section no path from the root reaches still answers, from a scan in
+  /// map order: an unreachable parent is a parent, and "no sibling possible"
+  /// is the root's and the orphan's answer, not this one's.
   ({String parentId, int index})? slotOf(String sectionId) {
+    final seen = <String>{};
+    ({String parentId, int index})? walk(String id) {
+      if (!seen.add(id)) return null;
+      final section = _sections[id];
+      if (section == null) return null;
+      final children = section.children;
+      for (var i = 0; i < children.length; i++) {
+        final ref = children[i].ref;
+        if (!ref.isInternal) continue;
+        if (ref.sectionId == sectionId) return (parentId: id, index: i);
+        final below = walk(ref.sectionId);
+        if (below != null) return below;
+      }
+      return null;
+    }
+
+    final found = walk(rootId);
+    if (found != null) return found;
     for (final section in _sections.values) {
       if (section.id == sectionId) continue;
       for (var i = 0; i < section.children.length; i++) {
