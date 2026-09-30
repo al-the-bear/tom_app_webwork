@@ -274,14 +274,14 @@ void main() {
 
     test('never starts anything: with no server, it is simply unavailable',
         () async {
-      // A free port with nothing listening stands in for "VS Code is closed".
-      final probe = await ServerSocket.bind(InternetAddress.loopbackIPv4, 0);
-      final freePort = probe.port;
-      await probe.close();
+      // A port nothing answers on stands in for "VS Code is closed". Held
+      // rather than released, so a concurrent run cannot bind it meanwhile.
+      final reserved = await ReservedPort.bind();
+      addTearDown(reserved.release);
 
       final transport = HostedCliServerAiTransport(
-        minPort: freePort,
-        maxPort: freePort,
+        minPort: reserved.port,
+        maxPort: reserved.port,
       );
       expect(await transport.probe(), isFalse);
       await expectLater(

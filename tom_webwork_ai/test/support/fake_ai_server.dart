@@ -142,6 +142,30 @@ class FakeAiServer {
     return server;
   }
 
+  /// A server that answers on a socket a [ReservedPort] already holds.
+  ///
+  /// The port was never released, so nothing else can have taken it between
+  /// "nothing is listening" and "now the server starts".
+  static FakeAiServer _serving(
+    ReservedPort reserved, {
+    required List<String> replies,
+    required FakeAiServerBehaviour behaviour,
+    required String workspaceName,
+    required Duration dripInterval,
+    required int thinkingBeats,
+  }) {
+    final server = FakeAiServer._(
+      reserved._socket,
+      replies: replies,
+      behaviour: behaviour,
+      workspaceName: workspaceName,
+      dripInterval: dripInterval,
+      thinkingBeats: thinkingBeats,
+    );
+    reserved._handler = server._handle;
+    return server;
+  }
+
   /// Set by [stop], so an open-ended behaviour stops writing.
   bool _stopped = false;
 
@@ -382,4 +406,53 @@ Future<void> main(List<String> args) async {
   await stdin.drain<void>();
   await server.stop();
   exit(0);
+}
+
+/// A loopback port that is **held but not served** — "VS Code is not
+/// running" on a port nobody else can take.
+///
+/// The obvious way to get a port with nothing on it is to bind port 0, note
+/// the number and close the socket. That releases the port, and until the
+/// test aims at it anything on the machine may bind it — another run of this
+/// same suite, whose fake servers bind ephemeral ports, is the likely one, and
+/// a stranger that answers the discovery handshake turns "unavailable" into
+/// "available" for reasons the test cannot see. So the socket stays bound, and
+/// every connection is closed at once: to a client that is indistinguishable
+/// from no server, and [serve] later turns the same socket into one.
+class ReservedPort {
+  final ServerSocket _socket;
+  void Function(Socket socket)? _handler;
+
+  ReservedPort._(this._socket) {
+    _socket.listen((socket) {
+      final handler = _handler;
+      if (handler == null) {
+        socket.destroy();
+      } else {
+        handler(socket);
+      }
+    });
+  }
+
+  static Future<ReservedPort> bind() async => ReservedPort._(
+      await ServerSocket.bind(InternetAddress.loopbackIPv4, 0));
+
+  int get port => _socket.port;
+
+  /// Starts answering on this port as a [FakeAiServer].
+  FakeAiServer serve({
+    List<String> replies = const ['Hello from the fixture.'],
+    FakeAiServerBehaviour behaviour = FakeAiServerBehaviour.succeed,
+    String workspaceName = 'webwork-fixture',
+  }) =>
+      FakeAiServer._serving(
+        this,
+        replies: replies,
+        behaviour: behaviour,
+        workspaceName: workspaceName,
+        dripInterval: const Duration(milliseconds: 200),
+        thinkingBeats: 5,
+      );
+
+  Future<void> release() => _socket.close();
 }

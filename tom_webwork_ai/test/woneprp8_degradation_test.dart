@@ -14,7 +14,6 @@
 library;
 
 import 'dart:async';
-import 'dart:io';
 
 import 'package:test/test.dart';
 import 'package:tom_webwork_ai/tom_webwork_ai.dart';
@@ -643,11 +642,11 @@ void main() {
     });
 
     test('after everything fails, a later retry can still succeed', () async {
-      // Bind a port, note it, and release it: the transport is aimed at a port
-      // that is not yet served, which is exactly "VS Code is not running".
-      final probe = await ServerSocket.bind(InternetAddress.loopbackIPv4, 0);
-      final port = probe.port;
-      await probe.close();
+      // A port held but not yet served, which is exactly "VS Code is not
+      // running" — and which no other process can take before it starts.
+      final reserved = await ReservedPort.bind();
+      addTearDown(reserved.release);
+      final port = reserved.port;
 
       final transport =
           HostedCliServerAiTransport(minPort: port, maxPort: port);
@@ -661,9 +660,8 @@ void main() {
       expect(selector.isAvailable, isFalse);
       expect(notices, hasLength(1));
 
-      // Now VS Code starts.
-      final server = await FakeAiServer.start(port: port);
-      addTearDown(server.stop);
+      // Now VS Code starts, on the port the transport was aimed at.
+      reserved.serve();
 
       expect(await selector.retry(), isTrue);
       await pumpEventQueue();
