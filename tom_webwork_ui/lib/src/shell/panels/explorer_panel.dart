@@ -3,6 +3,7 @@ import 'package:tom_webwork_core/tom_webwork_core.dart';
 
 import '../../navigation/tree.dart';
 import '../app_state.dart';
+import '../document_properties.dart';
 
 /// The Explorer activity area (spec_app_shell §2.1/§5.1): the section tree of
 /// every open document. Selecting a node opens it as a tab in the active pane;
@@ -130,17 +131,16 @@ class _TreeRow extends StatelessWidget {
 
   /// The §7/§8 actions, on the node they were invoked on.
   ///
-  /// Both are host commands, so the menu is empty without a host and is not
-  /// offered at all — an empty menu that opens is worse than a gesture that
-  /// does nothing, because it looks like a bug in the menu rather than a
-  /// property of the build.
+  /// The two export commands are host commands and are offered only when a
+  /// host is bound — an item that can never work is worse than an absent one.
+  /// Document properties (D4 §5.1, woneprpd110) need no host, so the menu
+  /// always has at least that.
   Future<void> _showRowMenu(
     BuildContext context,
     WebworkAppState app,
     Offset at,
   ) async {
     final actions = app.actions;
-    if (actions == null) return;
     final overlay =
         Overlay.of(context).context.findRenderObject()! as RenderBox;
     final choice = await showMenu<String>(
@@ -149,26 +149,36 @@ class _TreeRow extends StatelessWidget {
         at & const Size(1, 1),
         Offset.zero & overlay.size,
       ),
-      items: const [
-        PopupMenuItem(
-          key: Key('webwork-tree-print'),
-          value: 'print',
-          child: Text('Print or export…'),
-        ),
-        PopupMenuItem(
-          key: Key('webwork-tree-copy-formatted'),
-          value: 'copy',
-          child: Text('Copy with formatting'),
+      items: [
+        if (actions != null) ...const [
+          PopupMenuItem(
+            key: Key('webwork-tree-print'),
+            value: 'print',
+            child: Text('Print or export…'),
+          ),
+          PopupMenuItem(
+            key: Key('webwork-tree-copy-formatted'),
+            value: 'copy',
+            child: Text('Copy with formatting'),
+          ),
+        ],
+        const PopupMenuItem(
+          key: Key('webwork-tree-document-properties'),
+          value: 'properties',
+          child: Text('Document properties…'),
         ),
       ],
     );
     if (choice == null || !context.mounted) return;
     // The row's own section id, not the active tab's: that difference is the
     // entire reason the commands take one.
-    if (choice == 'print') {
-      await actions.printSection(context, sectionId: node.sectionId);
-    } else {
-      await actions.copyWithFormatting(context, sectionId: node.sectionId);
+    switch (choice) {
+      case 'print':
+        await actions!.printSection(context, sectionId: node.sectionId);
+      case 'copy':
+        await actions!.copyWithFormatting(context, sectionId: node.sectionId);
+      case 'properties':
+        await showWebworkDocumentProperties(context, app, locator);
     }
   }
 
