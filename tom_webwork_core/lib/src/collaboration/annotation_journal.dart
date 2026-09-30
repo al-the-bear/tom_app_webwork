@@ -115,6 +115,20 @@ class WebworkAnnotationJournalEntry {
       '${change.name} ${kind.name} $id on $sectionId)';
 }
 
+/// Which of a folder's two queues a file holds.
+enum WebworkAnnotationQueue {
+  /// D11 §7.3: requests of the Issues backend that never landed.
+  undelivered('annotation-journal'),
+
+  /// D11 §7.4: mutations made while a sync unit owns the container, which
+  /// its next push will carry.
+  unpushed('annotation-pending');
+
+  final String prefix;
+
+  const WebworkAnnotationQueue(this.prefix);
+}
+
 /// A durable, ordered queue of annotation mutations awaiting a remote.
 abstract interface class WebworkAnnotationJournal {
   /// Queues [entry]-worth of mutation, returning the stored entry (with the
@@ -237,7 +251,15 @@ final class WebworkMediumAnnotationJournal implements WebworkAnnotationJournal {
   /// to JavaScript, where an integer is a double: a 64-bit FNV-1a is not merely
   /// inexact there, its literals do not compile at all. Each step stays under
   /// 2^35 and is therefore exact on both platforms, and the pair gives 60 bits.
-  static String pathFor(WebworkAnnotationScope scope) {
+  ///
+  /// [queue] tells two queues of one folder apart: the §7.3 queue of requests
+  /// that never landed, and the §7.4 queue of mutations a sync unit has not
+  /// pushed. A folder has one backend at a time, but it may change backend,
+  /// and the queue of the one it left is not the other's to replay.
+  static String pathFor(
+    WebworkAnnotationScope scope, {
+    WebworkAnnotationQueue queue = WebworkAnnotationQueue.undelivered,
+  }) {
     var a = 0;
     var b = 0;
     for (final unit in scope.folder.codeUnits) {
@@ -248,7 +270,7 @@ final class WebworkMediumAnnotationJournal implements WebworkAnnotationJournal {
         .replaceAll(RegExp(r'[^A-Za-z0-9._-]+'), '-')
         .replaceAll(RegExp(r'^-+|-+$'), '');
     final readable = tail.length <= 40 ? tail : tail.substring(tail.length - 40);
-    return '.webwork/annotation-journal-'
+    return '.webwork/${queue.prefix}-'
         '${a.toRadixString(16).padLeft(8, '0')}'
         '${b.toRadixString(16).padLeft(8, '0')}'
         '${readable.isEmpty ? '' : '-$readable'}.yaml';

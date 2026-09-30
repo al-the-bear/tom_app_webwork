@@ -111,6 +111,7 @@ final class WebworkKdbxAnnotationStore extends WebworkAnnotationStoreBase {
     required this.keys,
     KdbxFormat? format,
     DateTime Function()? clock,
+    super.pendingJournal,
   })  : format = format ?? KdbxFormat(),
         clock = clock ?? (() => DateTime.now().toUtc());
 

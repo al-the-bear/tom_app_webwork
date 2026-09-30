@@ -58,6 +58,7 @@ final class WebworkSidecarAnnotationStore extends WebworkAnnotationStoreBase {
     required this.scope,
     DateTime Function()? clock,
     this.historyDepth = webworkHistoryDepth,
+    super.pendingJournal,
   }) : clock = clock ?? (() => DateTime.now().toUtc());
 
   /// Whether this folder already holds a plaintext sidecar.

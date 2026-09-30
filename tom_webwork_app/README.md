@@ -436,8 +436,9 @@ WebworkAppState buildDesktopRoot() {
         keys: collaborationKeys,
         tokens: tokens,
         // Device-local, and durable: D11 §7.3 promises that an annotation
-        // written while GitHub is unreachable survives a restart, which only
-        // a real medium can deliver.
+        // written while GitHub is unreachable survives a restart, and §7.1.1
+        // that one written while the sync loop owns a folder's container
+        // does too; only a real medium delivers either.
         journalMedium: DirectoryBundleMedium(Directory(dataDirectory)),
         // Passed rather than defaulted: a single backend resolves nothing for
         // a remote folder, so the factory takes the whole set.

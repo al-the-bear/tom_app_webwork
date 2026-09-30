@@ -1442,7 +1442,7 @@ final class WebworkGitHubIssueAnnotationStore extends WebworkAnnotationStoreBase
         // delivered; what is skipped is overwriting the user's current state
         // with a snapshot of what it was when the request failed.
         if (_reflectedInMemory.contains(entry.sequence)) continue;
-        _apply(entry);
+        applyJournalEntry(entry);
       }
     }
 
@@ -1476,33 +1476,6 @@ final class WebworkGitHubIssueAnnotationStore extends WebworkAnnotationStoreBase
     dirtySections.remove(sectionId);
   }
 
-  /// Applies one journal entry into memory.
-  ///
-  /// Upserting rather than validating, unlike the mutation API: a replay is not
-  /// a caller, and an entry whose target was already restored by a load must be
-  /// idempotent rather than an error.
-  void _apply(WebworkAnnotationJournalEntry entry) {
-    final bucket = state.bucketFor(entry.sectionId);
-    switch (entry.kind) {
-      case WebworkAnnotationKind.comment:
-        bucket.comments.removeWhere((c) => c.id == entry.id);
-        if (entry.payload != null) {
-          bucket.comments.add(WebworkComment.fromMap(entry.payload!));
-        }
-      case WebworkAnnotationKind.todo:
-        bucket.todos.removeWhere((t) => t.id == entry.id);
-        if (entry.payload != null) {
-          bucket.todos.add(WebworkAnnotatedTodo.fromMap(entry.payload!));
-        }
-      case WebworkAnnotationKind.appointment:
-        bucket.appointments.removeWhere((a) => a.id == entry.id);
-        if (entry.payload != null) {
-          bucket.appointments.add(WebworkAppointment.fromMap(entry.payload!));
-        }
-    }
-    state.pruneEmpty();
-  }
-
   @override
   void onMutation(WebworkAnnotationChange change) {
     // Captured now, not at flush time: if the flush turns out to be impossible
@@ -1515,27 +1488,8 @@ final class WebworkGitHubIssueAnnotationStore extends WebworkAnnotationStoreBase
       id: change.id,
       payload: change.change == WebworkAnnotationChangeKind.removed
           ? null
-          : _payloadOf(change),
+          : payloadOf(change),
     ));
-  }
-
-  Map<String, Object?>? _payloadOf(WebworkAnnotationChange change) {
-    final bucket = state.sections[change.sectionId];
-    if (bucket == null) return null;
-    return switch (change.kind) {
-      WebworkAnnotationKind.comment => bucket.comments
-          .where((c) => c.id == change.id)
-          .map((c) => c.toMap())
-          .firstOrNull,
-      WebworkAnnotationKind.todo => bucket.todos
-          .where((t) => t.id == change.id)
-          .map((t) => t.toMap())
-          .firstOrNull,
-      WebworkAnnotationKind.appointment => bucket.appointments
-          .where((a) => a.id == change.id)
-          .map((a) => a.toMap())
-          .firstOrNull,
-    };
   }
 
   @override

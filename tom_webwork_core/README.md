@@ -226,6 +226,19 @@ convention: a password section has no text extractor, so this yields `''` no
 matter what is asked of it. An unresolvable block id likewise yields `''` — not
 the whole section, which would quote text the user never selected.
 
+**A mutation made while a sync unit owns the container is kept** (D11
+§7.1.1). The store writes nothing while a unit owns its container, so a
+mutation used to be in memory until the unit's next push, and a process that
+ended between two ticks lost it. `WebworkAnnotationStoreBase.pendingJournal`
+is where it is kept: every mutator appends the operation, with its payload,
+before it returns; the unit's push completes the entries the bytes it
+committed carried, and no others; `load` replays what the queue holds onto
+the state it read and marks those sections as waiting, keeping the state as
+read for the unit's first merge to classify against. A store that writes its
+own container appends nothing. The queue is a file of the folder's own,
+distinct from the Issues backend's §7.3 queue
+(`WebworkAnnotationQueue.unpushed`).
+
 The D11 §5 backend switch has its two primitives here, because both are
 transports-and-model work rather than UI: `migrateAnnotations` copies one store
 into another and returns a report (including the count it **skipped** because

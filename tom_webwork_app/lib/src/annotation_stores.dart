@@ -73,6 +73,7 @@ WebworkAnnotationStoreFactory webworkAnnotationStores({
             keys: keys,
             storage: _storageFor(scope, storageBackends),
             configured: form,
+            journalMedium: journalMedium,
           );
       }
     };
@@ -184,7 +185,18 @@ Future<WebworkAnnotationStoreResult> _sidecarStore({
   required WebworkKeyProvider keys,
   required WebworkStorage storage,
   required WebworkCollaborationForm? configured,
+  required BundleMedium journalMedium,
 }) async {
+  // D11 §7.4: where a mutation is kept while the sync loop owns the
+  // container and has not pushed it. On the device, beside the §7.3 queue
+  // and under a name of its own.
+  final pending = WebworkMediumAnnotationJournal(
+    medium: journalMedium,
+    path: WebworkMediumAnnotationJournal.pathFor(
+      scope,
+      queue: WebworkAnnotationQueue.unpushed,
+    ),
+  );
   final reachable = _syncMediumCanReach(scope.folder);
   final choice = await collaborationFormFor(
     storage: storage,
@@ -220,10 +232,12 @@ Future<WebworkAnnotationStoreResult> _sidecarStore({
           storage: storage,
           scope: scope,
           keys: keys,
+          pendingJournal: pending,
         ),
       WebworkCollaborationForm.yaml => WebworkSidecarAnnotationStore(
           medium: DirectoryBundleMedium(Directory(scope.folder)),
           scope: scope,
+          pendingJournal: pending,
         ),
     },
     container: choice,

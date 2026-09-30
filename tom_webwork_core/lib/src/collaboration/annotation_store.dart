@@ -12,6 +12,7 @@ import 'dart:async';
 import 'package:meta/meta.dart';
 
 import '../model/annotation.dart';
+import 'annotation_journal.dart';
 import '../model/appointment.dart';
 import '../model/collaboration.dart';
 import '../model/comment.dart';
@@ -188,6 +189,39 @@ abstract base class WebworkAnnotationStoreBase
   @override
   final Map<String, Object> offlineFailures = {};
 
+  /// Where a mutation is kept while a sync unit owns the container and has
+  /// not yet pushed it (D11 §7.4), or null for a store that keeps none.
+  ///
+  /// A store that persists its own container needs no queue: `flush` has
+  /// written the file by the time it returns. While a unit owns the container
+  /// the store writes nothing, and a mutation is in memory until the unit's
+  /// next push. This is the durable copy for that interval. It holds
+  /// **operations**, as the §7.3 queue does and for its reason: replayed, an
+  /// operation goes through what somebody else wrote meanwhile and not over
+  /// it.
+  ///
+  /// Not the §7.3 queue of the Issues backend, which is that store's own and
+  /// holds requests that never landed.
+  final WebworkAnnotationJournal? pendingJournal;
+
+  WebworkAnnotationStoreBase({this.pendingJournal});
+
+  /// The state as [loadAll] read it, when [load] then replayed mutations
+  /// onto it; null when nothing was replayed.
+  ///
+  /// The ancestor the unit's first merge classifies against. Without it a
+  /// replayed removal has no ancestor that held the item, and the merge reads
+  /// the container's copy as somebody else's addition and puts it back.
+  WebworkCollaboration? _replayBase;
+
+  /// Hands over [_replayBase], once.
+  @internal
+  WebworkCollaboration? takeReplayBase() {
+    final base = _replayBase;
+    _replayBase = null;
+    return base;
+  }
+
   bool _loaded = false;
 
   /// Whether [load] has completed.
@@ -305,7 +339,7 @@ abstract base class WebworkAnnotationStoreBase
     //
     // Cleared on completion either way: a walk that threw must be retryable,
     // and leaving a failed future here would make the failure permanent.
-    return _loading ??= loadAll().then((_) {
+    return _loading ??= loadAll().then((_) => _replayPending()).then((_) {
       _loaded = true;
       _loading = null;
     }, onError: (Object error, StackTrace stack) {
@@ -336,8 +370,9 @@ abstract base class WebworkAnnotationStoreBase
     final list = state.bucketFor(sectionId).comments;
     _requireAbsent(list.map((e) => e.id), c.id, 'comment', sectionId);
     list.add(c);
-    _touched(sectionId, WebworkAnnotationKind.comment,
-        WebworkAnnotationChangeKind.added, c.id);
+    final journalled = _journalledOrNot(_touched(sectionId, WebworkAnnotationKind.comment,
+        WebworkAnnotationChangeKind.added, c.id));
+    if (journalled != null) await journalled;
   }
 
   @override
@@ -345,8 +380,9 @@ abstract base class WebworkAnnotationStoreBase
     await loadSection(sectionId);
     final list = state.bucketFor(sectionId).comments;
     list[_requireIndex(list.map((e) => e.id), c.id, 'comment', sectionId)] = c;
-    _touched(sectionId, WebworkAnnotationKind.comment,
-        WebworkAnnotationChangeKind.updated, c.id);
+    final journalled = _journalledOrNot(_touched(sectionId, WebworkAnnotationKind.comment,
+        WebworkAnnotationChangeKind.updated, c.id));
+    if (journalled != null) await journalled;
   }
 
   @override
@@ -355,8 +391,9 @@ abstract base class WebworkAnnotationStoreBase
     final list = state.bucketFor(sectionId).comments;
     list.removeAt(
         _requireIndex(list.map((e) => e.id), commentId, 'comment', sectionId));
-    _touched(sectionId, WebworkAnnotationKind.comment,
-        WebworkAnnotationChangeKind.removed, commentId);
+    final journalled = _journalledOrNot(_touched(sectionId, WebworkAnnotationKind.comment,
+        WebworkAnnotationChangeKind.removed, commentId));
+    if (journalled != null) await journalled;
   }
 
   @override
@@ -365,8 +402,9 @@ abstract base class WebworkAnnotationStoreBase
     final list = state.bucketFor(sectionId).todos;
     _requireAbsent(list.map((e) => e.id), t.id, 'todo', sectionId);
     list.add(t);
-    _touched(sectionId, WebworkAnnotationKind.todo,
-        WebworkAnnotationChangeKind.added, t.id);
+    final journalled = _journalledOrNot(_touched(sectionId, WebworkAnnotationKind.todo,
+        WebworkAnnotationChangeKind.added, t.id));
+    if (journalled != null) await journalled;
   }
 
   @override
@@ -374,8 +412,9 @@ abstract base class WebworkAnnotationStoreBase
     await loadSection(sectionId);
     final list = state.bucketFor(sectionId).todos;
     list[_requireIndex(list.map((e) => e.id), t.id, 'todo', sectionId)] = t;
-    _touched(sectionId, WebworkAnnotationKind.todo,
-        WebworkAnnotationChangeKind.updated, t.id);
+    final journalled = _journalledOrNot(_touched(sectionId, WebworkAnnotationKind.todo,
+        WebworkAnnotationChangeKind.updated, t.id));
+    if (journalled != null) await journalled;
   }
 
   @override
@@ -384,8 +423,9 @@ abstract base class WebworkAnnotationStoreBase
     final list = state.bucketFor(sectionId).todos;
     list.removeAt(
         _requireIndex(list.map((e) => e.id), todoId, 'todo', sectionId));
-    _touched(sectionId, WebworkAnnotationKind.todo,
-        WebworkAnnotationChangeKind.removed, todoId);
+    final journalled = _journalledOrNot(_touched(sectionId, WebworkAnnotationKind.todo,
+        WebworkAnnotationChangeKind.removed, todoId));
+    if (journalled != null) await journalled;
   }
 
   @override
@@ -394,8 +434,9 @@ abstract base class WebworkAnnotationStoreBase
     final list = state.bucketFor(sectionId).appointments;
     _requireAbsent(list.map((e) => e.id), a.id, 'appointment', sectionId);
     list.add(a);
-    _touched(sectionId, WebworkAnnotationKind.appointment,
-        WebworkAnnotationChangeKind.added, a.id);
+    final journalled = _journalledOrNot(_touched(sectionId, WebworkAnnotationKind.appointment,
+        WebworkAnnotationChangeKind.added, a.id));
+    if (journalled != null) await journalled;
   }
 
   @override
@@ -404,8 +445,9 @@ abstract base class WebworkAnnotationStoreBase
     final list = state.bucketFor(sectionId).appointments;
     list[_requireIndex(list.map((e) => e.id), a.id, 'appointment', sectionId)] =
         a;
-    _touched(sectionId, WebworkAnnotationKind.appointment,
-        WebworkAnnotationChangeKind.updated, a.id);
+    final journalled = _journalledOrNot(_touched(sectionId, WebworkAnnotationKind.appointment,
+        WebworkAnnotationChangeKind.updated, a.id));
+    if (journalled != null) await journalled;
   }
 
   @override
@@ -414,8 +456,9 @@ abstract base class WebworkAnnotationStoreBase
     final list = state.bucketFor(sectionId).appointments;
     list.removeAt(_requireIndex(
         list.map((e) => e.id), appointmentId, 'appointment', sectionId));
-    _touched(sectionId, WebworkAnnotationKind.appointment,
-        WebworkAnnotationChangeKind.removed, appointmentId);
+    final journalled = _journalledOrNot(_touched(sectionId, WebworkAnnotationKind.appointment,
+        WebworkAnnotationChangeKind.removed, appointmentId));
+    if (journalled != null) await journalled;
   }
 
   @override
@@ -429,8 +472,119 @@ abstract base class WebworkAnnotationStoreBase
     if (containerIsSynced) return;
     if (dirtySections.isEmpty) return;
     final pending = Set.of(dirtySections);
+    final replayed = await journalledSequences();
     await persist(pending);
     dirtySections.removeAll(pending);
+    // What was replayed at load is in the file now.
+    await completeJournalled(replayed);
+  }
+
+  /// The sequences [pendingJournal] holds now: what a push that is about to
+  /// encode the state will carry.
+  Future<List<int>> journalledSequences() async => [
+        for (final entry in await pendingJournal?.pending() ?? const [])
+          entry.sequence,
+      ];
+
+  /// Drops [sequences] from [pendingJournal]: the bytes that carried them
+  /// have landed. A mutation made after [journalledSequences] was read has a
+  /// later sequence and stays.
+  Future<void> completeJournalled(Iterable<int> sequences) async {
+    final journal = pendingJournal;
+    if (journal == null) return;
+    for (final sequence in sequences) {
+      await journal.complete(sequence);
+    }
+  }
+
+  /// Keeps [change] where it outlives the process, while a unit owns the
+  /// container.
+  ///
+  /// Awaited only when there is something to append. A mutator that yielded
+  /// after its emit for nothing would let a write a listener started land
+  /// before the mutator returned, which is not what WONEPRPC118-7 pins.
+  Future<void>? _journalledOrNot(WebworkAnnotationChange change) {
+    final journal = pendingJournal;
+    if (journal == null || !containerIsSynced) return null;
+    return _journalled(journal, change);
+  }
+
+  Future<void> _journalled(
+    WebworkAnnotationJournal journal,
+    WebworkAnnotationChange change,
+  ) async {
+    await journal.append(
+      sectionId: change.sectionId,
+      kind: change.kind,
+      change: change.change,
+      id: change.id,
+      payload: change.change == WebworkAnnotationChangeKind.removed
+          ? null
+          : payloadOf(change),
+    );
+  }
+
+  /// Applies what [pendingJournal] holds onto the state [loadAll] read, and
+  /// marks those sections as waiting for a write.
+  ///
+  /// The entries are left in the journal. They are completed when the state
+  /// that carries them has been written: by the unit's push, or by [flush]
+  /// for a store that writes its own container.
+  Future<void> _replayPending() async {
+    final entries = await pendingJournal?.pending() ?? const [];
+    if (entries.isEmpty) return;
+    _replayBase = state.copy();
+    for (final entry in entries) {
+      applyJournalEntry(entry);
+      dirtySections.add(entry.sectionId);
+    }
+  }
+
+  /// The annotation [change] names, as it is stored, or null when the state
+  /// no longer holds it.
+  Map<String, Object?>? payloadOf(WebworkAnnotationChange change) {
+    final bucket = state.sections[change.sectionId];
+    if (bucket == null) return null;
+    return switch (change.kind) {
+      WebworkAnnotationKind.comment => bucket.comments
+          .where((c) => c.id == change.id)
+          .map((c) => c.toMap())
+          .firstOrNull,
+      WebworkAnnotationKind.todo => bucket.todos
+          .where((t) => t.id == change.id)
+          .map((t) => t.toMap())
+          .firstOrNull,
+      WebworkAnnotationKind.appointment => bucket.appointments
+          .where((a) => a.id == change.id)
+          .map((a) => a.toMap())
+          .firstOrNull,
+    };
+  }
+
+  /// Applies one journal entry into memory.
+  ///
+  /// Upserting rather than validating, unlike the mutation API: a replay is
+  /// not a caller, and an entry whose target a load already restored must be
+  /// idempotent rather than an error.
+  void applyJournalEntry(WebworkAnnotationJournalEntry entry) {
+    final bucket = state.bucketFor(entry.sectionId);
+    final payload = entry.payload;
+    switch (entry.kind) {
+      case WebworkAnnotationKind.comment:
+        bucket.comments.removeWhere((c) => c.id == entry.id);
+        if (payload != null) bucket.comments.add(WebworkComment.fromMap(payload));
+      case WebworkAnnotationKind.todo:
+        bucket.todos.removeWhere((t) => t.id == entry.id);
+        if (payload != null) {
+          bucket.todos.add(WebworkAnnotatedTodo.fromMap(payload));
+        }
+      case WebworkAnnotationKind.appointment:
+        bucket.appointments.removeWhere((a) => a.id == entry.id);
+        if (payload != null) {
+          bucket.appointments.add(WebworkAppointment.fromMap(payload));
+        }
+    }
+    state.pruneEmpty();
   }
 
   /// Nothing to redeliver: a backend that writes locally cannot be offline.
@@ -452,6 +606,8 @@ abstract base class WebworkAnnotationStoreBase
     // written against.
     state.sections.clear();
     dirtySections.clear();
+    // And what was journalled was written against the source that is gone.
+    await pendingJournal?.clear();
   }
 
   @override
@@ -508,7 +664,7 @@ abstract base class WebworkAnnotationStoreBase
   /// why [_touched] states it at the call site.
   void onMutation(WebworkAnnotationChange change) {}
 
-  void _touched(String sectionId, WebworkAnnotationKind kind,
+  WebworkAnnotationChange _touched(String sectionId, WebworkAnnotationKind kind,
       WebworkAnnotationChangeKind change, String id) {
     state.pruneEmpty();
     dirtySections.add(sectionId);
@@ -532,6 +688,7 @@ abstract base class WebworkAnnotationStoreBase
     // if a synchronous mutator is ever added — one would make re-entrancy
     // reachable for the first time.
     if (!_changes.isClosed) _changes.add(event);
+    return event;
   }
 
   void _requireAbsent(

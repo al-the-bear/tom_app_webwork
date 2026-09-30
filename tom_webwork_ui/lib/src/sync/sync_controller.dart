@@ -457,7 +457,9 @@ class WebworkSyncController extends ChangeNotifier {
       await engine?.dispose();
     }
     if (_statuses.remove(locator) == null && source == null) return;
-    notifyListeners();
+    // The controller may have been disposed while the engine was let go: a
+    // host that ends tears its controllers down in one turn.
+    if (!_disposed) notifyListeners();
   }
 
   // ── Actions (D28 §8) ────────────────────────────────────────────────────

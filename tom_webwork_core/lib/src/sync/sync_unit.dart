@@ -300,7 +300,9 @@ final class WebworkCollaborationSyncUnit implements WebworkSyncUnit {
     Uint8List? baseBytes,
   })  : container = container,
         locator = container.form.locatorIn(folder),
-        _base = base ?? WebworkCollaboration(),
+        // A store that replayed mutations at its load read the container
+        // first, and what it read is the ancestor of what it then applied.
+        _base = base ?? annotations.takeReplayBase() ?? WebworkCollaboration(),
         _currentBytes = baseBytes {
     // No origin filter here, and none is needed: a sidecar change event is
     // *by construction* a human's write. The store emits only from `_touched`,
@@ -347,10 +349,14 @@ final class WebworkCollaborationSyncUnit implements WebworkSyncUnit {
     final conflicts = <WebworkAnnotationConflict>[];
 
     for (var attempt = 1; attempt <= maxAttempts; attempt++) {
+      // Read before the encode: a mutation made while the commit is in
+      // flight is not in these bytes, and has to stay journalled.
+      final carried = await annotations.journalledSequences();
       final bytes =
           await container.encode(annotations.state, current: _currentBytes);
       try {
         head = await _commit(bytes);
+        await annotations.completeJournalled(carried);
         _base = annotations.state.copy();
         // What we just published is what the next encode writes onto.
         _currentBytes = bytes;
