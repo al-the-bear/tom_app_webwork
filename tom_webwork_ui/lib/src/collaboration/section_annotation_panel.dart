@@ -78,6 +78,22 @@ class _WebworkSectionAnnotationPanelState
   WebworkAnnotationStore? _askedStore;
   String? _askedSection;
 
+  /// Whether the thread asked for through [_ask] has not answered yet.
+  ///
+  /// A section with no comments and a section whose comments have not
+  /// arrived look identical in the bucket, and "no annotations" said while
+  /// the answer is unknown is the kind of wrong that gets believed. So the
+  /// panel says it is loading until the store answers, and only then reads
+  /// the bucket as a fact.
+  bool _threadInFlight = false;
+
+  /// The transport failure the store recorded for this section when the
+  /// thread was asked for, or null. `loadSection` swallows one into
+  /// `offlineFailures` and returns, so success and a swallowed failure arrive
+  /// the same way; the panel reads the map after the answer rather than
+  /// rendering an empty thread as a fact. Cleared by a retry.
+  Object? _threadFailure;
+
   /// Asks [store] for everything anchored on the section shown (D11 §3).
   ///
   /// A store may know a folder's sections long before it holds what is said
@@ -96,14 +112,38 @@ class _WebworkSectionAnnotationPanelState
     }
     _askedStore = store;
     _askedSection = widget.sectionId;
+    _threadInFlight = true;
+    _threadFailure = null;
     final section = widget.sectionId;
+    // Not `setState`: this runs inside `build`. The flags are read by the
+    // same build, and the answer's `setState` below draws the result.
     store.loadSection(section).then((_) {
-      if (mounted && section == widget.sectionId) setState(() {});
-    }, onError: (Object _) {
-      if (identical(store, _askedStore) && _askedSection == section) {
-        _askedStore = null;
-        _askedSection = null;
-      }
+      if (!mounted || section != widget.sectionId) return;
+      setState(() {
+        _threadInFlight = false;
+        // A swallowed transport failure (§7.3) is in the map now; a section
+        // whose thread arrived is not.
+        _threadFailure = store.offlineFailures[section];
+      });
+    }, onError: (Object error) {
+      // A refusal, which the store rethrows. Kept asked — a refusal refuses
+      // identically on every rebuild, and re-asking per frame is a request
+      // per frame — and shown; the retry control is the way back.
+      if (!mounted || section != widget.sectionId) return;
+      setState(() {
+        _threadInFlight = false;
+        _threadFailure = error;
+      });
+    });
+  }
+
+  /// Asks again, after a failure. The only path that re-asks: a build never
+  /// does, so a dead backend costs one request per section, not one per
+  /// frame.
+  void _retryThread(WebworkAnnotationStore store) {
+    setState(() {
+      _askedStore = null;
+      _askedSection = null;
     });
   }
 
@@ -116,6 +156,11 @@ class _WebworkSectionAnnotationPanelState
   @override
   void didUpdateWidget(WebworkSectionAnnotationPanel old) {
     super.didUpdateWidget(old);
+    if (old.sectionId != widget.sectionId ||
+        old.documentLocator != widget.documentLocator) {
+      _threadInFlight = false;
+      _threadFailure = null;
+    }
     // A composer belongs to the section it was opened on. Carrying a half
     // written comment across a section switch would file it against the wrong
     // anchor, which is the one mistake this panel cannot let a user make.
@@ -319,8 +364,60 @@ class _WebworkSectionAnnotationPanelState
               ..._comments(theme, store, bucket, anchors),
               ..._todos(theme, store, bucket, app.annotationEditors, anchors),
               ..._appointments(theme, store, bucket, app.annotationEditors),
-              if (bucket.isEmpty && _draft == null)
+              // Three states a reader must be able to tell apart: the thread
+              // is still coming, the thread could not be fetched, and the
+              // thread arrived and holds nothing.
+              if (_threadInFlight)
                 Padding(
+                  key: const Key('webwork-annotations-loading'),
+                  padding: const EdgeInsets.symmetric(vertical: 12),
+                  child: Row(
+                    children: [
+                      const SizedBox(
+                        width: 12,
+                        height: 12,
+                        child: CircularProgressIndicator(strokeWidth: 1.5),
+                      ),
+                      const SizedBox(width: 8),
+                      Text(
+                        'Loading comments…',
+                        style: theme.textTheme.bodySmall?.copyWith(
+                          fontStyle: FontStyle.italic,
+                        ),
+                      ),
+                    ],
+                  ),
+                )
+              else if (_threadFailure != null)
+                Padding(
+                  key: const Key('webwork-annotations-failed'),
+                  padding: const EdgeInsets.symmetric(vertical: 12),
+                  child: Row(
+                    children: [
+                      Icon(
+                        Icons.cloud_off,
+                        size: 14,
+                        color: theme.colorScheme.error,
+                      ),
+                      const SizedBox(width: 6),
+                      Expanded(
+                        child: Text(
+                          'The collaboration backend could not be reached; '
+                          'comments may be missing.',
+                          style: theme.textTheme.bodySmall,
+                        ),
+                      ),
+                      TextButton(
+                        key: const Key('webwork-annotations-retry'),
+                        onPressed: () => _retryThread(store),
+                        child: const Text('Retry'),
+                      ),
+                    ],
+                  ),
+                )
+              else if (bucket.isEmpty && _draft == null)
+                Padding(
+                  key: const Key('webwork-annotations-none'),
                   padding: const EdgeInsets.symmetric(vertical: 12),
                   child: Text(
                     'No annotations on this section.',
