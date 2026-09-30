@@ -131,11 +131,23 @@ class ForgeWebworkEditor extends ForgeSchemaEditor {
   @override
   Widget buildMain(BuildContext context) => WebworkAppScope(
         state: app,
+        child: KeyedSubtree(
+          key: _mainKey,
+          child: const WebworkEditorPane(paneIndex: 0),
+        ),
+      );
+
+  /// A second rendering of the same pane. Unkeyed, because a key may be in
+  /// the tree once; the save runs from the main one.
+  @override
+  Widget buildCopy(BuildContext context) => WebworkAppScope(
+        state: app,
         child: const WebworkEditorPane(paneIndex: 0),
       );
 
-  @override
-  Widget buildCopy(BuildContext context) => buildMain(context);
+  /// Where a save's dialogs are raised from: the main rendering's context,
+  /// which sits below the [WebworkAppScope] the save flow reads.
+  final GlobalKey _mainKey = GlobalKey();
 
   // ── ForgeEditor ──
 
@@ -145,18 +157,17 @@ class ForgeWebworkEditor extends ForgeSchemaEditor {
   @override
   ValueListenable<bool> get isDirty => _dirty;
 
-  /// Clears the **model's** dirty flag and tells the shell.
+  /// Re-reads the indicator from the model and **clears nothing**.
   ///
-  /// Both halves, because they are two different facts: `WebworkDocument.dirty`
-  /// is what every surface reads (the shell's own `isDirty` is a projection of
-  /// it), and `documentSaved` is the notification a store issues after clearing
-  /// it — which a store cannot issue here, because Forge calls this from its
-  /// own save lifecycle.
+  /// Forge calls `markClean` after *it* has written an editor's content. It
+  /// never writes Webwork's — the container is written by Webwork's own store
+  /// (§2.3), which clears the model's flag when its write lands — so a
+  /// `markClean` that cleared it would report unsaved work as saved, and would
+  /// be a second way to clear what the store clears (S8). The host is kept
+  /// from calling this on a save by [supportedActionIds] carrying the save
+  /// action; any other caller gets the truth rather than a clean tab.
   @override
-  void markClean() {
-    _document?.markClean();
-    app.workspace.documentSaved(documentLocator);
-  }
+  void markClean() => _dirty.value = app.workspace.isDirty(documentLocator);
 
   /// Null, deliberately (§2.2): a Webwork document is a multi-part container,
   /// not a single text buffer, so there is no string for Forge to persist.
@@ -217,6 +228,7 @@ class ForgeWebworkEditor extends ForgeSchemaEditor {
   Set<String> get supportedActionIds => const {
         StandardEditingActions.undoActionId,
         StandardEditingActions.redoActionId,
+        StandardEditingActions.saveActionId,
       };
 
   @override
@@ -242,6 +254,7 @@ class ForgeWebworkEditor extends ForgeSchemaEditor {
 
   @override
   bool executeAction(String actionId) {
+    if (actionId == StandardEditingActions.saveActionId) return _save();
     final stack = undoStack;
     if (stack == null) return false;
     switch (actionId) {
@@ -260,4 +273,67 @@ class ForgeWebworkEditor extends ForgeSchemaEditor {
 
   @override
   Stream<void> get onStateChanged => _stateChanges.stream;
+
+  /// D12 §2.3: the whole container through the resolved store, by the
+  /// standalone Save button's own flow — the strip warning, the key prompt,
+  /// the conflict view and the refusal dialog all come with it. The store
+  /// clears the model's flag when its write lands, and the shell's change
+  /// notification clears this tab's indicator; nothing here clears either.
+  ///
+  /// False when there is nothing to save or no rendering to raise its dialogs
+  /// from; true when the save was started.
+  bool _save() {
+    final context = _mainKey.currentContext;
+    if (context == null || _document == null) return false;
+    unawaited(runWebworkSaveDocument(context, documentLocator));
+    return true;
+  }
+
+  // ── View state (§2.2) ──
+
+  /// The version of the map [saveState] writes.
+  static const viewStateVersion = 1;
+
+  /// D12 §2.2: the **view** only — which of this document's sections are open
+  /// as tabs in the pane this editor renders, and which is active. Section ids
+  /// and a position, never content: the content is in the container.
+  @override
+  Map<String, dynamic>? saveState() {
+    final pane = app.workspace.panes.first;
+    final ids = [
+      for (final tab in pane.tabs)
+        if (tab.documentLocator == documentLocator) tab.sectionId,
+    ];
+    if (ids.isEmpty) return null;
+    final active = pane.tabs.isEmpty ? null : pane.tabs[pane.activeIndex];
+    return {
+      'version': viewStateVersion,
+      'sections': ids,
+      if (active != null && active.documentLocator == documentLocator)
+        'active': active.sectionId,
+    };
+  }
+
+  /// Reopens the sections [state] names that this document still has, and
+  /// activates the one that was active. A section that no longer exists is
+  /// skipped: the view is restored as far as the document now allows, and
+  /// nothing about the document is changed by restoring it.
+  @override
+  void restoreState(Map<String, dynamic> state) {
+    if (state['version'] != viewStateVersion) return;
+    final document = _document;
+    if (document == null) return;
+    final ids = (state['sections'] as List?)?.whereType<String>() ?? const [];
+    for (final id in ids) {
+      if (document.sections.containsKey(id)) {
+        app.workspace.openSection(
+            locator: documentLocator, sectionId: id, paneIndex: 0);
+      }
+    }
+    final active = state['active'];
+    if (active is String && document.sections.containsKey(active)) {
+      app.workspace.openSection(
+          locator: documentLocator, sectionId: active, paneIndex: 0);
+    }
+  }
 }

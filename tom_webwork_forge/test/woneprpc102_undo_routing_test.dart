@@ -172,9 +172,12 @@ void main() {
       final h = _open('mem:one.webwork');
       addTearDown(h.editor.dispose);
 
+      // Plus save since woneprpd126: the container is written by Webwork's
+      // own store, so the host hands the save over instead of writing it.
       expect(h.editor.supportedActionIds, {
         StandardEditingActions.undoActionId,
         StandardEditingActions.redoActionId,
+        StandardEditingActions.saveActionId,
       });
       expect(h.editor.capabilities.supportsUndoRedo, isTrue);
       expect(h.editor.capabilities.hasTextBuffer, isFalse);
@@ -244,8 +247,11 @@ void main() {
           isFalse);
     });
 
-    test('WONEPRPC102-8: markClean clears the model, not just the shell '
-        '[0922]', () {
+    test('WONEPRPC102-8: a host markClean clears nothing — only a store '
+        'save does (woneprpd126) [0930]', () {
+      // Forge calls markClean after IT has written an editor's content, and it
+      // never writes Webwork's. Clearing the model here would report unsaved
+      // work as saved, and be a second way to clear what the store clears.
       final h = _open('mem:one.webwork');
       addTearDown(h.editor.dispose);
 
@@ -255,8 +261,9 @@ void main() {
           reason: "Forge's tab indicator reads this listenable");
 
       h.editor.markClean();
-      expect(h.document.dirty, isFalse);
-      expect(h.editor.isDirty.value, isFalse);
+      expect(h.document.dirty, isTrue, reason: 'nothing was written');
+      expect(h.editor.isDirty.value, isTrue,
+          reason: 'the indicator tells the truth rather than what was asked');
     });
   });
 

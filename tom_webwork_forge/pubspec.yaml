@@ -36,6 +36,9 @@ dependencies:
 dev_dependencies:
   flutter_test:
     sdk: flutter
+  # The in-memory remote a hosted save writes to.
+  tom_webwork_testkit:
+    path: ../tom_webwork_testkit
   flutter_lints: ^6.0.0
 
 flutter:

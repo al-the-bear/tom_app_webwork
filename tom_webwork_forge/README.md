@@ -46,10 +46,23 @@ is in the same position — and it is not fixable from this side, because
 
 ## What is not here yet
 
-The rest of D12, each piece with a todo of its own: §2.3 saving through the
-resolved container store, the §3.1 focus-dependent action expansion, §2.2
-view-state and undo-history metadata, the §4 `ForgeModule` descriptor and
-views, §5 hosted keys and settings, and §6 diagnostics.
+The rest of D12, each piece with a todo of its own: the §3.1 focus-dependent
+action expansion, §2.2 undo-history metadata, the §4 `ForgeModule` descriptor
+and views, §5 hosted keys and settings, and §6 diagnostics.
+
+## Saving, and what Forge keeps of the view
+
+Forge's save paths write what `getContent()` returns, and this editor returns
+null — the container is many files or KDBX entries, written by Webwork's own
+store. So the editor advertises `forge.file.save`, and Forge hands an explicit
+save to it (and leaves it out of auto-save) instead of writing anything itself.
+The save is the standalone Save button's flow, run from the editor's rendering,
+with its strip warning, key prompt and conflict view. The store clears the
+dirty flag when its write lands; `markClean()` clears nothing, because the host
+never wrote this editor's content.
+
+`saveState` / `restoreState` carry the document's open section tabs and the
+active one — section ids, never content.
 
 ## Which files it claims
 
