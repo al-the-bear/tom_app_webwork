@@ -26,6 +26,7 @@ import '../../collaboration/backend_prose.dart';
 import '../app_state.dart';
 import '../preferences_controller.dart';
 import 'cache_settings_section.dart';
+import 'agent_tools_settings_section.dart';
 
 /// What the identity section says under *Display name*.
 ///
@@ -48,6 +49,7 @@ class WebworkSettingsPanel extends StatelessWidget {
     WebworkSyncSettingsSection(),
     WebworkCollaborationSettingsSection(),
     WebworkAiSettingsSection(),
+    WebworkAgentToolsSettingsSection(),
     WebworkCacheSettingsSection(),
     WebworkDiagnosticsSettingsSection(),
   ];

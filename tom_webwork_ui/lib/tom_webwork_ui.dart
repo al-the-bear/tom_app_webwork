@@ -29,6 +29,7 @@ export 'src/navigation/tree.dart';
 // integration points as editor actions. The concrete provider lives in
 // `tom_webwork_ai`, which the shell may not name (S26) — the composition root
 // injects it.
+export 'src/ai/agent_grant_dialog.dart';
 export 'src/ai/ai_controller.dart';
 export 'src/ai/ai_indicator.dart';
 export 'src/ai/ai_actions.dart';
@@ -101,6 +102,7 @@ export 'src/shell/app_state.dart';
 export 'src/shell/created_section_notice.dart';
 export 'src/shell/document_properties.dart';
 export 'src/shell/cache_controller.dart';
+export 'src/shell/panels/agent_tools_settings_section.dart';
 export 'src/shell/panels/cache_settings_section.dart';
 export 'src/shell/preferences_controller.dart';
 export 'src/shell/host_io.dart';

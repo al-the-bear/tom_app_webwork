@@ -67,6 +67,9 @@ class WebworkAppSettings implements WebworkLocationRegistry {
   /// hosted transport pins to.
   WebworkAiSettings ai = WebworkAiSettings.defaults;
 
+  /// The D35 §10 `agentTools` group.
+  WebworkAgentToolSettings agentTools = WebworkAgentToolSettings.defaults;
+
   /// The D3 §1.2 `scripting` group (D32 §4.3.2 step 1) — the **ceiling** every
   /// script run resolves against: what this machine's user is willing to let
   /// *any* document do.
@@ -219,6 +222,8 @@ class WebworkAppSettings implements WebworkLocationRegistry {
     preferences = _group('preferences', () => store.roamingPreferences,
         WebworkRoamingPreferences.defaults);
     ai = _group('ai', () => store.aiSettings, WebworkAiSettings.defaults);
+    agentTools = _group('agentTools', () => store.agentToolSettings,
+        WebworkAgentToolSettings.defaults);
     scripting = _group('scripting', () => store.scriptingSettings,
         ScriptingPermissionSet.empty);
     locations = _group('locations', () => store.locationStore.locations,
@@ -351,6 +356,16 @@ class WebworkAppSettings implements WebworkLocationRegistry {
   /// worth keeping even when the editor it names is closed — a user configures
   /// settings and starts VS Code in whichever order suits them — so nothing
   /// here checks that the workspace is currently answering.
+  /// Writes the D35 §10 `agentTools` group — budgets only; consent is never
+  /// stored (§5.2).
+  Future<bool> persistAgentTools(WebworkAgentToolSettings settings) async {
+    agentTools = settings;
+    return _persist(
+      'Update agent tool budgets',
+      (store) => store.agentToolSettings = settings,
+    );
+  }
+
   Future<bool> persistAi(WebworkAiSettings settings) async {
     ai = settings;
     return _persist('Update AI settings', (store) => store.aiSettings = settings);

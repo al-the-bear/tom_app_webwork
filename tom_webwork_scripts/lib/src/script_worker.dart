@@ -301,7 +301,7 @@ class WebworkResidentScriptWorker {
           // the §2 recursion guard — the first is that `webwork_run_script` is
           // not in the script presentation at all — and it is what refuses
           // `webwork_create_script_section` with `run: true`.
-          allowScriptExecution: false,
+          invocation: WebworkAgentInvocation.mint(),
         ),
       );
 

@@ -1082,6 +1082,26 @@ const containmentVocabulary = <String>{
   'prohibit',
 };
 
+/// The one file where the product MUST say, plainly, that a script is not
+/// contained: the D35 §5.4 residual-risk statement.
+///
+/// D32 §4.3.2 forbids describing a *preference* as containing a script; D35
+/// §5.4 requires the product to say the opposite of that claim in so many
+/// words. The two rules meet here, so the meeting is written down rather than
+/// left to where the file happens to live: this file is never scanned for the
+/// ban, and the audit instead **requires** it to keep saying the plain words
+/// ([residualRiskPhrases]) — a softened statement fails as surely as a
+/// boastful one elsewhere.
+const residualRiskHolder = 'tom_webwork_core/lib/src/agents/agent_invocation.dart';
+
+/// What the §5.4 statement must go on saying.
+const residualRiskPhrases = <String>[
+  'unsandboxed code running with your full',
+  'not backed by',
+  'containment',
+  'deliberately not a guarantee',
+];
+
 /// Files exempt from the scripting-path discovery, because they are about
 /// scripting without saying so in their path.
 const framingScopeExtras = <String>{
@@ -1189,7 +1209,9 @@ List<SeamViolation> auditFramingVocabulary(String webworkRoot) {
   }
   files.sort();
 
+  final holder = p.normalize(p.join(webworkRoot, residualRiskHolder));
   for (final path in files) {
+    if (path == holder) continue;
     final stripped = stripDartComments(File(path).readAsStringSync());
     var lineNumber = 0;
     for (final line in const LineSplitter().convert(stripped)) {
@@ -1207,6 +1229,29 @@ List<SeamViolation> auditFramingVocabulary(String webworkRoot) {
                 'the script was prevented from anything.',
           ));
         }
+      }
+    }
+  }
+
+  // D35 §5.4: the one place the plain words are required.
+  final holderFile = File(holder);
+  if (!holderFile.existsSync()) {
+    violations.add(SeamViolation(
+      'D32-4.3.2',
+      '$residualRiskHolder is missing: the D35 §5.4 residual-risk statement '
+          'must exist, and this audit names where.',
+    ));
+  } else {
+    final statement = stripDartComments(holderFile.readAsStringSync())
+        .replaceAll(RegExp(r"'\s*'"), '')
+        .replaceAll(RegExp(r'\s+'), ' ');
+    for (final phrase in residualRiskPhrases) {
+      if (!statement.contains(phrase)) {
+        violations.add(SeamViolation(
+          'D32-4.3.2',
+          '$residualRiskHolder no longer says "$phrase": the D35 §5.4 '
+              'statement must not be reworded to imply a guarantee.',
+        ));
       }
     }
   }

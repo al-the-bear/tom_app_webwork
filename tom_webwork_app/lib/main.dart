@@ -365,6 +365,8 @@ class _WebworkAppState extends State<WebworkApp> {
         discoverWorkspaces: discoverHostedAiWorkspaces,
         persistSettings: (settings) async =>
             await _settings?.persistAi(settings) ?? false,
+        persistAgentToolSettings: (settings) async =>
+            await _settings?.persistAgentTools(settings) ?? false,
         // D13 §8's explicit retry, behind the status-line indicator
         // (woneprpd106). The selector re-reports its outcome, so a retry that
         // fails says why again.
@@ -473,6 +475,7 @@ class _WebworkAppState extends State<WebworkApp> {
     // back. The pin only takes effect on the next transport selection, which
     // is why the settings panel's own change re-selects.
     _app.ai.adoptSettings(settings.ai);
+    _app.ai.adoptAgentToolSettings(settings.agentTools);
     // D3 §1.2 `scripting` — the D32 §4.3.2 ceiling. Assigned rather than
     // adopted because there is nothing to adopt: the group is read-only to the
     // app (no settings surface writes it yet), so there is no round trip to

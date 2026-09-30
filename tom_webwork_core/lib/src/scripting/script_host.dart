@@ -88,6 +88,13 @@ class WebworkScriptRun {
   /// is on the result either way.
   final void Function(WebworkScriptOutput line)? onOutput;
 
+  /// A **tool-driven** run's own budgets (D35 §3.5, §10): at most this many
+  /// document mutations, and at most this long. Null leaves the host's own.
+  /// A host applies the tighter of its own and these, and a run that exceeds
+  /// either is aborted and rolled back like any failed run.
+  final int? stepBudget;
+  final Duration? timeBudget;
+
   WebworkScriptRun({
     required this.document,
     required this.source,
@@ -96,6 +103,8 @@ class WebworkScriptRun {
     this.settings = ScriptingPermissionSet.empty,
     this.arguments = const [],
     this.onOutput,
+    this.stepBudget,
+    this.timeBudget,
     WebworkCancellationToken? cancellation,
   }) : cancellation = cancellation ?? WebworkCancellationToken.none;
 }

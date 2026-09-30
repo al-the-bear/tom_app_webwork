@@ -90,8 +90,12 @@ WebworkDocument sampleDoc() {
           document: document,
         ),
       ],
-      readOnly: readOnly,
-      allowScriptExecution: allowScriptExecution,
+      invocation: allowScriptExecution
+          ? WebworkAgentInvocation.withScriptExecution(
+              residualRiskShown: webworkAgentResidualRiskStatement,
+              readOnly: readOnly,
+            )
+          : WebworkAgentInvocation.mint(readOnly: readOnly),
     ),
     document: document,
     sink: sink,
@@ -649,7 +653,8 @@ void main() {
           WebworkAgentErrorCode.notFound);
 
       final second = sampleDoc();
-      final two = WebworkAgentToolContext(documents: [
+      final two = WebworkAgentToolContext(
+          invocation: WebworkAgentInvocation.mint(), documents: [
         ...h.context.documents,
         WebworkAgentDocument(
           locator: 'other.webwork',
@@ -664,7 +669,10 @@ void main() {
 
       expect(
           refusal(() =>
-              WebworkAgentToolContext(documents: const []).resolve(null)).code,
+              WebworkAgentToolContext(
+                      documents: const [],
+                      invocation: WebworkAgentInvocation.mint())
+                  .resolve(null)).code,
           WebworkAgentErrorCode.notFound);
     });
   });
@@ -674,7 +682,12 @@ void main() {
 /// will have, and the only way to reach `webwork_run_script`'s far side today.
 class _RunningContext extends WebworkAgentToolContext {
   _RunningContext(List<WebworkAgentDocument> documents, this.ran)
-      : super(documents: documents, allowScriptExecution: true);
+      : super(
+          documents: documents,
+          invocation: WebworkAgentInvocation.withScriptExecution(
+            residualRiskShown: webworkAgentResidualRiskStatement,
+          ),
+        );
 
   final List<String> ran;
 

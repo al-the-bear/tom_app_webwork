@@ -23,6 +23,7 @@ library;
 
 import '../collaboration/collaboration_settings.dart';
 import '../scripting/script_permissions.dart';
+import '../settings/agent_tool_settings.dart';
 import '../settings/ai_settings.dart';
 import '../settings/identity.dart';
 import '../settings/roaming_preferences.dart';
@@ -61,6 +62,18 @@ extension WebworkSettingsGroups on WebworkKdbxSettingsStore {
 
   set aiSettings(WebworkAiSettings settings) =>
       writeFragment(WebworkAiSettings.groupName, settings.encode());
+
+  /// The D35 §10 `agentTools` group — a tool-driven script run's budgets.
+  /// Carries no consent: `allowScriptExecution` is per invocation, and a
+  /// fragment holding it is refused.
+  WebworkAgentToolSettings get agentToolSettings =>
+      WebworkAgentToolSettings.decode(
+        readFragment(WebworkAgentToolSettings.groupName),
+        location: 'settings.${WebworkAgentToolSettings.groupName}',
+      );
+
+  set agentToolSettings(WebworkAgentToolSettings settings) =>
+      writeFragment(WebworkAgentToolSettings.groupName, settings.encode());
 
   /// The D3 §1.2 roaming `preferences` group — the choices that follow the
   /// user between devices.

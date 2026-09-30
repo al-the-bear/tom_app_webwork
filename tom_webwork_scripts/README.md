@@ -354,6 +354,14 @@ is the whole document (§4.7). Every **agent tool call** receives the proxy
 whatever the profile, so a user's script calling `agents.invoke` meets the same
 absence an agent does.
 
+## Budgets a tool-driven run is held to (D35 §10)
+
+`WebworkScriptRun` may carry its own `stepBudget` and `timeBudget`, which a
+tool-driven run takes from its D35 invocation. The host applies the **tighter**
+of each and its own ceiling — the mutation budget and the resolved permission
+timeout — so an agent's run can be held tighter than a user's, never looser. A
+run that exceeds either is abandoned and rolled back like any failed run.
+
 ## The agents corpus, and the guard it is
 
 `package:webwork/agents.dart` is a **second** library, registered only when the

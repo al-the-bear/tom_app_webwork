@@ -126,7 +126,7 @@ class WebworkD4rtScriptHost implements WebworkScriptHost {
     final runId = _uuid.v4();
     final startedAt = DateTime.now().toUtc();
     final stopwatch = Stopwatch()..start();
-    final sink = WebworkLocalDomSink(run.document, budget: mutationBudget);
+    final sink = WebworkLocalDomSink(run.document, budget: _stepBudget(run));
     // Owned by `run` rather than by `_execute`, so a run that **failed** still
     // reports what it printed before it did — which is the commonest reason
     // anybody reads a transcript at all.
@@ -197,6 +197,23 @@ class WebworkD4rtScriptHost implements WebworkScriptHost {
   /// Resolved from the document rather than taken as a field, because the
   /// headline is a *current* fact about the section and a caller that passed it
   /// would be passing a copy taken at some earlier moment.
+  /// The mutation budget of [run]: the host's, or a tool-driven run's own
+  /// when that is tighter (D35 §3.5). Exceeding it aborts and rolls back.
+  int _stepBudget(WebworkScriptRun run) {
+    final own = run.stepBudget;
+    return own != null && own < mutationBudget ? own : mutationBudget;
+  }
+
+  /// The deadline of [run]: the resolved permission timeout, or a tool-driven
+  /// run's wall-clock budget when that is tighter (D35 §3.5).
+  static Duration _timeBudget(
+    WebworkScriptRun run,
+    ScriptPermissions permissions,
+  ) {
+    final own = run.timeBudget;
+    return own != null && own < permissions.timeout ? own : permissions.timeout;
+  }
+
   static String _undoLabel(WebworkScriptRun run) {
     final sectionId = run.source.sectionId;
     final headline =
@@ -258,7 +275,7 @@ class WebworkD4rtScriptHost implements WebworkScriptHost {
         dcliBridges: permissions.dcliBridges,
         agentsApi: permissions.agentsApi,
         documentLocator: run.documentLocator,
-        budget: mutationBudget,
+        budget: _stepBudget(run),
         scopedDocument: run.profile == ScriptProfile.agent,
       ).toMap());
 
@@ -270,12 +287,13 @@ class WebworkD4rtScriptHost implements WebworkScriptHost {
       unawaited(cancellation);
 
       try {
+        final deadline = _timeBudget(run, permissions);
         final outcome = await done.future.timeout(
-          permissions.timeout,
+          deadline,
           onTimeout: () => throw _ScriptFailure(
             ScriptRunStatus.timedOut,
             WebworkScriptError(
-              'The script exceeded its ${permissions.timeout.inMilliseconds}ms '
+              'The script exceeded its ${deadline.inMilliseconds}ms '
               'deadline.',
               kind: 'timeout',
             ),

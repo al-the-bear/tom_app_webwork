@@ -38,10 +38,14 @@ class WebworkAiController extends ChangeNotifier {
     this.diagnostics = const WebworkNullDiagnostics(),
     this.discoverWorkspaces,
     this.persistSettings,
+    this.persistAgentToolSettings,
     this.retryAvailability,
     WebworkAiSettings settings = WebworkAiSettings.defaults,
+    WebworkAgentToolSettings agentToolSettings =
+        WebworkAgentToolSettings.defaults,
   }) : _provider = provider ?? const UnavailableWebworkAiProvider(),
-       _settings = settings {
+       _settings = settings,
+       _agentToolSettings = agentToolSettings {
     if (notices != null) {
       _noticeSubscription = notices.listen(_onNotice);
     }
@@ -66,6 +70,11 @@ class WebworkAiController extends ChangeNotifier {
   /// — §1.3 permits no plaintext copy, so before any P8 key exists there is
   /// nowhere to put them, and the edit is live but will not survive a restart.
   final Future<bool> Function(WebworkAiSettings settings)? persistSettings;
+
+  /// Writes the D35 §10 `agentTools` group, answering whether it landed — the
+  /// same deployment-decision callback as [persistSettings].
+  final Future<bool> Function(WebworkAgentToolSettings settings)?
+  persistAgentToolSettings;
 
   /// Asks the transports again whether one can serve, answering whether one
   /// can now (D13 §8's explicit retry).
@@ -205,6 +214,46 @@ class WebworkAiController extends ChangeNotifier {
   /// Null until an edit has been attempted: "not yet asked" is not the same
   /// answer as "asked and refused", and only the second is worth warning about.
   bool? get settingsPersisted => _settingsPersisted;
+
+  /// The D35 §10 `agentTools` group: a tool-driven script run's budgets.
+  WebworkAgentToolSettings get agentToolSettings => _agentToolSettings;
+  WebworkAgentToolSettings _agentToolSettings;
+
+  /// Whether the last [applyAgentToolSettings] reached the container; null
+  /// until one was attempted.
+  bool? get agentToolSettingsPersisted => _agentToolSettingsPersisted;
+  bool? _agentToolSettingsPersisted;
+
+  /// Adopts the `agentTools` group read at startup, without writing it back.
+  void adoptAgentToolSettings(WebworkAgentToolSettings settings) {
+    if (_agentToolSettings == settings) return;
+    _agentToolSettings = settings;
+    notifyListeners();
+  }
+
+  /// Adopts a new `agentTools` group, live, and persists it.
+  void applyAgentToolSettings(WebworkAgentToolSettings settings) {
+    _agentToolSettings = settings;
+    notifyListeners();
+    final persist = persistAgentToolSettings;
+    if (persist == null) {
+      _agentToolSettingsPersisted = false;
+      return;
+    }
+    persist(settings).then((ok) {
+      _agentToolSettingsPersisted = ok;
+      notifyListeners();
+    });
+  }
+
+  /// A D35 §5.1 invocation **without** script execution, under the current
+  /// budgets — the ordinary entry into the agent tools. One with script
+  /// execution is minted only by [showWebworkScriptExecutionGrant].
+  WebworkAgentInvocation mintInvocation({bool readOnly = false}) =>
+      WebworkAgentInvocation.mint(
+        settings: _agentToolSettings,
+        readOnly: readOnly,
+      );
 
   /// Adopts settings read at startup, without writing them back.
   ///

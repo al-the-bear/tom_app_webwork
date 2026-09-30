@@ -30,6 +30,10 @@ library;
 import 'dart:async';
 
 import '../model/document.dart';
+import '../scripting/script_host.dart';
+import '../scripting/script_permissions.dart';
+import '../scripting/script_splice.dart';
+import 'agent_invocation.dart';
 import '../scripting/dom.dart';
 import '../search/search.dart';
 import '../toc/toc.dart';
@@ -400,18 +404,20 @@ const webworkCurrentDocumentLocator = '(current document)';
 class WebworkAgentToolContext {
   final List<WebworkAgentDocument> documents;
 
-  /// D31 §2 gate 2. Every `isWrite` tool refuses under it.
-  final bool readOnly;
-
-  /// §5. Default **false**; a presentation grants it per invocation and never
-  /// by configuration.
-  final bool allowScriptExecution;
+  /// The D35 §5.1 record this call belongs to — immutable, and the **only**
+  /// place `allowScriptExecution` exists.
+  final WebworkAgentInvocation invocation;
 
   WebworkAgentToolContext({
     required this.documents,
-    this.readOnly = false,
-    this.allowScriptExecution = false,
+    required this.invocation,
   });
+
+  /// D31 §2 gate 2. Every `isWrite` tool refuses under it.
+  bool get readOnly => invocation.readOnly;
+
+  /// §5.2. Read from the invocation; a context cannot be told otherwise.
+  bool get allowScriptExecution => invocation.allowScriptExecution;
 
   /// The document [locator] names.
   ///
@@ -486,4 +492,76 @@ class WebworkAgentToolContext {
         WebworkAgentErrorCode.scriptExecutionDisabled,
         'Script execution is not enabled for this invocation.',
       );
+}
+
+/// A context that runs `webwork_run_script` on a D32 host (D35 §3.5).
+///
+/// The run is **agent-initiated**: `ScriptProfile.agent`, so its document is
+/// the §4 proxy and neither the dcli nor the agents corpus is registered, and
+/// it is bounded by the invocation's step and wall-clock budgets — exceeding
+/// either aborts it and rolls it back. A failed run is `E_SCRIPT_FAILED`.
+///
+/// The tools check `allowScriptExecution` before they get here; this checks it
+/// again, because a context that runs code must not depend on every caller
+/// having checked.
+class WebworkHostedAgentToolContext extends WebworkAgentToolContext {
+  final WebworkScriptHost host;
+
+  /// The D3 §1.2 `scripting` group — the ceiling a run's permissions resolve
+  /// under, as for any run.
+  final ScriptingPermissionSet settings;
+
+  WebworkHostedAgentToolContext({
+    required super.documents,
+    required super.invocation,
+    required this.host,
+    this.settings = ScriptingPermissionSet.empty,
+  });
+
+  @override
+  Future<Object?> runScriptSection(
+    WebworkAgentDocument document,
+    String sectionId,
+    List<Object?> arguments,
+  ) async {
+    if (!allowScriptExecution) {
+      throw const WebworkAgentToolException(
+        WebworkAgentErrorCode.scriptExecutionDisabled,
+        'Script execution is not enabled for this invocation.',
+      );
+    }
+    final section = document._document.sections[sectionId];
+    if (section == null || document.hides(sectionId)) {
+      throw const WebworkAgentToolException(
+        WebworkAgentErrorCode.notFound,
+        'No such section.',
+      );
+    }
+    // D33 §6.3: what runs is the source with its extracted parts put back,
+    // exactly as a user's run of the same section would.
+    final spliced = webworkSpliceScript(section);
+    final result = await host.run(WebworkScriptRun(
+      document: document._document,
+      documentLocator: document.locator,
+      source: WebworkScriptSource(source: spliced.source, sectionId: sectionId),
+      profile: ScriptProfile.agent,
+      settings: settings,
+      arguments: arguments,
+      stepBudget: invocation.stepBudget,
+      timeBudget: invocation.timeBudget,
+    ));
+    final log = [for (final line in result.output.lines) line.text];
+    if (!result.ok) {
+      throw WebworkAgentToolException(
+        WebworkAgentErrorCode.scriptFailed,
+        result.error?.message ?? 'The script run did not complete.',
+      );
+    }
+    return {
+      'outcome': 'ok',
+      if (result.value != null) 'returnValue': result.value,
+      'log': log,
+      'mutationCount': result.record.mutationCount,
+    };
+  }
 }

@@ -77,6 +77,7 @@ WebworkDocument sampleDoc() => WebworkDocument(rootId: idRoot)
   final document = sampleDoc();
   return (
     context: WebworkAgentToolContext(
+      invocation: WebworkAgentInvocation.mint(),
       documents: [
         WebworkAgentDocument(
           locator: 'handbook.webwork',

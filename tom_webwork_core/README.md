@@ -1302,11 +1302,25 @@ unlinking a subtree that holds one — as a `WebworkDomVisibilityException`, whi
 a tool reports as `E_SUBTREE_NOT_FULLY_VISIBLE` and which never says why. The
 user's own handle (`WebworkDom`) is untouched.
 
-What is **not** here yet is the rest of D35: the §5 invocation record and
-consent flag, the §6 audit trail, and the §7 MCP presentation. The context declares the two gates a presentation supplies —
-`readOnly` and `allowScriptExecution` — and leaves `resolve` overridable,
-because the D31 §2 scope gates and the D13 §4 rule 2 AI gate are per-document
-verdicts and that is the one place a document is named.
+**Every call carries a D35 §5.1 invocation record** (`WebworkAgentInvocation`),
+which the context takes as a required argument and reads its two gates from —
+`readOnly` and `allowScriptExecution` — so neither can be set any other way.
+The record is immutable, and its `origin` is a closed enum whose one value is
+`local-agent`. `WebworkAgentInvocation.mint` cannot grant script execution;
+`withScriptExecution` grants it only when handed the §5.4 residual-risk
+statement verbatim, as proof it was shown. That statement is written once, as
+`webworkAgentResidualRiskStatement`, and the framing audit fails if it is
+softened or removed. The invocation also carries the §10 run budgets, which
+come from the `agentTools` settings group (`WebworkAgentToolSettings`). That
+group refuses a fragment claiming `allowScriptExecution`, because consent is
+never a setting. `WebworkHostedAgentToolContext` is the context over a real
+`WebworkScriptHost`: its `webwork_run_script` runs the section under
+`ScriptProfile.agent` with those budgets, so exceeding either rolls the run back.
+
+What is **not** here yet is the §6 audit trail and the §7 presentations. The
+context leaves `resolve` overridable, because the D31 §2 scope gates and the D13
+§4 rule 2 AI gate are per-document verdicts and that is the one place a document
+is named.
 
 ## Entry points
 

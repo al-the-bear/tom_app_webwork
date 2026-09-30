@@ -114,6 +114,14 @@ void main() {
       "Object profile, List<String> withheld) =>\n"
       "    withheld.isEmpty ? null : 'withholds \${withheld.join(', ')}';\n";
 
+  /// A synthetic D35 §5.4 statement holder saying every phrase the framing
+  /// seam requires of it, so a fixture testing the word ban does not also
+  /// trip the holder half. Same role as [summaryDeclarer].
+  final riskDeclarer = {
+    residualRiskHolder:
+        "const statement = '${residualRiskPhrases.join(' ')}';\n",
+  };
+
   /// Synthetic core declarations of the three concrete annotation stores, so
   /// a fixture testing the D11-5 *ban* does not also trip its vacuity guard.
   /// [base] is a parameter because renaming it is exactly what the guard is
@@ -1105,6 +1113,7 @@ void main() {
         'tom_webwork_core/pubspec.yaml': pubspec('tom_webwork_core'),
         'tom_webwork_core/lib/src/scripting/script_permissions.dart':
             summaryDeclarer,
+        ...riskDeclarer,
         'tom_webwork_core/lib/src/scripting/script_host.dart':
             '/// Never a sandbox: the host registers bridges, it does not\n'
                 '/// confine anything.\n'
@@ -1141,6 +1150,7 @@ void main() {
         'tom_webwork_core/pubspec.yaml': pubspec('tom_webwork_core'),
         'tom_webwork_core/lib/src/scripting/script_permissions.dart':
             summaryDeclarer,
+        ...riskDeclarer,
       });
 
       final violations = auditFramingVocabulary(thin);
@@ -1164,6 +1174,7 @@ void main() {
             summaryDeclarer.replaceAll(
                 'webworkDocumentNarrowingSummary', 'webworkNarrowingSummary'),
         'tom_webwork_core/lib/src/scripting/script_host.dart': 'class Host {}\n',
+        ...riskDeclarer,
       });
 
       final violations = auditFramingVocabulary(mute);
@@ -1172,6 +1183,38 @@ void main() {
           violations.single.message,
           allOf(contains('has no producer'),
               contains('guards an empty surface')));
+    });
+
+    test(
+        'WONEPRPD138-A1: a softened residual-risk statement fails, and so does '
+        'a missing one', () {
+      // D35 §5.4 is the one sentence in the product that MUST use the words
+      // this seam bans elsewhere. Exempting its holder alone would let the
+      // statement be reworded into reassurance; so the audit exempts it only
+      // while it still says what §5.4 requires.
+      Map<String, String> tree(String? statement) => {
+            'tom_webwork_core/pubspec.yaml': pubspec('tom_webwork_core'),
+            'tom_webwork_core/lib/src/scripting/script_permissions.dart':
+                summaryDeclarer,
+            'tom_webwork_core/lib/src/scripting/script_host.dart':
+                'class Host {}\n',
+            'tom_webwork_core/lib/src/scripting/script_run.dart':
+                'class Run {}\n',
+            residualRiskHolder: ?statement,
+          };
+
+      final honest =
+          auditFramingVocabulary(fixture(tree(riskDeclarer.values.single)));
+      expect(honest, isEmpty,
+          reason: 'the holder may say "unsandboxed" and "containment"');
+
+      final softened = auditFramingVocabulary(fixture(tree(
+          "const statement = 'Scripts run safely in their own space.';\n")));
+      expect(softened.map((v) => v.message).join('\n'),
+          contains('no longer says'));
+
+      final missing = auditFramingVocabulary(fixture(tree(null)));
+      expect(missing.map((v) => v.message).join('\n'), contains('is missing'));
     });
 
     test(

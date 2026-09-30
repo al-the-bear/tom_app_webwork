@@ -601,6 +601,20 @@ reads and writes through `WebworkCacheController`, whose `persist`, `clear` and
 and the device file are the root's. It is absent when `WebworkAppState.cache`
 is null, which is a build that keeps no cache on disk.
 
+## Letting an agent run a script (D35 §5)
+
+`showWebworkScriptExecutionGrant` is the one place script execution is granted
+to an agent: a dialog **every time**, showing the D35 §5.4 residual-risk
+statement, which answers a granted invocation or null. There is no remembered
+answer and no settings switch, because consent is per invocation.
+`WebworkAiController.mintInvocation` answers the ordinary, ungranted
+invocation, under the current budgets.
+
+The settings panel's **Agent tools** section edits those budgets (the most
+changes per run, and the longest run) and states the same residual-risk
+sentence. It appears only when a script host is linked, since with nothing that
+can run a script a budget governs nothing.
+
 ## The rich-text toolbar (D6 §4)
 
 `WebworkFormattingGroup` is the third group of the icon bar and the only
