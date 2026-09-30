@@ -417,6 +417,23 @@ sections) and `password` (D10 §7). `webworkSectionPlainText(blockId:)`
 resolves through the same lookups, so the two cannot disagree.
 `test/woneprpd81_anchorable_units_test.dart` holds the table.
 
+## Where "beside" lands, and which rule covers a folder
+
+`WebworkDocument.slotOf` answers "which parent holds this section, at which
+index" by walking the tree **in reading order** from the root — the path the
+D4 §6.2 breadcrumb shows — and falls back to a scan only for a section no path
+reaches. A tab carries no path (D4 §2.2), so a section referenced from two
+places is always acted on at its first occurrence, and every "insert beside"
+agrees with the breadcrumb.
+
+`webworkLongestLocationPrefix` / `webworkLocationCovers` is the one rule by
+which a setting keyed by storage location applies to a folder: the longest
+covering location wins, matched on a path boundary (a rule on `…/team` does not
+reach `…/teammates`). Both location-keyed groups use it — `collaboration`
+(D11 §4.2, §5) and the D13 §4.2 folder layer `WebworkAiSettings.folderEnabled`,
+which `webworkAiSwitchFor` resolves between the global switch and the
+document's own opt-out, narrowing only.
+
 ## One write path (D2 §2.3 and §7)
 
 A section's fields are private. Every change goes through the document's

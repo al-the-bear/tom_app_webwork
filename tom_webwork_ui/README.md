@@ -616,6 +616,31 @@ With no body registered the group is disabled, not absent. Losing focus does
 not withdraw a body. On the phone the row has one Formatting button, which
 opens the same group as a sheet (`showWebworkFormattingSheet`).
 
+## Three surfaces that say what happened
+
+**Why AI is unavailable is on the status line** (D4 §2.3, D13 §8).
+`WebworkAiIndicator` sits beside the sync and undelivered-annotation
+indicators and shows the reason itself ("AI: …"), not a label pointing at a
+tooltip. It is absent while AI is available, while the user has switched AI
+off, and in a build with no provider; selecting it retries through the
+`retryAvailability` callback the desktop root binds to its transport
+selector. On the phone the strip carries the icon, and the reason with *Try
+again* is a row of the details sheet.
+
+**A section an action creates does not take the view** (D4 §6.1). The
+§5.5 summary insert, the iCalendar import, an extraction and a promotion all
+call `showWebworkCreatedSectionNotice`: the active tab stays put, and a notice
+names the new section with an *Open* action. The one exception is the
+spec's — an extraction into a script opens its editor to be finished.
+
+**Document properties** (D4 §5.1). The Explorer's row menu offers *Document
+properties…* on every build: the D13 §4.2 AI opt-out, the D32 §4.3.2 scripting
+narrowing per profile (switches that can only take away), and every
+preferences group this build does not know, shown read-only. Each change is
+one `updatePreferences` mutation. The app-scoped settings panel carries the
+other layers of the AI switch: the global one and, since D13 §4.2's folder
+layer landed, one switch per open folder (`ai.folderEnabled`).
+
 ## A document that could not be opened, created or saved
 
 `runWebworkOpen`, `runWebworkCreate` and `runWebworkSave` are the three

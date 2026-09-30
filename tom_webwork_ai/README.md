@@ -140,6 +140,24 @@ far end owns the Anthropic key in both paths: Webwork either never sees it
 (standalone). Capabilities are static per transport and `canEmbed` is false, so
 D13 §6 search stays lexical in wave 1.
 
+## Two things a live run and a shutdown can rely on
+
+**A satisfied live gate is not a credentialed backend.**
+`package:tom_webwork_ai/live_probe.dart` (`probeWebworkAiModel`) runs one tiny
+completion with a 30 s bound before a live AI suite spends minutes on real
+ones: a model answering runs the suite, a transport that connects with no model
+behind it **skips** it with a sentence naming the credential, and an
+unreachable transport **fails**. Measured: +2.3–2.6 s on a credentialed run;
+an unusable key skips after the bound instead of failing after the 120 s stall.
+A separate entry point because only the live suites use it.
+
+**Closing a channel waits at most two seconds** (`CliServerAiChannel.closeBound`).
+`Socket.close()` completes through a continuation queued in the zone the socket
+was last written in; a zone that never runs again — `testWidgets`' fake-async
+zone after the test body, or in effect a far end that stops reading — would
+hold the close for ever, and the standalone transport kills its child only
+after the channel closes. Past the bound the socket finishes on its own.
+
 ## Entry point
 
 `package:tom_webwork_ai/tom_webwork_ai.dart` — the only one. It is plain Dart
