@@ -167,12 +167,14 @@ class CliServerAiChannel {
     }
 
     /// Ends the completion because nothing has arrived for [stallTimeout].
-    void abandonAsStalled() => abandon(WebworkAiTransportException(
-          WebworkAiTransportErrorKind.timeout,
-          'The AI server accepted the request and then sent nothing for '
-          '${stallTimeout.inSeconds}s.',
-          transportId: transportId,
-        ));
+    void abandonAsStalled() => abandon(
+      WebworkAiTransportException(
+        WebworkAiTransportErrorKind.timeout,
+        'The AI server accepted the request and then sent nothing for '
+        '${stallTimeout.inSeconds}s.',
+        transportId: transportId,
+      ),
+    );
 
     /// Restarts the silence clock. Called for **every** message, not only for
     /// text: `system/init` and partial-message events are evidence of life
@@ -218,15 +220,16 @@ class CliServerAiChannel {
       subscription = query.listen(
         (message) {
           if (controller.isClosed) return;
-          if (message is SdkSystemEvent &&
-              isCredentialRejection(message.raw)) {
-            abandon(WebworkAiTransportException(
-              WebworkAiTransportErrorKind.remote,
-              'The AI provider rejected the credential '
-              '(HTTP ${message.raw['error_status'] ?? 401}). Check the API key '
-              'or sign-in the AI server uses.',
-              transportId: transportId,
-            ));
+          if (message is SdkSystemEvent && isCredentialRejection(message.raw)) {
+            abandon(
+              WebworkAiTransportException(
+                WebworkAiTransportErrorKind.remote,
+                'The AI provider rejected the credential '
+                '(HTTP ${message.raw['error_status'] ?? 401}). Check the API key '
+                'or sign-in the AI server uses.',
+                transportId: transportId,
+              ),
+            );
             return;
           }
           noteLiveness();
@@ -238,11 +241,13 @@ class CliServerAiChannel {
                 }
               }
             case SdkResultMessage(isError: true, :final result):
-              controller.addError(WebworkAiTransportException(
-                WebworkAiTransportErrorKind.remote,
-                result ?? 'The AI server reported a failed run.',
-                transportId: transportId,
-              ));
+              controller.addError(
+                WebworkAiTransportException(
+                  WebworkAiTransportErrorKind.remote,
+                  result ?? 'The AI server reported a failed run.',
+                  transportId: transportId,
+                ),
+              );
             default:
               // System init, partial-message events, and the success result
               // carry no completion text of their own.
@@ -300,25 +305,40 @@ class CliServerAiChannel {
 
   /// Maps an error raised by the Agent SDK layer onto the seam's error type.
   Object _translate(Object error) => switch (error) {
-        WebworkAiTransportException() => error,
-        AgentSdkQueryException() => WebworkAiTransportException(
-            WebworkAiTransportErrorKind.remote,
-            error.message,
-            transportId: transportId,
-            cause: error,
-          ),
-        _ => WebworkAiTransportException(
-            WebworkAiTransportErrorKind.protocol,
-            'The AI server sent something the adapter could not read: $error',
-            transportId: transportId,
-            cause: error,
-          ),
-      };
+    WebworkAiTransportException() => error,
+    AgentSdkQueryException() => WebworkAiTransportException(
+      WebworkAiTransportErrorKind.remote,
+      error.message,
+      transportId: transportId,
+      cause: error,
+    ),
+    _ => WebworkAiTransportException(
+      WebworkAiTransportErrorKind.protocol,
+      'The AI server sent something the adapter could not read: $error',
+      transportId: transportId,
+      cause: error,
+    ),
+  };
 
-  /// Disconnects. Idempotent.
+  /// How long [close] waits for the socket to finish closing.
+  static const closeBound = Duration(seconds: 2);
+
+  /// Disconnects, waiting at most [closeBound]. Idempotent.
+  ///
+  /// **Bounded, because the wait is not ours to finish** (woneprpd112).
+  /// `Socket.close()` completes through a continuation queued in the zone the
+  /// socket was last written in, and — measured — when that zone never runs
+  /// again the close never returns. In the product that zone is the root zone
+  /// and it always runs; in a widget test it is the fake-async zone the
+  /// completion ran in, which nothing pumps once the test body has finished,
+  /// and a far end that stops reading (a frozen editor window) stalls it the
+  /// same way. The standalone transport kills its child *after* this returns,
+  /// so an unbounded wait here also kept its SIGKILL backstop from ever
+  /// running. Past the bound the socket is left to finish on its own; a
+  /// disposal is not the place to wait on a peer.
   Future<void> close() async {
     if (client.isConnected) {
-      await client.disconnect();
+      await client.disconnect().timeout(closeBound, onTimeout: () {});
     }
   }
 }

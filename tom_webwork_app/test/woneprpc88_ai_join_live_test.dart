@@ -49,7 +49,6 @@
 @Timeout(Duration(minutes: 8))
 library;
 
-import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter/material.dart';
@@ -371,18 +370,12 @@ void main() {
       await tester.pumpAndSettle();
       expect(document.sections[idText]!.categories, before);
     }, timeout: const Timeout(Duration(minutes: 8)));
-    tearDownAll(() {
-      // Closed, NOT awaited, and that is a finding rather than laziness.
-      // Disposing this selector returns instantly when nothing has run a
-      // completion — measured, L3 alone passed in under a second — and hangs
-      // past two minutes once L1 or L2 has. Something a completion leaves
-      // behind keeps the channel open, which would make quitting the app after
-      // using AI hang too. Filed as `woneprpd112` with that reproduction;
-      // awaiting it here would only make this suite red for a defect it did
-      // not introduce, and the child dies with the test runner either way.
-      for (final transport in selector.candidates) {
-        unawaited(transport.close());
-      }
+    // Awaited (woneprpd112). The completions above run inside `testWidgets`'
+    // fake-async zone, and a socket last written in a zone nothing pumps again
+    // could not finish closing — which is why this used to be left unawaited.
+    // The channel's close is bounded now, so disposing returns within seconds.
+    tearDownAll(() async {
+      await selector.dispose();
     });
 
   }, skip: reason);
