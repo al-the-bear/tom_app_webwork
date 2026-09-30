@@ -48,7 +48,6 @@ List<WebworkAppointment> stored(WebworkSection s) =>
 Widget host(WebworkSection section) => MaterialApp(
       home: Scaffold(
         body: WebworkCalendarView(
-          index: WebworkEventIndex.build(sections: [section]),
           scope: testScope((ref) => ref.sectionId == section.id ? section : null),
           section: section,
           newAppointmentId: () => mintedId,

@@ -31,7 +31,6 @@ WebworkSection sectionWith(List<WebworkAppointment> appointments) {
 Widget host(WebworkSection section) => MaterialApp(
       home: Scaffold(
         body: WebworkCalendarView(
-          index: WebworkEventIndex.build(sections: [section]),
           scope: WebworkRenderScope(
             document: section.document!,
             registry: WebworkContentViewRegistry(),

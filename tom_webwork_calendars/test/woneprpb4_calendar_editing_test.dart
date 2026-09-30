@@ -111,9 +111,8 @@ Widget host(
     MaterialApp(
       home: Scaffold(
         body: WebworkCalendarView(
-          index: WebworkEventIndex.build(sections: [section]),
           scope: testScope((ref) => ref.sectionId == section.id ? section : null),
-          section: readOnly ? null : section,
+          section: section,
           readOnly: readOnly,
           onChanged: onChanged,
           newAppointmentId: () => mintedId,

@@ -141,13 +141,16 @@ WebworkSection? resolve(WebworkRef ref) => switch (ref.sectionId) {
       _ => null,
     };
 
-Widget host(WebworkEventIndex index,
-    {void Function(WebworkSection, WebworkIndexEntry<WebworkAppointment>)? onOpenSection,
+Widget host(WebworkSection section,
+    {WebworkAnnotationStore? annotations,
+    void Function(WebworkSection, WebworkIndexEntry<WebworkAppointment>)? onOpenSection,
     DateTime? focusedDay}) {
   return MaterialApp(
     home: Scaffold(
       body: WebworkCalendarView(
-        index: index,
+        section: section,
+        annotations: annotations,
+        readOnly: true,
         scope: testScope(resolve),
         onOpenSection: onOpenSection,
         initialFocusedDay: focusedDay ?? day(2026, 7, 22),
@@ -268,7 +271,7 @@ void main() {
         (tester) async {
       final index =
           WebworkEventIndex.build(sections: [calendarSection()]);
-      await tester.pumpWidget(host(index));
+      await tester.pumpWidget(host(calendarSection()));
       // The focused/selected day (2026-07-22) lists its section events.
       expect(row('a1', a1Start), findsOneWidget);
       expect(find.text('Review'), findsOneWidget);
@@ -285,11 +288,12 @@ void main() {
     testWidgets(
         'CAL-2.2: §6.1 collaboration appointments surface on the same calendar',
         (tester) async {
+      final store = await annotationStore();
       final index = WebworkEventIndex.build(
         sections: [calendarSection()],
-        annotations: await annotationStore(),
+        annotations: store,
       );
-      await tester.pumpWidget(host(index));
+      await tester.pumpWidget(host(calendarSection(), annotations: store));
       // Section event and sidecar event appear side by side on the same day.
       expect(row('a1', a1Start), findsOneWidget);
       expect(row('c1', c1Start), findsOneWidget);
@@ -302,9 +306,7 @@ void main() {
 
     testWidgets('CAL-2.3: month / two-week / week format navigation',
         (tester) async {
-      final index =
-          WebworkEventIndex.build(sections: [calendarSection()]);
-      await tester.pumpWidget(host(index));
+      await tester.pumpWidget(host(calendarSection()));
       final state = tester.state<WebworkCalendarViewState>(
           find.byType(WebworkCalendarView));
       expect(state.calendarFormat, CalendarFormat.month);
@@ -323,9 +325,7 @@ void main() {
     });
 
     testWidgets('CAL-2.4: page (month) and day navigation', (tester) async {
-      final index =
-          WebworkEventIndex.build(sections: [calendarSection()]);
-      await tester.pumpWidget(host(index));
+      await tester.pumpWidget(host(calendarSection()));
       final state = tester.state<WebworkCalendarViewState>(
           find.byType(WebworkCalendarView));
 
@@ -363,15 +363,14 @@ void main() {
       expect(index.eventsOnLocalDay(day(2026, 7, 29)), isEmpty);
 
       // And the day list shows the occurrence, keyed by its own start.
-      await tester.pumpWidget(host(index, focusedDay: day(2026, 8, 5)));
+      await tester.pumpWidget(host(recurringSection(), focusedDay: day(2026, 8, 5)));
       expect(row('r1', at(2026, 8, 5, 9)), findsOneWidget);
       expect(row('r1', at(2026, 7, 22, 9)), findsNothing);
     });
 
     testWidgets('CAL-2.6: an all-day event reads as a date, not a timestamp',
         (tester) async {
-      final index = WebworkEventIndex.build(sections: [allDaySection()]);
-      await tester.pumpWidget(host(index, focusedDay: day(2026, 7, 22)));
+      await tester.pumpWidget(host(allDaySection(), focusedDay: day(2026, 7, 22)));
       expect(find.text('2026-07-22 (all day)'), findsOneWidget);
       expect(find.textContaining('T00:00:00Z'), findsNothing);
     });
@@ -381,10 +380,8 @@ void main() {
     testWidgets('CAL-3.1: section event opens its calendar section',
         (tester) async {
       final opened = <(WebworkSection, WebworkIndexEntry<WebworkAppointment>)>[];
-      final index =
-          WebworkEventIndex.build(sections: [calendarSection()]);
       await tester.pumpWidget(
-          host(index, onOpenSection: (s, e) => opened.add((s, e))));
+          host(calendarSection(), onOpenSection: (s, e) => opened.add((s, e))));
 
       await tester.tap(row('a1', a1Start));
       await tester.pumpAndSettle();
@@ -406,12 +403,9 @@ void main() {
         'CAL-3.2: collaboration event opens the section it is anchored on',
         (tester) async {
       final opened = <WebworkSection>[];
-      final index = WebworkEventIndex.build(
-        sections: [calendarSection()],
-        annotations: await annotationStore(),
-      );
-      await tester.pumpWidget(
-          host(index, onOpenSection: (s, _) => opened.add(s)));
+      final store = await annotationStore();
+      await tester.pumpWidget(host(calendarSection(),
+          annotations: store, onOpenSection: (s, _) => opened.add(s)));
 
       await tester.tap(row('c1', c1Start));
       await tester.pumpAndSettle();

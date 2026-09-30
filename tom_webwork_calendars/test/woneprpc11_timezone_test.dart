@@ -143,7 +143,6 @@ void main() {
           home: Scaffold(
             body: WebworkCalendarView(
               key: ValueKey(focused),
-              index: WebworkEventIndex.build(sections: [section]),
               scope: testScope((ref) => ref.sectionId == section.id ? section : null),
               section: section,
               initialFocusedDay: focused,

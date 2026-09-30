@@ -127,10 +127,7 @@ void main() {
         MaterialApp(
           home: Scaffold(
             body: WebworkCalendarView(
-              index: WebworkEventIndex.build(
-                sections: [section],
-                annotations: await annotationStore(),
-              ),
+              annotations: await annotationStore(),
               section: section,
               scope: testScope(),
               initialFocusedDay: day(2026, 7, 22),
@@ -237,7 +234,6 @@ void main() {
           home: Scaffold(
             body: SingleChildScrollView(
               child: WebworkCalendarView(
-                index: WebworkEventIndex.build(sections: [calendarSection()]),
                 section: calendarSection(),
                 scope: testScope(),
                 initialFocusedDay: day(2026, 7, 22),

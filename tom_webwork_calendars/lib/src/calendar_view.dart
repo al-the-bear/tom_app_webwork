@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:table_calendar/table_calendar.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
@@ -21,10 +23,10 @@ import 'event_key.dart';
 class WebworkCalendarView extends StatefulWidget {
   const WebworkCalendarView({
     super.key,
-    required this.index,
+    required this.section,
     required this.scope,
+    this.annotations,
     this.onBlockSelected,
-    this.section,
     this.readOnly = false,
     this.onChanged,
     this.newAppointmentId,
@@ -32,22 +34,21 @@ class WebworkCalendarView extends StatefulWidget {
     this.initialFocusedDay,
   });
 
-  final WebworkEventIndex index;
+  /// The calendar section this view shows and, unless [readOnly], writes to.
+  ///
+  /// The view's index is this section's own §5.3 body plus the folder's §6.1
+  /// sidecar ([annotations]) — the D9 §5 *section* scope. The workspace scope
+  /// is the shell's held index and is not this one.
+  final WebworkSection section;
+
+  /// The folder's D11 store, whose appointments (§6.1) join the section's own.
+  /// Null where there is no folder store — a section rendered on its own.
+  final WebworkAnnotationStore? annotations;
 
   /// Resolves the section an event belongs to (same resolver contract used
   /// by embeds everywhere else) — for *opening* an event, which every event
   /// supports.
   final WebworkRenderScope scope;
-
-  /// The calendar section this view **writes to**, when it has one.
-  ///
-  /// Stated rather than inferred from the index. Inferring would make an empty
-  /// calendar section — the one that most needs an "add" button — the one
-  /// case with no target, and it would make writability depend on what the
-  /// resolver happens to reach rather than on what the host handed over.
-  /// Null means read-only in practice: the index still renders, and no
-  /// affordance writes.
-  final WebworkSection? section;
 
   /// Suppresses every editing affordance — what the D5 §5 merge view's
   /// base/ours/theirs panes hand in.
@@ -97,12 +98,47 @@ class WebworkCalendarViewState extends State<WebworkCalendarView> {
   late DateTime _focusedDay;
   DateTime? _selectedDay;
   CalendarFormat _calendarFormat = CalendarFormat.month;
+  /// This view's index, **owned and followed** rather than rebuilt: it is
+  /// built once per (section, store) and converges from the document's §8.2
+  /// stream and the store's change stream, so an edit — from this view, an
+  /// undo, a merge, a script — reaches the day list with no rebuild.
   late WebworkEventIndex _index;
+  StreamSubscription<WebworkChangeEvent>? _documentFeed;
+  StreamSubscription<WebworkAnnotationChange>? _storeFeed;
+
+  /// Builds [_index] for the current widget and follows its two sources.
+  ///
+  /// Only events naming **this** section are folded in: `applyEvent` appends
+  /// any section an event names, which is right for a document-wide index and
+  /// would widen this one to every calendar section in the document.
+  void _follow() {
+    _documentFeed?.cancel();
+    _storeFeed?.cancel();
+    final section = widget.section;
+    _index = WebworkEventIndex.build(
+      sections: [section],
+      annotations: widget.annotations,
+    );
+    final document = section.document;
+    _documentFeed = document?.changes.listen((event) {
+      if (event.sectionId != section.id) return;
+      if (_index.applyEvent(event, document) && mounted) setState(() {});
+    });
+    _storeFeed = widget.annotations?.changes.listen((_) {
+      if (_index.refreshAnnotations() && mounted) setState(() {});
+    });
+  }
 
   /// Test hooks: the current navigation state.
   CalendarFormat get calendarFormat => _calendarFormat;
   DateTime get focusedDay => _focusedDay;
   DateTime? get selectedDay => _selectedDay;
+
+  /// Test hooks: the index this view follows, and whether it still follows
+  /// anything — the observable halves of "converges instead of rebuilding"
+  /// and "cancels on dispose".
+  WebworkEventIndex get index => _index;
+  bool get isFollowing => _documentFeed != null || _storeFeed != null;
 
   @override
   void initState() {
@@ -113,15 +149,21 @@ class WebworkCalendarViewState extends State<WebworkCalendarView> {
     final initial = widget.initialFocusedDay ?? DateTime.now();
     _focusedDay = DateTime(initial.year, initial.month, initial.day);
     _selectedDay = _focusedDay;
-    _index = widget.index;
+    _follow();
   }
 
   @override
   void didUpdateWidget(WebworkCalendarView oldWidget) {
     super.didUpdateWidget(oldWidget);
-    // A new index from the host replaces the locally re-projected one; the host
-    // is the authority on which sections are in play.
-    if (!identical(widget.index, oldWidget.index)) _index = widget.index;
+    // Only a different section object or store needs a new index. A parent
+    // rebuild hands down the same two, and discarding the followed index then
+    // would throw its convergence away once per rebuild. A merge replaces the
+    // document model, so the section object changes and the new document is
+    // followed instead.
+    if (!identical(widget.section, oldWidget.section) ||
+        !identical(widget.annotations, oldWidget.annotations)) {
+      _follow();
+    }
   }
 
   /// The events of one square of the grid.
@@ -152,7 +194,6 @@ class WebworkCalendarViewState extends State<WebworkCalendarView> {
     final section = widget.section;
     final id = event.payload.id;
     final anchored =
-        section != null &&
         event.sectionId == section.id &&
         webworkSectionHasBlock(section, id);
     final next = anchored ? id : null;
@@ -163,6 +204,10 @@ class WebworkCalendarViewState extends State<WebworkCalendarView> {
 
   @override
   void dispose() {
+    _documentFeed?.cancel();
+    _storeFeed?.cancel();
+    _documentFeed = null;
+    _storeFeed = null;
     widget.onBlockSelected?.call(null);
     super.dispose();
   }
@@ -257,8 +302,9 @@ class WebworkCalendarViewState extends State<WebworkCalendarView> {
     // Null means the transform produced the list that was already stored — a
     // no-op edit, with nothing to undo and nothing for the host to save.
     if (undo == null) return;
+    // No re-projection here: the write went through the §2.3 API, which
+    // emitted, and [_follow]'s subscription has already folded it in.
     widget.onChanged?.call();
-    setState(() => _index = _index.rebuild());
   }
 
   /// Creates an appointment on [day] (D9 §7's "tap an empty day").

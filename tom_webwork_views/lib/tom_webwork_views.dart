@@ -32,9 +32,9 @@ import 'package:tom_webwork_ui/tom_webwork_ui.dart';
 ///   by the context's §3.7 depth — which an `AppFlowyEditor` cannot do;
 /// * `spreadsheet` → [WebworkSheetGrid], the editing PlutoGrid (edits recalc
 ///   and write back through the section body);
-/// * `calendar` → [WebworkCalendarView] over a [WebworkEventIndex] built from
-///   the section's own §5.3 appointments **and** the folder's D11 §6.1 sidecar
-///   appointments, with the D9 §7 editing surface;
+/// * `calendar` → [WebworkCalendarView], which builds and follows its own
+///   [WebworkEventIndex] over the section's §5.3 appointments **and** the
+///   folder's D11 §6.1 sidecar appointments, with the D9 §7 editing surface;
 /// * `todo` → [WebworkTodoChecklist], the D8 §4 checklist editor;
 /// * `kanban` → [WebworkBoardView], the D8 §7 board, projecting body items and
 ///   anchored D11 todos alike;
@@ -201,12 +201,9 @@ void registerWebworkContentViews(WebworkAppState app) {
           key: ValueKey(data.section.id),
           onBlockSelected: data.onBlockSelected,
           // The calendar section's own §5.3 appointments *and* the folder's
-          // §6.1 sidecar appointments, which is the whole point of the index
-          // being an aggregation rather than a codec call.
-          index: WebworkEventIndex.build(
-            sections: [data.section],
-            annotations: data.annotations,
-          ),
+          // §6.1 sidecar appointments. The view builds that index once and
+          // follows both sources itself, so nothing is rebuilt per frame.
+          annotations: data.annotations,
           scope: data.scope,
           section: data.section,
           readOnly: data.readOnly,
