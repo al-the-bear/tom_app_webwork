@@ -235,9 +235,14 @@ before it returns; the unit's push completes the entries the bytes it
 committed carried, and no others; `load` replays what the queue holds onto
 the state it read and marks those sections as waiting, keeping the state as
 read for the unit's first merge to classify against. A store that writes its
-own container appends nothing. The queue is a file of the folder's own,
-distinct from the Issues backend's §7.3 queue
-(`WebworkAnnotationQueue.unpushed`).
+own container appends nothing. The queue is a **directory of the folder's
+own**, distinct from the Issues backend's §7.3 queue
+(`WebworkAnnotationQueue.unpushed`), holding one file per entry named by a
+key the appending journal mints (`<queuedAt µs>-<instance>-<counter>`): the
+queue has more than one writer by construction, and a one-file queue numbered
+`max(existing) + 1` was measured losing one of two concurrent appends outright
+(woneprpd85). An append writes one new file and reads nothing; `pending()`
+lists the directory oldest-first; `complete(key)` deletes one file.
 
 The D11 §5 backend switch has its two primitives here, because both are
 transports-and-model work rather than UI: `migrateAnnotations` copies one store

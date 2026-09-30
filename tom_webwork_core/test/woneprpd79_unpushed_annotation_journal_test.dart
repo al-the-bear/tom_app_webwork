@@ -233,7 +233,7 @@ void main() {
           '[0930]', () async {
         final session = await start(form);
         await session.store.addComment(idIntro, comment('c1', 'in the bytes'));
-        final carried = await session.store.journalledSequences();
+        final carried = await session.store.journalledKeys();
         await session.store.addComment(idIntro, comment('c2', 'too late'));
 
         await session.store.completeJournalled(carried);

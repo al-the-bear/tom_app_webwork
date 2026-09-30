@@ -472,28 +472,28 @@ abstract base class WebworkAnnotationStoreBase
     if (containerIsSynced) return;
     if (dirtySections.isEmpty) return;
     final pending = Set.of(dirtySections);
-    final replayed = await journalledSequences();
+    final replayed = await journalledKeys();
     await persist(pending);
     dirtySections.removeAll(pending);
     // What was replayed at load is in the file now.
     await completeJournalled(replayed);
   }
 
-  /// The sequences [pendingJournal] holds now: what a push that is about to
+  /// The keys [pendingJournal] holds now: what a push that is about to
   /// encode the state will carry.
-  Future<List<int>> journalledSequences() async => [
+  Future<List<String>> journalledKeys() async => [
         for (final entry in await pendingJournal?.pending() ?? const [])
-          entry.sequence,
+          entry.key,
       ];
 
-  /// Drops [sequences] from [pendingJournal]: the bytes that carried them
-  /// have landed. A mutation made after [journalledSequences] was read has a
-  /// later sequence and stays.
-  Future<void> completeJournalled(Iterable<int> sequences) async {
+  /// Drops [keys] from [pendingJournal]: the bytes that carried them have
+  /// landed. A mutation made after [journalledKeys] was read has a later key
+  /// and stays.
+  Future<void> completeJournalled(Iterable<String> keys) async {
     final journal = pendingJournal;
     if (journal == null) return;
-    for (final sequence in sequences) {
-      await journal.complete(sequence);
+    for (final key in keys) {
+      await journal.complete(key);
     }
   }
 

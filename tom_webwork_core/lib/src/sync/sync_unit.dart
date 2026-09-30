@@ -351,7 +351,7 @@ final class WebworkCollaborationSyncUnit implements WebworkSyncUnit {
     for (var attempt = 1; attempt <= maxAttempts; attempt++) {
       // Read before the encode: a mutation made while the commit is in
       // flight is not in these bytes, and has to stay journalled.
-      final carried = await annotations.journalledSequences();
+      final carried = await annotations.journalledKeys();
       final bytes =
           await container.encode(annotations.state, current: _currentBytes);
       try {

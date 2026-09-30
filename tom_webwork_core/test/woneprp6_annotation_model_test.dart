@@ -532,10 +532,15 @@ void main() async {
       );
 
       final pending = await journal.pending();
-      expect(pending.map((e) => e.sequence), [1, 2, 3]);
+      expect(pending, hasLength(3));
+      expect(pending.map((e) => e.key).toSet(), hasLength(3),
+          reason: 'three minted keys, none reused');
+      expect(pending.map((e) => e.key).toList(),
+          pending.map((e) => e.key).toList()..sort(),
+          reason: 'oldest first');
       expect(pending.last.payload, isNull);
 
-      await journal.complete(2);
+      await journal.complete(pending[1].key);
       expect(((await journal.pending())).map((e) => e.id), [idComment, idComment]);
     });
 
@@ -544,7 +549,7 @@ void main() async {
         '— the queue cannot describe a half-instruction [0727]', () {
       expect(
         () => WebworkAnnotationJournalEntry(
-          sequence: 1,
+          key: "0000000000000001-00000000-00000000",
           sectionId: idIntro,
           kind: WebworkAnnotationKind.comment,
           change: WebworkAnnotationChangeKind.added,
@@ -555,7 +560,7 @@ void main() async {
       );
       expect(
         () => WebworkAnnotationJournalEntry(
-          sequence: 1,
+          key: "0000000000000001-00000000-00000000",
           sectionId: idIntro,
           kind: WebworkAnnotationKind.comment,
           change: WebworkAnnotationChangeKind.removed,
@@ -593,14 +598,14 @@ void main() async {
           reason: 'a queued mutation needs nothing from the process that '
               'queued it');
 
-      // A second writer continues the sequence rather than restarting it.
+      // A second writer's entry lands beside the first's, after it.
       await second.append(
         sectionId: idIntro,
         kind: WebworkAnnotationKind.comment,
         change: WebworkAnnotationChangeKind.removed,
         id: idComment,
       );
-      expect(((await first.pending())).map((e) => e.sequence), [1, 2]);
+      expect(((await first.pending())).map((e) => e.id), [idTodo, idComment]);
     });
 
     test('WONEPRP6-24: a drained journal leaves no file behind [0727]',
@@ -608,15 +613,18 @@ void main() async {
       final medium = MemoryBundleMedium();
       final journal =
           WebworkMediumAnnotationJournal(medium: medium, clock: () => t0);
-      await journal.append(
+      final entry = await journal.append(
         sectionId: idIntro,
         kind: WebworkAnnotationKind.comment,
         change: WebworkAnnotationChangeKind.removed,
         id: idComment,
       );
-      expect(await medium.exists(WebworkMediumAnnotationJournal.defaultPath), isTrue);
-      await journal.complete(1);
-      expect(await medium.exists(WebworkMediumAnnotationJournal.defaultPath), isFalse);
+      const dir = '${WebworkMediumAnnotationJournal.defaultPath}/';
+      expect((await medium.listFiles()).where((f) => f.startsWith(dir)),
+          hasLength(1));
+      await journal.complete(entry.key);
+      expect((await medium.listFiles()).where((f) => f.startsWith(dir)),
+          isEmpty);
     });
   });
 }

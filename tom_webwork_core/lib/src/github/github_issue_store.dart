@@ -1335,7 +1335,7 @@ final class WebworkGitHubIssueAnnotationStore extends WebworkAnnotationStoreBase
   /// that it exists, and whichever of the two a later replay consults wins.
   /// The store and the journal must agree, and memory is the one the user is
   /// looking at.
-  final Set<int> _reflectedInMemory = {};
+  final Set<String> _reflectedInMemory = {};
 
   /// Moves [sectionId]'s recorded mutations into the durable queue.
   Future<void> _journalSection(String sectionId) async {
@@ -1347,7 +1347,7 @@ final class WebworkGitHubIssueAnnotationStore extends WebworkAnnotationStoreBase
         id: mutation.id,
         payload: mutation.payload,
       );
-      _reflectedInMemory.add(entry.sequence);
+      _reflectedInMemory.add(entry.key);
     }
     _recorded.removeWhere((m) => m.sectionId == sectionId);
   }
@@ -1441,7 +1441,7 @@ final class WebworkGitHubIssueAnnotationStore extends WebworkAnnotationStoreBase
         // The push below writes memory either way, so a skipped entry is still
         // delivered; what is skipped is overwriting the user's current state
         // with a snapshot of what it was when the request failed.
-        if (_reflectedInMemory.contains(entry.sequence)) continue;
+        if (_reflectedInMemory.contains(entry.key)) continue;
         applyJournalEntry(entry);
       }
     }
@@ -1470,8 +1470,8 @@ final class WebworkGitHubIssueAnnotationStore extends WebworkAnnotationStoreBase
   Future<void> _completeReplay(
       String sectionId, List<WebworkAnnotationJournalEntry> entries) async {
     for (final entry in entries) {
-      await journal.complete(entry.sequence);
-      _reflectedInMemory.remove(entry.sequence);
+      await journal.complete(entry.key);
+      _reflectedInMemory.remove(entry.key);
     }
     dirtySections.remove(sectionId);
   }

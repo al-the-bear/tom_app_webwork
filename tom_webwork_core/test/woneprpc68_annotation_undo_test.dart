@@ -210,16 +210,17 @@ void main() {
     );
 
     test(
-      'C68-13: a sequence reused after a drain is still applied [0921]',
+      'C68-13: another writer\'s entry, queued after our drain, is still '
+      'applied [0921]',
       () async {
-        // The other half of scoping the skip. `WebworkMediumAnnotationJournal`
-        // numbers an entry `max(existing) + 1`, so a queue that fully drains
-        // starts again at 1 — and its own comment says why that matters: "a
-        // second process (or a second store on the same folder) may have queued
-        // since". A store that remembered every sequence it had ever queued
-        // would then skip *someone else's* entry 1, and the push that follows
-        // writes its own memory over it. The annotation is gone, and nothing
-        // reports it.
+        // The other half of scoping the skip. Until woneprpd85 the journal
+        // numbered an entry `max(existing) + 1`, so a drained queue started
+        // again at 1 and a store that remembered every number it had ever
+        // queued would skip *someone else's* entry 1. Keys are minted now and
+        // never come round again, so the collision cannot happen — what this
+        // case still holds is the property the collision would have broken: a
+        // store must apply an entry it did not queue itself, because the
+        // replay is the only thing that can.
         final server = gh.serverWithRepos();
         final medium = MemoryBundleMedium();
         final journal = WebworkMediumAnnotationJournal(medium: medium);
@@ -232,7 +233,7 @@ void main() {
         mineHttp.offline = true;
         await mine.addComment(gh.idTasks, gh.comment());
         await mine.flush();
-        expect(((await journal.pending())).single.sequence, 1);
+        final ours = ((await journal.pending())).single.key;
 
         mineHttp.offline = false;
         await mine.retryUndelivered();
@@ -251,9 +252,9 @@ void main() {
         await theirs.addComment(gh.idTasks, gh.comment(id: idTheirComment));
         await theirs.flush();
         expect(
-          ((await journal.pending())).single.sequence,
-          1,
-          reason: 'the premise: the number came round again',
+          ((await journal.pending())).single.key,
+          isNot(ours),
+          reason: 'a key is never reused, even after a drain',
         );
         await theirs.dispose();
 

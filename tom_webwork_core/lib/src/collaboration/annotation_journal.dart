@@ -8,9 +8,23 @@
 /// remote edit instead of over it.
 ///
 /// Ordering is global rather than per-section: `remove(id)` after `add(id)`
-/// must stay in that order, and a single monotonic sequence gives that for free
-/// while still letting a reader group by section.
+/// must stay in that order, and a key that sorts by the time the entry was
+/// queued gives that while still letting a reader group by section.
+///
+/// **An entry's identity is minted, never assigned from what is already
+/// there.** The queue is shared by construction — a second process, or a
+/// second store on the same folder — and a journal that numbered an entry
+/// `max(existing) + 1` read the file, chose, and wrote the file back; two
+/// writers doing that at once each read the same file and the second write
+/// replaced the first, so one mutation was gone from the only record of it
+/// (measured, `woneprpd85`). So the journal is a **directory of one file per
+/// entry**: an append is one atomic write (the `BundleMedium` contract) and
+/// touches no other writer's file, `pending` lists the directory, `complete`
+/// deletes one file. The key is `<queuedAt µs>-<instance>-<counter>`, which
+/// sorts by time across writers on one device and by counter within one.
 library;
+
+import 'dart:math';
 
 import 'package:yaml/yaml.dart' as yaml;
 
@@ -25,8 +39,10 @@ import '../model/annotation.dart';
 /// null for [WebworkAnnotationChangeKind.removed], where the id is the whole
 /// instruction.
 class WebworkAnnotationJournalEntry {
-  /// Monotonic within a journal; the replay order.
-  final int sequence;
+  /// The entry's identity and its replay order —
+  /// `<queuedAt µs>-<instance>-<counter>` — minted by the journal that
+  /// appended it and never reused.
+  final String key;
 
   final String sectionId;
   final WebworkAnnotationKind kind;
@@ -40,7 +56,7 @@ class WebworkAnnotationJournalEntry {
   final DateTime queuedAt;
 
   WebworkAnnotationJournalEntry({
-    required this.sequence,
+    required this.key,
     required this.sectionId,
     required this.kind,
     required this.change,
@@ -57,7 +73,7 @@ class WebworkAnnotationJournalEntry {
   }
 
   Map<String, Object?> toMap() => {
-        'sequence': sequence,
+        'key': key,
         'section': sectionId,
         'kind': kind.name,
         'change': change.name,
@@ -74,7 +90,7 @@ class WebworkAnnotationJournalEntry {
     );
     final rawPayload = map['payload'];
     return WebworkAnnotationJournalEntry(
-      sequence: map['sequence'] as int,
+      key: map['key'] as String,
       sectionId: map['section'] as String,
       kind: _byName(WebworkAnnotationKind.values, map['kind'], 'kind'),
       change: change,
@@ -111,7 +127,7 @@ class WebworkAnnotationJournalEntry {
       };
 
   @override
-  String toString() => 'WebworkAnnotationJournalEntry(#$sequence '
+  String toString() => 'WebworkAnnotationJournalEntry($key '
       '${change.name} ${kind.name} $id on $sectionId)';
 }
 
@@ -132,7 +148,7 @@ enum WebworkAnnotationQueue {
 /// A durable, ordered queue of annotation mutations awaiting a remote.
 abstract interface class WebworkAnnotationJournal {
   /// Queues [entry]-worth of mutation, returning the stored entry (with the
-  /// sequence the journal assigned).
+  /// key the journal minted).
   Future<WebworkAnnotationJournalEntry> append({
     required String sectionId,
     required WebworkAnnotationKind kind,
@@ -144,23 +160,44 @@ abstract interface class WebworkAnnotationJournal {
   /// Everything still awaiting replay, oldest first.
   Future<List<WebworkAnnotationJournalEntry>> pending();
 
-  /// Drops the entry with [sequence].
+  /// Drops the entry with [key].
   ///
   /// Called **only after** the corresponding API call succeeded (D11 §7.3):
   /// dropping on attempt would lose the mutation the moment the network flaps
   /// mid-replay.
-  Future<void> complete(int sequence);
+  Future<void> complete(String key);
 
   /// Drops everything. For an operator abandoning a queue they have decided
   /// not to replay — never part of a normal replay.
   Future<void> clear();
 }
 
+/// Mints entry keys for one journal instance.
+///
+/// `<queuedAt µs, 16 digits>-<instance, 8 hex>-<counter, 8 hex>`: fixed
+/// widths so the string order is the numeric order. Two instances on one
+/// device share a clock, so their entries interleave by time; two entries of
+/// one instance in the same microsecond keep their order by the counter; two
+/// instances in the same microsecond order by instance, which is arbitrary
+/// and harmless — they are different writers with no order between them.
+final class _KeyMinter {
+  final DateTime Function() clock;
+  final String instance;
+  int _counter = 0;
+
+  _KeyMinter(this.clock)
+      : instance = Random().nextInt(0x7fffffff).toRadixString(16).padLeft(8, '0');
+
+  String next(DateTime queuedAt) =>
+      '${queuedAt.microsecondsSinceEpoch.toString().padLeft(16, '0')}-'
+      '$instance-${(_counter++).toRadixString(16).padLeft(8, '0')}';
+}
+
 /// Journal held in memory. For tests, and for a session that has explicitly
 /// chosen not to persist a queue across restarts.
 final class WebworkMemoryAnnotationJournal implements WebworkAnnotationJournal {
   final List<WebworkAnnotationJournalEntry> _entries = [];
-  int _next = 1;
+  late final _KeyMinter _keys = _KeyMinter(clock);
 
   final DateTime Function() clock;
 
@@ -175,13 +212,14 @@ final class WebworkMemoryAnnotationJournal implements WebworkAnnotationJournal {
     required String id,
     Map<String, Object?>? payload,
   }) async {
+    final queuedAt = clock();
     final entry = WebworkAnnotationJournalEntry(
-      sequence: _next++,
+      key: _keys.next(queuedAt),
       sectionId: sectionId,
       kind: kind,
       change: change,
       id: id,
-      queuedAt: clock(),
+      queuedAt: queuedAt,
       payload: payload,
     );
     _entries.add(entry);
@@ -193,38 +231,46 @@ final class WebworkMemoryAnnotationJournal implements WebworkAnnotationJournal {
       List.unmodifiable(_entries);
 
   @override
-  Future<void> complete(int sequence) async =>
-      _entries.removeWhere((e) => e.sequence == sequence);
+  Future<void> complete(String key) async =>
+      _entries.removeWhere((e) => e.key == key);
 
   @override
   Future<void> clear() async => _entries.clear();
 }
 
-/// Journal persisted as one YAML file in a [BundleMedium].
+/// Journal persisted as a **directory of one YAML file per entry** in a
+/// [BundleMedium].
 ///
 /// Over the medium rather than `dart:io` for the same reason the sidecar is:
 /// the journal must work over a real folder, an in-memory one, and a remote
-/// one, and none of that is the journal's business.
+/// one, and none of that is the journal's business. One file per entry
+/// rather than one file per queue because the queue has more than one
+/// writer by construction (see the library comment): an append is then one
+/// write of one new file, and no writer ever rewrites another's entry.
 final class WebworkMediumAnnotationJournal implements WebworkAnnotationJournal {
   /// Deliberately dot-prefixed and outside the section-file naming scheme, so
   /// a bundle load never mistakes a queue for a document part.
-  static const defaultPath = '.webwork/annotation-journal.yaml';
+  static const defaultPath = '.webwork/annotation-journal';
 
-  static const formatVersion = '1';
+  static const formatVersion = '2';
 
   final BundleMedium medium;
 
-  /// Where in [medium] this queue lives — [pathFor] when one medium serves
-  /// more than one folder.
+  /// The directory in [medium] this queue lives under — [pathFor] when one
+  /// medium serves more than one folder.
   final String path;
 
   final DateTime Function() clock;
+
+  late final _KeyMinter _keys = _KeyMinter(clock);
 
   WebworkMediumAnnotationJournal({
     required this.medium,
     this.path = defaultPath,
     DateTime Function()? clock,
   }) : clock = clock ?? (() => DateTime.now().toUtc());
+
+  String _fileFor(String key) => '$path/$key.yaml';
 
   /// The queue file for [scope] under a medium shared by every folder.
   ///
@@ -273,7 +319,7 @@ final class WebworkMediumAnnotationJournal implements WebworkAnnotationJournal {
     return '.webwork/${queue.prefix}-'
         '${a.toRadixString(16).padLeft(8, '0')}'
         '${b.toRadixString(16).padLeft(8, '0')}'
-        '${readable.isEmpty ? '' : '-$readable'}.yaml';
+        '${readable.isEmpty ? '' : '-$readable'}';
   }
 
   @override
@@ -284,70 +330,63 @@ final class WebworkMediumAnnotationJournal implements WebworkAnnotationJournal {
     required String id,
     Map<String, Object?>? payload,
   }) async {
-    // Re-read rather than cache: a second process (or a second store on the
-    // same folder) may have queued since, and two writers overwriting each
-    // other's queue is exactly the loss the queue exists to prevent.
-    final entries = await _read();
-    final sequence =
-        entries.isEmpty ? 1 : entries.map((e) => e.sequence).reduce(_max) + 1;
+    // One new file, nothing read, nothing rewritten: a second writer's
+    // append lands beside this one rather than under it.
+    final queuedAt = clock();
     final entry = WebworkAnnotationJournalEntry(
-      sequence: sequence,
+      key: _keys.next(queuedAt),
       sectionId: sectionId,
       kind: kind,
       change: change,
       id: id,
-      queuedAt: clock(),
+      queuedAt: queuedAt,
       payload: payload,
     );
-    await _write([...entries, entry]);
+    await medium.writeString(
+      _fileFor(entry.key),
+      emitYamlDocument({
+        'journal': {'version': formatVersion, 'entry': entry.toMap()},
+      }),
+    );
     return entry;
   }
 
   @override
-  Future<List<WebworkAnnotationJournalEntry>> pending() async => _read();
-
-  @override
-  Future<void> complete(int sequence) async {
-    final entries = (await _read())..removeWhere((e) => e.sequence == sequence);
-    await _write(entries);
-  }
-
-  @override
-  Future<void> clear() async => _write(const []);
-
-  Future<List<WebworkAnnotationJournalEntry>> _read() async {
-    if (!await medium.exists(path)) return [];
-    final root = yaml.loadYaml(await medium.readString(path));
-    if (root is! Map) return [];
-    final journal = root['journal'];
-    if (journal is! Map) return [];
-    final entries = journal['entries'];
-    if (entries is! List) return [];
-    return [
-      for (final raw in entries)
-        WebworkAnnotationJournalEntry.fromMap(raw as Map),
-    ]..sort((a, b) => a.sequence.compareTo(b.sequence));
-  }
-
-  Future<void> _write(List<WebworkAnnotationJournalEntry> entries) async {
-    if (entries.isEmpty) {
-      // An empty queue is an absent file, so a drained journal leaves no
-      // artifact behind for a reader to wonder about.
-      await medium.delete(path);
-      return;
+  Future<List<WebworkAnnotationJournalEntry>> pending() async {
+    final entries = <WebworkAnnotationJournalEntry>[];
+    for (final file in await _files()) {
+      final root = yaml.loadYaml(await medium.readString(file));
+      if (root is! Map) continue;
+      final journal = root['journal'];
+      if (journal is! Map) continue;
+      final raw = journal['entry'];
+      if (raw is! Map) continue;
+      entries.add(WebworkAnnotationJournalEntry.fromMap(raw));
     }
-    final sorted = List.of(entries)
-      ..sort((a, b) => a.sequence.compareTo(b.sequence));
-    await medium.writeString(
-      path,
-      emitYamlDocument({
-        'journal': {
-          'version': formatVersion,
-          'entries': [for (final entry in sorted) entry.toMap()],
-        },
-      }),
-    );
+    // Oldest first: the key is the time, and the file name is the key.
+    return entries..sort((a, b) => a.key.compareTo(b.key));
   }
 
-  static int _max(int a, int b) => a > b ? a : b;
+  @override
+  Future<void> complete(String key) => medium.delete(_fileFor(key));
+
+  @override
+  Future<void> clear() async {
+    for (final file in await _files()) {
+      await medium.delete(file);
+    }
+  }
+
+  /// The entry files under [path]. A drained queue is an empty listing, so it
+  /// leaves no artifact behind for a reader to wonder about.
+  Future<List<String>> _files() async {
+    final prefix = '$path/';
+    return [
+      for (final file in await medium.listFiles())
+        if (file.startsWith(prefix) &&
+            file.endsWith('.yaml') &&
+            !file.substring(prefix.length).contains('/'))
+          file,
+    ];
+  }
 }
