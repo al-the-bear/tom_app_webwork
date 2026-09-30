@@ -24,6 +24,17 @@ class _CardDrag {
 }
 
 /// The kanban board editor.
+///
+/// **It reports no D2 §4.1 block selection, and takes no reporter** — by
+/// decision, not by omission. A card is a todo that lives in another section
+/// (a C3 body) or in the D11 store; the board owns its columns and, in a manual
+/// column, references *to* those todos. So a selected card already has an
+/// anchor — D8 §5.4's `#<section>!<item>` — and it names the todo's section,
+/// which the shell's tab wiring cannot express (a report from a tab names the
+/// tab's own section). A comment about a card is written from the todo's own
+/// editor, which is also where D8 §9.2 puts every edit of one.
+/// `webworkSectionHasBlock` answers false for a `kanban` section for the same
+/// reason, so even a reporter here would have nothing it was allowed to say.
 class WebworkBoardView extends StatefulWidget {
   const WebworkBoardView({
     super.key,
@@ -536,24 +547,49 @@ class _WebworkBoardViewState extends State<WebworkBoardView> {
       today: widget.today,
     );
 
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        if (!widget.readOnly)
-          Padding(
-            padding: const EdgeInsets.fromLTRB(8, 8, 8, 0),
-            child: Row(
-              children: [
-                TextButton.icon(
-                  onPressed: _addColumn,
-                  icon: const Icon(Icons.add),
-                  label: const Text('Add column'),
-                ),
-              ],
+    // The columns fill what is left where there is a bottom to fill to, and
+    // take a fixed band where there is not — a board embedded in a host (the
+    // §3.7 frame lays a body out inside a `Column`, which hands a non-flex
+    // child an unbounded height). An `Expanded` there is an assertion during
+    // layout, not a layout that looks wrong; see the checklist for the same
+    // decision and the reason no ancestor can make it instead. A band rather
+    // than shrink-wrap because a column's cards scroll vertically inside it,
+    // and a horizontal list of vertical lists has no intrinsic height.
+    return LayoutBuilder(
+      builder: (context, constraints) => Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          if (!widget.readOnly)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(8, 8, 8, 0),
+              child: Row(
+                children: [
+                  TextButton.icon(
+                    onPressed: _addColumn,
+                    icon: const Icon(Icons.add),
+                    label: const Text('Add column'),
+                  ),
+                ],
+              ),
             ),
+          _fill(
+            bounded: constraints.hasBoundedHeight,
+            child: _columns(projection),
           ),
-        Expanded(
-          child: ListView.builder(
+        ],
+      ),
+    );
+  }
+
+  /// The height a board takes where nothing bounds it.
+  static const double embeddedHeight = 360;
+
+  Widget _fill({required bool bounded, required Widget child}) => bounded
+      ? Expanded(child: child)
+      : SizedBox(height: embeddedHeight, child: child);
+
+  Widget _columns(WebworkBoardProjection projection) => ListView.builder(
             scrollDirection: Axis.horizontal,
             padding: const EdgeInsets.all(8),
             itemCount: projection.columns.length,
@@ -570,11 +606,7 @@ class _WebworkBoardViewState extends State<WebworkBoardView> {
               onSort: (key) => _setColumnSort(index, key),
               onOpenCard: _openCard,
             ),
-          ),
-        ),
-      ],
-    );
-  }
+          );
 }
 
 Future<String?> _promptForName(

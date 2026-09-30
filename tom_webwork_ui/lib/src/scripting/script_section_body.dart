@@ -25,6 +25,12 @@ import 'script_result_panel.dart';
 /// `tom_webwork_scripts` is plain Dart because a run happens in a worker
 /// isolate with no Flutter binding (seam ARC5-R4). So D33's UI already lives
 /// here — `WebworkScriptResultPanel` does — and this joins it.
+///
+/// **It reports no D2 §4.1 block selection.** A script body is one block
+/// scalar (D33 §2): a line is a position in a string that every edit moves,
+/// not a unit with an identity a comment could stay attached to, and
+/// `webworkSectionHasBlock` answers false for a `script` section. A script
+/// section anchors as itself; the caret is not an anchor.
 class WebworkScriptSectionBody extends StatefulWidget {
   final WebworkContentViewContext data;
 

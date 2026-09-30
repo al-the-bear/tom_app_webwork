@@ -214,7 +214,7 @@ class WebworkSheetGridState extends State<WebworkSheetGrid> {
     ];
     // Rebuild the grid from scratch on every edit: cell renderers read the
     // engine, so a fresh build shows recalculated values.
-    return PlutoGrid(
+    final grid = PlutoGrid(
       key: ValueKey(_editGeneration),
       columns: columns,
       rows: plutoRows,
@@ -232,7 +232,33 @@ class WebworkSheetGridState extends State<WebworkSheetGrid> {
         );
       },
     );
+    // A PlutoGrid lays itself out to fill its constraints, so it needs a
+    // bounded height. It has one in a tab and none where the §3.7 frame draws
+    // it — an embedded sheet, or a sheet in a section cell — because the
+    // frame lays a body out inside a `Column`, which hands a non-flex child
+    // an unbounded height, and nothing above the frame can correct that. So
+    // the decision is made here, where the row count is known: fill where
+    // there is a bottom, and otherwise take exactly the rows' own height, up
+    // to a cap above which the grid scrolls on its own.
+    return LayoutBuilder(
+      builder: (context, constraints) => constraints.hasBoundedHeight
+          ? grid
+          : SizedBox(height: embeddedHeight(rows), child: grid),
+    );
   }
+
+  /// The height a grid of [rows] rows takes where nothing bounds it: header
+  /// plus rows plus the grid's own chrome, capped so a large sheet embedded in
+  /// a host is a scrolling band rather than the whole page.
+  static double embeddedHeight(int rows) {
+    const chrome = 2 * (PlutoGridSettings.gridPadding +
+        PlutoGridSettings.gridBorderWidth);
+    final natural = PlutoGridSettings.rowTotalHeight * (rows + 1) + chrome;
+    return natural < maxEmbeddedHeight ? natural : maxEmbeddedHeight;
+  }
+
+  /// The cap on [embeddedHeight].
+  static const double maxEmbeddedHeight = 400;
 
   /// The grid's state manager once loaded (test hook).
   PlutoGridStateManager? get stateManager => _stateManager;

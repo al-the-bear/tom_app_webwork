@@ -248,6 +248,16 @@ class WebworkContentViewRegistry {
 /// The built-in read-only body used when no content package has registered an
 /// editor for a section's type. Renders the section's headline and a plain
 /// dump of its content map (never the raw fields of a password section).
+///
+/// **It reports no D2 §4.1 block selection**, because a dump has no units to
+/// select. In wave 1 this is what draws three types, and the statement differs
+/// per type: a `container` and a `password` have no anchorable unit at all
+/// (`webworkSectionHasBlock` is false for both — a container's units are its
+/// child sections, D10 §7 forbids a field anchor), so nothing is lost here; a
+/// `dataset` **does** have one, the record id, which the projection resolves
+/// and which no wave-1 body offers — its editor is D25, wave 2. Until then a
+/// dataset anchors at section level from this body, and that is a fact about
+/// the body and not about the type.
 class WebworkFallbackSectionBody extends StatelessWidget {
   final WebworkContentViewContext data;
 

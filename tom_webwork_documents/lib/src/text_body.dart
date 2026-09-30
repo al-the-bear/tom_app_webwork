@@ -17,6 +17,13 @@ import 'package:tom_webwork_ui/tom_webwork_ui.dart';
 /// `appflowy_editor` instance the D6 editor stands up, in the section's own
 /// tab; this is what a section embedded inside a host shows (D6 §3.3: an
 /// embed is a view).
+///
+/// **It never calls `data.onBlockSelected`.** The blocks it draws have ids
+/// the section resolves, so a report *would* anchor — on a section that is
+/// not the tab's subject, since this body is only ever built at depth ≥ 1,
+/// inside a host. D2 §4.1 says an embed keeps the discarding default; this
+/// body keeps it by having no selection to report at all, so the rule does
+/// not depend on which context a host happened to hand in.
 class WebworkTextSectionBody extends StatelessWidget {
   const WebworkTextSectionBody({super.key, required this.data});
 

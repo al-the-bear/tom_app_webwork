@@ -50,6 +50,19 @@ import 'package:tom_webwork_ui/tom_webwork_ui.dart';
 /// `container` and `password` keep the read-only fallback until their
 /// dedicated editors land (C8 is D10).
 ///
+/// **Block anchors (D2 §4.1).** Four registrations hand the body
+/// `data.onBlockSelected`: the D6 editor reports the caret's block, the grid
+/// its selected cell, the checklist its focused row, the calendar the tapped
+/// appointment of the section's own. The rest report nothing, and each for a
+/// stated reason rather than a missing argument: the **board** has no unit of
+/// its own (a card is another section's todo, anchored there by D8 §5.4), the
+/// **script** body is one block scalar with no unit, the **text body** at
+/// depth ≥ 1 is an embed and D2 §4.1 keeps it on the discarding default, and
+/// the fallback that draws `container`, `password` and `dataset` has no
+/// selection — the first two have no unit, the dataset's record is a unit its
+/// wave-2 editor will offer. `webworkSectionHasBlock` is total over the enum
+/// and is where each type's answer is decided.
+///
 /// It also fills the D11 §8 annotation panel's two editor slots
 /// ([WebworkAnnotationEditorRegistry]) — the todo row and the appointment
 /// dialog — for the same reason and through the same kind of seam. A panel with

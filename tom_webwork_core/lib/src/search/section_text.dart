@@ -98,7 +98,13 @@ String webworkSectionPlainText(WebworkSection section, {String? blockId}) {
       const ['title', 'description', 'location'],
     ),
     WebworkSectionType.dataset => _datasetRecordText(section, blockId),
-    _ => '',
+    // The four types with no anchorable unit — see [webworkSectionHasBlock],
+    // which is where each is decided. Named rather than defaulted so that a
+    // tenth type is a compile-time hole here and there alike.
+    WebworkSectionType.kanban ||
+    WebworkSectionType.script ||
+    WebworkSectionType.container ||
+    WebworkSectionType.password => '',
   };
 }
 
@@ -120,6 +126,26 @@ String webworkSectionPlainText(WebworkSection section, {String? blockId}) {
 /// was maintained separately would be one edit from disagreeing, and the
 /// disagreement is invisible in both directions — a false yes anchors nothing,
 /// a false no silently downgrades to a section anchor.
+///
+/// **Which types have a unit at all** is decided here, per type, and the
+/// switch is exhaustive so that a new type has to be decided rather than
+/// defaulted. Five have one — a `text` block, a `spreadsheet` cell, a `todo`
+/// item, a `calendar` appointment of the section's own, a `dataset` record.
+/// Four have none, each for a reason of its own rather than by omission:
+///
+///  * `kanban` — a board's cards are todos that live in **other** sections
+///    (C3 bodies) or in the D11 store; the board holds column definitions and,
+///    in a manual column, references *to* them. A card therefore already has
+///    an anchor, D8 §5.4's `#<section>!<item>`, and it names the todo's
+///    section and not the board. A selection on the board is a selection of
+///    something the board does not own, so the board reports nothing and a
+///    comment about a card is written from the todo's own editor.
+///  * `script` — the body is one block scalar (D33 §2). A line is a position
+///    in a string that every edit moves, not a unit with an identity, so there
+///    is nothing here a comment could stay attached to.
+///  * `container` — its units are its child *sections*, and a section anchors
+///    as itself (`sectionId` alone).
+///  * `password` — D10 §7: section-level annotations only, and never a field.
 bool webworkSectionHasBlock(WebworkSection section, String blockId) =>
     switch (section.type) {
       WebworkSectionType.text => _findTextBlock(section, blockId) != null,
@@ -129,7 +155,10 @@ bool webworkSectionHasBlock(WebworkSection section, String blockId) =>
       WebworkSectionType.calendar =>
         _findListEntry(section, 'appointments', blockId) != null,
       WebworkSectionType.dataset => _datasetRecordText(section, blockId) != '',
-      _ => false,
+      WebworkSectionType.kanban ||
+      WebworkSectionType.script ||
+      WebworkSectionType.container ||
+      WebworkSectionType.password => false,
     };
 
 /// Text: the delta runs of the block with [blockId] and of its descendants.

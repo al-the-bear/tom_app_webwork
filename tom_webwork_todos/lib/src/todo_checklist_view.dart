@@ -277,20 +277,53 @@ class _WebworkTodoChecklistState extends State<WebworkTodoChecklist> {
     ];
     final doneCount = list.done.length;
 
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        _Header(
-          total: list.items.length,
-          doneCount: doneCount,
-          collapsed: _doneCollapsed,
-          onToggleCollapse: doneCount == 0
-              ? null
-              : () => setState(() => _doneCollapsed = !_doneCollapsed),
-          onAdd: widget.readOnly ? null : _appendItem,
-        ),
-        Expanded(
-          child: ReorderableListView.builder(
+    // The list fills what is left where there is a bottom to fill to, and
+    // takes only what it needs where there is not. The §3.7 frame lays a body
+    // out inside a `Column`, which hands a non-flex child an unbounded height
+    // — an embedded todo section, and the card's section drawn in the board's
+    // §7.2 overlay, both reach `build` with `maxHeight == infinity`. An
+    // `Expanded` there is not a layout that looks wrong but an assertion
+    // during layout, and no ancestor can correct it because the frame's own
+    // `Column` re-unbounds whatever an ancestor decided. Same decision, and
+    // for the same reason, as the D9 day list and the D33 editor. The items
+    // are the body, so the unbounded arm shows all of them and lets the host
+    // scroll — a capped slice is right for a *view* of one day, not for the
+    // content itself.
+    return LayoutBuilder(
+      builder: (context, constraints) => Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          _Header(
+            total: list.items.length,
+            doneCount: doneCount,
+            collapsed: _doneCollapsed,
+            onToggleCollapse: doneCount == 0
+                ? null
+                : () => setState(() => _doneCollapsed = !_doneCollapsed),
+            onAdd: widget.readOnly ? null : _appendItem,
+          ),
+          _fill(
+            bounded: constraints.hasBoundedHeight,
+            child: _rows(visible, shrinkWrap: !constraints.hasBoundedHeight),
+          ),
+        ],
+      ),
+    );
+  }
+
+  /// [child] fills the remaining height when there is one, and takes what it
+  /// needs when there is not.
+  Widget _fill({required bool bounded, required Widget child}) =>
+      bounded ? Expanded(child: child) : child;
+
+  Widget _rows(List<WebworkTodo> visible, {required bool shrinkWrap}) =>
+      ReorderableListView.builder(
+            shrinkWrap: shrinkWrap,
+            // Shrink-wrapped, the list is one element of the host's flow and
+            // the host scrolls; a list that scrolled on its own inside one
+            // would swallow the host's gesture.
+            physics: shrinkWrap ? const NeverScrollableScrollPhysics() : null,
             buildDefaultDragHandles: false,
             itemCount: visible.length,
             // `onReorderItem` reports `newIndex` against the list with the
@@ -321,11 +354,7 @@ class _WebworkTodoChecklistState extends State<WebworkTodoChecklist> {
                 onPromote: widget.readOnly ? null : () => _promote(item),
               );
             },
-          ),
-        ),
-      ],
-    );
-  }
+          );
 }
 
 class _Header extends StatelessWidget {
