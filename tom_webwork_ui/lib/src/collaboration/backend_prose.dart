@@ -151,11 +151,15 @@ String _stepReassurance(
         'The copy did not finish, so nothing was switched — this folder still '
             'stores its annotations in ${webworkBackendLabel(active)}. Running '
             'it again is safe: anything already copied is skipped.',
-      // The converter re-opens the folder over the untouched source in a
-      // `finally`, so the file it was reading is the file that is still there.
+      // Measured (woneprpd93): the converter writes the target, removes the
+      // source last, and takes the target back out if that removal fails; the
+      // controller then re-opens the folder in a `finally`. So the file it was
+      // reading is the file that is still there — and if a discard failed too,
+      // the re-open's §4.1 warning names the two files.
       WebworkMigrationStep.convert =>
         'The conversion did not finish. The collaboration file was left as it '
-            'was, and the folder is still open on it.',
+            'was, and the folder is still open on it. If a copy in the new '
+            'form survived the failure, the folder says so when it re-opens.',
       // Retirement is the one act that cannot be re-run — but a retirement
       // that failed has not happened, so both copies survive and the handle is
       // still on offer.

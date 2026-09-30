@@ -469,7 +469,20 @@ Future<WebworkCollaborationForm> convertCollaborationContainer({
     );
   }
 
-  await storage.delete(sourceLocator);
+  // The source goes last, and a removal that fails takes the target back out:
+  // otherwise a delete refused after the commit leaves BOTH files, the folder
+  // re-opens on whichever §4.1 prefers (the encrypted one), and the panel's
+  // "left as it was, still open on it" is false in both halves. Measured
+  // (woneprpd93). The discard is best effort — if it fails too, both files
+  // survive and §4.1 discovery names the situation when the folder re-opens.
+  try {
+    await storage.delete(sourceLocator);
+  } catch (_) {
+    try {
+      await storage.delete(targetLocator);
+    } catch (_) {}
+    rethrow;
+  }
   return target;
 }
 

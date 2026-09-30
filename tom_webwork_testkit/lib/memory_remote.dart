@@ -41,6 +41,12 @@ class MemoryRemote {
     return revision == null ? null : 'h$revision';
   }
 
+  /// Forgets [locator] entirely — its files and its revision.
+  void delete(String locator) {
+    _files.remove(locator);
+    _revisions.remove(locator);
+  }
+
   Map<String, Uint8List> snapshot(String locator) =>
       Map.of(_files[locator] ?? const {});
 
@@ -213,8 +219,17 @@ class MemoryStorage extends WebworkStorage {
     return remote.apply(locator, changeset, message);
   }
 
+  /// Locators whose deletion is refused — the storage layer's "removal
+  /// failed" shape, injected per locator.
+  final Set<String> deleteFails = {};
+
   @override
-  Future<void> delete(String locator) async {}
+  Future<void> delete(String locator) async {
+    if (deleteFails.contains(locator)) {
+      throw WebworkStorageException(locator, 'could not remove $locator');
+    }
+    remote.delete(locator);
+  }
 
   @override
   Future<String?> headOf(String locator) async {

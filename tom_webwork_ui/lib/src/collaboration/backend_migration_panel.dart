@@ -628,6 +628,13 @@ class _WebworkBackendMigrationPanelState
     }
   }
 
+  /// No `catch`, by decision (woneprpd93): abandoning is local bookkeeping.
+  /// `abandon` marks the handle settled, removes it from the controller's
+  /// maps, disposes the source store (closing a stream controller, and on the
+  /// Issues backend an HTTP client — neither of which raises) and notifies.
+  /// Nothing awaits a transport and nothing is written, so there is no
+  /// failure to turn into a sentence; a throw here would be a defect in the
+  /// controller, and hiding it behind the retire prose would misname it.
   Future<void> _abandon(WebworkBackendMigration pending) async {
     setState(() {
       _running = true;
