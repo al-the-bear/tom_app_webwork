@@ -313,6 +313,7 @@ class _WebworkAppState extends State<WebworkApp> {
           // that can reach the folder and a single backend resolves nothing —
           // see the factory's own doc for what that cost (woneprpc76).
           storageBackends: _storageBackends,
+          diagnostics: _diagnostics,
         ),
         // The D11 §4.2 conversion, bound for the same reason the factory is:
         // it runs over `package:kdbx`, behind an entry point the shell may not

@@ -30,6 +30,7 @@ import 'package:tom_webwork_ui/tom_webwork_ui.dart';
 /// is in-session (see the README on `package:kdbx` under dart2js), so an
 /// offline comment is the only user work that has somewhere to survive to.
 WebworkAnnotationStoreFactory webworkWebAnnotationStores({
+  WebworkDiagnostics diagnostics = const WebworkNullDiagnostics(),
   required WebworkTokenSource tokens,
   required BundleMedium journalMedium,
 }) =>
@@ -39,7 +40,11 @@ WebworkAnnotationStoreFactory webworkWebAnnotationStores({
           // No §4.1 warnings here: discovery is about which of the two *local*
           // container forms a folder holds, and this root can build neither.
           return WebworkAnnotationStoreResult(await _issueStore(
-              scope: scope, tokens: tokens, journalMedium: journalMedium));
+            scope: scope,
+            tokens: tokens,
+            journalMedium: journalMedium,
+            diagnostics: diagnostics,
+          ));
         case WebworkAnnotationBackend.sidecar:
           throw WebworkAnnotationBackendUnavailable(
             scope: scope,
@@ -56,6 +61,7 @@ Future<WebworkAnnotationStore> _issueStore({
   required WebworkAnnotationScope scope,
   required WebworkTokenSource tokens,
   required BundleMedium journalMedium,
+  required WebworkDiagnostics diagnostics,
 }) async {
   final repo = gitHubRepoOf(scope);
   if (repo == null) {
@@ -86,5 +92,6 @@ Future<WebworkAnnotationStore> _issueStore({
       medium: journalMedium,
       path: WebworkMediumAnnotationJournal.pathFor(scope),
     ),
+    diagnostics: diagnostics,
   );
 }

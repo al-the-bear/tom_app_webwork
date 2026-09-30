@@ -30,6 +30,7 @@ import 'package:yaml/yaml.dart' as yaml;
 import '../collaboration/annotation_journal.dart';
 import '../collaboration/annotation_merge.dart';
 import '../collaboration/annotation_store.dart';
+import '../diagnostics/diagnostics.dart';
 import '../model/annotation.dart';
 import '../model/appointment.dart';
 import '../model/collaboration.dart';
@@ -231,6 +232,19 @@ final class WebworkGitHubIssueAnnotationStore extends WebworkAnnotationStoreBase
   /// Conflicts auto-resolved by the last [flush], for the merge view (D4).
   final List<WebworkAnnotationConflict> conflicts = [];
 
+  /// The D3 §7 port. Bound by the composition root; the default discards, so
+  /// forgetting to bind it changes what a build *reports* and never what it
+  /// does.
+  ///
+  /// What the store reports here is the one fact it holds at exactly the
+  /// moment it matters and that nothing else can see: a marker enumeration
+  /// that could **not** complete (§6.1.1). The fallback is correct and silent
+  /// — every later resolution pays its own two searches — so a repository
+  /// that crosses GitHub's search ceiling gets a create-flush 100× more
+  /// expensive per section with nothing said, and the first sign is a bulk
+  /// import drawing throttles for no visible reason.
+  final WebworkDiagnostics diagnostics;
+
   WebworkGitHubIssueAnnotationStore({
     required this.client,
     required this.owner,
@@ -240,6 +254,7 @@ final class WebworkGitHubIssueAnnotationStore extends WebworkAnnotationStoreBase
     DateTime Function()? clock,
     this.headlineOf,
     this.listConsistencyWindow = defaultListConsistencyWindow,
+    this.diagnostics = const WebworkNullDiagnostics(),
   })  : journal = journal ?? WebworkMemoryAnnotationJournal(),
         clock = clock ?? (() => DateTime.now().toUtc());
 
@@ -422,6 +437,11 @@ final class WebworkGitHubIssueAnnotationStore extends WebworkAnnotationStoreBase
         _markerIndexCoverage =
             (indexed: result.totalCount, known: _issueNumbers.length);
         _markerIndexComplete = false;
+        _reportIncompleteEnumeration(
+          cause: markerEnumerationIncompleteResults,
+          reportedTotal: result.totalCount,
+          page: page,
+        );
         return;
       }
       for (final issue in result.items) {
@@ -451,6 +471,13 @@ final class WebworkGitHubIssueAnnotationStore extends WebworkAnnotationStoreBase
         final known = _issueNumbers.length;
         _markerIndexCoverage = (indexed: result.totalCount, known: known);
         _markerIndexComplete = result.totalCount >= known;
+        if (!_markerIndexComplete) {
+          _reportIncompleteEnumeration(
+            cause: markerEnumerationBehindWitness,
+            reportedTotal: result.totalCount,
+            page: page,
+          );
+        }
         return;
       }
     }
@@ -458,6 +485,54 @@ final class WebworkGitHubIssueAnnotationStore extends WebworkAnnotationStoreBase
     // annotated sections than search will enumerate.
     _markerIndexCoverage = (indexed: seen, known: _issueNumbers.length);
     _markerIndexComplete = false;
+    _reportIncompleteEnumeration(
+      cause: markerEnumerationPageCeiling,
+      reportedTotal: seen,
+      page: maxPages,
+    );
+  }
+
+  /// GitHub answered `incomplete_results`: the search index was under load
+  /// and declined to finish. Transient; a later load may complete.
+  static const markerEnumerationIncompleteResults = 'incomplete-results';
+
+  /// The walk ran out of pages with more to come: the repository holds more
+  /// annotated sections than search will enumerate (the 1000-result ceiling).
+  /// Permanent for this repository, and the cost law changes with it.
+  static const markerEnumerationPageCeiling = 'page-ceiling';
+
+  /// Search's total fell short of the markered issues this load already
+  /// knew of (the §6.1.1 local witness): the index is behind the repository.
+  static const markerEnumerationBehindWitness = 'behind-witness';
+
+  /// One D3 §7 finding per enumeration that could not complete, at `warn` —
+  /// worth recording, not worth interrupting anybody over. Locators and counts
+  /// only; never a body.
+  ///
+  /// The three causes are reported apart because their remedies differ: an
+  /// `incomplete-results` answer is GitHub under load and clears on its own;
+  /// `behind-witness` is an index that has not caught up with a transfer or a
+  /// burst of creation and will; `page-ceiling` is the repository's size and
+  /// does not, so from here every new section costs two searches and a
+  /// create-flush is bound at fifteen sections a minute.
+  void _reportIncompleteEnumeration({
+    required String cause,
+    required int reportedTotal,
+    required int page,
+  }) {
+    diagnostics.log(WebworkDiagnosticEvent(
+      operation: 'annotation.marker-index.incomplete',
+      level: WebworkDiagnosticLevel.warn,
+      at: clock(),
+      fields: {
+        'repository': '$owner/$repo',
+        'scope': scope.folder,
+        'cause': cause,
+        'reportedTotal': reportedTotal,
+        'known': _issueNumbers.length,
+        'page': page,
+      },
+    ));
   }
 
   /// Fetches [sectionId]'s native comment thread, once.

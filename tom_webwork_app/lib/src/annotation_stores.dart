@@ -56,6 +56,7 @@ WebworkAnnotationStoreFactory webworkAnnotationStores({
   required WebworkTokenSource tokens,
   required BundleMedium journalMedium,
   required List<WebworkStorage> storageBackends,
+  WebworkDiagnostics diagnostics = const WebworkNullDiagnostics(),
 }) =>
     (scope, backend, form) async {
       switch (backend) {
@@ -66,7 +67,11 @@ WebworkAnnotationStoreFactory webworkAnnotationStores({
           // annotations are not in a file" is a different fact from "they are
           // in the plaintext one".
           return WebworkAnnotationStoreResult(await _issueStore(
-              scope: scope, tokens: tokens, journalMedium: journalMedium));
+            scope: scope,
+            tokens: tokens,
+            journalMedium: journalMedium,
+            diagnostics: diagnostics,
+          ));
         case WebworkAnnotationBackend.sidecar:
           return await _sidecarStore(
             scope: scope,
@@ -118,6 +123,7 @@ Future<WebworkAnnotationStore> _issueStore({
   required WebworkAnnotationScope scope,
   required WebworkTokenSource tokens,
   required BundleMedium journalMedium,
+  required WebworkDiagnostics diagnostics,
 }) async {
   final repo = gitHubRepoOf(scope);
   if (repo == null) {
@@ -153,6 +159,9 @@ Future<WebworkAnnotationStore> _issueStore({
       medium: journalMedium,
       path: WebworkMediumAnnotationJournal.pathFor(scope),
     ),
+    // The D3 §7 sink: a marker enumeration that could not complete is the one
+    // fact the store holds that an operator wants before a bulk import.
+    diagnostics: diagnostics,
   );
 }
 

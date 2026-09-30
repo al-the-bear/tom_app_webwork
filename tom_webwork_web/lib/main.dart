@@ -179,6 +179,7 @@ class _WebworkWebAppState extends State<WebworkWebApp> {
         createStore: webworkWebAnnotationStores(
           tokens: _tokens,
           journalMedium: _deviceMedium,
+          diagnostics: _diagnostics,
         ),
         // No `convertContainer`, and that is the measured limit rather than an
         // omission: the D11 §4.2 conversion writes a KDBX container, and

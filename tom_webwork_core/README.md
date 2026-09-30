@@ -258,6 +258,13 @@ labels. No backend deletes — §5 asks an operator to verify a report, and a
 verification whose only outcome is irreversible is not a verification. An
 un-retired source is simply **inert**, since a folder's backend comes from the
 §5 pin rather than from §4.1 discovery.
+The Issues store also **reports** the one fact it holds that nothing else can
+see: a marker enumeration (D11 §6.1.1) that could not complete logs one
+`annotation.marker-index.incomplete` finding at `warn` through the D3 §7 port
+the composition root binds — the repository, the counts, and the **cause**
+(`incomplete-results`, `behind-witness`, `page-ceiling`), because the three
+have three remedies and the last changes the cost law for good. A complete
+enumeration logs nothing; the fallback it reports on was correct and silent.
 
 ## Serialize / flatten (D5 §7–§8)
 
