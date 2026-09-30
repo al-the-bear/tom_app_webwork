@@ -253,13 +253,20 @@ class WebworkSheetGridState extends State<WebworkSheetGrid> {
     // the decision is made here, where the row count is known: fill where
     // there is a bottom, and otherwise take exactly the rows' own height, up
     // to a cap above which the grid scrolls on its own.
-    return LayoutBuilder(
-      builder: (context, constraints) => constraints.hasBoundedHeight
-          ? grid
-          : SizedBox(
-              height: WebworkSheetGrid.embeddedHeight(rows),
-              child: grid,
-            ),
+    // A cell *editor* is a text field, and a host offers text actions for it
+    // (D12 §3.1); focus on the grid itself stays structural, which
+    // `webworkFocusedEditingSurface` decides.
+    return WebworkEditingSurface(
+      kind: WebworkEditingSurfaceKind.sheetCell,
+      perform: widget.readOnly ? null : webworkPerformFocusedTextCommand,
+      child: LayoutBuilder(
+        builder: (context, constraints) => constraints.hasBoundedHeight
+            ? grid
+            : SizedBox(
+                height: WebworkSheetGrid.embeddedHeight(rows),
+                child: grid,
+              ),
+      ),
     );
   }
 

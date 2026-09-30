@@ -46,9 +46,18 @@ is in the same position — and it is not fixable from this side, because
 
 ## What is not here yet
 
-The rest of D12, each piece with a todo of its own: the §3.1 focus-dependent
-action expansion, §2.2 undo-history metadata, the §4 `ForgeModule` descriptor
-and views, §5 hosted keys and settings, and §6 diagnostics.
+The rest of D12, each piece with a todo of its own: §2.2 undo-history
+metadata, the §4 `ForgeModule` descriptor and views, §5 hosted keys and
+settings, and §6 diagnostics.
+
+## What it offers, by what the keyboard is in
+
+The action set follows the real focus (D12 §3.1). With the keyboard outside
+any editing surface — or in a password field — Forge is offered undo, redo and
+save. In a rich-text body or a spreadsheet cell editor it is also offered cut,
+copy, paste and select all, which the surface performs itself; the grid with no
+cell open is structural. Undo and redo always reach the document's own history.
+The line actions are never offered, because nothing here has lines.
 
 ## Saving, and what Forge keeps of the view
 

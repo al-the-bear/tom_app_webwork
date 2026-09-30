@@ -255,6 +255,27 @@ class _WebworkDocumentEditorState extends State<WebworkDocumentEditor> {
     if (unreadable != null) {
       return _UnreadableBody(message: unreadable);
     }
+    // Marked as a rich-text editing surface, so a host can tell the keyboard is
+    // in a text body (D12 §3.1) and hand it the clipboard commands, which the
+    // editor's own command events perform against its own selection.
+    return WebworkEditingSurface(
+      kind: WebworkEditingSurfaceKind.richText,
+      perform: widget.data.readOnly ? null : _perform,
+      child: _editor(),
+    );
+  }
+
+  bool _perform(WebworkEditingCommand command) {
+    final event = switch (command) {
+      WebworkEditingCommand.cut => cutCommand,
+      WebworkEditingCommand.copy => copyCommand,
+      WebworkEditingCommand.paste => pasteCommand,
+      WebworkEditingCommand.selectAll => selectAllCommand,
+    };
+    return event.handler(_editorState) == KeyEventResult.handled;
+  }
+
+  Widget _editor() {
     return AppFlowyEditor(
       key: ValueKey(widget.data.section.id),
       editorState: _editorState,

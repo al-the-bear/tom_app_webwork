@@ -35,6 +35,9 @@ WebworkDocument _doc() => WebworkDocument(rootId: _idRoot)
   );
 
 void main() {
+  // The editor follows the keyboard focus from its constructor (D12 §3.1),
+  // which needs a binding even outside a widget test.
+  TestWidgetsFlutterBinding.ensureInitialized();
   late Directory dir;
   late ForgeWebworkEditor editor;
   late String bundle, zip, kdbx;

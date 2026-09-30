@@ -58,7 +58,39 @@ class ForgeWebworkEditor extends ForgeSchemaEditor {
     _title = ValueNotifier<String>(_titleFor(documentLocator));
     _dirty.value = app.workspace.isDirty(documentLocator);
     app.addListener(_onAppChanged);
+    FocusManager.instance.addListener(_onFocusChanged);
   }
+
+  /// The editing surface the keyboard is in, inside this editor's rendering,
+  /// or null when the focus is structural (D12 §3.1). Followed from the real
+  /// focus rather than set by anyone.
+  WebworkEditingSurface? _focused;
+
+  void _onFocusChanged() {
+    final next = webworkFocusedEditingSurface(within: _mainKey.currentContext);
+    if (next?.kind == _focused?.kind &&
+        identical(next?.perform, _focused?.perform)) {
+      return;
+    }
+    _focused = next;
+    if (!_stateChanges.isClosed) _stateChanges.add(null);
+  }
+
+  /// The surface the clipboard set is offered for: a rich-text body or a cell
+  /// editor that can perform it. A password field never is — its copy is a
+  /// password-domain action with auto-clear, not a `forge.edit.*` one.
+  WebworkEditingSurface? get _clipboardSurface {
+    final surface = _focused;
+    if (surface == null || surface.perform == null) return null;
+    return surface.kind == WebworkEditingSurfaceKind.password ? null : surface;
+  }
+
+  static const _clipboardCommands = {
+    StandardEditingActions.cutActionId: WebworkEditingCommand.cut,
+    StandardEditingActions.copyActionId: WebworkEditingCommand.copy,
+    StandardEditingActions.pasteActionId: WebworkEditingCommand.paste,
+    StandardEditingActions.selectAllActionId: WebworkEditingCommand.selectAll,
+  };
 
   /// The hosted workspace. The **same** object a standalone build assembles:
   /// this adapter chooses no implementations of its own.
@@ -103,6 +135,7 @@ class ForgeWebworkEditor extends ForgeSchemaEditor {
   /// keep being notified — and would keep a closed stream controller's `add`
   /// guarded only by the `isClosed` check above.
   void dispose() {
+    FocusManager.instance.removeListener(_onFocusChanged);
     app.removeListener(_onAppChanged);
     _stateChanges.close();
     _title.dispose();
@@ -219,42 +252,62 @@ class ForgeWebworkEditor extends ForgeSchemaEditor {
 
   // ── EditorActionProvider ──
 
-  /// The §3.1 structural set. The focus-dependent expansion — the full
-  /// clipboard set while a rich-text block or a spreadsheet cell editor has
-  /// focus — is not here: nothing yet reports that focus to this adapter, and
-  /// advertising an action the editor cannot perform is worse than advertising
-  /// none, because the shell would enable it.
+  /// D12 §3.1, by what the keyboard is in. Structural focus — and a password
+  /// field — gets undo, redo and save; a rich-text body or a cell editor adds
+  /// the clipboard set, which the surface performs. Undo and redo reach the D2
+  /// stack in every state, so structural and text edits share one history.
+  ///
+  /// The line actions of `standardActionIds` (delete / duplicate / move line,
+  /// toggle comment) are never advertised: a block editor and a cell have no
+  /// line to act on, and an advertised action the editor cannot perform is one
+  /// the shell enables.
   @override
-  Set<String> get supportedActionIds => const {
+  Set<String> get supportedActionIds => {
         StandardEditingActions.undoActionId,
         StandardEditingActions.redoActionId,
         StandardEditingActions.saveActionId,
+        if (_clipboardSurface != null) ..._clipboardCommands.keys,
       };
 
+  /// §3.2: the same signal. Never a text buffer — a rich-text body is not one
+  /// string and a cell is not the document.
   @override
-  EditorCapabilities get capabilities => const EditorCapabilities(
+  EditorCapabilities get capabilities => EditorCapabilities(
         hasTextBuffer: false,
         supportsUndoRedo: true,
-        supportsClipboard: false,
+        supportsClipboard: _clipboardSurface != null,
         supportsLineEditing: false,
-        supportsSelection: false,
+        supportsSelection: _clipboardSurface != null,
       );
 
+  /// Selection is not tracked per surface, so while a surface offers the
+  /// clipboard set it is reported as selectable text: an advertised action is
+  /// then enabled, and a cut with nothing selected does what the surface does
+  /// with it — nothing.
   @override
   EditorStateSnapshot get stateSnapshot {
     final stack = undoStack;
+    final text = _clipboardSurface != null;
     return EditorStateSnapshot(
       hasContent: _document != null,
       isEditable: true,
       canUndo: stack?.canUndo ?? false,
       canRedo: stack?.canRedo ?? false,
-      isTextMode: false,
+      hasSelection: text,
+      hasFocus: _focused != null,
+      isTextMode: text,
     );
   }
 
   @override
   bool executeAction(String actionId) {
     if (actionId == StandardEditingActions.saveActionId) return _save();
+    final command = _clipboardCommands[actionId];
+    if (command != null) {
+      // Asked of the focus as it is now, not as it was when the menu opened.
+      _onFocusChanged();
+      return _clipboardSurface?.perform?.call(command) ?? false;
+    }
     final stack = undoStack;
     if (stack == null) return false;
     switch (actionId) {

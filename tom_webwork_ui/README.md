@@ -28,6 +28,12 @@ more than one document at once:
   resolver parameter that defaults to "see nothing" is one a caller can forget
   silently, and the three that forgot it were the most visible surfaces in the
   shell.
+- **`WebworkEditingSurface`** — a content body marks the subtree the keyboard
+  edits in, naming its kind (rich text, a cell editor, a password field) and a
+  `perform` over the closed `WebworkEditingCommand` set. A host reads the real
+  focus through `webworkFocusedEditingSurface` rather than asking the body;
+  `webworkPerformFocusedTextCommand` is the performer for a surface built on a
+  Flutter text field. The Forge adapter's action set rests on it (D12 §3.1).
 - **`WebworkContentViewRegistry`** — the seam that keeps this package on
   `tom_webwork_core` alone. A content package registers a body builder per
   `WebworkSectionType`; the shell owns the section frame (headline, breadcrumb,
