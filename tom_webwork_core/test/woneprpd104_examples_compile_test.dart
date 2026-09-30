@@ -24,6 +24,7 @@ import 'dart:io';
 import 'package:path/path.dart' as p;
 import 'package:test/test.dart';
 import 'package:tom_webwork_testkit/workspace_roots.dart';
+import 'package:tom_webwork_testkit/dart_cli.dart';
 
 /// Package name → why its example cannot be analyzed on its own.
 const _cannotCompileStandalone = <String, String>{};
@@ -43,7 +44,7 @@ List<Directory> _packagesWithExamples(Directory root) => [
     ]..sort((a, b) => a.path.compareTo(b.path));
 
 Future<ProcessResult> _analyze(Directory package) => Process.run(
-      Platform.resolvedExecutable,
+      requireWebworkDartCli('analyze the examples'),
       ['analyze', 'example'],
       workingDirectory: package.path,
     ).timeout(_perPackage);

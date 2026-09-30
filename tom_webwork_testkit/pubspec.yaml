@@ -2,7 +2,7 @@ name: tom_webwork_testkit
 description: >-
   Test support shared between the Webwork packages: the in-memory GitHub
   server, the in-memory remote, the live-credential contract and the
-  workspace-root walk. A dev dependency only; nothing a product links.
+  workspace-root walk and the Dart CLI resolver. A dev dependency only; nothing a product links.
   License: GPL-3.0-or-later.
 publish_to: none
 version: 0.1.0

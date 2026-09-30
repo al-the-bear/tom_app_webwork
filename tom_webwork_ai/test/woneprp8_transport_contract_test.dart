@@ -34,6 +34,7 @@ import 'package:tom_webwork_ai/tom_webwork_ai.dart';
 
 import 'support/fake_ai_server.dart';
 import 'support/spawn_timings.dart';
+import 'support/stand_in.dart';
 import 'support/path_ai_server.dart' show pathReportPrefix;
 
 /// Builds a transport bound to an already-running fixture, plus a name.
@@ -56,7 +57,7 @@ Future<WebworkAiTransport> _hosted(FakeAiServer server) async =>
 /// production spawns `webwork_ai_server.js` under Node.
 Future<WebworkAiTransport> _standalone(FakeAiServer _) async =>
     StandaloneNodeAiTransport(
-      nodeExecutable: Platform.resolvedExecutable,
+      nodeExecutable: standInExecutable,
       serverScript: 'test/support/fake_ai_server.dart',
       startupTimeout: spawnStartupTimeout,
     );
@@ -314,7 +315,7 @@ void main() {
     test('a missing script is unreachable, with the path in the message',
         () async {
       final transport = StandaloneNodeAiTransport(
-        nodeExecutable: Platform.resolvedExecutable,
+        nodeExecutable: standInExecutable,
         serverScript: 'test/support/does_not_exist.dart',
       );
       expect(await transport.probe(), isFalse);
@@ -394,7 +395,7 @@ void main() {
       // refused everything it could not recognise would refuse that too — the
       // suite would then be testing the check rather than the transport.
       final transport = StandaloneNodeAiTransport(
-        nodeExecutable: Platform.resolvedExecutable,
+        nodeExecutable: standInExecutable,
         serverScript: 'test/support/fake_ai_server.dart',
         startupTimeout: spawnStartupTimeout,
       );
@@ -411,7 +412,7 @@ void main() {
       // measured, and reported only as "exited with code 1".
       final reported = <String>[];
       final transport = StandaloneNodeAiTransport(
-        nodeExecutable: Platform.resolvedExecutable,
+        nodeExecutable: standInExecutable,
         serverScript: 'test/support/path_ai_server.dart',
         startupTimeout: spawnStartupTimeout,
         onStderr: reported.add,
@@ -426,7 +427,7 @@ void main() {
       expect(line, isNotEmpty, reason: 'the child did not report its PATH');
 
       final childPath = line.substring(pathReportPrefix.length);
-      final runtimeDir = File(Platform.resolvedExecutable).parent.path;
+      final runtimeDir = File(standInExecutable).parent.path;
       final separator = Platform.isWindows ? ';' : ':';
       expect(childPath.split(separator).first, runtimeDir,
           reason: 'the chosen runtime must win over whatever PATH already had');
@@ -457,7 +458,7 @@ void main() {
 
     test('close terminates the child process it started', () async {
       final transport = StandaloneNodeAiTransport(
-        nodeExecutable: Platform.resolvedExecutable,
+        nodeExecutable: standInExecutable,
         serverScript: 'test/support/fake_ai_server.dart',
         startupTimeout: spawnStartupTimeout,
       );
@@ -754,7 +755,7 @@ void main() {
       // the long silent retry was *measured* on the standalone path, against
       // the real Agent SDK.
       final transport = StandaloneNodeAiTransport(
-        nodeExecutable: Platform.resolvedExecutable,
+        nodeExecutable: standInExecutable,
         serverScript: 'test/support/fake_ai_server_hang.dart',
         startupTimeout: spawnStartupTimeout,
         stallTimeout: const Duration(milliseconds: 300),

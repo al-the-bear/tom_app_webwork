@@ -36,7 +36,6 @@
 @Timeout(Duration(seconds: 90))
 library;
 
-import 'dart:io';
 
 import 'package:test/test.dart';
 import 'package:tom_webwork_ai/tom_webwork_ai.dart';
@@ -44,6 +43,7 @@ import 'package:tom_webwork_core/tom_webwork_core.dart';
 
 import 'support/fake_ai_server.dart';
 import 'support/spawn_timings.dart';
+import 'support/stand_in.dart';
 
 const _idFocus = '00000000-0000-4000-8000-000000000010';
 const _idNote = '00000000-0000-4000-8000-000000000011';
@@ -152,7 +152,7 @@ void main() {
 
     test('via the standalone transport, read off the child\'s echo', () async {
       final transport = StandaloneNodeAiTransport(
-        nodeExecutable: Platform.resolvedExecutable,
+        nodeExecutable: standInExecutable,
         serverScript: 'test/support/echo_ai_server.dart',
         startupTimeout: spawnStartupTimeout,
       );

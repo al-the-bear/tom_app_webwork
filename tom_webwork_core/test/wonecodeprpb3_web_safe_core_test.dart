@@ -31,8 +31,8 @@
 /// library timeout ends it. A guard whose wrong-runner failure is a three
 /// minute hang is one people learn to distrust, and this one is load-bearing:
 /// a single `dart:io` import in the default barrel takes the whole web
-/// platform away. [_dartExecutable] therefore returns something named `dart`
-/// or nothing at all, which closes that failure class by construction rather
+/// platform away. The shared `webworkDartCli` (tom_webwork_testkit) therefore
+/// returns something named `dart` or nothing at all, which closes that failure class by construction rather
 /// than by a timeout.
 ///
 /// The walk itself is [importClosureOf], shared with the woneprp5 entry-point
@@ -53,36 +53,9 @@ import 'dart:io';
 import 'package:path/path.dart' as p;
 import 'package:test/test.dart';
 
+import 'package:tom_webwork_testkit/dart_cli.dart';
+
 import '../tool/package_seams.dart';
-
-/// The Dart CLI, or null when this machine has none on offer.
-///
-/// Split from its two inputs so both branches are reachable from a test: the
-/// machine this runs on has a Dart CLI by definition, so the interesting case
-/// — the one this todo exists for — could not otherwise be exercised at all.
-///
-/// Two sources, cheapest first. When the runner **is** the Dart CLI nothing is
-/// spawned, which is why the ordinary `dart test` path costs nothing; under
-/// any other runner the PATH is asked. What it will not do is hand back the
-/// runner's own binary on faith — see the header for what that costs.
-String? dartFrom(String running, String? Function() lookupOnPath) {
-  if (p.basenameWithoutExtension(running) == 'dart') return running;
-  final found = lookupOnPath();
-  return (found == null || found.isEmpty) ? null : found;
-}
-
-String? _dartOnPath() {
-  final found = Process.runSync(
-    Platform.isWindows ? 'where' : 'which',
-    const ['dart'],
-    runInShell: false,
-  );
-  if (found.exitCode != 0) return null;
-  return (found.stdout as String).trim().split('\n').first.trim();
-}
-
-String? _dartExecutable() =>
-    dartFrom(Platform.resolvedExecutable, _dartOnPath);
 
 /// Why the compile probe cannot run, or null when it can.
 ///
@@ -116,47 +89,12 @@ void main() {
       };
 
   group('WONECODEPRPC98 the compiler is located, not assumed', () {
-    test('WONECODEPRPC98-1: under `dart test` the runner is the compiler, and '
-        'nothing is spawned [0922]', () {
-      // The property that keeps the ordinary path at ~1s: no subprocess is
-      // needed to answer a question the runner already answers.
-      var asked = false;
-      expect(dartFrom('/sdk/bin/dart', () {
-        asked = true;
-        return '/elsewhere/dart';
-      }), '/sdk/bin/dart');
-      expect(asked, isFalse,
-          reason: 'the PATH was consulted although the runner was already the '
-              'Dart CLI');
-    });
-
-    test('WONECODEPRPC98-2: under another runner the PATH answers [0922]', () {
-      // `flutter_tester` is the runner `flutter test` supplies. Measured, it
-      // does not reject `compile js`: it prints three engine errors, starts a
-      // Dart VM service and never exits. Finding a real `dart` is what turns
-      // that three-minute hang into a one-second compile.
-      expect(
-        dartFrom('/flutter/cache/artifacts/engine/x/flutter_tester',
-            () => '/sdk/bin/dart'),
-        '/sdk/bin/dart',
-      );
-    });
-
-    test('WONECODEPRPC98-3: with no Dart CLI anywhere the answer is null, not '
-        'the runner [0922]', () {
-      // The case the old code got wrong by construction: it handed back
-      // whatever was running. Null is what lets the compile test fail in
-      // milliseconds with a sentence instead of at a timeout with nothing.
-      expect(dartFrom('/flutter/x/flutter_tester', () => null), isNull);
-      expect(dartFrom('/flutter/x/flutter_tester', () => ''), isNull,
-          reason: 'an empty `which` result is a miss, not a path');
-    });
-
     test('WONECODEPRPC98-4: a missing CLI is explained, not merely refused '
         '[0922]', () {
       // What the guard is *for*. The branch itself cannot be reached where
       // this suite runs — see `missingDartReason` — so what is pinned is the
-      // sentence, which is the part that has to survive an edit.
+      // sentence, which is the part that has to survive an edit. How the CLI
+      // is found is `webworkDartFrom`'s, tested in tom_webwork_testkit.
       expect(missingDartReason('/sdk/bin/dart'), isNull);
 
       final reason = missingDartReason(null);
@@ -171,12 +109,6 @@ void main() {
               'cargo-culted into a Flutter package');
     });
 
-    test('WONECODEPRPC98-5: this machine resolves one [0922]', () {
-      // Anti-vacuity for the three above: they drive a seam, and a seam whose
-      // real caller is broken proves nothing.
-      expect(_dartExecutable(), isNotNull);
-      expect(p.basenameWithoutExtension(_dartExecutable()!), 'dart');
-    });
   });
 
   group('WONECODEPRPB3 web-safe core', () {
@@ -217,7 +149,7 @@ void main() {
       // Resolved **before** anything is spawned, so a machine with no Dart CLI
       // fails here in milliseconds with a sentence that ends the
       // investigation, rather than at the timeout with nothing to read.
-      final dart = _dartExecutable();
+      final dart = webworkDartCli();
       expect(missingDartReason(dart), isNull,
           reason: missingDartReason(dart) ?? '');
 

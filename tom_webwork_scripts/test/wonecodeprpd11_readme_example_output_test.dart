@@ -18,6 +18,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:test/test.dart';
+import 'package:tom_webwork_testkit/dart_cli.dart';
 
 import '../example/readme_example.dart' as example;
 
@@ -61,7 +62,7 @@ void main() {
     // Calling `main()` in-process returns either way, so this one is a
     // subprocess on purpose.
     final process = await Process.start(
-      Platform.resolvedExecutable,
+      requireWebworkDartCli('run the README example'),
       ['run', 'example/readme_example.dart'],
     );
     final output = process.stdout.transform(utf8.decoder).join();

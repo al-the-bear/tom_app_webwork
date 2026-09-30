@@ -24,13 +24,15 @@ library;
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:tom_webwork_testkit/dart_cli.dart';
 
 void main() {
   final sep = Platform.pathSeparator;
 
   /// The `dart` this machine runs. Under `flutter test` the resolved
   /// executable is `flutter_tester`, so it cannot be reused.
-  late final String dartExecutable = _resolveDart();
+  late final String dartExecutable =
+      requireWebworkDartCli('run the release gate as a command');
 
   /// `tool/package_app.dart`, absolute — the child runs from a fake build
   /// tree, so a relative path would resolve against that instead.
@@ -114,17 +116,6 @@ void main() {
 /// A hard failure rather than a skip when it is absent: every machine that can
 /// run this suite has a Dart SDK, so a skip here would only ever hide a broken
 /// environment.
-String _resolveDart() {
-  final which = Platform.isWindows ? 'where' : 'which';
-  final found = Process.runSync(which, ['dart'], runInShell: false);
-  final path = (found.stdout as String).trim().split('\n').first.trim();
-  if (found.exitCode == 0 && path.isNotEmpty) return path;
-  throw StateError(
-    'No `dart` on PATH. The release gate is a command, so testing it needs '
-    'one. Add the Flutter SDK\'s bin directory to PATH.',
-  );
-}
-
 /// The same three layouts `tool/package_app.dart` searches, rooted at [root].
 String _executableDirIn(String root, String sep) => switch (
         Platform.operatingSystem) {

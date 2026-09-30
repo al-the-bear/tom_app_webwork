@@ -16,6 +16,7 @@
 /// This library exports all four.
 library;
 
+export 'dart_cli.dart';
 export 'fake_github_server.dart';
 export 'github_live_config.dart';
 export 'memory_remote.dart';

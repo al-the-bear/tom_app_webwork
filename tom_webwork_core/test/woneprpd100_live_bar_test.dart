@@ -14,6 +14,7 @@ library;
 import 'dart:io';
 
 import 'package:test/test.dart';
+import 'package:tom_webwork_testkit/dart_cli.dart';
 
 import '../tool/live_test_log.dart';
 
@@ -89,7 +90,7 @@ void main() {
         ['--name', 'X'],
         ['--file', 'test/woneprp5_github_storage_live_test.dart'],
       ]) {
-        final r = Process.runSync(Platform.resolvedExecutable,
+        final r = Process.runSync(requireWebworkDartCli('run the live-test runner'),
             ['run', 'tool/run_live_tests.dart', '--ledger', ...extra]);
         expect(r.exitCode, 1, reason: 'with $extra');
         expect('${r.stderr}', contains('--ledger records the standing bar'),
