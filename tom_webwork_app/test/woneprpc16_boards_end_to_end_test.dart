@@ -138,7 +138,7 @@ WebworkAppState _buildState({bool annotations = false}) {
               displayName: 'Alexis K',
               authorId: 'alexis',
             ),
-            createStore: (scope, backend) =>
+            createStore: (scope, backend, form) =>
                 WebworkAnnotationStoreResult(_MemoryStore(scope)),
           ),
   );

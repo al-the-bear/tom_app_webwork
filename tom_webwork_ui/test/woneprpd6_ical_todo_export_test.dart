@@ -137,7 +137,7 @@ Future<({WebworkAppState app, _Actions actions})> open(
     actions: actions,
     annotations: WebworkAnnotationController(
       settings: WebworkCollaborationSettings(),
-      createStore: (scope, backend) =>
+      createStore: (scope, backend, form) =>
           WebworkAnnotationStoreResult(_MemoryStore(scope)),
     ),
   );

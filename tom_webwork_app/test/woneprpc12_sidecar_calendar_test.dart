@@ -116,7 +116,7 @@ WebworkAppState buildState() {
     keys: keys,
     annotations: WebworkAnnotationController(
       settings: WebworkCollaborationSettings(),
-      createStore: (scope, backend) =>
+      createStore: (scope, backend, form) =>
           WebworkAnnotationStoreResult(_MemoryStore(scope)),
     ),
   );

@@ -16,10 +16,8 @@ import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:tom_webwork_app/src/annotation_stores.dart';
-import 'package:tom_webwork_app/src/app_settings.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 import 'package:tom_webwork_core/tom_webwork_github.dart';
-import 'package:tom_webwork_core/tom_webwork_io.dart';
 import 'package:tom_webwork_core/tom_webwork_kdbx.dart';
 import 'package:tom_webwork_ui/tom_webwork_ui.dart';
 
@@ -82,37 +80,24 @@ WebworkKeyProvider _keys() => WebworkKeyProvider(
       defaultKey: Credentials(ProtectedValue.fromString('open sesame')),
     );
 
-/// Settings carrying nothing but a `collaboration` group.
-///
-/// The container is never read — [WebworkAppSettings.hydrate] is not called —
-/// so the locator only has to be a string. What matters is the group, which is
-/// what the factory consults.
-WebworkAppSettings _settingsWith(WebworkCollaborationSettings collaboration) =>
-    WebworkAppSettings(
-      WebworkSettingsContainer(
-        locator: '/nowhere/${WebworkSettingsContainer.fileName}',
-        storage: const LocalFileSystemStorage(),
-        keys: _keys(),
-      ),
-    )..collaboration = collaboration;
-
 /// One call into the composition root's factory, for [backend] over a folder
 /// whose contents are exactly [paths].
 Future<WebworkAnnotationStoreResult> build({
   Iterable<String> paths = const [],
   WebworkAnnotationBackend backend = WebworkAnnotationBackend.sidecar,
   WebworkAnnotationScope scope = _scope,
-  WebworkAppSettings? settings,
+  WebworkCollaborationSettings? settings,
   Iterable<WebworkToken> tokens = const [],
 }) {
   final factory = webworkAnnotationStores(
     keys: _keys(),
     tokens: InMemoryTokenSource(tokens),
-    settings: () => settings,
     storageBackends: [_PathStorage(paths)],
     journalMedium: MemoryBundleMedium(),
   );
-  return Future.value(factory(scope, backend));
+  // What the controller hands over: the form the group asks for here.
+  return Future.value(
+      factory(scope, backend, settings?.formFor(scope.folder)));
 }
 
 void main() {
@@ -174,8 +159,8 @@ void main() {
         () async {
       final built = await build(
         paths: const ['$_folder/handbook.webwork.kdbx'],
-        settings: _settingsWith(WebworkCollaborationSettings()
-            .withForm(_folder, WebworkCollaborationForm.yaml)),
+        settings: WebworkCollaborationSettings()
+            .withForm(_folder, WebworkCollaborationForm.yaml),
       );
       expect(built.store, isA<WebworkSidecarAnnotationStore>(),
           reason: 'the configured form outranks the §4.2 KDBX-document rule');
@@ -185,8 +170,8 @@ void main() {
         () async {
       final built = await build(
         paths: const ['$_folder/${WebworkCollaborationFiles.kdbx}'],
-        settings: _settingsWith(WebworkCollaborationSettings()
-            .withForm(_folder, WebworkCollaborationForm.yaml)),
+        settings: WebworkCollaborationSettings()
+            .withForm(_folder, WebworkCollaborationForm.yaml),
       );
       expect(built.store, isA<WebworkKdbxAnnotationStore>(),
           reason: 'editing a setting must not split a folder across two files');

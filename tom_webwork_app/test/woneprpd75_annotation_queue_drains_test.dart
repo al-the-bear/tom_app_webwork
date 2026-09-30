@@ -53,7 +53,7 @@ class Device {
       ),
       identity: WebworkIdentity(authorId: 'fake-user', displayName: 'Fake'),
       sync: sync,
-      createStore: (scope, backend) => WebworkAnnotationStoreResult(
+      createStore: (scope, backend, form) => WebworkAnnotationStoreResult(
         WebworkGitHubIssueAnnotationStore(
           client: GitHubApiClient(
             token: 'test-token',

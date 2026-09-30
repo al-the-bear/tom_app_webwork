@@ -109,7 +109,6 @@ WebworkAppState buildDesktopRoot() {
         // document in it.
         keys: collaborationKeys,
         tokens: tokens,
-        settings: () => settings,
         // Device-local, and durable: D11 §7.3 promises that an annotation
         // written while GitHub is unreachable survives a restart, which only
         // a real medium can deliver.

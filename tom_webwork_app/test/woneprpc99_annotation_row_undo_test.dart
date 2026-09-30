@@ -78,7 +78,7 @@ WebworkAppState _buildState() {
       settings: WebworkCollaborationSettings(),
       identity:
           const WebworkIdentity(displayName: 'Alexis K', authorId: 'alexis'),
-      createStore: (scope, backend) =>
+      createStore: (scope, backend, form) =>
           WebworkAnnotationStoreResult(_MemoryStore(scope)),
     ),
   );

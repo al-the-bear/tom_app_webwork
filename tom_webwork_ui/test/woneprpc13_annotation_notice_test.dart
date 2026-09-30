@@ -64,7 +64,7 @@ WebworkAnnotationController _controller({
     WebworkAnnotationController(
       settings: WebworkCollaborationSettings(),
       diagnostics: diagnostics ?? const WebworkNullDiagnostics(),
-      createStore: (scope, backend) =>
+      createStore: (scope, backend, form) =>
           WebworkAnnotationStoreResult(_EmptyStore(scope), warnings: warnings),
     );
 

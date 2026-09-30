@@ -63,6 +63,7 @@ class _Folder {
   WebworkAnnotationStoreResult store(
     WebworkAnnotationScope scope,
     WebworkAnnotationBackend backend,
+    WebworkCollaborationForm? configured,
   ) =>
       WebworkAnnotationStoreResult(
         _Store(scope),

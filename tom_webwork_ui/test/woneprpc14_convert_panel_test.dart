@@ -58,6 +58,7 @@ class _Folder {
   WebworkAnnotationStoreResult store(
     WebworkAnnotationScope scope,
     WebworkAnnotationBackend backend,
+    WebworkCollaborationForm? configured,
   ) {
     if (backend == WebworkAnnotationBackend.githubIssues) {
       return WebworkAnnotationStoreResult(_Store(scope));

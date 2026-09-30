@@ -104,7 +104,7 @@ Future<WebworkAppState> openCalendar(
         ? null
         : WebworkAnnotationController(
             settings: WebworkCollaborationSettings(),
-            createStore: (scope, backend) =>
+            createStore: (scope, backend, form) =>
                 WebworkAnnotationStoreResult(_MemoryStore(scope)),
           ),
   );

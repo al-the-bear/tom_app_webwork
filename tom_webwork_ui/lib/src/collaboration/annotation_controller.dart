@@ -45,10 +45,19 @@ import '../sync/sync_controller.dart';
 /// would force the composition root to guess the form and then discover it was
 /// wrong on the first flush — which is a new file beside the real one, not an
 /// error message.
+///
+/// [form] is the D11 §4.2 container form the settings ask for in this
+/// folder, or null when they ask for none. It is handed over, as [backend]
+/// is, and a factory reads no settings of its own: the D3 §1.2
+/// `collaboration` group has one reader, the controller. A factory that read
+/// the group by a route of its own could be bound to a different object than
+/// the controller, and a form preference that does not reach the chooser
+/// does not fail. It writes a second collaboration file beside the first.
 typedef WebworkAnnotationStoreFactory
     = FutureOr<WebworkAnnotationStoreResult> Function(
   WebworkAnnotationScope scope,
   WebworkAnnotationBackend backend,
+  WebworkCollaborationForm? form,
 );
 
 /// Builds the D28 §9 sync unit for a folder's collaboration container, or
@@ -405,7 +414,16 @@ class WebworkAnnotationController extends ChangeNotifier {
   /// controller's.
   WebworkCollaborationSettings settings;
 
-  final WebworkAnnotationStoreFactory _createStore;
+  final WebworkAnnotationStoreFactory _factory;
+
+  /// Builds the store for [scope] on [backend], in the form [settings] ask
+  /// for. The one place the factory is called, so that both halves of the
+  /// `collaboration` group reach it from the same object.
+  FutureOr<WebworkAnnotationStoreResult> _createStore(
+    WebworkAnnotationScope scope,
+    WebworkAnnotationBackend backend,
+  ) =>
+      _factory(scope, backend, settings.formFor(scope.folder));
 
   final Map<WebworkAnnotationScope, _FolderEntry> _folders = {};
 
@@ -536,7 +554,7 @@ class WebworkAnnotationController extends ChangeNotifier {
     this.persistSettings,
     this.persistIdentity,
     this.identity = WebworkIdentity.unknown,
-  })  : _createStore = createStore,
+  })  : _factory = createStore,
         _convert = convertContainer,
         _syncUnits = syncUnits;
 

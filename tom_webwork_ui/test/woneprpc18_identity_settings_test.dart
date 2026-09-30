@@ -62,7 +62,7 @@ final class _Store extends WebworkAnnotationStoreBase {
         : WebworkAnnotationController(
             settings: WebworkCollaborationSettings(),
             identity: identity,
-            createStore: (scope, backend) =>
+            createStore: (scope, backend, form) =>
                 WebworkAnnotationStoreResult(_Store(scope)),
             persistIdentity: (next) async {
               written.add(next);

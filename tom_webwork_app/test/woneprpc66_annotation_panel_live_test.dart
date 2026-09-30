@@ -166,7 +166,6 @@ void main() {
               WebworkToken(
                   host: WebworkGitHubStorage.host, secret: config.token),
             ]),
-            settings: () => null,
             journalMedium: MemoryBundleMedium(),
             storageBackends: const [LocalFileSystemStorage()],
           ),
@@ -478,7 +477,7 @@ void main() {
     );
     addTearDown(store.dispose);
 
-    await openPanel(tester, stores: (_, _) => WebworkAnnotationStoreResult(store));
+    await openPanel(tester, stores: (_, _, _) => WebworkAnnotationStoreResult(store));
 
     transport.offline = true;
     await tester.tap(find.byKey(const Key('webwork-annotation-add-comment')));

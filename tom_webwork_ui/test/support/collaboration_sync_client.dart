@@ -59,7 +59,7 @@ class CollaborationSyncClient {
     annotations = WebworkAnnotationController(
       settings: WebworkCollaborationSettings(),
       sync: sync,
-      createStore: (scope, backend) {
+      createStore: (scope, backend, form) {
         final store = stores.putIfAbsent(scope, () => CountingAnnotationStore(scope));
         return WebworkAnnotationStoreResult(
           store,

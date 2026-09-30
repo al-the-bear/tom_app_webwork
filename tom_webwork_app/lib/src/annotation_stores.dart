@@ -28,13 +28,11 @@ import 'package:tom_webwork_core/tom_webwork_io.dart';
 import 'package:tom_webwork_core/tom_webwork_kdbx.dart';
 import 'package:tom_webwork_ui/tom_webwork_ui.dart';
 
-import 'app_settings.dart';
-
 /// Builds the store the desktop app uses for [scope] on [backend].
 ///
-/// [settings] is read lazily rather than captured because the container is
-/// hydrated after the first frame; a captured value would be the defaults for
-/// every folder opened from a restored workspace.
+/// It reads no settings. The §5 backend and the §4.2 form the settings ask
+/// for are both handed over by the controller, which is the one reader of the
+/// D3 §1.2 `collaboration` group.
 /// [journalMedium] backs the D11 §7.3 offline queue and is **required**, for
 /// the same reason the D3 §4 commit journal's directory is: §7.3's contract is
 /// that a write made while GitHub is unreachable is *durable*, and an
@@ -56,11 +54,10 @@ import 'app_settings.dart';
 WebworkAnnotationStoreFactory webworkAnnotationStores({
   required WebworkKeyProvider keys,
   required WebworkTokenSource tokens,
-  required WebworkAppSettings? Function() settings,
   required BundleMedium journalMedium,
   required List<WebworkStorage> storageBackends,
 }) =>
-    (scope, backend) async {
+    (scope, backend, form) async {
       switch (backend) {
         case WebworkAnnotationBackend.githubIssues:
           // No `container`: the Issues backend keeps no collaboration file, so
@@ -75,7 +72,7 @@ WebworkAnnotationStoreFactory webworkAnnotationStores({
             scope: scope,
             keys: keys,
             storage: _storageFor(scope, storageBackends),
-            configured: settings()?.collaboration.formFor(scope.folder),
+            configured: form,
           );
       }
     };

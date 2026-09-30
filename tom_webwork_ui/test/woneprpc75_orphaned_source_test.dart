@@ -112,7 +112,7 @@ void main() {
 
   WebworkAnnotationController controllerFor() => WebworkAnnotationController(
         settings: settings,
-        createStore: (scope, backend) {
+        createStore: (scope, backend, form) {
           final store = FakeDurableAnnotationStore(scope, backend, durable);
           built.add(store);
           arm(store);

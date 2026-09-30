@@ -86,7 +86,7 @@ void main() {
   }) =>
       WebworkAnnotationController(
         settings: settings ?? WebworkCollaborationSettings(),
-        createStore: (scope, backend) {
+        createStore: (scope, backend, form) {
           final store = FakeDurableAnnotationStore(scope, backend, durable);
           built.add(store);
           return WebworkAnnotationStoreResult(store);

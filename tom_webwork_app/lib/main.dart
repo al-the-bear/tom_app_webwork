@@ -307,7 +307,6 @@ class _WebworkAppState extends State<WebworkApp> {
         createStore: webworkAnnotationStores(
           keys: _collaborationKeys,
           tokens: _tokens,
-          settings: () => _settings,
           journalMedium: _deviceMedium,
           // The same set the documents resolve through. Passed rather than
           // defaulted, because the sidecar has to be built over the transport

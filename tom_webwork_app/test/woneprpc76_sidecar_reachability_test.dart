@@ -41,7 +41,6 @@ import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:tom_webwork_app/src/annotation_stores.dart';
-import 'package:tom_webwork_app/src/app_settings.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 import 'package:tom_webwork_core/tom_webwork_github.dart';
 import 'package:tom_webwork_core/tom_webwork_io.dart';
@@ -86,30 +85,15 @@ final class _GitHubShapedStorage extends WebworkStorage {
   Future<String?> headOf(String locator) async => null;
 }
 
-/// Settings holding nothing but the §4.2 form map.
-///
-/// The container is never read — `hydrate` is not called — so it only has to
-/// be constructible; the same shape `woneprpc13`'s suite uses.
-WebworkAppSettings _settingsWith(WebworkCollaborationSettings collaboration) =>
-    WebworkAppSettings(
-      WebworkSettingsContainer(
-        locator: '/nowhere/\${WebworkSettingsContainer.fileName}',
-        storage: const LocalFileSystemStorage(),
-        keys: WebworkKeyProvider(),
-      ),
-    )..collaboration = collaboration;
-
 void main() {
   WebworkAnnotationStoreFactory factoryWith({
     required List<WebworkStorage> backends,
-    WebworkAppSettings? settings,
   }) =>
       webworkAnnotationStores(
         keys: WebworkKeyProvider(),
         tokens: InMemoryTokenSource([
           WebworkToken(host: WebworkGitHubStorage.host, secret: 'x'),
         ]),
-        settings: () => settings,
         journalMedium: MemoryBundleMedium(),
         storageBackends: backends,
       );
@@ -124,7 +108,7 @@ void main() {
       // fix this returned a `WebworkSidecarAnnotationStore` and no warnings.
       final result = await factoryWith(
         backends: [const LocalFileSystemStorage(), _GitHubShapedStorage()],
-      )(scope, WebworkAnnotationBackend.sidecar);
+      )(scope, WebworkAnnotationBackend.sidecar, null);
 
       expect(result.store, isNot(isA<WebworkSidecarAnnotationStore>()),
           reason: 'the plaintext store addresses a local directory, and this '
@@ -142,7 +126,7 @@ void main() {
       final github = _GitHubShapedStorage();
       final result = await factoryWith(
         backends: [const LocalFileSystemStorage(), github],
-      )(scope, WebworkAnnotationBackend.sidecar);
+      )(scope, WebworkAnnotationBackend.sidecar, null);
 
       final store = result.store as WebworkKdbxAnnotationStore;
       expect(store.storage, same(github),
@@ -155,7 +139,7 @@ void main() {
         'one that happened to be passed [0922]', () async {
       await expectLater(
         factoryWith(backends: [const LocalFileSystemStorage()])(
-            scope, WebworkAnnotationBackend.sidecar),
+            scope, WebworkAnnotationBackend.sidecar, null),
         throwsA(isA<WebworkAnnotationBackendUnavailable>().having(
           (e) => e.reason,
           'reason',
@@ -175,11 +159,12 @@ void main() {
       await expectLater(
         factoryWith(
           backends: [const LocalFileSystemStorage(), _GitHubShapedStorage()],
-          settings: _settingsWith(WebworkCollaborationSettings().withForm(
-            'github:al-the-bear/tom_github_api_test/woneprpc76',
-            WebworkCollaborationForm.yaml,
-          )),
-        )(scope, WebworkAnnotationBackend.sidecar),
+        )(
+          scope,
+          WebworkAnnotationBackend.sidecar,
+          // The form the group asks for in this folder.
+          WebworkCollaborationForm.yaml,
+        ),
         throwsA(isA<WebworkAnnotationBackendUnavailable>().having(
           (e) => e.reason,
           'reason',
@@ -200,6 +185,7 @@ void main() {
       )(
         WebworkAnnotationScope.forDocument(_localDoc),
         WebworkAnnotationBackend.sidecar,
+        null,
       );
       expect(result.store, isA<WebworkSidecarAnnotationStore>());
       expect(result.container?.form, WebworkCollaborationForm.yaml);

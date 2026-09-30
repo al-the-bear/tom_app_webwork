@@ -77,7 +77,7 @@ void main() {
   testWidgets('a folder that cannot be opened raises a dialog', (tester) async {
     final controller = WebworkAnnotationController(
       settings: WebworkCollaborationSettings(),
-      createStore: (scope, backend) => throw WebworkAnnotationBackendUnavailable(
+      createStore: (scope, backend, form) => throw WebworkAnnotationBackendUnavailable(
         scope: scope,
         requested: backend,
         reason: 'no GitHub token is configured',
@@ -110,7 +110,7 @@ void main() {
     var attempts = 0;
     final controller = WebworkAnnotationController(
       settings: WebworkCollaborationSettings(),
-      createStore: (scope, backend) {
+      createStore: (scope, backend, form) {
         attempts++;
         throw WebworkAnnotationBackendUnavailable(
           scope: scope,
@@ -150,7 +150,7 @@ void main() {
     var attempts = 0;
     final controller = WebworkAnnotationController(
       settings: WebworkCollaborationSettings(),
-      createStore: (scope, backend) {
+      createStore: (scope, backend, form) {
         attempts++;
         throw WebworkAnnotationBackendUnavailable(
           scope: scope,
@@ -189,7 +189,7 @@ void main() {
   testWidgets('a folder that opens raises nothing', (tester) async {
     final controller = WebworkAnnotationController(
       settings: WebworkCollaborationSettings(),
-      createStore: (scope, backend) =>
+      createStore: (scope, backend, form) =>
           WebworkAnnotationStoreResult(_EmptyStore(scope)),
     );
     final app = _state(controller);

@@ -73,7 +73,7 @@ void main() {
       WebworkAnnotationController(
         settings: settings ?? WebworkCollaborationSettings(),
         createStore: createStore ??
-            (scope, backend) {
+            (scope, backend, form) {
               final store = _RecordingStore(scope, backend);
               built.add(store);
               return WebworkAnnotationStoreResult(store);
@@ -206,7 +206,7 @@ void main() {
 
     test('a factory that refuses the backend surfaces the same way', () async {
       final controller = controllerFor(
-        createStore: (scope, backend) => throw
+        createStore: (scope, backend, form) => throw
             WebworkAnnotationBackendUnavailable(
           scope: scope,
           requested: backend,
@@ -222,7 +222,7 @@ void main() {
 
     test('a failed LOAD is reported and the store torn down', () async {
       final controller = controllerFor(
-        createStore: (scope, backend) {
+        createStore: (scope, backend, form) {
           final store = _RecordingStore(scope, backend)
             ..loadError = StateError('sidecar is corrupt');
           built.add(store);
@@ -323,7 +323,7 @@ void main() {
     }) gatedFactory() {
       final gate = Completer<void>();
       return (
-        factory: (scope, backend) async {
+        factory: (scope, backend, form) async {
           await gate.future;
           final store = _RecordingStore(scope, backend);
           built.add(store);

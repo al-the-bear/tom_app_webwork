@@ -103,7 +103,6 @@ void main() {
       createStore: webworkAnnotationStores(
         keys: WebworkKeyProvider(),
         tokens: InMemoryTokenSource(tokens),
-        settings: () => null,
         journalMedium: MemoryBundleMedium(),
         storageBackends: const [LocalFileSystemStorage()],
       ),

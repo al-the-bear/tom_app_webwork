@@ -101,7 +101,7 @@ WebworkAppState appOver(WebworkAnnotationStore store) {
         backends: {folder: WebworkAnnotationBackend.githubIssues},
       ),
       identity: identity,
-      createStore: (scope, backend) => WebworkAnnotationStoreResult(store),
+      createStore: (scope, backend, form) => WebworkAnnotationStoreResult(store),
     ),
   );
   app.workspace.openDocument(

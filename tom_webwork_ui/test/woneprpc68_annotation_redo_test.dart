@@ -98,7 +98,7 @@ WebworkAppState _harness(WebworkAnnotationStore store) {
     annotations: WebworkAnnotationController(
       settings: WebworkCollaborationSettings(),
       identity: identity,
-      createStore: (scope, backend) => WebworkAnnotationStoreResult(store),
+      createStore: (scope, backend, form) => WebworkAnnotationStoreResult(store),
     ),
   );
   app.annotationEditors.todoBuilder = _stubTodoRow;

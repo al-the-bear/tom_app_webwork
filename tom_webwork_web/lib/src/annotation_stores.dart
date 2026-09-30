@@ -33,7 +33,7 @@ WebworkAnnotationStoreFactory webworkWebAnnotationStores({
   required WebworkTokenSource tokens,
   required BundleMedium journalMedium,
 }) =>
-    (scope, backend) async {
+    (scope, backend, form) async {
       switch (backend) {
         case WebworkAnnotationBackend.githubIssues:
           // No §4.1 warnings here: discovery is about which of the two *local*

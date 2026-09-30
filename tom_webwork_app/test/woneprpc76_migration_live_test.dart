@@ -154,7 +154,6 @@ void main() {
         tokens: InMemoryTokenSource([
           WebworkToken(host: WebworkGitHubStorage.host, secret: config.token),
         ]),
-        settings: () => null,
         journalMedium: MemoryBundleMedium(),
         storageBackends: [
           const LocalFileSystemStorage(),

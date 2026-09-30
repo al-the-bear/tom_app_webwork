@@ -120,7 +120,7 @@ Widget _stubTodoRow(BuildContext context, WebworkAnnotationTodoContext data) {
   );
   final controller = WebworkAnnotationController(
     settings: WebworkCollaborationSettings(),
-    createStore: (scope, backend) => WebworkAnnotationStoreResult(store),
+    createStore: (scope, backend, form) => WebworkAnnotationStoreResult(store),
   );
   final app = WebworkAppState(
     workspace: WebworkWorkspaceController(),

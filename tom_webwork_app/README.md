@@ -46,7 +46,9 @@ implementations the shell's seams ask for.
   built them would drag `kdbx` and an HTTP stack into every build, including the
   web one that cannot link either. It never *chooses* a backend
   (`resolveAnnotationBackend` already did, inside the controller, from the
-  settings); it builds what was chosen and **refuses** when it cannot, raising
+  settings), and it reads no settings of its own: the §4.2 form the settings
+  ask for is handed to it with the backend. It builds what was chosen and
+  **refuses** when it cannot, raising
   `WebworkAnnotationBackendUnavailable` rather than falling back to a sidecar —
   which would write a user's review comments to a file beside the document while
   they believed they were filing issues. This is also why this package is the
@@ -433,7 +435,6 @@ WebworkAppState buildDesktopRoot() {
         // document in it.
         keys: collaborationKeys,
         tokens: tokens,
-        settings: () => settings,
         // Device-local, and durable: D11 §7.3 promises that an annotation
         // written while GitHub is unreachable survives a restart, which only
         // a real medium can deliver.

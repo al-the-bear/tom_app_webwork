@@ -76,6 +76,7 @@ class _Folder {
   WebworkAnnotationStoreResult store(
     WebworkAnnotationScope scope,
     WebworkAnnotationBackend backend,
+    WebworkCollaborationForm? configured,
   ) {
     if (backend == WebworkAnnotationBackend.githubIssues) {
       // The Issues backend keeps no collaboration file, so it carries no

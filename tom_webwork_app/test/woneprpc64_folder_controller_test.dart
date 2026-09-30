@@ -19,7 +19,6 @@ import 'dart:io';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:path/path.dart' as p;
 import 'package:tom_webwork_app/src/annotation_stores.dart';
-import 'package:tom_webwork_app/src/app_settings.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 import 'package:tom_webwork_core/tom_webwork_io.dart';
 import 'package:tom_webwork_core/tom_webwork_kdbx.dart';
@@ -76,34 +75,22 @@ void main() {
     if (folder.existsSync()) folder.deleteSync(recursive: true);
   });
 
-  /// The controller a desktop build has: the root's own store factory over the
-  /// app's settings container.
+  /// The controller a desktop build has: the root's own store factory.
   ///
-  /// The §4.2 **form** pin reaches the factory through `WebworkAppSettings`,
-  /// not through the controller's own `settings` field — that one carries the
-  /// §5 *backend* pin. Both are the same D3 §1.2 group and in the running app
-  /// both come from the same container; a test that pinned only the
-  /// controller's would set a form nothing reads, which is how this was found.
+  /// The `collaboration` group has one reader, the controller, which hands
+  /// the factory the §4.2 form it asks for as it hands it the §5 backend. A
+  /// form pinned on the controller is therefore the form the folder gets,
+  /// with no second settings object to keep in step.
   WebworkAnnotationController controllerWith({
     WebworkCollaborationForm? form,
   }) {
-    final settings = WebworkAppSettings(
-      WebworkSettingsContainer(
-        locator: p.join(folder.path, WebworkSettingsContainer.fileName),
-        storage: const LocalFileSystemStorage(),
-        keys: WebworkKeyProvider(defaultKey: key),
-      ),
-    );
-    if (form != null) {
-      settings.collaboration =
-          WebworkCollaborationSettings(forms: {folder.path: form});
-    }
     return WebworkAnnotationController(
-      settings: settings.collaboration,
+      settings: WebworkCollaborationSettings(
+        forms: {folder.path: ?form},
+      ),
       createStore: webworkAnnotationStores(
         keys: WebworkKeyProvider(defaultKey: key),
         tokens: InMemoryTokenSource(const []),
-        settings: () => settings,
         journalMedium: MemoryBundleMedium(),
         storageBackends: const [LocalFileSystemStorage()],
       ),

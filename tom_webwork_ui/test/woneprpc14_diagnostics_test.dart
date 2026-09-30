@@ -59,7 +59,7 @@ void main() {
       final controller = WebworkAnnotationController(
         settings: WebworkCollaborationSettings(),
         diagnostics: sink,
-        createStore: (scope, backend) => WebworkAnnotationStoreResult(
+        createStore: (scope, backend, form) => WebworkAnnotationStoreResult(
           _Store(scope),
           warnings: [_finding()],
         ),
@@ -86,7 +86,7 @@ void main() {
       // records and never change what the program does.
       final controller = WebworkAnnotationController(
         settings: WebworkCollaborationSettings(),
-        createStore: (scope, backend) => WebworkAnnotationStoreResult(
+        createStore: (scope, backend, form) => WebworkAnnotationStoreResult(
           _Store(scope),
           warnings: [_finding()],
         ),
@@ -101,7 +101,7 @@ void main() {
       final controller = WebworkAnnotationController(
         settings: WebworkCollaborationSettings(),
         diagnostics: sink,
-        createStore: (scope, backend) => throw
+        createStore: (scope, backend, form) => throw
             WebworkAnnotationBackendUnavailable(
           scope: scope,
           requested: backend,
@@ -131,7 +131,7 @@ void main() {
       final controller = WebworkAnnotationController(
         settings: WebworkCollaborationSettings(),
         diagnostics: sink,
-        createStore: (scope, backend) => WebworkAnnotationStoreResult(
+        createStore: (scope, backend, form) => WebworkAnnotationStoreResult(
           _Store(scope),
           // On the target only: a `github:` folder resolves to the Issues
           // backend by default, so the sidecar is the destination here.

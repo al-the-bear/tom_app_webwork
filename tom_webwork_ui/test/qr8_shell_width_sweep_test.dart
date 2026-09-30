@@ -281,7 +281,7 @@ WebworkAnnotationController pinnedAnnotations() {
         otherLocator: WebworkCollaborationForm.yaml,
       },
     ),
-    createStore: (scope, backend) => throw UnimplementedError(),
+    createStore: (scope, backend, form) => throw UnimplementedError(),
     persistSettings: (_) async => false,
   );
   // Drives `settingsPersisted == false`, which is the only state the
@@ -509,7 +509,7 @@ Future<WebworkAnnotationController> annotatedFolder(String locator) async {
   final controller = WebworkAnnotationController(
     settings: WebworkCollaborationSettings(),
     identity: WebworkIdentity(authorId: 'sweep', displayName: 'Sweep'),
-    createStore: (scope, backend) => WebworkAnnotationStoreResult(store),
+    createStore: (scope, backend, form) => WebworkAnnotationStoreResult(store),
   );
   await controller.retain(locator);
   return controller;

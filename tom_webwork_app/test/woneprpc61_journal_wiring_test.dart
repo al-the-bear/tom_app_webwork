@@ -35,12 +35,11 @@ Future<WebworkGitHubIssueAnnotationStore> _issueStore(
     tokens: InMemoryTokenSource(const [
       WebworkToken(host: WebworkGitHubStorage.host, secret: 'ghp_x'),
     ]),
-    settings: () => null,
     journalMedium: medium,
     storageBackends: const [LocalFileSystemStorage()],
   );
   final built =
-      await factory(scope, WebworkAnnotationBackend.githubIssues);
+      await factory(scope, WebworkAnnotationBackend.githubIssues, null);
   return built.store as WebworkGitHubIssueAnnotationStore;
 }
 
