@@ -691,4 +691,10 @@ device needed.
 
 Over half of that suite is the width sweep, which pumps every shell surface at
 five widths and fails on any overflow — narrow is a supported configuration
-(D4 §2.4), not a degraded one.
+(D4 §2.4), not a degraded one. A surface that scrolls is **walked to its
+end** at each size (`driveToEnd` in `test/qr8_shell_width_sweep_test.dart`):
+a list builds only what is near the viewport, so a surface that is pumped and
+not scrolled has been checked for its first screenful alone. Each walk names
+something near the bottom of its surface that has to be there when it ends. A
+new panel or a new tall dialog gets a sweep of its own, with a fixture long
+enough to have a fold.

@@ -97,3 +97,33 @@ probe that counts built rows reports a clean suite that is not.
 
 Revert the replacement afterwards. The probe is an instrument, not a matcher
 to write tests with.
+
+
+## An overflow check covers what was laid out, and a list lays out one screen
+
+`tester.takeException()` after a pump reports an overflow among the widgets
+that were laid out. A `ListView` lays out what is in the viewport and a little
+beyond it. So a panel that is pumped and not scrolled has been checked for its
+first screenful, and the smaller the window the less of the panel that is —
+which is backwards, since the small windows are where an overflow happens.
+
+### The rule
+
+A test that claims a scrollable surface fits **walks it to its end**, in steps
+smaller than the viewport, and checks after every step. Then it requires
+something near the bottom of the surface to be there.
+
+`driveToEnd` in `tom_webwork_ui/test/qr8_shell_width_sweep_test.dart` does
+both. It needs three things from the test that calls it:
+
+- **A fixture with a fold.** A surface that fits the window scrolls nowhere,
+  and the walk says so and fails. Sixty rows pass the fold at every size the
+  sweep uses.
+- **A marker near the bottom**, by key or by text. A surface that drew nothing
+  has no overflow either.
+- **The order the surface draws in.** The last row is the last in the
+  surface's order, which is not always the fixture's: search hits come in the
+  index's order, and ids sort as strings, so `task-9` comes after `task-10`.
+
+A dialog scrolls at the small sizes and fits at the large ones; it passes
+`mayFit: true`, which drops the first requirement and keeps the other two.

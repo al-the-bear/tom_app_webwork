@@ -36,6 +36,7 @@
 library;
 
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -220,9 +221,25 @@ class _NoopActions implements WebworkShellActions {
 
 }
 
+/// A diagnostics log that stopped, at a path as long as a real one: the
+/// state in which the settings panel's last group is at its tallest.
+class _StoppedLog implements WebworkDiagnosticsLog {
+  @override
+  String get path => '/Users/a-reviewer-with-a-long-account-name/Library/'
+      'Application Support/net.kyaw.webwork/logs/webwork.log';
+
+  @override
+  String? get failure =>
+      'FileSystemException: No space left on device, path = the log above';
+
+  @override
+  Future<void> reveal() async {}
+}
+
 WebworkAppState buildState({
   bool loud = true,
   WebworkAnnotationController? annotations,
+  WebworkDiagnosticsLog? diagnosticsLog,
 }) {
   final keys = WebworkKeyController(
     provider: WebworkKeyProvider(),
@@ -237,6 +254,7 @@ WebworkAppState buildState({
     keys: keys,
     actions: _NoopActions(),
     annotations: annotations,
+    diagnosticsLog: diagnosticsLog,
     sync: loud
         ? _LoudSyncController()
         : WebworkSyncController(
@@ -313,6 +331,188 @@ void sweep(
       );
     });
   }
+}
+
+/// How wide a panel is hosted when it is swept on its own: the drawer's
+/// width, or the window's where the window is narrower.
+double panelWidth(Size size) => math.min(size.width, 320);
+
+/// Hosts [panel] at the width the shell gives a panel.
+Widget panelHost(WebworkAppState state, Size size, Widget panel) => host(
+      state,
+      Align(
+        alignment: Alignment.topLeft,
+        child: SizedBox(width: panelWidth(size), child: panel),
+      ),
+    );
+
+/// Drives every vertical scrollable of [surface] to its end, a part of a
+/// screen at a time, and then requires [reaches] to be there.
+///
+/// A `ListView` builds what is in the viewport and a little beyond. Pumping a
+/// surface without scrolling it lays out its first screenful, and an overflow
+/// below the fold is an overflow nobody has looked for; the smaller the
+/// window, the more of the surface that is. So the surface is walked, in
+/// steps smaller than the viewport, and every step is checked.
+///
+/// [reaches] is what makes the walk mean something. A surface that drew
+/// nothing has no overflow either, and would pass.
+Future<void> driveToEnd(
+  WidgetTester tester,
+  Finder surface, {
+  required Finder reaches,
+  required String at,
+  bool mayFit = false,
+}) async {
+  expect(surface, findsOneWidget, reason: 'the surface is not there at $at');
+  final scrollables = find
+      .descendant(
+        of: surface,
+        matching: find.byType(Scrollable),
+        matchRoot: true,
+      )
+      .evaluate()
+      .toList();
+  var driven = 0;
+  for (final element in scrollables) {
+    if (!element.mounted) continue;
+    final scrollable = (element as StatefulElement).state as ScrollableState;
+    if (axisDirectionToAxis(scrollable.axisDirection) != Axis.vertical) {
+      continue;
+    }
+    final position = scrollable.position;
+    if (position.maxScrollExtent <= 0) continue;
+    driven++;
+    // Bounded, because an extent that kept growing would otherwise never end.
+    for (var step = 0; step < 400; step++) {
+      if (position.pixels >= position.maxScrollExtent) break;
+      position.jumpTo(math.min(
+        position.pixels + position.viewportDimension / 2,
+        position.maxScrollExtent,
+      ));
+      await tester.pump();
+      expect(
+        tester.takeException(),
+        isNull,
+        reason: 'overflowed at $at, ${position.pixels.round()} px down',
+      );
+    }
+    expect(position.pixels, position.maxScrollExtent,
+        reason: 'the end was not reached at $at');
+  }
+  // [mayFit] is for a dialog, which scrolls at the small sizes and fits at
+  // the large ones. A panel with a tall fixture always has a fold.
+  if (!mayFit) {
+    expect(driven, greaterThan(0),
+        reason: 'nothing scrolled at $at: the fixture is too short to have a '
+            'fold, so the walk proved nothing');
+  }
+  expect(reaches, findsWidgets,
+      reason: 'the bottom of the surface was not drawn at $at');
+}
+
+/// How many sections the tall fixtures hold: enough to pass the fold at the
+/// tallest size in the sweep.
+const tallCount = 60;
+
+String tallId(int n) =>
+    '00000000-0000-4000-8000-0000000001${n.toString().padLeft(2, '0')}';
+
+String tallHeadline(int n) => 'Appendix ${n + 1} — a worked example of '
+    'conflict-aware merge over a partitioned replica';
+
+/// A document whose tree, table of contents and search results each run to
+/// several screens.
+WebworkDocument tallDocument() {
+  final d = WebworkDocument(rootId: idRoot);
+  d.adoptSection(WebworkSection(
+    id: idRoot,
+    headline: 'The Distributed Systems Handbook, Second Edition',
+    type: WebworkSectionType.container,
+    children: [
+      for (var n = 0; n < tallCount; n++)
+        WebworkChild(ref: WebworkRef(sectionId: tallId(n))),
+    ],
+  ));
+  for (var n = 0; n < tallCount; n++) {
+    d.adoptSection(text(tallId(n), tallHeadline(n), 'Appendix body $n.'));
+  }
+  return d;
+}
+
+const idTasks = '00000000-0000-4000-8000-000000000201';
+
+/// A document whose one task list runs to several screens of the Boards area.
+WebworkDocument taskDocument() {
+  final d = WebworkDocument(rootId: idRoot);
+  d.adoptSection(WebworkSection(
+    id: idRoot,
+    headline: 'Operations',
+    type: WebworkSectionType.container,
+    children: const [WebworkChild(ref: WebworkRef(sectionId: idTasks))],
+  ));
+  d.adoptSection(WebworkSection(
+    id: idTasks,
+    headline: 'Everything that has to happen before the release',
+    type: WebworkSectionType.todo,
+    content: {
+      'items': [
+        for (var n = 0; n < tallCount; n++)
+          {
+            // Padded, so the order of the ids is the order of the numbers.
+            'id': 'task-${n.toString().padLeft(2, '0')}',
+            'title': 'Task ${n + 1} — verify the replicated cluster '
+                'recovers from a partition without operator action',
+            'status': 'not-started',
+            'priority': 'high',
+          },
+      ],
+    },
+  ));
+  return d;
+}
+
+/// An annotation controller whose folder holds a comment on every section of
+/// [tallDocument], and thirty on the first.
+Future<WebworkAnnotationController> annotatedFolder(String locator) async {
+  final scope = WebworkAnnotationScope.forDocument(locator);
+  final store = WebworkSidecarAnnotationStore(
+    scope: scope,
+    medium: MemoryBundleMedium(),
+  );
+  await store.load();
+  final at = DateTime.utc(2026, 9, 30, 9);
+  for (var n = 0; n < tallCount; n++) {
+    await store.addComment(
+      tallId(n),
+      WebworkComment(
+        id: 'remark-$n',
+        created: at,
+        author: 'a-reviewer-with-a-long-account-name',
+        body: 'Remark ${n + 1}: the second paragraph contradicts the table '
+            'above it, and one of the two has to change.',
+      ),
+    );
+  }
+  for (var n = 0; n < 30; n++) {
+    await store.addComment(
+      tallId(0),
+      WebworkComment(
+        id: 'thread-$n',
+        created: at.add(Duration(minutes: n + 1)),
+        author: 'a-reviewer-with-a-long-account-name',
+        body: 'Thread entry ${n + 1}, which is long enough to wrap onto a '
+            'second line at the width a panel has.',
+      ),
+    );
+  }
+  final controller = WebworkAnnotationController(
+    settings: WebworkCollaborationSettings(),
+    identity: WebworkIdentity(authorId: 'sweep', displayName: 'Sweep'),
+    createStore: (scope, backend) => WebworkAnnotationStoreResult(store),
+  );
+  await controller.retain(locator);
+  return controller;
 }
 
 /// Opens both documents and reveals a deep leaf section, which is the state
@@ -500,29 +700,147 @@ void main() {
 
     sweep('QR8-10', 'the settings panel lays out', (tester, size) async {
       final annotations = pinnedAnnotations();
-      final state = buildState(annotations: annotations);
+      final state = buildState(
+        annotations: annotations,
+        diagnosticsLog: _StoppedLog(),
+      );
       addTearDown(state.dispose);
       addTearDown(annotations.dispose);
       await tester.pumpWidget(host(state, const WebworkSettingsPanel()));
       populate(state);
       await tester.pump();
-      // Scrolled to the end, and that is the finding rather than the fixture.
-      // The panel is a `ListView`, so a section below the fold is never
-      // *built* — at 800x360 the collaboration group was not laid out at all,
-      // and the sweep reported green about a layout it had never performed.
-      // Every group under the first screenful was in that position.
-      // Each group is dragged to in turn, for the reason above: a section
-      // below the fold is never built, so asserting only the last one leaves
-      // every section between here and there unswept.
-      for (final group in const ['preferences', 'collaboration']) {
-        await tester.dragUntilVisible(
-          find.byKey(Key('webwork-settings-$group')),
-          find.byKey(const Key('webwork-settings-panel')),
-          const Offset(0, -80),
-        );
-        await tester.pump();
-        expect(find.byKey(Key('webwork-settings-$group')), findsOneWidget);
-      }
+      await driveToEnd(
+        tester,
+        find.byKey(const Key('webwork-settings-panel')),
+        // The last group of the panel.
+        reaches: find.byKey(const Key('webwork-settings-diagnostics')),
+        at: '$size',
+      );
+    });
+  });
+
+  // ───────────────────────────────────────────────────────────────────────
+  group('E every scrollable surface, walked to its end', () {
+    sweep('QR8-20', 'the explorer, to the last row of its tree',
+        (tester, size) async {
+      final state = buildState();
+      addTearDown(state.dispose);
+      await tester.pumpWidget(
+          panelHost(state, size, const WebworkExplorerPanel()));
+      state.workspace.openDocument(opened(longLocator, tallDocument()));
+      await tester.pump();
+
+      await driveToEnd(
+        tester,
+        find.byKey(const Key('webwork-explorer')),
+        reaches: find.text(tallHeadline(tallCount - 1)),
+        at: '$size',
+      );
+    });
+
+    sweep('QR8-21', 'the table of contents, to its last entry',
+        (tester, size) async {
+      final state = buildState();
+      addTearDown(state.dispose);
+      await tester.pumpWidget(panelHost(state, size, const WebworkTocPanel()));
+      state.workspace.openDocument(opened(longLocator, tallDocument()));
+      state.workspace.openSection(locator: longLocator, sectionId: tallId(0));
+      await tester.pump();
+
+      await driveToEnd(
+        tester,
+        find.byKey(const Key('webwork-toc')),
+        reaches: find.text(tallHeadline(tallCount - 1)),
+        at: '$size',
+      );
+    });
+
+    sweep('QR8-22', 'the search results, to the last hit',
+        (tester, size) async {
+      final state = buildState();
+      addTearDown(state.dispose);
+      await tester.pumpWidget(
+          panelHost(state, size, const WebworkSearchPanel()));
+      state.workspace.openDocument(opened(longLocator, tallDocument()));
+      await tester.pump();
+      await tester.enterText(
+          find.byKey(const Key('webwork-search-field')), 'Appendix');
+      await tester.pump();
+
+      // The hits come in the index's order, which is not the document's.
+      final hits = state.search.query(const WebworkSearchQuery(text: 'Appendix'));
+      expect(hits, hasLength(tallCount));
+      await driveToEnd(
+        tester,
+        find.byType(WebworkSearchPanel),
+        reaches: find.text(hits.last.headline),
+        at: '$size',
+      );
+    });
+
+    sweep('QR8-23', 'the Boards area, to its last todo', (tester, size) async {
+      final state = buildState();
+      addTearDown(state.dispose);
+      await tester.pumpWidget(
+          panelHost(state, size, const WebworkBoardsPanel()));
+      state.workspace.openDocument(opened(longLocator, taskDocument()));
+      await tester.pump();
+
+      await driveToEnd(
+        tester,
+        find.byKey(const Key('webwork-boards-list')),
+        reaches:
+            find.byKey(const Key('webwork-boards-todo-task-${tallCount - 1}')),
+        at: '$size',
+      );
+    });
+
+    sweep('QR8-24', 'the Collaboration area, to its last annotated section',
+        (tester, size) async {
+      final annotations = (await tester.runAsync(
+        () => annotatedFolder(longLocator),
+      ))!;
+      final state = buildState(annotations: annotations);
+      addTearDown(state.dispose);
+      addTearDown(annotations.dispose);
+      await tester.pumpWidget(
+          panelHost(state, size, const WebworkCollaborationPanel()));
+      state.workspace.openDocument(opened(longLocator, tallDocument()));
+      await tester.pump();
+
+      await driveToEnd(
+        tester,
+        find.byKey(const Key('webwork-collaboration')),
+        reaches: find.textContaining(tallHeadline(tallCount - 1)),
+        at: '$size',
+      );
+    });
+
+    sweep('QR8-25', 'the annotation panel, to the last comment of a thread',
+        (tester, size) async {
+      final annotations = (await tester.runAsync(
+        () => annotatedFolder(longLocator),
+      ))!;
+      final state = buildState(annotations: annotations);
+      addTearDown(state.dispose);
+      addTearDown(annotations.dispose);
+      state.workspace.openDocument(opened(longLocator, tallDocument()));
+      await tester.pumpWidget(panelHost(
+        state,
+        size,
+        WebworkSectionAnnotationPanel(
+          documentLocator: longLocator,
+          sectionId: tallId(0),
+        ),
+      ));
+      await tester.pump();
+
+      await driveToEnd(
+        tester,
+        find.byKey(const Key('webwork-section-annotations')),
+        reaches: find.byKey(const Key('webwork-comment-thread-29')),
+        at: '$size',
+      );
     });
   });
 
@@ -615,6 +933,14 @@ void main() {
         ]),
       ));
       await tapLauncher(tester);
+
+      await driveToEnd(
+        tester,
+        find.byType(AlertDialog),
+        reaches: find.textContaining('replicated cluster #7'),
+        at: '$size',
+        mayFit: true,
+      );
     });
 
     sweep('QR8-17', 'the D5 §5 merge view over an annotation conflict',
@@ -665,6 +991,14 @@ void main() {
       await tapLauncher(tester);
 
       expect(find.byKey(const Key('webwork-ical-review')), findsOneWidget);
+      await driveToEnd(
+        tester,
+        find.byKey(const Key('webwork-ical-review')),
+        // The last line of the report: the last component it could not read.
+        reaches: find.textContaining('unreadable-component-7'),
+        at: '$size',
+        mayFit: true,
+      );
     });
   });
 }
