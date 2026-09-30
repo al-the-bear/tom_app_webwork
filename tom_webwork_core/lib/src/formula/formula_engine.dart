@@ -4,50 +4,7 @@ import '../model/ref_resolver.dart';
 import '../model/section.dart';
 import '../model/sheet.dart';
 import 'formula_functions.dart';
-
-/// An Excel-style error value (`#DIV/0!`, `#VALUE!`, `#REF!`, `#CYCLE!`,
-/// `#NAME?`, `#ERROR!`). Errors propagate through dependent formulas.
-class FormulaError {
-  final String code;
-
-  const FormulaError(this.code);
-
-  static const div0 = FormulaError('#DIV/0!');
-  static const value = FormulaError('#VALUE!');
-  static const ref = FormulaError('#REF!');
-  static const cycle = FormulaError('#CYCLE!');
-  static const name = FormulaError('#NAME?');
-  static const generic = FormulaError('#ERROR!');
-
-  /// The fixed D7 §4.3 set. These are also the error **literals** a formula
-  /// may contain: D7 §2.2 writes `#REF!` into a formula in place of a
-  /// reference to a deleted cell, so the grammar has to read it back.
-  static const all = [div0, value, ref, cycle, name, generic];
-
-  @override
-  bool operator ==(Object other) => other is FormulaError && other.code == code;
-
-  @override
-  int get hashCode => code.hashCode;
-
-  @override
-  String toString() => code;
-}
-
-/// Sentinel a cell lookup returns for a cell with **no scalar value** — a
-/// section-in-cell. Excel-like semantics: used as a scalar it is `#VALUE!`
-/// (like text in arithmetic); inside an aggregate range it is skipped (like
-/// text in `SUM`). The sentinel keeps that case distinguishable from a real
-/// `#VALUE!` computed by a formula cell, which must propagate everywhere.
-class OpaqueCellValue {
-  const OpaqueCellValue();
-
-  @override
-  String toString() => '#OPAQUE';
-}
-
-/// The shared [OpaqueCellValue] instance.
-const opaqueCellValue = OpaqueCellValue();
+import 'formula_value.dart';
 
 // ---------------------------------------------------------------------------
 // AST
@@ -264,7 +221,7 @@ class FormulaParser {
       case 'error':
         _advance();
         return ErrorLiteral(
-          FormulaError.all.firstWhere((e) => e.code == token.text),
+          FormulaError(FormulaErrorCode.fromToken(token.text)!),
         );
       case 'sheet':
         _advance();
@@ -376,14 +333,14 @@ class FormulaParser {
       // §4.3 error literals (`#REF!` and its siblings), matched exactly: a
       // `#` that begins none of them is not a token.
       if (char == '#') {
-        final error = FormulaError.all
-            .where((e) => source.startsWith(e.code, i))
+        final code = FormulaErrorCode.values
+            .where((c) => source.startsWith(c.token, i))
             .firstOrNull;
-        if (error == null) {
+        if (code == null) {
           throw FormatException('Unexpected character "#" in formula');
         }
-        tokens.add(_Token('error', error.code));
-        i += error.code.length;
+        tokens.add(_Token('error', code.token));
+        i += code.token.length;
         continue;
       }
       // §2.3: a quoted reference string, then `!`, names another sheet.
@@ -523,13 +480,13 @@ const Map<String, int> _precedence = {
 String _print(FormulaNode node, int parent) {
   switch (node) {
     case NumberLiteral(:final value):
-      return FormulaEvaluator.displayValue(value);
+      return FormulaNumber(value).display;
     case StringLiteral(:final value):
       return '"${value.replaceAll('"', '""')}"';
     case BoolLiteral(:final value):
       return value ? 'TRUE' : 'FALSE';
     case ErrorLiteral(:final error):
-      return error.code;
+      return error.token;
     case CellReference():
       final prefix = node.sheet == null ? '' : "'${node.sheet}'!";
       return '$prefix${webworkCellReferenceText(
@@ -580,37 +537,37 @@ String _print(FormulaNode node, int parent) {
 /// as `0` in numeric context and `""` in string context; error values
 /// propagate; a range used as a scalar is `#VALUE!`.
 class FormulaEvaluator {
-  final Object? Function(CellAddress address) lookup;
+  final FormulaValue Function(CellAddress address) lookup;
 
   /// The lookup for a cell of **another** sheet (D7 §2.3), by that sheet's
   /// quoted reference string. Null where nothing can reach one, in which case
   /// every such reference is `#REF!` — §2.3's answer for an unresolvable
   /// target.
-  final Object? Function(String sheet, CellAddress address)? crossLookup;
+  final FormulaValue Function(String sheet, CellAddress address)? crossLookup;
 
   const FormulaEvaluator(this.lookup, {this.crossLookup});
 
-  Object? _valueAt(String? sheet, CellAddress address) {
+  FormulaValue _valueAt(String? sheet, CellAddress address) {
     if (sheet == null) return lookup(address);
     final cross = crossLookup;
     return cross == null ? FormulaError.ref : cross(sheet, address);
   }
 
-  Object? evaluate(FormulaNode node) {
+  FormulaValue evaluate(FormulaNode node) {
     switch (node) {
       case NumberLiteral(:final value):
-        return value;
+        return FormulaNumber(value);
       case StringLiteral(:final value):
-        return value;
+        return FormulaText(value);
       case BoolLiteral(:final value):
-        return value;
+        return FormulaBoolean(value);
       case ErrorLiteral(:final error):
         return error;
       case CellReference(:final address, :final sheet):
         final value = _valueAt(sheet, address);
         // A section cell used as a scalar is #VALUE! (like text in
         // arithmetic).
-        return value is OpaqueCellValue ? FormulaError.value : value;
+        return value is FormulaSection ? FormulaError.value : value;
       case RangeReference():
         return FormulaError.value;
       case UnaryOp(:final op, :final operand):
@@ -625,7 +582,7 @@ class FormulaEvaluator {
     }
   }
 
-  Object? _binary(BinaryOp node) {
+  FormulaValue _binary(BinaryOp node) {
     final left = evaluate(node.left);
     if (left is FormulaError) return left;
     final right = evaluate(node.right);
@@ -639,10 +596,10 @@ class FormulaEvaluator {
   ///
   /// The arguments are handed over as **thunks**, which is what lets `IF` leave
   /// a branch unevaluated without needing an implementation of its own here.
-  /// A range argument marshals to a `List<Object?>` of its values; that is the
+  /// A range argument marshals to a [FormulaRange] of its values; that is the
   /// argument path only, and `evaluate` keeps the D7 rule that a bare range in
   /// *scalar* position is `#VALUE!`.
-  Object? _call(FunctionCall node) {
+  FormulaValue _call(FunctionCall node) {
     final function = webworkFormulaCatalog[node.name];
     if (function == null) return FormulaError.name;
     return function([
@@ -651,22 +608,13 @@ class FormulaEvaluator {
   }
 
   /// One argument, evaluated — a range as the list of its values.
-  Object? _argument(FormulaNode node) {
+  FormulaValue _argument(FormulaNode node) {
     if (node is RangeReference) {
-      return [
+      return FormulaRange([
         for (final address in node.expand()) _valueAt(node.sheet, address),
-      ];
+      ]);
     }
     return evaluate(node);
-  }
-
-  /// Human display form of a computed value (whole doubles shown as ints).
-  static String displayValue(Object? value) {
-    if (value == null) return '';
-    if (value is double && value == value.roundToDouble() && value.isFinite) {
-      return value.toInt().toString();
-    }
-    return value.toString();
   }
 }
 
@@ -676,10 +624,10 @@ class FormulaEvaluator {
 
 /// Computes and caches cell values for a [WebworkSheet], tracking formula
 /// dependencies so edits recalculate exactly the transitive dependents.
-class SheetEngine {
+class SheetEngine implements WebworkFormulaSheet {
   final WebworkSheet sheet;
 
-  final Map<CellAddress, Object?> _computed = {};
+  final Map<CellAddress, FormulaValue> _computed = {};
   final Map<CellAddress, FormulaNode> _asts = {};
   final Map<CellAddress, Set<CellAddress>> _dependsOn = {};
   final Map<CellAddress, Set<CellAddress>> _dependents = {};
@@ -704,11 +652,31 @@ class SheetEngine {
     _recalculate(sheet.cells.keys.toSet());
   }
 
-  /// The computed value of [address]: literal for value cells, computed
-  /// result (or [FormulaError]) for formula cells, `null` for empty cells.
-  /// Section cells have no scalar value — a formula reading one as a scalar
-  /// sees `#VALUE!`, and aggregates over ranges skip it (like text cells).
-  Object? valueOf(CellAddress address) => _computed[address];
+  /// The computed value of [address]: the literal for a value cell, the
+  /// result (or [FormulaError]) for a formula cell, [FormulaSection] for a
+  /// section cell and [FormulaBlank] for an empty one.
+  FormulaValue valueOf(CellAddress address) =>
+      _computed[address] ?? _lookup(address);
+
+  /// A cell by **0-based** row and column (D34 §5.2) — what a lowered formula
+  /// reads.
+  @override
+  FormulaValue cell(int row, int column) =>
+      valueOf(CellAddress(column, row + 1));
+
+  /// A rectangle by 0-based, inclusive indices, as the range argument an
+  /// aggregate takes.
+  @override
+  FormulaValue range(
+    int topRow,
+    int leftColumn,
+    int bottomRow,
+    int rightColumn,
+  ) =>
+      FormulaRange([
+        for (var r = topRow; r <= bottomRow; r++)
+          for (var c = leftColumn; c <= rightColumn; c++) cell(r, c),
+      ]);
 
   /// Direct + transitive formula dependents of [address].
   Set<CellAddress> dependentsOf(CellAddress address) {
@@ -783,7 +751,7 @@ class SheetEngine {
         case null:
           _computed.remove(address);
         case SheetCellKind.value:
-          _computed[address] = cell!.value;
+          _computed[address] = formulaValueOfLiteral(cell!.value);
         case SheetCellKind.section:
           // A section cell has no scalar value; formulas referencing it
           // see #VALUE! via _lookup.
@@ -859,7 +827,8 @@ class SheetEngine {
   }
 
   /// A cell of another sheet (§2.3), read while evaluating [from].
-  Object? _crossLookup(CellAddress from, String reference, CellAddress address) {
+  FormulaValue _crossLookup(
+      CellAddress from, String reference, CellAddress address) {
     final resolve = resolveSection;
     if (resolve == null) return FormulaError.ref;
     return _CrossSheets(this, resolve).read(
@@ -870,13 +839,14 @@ class SheetEngine {
     );
   }
 
-  Object? _lookup(CellAddress address) {
+  FormulaValue _lookup(CellAddress address) {
     final cell = sheet.cells[address];
-    if (cell == null) return null; // empty
+    if (cell == null) return FormulaBlank.instance;
     return switch (cell.kind) {
-      SheetCellKind.section => opaqueCellValue,
-      SheetCellKind.formula => _computed[address],
-      SheetCellKind.value => cell.value,
+      SheetCellKind.section => FormulaSection.instance,
+      // Not yet computed only while a cycle is being walked.
+      SheetCellKind.formula => _computed[address] ?? FormulaBlank.instance,
+      SheetCellKind.value => formulaValueOfLiteral(cell.value),
     };
   }
 }
@@ -894,7 +864,7 @@ class _CrossSheets {
 
   _CrossSheets(this._origin, this._resolve);
 
-  Object? read(
+  FormulaValue read(
     String reference,
     CellAddress address,
     WebworkSection? Function(WebworkRef ref) resolve,
@@ -913,7 +883,7 @@ class _CrossSheets {
     return _cell(target, address, active);
   }
 
-  Object? _cell(
+  FormulaValue _cell(
     WebworkSection section,
     CellAddress address,
     Set<(String, CellAddress)> active,
@@ -926,12 +896,12 @@ class _CrossSheets {
             () => const WebworkSheetCodec().sheetFromSection(section),
           );
     final cell = sheet.cells[address];
-    if (cell == null) return null;
+    if (cell == null) return FormulaBlank.instance;
     switch (cell.kind) {
       case SheetCellKind.section:
-        return opaqueCellValue;
+        return FormulaSection.instance;
       case SheetCellKind.value:
-        return cell.value;
+        return formulaValueOfLiteral(cell.value);
       case SheetCellKind.formula:
         final key = (section.id, address);
         if (active.contains(key)) return FormulaError.cycle;

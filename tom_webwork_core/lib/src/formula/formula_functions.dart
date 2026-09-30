@@ -26,21 +26,30 @@
 /// not to be evaluated, and a uniform eager signature cannot express that
 /// without `IF` growing a second, lazy implementation somewhere else.
 ///
-/// A range argument's thunk yields a `List<Object?>` of the range's values. That
-/// is the *argument* path only: an operand keeps the D7 rule that a bare range
-/// in scalar position is `#VALUE!`, because operands are evaluated rather than
-/// marshalled.
+/// A range argument's thunk yields a [FormulaRange] of the range's values.
+/// That is the *argument* path only: an operand keeps the D7 rule that a bare
+/// range in scalar position is `#VALUE!`, because operands are evaluated rather
+/// than marshalled.
+///
+/// Every function takes and returns [FormulaValue] (D34 §5.2), so error
+/// propagation and D7 §4.2 coercion are properties of the library rather than
+/// of each call site.
 library;
 
 import 'dart:math' as math;
 
+import '../model/document.dart';
+import '../model/ref.dart';
+import '../model/section.dart';
 import 'formula_engine.dart';
+import 'formula_value.dart';
 
 /// One argument, unevaluated.
-typedef WebworkFormulaArg = Object? Function();
+typedef WebworkFormulaArg = FormulaValue Function();
 
 /// One catalog function.
-typedef WebworkFormulaFunction = Object? Function(List<WebworkFormulaArg> args);
+typedef WebworkFormulaFunction = FormulaValue Function(
+    List<WebworkFormulaArg> args);
 
 /// The D7 §3.1 catalog — all 24, keyed by the name a formula writes.
 ///
@@ -83,7 +92,8 @@ const Map<String, WebworkFormulaFunction> webworkFormulaCatalog = {
 /// Here rather than in the evaluator for the S28 reason the catalog is: the
 /// lowered form of `a + b` is `formula.add(a, b)`, and a second implementation
 /// of `+` is the divergence D34 §4.4's differential suite exists to prevent.
-const Map<String, Object? Function(Object?, Object?)> webworkFormulaOperators = {
+const Map<String, FormulaValue Function(FormulaValue, FormulaValue)>
+    webworkFormulaOperators = {
   '+': formulaAdd,
   '-': formulaSubtract,
   '*': formulaMultiply,
@@ -99,7 +109,8 @@ const Map<String, Object? Function(Object?, Object?)> webworkFormulaOperators = 
 };
 
 /// The unary operators (D34 §2.3).
-const Map<String, Object? Function(Object?)> webworkFormulaUnaryOperators = {
+const Map<String, FormulaValue Function(FormulaValue)>
+    webworkFormulaUnaryOperators = {
   '-': formulaNegate,
   '+': formulaUnaryPlus,
 };
@@ -114,20 +125,25 @@ const Map<String, Object? Function(Object?)> webworkFormulaUnaryOperators = {
 /// number is that number; text that does not is `null`, which every caller
 /// reads as "not numeric" rather than as zero — the distinction aggregates need
 /// to skip a text cell instead of averaging it in as nothing.
-num? formulaToNum(Object? value) {
-  if (value == null) return 0;
-  if (value is num) return value;
-  if (value is bool) return value ? 1 : 0;
-  if (value is String) return num.tryParse(value);
-  return null;
-}
+num? formulaToNum(FormulaValue value) => switch (value) {
+      FormulaNumber(:final value) => value,
+      FormulaBlank() => 0,
+      FormulaBoolean(:final value) => value ? 1 : 0,
+      FormulaText(:final value) => num.tryParse(value),
+      FormulaSection() || FormulaRange() || FormulaError() => null,
+    };
 
 /// A value in text context (D7 §4.2).
-String formulaToText(Object? value) {
-  if (value == null) return '';
-  if (value is bool) return value ? 'TRUE' : 'FALSE';
-  return FormulaEvaluator.displayValue(value);
-}
+String formulaToText(FormulaValue value) => switch (value) {
+      FormulaNumber() ||
+      FormulaText() ||
+      FormulaBoolean() ||
+      FormulaBlank() ||
+      FormulaSection() ||
+      FormulaRange() ||
+      FormulaError() =>
+        value.display,
+    };
 
 /// Excel truthiness: a non-zero number, `true`, or a non-empty string.
 ///
@@ -135,31 +151,33 @@ String formulaToText(Object? value) {
 /// and the evaluator needs it lazily (to pick which branch to evaluate at all).
 /// Two spellings of "is this true" is how two branches of one function come to
 /// disagree.
-bool formulaTruthy(Object? value) =>
-    value == true ||
-    (value is num && value != 0) ||
-    (value is String && value.isNotEmpty);
+bool formulaTruthy(FormulaValue value) => switch (value) {
+      FormulaBoolean(:final value) => value,
+      FormulaNumber(:final value) => value != 0,
+      FormulaText(:final value) => value.isNotEmpty,
+      FormulaBlank() ||
+      FormulaSection() ||
+      FormulaRange() ||
+      FormulaError() =>
+        false,
+    };
 
-/// Flattens an argument list, expanding range values, to a flat value list.
+/// Flattens values, expanding ranges, to a flat value list.
 ///
 /// Returns the first [FormulaError] it meets instead of the list: an error
 /// propagates through every consuming formula (D7 §4.3), so an aggregate over a
 /// range holding one must be that error rather than the aggregate of the rest.
-Object formulaFlattenValues(List<Object?> values) {
-  final out = <Object?>[];
-  void walk(Object? value) {
-    if (value is List) {
-      for (final entry in value) {
-        walk(entry);
-      }
+Object formulaFlattenValues(List<FormulaValue> values) {
+  final out = <FormulaValue>[];
+  void walk(FormulaValue value) {
+    if (value is FormulaRange) {
+      value.values.forEach(walk);
     } else {
       out.add(value);
     }
   }
 
-  for (final value in values) {
-    walk(value);
-  }
+  values.forEach(walk);
   for (final value in out) {
     if (value is FormulaError) return value;
   }
@@ -178,96 +196,107 @@ Object formulaAggregateNumbers(List<WebworkFormulaArg> args) {
   final numbers = <num>[];
   for (final arg in args) {
     final value = arg();
-    if (value is FormulaError) return value;
-    if (value is List) {
-      final flat = formulaFlattenValues([value]);
-      if (flat is FormulaError) return flat;
-      for (final entry in flat as List<Object?>) {
-        if (entry is num) numbers.add(entry);
-      }
-    } else {
-      final n = formulaToNum(value);
-      if (n == null) return FormulaError.value;
-      numbers.add(n);
+    switch (value) {
+      case FormulaError():
+        return value;
+      case FormulaRange():
+        final flat = formulaFlattenValues([value]);
+        if (flat is FormulaError) return flat;
+        for (final entry in flat as List<FormulaValue>) {
+          if (entry is FormulaNumber) numbers.add(entry.value);
+        }
+      case FormulaNumber() ||
+            FormulaText() ||
+            FormulaBoolean() ||
+            FormulaBlank() ||
+            FormulaSection():
+        final n = formulaToNum(value);
+        if (n == null) return FormulaError.value;
+        numbers.add(n);
     }
   }
   return numbers;
 }
 
-/// One evaluated argument, or the error that propagates.
-Object? _one(List<WebworkFormulaArg> args, int index) => args[index]();
+/// One evaluated argument.
+FormulaValue _one(List<WebworkFormulaArg> args, int index) => args[index]();
 
-num _asIntIfWhole(num n) =>
-    n is double && n == n.roundToDouble() && n.isFinite ? n.toInt() : n;
+/// A number, a whole double as an int — which is what a cell displays.
+FormulaNumber _number(num n) => FormulaNumber(
+    n is double && n == n.roundToDouble() && n.isFinite ? n.toInt() : n);
 
 // ---------------------------------------------------------------------------
 // Aggregate
 // ---------------------------------------------------------------------------
 
-Object? formulaSum(List<WebworkFormulaArg> args) {
+FormulaValue formulaSum(List<WebworkFormulaArg> args) {
   final numbers = formulaAggregateNumbers(args);
   if (numbers is FormulaError) return numbers;
-  return (numbers as List<num>).fold<num>(0, (a, b) => a + b);
+  return FormulaNumber((numbers as List<num>).fold<num>(0, (a, b) => a + b));
 }
 
-Object? formulaAverage(List<WebworkFormulaArg> args) {
+FormulaValue formulaAverage(List<WebworkFormulaArg> args) {
   final numbers = formulaAggregateNumbers(args);
   if (numbers is FormulaError) return numbers;
   final list = numbers as List<num>;
   // D7 §3.1: an average over zero numbers is #DIV/0!, not 0 — there is no
   // answer, and 0 would be one.
   if (list.isEmpty) return FormulaError.div0;
-  return _asIntIfWhole(list.fold<num>(0, (a, b) => a + b) / list.length);
+  return _number(list.fold<num>(0, (a, b) => a + b) / list.length);
 }
 
-Object? formulaMin(List<WebworkFormulaArg> args) {
+FormulaValue formulaMin(List<WebworkFormulaArg> args) {
   final numbers = formulaAggregateNumbers(args);
   if (numbers is FormulaError) return numbers;
   final list = numbers as List<num>;
   if (list.isEmpty) return FormulaError.div0;
-  return list.reduce((a, b) => a < b ? a : b);
+  return FormulaNumber(list.reduce((a, b) => a < b ? a : b));
 }
 
-Object? formulaMax(List<WebworkFormulaArg> args) {
+FormulaValue formulaMax(List<WebworkFormulaArg> args) {
   final numbers = formulaAggregateNumbers(args);
   if (numbers is FormulaError) return numbers;
   final list = numbers as List<num>;
   if (list.isEmpty) return FormulaError.div0;
-  return list.reduce((a, b) => a > b ? a : b);
+  return FormulaNumber(list.reduce((a, b) => a > b ? a : b));
 }
 
-Object? formulaCount(List<WebworkFormulaArg> args) {
+FormulaValue formulaCount(List<WebworkFormulaArg> args) {
   final numbers = formulaAggregateNumbers(args);
   if (numbers is FormulaError) return numbers;
-  return (numbers as List<num>).length;
+  return FormulaNumber((numbers as List<num>).length);
 }
 
 /// COUNTA — every **non-empty, non-section** value (D7 §3.1).
 ///
 /// The section exclusion is D7 §4.4's: a cell holding an embedded section is
 /// not a value, so it is neither counted nor an error.
-Object? formulaCountA(List<WebworkFormulaArg> args) {
+FormulaValue formulaCountA(List<WebworkFormulaArg> args) {
   var count = 0;
   for (final arg in args) {
     final value = arg();
     if (value is FormulaError) return value;
     final flat = formulaFlattenValues([value]);
     if (flat is FormulaError) return flat;
-    for (final entry in flat as List<Object?>) {
-      if (entry == null) continue;
-      if (entry is OpaqueCellValue) continue;
-      if (entry is String && entry.isEmpty) continue;
-      count++;
+    for (final entry in flat as List<FormulaValue>) {
+      final counted = switch (entry) {
+        FormulaBlank() || FormulaSection() => false,
+        FormulaText(:final value) => value.isNotEmpty,
+        FormulaNumber() || FormulaBoolean() || FormulaError() => true,
+        // Flattened, so no range remains.
+        FormulaRange() => false,
+      };
+      if (counted) count++;
     }
   }
-  return count;
+  return FormulaNumber(count);
 }
 
 // ---------------------------------------------------------------------------
 // Math
 // ---------------------------------------------------------------------------
 
-Object? formulaRound(List<WebworkFormulaArg> args) {
+FormulaValue formulaRound(List<WebworkFormulaArg> args) {
   if (args.isEmpty || args.length > 2) return FormulaError.value;
   final value = _one(args, 0);
   if (value is FormulaError) return value;
@@ -282,36 +311,36 @@ Object? formulaRound(List<WebworkFormulaArg> args) {
     digits = dn.toInt();
   }
   final factor = math.pow(10, digits);
-  return _asIntIfWhole((n * factor).roundToDouble() / factor);
+  return _number((n * factor).roundToDouble() / factor);
 }
 
-Object? formulaAbs(List<WebworkFormulaArg> args) {
+FormulaValue formulaAbs(List<WebworkFormulaArg> args) {
   if (args.length != 1) return FormulaError.value;
   final value = _one(args, 0);
   if (value is FormulaError) return value;
   final n = formulaToNum(value);
   if (n == null) return FormulaError.value;
-  return n.abs();
+  return FormulaNumber(n.abs());
 }
 
 /// INT — **floor**, toward negative infinity, not truncation (D34 §5.2).
 ///
 /// `INT(-1.5)` is `-2`. Truncation would give `-1`, which is what a naive
 /// `toInt()` does and what Excel does not.
-Object? formulaIntFloor(List<WebworkFormulaArg> args) {
+FormulaValue formulaIntFloor(List<WebworkFormulaArg> args) {
   if (args.length != 1) return FormulaError.value;
   final value = _one(args, 0);
   if (value is FormulaError) return value;
   final n = formulaToNum(value);
   if (n == null) return FormulaError.value;
-  return n.floor();
+  return FormulaNumber(n.floor());
 }
 
 /// MOD — the result takes the **sign of the divisor** (Excel, D34 §5.2).
 ///
 /// `MOD(-1, 3)` is `2`, where Dart's `%` already agrees and `remainder()` would
 /// give `-1`.
-Object? formulaMod(List<WebworkFormulaArg> args) {
+FormulaValue formulaMod(List<WebworkFormulaArg> args) {
   if (args.length != 2) return FormulaError.value;
   final a = _one(args, 0);
   if (a is FormulaError) return a;
@@ -322,10 +351,10 @@ Object? formulaMod(List<WebworkFormulaArg> args) {
   if (an == null || bn == null) return FormulaError.value;
   if (bn == 0) return FormulaError.div0;
   final result = an - bn * (an / bn).floor();
-  return _asIntIfWhole(result);
+  return _number(result);
 }
 
-Object? formulaSqrt(List<WebworkFormulaArg> args) {
+FormulaValue formulaSqrt(List<WebworkFormulaArg> args) {
   if (args.length != 1) return FormulaError.value;
   final value = _one(args, 0);
   if (value is FormulaError) return value;
@@ -334,10 +363,10 @@ Object? formulaSqrt(List<WebworkFormulaArg> args) {
   // Negative -> #VALUE! (D34 §5.2), not NaN: a NaN would flow into every
   // consuming formula as a number and compare unequal to itself.
   if (n < 0) return FormulaError.value;
-  return _asIntIfWhole(math.sqrt(n));
+  return _number(math.sqrt(n));
 }
 
-Object? formulaPowerFn(List<WebworkFormulaArg> args) {
+FormulaValue formulaPowerFn(List<WebworkFormulaArg> args) {
   if (args.length != 2) return FormulaError.value;
   final a = _one(args, 0);
   if (a is FormulaError) return a;
@@ -355,24 +384,24 @@ Object? formulaPowerFn(List<WebworkFormulaArg> args) {
 /// This is why every catalog function takes thunks. An else-less `IF` whose
 /// condition is false yields `false`, which is Excel's behaviour and the one the
 /// grid already had.
-Object? formulaIf(List<WebworkFormulaArg> args) {
+FormulaValue formulaIf(List<WebworkFormulaArg> args) {
   if (args.length < 2 || args.length > 3) return FormulaError.value;
   final condition = args[0]();
   if (condition is FormulaError) return condition;
   if (formulaTruthy(condition)) return args[1]();
-  return args.length == 3 ? args[2]() : false;
+  return args.length == 3 ? args[2]() : FormulaBoolean.no;
 }
 
 /// AND / OR are **eager**, matching Excel (D34 §5.2) — unlike `IF`, every
 /// argument is evaluated even once the answer is known.
-Object? formulaAnd(List<WebworkFormulaArg> args) => _booleanFold(args, and: true);
+FormulaValue formulaAnd(List<WebworkFormulaArg> args) => _booleanFold(args, and: true);
 
-Object? formulaOr(List<WebworkFormulaArg> args) => _booleanFold(args, and: false);
+FormulaValue formulaOr(List<WebworkFormulaArg> args) => _booleanFold(args, and: false);
 
-Object? _booleanFold(List<WebworkFormulaArg> args, {required bool and}) {
+FormulaValue _booleanFold(List<WebworkFormulaArg> args, {required bool and}) {
   final flat = formulaFlattenValues([for (final arg in args) arg()]);
   if (flat is FormulaError) return flat;
-  final values = flat as List<Object?>;
+  final values = flat as List<FormulaValue>;
   // Excel: AND()/OR() with nothing to decide over is an error rather than a
   // vacuous truth.
   if (values.isEmpty) return FormulaError.value;
@@ -380,7 +409,7 @@ Object? _booleanFold(List<WebworkFormulaArg> args, {required bool and}) {
   var all = true;
   var sawOne = false;
   for (final value in values) {
-    if (value == null) continue; // an empty cell inside a range is ignored
+    if (value is FormulaBlank) continue; // an empty cell in a range is ignored
     sawOne = true;
     if (formulaTruthy(value)) {
       any = true;
@@ -389,62 +418,62 @@ Object? _booleanFold(List<WebworkFormulaArg> args, {required bool and}) {
     }
   }
   if (!sawOne) return FormulaError.value;
-  return and ? all : any;
+  return FormulaBoolean(and ? all : any);
 }
 
-Object? formulaNot(List<WebworkFormulaArg> args) {
+FormulaValue formulaNot(List<WebworkFormulaArg> args) {
   if (args.length != 1) return FormulaError.value;
   final value = _one(args, 0);
   if (value is FormulaError) return value;
-  return !formulaTruthy(value);
+  return FormulaBoolean(!formulaTruthy(value));
 }
 
 // ---------------------------------------------------------------------------
 // Text
 // ---------------------------------------------------------------------------
 
-Object? formulaConcat(List<WebworkFormulaArg> args) {
+FormulaValue formulaConcat(List<WebworkFormulaArg> args) {
   final flat = formulaFlattenValues([for (final arg in args) arg()]);
   if (flat is FormulaError) return flat;
   final buffer = StringBuffer();
-  for (final value in flat as List<Object?>) {
+  for (final value in flat as List<FormulaValue>) {
     buffer.write(formulaToText(value));
   }
-  return buffer.toString();
+  return FormulaText(buffer.toString());
 }
 
-Object? formulaLen(List<WebworkFormulaArg> args) {
+FormulaValue formulaLen(List<WebworkFormulaArg> args) {
   if (args.length != 1) return FormulaError.value;
   final value = _one(args, 0);
   if (value is FormulaError) return value;
-  return formulaToText(value).length;
+  return FormulaNumber(formulaToText(value).length);
 }
 
-Object? formulaUpper(List<WebworkFormulaArg> args) =>
+FormulaValue formulaUpper(List<WebworkFormulaArg> args) =>
     _text1(args, (s) => s.toUpperCase());
 
-Object? formulaLower(List<WebworkFormulaArg> args) =>
+FormulaValue formulaLower(List<WebworkFormulaArg> args) =>
     _text1(args, (s) => s.toLowerCase());
 
-Object? formulaTrim(List<WebworkFormulaArg> args) =>
+FormulaValue formulaTrim(List<WebworkFormulaArg> args) =>
     _text1(args, (s) => s.trim());
 
-Object? _text1(List<WebworkFormulaArg> args, String Function(String) f) {
+FormulaValue _text1(List<WebworkFormulaArg> args, String Function(String) f) {
   if (args.length != 1) return FormulaError.value;
   final value = _one(args, 0);
   if (value is FormulaError) return value;
-  return f(formulaToText(value));
+  return FormulaText(f(formulaToText(value)));
 }
 
 /// LEFT / RIGHT — `n` defaults to 1 (D34 §5.2); a negative `n` is `#VALUE!`,
 /// and an `n` past the end yields the whole string rather than an error.
-Object? formulaLeft(List<WebworkFormulaArg> args) =>
+FormulaValue formulaLeft(List<WebworkFormulaArg> args) =>
     _sideText(args, fromLeft: true);
 
-Object? formulaRight(List<WebworkFormulaArg> args) =>
+FormulaValue formulaRight(List<WebworkFormulaArg> args) =>
     _sideText(args, fromLeft: false);
 
-Object? _sideText(List<WebworkFormulaArg> args, {required bool fromLeft}) {
+FormulaValue _sideText(List<WebworkFormulaArg> args, {required bool fromLeft}) {
   if (args.isEmpty || args.length > 2) return FormulaError.value;
   final value = _one(args, 0);
   if (value is FormulaError) return value;
@@ -458,13 +487,14 @@ Object? _sideText(List<WebworkFormulaArg> args, {required bool fromLeft}) {
   }
   if (n < 0) return FormulaError.value;
   final text = formulaToText(value);
-  if (n >= text.length) return text;
-  return fromLeft ? text.substring(0, n) : text.substring(text.length - n);
+  if (n >= text.length) return FormulaText(text);
+  return FormulaText(
+      fromLeft ? text.substring(0, n) : text.substring(text.length - n));
 }
 
 /// MID — `start` is **1-based** (Excel). A start below 1 is `#VALUE!`; a start
 /// past the end is the empty string, not an error.
-Object? formulaMid(List<WebworkFormulaArg> args) {
+FormulaValue formulaMid(List<WebworkFormulaArg> args) {
   if (args.length != 3) return FormulaError.value;
   final value = _one(args, 0);
   if (value is FormulaError) return value;
@@ -478,34 +508,39 @@ Object? formulaMid(List<WebworkFormulaArg> args) {
   if (start < 1 || count < 0) return FormulaError.value;
   final text = formulaToText(value);
   final from = start.toInt() - 1;
-  if (from >= text.length) return '';
+  if (from >= text.length) return const FormulaText('');
   final to = (from + count.toInt()).clamp(from, text.length);
-  return text.substring(from, to);
+  return FormulaText(text.substring(from, to));
 }
 
 // ---------------------------------------------------------------------------
 // Operators (D34 §2.3)
 // ---------------------------------------------------------------------------
 
-Object? formulaAdd(Object? a, Object? b) => _arith(a, b, (l, r) => l + r);
-Object? formulaSubtract(Object? a, Object? b) => _arith(a, b, (l, r) => l - r);
-Object? formulaMultiply(Object? a, Object? b) => _arith(a, b, (l, r) => l * r);
+FormulaValue formulaAdd(FormulaValue a, FormulaValue b) =>
+    _arith(a, b, (l, r) => l + r);
+FormulaValue formulaSubtract(FormulaValue a, FormulaValue b) =>
+    _arith(a, b, (l, r) => l - r);
+FormulaValue formulaMultiply(FormulaValue a, FormulaValue b) =>
+    _arith(a, b, (l, r) => l * r);
 
-Object? formulaDivide(Object? a, Object? b) {
+FormulaValue formulaDivide(FormulaValue a, FormulaValue b) {
+  final error = _firstError(a, b);
+  if (error != null) return error;
   final l = formulaToNum(a);
   final r = formulaToNum(b);
   if (l == null || r == null) return FormulaError.value;
   if (r == 0) return FormulaError.div0;
-  return _asIntIfWhole(l / r);
+  return _number(l / r);
 }
 
 /// `^` and `POWER` are the same function, which is the point: a second
 /// implementation of exponentiation is exactly the divergence S28 forbids.
 ///
-/// Fractional exponents work. The previous hand-rolled loop raised on them —
-/// `=2^0.5` was `#VALUE!` — because it avoided `dart:math`; there is no reason
-/// to, since `dart:math` is platform-neutral and web-linkable.
-Object? formulaPower(Object? a, Object? b) {
+/// Fractional exponents work: `dart:math` is platform-neutral and web-linkable.
+FormulaValue formulaPower(FormulaValue a, FormulaValue b) {
+  final error = _firstError(a, b);
+  if (error != null) return error;
   final l = formulaToNum(a);
   final r = formulaToNum(b);
   if (l == null || r == null) return FormulaError.value;
@@ -515,47 +550,135 @@ Object? formulaPower(Object? a, Object? b) {
   // formula and compare unequal to themselves, so they become the error the D7
   // §4.3 token set already has a name for.
   if (result.isNaN || result.isInfinite) return FormulaError.value;
-  return _asIntIfWhole(result);
+  return _number(result);
 }
 
-Object? formulaConcatenate(Object? a, Object? b) =>
-    formulaToText(a) + formulaToText(b);
+FormulaValue formulaConcatenate(FormulaValue a, FormulaValue b) =>
+    _firstError(a, b) ?? FormulaText(formulaToText(a) + formulaToText(b));
 
-Object? formulaEq(Object? a, Object? b) => _equal(a, b);
-Object? formulaNe(Object? a, Object? b) => !_equal(a, b);
-Object? formulaLt(Object? a, Object? b) => _compare(a, b, (l, r) => l < r);
-Object? formulaLe(Object? a, Object? b) => _compare(a, b, (l, r) => l <= r);
-Object? formulaGt(Object? a, Object? b) => _compare(a, b, (l, r) => l > r);
-Object? formulaGe(Object? a, Object? b) => _compare(a, b, (l, r) => l >= r);
+FormulaValue formulaEq(FormulaValue a, FormulaValue b) =>
+    _firstError(a, b) ?? FormulaBoolean(_equal(a, b));
+FormulaValue formulaNe(FormulaValue a, FormulaValue b) =>
+    _firstError(a, b) ?? FormulaBoolean(!_equal(a, b));
+FormulaValue formulaLt(FormulaValue a, FormulaValue b) =>
+    _compare(a, b, (l, r) => l < r);
+FormulaValue formulaLe(FormulaValue a, FormulaValue b) =>
+    _compare(a, b, (l, r) => l <= r);
+FormulaValue formulaGt(FormulaValue a, FormulaValue b) =>
+    _compare(a, b, (l, r) => l > r);
+FormulaValue formulaGe(FormulaValue a, FormulaValue b) =>
+    _compare(a, b, (l, r) => l >= r);
 
-Object? formulaNegate(Object? x) {
+FormulaValue formulaNegate(FormulaValue x) {
+  if (x is FormulaError) return x;
   final n = formulaToNum(x);
-  return n == null ? FormulaError.value : -n;
+  return n == null ? FormulaError.value : FormulaNumber(-n);
 }
 
-Object? formulaUnaryPlus(Object? x) => formulaToNum(x) ?? FormulaError.value;
+FormulaValue formulaUnaryPlus(FormulaValue x) {
+  if (x is FormulaError) return x;
+  final n = formulaToNum(x);
+  return n == null ? FormulaError.value : FormulaNumber(n);
+}
 
-Object? _arith(Object? a, Object? b, num Function(num, num) f) {
+/// The error an operator propagates, left operand first (D7 §4.3).
+///
+/// In the operators rather than only in the evaluator, because the operators
+/// are library members a caller can hold (D34 §5.2): the lowered form calls
+/// `formula.add(a, b)` with whatever it has, and an error handed in must come
+/// out, not be coerced to `#VALUE!`.
+FormulaError? _firstError(FormulaValue a, FormulaValue b) =>
+    a is FormulaError ? a : (b is FormulaError ? b : null);
+
+FormulaValue _arith(FormulaValue a, FormulaValue b, num Function(num, num) f) {
+  final error = _firstError(a, b);
+  if (error != null) return error;
   final l = formulaToNum(a);
   final r = formulaToNum(b);
   if (l == null || r == null) return FormulaError.value;
-  return f(l, r);
+  return FormulaNumber(f(l, r));
 }
 
-Object? _compare(Object? a, Object? b, bool Function(num, num) f) {
+FormulaValue _compare(
+    FormulaValue a, FormulaValue b, bool Function(num, num) f) {
+  final error = _firstError(a, b);
+  if (error != null) return error;
   final l = formulaToNum(a);
   final r = formulaToNum(b);
   if (l == null || r == null) return FormulaError.value;
-  return f(l, r);
+  return FormulaBoolean(f(l, r));
 }
 
 /// Excel equality: numeric when both coerce to numbers, else case-insensitive
 /// text.
-bool _equal(Object? a, Object? b) {
+bool _equal(FormulaValue a, FormulaValue b) {
   final l = formulaToNum(a);
   final r = formulaToNum(b);
   if (l != null && r != null) return l == r;
   return formulaToText(a).toUpperCase() == formulaToText(b).toUpperCase();
+}
+
+// ---------------------------------------------------------------------------
+// Literal constructors and cross-section reach (D34 §5.2)
+// ---------------------------------------------------------------------------
+
+/// The values a lowered expression writes for its literals (D34 §2.4).
+FormulaValue formulaNumber(num value) => FormulaNumber(value);
+FormulaValue formulaText(String value) => FormulaText(value);
+FormulaValue formulaBoolean(bool value) => FormulaBoolean(value);
+FormulaValue formulaBlank() => FormulaBlank.instance;
+FormulaValue formulaErrorOf(FormulaErrorCode code) => FormulaError(code);
+
+/// The sheet a D7 §2.3 unified reference names, as a lowered formula reads it
+/// (D34 §5.2 `sheet`), resolved through [document].
+///
+/// A reference that does not resolve to a spreadsheet is a sheet every cell of
+/// which is `#REF!` — §2.3's answer for an unresolvable target, and not a
+/// throw, because a formula is not allowed to abort.
+WebworkFormulaSheetReference formulaSheet(
+  String unifiedReference, {
+  WebworkDocument? document,
+}) {
+  WebworkSection? target;
+  try {
+    target = document?.resolveRef(WebworkRef.parse(unifiedReference));
+  } on FormatException {
+    target = null;
+  }
+  return WebworkFormulaSheetReference._(
+    target == null || target.type != WebworkSectionType.spreadsheet
+        ? null
+        : SheetEngine.forSection(target),
+  );
+}
+
+/// What `formula.sheet(ref)` answers: the sheet a reference named, or — when
+/// it named none — a sheet every cell of which is `#REF!`.
+///
+/// One concrete type whichever it is, because a caller that holds it (a script,
+/// through a bridge keyed on the runtime type) has to meet one type, not an
+/// engine in one case and a stand-in in the other.
+final class WebworkFormulaSheetReference implements WebworkFormulaSheet {
+  final SheetEngine? _engine;
+
+  const WebworkFormulaSheetReference._(this._engine);
+
+  /// Whether the reference resolved to a spreadsheet.
+  bool get resolved => _engine != null;
+
+  @override
+  FormulaValue cell(int row, int column) =>
+      _engine?.cell(row, column) ?? FormulaError.ref;
+
+  @override
+  FormulaValue range(
+    int topRow,
+    int leftColumn,
+    int bottomRow,
+    int rightColumn,
+  ) =>
+      _engine?.range(topRow, leftColumn, bottomRow, rightColumn) ??
+      FormulaError.ref;
 }
 
 // ---------------------------------------------------------------------------
@@ -611,20 +734,59 @@ const Map<String, String> webworkFormulaRangeAliases = {
   'rangeCountA': 'COUNTA',
 };
 
-/// The `formula` namespace a script reaches (D34 §5.4).
+/// Operator member name → the operator's token in [webworkFormulaOperators]
+/// (D34 §5.2). `^` needs no entry: it and `POWER` are one function, reached as
+/// `power`.
+const Map<String, String> webworkFormulaOperatorNames = {
+  'add': '+',
+  'subtract': '-',
+  'multiply': '*',
+  'divide': '/',
+  'concatenate': '&',
+  'eq': '=',
+  'ne': '<>',
+  'lt': '<',
+  'le': '<=',
+  'gt': '>',
+  'ge': '>=',
+};
+
+/// Unary operator member name → token in [webworkFormulaUnaryOperators].
+const Map<String, String> webworkFormulaUnaryOperatorNames = {
+  'negate': '-',
+  'unaryPlus': '+',
+};
+
+/// The literal constructors (D34 §5.2) by member name.
+const Set<String> webworkFormulaConstructorNames = {
+  'number',
+  'text',
+  'boolean',
+  'blank',
+  'error',
+};
+
+/// The `formula` namespace a script reaches (D34 §5.4) — the whole §5.2
+/// surface: the 24 catalog functions under the rename table, the six
+/// single-range aliases, the operators, the literal constructors and
+/// [sheet].
 ///
 /// It **holds no functions of its own**: every call resolves through
-/// [webworkFormulaCatalog], so the object a script reaches for `SUM` is the
-/// object the grid's evaluator reaches for `SUM` — the same entry in the same
-/// map, not two that agree. That is the whole of seam S28's claim, and it is
-/// assertable rather than intended because [functionFor] hands the function
+/// [webworkFormulaCatalog], [webworkFormulaOperators] or
+/// [webworkFormulaUnaryOperators], so the object a script reaches for `SUM` is
+/// the object the grid's evaluator reaches for `SUM` — the same entry in the
+/// same map, not two that agree. That is the whole of seam S28's claim, and it
+/// is assertable rather than intended because [functionFor] hands the function
 /// back.
 ///
 /// It exposes **no scheduler, no dependency graph and no way to write** (§5.4).
 /// A script computes with it; it changes the document through the D32 §2.4
 /// views.
 class WebworkFormulaNamespace {
-  const WebworkFormulaNamespace();
+  /// What [sheet] resolves a unified reference against — the run's document.
+  final WebworkDocument? document;
+
+  const WebworkFormulaNamespace({this.document});
 
   /// The catalog function [catalogName] names, or null.
   ///
@@ -634,35 +796,85 @@ class WebworkFormulaNamespace {
   WebworkFormulaFunction? functionFor(String catalogName) =>
       webworkFormulaCatalog[catalogName];
 
-  /// Every script member name, catalog and range alias alike.
-  static Iterable<String> get memberNames =>
-      [...webworkFormulaScriptNames.keys, ...webworkFormulaRangeAliases.keys];
+  /// Every member [invoke] answers: catalog names, range aliases, operators
+  /// and constructors. [sheet] is separate because it answers a sheet, not a
+  /// value.
+  static Iterable<String> get memberNames => [
+        ...webworkFormulaScriptNames.keys,
+        ...webworkFormulaRangeAliases.keys,
+        ...webworkFormulaOperatorNames.keys,
+        ...webworkFormulaUnaryOperatorNames.keys,
+        ...webworkFormulaConstructorNames,
+      ];
 
   /// Calls the catalog entry [catalogName] with already-evaluated [values].
   ///
   /// The values are wrapped as thunks here rather than at the call site,
-  /// because a script has no unevaluated arguments to offer: by the time it
-  /// calls `formula.ifElse(a, b, c)` all three exist. The laziness the thunks
-  /// buy is the *grid's*, where an argument is an AST node.
-  Object? call(String catalogName, List<Object?> values) {
+  /// because a caller outside the grid has no unevaluated arguments to offer:
+  /// by the time a script calls `formula.ifElse(a, b, c)` all three exist. The
+  /// laziness the thunks buy is the *grid's*, where an argument is an AST node.
+  FormulaValue call(String catalogName, List<FormulaValue> values) {
     final function = webworkFormulaCatalog[catalogName];
     if (function == null) return FormulaError.name;
     return function([for (final value in values) () => value]);
   }
 
-  /// Calls by **script** member name, resolving the §5.2 rename table and the
-  /// range aliases.
+  /// Calls by **member** name, from plain values or formula values alike
+  /// ([formulaValueFromDart]): a list is a range.
   ///
   /// Returns `#NAME?` for an unknown member, which is the same answer the grid
-  /// gives for an unknown function — one vocabulary, one failure.
-  Object? invoke(String member, List<Object?> values) {
+  /// gives for an unknown function — one vocabulary, one failure. Arity is
+  /// the function's to judge: too many arguments is `#VALUE!`, the function
+  /// answering rather than the namespace failing to find it.
+  FormulaValue invoke(String member, List<Object?> arguments) {
+    final values = [for (final a in arguments) formulaValueFromDart(a)];
+    FormulaValue at(int i) =>
+        i < values.length ? values[i] : FormulaBlank.instance;
+
     final alias = webworkFormulaRangeAliases[member];
     if (alias != null) {
       // `rangeSum(r)` is `sum([r])`: one argument, which is the range.
-      return call(alias, [values.isEmpty ? const <Object?>[] : values.first]);
+      return call(alias, [values.isEmpty ? const FormulaRange([]) : values.first]);
     }
     final catalogName = webworkFormulaScriptNames[member];
-    if (catalogName == null) return FormulaError.name;
-    return call(catalogName, values);
+    if (catalogName != null) return call(catalogName, values);
+
+    final binary = webworkFormulaOperatorNames[member];
+    if (binary != null) {
+      if (values.length != 2) return FormulaError.value;
+      return webworkFormulaOperators[binary]!(values[0], values[1]);
+    }
+    final unary = webworkFormulaUnaryOperatorNames[member];
+    if (unary != null) {
+      if (values.length != 1) return FormulaError.value;
+      return webworkFormulaUnaryOperators[unary]!(values[0]);
+    }
+    return switch (member) {
+      'number' => at(0) is FormulaNumber ? at(0) : FormulaError.value,
+      'text' => at(0) is FormulaText ? at(0) : FormulaText(formulaToText(at(0))),
+      'boolean' => at(0) is FormulaBoolean ? at(0) : FormulaError.value,
+      'blank' => formulaBlank(),
+      'error' => _error(arguments.isEmpty ? null : arguments.first),
+      _ => FormulaError.name,
+    };
   }
+
+  /// `error(code)` takes a §4.3 token (`#REF!`) or a [FormulaErrorCode] name
+  /// (`ref`); anything else is not an error code, which is `#VALUE!`.
+  static FormulaValue _error(Object? code) {
+    if (code is FormulaErrorCode) return formulaErrorOf(code);
+    if (code is String) {
+      final byToken = FormulaErrorCode.fromToken(code);
+      if (byToken != null) return formulaErrorOf(byToken);
+      for (final c in FormulaErrorCode.values) {
+        if (c.name == code) return formulaErrorOf(c);
+      }
+    }
+    return FormulaError.value;
+  }
+
+  /// The sheet [unifiedReference] names (D7 §2.3), read through [document];
+  /// every cell `#REF!` when it does not resolve.
+  WebworkFormulaSheetReference sheet(String unifiedReference) =>
+      formulaSheet(unifiedReference, document: document);
 }

@@ -103,7 +103,9 @@ List<Object> main() {
       // leaving a reader to count positions.
       final calls = [
         for (final member in members)
-          "  out.add('$member:' + formula.$member(1, 1, 1).toString());",
+          // Interpolated rather than `.toString()`: `blank()` answers null, which
+          // is a result, not a failure to resolve.
+          "  out.add('$member:\${formula.$member(1, 1, 1)}');",
       ];
       final result = await runScript(doc, '''
 import 'package:webwork/webwork.dart';

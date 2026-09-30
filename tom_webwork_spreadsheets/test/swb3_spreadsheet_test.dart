@@ -165,22 +165,22 @@ void main() {
   group('SHEET-1 formula evaluation + dependency tracking (assertion 1)', () {
     test('SHEET-1.1: =A1*2 evaluates against the referenced cell', () {
       final engine = SheetEngine(codec.sheetFromSection(sheetSection()));
-      expect(engine.valueOf(addr('A1')), 42);
-      expect(engine.valueOf(addr('B1')), 84);
+      expect(formulaValueToDart(engine.valueOf(addr('A1'))), 42);
+      expect(formulaValueToDart(engine.valueOf(addr('B1'))), 84);
     });
 
     test('SHEET-1.2: chained formulas evaluate through dependencies', () {
       final engine = SheetEngine(codec.sheetFromSection(sheetSection()));
-      expect(engine.valueOf(addr('C1')), 85); // =B1+1 over =A1*2
-      expect(engine.valueOf(addr('C3')), 50); // =SUM(A1:A3): 42 + 8
+      expect(formulaValueToDart(engine.valueOf(addr('C1'))), 85); // =B1+1 over =A1*2
+      expect(formulaValueToDart(engine.valueOf(addr('C3'))), 50); // =SUM(A1:A3): 42 + 8
     });
 
     test('SHEET-1.3: edit recalculates exactly the transitive dependents', () {
       final engine = SheetEngine(codec.sheetFromSection(sheetSection()));
       engine.setValue(addr('A1'), 10);
-      expect(engine.valueOf(addr('B1')), 20);
-      expect(engine.valueOf(addr('C1')), 21);
-      expect(engine.valueOf(addr('C3')), 18); // range dependency 10 + 8
+      expect(formulaValueToDart(engine.valueOf(addr('B1'))), 20);
+      expect(formulaValueToDart(engine.valueOf(addr('C1'))), 21);
+      expect(formulaValueToDart(engine.valueOf(addr('C3'))), 18); // range dependency 10 + 8
       // Dependency-tracking evidence: edited cell + its transitive
       // dependents, nothing else.
       expect(
@@ -201,11 +201,11 @@ void main() {
     test('SHEET-1.5: raw edits distinguish formula, number, and text', () {
       final engine = SheetEngine(codec.sheetFromSection(sheetSection()));
       engine.setRaw(addr('B2'), '=A1+1');
-      expect(engine.valueOf(addr('B2')), 43);
+      expect(formulaValueToDart(engine.valueOf(addr('B2'))), 43);
       engine.setRaw(addr('B2'), '7');
-      expect(engine.valueOf(addr('B2')), 7);
+      expect(formulaValueToDart(engine.valueOf(addr('B2'))), 7);
       engine.setRaw(addr('B2'), 'plain');
-      expect(engine.valueOf(addr('B2')), 'plain');
+      expect(formulaValueToDart(engine.valueOf(addr('B2'))), 'plain');
     });
 
     test('SHEET-1.6: Excel operators and functions', () {
@@ -214,13 +214,13 @@ void main() {
         cells: {addr('A1'): WebworkSheetCell.value(5)},
       ));
       engine.setFormula(addr('A2'), '=IF(A1>3, "big", "small")');
-      expect(engine.valueOf(addr('A2')), 'big');
+      expect(formulaValueToDart(engine.valueOf(addr('A2'))), 'big');
       engine.setFormula(addr('A3'), '="v=" & A1 * 2');
-      expect(engine.valueOf(addr('A3')), 'v=10');
+      expect(formulaValueToDart(engine.valueOf(addr('A3'))), 'v=10');
       engine.setFormula(addr('A4'), '=2^10');
-      expect(engine.valueOf(addr('A4')), 1024);
+      expect(formulaValueToDart(engine.valueOf(addr('A4'))), 1024);
       engine.setFormula(addr('A5'), '=ROUND(3.14159, 2)');
-      expect(engine.valueOf(addr('A5')), 3.14);
+      expect(formulaValueToDart(engine.valueOf(addr('A5'))), 3.14);
     });
 
     test('SHEET-1.7: errors — #DIV/0!, #NAME?, #CYCLE! — and propagation',
@@ -229,24 +229,24 @@ void main() {
         columns: const [WebworkSheetColumn(key: 'A')],
       ));
       engine.setFormula(addr('A1'), '=1/0');
-      expect(engine.valueOf(addr('A1')), FormulaError.div0);
+      expect(formulaValueToDart(engine.valueOf(addr('A1'))), FormulaError.div0);
       engine.setFormula(addr('A2'), '=A1+1'); // error propagates
-      expect(engine.valueOf(addr('A2')), FormulaError.div0);
+      expect(formulaValueToDart(engine.valueOf(addr('A2'))), FormulaError.div0);
       engine.setFormula(addr('A3'), '=NOSUCHFN(1)');
-      expect(engine.valueOf(addr('A3')), FormulaError.name);
+      expect(formulaValueToDart(engine.valueOf(addr('A3'))), FormulaError.name);
       engine.setFormula(addr('B1'), '=B2+1');
       engine.setFormula(addr('B2'), '=B1+1');
-      expect(engine.valueOf(addr('B1')), FormulaError.cycle);
-      expect(engine.valueOf(addr('B2')), FormulaError.cycle);
+      expect(formulaValueToDart(engine.valueOf(addr('B1'))), FormulaError.cycle);
+      expect(formulaValueToDart(engine.valueOf(addr('B2'))), FormulaError.cycle);
       // Breaking the cycle recovers both cells.
       engine.setValue(addr('B2'), 1);
-      expect(engine.valueOf(addr('B1')), 2);
+      expect(formulaValueToDart(engine.valueOf(addr('B1'))), 2);
     });
 
     test('SHEET-1.8: a formula referencing a section cell sees #VALUE!', () {
       final engine = SheetEngine(codec.sheetFromSection(sheetSection()));
       engine.setFormula(addr('C2'), '=A2+1'); // A2 holds a $ref
-      expect(engine.valueOf(addr('C2')), FormulaError.value);
+      expect(formulaValueToDart(engine.valueOf(addr('C2'))), FormulaError.value);
     });
   });
 
@@ -478,7 +478,7 @@ void main() {
       expect(sheet2.cells[addr('A1')]!.value, 10);
       expect(sheet2.cells[addr('B1')]!.formula, '=A1*2');
       expect(sheet2.cells[addr('A2')]!.ref, WebworkRef.parse('#$idTodo'));
-      expect(engine2.valueOf(addr('B1')), 20); // recomputed after reload
+      expect(formulaValueToDart(engine2.valueOf(addr('B1'))), 20); // recomputed after reload
     });
   });
 }

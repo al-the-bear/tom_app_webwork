@@ -401,7 +401,8 @@ void main() {
 
   group('WONEPRPD13 — spreadsheet range', () {
     Object? valueAt(WebworkSection section, String a1) =>
-        SheetEngine.forSection(section).valueOf(CellAddress.parse(a1));
+        formulaValueToDart(
+            SheetEngine.forSection(section).valueOf(CellAddress.parse(a1)));
 
     test('WONEPRPD13-13: verbatim keeps every formula pointing at the same '
         'cells, on both sides', () {
@@ -989,7 +990,8 @@ void main() {
         CellAddress.parse('A1'): WebworkSheetCell.value(4),
         CellAddress.parse('B1'): WebworkSheetCell.formula(r'=$A$1*2'),
       });
-      expect(SheetEngine(sheet).valueOf(CellAddress.parse('B1')), 8);
+      expect(SheetEngine(sheet).valueOf(CellAddress.parse('B1')),
+          const FormulaNumber(8));
     });
 
     test('WONEPRPD13-45: a rewrite leaves a cell name inside a string alone',
@@ -1026,12 +1028,12 @@ void main() {
         },
       ));
       final host = SheetEngine.forSection(document.sections[idHost]!);
-      expect(host.valueOf(CellAddress.parse('A1')), 42);
+      expect(host.valueOf(CellAddress.parse('A1')), const FormulaNumber(42));
       expect(host.valueOf(CellAddress.parse('A2')), FormulaError.ref);
       expect(host.valueOf(CellAddress.parse('A3')), FormulaError.ref,
           reason: 'the target must be a spreadsheet');
       final other = SheetEngine.forSection(document.sections[idOther]!);
-      expect(other.valueOf(CellAddress.parse('B1')), 42);
+      expect(other.valueOf(CellAddress.parse('B1')), const FormulaNumber(42));
 
       // Two sheets that read each other.
       document.updateContent(idOther, {

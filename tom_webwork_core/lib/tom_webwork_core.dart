@@ -53,6 +53,7 @@ export 'src/collaboration/sidecar_store.dart';
 export 'src/diagnostics/diagnostics.dart';
 export 'src/diagnostics/script_run_diagnostics.dart';
 export 'src/formula/formula_engine.dart';
+export 'src/formula/formula_value.dart';
 export 'src/formula/formula_functions.dart';
 export 'src/keys/key_material.dart';
 export 'src/keys/key_registry.dart';

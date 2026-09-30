@@ -312,7 +312,6 @@ class WebworkSheetCodec {
     final cell = sheet.cells[address];
     if (cell == null) return '';
     if (cell.kind == SheetCellKind.section) return cell.ref!.encode();
-    final value = engine.valueOf(address);
-    return value == null ? '' : '$value';
+    return engine.valueOf(address).display;
   }
 }

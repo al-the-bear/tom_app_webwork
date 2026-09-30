@@ -1149,11 +1149,24 @@ cannot express that without `IF` growing a second, lazy implementation
 elsewhere. A range argument's thunk yields the list of the range's values; an
 *operand* keeps the D7 rule that a bare range in scalar position is `#VALUE!`.
 
-The script-facing names come from one rename table (`webworkFormulaScriptNames`,
-plus the single-range aliases), so the bridge is built *from* the tables and
-holds no per-function code — a catalog function added tomorrow appears in the
-`formula` namespace with no edit, and none can appear there that the grid does
-not also have.
+Everything computes over the **sealed `FormulaValue`** of D34 §5.3
+(`lib/src/formula/formula_value.dart`): `FormulaNumber`, `FormulaText`,
+`FormulaBoolean`, `FormulaBlank`, `FormulaSection`, `FormulaRange`,
+`FormulaError`. It is the engine's value type — `SheetEngine.valueOf` answers
+one — so every coercion helper is an exhaustive `switch` and a variant added
+later is a compile error in the helper that forgot it. A section cell is its own
+variant, distinct from the `#VALUE!` a formula reading it computes (D7 §4.4).
+The D7 §4.3 tokens are written once, on `FormulaErrorCode`, and a test holds
+that no other `lib/` file writes one as a literal.
+
+The script-facing names come from tables (`webworkFormulaScriptNames`, the
+single-range aliases, the operator names, the constructors), so the bridge is
+built *from* them and holds no per-function code — a catalog function added
+tomorrow appears in the `formula` namespace with no edit, and none can appear
+there that the grid does not also have. The sealed type stops at the script
+boundary: results reach a script as plain Dart, an error as a `FormulaError` it
+can hold. `formula.sheet(ref)` resolves a D7 §2.3 reference against the run's
+document and reads it by 0-based index (`WebworkFormulaSheetReference`).
 
 ## Row and column operations (D7 §6)
 

@@ -626,7 +626,7 @@ WebworkExtraction _fromSheet(_Job job, WebworkCellRange selection) {
     final cell = sheet.cells[address];
     if (cell == null) return '';
     if (cell.kind == SheetCellKind.section) return cell.ref!.encode();
-    return FormulaEvaluator.displayValue(engine.valueOf(address));
+    return engine.valueOf(address).display;
   }
 
   final rows = [

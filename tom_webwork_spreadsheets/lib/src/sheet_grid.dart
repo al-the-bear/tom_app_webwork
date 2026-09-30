@@ -54,11 +54,11 @@ class WebworkSheetCellView extends StatelessWidget {
         );
       case SheetCellKind.formula:
         return Text(
-          FormulaEvaluator.displayValue(engine.valueOf(address)),
+          engine.valueOf(address).display,
           style: const TextStyle(fontStyle: FontStyle.italic),
         );
       case SheetCellKind.value:
-        return Text(FormulaEvaluator.displayValue(cell.value));
+        return Text(formulaValueOfLiteral(cell.value).display);
     }
   }
 }
@@ -237,7 +237,7 @@ class WebworkSheetGridState extends State<WebworkSheetGrid> {
     return switch (cell.kind) {
       SheetCellKind.formula => cell.formula!,
       SheetCellKind.section => cell.ref!.encode(),
-      SheetCellKind.value => FormulaEvaluator.displayValue(cell.value),
+      SheetCellKind.value => formulaValueOfLiteral(cell.value).display,
     };
   }
 

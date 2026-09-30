@@ -80,7 +80,7 @@ String? formulaAt(WebworkSection s, String a1) =>
     sheetOf(s).cells[CellAddress.parse(a1)]?.formula;
 
 Object? valueAt(WebworkSection s, String a1) =>
-    SheetEngine.forSection(s).valueOf(CellAddress.parse(a1));
+    formulaValueToDart(SheetEngine.forSection(s).valueOf(CellAddress.parse(a1)));
 
 void main() {
   group('WONEPRPD133 — rows', () {
@@ -476,7 +476,7 @@ void main() {
     test('WONEPRPD133-15: parses, prints and evaluates as the error', () {
       final node = FormulaParser.parse('=#REF!+1');
       expect(webworkFormulaSource(node), '=#REF!+1');
-      expect(FormulaEvaluator((_) => null).evaluate(node), FormulaError.ref);
+      expect(FormulaEvaluator((_) => FormulaBlank.instance).evaluate(node), FormulaError.ref);
       expect(() => FormulaParser.parse('=#NOPE!'), throwsFormatException);
     });
   });

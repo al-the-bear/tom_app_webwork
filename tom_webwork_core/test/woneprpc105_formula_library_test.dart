@@ -38,10 +38,13 @@ SheetEngine _engine() {
   return SheetEngine(sheet);
 }
 
+/// What the grid computes for [formula], as plain Dart — so the assertions
+/// below compare the *answer*, which is what S28 is about. An error stays a
+/// [FormulaError]. The value's kind is WONEPRPD135's subject.
 Object? _grid(String formula) {
   final engine = _engine();
   engine.setFormula(_a('Z1'), formula);
-  return engine.valueOf(_a('Z1'));
+  return formulaValueToDart(engine.valueOf(_a('Z1')));
 }
 
 void main() {
@@ -97,22 +100,23 @@ void main() {
       // sheet computes for the same formula.
       const namespace = WebworkFormulaNamespace();
       expect(_grid('=SUM(A1:A3)'), 3);
-      expect(namespace.invoke('rangeSum', [
+      expect(_dart(namespace.invoke('rangeSum', [
         [1, 2, 'text'],
-      ]), 3);
+      ])), 3);
 
       expect(_grid('=AVERAGE(A1:A2)'), 1.5);
-      expect(namespace.invoke('average', [1, 2]), 1.5);
+      expect(_dart(namespace.invoke('average', [1, 2])), 1.5);
 
       expect(_grid('=CONCAT("a", 1)'), 'a1');
-      expect(namespace.invoke('concat', ['a', 1]), 'a1');
+      expect(_dart(namespace.invoke('concat', ['a', 1])), 'a1');
     });
 
     test('WONEPRPC105-5: an unknown name is #NAME? on both routes [0922]', () {
       const namespace = WebworkFormulaNamespace();
       expect(_grid('=NOSUCHFN(1)'), FormulaError.name);
-      expect(namespace.invoke('nosuchfn', [1]), FormulaError.name);
-      expect(namespace.call('NOSUCHFN', [1]), FormulaError.name);
+      expect(_dart(namespace.invoke('nosuchfn', [1])), FormulaError.name);
+      expect(namespace.call('NOSUCHFN', [const FormulaNumber(1)]),
+          FormulaError.name);
     });
 
     test('WONEPRPC105-6: IF does not evaluate the branch it does not take '
@@ -121,34 +125,35 @@ void main() {
       // signature would need IF to grow a second, lazy implementation
       // somewhere — which is the duplication S28 forbids.
       var taken = <String>[];
-      Object? thunk(String label, Object? value) {
+      FormulaValue thunk(String label, String value) {
         taken.add(label);
-        return value;
+        return FormulaText(value);
       }
 
       final ifFn = webworkFormulaCatalog['IF']!;
       taken = [];
       expect(
           ifFn([
-            () => true,
+            () => FormulaBoolean.yes,
             () => thunk('then', 'T'),
             () => thunk('else', 'E'),
           ]),
-          'T');
+          const FormulaText('T'));
       expect(taken, ['then'], reason: 'the else branch was never called');
 
       taken = [];
       expect(
           ifFn([
-            () => false,
+            () => FormulaBoolean.no,
             () => thunk('then', 'T'),
             () => thunk('else', 'E'),
           ]),
-          'E');
+          const FormulaText('E'));
       expect(taken, ['else']);
 
       // An else-less IF whose condition is false yields false.
-      expect(ifFn([() => false, () => 'T']), isFalse);
+      expect(ifFn([() => FormulaBoolean.no, () => const FormulaText('T')]),
+          FormulaBoolean.no);
       expect(_grid('=IF(0, 1)'), isFalse);
     });
 
@@ -160,11 +165,20 @@ void main() {
           {'+', '-', '*', '/', '^', '&', '=', '<>', '<', '<=', '>', '>='});
       expect(webworkFormulaUnaryOperators.keys.toSet(), {'-', '+'});
 
-      expect(webworkFormulaOperators['+']!(1, 2), 3);
+      expect(
+          webworkFormulaOperators['+']!(
+              const FormulaNumber(1), const FormulaNumber(2)),
+          const FormulaNumber(3));
       expect(_grid('=1+2'), 3);
-      expect(webworkFormulaOperators['/']!(1, 0), FormulaError.div0);
+      expect(
+          webworkFormulaOperators['/']!(
+              const FormulaNumber(1), const FormulaNumber(0)),
+          FormulaError.div0);
       expect(_grid('=1/0'), FormulaError.div0);
-      expect(webworkFormulaOperators['&']!('a', true), 'aTRUE');
+      expect(
+          webworkFormulaOperators['&']!(
+              const FormulaText('a'), FormulaBoolean.yes),
+          const FormulaText('aTRUE'));
       expect(_grid('=A1&B1'), '1TRUE');
     });
 
@@ -236,3 +250,5 @@ void main() {
     });
   });
 }
+
+Object? _dart(FormulaValue value) => formulaValueToDart(value);

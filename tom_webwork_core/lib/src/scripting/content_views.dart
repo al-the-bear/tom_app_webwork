@@ -33,6 +33,7 @@
 library;
 
 import '../formula/formula_engine.dart';
+import '../formula/formula_value.dart';
 import '../model/rich_text_sets.dart';
 import '../model/appointment.dart';
 import '../model/board.dart';
@@ -319,11 +320,23 @@ class WebworkCellHandle {
         null => '',
       };
 
-  /// The computed value (D7 §4), or null for an empty cell.
-  Object? get value {
-    final computed = _engine.valueOf(CellAddress.parse(address));
-    return computed is FormulaError ? null : computed;
-  }
+  /// The computed value (D7 §4) as a formula value — what the `formula`
+  /// namespace takes, so a cell passed to it keeps its kind rather than being
+  /// flattened first.
+  FormulaValue get formulaValue =>
+      _engine.valueOf(CellAddress.parse(address));
+
+  /// The computed value (D7 §4) as plain Dart — a number, a string, a bool —
+  /// or null for an empty cell, a section cell, or an error, which [error]
+  /// names instead.
+  ///
+  /// The sealed [FormulaValue] stops here, at the script boundary: a script
+  /// reads cells to compute with them in ordinary Dart, and a value it has to
+  /// unwrap first is one it cannot add to anything.
+  Object? get value => switch (formulaValue) {
+        FormulaError() => null,
+        final computed => formulaValueToDart(computed),
+      };
 
   /// The formula source including its leading `=`, or null.
   String? get formula => _cell?.formula;
@@ -337,10 +350,10 @@ class WebworkCellHandle {
   /// evaluated to `#REF!` and one that evaluated to nothing are different
   /// facts, and a script branching on `value == null` must not be told they are
   /// the same.
-  String? get error {
-    final computed = _engine.valueOf(CellAddress.parse(address));
-    return computed is FormulaError ? computed.code : null;
-  }
+  String? get error => switch (formulaValue) {
+        FormulaError(:final token) => token,
+        _ => null,
+      };
 
   @override
   String toString() => 'WebworkCellHandle($address)';

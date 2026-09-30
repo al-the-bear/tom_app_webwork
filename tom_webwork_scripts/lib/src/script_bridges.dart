@@ -110,9 +110,15 @@ void registerWebworkScriptBridges(
   // grid's evaluator dispatches through. Registered unconditionally and
   // read-only: it exposes no scheduler, no dependency graph and no way to
   // write, so there is nothing in it a permission would gate.
+  //
+  // Built per access over the run's document, so `formula.sheet(ref)`
+  // resolves a D7 §2.3 reference against the replica this run is reading —
+  // the supplier reason `document` above is a getter.
   interpreter.registerGlobalGetter(
     'formula',
-    () => const WebworkFormulaNamespace(),
+    () => WebworkFormulaNamespace(
+      document: scope().dom.document.root.rawSection.document,
+    ),
     webworkScriptLibrary,
   );
 
@@ -280,8 +286,11 @@ List<BridgedClass> webworkDomBridges() => [
       _scriptViewBridge(),
       _datasetViewBridge(),
       _bodylessViewBridge(),
-      // D34 §5.4 — the formula namespace.
+      // D34 §5.4 — the formula namespace, and the two things it hands a
+      // script that are not plain values.
       _formulaNamespaceBridge(),
+      _formulaErrorBridge(),
+      _formulaSheetBridge(),
       // D33 §5.4 — the two output sinks.
       _outputSinkBridge(),
     ];
@@ -877,25 +886,75 @@ BridgedClass _formulaNamespaceBridge() => BridgedClass(
       methods: {
         for (final member in WebworkFormulaNamespace.memberNames)
           member: (_, target, positional, named, typeArgs) =>
-              (target as WebworkFormulaNamespace).invoke(
-            member,
-            [for (final value in positional) _formulaArgument(value)],
+              formulaValueToDart(
+            (target as WebworkFormulaNamespace).invoke(
+              member,
+              [for (final value in positional) _formulaArgument(value)],
+            ),
           ),
+        'sheet': (_, target, positional, named, typeArgs) =>
+            (target as WebworkFormulaNamespace)
+                .sheet(positional[0]! as String),
+      },
+    );
+
+/// A `#REF!` and its siblings, as a script holds them (D7 §4.3).
+///
+/// An error is the one result of the `formula` namespace that is not plain
+/// Dart: flattened to its token it would be text, and `CONCAT` over it would
+/// succeed where it must propagate. So a script holds the value itself, can
+/// ask for its token, and can hand it back as an argument.
+BridgedClass _formulaErrorBridge() => BridgedClass(
+      nativeType: FormulaError,
+      name: 'FormulaError',
+      getters: {
+        'token': (_, target) => (target as FormulaError).token,
+        'code': (_, target) => (target as FormulaError).code.name,
+      },
+      methods: {
+        'toString': (_, target, positional, named, typeArgs) =>
+            (target as FormulaError).token,
+      },
+    );
+
+/// The D34 §5.2 cross-section sheet — `formula.sheet(ref)`. Its cells come back
+/// as plain Dart, its ranges as lists, the same as every other result.
+BridgedClass _formulaSheetBridge() => BridgedClass(
+      nativeType: WebworkFormulaSheetReference,
+      name: 'FormulaSheet',
+      methods: {
+        'cell': (_, target, positional, named, typeArgs) => formulaValueToDart(
+              (target as WebworkFormulaSheetReference)
+                  .cell(positional[0]! as int, positional[1]! as int),
+            ),
+        'range': (_, target, positional, named, typeArgs) =>
+            formulaValueToDart(
+              (target as WebworkFormulaSheetReference).range(
+                positional[0]! as int,
+                positional[1]! as int,
+                positional[2]! as int,
+                positional[3]! as int,
+              ),
+            ),
       },
     );
 
 /// One formula argument, as the library expects it.
 ///
-/// A range arrives as a `WebworkRangeHandle` (the §2.4 handle) or as an
-/// ordinary list; both become a flat `List<Object?>` of **computed** values,
-/// which is the same thing the evaluator marshals a `RangeReference` into. A
-/// scalar passes through.
+/// A §2.4 cell handle is its **formula value**, so a cell holding an error or a
+/// section stays one rather than being flattened to null; a range handle is a
+/// range of those; an interpreted list is a range of its entries. Anything else
+/// is a plain value, or a [FormulaError] the script got back earlier.
 Object? _formulaArgument(Object? value) {
   if (value is WebworkRangeHandle) {
-    return [for (final cell in value) cell.value];
+    return FormulaRange([for (final cell in value) cell.formulaValue]);
   }
-  if (value is WebworkCellHandle) return value.value;
-  if (value is List) return [for (final entry in value) _formulaArgument(entry)];
+  if (value is WebworkCellHandle) return value.formulaValue;
+  if (value is List) {
+    return FormulaRange([
+      for (final entry in value) formulaValueFromDart(_formulaArgument(entry)),
+    ]);
+  }
   return value;
 }
 
