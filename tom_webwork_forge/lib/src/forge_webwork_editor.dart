@@ -348,6 +348,29 @@ class ForgeWebworkEditor extends ForgeSchemaEditor {
     return true;
   }
 
+  // ── Undo history (§2.2) ──
+
+  /// Null, **by decision**: the history is not handed to Forge.
+  ///
+  /// Forge calls this on shutdown to *persist* an editor's undo history as
+  /// plain JSON under `.forge/undo/`, and calls [restoreUndoHistoryMetadata]
+  /// with it on the next open; it has no live surface that shows the labels.
+  /// So a projection here would do exactly one thing — write the history to
+  /// disk — and D2 §7 keeps it **in-session only and never persisted**. It
+  /// would also carry document content out of its container: an entry's label
+  /// can name a section (`Run "<headline>"` is a script run's), and for an
+  /// encrypted document that headline would land in a plaintext file beside
+  /// it. The labels exist, and are Webwork's to show (D2 §7).
+  @override
+  List<Map<String, dynamic>>? getUndoHistoryMetadata() => null;
+
+  /// Refused, for the reason [getUndoHistoryMetadata] is: D2 §7 makes the
+  /// history in-session only, so there is nothing a previous session may put
+  /// back. Webwork never writes an entry for this to read, and one written by
+  /// something else is ignored rather than trusted.
+  @override
+  void restoreUndoHistoryMetadata(List<Map<String, dynamic>> entries) {}
+
   // ── View state (§2.2) ──
 
   /// The version of the map [saveState] writes.

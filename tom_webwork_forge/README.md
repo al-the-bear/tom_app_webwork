@@ -46,9 +46,13 @@ is in the same position — and it is not fixable from this side, because
 
 ## What is not here yet
 
-The rest of D12, each piece with a todo of its own: §2.2 undo-history
-metadata, persisting hosted settings and remembered keys, and print/export in
-Forge.
+The rest of D12, each piece with a todo of its own: persisting hosted settings
+and remembered keys, and print/export in Forge.
+
+The undo history is **not** handed to Forge: `getUndoHistoryMetadata` returns
+null and a restore is ignored. Forge uses that hook to persist the history to
+`.forge/undo/` in plain text, D2 §7 keeps it in-session only, and a label can
+name a section of an encrypted document.
 
 ## Keys, settings and problems when hosted
 
