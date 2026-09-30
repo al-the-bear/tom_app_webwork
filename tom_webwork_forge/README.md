@@ -46,13 +46,21 @@ is in the same position — and it is not fixable from this side, because
 
 ## What is not here yet
 
-The rest of D12, each piece with a todo of its own: the §2.1 three-form file
-handling (directory bundle / `.webwork.zip` / `.webwork.kdbx` with its
-magic-byte probe), §2.3 saving through the resolved container store, the §3.1
-focus-dependent action expansion, §2.2 view-state and undo-history metadata, the
-§4 `ForgeModule` descriptor and views, §5 hosted keys and settings, and §6
-diagnostics. `canHandleContent` refuses everything until §2.1 lands, which is
-the truthful answer for an editor that cannot yet open a file by itself.
+The rest of D12, each piece with a todo of its own: §2.3 saving through the
+resolved container store, the §3.1 focus-dependent action expansion, §2.2
+view-state and undo-history metadata, the §4 `ForgeModule` descriptor and
+views, §5 hosted keys and settings, and §6 diagnostics.
+
+## Which files it claims
+
+D12 §2.1's three container forms. `canHandle` claims a `.webwork` directory
+bundle outright, sends `.webwork.zip` and `.webwork.kdbx` to content
+inspection, and refuses every other file without reading it.
+`canHandleContent` then accepts exactly what `WebworkDocumentFormat.probe`
+confirms: a ZIP that holds the bundle manifest, or a file with the KDBX
+signature. A plain KeePass database named `*.kdbx` is never claimed, so TomPass
+can open it; the `webwork.*` meta data that would tell the two apart is
+encrypted, so it is checked when the store opens the file.
 
 ## Why there is a `pubspec_overrides.yaml`
 

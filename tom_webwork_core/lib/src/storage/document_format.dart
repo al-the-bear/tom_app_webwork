@@ -1,3 +1,7 @@
+import 'package:archive/archive.dart';
+
+import '../store/bundle_store.dart';
+
 /// The three on-disk Webwork serializations a document can take
 /// (strategy §2.1, spec_app_shell §4). One in-memory [WebworkDocument] model
 /// serializes to any of them; the user picks per document.
@@ -44,5 +48,60 @@ enum WebworkDocumentFormat {
       'Locator "$locator" has no recognized Webwork extension '
       '(${WebworkDocumentFormat.values.map((f) => f.extension).join(', ')}).',
     );
+  }
+
+  /// The single-file form [bytes] are, when [locator] names one and the bytes
+  /// agree — D12 §2.1's content probe. Null otherwise.
+  ///
+  /// **The extension selects, the bytes confirm.** Every store resolves its
+  /// form from the locator ([fromLocator]), so a Webwork container without its
+  /// extension cannot be opened however its bytes read, and claiming it would
+  /// open a tab that fails. A file whose extension says one form and whose
+  /// bytes say another is refused rather than guessed at.
+  ///
+  /// * `.webwork.zip` — a ZIP (`PK\x03\x04`) that holds the bundle manifest,
+  ///   so an ordinary archive with the wrong name is not claimed.
+  /// * `.webwork.kdbx` — the KDBX signature (`0x9AA2D903`, `0xB54BFB67`). The
+  ///   `webwork.*` meta custom data that tells a Webwork container from a
+  ///   KeePass database is inside the **encrypted** body, so no probe can read
+  ///   it; it is checked when the store opens the file, which refuses a
+  ///   container without it. What keeps a plain KeePass database out of Webwork
+  ///   here is the extension: one named `*.kdbx` is never claimed.
+  ///
+  /// A directory bundle has no bytes and is never answered here.
+  static WebworkDocumentFormat? probe(String locator, List<int> bytes) {
+    final WebworkDocumentFormat format;
+    try {
+      format = fromLocator(locator);
+    } on FormatException {
+      return null;
+    }
+    switch (format) {
+      case WebworkDocumentFormat.folderBundle:
+        return null;
+      case WebworkDocumentFormat.zipBundle:
+        if (!_startsWith(bytes, _zipSignature)) return null;
+        try {
+          final archive = ZipDecoder().decodeBytes(bytes);
+          return archive.findFile(WebworkBundleStore.manifestFileName) == null ? null : format;
+        } on Object {
+          return null;
+        }
+      case WebworkDocumentFormat.kdbx:
+        return _startsWith(bytes, _kdbxSignature) ? format : null;
+    }
+  }
+
+  static const _zipSignature = [0x50, 0x4B, 0x03, 0x04];
+
+  /// `0x9AA2D903` then `0xB54BFB67`, little-endian, as a KDBX file begins.
+  static const _kdbxSignature = [0x03, 0xD9, 0xA2, 0x9A, 0x67, 0xFB, 0x4B, 0xB5];
+
+  static bool _startsWith(List<int> bytes, List<int> prefix) {
+    if (bytes.length < prefix.length) return false;
+    for (var i = 0; i < prefix.length; i++) {
+      if (bytes[i] != prefix[i]) return false;
+    }
+    return true;
   }
 }

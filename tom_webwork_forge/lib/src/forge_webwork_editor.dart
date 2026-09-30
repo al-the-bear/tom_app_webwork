@@ -168,9 +168,43 @@ class ForgeWebworkEditor extends ForgeSchemaEditor {
   @override
   String get schemaLabel => 'Webwork';
 
+  /// D12 §2.1, phase 1: the directory form is claimed here, the two
+  /// single-file forms are sent to [canHandleContent], and nothing else is.
+  ///
+  /// A `.webwork` directory bundle has no byte stream, so it could never pass
+  /// a content probe; its suffix is the whole of the answer. The base class
+  /// asks to inspect **every** file, which makes Forge read the bytes of each
+  /// Markdown and YAML file only for this editor to refuse them — so a file
+  /// that is none of the three forms is refused without being read.
+  ///
+  /// A directory **without** the suffix is not claimed even when it holds a
+  /// `webwork.yaml`: every store resolves its form from the locator, so it
+  /// could not be opened, and a claimed tab that cannot load is worse than a
+  /// declined one.
+  @override
+  FileHandlingResult canHandle(Uri uri) {
+    final path = uri.path.endsWith('/')
+        ? uri.path.substring(0, uri.path.length - 1)
+        : uri.path;
+    final WebworkDocumentFormat format;
+    try {
+      format = WebworkDocumentFormat.fromLocator(path);
+    } on FormatException {
+      return FileHandlingResult.reject;
+    }
+    return format.isDirectory
+        ? FileHandlingResult.accept
+        : FileHandlingResult.inspect;
+  }
+
+  /// D12 §2.1, phase 2: the bytes must confirm what the extension claims
+  /// ([WebworkDocumentFormat.probe]). A plain KeePass database is declined,
+  /// so TomPass can open it.
   @override
   FileHandlingResult canHandleContent(Uri uri, List<int> bytes) =>
-      FileHandlingResult.reject;
+      WebworkDocumentFormat.probe(uri.path, bytes) == null
+          ? FileHandlingResult.reject
+          : FileHandlingResult.accept;
 
   // ── EditorActionProvider ──
 
