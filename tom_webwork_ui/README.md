@@ -266,7 +266,10 @@ more than one document at once:
   amended): the header and the draft name the section or quote the block's
   first line — the same projection the quote inserts — and a listed annotation
   carries a badge for a resolvable block anchor and another for an orphaned
-  one; a reply anchors where its thread does. The panel asks the store for its section once
+  one; a reply anchors where its thread does. Its lazy thread has **three
+  states** a reader can tell apart — loading, could not be fetched (with Retry),
+  and arrived-and-empty — and a build never re-asks a refused load
+  (woneprpd89). The panel asks the store for its section once
   (`loadSection`), which the GitHub Issues backend needs to find the issue at
   all — without it the panel showed an Issues-backed section as empty. The shell's Collaboration area stacks this panel over the
   read-only folder-wide index, so there is exactly one authoring path. Every

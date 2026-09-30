@@ -264,7 +264,8 @@ because the three media share nothing: after it, a *freshly constructed* store
 on the same folder loads **zero buckets**, and no annotation content was
 destroyed. The sidecar renames aside, the KDBX store moves to its recycle bin,
 and the issue store neutralises each body marker and drops the family + section
-labels. No backend deletes — §5 asks an operator to verify a report, and a
+labels — per issue through the public `retireIssue`, which the scale suite also
+uses to cap its corpus (woneprpd91). No backend deletes — §5 asks an operator to verify a report, and a
 verification whose only outcome is irreversible is not a verification. An
 un-retired source is simply **inert**, since a folder's backend comes from the
 §5 pin rather than from §4.1 discovery.
