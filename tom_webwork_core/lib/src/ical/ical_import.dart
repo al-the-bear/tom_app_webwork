@@ -498,7 +498,7 @@ class WebworkICalImportPlan {
     try {
       await annotations!.flush();
     } catch (error) {
-      history.onDeliveryFailure(webworkAnnotationDeliveryNotice(
+      history.onFailure(webworkAnnotationDeliveryNotice(
         scope: annotations!.scope.folder,
         sectionId: edits.first.sectionId,
         label: 'Import calendar',

@@ -567,6 +567,19 @@ both-present state, manufactured. S26 does not reach it either, for the same
 reason: the plaintext codec is in the default barrel because a plaintext-only
 build needs it.
 
+**A reversal that fails leaves the step whole, where it was, and says so.**
+`DefaultUndoManager` (`tom_forge_core`) moves an entry between its stacks only
+after the operation completes, and a composite puts back what it had already
+applied before rethrowing — the manager's guarantee, held by its own suite.
+Core adds two: `captureInverses` rolls back a half-applied inverse, so an undo
+against a section a merge removed either happens whole or not at all; and
+`WebworkUndoStack.undo`/`redo` never throw at a keypress — a refused reversal
+(the document's, or a store's, escaping the entry as `WebworkReversalRefused`)
+is reported through `onFailure` as a `document.reverse` / `annotation.reverse`
+finding, and a delivery failure is still reported from inside the entry. A
+mixed step is therefore atomic: neither half moves unless both do
+(`test/woneprpd84_reversal_failure_test.dart`, `woneprpd8_…`).
+
 ## Where a heading lands (D5 §6)
 
 `WebworkRebasedHeading` is the one place a heading's level is decided:

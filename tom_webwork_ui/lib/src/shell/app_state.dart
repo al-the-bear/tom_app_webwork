@@ -466,7 +466,7 @@ class WebworkAppState extends ChangeNotifier {
       // manager drops an entry whose undo throws, so letting a failed *send*
       // escape would cost the *act* its place in the history. Routed to the
       // same surface the panel's own write failures use.
-      onDeliveryFailure: (notice) {
+      onFailure: (notice) {
         final store = annotations?.storeFor(locator);
         if (store == null) return;
         annotations!.reportDeliveryFailure(store.scope, notice);

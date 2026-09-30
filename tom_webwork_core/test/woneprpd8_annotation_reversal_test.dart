@@ -55,7 +55,7 @@ void main() {
     store = _Store(const WebworkAnnotationScope('/folder'));
     await store.load();
     notices = [];
-    history = WebworkUndoStack(doc, onDeliveryFailure: notices.add);
+    history = WebworkUndoStack(doc, onFailure: notices.add);
   });
 
   Future<void> oneStepAcrossBoth() => history.group('Annotate', () async {
@@ -98,32 +98,61 @@ void main() {
     expect(notice.message, contains(idText));
     expect(notice.message, contains('/folder'));
     expect(notice.message, contains('the section is locked by a merge'));
-    expect(notice.message, contains('document in the same step was reversed'));
+    expect(notice.message, contains('Nothing in the step was changed'));
     expect(notice.fields.values.join(), isNot(contains('Check this')),
         reason: 'what a person wrote does not go to the log');
 
-    expect(doc.sections[idText]!.headline, 'Notes',
-        reason: 'the document half was reversed, as the message says');
+    // Atomic (woneprpd84): the composite put the document half back, so the
+    // step is whole — neither half moved, as the message says.
+    expect(doc.sections[idText]!.headline, 'Notes, revised',
+        reason: 'the document half was put back, as the message says');
     expect(store.annotationsFor(idText).comments, hasLength(1),
         reason: 'the annotation keeps its value, as the message says');
   });
 
-  test('WONEPRPD8-3: the step stays in the history, and trying again '
-      'completes it', () async {
+  test('WONEPRPD8-3: the step stays in the history, on the side it was on, '
+      'and trying again completes it', () async {
     await oneStepAcrossBoth();
     store.refuseWrites = true;
     await history.undo();
-    expect(history.redoCount, 1);
-
-    // Redo re-applies the document half; the annotation never left.
-    await history.redo();
-    expect(doc.sections[idText]!.headline, 'Notes, revised');
-    expect(store.annotationsFor(idText).comments, hasLength(1));
+    expect(history.undoCount, 1, reason: 'still to be undone');
+    expect(history.redoCount, 0, reason: 'nothing was undone');
 
     store.refuseWrites = false;
     await history.undo();
 
     expect(doc.sections[idText]!.headline, 'Notes');
     expect(store.annotationsFor(idText).comments, isEmpty);
+  });
+
+  test('WONEPRPD8-4: a document half reversed before the annotation refuses '
+      'is put back, so the step is whole (woneprpd84)', () async {
+    // Annotation first, document second: undo reverses the document half
+    // first and only then meets the refusal. Without the composite's put-back
+    // the headline would stay reversed while the entry stays on the undo
+    // side — the next undo would rename it again.
+    await history.group('Annotate', () async {
+      history.recordAnnotation(await WebworkCommentEdit.add(
+        store,
+        idText,
+        WebworkComment(
+          id: 'c2',
+          body: 'Check this too',
+          created: DateTime.utc(2026, 9, 30),
+          author: 'ada',
+        ),
+      ));
+      doc.updateHeadline(idText, 'Notes, revised');
+    });
+    store.refuseWrites = true;
+
+    await history.undo();
+
+    expect(doc.sections[idText]!.headline, 'Notes, revised',
+        reason: 'put back by the composite');
+    expect(store.annotationsFor(idText).comments, hasLength(1));
+    expect(history.undoCount, 1);
+    expect(history.redoCount, 0);
+    expect(notices.single.operation, 'annotation.reverse');
   });
 }

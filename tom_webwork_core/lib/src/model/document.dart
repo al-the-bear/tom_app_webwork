@@ -333,12 +333,25 @@ class WebworkDocument {
   /// first**, so undoing the captured group re-applies them oldest-first, which
   /// is forward order. Undo and redo are therefore the same call on the same
   /// shape, which is what keeps a redo of a redo honest.
+  ///
+  /// **A body that throws is rolled back.** An entry's inverse is a group, and
+  /// a group whose k-th step fails — a section a merge has since removed, say
+  /// — has applied k−1 steps by then. Left as they are, the document is
+  /// neither the state before the undo nor the state after it, and the entry
+  /// (which the D2 §7 manager keeps) would re-apply those k−1 steps on the
+  /// next attempt. So what was captured is replayed newest-first, with the
+  /// capture already closed so the rollback's own inverses reach nothing, and
+  /// the error propagates: the reversal either happened whole or not at all.
   WebworkMutationGroup captureInverses(String label, void Function() body) {
     final group = WebworkMutationGroup(label);
     final previous = _capture;
     _capture = group;
     try {
       body();
+    } catch (_) {
+      _capture = previous;
+      group.undo(this);
+      rethrow;
     } finally {
       _capture = previous;
     }

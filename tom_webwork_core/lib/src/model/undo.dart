@@ -79,27 +79,30 @@ class WebworkUndoStack implements WebworkMutationRecorder {
   /// Installing in the constructor rather than leaving it to the caller is the
   /// point of the type: a stack that is not the document's recorder records
   /// nothing, and would fail silently rather than loudly.
-  /// Reports a reversal that was applied but could not be **delivered**.
+  /// Reports what a reversal could not do.
   ///
-  /// D11 §7.3 keeps two questions apart — what happened to the annotation, and
-  /// whether it reached the backend — and the §8.1 panel already records its
-  /// edit before it flushes for that reason. The same rule has to hold on the
-  /// way back, and it was not holding: `DefaultUndoManager.undo` takes the
-  /// entry off the stack *before* awaiting it, so a flush that threw left the
-  /// annotation reversed in memory, undelivered, and with no history entry on
-  /// either side — neither undoable nor redoable, which is the one outcome
-  /// there is no way out of.
+  /// Two findings arrive here, and they are different facts. A reversal that
+  /// was applied but could not be **delivered** (D11 §7.3 keeps "what happened
+  /// to the annotation" and "did it reach the backend" apart, and the §8.1
+  /// panel records its edit before it flushes for that reason). And a
+  /// reversal that was **refused** — the D2 §2.3 API throwing at a section a
+  /// merge has since removed, or a store refusing the write. The first is
+  /// reported from inside the entry and never escapes; the second escapes, on
+  /// purpose: `DefaultUndoManager` keeps an entry whose application throws
+  /// (that is the manager's guarantee, stated on it), a composite puts back
+  /// what it had already reversed, so the step is left **whole and where it
+  /// was**, and [undo]/[redo] catch the error here and report it. Pressing
+  /// Undo again retries the whole step.
   ///
-  /// So a delivery failure no longer escapes into the manager. It is reported
-  /// here instead, and the default **discards** rather than rethrows, on the
-  /// D3 §7 rule the diagnostics port follows: forgetting to bind a sink must
-  /// change what a build *reports*, never what it does.
-  final void Function(WebworkDiagnosticNotice notice) onDeliveryFailure;
+  /// The default **discards** rather than rethrows, on the D3 §7 rule the
+  /// diagnostics port follows: forgetting to bind a sink must change what a
+  /// build *reports*, never what it does.
+  final void Function(WebworkDiagnosticNotice notice) onFailure;
 
   WebworkUndoStack(
     this.document, {
     DefaultUndoManager? manager,
-    this.onDeliveryFailure = _discardDeliveryFailure,
+    this.onFailure = _discardFailure,
   }) : manager =
             manager ?? DefaultUndoManager(maxEntries: webworkUndoHistoryDepth) {
     document.recorder = this;
@@ -112,10 +115,29 @@ class WebworkUndoStack implements WebworkMutationRecorder {
   int get redoCount => manager.redoCount;
 
   /// Undoes the newest entry, or does nothing when the history is empty.
-  Future<void> undo() => manager.undo();
+  ///
+  /// A step that cannot be reversed is left whole on the undo side and
+  /// reported through [onFailure]; nothing is thrown, because the caller is a
+  /// keypress and the report is the answer.
+  Future<void> undo() => _apply(manager.undo, () => manager.nextUndoLabel);
 
   /// Re-applies the newest undone entry, or does nothing when there is none.
-  Future<void> redo() => manager.redo();
+  Future<void> redo() => _apply(manager.redo, () => manager.nextRedoLabel);
+
+  Future<void> _apply(
+    Future<void> Function() step,
+    String? Function() label,
+  ) async {
+    try {
+      await step();
+    } on WebworkReversalRefused catch (refused) {
+      onFailure(refused.notice);
+    } catch (error) {
+      // Read after the failure: the entry is still on its stack, so the
+      // manager names it.
+      onFailure(webworkDocumentReversalNotice(label: label() ?? '', error: error));
+    }
+  }
 
   /// Drops the whole history — a document being closed, or replaced wholesale.
   ///
@@ -185,7 +207,7 @@ class WebworkUndoStack implements WebworkMutationRecorder {
   /// but the *gesture* happened in one document's pane, so that is where its
   /// reversal belongs.
   void recordAnnotation(WebworkAnnotationEdit edit) {
-    final reversible = _ReversibleAnnotation(edit, onDeliveryFailure);
+    final reversible = _ReversibleAnnotation(edit, onFailure);
     _push(UndoEntry(
       label: edit.label,
       undo: reversible.flip,
@@ -301,25 +323,23 @@ class _ReversibleAnnotation {
       _current = await _current.undo();
     } catch (error) {
       // The reversal itself was refused, which is a different fact from one
-      // that was applied and not delivered. Reported and not rethrown, for
-      // the same reason: the manager drops an entry whose undo throws, and in
-      // a composite that would take the document's half of the step with it.
-      // The edit keeps its direction, so the same step can be tried again.
-      _onDeliveryFailure(webworkAnnotationReversalNotice(
+      // that was applied and not delivered. It escapes, typed: the manager
+      // keeps the entry and a composite puts back the document's half of the
+      // step, so the step is whole and can be tried again; the stack catches
+      // this at the top and reports it. The edit keeps its direction.
+      throw WebworkReversalRefused(webworkAnnotationReversalNotice(
         scope: _current.store.scope.folder,
         sectionId: _current.sectionId,
         label: _current.label,
         error: error,
       ));
-      return;
     }
     try {
       await _current.store.flush();
     } catch (error) {
       // The reversal has happened; only its delivery has not. Letting this
-      // escape would take the history entry with it (see
-      // [WebworkUndoStack.onDeliveryFailure]), which turns a failed *send*
-      // into a lost *act*.
+      // escape would put the step back (see [WebworkUndoStack.onFailure]),
+      // which turns a failed *send* into a reversed *act*.
       _onDeliveryFailure(webworkAnnotationDeliveryNotice(
         scope: _current.store.scope.folder,
         sectionId: _current.sectionId,
@@ -330,7 +350,42 @@ class _ReversibleAnnotation {
   }
 }
 
-void _discardDeliveryFailure(WebworkDiagnosticNotice notice) {}
+void _discardFailure(WebworkDiagnosticNotice notice) {}
+
+/// A reversal the store or the document **refused**, carrying the finding the
+/// stack reports. Thrown out of an entry so the manager keeps it and a
+/// composite puts back what it had already reversed; never seen by a caller
+/// of [WebworkUndoStack.undo], which catches it.
+class WebworkReversalRefused implements Exception {
+  final WebworkDiagnosticNotice notice;
+
+  const WebworkReversalRefused(this.notice);
+
+  @override
+  String toString() => notice.message;
+}
+
+/// The D3 §7 finding for a **document** reversal the §2.3 API refused — an
+/// inverse against a section a merge has since removed is the ordinary case.
+///
+/// Says what the user needs to act on: the step was left as it was, whole and
+/// on the side it was on, and pressing Undo again retries it. Carries the
+/// label and the error's class, never a section body.
+WebworkDiagnosticNotice webworkDocumentReversalNotice({
+  required String label,
+  required Object error,
+}) =>
+    WebworkDiagnosticNotice(
+      operation: 'document.reverse',
+      level: WebworkDiagnosticLevel.error,
+      fields: {
+        'label': label,
+        'error': error.runtimeType.toString(),
+      },
+      message: '“$label” could not be reversed: $error. Nothing in the step '
+          'was changed, and it is still in the history; reversing it again '
+          'will retry.',
+    );
 
 /// The D3 §7 finding for an annotation reversal the store **refused**.
 ///
@@ -355,9 +410,10 @@ WebworkDiagnosticNotice webworkAnnotationReversalNotice({
         'error': error.runtimeType.toString(),
       },
       message: '“$label” could not be reversed for the annotation on section '
-          '$sectionId in $scope: $error. The annotation keeps the value it '
-          'had; any change to the document in the same step was reversed. '
-          'Reversing the step again will retry the annotation.',
+          '$sectionId in $scope: $error. Nothing in the step was changed — '
+          'the annotation keeps its value and any change to the document in '
+          'the same step was put back — and it is still in the history; '
+          'reversing it again will retry.',
     );
 
 /// The D3 §7 finding for an annotation write that was applied locally and
