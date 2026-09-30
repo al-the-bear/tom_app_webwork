@@ -182,6 +182,12 @@ class ForgeWebworkEditor extends ForgeSchemaEditor {
   /// which sits below the [WebworkAppScope] the save flow reads.
   final GlobalKey _mainKey = GlobalKey();
 
+  /// Where a command that needs dialogs runs from: this editor's own
+  /// rendering, below its [WebworkAppScope]. Null while it is not on screen —
+  /// the §4 module disables such commands then, rather than raising a dialog
+  /// from nowhere.
+  BuildContext? get hostContext => _mainKey.currentContext;
+
   // ── ForgeEditor ──
 
   @override
@@ -336,7 +342,7 @@ class ForgeWebworkEditor extends ForgeSchemaEditor {
   /// False when there is nothing to save or no rendering to raise its dialogs
   /// from; true when the save was started.
   bool _save() {
-    final context = _mainKey.currentContext;
+    final context = hostContext;
     if (context == null || _document == null) return false;
     unawaited(runWebworkSaveDocument(context, documentLocator));
     return true;

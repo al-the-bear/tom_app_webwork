@@ -6,3 +6,4 @@
 library;
 
 export 'src/forge_webwork_editor.dart';
+export 'src/webwork_forge_module.dart';

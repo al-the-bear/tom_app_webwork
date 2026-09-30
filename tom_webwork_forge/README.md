@@ -47,8 +47,22 @@ is in the same position — and it is not fixable from this side, because
 ## What is not here yet
 
 The rest of D12, each piece with a todo of its own: §2.2 undo-history
-metadata, the §4 `ForgeModule` descriptor and views, §5 hosted keys and
-settings, and §6 diagnostics.
+metadata, §5 hosted keys and settings (and with them print/export in Forge),
+and §6 diagnostics.
+
+## Registering it with a Forge shell
+
+`WebworkForgeModule` is the D12 §4 module. Register and activate it, and Forge
+opens the three container forms — a `.webwork` folder, a `.webwork.zip`, a
+`.webwork.kdbx` — through the module's `openUri`, which Forge asks before it
+reads a file as text. Each document opens into its own `WebworkAppState`
+(`webworkForgeDefaultApp`: local-filesystem storage, both codecs, the content
+views), so two Webwork tabs show two documents; closing a tab releases its
+state. The module contributes the `webwork.*` actions (open, open folder
+bundle, extract, inline, insert reference, show conflicts) with shortcuts and
+context menus, five side-panel views (Explorer, Search, Outline, Boards,
+Collaboration), a status item and a settings panel — all following the active
+Webwork editor.
 
 ## What it offers, by what the keyboard is in
 

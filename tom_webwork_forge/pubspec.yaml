@@ -33,13 +33,16 @@ dependencies:
   tom_webwork_core:
     path: ../tom_webwork_core
 
+  # The module is the Forge host's composition root for Webwork (D12 §4): it
+  # registers the same content views both standalone roots register.
+  tom_webwork_views:
+    path: ../tom_webwork_views
+  # The open-document actions' pickers; the version Forge itself uses.
+  file_picker: ^10.2.0
+
 dev_dependencies:
   flutter_test:
     sdk: flutter
-  # The production content views, so the focus tests drive the real D6
-  # editor and the real cell editor rather than stand-ins.
-  tom_webwork_views:
-    path: ../tom_webwork_views
   # The in-memory remote a hosted save writes to.
   tom_webwork_testkit:
     path: ../tom_webwork_testkit
