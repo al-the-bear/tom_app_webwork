@@ -234,6 +234,12 @@ class _StoppedLog implements WebworkDiagnosticsLog {
 
   @override
   Future<void> reveal() async {}
+
+  @override
+  WebworkDiagnosticLevel get level => WebworkDiagnosticLevel.info;
+
+  @override
+  Future<bool> setLevel(WebworkDiagnosticLevel level) async => false;
 }
 
 WebworkAppState buildState({

@@ -185,6 +185,7 @@ class _WebworkAppState extends State<WebworkApp> {
   /// `late` rather than an initialiser because the path is under
   /// [WebworkApp.dataDirectory], which only exists once the widget does.
   late final WebworkFileDiagnostics _diagnostics;
+  late final WebworkDesktopDiagnosticsLog _diagnosticsLog;
 
   /// The roaming `preferences` group, applied to the `MaterialApp`. Starts at
   /// the defaults so the first frame renders before the container is read.
@@ -222,6 +223,7 @@ class _WebworkAppState extends State<WebworkApp> {
     _diagnostics = WebworkFileDiagnostics(
       path: '${widget.dataDirectory}/logs/webwork.log',
     );
+    _diagnosticsLog = WebworkDesktopDiagnosticsLog(_diagnostics);
     // The composition root — not the shell — decides which storage backends
     // exist (D3 §5). This is the desktop build, so it registers both wave-1
     // tiers: the local filesystem and GitHub (D3 §2.3). A web build would
@@ -328,7 +330,7 @@ class _WebworkAppState extends State<WebworkApp> {
       // D3 §7.1: the Settings area reports where the log is and offers to
       // reveal it. A fact plus one command, which is why it is its own small
       // port rather than three more members on `WebworkShellActions`.
-      diagnosticsLog: WebworkDesktopDiagnosticsLog(_diagnostics),
+      diagnosticsLog: _diagnosticsLog,
       diagnostics: _diagnostics,
       cache: _cache.controller,
       // D11 §1.1: one collaboration store per **folder**, shared by every
@@ -546,9 +548,17 @@ class _WebworkAppState extends State<WebworkApp> {
   /// The write is guarded on the value differing, because it is a commit and a
   /// launch that rewrote an unchanged file would be a launch that touched the
   /// disk for nothing.
+  ///
+  /// The level is read here too, from the same file and for the same reason,
+  /// but only in one direction: a device that states none gets `info`, and
+  /// nothing is written for it — unlike the path, the default level says
+  /// nothing a reader of the file needs to find.
   Future<void> _reconcileLogLocation(WebworkAppSettings settings) async {
     final device = settings.device;
     if (device == null) return;
+    _diagnosticsLog.device = device;
+    _diagnostics.minimumLevel =
+        device.diagnosticsLogLevel ?? WebworkDiagnosticLevel.info;
     final stated = device.diagnosticsLogPath;
     if (stated != null) {
       _diagnostics.path = stated;

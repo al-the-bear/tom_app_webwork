@@ -37,7 +37,11 @@ implementations the shell's seams ask for.
   than it being folklore about where this build happens to put things). The
   shell gets `WebworkDesktopDiagnosticsLog`, which reads the path and any
   failure off the sink live and reveals the file in the platform's file
-  manager.
+  manager. The **level** is read from the same device file at the same moment,
+  in one direction only: a device that states none gets `info` and nothing is
+  written for it. Setting it from the Diagnostics section applies it to the
+  sink and records it beside the path (`info` is recorded as nothing), so it
+  survives a restart.
 - **`webworkAnnotationStores`** — the D11 store factory, and the one function
   that has to know all three backends. It lives here for the reason seam S26
   exists: the backends take three unrelated transports (a `BundleMedium`; a

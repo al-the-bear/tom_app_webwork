@@ -30,6 +30,7 @@ import 'dart:typed_data';
 
 import 'package:yaml/yaml.dart' as yaml;
 
+import '../diagnostics/diagnostics.dart';
 import '../storage/storage.dart';
 import '../yaml/section_codec.dart';
 import '../yaml/yaml_writer.dart';
@@ -50,6 +51,14 @@ class WebworkDeviceSettings {
   /// on another — and because it has to be readable when the settings container
   /// will not open, which is one of the situations somebody reads a log for.
   static const diagnosticsLogPathKey = 'diagnosticsLogPath';
+
+  /// D3 §7.1: the least severe level this device's log keeps.
+  ///
+  /// Beside the path, for the path's two reasons: it describes the machine —
+  /// verbose logging is turned on where a problem is being chased, not
+  /// everywhere the user signs in — and it has to be readable when the settings
+  /// container will not open.
+  static const diagnosticsLogLevelKey = 'diagnosticsLogLevel';
 
   /// D3 §3.1: how many bytes of file content this device's cache may hold.
   static const cacheQuotaBytesKey = 'cacheQuotaBytes';
@@ -107,6 +116,20 @@ class WebworkDeviceSettings {
 
   set diagnosticsLogPath(String? path) =>
       this[diagnosticsLogPathKey] = path;
+
+  /// D3 §7.1: the log's level, or null when this device states none and the
+  /// default (`info`) applies. A value that names no level states nothing,
+  /// rather than failing the whole file over one hand-edited key.
+  WebworkDiagnosticLevel? get diagnosticsLogLevel {
+    final value = _values[diagnosticsLogLevelKey];
+    for (final level in WebworkDiagnosticLevel.values) {
+      if (level.name == value) return level;
+    }
+    return null;
+  }
+
+  set diagnosticsLogLevel(WebworkDiagnosticLevel? level) =>
+      this[diagnosticsLogLevelKey] = level?.name;
 
   /// D3 §3.1: the cache quota, or null when this device states none and the
   /// platform default applies. A value that is not a positive whole number

@@ -25,6 +25,7 @@ import '../../collaboration/backend_migration_panel.dart';
 import '../../collaboration/backend_prose.dart';
 import '../app_state.dart';
 import '../preferences_controller.dart';
+import '../shell_actions.dart';
 import 'cache_settings_section.dart';
 import 'agent_tools_settings_section.dart';
 import 'scripting_settings_section.dart';
@@ -1243,18 +1244,48 @@ class _AiFieldsState extends State<_AiFields> {
       ]..sort();
 }
 
-/// The D3 §7.1 diagnostics log — where it is, and how to get at it.
+/// The D3 §7.1 diagnostics log — where it is, how to get at it, and how much
+/// it keeps.
 ///
-/// Not a §1.2 settings group: §7.1 puts the location in **device** settings,
-/// which describe the machine and are deliberately not synced. So there is
-/// nothing to edit here, and the section is a pointer rather than a form.
+/// Not a §1.2 settings group: §7.1 puts the location and the level in
+/// **device** settings, which describe the machine and are deliberately not
+/// synced. The level is the one thing here a user sets — `debug` is how a
+/// support request gets verbose output without a rebuild — and `info` stays
+/// the default.
 ///
 /// **Absent when the host writes no log**, which is the honest answer for the
 /// browser — a rolling file is not a thing a tab has — and for any build that
 /// binds only the in-memory ring. A section that offered to reveal a file that
 /// does not exist would be worse than none.
-class WebworkDiagnosticsSettingsSection extends StatelessWidget {
+class WebworkDiagnosticsSettingsSection extends StatefulWidget {
   const WebworkDiagnosticsSettingsSection({super.key});
+
+  @override
+  State<WebworkDiagnosticsSettingsSection> createState() =>
+      _DiagnosticsSettingsSectionState();
+}
+
+/// What each level keeps, in the words the section uses.
+String _logLevelLabel(WebworkDiagnosticLevel level) => switch (level) {
+      WebworkDiagnosticLevel.error => 'Errors only',
+      WebworkDiagnosticLevel.warn => 'Errors and warnings',
+      WebworkDiagnosticLevel.info => 'Operations (default)',
+      WebworkDiagnosticLevel.debug => 'Everything, for troubleshooting',
+    };
+
+class _DiagnosticsSettingsSectionState
+    extends State<WebworkDiagnosticsSettingsSection> {
+  /// Whether the last level set was recorded; null until one is set.
+  bool? _saved;
+
+  Future<void> _setLevel(
+    WebworkDiagnosticsLog log,
+    WebworkDiagnosticLevel level,
+  ) async {
+    final saved = await log.setLevel(level);
+    if (!mounted) return;
+    setState(() => _saved = saved);
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -1287,6 +1318,31 @@ class WebworkDiagnosticsSettingsSection extends StatelessWidget {
                   ?.copyWith(color: theme.colorScheme.error),
             ),
           ],
+          const SizedBox(height: 6),
+          DropdownButton<WebworkDiagnosticLevel>(
+            key: const Key('webwork-diagnostics-level'),
+            // The panel's width, so a label never runs past a phone's edge.
+            isExpanded: true,
+            value: log.level,
+            onChanged: (level) {
+              if (level != null) _setLevel(log, level);
+            },
+            items: [
+              for (final level in WebworkDiagnosticLevel.values)
+                DropdownMenuItem(
+                  key: Key('webwork-diagnostics-level-${level.name}'),
+                  value: level,
+                  child: Text(_logLevelLabel(level)),
+                ),
+            ],
+          ),
+          if (_saved == false)
+            Text(
+              'Applied, but not saved: this device\'s settings file could not '
+              'be written, so the next start uses the level it states.',
+              key: const Key('webwork-diagnostics-level-not-saved'),
+              style: theme.textTheme.bodySmall,
+            ),
           const SizedBox(height: 6),
           Align(
             alignment: Alignment.centerLeft,

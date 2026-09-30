@@ -1,5 +1,6 @@
 import 'dart:io';
 
+import 'package:tom_webwork_core/tom_webwork_core.dart';
 import 'package:tom_webwork_core/tom_webwork_io.dart';
 import 'package:tom_webwork_ui/tom_webwork_ui.dart';
 
@@ -10,9 +11,33 @@ import 'package:tom_webwork_ui/tom_webwork_ui.dart';
 /// the path when device settings state another location (§7.1), the failure
 /// when a write is refused.
 class WebworkDesktopDiagnosticsLog implements WebworkDiagnosticsLog {
-  const WebworkDesktopDiagnosticsLog(this._sink);
+  WebworkDesktopDiagnosticsLog(this._sink);
 
   final WebworkFileDiagnostics _sink;
+
+  /// This device's settings file, once the root has read it. Until then a
+  /// level can be applied and not recorded, which is what [setLevel] answers.
+  WebworkDeviceSettings? device;
+
+  @override
+  WebworkDiagnosticLevel get level => _sink.minimumLevel;
+
+  /// Records `info` as nothing, so an unconfigured machine and one set back
+  /// to the default have the same file.
+  @override
+  Future<bool> setLevel(WebworkDiagnosticLevel level) async {
+    _sink.minimumLevel = level;
+    final settings = device;
+    if (settings == null) return false;
+    settings.diagnosticsLogLevel =
+        level == WebworkDiagnosticLevel.info ? null : level;
+    try {
+      await settings.save(message: 'Set the Webwork diagnostics log level');
+      return true;
+    } on WebworkStorageException {
+      return false;
+    }
+  }
 
   @override
   String get path => _sink.path;

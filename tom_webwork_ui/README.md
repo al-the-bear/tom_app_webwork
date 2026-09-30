@@ -445,9 +445,12 @@ more than one document at once:
   the plan the folder's annotation store, lists any anchor it cannot honour in
   the review, applies the document and annotation halves as one history
   entry, and then **opens the section the tasks were written into**.
-- **Diagnostics (D3 §7.1)** — `WebworkDiagnosticsLog`, a port with one fact
-  and one command: where this build's rolling log is, whether it stopped, and
-  a request to reveal it. Null when the build keeps none, which is the
+- **Diagnostics (D3 §7.1)** — `WebworkDiagnosticsLog`, a port saying where
+  this build's rolling log is, whether it stopped and at what level it keeps
+  lines, with a request to reveal it and one to set the level. The Settings
+  area's Diagnostics section offers the level (`info` by default, `debug` for
+  troubleshooting); a level applies at once, and the section says when it could
+  not also be recorded for the next start. Null when the build keeps none, which is the
   browser's truthful answer — a rolling file is not a thing a tab has — and the
   Settings area's Diagnostics section is then **absent** rather than offering
   to reveal a file that cannot exist. Deliberately not a member of

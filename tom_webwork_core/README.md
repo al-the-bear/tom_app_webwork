@@ -1048,7 +1048,11 @@ second into a stall on every operation that logs. And its `path` is settable,
 because §7.1 puts the location in *device* settings and those are read after the
 first frame — so a root builds the sink at its own default and repoints it if
 the device states another. `WebworkDeviceSettings.diagnosticsLogPath` is that
-key.
+key. `minimumLevel` is settable for the same reason and lives beside it as
+`diagnosticsLogLevel`: `info` unless the device states otherwise, so `debug` —
+excluded by default, since a debug line is written for somebody who is looking
+— is one device setting away rather than a rebuild. A value that names no level
+states nothing.
 
 Beside the event sits `WebworkDiagnosticNotice`, for a finding that has to be
 **both shown and logged**. Some findings are addressed to a person as well as to

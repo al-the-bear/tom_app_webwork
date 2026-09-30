@@ -57,7 +57,11 @@ class WebworkFileDiagnostics implements WebworkDiagnostics {
   ///
   /// `debug` is excluded by default. A debug line is written to be read while
   /// somebody is looking, and the file exists for the case where nobody was.
-  final WebworkDiagnosticLevel minimumLevel;
+  ///
+  /// Settable, for the reason [path] is: D3 §7.1 puts it in device settings,
+  /// which are read after the first frame, and a support request that needs
+  /// verbose output is answered by changing it on a running app.
+  WebworkDiagnosticLevel minimumLevel;
 
   String _path;
   Object? _failure;

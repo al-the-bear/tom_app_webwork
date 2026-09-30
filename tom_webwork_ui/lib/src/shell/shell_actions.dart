@@ -1,4 +1,5 @@
 import 'package:flutter/widgets.dart';
+import 'package:tom_webwork_core/tom_webwork_core.dart';
 
 /// The host-IO commands the shell chrome (icon bar, phone overlay cluster,
 /// hamburger drawer) invokes. The standalone app host implements them with real
@@ -96,4 +97,16 @@ abstract interface class WebworkDiagnosticsLog {
 
   /// Shows [path] in the platform's file manager.
   Future<void> reveal();
+
+  /// The least severe level the file keeps — `info` unless this device
+  /// states otherwise (D3 §7.1).
+  WebworkDiagnosticLevel get level;
+
+  /// Applies [level] at once and records it in device settings beside the
+  /// path, so it survives a restart.
+  ///
+  /// Answers whether it was recorded. Applied either way: turning on verbose
+  /// output to chase a problem should work on this run even when the device
+  /// file cannot be written, and the section says which of the two happened.
+  Future<bool> setLevel(WebworkDiagnosticLevel level);
 }
