@@ -461,7 +461,7 @@ encrypted form). The encrypted container keeps each bucket's newest
 `webworkHistoryDepth` versions, recycled buckets included.
 
 `tool/check_package_seams.dart` is the command that runs the audit; it reports
-**twenty-two** boundaries. Beside S8 and S8-R above: **S8-A**, the same obligation for the D11
+**twenty-three** boundaries. Beside S8 and S8-R above: **S8-A**, the same obligation for the D11
 §3 collaboration store, whose nine mutators return `Future<void>` and so leave a
 direct caller with no way back — a human-authored annotation write goes through
 `WebworkAnnotationEdit`, the §8.1 annotation panel and the D8 §3.3 todo
@@ -514,6 +514,11 @@ the closed sets: D6 §2.2's blocks and §2.3's inline attributes are
 `lib/src/model/rich_text_sets.dart`, and outside that file no `lib/` writes a
 block's name as a literal where a type goes, writes an attribute's name as a
 literal, or declares a block of its own; neither set has a `script` member —
+**CONTEXT-GAP**: no `State` in any package reads its `context`, or calls
+`setState`, after an `await` with no `mounted` check between — through a
+getter or a parameterless method as well as directly, which is the half
+`use_build_context_synchronously` does not see
+(`app_webwork/_copilot_guidelines/context_across_await.md`) —
 and the scripting framing vocabulary described next. `specification.webwork.md` §6.8
 classifies all 33 integration seams as mechanical, test or prose, so a seam that
 is *not* audited says so rather than being missing.
