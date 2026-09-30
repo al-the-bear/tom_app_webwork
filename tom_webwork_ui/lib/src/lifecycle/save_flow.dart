@@ -55,20 +55,37 @@ List<String> webworkUnreportedSaveWarnings({
   ]);
 }
 
-/// Saves the active document to its current locator and format.
+/// Saves the active tab's document to its current locator and format.
 ///
 /// Returns the result, or `null` when there was nothing to save or the user
 /// declined at the strip warning or the key prompt. The result is returned
 /// rather than swallowed so a host that wants to say more about a save can,
 /// without having to reproduce any of the steps to get at it.
 Future<WebworkSaveResult?> runWebworkSave(BuildContext context) async {
+  final tab = WebworkAppState.of(context).workspace.activeTab;
+  if (tab == null) return null;
+  return runWebworkSaveDocument(context, tab.documentLocator);
+}
+
+/// Saves the open document at [locator] — the per-document steps every save
+/// takes, whoever asked: the Save button (through [runWebworkSave]), save-all,
+/// and the D4 §4.5 close and exit prompts. One sequence, so a save reached
+/// from a close prompt warns, asks for a key and reports its conflicts exactly
+/// as the Save button does.
+///
+/// Returns null when [locator] is not open, or the user declined at the strip
+/// warning or the key prompt, or the backend refused — in every case the
+/// document is still unsaved, which is what a caller deciding whether to close
+/// it needs to know.
+Future<WebworkSaveResult?> runWebworkSaveDocument(
+  BuildContext context,
+  String locator,
+) async {
   // Read before the first `await`, for the reason [showWebworkMergeView]
   // documents: a dialog's own context sits above the shell's scope.
   final app = WebworkAppState.of(context);
 
-  final tab = app.workspace.activeTab;
-  if (tab == null) return null;
-  final open = app.workspace.handleFor(tab.documentLocator);
+  final open = app.workspace.handleFor(locator);
   if (open == null) return null;
 
   // Warn before a plaintext save that would drop password sections (P7/W13).

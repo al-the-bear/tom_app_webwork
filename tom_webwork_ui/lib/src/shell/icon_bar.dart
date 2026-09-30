@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 
 import '../ical/export_flow.dart';
+import '../lifecycle/close_flow.dart';
 import '../lifecycle/save_flow.dart';
 import '../structure/structure_flow.dart';
 import '../sync/sync_indicator.dart';
@@ -104,6 +105,18 @@ class WebworkIconBar extends StatelessWidget {
               // absence costs work rather than time.
               onPressed: !hasActive ? null : () => runWebworkSave(context),
             ),
+            // D4 §2.4 save-all. Desktop row only: the reduced phone row has no
+            // room, and a phone shows one document at a time, which Save
+            // already covers. Enabled exactly when something is dirty.
+            if (!compact)
+              IconButton(
+                key: const Key('webwork-action-save-all'),
+                tooltip: 'Save all',
+                icon: const Icon(Icons.save_as_outlined, size: 18),
+                onPressed: !app.workspace.hasDirtyDocuments
+                    ? null
+                    : () => runWebworkSaveAll(context),
+              ),
             const VerticalDivider(width: 8, indent: 8, endIndent: 8),
             // Present-but-disabled rather than hidden, unlike the iCalendar
             // import below: undo applies to every document and every section

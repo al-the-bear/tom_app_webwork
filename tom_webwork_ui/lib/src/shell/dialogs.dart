@@ -324,10 +324,16 @@ Future<bool> showWebworkStripWarning(
 /// Discard keeps the weight it has for any other change, on purpose. A dialog
 /// that makes one kind of discard harder teaches that the other kind is safe.
 /// The sentence is what differs.
+///
+/// [unsavedSections] are the display names of the sections with unsaved
+/// changes (D4 §4.5 "listing its dirty sections"); see
+/// `webworkUnsavedSectionNames`. Empty for a document whose only unsaved
+/// change is to its properties, which the dialog then says.
 Future<WebworkDirtyChoice> showWebworkDirtyDialog(
   BuildContext context,
   String locator, {
   WebworkUndoStack? history,
+  List<String> unsavedSections = const [],
 }) async {
   final resolved = history?.hasUnsaved(webworkResolveConflictLabel) ?? false;
   final choice = await showDialog<WebworkDirtyChoice>(
@@ -335,27 +341,56 @@ Future<WebworkDirtyChoice> showWebworkDirtyDialog(
     builder: (context) => AlertDialog(
       scrollable: true,
       title: const Text('Unsaved changes'),
-      content: Text(
-        resolved
-            ? '"$locator" has unsaved changes, including a conflict you '
-                'resolved. If you discard them, the stored document keeps '
-                'the merged version and not the one you chose, and the '
-                'conflict will not be shown again.'
-            : '"$locator" has unsaved changes.',
-        key: Key(resolved
-            ? 'webwork-dirty-with-resolution'
-            : 'webwork-dirty-plain'),
+      content: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            resolved
+                ? '"$locator" has unsaved changes, including a conflict you '
+                    'resolved. If you discard them, the stored document keeps '
+                    'the merged version and not the one you chose, and the '
+                    'conflict will not be shown again.'
+                : '"$locator" has unsaved changes.',
+            key: Key(resolved
+                ? 'webwork-dirty-with-resolution'
+                : 'webwork-dirty-plain'),
+          ),
+          const SizedBox(height: 8),
+          if (unsavedSections.isEmpty)
+            const Text('The changes are to the document\'s properties.')
+          else ...[
+            Text(unsavedSections.length == 1
+                ? 'Changed section:'
+                : 'Changed sections:'),
+            for (final name in unsavedSections)
+              Padding(
+                padding: const EdgeInsets.only(left: 8, top: 2),
+                child: Text('• $name',
+                    key: const Key('webwork-dirty-section'),
+                    style: Theme.of(context).textTheme.bodySmall),
+              ),
+          ],
+          const SizedBox(height: 8),
+          const Text(
+            'Discarding closes the document without saving; the version last '
+            'saved is what opens next time.',
+          ),
+        ],
       ),
       actions: [
         TextButton(
+          key: const Key('webwork-dirty-cancel'),
           onPressed: () => Navigator.pop(context, WebworkDirtyChoice.cancel),
           child: const Text('Cancel'),
         ),
         TextButton(
+          key: const Key('webwork-dirty-discard'),
           onPressed: () => Navigator.pop(context, WebworkDirtyChoice.discard),
           child: const Text('Discard'),
         ),
         FilledButton(
+          key: const Key('webwork-dirty-save'),
           onPressed: () => Navigator.pop(context, WebworkDirtyChoice.save),
           child: const Text('Save'),
         ),
@@ -363,6 +398,62 @@ Future<WebworkDirtyChoice> showWebworkDirtyDialog(
     ),
   );
   return choice ?? WebworkDirtyChoice.cancel;
+}
+
+/// The exit warning for work that is saved but not yet delivered (D4 §4.5).
+///
+/// Deliberately not [showWebworkDirtyDialog]: nothing here is lost. The D3 §4
+/// commit journal and the D11 §7.3 annotation queue both survive a restart and
+/// are delivered by the next session's sync, so the user MAY leave and the
+/// dialog says so — "this will finish later", where the dirty prompt says
+/// "you will lose this". Returns whether to exit; dismissing it stays.
+Future<bool> showWebworkPendingOnExitDialog(
+  BuildContext context, {
+  required int pendingCommits,
+  required int undeliveredAnnotations,
+}) async {
+  String plural(int n, String one, String many) => n == 1 ? one : '$n $many';
+  final lines = [
+    if (pendingCommits > 0)
+      '${plural(pendingCommits, 'One saved change', 'saved changes')} '
+          'not yet sent to the remote.',
+    if (undeliveredAnnotations > 0)
+      '${plural(undeliveredAnnotations, 'One section', 'sections')} with '
+          'comments or tasks not yet delivered.',
+  ];
+  final leave = await showDialog<bool>(
+    context: context,
+    builder: (context) => AlertDialog(
+      key: const Key('webwork-pending-on-exit'),
+      scrollable: true,
+      title: const Text('Not everything has been sent yet'),
+      content: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          for (final line in lines) Text(line),
+          const SizedBox(height: 8),
+          const Text(
+            'Nothing is lost if you quit now: it is kept on this device and '
+            'sent the next time Webwork runs with a connection.',
+          ),
+        ],
+      ),
+      actions: [
+        TextButton(
+          key: const Key('webwork-pending-stay'),
+          onPressed: () => Navigator.pop(context, false),
+          child: const Text('Stay'),
+        ),
+        FilledButton(
+          key: const Key('webwork-pending-quit'),
+          onPressed: () => Navigator.pop(context, true),
+          child: const Text('Quit anyway'),
+        ),
+      ],
+    ),
+  );
+  return leave ?? false;
 }
 
 /// The D3 §1.2 `locations` picker — "where do you keep this?", before the

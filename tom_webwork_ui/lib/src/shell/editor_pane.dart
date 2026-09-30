@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../lifecycle/close_flow.dart';
 import 'app_state.dart';
 import 'section_editor.dart';
 
@@ -140,7 +141,7 @@ class _TabChip extends StatelessWidget {
                 Text(title),
                 const SizedBox(width: 4),
                 InkWell(
-                  onTap: () => app.workspace.closeTab(paneIndex, tabIndex),
+                  onTap: () => runWebworkCloseTab(context, paneIndex, tabIndex),
                   child: const Icon(Icons.close, size: 14),
                 ),
               ],

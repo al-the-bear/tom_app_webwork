@@ -1,9 +1,12 @@
+import 'dart:ui' show AppExitResponse;
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../collaboration/annotation_controller.dart';
 import '../collaboration/annotation_indicator.dart';
 import '../controller/workspace_controller.dart';
+import '../lifecycle/close_flow.dart';
 import 'app_state.dart';
 import 'desktop_shell.dart';
 import 'phone_shell.dart';
@@ -50,6 +53,36 @@ class _WebworkShellState extends State<WebworkShell> {
   /// one behind it. `reportWebworkAnnotationErrors` drains the whole queue, so
   /// re-entering while it runs would show every error twice.
   bool _reporting = false;
+
+  /// D4 §4.5's exit guard, asked by the platform before the app quits.
+  ///
+  /// Here because this is the shell's one permanent widget and the prompts
+  /// need a navigator. Desktop platforms route a quit request through it; a
+  /// browser tab has no exit request to intercept, so there it is inert.
+  late final AppLifecycleListener _exit =
+      AppLifecycleListener(onExitRequested: _onExitRequested);
+
+  /// A second quit request while the first one's prompts are open is answered
+  /// "not now": the first request is the one the user is answering.
+  bool _exiting = false;
+
+  Future<AppExitResponse> _onExitRequested() async {
+    if (_exiting || !mounted) return AppExitResponse.cancel;
+    _exiting = true;
+    try {
+      return await runWebworkExitGuard(context)
+          ? AppExitResponse.exit
+          : AppExitResponse.cancel;
+    } finally {
+      _exiting = false;
+    }
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    _exit; // Registered for the widget's whole life.
+  }
 
   @override
   void didChangeDependencies() {
@@ -200,6 +233,7 @@ class _WebworkShellState extends State<WebworkShell> {
     _app?.ai.removeListener(_onAiChanged);
     _app?.scripts.removeListener(_onScriptsChanged);
     _app?.removeListener(_onAppChanged);
+    _exit.dispose();
     super.dispose();
   }
 

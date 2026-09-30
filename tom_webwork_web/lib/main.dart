@@ -15,6 +15,7 @@ import 'src/annotation_stores.dart';
 import 'package:tom_webwork_views/tom_webwork_views.dart';
 import 'src/github_actions.dart';
 import 'src/session_storage.dart';
+import 'src/unload_guard.dart';
 
 void main() => runApp(const WebworkWebApp());
 
@@ -94,6 +95,9 @@ class _WebworkWebAppState extends State<WebworkWebApp> {
   /// annotation queues both live in it.
   late final BundleMedium _deviceMedium;
   late final WebworkAppState _app;
+
+  /// Removes the page's D4 §4.5 `beforeunload` guard (see `unload_guard.dart`).
+  late final void Function() _removeUnloadGuard;
 
   @override
   void initState() {
@@ -204,10 +208,12 @@ class _WebworkWebAppState extends State<WebworkWebApp> {
     _app.actions = WebworkGitHubActions(_app);
     registerWebworkContentViews(_app);
     _scheduler.start();
+    _removeUnloadGuard = installUnloadGuard(() => webworkWorkAtRisk(_app));
   }
 
   @override
   void dispose() {
+    _removeUnloadGuard();
     unawaited(_scheduler.dispose());
     _app.dispose();
     super.dispose();

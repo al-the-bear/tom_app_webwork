@@ -119,8 +119,25 @@ class WebworkDocument {
   /// the stores after a load and after a successful save.
   void markClean() {
     _dirty = false;
+    _unsavedSections.clear();
     _saveCount++;
   }
+
+  /// The sections a user or an undo has changed since the document was last
+  /// brought level with what is stored — the list D4 §4.5's close prompt
+  /// names.
+  ///
+  /// [dirty] is document-scoped and says only *that* something changed; this
+  /// says *where*. It is collected from the §8.2 events this document emits,
+  /// so every write path feeds it without knowing it exists, and it is reset
+  /// by [markClean] exactly when [dirty] is. `load` and `merge` events are
+  /// not user work and are not counted. A preferences change is not a
+  /// section, so a document dirty only in its preferences has an empty list.
+  ///
+  /// Ids, not sections: a removed section is part of the unsaved work and
+  /// is no longer in [sections] to be named.
+  Set<String> get unsavedSectionIds => Set.unmodifiable(_unsavedSections);
+  final Set<String> _unsavedSections = {};
 
   /// How many times this document has been brought level with what is stored.
   ///
@@ -1007,6 +1024,13 @@ class WebworkDocument {
   }
 
   void _emit(WebworkChangeEvent event) {
+    final id = event.sectionId;
+    if (id != null &&
+        event.isSectionScoped &&
+        (event.origin == WebworkChangeOrigin.user ||
+            event.origin == WebworkChangeOrigin.undo)) {
+      _unsavedSections.add(id);
+    }
     if (!_changes.isClosed) _changes.add(event);
   }
 

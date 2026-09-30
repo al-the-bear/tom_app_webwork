@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 
+import '../../lifecycle/close_flow.dart';
 import '../../navigation/tree.dart';
 import '../app_state.dart';
 import '../document_properties.dart';
@@ -167,6 +168,13 @@ class _TreeRow extends StatelessWidget {
           value: 'properties',
           child: Text('Document properties…'),
         ),
+        // The one way a document leaves the open set other than its last tab,
+        // and the same D4 §4.5 guard: save / discard / cancel when dirty.
+        const PopupMenuItem(
+          key: Key('webwork-tree-close-document'),
+          value: 'close',
+          child: Text('Close document'),
+        ),
       ],
     );
     if (choice == null || !context.mounted) return;
@@ -179,6 +187,8 @@ class _TreeRow extends StatelessWidget {
         await actions!.copyWithFormatting(context, sectionId: node.sectionId);
       case 'properties':
         await showWebworkDocumentProperties(context, app, locator);
+      case 'close':
+        await runWebworkCloseDocument(context, locator);
     }
   }
 
