@@ -641,6 +641,30 @@ one `updatePreferences` mutation. The app-scoped settings panel carries the
 other layers of the AI switch: the global one and, since D13 §4.2's folder
 layer landed, one switch per open folder (`ai.folderEnabled`).
 
+## Unsaved work on close and exit (D4 §4.5)
+
+`close_flow.dart`. A tab is a view — a document stays open in the Explorer
+while it has none — so the prompt guards the moment a document **leaves the open
+set**: its last tab (`runWebworkCloseTab`) or the Explorer row's *Close
+document* (`runWebworkCloseDocument`). Save / discard / cancel, listing the
+changed sections (`webworkUnsavedSectionNames`, from the document's own
+record). Save runs the Save button's steps (`runWebworkSaveDocument`);
+discard closes the document; cancel leaves the tab and the document exactly as
+they were, and so does a save that did not happen. `runWebworkSaveAll` saves
+the documents dirty when it is pressed. A quit asks `runWebworkExitGuard`
+through the shell's `AppLifecycleListener`: every dirty document first, then —
+in a separate dialog that allows quitting — commits and annotations not yet
+delivered, since both survive a restart. `webworkWorkAtRisk` is the one
+question for a host with no dialogs of its own; the browser root asks it from
+`beforeunload`.
+
+**The default categories are the root context.** `WebworkAppState
+.categoryDefaults` — the `preferences` group's set — is what search, a board in
+a tab (through `WebworkRenderScope.categoryDefaults`) and the Boards area
+resolve a section's inherited categories against. Changing it re-follows every
+open document's search subscription, which holds the defaults it was opened
+with.
+
 ## A document that could not be opened, created or saved
 
 `runWebworkOpen`, `runWebworkCreate` and `runWebworkSave` are the three

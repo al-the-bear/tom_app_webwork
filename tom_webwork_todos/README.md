@@ -203,6 +203,11 @@ Widget board(
     );
 ```
 
+In the shell the content-view registration also hands the board `todoIndex`,
+the shell's converged D8 §3.3 index for the document, so a drop and the Boards
+area read one index. A board given none — as above, or rendered on its own —
+builds one per drop.
+
 The compiled form of this section is
 [`example/readme_example.dart`](example/readme_example.dart): every fence above
 appears there verbatim, so a snippet that drifts from the API fails a test

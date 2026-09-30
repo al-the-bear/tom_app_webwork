@@ -626,6 +626,14 @@ finding, and a delivery failure is still reported from inside the entry. A
 mixed step is therefore atomic: neither half moves unless both do
 (`test/woneprpd84_reversal_failure_test.dart`, `woneprpd8_…`).
 
+**A group is bounded, not only the history.** The history holds 1000 entries
+and a group is one entry, so `WebworkMutationGroup` keeps one field edit per
+section — the first. A group is undone newest-first, so that edit alone decides
+the section's fields; dropping the later ones changes no undo, redo or failed
+run's rollback. Measured at a script run's mutation budget, one entry had held
++451 MB (a rewrite loop) and +1.8 GB (an append loop); both now hold one body.
+`tool/measure_group_retention.dart` repeats the measurement.
+
 ## Where a heading lands (D5 §6)
 
 `WebworkRebasedHeading` is the one place a heading's level is decided:
@@ -636,6 +644,14 @@ serialize visitor and the on-screen frame both ask it, so the exported
 document and the screen draw the same line.
 
 ## What is unsaved, and what a refusal says
+
+**The document knows which sections are unsaved.**
+`WebworkDocument.unsavedSectionIds` is collected from the document's own §8.2
+events — user and undo writes, not loads or merges — and reset by `markClean`
+exactly when `dirty` is, so every write path feeds it without knowing it
+exists. It is what the D4 §4.5 close prompt lists. A removed section stays in
+it by id; a change to the document's preferences dirties it without naming a
+section.
 
 **The history knows whether an entry is unsaved.** `WebworkDocument.saveCount`
 counts every time the document is brought level with what is stored, and a
@@ -652,6 +668,16 @@ turns whatever an open, a create or a save met into a
 fields to log that carry the locator and the failure's type and never the
 sentence. `webworkStorageFailureIsRetryable` is true only for a backend that
 did not answer or asked to wait.
+
+## Which form a file is (D12 §2.1)
+
+`WebworkDocumentFormat.probe(locator, bytes)` answers which single-file form a
+file is, beside `fromLocator`, which every store uses. The extension selects
+the form and the bytes confirm it: a `.webwork.zip` must be a ZIP holding the
+bundle manifest, a `.webwork.kdbx` must carry the KDBX signature. A plain
+KeePass database named `*.kdbx` is never claimed. The `webwork.*` meta data
+that tells a Webwork container from a KeePass database is encrypted, so no
+probe reads it; the KDBX store checks it when it opens the file.
 
 ## What a bundle left out (D1 §5.3, §9.3)
 

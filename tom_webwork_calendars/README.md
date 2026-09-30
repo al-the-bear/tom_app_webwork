@@ -56,7 +56,11 @@ appointment model (D9, strategy §2.3 C5):
 - **`WebworkCalendarView`** — the `table_calendar` wiring: month / two-week /
   week formats plus a selected-day event list, and the overlay pattern —
   selecting an event opens its section over the calendar, rendered by
-  Webwork's own scope-aware renderer.
+  Webwork's own scope-aware renderer. It is given the calendar `section` and
+  the folder's D11 store, and **owns** its index: built once per section and
+  store, then followed from the document's change stream (filtered to this
+  section) and the store's, so an edit, an undo or a sidecar appointment
+  reaches the day list with no rebuild and a parent rebuild keeps it.
 - **iCalendar (RFC 5545)** export/import lives in `tom_webwork_core`
   (`WebworkICalendarCodec`), because the codec is needed with no Flutter in
   scope; `WebworkEventIndex.toICalEvents` (also core) bridges to it with the
