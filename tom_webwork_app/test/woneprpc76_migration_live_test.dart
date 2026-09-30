@@ -1,5 +1,6 @@
 /// woneprpc76 — the D11 §5 migration and its retirement, against a **real
-/// repository**, through the composition root.
+/// repository**, through the composition root; and woneprpd96, the
+/// sidecar ↔ Issues **round trip** through the same factory.
 ///
 /// `woneprpb21` tested the copy and the retirement against `FakeGitHubServer`,
 /// which answers label queries from a map and is therefore perfectly
@@ -142,9 +143,12 @@ void main() {
 
   WebworkAnnotationController controllerWith({
     WebworkAnnotationBackend backend = WebworkAnnotationBackend.githubIssues,
+    String? scope,
   }) {
     final controller = WebworkAnnotationController(
-      settings: WebworkCollaborationSettings(backends: {folder: backend}),
+      settings: WebworkCollaborationSettings(
+        backends: {scope ?? folder: backend},
+      ),
       createStore: webworkAnnotationStores(
         // A default key, so the §4.2 encrypted sidecar — the only form a
         // remote folder can hold (woneprpc76) — can actually be opened.
@@ -190,16 +194,18 @@ void main() {
   });
 
   WebworkGitHubIssueAnnotationStore issueStoreOf(
-    WebworkAnnotationController controller,
-  ) {
-    final store = controller.storeForScope(WebworkAnnotationScope(folder));
+    WebworkAnnotationController controller, {
+    WebworkAnnotationScope? scope,
+  }) {
+    final store =
+        controller.storeForScope(scope ?? WebworkAnnotationScope(folder));
     expect(store, isA<WebworkGitHubIssueAnnotationStore>());
     return store! as WebworkGitHubIssueAnnotationStore;
   }
 
   /// Seeds [sections] sections with all three annotation kinds and flushes.
   Future<void> seed(
-    WebworkGitHubIssueAnnotationStore store,
+    WebworkAnnotationStore store,
     List<String> sections,
   ) async {
     for (final sectionId in sections) {
@@ -362,5 +368,164 @@ void main() {
             'Samples:\n${samples.join('\n')}');
     expect(converged, isTrue,
         reason: 'and it must stay converged for the rest of the window');
+  }, timeout: const Timeout(Duration(minutes: 12)));
+
+  test(
+      'WONEPRPD96-L1: the sidecar ↔ Issues round trip, both directions '
+      'through webworkAnnotationStores, against a real repository [0930]',
+      () async {
+    // Its own folder, so this case and L1 above share nothing in the
+    // repository: L1 measures a retirement's convergence and a second store
+    // over the same folder would be a second writer of the same labels.
+    final roundTripFolder = 'github:${config.repo}/woneprpd96-$run';
+    final roundTripLocator = '$roundTripFolder/handbook.webwork.kdbx';
+    final scope = WebworkAnnotationScope(roundTripFolder);
+    final sections = [for (var i = 0; i < 3; i++) _uuid.v4()];
+
+    // The storage the factory itself resolves for this folder, held here
+    // only to ASK the repository what it holds — never to write.
+    final storage = WebworkGitHubStorage(
+      tokens: InMemoryTokenSource([
+        WebworkToken(host: WebworkGitHubStorage.host, secret: config.token),
+      ]),
+    );
+    final container = WebworkCollaborationForm.kdbx.locatorIn(roundTripFolder);
+    Future<bool> containerExists() async =>
+        await storage.headOf(container) != null;
+
+    // 1. The folder starts on the SIDECAR. A remote folder can only hold the
+    //    §4.2 encrypted form, and the factory is what decides that — this
+    //    test hands it the backend and the key and nothing else.
+    final controller =
+        controllerWith(backend: WebworkAnnotationBackend.sidecar, scope: roundTripFolder);
+    await controller.retain(roundTripLocator);
+    final seededStore = controller.storeForScope(scope);
+    expect(seededStore, isA<WebworkKdbxAnnotationStore>(),
+        reason: 'the factory must build the encrypted sidecar over GitHub '
+            'storage for a github: folder (woneprpc76)');
+    await seed(seededStore!, sections);
+    expect(await containerExists(), isTrue,
+        reason: 'the seed is a collaboration.webwork.kdbx in the scratch '
+            'repository, or the first direction has nothing to read');
+
+    // 2. Sidecar → Issues. The copy reads the source through `loadSection`
+    //    per section and writes the target the same way; on the Issues side
+    //    that is where a bucket's comments actually arrive, which a fake
+    //    answering everything from `load()` cannot fail.
+    final toIssues = await controller.beginMigration(
+      scope: scope,
+      to: WebworkAnnotationBackend.githubIssues,
+    );
+    final issueStore = issueStoreOf(controller, scope: scope);
+    for (final sectionId in sections) {
+      final number = issueStore.issueNumberFor(sectionId);
+      expect(number, isNotNull, reason: 'every section got an issue');
+      opened.add(number!);
+    }
+
+    // 3. Retire the sidecar: the container leaves the folder for
+    //    `.history/collaboration/<stamp>.retired.webwork.kdbx`, which is what
+    //    "retired rather than lying about" means for this form.
+    await toIssues.retireSource();
+    final containerAfterRetire = await containerExists();
+
+    // 4. Issues → sidecar. The factory builds a FRESH encrypted store — the
+    //    retired container is not discoverable — so the second report must
+    //    be a full copy with nothing skipped, not an overlap.
+    //
+    //    What it copies is MORE than was seeded, and the first run of this
+    //    case is what established it: an issue is keyed by the section UUID
+    //    and names no folder, so an Issues source is the **repository**, and
+    //    a migration out of Issues carries every annotated section the
+    //    repository holds — here, this run's three plus whatever earlier
+    //    live suites left un-retired (22 sections on 2026-09-30). The test
+    //    therefore asserts the seeded sections came back complete and that
+    //    the report covers at least them; it does not assert equality, which
+    //    would be asserting that the scratch repository is empty.
+    final toSidecar = await controller.beginMigration(
+      scope: scope,
+      to: WebworkAnnotationBackend.sidecar,
+    );
+    final returned = controller.storeForScope(scope);
+    expect(returned, isA<WebworkKdbxAnnotationStore>());
+    final returnedCounts = {
+      for (final sectionId in sections)
+        sectionId: (
+          comments: returned!.annotationsFor(sectionId).comments.length,
+          todos: returned.annotationsFor(sectionId).todos.length,
+          appointments: returned.annotationsFor(sectionId).appointments.length,
+        ),
+    };
+    final containerAfterReturn = await containerExists();
+
+    // 5. Retire the Issues source: markers neutralised, labels dropped, and
+    //    `retireSource` waits out the consistency window before returning.
+    //    Repository-wide, for the reason step 4 states — which in the scratch
+    //    repository retires other suites' residue, and in a repository with
+    //    two folders on Issues would retire the other folder's annotations.
+    await toSidecar.retireSource();
+
+    // 6. Leave nothing live in the scratch repository: the sidecar that is
+    //    now serving the folder is retired the way §5 retires any source, so
+    //    the container is gone from the folder and a snapshot sits in
+    //    `.history/`. Done on the store directly, since the controller
+    //    refuses to retire the backend that is serving the folder — this is
+    //    cleanup, not the act under test.
+    await returned!.retire();
+    final containerAtEnd = await containerExists();
+    await controller.release(roundTripLocator);
+
+    // ignore: avoid_print
+    print('WONEPRPD96-L1 round trip on ${config.repo} ($roundTripFolder):\n'
+        'sidecar -> issues: sections ${toIssues.report.sections}, '
+        'comments ${toIssues.report.comments}, todos ${toIssues.report.todos}, '
+        'appointments ${toIssues.report.appointments}, '
+        'skipped ${toIssues.report.skipped.length}, '
+        'pin persisted ${toIssues.pinPersisted}\n'
+        'container after retiring the sidecar: '
+        '${containerAfterRetire ? 'STILL THERE' : 'gone'}\n'
+        'issues -> sidecar (the REPOSITORY, not the folder): '
+        'sections ${toSidecar.report.sections}, '
+        'comments ${toSidecar.report.comments}, '
+        'todos ${toSidecar.report.todos}, '
+        'appointments ${toSidecar.report.appointments}, '
+        'skipped ${toSidecar.report.skipped.length}\n'
+        'container after the return: '
+        '${containerAfterReturn ? 'present' : 'MISSING'}; '
+        'at the end: ${containerAtEnd ? 'STILL THERE' : 'retired'}');
+
+    expect(toIssues.from, WebworkAnnotationBackend.sidecar);
+    expect(toIssues.to, WebworkAnnotationBackend.githubIssues);
+    expect(toIssues.report.sections, sections.length);
+    expect(toIssues.report.comments, sections.length);
+    expect(toIssues.report.todos, sections.length);
+    expect(toIssues.report.appointments, sections.length);
+    expect(toIssues.report.skipped, isEmpty,
+        reason: 'the Issues target was empty: a skip here means a section '
+            'of an earlier run answered for one of these fresh uuids');
+    expect(containerAfterRetire, isFalse,
+        reason: 'retiring the encrypted sidecar deletes the container from '
+            'the folder (a snapshot goes to .history/)');
+
+    expect(toSidecar.from, WebworkAnnotationBackend.githubIssues);
+    expect(toSidecar.to, WebworkAnnotationBackend.sidecar);
+    expect(toSidecar.report.sections, greaterThanOrEqualTo(sections.length),
+        reason: 'an Issues source is the repository (D11 §6): the return '
+            'carries at least the sections this run seeded');
+    expect(toSidecar.report.comments, greaterThanOrEqualTo(sections.length));
+    expect(toSidecar.report.todos, greaterThanOrEqualTo(sections.length));
+    expect(toSidecar.report.appointments,
+        greaterThanOrEqualTo(sections.length));
+    expect(toSidecar.report.skipped, isEmpty,
+        reason: 'the return lands in a FRESH container; an overlap here means '
+            'the retired one was discovered and served again');
+    for (final sectionId in sections) {
+      expect(returnedCounts[sectionId], (comments: 1, todos: 1, appointments: 1),
+          reason: 'section $sectionId came back with every kind');
+    }
+    expect(containerAfterReturn, isTrue,
+        reason: 'the return wrote a collaboration.webwork.kdbx to the folder');
+    expect(containerAtEnd, isFalse,
+        reason: 'and the scratch repository is left with it retired');
   }, timeout: const Timeout(Duration(minutes: 12)));
 }
