@@ -10,7 +10,7 @@ library;
 
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 
-import 'memory_remote.dart';
+import 'package:tom_webwork_testkit/memory_remote.dart';
 import 'section_fixtures.dart';
 
 const idRoot = '4b1d7c60-0000-4a5b-8c6d-000000000001';

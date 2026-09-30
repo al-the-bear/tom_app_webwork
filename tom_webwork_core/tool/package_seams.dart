@@ -477,8 +477,7 @@ const entryPointRules = <EntryPointRule>[
       'dart:io',
       // D3 §3.2's cipher is optional, so its implementation is too.
       'pointycastle',
-      // Core takes a hash as given. The one use of `crypto` in this package
-      // is the fake server behind `tom_webwork_testing.dart`.
+      // Core takes a hash as given.
       'crypto',
     },
     bannedUris: {
@@ -512,14 +511,6 @@ const entryPointRules = <EntryPointRule>[
     entryPoint: 'lib/tom_webwork_io.dart',
     banned: {'kdbx', 'tom_github_api'},
     required: {'dart:io'},
-  ),
-  // Test support shared between packages. It is a fake of a service, so it
-  // names no backend of the product and runs where any suite runs.
-  EntryPointRule(
-    package: 'tom_webwork_core',
-    entryPoint: 'lib/tom_webwork_testing.dart',
-    banned: {'kdbx', 'tom_github_api', 'flutter', 'dart:io'},
-    required: {'http'},
   ),
 ];
 
@@ -1709,6 +1700,108 @@ List<SeamViolation> auditClosedBlockSet(String webworkRoot) {
 }
 
 // ---------------------------------------------------------------------------
+// Seam TEST-SHARE — how a test helper is shared
+// ---------------------------------------------------------------------------
+
+/// The package that holds the test support more than one package uses.
+const String testkitPackage = 'tom_webwork_testkit';
+
+/// A test helper two packages need is in [testkitPackage], and nothing a
+/// product links depends on that package.
+///
+/// A package's `test/` directory cannot be imported from another package. A
+/// helper two suites needed was therefore reached by a relative path from one
+/// test tree into another, which compiles, breaks when either tree moves, and
+/// carries only a helper with no dependencies of its own. Three checks:
+///
+///  * no file under a `test/` names, by a relative path, a file under
+///    **another** package's `test/`;
+///  * no pubspec lists [testkitPackage] under `dependencies:`. It is a dev
+///    dependency, of whichever package's suite uses it;
+///  * no file under a `lib/` imports it.
+List<SeamViolation> auditTestSupportSharing(String webworkRoot) {
+  final violations = <SeamViolation>[];
+  final directive = RegExp(
+    r"""^\s*(?:import|export|part)\s+['"]([^'"]+)['"]""",
+    multiLine: true,
+  );
+  var scanned = 0;
+
+  for (final pubspec in packagesIn(webworkRoot)) {
+    if (!pubspec.name.startsWith('tom_webwork_')) continue;
+    final name = p.basename(pubspec.directory);
+
+    final tests = Directory(p.join(pubspec.directory, 'test'));
+    if (tests.existsSync()) {
+      for (final file in tests.listSync(recursive: true).whereType<File>()) {
+        if (!file.path.endsWith('.dart')) continue;
+        scanned++;
+        final source = stripDartComments(file.readAsStringSync());
+        for (final match in directive.allMatches(source)) {
+          final uri = match.group(1)!;
+          if (uri.contains(':')) continue;
+          final target = p.normalize(p.join(p.dirname(file.path), uri));
+          if (p.isWithin(pubspec.directory, target)) continue;
+          if (!p.split(target).contains('test')) continue;
+          violations.add(SeamViolation(
+            'TEST-SHARE',
+            '${p.relative(file.path, from: webworkRoot)} reaches into another '
+                "package's test tree (`$uri`). Move what it needs to "
+                '$testkitPackage and import it from there.',
+          ));
+        }
+      }
+    }
+
+    if (name == testkitPackage) continue;
+    // Read from the file: [Pubspec.dependencies] is every block together,
+    // and the block is the whole of what is asked here.
+    final declared = loadYaml(
+      File(p.join(pubspec.directory, 'pubspec.yaml')).readAsStringSync(),
+    );
+    final shipped = declared is YamlMap ? declared['dependencies'] : null;
+    if (shipped is YamlMap && shipped.containsKey(testkitPackage)) {
+      violations.add(SeamViolation(
+        'TEST-SHARE',
+        '$name lists $testkitPackage under `dependencies:`. It is test '
+            'support: list it under `dev_dependencies:`.',
+      ));
+    }
+    final lib = Directory(p.join(pubspec.directory, 'lib'));
+    if (!lib.existsSync()) continue;
+    for (final file in lib.listSync(recursive: true).whereType<File>()) {
+      if (!file.path.endsWith('.dart')) continue;
+      final source = stripDartComments(file.readAsStringSync());
+      if (!source.contains('package:$testkitPackage/')) continue;
+      violations.add(SeamViolation(
+        'TEST-SHARE',
+        '${p.relative(file.path, from: webworkRoot)} imports '
+            '$testkitPackage. Nothing a product links depends on test '
+            'support.',
+      ));
+    }
+  }
+
+  // Anti-vacuity: there were tests to read, and the package the rule sends a
+  // reader to is there.
+  if (scanned == 0) {
+    violations.add(SeamViolation(
+      'TEST-SHARE',
+      'no test files were found under any tom_webwork_* package, so the '
+          'check proved nothing.',
+    ));
+  } else if (!File(p.join(webworkRoot, testkitPackage, 'pubspec.yaml'))
+      .existsSync()) {
+    violations.add(SeamViolation(
+      'TEST-SHARE',
+      '$testkitPackage is not there, so this rule points at a remedy that '
+          'does not exist.',
+    ));
+  }
+  return violations;
+}
+
+// ---------------------------------------------------------------------------
 // Driver
 // ---------------------------------------------------------------------------
 
@@ -2307,8 +2400,9 @@ String _argumentsFrom(String source, int open) {
 
 /// No test under any `tom_webwork_*` package derives a root by counting.
 ///
-/// `test/support/workspace_roots.dart` finds the repository and the workspace
-/// by landmark, and is correct from any depth. A count is correct at one. The
+/// `tom_webwork_testkit`'s `workspace_roots.dart` finds the repository and the
+/// workspace by landmark, and is correct from any depth. A count is correct at
+/// one. The
 /// difference does not show as a failure: what a test reaches for up there is
 /// usually optional, so a wrong root produces a skip whose stated reason is
 /// untrue, which reads exactly like a pass.
@@ -2338,7 +2432,8 @@ List<SeamViolation> auditTestRootDerivation(String webworkRoot) {
           '$relative:${found.line} derives a path by climbing — '
               '`${found.text}`. A count is right at one depth; use '
               'findWebworkRepoRoot() or findWorkspaceRoot() from '
-              'test/support/workspace_roots.dart, which are right at any.',
+              'package:tom_webwork_testkit/workspace_roots.dart, which are '
+              'right at any.',
         ));
       }
     }
@@ -2353,14 +2448,13 @@ List<SeamViolation> auditTestRootDerivation(String webworkRoot) {
     return violations;
   }
 
-  final helper = File(p.join(
-      webworkRoot, 'tom_webwork_core', 'test', 'support',
+  final helper = File(p.join(webworkRoot, testkitPackage, 'lib',
       'workspace_roots.dart'));
   if (!helper.existsSync() ||
       !helper.readAsStringSync().contains('findWebworkRepoRoot')) {
     violations.add(SeamViolation(
       'TEST-ROOT',
-      'tom_webwork_core/test/support/workspace_roots.dart does not declare '
+      '\$testkitPackage/lib/workspace_roots.dart does not declare '
           'findWebworkRepoRoot, so this rule forbids a shape and points at a '
           'remedy that is not there.',
     ));
@@ -2898,6 +2992,7 @@ List<SeamViolation> auditAllSeams({
       ...auditAiStateIndependence(webworkRoot),
       ...auditPasswordExclusion(webworkRoot),
       ...auditClosedBlockSet(webworkRoot),
+      ...auditTestSupportSharing(webworkRoot),
     ];
 
 /// The `app_webwork` directory, resolved from a file inside `tom_webwork_core`.

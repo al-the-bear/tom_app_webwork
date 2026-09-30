@@ -25,7 +25,7 @@ import 'package:tom_webwork_core/tom_webwork_io.dart';
 import 'package:tom_webwork_core/tom_webwork_kdbx.dart';
 import 'package:tom_webwork_ui/tom_webwork_ui.dart';
 
-import 'support/workspace_roots.dart';
+import 'package:tom_webwork_testkit/workspace_roots.dart';
 
 const idRoot = 'c6400000-6666-4000-8000-000000000001';
 const idTasks = 'c6400000-6666-4000-8000-000000000002';

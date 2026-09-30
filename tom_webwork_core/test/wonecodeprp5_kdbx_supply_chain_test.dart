@@ -33,7 +33,7 @@ import 'package:path/path.dart' as p;
 import 'package:test/test.dart';
 import 'package:yaml/yaml.dart' as yaml;
 
-import 'support/workspace_roots.dart';
+import 'package:tom_webwork_testkit/workspace_roots.dart';
 
 /// The one repository the product's KDBX implementation comes from.
 ///

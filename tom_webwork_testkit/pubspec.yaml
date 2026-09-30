@@ -1,0 +1,28 @@
+name: tom_webwork_testkit
+description: >-
+  Test support shared between the Webwork packages: the in-memory GitHub
+  server, the in-memory remote, the live-credential contract and the
+  workspace-root walk. A dev dependency only; nothing a product links.
+  License: GPL-3.0-or-later.
+publish_to: none
+version: 0.1.0
+repository: https://github.com/al-the-bear/tom_app_webwork
+
+environment:
+  sdk: ^3.10.8
+
+dependencies:
+  # The fake GitHub server: content-addressed object shas, and the client a
+  # store is handed.
+  crypto: ^3.0.0
+  http: ^1.2.0
+  path: ^1.9.0
+  # The in-memory remote implements the storage port. Core names this package
+  # as a dev dependency, so the two name each other; nothing in core's `lib/`
+  # does.
+  tom_webwork_core:
+    path: ../tom_webwork_core
+
+dev_dependencies:
+  lints: ^6.0.0
+  test: ^1.25.6

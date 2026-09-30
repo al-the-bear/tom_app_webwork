@@ -32,7 +32,7 @@ import 'package:tom_github_api/tom_github_api.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 import 'package:tom_webwork_core/tom_webwork_github.dart';
 
-import 'package:tom_webwork_core/tom_webwork_testing.dart';
+import 'package:tom_webwork_testkit/fake_github_server.dart';
 import 'support/section_fixtures.dart';
 
 const idRoot = 'b36c9e21-1111-4a5b-8c6d-000000000001';

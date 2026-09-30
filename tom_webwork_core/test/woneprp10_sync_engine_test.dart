@@ -24,7 +24,7 @@ library;
 import 'package:test/test.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 
-import 'support/memory_remote.dart';
+import 'package:tom_webwork_testkit/memory_remote.dart';
 import 'support/sync_devices.dart';
 
 void main() {

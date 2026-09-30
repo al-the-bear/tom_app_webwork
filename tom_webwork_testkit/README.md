@@ -1,0 +1,79 @@
+# tom_webwork_testkit
+
+Test support that more than one Webwork package needs.
+
+License: GPL-3.0-or-later.
+Quest context: `_ai/quests/webwork/` (D11 §6, D28 §4; testing).
+
+A Dart package's `test/` directory cannot be imported from another package.
+Two packages' suites that need the same helper therefore either keep a copy
+each, or reach across by a relative path that breaks when either tree moves.
+This package is the third way: the helper is in a `lib/`, and every package
+whose suite uses it names this package as a **dev dependency**.
+
+Nothing a product links depends on it. `tool/package_seams.dart` in
+`tom_webwork_core` fails a `dependencies:` entry naming it, a `lib/` file
+importing it, and a test reaching into another package's `test/` tree.
+
+## What is here
+
+| Library | What it is |
+| --- | --- |
+| `fake_github_server.dart` | `FakeGitHubServer`: an in-memory GitHub, git data and issues. It hashes objects as git does, refuses to move a branch that moved, drops labels on a transfer, and can lag its issue index, because a fake that left those out would let a broken design pass. |
+| `memory_remote.dart` | `MemoryRemote` and `MemoryStorage`: a storage backend with a head, in memory, for the sync loop's suites. |
+| `github_live_config.dart` | `GitHubLiveConfig`: which environment variables name the credential of a live suite, what a wide classic token is refused for, and what a skipped suite says. One definition, so that a rule is not enforced in one package and absent in another. |
+| `workspace_roots.dart` | `findWebworkRepoRoot`, `findWorkspaceRoot`, `workspaceZtmp`: the repository and the workspace, found by landmark from any depth. |
+
+## What is deliberately not here
+
+- **Anything one package uses.** A helper with one user stays in that
+  package's `test/support/`.
+- **Anything that names `package:test`.** A Flutter package tests with
+  `flutter_test`, which pins its own version of the test API. What registers
+  a test, such as core's `registerLiveSkip`, stays with the suite that calls
+  it.
+- **Anything of the product.** This package implements the storage port and
+  names nothing else of Webwork's.
+
+## Adding a helper
+
+Move it here when a second package's suite needs it, as a library of its own
+under `lib/`, and export it from `tom_webwork_testkit.dart`. Add the package
+to the `dev_dependencies:` of the package that now uses it.
+
+## Entry points
+
+Each helper is a library, and a suite imports the one it uses:
+
+- `package:tom_webwork_testkit/fake_github_server.dart` — pulls in `http` and
+  `crypto`.
+- `package:tom_webwork_testkit/memory_remote.dart` — pulls in
+  `tom_webwork_core`.
+- `package:tom_webwork_testkit/github_live_config.dart` — `dart:io` only.
+- `package:tom_webwork_testkit/workspace_roots.dart` — `dart:io` and `path`.
+- `package:tom_webwork_testkit/tom_webwork_testkit.dart` — all four.
+
+## Example
+
+```dart
+import 'package:http/http.dart' as http;
+import 'package:tom_webwork_testkit/fake_github_server.dart';
+
+Future<void> main() async {
+  // A repository that exists, on a server that is not there.
+  final server = FakeGitHubServer()..repo('acme/handbook');
+
+  // The client a store or a storage backend is handed in place of a real one.
+  final http.Client client = server.client;
+  final response = await client.get(
+    Uri.parse('${FakeGitHubServer.baseUrl}/repos/acme/handbook/issues'),
+  );
+
+  print('${response.statusCode} ${response.body}');
+  print(server.repo('acme/handbook').issues.length);
+}
+```
+
+The compiled form is `example/readme_example.dart`.
+
+Status: 0.1.0 — green under `dart test`, with no network and no credential.

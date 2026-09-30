@@ -8,9 +8,8 @@
 /// so a panel behaviour that happens to be sidecar-shaped passes every
 /// default-run test and fails in the product.
 ///
-/// The server is `FakeGitHubServer`, from `tom_webwork_core`'s
-/// `tom_webwork_testing.dart` entry point, which exists so that a suite
-/// outside core can reach it.
+/// The server is `FakeGitHubServer`, from `tom_webwork_testkit`, which exists
+/// so that a suite outside core can reach it.
 library;
 
 import 'package:flutter/material.dart';
@@ -20,7 +19,7 @@ import 'package:tom_webwork_core/tom_webwork_core.dart';
 import 'package:tom_webwork_core/tom_webwork_github.dart';
 import 'package:tom_webwork_core/tom_webwork_io.dart';
 import 'package:tom_webwork_core/tom_webwork_kdbx.dart';
-import 'package:tom_webwork_core/tom_webwork_testing.dart';
+import 'package:tom_webwork_testkit/fake_github_server.dart';
 import 'package:tom_webwork_ui/tom_webwork_ui.dart';
 
 const slug = 'acme/handbook';

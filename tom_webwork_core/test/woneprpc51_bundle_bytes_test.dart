@@ -26,7 +26,7 @@ import 'package:tom_webwork_core/tom_webwork_core.dart';
 import 'package:tom_webwork_core/tom_webwork_github.dart';
 import 'package:tom_webwork_core/tom_webwork_io.dart';
 
-import 'package:tom_webwork_core/tom_webwork_testing.dart';
+import 'package:tom_webwork_testkit/fake_github_server.dart';
 
 /// 4 KiB of deterministic pseudorandom bytes.
 ///

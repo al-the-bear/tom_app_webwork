@@ -34,7 +34,7 @@ import 'package:tom_webwork_core/tom_webwork_io.dart';
 import 'package:tom_webwork_core/tom_webwork_kdbx.dart';
 import 'package:tom_github_api/tom_github_api.dart';
 
-import 'package:tom_webwork_core/tom_webwork_testing.dart';
+import 'package:tom_webwork_testkit/fake_github_server.dart';
 
 const idIntro = '7f3c9e21-2222-4a5b-8c6d-000000000002';
 const idTasks = '7f3c9e21-3333-4a5b-8c6d-000000000003';

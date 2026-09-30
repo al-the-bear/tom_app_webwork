@@ -28,7 +28,7 @@ import 'package:tom_webwork_core/tom_webwork_core.dart';
 import 'package:tom_webwork_core/tom_webwork_github.dart';
 import 'package:tom_webwork_core/tom_webwork_io.dart';
 
-import 'package:tom_webwork_core/tom_webwork_testing.dart';
+import 'package:tom_webwork_testkit/fake_github_server.dart';
 
 const oid =
     'sha256:4d7a214614ab2935c943f9e0ff69d22eadbb8f32b1258daaa5e2ca24d17e2393';

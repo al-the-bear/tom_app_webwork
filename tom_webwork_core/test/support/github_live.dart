@@ -22,9 +22,9 @@ import 'package:test/test.dart';
 import 'package:tom_github_api/tom_github_api.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 
-import 'github_live_config.dart';
+import 'package:tom_webwork_testkit/github_live_config.dart';
 
-export 'github_live_config.dart';
+export 'package:tom_webwork_testkit/github_live_config.dart';
 
 /// Registers the single placeholder test that explains why a live suite did
 /// not run, so an unconfigured machine reports "skipped", not "passed".

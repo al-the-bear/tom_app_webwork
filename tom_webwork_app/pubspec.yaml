@@ -63,10 +63,10 @@ dev_dependencies:
   flutter_test:
     sdk: flutter
   flutter_lints: ^6.0.0
-  # Used by the shared `test/support/workspace_roots.dart` landmark walk, which
-  # is re-exported from `tom_webwork_core`'s test tree — transitively present
-  # either way, declared because a direct import must be.
   path: ^1.9.0
+  # Test support shared between the packages' suites.
+  tom_webwork_testkit:
+    path: ../tom_webwork_testkit
   # The live panel suite takes the transport down mid-run by lending the API
   # client a switchable `http.Client`. Transitively present through
   # `tom_github_api`; declared because the test imports it directly.

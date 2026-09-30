@@ -20,7 +20,7 @@ import 'package:tom_webwork_core/tom_webwork_core.dart';
 import 'package:tom_webwork_core/tom_webwork_kdbx.dart';
 
 import 'support/memory_annotation_store.dart';
-import 'support/memory_remote.dart';
+import 'package:tom_webwork_testkit/memory_remote.dart';
 
 const _folder = '/docs';
 const _scope = WebworkAnnotationScope(_folder);

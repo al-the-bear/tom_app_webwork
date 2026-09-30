@@ -32,7 +32,7 @@ import 'package:tom_webwork_core/tom_webwork_core.dart';
 import 'package:tom_webwork_core/tom_webwork_io.dart';
 import 'package:yaml/yaml.dart' as yaml;
 
-import 'support/memory_remote.dart';
+import 'package:tom_webwork_testkit/memory_remote.dart';
 import 'support/sync_devices.dart';
 
 const otherLocator = 'mem:/library/appendix.webwork';

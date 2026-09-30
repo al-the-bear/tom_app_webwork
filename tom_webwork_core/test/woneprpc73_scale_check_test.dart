@@ -18,7 +18,7 @@ import 'package:test/test.dart';
 
 import '../tool/live_test_log.dart';
 import '../tool/scale_check.dart';
-import 'support/workspace_roots.dart';
+import 'package:tom_webwork_testkit/workspace_roots.dart';
 
 void main() {
   group('woneprpc73 scale-check decisions', () {

@@ -27,7 +27,7 @@ import 'package:test/test.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 
 import 'support/memory_annotation_store.dart';
-import 'support/memory_remote.dart';
+import 'package:tom_webwork_testkit/memory_remote.dart';
 import 'support/section_fixtures.dart';
 
 const idRoot = 'c7a41b90-0000-4a5b-8c6d-000000000001';

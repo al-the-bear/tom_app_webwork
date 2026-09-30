@@ -26,7 +26,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 import 'package:tom_webwork_ui/tom_webwork_ui.dart';
 
-import 'support/workspace_roots.dart';
+import 'package:tom_webwork_testkit/workspace_roots.dart';
 import 'woneprp12_sync_widgets_test.dart' as harness;
 
 const locA = '/ws/a.webwork';

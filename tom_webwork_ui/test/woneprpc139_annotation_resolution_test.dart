@@ -26,7 +26,7 @@ import 'package:tom_webwork_core/tom_webwork_kdbx.dart';
 import 'package:tom_webwork_ui/tom_webwork_ui.dart';
 
 import 'support/collaboration_sync_client.dart';
-import 'support/memory_remote.dart';
+import 'package:tom_webwork_testkit/memory_remote.dart';
 
 const folder = 'mem:/library';
 const locator = '$folder/handbook.webwork';

@@ -21,7 +21,7 @@ import 'package:tom_webwork_core/tom_webwork_core.dart';
 import 'package:tom_webwork_core/tom_webwork_kdbx.dart';
 
 import '../tool/package_seams.dart' show stripDartComments;
-import 'support/memory_remote.dart';
+import 'package:tom_webwork_testkit/memory_remote.dart';
 
 void main() {
   final credentials = Credentials(ProtectedValue.fromString('settings-pw'));

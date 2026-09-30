@@ -1,4 +1,4 @@
-/// The command that audits the twenty-one package-boundary seams (woneprpb16,
+/// The command that audits the twenty-two package-boundary seams (woneprpb16,
 /// woneprpb27, woneprpb30, woneprpc8, woneprpc13).
 ///
 /// D12 §8 requires the licence direction to be enforced mechanically rather
@@ -70,6 +70,8 @@ void main(List<String> arguments) {
         auditPasswordExclusion(webworkRoot),
     'S20/S33  the block set and the inline attribute set are closed':
         auditClosedBlockSet(webworkRoot),
+    'TEST-SHARE a shared test helper is in the testkit, and nothing ships it':
+        auditTestSupportSharing(webworkRoot),
   };
 
   var failed = 0;
@@ -89,5 +91,5 @@ void main(List<String> arguments) {
     stderr.writeln('\n$failed package-boundary violation(s).');
     exit(1);
   }
-  if (!quiet) stdout.writeln('\nAll twenty-one package boundaries hold.');
+  if (!quiet) stdout.writeln('\nAll twenty-two package boundaries hold.');
 }

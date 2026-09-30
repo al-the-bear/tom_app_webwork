@@ -11,7 +11,7 @@ import 'package:tom_github_api/tom_github_api.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 import 'package:tom_webwork_core/tom_webwork_github.dart';
 
-import 'package:tom_webwork_core/tom_webwork_testing.dart';
+import 'package:tom_webwork_testkit/fake_github_server.dart';
 
 const idRoot = 'c11c0de0-0000-4a5b-8c6d-000000000001';
 const idIntro = 'c11c0de0-0000-4a5b-8c6d-000000000002';

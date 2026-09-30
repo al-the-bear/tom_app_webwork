@@ -140,7 +140,7 @@ void main() {
                 '$codecBase {}\n',
       };
 
-  /// The six core entry points, each importing nothing. The baseline every
+  /// The five core entry points, each importing nothing. The baseline every
   /// entry-point fixture starts from, so a test only has to state its own
   /// deviation.
   Map<String, String> coreEntryPoints() => {
@@ -154,8 +154,6 @@ void main() {
             "library;\nimport 'dart:io';\n",
         'tom_webwork_core/lib/tom_webwork_cipher.dart':
             "library;\nimport 'package:pointycastle/export.dart';\n",
-        'tom_webwork_core/lib/tom_webwork_testing.dart':
-            "library;\nimport 'package:http/http.dart';\n",
       };
 
   group('woneprpb16 package boundaries — the real tree', () {
@@ -237,8 +235,8 @@ void main() {
     });
 
     test(
-        'WONEPRPD74-S1: the default barrel reaching the test support, or '
-        'crypto, is caught (S26) [0930]', () {
+        'WONEPRPD74-S1: the default barrel reaching crypto or an HTTP stack '
+        'is caught (S26) [0930]', () {
       final root = fixture({
         ...coreEntryPoints(),
         'tom_webwork_core/lib/tom_webwork_core.dart':
@@ -252,6 +250,68 @@ void main() {
           auditEntryPoints(root).map((v) => v.message).join('\n');
       expect(messages, contains('crypto'));
       expect(messages, contains('http'));
+    });
+
+    test(
+        'WONEPRPD77-1: the real tree shares its test support through the '
+        'testkit [0930]', () {
+      expect(auditTestSupportSharing(webworkRoot), isEmpty);
+    });
+
+    test(
+        "WONEPRPD77-2: a test reaching into another package's test tree, a "
+        'shipped dependency on the testkit, and a lib importing it each '
+        'fire [0930]', () {
+      String withDeps(String name, String block) =>
+          'name: $name\n$block:\n  tom_webwork_testkit:\n'
+          '    path: ../tom_webwork_testkit\n';
+      final offending = fixture({
+        'tom_webwork_testkit/pubspec.yaml': pubspec('tom_webwork_testkit'),
+        'tom_webwork_testkit/lib/fake.dart': 'class Fake {}\n',
+        'tom_webwork_core/pubspec.yaml':
+            withDeps('tom_webwork_core', 'dev_dependencies'),
+        'tom_webwork_core/test/support/helper.dart': 'class Helper {}\n',
+        // Its own test tree, and the testkit by package: both the design.
+        'tom_webwork_core/test/own_test.dart':
+            "import 'support/helper.dart';\n"
+                "import 'package:tom_webwork_testkit/fake.dart';\n"
+                "import '../tool/package_seams.dart';\n",
+        'tom_webwork_ui/pubspec.yaml':
+            withDeps('tom_webwork_ui', 'dependencies'),
+        'tom_webwork_ui/test/support/reexport.dart':
+            "export '../../../tom_webwork_core/test/support/helper.dart';\n",
+        // A comment may say where a helper used to be.
+        'tom_webwork_ui/test/explained_test.dart':
+            "// was: import '../../tom_webwork_core/test/support/helper.dart';\n"
+                'void main() {}\n',
+        'tom_webwork_app/pubspec.yaml':
+            withDeps('tom_webwork_app', 'dev_dependencies'),
+        'tom_webwork_app/lib/main.dart':
+            "import 'package:tom_webwork_testkit/fake.dart';\n",
+      });
+
+      final violations = auditTestSupportSharing(offending);
+      final messages = violations.map((v) => v.message).join('\n');
+      expect(violations.every((v) => v.seam == 'TEST-SHARE'), isTrue);
+      expect(violations, hasLength(3), reason: messages);
+      expect(messages, contains('tom_webwork_ui/test/support/reexport.dart'));
+      expect(messages, contains('tom_webwork_ui lists'));
+      expect(messages, contains('tom_webwork_app/lib/main.dart'));
+      expect(messages, isNot(contains('own_test.dart')));
+      expect(messages, isNot(contains('explained_test.dart')));
+    });
+
+    test(
+        'WONEPRPD77-3: with no testkit, or no tests, the check fails [0930]',
+        () {
+      final noKit = fixture({
+        'tom_webwork_core/pubspec.yaml': pubspec('tom_webwork_core'),
+        'tom_webwork_core/test/own_test.dart': 'void main() {}\n',
+      });
+      expect(auditTestSupportSharing(noKit).single.message,
+          contains('is not there'));
+      expect(auditTestSupportSharing(fixture({'.keep': ''})).single.message,
+          contains('proved nothing'));
     });
 
     test(

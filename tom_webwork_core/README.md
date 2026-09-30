@@ -448,7 +448,7 @@ encrypted form). The encrypted container keeps each bucket's newest
 `webworkHistoryDepth` versions, recycled buckets included.
 
 `tool/check_package_seams.dart` is the command that runs the audit; it reports
-**twenty-one** boundaries. Beside S8 and S8-R above: **S8-A**, the same obligation for the D11
+**twenty-two** boundaries. Beside S8 and S8-R above: **S8-A**, the same obligation for the D11
 §3 collaboration store, whose nine mutators return `Future<void>` and so leave a
 direct caller with no way back — a human-authored annotation write goes through
 `WebworkAnnotationEdit`, the §8.1 annotation panel and the D8 §3.3 todo
@@ -471,7 +471,7 @@ test in any package derives a real directory by climbing a fixed number of
 levels (`Directory('..')`, a `join` with an upward segment, `.parent` off the
 working directory). A count is right at one depth, and what a test reaches for
 up there is usually optional, so a wrong root is a skip whose stated reason is
-untrue; `test/support/workspace_roots.dart` finds both roots by landmark. The
+untrue; `tom_webwork_testkit`'s `workspace_roots.dart` finds both roots by landmark. The
 check matches the *shape* — a climbing literal inside a call that takes a path
 — so a directive, or a locator inside a document under test, is left alone —
 **TEST-DEADLINE**, the other seam about tests: a test file that spawns a child
@@ -1133,7 +1133,7 @@ verdicts and that is the one place a document is named.
 
 ## Entry points
 
-Six libraries, split by what they force a consumer to link:
+Five libraries, split by what they force a consumer to link:
 
 | Library | Pulls in | For |
 | --- | --- | --- |
@@ -1141,17 +1141,16 @@ Six libraries, split by what they force a consumer to link:
 | `package:tom_webwork_core/tom_webwork_kdbx.dart` | `kdbx` (GPL-3.0) | the KDBX container: `WebworkKdbxStore`, `WebworkKeyProvider` (the KDBX binding of the key port), the settings store |
 | `package:tom_webwork_core/tom_webwork_github.dart` | `tom_github_api` + an HTTP stack | GitHub-backed storage (D3 §2.3) and issue-thread annotations (D11 §6) |
 | `package:tom_webwork_core/tom_webwork_cipher.dart` | `pointycastle` | D3 §3.2's cache encryption: `WebworkAesGcmCacheCipher` |
-| `package:tom_webwork_core/tom_webwork_testing.dart` | `http`, `crypto` | **test support shared between packages**, and nothing a product links: `FakeGitHubServer` |
 | `package:tom_webwork_core/tom_webwork_io.dart` | `dart:io` | the local filesystem: `LocalFileSystemStorage`, `DirectoryBundleMedium`, the directory save/load pair — and the D3 §7.1 rolling log, `WebworkFileDiagnostics` |
 
 **Sharing a test helper between packages.** A package's `test/` directory
 cannot be imported from another package, so a helper two packages' suites need
-is in `lib/src/testing/` and exported from `tom_webwork_testing.dart`. A
-suite imports it as `package:tom_webwork_core/tom_webwork_testing.dart`; a
-package that did not already depend on core declares it as a dev dependency.
-A helper one package uses stays in that package's `test/support/`. The default
-entry point reaches neither `http` nor `crypto`, and the seam audit holds
-that.
+is in `tom_webwork_testkit`, which this package and the others name as a dev
+dependency. The fake GitHub server, the in-memory remote, the live-credential
+contract and the workspace-root walk are there. A helper one package uses
+stays in that package's `test/support/`. The seam audit fails a test that
+reaches into another package's test tree, and anything shipped that depends
+on the testkit (TEST-SHARE).
 
 The split is load-bearing, not cosmetic. Importing the first alone is what
 keeps a plaintext-only build free of the GPL `kdbx` dependency and of any

@@ -31,7 +31,7 @@ import 'dart:io';
 import 'package:path/path.dart' as p;
 import 'package:test/test.dart';
 
-import 'support/workspace_roots.dart';
+import 'package:tom_webwork_testkit/workspace_roots.dart';
 
 /// The repo root, found by marker file so the test is invocation-independent.
 ///

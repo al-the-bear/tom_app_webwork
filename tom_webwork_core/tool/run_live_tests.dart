@@ -17,7 +17,7 @@
 /// assertion rather than the footer.
 ///
 /// ```bash
-/// export GITHUB_TEST_TOKEN=…   # see test/support/github_live_config.dart
+/// export GITHUB_TEST_TOKEN=…   # see tom_webwork_testkit/lib/github_live_config.dart
 /// dart run tool/run_live_tests.dart                     # every live suite, once
 /// dart run tool/run_live_tests.dart --repeat 12 \
 ///     --file test/woneprp5_github_storage_live_test.dart \

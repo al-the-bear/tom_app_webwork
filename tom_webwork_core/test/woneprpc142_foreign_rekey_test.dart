@@ -19,7 +19,7 @@ import 'package:test/test.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 import 'package:tom_webwork_core/tom_webwork_kdbx.dart';
 
-import 'support/memory_remote.dart';
+import 'package:tom_webwork_testkit/memory_remote.dart';
 
 const locator = 'mem:/vault/handbook.webwork.kdbx';
 const idRoot = 'c1420000-0000-4000-8000-000000000001';

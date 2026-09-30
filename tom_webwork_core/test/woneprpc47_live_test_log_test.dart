@@ -21,7 +21,7 @@ import 'dart:io';
 import 'package:test/test.dart';
 
 import '../tool/live_test_log.dart';
-import 'support/workspace_roots.dart';
+import 'package:tom_webwork_testkit/workspace_roots.dart';
 
 /// A real `--reporter expanded` failure, shape-for-shape: the reporter line
 /// ending in `[E]`, the matcher's own lines, a blank line inside the block, the

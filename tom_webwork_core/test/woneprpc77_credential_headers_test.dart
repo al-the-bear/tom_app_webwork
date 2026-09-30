@@ -31,7 +31,7 @@ import 'dart:io';
 
 import 'package:test/test.dart';
 
-import 'support/workspace_roots.dart';
+import 'package:tom_webwork_testkit/workspace_roots.dart';
 
 /// The shell assignment this rule forbids: the token prefix GitHub gives a
 /// **fine-grained** PAT.
@@ -48,7 +48,7 @@ import 'support/workspace_roots.dart';
 const _instructsFineGrained = 'GITHUB_TEST_TOKEN=' 'github' '_pat_';
 
 /// Files this rule reaches: every `test/` and `tool/` Dart file in every
-/// Webwork package.
+/// Webwork package, and the testkit's `lib/`.
 ///
 /// Discovered rather than listed, for the reason `discoverLiveSuites` is: a
 /// hand-written list is a second register of a set the directory already
@@ -75,6 +75,9 @@ void main() {
               .startsWith('tom_webwork_')) ...[
             ..._dartFilesUnder(Directory('${package.path}/test')),
             ..._dartFilesUnder(Directory('${package.path}/tool')),
+            // The testkit's `lib/` is test support, and holds the contract.
+            if (package.path.endsWith('tom_webwork_testkit'))
+              ..._dartFilesUnder(Directory('${package.path}/lib')),
           ],
       ];
     });
@@ -107,7 +110,8 @@ void main() {
           reason: 'these files instruct `$_instructsFineGrained…`, a '
               'fine-grained PAT no fleet host holds. State the PERMISSION the '
               'suite needs and leave the token kind unasserted — see '
-              'test/support/github_live_config.dart, and woneprpd54 for the '
+              'tom_webwork_testkit/lib/github_live_config.dart, and woneprpd54 '
+              'for the '
               'credential that would make the claim true:\n'
               '${offenders.join('\n')}');
     });

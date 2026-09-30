@@ -29,5 +29,8 @@ dev_dependencies:
   flutter_test:
     sdk: flutter
   flutter_lints: ^6.0.0
+  # Test support shared between the packages' suites.
+  tom_webwork_testkit:
+    path: ../tom_webwork_testkit
 
 flutter:

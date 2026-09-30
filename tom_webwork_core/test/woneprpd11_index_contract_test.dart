@@ -13,7 +13,7 @@ import 'package:tom_webwork_core/tom_webwork_core.dart';
 
 import '../tool/package_seams.dart';
 import 'support/memory_annotation_store.dart';
-import 'support/workspace_roots.dart';
+import 'package:tom_webwork_testkit/workspace_roots.dart';
 
 const idRoot = 'a0000000-0000-4000-8000-000000000001';
 const idCalendar = 'c0000000-0000-4000-8000-000000000001';

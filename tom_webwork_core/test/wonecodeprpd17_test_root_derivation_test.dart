@@ -1,6 +1,6 @@
 /// wonecodeprpd17 — no test derives a real directory by counting upward.
 ///
-/// `test/support/workspace_roots.dart` finds the repository and the workspace
+/// `tom_webwork_testkit`'s `workspace_roots.dart` finds the repository and the workspace
 /// by landmark. Before it existed, four sites appended `..` to the runner's
 /// working directory, each with its own count. A count is right at exactly one
 /// depth, and what these walks reach for is optional, so a wrong root is not
@@ -18,7 +18,7 @@ import 'package:path/path.dart' as p;
 import 'package:test/test.dart';
 
 import '../tool/package_seams.dart';
-import 'support/workspace_roots.dart';
+import 'package:tom_webwork_testkit/workspace_roots.dart';
 
 /// A snippet with `UP` standing for the two dots and `CWD` for the working
 /// directory.
@@ -127,7 +127,7 @@ void main() {
             ..writeAsStringSync(text);
       write('tom_webwork_core/pubspec.yaml', 'name: tom_webwork_core\n');
       write(
-          'tom_webwork_core/test/support/workspace_roots.dart',
+          'tom_webwork_testkit/lib/workspace_roots.dart',
           'Directory findWebworkRepoRoot() => Directory.current;\n');
       write('tom_webwork_core/test/counting_test.dart',
           snippet("void main() {\n  Directory('UP');\n}\n"));

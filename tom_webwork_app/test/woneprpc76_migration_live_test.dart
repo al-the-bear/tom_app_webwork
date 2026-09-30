@@ -49,7 +49,7 @@ import 'package:tom_webwork_core/tom_webwork_kdbx.dart';
 import 'package:tom_webwork_ui/tom_webwork_ui.dart';
 import 'package:uuid/uuid.dart';
 
-import 'support/github_live_config.dart';
+import 'package:tom_webwork_testkit/github_live_config.dart';
 
 const _uuid = Uuid();
 final _t0 = DateTime.utc(2026, 9, 22, 9);

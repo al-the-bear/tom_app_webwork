@@ -1,20 +1,14 @@
 /// The live-GitHub **credential contract**, with no test framework in it.
 ///
-/// Split out of `github_live.dart` by `woneprpc63`, and the split is exactly
-/// where a dependency is: everything here needs `dart:io` and nothing else,
-/// while the rest of that file needs `package:test`, `package:http` and
-/// `package:tom_github_api`. That matters because the D11 §5 composition-root
-/// suite lives in **`tom_webwork_app`**, which is a Flutter package — it has
-/// `flutter_test` rather than `package:test`, so it cannot import the unsplit
-/// file at all, and without this it would have had to re-read the environment
-/// itself. Two readings of `GITHUB_TEST_TOKEN` is one reading too many: the
-/// refusal below is a *contract*, and a contract enforced in one of the two
-/// places that run live suites is a contract with a hole in it.
+/// Everything here needs `dart:io` and nothing else. What registers a test
+/// for a live suite (`github_live.dart`, in `tom_webwork_core`'s test tree)
+/// needs `package:test`, and a Flutter package tests with `flutter_test`, so
+/// the two are separate files.
 ///
-/// Reached from the app package by a one-line re-export over a relative path
-/// (`tom_webwork_app/test/support/github_live_config.dart`). Ugly, and
-/// deliberately confined to that one line — the proper fix is a shared testing
-/// entry point, which is `woneprpd77`.
+/// The contract has one definition, here, and every package that runs a live
+/// suite imports it. Two readings of `GITHUB_TEST_TOKEN` is one reading too
+/// many: the refusal below is a *contract*, and a contract enforced in one of
+/// the packages that run live suites is a contract with a hole in it.
 // intentionally-not-discovered: a helper the live-GitHub suites import; it
 // declares no tests of its own.
 library;

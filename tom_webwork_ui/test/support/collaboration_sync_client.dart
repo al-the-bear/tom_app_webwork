@@ -10,7 +10,7 @@ library;
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 import 'package:tom_webwork_ui/tom_webwork_ui.dart';
 
-import 'memory_remote.dart';
+import 'package:tom_webwork_testkit/memory_remote.dart';
 
 /// The real [WebworkAnnotationStoreBase] over a medium of its own.
 ///
