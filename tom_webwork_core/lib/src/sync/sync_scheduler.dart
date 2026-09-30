@@ -18,6 +18,7 @@ import 'dart:async';
 
 import 'package:meta/meta.dart';
 
+import '../diagnostics/diagnostics.dart';
 import '../storage/storage.dart';
 import 'sync_engine.dart';
 import 'sync_settings.dart';
@@ -85,9 +86,19 @@ class WebworkSyncScheduler {
   final Map<WebworkStorage, WebworkSyncDeferral> _deferrals = {};
   Object? _lastError;
 
+  /// Where a refused batch read is recorded (D3 §7.1), and the sink the
+  /// engines a composition root adds are expected to share — a caller building
+  /// an engine for this scheduler passes it on.
+  ///
+  /// The batch is logged here because it is the one place the refusal is met:
+  /// the engines are told about it (`recordRateLimit`, `recordUnreachable`) but
+  /// do not cycle, so no `sync.cycle` event would ever say it happened.
+  final WebworkDiagnostics diagnostics;
+
   WebworkSyncScheduler({
     WebworkSyncSettings? settings,
     DateTime Function()? clock,
+    this.diagnostics = const WebworkNullDiagnostics(),
   })  : _settings = settings ?? WebworkSyncSettings.defaults,
         _clock = clock ?? (() => DateTime.now().toUtc());
 
@@ -464,6 +475,17 @@ class WebworkSyncScheduler {
         // budget the batching saved.
         _defer(group.key, error.resetAt, error.kind);
         _lastError = error;
+        final until = _deferrals[group.key]?.until;
+        diagnostics.log(WebworkDiagnosticEvent(
+          operation: 'sync.heads.refused',
+          level: WebworkDiagnosticLevel.warn,
+          fields: {
+            'backend': group.key.runtimeType.toString(),
+            'locators': group.value,
+            'kind': error.kind.name,
+            if (until != null) 'until': until.toUtc().toIso8601String(),
+          },
+        ));
         for (final locator in group.value) {
           _engines[locator]?.recordRateLimit(error);
         }
@@ -476,6 +498,15 @@ class WebworkSyncScheduler {
         // fails its own request, and journals its commit (D3 §4) — which is
         // the reason not to skip it, on either path.
         _lastError = error;
+        diagnostics.log(WebworkDiagnosticEvent(
+          operation: 'sync.heads.unreachable',
+          level: WebworkDiagnosticLevel.warn,
+          fields: {
+            'backend': group.key.runtimeType.toString(),
+            'locators': group.value,
+            'error': error.runtimeType.toString(),
+          },
+        ));
         for (final locator in group.value) {
           _engines[locator]?.recordUnreachable(error);
         }

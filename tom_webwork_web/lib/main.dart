@@ -177,9 +177,10 @@ class _WebworkWebAppState extends State<WebworkWebApp> {
           ),
         ],
         codecs: const [WebworkBundleDocumentCodec()],
+        diagnostics: _diagnostics,
       ),
     );
-    _scheduler = WebworkSyncScheduler();
+    _scheduler = WebworkSyncScheduler(diagnostics: _diagnostics);
     // Durable across reloads, which is the only version of this that does
     // anything: a tab closed with an undelivered commit must still have it on
     // the next visit. `localStorage` rather than IndexedDB because

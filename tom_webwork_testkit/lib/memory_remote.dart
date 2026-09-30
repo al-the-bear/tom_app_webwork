@@ -204,7 +204,7 @@ class MemoryStorage extends WebworkStorage {
       );
     }
     if (writesFail) {
-      throw WebworkStorageException(locator, 'device is offline');
+      throw WebworkUnreachableException(locator, 'device is offline');
     }
     final actual = remote.headOf(locator);
     if (actual != expectedHead) {
@@ -276,7 +276,7 @@ class MemoryStorage extends WebworkStorage {
         resetAt: until,
       );
     }
-    if (readsFail) throw WebworkStorageException(locator, 'device is offline');
+    if (readsFail) throw WebworkUnreachableException(locator, 'device is offline');
   }
 }
 

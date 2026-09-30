@@ -420,6 +420,7 @@ class WebworkSyncController extends ChangeNotifier {
       unit: unit,
       journal: journal!,
       pollInterval: source.pollInterval,
+      diagnostics: source.diagnostics,
     );
     source.add(engine);
     _absorb(engine);

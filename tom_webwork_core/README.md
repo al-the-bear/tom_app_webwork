@@ -1062,6 +1062,56 @@ field map the sink keeps and a message the user reads, with callers branching on
 list of strings — its payload says *which* file lost, which is exactly the fact
 a UI needs and a sentence cannot be asked for.
 
+### What the log records
+
+Every operation name any `tom_webwork_*` package logs under, and nothing else —
+`test/woneprpd147_operation_catalogue_test.dart` reads the producers in every
+package's `lib/` and fails when this table and they disagree in either
+direction. An ordinary session reads top to bottom as `document.key.required`,
+`document.open`, `document.save`, `sync.cycle`; a report of "it did not save"
+or "it stopped syncing" is a `document.save.failed`, a `sync.cycle` whose
+`outcome` is not `synced`, or a `sync.heads.*` line naming the document.
+
+Two rules hold at every producer. **Locators and classes, never contents**: a
+line names a document by locator and a section by UUID, and an error by its
+type — not a headline, a body, an undo label (which is the user's words), a
+password field or a key. The collaboration controller's two failures also keep
+the error's text as `reason`, which describes a folder's store and never an
+annotation. And the field map is **data**: nothing is interpolated
+into a sentence on the way in.
+
+| Operation | Level | Logged by | When, and what it carries |
+| --- | --- | --- | --- |
+| `document.open` | info | `WebworkDocumentStore` | A document was opened: `locator`, `format`, `head`, `sections` (a count) |
+| `document.create` | info | `WebworkDocumentStore` | A new document landed: as `document.save` |
+| `document.save` | info; warn with conflicts | `WebworkDocumentStore` | A save landed — the shell's, the Forge adapter's or a sync push: `locator`, `version`, `head`, `attempts`, `warnings` and `conflicts` (counts), `conflictSections` (UUIDs, D1 §8.4) |
+| `document.key.required` | info | `WebworkDocumentStore` | A KDBX container needed a key this device did not hold, so the P8 prompt follows: `locator`, `step` |
+| `document.open.failed`, `document.create.failed`, `document.save.failed` | warn when retryable, else error | the shell's storage step | The backend refused: `locator`, `step`, `error`, `cause` (for a commit that did not land), `retryable`, `kind` and `retryAfterMs` for a rate limit |
+| `document.opened.incomplete` | info | the shell | A document opened with sections it could not resolve: `locator`, `sections` |
+| `document.reverse` | error | the undo stack | An undo or redo the document refused: `error` |
+| `sync.cycle` | debug when nothing moved; info; warn when refused or conflicted | `WebworkSyncEngine` | One D28 cycle: `locator`, `outcome` (`synced`, `journaled`, `rate-limited`, `unreachable`, `contended`, `key-required`), `pulled`, `pushed`, `journalDrained`, `conflicts`, `pending`, `error`, `kind`, `until` |
+| `sync.heads.refused` | warn | `WebworkSyncScheduler` | A backend refused the batched head read for quota: `backend`, `locators`, `kind`, `until` |
+| `sync.heads.unreachable` | warn | `WebworkSyncScheduler` | A backend could not be reached for the batched head read: `backend`, `locators`, `error` |
+| `annotation.deliver` | error | the annotation panel | An annotation write applied here and not delivered: `scope`, `section`, `error` |
+| `annotation.reverse` | error | the undo stack | An annotation reversal the store refused: `scope`, `section`, `error` |
+| `annotation.marker-index.incomplete` | warn | the GitHub Issues store | The marker enumeration could not vouch for completeness: `repository`, `scope`, `cause`, `reportedTotal`, `known` |
+| `collaboration.discover` | warn | D11 §4.1 discovery | Both collaboration files present: `folder`, `using`, `ignored`, `present` |
+| `collaboration.open.failed` | error | the annotation controller | A folder's store could not be opened: `folder`, `error`, `reason` |
+| `collaboration.convert`, `collaboration.convert.failed` | info, error | the annotation controller | A D11 §4.2 form conversion: `folder`, `from`, `to`, and on failure `error` and `reason` |
+| `cache.blob.evicted` | debug | `WebworkStorageCache` | Blobs evicted under the quota: `evicted`, `heldBytes`, `quotaBytes` |
+| `cache.blob.write-failed`, `cache.meta.write-failed`, `cache.index.write-failed` | warn | `WebworkStorageCache` | A cache write was dropped (the cache is disposable): `error` |
+| `cache.key.unavailable` | warn | the desktop root | The cache cipher key could not be read: `error` |
+| `github.snapshot.evicted`, `github.snapshot.thrash`, `github.snapshot.served-offline` | debug, warn, info | `WebworkGitHubStorage` | The tree-snapshot cache: `branch`, `entries`, `goneForMs`, `error` |
+| `github.ref.behind-refused`, `github.ref.behind-believed` | info, warn | `WebworkGitHubStorage` | A ref answer older than this client's own write, refused inside the replica window or believed past it: `branch`, `ref`, `head`, `ageMs`, `windowMs` |
+| `script.run` | by outcome | `webworkLogScriptRun` | A script run: the D32 §7.6 record, a `sourceHash` and never the program |
+| `script.run.refused` | info | the script controller | Run was refused: `documentLocator`, `sectionId`, `reason` |
+| `script.editor.unavailable` | warn | both roots | D33 §3's editor was not supplied: `reason` |
+| `ai.request.failed` | warn, error | the AI controller | A D13 request failed: `task`, `transport`, `kind`, `message` (the transport's own, safe to show), or `error` |
+| `ai.unavailable` | warn | the AI controller | The §8 gate closed: `reason` |
+| `settings.container.locked`, `settings.container.unreadable` | warn | the desktop root | The D3 §1.4 settings container would not open: `locator`, `reason` |
+| `settings.group.unreadable` | warn | the desktop root | One settings group could not be read: `group`, `reason` |
+| `settings.write.locked`, `settings.write.unreadable` | warn | the desktop root | A settings write was refused: `locator`, `action`, `reason` |
+
 ## Settings (D3 §1)
 
 The two D3 §1.1 scopes both live here. **Device settings** are a plain

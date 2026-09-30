@@ -9,6 +9,7 @@
 library;
 
 import '../diagnostics/diagnostics.dart';
+import 'document_store.dart';
 import 'lfs_pointer.dart';
 import 'storage.dart';
 import 'token_source.dart';
@@ -32,8 +33,22 @@ enum WebworkStorageStep {
 /// is a fact about what is stored — no container there, a Git LFS pointer, a
 /// file that is not a Webwork container — and the same request meets the same
 /// fact. Offering to try again for those is an offer that cannot be kept.
-bool webworkStorageFailureIsRetryable(Object error) =>
-    error is WebworkUnreachableException || error is WebworkRateLimitException;
+///
+/// A [WebworkCommitFailedException] is judged by its cause. The store wraps
+/// every commit failure that is not a lost race or a quota refusal in one, so
+/// the wrapper says only "the commit did not land"; what it met is the cause.
+/// A cause that is not a storage exception at all — a socket error, a file
+/// system error — came from under the backend, and counts as the moment
+/// rather than the document.
+bool webworkStorageFailureIsRetryable(Object error) {
+  if (error is WebworkCommitFailedException) {
+    final cause = error.cause;
+    return cause is! WebworkStorageException ||
+        webworkStorageFailureIsRetryable(cause);
+  }
+  return error is WebworkUnreachableException ||
+      error is WebworkRateLimitException;
+}
 
 /// The notice for [error], met while [step] was run on [locator].
 ///
@@ -57,6 +72,9 @@ WebworkDiagnosticNotice webworkStorageFailureNotice({
     'error': error.runtimeType.toString(),
     'retryable': retryable,
   };
+  if (error is WebworkCommitFailedException && error.cause != null) {
+    fields['cause'] = error.cause.runtimeType.toString();
+  }
   if (error is WebworkRateLimitException) {
     fields['kind'] = error.kind.name;
     final wait = error.retryAfter(now: now);
@@ -73,6 +91,14 @@ WebworkDiagnosticNotice webworkStorageFailureNotice({
 }
 
 String _sentence(WebworkStorageStep step, Object error, DateTime? now) {
+  // The wrapper's own message is about the changeset, which is the store's
+  // business; a person needs what the commit met.
+  if (error is WebworkCommitFailedException) {
+    final cause = error.cause;
+    if (cause is WebworkStorageException) return _sentence(step, cause, now);
+    return 'The document could not be written to its storage. Your changes '
+        'are kept here; try again.';
+  }
   if (error is WebworkContainerNotFoundException) {
     return 'There is no document at this location. It may have been moved '
         'or deleted.';

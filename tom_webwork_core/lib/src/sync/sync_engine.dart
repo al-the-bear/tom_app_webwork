@@ -18,6 +18,7 @@ library;
 
 import 'dart:async';
 
+import '../diagnostics/diagnostics.dart';
 import '../model/conflict.dart';
 import '../storage/document_store.dart';
 import '../storage/commit_progress.dart';
@@ -83,6 +84,10 @@ class WebworkSyncEngine {
   /// and losing its journal, its conflicts and its base document.
   WebworkSyncDirection direction;
 
+  /// Where each cycle's outcome is recorded (D3 §7.1) — `sync.cycle`, one
+  /// event per cycle, with what it pulled, pushed and met.
+  final WebworkDiagnostics diagnostics;
+
   final DateTime Function() _clock;
 
   final StreamController<WebworkSyncStatus> _statuses =
@@ -118,6 +123,7 @@ class WebworkSyncEngine {
     required this.journal,
     Duration pollInterval = defaultPollInterval,
     this.direction = WebworkSyncDirection.twoWay,
+    this.diagnostics = const WebworkNullDiagnostics(),
     DateTime Function()? clock,
   })  : pollInterval =
             pollInterval < minPollInterval ? minPollInterval : pollInterval,
@@ -455,15 +461,22 @@ class WebworkSyncEngine {
     _state = WebworkSyncState.syncing;
     _reDirty = false;
     _publish();
+    final record = _CycleRecord(conflictsBefore: _conflicts.length);
 
     try {
       // A drained journal commits, which moves our head past whatever the
       // caller read before the drain — so the handed-over value is spent.
       final drained = direction.pushes && await _drainJournal();
+      record.drained = drained;
       if (direction.pulls) {
+        final headBefore = unit.head;
         _conflicts.addAll(await _pull(drained ? null : knownRemoteHead));
+        record.pulled = unit.head != headBefore;
       }
-      if (direction.pushes && _hasLocalChanges) await _push();
+      if (direction.pushes && _hasLocalChanges) {
+        await _push();
+        record.pushed = true;
+      }
       _verdict();
       _lastSyncedAt = _clock();
     } on WebworkKeyRequiredException catch (error) {
@@ -503,7 +516,60 @@ class WebworkSyncEngine {
 
     await _refreshPendingCount();
     _finalize();
+    _logCycle(record);
     return status;
+  }
+
+  /// The one `sync.cycle` event, read off the verdict the cycle just assigned.
+  ///
+  /// Read off the verdict rather than logged from each `catch`, because
+  /// [_verdict] is already the one total statement of what the transport did:
+  /// a second, per-branch account is how the log and the D28 §8 indicator come
+  /// to disagree about the same cycle.
+  ///
+  /// A cycle that moved nothing is logged at debug: the loop only cycles a
+  /// document with a reason to, but "asked and nothing had changed" is not
+  /// something a reader following a report needs at the default level.
+  void _logCycle(_CycleRecord record) {
+    final error = _lastError;
+    final String outcome;
+    if (_keyRequired != null) {
+      outcome = 'key-required';
+    } else if (_rateLimitedUntil != null) {
+      outcome = 'rate-limited';
+    } else if (error is WebworkCommitFailedException) {
+      outcome = 'journaled';
+    } else if (_offline) {
+      outcome = 'unreachable';
+    } else if (error is WebworkCasExhaustedException) {
+      outcome = 'contended';
+    } else {
+      outcome = 'synced';
+    }
+    final newConflicts = _conflicts.length - record.conflictsBefore;
+    final moved = record.pulled || record.pushed || record.drained;
+    final level = outcome != 'synced' || newConflicts > 0
+        ? WebworkDiagnosticLevel.warn
+        : moved
+            ? WebworkDiagnosticLevel.info
+            : WebworkDiagnosticLevel.debug;
+    final until = _rateLimitedUntil;
+    diagnostics.log(WebworkDiagnosticEvent(
+      operation: 'sync.cycle',
+      level: level,
+      fields: {
+        'locator': unit.locator,
+        'outcome': outcome,
+        'pulled': record.pulled,
+        'pushed': record.pushed,
+        'journalDrained': record.drained,
+        'conflicts': newConflicts,
+        'pending': _pendingCount ?? 0,
+        if (error != null) 'error': error.runtimeType.toString(),
+        if (_rateLimitKind != null) 'kind': _rateLimitKind!.name,
+        if (until != null) 'until': until.toUtc().toIso8601String(),
+      },
+    ));
   }
 
   /// Re-attempts commits that were built while the transport was down.
@@ -669,4 +735,14 @@ class WebworkSyncEngine {
     await unit.dispose();
     await _statuses.close();
   }
+}
+
+/// What one cycle did, gathered as it runs for [WebworkSyncEngine._logCycle].
+class _CycleRecord {
+  _CycleRecord({required this.conflictsBefore});
+
+  final int conflictsBefore;
+  bool drained = false;
+  bool pulled = false;
+  bool pushed = false;
 }

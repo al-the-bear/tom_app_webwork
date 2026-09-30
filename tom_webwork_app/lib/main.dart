@@ -262,11 +262,12 @@ class _WebworkAppState extends State<WebworkApp> {
         const WebworkBundleDocumentCodec(),
         WebworkKdbxDocumentCodec(keys: _documentKeys),
       ],
+      diagnostics: _diagnostics,
     );
     // The scheduler owns the clock and nothing else (D28 §9): it drives whatever
     // units it is given — documents and collaboration sidecars alike — and asks
     // each for its own backend.
-    _scheduler = WebworkSyncScheduler();
+    _scheduler = WebworkSyncScheduler(diagnostics: _diagnostics);
     // The D3 §4 offline journal, durable because that is the only version of it
     // that does anything: its whole purpose is that a save made while the
     // transport is down survives a process restart, and an in-memory queue

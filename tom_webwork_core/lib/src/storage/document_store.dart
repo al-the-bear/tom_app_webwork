@@ -1,3 +1,4 @@
+import '../diagnostics/diagnostics.dart';
 import '../model/conflict.dart';
 import '../model/document.dart';
 import '../model/section.dart';
@@ -7,6 +8,7 @@ import 'document_codec.dart';
 import 'document_format.dart';
 import 'object_ceiling.dart';
 import 'storage.dart';
+import 'storage_failure.dart';
 
 /// An open document, together with the container revision it was read from.
 ///
@@ -168,9 +170,21 @@ class WebworkDocumentStore {
   final List<WebworkStorage> backends;
   final List<WebworkDocumentCodec> codecs;
 
+  /// Where an open, a save and a P8 key requirement are recorded (D3 §7.1).
+  ///
+  /// Here rather than in each caller because this is the one place every open
+  /// and every save passes through — the shell's commands, the Forge adapter
+  /// and the D28 sync unit's push alike — and the one place that holds the
+  /// locator and the outcome together. A **refusal** is not logged here: what
+  /// it means depends on who asked (the shell reports a storage failure to a
+  /// person, the sync engine journals the same exception and retries), so it is
+  /// logged where that decision is made.
+  final WebworkDiagnostics diagnostics;
+
   WebworkDocumentStore({
     required this.backends,
     List<WebworkDocumentCodec> codecs = const [],
+    this.diagnostics = const WebworkNullDiagnostics(),
   }) : codecs = codecs.isEmpty
             ? const [WebworkBundleDocumentCodec()]
             : List.unmodifiable(codecs);
@@ -239,7 +253,20 @@ class WebworkDocumentStore {
   Future<WebworkOpenDocument> open(String locator) async {
     final storage = storageFor(locator);
     final head = await storage.headOf(locator);
-    final document = await codecFor(locator).read(storage, locator);
+    final document = await _keyed(
+      WebworkStorageStep.open,
+      locator,
+      () => codecFor(locator).read(storage, locator),
+    );
+    diagnostics.log(WebworkDiagnosticEvent(
+      operation: 'document.open',
+      fields: {
+        'locator': locator,
+        'format': WebworkDocumentFormat.fromLocator(locator).name,
+        'head': head,
+        'sections': document.sections.length,
+      },
+    ));
     return WebworkOpenDocument(
       locator: locator,
       document: document,
@@ -259,6 +286,7 @@ class WebworkDocumentStore {
       save(
         WebworkOpenDocument(locator: locator, document: document),
         now: now,
+        step: WebworkStorageStep.create,
       );
 
   /// Saves [open] as one atomic commit, converging with concurrent saves.
@@ -271,7 +299,9 @@ class WebworkDocumentStore {
     String? message,
     Map<String, WebworkSection> extraHistory = const {},
     WebworkCommitProgressSink? onProgress,
+    WebworkStorageStep step = WebworkStorageStep.save,
   }) async {
+    assert(step != WebworkStorageStep.open, 'a save is a save or a create');
     final storage = storageFor(open.locator);
     final codec = codecFor(open.locator);
 
@@ -284,12 +314,16 @@ class WebworkDocumentStore {
     final conflicts = <WebworkMergeConflict>[];
 
     for (var attempt = 1; attempt <= maxAttempts; attempt++) {
-      final change = await codec.serialize(
-        storage,
+      final change = await _keyed(
+        step,
         open.locator,
-        open.document,
-        extraHistory: pendingHistory,
-        now: now,
+        () => codec.serialize(
+          storage,
+          open.locator,
+          open.document,
+          extraHistory: pendingHistory,
+          now: now,
+        ),
       );
       final text = message ?? commitMessage(open.document, change.version);
       try {
@@ -298,6 +332,24 @@ class WebworkDocumentStore {
         // What we just committed is what the container now holds, so it is
         // the ancestor the *next* save merges against.
         open.base = open.document.clone();
+        diagnostics.log(WebworkDiagnosticEvent(
+          operation: 'document.${step.id}',
+          // A save that had to settle conflicts is one somebody should look
+          // at: D1 §8.4 recorded them, and the merge view is waiting.
+          level: conflicts.isEmpty
+              ? WebworkDiagnosticLevel.info
+              : WebworkDiagnosticLevel.warn,
+          fields: {
+            'locator': open.locator,
+            'version': change.version,
+            'head': head,
+            'attempts': attempt,
+            'warnings': change.warnings.length,
+            'conflicts': conflicts.length,
+            if (conflicts.isNotEmpty)
+              'conflictSections': [for (final c in conflicts) c.sectionId],
+          },
+        ));
         return WebworkSaveResult(
           version: change.version,
           head: head,
@@ -317,6 +369,29 @@ class WebworkDocumentStore {
       }
     }
     throw StateError('unreachable: the retry loop always returns or throws');
+  }
+
+  /// Runs [read] and records a P8 key requirement before passing it on.
+  ///
+  /// The requirement is not a failure — the shell answers it with the W11
+  /// prompt and tries again — but it is the commonest reason a KDBX document
+  /// "would not open", and a log that showed only the eventual open would not
+  /// say that a prompt came first. The exception's reason is a sentence for
+  /// the prompt and stays out of the log, which keeps to locators (§7.1).
+  Future<T> _keyed<T>(
+    WebworkStorageStep step,
+    String locator,
+    Future<T> Function() read,
+  ) async {
+    try {
+      return await read();
+    } on WebworkKeyRequiredException {
+      diagnostics.log(WebworkDiagnosticEvent(
+        operation: 'document.key.required',
+        fields: {'locator': locator, 'step': step.id},
+      ));
+      rethrow;
+    }
   }
 
   /// Commits one attempt, separating "the container moved" from "the commit

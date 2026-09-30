@@ -36,8 +36,13 @@ class WebworkLifecycleController {
     required List<WebworkStorage> backends,
     List<WebworkDocumentCodec> codecs = const [],
     WebworkDocumentStore? store,
+    WebworkDiagnostics diagnostics = const WebworkNullDiagnostics(),
   }) : store = store ??
-            WebworkDocumentStore(backends: backends, codecs: codecs);
+            WebworkDocumentStore(
+              backends: backends,
+              codecs: codecs,
+              diagnostics: diagnostics,
+            );
 
   // ── Create ────────────────────────────────────────────────────────────────
 
@@ -81,7 +86,7 @@ class WebworkLifecycleController {
     WebworkDocument document,
   ) async {
     final open = WebworkOpenDocument(locator: locator, document: document);
-    await store.save(open);
+    await store.save(open, step: WebworkStorageStep.create);
     return open;
   }
 

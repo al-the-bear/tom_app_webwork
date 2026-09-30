@@ -61,6 +61,7 @@ WebworkAppState webworkForgeDefaultApp(WebworkForgeHosting hosting) {
         const WebworkBundleDocumentCodec(),
         WebworkKdbxDocumentCodec(keys: hosting.keyProvider),
       ],
+      diagnostics: hosting.diagnostics,
     ),
     keys: hosting.keys,
     diagnostics: hosting.diagnostics,

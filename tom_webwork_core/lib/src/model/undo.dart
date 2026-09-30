@@ -392,8 +392,12 @@ class WebworkReversalRefused implements Exception {
 /// inverse against a section a merge has since removed is the ordinary case.
 ///
 /// Says what the user needs to act on: the step was left as it was, whole and
-/// on the side it was on, and pressing Undo again retries it. Carries the
-/// label and the error's class, never a section body.
+/// on the side it was on, and pressing Undo again retries it.
+///
+/// The label is in the sentence and not in the fields: a label names what the
+/// step did in the user's words (`Run "<headline>"`, an agent's instruction),
+/// which is document content, and D3 §7.1 keeps the log to locators and
+/// classes. The same holds for the two annotation notices below.
 WebworkDiagnosticNotice webworkDocumentReversalNotice({
   required String label,
   required Object error,
@@ -402,7 +406,6 @@ WebworkDiagnosticNotice webworkDocumentReversalNotice({
       operation: 'document.reverse',
       level: WebworkDiagnosticLevel.error,
       fields: {
-        'label': label,
         'error': error.runtimeType.toString(),
       },
       message: '“$label” could not be reversed: $error. Nothing in the step '
@@ -429,7 +432,6 @@ WebworkDiagnosticNotice webworkAnnotationReversalNotice({
       fields: {
         'scope': scope,
         'section': sectionId,
-        'label': label,
         'error': error.runtimeType.toString(),
       },
       message: '“$label” could not be reversed for the annotation on section '
@@ -461,7 +463,6 @@ WebworkDiagnosticNotice webworkAnnotationDeliveryNotice({
       fields: {
         'scope': scope,
         'section': sectionId,
-        'label': label,
         'error': error.runtimeType.toString(),
       },
       message: '“$label” was applied here but could not be sent to the '
