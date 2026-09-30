@@ -716,10 +716,14 @@ void main() {
     });
 
     test(
-        'C123-5: pressing Sync now during a standing wait asks once, and an '
-        'answer retires the wait and syncs [0928]', () async {
+        'C123-5: pressing Sync now during a standing throttle asks once, and '
+        'an answer retires the wait and syncs [0928]', () async {
+      // A throttle, since woneprpd86: the one kind a manual pass asks
+      // through. A quota's instant is the remote's own and a block's is
+      // renewed by asking, so neither is asked (D86-01, D86-03).
       final shell = await Shell.of(documents: 2);
       addTearDown(shell.dispose);
+      shell.mem.rateLimitKind = WebworkRateLimitKind.throttle;
       shell.mem.rateLimitedUntil = at(30);
       await shell.scheduler.tick();
       shell.mem.rateLimitedUntil = null;
@@ -728,7 +732,7 @@ void main() {
       await shell.scheduler.syncAll();
 
       expect(shell.mem.headsOfCalls, 1,
-          reason: 'the button ignores the wait — the user asked');
+          reason: 'the button asks through a throttle — the user asked');
       expect(shell.scheduler.deferredUntil, isNull,
           reason: 'the remote answered, so the wait is over');
       expect(shell.engine(memLocator(1)).status.isRateLimited, isFalse);

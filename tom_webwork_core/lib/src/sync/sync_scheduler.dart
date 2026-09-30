@@ -82,7 +82,7 @@ class WebworkSyncScheduler {
   /// scheduler-wide field turned one backend's quota into a stall for every
   /// other backend's documents — a local folder, which cannot rate-limit
   /// anything, waiting fifteen minutes on a GitHub repository's quota.
-  final Map<WebworkStorage, DateTime> _deferrals = {};
+  final Map<WebworkStorage, WebworkSyncDeferral> _deferrals = {};
   Object? _lastError;
 
   WebworkSyncScheduler({
@@ -136,11 +136,41 @@ class WebworkSyncScheduler {
   /// refusing. The *timer* wants the earliest, and takes it ([_nextDelay]).
   DateTime? get deferredUntil {
     DateTime? latest;
-    for (final until in _deferrals.values) {
+    for (final deferral in _deferrals.values) {
+      final until = deferral.until;
       if (latest == null || until.isAfter(latest)) latest = until;
     }
     return latest;
   }
+
+  /// The wait the backend of [locator] is inside, or null when it is not
+  /// waiting (or the document is not on the loop).
+  WebworkSyncDeferral? deferralFor(String locator) {
+    final engine = _engines[locator];
+    if (engine == null) return null;
+    final storage = _backendOf(engine);
+    return storage == null ? null : _deferrals[storage];
+  }
+
+  /// Whether a manual sync of [locator] would **ask** its backend now.
+  ///
+  /// D28 §4 as amended (woneprpd86): a manual pass asks a waiting backend
+  /// only through a **throttle** — a wait this side chose, short, and one an
+  /// answer retires. Through a **quota** the instant is the backend's own,
+  /// so asking before it is a request spent to be told what the line already
+  /// says; through a **block** asking is what renews the block. The button
+  /// reads this so that its state matches what it would do.
+  bool manualSyncAsks(String locator) {
+    final deferral = deferralFor(locator);
+    return deferral == null || deferral.kind == WebworkRateLimitKind.throttle;
+  }
+
+  /// Whether a workspace-wide manual sync would ask **any** backend now.
+  ///
+  /// True with no documents on the loop as well: there is then nothing to
+  /// refuse, and the retry members still get their turn.
+  bool get manualSyncAsksAny =>
+      _engines.isEmpty || _engines.keys.any(manualSyncAsks);
 
   /// Why the last tick could not read heads, or null when it could.
   Object? get lastError => _lastError;
@@ -253,7 +283,7 @@ class WebworkSyncScheduler {
   Duration _nextDelay() {
     DateTime? earliest;
     for (final storage in _activeBackends()) {
-      final until = _deferrals[storage];
+      final until = _deferrals[storage]?.until;
       if (until == null) return pollInterval;
       if (earliest == null || until.isBefore(earliest)) earliest = until;
     }
@@ -321,6 +351,13 @@ class WebworkSyncScheduler {
     await _retryPending();
   }
 
+  /// The D28 §8 manual "Sync now" for one document.
+  ///
+  /// Through the same [_run] as the workspace button and the timer, so that
+  /// the per-document control cannot be the one path that ignores a wait:
+  /// calling the engine directly asked a blocked backend for its head.
+  Future<void> syncOne(String locator) => _run([locator], manual: true);
+
   /// Wakes every member that has work waiting, one after the other.
   ///
   /// After the containers, and sequentially, for the reason the cycles are:
@@ -344,7 +381,7 @@ class WebworkSyncScheduler {
     // Retire the waits whose reset has passed; the rest decide, per backend,
     // in [_run].
     final now = _clock();
-    _deferrals.removeWhere((_, until) => !until.isAfter(now));
+    _deferrals.removeWhere((_, deferral) => !deferral.until.isAfter(now));
 
     // Documents outside the enabled targets are filtered here rather than at
     // the cycle, so they cost no head read either — a target the user turned
@@ -370,7 +407,13 @@ class WebworkSyncScheduler {
       // a request to be refused the same way. Other backends are unaffected.
       final storage = _backendOf(engine);
       if (storage == null) continue;
-      if (!manual && _deferrals.containsKey(storage)) continue;
+      // A manual pass asks through a throttle and nothing else
+      // ([manualSyncAsks]); the timer asks through no wait at all.
+      final deferral = _deferrals[storage];
+      if (deferral != null &&
+          (!manual || deferral.kind != WebworkRateLimitKind.throttle)) {
+        continue;
+      }
       byBackend.putIfAbsent(storage, () => []).add(locator);
     }
 
@@ -419,7 +462,7 @@ class WebworkSyncScheduler {
         // have met it directly. Without this the whole backend's documents
         // report `Synced` while nothing syncs, which is worse than the request
         // budget the batching saved.
-        _defer(group.key, error.resetAt);
+        _defer(group.key, error.resetAt, error.kind);
         _lastError = error;
         for (final locator in group.value) {
           _engines[locator]?.recordRateLimit(error);
@@ -456,16 +499,33 @@ class WebworkSyncScheduler {
       // document to learn what the batch already said.
       final forced =
           manual && (storage == null || answered.contains(storage));
+      // A commit journaled by an earlier process is local work the engine
+      // cannot see until it has read the journal; a local read, no request.
+      await engine.primePending();
       if (!forced && !engine.needsCycle(head)) continue;
       await engine.syncNow(knownRemoteHead: head);
-      if (storage != null) _defer(storage, engine.status.rateLimitedUntil);
+      if (storage != null) {
+        _defer(
+          storage,
+          engine.status.rateLimitedUntil,
+          engine.status.rateLimitKind,
+        );
+      }
     }
   }
 
-  void _defer(WebworkStorage storage, DateTime? until) {
+  void _defer(WebworkStorage storage, DateTime? until, WebworkRateLimitKind? kind) {
     if (until == null) return;
     final current = _deferrals[storage];
-    if (current == null || until.isAfter(current)) _deferrals[storage] = until;
+    if (current == null || until.isAfter(current.until)) {
+      // A kind the refusal did not state reads as the quota — the conservative
+      // reading the §8 line takes too: it neither invents a throttle a manual
+      // pass would ask through nor a block.
+      _deferrals[storage] = WebworkSyncDeferral(
+        until: until,
+        kind: kind ?? WebworkRateLimitKind.quota,
+      );
+    }
   }
 
   Future<void> dispose() async {
@@ -478,4 +538,16 @@ class WebworkSyncScheduler {
     _retries.clear();
     await _statuses.close();
   }
+}
+
+/// A backend's standing wait: when it is expected back, and which limit put
+/// it there — the kind decides whether a manual pass asks through it.
+class WebworkSyncDeferral {
+  final DateTime until;
+  final WebworkRateLimitKind kind;
+
+  const WebworkSyncDeferral({required this.until, required this.kind});
+
+  @override
+  String toString() => 'WebworkSyncDeferral(${kind.name} until $until)';
 }

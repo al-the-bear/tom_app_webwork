@@ -135,7 +135,10 @@ class WebworkSyncIndicator extends StatelessWidget {
   }
 }
 
-/// The "Sync now" action (D28 §8), disabled when there is no loop to run.
+/// The "Sync now" action (D28 §8), absent when there is no loop to run and
+/// **disabled, with the reason, while a wait it would not ask through
+/// stands** (D28 §4 as amended, woneprpd86): a quota or a block. Through a
+/// throttle it stays enabled — one request, and an answer retires the wait.
 class WebworkSyncNowButton extends StatelessWidget {
   /// Syncs one document, or the whole workspace when null.
   final String? locator;
@@ -151,11 +154,14 @@ class WebworkSyncNowButton extends StatelessWidget {
     // concurrent call into the in-flight cycle, so pressing it again costs
     // nothing — whereas greying it out because *one* document is busy would
     // deny the action for every other document in the workspace.
+    final verdict = app.sync.manualSync(locator: locator);
     return IconButton(
       key: const Key('webwork-action-sync'),
-      tooltip: locator == null ? 'Sync now' : 'Sync this document now',
+      tooltip: verdict.reason ??
+          (locator == null ? 'Sync now' : 'Sync this document now'),
       icon: const Icon(Icons.sync, size: 18),
-      onPressed: () => app.sync.syncNow(locator: locator),
+      onPressed:
+          verdict.allowed ? () => app.sync.syncNow(locator: locator) : null,
     );
   }
 }

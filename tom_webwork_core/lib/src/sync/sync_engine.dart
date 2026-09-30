@@ -99,7 +99,15 @@ class WebworkSyncEngine {
   String? _keyRequired;
   DateTime? _lastSyncedAt;
   Object? _lastError;
-  int _pendingCount = 0;
+  /// How many journaled commits this locator owes — **null until the journal
+  /// has been read**. An engine born over a journal that already holds a
+  /// commit from an earlier process has local work it cannot see until then;
+  /// reading zero there made a clean document with a journaled commit never
+  /// cycle on the timer, so the commit was never delivered by the loop that
+  /// exists to deliver it (D3 §4, woneprpd86). The scheduler calls
+  /// [primePending] before it consults [needsCycle], which reads the local
+  /// journal and spends no request.
+  int? _pendingCount;
 
   Future<WebworkSyncStatus>? _inFlight;
   Timer? _timer;
@@ -138,7 +146,7 @@ class WebworkSyncEngine {
   WebworkSyncStatus get status => WebworkSyncStatus(
         locator: unit.locator,
         state: _state,
-        pendingCount: _pendingCount,
+        pendingCount: _pendingCount ?? 0,
         conflicts: List.unmodifiable(_conflicts),
         offline: _offline,
         lastSyncedAt: _lastSyncedAt,
@@ -189,7 +197,9 @@ class WebworkSyncEngine {
   /// arrives.
   bool needsCycle(String? remoteHead) {
     if (_keyRequired != null) return false;
-    if (direction.pushes && (_hasLocalChanges || _pendingCount > 0)) return true;
+    if (direction.pushes && (_hasLocalChanges || (_pendingCount ?? 0) > 0)) {
+      return true;
+    }
     if (direction.pulls && remoteHead != null && remoteHead != unit.head) {
       return true;
     }
@@ -632,6 +642,12 @@ class WebworkSyncEngine {
 
   Future<void> _refreshPendingCount() async =>
       _pendingCount = (await journal.pending(locator: unit.locator)).length;
+
+  /// Reads the journal once, so [needsCycle] can count a commit an earlier
+  /// process journaled for this locator. A local read; no request.
+  Future<void> primePending() async {
+    if (_pendingCount == null) await _refreshPendingCount();
+  }
 
   // ── Plumbing ────────────────────────────────────────────────────────────
 

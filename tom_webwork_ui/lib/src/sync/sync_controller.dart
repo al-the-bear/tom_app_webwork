@@ -473,11 +473,45 @@ class WebworkSyncController extends ChangeNotifier {
       await source.syncAll();
       source.engines.forEach(_absorb);
     } else {
-      final engine = source.engineFor(locator);
-      await engine?.syncNow();
-      _absorb(engine);
+      // Through the scheduler, not the engine: the engine's own `syncNow`
+      // knows nothing of the backend's wait, and the per-document button was
+      // the one path that asked a blocked backend for its head.
+      await source.syncOne(locator);
+      _absorb(source.engineFor(locator));
     }
     notifyListeners();
+  }
+
+  /// What pressing "Sync now" would do right now (D28 §4 as amended,
+  /// woneprpd86): ask, or be refused by a wait — and which.
+  ///
+  /// The button reads this so that its state matches its effect. Per
+  /// document the verdict is that document's backend's; for the workspace it
+  /// is refused only when **every** backend on the loop is inside a wait a
+  /// manual pass does not ask through, since otherwise pressing it still
+  /// syncs the others.
+  WebworkManualSyncVerdict manualSync({String? locator}) {
+    final source = scheduler;
+    if (source == null) return const WebworkManualSyncVerdict.allowed();
+    if (locator == null) {
+      if (source.manualSyncAsksAny) {
+        return const WebworkManualSyncVerdict.allowed();
+      }
+      // Every backend waits: name the latest, which is what the line names.
+      WebworkSyncDeferral? latest;
+      for (final engine in source.engines) {
+        final deferral = source.deferralFor(engine.locator);
+        if (deferral != null &&
+            (latest == null || deferral.until.isAfter(latest.until))) {
+          latest = deferral;
+        }
+      }
+      return WebworkManualSyncVerdict.refused(latest!);
+    }
+    final deferral = source.deferralFor(locator);
+    return deferral == null || source.manualSyncAsks(locator)
+        ? const WebworkManualSyncVerdict.allowed()
+        : WebworkManualSyncVerdict.refused(deferral);
   }
 
   /// Flags conflicts a **save** produced, or a reopened document still carries,
@@ -863,5 +897,44 @@ class WebworkSyncController extends ChangeNotifier {
     _feed?.cancel();
     _feed = null;
     super.dispose();
+  }
+}
+
+/// Whether "Sync now" would ask the backend, and when not, the wait that
+/// refuses it.
+///
+/// Three kinds, three sentences, on the terms the §8 line already uses: a
+/// quota's instant is the backend's own and is stated plainly; a block's is
+/// this side's estimate and carries a `~`; a throttle never refuses, so it
+/// never appears here.
+class WebworkManualSyncVerdict {
+  final WebworkSyncDeferral? refusedBy;
+
+  const WebworkManualSyncVerdict.allowed() : refusedBy = null;
+
+  const WebworkManualSyncVerdict.refused(WebworkSyncDeferral this.refusedBy);
+
+  bool get allowed => refusedBy == null;
+
+  /// The tooltip for a refused button, or null when it is allowed.
+  String? get reason {
+    final deferral = refusedBy;
+    if (deferral == null) return null;
+    final stamp = _stamp(deferral.until);
+    return switch (deferral.kind) {
+      WebworkRateLimitKind.quota =>
+        'Paused until $stamp — the remote stated the time, so asking before '
+            'it would only be refused.',
+      WebworkRateLimitKind.blocked =>
+        'Blocked until ~$stamp — the remote has blocked us for issuing too '
+            'many requests, and asking now would renew the block.',
+      WebworkRateLimitKind.throttle => null,
+    };
+  }
+
+  static String _stamp(DateTime at) {
+    final local = at.toLocal();
+    String two(int n) => n.toString().padLeft(2, '0');
+    return '${two(local.hour)}:${two(local.minute)}';
   }
 }

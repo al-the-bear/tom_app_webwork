@@ -858,7 +858,7 @@ status line reads, reports the **latest**, so "paused until" never promises a
 recovery that has not happened. "Sync now" (`syncAll`) runs through the same
 batched pass, differing in exactly three written ways: it ignores `enabled` and
 `targets`, it asks a waiting backend, and on a backend that answered it cycles
-every unit rather than the ones `needsCycle` selects. A unit whose locator no
+every unit rather than the ones `needsCycle` selects. A manual pass asks a waiting backend only through a **throttle** (an instant this side chose, short, retired by an answer); through a **quota** or a **block** it asks nothing, exactly as the timer does — decision (b) of woneprpd86 — and the per-document "Sync now" (`syncOne`) runs through the same pass rather than calling the engine, which knows nothing of the wait. The shell's button reads `manualSyncAsks`/`deferralFor` so its state matches its effect. Before it consults `needsCycle` the scheduler **primes** an engine's pending count from the local journal (no request), so a commit journaled by an earlier process is delivered on the first tick instead of never. A unit whose locator no
 configured backend handles is skipped by the pass rather than aborting it, and
 reports its own failure when it cycles.
 
