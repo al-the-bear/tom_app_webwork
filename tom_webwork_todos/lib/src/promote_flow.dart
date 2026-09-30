@@ -9,6 +9,7 @@ library;
 
 import 'package:flutter/material.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
+import 'package:tom_webwork_ui/tom_webwork_ui.dart';
 import 'package:uuid/uuid.dart';
 
 /// The label the picker shows for [target].
@@ -46,6 +47,19 @@ Future<WebworkSection?> runWebworkPromoteTodoItems(
       target: target,
     );
     onChanged?.call();
+    // The rule every section-creating action follows (woneprpd107, D4 §6.1):
+    // the view stays on the list, and the notice names the new section with
+    // an Open action. Silence here left the items simply gone from the list.
+    if (context.mounted) {
+      final n = itemIds.length;
+      showWebworkCreatedSectionNotice(
+        context,
+        WebworkAppState.maybeOf(context),
+        section: result.section,
+        message: 'Moved $n item${n == 1 ? '' : 's'} to '
+            '${webworkQuotedHeadline(result.section)}.',
+      );
+    }
     return result.section;
   } on WebworkExtractionRefused catch (refusal) {
     if (!context.mounted) return null;

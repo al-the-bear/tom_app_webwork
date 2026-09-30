@@ -675,6 +675,33 @@ void main() {
       );
     });
 
+    testWidgets(
+        'D107-S1: the insert leaves the view on the summarized section and '
+        'names what it made, with Open (woneprpd107) [0930]', (tester) async {
+      final h = _harness();
+      h.provider.reply = 'Chapter 1 covers the router and the budget.';
+      await _open(tester, h.app, idText);
+      final document = h.app.workspace.documents[locator]!;
+
+      await _openMenu(tester);
+      await tester.tap(find.byKey(const Key('webwork-ai-summarize')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('webwork-ai-insert')));
+      await tester.pumpAndSettle();
+
+      expect(h.app.workspace.activeTab!.sectionId, idText,
+          reason: 'the rule: the view stays where it is');
+      expect(find.byKey(const Key('webwork-created-section-notice')),
+          findsOneWidget);
+      expect(find.text('Created "Summary of Chapter 1" after "Chapter 1".'),
+          findsOneWidget);
+
+      final created = document.sections[idRoot]!.children[1].ref.sectionId;
+      await tester.tap(find.byKey(const Key('webwork-created-section-open')));
+      await tester.pumpAndSettle();
+      expect(h.app.workspace.activeTab!.sectionId, created);
+    });
+
     testWidgets('WONEPRPC86-2: one undo restores the document exactly',
         (tester) async {
       // The creation and the body it carries are one `runGroup`, which records

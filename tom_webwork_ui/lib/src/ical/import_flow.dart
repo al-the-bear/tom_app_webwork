@@ -18,6 +18,7 @@ import 'package:tom_webwork_core/tom_webwork_core.dart';
 import 'package:uuid/uuid.dart';
 
 import '../shell/app_state.dart';
+import '../shell/created_section_notice.dart';
 
 /// The human-readable heading for one warning kind.
 ///
@@ -121,7 +122,7 @@ Future<void> runWebworkICalendarImport(
     // to the store can be written reversibly, and the plan was computed with
     // a store only when a controller exists — which binds a history too.
     plan.applyTo(section, destination: destination);
-    _reveal(app, locator, plan, destination);
+    _report(context, app, plan, destination);
     return;
   }
   await plan.apply(
@@ -132,30 +133,50 @@ Future<void> runWebworkICalendarImport(
     now: DateTime.now().toUtc(),
     history: history,
   );
-  _reveal(app, locator, plan, destination);
+  if (!context.mounted) return;
+  _report(context, app, plan, destination);
 }
 
-/// Opens the section the tasks were written into.
+/// Says where the tasks went, leaving the view where it is (woneprpd107).
 ///
-/// An import that put tasks somewhere other than the section being looked at
-/// has otherwise nothing to show for it: the calendar tab stays focused, and
-/// a section the import *created* is one the user has never seen and would
-/// have to go and find. Nothing is revealed when nothing was written there —
-/// a declined destination, or a file with no unanchored tasks.
-void _reveal(
+/// The rule every section-creating action follows (D4 §6.1): an import
+/// writing tasks elsewhere does not take the calendar tab away from the user
+/// who is looking at it, and a section it *created* is named in the notice,
+/// with an Open action, so it is one tap away instead of somewhere to go and
+/// find. Nothing is said when nothing was written — a declined destination, or
+/// a file with no unanchored tasks — because the review dialog already
+/// reported what was not imported.
+void _report(
+  BuildContext context,
   WebworkAppState app,
-  String locator,
   WebworkICalImportPlan plan,
   WebworkICalTodoDestination destination,
 ) {
   if (plan.unplacedTodos.isEmpty) return;
+  final created = destination is WebworkICalNewTodoSection;
   final sectionId = switch (destination) {
     WebworkICalTodoDeclined() => null,
     WebworkICalTodoSection(:final sectionId) => sectionId,
     WebworkICalNewTodoSection(:final sectionId) => sectionId,
   };
   if (sectionId == null) return;
-  app.workspace.openSection(locator: locator, sectionId: sectionId);
+  WebworkSection? section;
+  for (final document in app.workspace.documents.values) {
+    section = document.sections[sectionId];
+    if (section != null) break;
+  }
+  if (section == null) return;
+  final n = plan.unplacedTodos.length;
+  final tasks = '$n task${n == 1 ? '' : 's'}';
+  showWebworkCreatedSectionNotice(
+    context,
+    app,
+    section: section,
+    message: created
+        ? 'Imported $tasks into a new section, '
+            '${webworkQuotedHeadline(section)}.'
+        : 'Imported $tasks into ${webworkQuotedHeadline(section)}.',
+  );
 }
 
 /// Where the `.ics` comes from: pasted text, or the host's file picker.
@@ -264,8 +285,8 @@ const _newSectionId = '+';
 ///
 /// Fixed rather than prompted for. The review dialog is a review; adding a name
 /// field would make it an authoring surface for one field of one section. The
-/// import opens the section it created, so renaming it is the next thing in
-/// front of the user rather than something to go and find.
+/// import names the section it created in its notice, with an Open action, so
+/// renaming it is one tap away rather than something to go and find.
 const webworkICalNewTodoSectionHeadline = 'Imported tasks';
 
 class _ReviewDialog extends StatefulWidget {
@@ -284,8 +305,8 @@ class _ReviewDialogState extends State<_ReviewDialog> {
   String _destinationId = _declineId;
 
   /// The UUID a created section will get. Minted here rather than by the
-  /// plan, because the flow has to open that section afterwards and can only
-  /// open what it can name.
+  /// plan, because the flow names that section in its notice afterwards and
+  /// can only find what it can name.
   final String _createdId = const Uuid().v4();
 
   WebworkICalImportPlan get plan => widget.plan;

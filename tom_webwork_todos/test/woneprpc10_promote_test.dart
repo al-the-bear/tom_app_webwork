@@ -113,6 +113,31 @@ void main() {
               'whole gesture');
     });
 
+    testWidgets(
+        'D107-P1: a promotion names the new section — outside the shell, '
+        'with no Open action to offer (woneprpd107) [0930]', (t) async {
+      final document = documentWith();
+      final host = document.sections[idTodos]!;
+      await t.pumpWidget(wrap(WebworkTodoChecklist(
+        section: host,
+        onChanged: () {},
+        newSectionId: () => idNew,
+      )));
+
+      await openPromote(t);
+      await chooseTarget(t, WebworkTodoExtractionTarget.todo);
+
+      expect(find.byKey(const Key('webwork-created-section-notice')),
+          findsOneWidget);
+      expect(
+          find.textContaining(
+              'Moved 1 item to ${webworkQuotedHeadline(document.sections[idNew]!)}'),
+          findsOneWidget);
+      expect(find.byKey(const Key('webwork-created-section-open')),
+          findsNothing,
+          reason: 'Open needs the shell\'s tabs; the sentence does not');
+    });
+
     testWidgets('WONEPRPC10-17: it is ONE undo entry, and undo restores both '
         'halves', (t) async {
       final document = documentWith();

@@ -207,6 +207,24 @@ void main() {
       expect(section(app, _idText).children, isEmpty);
     });
 
+    testWidgets(
+        'D107-X1: an extraction leaves the view on the host and names the new '
+        'section, with Open (woneprpd107) [0930]', (t) async {
+      final app = await open(t, _idText);
+      await press(t, 'extract');
+      await t.tap(find.byKey(const Key('webwork-extract-confirm')));
+      await t.pumpAndSettle();
+
+      expect(app.workspace.activeTab!.sectionId, _idText,
+          reason: 'the rule: the view stays where it is');
+      expect(find.text('Extracted to "Kickoff 2026-08-10".'), findsOneWidget);
+      final part = app.workspace.documents[_locator]!
+          .resolveRef(section(app, _idText).children.single.ref)!;
+      await t.tap(find.byKey(const Key('webwork-created-section-open')));
+      await t.pumpAndSettle();
+      expect(app.workspace.activeTab!.sectionId, part.id);
+    });
+
     testWidgets('WONEPRPD13-U7: a selection with a gap is not sent',
         (t) async {
       final app = await open(t, _idText);

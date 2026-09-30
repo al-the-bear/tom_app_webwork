@@ -17,6 +17,7 @@ import 'package:uuid/uuid.dart';
 
 import '../keys/key_prompt.dart';
 import '../shell/app_state.dart';
+import '../shell/created_section_notice.dart';
 import 'section_picker.dart';
 import 'structure_dialogs.dart';
 
@@ -118,20 +119,23 @@ Future<WebworkSection?> runWebworkExtract(BuildContext context) async {
   if (!context.mounted) return result.section;
   if (result.opensEditor) {
     // §2 rule 1: the target holds the result but it is not yet what the user
-    // will want, so its editor opens at once.
+    // will want, so its editor opens at once. The one exception to the rule
+    // every other section-creating action follows (woneprpd107, D4 §6.1) —
+    // and the spec's, because the next act here is to finish the section.
     app.workspace
         .openSection(locator: active.locator, sectionId: result.section.id);
   }
-  final name = result.section.headline.isEmpty
-      ? 'a new section'
-      : '"${result.section.headline}"';
-  ScaffoldMessenger.maybeOf(context)?.showSnackBar(SnackBar(
-    content: Text(result.lossyItems.isEmpty
+  final name = webworkQuotedHeadline(result.section);
+  showWebworkCreatedSectionNotice(
+    context,
+    app,
+    section: result.section,
+    message: result.lossyItems.isEmpty
         ? 'Extracted to $name.'
         : 'Extracted to $name. ${result.lossyItems.length} '
             'item${result.lossyItems.length == 1 ? '' : 's'} could not keep '
-            'every detail in a ${result.section.type.name} section.'),
-  ));
+            'every detail in a ${result.section.type.name} section.',
+  );
   return result.section;
 }
 

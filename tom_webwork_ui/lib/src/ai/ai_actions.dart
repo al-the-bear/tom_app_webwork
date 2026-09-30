@@ -5,6 +5,7 @@ import 'package:uuid/uuid.dart';
 
 import '../controller/workspace_controller.dart';
 import '../shell/app_state.dart';
+import '../shell/created_section_notice.dart';
 
 /// The D13 §5 integration points wave 1 ships.
 ///
@@ -411,8 +412,9 @@ class _AiActionDialogState extends State<_AiActionDialog> {
     }
 
     final headline = section.headline.trim();
+    late final WebworkSection created;
     document.runGroup('Insert summary', () {
-      final created = document.createSection(
+      created = document.createSection(
         id: const Uuid().v4(),
         type: WebworkSectionType.text,
         headline: headline.isEmpty ? 'Summary' : 'Summary of $headline',
@@ -424,6 +426,16 @@ class _AiActionDialogState extends State<_AiActionDialog> {
       webworkApplyGeneratedText(created, answer);
     });
 
+    // woneprpd107: the view stays where it is and a notice names what was
+    // made (D4 §6.1). Shown before the pop, while this context still reaches
+    // the page's messenger.
+    showWebworkCreatedSectionNotice(
+      context,
+      app,
+      section: created,
+      message: 'Created ${webworkQuotedHeadline(created)} after '
+          '${webworkQuotedHeadline(section)}.',
+    );
     Navigator.of(context).pop();
   }
 
