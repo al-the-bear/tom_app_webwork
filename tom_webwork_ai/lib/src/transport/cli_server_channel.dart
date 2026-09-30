@@ -113,7 +113,14 @@ class CliServerAiChannel {
     if (!await client.connect()) {
       throw WebworkAiTransportException(
         WebworkAiTransportErrorKind.unreachable,
-        'Could not connect to the AI server on ${client.host}:${client.port}.',
+        // Reached only after the server was found — the hosted scan saw it, or
+        // the standalone child printed its ready line — so the likeliest cause
+        // is that it went away in between. That is what the sentence says to
+        // do something about (woneprpd103).
+        'Could not connect to the AI server on ${client.host}:${client.port}, '
+        'which answered moments ago. Try again; if it keeps failing, restart '
+        'what runs it — the VS Code window for the hosted server, this app '
+        'for the standalone one.',
         transportId: transportId,
       );
     }

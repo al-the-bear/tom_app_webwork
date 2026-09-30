@@ -117,6 +117,12 @@ class StandaloneNodeAiTransport implements WebworkAiTransport {
   Process? _process;
   CliServerAiChannel? _channel;
   StreamSubscription<String>? _stderrSub;
+
+  /// The child's most recent stderr lines, kept whether or not [onStderr] is
+  /// bound: when it dies before it is ready, these say WHY, and the exit code
+  /// alone does not (woneprpd103).
+  final List<String> _stderrTail = [];
+  static const _stderrTailLines = 5;
   String? _unavailableReason;
 
   /// Set by [close] so a [connect] still waiting for the ready line can tell
@@ -223,6 +229,8 @@ class StandaloneNodeAiTransport implements WebworkAiTransport {
     // A connect begun after a close is a new attempt, not a continuation of
     // the closed one.
     _closing = false;
+    // A new attempt's crash is explained by its own output, not an older one's.
+    _stderrTail.clear();
 
     if (!File(serverScript).existsSync()) {
       throw WebworkAiTransportException(
@@ -277,7 +285,11 @@ class StandaloneNodeAiTransport implements WebworkAiTransport {
     _stderrSub = process.stderr
         .transform(utf8.decoder)
         .transform(const LineSplitter())
-        .listen((line) => onStderr?.call(line));
+        .listen((line) {
+      _stderrTail.add(line);
+      if (_stderrTail.length > _stderrTailLines) _stderrTail.removeAt(0);
+      onStderr?.call(line);
+    });
 
     final int port;
     try {
@@ -391,7 +403,7 @@ class StandaloneNodeAiTransport implements WebworkAiTransport {
             ? 'The standalone AI transport was closed while its server was '
                 'starting.'
             : 'The standalone AI server exited with code $code before it was '
-                'ready.',
+                'ready.${_stderrTail.isEmpty ? ' It wrote nothing to stderr.' : ' Its last output: ${_stderrTail.join(' | ')}'}',
         transportId: id,
       ));
     }));
