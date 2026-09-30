@@ -1330,6 +1330,26 @@ release that changes it fails here rather than in a suite header). A suite
 therefore cannot buy itself room to wait in, and ordering the queue would not
 help either, since the suites together total about fifteen minutes.
 
+**The standing live-verification bar is spaced, not consecutive**
+(woneprpd100): **ten green full runs, each at least twenty hours after the last
+one counted, with no red run in between.** "Ten consecutive full runs" was the
+bar before and it cannot be met: the runs trip GitHub's secondary rate limit
+on their own. Measured 2026-09-22 — one full run creates about 40 MiB of
+content (`B15L-1`'s ceiling upload) plus the D11 suites' issue churn; twelve
+runs back to back, about 480 MiB in four hours, and the thirteenth was refused
+on its first run with a secondary-limit 401 while the primary quota read
+5000/5000 and `GET /user` answered 200. One run a day is about 40 MiB, an order
+of magnitude under that. The bar is read off a ledger:
+`dart run tool/run_live_tests.dart --ledger` runs the full set once, appends a
+row to the machine-local `testlog/live/ledger.tsv`, and prints where the bar
+stands. It refuses `--scale`, `--name`, `--file` and `--repeat`, since a subset
+or a burst standing in for the whole is exactly what the spacing rules out. A
+run closer than twenty hours to the last counted one neither counts nor resets
+— unless it is red, which always resets — and a run in which everything
+skipped measured nothing and is passed over. On mbp a daily launch agent,
+`sysadm/mac_setup_scripts/webwork-live-check.sh`, is what runs it
+(`liveBarStatus` and D100-01..06 pin the rules).
+
 One caveat applies to the live GitHub suites when they *are* credentialed.
 GitHub serves ref reads from replicas and gives no read-after-write guarantee,
 so a poll issued moments after a push can still be answered with the pre-push

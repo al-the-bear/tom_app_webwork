@@ -308,3 +308,114 @@ LiveTestFailure? describeProcessDeath({
     ].join('\n'),
   );
 }
+
+// ── The standing live-verification bar (woneprpd100) ─────────────────────────
+
+/// How many consecutive green scheduled runs the bar asks for.
+const liveBarRuns = 10;
+
+/// The least spacing between two runs that both count toward the bar.
+///
+/// THE ARITHMETIC, measured 2026-09-22, because the bar used to be "ten
+/// consecutive full runs" and that is unreachable: one full run creates ~40 MiB
+/// of content (`B15L-1`'s ceiling upload) plus the issue churn of the D11
+/// suites; twelve back-to-back runs, ~480 MiB in four hours, and the thirteenth
+/// was refused on its first run with a secondary-limit 401 while the primary
+/// quota read 5000/5000. The measurement consumed the condition it needed. A
+/// scheduled run once a day is ~40 MiB a day — an order of magnitude under the
+/// rate that tripped the limit, whatever GitHub's undisclosed window is. Twenty
+/// hours rather than twenty-four so a daily slot that drifts with a late wake
+/// still counts; closer runs (a manual one on the same day) neither count nor
+/// reset, unless they are red.
+const liveBarGap = Duration(hours: 20);
+
+/// One full live run, as the runner appends it to `testlog/live/ledger.tsv`.
+class LiveLedgerEntry {
+  final DateTime at;
+
+  /// `green`, `red`, or `skipped` (every case skipped — nothing measured).
+  final String verdict;
+  final int suites;
+  final int failures;
+
+  /// The run's log directory, so a red row leads straight to its assertion.
+  final String log;
+
+  const LiveLedgerEntry({
+    required this.at,
+    required this.verdict,
+    required this.suites,
+    required this.failures,
+    required this.log,
+  });
+
+  String toLine() => [
+        at.toUtc().toIso8601String(),
+        verdict,
+        '$suites',
+        '$failures',
+        log,
+      ].join('\t');
+
+  /// Null for a line that is not a ledger row, so a hand-edited or truncated
+  /// ledger costs that row and not the whole history.
+  static LiveLedgerEntry? fromLine(String line) {
+    final f = line.split('\t');
+    if (f.length != 5) return null;
+    final at = DateTime.tryParse(f[0]);
+    final suites = int.tryParse(f[2]);
+    final failures = int.tryParse(f[3]);
+    if (at == null || suites == null || failures == null) return null;
+    if (!const {'green', 'red', 'skipped'}.contains(f[1])) return null;
+    return LiveLedgerEntry(
+        at: at, verdict: f[1], suites: suites, failures: failures, log: f[4]);
+  }
+}
+
+/// Where the bar stands on a ledger.
+class LiveBarStatus {
+  /// Green runs that count: each at least [liveBarGap] after the next older
+  /// counted one, with no red run since the oldest of them.
+  final int counted;
+  final String sentence;
+  const LiveBarStatus(this.counted, this.sentence);
+  bool get met => counted >= liveBarRuns;
+}
+
+/// Reads the bar off [entries] (any order).
+///
+/// Newest first: a red run ends the count — it is the evidence the bar exists
+/// to catch, and a streak that ran through one is not a streak. A skipped run
+/// measured nothing and is passed over. A green run closer than [liveBarGap]
+/// to the last counted one is passed over as well, because counting it would
+/// let a burst of runs satisfy the bar — the very thing that trips the limit.
+LiveBarStatus liveBarStatus(Iterable<LiveLedgerEntry> entries) {
+  final newestFirst = entries.toList()..sort((a, b) => b.at.compareTo(a.at));
+  var counted = 0;
+  DateTime? lastCounted;
+  LiveLedgerEntry? red;
+  for (final e in newestFirst) {
+    if (e.verdict == 'skipped') continue;
+    if (e.verdict == 'red') {
+      red = e;
+      break;
+    }
+    if (lastCounted == null || lastCounted.difference(e.at) >= liveBarGap) {
+      counted++;
+      lastCounted = e.at;
+    }
+    if (counted == liveBarRuns) break;
+  }
+  final base = '$counted of $liveBarRuns spaced green full runs '
+      '(≥ ${liveBarGap.inHours} h apart)';
+  if (counted >= liveBarRuns) {
+    return LiveBarStatus(counted, 'live bar MET: $base');
+  }
+  return LiveBarStatus(
+    counted,
+    'live bar not met: $base'
+    '${red == null ? '' : ' since the red run at ${red.at.toUtc().toIso8601String()} '
+        '(${red.log})'}',
+  );
+}
+

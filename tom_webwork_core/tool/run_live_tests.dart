@@ -33,6 +33,13 @@
 /// to a `setUpAll` timeout twelve minutes later. To run one suite directly,
 /// set it by hand: `WEBWORK_LIVE=1 dart test test/<suite>.dart`.
 ///
+/// `--ledger` records the run toward the **standing live-verification bar**
+/// (woneprpd100): ten green full runs, each at least twenty hours after the
+/// last one counted, with no red run in between. It is a scheduled job's flag
+/// — `sysadm/mac_setup_scripts/webwork-live-check.sh`, daily — because running
+/// the full set ten times back to back trips GitHub's secondary rate limit
+/// before it finishes; see `liveBarGap` for the arithmetic.
+///
 /// `--scale` is the standing-check command (woneprpc73). The scale suites are
 /// gated on a second environment variable beyond the credential, because they
 /// permanently seed hundreds of issues and spend most of an hour's core quota —
@@ -46,7 +53,9 @@
 /// scale suite is a request for a spec amendment written into that assertion —
 /// losing it to a `tail` is exactly the failure this tool exists against.
 ///
-/// Exit code 0 = every run green; 1 = at least one run red, or nothing ran.
+/// Exit code 0 = every run green; non-zero = a refusal, at least one run red,
+/// or nothing ran — set on the process, since the VM ignores what `main`
+/// returns (D100-06).
 library;
 
 import 'dart:io';
@@ -56,9 +65,18 @@ import 'package:tom_webwork_testkit/github_live_config.dart';
 import 'live_test_log.dart';
 import 'scale_check.dart';
 
-Future<int> main(List<String> args) async {
+/// The exit code is SET, not returned: the VM ignores a value `main` returns,
+/// so `Future<int> main` exited 0 on every refusal and every red run — which
+/// made the scheduled scale check's failure path unreachable (woneprpd100,
+/// measured: a `main` returning 7 exits 0). D100-06 holds it.
+Future<void> main(List<String> args) async {
+  exitCode = await _run(args);
+}
+
+Future<int> _run(List<String> args) async {
   var repeat = 1;
   var scale = false;
+  var ledger = false;
   String? name;
   final files = <String>[];
   for (var i = 0; i < args.length; i++) {
@@ -71,10 +89,22 @@ Future<int> main(List<String> args) async {
         files.add(args[++i]);
       case '--scale':
         scale = true;
+      case '--ledger':
+        ledger = true;
       default:
         stderr.writeln('run_live_tests: unknown argument "${args[i]}"');
         return 1;
     }
+  }
+
+  // The bar is about the FULL live set, run once (woneprpd100): a filtered,
+  // repeated or scale run recorded into it would let a subset stand in for
+  // the whole, or a burst stand in for spacing.
+  if (ledger && (scale || name != null || files.isNotEmpty || repeat != 1)) {
+    stderr.writeln('run_live_tests: --ledger records the standing bar, which '
+        'is one FULL run of every live suite — refusing with --scale, --name, '
+        '--file or --repeat.');
+    return 1;
   }
 
   // Every package, not just this one. The harness walked `test/` and nothing
@@ -170,7 +200,7 @@ Future<int> main(List<String> args) async {
     // a log per package — would make a reader interleave two stories by
     // timestamp, which is the habit this tool exists to remove.
     final buffer = StringBuffer();
-    var exitCode = 0;
+    var runExit = 0;
     final deaths = <LiveTestFailure>[];
     for (final group in groups) {
       // `flutter test` leaves its `flutter_tester` host alive after it exits.
@@ -268,10 +298,10 @@ Future<int> main(List<String> args) async {
           ..writeln(death.detail);
         deaths.add(death);
       }
-      if (result.exitCode != 0) exitCode = result.exitCode;
+      if (result.exitCode != 0) runExit = result.exitCode;
     }
     final output = buffer.toString();
-    final result = ProcessResult(0, exitCode, '', '');
+    final result = ProcessResult(0, runExit, '', '');
     final log = File('${dir.path}/run-${run.toString().padLeft(3, '0')}.log');
     log.writeAsStringSync(output);
 
@@ -291,6 +321,29 @@ Future<int> main(List<String> args) async {
   final tally = LiveRunTally(
       runs: repeat, failedRuns: failedRuns, skippedRuns: skippedRuns);
   stdout.writeln('\nrun_live_tests: ${tally.summary(name ?? 'the live suites')}');
+
+  if (ledger) {
+    // Machine-local and gitignored like every run log: the bar is a statement
+    // about what THIS host has measured. The scheduled job mirrors it.
+    final file = File('testlog/live/ledger.tsv');
+    final entry = LiveLedgerEntry(
+      at: DateTime.now().toUtc(),
+      verdict: skippedRuns.isNotEmpty
+          ? 'skipped'
+          : failedRuns.isEmpty
+              ? 'green'
+              : 'red',
+      suites: suiteCount,
+      failures: failures.values.fold(0, (n, f) => n + f.length),
+      log: dir.path,
+    );
+    file.writeAsStringSync('${entry.toLine()}\n', mode: FileMode.append);
+    final entries = file
+        .readAsLinesSync()
+        .map(LiveLedgerEntry.fromLine)
+        .whereType<LiveLedgerEntry>();
+    stdout.writeln('run_live_tests: ${liveBarStatus(entries).sentence}');
+  }
 
   // LAST, deliberately. This is the whole point of the tool: the assertion
   // must be the final thing on screen, so that the habit that lost it the
