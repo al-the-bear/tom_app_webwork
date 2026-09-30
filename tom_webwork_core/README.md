@@ -275,6 +275,12 @@ the composition root binds — the repository, the counts, and the **cause**
 (`incomplete-results`, `behind-witness`, `page-ceiling`), because the three
 have three remedies and the last changes the cost law for good. A complete
 enumeration logs nothing; the fallback it reports on was correct and silent.
+Its reconcile's thread read is **conditional** (`If-None-Match`, D11 §6.1.1):
+the request is still spent — woneprpc72 showed it cannot be skipped — but a
+`304` costs no quota and carries no body, and it witnesses the thread itself
+where the issue's `updated_at` could not. The tag and the cached thread live
+per section, apart from the merge ancestor, and are dropped by the store's own
+comment writes; a thread past one page is not tagged.
 
 ## Serialize / flatten (D5 §7–§8)
 

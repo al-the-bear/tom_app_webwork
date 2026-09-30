@@ -775,7 +775,7 @@ class FakeGitHubServer {
       // body, so this one needs `rest[2]` and cannot be keyed on `tail` alone.
       ('DELETE', 'labels') =>
         _removeLabel(issue, rest.length > 2 ? rest.sublist(2).join('/') : ''),
-      ('GET', 'comments') => _listComments(issue),
+      ('GET', 'comments') => _listComments(issue, request),
       ('POST', 'comments') => _addComment(issue, body['body'] as String),
       _ => _json(404, {'message': 'Not Found'}),
     };
@@ -924,8 +924,18 @@ class FakeGitHubServer {
     return _jsonList(200, [for (final l in issue.labels) {'name': l}]);
   }
 
-  http.Response _listComments(FakeIssue issue) =>
-      _jsonList(200, [for (final c in issue.comments) c.toJson()]);
+  /// The thread, with an entity tag over its content: GitHub tags a list
+  /// response by its body, so a comment created, edited or deleted changes
+  /// the tag and an unchanged thread answers `304` to `If-None-Match`.
+  http.Response _listComments(FakeIssue issue, http.Request request) {
+    final body = [for (final c in issue.comments) c.toJson()];
+    final etag = 'W/"thread-${jsonEncode(body).hashCode.toRadixString(16)}"';
+    if (request.headers['If-None-Match'] == etag) {
+      notModifiedCount++;
+      return http.Response('', 304, headers: {'etag': etag});
+    }
+    return _jsonList(200, body, headers: {'etag': etag});
+  }
 
   http.Response _addComment(FakeIssue issue, String body) {
     final at = _now;

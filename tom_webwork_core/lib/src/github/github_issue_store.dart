@@ -175,6 +175,15 @@ final class WebworkGitHubIssueAnnotationStore extends WebworkAnnotationStoreBase
   /// Sections whose native comment thread has been fetched (§3 `loadSection`).
   final Set<String> _threadsLoaded = {};
 
+  /// sectionId → the entity tag of the thread as last read, and the thread it
+  /// tagged. A **cache**, deliberately apart from [_base], which is the merge
+  /// ancestor: the two coincide only until a merge adopts a colleague's
+  /// change, and woneprpc72 showed they must stay apart. A `304` hands back
+  /// the cached thread; our own writes drop both, because a tag kept across
+  /// `_syncComments` would answer `304` about a thread we just changed.
+  final Map<String, String> _threadEtags = {};
+  final Map<String, List<WebworkComment>> _threadCache = {};
+
   /// Mutations applied in memory but not yet pushed, in order — the journal's
   /// input if the push turns out to be impossible.
   final List<_RecordedMutation> _recorded = [];
@@ -798,6 +807,8 @@ final class WebworkGitHubIssueAnnotationStore extends WebworkAnnotationStoreBase
     _issueNumbers.clear();
     _issueProse.clear();
     _base.clear();
+    _threadEtags.clear();
+    _threadCache.clear();
     _commentIds.clear();
     _threadsLoaded.clear();
     _noIssueSince.clear();
@@ -1009,25 +1020,50 @@ final class WebworkGitHubIssueAnnotationStore extends WebworkAnnotationStoreBase
     return _fetchComments(sectionId, number);
   }
 
+  /// The thread, read **conditionally** (D11 §6.1.1 as amended, woneprpd90).
+  ///
+  /// The request is spent either way — this is the read woneprpc72 showed
+  /// must not be skipped — but a `304` costs no quota and carries no body,
+  /// and it witnesses the thread itself rather than the issue around it.
   Future<List<WebworkComment>> _fetchComments(
       String sectionId, int number) async {
-    final raw = await _guard(
+    final result = await _guard(
       sectionId,
       'read the comments of issue #$number',
-      () => client.listAllComments(
+      () => client.listAllCommentsConditional(
         owner: owner,
         repo: repo,
         issueNumber: number,
+        ifNoneMatch: _threadEtags[sectionId],
       ),
     );
+    if (result.notModified) {
+      // Unchanged since the tagged read: the cached thread is the thread.
+      // Copied out, because the caller's merge mutates what it is handed.
+      return [for (final c in _threadCache[sectionId]!) c.copyWith()];
+    }
     final ids = _commentIds.putIfAbsent(sectionId, () => {})..clear();
     final comments = <WebworkComment>[];
-    for (final gh in raw) {
+    for (final gh in result.value!) {
       final comment = _decodeComment(gh);
       ids[comment.id] = gh.id;
       comments.add(comment);
     }
+    final etag = result.etag;
+    if (etag == null) {
+      _threadEtags.remove(sectionId);
+      _threadCache.remove(sectionId);
+    } else {
+      _threadEtags[sectionId] = etag;
+      _threadCache[sectionId] = [for (final c in comments) c.copyWith()];
+    }
     return comments;
+  }
+
+  /// Our own write changed the thread: the tag no longer witnesses it.
+  void _threadChanged(String sectionId) {
+    _threadEtags.remove(sectionId);
+    _threadCache.remove(sectionId);
   }
 
   Future<void> _syncComments(
@@ -1049,6 +1085,7 @@ final class WebworkGitHubIssueAnnotationStore extends WebworkAnnotationStoreBase
       if (existing == null) {
         _replaceComment(
             merged, await _createComment(sectionId, number, comment));
+        _threadChanged(sectionId);
         continue;
       }
       if (existing == comment) continue;
@@ -1066,6 +1103,7 @@ final class WebworkGitHubIssueAnnotationStore extends WebworkAnnotationStoreBase
         ),
       );
       _replaceComment(merged, _decodeComment(updated));
+      _threadChanged(sectionId);
     }
 
     for (final comment in remote.comments) {
@@ -1081,6 +1119,7 @@ final class WebworkGitHubIssueAnnotationStore extends WebworkAnnotationStoreBase
         ),
       );
       ids.remove(comment.id);
+      _threadChanged(sectionId);
     }
   }
 
