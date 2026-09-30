@@ -86,7 +86,7 @@ WebworkDocument sampleDoc() {
       documents: [
         WebworkAgentDocument(
           locator: 'handbook.webwork',
-          dom: WebworkDom(document, sink),
+          dom: WebworkScopedDom(document, sink),
           document: document,
         ),
       ],
@@ -275,26 +275,26 @@ void main() {
 
   // ───────────────────────────────────────────────────────────────────────
   group('R3 the read tools reuse the walks that already exist', () {
-    test('WONEPRPC107-7: list_documents, and a password body is not in a '
-        'fragment [0922]', () {
+    test('WONEPRPC107-7: list_documents, and a password section is absent '
+        '[0930]', () {
       final h = harness();
+      // Four sections, one of them a password section, which the D35 §4
+      // proxy does not carry — so it is not counted either.
       expect(call(h.context, 'webwork_list_documents'), [
         {
           'documentLocator': 'handbook.webwork',
           'title': 'Handbook',
-          'sectionCount': 4,
+          'sectionCount': 3,
           'writable': true,
         },
       ]);
 
-      // The exclusion is `SectionCodec`'s (format §7.6) and is not re-decided
-      // here — which is the point: one visitor, so a fragment produced for an
-      // agent and one written to a bundle withhold the same thing.
-      final secret = call(h.context, 'webwork_get_section',
-          {'sectionId': idSecret})! as Map<String, Object?>;
-      expect(secret['type'], 'password');
-      expect(secret['headline'], 'Bank login');
-      expect(secret.containsKey('content'), isFalse);
+      // Not a fragment with an empty body: absent, and answered exactly as an
+      // id that was never allocated (§4.3).
+      final secret = refusal(() => call(
+          h.context, 'webwork_get_section', {'sectionId': idSecret}));
+      expect(secret.code, WebworkAgentErrorCode.notFound);
+      expect(secret.message, 'No such section.');
 
       final note = call(h.context, 'webwork_get_section',
           {'sectionId': idNote, 'includeChildren': false})! as Map;
@@ -376,8 +376,10 @@ void main() {
       final h = harness();
       final all = call(h.context, 'webwork_get_toc')! as List;
       expect([for (final e in all) (e as Map)['headline']],
-          ['Handbook', 'Chapter One', 'A Sub-Chapter', 'Bank login']);
-      expect([for (final e in all) (e as Map)['depth']], [0, 1, 2, 1]);
+          // The password section is not in the proxy's table of contents
+          // (D35 §4.2).
+          ['Handbook', 'Chapter One', 'A Sub-Chapter']);
+      expect([for (final e in all) (e as Map)['depth']], [0, 1, 2]);
 
       final sub = call(h.context, 'webwork_get_toc', {'rootId': idNote})! as List;
       expect([for (final e in sub) (e as Map)['headline']],
@@ -386,7 +388,7 @@ void main() {
           reason: 'depth is rebased on the start, which is what makes rootId '
               'a subtree rather than a filter');
 
-      expect(call(h.context, 'webwork_get_toc', {'depth': 1}), hasLength(3));
+      expect(call(h.context, 'webwork_get_toc', {'depth': 1}), hasLength(2));
       expect(
           call(h.context, 'webwork_get_toc', {'rootId': idNote, 'depth': 0}),
           hasLength(1));
@@ -641,7 +643,8 @@ void main() {
         () {
       final h = harness();
       expect(h.context.resolve(null).locator, 'handbook.webwork');
-      expect(h.context.resolve('handbook.webwork').sectionCount, 4);
+      // Four sections, one of them withheld by the D35 §4 proxy.
+      expect(h.context.resolve('handbook.webwork').sectionCount, 3);
       expect(refusal(() => h.context.resolve('nope')).code,
           WebworkAgentErrorCode.notFound);
 
@@ -650,7 +653,7 @@ void main() {
         ...h.context.documents,
         WebworkAgentDocument(
           locator: 'other.webwork',
-          dom: WebworkDom(second, WebworkLocalDomSink(second)),
+          dom: WebworkScopedDom(second, WebworkLocalDomSink(second)),
           document: second,
         ),
       ]);

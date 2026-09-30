@@ -341,7 +341,9 @@ class WebworkAgentDocument {
   /// [webworkCurrentDocumentLocator], which is visibly not a path.
   final String locator;
 
-  final WebworkDom dom;
+  /// The D35 §4 scope-bound proxy — typed as such, so an ordinary
+  /// [WebworkDom] cannot be handed to a tool by mistake (§4.1).
+  final WebworkScopedDom dom;
 
   /// Whether writes are accepted. Distinct from
   /// [WebworkAgentToolContext.readOnly], which is a property of the invocation
@@ -360,12 +362,25 @@ class WebworkAgentDocument {
   /// The root section's headline — what D35 §3.2 calls a document's `title`.
   String get title => _document.sections[_document.rootId]?.headline ?? '';
 
-  int get sectionCount => _document.sections.length;
+  /// The sections the proxy carries — an absent section is not counted, or
+  /// the count would be a way to learn it exists (§4.2).
+  int get sectionCount => dom.document.sections.length;
 
-  /// The D2 §6 headline walk. One walk (seam S10): the tool filters what this
-  /// returns rather than walking again with different arguments.
-  List<WebworkTocEntry> toc() =>
-      const WebworkTocVisitor().headlines(_document);
+  /// The D2 §6 headline walk, less every entry the proxy leaves out. One walk
+  /// (seam S10): the tool filters what this returns rather than walking again
+  /// with different arguments.
+  List<WebworkTocEntry> toc() => [
+        for (final entry in const WebworkTocVisitor().headlines(_document))
+          if (!hides(entry.sectionId)) entry,
+      ];
+
+  /// Whether the proxy leaves out the section [id] names (D35 §4.1). An id
+  /// that names nothing is not "hidden" — it is simply absent, and the same
+  /// answer comes back either way from every tool.
+  bool hides(String id) {
+    final section = _document.sections[id];
+    return section != null && const WebworkDomScope().hides(section);
+  }
 }
 
 /// The locator a run carries when nobody supplied one.
@@ -443,7 +458,16 @@ class WebworkAgentToolContext {
     for (final document in documents) {
       index.addDocument(document.locator, document._document);
     }
-    return index.query(query);
+    // The index covers every section, as it must for the user; the proxy's
+    // answer leaves out what the proxy does not carry — by headline too, and
+    // under a `type:` filter too (D35 §4.1).
+    final byLocator = {for (final d in documents) d.locator: d};
+    return [
+      for (final entry in index.query(query))
+        if (!(byLocator[entry.documentLocator]?.hides(entry.sectionId) ??
+            false))
+          entry,
+    ];
   }
 
   /// Runs a D33 `script` section (§3.5).

@@ -1288,9 +1288,22 @@ D2 §5 index and the D2 §6 table of contents (seams S9, S10). The index is
 rebuilt per query, because a call may follow a write the same run made and an
 index built once would answer about the document as it was when the run started.
 
-What is **not** here yet is the rest of D35: the §4 scope-bound proxy, the §5
-invocation record and consent flag, the §6 audit trail, and the §7 MCP
-presentation. The context declares the two gates a presentation supplies —
+**Every tool reads and writes through the D35 §4 scope-bound proxy**
+(`WebworkScopedDom`, seam S31), and `WebworkAgentDocument.dom` is typed as it,
+so an ordinary handle cannot be passed by mistake. A password section is
+structurally absent from it — not enumerated, not addressable (answered exactly
+as an unknown id), never found, not counted, not in the table of contents — and
+a parent's child slot holding one is `isOpaque`: it keeps its index, because
+child-slot operations are index-based, and carries nothing else. The proxy asks
+the one S9 predicate and holds no type test of its own. Its writes go through
+`WebworkScopedDomSink`, which refuses a command naming an absent section as an
+unknown id and one whose effect reaches an absent section — deleting, moving or
+unlinking a subtree that holds one — as a `WebworkDomVisibilityException`, which
+a tool reports as `E_SUBTREE_NOT_FULLY_VISIBLE` and which never says why. The
+user's own handle (`WebworkDom`) is untouched.
+
+What is **not** here yet is the rest of D35: the §5 invocation record and
+consent flag, the §6 audit trail, and the §7 MCP presentation. The context declares the two gates a presentation supplies —
 `readOnly` and `allowScriptExecution` — and leaves `resolve` overridable,
 because the D31 §2 scope gates and the D13 §4 rule 2 AI gate are per-document
 verdicts and that is the one place a document is named.

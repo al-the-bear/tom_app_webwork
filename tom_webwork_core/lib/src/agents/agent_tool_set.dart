@@ -121,7 +121,7 @@ final _getSection = WebworkAgentTool(
     final handle = _requireSection(document, arguments['sectionId']! as String);
     // The one fragment producer, which withholds a password section's body at
     // source (format §7.6). Nothing here re-decides that.
-    final fragment = _sectionCodec.toMap(handle.rawSection);
+    final fragment = _scopedFragment(handle);
     if (arguments['includeChildren'] == false) fragment.remove('children');
     return fragment;
   },
@@ -379,7 +379,7 @@ final _updateSection = WebworkAgentTool(
     // re-resolve here was written first and removed when a mutation proved it
     // could not fail: code kept for a reason that is not true is worse than no
     // code, because the next reader believes the reason.
-    return _sectionCodec.toMap(handle.rawSection);
+    return _scopedFragment(handle);
   },
 );
 
@@ -538,9 +538,26 @@ WebworkSectionHandle _requireSection(
       'No such section.',
     ));
 
+/// [handle]'s D1 fragment as the proxy shows it: a child slot holding a
+/// section the proxy leaves out becomes `{index, kind: 'opaque'}` — at its
+/// index, so positions stay true, and carrying nothing else (D35 §4.2).
+Map<String, Object?> _scopedFragment(WebworkSectionHandle handle) {
+  final fragment = _sectionCodec.toMap(handle.rawSection);
+  final children = fragment['children'];
+  if (children is List) {
+    final slots = handle.children;
+    fragment['children'] = [
+      for (var i = 0; i < children.length; i++)
+        slots[i].isOpaque ? {'index': i, 'kind': 'opaque'} : children[i],
+    ];
+  }
+  return fragment;
+}
+
 int _slotOf(WebworkSectionHandle parent, String sectionId) {
   final children = parent.children;
   for (var i = 0; i < children.length; i++) {
+    if (children[i].isOpaque) continue;
     if (children[i].ref.sectionId == sectionId) return i;
   }
   throw const WebworkAgentToolException(
@@ -569,6 +586,12 @@ void _write(void Function() body) {
     rethrow;
   } on WebworkDomBudgetException {
     rethrow;
+  } on WebworkDomVisibilityException catch (e) {
+    // §4.4: the refusal names visibility, never what is not visible.
+    throw WebworkAgentToolException(
+      WebworkAgentErrorCode.subtreeNotFullyVisible,
+      e.message,
+    );
   } on WebworkDomException catch (e) {
     throw WebworkAgentToolException(
       WebworkAgentErrorCode.transactionFailed,

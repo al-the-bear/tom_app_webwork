@@ -233,7 +233,18 @@ class WebworkD4rtScriptHost implements WebworkScriptHost {
       // group's body and the port listener is not: it was registered when the
       // worker was spawned, which may have been several runs ago.
       _current = _CurrentRun(
-          runId, sink, done, run.onOutput, transcript, Zone.current);
+          runId,
+          sink,
+          // D35 §4.4: an agent-initiated run's writes are checked again on the
+          // real document before they apply, not trusted because the worker's
+          // proxy accepted them.
+          run.profile == ScriptProfile.agent
+              ? WebworkScopedDomSink(run.document, sink)
+              : sink,
+          done,
+          run.onOutput,
+          transcript,
+          Zone.current);
       worker.requests.send(WebworkScriptRequest(
         runId: runId,
         // Encoded through `SectionCodec`, which withholds a password
@@ -248,6 +259,7 @@ class WebworkD4rtScriptHost implements WebworkScriptHost {
         agentsApi: permissions.agentsApi,
         documentLocator: run.documentLocator,
         budget: mutationBudget,
+        scopedDocument: run.profile == ScriptProfile.agent,
       ).toMap());
 
       final cancellation = run.cancellation.whenCancelled.then((reason) {
@@ -371,7 +383,7 @@ class WebworkD4rtScriptHost implements WebworkScriptHost {
           try {
             // In the run's context, so the write joins the run's undo group
             // and not whatever else has a group open on this document.
-            current.context.run(() => current.sink
+            current.context.run(() => current.applier
                 .apply(WebworkDomCommand.fromMap(parts[2]! as Map)));
           } catch (e) {
             // The owner rejected a write the replica accepted. That is a bug in
@@ -606,14 +618,18 @@ class _Worker {
 
 /// The run the port listener is currently serving.
 class _CurrentRun {
-  _CurrentRun(this.runId, this.sink, this.done, this.onOutput, this.transcript,
-      this.context);
+  _CurrentRun(this.runId, this.sink, this.applier, this.done, this.onOutput,
+      this.transcript, this.context);
 
   /// The zone the run's group body is running in.
   final Zone context;
 
   final String runId;
   final WebworkLocalDomSink sink;
+
+  /// What a command from the worker is applied through: [sink], or — for an
+  /// agent-initiated run — the D35 §4 proxy's sink over it.
+  final WebworkDomSink applier;
   final Completer<Map<String, Object?>> done;
 
   /// The caller's live sink (D33 §5.4), or null when it wanted none.

@@ -129,6 +129,12 @@ class WebworkScriptRequest {
   /// caller had no locator to give.
   final String? documentLocator;
 
+  /// Whether the script's own `document` is the D35 §4 scope-bound proxy —
+  /// true for an **agent-initiated** run (`ScriptProfile.agent`). A
+  /// user-initiated run's handle is D32's decision and stays whole (§4.7).
+  /// The agents corpus is scoped either way: every agent tool call is.
+  final bool scopedDocument;
+
   final int budget;
 
   const WebworkScriptRequest({
@@ -141,6 +147,7 @@ class WebworkScriptRequest {
     required this.agentsApi,
     required this.budget,
     this.documentLocator,
+    this.scopedDocument = false,
   });
 
   /// The interpreter this request must run on.
@@ -163,6 +170,7 @@ class WebworkScriptRequest {
         'agentsApi': agentsApi,
         'documentLocator': documentLocator,
         'budget': budget,
+        'scopedDocument': scopedDocument,
       };
 
   static WebworkScriptRequest fromMap(Map<Object?, Object?> map) =>
@@ -176,6 +184,7 @@ class WebworkScriptRequest {
         agentsApi: map['agentsApi']! as bool,
         documentLocator: map['documentLocator'] as String?,
         budget: map['budget']! as int,
+        scopedDocument: map['scopedDocument']! as bool,
       );
 }
 
@@ -249,7 +258,11 @@ class WebworkResidentScriptWorker {
         ]),
         budget: request.budget,
       );
-      final dom = WebworkDom(replica, sink);
+      // D35 §4: the proxy is the only handle an agent tool call receives, so
+      // the agents corpus gets it whatever the profile; the script's own
+      // `document` gets it when an agent started the run.
+      final scoped = WebworkScopedDom(replica, sink);
+      final dom = request.scopedDocument ? scoped : WebworkDom(replica, sink);
       // D33 §5.4's ceiling, enforced **here** rather than on the owner. The
       // case it exists for is a runaway loop that prints, and a worker that
       // sent every line would flood the port long before the owner could
@@ -279,7 +292,7 @@ class WebworkResidentScriptWorker {
             WebworkAgentDocument(
               locator: request.documentLocator ??
                   webworkCurrentDocumentLocator,
-              dom: dom,
+              dom: scoped,
               document: replica,
             ),
           ],

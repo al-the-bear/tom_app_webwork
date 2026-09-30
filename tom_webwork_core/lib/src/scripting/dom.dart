@@ -2,6 +2,7 @@ import '../categories/category_resolver.dart';
 import '../model/board.dart';
 import '../model/board_projection.dart';
 import '../model/document.dart';
+import '../model/password_exclusion.dart';
 import '../model/ref.dart';
 import '../model/section.dart';
 import '../ops/sheet_structure.dart';
@@ -133,32 +134,100 @@ class WebworkDom {
   WebworkDom(WebworkDocument document, WebworkDomSink sink)
       : document = WebworkDocumentHandle(document, sink);
 
+  WebworkDom._scoped(WebworkDocument document, WebworkDomSink sink)
+      : document = WebworkDocumentHandle(
+          document,
+          WebworkScopedDomSink(document, sink),
+          const WebworkDomScope(),
+        );
+
   /// The sink's meter, which is what a run record reports.
   int get mutationCount => document._sink.mutationCount;
+}
+
+/// The D35 §4 scope-bound proxy (seam S31): the **only** handle that may be
+/// injected into an agent tool call or an agent-initiated script run.
+///
+/// A section whose content is withheld (the S9 predicate — a password
+/// section) is **structurally absent** from it: not enumerated, not
+/// addressable, never returned by `find`, present in a parent's `children`
+/// only as a contentless [WebworkChildSlot.isOpaque] slot that keeps its
+/// index, and not writable. Its writes pass through a [WebworkScopedDomSink],
+/// which also refuses any write whose transitive effect reaches an absent
+/// section.
+///
+/// A type of its own, so a consumer that must only ever hold the proxy —
+/// `WebworkAgentDocument` — can say so in its signature rather than trusting
+/// every caller.
+final class WebworkScopedDom extends WebworkDom {
+  WebworkScopedDom(super.document, super.sink) : super._scoped();
+}
+
+/// Which sections a scoped handle leaves out (D35 §4.1).
+///
+/// It asks the one S9 predicate and holds no type test of its own (§4.5).
+class WebworkDomScope {
+  const WebworkDomScope();
+
+  /// Whether [section] is absent from the handle. The root never is — a
+  /// document's root is the handle's own starting point, and the format never
+  /// lets a password section be one.
+  bool hides(WebworkSection section) =>
+      section.id != section.document?.rootId &&
+      webworkWithholdsPasswordContent(section);
+
+  /// Whether every section reachable from [section] through internal child
+  /// slots — [section] itself included — is present in the handle.
+  bool subtreeVisible(WebworkSection section) {
+    final document = section.document;
+    final seen = <String>{};
+    bool walk(WebworkSection s) {
+      if (!seen.add(s.id)) return true;
+      if (hides(s)) return false;
+      for (final child in s.children) {
+        if (!child.ref.isInternal) continue;
+        final target = document?.sections[child.ref.sectionId];
+        if (target != null && !walk(target)) return false;
+      }
+      return true;
+    }
+
+    return walk(section);
+  }
 }
 
 /// §2.2 — the document handle.
 class WebworkDocumentHandle {
   final WebworkDocument _document;
   final WebworkDomSink _sink;
+  final WebworkDomScope? _scope;
 
-  WebworkDocumentHandle(this._document, this._sink);
+  WebworkDocumentHandle(this._document, this._sink, [this._scope]);
 
   String get rootId => _document.rootId;
 
-  WebworkSectionHandle get root => WebworkSectionHandle(_document.root, _sink);
+  WebworkSectionHandle get root =>
+      WebworkSectionHandle(_document.root, _sink, _scope);
+
+  bool _present(WebworkSection section) => !(_scope?.hides(section) ?? false);
 
   /// Every section in the document, in no particular order.
   List<WebworkSectionHandle> get sections => [
         for (final section in _document.sections.values)
-          WebworkSectionHandle(section, _sink),
+          if (_present(section)) WebworkSectionHandle(section, _sink, _scope),
       ];
 
   /// The section with [id], or null. Null rather than a throw because "is there
   /// a section with this id" is a question a script legitimately asks.
+  ///
+  /// Under a scope, a section the scope hides answers exactly as an id that
+  /// was never allocated does (D35 §4.3): a distinguishable denial would be an
+  /// existence oracle.
   WebworkSectionHandle? section(String id) {
     final section = _document.sections[id];
-    return section == null ? null : WebworkSectionHandle(section, _sink);
+    return section == null || !_present(section)
+        ? null
+        : WebworkSectionHandle(section, _sink, _scope);
   }
 
   /// The section with [id] or a [WebworkDomException] — the form to use when
@@ -191,9 +260,10 @@ class WebworkDocumentHandle {
         const WebworkCategoryResolver().effectiveByPrimaryPath(_document);
     return [
       for (final section in _document.sections.values)
-        if (query.matches(WebworkBoardProjection.sectionLookup(
-            section, effective[section.id] ?? const <String>{})))
-          WebworkSectionHandle(section, _sink),
+        if (_present(section) &&
+            query.matches(WebworkBoardProjection.sectionLookup(
+                section, effective[section.id] ?? const <String>{})))
+          WebworkSectionHandle(section, _sink, _scope),
     ];
   }
 
@@ -233,8 +303,9 @@ class WebworkDocumentHandle {
 class WebworkSectionHandle {
   final WebworkSection _section;
   final WebworkDomSink _sink;
+  final WebworkDomScope? _scope;
 
-  WebworkSectionHandle(this._section, this._sink);
+  WebworkSectionHandle(this._section, this._sink, [this._scope]);
 
   String get id => _section.id;
   String get headline => _section.headline;
@@ -245,7 +316,7 @@ class WebworkSectionHandle {
   DateTime get created => _section.created;
   DateTime get modified => _section.modified;
 
-  WebworkChildList get children => WebworkChildList(_section, _sink);
+  WebworkChildList get children => WebworkChildList(_section, _sink, _scope);
 
   /// The model object behind this handle.
   ///
@@ -320,8 +391,9 @@ class WebworkSectionHandle {
 class WebworkChildList {
   final WebworkSection _section;
   final WebworkDomSink _sink;
+  final WebworkDomScope? _scope;
 
-  WebworkChildList(this._section, this._sink);
+  WebworkChildList(this._section, this._sink, [this._scope]);
 
   int get length => _section.children.length;
   bool get isEmpty => length == 0;
@@ -334,7 +406,7 @@ class WebworkChildList {
         '(length $length).',
       );
     }
-    return WebworkChildSlot(_section, index, _sink);
+    return WebworkChildSlot(_section, index, _sink, _scope);
   }
 
   List<WebworkChildSlot> toList() =>
@@ -383,22 +455,46 @@ class WebworkChildSlot {
   final WebworkSection _parent;
   final int index;
   final WebworkDomSink _sink;
+  final WebworkDomScope? _scope;
 
-  WebworkChildSlot(this._parent, this.index, this._sink);
+  WebworkChildSlot(this._parent, this.index, this._sink, [this._scope]);
 
   WebworkChild get _child => _parent.children[index];
 
-  WebworkRef get ref => _child.ref;
-  bool get embedded => _child.embedded;
-  String? get alias => _child.alias;
-
-  /// The section this slot points at, or null when it points into another
-  /// document (which a run, scoped to one document, cannot reach).
-  WebworkSectionHandle? get target {
+  WebworkSection? get _targetSection {
     final ref = _child.ref;
     if (!ref.isInternal) return null;
-    final section = _parent.document?.sections[ref.sectionId];
-    return section == null ? null : WebworkSectionHandle(section, _sink);
+    return _parent.document?.sections[ref.sectionId];
+  }
+
+  /// Whether this slot holds a section the scope leaves out (D35 §4.2).
+  ///
+  /// Such a slot keeps its **index** — child-slot operations are index-based,
+  /// so omitting it would make every later index point at the wrong section —
+  /// and carries nothing else: no id, no type, no headline, no content. Its
+  /// [ref], [embedded] and [alias] refuse, [target] is null, and it cannot be
+  /// removed or moved.
+  bool get isOpaque {
+    final target = _targetSection;
+    return target != null && (_scope?.hides(target) ?? false);
+  }
+
+  WebworkChild get _visibleChild {
+    if (isOpaque) throw const WebworkDomException('This child slot is opaque.');
+    return _child;
+  }
+
+  WebworkRef get ref => _visibleChild.ref;
+  bool get embedded => _visibleChild.embedded;
+  String? get alias => _visibleChild.alias;
+
+  /// The section this slot points at, or null when it points into another
+  /// document (which a run, scoped to one document, cannot reach) or is
+  /// [isOpaque].
+  WebworkSectionHandle? get target {
+    final section = _targetSection;
+    if (section == null || isOpaque) return null;
+    return WebworkSectionHandle(section, _sink, _scope);
   }
 
   void remove() => _sink.apply(
@@ -407,4 +503,108 @@ class WebworkChildSlot {
           'index': index,
         }),
       );
+}
+
+/// Raised when a write through a scoped handle would reach a section the
+/// handle does not carry (D35 §4.4).
+///
+/// Its message names **visibility**, never the reason a section is absent —
+/// a refusal that said why would say what is there.
+class WebworkDomVisibilityException extends WebworkDomException {
+  const WebworkDomVisibilityException()
+      : super('The target is not fully visible to this handle.');
+}
+
+/// The write half of the D35 §4 proxy: validates each command against the
+/// [document] it will apply to, then hands it to [inner].
+///
+/// Two refusals, and they are different on purpose:
+/// * a command that **names** an absent section fails exactly as it would for
+///   an id that was never allocated (§4.3);
+/// * a command whose **effect** reaches one — deleting, moving or unlinking a
+///   subtree that holds it — is a [WebworkDomVisibilityException] (§4.4):
+///   Webwork does not half-delete a subtree, and it does not let a caller
+///   relocate what it cannot see.
+///
+/// Used on both sides of the isolate boundary: the worker validates against
+/// its replica, and the owner validates again against the real document
+/// before it applies — §4.4's re-check on the real model, not a trust in what
+/// the worker sent.
+class WebworkScopedDomSink implements WebworkDomSink {
+  final WebworkDocument document;
+  final WebworkDomSink inner;
+  final WebworkDomScope scope;
+
+  WebworkScopedDomSink(this.document, this.inner,
+      [this.scope = const WebworkDomScope()]);
+
+  @override
+  int get mutationCount => inner.mutationCount;
+
+  @override
+  void apply(WebworkDomCommand command) {
+    _check(command);
+    inner.apply(command);
+  }
+
+  WebworkSection _present(Object? id) {
+    final section = id is String ? document.sections[id] : null;
+    if (section == null || scope.hides(section)) {
+      throw WebworkDomException('No section with id "$id" in this document.');
+    }
+    return section;
+  }
+
+  WebworkSection? _slotTarget(WebworkSection parent, Object? index) {
+    if (index is! int || index < 0 || index >= parent.children.length) {
+      return null; // the replay reports a bad index in its own words
+    }
+    final ref = parent.children[index].ref;
+    return ref.isInternal ? document.sections[ref.sectionId] : null;
+  }
+
+  void _reachable(WebworkSection? section) {
+    if (section != null && !scope.subtreeVisible(section)) {
+      throw const WebworkDomVisibilityException();
+    }
+  }
+
+  void _check(WebworkDomCommand command) {
+    final args = command.args;
+    switch (command.kind) {
+      case WebworkDomCommandKind.createSection:
+        if (args['parentId'] != null) _present(args['parentId']);
+        _creatable(args['type']);
+      case WebworkDomCommandKind.deleteSection:
+        _reachable(_present(args['id']));
+      case WebworkDomCommandKind.updateHeadline ||
+            WebworkDomCommandKind.updateContent ||
+            WebworkDomCommandKind.updateCategories ||
+            WebworkDomCommandKind.updateTemplate ||
+            WebworkDomCommandKind.restructureSheet:
+        _present(args['id']);
+      case WebworkDomCommandKind.updateType:
+        _present(args['id']);
+        _creatable(args['type']);
+      case WebworkDomCommandKind.insertChild:
+        _present(args['parentId']);
+        if (args['documentLocator'] == null) _present(args['sectionId']);
+      case WebworkDomCommandKind.removeChild:
+        _reachable(_slotTarget(_present(args['parentId']), args['index']));
+      case WebworkDomCommandKind.moveChild:
+        final from = _present(args['fromParentId']);
+        _present(args['toParentId']);
+        _reachable(_slotTarget(from, args['fromIndex']));
+    }
+  }
+
+  /// A scoped handle cannot make a section it would then refuse to show: a
+  /// section of a withheld type would vanish from the handle the moment it
+  /// existed.
+  void _creatable(Object? type) {
+    if (type is String &&
+        webworkTypeWithholdsContent(WebworkSectionType.parse(type))) {
+      throw const WebworkDomVisibilityException();
+    }
+  }
 }

@@ -158,6 +158,8 @@ int main() {
     test('WONEPRPC104-S2: the view a script gets matches the section type '
         '[0922]', () async {
       final doc = sampleDoc();
+      // The user's own path (D35 §4.7): an agent-initiated run's document
+      // does not carry a password section at all, which woneprpd137 tests.
       final result = await runScript(doc, '''
 import 'package:webwork/webwork.dart';
 
@@ -169,7 +171,7 @@ List<String> main() {
   }
   return out;
 }
-''');
+''', profile: ScriptProfile.full);
 
       expect(result.error?.message, isNull);
       final out = (result.value! as List).cast<String>();
@@ -187,6 +189,7 @@ List<String> main() {
       // `content` is asked for too: it is the raw map, and the *only* reason it
       // is empty is the snapshot, not a check the view makes.
       final doc = sampleDoc();
+      // The user's path: the password view exists there, and yields no value.
       final result = await runScript(doc, '''
 import 'package:webwork/webwork.dart';
 
@@ -201,7 +204,7 @@ List<String> main() {
     section.content.keys.join(','),
   ];
 }
-''');
+''', profile: ScriptProfile.full);
 
       expect(result.error?.message, isNull);
       final out = (result.value! as List).cast<String>();

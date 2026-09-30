@@ -467,6 +467,9 @@ BridgedClass _childSlotBridge() => BridgedClass(
       name: 'ChildSlot',
       getters: {
         'index': (_, target) => (target as WebworkChildSlot).index,
+        // D35 §4.2: a slot holding what the handle does not carry. Its other
+        // members refuse; its index is true.
+        'isOpaque': (_, target) => (target as WebworkChildSlot).isOpaque,
         'embedded': (_, target) => (target as WebworkChildSlot).embedded,
         'alias': (_, target) => (target as WebworkChildSlot).alias,
         'target': (_, target) => (target as WebworkChildSlot).target,

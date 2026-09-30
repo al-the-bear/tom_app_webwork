@@ -343,6 +343,17 @@ and deliberately **not** a mirror of the Dart API — `Section.type` is a string
 here, matching the D1 §3.1 `type:` key the document itself uses, and the §2.4
 typed content views are not in it at all.
 
+## What an agent-initiated run can see (D35 §4)
+
+An agent-initiated run (`ScriptProfile.agent`) gets the **scope-bound proxy**
+as its `document`: a password section is not there at all, and its slot in a
+parent reads `isOpaque`, keeping its index. The owner applies such a run's
+writes through the proxy's sink again, against the real document, rather than
+trusting what the worker's replica accepted. A user-initiated run's `document`
+is the whole document (§4.7). Every **agent tool call** receives the proxy
+whatever the profile, so a user's script calling `agents.invoke` meets the same
+absence an agent does.
+
 ## The agents corpus, and the guard it is
 
 `package:webwork/agents.dart` is a **second** library, registered only when the
