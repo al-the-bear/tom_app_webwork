@@ -60,6 +60,10 @@ enum WebworkTodoPriority {
 /// `Duration`: `P1D` and `PT24H` denote the same span but are different
 /// authored text, and D8 keeps the text so a save is byte-stable. Only the
 /// DeepWork adapter interprets it, at consumption.
+/// The property a todo's tags answer under in the D2 §6a index and the board
+/// lookup — what the D19 `tag` facet lowers onto.
+const webworkTodoTagsProperty = 'tags';
+
 class WebworkTodo {
   /// Stable todo id (becomes the iCalendar `UID` on export).
   final String id;

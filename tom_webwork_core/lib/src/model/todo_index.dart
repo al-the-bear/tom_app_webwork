@@ -178,7 +178,7 @@ Object? webworkTodoProperty(WebworkTodo todo, String key) => switch (key) {
       WebworkMatchCondition.keyPriority => todo.priority?.wire,
       WebworkMatchCondition.keyDue => todo.due,
       'estimate' => todo.estimate,
-      'tags' => todo.tags,
+      webworkTodoTagsProperty => todo.tags,
       'dependencies' => todo.dependencies,
       _ => null,
     };

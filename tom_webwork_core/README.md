@@ -677,6 +677,29 @@ edits, undo and merge are one path. It is the third instance of the D2 §6a
 index contract: an entry is one edge, and `query` filters edges by their
 source section's type and categories.
 
+## Decks (D22 §3, §8.1)
+
+`webworkSlideList` builds the slide-list IR — the `(sectionUuid, slideIndex)`
+sequence a presentation view and every exporter consume. It is a filter over
+the serialize visitor's own page stream, not a walk of its own: the root's own
+page is slide 0, child sections follow depth-first, an embedded section stays
+inside its host's slide. Under `filter: slides` only sections marked
+`presentation.slide: true` become slides. A broken ordinary reference keeps its
+slot as a placeholder under `all` and is skipped with a warning under
+`slides`. A password section is never a slide, and a password **root** is an
+empty deck — stricter than print, which shows its Title.
+
+`webworkRenderPresentation` is the D5 §8 presentation profile over that IR: a
+self-contained HTML deck, one `<section>` per slide and one slide per printed
+page in the 16:9 or 4:3 box, speaker notes never on the face. It takes the IR
+and no document, so an exporter cannot walk the tree. A `#RRGGBB` background is
+drawn; a template id or an asset id travels as `data-background`.
+
+The board grammar carries D19's two positions: `tag` as the last `match:`
+facet (an item facet over the todo's `tags`) and the `milestone: { target }`
+block on a manual column, in the key order `name, match, manual, milestone,
+sort, order`. Only their shape is wave 1.
+
 ## Where a heading lands (D5 §6)
 
 `WebworkRebasedHeading` is the one place a heading's level is decided:

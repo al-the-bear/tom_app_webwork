@@ -121,9 +121,14 @@ class SectionCodec {
 
   WebworkSection fromMap(Map<String, Object?> map) {
     final childrenRaw = (map['children'] as List?) ?? const [];
+    final type = WebworkSectionType.parse(map['type'] as String);
+    // D22 §2.3 / D27 §2.2: a reader ignores `presentation` and `template` on a
+    // password section, as a writer drops them — a password is never a slide
+    // and never stamped.
+    final readsMarkers = !webworkTypeWithholdsContent(type);
     return WebworkSection(
       id: map['id'] as String,
-      type: WebworkSectionType.parse(map['type'] as String),
+      type: type,
       headline: (map['headline'] as String?) ?? '',
       categories: ((map['categories'] as List?) ?? const []).cast<String>().toList(),
       created: DateTime.parse(map['created'] as String),
@@ -137,12 +142,12 @@ class SectionCodec {
             alias: raw['alias'] as String?,
           ),
       ],
-      presentation: map['presentation'] == null
+      presentation: !readsMarkers || map['presentation'] == null
           ? null
           : WebworkPresentation.fromMap(
               (map['presentation'] as Map).cast<String, Object?>(),
             ),
-      template: (map['template'] as bool?) ?? false,
+      template: readsMarkers && ((map['template'] as bool?) ?? false),
     );
   }
 }

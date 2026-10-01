@@ -138,14 +138,19 @@ class WebworkMatchCondition {
   static const keyPriority = 'priority';
   static const keyDue = 'due';
 
-  /// §5.1 fixed facet order. D19 extends it with `tag` **last**; wave 1
-  /// neither writes nor accepts that position (seam S1).
+  /// D19 §3.3's item facet: the todo items whose `tags` include a listed
+  /// value. It lowers onto the todo's own `tags` property, so the evaluator,
+  /// the todo index and the drop planner need no name of their own for it.
+  static const keyTag = 'tag';
+
+  /// §5.1 fixed facet order, with D19's `tag` last.
   static const _facetOrder = [
     keyType,
     keyCategory,
     keyStatus,
     keyPriority,
     keyDue,
+    keyTag,
   ];
 
   final List<WebworkSectionType> types;
@@ -158,6 +163,9 @@ class WebworkMatchCondition {
   final DateTime? dueFrom;
   final DateTime? dueTo;
 
+  /// D19's `tag` facet: any of these in the item's `tags`.
+  final List<String> tags;
+
   const WebworkMatchCondition({
     this.types = const [],
     this.categories = const [],
@@ -166,6 +174,7 @@ class WebworkMatchCondition {
     this.dueKeyword,
     this.dueFrom,
     this.dueTo,
+    this.tags = const [],
   });
 
   /// Whether this condition names an item facet, which is what makes a column
@@ -175,7 +184,8 @@ class WebworkMatchCondition {
       priorities.isNotEmpty ||
       dueKeyword != null ||
       dueFrom != null ||
-      dueTo != null;
+      dueTo != null ||
+      tags.isNotEmpty;
 
   bool get isEmpty =>
       types.isEmpty &&
@@ -208,6 +218,7 @@ class WebworkMatchCondition {
         if (dueTo != null) 'to': WebworkTodo.encodeDate(dueTo!),
       };
     }
+    if (tags.isNotEmpty) map[keyTag] = _collapse(tags);
     return map;
   }
 
@@ -218,7 +229,7 @@ class WebworkMatchCondition {
     for (final key in map.keys) {
       if (!_facetOrder.contains(key)) {
         throw FormatException(
-          'Unknown board match facet: "$key". Wave 1 accepts '
+          'Unknown board match facet: "$key". The facets are '
           '${_facetOrder.join(", ")}.',
         );
       }
@@ -257,6 +268,7 @@ class WebworkMatchCondition {
       dueKeyword: dueKeyword,
       dueFrom: dueFrom,
       dueTo: dueTo,
+      tags: _list(map[keyTag]),
     );
   }
 
@@ -297,6 +309,10 @@ class WebworkMatchCondition {
         keyPriority,
         WebworkAnyOf(priorities.map((p) => p.wire).toList()),
       ));
+    }
+
+    if (tags.isNotEmpty) {
+      terms.add(WebworkQueryTerm(webworkTodoTagsProperty, WebworkAnyOf(tags)));
     }
 
     final day = DateTime.utc(today.year, today.month, today.day);
@@ -371,38 +387,56 @@ class WebworkBoardColumn {
   /// Anchor references, in display order. Populated only on manual columns.
   List<WebworkCardAnchor> order;
 
+  /// D19 §3.1: the target date that makes a manual column a **milestone**.
+  /// Null on every condition column and on a plain manual one.
+  WebworkMilestone? milestone;
+
   WebworkBoardColumn.condition({
     required this.name,
     required WebworkMatchCondition this.match,
     this.sort,
-  }) : order = [];
+  })  : order = [],
+        milestone = null;
 
   WebworkBoardColumn.manual({
     required this.name,
     List<WebworkCardAnchor>? order,
+    this.milestone,
   })  : match = null,
         sort = null,
         order = order ?? [];
 
   bool get manual => match == null;
 
-  /// The canonical mapping, keys in §5.1 order
-  /// (`name, match, manual, sort, order`).
+  /// Whether this column is a D19 milestone — exactly "carries a `milestone`
+  /// block". Its identity is the column on its board; there is no milestone id.
+  bool get isMilestone => milestone != null;
+
+  /// The canonical mapping, keys in §5.1 order as D19 §3.1 extends it
+  /// (`name, match, manual, milestone, sort, order`).
   Map<String, Object?> toMap() => {
         'name': name,
         if (match != null) 'match': match!.toMap(),
         if (manual) 'manual': true,
+        if (milestone != null) 'milestone': milestone!.toMap(),
         if (sort != null) 'sort': sort!.name,
         if (manual) 'order': order.map((a) => a.encode()).toList(),
       };
 
-  static const _keyOrder = ['name', 'match', 'manual', 'sort', 'order'];
+  static const _keyOrder = [
+    'name',
+    'match',
+    'manual',
+    'milestone',
+    'sort',
+    'order',
+  ];
 
   static WebworkBoardColumn fromMap(Map<dynamic, dynamic> map) {
     for (final key in map.keys) {
       if (!_keyOrder.contains(key)) {
         throw FormatException(
-          'Unknown board column key: "$key". Wave 1 accepts '
+          'Unknown board column key: "$key". The keys are '
           '${_keyOrder.join(", ")}.',
         );
       }
@@ -433,8 +467,16 @@ class WebworkBoardColumn {
       if (rawOrder != null && rawOrder is! List) {
         throw FormatException('Board column "$name": "order" must be a list');
       }
+      final rawMilestone = map['milestone'];
+      if (rawMilestone != null && rawMilestone is! Map) {
+        throw FormatException(
+            'Board column "$name": "milestone" must be a mapping');
+      }
       return WebworkBoardColumn.manual(
         name: name,
+        milestone: rawMilestone == null
+            ? null
+            : WebworkMilestone.fromMap(rawMilestone as Map, column: name),
         order: [
           for (final entry in (rawOrder as List? ?? const []))
             WebworkCardAnchor.parse(entry.toString()),
@@ -442,6 +484,13 @@ class WebworkBoardColumn {
       );
     }
 
+    if (map.containsKey('milestone')) {
+      throw FormatException(
+        'Board column "$name" is a condition column; a milestone is a manual '
+        'column, because its large todos are an explicit sequence, not a '
+        'query (D19 §3.1).',
+      );
+    }
     final rawMatch = map['match'];
     if (rawMatch is! Map) {
       throw FormatException('Board column "$name": "match" must be a mapping');
@@ -454,6 +503,44 @@ class WebworkBoardColumn {
           : WebworkBoardSortKey.parse(map['sort'].toString()),
     );
   }
+}
+
+/// D19 §3.1's `milestone` block: a required, date-only target.
+///
+/// Only the shape lives here. What a milestone *means* — the computed and
+/// actual dates, at-risk, progress — is D19's planning layer, read from this
+/// block and never written into it.
+class WebworkMilestone {
+  /// The target day, at UTC midnight.
+  final DateTime target;
+
+  WebworkMilestone({required DateTime target})
+      : target = DateTime.utc(target.year, target.month, target.day);
+
+  Map<String, Object?> toMap() => {'target': WebworkTodo.encodeDate(target)};
+
+  static WebworkMilestone fromMap(Map<dynamic, dynamic> map,
+      {required String column}) {
+    for (final key in map.keys) {
+      if (key != 'target') {
+        throw FormatException(
+            'Board column "$column": unknown milestone key "$key"');
+      }
+    }
+    final target = map['target'];
+    if (target == null) {
+      throw FormatException(
+          'Board column "$column": a milestone requires a "target" date');
+    }
+    return WebworkMilestone(target: WebworkTodo.decodeDate(target));
+  }
+
+  @override
+  bool operator ==(Object other) =>
+      other is WebworkMilestone && other.target == target;
+
+  @override
+  int get hashCode => target.hashCode;
 }
 
 /// A kanban section body: an optional default sort plus the ordered columns.

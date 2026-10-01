@@ -174,16 +174,26 @@ void main() {
       );
     });
 
-    test('reserves the D19 tag facet and milestone block — wave 1 rejects them',
-        () {
-      // Seam S1: reserved *positions*, not writable fields. A wave-1 build that
-      // silently accepted them would emit a body a wave-1 reader cannot round-trip.
+    test('reads the D19 tag facet, and still refuses a facet outside the '
+        'grammar', () {
+      // Seam S1: D19's positions are read and written in wave 1 (woneqr10);
+      // a key outside the grammar is still refused rather than dropped, since
+      // a body this reader cannot round-trip must not be saved as if it could.
+      final board = boardCodec.boardFromContent({
+        'columns': [
+          {
+            'name': 'Open',
+            'match': {'tag': 'milestone-1'},
+          },
+        ],
+      });
+      expect(board.columns.single.match!.tags, ['milestone-1']);
       expect(
         () => boardCodec.boardFromContent({
           'columns': [
             {
               'name': 'Open',
-              'match': {'tag': 'milestone-1'},
+              'match': {'label': 'milestone-1'},
             },
           ],
         }),
