@@ -1083,10 +1083,12 @@ or "it stopped syncing" is a `document.save.failed`, a `sync.cycle` whose
 Two rules hold at every producer. **Locators and classes, never contents**: a
 line names a document by locator and a section by UUID, and an error by its
 type — not a headline, a body, an undo label (which is the user's words), a
-password field or a key. The collaboration controller's two failures also keep
-the error's text as `reason`, which describes a folder's store and never an
-annotation. And the field map is **data**: nothing is interpolated
-into a sentence on the way in.
+password field or a key. A failure enters as its type and whatever it says
+about itself structurally — `webworkFailureFields`, over the
+`WebworkStructuredFailure` a failure implements to report an HTTP status, an
+operation or a locator — and **never as its text**, which a producer outside
+this codebase wrote and which can quote the file it failed on. And the field
+map is **data**: nothing is interpolated into a sentence on the way in.
 
 | Operation | Level | Logged by | When, and what it carries |
 | --- | --- | --- | --- |
@@ -1106,8 +1108,10 @@ into a sentence on the way in.
 | `annotation.paused` | warn | the GitHub Issues store | GitHub refused an annotation write with a rate limit, and the store holds its writes until `until`: `repository`, `scope`, `section`, `kind` (`quota`, `throttle`, `blocked`), `until` |
 | `annotation.marker-index.incomplete` | warn | the GitHub Issues store | The marker enumeration could not vouch for completeness: `repository`, `scope`, `cause`, `reportedTotal`, `known` |
 | `collaboration.discover` | warn | D11 §4.1 discovery | Both collaboration files present: `folder`, `using`, `ignored`, `present` |
-| `collaboration.open.failed` | error | the annotation controller | A folder's store could not be opened: `folder`, `error`, `reason` |
-| `collaboration.convert`, `collaboration.convert.failed` | info, error | the annotation controller | A D11 §4.2 form conversion: `folder`, `from`, `to`, and on failure `error` and `reason` |
+| `collaboration.open.failed` | error | the annotation controller | A folder's store could not be opened: `folder`, `error` (its type), and what the failure reports structurally (e.g. `status`, `operation`, `section`, `locator`, `requested`, `cause`) |
+| `collaboration.convert`, `collaboration.convert.failed` | info, error | the annotation controller | A D11 §4.2 form conversion: `folder`, `from`, `to`, and on failure the failure's structural fields as for `collaboration.open.failed` |
+| `collaboration.probe.failed` | warn | the annotation controller | A D11 §5 source probe could not ask a backend: `folder`, `backend`, and the failure's structural fields |
+| `collaboration.migrate.failed` | error | the backend migration panel | A §5 copy or retirement failed: `folder`, `step`, and the failure's structural fields |
 | `cache.blob.evicted` | debug | `WebworkStorageCache` | Blobs evicted under the quota: `evicted`, `heldBytes`, `quotaBytes` |
 | `cache.blob.write-failed`, `cache.meta.write-failed`, `cache.index.write-failed` | warn | `WebworkStorageCache` | A cache write was dropped (the cache is disposable): `error` |
 | `cache.key.unavailable` | warn | the desktop root | The cache cipher key could not be read: `error` |

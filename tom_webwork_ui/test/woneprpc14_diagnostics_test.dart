@@ -117,7 +117,13 @@ void main() {
       expect(logged.single.fields['folder'], _folder);
       expect(logged.single.fields['error'],
           'WebworkAnnotationBackendUnavailable');
-      expect('${logged.single.fields['reason']}', contains('token'));
+      // Structure, not the failure's text (woneprpd166): which backend was
+      // asked for, and no `reason`.
+      expect(
+        logged.single.fields['requested'],
+        isIn(WebworkAnnotationBackend.values.map((b) => b.wire)),
+      );
+      expect(logged.single.fields.containsKey('reason'), isFalse);
 
       // Dismissing the dialog is not deleting the evidence.
       controller.dismiss(controller.errors.single);

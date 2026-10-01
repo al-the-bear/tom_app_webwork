@@ -17,6 +17,7 @@ import 'package:flutter/material.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 
 import 'annotation_controller.dart';
+import 'backend_prose.dart';
 
 /// What the indicator says: the label, the tooltip's first paragraph, whether
 /// it is a wait rather than a failure, and whether selecting it would send
@@ -186,7 +187,7 @@ Future<void> reportWebworkAnnotationErrors(
         title: const Text('Annotations are unavailable'),
         content: Text(
           'The collaboration store for ${error.scope.folder} could not be '
-          'opened.\n\n${error.error}\n\n'
+          'opened.\n\n${webworkAnnotationOpenFailureMessage(error.error)}\n\n'
           'The document is open and editable; its comments, anchored todos and '
           'sidecar appointments are not shown.',
         ),

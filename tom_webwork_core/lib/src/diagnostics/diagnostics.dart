@@ -49,11 +49,11 @@ class WebworkDiagnosticEvent {
   }) : at = (at ?? DateTime.now()).toUtc();
 
   Map<String, Object?> toMap() => {
-        'at': at.toIso8601String(),
-        'level': level.name,
-        'operation': operation,
-        ...fields,
-      };
+    'at': at.toIso8601String(),
+    'level': level.name,
+    'operation': operation,
+    ...fields,
+  };
 }
 
 /// A finding that has to be **both shown and logged**.
@@ -92,10 +92,10 @@ class WebworkDiagnosticNotice {
   /// whenever a finding is carried across an await, which is every time one
   /// travels out of a factory.
   WebworkDiagnosticEvent get event => WebworkDiagnosticEvent(
-        operation: operation,
-        level: level,
-        fields: fields,
-      );
+    operation: operation,
+    level: level,
+    fields: fields,
+  );
 
   @override
   String toString() => 'WebworkDiagnosticNotice($level $operation: $message)';
@@ -128,7 +128,7 @@ class WebworkNullDiagnostics implements WebworkDiagnostics {
 /// [capacity] events are kept and the oldest are dropped.
 class WebworkInMemoryDiagnostics implements WebworkDiagnostics {
   WebworkInMemoryDiagnostics({this.capacity = 500})
-      : assert(capacity > 0, 'a zero-capacity sink is a null sink');
+    : assert(capacity > 0, 'a zero-capacity sink is a null sink');
 
   final int capacity;
   final List<WebworkDiagnosticEvent> _events = [];
@@ -146,3 +146,25 @@ class WebworkInMemoryDiagnostics implements WebworkDiagnostics {
 
   void clear() => _events.clear();
 }
+
+/// A failure that can say what it is without its text (D3 §7.1).
+///
+/// An exception's `toString()` is prose from whoever raised it, and the log's
+/// rule is that a field map carries structure only: a sidecar parse error can
+/// quote the file it failed on, which is where people's comments are, and a
+/// network library's message is not something this codebase wrote. A failure
+/// that knows structural facts about itself — an HTTP status, which operation,
+/// which section — states them here, so a log site can record them without
+/// knowing the failure's type, including types it may not name.
+abstract interface class WebworkStructuredFailure {
+  /// Structural facts only: identifiers, codes and kinds — never a message, a
+  /// body, or text a producer outside this codebase wrote.
+  Map<String, Object> get diagnosticFields;
+}
+
+/// The field map a failure is logged under: its type, and whatever it says
+/// about itself structurally ([WebworkStructuredFailure]). Never its text.
+Map<String, Object> webworkFailureFields(Object error) => {
+  'error': error.runtimeType.toString(),
+  if (error is WebworkStructuredFailure) ...error.diagnosticFields,
+};

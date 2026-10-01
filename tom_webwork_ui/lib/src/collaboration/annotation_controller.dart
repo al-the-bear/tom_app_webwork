@@ -779,14 +779,16 @@ class WebworkAnnotationController extends ChangeNotifier {
       // the dialog is dismissed and the fact is then gone from the process. The
       // payload is a locator and a reason — never a bucket, a token or a key —
       // which is D3 §7.1's rule stated as the shape of the map rather than as
-      // care taken at the call site.
+      // care taken at the call site — and the failure enters it as its type
+      // and what it says about itself structurally, never as its text.
       diagnostics.log(WebworkDiagnosticEvent(
         operation: 'collaboration.open.failed',
         level: WebworkDiagnosticLevel.error,
         fields: {
           'folder': scope.folder,
-          'error': error.runtimeType.toString(),
-          'reason': '$error',
+          // Structure only (D3 §7.1): the failure's text can quote the file
+          // it failed on.
+          ...webworkFailureFields(error),
         },
       ));
     } finally {
@@ -1007,6 +1009,17 @@ class WebworkAnnotationController extends ChangeNotifier {
         }
       } catch (error) {
         unreachable[backend] = error;
+        // The panel says only that the check could not be made; what failed is
+        // recorded here, as structure (D3 §7.1).
+        diagnostics.log(WebworkDiagnosticEvent(
+          operation: 'collaboration.probe.failed',
+          level: WebworkDiagnosticLevel.warn,
+          fields: {
+            'folder': scope.folder,
+            'backend': backend.wire,
+            ...webworkFailureFields(error),
+          },
+        ));
       }
     }
     final probe =
@@ -1293,8 +1306,7 @@ class WebworkAnnotationController extends ChangeNotifier {
           'folder': scope.folder,
           'from': from.name,
           'to': target.name,
-          'error': error.runtimeType.toString(),
-          'reason': '$error',
+          ...webworkFailureFields(error),
         },
       ));
       rethrow;
@@ -1350,8 +1362,9 @@ class WebworkAnnotationController extends ChangeNotifier {
         level: WebworkDiagnosticLevel.error,
         fields: {
           'folder': scope.folder,
-          'error': error.runtimeType.toString(),
-          'reason': '$error',
+          // Structure only (D3 §7.1): the failure's text can quote the file
+          // it failed on.
+          ...webworkFailureFields(error),
         },
       ));
     }

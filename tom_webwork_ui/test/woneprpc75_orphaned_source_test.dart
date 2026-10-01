@@ -467,8 +467,10 @@ void main() {
       );
       expect(said.data, contains('Could not check'));
       expect(said.data, contains('GitHub Issues'));
-      expect(said.data, contains('connection closed'),
-          reason: 'the raw failure is kept, as everywhere else in this panel');
+      expect(said.data, contains('diagnostics log'));
+      expect(said.data, isNot(contains('connection closed')),
+          reason: 'the failure is logged as structure, never shown as its '
+              'text (woneprpd166)');
       // No button: there is nothing established to retire.
       expect(find.byKey(const Key('webwork-orphan-retire-github-issues')),
           findsNothing);

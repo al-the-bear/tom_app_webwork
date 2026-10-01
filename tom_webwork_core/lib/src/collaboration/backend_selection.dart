@@ -12,6 +12,7 @@
 ///    apart from a genuine concurrent edit.
 library;
 
+import '../diagnostics/diagnostics.dart';
 import '../github/github_locator.dart';
 import '../model/annotation.dart';
 import 'annotation_store.dart';
@@ -41,7 +42,8 @@ enum WebworkAnnotationBackend {
 /// Raised when a scope cannot serve the backend it was configured for.
 ///
 /// Deliberately an exception rather than a fallback: see the file header.
-class WebworkAnnotationBackendUnavailable implements Exception {
+class WebworkAnnotationBackendUnavailable
+    implements Exception, WebworkStructuredFailure {
   final WebworkAnnotationScope scope;
   final WebworkAnnotationBackend requested;
   final String reason;
@@ -51,6 +53,9 @@ class WebworkAnnotationBackendUnavailable implements Exception {
     required this.requested,
     required this.reason,
   });
+
+  @override
+  Map<String, Object> get diagnosticFields => {'requested': requested.wire};
 
   @override
   String toString() =>

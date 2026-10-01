@@ -321,10 +321,11 @@ void main() {
       expect(failure.data, contains('still stores its annotations in '
           'GitHub Issues'));
       expect(failure.data, contains('Running it again is safe'));
-      // The raw exception is kept UNDER the sentence, never instead of it: the
-      // shell may not name a backend's exception types (S26 / D2 §4.2), so the
-      // only thing it can offer a bug report is the text.
-      expect(failure.data, contains('connection closed'));
+      // Not the exception's text (woneprpd166): it was written for a
+      // developer and can quote the file it failed on. What failed is logged
+      // as structure, and the sentence says where.
+      expect(failure.data, contains('diagnostics log'));
+      expect(failure.data, isNot(contains('connection closed')));
 
       expect(find.byKey(const Key('webwork-migrate-run')), findsOneWidget,
           reason: 'the whole point of a safe failure is that you can retry it');
@@ -465,8 +466,9 @@ void main() {
           reason: 'a step whose sentence duplicated another would be a step '
               'the operator cannot tell apart');
       for (final step in WebworkMigrationStep.values) {
-        expect(say(step), contains('connection closed'),
-            reason: 'every unnamed failure keeps its raw text');
+        expect(say(step), contains('diagnostics log'));
+        expect(say(step), isNot(contains('connection closed')),
+            reason: 'no unnamed failure shows its raw text (woneprpd166)');
       }
     });
   });

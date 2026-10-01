@@ -43,7 +43,8 @@ import 'github_rate_limits.dart';
 import '../yaml/yaml_writer.dart';
 
 /// Raised when GitHub answers, but not in a way the backend can act on.
-class WebworkGitHubAnnotationException implements Exception {
+class WebworkGitHubAnnotationException
+    implements Exception, WebworkStructuredFailure {
   final String sectionId;
   final String operation;
   final Object? cause;
@@ -53,6 +54,17 @@ class WebworkGitHubAnnotationException implements Exception {
     this.operation, {
     this.cause,
   });
+
+  /// The section, the operation (a phrase this file writes), and GitHub's
+  /// status — not GitHub's message, which is not this codebase's text.
+  @override
+  Map<String, Object> get diagnosticFields => {
+        'section': sectionId,
+        'operation': operation,
+        if (cause != null) 'cause': cause.runtimeType.toString(),
+        if (cause case final GitHubException github)
+          'status': github.statusCode,
+      };
 
   @override
   String toString() => 'Annotations on section $sectionId: could not '

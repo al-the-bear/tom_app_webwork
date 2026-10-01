@@ -554,8 +554,22 @@ class _WebworkBackendMigrationPanelState
   /// that is the whole reassurance — the swap happens only after the copy
   /// returns, so "still in X" is a fact about the live store and not a
   /// remembered hope.
-  String _say(Object error, WebworkMigrationStep step) =>
-      webworkMigrationFailureMessage(
+  String _say(Object error, WebworkMigrationStep step) {
+    // The conversion's failure is logged by the controller that ran it; the
+    // other acts are this panel's, so it records them — as structure, since
+    // the sentence below deliberately does not carry the failure's text.
+    if (step != WebworkMigrationStep.convert) {
+      widget.controller.diagnostics.log(WebworkDiagnosticEvent(
+        operation: 'collaboration.migrate.failed',
+        level: WebworkDiagnosticLevel.error,
+        fields: {
+          'folder': widget.scope.folder,
+          'step': step.name,
+          ...webworkFailureFields(error),
+        },
+      ));
+    }
+    return webworkMigrationFailureMessage(
         error,
         step: step,
         active: widget.controller.backendOf(widget.scope) ??
@@ -565,6 +579,7 @@ class _WebworkBackendMigrationPanelState
             // a value read after an await.
             WebworkAnnotationBackend.sidecar,
       );
+  }
 
   Future<void> _run(WebworkAnnotationBackend target) async {
     setState(() {

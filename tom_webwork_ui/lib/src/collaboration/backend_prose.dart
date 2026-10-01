@@ -92,7 +92,38 @@ String webworkSourceProbeFailureMessage(
   Object failure,
 ) =>
     'Could not check whether ${webworkBackendLabel(backend)} still holds '
-    'annotations for this folder.\n\n$failure';
+    'annotations for this folder. The details were written to the '
+    'diagnostics log.';
+
+/// Why a folder's collaboration store could not be opened, as a sentence.
+///
+/// Never the failure's own text: a `toString()` was written for a developer
+/// (a `StateError` prints `Bad state: …`), and a sidecar parse error quotes
+/// the file it failed on, which is where people's comments are. What the
+/// failure was is in the D3 §7 log as structure ([webworkFailureFields]); the
+/// dialog says what it means and points there.
+String webworkAnnotationOpenFailureMessage(Object error) {
+  if (error is WebworkAnnotationBackendUnavailable) {
+    return '${webworkBackendLabel(error.requested)} cannot store this '
+        "folder's annotations: ${error.reason}.";
+  }
+  if (error is WebworkUnreachableException) {
+    return 'The service that holds them could not be reached. Check the '
+        'connection, then open the document again.';
+  }
+  // The controller's own refusals: written for a reader, and only the
+  // `Bad state: ` prefix is a developer's.
+  if (error is StateError) return error.message;
+  if (error is WebworkStructuredFailure) {
+    final status = error.diagnosticFields['status'];
+    if (status != null) {
+      return 'The service that holds them answered with an error '
+          '(HTTP $status). The details were written to the diagnostics log.';
+    }
+  }
+  return 'Their collaboration file could not be read. The details were '
+      'written to the diagnostics log.';
+}
 
 /// Which act of the §5 / §4.2 surface failed.
 enum WebworkMigrationStep {
@@ -135,7 +166,10 @@ String webworkMigrationFailureMessage(
   // rather than through a shared supertype that does not exist.
   if (failure is StateError) return failure.message;
   if (failure is ArgumentError) return '${failure.message}';
-  return '${_stepReassurance(step, active)}\n\n$failure';
+  // Not the failure's text: it was written for a developer and can quote the
+  // file it failed on. The panel logs it as structure (D3 §7.1).
+  return '${_stepReassurance(step, active)}\n\nThe details were written to '
+      'the diagnostics log.';
 }
 
 String _stepReassurance(
