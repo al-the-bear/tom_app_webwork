@@ -48,6 +48,8 @@ void main() {
           elapsed: const Duration(milliseconds: 240),
           sectionId: 'sec-1',
           mutationCount: 3,
+          outputLines: 2041,
+          droppedOutputLines: 41,
           undoEntryId: 'undo-1',
           failureReason: error?.message,
         ),
@@ -83,6 +85,8 @@ void main() {
         'status': 'ok',
         'elapsedMs': 240,
         'mutationCount': 3,
+        'outputLines': 2041,
+        'droppedOutputLines': 41,
         'undoEntryId': 'undo-1',
       });
     });

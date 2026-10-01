@@ -58,6 +58,18 @@ class ScriptRunRecord {
   /// Number of D2 mutations the run applied (§6.2 mutation budget).
   final int mutationCount;
 
+  /// How many lines the run wrote, across both streams (D33 §5.4), counting
+  /// the ones the transcript did not keep.
+  ///
+  /// A count and never a line: the transcript is content and stays off the
+  /// D3 §7 log, but "printed nothing" and "printed two thousand lines" are
+  /// facts about the run, like [mutationCount] — and without them a silent run
+  /// and a runaway look the same in a log.
+  final int outputLines;
+
+  /// How many of [outputLines] the transcript dropped at its ceiling.
+  final int droppedOutputLines;
+
   /// The undo group this run composed to, when it mutated anything (§3.1).
   final String? undoEntryId;
 
@@ -75,6 +87,8 @@ class ScriptRunRecord {
     this.documentWithheld = const [],
     this.sectionId,
     this.mutationCount = 0,
+    this.outputLines = 0,
+    this.droppedOutputLines = 0,
     this.undoEntryId,
     this.failureReason,
   });
@@ -90,6 +104,8 @@ class ScriptRunRecord {
     required Duration elapsed,
     String? sectionId,
     int mutationCount = 0,
+    int outputLines = 0,
+    int droppedOutputLines = 0,
     String? undoEntryId,
     String? failureReason,
   }) =>
@@ -104,6 +120,8 @@ class ScriptRunRecord {
         elapsed: elapsed,
         sectionId: sectionId,
         mutationCount: mutationCount,
+        outputLines: outputLines,
+        droppedOutputLines: droppedOutputLines,
         undoEntryId: undoEntryId,
         failureReason: failureReason,
       );
@@ -140,6 +158,8 @@ class ScriptRunRecord {
         'status': status.name,
         'elapsedMs': elapsed.inMilliseconds,
         'mutationCount': mutationCount,
+        'outputLines': outputLines,
+        'droppedOutputLines': droppedOutputLines,
         if (undoEntryId != null) 'undoEntryId': undoEntryId,
         if (failureReason != null) 'failureReason': failureReason,
       };

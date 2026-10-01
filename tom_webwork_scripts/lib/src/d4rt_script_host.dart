@@ -159,6 +159,7 @@ class WebworkD4rtScriptHost implements WebworkScriptHost {
     }
     stopwatch.stop();
 
+    final output = transcript.settle();
     final result = WebworkScriptResult(
       record: ScriptRunRecord.fromResolution(
         resolution,
@@ -173,6 +174,10 @@ class WebworkD4rtScriptHost implements WebworkScriptHost {
         // count is what the budget meters, and reporting zero for a failed run
         // would hide the case the budget exists for.
         mutationCount: sink.mutationCount,
+        // Counts, never text (§7.1): the transcript itself rides on the
+        // result, which is not what the log is written from.
+        outputLines: output.lines.length + output.droppedLines,
+        droppedOutputLines: output.droppedLines,
         // Only a run that survived left an entry: a rollback records nothing.
         undoEntryId: status == ScriptRunStatus.ok && sink.mutationCount > 0
             ? runId
@@ -184,7 +189,7 @@ class WebworkD4rtScriptHost implements WebworkScriptHost {
       ),
       value: value,
       error: error,
-      output: transcript.settle(),
+      output: output,
       sheetShifts:
           status == ScriptRunStatus.ok ? sink.sheetShifts : const [],
       // A run that did not survive was rolled back by its group, the tool
