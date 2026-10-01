@@ -508,7 +508,11 @@ more than one document at once:
   widget. A jump routed through the controller has to be *addressed*, and
   addressing it needs the document's locator, which is null in every context
   with no shell around it: the editor would have ignored the jump with no
-  diagnosis. The frame list renders only when the failure has positions, which
+  diagnosis. The one jump that *is* routed is the D33 §6.3 one: a frame inside
+  a spliced section names that section, so it opens as its own tab and its body
+  takes a reveal the controller holds for it (`requestReveal` / `takeReveal`)
+  and puts the caret on the section's own line; with no shell to open a tab,
+  the jump lands on the marker in the host instead. The frame list renders only when the failure has positions, which
   is only a parse failure; a frame is offered as a **button** only where there
   is an editor to move, so a read-only body shows the same rows with no
   handler. Four behaviours are load-bearing. A section that has never been run renders **nothing**, not an

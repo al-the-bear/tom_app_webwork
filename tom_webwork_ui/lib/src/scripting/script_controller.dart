@@ -363,6 +363,39 @@ class WebworkScriptController extends ChangeNotifier {
   /// panel costs no entry.
   final Map<String, Set<String>> _collapsed = {};
 
+  /// D33 §5.4's jump **across a splice**: a frame inside a section spliced in
+  /// at run time (§6.3) opens that section as its own tab, at its own line.
+  ///
+  /// The one jump that has to be routed. Within a section the panel calls its
+  /// editor directly; here the editor that must move its caret belongs to a
+  /// tab that may not exist yet, so the request is left here, addressed by
+  /// locator and section, and the target body takes it when it mounts — or at
+  /// once, if it is already showing. One request per section: a second jump
+  /// before the first is taken replaces it.
+  void requestReveal(
+    String locator,
+    String sectionId, {
+    required int line,
+    int? column,
+  }) {
+    (_reveals[locator] ??= {})[sectionId] = (line: line, column: column);
+    notifyListeners();
+  }
+
+  /// Takes the pending reveal for [sectionId] of [locator], or null.
+  ///
+  /// Taking removes it, so a caret is moved once and not again on every later
+  /// rebuild. It does not notify: it is called from inside the notification
+  /// that announced it.
+  ({int line, int? column})? takeReveal(String locator, String sectionId) {
+    final forDocument = _reveals[locator];
+    final reveal = forDocument?.remove(sectionId);
+    if (forDocument != null && forDocument.isEmpty) _reveals.remove(locator);
+    return reveal;
+  }
+
+  final Map<String, Map<String, ({int line, int? column})>> _reveals = {};
+
   /// Drops the device state for every section of [locator] — a closed document.
   ///
   /// **Per document, and deliberately not per section.** A section may be open
@@ -372,6 +405,7 @@ class WebworkScriptController extends ChangeNotifier {
   void forgetDocument(String locator) {
     final had = _runs.remove(locator) != null;
     final collapsed = _collapsed.remove(locator) != null;
+    _reveals.remove(locator);
     if (had || collapsed) notifyListeners();
   }
 

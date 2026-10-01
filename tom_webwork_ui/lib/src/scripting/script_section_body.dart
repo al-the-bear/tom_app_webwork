@@ -116,10 +116,15 @@ class _WebworkScriptSectionBodyState extends State<WebworkScriptSectionBody> {
     _scripts?.removeListener(_onScripts);
     _scripts = scripts;
     scripts?.addListener(_onScripts);
+    // A tab opened by a jump from another section's panel (§6.3) finds its
+    // reveal waiting; after the frame, so the field and focus exist.
+    WidgetsBinding.instance.addPostFrameCallback((_) => _takeReveal());
   }
 
   void _onScripts() {
-    if (mounted) setState(() {});
+    if (!mounted) return;
+    setState(() {});
+    _takeReveal();
   }
 
   /// Mounts the root's analyzer-backed editor, once, if there is one and it
@@ -179,29 +184,76 @@ class _WebworkScriptSectionBodyState extends State<WebworkScriptSectionBody> {
   /// Clamped rather than refused when the line is past the end — the source can
   /// have been edited since the run, and landing at the last line is a better
   /// answer than doing nothing while the reader watches.
+  ///
+  /// The exception is a frame inside a **spliced** section (§6.3), whose line is
+  /// that section's own: the section opens as its own tab and its body puts the
+  /// caret there, through a reveal left on the controller — the one jump that
+  /// has to be routed, because its editor may not exist yet.
   void _jumpTo(WebworkScriptFrame frame) {
-    final lines = _source.split('\n');
-    // A frame inside a section spliced into this one (D33 §6.3) has no line
-    // of its own here; what stands for it in this source is its marker.
     final embedded = frame.sectionId;
+    // A frame inside a section spliced into this one (D33 §6.3) is that
+    // section's line, not this one's: open it as its own tab and let its body
+    // put the caret there. Only where a shell can open a tab — without one the
+    // marker that stands for it in this source is the honest landing place.
+    if (embedded != null && _openSpliced(embedded, frame)) return;
+    final lines = _source.split('\n');
     final marker = embedded == null
         ? -1
         : lines.indexWhere((line) =>
             webworkScriptEmbedMarker.firstMatch(line)?.group(2) ==
             WebworkRef.section(embedded).encode());
-    final index = (marker >= 0 ? marker : frame.line - 1)
-        .clamp(0, lines.length - 1);
+    _revealAt(marker >= 0 ? marker + 1 : frame.line, frame.column);
+  }
+
+  /// Opens the spliced section [sectionId] as a tab and leaves it the reveal.
+  /// Answers whether it could.
+  bool _openSpliced(String sectionId, WebworkScriptFrame frame) {
+    final app = WebworkAppState.maybeOf(context);
+    if (app == null) return false;
+    final locator = webworkLocatorOf(app, widget.data.document);
+    if (locator == null) return false;
+    final target = widget.data.document.sections[sectionId];
+    if (target == null || target.type != WebworkSectionType.script) {
+      return false;
+    }
+    app.scripts.requestReveal(
+      locator,
+      sectionId,
+      line: frame.line,
+      column: frame.column,
+    );
+    app.workspace.openSection(locator: locator, sectionId: sectionId);
+    return true;
+  }
+
+  /// Takes a reveal another section's jump left for this one, if there is
+  /// one. Only the section's own live editor takes it — an embed of the same
+  /// section is not where the reader was sent.
+  void _takeReveal() {
+    if (!mounted || !_isOwnEditor) return;
+    final app = WebworkAppState.maybeOf(context);
+    if (app == null) return;
+    final locator = webworkLocatorOf(app, widget.data.document);
+    if (locator == null) return;
+    final reveal = app.scripts.takeReveal(locator, widget.data.section.id);
+    if (reveal != null) _revealAt(reveal.line, reveal.column);
+  }
+
+  /// Puts the caret on 1-based [line], [column]; clamped into the source.
+  void _revealAt(int line, int? column) {
+    final lines = _source.split('\n');
+    final index = (line - 1).clamp(0, lines.length - 1);
     var offset = 0;
     for (var i = 0; i < index; i++) {
       offset += lines[i].length + 1;
     }
-    final column = ((frame.column ?? 1) - 1).clamp(0, lines[index].length);
+    final col = ((column ?? 1) - 1).clamp(0, lines[index].length);
     final session = _session;
     if (session != null) {
-      session.revealLine(index + 1, column + 1);
+      session.revealLine(index + 1, col + 1);
       return;
     }
-    final target = (offset + column).clamp(0, _text.text.length).toInt();
+    final target = (offset + col).clamp(0, _text.text.length).toInt();
     _text.selection = TextSelection.collapsed(offset: target);
     _focus.requestFocus();
   }
