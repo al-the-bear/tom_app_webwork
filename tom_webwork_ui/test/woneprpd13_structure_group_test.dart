@@ -201,7 +201,7 @@ void main() {
 
       final undo = app.undoFor(_locator)!;
       expect(undo.undoCount, 1);
-      app.undo(_locator);
+      await app.undo(_locator);
       await t.pumpAndSettle();
       expect((section(app, _idText).content['blocks'] as List), hasLength(3));
       expect(section(app, _idText).children, isEmpty);

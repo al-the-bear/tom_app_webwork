@@ -17,6 +17,8 @@
 @Timeout(Duration(seconds: 120))
 library;
 
+import 'dart:async';
+
 import 'dart:io';
 import 'dart:typed_data';
 
@@ -159,7 +161,7 @@ Future<void> _settle(WidgetTester tester) async {
 }
 
 Future<void> _create(WidgetTester tester, _Rig rig, String title) async {
-  rig.actions.newDocument(_context(tester));
+  unawaited(rig.actions.newDocument(_context(tester)));
   await tester.pumpAndSettle();
   await tester.enterText(find.byKey(const Key('webwork-create-title')), title);
   await tester.tap(find.byKey(const Key('webwork-create-confirm')));
@@ -228,7 +230,7 @@ void main() {
       // ── Open both, in a fresh session over the same registry: the same
       // command, starting from the registered places.
       rig = await _rig(tester, github, pickers, locations);
-      rig.actions.openDocument(_context(tester));
+      unawaited(rig.actions.openDocument(_context(tester)));
       await tester.pumpAndSettle();
       expect(find.byKey(Key('webwork-location-${dir.path}')), findsOneWidget);
       await tester.tap(
@@ -248,7 +250,7 @@ void main() {
       pickers
         ..nextFile = null
         ..nextDirectory = local;
-      rig.actions.openDocument(_context(tester));
+      unawaited(rig.actions.openDocument(_context(tester)));
       await tester.pumpAndSettle();
       await tester.tap(find.byKey(Key('webwork-location-${dir.path}')));
       await _settle(tester);

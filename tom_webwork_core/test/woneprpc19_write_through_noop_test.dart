@@ -207,7 +207,7 @@ void main() {
       final changes = <WebworkAnnotationChange>[];
       store.changes.listen(changes.add);
 
-      ((WebworkTodoIndex.build(
+      await ((WebworkTodoIndex.build(
         sections: [_todoSection()],
         annotations: store,
         author: 'alexis',

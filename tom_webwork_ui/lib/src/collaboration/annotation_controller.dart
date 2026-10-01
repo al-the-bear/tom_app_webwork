@@ -1441,7 +1441,7 @@ class WebworkAnnotationController extends ChangeNotifier {
     // has nothing left to await on. Each `close` still runs to completion.
     for (final entry in entries) {
       unawaited(_untrackSync(entry));
-      entry.close();
+      unawaited(entry.close());
     }
     // Abandoned, never retired, for the same reason a close abandons: shutting
     // down is not a verdict on a migration. Settled by hand rather than through
@@ -1449,7 +1449,7 @@ class WebworkAnnotationController extends ChangeNotifier {
     // and notify a disposed listener.
     for (final migration in pending) {
       migration._settled = true;
-      migration._source.dispose();
+      unawaited(migration._source.dispose());
     }
     super.dispose();
   }

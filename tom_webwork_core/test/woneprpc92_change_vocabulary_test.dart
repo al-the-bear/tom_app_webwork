@@ -18,6 +18,8 @@
 /// only place that sees both.
 library;
 
+import 'dart:async';
+
 import 'dart:io';
 
 import 'package:test/test.dart';
@@ -141,7 +143,7 @@ Map<WebworkChangeKind, WebworkChangeEvent> _emitAll() {
   doc.recordConflict(WebworkConflictRecord(sectionId: 's1'));
   doc.deleteSection('s1');
 
-  subscription.cancel();
+  unawaited(subscription.cancel());
 
   // The stream is synchronous (§8.2), so everything is already here. If that
   // ever stops being true this reads as a missing kind rather than as a race.

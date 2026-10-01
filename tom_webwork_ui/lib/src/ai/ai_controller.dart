@@ -240,10 +240,10 @@ class WebworkAiController extends ChangeNotifier {
       _agentToolSettingsPersisted = false;
       return;
     }
-    persist(settings).then((ok) {
+    unawaited(persist(settings).then((ok) {
       _agentToolSettingsPersisted = ok;
       notifyListeners();
-    });
+    }));
   }
 
   /// A D35 §5.1 invocation **without** script execution, under the current
@@ -280,10 +280,10 @@ class WebworkAiController extends ChangeNotifier {
       _settingsPersisted = false;
       return;
     }
-    persist(settings).then((ok) {
+    unawaited(persist(settings).then((ok) {
       _settingsPersisted = ok;
       notifyListeners();
-    });
+    }));
   }
 
   /// The servers found by the last scan, or null when none has been run.
@@ -458,7 +458,7 @@ class WebworkAiController extends ChangeNotifier {
   @override
   void dispose() {
     _disposed = true;
-    _noticeSubscription?.cancel();
+    unawaited(_noticeSubscription?.cancel());
     super.dispose();
   }
 }

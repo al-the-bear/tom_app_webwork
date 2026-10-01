@@ -12,6 +12,8 @@
 /// arrived while the push was in flight, keeps one.
 library;
 
+import 'dart:async';
+
 import 'package:test/test.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 import 'package:tom_webwork_testkit/memory_remote.dart';
@@ -190,7 +192,7 @@ void main() {
         written = true;
         // Not awaited: the commit is synchronous inside `onCommit`, and the
         // dirty mark lands before the bytes are applied.
-        annotations.addComment(idTasks, note('c2', 'during the commit'));
+        unawaited(annotations.addComment(idTasks, note('c2', 'during the commit')));
       };
       await engine.syncNow();
       expect(

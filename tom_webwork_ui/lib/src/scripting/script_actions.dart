@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 
@@ -125,12 +127,12 @@ void runWebworkScriptSection(
   // await here would give the caller a second place to handle a failure the
   // §5.4 panel already states.
   if (history == null) {
-    app.scripts.run(document: document, locator: locator, section: section);
+    unawaited(app.scripts.run(document: document, locator: locator, section: section));
     return;
   }
   final label =
       section.headline.isEmpty ? 'Script run' : 'Run "${section.headline}"';
-  history.group(label, () async {
+  unawaited(history.group(label, () async {
     final result = await app.scripts.run(
       document: document,
       locator: locator,
@@ -141,7 +143,7 @@ void runWebworkScriptSection(
     }
     return followWebworkSheetShifts(app, locator, history, result.sheetShifts);
   }).then((edits) => deliverWebworkSheetShiftAnnotations(
-      app, locator, history, edits, label));
+      app, locator, history, edits, label)));
 }
 
 /// The locator [document] is open under, or null.

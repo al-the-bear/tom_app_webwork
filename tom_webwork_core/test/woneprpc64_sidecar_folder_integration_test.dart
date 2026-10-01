@@ -170,7 +170,7 @@ void main() {
 
       // A KDBX *document* arrives. Rule 3 now says encrypted.
       await writeKdbxDocument();
-      writeBundleDocument();
+      await writeBundleDocument();
       expect(
         ((await collaborationFormFor(storage: storage, scope: scope))).form,
         WebworkCollaborationForm.kdbx,
@@ -208,7 +208,7 @@ void main() {
         'and neither is the collaboration file [0921]', () async {
       // A bundle is a *directory*, and it is not named `.webwork.kdbx`, so
       // the name rule alone already rejects it.
-      writeBundleDocument();
+      await writeBundleDocument();
       expect(await folderHoldsKdbxDocument(storage: storage, scope: scope),
           isFalse);
 

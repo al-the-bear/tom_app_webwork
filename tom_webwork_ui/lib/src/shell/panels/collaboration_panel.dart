@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 
@@ -153,7 +155,7 @@ class WebworkCollaborationPanel extends StatelessWidget {
   ) {
     final controller = app.annotations;
     if (controller == null) return;
-    showWebworkBackendMigration(context, controller, scope);
+    unawaited(showWebworkBackendMigration(context, controller, scope));
   }
 }
 

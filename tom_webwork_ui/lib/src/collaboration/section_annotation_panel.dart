@@ -27,6 +27,8 @@
 /// anchor, and never offers its field contents for quoting.
 library;
 
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 import 'package:uuid/uuid.dart';
@@ -117,7 +119,7 @@ class _WebworkSectionAnnotationPanelState
     final section = widget.sectionId;
     // Not `setState`: this runs inside `build`. The flags are read by the
     // same build, and the answer's `setState` below draws the result.
-    store.loadSection(section).then((_) {
+    unawaited(store.loadSection(section).then((_) {
       if (!mounted || section != widget.sectionId) return;
       setState(() {
         _threadInFlight = false;
@@ -134,7 +136,7 @@ class _WebworkSectionAnnotationPanelState
         _threadInFlight = false;
         _threadFailure = error;
       });
-    });
+    }));
   }
 
   /// Asks again, after a failure. The only path that re-asks: a build never

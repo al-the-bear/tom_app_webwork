@@ -56,10 +56,10 @@ void main() {
   ) async {
     final done = Completer<String>();
     zone.zone.run(() {
-      channel
+      unawaited(channel
           .complete(const WebworkAiCompletionRequest(prompt: 'hi'))
           .join()
-          .then(done.complete);
+          .then(done.complete));
     });
     while (!done.isCompleted) {
       zone.pump();
@@ -135,12 +135,12 @@ void main() {
     final zone = _PumpedZone();
     final done = Completer<String>();
     zone.zone.run(() {
-      provider
+      unawaited(provider
           .complete(
             const WebworkAiRequest(task: WebworkAiTask.generate, prompt: 'hi'),
           )
           .join()
-          .then(done.complete);
+          .then(done.complete));
     });
     while (!done.isCompleted) {
       zone.pump();

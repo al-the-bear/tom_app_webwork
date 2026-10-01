@@ -155,7 +155,7 @@ void main() {
     });
 
     test('WONEPRPC10-6: undoing it restores the list, the slot and the section',
-        () {
+        () async {
       final document = documentWith();
       final host = hostOf(document);
       final before = Map<String, Object?>.of(host.content);
@@ -169,7 +169,7 @@ void main() {
       );
       expect(stack.undoCount, 1);
 
-      stack.undo();
+      await stack.undo();
 
       expect(host.content, before,
           reason: 'the item is back where it was, in the order it was in');

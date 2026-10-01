@@ -772,7 +772,7 @@ void main() {
       await tester.pumpAndSettle();
       expect(document.sections.length, beforeSections + 1);
 
-      undo.manager.undo();
+      await undo.manager.undo();
       await tester.pumpAndSettle();
 
       expect(document.sections.length, beforeSections,

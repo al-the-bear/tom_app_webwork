@@ -81,6 +81,9 @@ dependencies:
   yaml: ^3.1.0
 
 dev_dependencies:
+  # tool/future_expectations.dart reads the suites with their types resolved:
+  # whether an `expect` was handed a Future is a type question.
+  analyzer: ^14.0.0
   # The suites hand a store a client of their own.
   http: ^1.2.0
   # Test support shared with the other packages' suites.

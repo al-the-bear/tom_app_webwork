@@ -77,12 +77,13 @@ void main() {
       expect(WebworkAgentOrigin.values, hasLength(1));
     });
 
-    test('WONEPRPD138-4: the context reads consent from the invocation', () {
+    test('WONEPRPD138-4: the context reads consent from the invocation',
+        () async {
       final plain = contextWith(WebworkAgentInvocation.mint());
       expect(plain.allowScriptExecution, isFalse);
-      final e = () {
+      final e = await () async {
         try {
-          webworkAgentTools
+          await webworkAgentTools
               .require('webwork_run_script')
               .call(plain, {'sectionId': idScript});
         } on WebworkAgentToolException catch (e) {

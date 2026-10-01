@@ -305,7 +305,7 @@ void main() {
       expect(after, greaterThan(before),
           reason: 'the model answered and the answer became blocks');
 
-      state.undoFor(locator)!.manager.undo();
+      await state.undoFor(locator)!.manager.undo();
       await tester.pumpAndSettle();
       expect((document.sections[idText]!.content['blocks'] as List).length,
           before,
@@ -366,7 +366,7 @@ void main() {
                 'a name that will not match anything');
       }
 
-      state.undoFor(locator)!.manager.undo();
+      await state.undoFor(locator)!.manager.undo();
       await tester.pumpAndSettle();
       expect(document.sections[idText]!.categories, before);
     }, timeout: const Timeout(Duration(minutes: 8)));

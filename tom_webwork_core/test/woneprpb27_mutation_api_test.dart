@@ -18,6 +18,8 @@
 /// looks edited, and the next §8.3 merge believes stamps.
 library;
 
+import 'dart:async';
+
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 import 'package:test/test.dart';
 
@@ -434,7 +436,7 @@ void main() {
         () {
       final doc = documentWithRoot();
       final search = WebworkSearch();
-      search.follow('doc', doc).cancel();
+      unawaited(search.follow('doc', doc).cancel());
 
       doc.createSection(
         id: 's1',

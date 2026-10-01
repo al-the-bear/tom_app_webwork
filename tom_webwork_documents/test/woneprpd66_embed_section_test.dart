@@ -222,7 +222,7 @@ void main() {
 
     expect(history.undoCount, before + 1);
     expect(history.hasUnsaved('Insert reference'), isTrue);
-    history.undo();
+    await history.undo();
     await tester.pumpAndSettle();
 
     expect(embedsIn(rig.document), isEmpty);

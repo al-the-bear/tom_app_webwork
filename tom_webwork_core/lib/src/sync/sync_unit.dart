@@ -208,7 +208,7 @@ final class WebworkDocumentSyncUnit implements WebworkSyncUnit {
   /// coming back round, and treating them as local edits would make every pull
   /// re-dirty the document and the loop never settle.
   void _bind() {
-    _source?.cancel();
+    unawaited(_source?.cancel());
     _source = open.document.changes.listen((event) {
       if (event.origin == WebworkChangeOrigin.user ||
           event.origin == WebworkChangeOrigin.undo) {

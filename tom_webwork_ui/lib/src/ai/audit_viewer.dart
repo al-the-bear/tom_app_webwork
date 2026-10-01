@@ -54,7 +54,7 @@ class _WebworkAuditViewerState extends State<WebworkAuditViewer> {
   @override
   void dispose() {
     // Not awaited: a cancel takes effect when called.
-    _appended?.cancel();
+    unawaited(_appended?.cancel());
     super.dispose();
   }
 

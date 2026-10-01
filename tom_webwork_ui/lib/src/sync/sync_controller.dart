@@ -906,7 +906,7 @@ class WebworkSyncController extends ChangeNotifier {
   @override
   void dispose() {
     _disposed = true;
-    _feed?.cancel();
+    unawaited(_feed?.cancel());
     _feed = null;
     super.dispose();
   }

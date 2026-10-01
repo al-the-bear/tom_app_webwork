@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/foundation.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 
@@ -113,10 +115,10 @@ class WebworkScriptController extends ChangeNotifier {
       notifyListeners();
       return;
     }
-    persist(value).then((ok) {
+    unawaited(persist(value).then((ok) {
       _settingsPersisted = ok;
       notifyListeners();
-    });
+    }));
   }
 
   /// The D32 §1.2 gate, and the only one.

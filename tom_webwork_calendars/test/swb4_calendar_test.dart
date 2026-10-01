@@ -122,7 +122,7 @@ WebworkCollaboration collaboration() {
 /// reason, rather than through a stand-in that would only prove the shape.
 Future<WebworkAnnotationStore> annotationStore() async {
   final medium = MemoryBundleMedium();
-  medium.writeString(
+  await medium.writeString(
     WebworkCollaborationFiles.yaml,
     const WebworkCollaborationCodec().encode(collaboration()),
   );

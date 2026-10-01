@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:appflowy_editor/appflowy_editor.dart';
 import 'package:flutter/material.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
@@ -211,7 +213,7 @@ SelectionMenuItem webworkEmbedMenuItem({
           ? null
           : editorState.document.nodeAtPath([selection.start.path.first]);
       menuService.dismiss();
-      onEmbed(block?.id);
+      unawaited(onEmbed(block?.id));
     },
   );
 }

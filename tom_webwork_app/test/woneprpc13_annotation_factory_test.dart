@@ -191,7 +191,7 @@ void main() {
         ],
       );
       expect(built.store, isA<WebworkGitHubIssueAnnotationStore>());
-      built.store.dispose();
+      await built.store.dispose();
     });
 
     test('WONEPRPC13-9: without one it refuses, naming the reason', () async {

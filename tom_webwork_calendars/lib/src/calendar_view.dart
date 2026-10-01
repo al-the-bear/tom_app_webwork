@@ -112,8 +112,8 @@ class WebworkCalendarViewState extends State<WebworkCalendarView> {
   /// any section an event names, which is right for a document-wide index and
   /// would widen this one to every calendar section in the document.
   void _follow() {
-    _documentFeed?.cancel();
-    _storeFeed?.cancel();
+    unawaited(_documentFeed?.cancel());
+    unawaited(_storeFeed?.cancel());
     final section = widget.section;
     _index = WebworkEventIndex.build(
       sections: [section],
@@ -204,8 +204,8 @@ class WebworkCalendarViewState extends State<WebworkCalendarView> {
 
   @override
   void dispose() {
-    _documentFeed?.cancel();
-    _storeFeed?.cancel();
+    unawaited(_documentFeed?.cancel());
+    unawaited(_storeFeed?.cancel());
     _documentFeed = null;
     _storeFeed = null;
     widget.onBlockSelected?.call(null);
@@ -220,7 +220,7 @@ class WebworkCalendarViewState extends State<WebworkCalendarView> {
     final section = widget.scope.resolver(WebworkRef.section(event.sectionId));
     if (section == null) return;
     widget.onOpenSection?.call(section, event);
-    showDialog<void>(
+    unawaited(showDialog<void>(
       context: context,
       builder: (context) => Dialog(
         key: ValueKey('overlay-${event.payload.id}'),
@@ -267,7 +267,7 @@ class WebworkCalendarViewState extends State<WebworkCalendarView> {
           ),
         ),
       ),
-    );
+    ));
   }
 
   // ---------------------------------------------------------------- editing

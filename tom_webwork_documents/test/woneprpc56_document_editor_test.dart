@@ -171,7 +171,7 @@ void main() {
       final state = stateOf(tester);
       final transaction = state.transaction
         ..insertText(state.document.root.children.first, 11, ' again');
-      state.apply(transaction);
+      await state.apply(transaction);
       await tester.pump();
 
       expect(firstInsert(h.document), 'Hello world again',
@@ -193,7 +193,7 @@ void main() {
       await tester.pump();
 
       final state = stateOf(tester);
-      state.apply(state.transaction
+      await state.apply(state.transaction
         ..insertText(state.document.root.children.first, 11, '!'));
       await tester.pump();
 
@@ -217,7 +217,7 @@ void main() {
       await tester.pump();
 
       final state = stateOf(tester);
-      state.apply(state.transaction
+      await state.apply(state.transaction
         ..insertText(state.document.root.children.first, 11, '!'));
       await tester.pump();
 
@@ -287,7 +287,7 @@ void main() {
 
       final before = stateOf(tester);
       final state = stateOf(tester);
-      state.apply(state.transaction
+      await state.apply(state.transaction
         ..insertText(state.document.root.children.first, 11, 'X'));
       await tester.pump();
 

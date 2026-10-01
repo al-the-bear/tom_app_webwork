@@ -598,7 +598,7 @@ void main() {
       WebworkSectionType.script,
     ]) {
       test('WONEPRPD13-27 ${source.name}: undo restores the host and removes '
-          'the part', () {
+          'the part', () async {
         final document = documentWith(source);
         final host = document.sections[idHost]!;
         final before = Map<String, Object?>.of(host.content);
@@ -609,7 +609,7 @@ void main() {
 
         extract(document, webworkExtractionTargets(source).last);
         expect(stack.undoCount, 1);
-        stack.undo();
+        await stack.undo();
 
         expect(host.content, before);
         expect(host.children, slots);
@@ -663,7 +663,7 @@ void main() {
       expect(host.children, isEmpty);
     });
 
-    test('WONEPRPD13-30: it is one undo entry', () {
+    test('WONEPRPD13-30: it is one undo entry', () async {
       final document = documentWith(WebworkSectionType.text);
       final host = document.sections[idHost]!;
       extract(document, WebworkSectionType.text);
@@ -677,7 +677,7 @@ void main() {
         newId: counter('m'),
       );
       expect(stack.undoCount, 1);
-      stack.undo();
+      await stack.undo();
 
       expect(host.content, extracted);
       expect(document.sections.containsKey(idNew), isTrue,
@@ -836,7 +836,7 @@ void main() {
     }
 
     test('WONEPRPD13-37: nothing moves; the host gains the slot and the '
-        'block, as one undo entry', () {
+        'block, as one undo entry', () async {
       final document = linked();
       final host = document.sections[idHost]!;
       final target = Map<String, Object?>.of(
@@ -856,7 +856,7 @@ void main() {
           const WebworkChild(ref: WebworkRef.section(idOther), embedded: true));
       expect(blocksOf(host)[1]['type'], webworkEmbedBlockType);
       expect(stack.undoCount, 1);
-      stack.undo();
+      await stack.undo();
       expect(host.children, isEmpty);
       expect(blocksOf(host), hasLength(3));
     });

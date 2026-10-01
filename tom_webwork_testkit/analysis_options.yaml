@@ -28,3 +28,10 @@ include: package:lints/recommended.yaml
 
 # For additional information about configuring this file, see
 # https://dart.dev/guides/language/analysis-options
+
+linter:
+  rules:
+    # A Future is awaited or `unawaited(...)` — see
+    # _copilot_guidelines/futures_in_tests.md at the repository root.
+    - unawaited_futures
+    - discarded_futures

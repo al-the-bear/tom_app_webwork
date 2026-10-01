@@ -81,7 +81,7 @@ Future<WebworkAnnotationStore> annotationStore() async {
         ),
       );
   final medium = MemoryBundleMedium();
-  medium.writeString(
+  await medium.writeString(
     WebworkCollaborationFiles.yaml,
     const WebworkCollaborationCodec().encode(collab),
   );

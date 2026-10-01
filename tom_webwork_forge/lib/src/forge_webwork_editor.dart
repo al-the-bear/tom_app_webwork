@@ -133,7 +133,7 @@ class ForgeWebworkEditor extends ForgeSchemaEditor {
   void dispose() {
     FocusManager.instance.removeListener(_onFocusChanged);
     app.removeListener(_onAppChanged);
-    _stateChanges.close();
+    unawaited(_stateChanges.close());
     _title.dispose();
     _titleExtension.dispose();
     _dirty.dispose();

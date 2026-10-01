@@ -6,6 +6,8 @@
 /// the ways a real one does.
 library;
 
+import 'dart:async';
+
 import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
@@ -104,11 +106,11 @@ Future<Rig> rig(WidgetTester tester) async {
 /// Starts the open command as a host would, with the locator already picked.
 Future<void> open(WidgetTester tester, {List<String>? remembered}) async {
   final context = tester.element(find.byType(WebworkShell));
-  runWebworkOpen(
+  unawaited(runWebworkOpen(
     context,
     pickLocator: (_) async => locator,
     onOpened: (l) async => remembered?.add(l),
-  );
+  ));
   await tester.pumpAndSettle();
 }
 
@@ -266,13 +268,13 @@ void main() {
     final r = await rig(tester);
     r.storage.refuse = () => const WebworkTokenRequiredException('github.com');
     final context = tester.element(find.byType(WebworkShell));
-    runWebworkOpen(
+    unawaited(runWebworkOpen(
       context,
       pickLocator: (_) async => locator,
       explain: (error) => error is WebworkTokenRequiredException
           ? 'Sign in from the status line.'
           : null,
-    );
+    ));
     await tester.pumpAndSettle();
 
     expect(why(tester), 'Sign in from the status line.');
@@ -288,12 +290,12 @@ void main() {
         () => const WebworkStorageException(locator, 'Read-only location');
     final remembered = <String>[];
     final context = tester.element(find.byType(WebworkShell));
-    runWebworkCreate(
+    unawaited(runWebworkCreate(
       context,
       pickLocator: (_, _) async => locator,
       newId: () => idRoot,
       onCreated: (l) async => remembered.add(l),
-    );
+    ));
     await tester.pumpAndSettle();
     await tester.enterText(find.byType(TextField).first, 'Notes');
     await tester.tap(find.text('Create'));
@@ -338,7 +340,7 @@ void main() {
       'without a read [0930]', (tester) async {
     final r = await rig(tester);
     final context = tester.element(find.byType(WebworkShell));
-    runWebworkOpen(context, pickLocator: (_) async => null);
+    unawaited(runWebworkOpen(context, pickLocator: (_) async => null));
     await tester.pumpAndSettle();
     expect(failure(), findsNothing);
     expect(r.storage.reads, 0);

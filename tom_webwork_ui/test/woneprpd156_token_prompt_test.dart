@@ -7,6 +7,8 @@
 /// the root's store, and runs the command again.
 library;
 
+import 'dart:async';
+
 import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
@@ -123,10 +125,10 @@ Future<_Rig> _rig(WidgetTester tester, {WebworkToken? held}) async {
 }
 
 Future<void> _open(WidgetTester tester) async {
-  runWebworkOpen(
+  unawaited(runWebworkOpen(
     tester.element(find.byType(WebworkShell)),
     pickLocator: (_) async => locator,
-  );
+  ));
   await tester.pumpAndSettle();
 }
 

@@ -156,7 +156,7 @@ class CliServerAiChannel {
       subscription = null;
 
       controller.addError(failure);
-      controller.close();
+      unawaited(controller.close());
 
       // Reported first, cancelled second, and the cancel is not awaited. The
       // caller already has its answer, and a cancel that itself hung would
@@ -261,7 +261,7 @@ class CliServerAiChannel {
         },
         onDone: () {
           stopStallTimer();
-          if (!controller.isClosed) controller.close();
+          if (!controller.isClosed) unawaited(controller.close());
         },
       );
 

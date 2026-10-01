@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
@@ -243,7 +245,7 @@ class _AiActionDialogState extends State<_AiActionDialog> {
     if (_app != null) return;
     _app = WebworkAppState.of(context);
     _targetItemId = _defaultTarget();
-    _run();
+    unawaited(_run());
   }
 
   WebworkSection? get _section =>
@@ -546,7 +548,7 @@ class _AiActionDialogState extends State<_AiActionDialog> {
           _targetItemId = id;
           _answer = null;
         });
-        _run();
+        unawaited(_run());
       },
     );
   }

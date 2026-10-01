@@ -26,6 +26,8 @@
 /// as a diff rather than as a bug report from a phone.
 library;
 
+import 'dart:async';
+
 import 'dart:io';
 
 import 'package:flutter/material.dart';
@@ -381,11 +383,11 @@ void main() {
     String locator,
   ) async {
     final context = tester.element(find.byType(Scaffold).first);
-    showWebworkDirtyDialog(
+    unawaited(showWebworkDirtyDialog(
       context,
       locator,
       history: state.undoFor(locator),
-    );
+    ));
     await tester.pumpAndSettle();
     expect(find.text('Discard'), findsOneWidget);
     expect(find.text('Save'), findsOneWidget);
@@ -455,7 +457,7 @@ void main() {
     await cancel(tester);
 
     final context = tester.element(find.byType(Scaffold).first);
-    showWebworkDirtyDialog(context, locator);
+    unawaited(showWebworkDirtyDialog(context, locator));
     await tester.pumpAndSettle();
     expect(find.byKey(const Key('webwork-dirty-plain')), findsOneWidget);
     await cancel(tester);

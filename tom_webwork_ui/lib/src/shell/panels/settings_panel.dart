@@ -16,6 +16,8 @@
 /// settings container.
 library;
 
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 
@@ -1071,7 +1073,7 @@ class _AiFieldsState extends State<_AiFields> {
     // question is "what can I choose from", and a picker that starts empty and
     // needs a click to become useful has made the user do the asking.
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted) widget.ai.refreshWorkspaces();
+      if (mounted) unawaited(widget.ai.refreshWorkspaces());
     });
   }
 
@@ -1328,7 +1330,7 @@ class _DiagnosticsSettingsSectionState
             isExpanded: true,
             value: log.level,
             onChanged: (level) {
-              if (level != null) _setLevel(log, level);
+              if (level != null) unawaited(_setLevel(log, level));
             },
             items: [
               for (final level in WebworkDiagnosticLevel.values)

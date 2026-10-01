@@ -220,7 +220,7 @@ class _WebworkDocumentEditorState extends State<WebworkDocumentEditor> {
       b != null && const DeepCollectionEquality().equals(a, b);
 
   void _dispose() {
-    _transactions?.cancel();
+    unawaited(_transactions?.cancel());
     _transactions = null;
     _editorState.selectionNotifier.removeListener(_reportSelection);
     if (_registered) widget.data.onRichTextBody(null);

@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'dart:ui' show AppExitResponse;
 
 import 'package:flutter/material.dart';
@@ -246,7 +248,7 @@ class _WebworkShellState extends State<WebworkShell> {
     final app = _app;
     final tab = app?.workspace.activeTab;
     if (app == null || tab == null) return;
-    act(app, tab.documentLocator);
+    unawaited(act(app, tab.documentLocator));
   }
 
   @override
