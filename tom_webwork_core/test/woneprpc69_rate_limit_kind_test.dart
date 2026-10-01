@@ -2,7 +2,7 @@
 ///
 /// woneprpb36 taught the storage layer to *choose* a wait for a secondary
 /// limit, and chose two different ones: about a minute for an ordinary
-/// throttle, a quarter of an hour for a content-creation block, both measured
+/// throttle, five minutes for a content-creation block, both measured
 /// rather than guessed. The loop has honoured them since. What did not follow
 /// is the part a user sees — `WebworkStorage` surfaced one
 /// `WebworkRateLimitException` whose only distinguishing field was a time, so

@@ -16,6 +16,8 @@ import 'annotation_journal.dart';
 import '../model/appointment.dart';
 import '../model/collaboration.dart';
 import '../model/comment.dart';
+import '../storage/backoff_policy.dart';
+import '../storage/storage.dart' show WebworkRateLimitKind;
 
 /// The store contract (D11 §3).
 ///
@@ -103,6 +105,26 @@ abstract interface class WebworkAnnotationStore {
   /// pending, so a failed retry is not an error — it is the same answer as
   /// before, and raising would push the user to retry the retry.
   Future<void> retryUndelivered();
+
+  /// The rate limit this store is waiting out, or null when it is not waiting.
+  ///
+  /// A refusal that says "slower" is not a delivery failure, and §7.3's
+  /// undelivered count used to present it as one — the same words as a dead
+  /// network, with a "retry" that met the same refusal a minute later. While a
+  /// pause is in force the store sends nothing on its own: its writes go to
+  /// the journal, and the D28 loop delivers them once [WebworkAnnotationPause
+  /// .until] has passed. [retryUndelivered] — a user asking — asks through a
+  /// throttle and not through a quota or a block, the line the D28 §8 "Sync
+  /// now" draws.
+  ///
+  /// Null once the instant has passed, so a reader never shows a wait that is
+  /// over. Always null for a backend that writes locally.
+  WebworkAnnotationPause? get pause;
+
+  /// How long to wait after a rate limit that stated no instant — the D3 §1.2
+  /// `sync` group's backoff, which the loop hands to every backend it drives.
+  /// A no-op for a backend that meets no rate limits.
+  void adoptBackoff(WebworkBackoffPolicy policy);
 
   /// Retire this store as the folder's annotation source (D11 §5).
   ///
@@ -637,6 +659,13 @@ abstract base class WebworkAnnotationStoreBase
   @override
   Future<void> retryUndelivered() async {}
 
+  /// Never waiting: a backend that writes locally meets no rate limit.
+  @override
+  WebworkAnnotationPause? get pause => null;
+
+  @override
+  void adoptBackoff(WebworkBackoffPolicy policy) {}
+
   @override
   Future<void> retire() async {
     await retireSource();
@@ -750,4 +779,30 @@ abstract base class WebworkAnnotationStoreBase
     }
     return index;
   }
+}
+
+/// A rate limit an annotation store is waiting out (D11 §7.3).
+///
+/// The kind travels with the instant for the reason it does on the D28 §8 line:
+/// a quota reset is a time the backend stated, while a throttle's and a
+/// block's are chosen here, and the three are said differently.
+final class WebworkAnnotationPause {
+  const WebworkAnnotationPause({required this.kind, required this.until});
+
+  final WebworkRateLimitKind kind;
+
+  /// When the store will send again on its own.
+  final DateTime until;
+
+  @override
+  bool operator ==(Object other) =>
+      other is WebworkAnnotationPause &&
+      other.kind == kind &&
+      other.until == until;
+
+  @override
+  int get hashCode => Object.hash(kind, until);
+
+  @override
+  String toString() => 'WebworkAnnotationPause(${kind.name} until $until)';
 }

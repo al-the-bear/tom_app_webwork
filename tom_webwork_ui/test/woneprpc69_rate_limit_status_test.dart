@@ -1,7 +1,7 @@
 /// woneprpc69 — D28 §8 says which limit it met.
 ///
 /// The loop has backed off correctly since woneprpb36: about a minute for a
-/// secondary throttle, a quarter of an hour for a content-creation block, and
+/// secondary throttle, five minutes for a content-creation block, and
 /// the backend's own stated reset for a quota. The status line said the same
 /// eleven words to all three — "Paused until 14:20" — which is a sentence that
 /// is true of one of them.

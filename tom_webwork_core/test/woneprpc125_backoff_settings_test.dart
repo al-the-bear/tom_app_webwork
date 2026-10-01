@@ -53,7 +53,7 @@ void main() {
       expect(WebworkSyncSettings.defaults.backoff.throttleFallback,
           const Duration(minutes: 1));
       expect(WebworkSyncSettings.defaults.backoff.blockFallback,
-          const Duration(minutes: 15));
+          const Duration(minutes: 5));
       expect(WebworkSyncSettings.defaults.backoff.jitterPercent, 25);
       expect(WebworkSyncSettings.defaults.encode(), '',
           reason: 'a settings file records what the user chose, so a later '

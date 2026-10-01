@@ -14,8 +14,85 @@
 library;
 
 import 'package:flutter/material.dart';
+import 'package:tom_webwork_core/tom_webwork_core.dart';
 
 import 'annotation_controller.dart';
+
+/// What the indicator says: the label, the tooltip's first paragraph, whether
+/// it is a wait rather than a failure, and whether selecting it would send
+/// anything.
+typedef WebworkAnnotationIndicatorText = ({
+  String label,
+  String tooltip,
+  bool waiting,
+  bool canRetry,
+});
+
+/// The indicator's words for [count] held sections, given the [pause] the
+/// folders are waiting out (D11 §7.3).
+///
+/// A rate limit is said as a wait, in the three ways the D28 §8 line says one:
+/// a quota's reset is GitHub's own instant and is named; a throttle clears in
+/// about a minute and the line says it is retrying; a block's instant is our
+/// estimate and is said with a `~`. Anything else is the undelivered write it
+/// always was.
+///
+/// Selecting it retries only where a retry can send: through a throttle, not
+/// through a quota or a block, which the store waits out — the line the D28 §8
+/// "Sync now" draws. A control that does nothing when pressed teaches nothing
+/// about when it would work.
+WebworkAnnotationIndicatorText webworkAnnotationIndicatorText({
+  required int count,
+  required WebworkAnnotationPause? pause,
+}) {
+  if (pause == null) {
+    return (
+      label: '$count undelivered',
+      tooltip:
+          'Annotation changes are saved locally and have not reached '
+          'the backend yet. Select to try again.',
+      waiting: false,
+      canRetry: true,
+    );
+  }
+  final at = _clock(pause.until);
+  return switch (pause.kind) {
+    WebworkRateLimitKind.throttle => (
+      label: '$count waiting — retrying',
+      tooltip:
+          'GitHub is throttling our request rate. The annotation '
+          'changes are saved locally and are sent on their own, shortly. '
+          'Select to try now.',
+      waiting: true,
+      canRetry: true,
+    ),
+    WebworkRateLimitKind.blocked => (
+      label: '$count waiting until ~$at',
+      tooltip:
+          'GitHub has paused new comments and issues from this '
+          'account for a while. The annotation changes are saved locally and '
+          'are sent on their own around $at — the time is our estimate, not '
+          "GitHub's.",
+      waiting: true,
+      canRetry: false,
+    ),
+    WebworkRateLimitKind.quota => (
+      label: '$count waiting until $at',
+      tooltip:
+          "GitHub's request quota is used up until $at. The "
+          'annotation changes are saved locally and are sent on their own '
+          'then.',
+      waiting: true,
+      canRetry: false,
+    ),
+  };
+}
+
+String _clock(DateTime at) {
+  final local = at.toLocal();
+  return '${local.hour.toString().padLeft(2, '0')}:'
+      '${local.minute.toString().padLeft(2, '0')}';
+}
 
 /// Shows how many sections have annotation writes still waiting for delivery.
 class WebworkAnnotationIndicator extends StatelessWidget {
@@ -41,12 +118,13 @@ class WebworkAnnotationIndicator extends StatelessWidget {
       final folders =
           controller.offlineFailures.keys.map((scope) => scope.folder).toList()
             ..sort();
+      final text = webworkAnnotationIndicatorText(
+        count: count,
+        pause: controller.pause,
+      );
 
       return Tooltip(
-        message:
-            'Annotation changes are saved locally and have not '
-            'reached the backend yet. Select to try again.'
-            '\n${folders.join('\n')}',
+        message: '${text.tooltip}\n${folders.join('\n')}',
         child: InkWell(
           // Tappable, because until it was the tooltip promised a delivery
           // nothing performed: §7.3 journals the write and `flush()`
@@ -55,17 +133,23 @@ class WebworkAnnotationIndicator extends StatelessWidget {
           // that way — and it is on the indicator because the indicator is
           // where the fact is reported.
           key: const Key('webwork-annotation-indicator'),
-          onTap: controller.retryUndelivered,
+          onTap: text.canRetry ? controller.retryUndelivered : null,
           child: Padding(
             padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
             child: Row(
               mainAxisSize: MainAxisSize.min,
               children: [
-                Icon(Icons.cloud_off_outlined, size: 14, color: color),
+                Icon(
+                  text.waiting
+                      ? Icons.hourglass_bottom
+                      : Icons.cloud_off_outlined,
+                  size: 14,
+                  color: color,
+                ),
                 if (!iconOnly) ...[
                   const SizedBox(width: 4),
                   Text(
-                    '$count undelivered',
+                    text.label,
                     style: Theme.of(
                       context,
                     ).textTheme.labelSmall?.copyWith(color: color),

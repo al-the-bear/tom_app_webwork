@@ -322,6 +322,10 @@ class _WebworkSectionAnnotationPanelState
         ),
       );
     }
+    // Whether the write was delivered, held for a rate limit or journalled
+    // offline, the indicator and the loop both read the store again: a flush
+    // that began a pause is a wait the timer must wake for.
+    app?.annotations?.refresh();
     if (mounted) setState(() {});
   }
 

@@ -18,6 +18,7 @@ import '../storage/storage_cache.dart';
 import '../storage/token_source.dart';
 import '../sync/sync_settings.dart';
 import 'github_locator.dart';
+import 'github_rate_limits.dart';
 
 /// Webwork documents committed straight into a GitHub repository (D3 §2.3).
 ///
@@ -1235,28 +1236,12 @@ class WebworkGitHubStorage extends WebworkStorage {
       // byte-for-byte an authorization failure and only the body disagrees.
       // Reported as rate limiting because that is what the sync loop must do
       // about it: back off and retry, not go and check the token.
-      throw WebworkRateLimitException(
-        locator,
-        // The one place the two secondary shapes are told apart. They arrive
-        // as the same status with the same headers; `blockedFromContentCreation`
-        // is the body's own word for it, and it is the difference between a
-        // wait of a minute and one of a quarter of an hour.
-        kind: error.blockedFromContentCreation
-            ? WebworkRateLimitKind.blocked
-            : WebworkRateLimitKind.throttle,
-        resetAt: _secondaryResetAt(error),
-        cause: error,
-      );
+      throw _rateLimited(locator, error);
     } on GitHubRateLimitException catch (error) {
       // Ahead of the generic arm on purpose: a quota refusal carries a *when*,
       // and flattening it into a plain storage failure is what made the sync
       // loop report a healthy-but-throttled remote as offline.
-      throw WebworkRateLimitException(
-        locator,
-        kind: WebworkRateLimitKind.quota,
-        resetAt: error.rateLimit.resetAt,
-        cause: error,
-      );
+      throw _rateLimited(locator, error);
     } on GitHubException catch (error) {
       throw WebworkStorageException(
         locator,
@@ -1284,29 +1269,20 @@ class WebworkGitHubStorage extends WebworkStorage {
     }
   }
 
-  /// When to try again after a secondary rate limit.
-  ///
-  /// GitHub's `Retry-After` when it stated one, and otherwise the fallback for
-  /// the kind of refusal this is — a throttle and a content-creation block
-  /// clear on different scales (see [WebworkBackoffPolicy.blockFallback]).
-  /// Either way the wait is spread by the [backoff] jitter, additively, so several
-  /// clients refused by the same limit at the same moment do not return to it
-  /// at the same moment.
-  ///
-  /// The distinction between an instruction and a choice is kept where it
-  /// belongs: [GitHubSecondaryRateLimitException.retryAfter] is null when
-  /// GitHub said nothing, and it is *here* — in the layer that owns the sync
-  /// loop's cadence — that a wait is chosen. The API package invents none.
-  DateTime _secondaryResetAt(GitHubSecondaryRateLimitException error) {
-    final base = error.retryAfter ??
-        (error.blockedFromContentCreation
-            ? _backoff.blockFallback
-            : _backoff.throttleFallback);
-    return _clock().add(GitHubRetryPolicy.jittered(
-      base,
-      fraction: _backoff.jitterFraction,
-      sample: jitterSource(),
-    ));
+  /// [error] as the wait it calls for ([webworkGitHubWaitOf]).
+  WebworkRateLimitException _rateLimited(String locator, GitHubException error) {
+    final wait = webworkGitHubWaitOf(
+      error,
+      backoff: _backoff,
+      now: _clock(),
+      jitterSample: jitterSource(),
+    )!;
+    return WebworkRateLimitException(
+      locator,
+      kind: wait.kind,
+      resetAt: wait.until,
+      cause: error,
+    );
   }
 
   static String _basename(String path) {

@@ -207,18 +207,18 @@ void main() {
     test(
         'B36-3: an abuse-detection block waits far longer than a throttle — '
         'they are not the same refusal [0905]', () async {
-      // Measured in woneprpb20: the ordinary throttle cleared in about a
-      // minute, the content-creation block was still in force fifteen minutes
-      // on. Treating the block as a throttle costs fourteen futile polls on
-      // precisely the account that has just been told it is issuing too many
-      // requests — the one thing guaranteed to keep the block in force.
+      // The ordinary throttle clears in about a minute; a content-creation
+      // block, for a client that stops at the refusal, in one to two
+      // (woneprpc126) — and holds for a quarter of an hour for one that keeps
+      // sending. Treating the block as a throttle returns to it while it is
+      // still in force, which is the one thing that keeps it there.
       final b = backend();
       b.server.canned.add(secondaryRateLimited(blocked: true));
 
       final error = await refused(b);
 
       expect(_wait(error), b.storage.backoff.blockFallback);
-      expect(_wait(error), const Duration(minutes: 15));
+      expect(_wait(error), const Duration(minutes: 5));
     });
 
     test(

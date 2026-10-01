@@ -448,6 +448,9 @@ class WebworkSyncController extends ChangeNotifier {
   /// Takes the member registered under [key] off the loop.
   void untrackRetry(String key) => scheduler?.removeRetry(key);
 
+  /// A member's wait has changed; the timer re-reads it.
+  void retriesChanged() => scheduler?.retriesChanged();
+
   /// Takes a closed document off the loop and drops its status.
   ///
   /// The status goes whether or not there is a loop. A workspace with no remote

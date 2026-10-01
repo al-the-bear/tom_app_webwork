@@ -280,6 +280,19 @@ class FakeGitHubServer {
   /// Used to exercise the rate-limit and 5xx backoff paths.
   final List<http.Response> canned = [];
 
+  /// While true, issue and comment **writes** are refused with a
+  /// content-creation block, and everything else is served.
+  ///
+  /// That is the shape GitHub was measured to give a block (woneprpc126):
+  /// reads and git-data writes went through while one was in force. [canned]
+  /// cannot model it, since it answers the next request whatever it is, and a
+  /// block that refused the read before a write would test a block GitHub
+  /// does not impose.
+  bool contentCreationBlocked = false;
+
+  /// The writes [contentCreationBlocked] refused, as `METHOD path`.
+  final List<String> refusedLog = [];
+
   http.Client get client => _FakeClient(this);
 
   // ── Fixture helpers ─────────────────────────────────────────────────────
@@ -427,6 +440,15 @@ class FakeGitHubServer {
     final path = request.url.path;
     requestLog.add('${request.method} $path');
     final segments = request.url.pathSegments;
+
+    if (contentCreationBlocked &&
+        (request.method == 'POST' || request.method == 'PATCH') &&
+        segments.length >= 4 &&
+        segments[0] == 'repos' &&
+        segments[3] == 'issues') {
+      refusedLog.add('${request.method} $path');
+      return secondaryRateLimited(blocked: true);
+    }
 
     final body = request.body.isEmpty
         ? const <String, dynamic>{}
@@ -1146,8 +1168,8 @@ http.Response serverError() => http.Response(
 /// difficulty, since the headers are then byte-for-byte an authorization
 /// failure and only the body says otherwise. [blocked] switches between the
 /// ordinary throttle (clears in about a minute) and the abuse-detection block
-/// (measured still in force fifteen minutes on), which are recovered from
-/// differently.
+/// (one to two minutes for a client that stops at the refusal, a quarter of an
+/// hour for one that keeps sending), which are recovered from differently.
 ///
 /// [retryAfter] models the header GitHub sends on *some* secondary refusals and
 /// omits on others. Both cases are real and they are recovered from

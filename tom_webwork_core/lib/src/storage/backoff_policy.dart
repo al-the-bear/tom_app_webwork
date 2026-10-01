@@ -28,16 +28,18 @@ class WebworkBackoffPolicy {
   /// The same, for the abuse-detection block rather than the ordinary
   /// throttle.
   ///
-  /// Fifteen minutes by default, calibrated on a client that **kept sending**
-  /// after the refusal: an unpaced burst earned a content-creation block still
-  /// in force a quarter of an hour later.
+  /// Five minutes by default. A client that **stops** at the refusal — which
+  /// both Webwork paths do, the sync loop by deferring and the D11 Issues
+  /// store by pausing — was measured to see a block clear in 70 to 113 seconds
+  /// (`woneprpc126`); one that **kept sending** saw it hold for fifteen to
+  /// twenty-four minutes. Five minutes covers the first with room and is what
+  /// a paused annotation store waits before it tries again; an attempt that
+  /// still meets the block pauses for another five, so a long one costs a
+  /// request every five minutes rather than a burst.
   ///
-  /// Two later measurements bound how much this value matters (`woneprpc126`,
-  /// re-run by that live suite): a client that stops at the first refusal —
-  /// which the sync loop does, since it defers — saw a block clear in 70 to
-  /// 113 seconds; and git-data writes, which are all the sync loop makes, were
-  /// not refused while a block was in force. So on the storage path this is a
-  /// conservative wait for a refusal that path has not been seen to receive.
+  /// It is the Issues annotation store that meets blocks: git-data writes,
+  /// which are all the sync loop makes, were not refused while one was in
+  /// force.
   final Duration blockFallback;
 
   /// Spread added to a secondary-limit wait, as a whole percentage of it.
@@ -51,7 +53,7 @@ class WebworkBackoffPolicy {
   final int jitterPercent;
 
   static const defaultThrottleFallback = Duration(minutes: 1);
-  static const defaultBlockFallback = Duration(minutes: 15);
+  static const defaultBlockFallback = Duration(minutes: 5);
   static const defaultJitterPercent = 25;
 
   const WebworkBackoffPolicy({

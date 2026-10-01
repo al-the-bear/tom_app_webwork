@@ -21,6 +21,14 @@ final class _Waiting implements WebworkSyncRetry {
   bool get hasPending => pending > 0;
 
   @override
+  DateTime? notBefore;
+
+  WebworkBackoffPolicy? adopted;
+
+  @override
+  void adoptBackoff(WebworkBackoffPolicy policy) => adopted = policy;
+
+  @override
   Future<void> retry() async {
     woken++;
     if (fails) throw StateError('refused: $key');

@@ -33,18 +33,27 @@
 /// again. The probing runs in a `finally`, so a failed assertion cannot leave
 /// the account refused with nobody watching.
 ///
-/// **Measured on 2026-09-28** (`OBSERVED`, to be updated whenever a run's
-/// report disagrees):
+/// **Measured** (each run prints `OBSERVED` lines; this list is updated
+/// whenever a run disagrees with it):
 ///
-/// * throttle — 910 conditional GETs in 29 s from 8 workers; `Retry-After: 60`;
-///   894 of them `304`, primary quota untouched.
-/// * throttle — two suite runs: 912 and 910 reads in 30 s; **cleared by 73 s
-///   and 69 s** (each the first probe, after the stated minute).
-/// * block — three runs: 83, 82 and 82 comments in 13–14 s from 4 workers;
-///   no `Retry-After` any time; still in force 52 s after the first, **cleared
-///   by 113 s, 70 s and 71 s**. The 15-minute block fallback was calibrated on a
-///   client that kept sending after the refusal; one that stops, as the sync
-///   loop does, saw it clear in under two minutes both times.
+/// * throttle, 2026-09-28 — 910 conditional GETs in 29 s from 8 workers;
+///   `Retry-After: 60`; 894 of them `304`, primary quota untouched. Two suite
+///   runs: 912 and 910 reads in 30 s; **cleared by 73 s and 69 s** (each the
+///   first probe, after the stated minute).
+/// * throttle, 2026-10-01 — 903 reads in 28 s (890 `304`); **cleared by 61 s**.
+/// * block, 2026-09-28 — three runs: 83, 82 and 82 comments in 13–14 s from 4
+///   workers; no `Retry-After` any time; still in force 52 s after the first,
+///   **cleared by 113 s, 70 s and 71 s**.
+/// * block, 2026-10-01 — three runs: 83 comments in 12 s each; no
+///   `Retry-After`; **cleared by 70 s, 70 s and 70 s**, each at the first
+///   probe — so "by", an upper bound at the probe's resolution. A git-data
+///   commit went through during each.
+///
+/// Six of six blocks were over within two minutes for a client that stopped
+/// at the first refusal, which is why `WebworkBackoffPolicy.blockFallback` is
+/// five minutes: the D11 Issues store pauses for it (woneprpd161), and one
+/// that kept sending was earlier seen to hold a block for fifteen to
+/// twenty-four.
 ///
 /// **Gates.** Three, on purpose. The token; `WEBWORK_EARN_SECONDARY_LIMIT=1`,
 /// because configuring the token for the round-trip suites is not agreeing to

@@ -1103,6 +1103,7 @@ into a sentence on the way in.
 | `sync.journal.unreadable` | warn | `WebworkSyncScheduler` | The D3 §4 journal could not be read before a cycle: `locator`, `error` |
 | `annotation.deliver` | error | the annotation panel | An annotation write applied here and not delivered: `scope`, `section`, `error` |
 | `annotation.reverse` | error | the undo stack | An annotation reversal the store refused: `scope`, `section`, `error` |
+| `annotation.paused` | warn | the GitHub Issues store | GitHub refused an annotation write with a rate limit, and the store holds its writes until `until`: `repository`, `scope`, `section`, `kind` (`quota`, `throttle`, `blocked`), `until` |
 | `annotation.marker-index.incomplete` | warn | the GitHub Issues store | The marker enumeration could not vouch for completeness: `repository`, `scope`, `cause`, `reportedTotal`, `known` |
 | `collaboration.discover` | warn | D11 §4.1 discovery | Both collaboration files present: `folder`, `using`, `ignored`, `present` |
 | `collaboration.open.failed` | error | the annotation controller | A folder's store could not be opened: `folder`, `error`, `reason` |

@@ -1380,6 +1380,21 @@ class WebworkAnnotationController extends ChangeNotifier {
             entry.key: Map.unmodifiable(entry.value.store.offlineFailures),
       };
 
+  /// The rate limit the open folders are waiting out, or null.
+  ///
+  /// The latest one when several are, for the reason the D28 §8 workspace line
+  /// reports its latest wait: "paused until" must not promise a delivery that
+  /// one folder's limit will still refuse.
+  WebworkAnnotationPause? get pause {
+    WebworkAnnotationPause? latest;
+    for (final entry in _folders.values) {
+      final pause = entry.store.pause;
+      if (pause == null) continue;
+      if (latest == null || pause.until.isAfter(latest.until)) latest = pause;
+    }
+    return latest;
+  }
+
   /// Total undelivered sections across every open folder.
   int get offlineFailureCount => _folders.values
       .fold(0, (sum, entry) => sum + entry.store.offlineFailures.length);
@@ -1427,7 +1442,14 @@ class WebworkAnnotationController extends ChangeNotifier {
   /// `offlineFailures` is a plain map on the store rather than a stream — it is
   /// written on the flush path, which the shell drives — so the one caller that
   /// knows a flush just happened tells us, instead of every reader polling.
-  void refresh() => notifyListeners();
+  ///
+  /// It also re-arms the loop: a flush can have *begun* a pause, and the timer
+  /// was computed before it existed, so without this a held write would wait
+  /// for the next poll rather than for the instant its pause ends.
+  void refresh() {
+    sync?.retriesChanged();
+    notifyListeners();
+  }
 
   @override
   void dispose() {
@@ -1543,6 +1565,13 @@ final class _FolderRetry implements WebworkSyncRetry {
 
   @override
   bool get hasPending => _entry.store.offlineFailures.isNotEmpty;
+
+  @override
+  DateTime? get notBefore => _entry.store.pause?.until;
+
+  @override
+  void adoptBackoff(WebworkBackoffPolicy policy) =>
+      _entry.store.adoptBackoff(policy);
 
   @override
   Future<void> retry() async {

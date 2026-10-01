@@ -19,6 +19,7 @@ import 'dart:async';
 import 'package:meta/meta.dart';
 
 import '../diagnostics/diagnostics.dart';
+import '../storage/backoff_policy.dart';
 import '../storage/storage.dart';
 import 'sync_engine.dart';
 import 'sync_settings.dart';
@@ -44,6 +45,19 @@ abstract interface class WebworkSyncRetry {
   /// Tries to deliver what is waiting. Completes normally while the transport
   /// is still down: the work stays queued, which is the answer it had.
   Future<void> retry();
+
+  /// The instant before which the timer leaves this member alone, or null.
+  ///
+  /// A rate limit the member is waiting out: retrying inside it is refused
+  /// again, and sending through a content-creation block is what extends it.
+  /// The timer wakes for it (it is a wait like a backend's reset). The manual
+  /// "Sync now" does not consult it and calls [retry]: what an explicit ask
+  /// may send through is the member's to decide, as it is for a backend.
+  DateTime? get notBefore;
+
+  /// The `sync` group's backoff, handed to the member as it is to every
+  /// backend the loop drives.
+  void adoptBackoff(WebworkBackoffPolicy policy);
 }
 
 /// Drives many [WebworkSyncEngine]s off one timer and one head check per tick.
@@ -125,6 +139,9 @@ class WebworkSyncScheduler {
     // user has since changed.
     for (final storage in _activeBackends()) {
       storage.adoptBackoff(settings.backoff);
+    }
+    for (final member in _retries.values) {
+      member.adoptBackoff(settings.backoff);
     }
     _reschedule();
   }
@@ -216,9 +233,18 @@ class WebworkSyncScheduler {
 
   /// Puts [member]'s waiting work under this scheduler's clock.
   void addRetry(WebworkSyncRetry member) {
+    member.adoptBackoff(_settings.backoff);
     _retries[member.key] = member;
     _reschedule();
   }
+
+  /// Re-reads the members' [WebworkSyncRetry.notBefore] for the timer.
+  ///
+  /// A member's wait can begin outside a tick — a write the user made meets
+  /// the limit — and the armed timer was computed before it existed. Without
+  /// this the queue would be retried at the next poll rather than at the
+  /// instant the wait ends.
+  void retriesChanged() => _reschedule();
 
   /// Stops waking the member registered under [key].
   void removeRetry(String key) {
@@ -292,6 +318,12 @@ class WebworkSyncScheduler {
   /// such backend puts the timer on the plain cadence. Only when every
   /// backend is waiting does the timer sleep past it — to the earliest reset.
   Duration _nextDelay() {
+    final backends = _backendDelay();
+    final retry = _retryDelay();
+    return retry != null && retry < backends ? retry : backends;
+  }
+
+  Duration _backendDelay() {
     DateTime? earliest;
     for (final storage in _activeBackends()) {
       final until = _deferrals[storage]?.until;
@@ -301,6 +333,27 @@ class WebworkSyncScheduler {
     if (earliest == null) return pollInterval;
     final wait = earliest.difference(_clock());
     return wait > pollInterval ? wait : pollInterval;
+  }
+
+  /// How long until the first member waiting out a limit may be retried.
+  ///
+  /// Shorter than the poll interval is the point: a block measured to clear in
+  /// a minute or two is delivered when the wait ends, not at the next poll.
+  /// The tick it causes is a whole tick — conditional head reads, answered
+  /// `304` and free — because a timer that ran the queue alone would be a
+  /// second loop.
+  Duration? _retryDelay() {
+    final now = _clock();
+    Duration? soonest;
+    for (final member in _retries.values) {
+      final notBefore = member.notBefore;
+      if (!member.hasPending || notBefore == null) continue;
+      final wait = notBefore.isAfter(now)
+          ? notBefore.difference(now)
+          : Duration.zero;
+      if (soonest == null || wait < soonest) soonest = wait;
+    }
+    return soonest;
   }
 
   Set<WebworkStorage> _activeBackends() =>
@@ -359,7 +412,7 @@ class WebworkSyncScheduler {
   ///   stale.
   Future<void> syncAll() async {
     await _run(_engines.keys.toList(), manual: true);
-    await _retryPending();
+    await _retryPending(manual: true);
   }
 
   /// The D28 §8 manual "Sync now" for one document.
@@ -374,9 +427,15 @@ class WebworkSyncScheduler {
   /// After the containers, and sequentially, for the reason the cycles are:
   /// a burst is what a secondary rate limit punishes. A member that throws
   /// does not stop the others; what it threw is kept in [lastError].
-  Future<void> _retryPending() async {
+  ///
+  /// On the timer a member inside its [WebworkSyncRetry.notBefore] is passed
+  /// over; [manual] asks it anyway.
+  Future<void> _retryPending({bool manual = false}) async {
+    final now = _clock();
     for (final member in _retries.values.toList()) {
       if (!_retries.containsKey(member.key) || !member.hasPending) continue;
+      final notBefore = member.notBefore;
+      if (!manual && notBefore != null && notBefore.isAfter(now)) continue;
       try {
         await member.retry();
       } catch (error) {

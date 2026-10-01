@@ -284,7 +284,7 @@ class WebworkSyncPresentation {
   ///    claims a precision nobody has, about a wait that will be over before a
   ///    user has finished reading it, so the line says the loop is retrying
   ///    and leaves the time out;
-  ///  * **blocked** — clears on the scale of a quarter of an hour, and the
+  ///  * **blocked** — clears on the scale of minutes, and the
   ///    instant is chosen too. Here the time *is* worth saying, because the
   ///    honest answer to it is "come back later" rather than "wait" — so it is
   ///    said with a `~`, which is what distinguishes an estimate from the

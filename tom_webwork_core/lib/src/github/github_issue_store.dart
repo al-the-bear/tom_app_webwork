@@ -22,6 +22,8 @@
 ///    remote edit merge rather than vanish.
 library;
 
+import 'dart:math' as math;
+
 import 'package:meta/meta.dart';
 import 'package:tom_github_api/tom_github_api.dart';
 import 'package:uuid/uuid.dart';
@@ -35,6 +37,9 @@ import '../model/annotation.dart';
 import '../model/appointment.dart';
 import '../model/collaboration.dart';
 import '../model/comment.dart';
+import '../storage/backoff_policy.dart';
+import '../storage/storage.dart' show WebworkRateLimitKind;
+import 'github_rate_limits.dart';
 import '../yaml/yaml_writer.dart';
 
 /// Raised when GitHub answers, but not in a way the backend can act on.
@@ -253,6 +258,39 @@ final class WebworkGitHubIssueAnnotationStore extends WebworkAnnotationStoreBase
   /// expensive per section with nothing said, and the first sign is a bulk
   /// import drawing throttles for no visible reason.
   final WebworkDiagnostics diagnostics;
+
+  WebworkBackoffPolicy _backoff = WebworkBackoffPolicy.defaults;
+
+  /// The D3 §1.2 `sync` group's backoff, which decides how long a pause lasts
+  /// when GitHub stated no instant ([pause]).
+  WebworkBackoffPolicy get backoff => _backoff;
+
+  @override
+  void adoptBackoff(WebworkBackoffPolicy policy) => _backoff = policy;
+
+  /// Samples the [backoff] jitter, in `[0, 1)`. Injectable for tests.
+  double Function() jitterSource = _defaultJitter;
+
+  static final _random = math.Random();
+
+  static double _defaultJitter() => _random.nextDouble();
+
+  WebworkAnnotationPause? _pause;
+
+  /// The rate limit this store is waiting out (D11 §7.3).
+  ///
+  /// This is the backend that meets a content-creation block: an unpaced
+  /// burst of comments earns one, and issue and comment writes are what it
+  /// refuses. A client that stops at the refusal was measured to see it clear
+  /// in a minute or two, so it is a wait and not a failure — the work goes to
+  /// the journal, nothing more is sent until the instant has passed, and the
+  /// D28 loop delivers it then. Sending on through a block is what extends it.
+  @override
+  WebworkAnnotationPause? get pause {
+    final pause = _pause;
+    if (pause == null || !pause.until.isAfter(clock())) return null;
+    return pause;
+  }
 
   WebworkGitHubIssueAnnotationStore({
     required this.client,
@@ -602,11 +640,29 @@ final class WebworkGitHubIssueAnnotationStore extends WebworkAnnotationStoreBase
   Future<void> persist(Set<String> sections) async {
     conflicts.clear();
     offlineFailures.clear();
+    try {
+      await _persist(sections);
+    } finally {
+      // The count is what the user reads, and the queue is what is owed: a
+      // section held by an earlier flush is still owed while the pause lasts.
+      if (pause != null) {
+        for (final entry in await journal.pending()) {
+          offlineFailures[entry.sectionId] = _pause!;
+        }
+      }
+    }
+  }
+
+  Future<void> _persist(Set<String> sections) async {
+    // Nothing is sent while a rate limit is being waited out: the writes are
+    // kept, durably, for the loop to deliver once it is over.
+    if (pause != null) return _holdAll(sections);
     // The queue goes first (§7.3). A flush is the moment this store next talks
     // to GitHub, so it is also the moment it finds out the transport came back
     // — and delivering the new write while last week's is still queued would
     // publish a thread out of the order it was written in.
     await _drainJournal();
+    if (pause != null) return _holdAll(sections);
     // Sorted so a failure part way through a multi-section flush resumes at a
     // predictable point and a request log reads the same twice.
     final ordered = sections.toList()..sort();
@@ -616,17 +672,67 @@ final class WebworkGitHubIssueAnnotationStore extends WebworkAnnotationStoreBase
     // but only after [_settleIndex] has made "not found" mean something.
     final pending = <String>[];
     for (final sectionId in ordered) {
+      // A section after the one that met a limit is not sent either: the
+      // refusal is account-wide, and sending on is what extends it.
+      if (pause != null) {
+        await _hold(sectionId);
+        continue;
+      }
       if (await _push(sectionId, mayCreate: false) ==
           _SectionOutcome.needsIssue) {
         pending.add(sectionId);
       }
     }
     if (pending.isEmpty) return;
+    if (pause != null) return _holdAll(pending);
 
     await _settleIndex();
     for (final sectionId in pending) {
+      if (pause != null) {
+        await _hold(sectionId);
+        continue;
+      }
       await _push(sectionId, mayCreate: true);
     }
+  }
+
+  /// Keeps [sectionId]'s writes for the loop while a [pause] is in force.
+  Future<void> _hold(String sectionId) async {
+    offlineFailures[sectionId] = _pause!;
+    await _journalSection(sectionId);
+  }
+
+  Future<void> _holdAll(Iterable<String> sections) async {
+    for (final sectionId in sections.toList()..sort()) {
+      await _hold(sectionId);
+    }
+  }
+
+  /// Whether [error] is a rate limit, recording the [pause] it calls for.
+  bool _pauseFor(WebworkGitHubAnnotationException error) {
+    final cause = error.cause;
+    if (cause == null) return false;
+    final wait = webworkGitHubWaitOf(
+      cause,
+      backoff: _backoff,
+      now: clock(),
+      jitterSample: jitterSource(),
+    );
+    if (wait == null) return false;
+    _pause = WebworkAnnotationPause(kind: wait.kind, until: wait.until);
+    diagnostics.log(WebworkDiagnosticEvent(
+      operation: 'annotation.paused',
+      level: WebworkDiagnosticLevel.warn,
+      at: clock(),
+      fields: {
+        'repository': '$owner/$repo',
+        'scope': scope.folder,
+        'section': error.sectionId,
+        'kind': wait.kind.name,
+        'until': wait.until.toIso8601String(),
+      },
+    ));
+    return true;
   }
 
   /// Reconciles one section under the D11 §7.3 offline rule.
@@ -639,11 +745,14 @@ final class WebworkGitHubIssueAnnotationStore extends WebworkAnnotationStoreBase
         // nothing to journal if the transport dies in between.
         return _SectionOutcome.needsIssue;
       }
-    } on WebworkGitHubAnnotationException {
-      // GitHub answered and refused — auth, validation, rate limit. Not an
-      // offline condition, and journalling it would hide a request that will
-      // fail identically on replay.
-      rethrow;
+    } on WebworkGitHubAnnotationException catch (error) {
+      // GitHub answered and refused. A rate limit is a wait: the work is kept
+      // for the loop, which sends it once the limit is over. Anything else —
+      // auth, validation — is not an offline condition, and journalling it
+      // would hide a request that will fail identically on replay.
+      if (!_pauseFor(error)) rethrow;
+      await _hold(sectionId);
+      return _SectionOutcome.journalled;
     } catch (error) {
       // Not a GitHub answer — the request never landed. That is the offline
       // case D11 §7.3 owns: queue this section's mutations and let the flush
@@ -1526,6 +1635,16 @@ final class WebworkGitHubIssueAnnotationStore extends WebworkAnnotationStoreBase
 
   @override
   Future<void> retryUndelivered() async {
+    // Asked for, so a throttle is asked through — an instant this side chose,
+    // short, and retired by an answer — and a quota or a block is not: a quota
+    // refuses until its stated reset, and sending into a block is what extends
+    // it. The D28 §8 "Sync now" draws the same line (woneprpd86), so the two
+    // indicators do not answer one refusal two ways.
+    final waiting = pause;
+    if (waiting != null && waiting.kind != WebworkRateLimitKind.throttle) {
+      return;
+    }
+    _pause = null;
     // Cleared here rather than inside the drain, because [persist] has already
     // cleared it and doing it twice would discard failures the first pass of a
     // flush had just recorded. A retry that succeeds must leave the indicator
@@ -1538,8 +1657,11 @@ final class WebworkGitHubIssueAnnotationStore extends WebworkAnnotationStoreBase
     if ((await journal.pending()).isEmpty) return;
     try {
       await replayJournal();
-    } on WebworkGitHubAnnotationException {
-      rethrow;
+    } on WebworkGitHubAnnotationException catch (error) {
+      if (!_pauseFor(error)) rethrow;
+      for (final entry in await journal.pending()) {
+        offlineFailures[entry.sectionId] = _pause!;
+      }
     } catch (error) {
       // Still offline. Every entry the replay did not complete is still owed,
       // and it is re-reported per section rather than once, because the status
