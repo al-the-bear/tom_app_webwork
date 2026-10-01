@@ -23,6 +23,10 @@ The **Flutter half of Webwork's spreadsheet content type**, and only that half
   `restructureSheet` where there is a shell (so other open documents and the
   annotation anchors follow, as one Undo) and to core's
   `webworkRestructureSheet` where there is not. A read-only grid offers none.
+- **Show as Dart** (D34 §3.4) — on a formula cell the same menu offers its
+  lowered Dart expression in a copyable, read-only panel
+  (`showWebworkFormulaAsDart`), on read-only grids too. It is diagnostic only:
+  the formula bar keeps the source and nothing is stored.
   The grid **reloads** when its section's body is rewritten by anything else —
   an undo, a merge, a script, a row operation — rather than writing back the
   copy it held.

@@ -1,0 +1,261 @@
+# D34 §4.4 — the differential conformance corpus.
+#
+# One row per case. Each case is evaluated by BOTH formula backends — the
+# native AST walk and the D4rt interpretation of the lowered expression — and
+# the two results must be structurally equal (variant and error code, not the
+# displayed text). The native result must also equal `expected`: the native
+# backend defines the D7 semantics, and a disagreement is a failure of the
+# D4rt backend, never a reason to change the native answer.
+#
+# A catalog addition in a minor format version (D7 §3.2) adds rows here and no
+# code. The suite checks the corpus's own coverage — every catalog function,
+# every operator, every error token both originated and propagated, every
+# class — so a row deleted by accident fails the run instead of thinning it.
+#
+# Fixture. Every case runs in a document holding:
+#   main   — the case's sheet: `base` merged with the case's `cells`, plus the
+#            case's `formula` written into its `target` (default Z1);
+#   other  — a second spreadsheet in the same document (`other` cells);
+#   prose  — a text section, so a reference to it names a non-spreadsheet;
+# and a second open document `book.webwork` holding one spreadsheet (`ext`).
+# Placeholders in formulas and cells: {other} {prose} {ext} {missing} expand to
+# the unified reference of each (D1 §4), {missing} naming no section at all.
+#
+# Cells use the D7 §1.1 cell mapping: {value: …}, {formula: …} or {$ref: …}.
+# `expected` is one of {number: n}, {text: s}, {boolean: b}, {blank: true},
+# {error: '<D7 §4.3 token>'}.
+
+base:
+  A1: {value: 2}
+  A2: {value: 3}
+  A3: {value: x}
+  A4: {value: true}
+  # A5 is empty.
+  A6: {value: '7'}
+  A7: {value: -1.5}
+  A8: {$ref: '{prose}'}
+  A9: {value: Hello}
+  AA1: {value: 9}
+
+other:
+  A1: {value: 5}
+  A2: {value: 10}
+  B1: {formula: '=A1*3'}
+
+ext:
+  A1: {value: 100}
+  A2: {value: 200}
+
+cases:
+  # ── 1. Every catalog function, at every arity it accepts ─────────────────
+  - {id: cat-sum-empty, class: catalog, formula: '=SUM()', expected: {number: 0}}
+  - {id: cat-sum-one, class: catalog, formula: '=SUM(1)', expected: {number: 1}}
+  - {id: cat-sum-alias, class: catalog, formula: '=SUM(A1:A2)', expected: {number: 5}}
+  - {id: cat-sum-mixed, class: catalog, formula: '=SUM(A1,A2:A3,5)', expected: {number: 10}}
+  - {id: cat-sum-text-scalar, class: catalog, formula: '=SUM(A3)', expected: {error: '#VALUE!'}}
+  - {id: cat-sum-numeric-text-scalar, class: catalog, formula: '=SUM(A6)', expected: {number: 7}}
+  - {id: cat-sum-error-arg, class: catalog, formula: '=SUM(A1:A2,1/0)', expected: {error: '#DIV/0!'}}
+  - {id: cat-average-alias, class: catalog, formula: '=AVERAGE(A1:A2)', expected: {number: 2.5}}
+  - {id: cat-average-variadic, class: catalog, formula: '=AVERAGE(1,2,3)', expected: {number: 2}}
+  - {id: cat-average-zero-numbers, class: catalog, formula: '=AVERAGE(A3:A3)', expected: {error: '#DIV/0!'}}
+  - {id: cat-min-alias, class: catalog, formula: '=MIN(A1:A7)', expected: {number: -1.5}}
+  - {id: cat-min-variadic, class: catalog, formula: '=MIN(4,2)', expected: {number: 2}}
+  - {id: cat-min-zero-numbers, class: catalog, formula: '=MIN(A3:A3)', expected: {error: '#DIV/0!'}}
+  - {id: cat-max-alias, class: catalog, formula: '=MAX(A1:A7)', expected: {number: 3}}
+  - {id: cat-max-variadic, class: catalog, formula: '=MAX(1,5)', expected: {number: 5}}
+  - {id: cat-max-zero-numbers, class: catalog, formula: '=MAX(A9:A9)', expected: {error: '#DIV/0!'}}
+  - {id: cat-count-alias, class: catalog, formula: '=COUNT(A1:A9)', expected: {number: 3}}
+  - {id: cat-count-empty, class: catalog, formula: '=COUNT()', expected: {number: 0}}
+  - {id: cat-count-text-scalar, class: catalog, formula: '=COUNT(1,"a")', expected: {error: '#VALUE!'}}
+  - {id: cat-counta-alias, class: catalog, formula: '=COUNTA(A1:A9)', expected: {number: 7}}
+  - {id: cat-counta-variadic, class: catalog, formula: '=COUNTA(1,"a",A5)', expected: {number: 2}}
+  - {id: cat-round-one, class: catalog, formula: '=ROUND(2.567)', expected: {number: 3}}
+  - {id: cat-round-two, class: catalog, formula: '=ROUND(2.567,2)', expected: {number: 2.57}}
+  - {id: cat-round-none, class: catalog, formula: '=ROUND()', expected: {error: '#VALUE!'}}
+  - {id: cat-round-three, class: catalog, formula: '=ROUND(1,2,3)', expected: {error: '#VALUE!'}}
+  - {id: cat-round-text, class: catalog, formula: '=ROUND("a")', expected: {error: '#VALUE!'}}
+  - {id: cat-abs, class: catalog, formula: '=ABS(A7)', expected: {number: 1.5}}
+  - {id: cat-abs-none, class: catalog, formula: '=ABS()', expected: {error: '#VALUE!'}}
+  - {id: cat-int-negative, class: catalog, formula: '=INT(A7)', expected: {number: -2}}
+  - {id: cat-int-positive, class: catalog, formula: '=INT(2.9)', expected: {number: 2}}
+  - {id: cat-mod-sign, class: catalog, formula: '=MOD(-1,3)', expected: {number: 2}}
+  - {id: cat-mod-zero, class: catalog, formula: '=MOD(5,0)', expected: {error: '#DIV/0!'}}
+  - {id: cat-mod-one-arg, class: catalog, formula: '=MOD(1)', expected: {error: '#VALUE!'}}
+  - {id: cat-sqrt, class: catalog, formula: '=SQRT(16)', expected: {number: 4}}
+  - {id: cat-sqrt-negative, class: catalog, formula: '=SQRT(-1)', expected: {error: '#VALUE!'}}
+  - {id: cat-power, class: catalog, formula: '=POWER(2,10)', expected: {number: 1024}}
+  - {id: cat-power-fraction, class: catalog, formula: '=POWER(4,0.5)', expected: {number: 2}}
+  - {id: cat-power-nan, class: catalog, formula: '=POWER(-8,0.5)', expected: {error: '#VALUE!'}}
+  - {id: cat-if-three, class: catalog, formula: '=IF(A1>1,"big","small")', expected: {text: big}}
+  - {id: cat-if-two, class: catalog, formula: '=IF(A1>5,"big")', expected: {boolean: false}}
+  - {id: cat-if-none, class: catalog, formula: '=IF()', expected: {error: '#VALUE!'}}
+  - {id: cat-if-four, class: catalog, formula: '=IF(1,2,3,4)', expected: {error: '#VALUE!'}}
+  - {id: cat-and-true, class: catalog, formula: '=AND(TRUE,1)', expected: {boolean: true}}
+  - {id: cat-and-false, class: catalog, formula: '=AND(TRUE,0)', expected: {boolean: false}}
+  - {id: cat-and-none, class: catalog, formula: '=AND()', expected: {error: '#VALUE!'}}
+  - {id: cat-and-only-blank, class: catalog, formula: '=AND(A5:A5)', expected: {error: '#VALUE!'}}
+  - {id: cat-and-eager-error, class: catalog, formula: '=AND(FALSE,1/0)', expected: {error: '#DIV/0!'}}
+  - {id: cat-or-false, class: catalog, formula: '=OR(FALSE,0)', expected: {boolean: false}}
+  - {id: cat-or-true, class: catalog, formula: '=OR(FALSE,1)', expected: {boolean: true}}
+  - {id: cat-or-range, class: catalog, formula: '=OR(A1:A2)', expected: {boolean: true}}
+  - {id: cat-not, class: catalog, formula: '=NOT(0)', expected: {boolean: true}}
+  - {id: cat-not-none, class: catalog, formula: '=NOT()', expected: {error: '#VALUE!'}}
+  - {id: cat-concat, class: catalog, formula: '=CONCAT(A1,"-",A9)', expected: {text: 2-Hello}}
+  - {id: cat-concat-range, class: catalog, formula: '=CONCAT(A1:A2)', expected: {text: '23'}}
+  - {id: cat-concat-empty, class: catalog, formula: '=CONCAT()', expected: {text: ''}}
+  - {id: cat-len, class: catalog, formula: '=LEN(A9)', expected: {number: 5}}
+  - {id: cat-len-number, class: catalog, formula: '=LEN(123)', expected: {number: 3}}
+  - {id: cat-len-none, class: catalog, formula: '=LEN()', expected: {error: '#VALUE!'}}
+  - {id: cat-upper, class: catalog, formula: '=UPPER(A9)', expected: {text: HELLO}}
+  - {id: cat-lower, class: catalog, formula: '=LOWER(A9)', expected: {text: hello}}
+  - {id: cat-trim, class: catalog, formula: '=TRIM("  a b  ")', expected: {text: a b}}
+  - {id: cat-left-default, class: catalog, formula: '=LEFT(A9)', expected: {text: H}}
+  - {id: cat-left-n, class: catalog, formula: '=LEFT(A9,3)', expected: {text: Hel}}
+  - {id: cat-left-past-end, class: catalog, formula: '=LEFT(A9,10)', expected: {text: Hello}}
+  - {id: cat-left-negative, class: catalog, formula: '=LEFT(A9,-1)', expected: {error: '#VALUE!'}}
+  - {id: cat-right-default, class: catalog, formula: '=RIGHT(A9)', expected: {text: o}}
+  - {id: cat-right-n, class: catalog, formula: '=RIGHT(A9,2)', expected: {text: lo}}
+  - {id: cat-mid, class: catalog, formula: '=MID(A9,2,3)', expected: {text: ell}}
+  - {id: cat-mid-start-zero, class: catalog, formula: '=MID(A9,0,1)', expected: {error: '#VALUE!'}}
+  - {id: cat-mid-past-end, class: catalog, formula: '=MID(A9,9,2)', expected: {text: ''}}
+  - {id: cat-mid-two-args, class: catalog, formula: '=MID(A9,2)', expected: {error: '#VALUE!'}}
+  - {id: cat-lowercase-name, class: catalog, formula: '=sum(A1,A2)', expected: {number: 5}}
+
+  # ── 2. Every operator, with precedence and associativity ─────────────────
+  - {id: op-add, class: operator, formula: '=1+2', expected: {number: 3}}
+  - {id: op-subtract, class: operator, formula: '=5-7', expected: {number: -2}}
+  - {id: op-multiply, class: operator, formula: '=3*4', expected: {number: 12}}
+  - {id: op-divide, class: operator, formula: '=7/2', expected: {number: 3.5}}
+  - {id: op-power, class: operator, formula: '=2^3', expected: {number: 8}}
+  - {id: op-power-right-assoc, class: operator, formula: '=2^3^2', expected: {number: 512}}
+  - {id: op-unary-binds-tighter, class: operator, formula: '=-2^2', expected: {number: 4}}
+  - {id: op-concatenate, class: operator, formula: '="a"&"b"', expected: {text: ab}}
+  - {id: op-concatenate-numbers, class: operator, formula: '=1&2', expected: {text: '12'}}
+  - {id: op-eq, class: operator, formula: '=1=1', expected: {boolean: true}}
+  - {id: op-ne, class: operator, formula: '=1<>1', expected: {boolean: false}}
+  - {id: op-lt, class: operator, formula: '=1<2', expected: {boolean: true}}
+  - {id: op-le, class: operator, formula: '=2<=2', expected: {boolean: true}}
+  - {id: op-gt, class: operator, formula: '=3>2', expected: {boolean: true}}
+  - {id: op-ge, class: operator, formula: '=2>=3', expected: {boolean: false}}
+  - {id: op-negate, class: operator, formula: '=-A1', expected: {number: -2}}
+  - {id: op-unary-plus, class: operator, formula: '=+A1', expected: {number: 2}}
+  - {id: op-double-negate, class: operator, formula: '=--A1', expected: {number: 2}}
+  - {id: op-mul-before-add, class: operator, formula: '=1+2*3', expected: {number: 7}}
+  - {id: op-parentheses, class: operator, formula: '=(1+2)*3', expected: {number: 9}}
+  - {id: op-subtract-left-assoc, class: operator, formula: '=10-2-3', expected: {number: 5}}
+  - {id: op-power-before-mul, class: operator, formula: '=2*3^2', expected: {number: 18}}
+  - {id: op-comparison-lowest, class: operator, formula: '=1+2=3', expected: {boolean: true}}
+  - {id: op-concat-below-add, class: operator, formula: '=1&2+3', expected: {text: '15'}}
+
+  # ── 3. Every error token, originated and propagated ─────────────────────
+  - {id: err-div0-origin, class: error, kind: originates, formula: '=1/0', expected: {error: '#DIV/0!'}}
+  - id: err-div0-propagated
+    class: error
+    kind: propagates
+    cells: {Y1: {formula: '=1/0'}}
+    formula: '=Y1+1'
+    expected: {error: '#DIV/0!'}
+  - id: err-div0-through-range
+    class: error
+    kind: propagates
+    cells: {Y1: {formula: '=1/0'}, Y2: {value: 4}}
+    formula: '=SUM(Y1:Y2)'
+    expected: {error: '#DIV/0!'}
+  - {id: err-value-origin, class: error, kind: originates, formula: '="a"+1', expected: {error: '#VALUE!'}}
+  - id: err-value-propagated
+    class: error
+    kind: propagates
+    cells: {Y1: {formula: '="a"+1'}}
+    formula: '=CONCAT(Y1,"x")'
+    expected: {error: '#VALUE!'}
+  - {id: err-ref-origin, class: error, kind: originates, formula: '=#REF!', expected: {error: '#REF!'}}
+  - {id: err-ref-literal-operand, class: error, kind: propagates, formula: '=#REF!+1', expected: {error: '#REF!'}}
+  - {id: err-ref-unresolved, class: error, kind: originates, formula: "='{missing}'!A1*2", expected: {error: '#REF!'}}
+  - {id: err-name-origin, class: error, kind: originates, formula: '=NOPE(1)', expected: {error: '#NAME?'}}
+  - id: err-name-propagated
+    class: error
+    kind: propagates
+    cells: {Y1: {formula: '=NOPE()'}}
+    formula: '=Y1&"x"'
+    expected: {error: '#NAME?'}
+  - id: err-cycle-origin
+    class: error
+    kind: originates
+    cells: {Z2: {formula: '=Z1'}}
+    formula: '=Z2+1'
+    expected: {error: '#CYCLE!'}
+  - id: err-cycle-propagated
+    class: error
+    kind: propagates
+    target: Y1
+    cells: {Z1: {formula: '=Z2+1'}, Z2: {formula: '=Z1'}, Y1: {formula: '=Z1*2'}}
+    expected: {error: '#CYCLE!'}
+  - {id: err-syntax-origin, class: error, kind: originates, formula: '=1+', expected: {error: '#ERROR!'}}
+  - id: err-syntax-propagated
+    class: error
+    kind: propagates
+    target: Y1
+    cells: {Z1: {formula: '=(1'}, Y1: {formula: '=Z1'}}
+    expected: {error: '#ERROR!'}
+  - {id: err-literal-div0, class: error, kind: originates, formula: '=#DIV/0!', expected: {error: '#DIV/0!'}}
+  - {id: err-literal-value, class: error, kind: originates, formula: '=#VALUE!', expected: {error: '#VALUE!'}}
+  - {id: err-literal-name, class: error, kind: originates, formula: '=#NAME?', expected: {error: '#NAME?'}}
+  - {id: err-literal-cycle, class: error, kind: originates, formula: '=#CYCLE!', expected: {error: '#CYCLE!'}}
+  - {id: err-literal-syntax, class: error, kind: originates, formula: '=#ERROR!', expected: {error: '#ERROR!'}}
+  - {id: err-left-operand-first, class: error, kind: propagates, formula: '=(1/0)+NOPE()', expected: {error: '#DIV/0!'}}
+
+  # ── 4. Every D7 §4.2 scalar-coercion rule ────────────────────────────────
+  - {id: coerce-blank-as-zero, class: coercion, formula: '=A5+1', expected: {number: 1}}
+  - {id: coerce-blank-as-empty-text, class: coercion, formula: '=A5&"x"', expected: {text: x}}
+  - {id: coerce-blank-length, class: coercion, formula: '=LEN(A5)', expected: {number: 0}}
+  - {id: coerce-bool-as-one, class: coercion, formula: '=A4+1', expected: {number: 2}}
+  - {id: coerce-bool-as-text, class: coercion, formula: '=A4&""', expected: {text: 'TRUE'}}
+  - {id: coerce-false-as-zero, class: coercion, formula: '=FALSE*5', expected: {number: 0}}
+  - {id: coerce-numeric-string, class: coercion, formula: '=A6*2', expected: {number: 14}}
+  - {id: coerce-text-in-arithmetic, class: coercion, formula: '=A3+1', expected: {error: '#VALUE!'}}
+  - {id: coerce-text-in-comparison, class: coercion, formula: '=A3<1', expected: {error: '#VALUE!'}}
+  - {id: coerce-numeric-equality, class: coercion, formula: '=A2="3"', expected: {boolean: true}}
+  - {id: coerce-text-equality-case, class: coercion, formula: '="abc"="ABC"', expected: {boolean: true}}
+  - {id: coerce-text-inequality, class: coercion, formula: '="abc"<>"abd"', expected: {boolean: true}}
+  - {id: coerce-range-as-scalar-operand, class: coercion, formula: '=A1:A2+1', expected: {error: '#VALUE!'}}
+  - {id: coerce-range-as-result, class: coercion, formula: '=A1:A2', expected: {error: '#VALUE!'}}
+  - {id: coerce-blank-result, class: coercion, formula: '=B9', expected: {blank: true}}
+  - {id: coerce-number-display-whole, class: coercion, formula: '=7/7', expected: {number: 1}}
+
+  # ── 5. The D7 §4.4 section-cell sentinel ─────────────────────────────────
+  - {id: section-scalar-read, class: section, formula: '=A8', expected: {error: '#VALUE!'}}
+  - {id: section-in-arithmetic, class: section, formula: '=A8+1', expected: {error: '#VALUE!'}}
+  - {id: section-skipped-in-sum, class: section, formula: '=SUM(A1:A8)', expected: {number: 3.5}}
+  - {id: section-not-counted, class: section, formula: '=COUNTA(A8:A8)', expected: {number: 0}}
+  - id: section-distinct-from-value-error
+    class: section
+    cells: {Y1: {formula: '=A3+1'}}
+    formula: '=COUNTA(Y1:Y1)'
+    expected: {error: '#VALUE!'}
+  - {id: section-scalar-argument, class: section, formula: '=COUNTA(A8)', expected: {error: '#VALUE!'}}
+
+  # ── 6. References ────────────────────────────────────────────────────────
+  - {id: ref-relative, class: reference, formula: '=A1', expected: {number: 2}}
+  - {id: ref-absolute, class: reference, formula: '=$A$1', expected: {number: 2}}
+  - {id: ref-mixed, class: reference, formula: '=$A1+A$2', expected: {number: 5}}
+  - {id: ref-range-absolute, class: reference, formula: '=SUM($A$1:A2)', expected: {number: 5}}
+  - {id: ref-wide-column, class: reference, formula: '=AA1', expected: {number: 9}}
+  - {id: ref-cross-section, class: reference, formula: "='{other}'!A1", expected: {number: 5}}
+  - {id: ref-cross-section-formula, class: reference, formula: "='{other}'!B1", expected: {number: 15}}
+  - {id: ref-cross-section-range, class: reference, formula: "=SUM('{other}'!A1:A2)", expected: {number: 15}}
+  - {id: ref-cross-document, class: reference, formula: "='{ext}'!A2", expected: {number: 200}}
+  - {id: ref-cross-document-range, class: reference, formula: "=SUM('{ext}'!A1:A2)", expected: {number: 300}}
+  - {id: ref-unresolvable, class: reference, formula: "='{missing}'!A1", expected: {error: '#REF!'}}
+  - {id: ref-unresolvable-range, class: reference, formula: "=SUM('{missing}'!A1:A2)", expected: {error: '#REF!'}}
+  - {id: ref-non-spreadsheet, class: reference, formula: "='{prose}'!A1", expected: {error: '#REF!'}}
+  - {id: ref-empty-cell-in-other, class: reference, formula: "='{other}'!C9", expected: {blank: true}}
+
+  # ── 7. IF short-circuiting ───────────────────────────────────────────────
+  - {id: if-true-skips-error, class: short-circuit, formula: '=IF(TRUE,1,1/0)', expected: {number: 1}}
+  - {id: if-false-skips-error, class: short-circuit, formula: '=IF(FALSE,1/0,2)', expected: {number: 2}}
+  - {id: if-skips-unknown-name, class: short-circuit, formula: '=IF(A1>0,"ok",NOPE())', expected: {text: ok}}
+  - {id: if-condition-error, class: short-circuit, formula: '=IF(1/0,1,2)', expected: {error: '#DIV/0!'}}
+  - {id: if-taken-branch-error, class: short-circuit, formula: '=IF(TRUE,1/0,2)', expected: {error: '#DIV/0!'}}
+  - {id: if-nested, class: short-circuit, formula: '=IF(A1>1,IF(A2>5,1/0,"inner"),1/0)', expected: {text: inner}}
+  - {id: if-range-result, class: short-circuit, formula: '=IF(TRUE,A1:A2,0)', expected: {error: '#VALUE!'}}
+  - {id: if-text-condition, class: short-circuit, formula: '=IF(A9,"yes","no")', expected: {text: 'yes'}}

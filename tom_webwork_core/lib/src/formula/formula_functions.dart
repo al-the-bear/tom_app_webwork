@@ -757,6 +757,29 @@ const Map<String, String> webworkFormulaUnaryOperatorNames = {
   'unaryPlus': '+',
 };
 
+/// The script members that take their arguments as **one list** (D34 §2.5):
+/// the aggregates, `and`/`or` and `concat`. Every other member takes them
+/// positionally. The lowerer writes `formula.sum([a, b])` from this set, and
+/// the D4rt bridge reads the list back from it — one table, so the two cannot
+/// disagree about which shape a member has.
+const Set<String> webworkFormulaListMembers = {
+  'sum',
+  'average',
+  'min',
+  'max',
+  'count',
+  'countA',
+  'and',
+  'or',
+  'concat',
+};
+
+/// Catalog functions whose arguments after the first are **branches**, lowered
+/// to thunks so the unused one is not evaluated (D34 §2.5, D-D34-7). `IF` is
+/// the only one; it is a table so that the lowerer and the D4rt bridge name it
+/// from here rather than each spelling the catalog name (S28).
+const Set<String> webworkFormulaBranchingFunctions = {'IF'};
+
 /// The literal constructors (D34 §5.2) by member name.
 const Set<String> webworkFormulaConstructorNames = {
   'number',
@@ -851,7 +874,9 @@ class WebworkFormulaNamespace {
     }
     return switch (member) {
       'number' => at(0) is FormulaNumber ? at(0) : FormulaError.value,
-      'text' => at(0) is FormulaText ? at(0) : FormulaText(formulaToText(at(0))),
+      // §5.4: the constructors do not coerce — handed the wrong kind, each
+      // answers `#VALUE!` rather than guessing what was meant.
+      'text' => at(0) is FormulaText ? at(0) : FormulaError.value,
       'boolean' => at(0) is FormulaBoolean ? at(0) : FormulaError.value,
       'blank' => formulaBlank(),
       'error' => _error(arguments.isEmpty ? null : arguments.first),

@@ -18,6 +18,7 @@ import 'generated/summary_scopes.g.dart';
 import 'src/device_cache.dart';
 import 'package:tom_webwork_views/tom_webwork_views.dart';
 import 'src/diagnostics_log.dart';
+import 'src/formula_backend.dart';
 import 'src/local_file_actions.dart';
 import 'src/secret_store.dart';
 
@@ -41,10 +42,14 @@ Future<void> main() async {
   final scriptEditor = await openWebworkDartScriptEditor(
     initializeScopes: SummaryScopes.initialize,
   );
+  // D34 §4.1: one formula backend per process, chosen here — before any sheet
+  // can be evaluated — from what this device's settings state.
+  final formulaBackend = await selectWebworkFormulaBackend(data.path);
   runApp(WebworkApp(
     dataDirectory: data.path,
     auditLog: audit,
     scriptEditor: scriptEditor,
+    formulaBackend: formulaBackend,
   ));
 }
 
@@ -118,6 +123,12 @@ class WebworkApp extends StatefulWidget {
   /// property the record exists for, in the configuration nobody wrote down.
   final WebworkAuditLog auditLog;
 
+  /// D34 §4.5's backend choice, as [main] selected it, or null for a build
+  /// that offers none — the Settings area then has no section for it. A
+  /// parameter because selecting it reads the device settings file, which is
+  /// start-up IO a widget test decides for itself.
+  final WebworkFormulaBackendChoice? formulaBackend;
+
   const WebworkApp({
     super.key,
     required this.dataDirectory,
@@ -126,6 +137,7 @@ class WebworkApp extends StatefulWidget {
     this.secrets,
     this.scriptHost,
     this.scriptEditor,
+    this.formulaBackend,
   });
 
   @override
@@ -359,6 +371,7 @@ class _WebworkAppState extends State<WebworkApp> {
       // reveal it. A fact plus one command, which is why it is its own small
       // port rather than three more members on `WebworkShellActions`.
       diagnosticsLog: _diagnosticsLog,
+      formulaBackend: widget.formulaBackend,
       settingsStorage: _settingsStorage,
       // The shell's token prompt (D3 §1.2 `tokens`): kept for the session and
       // written into the settings container.

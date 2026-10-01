@@ -68,6 +68,24 @@ abstract class WebworkShellActions {
   Future<void> copyWithFormatting(BuildContext context, {String? sectionId});
 }
 
+/// D34 §4.5 — which formula backend this device evaluates with.
+///
+/// A diagnostic choice a composition root offers when it links more than one
+/// backend (the shell may not name the interpreter-backed one, S26). Exactly
+/// one backend is active per process, chosen at composition time (§4.1), so a
+/// change is **recorded for the next start** rather than applied: switching
+/// under open sheets would leave two backends answering at once.
+abstract interface class WebworkFormulaBackendChoice {
+  /// The backend this process evaluates with — `native` or `d4rt`.
+  String get active;
+
+  /// The backend the next start will use, as device settings record it.
+  String get selected;
+
+  /// Records [id] for the next start. Answers whether it was recorded.
+  Future<bool> select(String id);
+}
+
 /// The D3 §7.1 device-local log, as the shell sees it.
 ///
 /// **Not a member of [WebworkShellActions]**, and the reason is that

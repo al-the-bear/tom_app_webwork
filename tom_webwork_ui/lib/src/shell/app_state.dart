@@ -109,6 +109,10 @@ class WebworkAppState extends ChangeNotifier {
   /// absent when it is null.
   final WebworkDiagnosticsLog? diagnosticsLog;
 
+  /// D34 §4.5's backend choice, or null when this build offers only the
+  /// native backend — in which case the Settings area has no section for it.
+  final WebworkFormulaBackendChoice? formulaBackend;
+
   /// Whether the D3 §1.2 settings edited in the Settings area can be kept this
   /// session — set by the composition root once it has tried to open the
   /// container. Null when the build says nothing, in which case the Settings
@@ -293,6 +297,7 @@ class WebworkAppState extends ChangeNotifier {
     this.actions,
     this.annotations,
     this.diagnosticsLog,
+    this.formulaBackend,
     this.settingsStorage,
     this.storeToken,
     this.diagnostics = const WebworkNullDiagnostics(),

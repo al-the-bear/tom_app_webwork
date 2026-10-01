@@ -476,7 +476,13 @@ void main() {
     test('WONEPRPD133-15: parses, prints and evaluates as the error', () {
       final node = FormulaParser.parse('=#REF!+1');
       expect(webworkFormulaSource(node), '=#REF!+1');
-      expect(FormulaEvaluator((_) => FormulaBlank.instance).evaluate(node), FormulaError.ref);
+      expect(
+        FormulaEvaluator(FormulaEvaluationContext(
+          currentSheet: WebworkLookupSheet((_) => FormulaBlank.instance),
+          sheet: (_) => const WebworkUnresolvedSheet(),
+        )).evaluate(node),
+        FormulaError.ref,
+      );
       expect(() => FormulaParser.parse('=#NOPE!'), throwsFormatException);
     });
   });

@@ -1315,9 +1315,9 @@ throw on it.
 
 The D7 §3.1 catalog — all 24 functions — the operators and the coercion rules
 live once, in `lib/src/formula/formula_functions.dart`, as plain Dart. Three
-callers reach the **same objects**: the grid's `FormulaEvaluator`, a script's
-`formula` namespace, and (when it is built) the D4rt formula backend, whose
-lowered expressions name these functions.
+callers reach the **same objects**: the native backend's `FormulaEvaluator`, a
+script's `formula` namespace, and `tom_webwork_scripts`' D4rt formula backend,
+whose lowered expressions name these functions.
 
 `webworkFormulaCatalog` is a **map of named functions** rather than a `switch`,
 and that is the whole of what makes seam S28 checkable: "the same object the
@@ -1350,6 +1350,37 @@ there that the grid does not also have. The sealed type stops at the script
 boundary: results reach a script as plain Dart, an error as a `FormulaError` it
 can hold. `formula.sheet(ref)` resolves a D7 §2.3 reference against the run's
 document and reads it by 0-based index (`WebworkFormulaSheetReference`).
+
+## Lowering and the evaluation port (D34 §2–§4)
+
+Every formula has a **lowered form** — its canonical Dart rendering over exactly
+two free names, `formula` (the library above) and `currentSheet` (the formula's
+own sheet): `=SUM(A1:C3)` lowers to
+`formula.rangeSum(currentSheet.range(0, 0, 2, 2))`. `webworkLowerFormula`
+(`lib/src/formula/formula_lowering.dart`) builds it from the AST out of a closed
+vocabulary — the name tables, integer indices, escaped literals — so no document
+content can become an identifier, and an unknown function name lowers to
+`formula.error(FormulaErrorCode.name)` rather than reaching the output. A
+formula is therefore confined by construction, whichever backend evaluates it.
+
+The lowered string is a pure function of the source and is memoised on it in
+`webworkFormulaLowering`, a bounded in-memory LRU (4096 entries by default). It
+is **never stored**: not a fourth cell key, not in a fragment, a projection or
+the search index. Dependencies are still extracted from the AST before any
+lowering, so recalculation scope does not depend on it.
+
+`SheetEngine` is the scheduler: it owns the dependency graph and the order, and
+evaluates each formula cell through the `FormulaEvaluationBackend` port
+(`lib/src/formula/formula_backend.dart`), handing it a `FormulaProgram` (source,
+AST, lazily the lowered string) and a `FormulaEvaluationContext` (the sheet as a
+`WebworkFormulaSheet`, and the resolver behind `formula.sheet(…)`). A sheet's
+`cell` is a scalar read — a section cell answers `#VALUE!` — and its `range`
+keeps every value for an aggregate to skip, so both backends meet that rule in
+one place; a range or section as a cell's *result* is `#VALUE!`
+(`webworkFormulaCellResult`). `NativeFormulaBackend` walks the AST and is the
+default; exactly one backend is active per process, set by a composition root
+with `useWebworkFormulaBackend` before any sheet is evaluated. Core names no
+interpreter — the second backend lives in `tom_webwork_scripts` (S29).
 
 ## Row and column operations (D7 §6)
 

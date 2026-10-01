@@ -57,6 +57,7 @@ class WebworkSettingsPanel extends StatelessWidget {
     WebworkScriptingSettingsSection(),
     WebworkAgentToolsSettingsSection(),
     WebworkCacheSettingsSection(),
+    WebworkFormulaBackendSettingsSection(),
     WebworkDiagnosticsSettingsSection(),
   ];
 
@@ -1358,6 +1359,90 @@ class _DiagnosticsSettingsSectionState
               label: const Text('Reveal log'),
             ),
           ),
+        ],
+      ),
+    );
+  }
+}
+
+/// D34 §4.5 — the formula backend, a developer/diagnostic setting.
+///
+/// **Absent when the build offers no choice**, which is every build but the
+/// desktop one. Native is the default and the label says so; the interpreter
+/// is labelled as what it is — a backend that has not passed the promotion
+/// gate — so nobody mistakes the switch for a performance option.
+class WebworkFormulaBackendSettingsSection extends StatefulWidget {
+  const WebworkFormulaBackendSettingsSection({super.key});
+
+  @override
+  State<WebworkFormulaBackendSettingsSection> createState() =>
+      _FormulaBackendSettingsSectionState();
+}
+
+class _FormulaBackendSettingsSectionState
+    extends State<WebworkFormulaBackendSettingsSection> {
+  /// Whether the last choice was recorded; null until one is made.
+  bool? _saved;
+
+  static const _labels = {
+    'native': 'Native (default)',
+    'd4rt': 'D4rt interpreter (diagnostic)',
+  };
+
+  Future<void> _select(WebworkFormulaBackendChoice choice, String id) async {
+    final saved = await choice.select(id);
+    if (!mounted) return;
+    setState(() => _saved = saved);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final choice = WebworkAppState.of(context).formulaBackend;
+    if (choice == null) return const SizedBox.shrink();
+    final theme = Theme.of(context);
+    return Padding(
+      key: const Key('webwork-settings-formula-backend'),
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text('Formula evaluation', style: theme.textTheme.labelLarge),
+          const SizedBox(height: 4),
+          Text(
+            'Both backends compute the same values. The interpreter evaluates '
+            'each formula\'s Dart form and is slower; it is here to be '
+            'measured. A change takes effect at the next start.',
+            style: theme.textTheme.bodySmall,
+          ),
+          DropdownButton<String>(
+            key: const Key('webwork-formula-backend'),
+            isExpanded: true,
+            value: choice.selected,
+            onChanged: (id) {
+              if (id != null) unawaited(_select(choice, id));
+            },
+            items: [
+              for (final MapEntry(:key, :value) in _labels.entries)
+                DropdownMenuItem(
+                  key: Key('webwork-formula-backend-$key'),
+                  value: key,
+                  child: Text(value),
+                ),
+            ],
+          ),
+          if (choice.selected != choice.active)
+            Text(
+              'This session evaluates with '
+              '${_labels[choice.active] ?? choice.active}.',
+              key: const Key('webwork-formula-backend-pending'),
+              style: theme.textTheme.bodySmall,
+            ),
+          if (_saved == false)
+            Text(
+              'Not saved: this device\'s settings file could not be written.',
+              key: const Key('webwork-formula-backend-not-saved'),
+              style: theme.textTheme.bodySmall,
+            ),
         ],
       ),
     );

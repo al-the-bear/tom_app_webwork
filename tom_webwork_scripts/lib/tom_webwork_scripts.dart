@@ -18,6 +18,7 @@
 /// License: GPL-3.0-or-later.
 library;
 
+export 'src/d4rt_formula_backend.dart';
 export 'src/d4rt_script_host.dart';
 export 'src/script_bridges.dart'
     show

@@ -3,6 +3,7 @@ import '../model/ref.dart';
 import '../model/ref_resolver.dart';
 import '../model/section.dart';
 import '../model/sheet.dart';
+import 'formula_backend.dart';
 import 'formula_functions.dart';
 import 'formula_value.dart';
 
@@ -531,27 +532,21 @@ String _print(FormulaNode node, int parent) {
 // Evaluator
 // ---------------------------------------------------------------------------
 
-/// Evaluates a parsed formula against a cell-value lookup.
+/// The native backend's AST walk (D34 §4.2).
 ///
 /// Scalar semantics follow Excel where it is cheap to do so: empty cells act
 /// as `0` in numeric context and `""` in string context; error values
-/// propagate; a range used as a scalar is `#VALUE!`.
+/// propagate; a range used as a scalar is `#VALUE!`. Every cell is read
+/// through [context]'s sheets — the same two accessors a lowered expression
+/// calls — so a section cell's scalar rule and a §2.3 reference's `#REF!` are
+/// decided once, by the sheet, for both backends.
 class FormulaEvaluator {
-  final FormulaValue Function(CellAddress address) lookup;
+  final FormulaEvaluationContext context;
 
-  /// The lookup for a cell of **another** sheet (D7 §2.3), by that sheet's
-  /// quoted reference string. Null where nothing can reach one, in which case
-  /// every such reference is `#REF!` — §2.3's answer for an unresolvable
-  /// target.
-  final FormulaValue Function(String sheet, CellAddress address)? crossLookup;
+  const FormulaEvaluator(this.context);
 
-  const FormulaEvaluator(this.lookup, {this.crossLookup});
-
-  FormulaValue _valueAt(String? sheet, CellAddress address) {
-    if (sheet == null) return lookup(address);
-    final cross = crossLookup;
-    return cross == null ? FormulaError.ref : cross(sheet, address);
-  }
+  WebworkFormulaSheet _sheetOf(String? reference) =>
+      reference == null ? context.currentSheet : context.sheet(reference);
 
   FormulaValue evaluate(FormulaNode node) {
     switch (node) {
@@ -564,10 +559,7 @@ class FormulaEvaluator {
       case ErrorLiteral(:final error):
         return error;
       case CellReference(:final address, :final sheet):
-        final value = _valueAt(sheet, address);
-        // A section cell used as a scalar is #VALUE! (like text in
-        // arithmetic).
-        return value is FormulaSection ? FormulaError.value : value;
+        return _sheetOf(sheet).cell(address.row - 1, address.column);
       case RangeReference():
         return FormulaError.value;
       case UnaryOp(:final op, :final operand):
@@ -610,9 +602,12 @@ class FormulaEvaluator {
   /// One argument, evaluated — a range as the list of its values.
   FormulaValue _argument(FormulaNode node) {
     if (node is RangeReference) {
-      return FormulaRange([
-        for (final address in node.expand()) _valueAt(node.sheet, address),
-      ]);
+      return _sheetOf(node.sheet).range(
+        node.start.row - 1,
+        node.start.column,
+        node.end.row - 1,
+        node.end.column,
+      );
     }
     return evaluate(node);
   }
@@ -628,7 +623,7 @@ class SheetEngine implements WebworkFormulaSheet {
   final WebworkSheet sheet;
 
   final Map<CellAddress, FormulaValue> _computed = {};
-  final Map<CellAddress, FormulaNode> _asts = {};
+  final Map<CellAddress, FormulaProgram> _asts = {};
   final Map<CellAddress, Set<CellAddress>> _dependsOn = {};
   final Map<CellAddress, Set<CellAddress>> _dependents = {};
 
@@ -643,9 +638,20 @@ class SheetEngine implements WebworkFormulaSheet {
   /// only to recognise a cross-section cycle that comes back to it.
   final String? selfId;
 
+  /// The D34 §4 backend every formula cell of this sheet is evaluated by.
+  /// The scheduler — this class — owns the graph and the order; the backend
+  /// only evaluates.
+  final FormulaEvaluationBackend backend;
+
   /// [resolveSection] is what makes a §2.3 reference evaluate; without it every
-  /// one is `#REF!`.
-  SheetEngine(this.sheet, {this.resolveSection, this.selfId}) {
+  /// one is `#REF!`. [backend] defaults to the process's one
+  /// ([webworkFormulaBackend]).
+  SheetEngine(
+    this.sheet, {
+    this.resolveSection,
+    this.selfId,
+    FormulaEvaluationBackend? backend,
+  }) : backend = backend ?? webworkFormulaBackend {
     for (final entry in sheet.cells.entries) {
       _index(entry.key, entry.value);
     }
@@ -659,10 +665,10 @@ class SheetEngine implements WebworkFormulaSheet {
       _computed[address] ?? _lookup(address);
 
   /// A cell by **0-based** row and column (D34 §5.2) — what a lowered formula
-  /// reads.
+  /// reads. A **scalar** read: a section cell is `#VALUE!` (D7 §4.4).
   @override
   FormulaValue cell(int row, int column) =>
-      valueOf(CellAddress(column, row + 1));
+      webworkScalarCellValue(valueOf(CellAddress(column, row + 1)));
 
   /// A rectangle by 0-based, inclusive indices, as the range argument an
   /// aggregate takes.
@@ -675,7 +681,8 @@ class SheetEngine implements WebworkFormulaSheet {
   ) =>
       FormulaRange([
         for (var r = topRow; r <= bottomRow; r++)
-          for (var c = leftColumn; c <= rightColumn; c++) cell(r, c),
+          for (var c = leftColumn; c <= rightColumn; c++)
+            valueOf(CellAddress(c, r + 1)),
       ]);
 
   /// Direct + transitive formula dependents of [address].
@@ -727,7 +734,9 @@ class SheetEngine implements WebworkFormulaSheet {
       _computed[address] = FormulaError.generic;
       return;
     }
-    _asts[address] = ast;
+    _asts[address] = FormulaProgram(cell.formula!, ast);
+    // D34 §1.3: dependencies come from the AST, before — and independent of —
+    // any lowering.
     final dependencies = FormulaParser.dependencies(ast);
     _dependsOn[address] = dependencies;
     for (final dependency in dependencies) {
@@ -765,6 +774,15 @@ class SheetEngine implements WebworkFormulaSheet {
     void visit(CellAddress address) {
       if (state[address] == 2) return;
       if (state[address] == 1) return; // cycle — handled by caller marking
+      final program = _asts[address];
+      if (program == null) {
+        // A formula D7 §2.1 rejects: `#ERROR!`, which [_index] already wrote.
+        // It has no program, so there is nothing to evaluate — and nothing
+        // depends on it either way, since it extracted no dependencies.
+        _computed[address] = FormulaError.generic;
+        state[address] = 2;
+        return;
+      }
       state[address] = 1;
       var inCycle = false;
       for (final dependency in _dependsOn[address] ?? const <CellAddress>{}) {
@@ -783,10 +801,13 @@ class SheetEngine implements WebworkFormulaSheet {
       if (inCycle || _detectCycleFrom(address)) {
         _computed[address] = FormulaError.cycle;
       } else {
-        _computed[address] = FormulaEvaluator(
-          _lookup,
-          crossLookup: (sheet, cell) => _crossLookup(address, sheet, cell),
-        ).evaluate(_asts[address]!);
+        _computed[address] = webworkFormulaCellResult(backend.evaluate(
+          program,
+          FormulaEvaluationContext(
+            currentSheet: WebworkLookupSheet(_lookup),
+            sheet: (reference) => _crossSheet(address, reference),
+          ),
+        ));
       }
       state[address] = 2;
     }
@@ -815,6 +836,7 @@ class SheetEngine implements WebworkFormulaSheet {
   factory SheetEngine.forSection(
     WebworkSection section, {
     WebworkDocumentResolver resolver = const WebworkNoExternalDocuments(),
+    FormulaEvaluationBackend? backend,
   }) {
     final WebworkDocument? document = section.document;
     return SheetEngine(
@@ -823,20 +845,16 @@ class SheetEngine implements WebworkFormulaSheet {
           ? null
           : (ref) => document.resolveRef(ref, resolver: resolver),
       selfId: section.id,
+      backend: backend,
     );
   }
 
-  /// A cell of another sheet (§2.3), read while evaluating [from].
-  FormulaValue _crossLookup(
-      CellAddress from, String reference, CellAddress address) {
+  /// Another sheet (§2.3), as read while evaluating [from].
+  WebworkFormulaSheet _crossSheet(CellAddress from, String reference) {
     final resolve = resolveSection;
-    if (resolve == null) return FormulaError.ref;
-    return _CrossSheets(this, resolve).read(
-      reference,
-      address,
-      resolve,
-      {(selfId ?? '', from)},
-    );
+    if (resolve == null) return const WebworkUnresolvedSheet();
+    return _CrossSheets(this, resolve)
+        .sheet(reference, resolve, {(selfId ?? '', from)});
   }
 
   FormulaValue _lookup(CellAddress address) {
@@ -856,7 +874,9 @@ class SheetEngine implements WebworkFormulaSheet {
 ///
 /// Cell by cell and on demand, because a cycle across sections is a cycle of
 /// **cells** (§4.3): two sheets that read each other are not one, and a sheet
-/// extracted out of another reads its host as a matter of course.
+/// extracted out of another reads its host as a matter of course. Every remote
+/// formula is evaluated by the origin's backend, so a cross-section read never
+/// mixes two backends.
 class _CrossSheets {
   final SheetEngine _origin;
   final WebworkSection? Function(WebworkRef ref) _resolve;
@@ -864,9 +884,10 @@ class _CrossSheets {
 
   _CrossSheets(this._origin, this._resolve);
 
-  FormulaValue read(
+  /// The sheet [reference] names, resolved through [resolve], read with the
+  /// cells in [active] already on the evaluation path.
+  WebworkFormulaSheet sheet(
     String reference,
-    CellAddress address,
     WebworkSection? Function(WebworkRef ref) resolve,
     Set<(String, CellAddress)> active,
   ) {
@@ -874,13 +895,13 @@ class _CrossSheets {
     try {
       ref = WebworkRef.parse(reference);
     } on FormatException {
-      return FormulaError.ref;
+      return const WebworkUnresolvedSheet();
     }
     final target = resolve(ref);
     if (target == null || target.type != WebworkSectionType.spreadsheet) {
-      return FormulaError.ref;
+      return const WebworkUnresolvedSheet();
     }
-    return _cell(target, address, active);
+    return WebworkLookupSheet((address) => _cell(target, address, active));
   }
 
   FormulaValue _cell(
@@ -915,11 +936,15 @@ class _CrossSheets {
         final document = section.document;
         WebworkSection? resolve(WebworkRef ref) =>
             document?.resolveRef(ref) ?? _resolve(ref);
-        return FormulaEvaluator(
-          (local) => _cell(section, local, within),
-          crossLookup: (reference, remote) =>
-              read(reference, remote, resolve, within),
-        ).evaluate(ast);
+        return webworkFormulaCellResult(_origin.backend.evaluate(
+          FormulaProgram(cell.formula!, ast),
+          FormulaEvaluationContext(
+            currentSheet: WebworkLookupSheet(
+              (local) => _cell(section, local, within),
+            ),
+            sheet: (reference) => this.sheet(reference, resolve, within),
+          ),
+        ));
     }
   }
 }

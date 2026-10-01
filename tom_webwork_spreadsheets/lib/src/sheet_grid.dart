@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:pluto_grid/pluto_grid.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 import 'package:tom_webwork_ui/tom_webwork_ui.dart';
@@ -187,24 +188,45 @@ class WebworkSheetGridState extends State<WebworkSheetGrid> {
     widget.onChanged?.call();
   }
 
-  /// Opens D7 §5.3's row and column commands for the cell at [address], at
-  /// [position] in global coordinates — what a right-click on a cell does.
+  /// Opens the cell's context menu at [position] in global coordinates — what
+  /// a right-click on a cell does: D7 §5.3's row and column commands, unless
+  /// the grid is read-only, and D34 §3.4's *Show as Dart* for a formula cell.
+  ///
+  /// *Show as Dart* is offered on a read-only grid too: it is diagnostic only,
+  /// introduces no editing path, and lowering is performed whichever backend
+  /// evaluates (D34 §1.4).
   Future<void> showCommands(CellAddress address, Offset position) async {
+    final shifts = widget.readOnly
+        ? const <(String, WebworkSheetShift)>[]
+        : webworkSheetCommandsAt(address);
+    final formula = _sheet.cells[address]?.formula;
+    if (shifts.isEmpty && formula == null) return;
     final overlay =
         Overlay.of(context).context.findRenderObject()! as RenderBox;
-    final chosen = await showMenu<WebworkSheetShift>(
+    final chosen = await showMenu<Object>(
       context: context,
       position: RelativeRect.fromRect(
         position & const Size(1, 1),
         Offset.zero & overlay.size,
       ),
       items: [
-        for (final (label, shift) in webworkSheetCommandsAt(address))
+        for (final (label, shift) in shifts)
           PopupMenuItem(value: shift, child: Text(label)),
+        if (shifts.isNotEmpty && formula != null) const PopupMenuDivider(),
+        if (formula != null)
+          const PopupMenuItem(
+            key: Key('webwork-sheet-show-as-dart'),
+            value: _showAsDart,
+            child: Text('Show as Dart'),
+          ),
       ],
     );
     if (chosen == null || !mounted) return;
-    await restructure(chosen);
+    if (chosen is WebworkSheetShift) {
+      await restructure(chosen);
+    } else if (chosen == _showAsDart && formula != null) {
+      await showWebworkFormulaAsDart(context, address: address, source: formula);
+    }
   }
 
   /// Applies a raw edit (as a user typing into the cell would) and refreshes
@@ -296,16 +318,15 @@ class WebworkSheetGridState extends State<WebworkSheetGrid> {
         _stateManager = event.stateManager..addListener(_reportSelection);
       },
       // D7 §5.3: the row and column commands are the cell's context menu. A
-      // read-only grid (a D5 §5 merge pane) offers none.
-      onRowSecondaryTap: widget.readOnly
-          ? null
-          : (event) => showCommands(
-              CellAddress(
-                CellAddress.columnIndexFromLetters(event.cell.column.field),
-                event.rowIdx + 1,
-              ),
-              event.offset,
+      // read-only grid (a D5 §5 merge pane) offers none of them, and keeps
+      // only D34 §3.4's diagnostic *Show as Dart*.
+      onRowSecondaryTap: (event) => showCommands(
+            CellAddress(
+              CellAddress.columnIndexFromLetters(event.cell.column.field),
+              event.rowIdx + 1,
             ),
+            event.offset,
+          ),
       onChanged: (event) {
         applyRawEdit(
           CellAddress(
@@ -384,6 +405,76 @@ class WebworkSheetGridState extends State<WebworkSheetGrid> {
     _detachSelection();
     super.dispose();
   }
+}
+
+/// The menu value for D34 §3.4's *Show as Dart*.
+const Object _showAsDart = #showAsDart;
+
+/// D34 §3.4 — the lowered Dart expression of the formula [source], in a
+/// copyable, read-only panel.
+///
+/// Diagnostic only: there is no "edit as Dart", the formula bar keeps showing
+/// the source, and nothing here is stored (§3.3). Its use is teaching — it is
+/// how a user discovers the `formula` namespace a script can call, by looking
+/// at a formula they already understand.
+Future<void> showWebworkFormulaAsDart(
+  BuildContext context, {
+  required CellAddress address,
+  required String source,
+}) {
+  final lowered = webworkFormulaLowering.lower(source);
+  return showDialog<void>(
+    context: context,
+    builder: (context) {
+      final theme = Theme.of(context);
+      return AlertDialog(
+        key: const Key('webwork-sheet-dart-panel'),
+        title: Text('${address.encode()} as Dart'),
+        content: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 560),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              SelectableText(source, style: theme.textTheme.bodySmall),
+              const SizedBox(height: 8),
+              if (lowered == null)
+                const Text(
+                  'This formula does not parse, so it has no Dart form. It '
+                  'shows #ERROR! in the cell.',
+                  key: Key('webwork-sheet-dart-unparseable'),
+                )
+              else
+                SelectableText(
+                  lowered,
+                  key: const Key('webwork-sheet-dart-expression'),
+                  style: const TextStyle(fontFamily: 'monospace'),
+                ),
+              const SizedBox(height: 8),
+              Text(
+                'What the formula computes, written with the formula library '
+                'a script can call. Read-only: the cell keeps its formula.',
+                style: theme.textTheme.bodySmall,
+              ),
+            ],
+          ),
+        ),
+        actions: [
+          if (lowered != null)
+            TextButton(
+              key: const Key('webwork-sheet-dart-copy'),
+              onPressed: () =>
+                  Clipboard.setData(ClipboardData(text: lowered)),
+              child: const Text('Copy'),
+            ),
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(),
+            child: const Text('Close'),
+          ),
+        ],
+      );
+    },
+  );
 }
 
 /// D7 §5.3's row and column commands for the cell at [address], each with

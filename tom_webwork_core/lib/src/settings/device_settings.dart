@@ -66,6 +66,16 @@ class WebworkDeviceSettings {
   /// D3 §3.2: whether plaintext cache files are sealed on this device.
   static const cacheEncryptionKey = 'cacheEncryption';
 
+  /// D34 §4.5: which formula backend this device evaluates with — a
+  /// developer/diagnostic entry, absent (native) unless somebody chose the
+  /// interpreter to measure it.
+  ///
+  /// Device-scoped because the backend is chosen once per **process**, at
+  /// composition time (§4.1), from a file read before the first frame; and
+  /// because a promotion decision is about a machine's measurements, not about
+  /// the user who signs in.
+  static const formulaBackendKey = 'formulaBackend';
+
   final String locator;
   final WebworkStorage storage;
 
@@ -150,6 +160,15 @@ class WebworkDeviceSettings {
   }
 
   set cacheEncryption(bool? sealed) => this[cacheEncryptionKey] = sealed;
+
+  /// D34 §4.5: the formula backend id this device states, or null for the
+  /// default (native). A value that is not a string states nothing.
+  String? get formulaBackend {
+    final value = _values[formulaBackendKey];
+    return value is String && value.isNotEmpty ? value : null;
+  }
+
+  set formulaBackend(String? id) => this[formulaBackendKey] = id;
 
   /// Reads the file, treating "no file" as "an empty file".
   ///

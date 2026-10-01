@@ -58,6 +58,8 @@ export 'src/diagnostics/script_run_diagnostics.dart';
 export 'src/formula/formula_engine.dart';
 export 'src/formula/formula_value.dart';
 export 'src/formula/formula_functions.dart';
+export 'src/formula/formula_backend.dart';
+export 'src/formula/formula_lowering.dart';
 export 'src/keys/key_material.dart';
 export 'src/keys/key_registry.dart';
 export 'src/keys/key_store.dart';
