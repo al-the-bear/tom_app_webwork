@@ -87,7 +87,11 @@ this package is only the Anthropic implementation of that port.
   answer is complete, and the gap bound would be a cap on model latency wearing
   a liveness bound's name. Partial messages count as life and are otherwise
   dropped. A stall is **not** `unreachable` and does not close the §8 gate — the
-  server is up and answering.
+  server is up and answering. The bound sits at ten times the largest silence a
+  long thinking completion was measured to contain, and that figure is
+  re-measured on demand over both transports by
+  `test/woneprpd165_stall_gap_measure_live_test.dart`, behind its own gate
+  (`WEBWORK_AI_LIVE_MEASURE=1`, ~170k input tokens per transport).
 - **`WebworkAiTransportSelector`** — owns the §8 availability gate. It probes
   the candidates in preference order; `initialize()` **never throws**, because
   "nothing reachable" is the ordinary offline case and must leave the app fully

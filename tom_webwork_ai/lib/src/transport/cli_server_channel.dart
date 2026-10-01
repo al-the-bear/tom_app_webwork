@@ -46,10 +46,23 @@ import 'ai_transport.dart';
 /// 188-second completion arrived with no gap above 8.3 s — which is why this
 /// is a gap and not a budget: a one-minute budget would have killed it.
 ///
+/// **Re-measured, 2026-10-01**, with Agent SDK 0.3.286 and Opus 5.5 over a
+/// ~170k-token context and a 32k thinking budget: largest gap 1.9 s over the
+/// standalone server and 4.5 s over the hosted one (the prefill, before
+/// `message_start`); prefill 4.7 s and 7.6 s. Well inside the margin below.
+///
 /// **Why 120 s.** Ten times the measured maximum is the floor (a test pins
 /// it): the bound has to sit far enough above ordinary silence that API load
 /// and larger thinking budgets do not read as death. The cost of the margin is
 /// only how long a genuinely dead far end takes to be reported.
+///
+/// **Rechecking it.** The figure has to be re-measured whenever the SDK, the
+/// model or a transport changes, and one command does it for both transports:
+/// `WEBWORK_AI_LIVE_MEASURE=1 WEBWORK_AI_LIVE_HOSTED=1 dart test
+/// test/woneprpd165_stall_gap_measure_live_test.dart` in `tom_webwork_ai`
+/// (about 170k input tokens per transport; drop `WEBWORK_AI_LIVE_HOSTED` to
+/// measure the standalone server alone). It prints the largest gap and the
+/// prefill, and fails when the largest gap exceeds a tenth of this bound.
 ///
 /// All of that holds only because the query sets `includePartialMessages` —
 /// without it a thinking model is silent until its answer is complete, and
