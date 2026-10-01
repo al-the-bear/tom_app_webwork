@@ -102,6 +102,7 @@ class WebworkSyncEngine {
   DateTime? _rateLimitedUntil;
   WebworkRateLimitKind? _rateLimitKind;
   String? _keyRequired;
+  String? _unqueued;
   DateTime? _lastSyncedAt;
   Object? _lastError;
   /// How many journaled commits this locator owes — **null until the journal
@@ -160,6 +161,7 @@ class WebworkSyncEngine {
         rateLimitedUntil: _rateLimitedUntil,
         rateLimitKind: _rateLimitKind,
         keyRequiredReason: _keyRequired,
+        unqueuedReason: _unqueued,
         commitProgress: _commitProgress,
       );
 
@@ -512,9 +514,22 @@ class WebworkSyncEngine {
     } on WebworkStorageException catch (error) {
       // A read failed — we never got as far as a changeset to journal.
       _verdict(offline: true, error: error);
+    } catch (error) {
+      // Anything else — a medium's own failure on the journal's read, a
+      // codec's, a defect. Caught here **by decision** rather than left to
+      // escape: an error that leaves the cycle reaches nobody (the timer has no
+      // caller), while one recorded here reaches the D28 §8 indicator and the
+      // log. The working copy is untouched, so nothing is lost by stopping.
+      _verdict(error: error);
     }
 
-    await _refreshPendingCount();
+    try {
+      await _refreshPendingCount();
+    } catch (error) {
+      // The count is advisory; an unreadable journal must not undo the
+      // verdict the cycle just reached.
+      _lastError ??= error;
+    }
     _finalize();
     _logCycle(record);
     return status;
@@ -535,6 +550,8 @@ class WebworkSyncEngine {
     final String outcome;
     if (_keyRequired != null) {
       outcome = 'key-required';
+    } else if (_unqueued != null) {
+      outcome = 'unqueued';
     } else if (_rateLimitedUntil != null) {
       outcome = 'rate-limited';
     } else if (error is WebworkCommitFailedException) {
@@ -543,6 +560,8 @@ class WebworkSyncEngine {
       outcome = 'unreachable';
     } else if (error is WebworkCasExhaustedException) {
       outcome = 'contended';
+    } else if (error != null) {
+      outcome = 'failed';
     } else {
       outcome = 'synced';
     }
@@ -645,15 +664,37 @@ class WebworkSyncEngine {
 
   /// Records a commit that never reached the remote, so the work survives a
   /// restart and the shell can count it.
+  ///
+  /// **When the journal cannot hold it** — a full browser store, a refused
+  /// write — the commit is in neither place it is supposed to be, and that is
+  /// said rather than thrown away: the verdict carries [WebworkSyncStatus
+  /// .unqueuedReason]. Nothing is lost while the app stays open, because the
+  /// work is still in the working copy and [_hasLocalChanges] is still set, so
+  /// the next cycle builds the commit again and tries both the remote and the
+  /// journal again.
   Future<void> _journal(WebworkCommitFailedException error) async {
-    _verdict(offline: true, error: error);
-    await journal.append(
-      locator: unit.locator,
-      changeset: error.changeset,
-      baseHead: error.baseHead,
-      version: error.version,
-      message: error.commitMessage,
-    );
+    try {
+      await journal.append(
+        locator: unit.locator,
+        changeset: error.changeset,
+        baseHead: error.baseHead,
+        version: error.version,
+        message: error.commitMessage,
+      );
+      _verdict(offline: true, error: error);
+    } catch (journalError) {
+      // The error's own first line: a medium that knows what went wrong —
+      // the browser's "storage for this site is full" — says it better than
+      // a class name would.
+      final why = '$journalError'.split('\n').first.trim();
+      _verdict(
+        offline: true,
+        error: journalError,
+        unqueued: 'This device could not store the changes for later ($why). '
+            'They are in the open document and will be sent when the remote '
+            'can be reached; closing the app before then loses them.',
+      );
+    }
   }
 
   /// Assigns **the whole** transport verdict of a cycle, and is the only thing
@@ -678,6 +719,7 @@ class WebworkSyncEngine {
     DateTime? rateLimitedUntil,
     WebworkRateLimitKind? rateLimitKind,
     String? keyRequired,
+    String? unqueued,
     Object? error,
   }) {
     _offline = offline;
@@ -687,6 +729,7 @@ class WebworkSyncEngine {
     // limit with the last one's name.
     _rateLimitKind = rateLimitedUntil == null ? null : rateLimitKind;
     _keyRequired = keyRequired;
+    _unqueued = unqueued;
     _lastError = error;
   }
 

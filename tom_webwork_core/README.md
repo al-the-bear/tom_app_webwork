@@ -737,8 +737,8 @@ commit journal, which rewrites its whole file on every mutation and exists to
 survive a process death: a truncated YAML does not parse, and an unparseable
 journal is indistinguishable from an empty one, so the queue would be lost in
 silence. The same argument covers `webwork.yaml`, which is the map from section
-UUIDs to files. The map-backed and `localStorage`-backed media satisfy it in one
-step; the directory-backed one writes a **sibling** temp — rename is only atomic
+UUIDs to files. The map-backed and IndexedDB-backed media satisfy it in one
+step (a single `put` in its own transaction); the directory-backed one writes a **sibling** temp — rename is only atomic
 within a filesystem — fsyncs it, and renames over the target. A crash-left temp
 is invisible to `listFiles` and swept by the next write to the same path: one
 without the other is either a file that lives for ever or a stray entry read
@@ -1097,9 +1097,10 @@ into a sentence on the way in.
 | `document.open.failed`, `document.create.failed`, `document.save.failed` | warn when retryable, else error | the shell's storage step | The backend refused: `locator`, `step`, `error`, `cause` (for a commit that did not land), `retryable`, `kind` and `retryAfterMs` for a rate limit |
 | `document.opened.incomplete` | info | the shell | A document opened with sections it could not resolve: `locator`, `sections` |
 | `document.reverse` | error | the undo stack | An undo or redo the document refused: `error` |
-| `sync.cycle` | debug when nothing moved; info; warn when refused or conflicted | `WebworkSyncEngine` | One D28 cycle: `locator`, `outcome` (`synced`, `journaled`, `rate-limited`, `unreachable`, `contended`, `key-required`), `pulled`, `pushed`, `journalDrained`, `conflicts`, `pending`, `error`, `kind`, `until` |
+| `sync.cycle` | debug when nothing moved; info; warn when refused or conflicted | `WebworkSyncEngine` | One D28 cycle: `locator`, `outcome` (`synced`, `journaled`, `unqueued` — offline and the journal refused it too, `rate-limited`, `unreachable`, `contended`, `key-required`, `failed`), `pulled`, `pushed`, `journalDrained`, `conflicts`, `pending`, `error`, `kind`, `until` |
 | `sync.heads.refused` | warn | `WebworkSyncScheduler` | A backend refused the batched head read for quota: `backend`, `locators`, `kind`, `until` |
 | `sync.heads.unreachable` | warn | `WebworkSyncScheduler` | A backend could not be reached for the batched head read: `backend`, `locators`, `error` |
+| `sync.journal.unreadable` | warn | `WebworkSyncScheduler` | The D3 §4 journal could not be read before a cycle: `locator`, `error` |
 | `annotation.deliver` | error | the annotation panel | An annotation write applied here and not delivered: `scope`, `section`, `error` |
 | `annotation.reverse` | error | the undo stack | An annotation reversal the store refused: `scope`, `section`, `error` |
 | `annotation.marker-index.incomplete` | warn | the GitHub Issues store | The marker enumeration could not vouch for completeness: `repository`, `scope`, `cause`, `reportedTotal`, `known` |

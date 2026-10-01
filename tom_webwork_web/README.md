@@ -68,23 +68,26 @@ be opened offline after a reload. The Settings panel has no cache section here.
 
 **The journals are the only things a browser build persists, and they are
 tested in a browser.** D3 §4's commit queue and the D11 §7.3 annotation
-queues ride `BrowserStorageBundleMedium` over `localStorage`, and so does the
-D35 §6 agent audit trail, in a namespace of its own (`webwork.audit`) that
-`main()` opens before the first frame. It works, it
-satisfies the atomic-write contract in one step (`setItem` replaces a key's
-whole value), and it is exercised on real Chrome — but its roughly 5 MB origin
-bound is now a cost the design *chooses*: `BundleMedium` is asynchronous, so
-IndexedDB would fit the interface too, and whether to move is an open decision
-(`woneprpd159`, with what a full store should do in `woneprpd157`). (D3 §5's
-"IndexedDB" is about the content *cache*, a different thing with a different
-interface.)
+queues ride `IndexedDbBundleMedium`, and so does the D35 §6 agent audit
+trail, in a database of its own (`webwork/webwork.audit`) that `main()` opens
+before the first frame. IndexedDB rather than `localStorage`: the latter held
+only strings (so the bytes were base64-encoded) within a few megabytes per
+origin, and one queued asset could fill it — losing the commit the journal
+exists to keep. Each write is one `put` in its own `durability: 'strict'`
+transaction, completed on the transaction's `complete`, so a record is never
+torn. IndexedDB's quota is a share of the disk, which removes the ceiling for
+practical purposes and not in principle: a write it still refuses surfaces as a
+`BrowserStorageException` (`QuotaExceededError` reads "the browser's storage
+for this site is full"), and the sync engine keeps the work in the open
+document and says it is not queued, rather than dropping it. Nothing stored
+under `localStorage` by an earlier build is carried over.
 
 Until `woneprpc117` that medium was compiled and never executed. Every test ran
 on the VM, where `session_storage_stub.dart` substitutes a
 `MemoryBundleMedium` — the honest stand-in for "what durable browser storage
 does this process have", but one that made the suite prove the journal works
 over a *volatile* medium. `test/browser/` now runs on real Chrome against real
-`localStorage`, and `test/browser_suite_test.dart` drives it from the ordinary
+IndexedDB, and `test/browser_suite_test.dart` drives it from the ordinary
 `flutter test`, because a browser test nobody runs is the same defect as no
 browser test. The discriminator is real: run those files on the VM and the
 queued commit does not survive its reload, because the stub mints a fresh empty
@@ -92,11 +95,12 @@ medium per call.
 
 `test/browser/medium_bytes_test.dart` hands the medium **bytes**. The journal
 gives it YAML text, which is UTF-8 by the time it arrives, so the journal's
-cases cannot see an encoding fault. This one writes every byte value and a
-64 KiB block that is not UTF-8, reads them back through a second medium, and
-reads `localStorage` itself to see that what is stored is the base64 of what
-was written. It also holds the prefix: a key that only starts like the
-namespace is not in it.
+cases cannot see an encoding fault. This one writes every byte value, a
+64 KiB block that is not UTF-8, and 8 MiB — more than `localStorage` could
+ever hold — and reads them back through a second medium. It also holds the
+namespace: a database whose name only starts like this one's is another
+database. `full_store_test.dart` shows a refused write reaching the sync
+engine as "not queued", in the browser's own words.
 
 The D3 §1.2 `locations` group is **in-session** here for the same reason, and
 that is the honest answer rather than a shortfall: a registry that claimed to
@@ -172,7 +176,7 @@ See the D3 §5 amendment recorded in `wave1.spec_technical_design.webwork.md`.
   a page cannot see is a file arriving on disk, and whether an engine starts a
   download from a detached anchor; neither is claimed.
 - **`src/session_storage*.dart`** — the D3 §4 journal's medium, over
-  `localStorage` (see above for why, and for the open IndexedDB question). The
+  IndexedDB (see above for why, and for what a refused write does). The
   conditional import is what lets the package be tested at all, since
   a library importing `package:web` does not compile on the VM.
 - **The content editors** are not a file here: both roots call
@@ -236,7 +240,7 @@ Future<void> main() async {
   );
 
   final app = WebworkAppState(
-    // D35 §6: the agent audit trail, in its own localStorage namespace.
+    // D35 §6: the agent audit trail, in its own IndexedDB namespace.
     audit: await WebworkMediumAuditLog.open(openBrowserMedium('webwork.audit')),
     workspace: WebworkWorkspaceController(),
     keys: keys,
@@ -251,7 +255,7 @@ Future<void> main() async {
     sync: WebworkSyncController(
       scheduler: WebworkSyncScheduler(),
       journal: WebworkMediumCommitJournal(
-        medium: openBrowserMedium('webwork.journal'), // localStorage
+        medium: openBrowserMedium('webwork.journal'), // IndexedDB
       ),
       persistSettings: (_) async => false, // nothing to persist
     ),

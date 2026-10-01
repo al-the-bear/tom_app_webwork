@@ -28,7 +28,7 @@ Future<void> main() async {
   );
 
   final app = WebworkAppState(
-    // D35 §6: the agent audit trail, in its own localStorage namespace.
+    // D35 §6: the agent audit trail, in its own IndexedDB namespace.
     audit: await WebworkMediumAuditLog.open(openBrowserMedium('webwork.audit')),
     workspace: WebworkWorkspaceController(),
     keys: keys,
@@ -43,7 +43,7 @@ Future<void> main() async {
     sync: WebworkSyncController(
       scheduler: WebworkSyncScheduler(),
       journal: WebworkMediumCommitJournal(
-        medium: openBrowserMedium('webwork.journal'), // localStorage
+        medium: openBrowserMedium('webwork.journal'), // IndexedDB
       ),
       persistSettings: (_) async => false, // nothing to persist
     ),

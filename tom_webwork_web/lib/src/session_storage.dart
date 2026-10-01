@@ -1,13 +1,10 @@
 /// The browser-local [BundleMedium] this root keeps its D3 §4 commit journal
 /// in, selected at compile time.
 ///
-/// `localStorage` rather than IndexedDB, and the reason is the interface rather
-/// than a preference: [BundleMedium] is **synchronous** — `readString`,
-/// `writeString`, `delete` all return without a future — and IndexedDB has no
-/// synchronous API at all. `localStorage` is the only durable browser store
-/// that fits the shape the journal is written against. D3 §5's "IndexedDB" is
-/// about the content *cache*, which is a different thing with a different
-/// interface.
+/// IndexedDB (`IndexedDbBundleMedium`): bytes stored as they are, a quota that
+/// is a share of the disk rather than a few megabytes, and a refused write
+/// that surfaces as an error the sync engine reports instead of a commit that
+/// disappears (woneprpd157).
 ///
 /// The conditional import is what lets this package be tested. A library that
 /// imports `package:web` does not compile on the VM, so a `flutter test` of the

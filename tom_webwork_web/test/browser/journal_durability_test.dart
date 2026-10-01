@@ -1,7 +1,7 @@
 /// woneprpc117 — does an edit made offline actually survive a page reload?
 ///
 /// The item's third DONE-WHEN clause, and the one nothing checked. The web root
-/// has built a `WebworkMediumCommitJournal` over `localStorage` since it was
+/// has built a `WebworkMediumCommitJournal` over browser storage since it was
 /// written, but **every test of it ran on the VM**, where
 /// `session_storage_stub.dart` substitutes a `MemoryBundleMedium`. That stub is
 /// the honest stand-in for "what durable browser storage does this process
@@ -10,7 +10,7 @@
 /// removed from the engine, reappearing one layer down in the harness.
 ///
 /// So this file runs in a real browser (`--platform chrome`), where the
-/// conditional import selects `session_storage_web.dart` and `localStorage` is
+/// conditional import selects `session_storage_web.dart` and IndexedDB is
 /// real. A VM run **skips** it, which is why the suite also carries a driver
 /// that invokes this file on Chrome and fails if it does not pass — a browser
 /// test nobody runs is the same defect as no browser test.
@@ -43,7 +43,7 @@ WebworkMediumCommitJournal reopen(String namespace) =>
     WebworkMediumCommitJournal(medium: openBrowserMedium(namespace));
 
 /// Clears everything this origin holds under [namespace], so a re-run starts
-/// where the first run did. `localStorage` outlives the test process, which is
+/// where the first run did. IndexedDB outlives the test process, which is
 /// the whole point of the file and also the reason it must clean up.
 Future<void> wipe(String namespace) async {
   final medium = openBrowserMedium(namespace);
@@ -65,7 +65,7 @@ void main() {
       // returns a `MemoryBundleMedium` and every assertion below still passes
       // while proving nothing about durability.
       expect(openBrowserMedium(ns).runtimeType.toString(),
-          'BrowserStorageBundleMedium');
+          'IndexedDbBundleMedium');
     });
 
     test('WONEPRPC117-B2: a queued commit is still there after a reload '
@@ -157,12 +157,11 @@ void main() {
       expect((await reopen(other).pending()).single.locator, 'b.webwork');
     });
 
-    test('WONEPRPC117-B5: bytes survive the base64 round trip unchanged '
-        '[0923]', () async {
-      // `localStorage` holds strings, so the medium base64s on the way in and
-      // out. A changeset is arbitrary bytes — a zip bundle, a PNG asset — and
-      // a medium that mangled non-UTF-8 would corrupt exactly the payloads
-      // that cannot be eyeballed.
+    test('WONEPRPC117-B5: bytes survive the browser store unchanged '
+        '[1001]', () async {
+      // A changeset is arbitrary bytes — a zip bundle, a PNG asset — and a
+      // medium that mangled non-UTF-8 would corrupt exactly the payloads that
+      // cannot be eyeballed.
       final raw = Uint8List.fromList([0, 1, 2, 250, 251, 252, 253, 254, 255]);
       await reopen(ns).append(
         locator: 'a.webwork',

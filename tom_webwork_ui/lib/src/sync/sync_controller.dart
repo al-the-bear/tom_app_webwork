@@ -69,6 +69,10 @@ class WebworkAggregateSyncStatus {
   /// cannot say how many would be a badge with no next step.
   final int keyRequiredDocuments;
 
+  /// Documents whose offline changes could not be queued on this device
+  /// (D3 §4): they exist only in the open document until the remote answers.
+  final int unqueuedDocuments;
+
   /// When polling resumes, or null when nothing is throttled.
   final DateTime? rateLimitedUntil;
 
@@ -101,6 +105,7 @@ class WebworkAggregateSyncStatus {
 
   const WebworkAggregateSyncStatus({
     this.uploadingDocuments = 0,
+    this.unqueuedDocuments = 0,
     this.commitProgress,
     required this.documentCount,
     required this.state,
@@ -158,6 +163,7 @@ class WebworkAggregateSyncStatus {
     var pending = 0;
     var offline = false;
     var keyRequired = 0;
+    var unqueued = 0;
     var uploading = 0;
     WebworkCommitProgress? onlyProgress;
     DateTime? resumeAt = schedulerDeferredUntil;
@@ -176,6 +182,7 @@ class WebworkAggregateSyncStatus {
       pending += status.pendingCount;
       offline = offline || status.offline;
       if (status.needsKey) keyRequired++;
+      if (status.isUnqueued) unqueued++;
       final progress = status.commitProgress;
       if (progress != null) {
         uploading++;
@@ -210,6 +217,7 @@ class WebworkAggregateSyncStatus {
 
     return WebworkAggregateSyncStatus(
       uploadingDocuments: uploading,
+      unqueuedDocuments: unqueued,
       commitProgress: uploading == 1 ? onlyProgress : null,
       documentCount: documents,
       state: state,
@@ -555,6 +563,7 @@ class WebworkSyncController extends ChangeNotifier {
         lastSyncedAt: prior?.lastSyncedAt,
         lastError: null,
         keyRequiredReason: prior?.keyRequiredReason,
+        unqueuedReason: prior?.unqueuedReason,
       );
     }
     notifyListeners();
@@ -733,6 +742,7 @@ class WebworkSyncController extends ChangeNotifier {
       lastSyncedAt: prior.lastSyncedAt,
       lastError: prior.lastError,
       keyRequiredReason: prior.keyRequiredReason,
+      unqueuedReason: prior.unqueuedReason,
     );
   }
 
@@ -800,6 +810,7 @@ class WebworkSyncController extends ChangeNotifier {
       rateLimitedUntil: prior?.rateLimitedUntil,
       rateLimitKind: prior?.rateLimitKind,
       keyRequiredReason: prior?.keyRequiredReason,
+      unqueuedReason: prior?.unqueuedReason,
       commitProgress: progress,
     );
     notifyListeners();

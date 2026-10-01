@@ -76,6 +76,7 @@ class WebworkSyncPresentation {
         pendingCount: status.pendingCount,
         conflictCount: status.conflicts.length,
         keyRequiredCount: status.needsKey ? 1 : 0,
+        unqueuedCount: status.isUnqueued ? 1 : 0,
         rateLimitedUntil: status.rateLimitedUntil,
         rateLimitKind: status.rateLimitKind,
         lastSyncedAt: status.lastSyncedAt,
@@ -87,22 +88,22 @@ class WebworkSyncPresentation {
   /// The presentation for the workspace rollup.
   factory WebworkSyncPresentation.forWorkspace(
     WebworkAggregateSyncStatus aggregate,
-  ) =>
-      WebworkSyncPresentation._of(
-        state: aggregate.state,
-        offline: aggregate.offline,
-        pendingCount: aggregate.pendingCount,
-        conflictCount: aggregate.conflictCount,
-        keyRequiredCount: aggregate.keyRequiredDocuments,
-        rateLimitedUntil: aggregate.rateLimitedUntil,
-        rateLimitKind: aggregate.rateLimitKind,
-        lastSyncedAt: aggregate.lastSyncedAt,
-        scope: aggregate.documentCount == 1
-            ? '1 document'
-            : '${aggregate.documentCount} documents',
-        commitProgress: aggregate.commitProgress,
-        uploadingCount: aggregate.uploadingDocuments,
-      );
+  ) => WebworkSyncPresentation._of(
+    state: aggregate.state,
+    offline: aggregate.offline,
+    pendingCount: aggregate.pendingCount,
+    conflictCount: aggregate.conflictCount,
+    keyRequiredCount: aggregate.keyRequiredDocuments,
+    unqueuedCount: aggregate.unqueuedDocuments,
+    rateLimitedUntil: aggregate.rateLimitedUntil,
+    rateLimitKind: aggregate.rateLimitKind,
+    lastSyncedAt: aggregate.lastSyncedAt,
+    scope: aggregate.documentCount == 1
+        ? '1 document'
+        : '${aggregate.documentCount} documents',
+    commitProgress: aggregate.commitProgress,
+    uploadingCount: aggregate.uploadingDocuments,
+  );
 
   /// The one mapping, shared by both scopes.
   ///
@@ -131,6 +132,7 @@ class WebworkSyncPresentation {
     required int pendingCount,
     required int conflictCount,
     required int keyRequiredCount,
+    int unqueuedCount = 0,
     required DateTime? rateLimitedUntil,
     required WebworkRateLimitKind? rateLimitKind,
     required DateTime? lastSyncedAt,
@@ -149,21 +151,45 @@ class WebworkSyncPresentation {
       // Counted, not flagged: constraint 7 gives every KDBX file its own key,
       // so the workspace rollup has to say how many prompts the user is in for
       // rather than imply one will do.
-      final files =
-          keyRequiredCount == 1 ? '1 file' : '$keyRequiredCount files';
+      final files = keyRequiredCount == 1
+          ? '1 file'
+          : '$keyRequiredCount files';
       return WebworkSyncPresentation(
         icon: Icons.key_off_outlined,
         label: keyRequiredCount == 1 ? 'Key required' : '$files need a key',
-        tooltip: '$scope: $files cannot be opened with the configured keys, so '
+        tooltip:
+            '$scope: $files cannot be opened with the configured keys, so '
             'syncing is paused before merge. Click to supply the key.',
         tone: WebworkSyncTone.problem,
         opensKeyPrompt: true,
       );
     }
 
+    // Second, because it is the one state in which work exists in a single
+    // place and that place is this window: the commit reached neither the
+    // remote nor the device's queue (D3 §4). Nothing is lost while the app
+    // stays open, and closing it is what would lose it — so it outranks a
+    // conflict, which loses nothing by waiting.
+    if (unqueuedCount > 0) {
+      final documents = unqueuedCount == 1
+          ? 'This document has'
+          : '$unqueuedCount documents have';
+      return WebworkSyncPresentation(
+        icon: Icons.save_as_outlined,
+        label: 'Changes not saved on this device',
+        tooltip:
+            '$scope: offline, and this device could not store the changes '
+            'for later. $documents changes that exist only in the open window; '
+            'they are sent when the remote can be reached. Keep Webwork open '
+            'until then.',
+        tone: WebworkSyncTone.problem,
+      );
+    }
+
     if (state == WebworkSyncState.conflicted) {
-      final conflicts =
-          conflictCount == 1 ? '1 conflict' : '$conflictCount conflicts';
+      final conflicts = conflictCount == 1
+          ? '1 conflict'
+          : '$conflictCount conflicts';
       return WebworkSyncPresentation(
         icon: Icons.merge_type,
         label: conflicts,
@@ -191,7 +217,8 @@ class WebworkSyncPresentation {
       return WebworkSyncPresentation(
         icon: Icons.cloud_upload,
         label: 'Saving — $detail',
-        tooltip: '$scope: uploading $detail. Nothing is visible to anyone '
+        tooltip:
+            '$scope: uploading $detail. Nothing is visible to anyone '
             'else until the whole save lands.',
         tone: WebworkSyncTone.working,
         progress: commitProgress.fraction,
@@ -211,7 +238,8 @@ class WebworkSyncPresentation {
       return WebworkSyncPresentation(
         icon: Icons.cloud_off_outlined,
         label: pendingCount > 0 ? 'Offline — $pending' : 'Offline',
-        tooltip: '$scope: the remote is unreachable. '
+        tooltip:
+            '$scope: the remote is unreachable. '
             '${pendingCount > 0 ? '$pending queued. ' : ''}$since.',
         tone: WebworkSyncTone.attention,
       );
@@ -276,7 +304,8 @@ class WebworkSyncPresentation {
         return WebworkSyncPresentation(
           icon: Icons.hourglass_top,
           label: 'Throttled — retrying',
-          tooltip: '$scope: the remote is throttling our request rate. '
+          tooltip:
+              '$scope: the remote is throttling our request rate. '
               'Polling backs off and resumes on its own, shortly. $since.',
           tone: WebworkSyncTone.attention,
         );
@@ -284,7 +313,8 @@ class WebworkSyncPresentation {
         return WebworkSyncPresentation(
           icon: Icons.hourglass_bottom,
           label: 'Blocked until ~${_stamp(until)}',
-          tooltip: '$scope: the remote has blocked us for issuing too many '
+          tooltip:
+              '$scope: the remote has blocked us for issuing too many '
               'requests at once. Polling resumes around ${_stamp(until)} — '
               'the time is our estimate, not the remote\'s. $since.',
           tone: WebworkSyncTone.attention,
@@ -294,7 +324,8 @@ class WebworkSyncPresentation {
         return WebworkSyncPresentation(
           icon: Icons.hourglass_bottom,
           label: 'Paused until ${_stamp(until)}',
-          tooltip: '$scope: the remote is rate-limiting us; polling resumes at '
+          tooltip:
+              '$scope: the remote is rate-limiting us; polling resumes at '
               '${_stamp(until)}. $since.',
           tone: WebworkSyncTone.attention,
         );

@@ -1,81 +1,158 @@
 /// The browser half of [openBrowserMedium]'s conditional import: a
-/// [BundleMedium] over `window.localStorage`.
+/// [BundleMedium] over IndexedDB.
 library;
 
-import 'dart:convert';
+import 'dart:async';
+import 'dart:js_interop';
 import 'dart:typed_data';
 
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 import 'package:web/web.dart' as web;
 
 BundleMedium openBrowserMediumImpl(String namespace) =>
-    BrowserStorageBundleMedium(namespace);
+    IndexedDbBundleMedium(namespace);
 
-/// A [BundleMedium] whose files are `localStorage` entries under one prefix.
+/// What the browser said when it refused a read or a write.
 ///
-/// Every key this medium owns starts with `<namespace>/`, so the origin's
-/// storage stays legible and a clear of this medium cannot reach another
-/// component's entries — the same reasoning the desktop secret store applies to
-/// the keychain namespace.
-///
-/// **Values are stored base64.** A [BundleMedium] carries bytes, and
-/// `localStorage` is a string map — its values are UTF-16 and a `Storage` has
-/// no byte API at all, so arbitrary bytes have to be encoded to survive it.
-/// Base64 rather than a tagged scheme that keeps text legible: a discriminator
-/// would have to be trusted on the way back out, and a journal entry that
-/// decoded under the wrong branch is a corrupted commit rather than a failed
-/// read. The cost is 4/3 of the bytes, which lands on the quota below.
-///
-/// **Quota is real and unhandled here.** `localStorage` is a few megabytes per
-/// origin, and a write past it throws `QuotaExceededError`. That is left to
-/// surface rather than be caught: the journal's entire purpose is that work
-/// which could not be delivered is not lost, so a silent discard on a full
-/// store would fail the one property it exists for. A caller that wants to
-/// degrade gracefully has to decide what to drop, and this class is not in a
-/// position to know.
-class BrowserStorageBundleMedium extends BundleMedium {
-  /// Prefix on every key, including the trailing separator.
-  final String prefix;
+/// Its own type, carrying the DOM exception's **name**, because the one
+/// refusal a caller has to recognise — `QuotaExceededError` — is a name and not
+/// a class, and the sentence it renders is what the sync indicator shows.
+class BrowserStorageException implements Exception {
+  /// The DOM exception's name (`QuotaExceededError`, `AbortError`, …).
+  final String name;
+  final String message;
 
-  BrowserStorageBundleMedium(String namespace) : prefix = '$namespace/';
+  const BrowserStorageException(this.name, this.message);
 
-  web.Storage get _store => web.window.localStorage;
+  bool get isQuotaExceeded => name == 'QuotaExceededError';
 
   @override
-  Future<bool> exists(String path) async =>
-      _store.getItem(prefix + path) != null;
+  String toString() => isQuotaExceeded
+      ? "the browser's storage for this site is full"
+      : 'the browser refused to store it ($name: $message)';
+}
+
+/// A [BundleMedium] whose files are records in one IndexedDB database per
+/// namespace, keyed by path.
+///
+/// **IndexedDB rather than `localStorage`, by decision** (woneprpd157,
+/// woneprpd159). `localStorage` is a few megabytes per origin and holds only
+/// strings, so the journal's bytes were base64-encoded (4/3 of the size) into
+/// a store a single queued asset could fill — losing the very commit the
+/// journal exists to keep. IndexedDB stores the bytes as they are and its
+/// quota is a share of the disk. That removes the ceiling for practical
+/// purposes, not in principle: a refused write still surfaces as a
+/// [BrowserStorageException], and the sync engine says so rather than
+/// dropping the commit.
+///
+/// **One database per namespace** (`webwork/<namespace>`), so a clear of one
+/// medium cannot reach another component's records, as the per-prefix keys did
+/// before.
+///
+/// **A write is atomic and durable.** Each one is a single `put` in its own
+/// `readwrite` transaction opened with `durability: 'strict'`, and the future
+/// completes on the transaction's `complete` — after the browser has committed
+/// it — rather than on the request's `success`. A torn record cannot exist,
+/// which is the [BundleMedium] contract the D3 §4 journal relies on.
+class IndexedDbBundleMedium extends BundleMedium {
+  IndexedDbBundleMedium(this.namespace);
+
+  final String namespace;
+
+  /// The database this medium's records live in.
+  String get databaseName => 'webwork/$namespace';
+
+  static const _store = 'files';
+
+  Future<web.IDBDatabase>? _database;
+
+  Future<web.IDBDatabase> _open() => _database ??= _openDatabase();
+
+  Future<web.IDBDatabase> _openDatabase() {
+    final done = Completer<web.IDBDatabase>();
+    final request = web.window.indexedDB.open(databaseName, 1);
+    request.onupgradeneeded = ((web.Event _) {
+      (request.result! as web.IDBDatabase).createObjectStore(_store);
+    }).toJS;
+    request.onsuccess = ((web.Event _) {
+      done.complete(request.result! as web.IDBDatabase);
+    }).toJS;
+    request.onerror = ((web.Event _) {
+      done.completeError(_refusal(request.error));
+    }).toJS;
+    return done.future;
+  }
+
+  /// Runs [op] in one transaction and answers its request's result once the
+  /// transaction has **completed**.
+  Future<JSAny?> _run(
+    web.IDBTransactionMode mode,
+    web.IDBRequest Function(web.IDBObjectStore store) op,
+  ) async {
+    final db = await _open();
+    final tx = mode == 'readwrite'
+        ? db.transaction(
+            _store.toJS,
+            mode,
+            web.IDBTransactionOptions(durability: 'strict'),
+          )
+        : db.transaction(_store.toJS, mode);
+    final request = op(tx.objectStore(_store));
+    final done = Completer<JSAny?>();
+    JSAny? result;
+    request.onsuccess = ((web.Event _) {
+      result = request.result;
+    }).toJS;
+    void fail(web.Event _) {
+      if (!done.isCompleted) done.completeError(_refusal(tx.error ?? request.error));
+    }
+
+    tx.oncomplete = ((web.Event _) {
+      if (!done.isCompleted) done.complete(result);
+    }).toJS;
+    tx.onerror = fail.toJS;
+    tx.onabort = fail.toJS;
+    return done.future;
+  }
+
+  static BrowserStorageException _refusal(web.DOMException? error) =>
+      BrowserStorageException(
+        error?.name ?? 'UnknownError',
+        error?.message ?? 'no reason given',
+      );
+
+  @override
+  Future<bool> exists(String path) async {
+    final count = await _run('readonly', (store) => store.count(path.toJS));
+    return (count! as JSNumber).toDartInt > 0;
+  }
 
   @override
   Future<Uint8List> readBytes(String path) async {
-    final value = _store.getItem(prefix + path);
+    final value = await _run('readonly', (store) => store.get(path.toJS));
     if (value == null) {
       throw StateError('No such file in browser storage: $path');
     }
-    return base64Decode(value);
+    // Copied out, so the bytes a caller holds are not a view onto a buffer the
+    // browser may reuse.
+    return Uint8List.fromList((value as JSUint8Array).toDart);
   }
 
-  /// Atomic for free: `setItem` replaces a key's whole value in one step, so
-  /// the [BundleMedium] contract needs nothing extra here. That matters for the
-  /// same reason it does on disk — the D3 §4 journal is the one thing this
-  /// medium carries, and a torn entry would be an unparseable queue.
   @override
-  Future<void> writeBytes(String path, Uint8List bytes) async =>
-      _store.setItem(prefix + path, base64Encode(bytes));
+  Future<void> writeBytes(String path, Uint8List bytes) async {
+    await _run('readwrite', (store) => store.put(bytes.toJS, path.toJS));
+  }
 
   @override
-  Future<void> delete(String path) async => _store.removeItem(prefix + path);
+  Future<void> delete(String path) async {
+    await _run('readwrite', (store) => store.delete(path.toJS));
+  }
 
   @override
   Future<List<String>> listFiles() async {
-    // Index-walked rather than key-iterated: `Storage` exposes `length` and
-    // `key(i)` and nothing else, so this is the only enumeration there is.
-    final paths = <String>[];
-    for (var i = 0; i < _store.length; i++) {
-      final key = _store.key(i);
-      if (key != null && key.startsWith(prefix)) {
-        paths.add(key.substring(prefix.length));
-      }
-    }
-    return paths..sort();
+    final keys = await _run('readonly', (store) => store.getAllKeys());
+    return [
+      for (final key in (keys! as JSArray<JSString>).toDart) key.toDart,
+    ]..sort();
   }
 }

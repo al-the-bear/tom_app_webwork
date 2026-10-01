@@ -95,6 +95,17 @@ class WebworkSyncStatus {
   /// Why the last cycle did not fully succeed, or null when it did.
   final Object? lastError;
 
+  /// Why an offline commit could not be queued on this device (D3 §4), or
+  /// null when it was or none was needed.
+  ///
+  /// The state the journal exists to prevent, and so the one that must be
+  /// said: the commit did not reach the remote **and** could not be recorded
+  /// for later — typically a full store. Nothing is lost while the app stays
+  /// open, because the work is still in the open document and the next cycle
+  /// tries again; closing it before then is what would lose it. A sentence,
+  /// for the UI, never the raw error.
+  final String? unqueuedReason;
+
   /// How far this unit's push has got, or null when none is in flight.
   ///
   /// A **field, not a sixth state**, on exactly the terms [offline],
@@ -116,6 +127,7 @@ class WebworkSyncStatus {
     this.rateLimitedUntil,
     this.rateLimitKind,
     this.keyRequiredReason,
+    this.unqueuedReason,
     this.commitProgress,
   });
 
@@ -126,10 +138,14 @@ class WebworkSyncStatus {
   /// Whether the loop is blocked waiting for this file's key.
   bool get needsKey => keyRequiredReason != null;
 
+  /// Whether offline work exists only in the open document.
+  bool get isUnqueued => unqueuedReason != null;
+
   @override
   String toString() => 'WebworkSyncStatus($locator: ${state.name}'
       '${offline ? ', offline' : ''}'
       '${keyRequiredReason == null ? '' : ', key required'}'
+      '${unqueuedReason == null ? '' : ', not queued'}'
       '${rateLimitedUntil == null ? '' : ', ${rateLimitKind?.name ?? 'rate'} '
           'limited until $rateLimitedUntil'}'
       '${pendingCount == 0 ? '' : ', $pendingCount pending'}'

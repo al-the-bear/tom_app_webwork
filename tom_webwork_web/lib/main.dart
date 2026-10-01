@@ -74,10 +74,10 @@ class WebworkWebApp extends StatefulWidget {
   /// A parameter for the reason the desktop root takes its data directory as
   /// one: the journal has to exist before the first sync tick can fail a push,
   /// so it cannot be hydrated late, and a test cannot reach browser storage.
-  /// `main` leaves it null and gets `localStorage`.
+  /// `main` leaves it null and gets IndexedDB.
   final BundleMedium? journalMedium;
 
-  /// The D35 §6 audit trail — `localStorage` in [main], and required for the
+  /// The D35 §6 audit trail — IndexedDB in [main], and required for the
   /// reason the desktop root's is: the only default a widget could write is
   /// the in-memory log, which is not a record.
   final WebworkAuditLog auditLog;
@@ -189,9 +189,9 @@ class _WebworkWebAppState extends State<WebworkWebApp> {
     _scheduler = WebworkSyncScheduler(diagnostics: _diagnostics);
     // Durable across reloads, which is the only version of this that does
     // anything: a tab closed with an undelivered commit must still have it on
-    // the next visit. `localStorage` rather than IndexedDB because
-    // `BundleMedium` is synchronous and IndexedDB is not — see
-    // `session_storage.dart`.
+    // the next visit. IndexedDB, whose quota is a share of the disk; a write
+    // it still refuses is reported by the sync engine rather than dropped
+    // (woneprpd157) — see `session_storage_web.dart`.
     _deviceMedium = widget.journalMedium ?? openBrowserMedium('webwork.journal');
     _journal = WebworkMediumCommitJournal(medium: _deviceMedium);
     _app = WebworkAppState(

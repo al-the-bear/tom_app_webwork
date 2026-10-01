@@ -8,7 +8,7 @@
 /// This is the pattern `web_build_test.dart` already established here, for the
 /// same reason it gave: an opt-in check in a repository with no working CI is a
 /// check that never runs. The cost is one Chrome compile per suite run, which
-/// is the price of the only place `BrowserStorageBundleMedium` is ever
+/// is the price of the only place `IndexedDbBundleMedium` is ever
 /// executed.
 @Timeout(Duration(minutes: 10))
 library;
@@ -28,7 +28,7 @@ void main() {
     String? skipReason() {
       if (Platform.environment['TOM_SKIP_BROWSER_TESTS'] == '1') {
         return 'TOM_SKIP_BROWSER_TESTS=1 is set; unset it to exercise '
-            'localStorage in a real browser';
+            'IndexedDB in a real browser';
       }
       if (flutter == null || !File(flutter).existsSync()) {
         return 'FLUTTER_ROOT does not point at a flutter executable '
@@ -58,7 +58,7 @@ void main() {
         0,
         reason: 'the browser-only suite failed. It is the only place the '
             'two browser halves are executed rather than compiled: '
-            '`BrowserStorageBundleMedium`, on which the D3 §4 journal\'s '
+            '`IndexedDbBundleMedium`, on which the D3 §4 journal\'s '
             'durability rests, and the export\'s download.\n'
             'stdout:\n${result.stdout}\nstderr:\n${result.stderr}',
       );

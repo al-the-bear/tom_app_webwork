@@ -489,8 +489,10 @@ class WebworkSyncScheduler {
         for (final locator in group.value) {
           _engines[locator]?.recordRateLimit(error);
         }
-      } on WebworkStorageException catch (error) {
-        // Unreachable. Tell every engine in the group, for the reason the
+      } catch (error) {
+        // Unreachable — or anything else the batch read raised, caught by
+        // decision rather than let escape the tick, where it would reach
+        // nobody. Tell every engine in the group, for the reason the
         // refusal branch does: `needsCycle` is false for a clean document
         // whose remote head is unknown, so a quiet document never cycles,
         // never meets the outage, and would report `Synced` against a remote
@@ -532,8 +534,20 @@ class WebworkSyncScheduler {
           manual && (storage == null || answered.contains(storage));
       // A commit journaled by an earlier process is local work the engine
       // cannot see until it has read the journal; a local read, no request.
-      await engine.primePending();
+      try {
+        await engine.primePending();
+      } catch (error) {
+        // An unreadable journal leaves the count unknown, which `needsCycle`
+        // reads as nothing queued; the cycle below reports the failure itself
+        // if it meets it.
+        diagnostics.log(WebworkDiagnosticEvent(
+          operation: 'sync.journal.unreadable',
+          level: WebworkDiagnosticLevel.warn,
+          fields: {'locator': locator, 'error': error.runtimeType.toString()},
+        ));
+      }
       if (!forced && !engine.needsCycle(head)) continue;
+      // Never throws: the engine's cycle records every failure in its status.
       await engine.syncNow(knownRemoteHead: head);
       if (storage != null) {
         _defer(
