@@ -96,8 +96,6 @@ class WebworkSyncEngine {
   final List<WebworkSyncConflict> _conflicts = [];
 
   WebworkSyncState _state = WebworkSyncState.clean;
-  bool _reDirty = false;
-  bool _hasLocalChanges = false;
   bool _offline = false;
   DateTime? _rateLimitedUntil;
   WebworkRateLimitKind? _rateLimitKind;
@@ -105,6 +103,7 @@ class WebworkSyncEngine {
   String? _unqueued;
   DateTime? _lastSyncedAt;
   Object? _lastError;
+
   /// How many journaled commits this locator owes — **null until the journal
   /// has been read**. An engine born over a journal that already holds a
   /// commit from an earlier process has local work it cannot see until then;
@@ -126,11 +125,11 @@ class WebworkSyncEngine {
     this.direction = WebworkSyncDirection.twoWay,
     this.diagnostics = const WebworkNullDiagnostics(),
     DateTime Function()? clock,
-  })  : pollInterval =
-            pollInterval < minPollInterval ? minPollInterval : pollInterval,
-        _clock = clock ?? (() => DateTime.now().toUtc()) {
-    _hasLocalChanges = unit.hasLocalChanges;
-    if (_hasLocalChanges) _state = WebworkSyncState.dirty;
+  }) : pollInterval = pollInterval < minPollInterval
+           ? minPollInterval
+           : pollInterval,
+       _clock = clock ?? (() => DateTime.now().toUtc()) {
+    if (unit.hasLocalChanges) _state = WebworkSyncState.dirty;
     _edits = unit.edits.listen((_) => _markEdited());
   }
 
@@ -151,19 +150,19 @@ class WebworkSyncEngine {
   bool get needsKey => _keyRequired != null;
 
   WebworkSyncStatus get status => WebworkSyncStatus(
-        locator: unit.locator,
-        state: _state,
-        pendingCount: _pendingCount ?? 0,
-        conflicts: List.unmodifiable(_conflicts),
-        offline: _offline,
-        lastSyncedAt: _lastSyncedAt,
-        lastError: _lastError,
-        rateLimitedUntil: _rateLimitedUntil,
-        rateLimitKind: _rateLimitKind,
-        keyRequiredReason: _keyRequired,
-        unqueuedReason: _unqueued,
-        commitProgress: _commitProgress,
-      );
+    locator: unit.locator,
+    state: _state,
+    pendingCount: _pendingCount ?? 0,
+    conflicts: List.unmodifiable(_conflicts),
+    offline: _offline,
+    lastSyncedAt: _lastSyncedAt,
+    lastError: _lastError,
+    rateLimitedUntil: _rateLimitedUntil,
+    rateLimitKind: _rateLimitKind,
+    keyRequiredReason: _keyRequired,
+    unqueuedReason: _unqueued,
+    commitProgress: _commitProgress,
+  );
 
   /// Where this unit's push has got to, or null when none is in flight.
   ///
@@ -205,7 +204,8 @@ class WebworkSyncEngine {
   /// arrives.
   bool needsCycle(String? remoteHead) {
     if (_keyRequired != null) return false;
-    if (direction.pushes && (_hasLocalChanges || (_pendingCount ?? 0) > 0)) {
+    if (direction.pushes &&
+        (unit.hasLocalChanges || (_pendingCount ?? 0) > 0)) {
       return true;
     }
     if (direction.pulls && remoteHead != null && remoteHead != unit.head) {
@@ -234,14 +234,13 @@ class WebworkSyncEngine {
   /// already in the working copy, and the loop pushes the working copy — so
   /// ten rapid edits are one push of the final state, not ten pushes
   /// (D-D28-4).
+  ///
+  /// It records nothing: whether there is local work is the unit's to say
+  /// ([WebworkSyncUnit.hasLocalChanges]), read live, and an edit that lands
+  /// while a push is in flight keeps the unit dirty because a push only clears
+  /// what it carried. What this does is move the displayed state.
   void _markEdited() {
-    _hasLocalChanges = true;
-    if (_state == WebworkSyncState.syncing) {
-      // The cycle may already have serialized a slightly older `ours`. The
-      // edit is not lost either way (it is in the working copy), but the
-      // in-flight push might not carry it, so force a follow-up cycle.
-      _reDirty = true;
-    } else if (_state == WebworkSyncState.clean) {
+    if (_state == WebworkSyncState.clean) {
       _state = WebworkSyncState.dirty;
     }
     // A `conflicted` document stays conflicted: unreviewed conflicts outrank
@@ -306,8 +305,9 @@ class WebworkSyncEngine {
 
   void _settleAfterClear() {
     if (_conflicts.isEmpty && _state == WebworkSyncState.conflicted) {
-      _state =
-          _hasLocalChanges ? WebworkSyncState.dirty : WebworkSyncState.clean;
+      _state = unit.hasLocalChanges
+          ? WebworkSyncState.dirty
+          : WebworkSyncState.clean;
     }
     _publish();
   }
@@ -448,8 +448,9 @@ class WebworkSyncEngine {
   /// costs an extra cycle, never a wrong merge, because the CAS on the commit
   /// is what actually guards the write.
   Future<WebworkSyncStatus> syncNow({String? knownRemoteHead}) =>
-      _inFlight ??= _cycle(knownRemoteHead: knownRemoteHead)
-          .whenComplete(() => _inFlight = null);
+      _inFlight ??= _cycle(
+        knownRemoteHead: knownRemoteHead,
+      ).whenComplete(() => _inFlight = null);
 
   void _tick() {
     // A timer tick has no caller to throw to; the status stream is this
@@ -461,7 +462,6 @@ class WebworkSyncEngine {
 
   Future<WebworkSyncStatus> _cycle({String? knownRemoteHead}) async {
     _state = WebworkSyncState.syncing;
-    _reDirty = false;
     _publish();
     final record = _CycleRecord(conflictsBefore: _conflicts.length);
 
@@ -475,7 +475,7 @@ class WebworkSyncEngine {
         _conflicts.addAll(await _pull(drained ? null : knownRemoteHead));
         record.pulled = unit.head != headBefore;
       }
-      if (direction.pushes && _hasLocalChanges) {
+      if (direction.pushes && unit.hasLocalChanges) {
         await _push();
         record.pushed = true;
       }
@@ -570,25 +570,27 @@ class WebworkSyncEngine {
     final level = outcome != 'synced' || newConflicts > 0
         ? WebworkDiagnosticLevel.warn
         : moved
-            ? WebworkDiagnosticLevel.info
-            : WebworkDiagnosticLevel.debug;
+        ? WebworkDiagnosticLevel.info
+        : WebworkDiagnosticLevel.debug;
     final until = _rateLimitedUntil;
-    diagnostics.log(WebworkDiagnosticEvent(
-      operation: 'sync.cycle',
-      level: level,
-      fields: {
-        'locator': unit.locator,
-        'outcome': outcome,
-        'pulled': record.pulled,
-        'pushed': record.pushed,
-        'journalDrained': record.drained,
-        'conflicts': newConflicts,
-        'pending': _pendingCount ?? 0,
-        if (error != null) 'error': error.runtimeType.toString(),
-        if (_rateLimitKind != null) 'kind': _rateLimitKind!.name,
-        if (until != null) 'until': until.toUtc().toIso8601String(),
-      },
-    ));
+    diagnostics.log(
+      WebworkDiagnosticEvent(
+        operation: 'sync.cycle',
+        level: level,
+        fields: {
+          'locator': unit.locator,
+          'outcome': outcome,
+          'pulled': record.pulled,
+          'pushed': record.pushed,
+          'journalDrained': record.drained,
+          'conflicts': newConflicts,
+          'pending': _pendingCount ?? 0,
+          if (error != null) 'error': error.runtimeType.toString(),
+          if (_rateLimitKind != null) 'kind': _rateLimitKind!.name,
+          if (until != null) 'until': until.toUtc().toIso8601String(),
+        },
+      ),
+    );
   }
 
   /// Re-attempts commits that were built while the transport was down.
@@ -655,7 +657,6 @@ class WebworkSyncEngine {
   /// without stranding a loser in memory.
   Future<void> _push() async {
     _conflicts.addAll(await unit.push());
-    _hasLocalChanges = false;
     // Everything queued for this container is in the working copy we just
     // pushed — edits coalesce, and nothing ever leaves `ours`. So the queue is
     // subsumed, not discarded.
@@ -669,7 +670,7 @@ class WebworkSyncEngine {
   /// write — the commit is in neither place it is supposed to be, and that is
   /// said rather than thrown away: the verdict carries [WebworkSyncStatus
   /// .unqueuedReason]. Nothing is lost while the app stays open, because the
-  /// work is still in the working copy and [_hasLocalChanges] is still set, so
+  /// work is still in the working copy and the unit still reports it, so
   /// the next cycle builds the commit again and tries both the remote and the
   /// journal again.
   Future<void> _journal(WebworkCommitFailedException error) async {
@@ -690,7 +691,8 @@ class WebworkSyncEngine {
       _verdict(
         offline: true,
         error: journalError,
-        unqueued: 'This device could not store the changes for later ($why). '
+        unqueued:
+            'This device could not store the changes for later ($why). '
             'They are in the open document and will be sent when the remote '
             'can be reached; closing the app before then loses them.',
       );
@@ -734,18 +736,11 @@ class WebworkSyncEngine {
   }
 
   void _finalize() {
-    if (_reDirty) {
-      // An edit arrived mid-cycle. It is in the working copy, but the push may
-      // have serialized before it, so the container still owes the remote a
-      // write.
-      _hasLocalChanges = true;
-    }
     _state = _conflicts.isNotEmpty
         ? WebworkSyncState.conflicted
-        : _hasLocalChanges
-            ? WebworkSyncState.dirty
-            : WebworkSyncState.clean;
-    _reDirty = false;
+        : unit.hasLocalChanges
+        ? WebworkSyncState.dirty
+        : WebworkSyncState.clean;
     _publish();
   }
 

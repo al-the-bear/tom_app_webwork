@@ -68,8 +68,13 @@ abstract interface class WebworkSyncUnit {
 
   /// Whether local work is waiting for a push that has not happened yet.
   ///
-  /// Asked at construction so an engine adopted over an already-dirty unit does
-  /// not sit `clean` until the next keystroke.
+  /// **The one record of it.** The engine reads this live — for
+  /// `needsCycle`, for whether a cycle pushes, for the state it shows — and
+  /// keeps no copy, because a copy is a second fact that can disagree with the
+  /// first. So a [push] must clear exactly what it carried and nothing more: a
+  /// unit that stayed dirty after its work had landed would answer "I need a
+  /// cycle" on every tick for the rest of the session, and one that cleared an
+  /// edit made while the push was in flight would never send it.
   bool get hasLocalChanges;
 
   /// Converges the working copy with the container as of [remoteHead], which
@@ -175,10 +180,24 @@ final class WebworkDocumentSyncUnit implements WebworkSyncUnit {
 
   @override
   Future<List<WebworkSyncConflict>> push() async {
-    final result = await store.save(open, extraHistory: _pendingHistory);
-    _pendingHistory.clear();
+    // Cleared **before** the save serializes, so an edit that lands while the
+    // commit is in flight sets it again and is sent by the next cycle; and
+    // restored if the save does not land, because then nothing was carried.
     _hasLocalChanges = false;
-    return result.conflicts;
+    final before = open.document;
+    try {
+      final result = await store.save(open, extraHistory: _pendingHistory);
+      _pendingHistory.clear();
+      // A save that lost a race merged and handed back a new document object;
+      // the edit subscription follows it, as it does after a pull, or every
+      // later edit would go unnoticed by the loop.
+      if (!identical(before, open.document)) _bind();
+      return result.conflicts;
+    } catch (_) {
+      if (!identical(before, open.document)) _bind();
+      _hasLocalChanges = true;
+      rethrow;
+    }
   }
 
   /// Subscribes to the document's change stream (D2 §8.2), which is the only
@@ -352,6 +371,9 @@ final class WebworkCollaborationSyncUnit implements WebworkSyncUnit {
       // Read before the encode: a mutation made while the commit is in
       // flight is not in these bytes, and has to stay journalled.
       final carried = await annotations.journalledKeys();
+      // The sections these bytes carry. A section dirtied while the commit is
+      // in flight is not among them and stays dirty for the next cycle.
+      final pushed = Set.of(annotations.dirtySections);
       final bytes =
           await container.encode(annotations.state, current: _currentBytes);
       try {
@@ -360,8 +382,9 @@ final class WebworkCollaborationSyncUnit implements WebworkSyncUnit {
         _base = annotations.state.copy();
         // What we just published is what the next encode writes onto.
         _currentBytes = bytes;
-        // Everything dirty is in the bytes that just landed.
-        annotations.dirtySections.clear();
+        // What was dirty when the bytes were encoded has landed; anything
+        // dirtied since has not.
+        annotations.dirtySections.removeAll(pushed);
         return List.unmodifiable(conflicts);
       } on WebworkCasConflictException {
         if (attempt == maxAttempts) {
