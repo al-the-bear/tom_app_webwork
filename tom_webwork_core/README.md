@@ -657,6 +657,26 @@ mints their ids — what the D32 DOM uses to mint them before its command
 crosses an isolate, so a script's replica and the owner end up with the same
 sections. Placeholder substitution (D27 §4) is wave-2 work and not performed.
 
+## Who points at a section (D26 §2)
+
+`WebworkBacklinkIndex` answers which child slots, across the **open**
+documents, point at a section: `backrefsOf(locator, sectionId)`,
+`hasBackrefs`, `forwardRefsOf`, and a `changes` stream. Each `WebworkBackref`
+carries the slot's position, its `embedded` marker and its `alias`, plus the
+target it resolved to. Targets are keyed by `(locator, sectionId)`, not by
+bare UUID: a relative locator in a slot is resolved against the document
+holding it by `webworkAbsoluteLocator`, the inverse of
+`webworkRelativeLocator`.
+
+It is derived and never persisted. An edge exists while the document holding
+the slot is open; one whose target is not open, or not there, is pending
+(`isPending`) and never dropped. `openDocument` / `closeDocument` move a
+document in and out, and `applyEvent` folds a D2 §8.2 event in by replacing
+the section's outgoing edges from its current slots — so insert, move, alias
+edits, undo and merge are one path. It is the third instance of the D2 §6a
+index contract: an entry is one edge, and `query` filters edges by their
+source section's type and categories.
+
 ## Where a heading lands (D5 §6)
 
 `WebworkRebasedHeading` is the one place a heading's level is decided:

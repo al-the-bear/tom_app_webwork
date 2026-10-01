@@ -111,6 +111,7 @@ export 'src/ops/sheet_structure.dart';
 export 'src/ops/promote_todo.dart';
 export 'src/ops/instantiate.dart';
 export 'src/ops/integrate.dart';
+export 'src/query/backlink_index.dart';
 export 'src/query/index_contract.dart';
 export 'src/query/property_query.dart';
 export 'src/query/property_sort.dart';

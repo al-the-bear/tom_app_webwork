@@ -56,6 +56,24 @@ String webworkRelativeLocator({required String from, required String to}) {
   return p.posix.relative(toPath, from: p.posix.dirname(fromPath));
 }
 
+/// The locator [ref] names, as seen from the document at [base] — the inverse
+/// of [webworkRelativeLocator].
+///
+/// A locator with a scheme (`github:…`, `mem:…`) or an absolute path is
+/// already absolute and comes back unchanged; a relative one is joined to
+/// [base]'s directory and normalized, inside [base]'s scheme. So the pair
+/// round-trips: `webworkAbsoluteLocator(base: from, ref:
+/// webworkRelativeLocator(from: from, to: to)) == to` for any two locators in
+/// the same container.
+String webworkAbsoluteLocator({required String base, required String ref}) {
+  final scheme = RegExp(r'^[A-Za-z][A-Za-z0-9+.-]*:');
+  if (scheme.hasMatch(ref) || ref.startsWith('/')) return ref;
+  final prefix = scheme.firstMatch(base)?.group(0) ?? '';
+  final basePath = base.substring(prefix.length);
+  final joined = p.posix.join(p.posix.dirname(basePath), ref);
+  return '$prefix${p.posix.normalize(joined)}';
+}
+
 /// The cycle adding [ref] to [host] would close, as the sections on it, host
 /// first — or null when it would close none.
 ///
