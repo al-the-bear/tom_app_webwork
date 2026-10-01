@@ -128,7 +128,11 @@ more than one document at once:
   §4.2 conversion re-tracks under the new locator. An issue-backed folder has
   no container and joins as a **retry member** (`WebworkSyncRetry`): its D11
   §7.3 queue is tried on every tick that finds something waiting, and the
-  indicator is redrawn when it empties. While a unit is alive the store writes **nothing** and clears
+  indicator is redrawn when it empties. A rate limit on that backend is a
+  **wait**, not an undelivered write: the store pauses, the retry member
+  reports the instant as `notBefore`, the timer wakes for it, and the
+  indicator says the wait by kind ("waiting until ~14:05" for a block) and is
+  selectable only through a throttle, the line "Sync now" draws. While a unit is alive the store writes **nothing** and clears
   nothing, which is D11 §9 criterion 17's one-writer rule enforced by the
   unit's existence rather than by a branch a root has to remember. A backend that cannot be
   opened is **reported** (`WebworkShell` raises the dialog) and never swapped
@@ -249,8 +253,12 @@ more than one document at once:
   leaves both copies. `backend_prose.dart` owns every sentence the surface
   shows; a controller refusal is rendered as its own `message` (not
   `Bad state: …`), and a **backend's** exception — which this package may not
-  name (S26) — gets the step's sentence with the raw text kept beneath it
-  rather than instead of it.
+  name (S26) — gets the step's sentence and a pointer to the D3 §7 log, where
+  the failure is recorded as structure (`webworkFailureFields`: its type and
+  what it reports through `WebworkStructuredFailure`, such as an HTTP status).
+  Its raw text is never shown or logged: a sidecar parse error can quote the
+  file it failed on. The "Annotations are unavailable" dialog and the §5
+  source probe follow the same rule.
 - **Annotation panel (D11 §8.1)** — `WebworkSectionAnnotationPanel`, the surface
   the three annotation kinds are authored from, and the **only** one a comment
   can be written from at all. An appointment's time is said as it is
