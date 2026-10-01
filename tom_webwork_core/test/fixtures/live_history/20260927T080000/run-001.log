@@ -1,0 +1,10 @@
+── tom_webwork_app ─────────────────────────────
+run_live_tests: suites: test/c_live_test.dart
+00:00 +0: loading /home/x/app_webwork/tom_webwork_app/test/c_live_test.dart
+00:02 +0: /home/x/app_webwork/tom_webwork_app/test/c_live_test.dart: C-1: the panel posts [0927]
+00:06 +0 -1: /home/x/app_webwork/tom_webwork_app/test/c_live_test.dart: C-1: the panel posts [0927] [E]
+  Expected: true
+00:07 +0 -1: /home/x/app_webwork/tom_webwork_app/test/c_live_test.dart: C-2: the todo posts [0927]
+run_live_tests: reaped 1 leaked flutter_tester process(es) left by `flutter test`: 4242
+run_live_tests: tom_webwork_app: the test process was ended by SIGKILL (exit code -9) [process death]
+  The reporter wrote nothing after this, because it was not given the chance to.

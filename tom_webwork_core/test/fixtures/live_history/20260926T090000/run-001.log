@@ -1,0 +1,9 @@
+── tom_webwork_core ─────────────────────────────
+run_live_tests: suites: test/b_live_test.dart
+00:00 +0: loading test/b_live_test.dart
+00:01 +0: B-1: issue lands [0925]
+live settle: the issue list became visible after 9 reads over 12.0 s
+00:14 +0 -1: B-1: issue lands [0925] [E]
+  Expected: <2>
+    Actual: <1>
+00:15 +0 -1: Some tests failed.

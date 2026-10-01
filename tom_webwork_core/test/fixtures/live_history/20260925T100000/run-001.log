@@ -1,0 +1,10 @@
+── tom_webwork_core ─────────────────────────────
+run_live_tests: suites: test/a_live_test.dart test/b_live_test.dart
+00:00 +0: loading test/a_live_test.dart
+00:01 +0: test/a_live_test.dart: A-1: storage round trip [0925]
+live settle: the ref became visible after 5 reads over 3.4 s
+00:04 +1: test/b_live_test.dart: B-1: issue lands [0925]
+00:09 +1 -1: test/b_live_test.dart: B-1: issue lands [0925] [E]
+  Expected: <2>
+    Actual: <1>
+00:10 +1 -1: Some tests failed.

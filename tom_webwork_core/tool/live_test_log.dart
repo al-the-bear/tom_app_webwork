@@ -18,13 +18,14 @@ import 'dart:io';
 /// somebody is hunting an intermittent.
 List<String> discoverLiveSuites(Directory testDir) {
   if (!testDir.existsSync()) return const [];
-  final found = testDir
-      .listSync()
-      .whereType<File>()
-      .map((f) => f.path)
-      .where((p) => p.endsWith('_test.dart') && p.contains('live'))
-      .toList()
-    ..sort();
+  final found =
+      testDir
+          .listSync()
+          .whereType<File>()
+          .map((f) => f.path)
+          .where((p) => p.endsWith('_test.dart') && p.contains('live'))
+          .toList()
+        ..sort();
   return List.unmodifiable(found);
 }
 
@@ -78,16 +79,18 @@ List<LiveSuiteGroup> discoverLiveSuiteGroups(Directory workspaceRoot) {
   for (final package in packages) {
     final pubspec = File('${package.path}/pubspec.yaml');
     if (!pubspec.existsSync()) continue;
-    final suites = discoverLiveSuites(Directory('${package.path}/test'))
-        .map((path) => path.substring(package.path.length + 1))
-        .toList();
+    final suites = discoverLiveSuites(
+      Directory('${package.path}/test'),
+    ).map((path) => path.substring(package.path.length + 1)).toList();
     if (suites.isEmpty) continue;
-    groups.add(LiveSuiteGroup(
-      packageDirectory: package.path,
-      package: package.path.split(Platform.pathSeparator).last,
-      isFlutter: declaresFlutterSdk(pubspec.readAsStringSync()),
-      suites: List.unmodifiable(suites),
-    ));
+    groups.add(
+      LiveSuiteGroup(
+        packageDirectory: package.path,
+        package: package.path.split(Platform.pathSeparator).last,
+        isFlutter: declaresFlutterSdk(pubspec.readAsStringSync()),
+        suites: List.unmodifiable(suites),
+      ),
+    );
   }
   return List.unmodifiable(groups);
 }
@@ -147,12 +150,17 @@ List<LiveTestFailure> extractFailures(String output) {
       if (_reporterLine.hasMatch(lines[j])) break;
       detail.add(lines[j]);
     }
-    failures.add(LiveTestFailure(
-      // The timing prefix and the `+n -n:` counter are noise in a report that
-      // already says which run this was.
-      test: line.replaceFirst(RegExp(r'^\d\d:\d\d \+\d+( ~\d+)?( -\d+)?: '), ''),
-      detail: detail.join('\n').trimRight(),
-    ));
+    failures.add(
+      LiveTestFailure(
+        // The timing prefix and the `+n -n:` counter are noise in a report that
+        // already says which run this was.
+        test: line.replaceFirst(
+          RegExp(r'^\d\d:\d\d \+\d+( ~\d+)?( -\d+)?: '),
+          '',
+        ),
+        detail: detail.join('\n').trimRight(),
+      ),
+    );
   }
   return List.unmodifiable(failures);
 }
@@ -284,13 +292,16 @@ LiveTestFailure? describeProcessDeath({
   final started = output
       .split('\n')
       .where(_reporterLine.hasMatch)
-      .map((l) =>
-          l.replaceFirst(RegExp(r'^\d\d:\d\d \+\d+( ~\d+)?( -\d+)?: '), ''))
+      .map(
+        (l) =>
+            l.replaceFirst(RegExp(r'^\d\d:\d\d \+\d+( ~\d+)?( -\d+)?: '), ''),
+      )
       .where((l) => !l.startsWith('loading ') && !l.contains('tests passed'))
       .toList();
   final running = started.isEmpty ? '(no test had started)' : started.last;
   return LiveTestFailure(
-    test: '$package: the test process was ended by $name (exit code $exitCode) '
+    test:
+        '$package: the test process was ended by $name (exit code $exitCode) '
         '[process death]',
     detail: [
       '  The reporter wrote nothing after this, because it was not given the '
@@ -350,12 +361,12 @@ class LiveLedgerEntry {
   });
 
   String toLine() => [
-        at.toUtc().toIso8601String(),
-        verdict,
-        '$suites',
-        '$failures',
-        log,
-      ].join('\t');
+    at.toUtc().toIso8601String(),
+    verdict,
+    '$suites',
+    '$failures',
+    log,
+  ].join('\t');
 
   /// Null for a line that is not a ledger row, so a hand-edited or truncated
   /// ledger costs that row and not the whole history.
@@ -368,7 +379,12 @@ class LiveLedgerEntry {
     if (at == null || suites == null || failures == null) return null;
     if (!const {'green', 'red', 'skipped'}.contains(f[1])) return null;
     return LiveLedgerEntry(
-        at: at, verdict: f[1], suites: suites, failures: failures, log: f[4]);
+      at: at,
+      verdict: f[1],
+      suites: suites,
+      failures: failures,
+      log: f[4],
+    );
   }
 }
 
@@ -406,7 +422,8 @@ LiveBarStatus liveBarStatus(Iterable<LiveLedgerEntry> entries) {
     }
     if (counted == liveBarRuns) break;
   }
-  final base = '$counted of $liveBarRuns spaced green full runs '
+  final base =
+      '$counted of $liveBarRuns spaced green full runs '
       '(≥ ${liveBarGap.inHours} h apart)';
   if (counted >= liveBarRuns) {
     return LiveBarStatus(counted, 'live bar MET: $base');
@@ -415,7 +432,281 @@ LiveBarStatus liveBarStatus(Iterable<LiveLedgerEntry> entries) {
     counted,
     'live bar not met: $base'
     '${red == null ? '' : ' since the red run at ${red.at.toUtc().toIso8601String()} '
-        '(${red.log})'}',
+              '(${red.log})'}',
   );
 }
 
+// ── Reading the history back (woneprpd162) ────────────────────────────────────
+//
+// Every invocation leaves its runs in `testlog/live/<utc-timestamp>/`. An
+// intermittent failure is a pattern across those — "a varying subset fails" —
+// and nothing schedules a run to watch it, by decision: no CI. What developers
+// already run is the record, so this reads it. It reads and prints; it never
+// runs a test, never touches the network, and writes nothing.
+
+/// What one `run-NNN.log` recorded.
+class LiveRunRecord {
+  /// The run's number within its invocation (`run-003.log` → 3).
+  final int run;
+
+  /// The tests that started, by name — the denominator a failure count needs.
+  final Set<String> ran;
+
+  /// The tests that failed, by name, and any process death.
+  final Set<String> failed;
+
+  /// Every `live settle:` line, verbatim.
+  final List<String> settles;
+
+  /// Whether every case was skipped, so the run measured nothing.
+  final bool skipped;
+
+  const LiveRunRecord({
+    required this.run,
+    required this.ran,
+    required this.failed,
+    required this.settles,
+    required this.skipped,
+  });
+
+  bool get red => failed.isNotEmpty;
+}
+
+/// One invocation of the runner: one `testlog/live/<timestamp>/` directory.
+class LiveInvocation {
+  /// The directory's name, which is when the invocation started (UTC).
+  final String name;
+  final DateTime at;
+  final List<LiveRunRecord> runs;
+
+  const LiveInvocation({
+    required this.name,
+    required this.at,
+    required this.runs,
+  });
+}
+
+final _runLogName = RegExp(r'^run-(\d+)\.log$');
+final _invocationName = RegExp(r'^(\d{4})(\d\d)(\d\d)T(\d\d)(\d\d)(\d\d)$');
+final _reporterPrefix = RegExp(r'^\d\d:\d\d \+\d+( ~\d+)?( -\d+)?: ');
+final _reporterSummary = RegExp(
+  r'^(All tests (passed|skipped)|Some tests failed)',
+);
+final _processDeath = RegExp(
+  r'^run_live_tests: (.* the test process was ended by \S+)',
+);
+final _settleCost = RegExp(r'over (\d+(?:\.\d+)?) s');
+final _suitePrefix = RegExp(r'^(?:.*/)?([^/]+_test\.dart): ');
+
+/// The line under each package header naming the suites that ran, relative
+/// to the package.
+const liveSuitesLinePrefix = 'run_live_tests: suites: ';
+
+/// When the runner started the invocation named [name], or null for a
+/// directory that is not one (`ledger.tsv` lives beside them).
+DateTime? liveInvocationTime(String name) {
+  final m = _invocationName.firstMatch(name);
+  if (m == null) return null;
+  final p = [for (var i = 1; i <= 6; i++) int.parse(m.group(i)!)];
+  return DateTime.utc(p[0], p[1], p[2], p[3], p[4], p[5]);
+}
+
+/// Reads one run's log.
+///
+/// A test is named as the reporter named it, minus its timing prefix and the
+/// `[E]` marker, so a test that passed in one run and failed in the next is
+/// the same name in both — and with its file reduced to the file's name. The
+/// reporter writes that file as an absolute path under `flutter test`, a
+/// relative one under `dart test`, and not at all when one suite runs alone;
+/// for the last, the runner's suites line supplies it, so a hunt over one
+/// suite and a full run count the same test as one. (Logs written before the
+/// suites line existed keep their bare names.) A process death counts as a
+/// failure of the package it ended — the runner logs it in place of the `[E]`
+/// it could not write.
+LiveRunRecord readLiveRunLog(int run, String text) {
+  final ran = <String>{};
+  final failed = <String>{};
+  final settles = <String>[];
+  String? onlySuite;
+  for (final raw in text.split('\n')) {
+    final line = raw.trimRight();
+    if (line.startsWith(liveSuitesLinePrefix)) {
+      final suites = line
+          .substring(liveSuitesLinePrefix.length)
+          .split(' ')
+          .where((s) => s.isNotEmpty)
+          .toList();
+      onlySuite = suites.length == 1 ? suites.single.split('/').last : null;
+      continue;
+    }
+    final settle = line.indexOf('live settle: ');
+    if (settle >= 0) {
+      settles.add(line.substring(settle));
+      continue;
+    }
+    final death = _processDeath.firstMatch(line);
+    if (death != null) {
+      failed.add(death.group(1)!);
+      continue;
+    }
+    if (!_reporterPrefix.hasMatch(line)) continue;
+    var name = line.replaceFirst(_reporterPrefix, '');
+    if (name.startsWith('loading ') || _reporterSummary.hasMatch(name)) {
+      continue;
+    }
+    final isFailure = name.endsWith(' [E]');
+    if (isFailure) name = name.substring(0, name.length - 4);
+    final file = _suitePrefix.firstMatch(name);
+    if (file != null) {
+      name = '${file.group(1)}: ${name.substring(file.end)}';
+    } else if (onlySuite != null) {
+      name = '$onlySuite: $name';
+    }
+    ran.add(name);
+    if (isFailure) failed.add(name);
+  }
+  return LiveRunRecord(
+    run: run,
+    ran: ran,
+    failed: failed,
+    settles: settles,
+    skipped: runWasEntirelySkipped(text),
+  );
+}
+
+/// Every invocation under [liveDir], oldest first, from [since] on.
+List<LiveInvocation> readLiveHistory(Directory liveDir, {DateTime? since}) {
+  if (!liveDir.existsSync()) return const [];
+  final invocations = <LiveInvocation>[];
+  for (final dir in liveDir.listSync().whereType<Directory>()) {
+    final name = dir.uri.pathSegments.lastWhere((s) => s.isNotEmpty);
+    final at = liveInvocationTime(name);
+    if (at == null || (since != null && at.isBefore(since))) continue;
+    final runs = <LiveRunRecord>[];
+    for (final file in dir.listSync().whereType<File>()) {
+      final m = _runLogName.firstMatch(file.uri.pathSegments.last);
+      if (m == null) continue;
+      runs.add(
+        readLiveRunLog(
+          int.parse(m.group(1)!),
+          const Utf8Decoder(
+            allowMalformed: true,
+          ).convert(file.readAsBytesSync()),
+        ),
+      );
+    }
+    runs.sort((a, b) => a.run.compareTo(b.run));
+    invocations.add(LiveInvocation(name: name, at: at, runs: runs));
+  }
+  invocations.sort((a, b) => a.at.compareTo(b.at));
+  return invocations;
+}
+
+/// How often one test failed across the history.
+class LiveTestRecord {
+  final String test;
+
+  /// Runs it started in.
+  final int ran;
+
+  /// Runs it failed in, as `<invocation> run <n>`.
+  final List<String> failedIn;
+
+  const LiveTestRecord(this.test, this.ran, this.failedIn);
+
+  int get failed => failedIn.length;
+
+  /// Failed in some of the runs it ran in and passed in others — the
+  /// signature of a flake, and the one a fix verified by hand loses track of.
+  bool get intermittent => failed > 0 && failed < ran;
+}
+
+/// Every test that has ever failed in [history]: intermittent ones first,
+/// then the most-failed.
+List<LiveTestRecord> liveTestRecords(List<LiveInvocation> history) {
+  final ran = <String, int>{};
+  final failedIn = <String, List<String>>{};
+  for (final invocation in history) {
+    for (final run in invocation.runs) {
+      for (final test in {...run.ran, ...run.failed}) {
+        ran[test] = (ran[test] ?? 0) + 1;
+      }
+      for (final test in run.failed) {
+        failedIn
+            .putIfAbsent(test, () => [])
+            .add('${invocation.name} run ${run.run}');
+      }
+    }
+  }
+  final records = [
+    for (final e in failedIn.entries)
+      LiveTestRecord(e.key, ran[e.key]!, e.value),
+  ];
+  records.sort((a, b) {
+    if (a.intermittent != b.intermittent) return a.intermittent ? -1 : 1;
+    final byCount = b.failed.compareTo(a.failed);
+    return byCount != 0 ? byCount : a.test.compareTo(b.test);
+  });
+  return records;
+}
+
+/// The report `run_live_tests --history` prints.
+String renderLiveHistory(List<LiveInvocation> history, {DateTime? since}) {
+  final out = StringBuffer();
+  final runCount = history.fold(0, (n, i) => n + i.runs.length);
+  String day(DateTime t) => t.toIso8601String().substring(0, 10);
+  String minute(DateTime t) =>
+      '${day(t)} ${t.toIso8601String().substring(11, 16)} UTC';
+  final scope = since == null ? '' : ' since ${day(since)}';
+  if (history.isEmpty) {
+    out.writeln('live history$scope: no invocations recorded.');
+    return out.toString();
+  }
+  out.writeln(
+    'live history$scope: ${history.length} invocation(s), '
+    '$runCount run(s), ${day(history.first.at)} → ${day(history.last.at)}',
+  );
+
+  final settles = <double>[];
+  for (final invocation in history) {
+    final red = invocation.runs.where((r) => r.red).length;
+    final skipped = invocation.runs.where((r) => !r.red && r.skipped).length;
+    final green = invocation.runs.length - red - skipped;
+    final verdict = [
+      if (red > 0) '$red red',
+      if (green > 0) '$green green',
+      if (skipped > 0) '$skipped skipped',
+    ].join(', ');
+    out.writeln(
+      '\n${minute(invocation.at)}  ${invocation.name}  '
+      '${invocation.runs.length} run(s): $verdict',
+    );
+    for (final run in invocation.runs) {
+      for (final test in run.failed.toList()..sort()) {
+        out.writeln('  run ${run.run} failed: $test');
+      }
+      for (final settle in run.settles) {
+        out.writeln('  run ${run.run} $settle');
+        final cost = _settleCost.firstMatch(settle);
+        if (cost != null) settles.add(double.parse(cost.group(1)!));
+      }
+    }
+  }
+
+  final records = liveTestRecords(history);
+  out.writeln('\ntests that have failed$scope:');
+  if (records.isEmpty) out.writeln('  none');
+  for (final r in records) {
+    final label = r.intermittent ? 'INTERMITTENT' : 'EVERY RUN   ';
+    out.writeln('  $label failed ${r.failed} of ${r.ran} run(s)  ${r.test}');
+    out.writeln('               in ${r.failedIn.join(', ')}');
+  }
+  if (settles.isNotEmpty) {
+    settles.sort();
+    out.writeln(
+      '\nslow settles: ${settles.length}, slowest '
+      '${settles.last.toStringAsFixed(1)} s',
+    );
+  }
+  return out.toString();
+}

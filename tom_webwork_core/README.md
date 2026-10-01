@@ -1570,6 +1570,12 @@ skipped measured nothing and is passed over. On mbp a daily launch agent,
 `sysadm/mac_setup_scripts/webwork-live-check.sh`, is what runs it
 (`liveBarStatus` and D100-01..06 pin the rules).
 
+`dart run tool/run_live_tests.dart --history` reads those logs back and runs
+nothing: per invocation, the tests that failed in each run and every
+`live settle:` line; across all of them, each test that has failed and in how
+many of the runs it ran in, marked INTERMITTENT when that is some and EVERY RUN
+when it is all. `--since YYYY-MM-DD` narrows it (D162-1..5 pin the reading).
+
 One caveat applies to the live GitHub suites when they *are* credentialed.
 GitHub serves ref reads from replicas and gives no read-after-write guarantee,
 so a poll issued moments after a push can still be answered with the pre-push

@@ -23,7 +23,17 @@
 ///     --file test/woneprp5_github_storage_live_test.dart \
 ///     --name WONEPRP5-L4                                # hunt one intermittent
 /// dart run tool/run_live_tests.dart --scale             # the scale check, whole
+/// dart run tool/run_live_tests.dart --history           # what earlier runs found
+/// dart run tool/run_live_tests.dart --history --since 2026-09-25
 /// ```
+///
+/// `--history` runs nothing: it reads the logs earlier invocations left in
+/// `testlog/live/` (or `--logs <dir>`) and prints, per invocation, which tests
+/// failed in which run and every `live settle:` line; then, across all of
+/// them, every test that has failed — how many of the runs it ran in, and
+/// whether that is every run or some — so an intermittent stands out from a
+/// steady failure. Watching a flake over time is otherwise a scheduled job,
+/// and there is none by decision.
 ///
 /// **This runner is the only thing that switches the live suites on.** Every
 /// live suite gates on `WEBWORK_LIVE` beside the credential (woneprpd97), and
@@ -77,6 +87,9 @@ Future<int> _run(List<String> args) async {
   var repeat = 1;
   var scale = false;
   var ledger = false;
+  var history = false;
+  DateTime? since;
+  var logs = 'testlog/live';
   String? name;
   final files = <String>[];
   for (var i = 0; i < args.length; i++) {
@@ -91,19 +104,55 @@ Future<int> _run(List<String> args) async {
         scale = true;
       case '--ledger':
         ledger = true;
+      case '--history':
+        history = true;
+      case '--logs':
+        logs = args[++i];
+      case '--since':
+        since = DateTime.tryParse('${args[++i]}T00:00:00Z');
+        if (since == null) {
+          stderr.writeln('run_live_tests: --since takes a date, YYYY-MM-DD');
+          return 1;
+        }
       default:
         stderr.writeln('run_live_tests: unknown argument "${args[i]}"');
         return 1;
     }
   }
 
+  // Read-only: what earlier invocations left in `testlog/live/`. Nothing is
+  // run, so nothing else may be asked for alongside it.
+  if ((since != null || logs != 'testlog/live') && !history) {
+    stderr.writeln('run_live_tests: --since and --logs narrow --history');
+    return 1;
+  }
+  if (history) {
+    if (ledger || scale || name != null || files.isNotEmpty || repeat != 1) {
+      stderr.writeln(
+        'run_live_tests: --history reads the logs and runs '
+        'nothing — refusing with --ledger, --scale, --name, --file or '
+        '--repeat.',
+      );
+      return 1;
+    }
+    stdout.write(
+      renderLiveHistory(
+        readLiveHistory(Directory(logs), since: since),
+        since: since,
+      ),
+    );
+    return 0;
+  }
+
   // The bar is about the FULL live set, run once (woneprpd100): a filtered,
   // repeated or scale run recorded into it would let a subset stand in for
   // the whole, or a burst stand in for spacing.
   if (ledger && (scale || name != null || files.isNotEmpty || repeat != 1)) {
-    stderr.writeln('run_live_tests: --ledger records the standing bar, which '
-        'is one FULL run of every live suite — refusing with --scale, --name, '
-        '--file or --repeat.');
+    stderr.writeln(
+      'run_live_tests: --ledger records the standing bar, which '
+      'is one FULL run of every live suite — refusing with --scale, --name, '
+      '--file or --repeat.',
+    );
     return 1;
   }
 
@@ -131,10 +180,10 @@ Future<int> _run(List<String> args) async {
           ),
     ];
     if (groups.isEmpty) {
-      stderr.writeln('run_live_tests: --file matched no live suite. Known '
-          'suites:\n${discoverLiveSuiteGroups(root).expand((g) => g.suites.map(
-                (s) => '  ${g.package}/$s',
-              )).join('\n')}');
+      stderr.writeln(
+        'run_live_tests: --file matched no live suite. Known '
+        'suites:\n${discoverLiveSuiteGroups(root).expand((g) => g.suites.map((s) => '  ${g.package}/$s')).join('\n')}',
+      );
       return 1;
     }
   }
@@ -146,10 +195,12 @@ Future<int> _run(List<String> args) async {
       // Anti-vacuity with teeth: without this, `--scale` on a tree whose scale
       // suite had been renamed would fall through to running EVERY live suite
       // with the opt-in set — the opposite of what was asked, and expensive.
-      stderr.writeln('run_live_tests: --scale matched no suite. A scale suite '
-          'is a live suite whose file name contains "scale"; refusing to run, '
-          'because an empty selection would silently become "every live suite" '
-          'with $scaleOptInVar set.');
+      stderr.writeln(
+        'run_live_tests: --scale matched no suite. A scale suite '
+        'is a live suite whose file name contains "scale"; refusing to run, '
+        'because an empty selection would silently become "every live suite" '
+        'with $scaleOptInVar set.',
+      );
       return 1;
     }
   }
@@ -158,35 +209,41 @@ Future<int> _run(List<String> args) async {
     // matched nothing would run `dart test` over the WHOLE package, report
     // green, and look exactly like a clean live run to anyone reading the
     // tally — the silent pass this tool exists against.
-    stderr.writeln('run_live_tests: found no live suites under ${root.path} — '
-        'refusing to run, because an empty set would silently become "every '
-        'test in the package" and report green.');
+    stderr.writeln(
+      'run_live_tests: found no live suites under ${root.path} — '
+      'refusing to run, because an empty set would silently become "every '
+      'test in the package" and report green.',
+    );
     return 1;
   }
   final flutter = groups.any((g) => g.isFlutter) ? _flutterExecutable() : null;
   if (groups.any((g) => g.isFlutter) && flutter == null) {
     // Named, not skipped. A group quietly dropped for want of a runner is the
     // same silent pass as a group nobody discovered.
-    stderr.writeln('run_live_tests: these live suites need `flutter test` and '
-        'no flutter executable was found on PATH or beside '
-        '${Platform.resolvedExecutable}:\n${groups.where((g) => g.isFlutter).map(
-              (g) => '  ${g.package}',
-            ).join('\n')}');
+    stderr.writeln(
+      'run_live_tests: these live suites need `flutter test` and '
+      'no flutter executable was found on PATH or beside '
+      '${Platform.resolvedExecutable}:\n${groups.where((g) => g.isFlutter).map((g) => '  ${g.package}').join('\n')}',
+    );
     return 1;
   }
   final suiteCount = groups.fold(0, (n, g) => n + g.suites.length);
   if (Platform.environment['GITHUB_TEST_TOKEN']?.isNotEmpty != true) {
     // Said out loud rather than discovered from a wall of skips: the suites
     // themselves report "skipped" per file, which reads as a pass in a tally.
-    stderr.writeln('run_live_tests: GITHUB_TEST_TOKEN is not set — every suite '
-        'below will SKIP. The tally will say "green" and will mean nothing.');
+    stderr.writeln(
+      'run_live_tests: GITHUB_TEST_TOKEN is not set — every suite '
+      'below will SKIP. The tally will say "green" and will mean nothing.',
+    );
   }
 
   final dir = Directory('testlog/live/${liveLogDirName(DateTime.now())}')
     ..createSync(recursive: true);
-  stdout.writeln('run_live_tests: $suiteCount suite(s) in '
-      '${groups.length} package(s), $repeat run(s)'
-      '${scale ? ' — SCALE: $scaleOptInVar set, corpus grows permanently' : ''}');
+  stdout.writeln(
+    'run_live_tests: $suiteCount suite(s) in '
+    '${groups.length} package(s), $repeat run(s)'
+    '${scale ? ' — SCALE: $scaleOptInVar set, corpus grows permanently' : ''}',
+  );
   for (final group in groups) {
     stdout.writeln('  - $group');
   }
@@ -273,9 +330,11 @@ Future<int> _run(List<String> args) async {
         final reaped = _reapLeakedTesters(before);
         leaked = reaped.length;
         if (reaped.isNotEmpty) {
-          buffer.writeln('run_live_tests: reaped ${reaped.length} leaked '
-              'flutter_tester process(es) left by `flutter test`: '
-              '${reaped.join(', ')}');
+          buffer.writeln(
+            'run_live_tests: reaped ${reaped.length} leaked '
+            'flutter_tester process(es) left by `flutter test`: '
+            '${reaped.join(', ')}',
+          );
         }
       }
       final text = decodeProcessOutput(
@@ -283,6 +342,10 @@ Future<int> _run(List<String> args) async {
         result.stderr as List<int>,
       );
       buffer.writeln('── ${group.package} ─────────────────────────────');
+      // Read back by `--history`: a run of one suite prints its test names
+      // with no file, and this line is what lets them be joined to the same
+      // tests in a run of several.
+      buffer.writeln('$liveSuitesLinePrefix${group.suites.join(' ')}');
       buffer.writeln(text);
       // A child ended by a signal wrote no `[E]`; say what ended it, in the
       // log and in the failures re-printed last (woneprpd99).
@@ -309,7 +372,9 @@ Future<int> _run(List<String> args) async {
     if (result.exitCode != 0 || found.isNotEmpty) {
       failedRuns.add(run);
       failures[run] = found;
-      stdout.writeln('  run $run: RED (${found.length} failure(s)) → ${log.path}');
+      stdout.writeln(
+        '  run $run: RED (${found.length} failure(s)) → ${log.path}',
+      );
     } else if (runWasEntirelySkipped(output)) {
       skippedRuns.add(run);
       stdout.writeln('  run $run: SKIPPED ENTIRELY → ${log.path}');
@@ -319,8 +384,13 @@ Future<int> _run(List<String> args) async {
   }
 
   final tally = LiveRunTally(
-      runs: repeat, failedRuns: failedRuns, skippedRuns: skippedRuns);
-  stdout.writeln('\nrun_live_tests: ${tally.summary(name ?? 'the live suites')}');
+    runs: repeat,
+    failedRuns: failedRuns,
+    skippedRuns: skippedRuns,
+  );
+  stdout.writeln(
+    '\nrun_live_tests: ${tally.summary(name ?? 'the live suites')}',
+  );
 
   if (ledger) {
     // Machine-local and gitignored like every run log: the bar is a statement
@@ -331,8 +401,8 @@ Future<int> _run(List<String> args) async {
       verdict: skippedRuns.isNotEmpty
           ? 'skipped'
           : failedRuns.isEmpty
-              ? 'green'
-              : 'red',
+          ? 'green'
+          : 'red',
       suites: suiteCount,
       failures: failures.values.fold(0, (n, f) => n + f.length),
       log: dir.path,
@@ -357,8 +427,10 @@ Future<int> _run(List<String> args) async {
   if (failures.values.any((f) => f.isEmpty) && failedRuns.isNotEmpty) {
     // A signal is named above as a process death, so this is only reached by
     // a child that EXITED non-zero on its own and printed no block.
-    stdout.writeln('\nrun_live_tests: a run was red but printed no [E] block and '
-        'was not ended by a signal — read the log itself.');
+    stdout.writeln(
+      '\nrun_live_tests: a run was red but printed no [E] block and '
+      'was not ended by a signal — read the log itself.',
+    );
   }
   return tally.allGreen ? 0 : 1;
 }
@@ -384,14 +456,14 @@ String? _flutterExecutable() {
   const marker = '/bin/cache/dart-sdk/bin/';
   final at = dart.indexOf(marker);
   if (at != -1) {
-    final candidate = '${dart.substring(0, at)}/bin/flutter'
+    final candidate =
+        '${dart.substring(0, at)}/bin/flutter'
         '${Platform.isWindows ? '.bat' : ''}';
     if (File(candidate).existsSync()) return candidate;
   }
-  final which = Process.runSync(
-    Platform.isWindows ? 'where' : 'which',
-    ['flutter'],
-  );
+  final which = Process.runSync(Platform.isWindows ? 'where' : 'which', [
+    'flutter',
+  ]);
   if (which.exitCode != 0) return null;
   final found = (which.stdout as String).trim().split('\n').first.trim();
   return found.isEmpty ? null : found;
