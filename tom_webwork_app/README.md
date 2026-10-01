@@ -89,8 +89,14 @@ implementations the shell's seams ask for.
   **callback**. There is no plaintext fallback by design: the container holds
   tokens and P8 keys, so D3 §1.3 forbids an unencrypted copy — until a key
   exists, user settings cannot be stored at all; every write reports whether it
-  landed, which is what the settings area shows, and `isWritable` answers the
-  same question ahead of time although no surface asks it yet. **A container it
+  landed, which is what the settings area shows, and `storageState` says for
+  the whole session which state the container is in — writable, no key yet,
+  locked (a key the file refuses) or unreadable — and the Settings area leads
+  with it as a banner. The locked case offers the one way forward,
+  `startFresh`: confirmed in the shell, keeping the old file beside the new one
+  as `settings.webwork.kdbx.locked-<stamp>` unless the user declines, and
+  refused by the container itself unless the file really does not open. It is
+  the only thing in the product that removes a settings container. **A container it
   cannot open is reported, not absorbed** — the D3 §1.4 bootstrap is built to
   survive a wiped or migrated keychain (it re-mints under the same handle, and
   never writes over a file it could not read), and before this that survival
@@ -119,7 +125,7 @@ implementations the shell's seams ask for.
   need the panel to reach back up. `persistCollaboration` is
   the write half: it is what lets a **completed** D11 §5 migration pin the
   folder's new backend, and it is the one writer of that group — which is why
-  `isWritable` matters here too, since a migration whose pin could not be saved
+  the write's answer matters here too, since a migration whose pin could not be saved
   must say so rather than look complete.
 
   Each group is hydrated **independently**, through a small `_group` helper that

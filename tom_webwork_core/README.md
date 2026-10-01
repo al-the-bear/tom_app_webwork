@@ -1119,6 +1119,7 @@ into a sentence on the way in.
 | `settings.container.locked`, `settings.container.unreadable` | warn | the desktop root | The D3 §1.4 settings container would not open: `locator`, `reason` |
 | `settings.group.unreadable` | warn | the desktop root | One settings group could not be read: `group`, `reason` |
 | `settings.write.locked`, `settings.write.unreadable` | warn | the desktop root | A settings write was refused: `locator`, `action`, `reason` |
+| `settings.container.reset` | warn | the desktop root | A locked settings container was replaced with fresh settings, confirmed in the Settings area: `locator`, `backup` when the old file was kept |
 
 ## Settings (D3 §1)
 

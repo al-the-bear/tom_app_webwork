@@ -121,6 +121,12 @@ class _WebworkWebAppState extends State<WebworkWebApp> {
   /// so the Settings area's Diagnostics section is absent rather than offering
   /// to reveal a file that cannot exist.
   final WebworkDiagnostics _diagnostics = WebworkInMemoryDiagnostics();
+
+  /// D3 §1.3 — never writable in a browser build: the Settings area's banner.
+  final WebworkSettingsStorageStatus _settingsStorage =
+      WebworkSettingsStorageStatus(
+    state: WebworkSettingsStorageState.notPersisted,
+  );
   late final WebworkCommitJournal _journal;
 
   /// Browser-local storage — the D3 §4 commit journal and the D11 §7.3
@@ -194,6 +200,10 @@ class _WebworkWebAppState extends State<WebworkWebApp> {
       lifecycle: _lifecycle,
       keys: _keys,
       diagnostics: _diagnostics,
+      // D3 §1.3: settings are kept only in a KDBX container, which `kdbx`
+      // cannot run under dart2js — so this build keeps none, permanently, and
+      // the Settings area says so rather than looking like one that saves.
+      settingsStorage: _settingsStorage,
       sync: WebworkSyncController(
         scheduler: _scheduler,
         journal: _journal,
@@ -259,6 +269,7 @@ class _WebworkWebAppState extends State<WebworkWebApp> {
     _removeUnloadGuard();
     unawaited(_scheduler.dispose());
     _app.dispose();
+    _settingsStorage.dispose();
     super.dispose();
   }
 

@@ -445,6 +445,14 @@ more than one document at once:
   the plan the folder's annotation store, lists any anchor it cannot honour in
   the review, applies the document and annotation halves as one history
   entry, and then **opens the section the tasks were written into**.
+- **Settings storage (D3 §1.3/§1.4)** — `WebworkSettingsStorageStatus`, set by
+  the composition root once it has tried to open the settings container, and
+  `WebworkSettingsStorageBanner`, which the Settings area leads with whenever
+  edits there cannot be kept: no key yet, not kept by this build (the browser),
+  locked, or unreadable — each said differently, because what follows differs.
+  A locked container offers the confirmed start-fresh the root supplies, which
+  keeps the old file beside the new one unless the user declines; afterwards
+  the banner says where the old file went.
 - **Diagnostics (D3 §7.1)** — `WebworkDiagnosticsLog`, a port saying where
   this build's rolling log is, whether it stopped and at what level it keeps
   lines, with a request to reveal it and one to set the level. The Settings

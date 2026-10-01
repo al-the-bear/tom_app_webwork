@@ -18,6 +18,7 @@ import '../scripting/script_controller.dart';
 import '../sync/sync_controller.dart';
 import 'cache_controller.dart';
 import 'preferences_controller.dart';
+import 'panels/settings_storage_banner.dart';
 import 'shell_actions.dart';
 import '../content/sheet_shift_flow.dart';
 
@@ -107,6 +108,12 @@ class WebworkAppState extends ChangeNotifier {
   /// one surface that reads it — the Settings area's Diagnostics section — is
   /// absent when it is null.
   final WebworkDiagnosticsLog? diagnosticsLog;
+
+  /// Whether the D3 §1.2 settings edited in the Settings area can be kept this
+  /// session — set by the composition root once it has tried to open the
+  /// container. Null when the build says nothing, in which case the Settings
+  /// area shows no storage banner.
+  final WebworkSettingsStorageStatus? settingsStorage;
 
   /// Where the shell's own findings are recorded (D3 §7).
   ///
@@ -280,6 +287,7 @@ class WebworkAppState extends ChangeNotifier {
     this.actions,
     this.annotations,
     this.diagnosticsLog,
+    this.settingsStorage,
     this.diagnostics = const WebworkNullDiagnostics(),
     this.cache,
     WebworkPreferencesController? preferences,

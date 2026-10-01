@@ -12,14 +12,15 @@
 /// and P8 keys (D3 §1.2), so D3 §1.3 forbids an unencrypted copy of it — which
 /// has a visible consequence: until a key exists, user settings cannot be
 /// stored at all. That is the spec's own arithmetic, not a shortcut. Every
-/// write therefore reports whether it landed, and [isWritable] answers the
-/// question ahead of time — though no surface asks it yet, so a user learns
-/// about a refused write from the panel that made it.
+/// write therefore reports whether it landed, and [storageState] says for the
+/// whole session which of the states the container is in — what the Settings
+/// area leads with.
 library;
 
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 import 'package:tom_webwork_core/tom_webwork_io.dart';
 import 'package:tom_webwork_core/tom_webwork_kdbx.dart';
+import 'package:tom_webwork_ui/tom_webwork_ui.dart';
 
 /// Reads and writes the D3 §1.2 groups the standalone app uses.
 ///
@@ -154,14 +155,36 @@ class WebworkAppSettings implements WebworkLocationRegistry {
         : WebworkKdbxKeyStore(store, keyFiles: container.storage);
   }
 
-  /// Whether an edit made now could actually be persisted.
+  /// Which of the D3 §1.3/§1.4 states the container is in, as [hydrate] found
+  /// it: writable, no key yet, locked (a key the file refuses), or unreadable.
   ///
-  /// False before any P8 key is configured, and false for a container this
-  /// device can no longer open. **Nothing reads it yet**: "your change is live
-  /// and will not survive a restart" is a materially different promise from
-  /// "saved", and the settings area does not make it. Each write returning
-  /// whether it landed is what covers the gap in the meantime.
-  bool get isWritable => container.hasKey;
+  /// `keyPending` until [hydrate] has run, which is the truthful answer before
+  /// anything has been read. The composition root hands it to the shell's
+  /// Settings area, which leads with it for the whole session.
+  WebworkSettingsStorageState storageState =
+      WebworkSettingsStorageState.keyPending;
+
+  /// Replaces a locked container with fresh settings (the Settings area's
+  /// confirmed "start fresh"), keeping the old file beside it as a backup when
+  /// [keepBackup] is set; answers the backup's locator or null.
+  ///
+  /// The container's [WebworkSettingsContainer.discardUnopenable] re-proves
+  /// that the file does not open before it touches it. Every group is already
+  /// at its defaults — a locked container never hydrated any — so nothing here
+  /// needs resetting; the fresh container simply makes the next write land.
+  Future<String?> startFresh({required bool keepBackup}) async {
+    final backup = await container.discardUnopenable(keepBackup: keepBackup);
+    diagnostics.log(WebworkDiagnosticEvent(
+      operation: 'settings.container.reset',
+      level: WebworkDiagnosticLevel.warn,
+      fields: {
+        'locator': container.locator,
+        'backup': ?backup,
+      },
+    ));
+    storageState = WebworkSettingsStorageState.writable;
+    return backup;
+  }
 
   /// Reads the container if a key allows it, leaving every group at its
   /// defaults otherwise.
@@ -181,11 +204,18 @@ class WebworkAppSettings implements WebworkLocationRegistry {
   Future<void> hydrate() async {
     final WebworkKdbxSettingsStore store;
     try {
-      // No `isWritable` guard: `load` raises the same
+      // No `container.hasKey` guard: `load` raises the same
       // [WebworkKeyRequiredException] when no key is configured, so a guard
       // here would be a second exit for one condition — and the silent one.
       store = await container.load();
     } on WebworkKeyRequiredException catch (error) {
+      if (!container.hasKey) {
+        // Not locked: there is no key to refuse. The §1.4 bootstrap mints one
+        // at start-up, so this is a keychain that could not provide one.
+        storageState = WebworkSettingsStorageState.keyPending;
+        return;
+      }
+      storageState = WebworkSettingsStorageState.locked;
       // The D3 §1.4 case this whole arrangement exists to survive: a wiped or
       // migrated keychain makes the bootstrap re-mint a secret under the same
       // handle, after which the existing container no longer opens. Nothing is
@@ -202,6 +232,7 @@ class WebworkAppSettings implements WebworkLocationRegistry {
       ));
       return;
     } on WebworkStorageException catch (error) {
+      storageState = WebworkSettingsStorageState.unreadable;
       // Surfaced as well as logged, although only the locked case was asked
       // for: the two are indistinguishable from the user's seat — every
       // setting has reverted — and the one thing a person needs to know is the
@@ -214,6 +245,7 @@ class WebworkAppSettings implements WebworkLocationRegistry {
       ));
       return;
     }
+    storageState = WebworkSettingsStorageState.writable;
     sync = _group('sync', () => store.syncSettings, WebworkSyncSettings.defaults);
     collaboration = _group('collaboration', () => store.collaborationSettings,
         WebworkCollaborationSettings());
@@ -409,7 +441,7 @@ class WebworkAppSettings implements WebworkLocationRegistry {
     void Function(WebworkKdbxSettingsStore store) write,
   ) async {
     try {
-      // No `isWritable` guard, for the reason [hydrate] has none: `load`
+      // No `container.hasKey` guard, for the reason [hydrate] has none: `load`
       // raises the same exception, so the guard was the one exit that reported
       // nothing.
       write(container.store ?? await container.load());
@@ -442,7 +474,7 @@ class WebworkAppSettings implements WebworkLocationRegistry {
   /// obscure it.
   Future<WebworkToken?> tokenFor(String host) async {
     try {
-      // No `isWritable` guard, for the reason [hydrate] has none. Unlogged,
+      // No `container.hasKey` guard, for the reason [hydrate] has none. Unlogged,
       // unlike the other two paths: this is called once per backend
       // authentication rather than once per launch, and the caller's own
       // exception is the better-placed report.

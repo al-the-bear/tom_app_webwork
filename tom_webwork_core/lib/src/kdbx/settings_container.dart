@@ -109,6 +109,63 @@ class WebworkSettingsContainer {
     return store;
   }
 
+  /// Replaces a container that the configured key no longer opens with a
+  /// fresh, empty one — **the only operation in the product that removes a
+  /// settings container** (D3 §1.4).
+  ///
+  /// A wiped or migrated keychain leaves the bootstrap a new key under the old
+  /// handle, after which the file on disk is intact and unopenable. It comes
+  /// back if the keychain does, so discarding it is the user's call and never
+  /// an automatic one; this is what the Settings area's confirmed "start
+  /// fresh" runs. With [keepBackup] the old bytes are first written beside it
+  /// as `<locator>.locked-<UTC stamp>` — the same file under another name, so a
+  /// later keychain restore can still open it by hand — and the name is
+  /// returned; without it nothing of the old file remains.
+  ///
+  /// **It re-proves its own precondition** rather than trusting the caller: a
+  /// key must be configured (otherwise the file is not locked, merely not yet
+  /// keyed) and that key must fail to open the file. A container that opens is
+  /// refused with a [StateError] and left untouched, so no path through this
+  /// can discard settings that could still be read.
+  ///
+  /// Leaves the new container loaded and committed, so the next write lands.
+  Future<String?> discardUnopenable({
+    required bool keepBackup,
+    DateTime? now,
+  }) async {
+    if (!hasKey) {
+      throw StateError('No settings key is configured, so $locator is not '
+          'locked; there is nothing to discard.');
+    }
+    try {
+      await load();
+      throw StateError('$locator opens with the configured key; it is not '
+          'locked and will not be discarded.');
+    } on WebworkKeyRequiredException {
+      // The precondition: a key exists and the file refuses it.
+    }
+    final bytes = await storage.readBytes(locator);
+    String? backup;
+    if (keepBackup) {
+      final at = (now ?? DateTime.now()).toUtc();
+      String two(int v) => v.toString().padLeft(2, '0');
+      final stamp = '${at.year}${two(at.month)}${two(at.day)}-'
+          '${two(at.hour)}${two(at.minute)}${two(at.second)}';
+      backup = '$locator.locked-$stamp';
+      await storage.commit(
+        backup,
+        WebworkChangeset.singleFile(bytes),
+        message: 'Keep the Webwork settings this device could not open',
+      );
+    }
+    await storage.delete(locator);
+    _store = null;
+    _head = null;
+    await load();
+    await save(message: 'Start fresh Webwork settings');
+    return backup;
+  }
+
   /// Commits the in-memory container, refusing the write if it moved.
   ///
   /// Returns the new head. Does nothing and returns null when nothing has been

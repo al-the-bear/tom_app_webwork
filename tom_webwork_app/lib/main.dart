@@ -187,6 +187,34 @@ class _WebworkAppState extends State<WebworkApp> {
   late final WebworkFileDiagnostics _diagnostics;
   late final WebworkDesktopDiagnosticsLog _diagnosticsLog;
 
+  /// D3 §1.3/§1.4 — whether the settings container can be written this
+  /// session, for the Settings area's banner. "No key yet" until hydration has
+  /// tried; the container decides after that.
+  late final WebworkSettingsStorageStatus _settingsStorage =
+      WebworkSettingsStorageStatus(
+    state: WebworkSettingsStorageState.keyPending,
+    location:
+        '${widget.dataDirectory}/${WebworkSettingsContainer.fileName}',
+    onStartFresh: _startFreshSettings,
+  );
+
+  /// The banner's confirmed start-fresh: a new container in place of a locked
+  /// one, and the `keys` group re-read from it so a document key typed from
+  /// now on is kept.
+  Future<String?> _startFreshSettings({required bool keepBackup}) async {
+    final settings = _settings;
+    if (settings == null) {
+      throw StateError('The settings container has not been opened yet.');
+    }
+    final backup = await settings.startFresh(keepBackup: keepBackup);
+    final keyStore = settings.keyStore;
+    if (keyStore != null) {
+      _keys.store = keyStore;
+      await _keys.hydrate();
+    }
+    return backup;
+  }
+
   /// The roaming `preferences` group, applied to the `MaterialApp`. Starts at
   /// the defaults so the first frame renders before the container is read.
 
@@ -331,6 +359,7 @@ class _WebworkAppState extends State<WebworkApp> {
       // reveal it. A fact plus one command, which is why it is its own small
       // port rather than three more members on `WebworkShellActions`.
       diagnosticsLog: _diagnosticsLog,
+      settingsStorage: _settingsStorage,
       diagnostics: _diagnostics,
       cache: _cache.controller,
       // D11 §1.1: one collaboration store per **folder**, shared by every
@@ -483,6 +512,8 @@ class _WebworkAppState extends State<WebworkApp> {
     for (final notice in settings.takeNotices()) {
       _app.reportNotice(notice);
     }
+    // The once-said notice above; this is the state that lasts (D3 §1.4).
+    _settingsStorage.state = settings.storageState;
     // The `keys` group exists only once the container has been read; before
     // then the controller keeps its in-session store, which is the truthful
     // state rather than a stub that answers null for a key that is on disk.
@@ -594,6 +625,7 @@ class _WebworkAppState extends State<WebworkApp> {
     // it.
     unawaited(_scriptHost.dispose());
     _app.dispose();
+    _settingsStorage.dispose();
     super.dispose();
   }
 

@@ -29,6 +29,7 @@ import '../shell_actions.dart';
 import 'cache_settings_section.dart';
 import 'agent_tools_settings_section.dart';
 import 'scripting_settings_section.dart';
+import 'settings_storage_banner.dart';
 
 /// What the identity section says under *Display name*.
 ///
@@ -66,6 +67,8 @@ class WebworkSettingsPanel extends StatelessWidget {
         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
         child: Text('Settings', style: Theme.of(context).textTheme.titleSmall),
       ),
+      // First, because it decides what every section below can promise.
+      const WebworkSettingsStorageBanner(),
       ..._groups,
     ],
   );
