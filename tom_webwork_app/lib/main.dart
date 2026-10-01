@@ -140,7 +140,7 @@ class _WebworkAppState extends State<WebworkApp> {
   /// and the codecs and stores below need the binding itself.
   late final WebworkKeyProvider _documentKeys;
   late final WebworkKeyProvider _collaborationKeys;
-  late final WebworkTokenSource _tokens;
+  late final WebworkAppTokenSource _tokens;
   /// The storage backends this build offers, resolved by locator.
   late final List<WebworkStorage> _storageBackends;
   late final WebworkLifecycleController _lifecycle;
@@ -360,6 +360,9 @@ class _WebworkAppState extends State<WebworkApp> {
       // port rather than three more members on `WebworkShellActions`.
       diagnosticsLog: _diagnosticsLog,
       settingsStorage: _settingsStorage,
+      // The shell's token prompt (D3 §1.2 `tokens`): kept for the session and
+      // written into the settings container.
+      storeToken: (token) => _tokens.store(token),
       diagnostics: _diagnostics,
       cache: _cache.controller,
       // D11 §1.1: one collaboration store per **folder**, shared by every

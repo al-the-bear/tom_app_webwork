@@ -1,3 +1,5 @@
+import 'storage.dart';
+
 /// One stored credential for a remote host.
 class WebworkToken {
   /// The host the token authenticates against, e.g. `github.com`.
@@ -62,6 +64,24 @@ class WebworkTokenRequiredException implements Exception {
 
   @override
   String toString() =>
-      'WebworkTokenRequiredException($host): no token is configured — sign in '
-      'or add a personal access token in settings.';
+      'WebworkTokenRequiredException($host): no token is configured — the '
+      'shell asks for one when a command needs it.';
+}
+
+/// The credential configured for [host] was refused by the service.
+///
+/// Its own type, beside [WebworkTokenRequiredException], because the answer is
+/// the same — ask for a token — and a plain storage failure would only be
+/// reported, leaving the user no way to replace a token that has expired or
+/// been revoked. A storage exception as well, so a caller that does not know
+/// about tokens still reports it as a refusal with the locator it was about.
+class WebworkTokenRejectedException extends WebworkStorageException {
+  final String host;
+
+  const WebworkTokenRejectedException(
+    super.locator,
+    this.host,
+    super.message, {
+    super.cause,
+  });
 }

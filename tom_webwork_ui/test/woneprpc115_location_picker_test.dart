@@ -6,8 +6,9 @@
 /// something a user does constantly:
 ///
 ///  * **null** — dismissed. Escape must not open a file dialog.
-///  * **the empty string** — "browse from anywhere".
-///  * **a locator** — start there.
+///  * **somewhere else, in a tier** — the host's own way of naming a place
+///    there, one row per tier the host can reach (woneprpd156).
+///  * **a registered location** — start there.
 ///
 /// Plus one rule the row's wording carries: forgetting a location is not
 /// deleting anything. The group is a list of places the shell offers.
@@ -27,8 +28,12 @@ const notes =
 Future<void> pump(
   WidgetTester tester, {
   required List<WebworkStorageLocation> locations,
-  required void Function(String?) onResult,
+  required void Function(WebworkLocationPick?) onResult,
   Future<void> Function(String)? onForget,
+  List<WebworkStorageTier> tiers = const [
+    WebworkStorageTier.localFolder,
+    WebworkStorageTier.gitHub,
+  ],
 }) async {
   await tester.pumpWidget(MaterialApp(
     home: Scaffold(
@@ -38,6 +43,7 @@ Future<void> pump(
             context,
             locations: locations,
             onForget: onForget ?? (_) async {},
+            tiers: tiers,
           )),
           child: const Text('open'),
         ),
@@ -51,7 +57,7 @@ Future<void> pump(
 void main() {
   testWidgets('WONEPRPC115-K1: picking a location answers its locator [0923]',
       (tester) async {
-    String? answer;
+    WebworkLocationPick? answer;
     var called = false;
     await pump(
       tester,
@@ -71,15 +77,18 @@ void main() {
     await tester.tap(find.byKey(const Key('webwork-location-github:acme/handbook')));
     await tester.pumpAndSettle();
     expect(called, isTrue);
-    expect(answer, 'github:acme/handbook');
+    expect(answer, isA<WebworkPickedLocation>());
+    final picked = answer! as WebworkPickedLocation;
+    expect(picked.locator, 'github:acme/handbook');
+    expect(picked.tier, WebworkStorageTier.gitHub);
   });
 
-  testWidgets('WONEPRPC115-K2: Browse answers the empty string, dismissal '
-      'answers null [0923]', (tester) async {
+  testWidgets('WONEPRPC115-K2: "somewhere else" answers its tier, dismissal '
+      'answers null [1001]', (tester) async {
     // The distinction the caller depends on. Were these the same, pressing
     // Escape would open a file dialog, which is the opposite of what Escape
     // means.
-    String? answer;
+    WebworkLocationPick? answer;
     var called = false;
     await pump(
       tester,
@@ -89,12 +98,14 @@ void main() {
         called = true;
       },
     );
-    await tester.tap(find.byKey(const Key('webwork-location-browse')));
+    await tester
+        .tap(find.byKey(const Key('webwork-location-elsewhere-gitHub')));
     await tester.pumpAndSettle();
-    expect(answer, '');
+    expect(answer, isA<WebworkPickElsewhere>());
+    expect((answer! as WebworkPickElsewhere).tier, WebworkStorageTier.gitHub);
 
     called = false;
-    answer = 'unset';
+    answer = const WebworkPickElsewhere(WebworkStorageTier.localFolder);
     await pump(
       tester,
       locations: const [handbook],
@@ -134,5 +145,36 @@ void main() {
     // …and the sheet stays open, because forgetting one place is not choosing
     // another.
     expect(find.byKey(const Key('webwork-location-picker')), findsOneWidget);
+  });
+
+  testWidgets(
+      'WONEPRPD156-K4: one row per tier the host reaches, and a registered '
+      'location of either tier in the same list [1001]', (tester) async {
+    await pump(
+      tester,
+      locations: const [handbook, notes],
+      onResult: (_) {},
+    );
+    expect(find.byKey(const Key('webwork-location-elsewhere-localFolder')),
+        findsOneWidget);
+    expect(find.byKey(const Key('webwork-location-elsewhere-gitHub')),
+        findsOneWidget);
+    expect(find.byKey(const Key('webwork-location-github:acme/handbook')),
+        findsOneWidget);
+    expect(find.byKey(const Key('webwork-location-/Users/ada/notes')),
+        findsOneWidget);
+
+    await tester.tapAt(const Offset(10, 10));
+    await tester.pumpAndSettle();
+    await pump(
+      tester,
+      locations: const [],
+      onResult: (_) {},
+      tiers: const [WebworkStorageTier.gitHub],
+    );
+    expect(find.byKey(const Key('webwork-location-elsewhere-localFolder')),
+        findsNothing);
+    expect(find.byKey(const Key('webwork-location-elsewhere-gitHub')),
+        findsOneWidget);
   });
 }

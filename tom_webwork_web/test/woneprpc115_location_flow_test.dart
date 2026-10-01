@@ -126,14 +126,14 @@ Future<void> create(
 
   // Then the location picker, when anything is registered…
   if (find.byKey(const Key('webwork-location-picker')).evaluate().isNotEmpty) {
-    await tester.tap(find.byKey(const Key('webwork-location-browse')));
+    await tester.tap(find.byKey(const Key('webwork-location-elsewhere-gitHub')));
     await tester.pumpAndSettle();
   }
   // …and the locator prompt.
   await tester.enterText(
-      find.byKey(const Key('webwork-web-locator')), locator);
+      find.byKey(const Key('webwork-github-locator')), locator);
   await tester.pumpAndSettle();
-  await tester.tap(find.byKey(const Key('webwork-web-locator-confirm')));
+  await tester.tap(find.byKey(const Key('webwork-github-locator-confirm')));
   await tester.pumpAndSettle();
   // A create that could not land reports itself, and the command does not
   // finish until the report is dismissed.

@@ -1219,8 +1219,13 @@ class WebworkGitHubStorage extends WebworkStorage {
     } on WebworkStorageException {
       rethrow;
     } on GitHubAuthException catch (error) {
-      throw WebworkStorageException(
+      // The client holds the refused token; dropping it is what lets a token
+      // the user enters next take effect instead of being shadowed by this one.
+      _client?.close();
+      _client = null;
+      throw WebworkTokenRejectedException(
         locator,
+        host,
         'GitHub refused the credential on $operation',
         cause: error,
       );

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 
 import '../keys/key_prompt.dart';
+import '../keys/token_prompt.dart';
 import '../shell/app_state.dart';
 import '../shell/dialogs.dart';
 
@@ -110,7 +111,13 @@ Future<T?> runWebworkStorageStep<T>(
   while (true) {
     final Object error;
     try {
-      return await withWebworkKeyFlow(context, locator, action);
+      // The key flow outside the token flow: a remote container needs a
+      // token to be fetched before it can be found to need a key.
+      return await withWebworkKeyFlow<T?>(
+        context,
+        locator,
+        () => withWebworkTokenFlow<T>(context, action),
+      );
     } on Exception catch (e) {
       error = e;
     } on StateError catch (e) {

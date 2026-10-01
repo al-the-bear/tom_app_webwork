@@ -341,16 +341,25 @@ more than one document at once:
   `tom_webwork_app`, because a test that needs the real board needs a package
   this one may not name (S26).
 - **The D3 §1.2 `locations` picker** — `showWebworkLocationPicker`, the sheet
-  that stands in front of the platform's own file dialog. It lives here because
+  that stands in front of choosing a place: registered locations of every
+  storage tier as one list, then one "somewhere else" row per tier the host
+  can reach (`WebworkStorageTier` — the desktop root offers a folder and a
+  GitHub repository, the browser root GitHub alone). It lives here because
   both composition roots need it and it is ordinary shell chrome, but it is
   raised by a **lifecycle command** and never by the shell: the registry is
   reached through the settings container, which is what `WebworkShellActions`'
   membership rule puts on the host side.
 
-  It answers **three** different things and a caller must tell them apart —
-  `null` is dismissal, the **empty string** is "browse from anywhere", and a
-  locator means "start there". Collapsing the first two would make Escape open
-  a file dialog, which is the opposite of what Escape means. Forgetting a row
+  It answers a sealed `WebworkLocationPick` or `null`, and a caller must tell
+  them apart — `null` is dismissal, `WebworkPickElsewhere` names the tier to
+  choose a place in, and `WebworkPickedLocation` means "start there".
+  Collapsing a dismissal into "somewhere else" would make Escape open a dialog,
+  which is the opposite of what Escape means. The GitHub half of naming a place
+  is shared too — `showWebworkGitHubLocatorDialog`, validated by the locator
+  parser, and `webworkGitHubFolderLocation`, what a document there registers —
+  and so is asking for an access token: the storage step every open, create
+  and save runs through prompts for a missing or refused token and keeps it
+  through `WebworkAppState.storeToken`. Forgetting a row
   removes it from the sheet immediately rather than when a settings write
   returns, because on a build that persists nothing nothing ever returns; the
   row says *Forget* and not *Delete*, since the group is a list of places the

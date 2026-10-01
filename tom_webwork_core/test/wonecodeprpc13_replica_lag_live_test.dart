@@ -95,6 +95,7 @@ import 'dart:typed_data';
 
 import 'package:test/test.dart';
 import 'package:tom_github_api/tom_github_api.dart';
+import 'package:tom_webwork_core/tom_webwork_core.dart';
 import 'package:tom_webwork_core/tom_webwork_github.dart';
 
 import 'support/github_live.dart';

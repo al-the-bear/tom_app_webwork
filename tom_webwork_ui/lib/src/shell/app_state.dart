@@ -115,6 +115,12 @@ class WebworkAppState extends ChangeNotifier {
   /// area shows no storage banner.
   final WebworkSettingsStorageStatus? settingsStorage;
 
+  /// Keeps an access token the user entered when a storage command needed one
+  /// (D3 §1.2 `tokens`), answering whether it was recorded beyond this
+  /// session. Null when the build binds no store — the command then reports
+  /// the missing token instead of asking for it.
+  final Future<bool> Function(WebworkToken token)? storeToken;
+
   /// Where the shell's own findings are recorded (D3 §7).
   ///
   /// The root's sink, for what the shell itself meets: a document that could
@@ -288,6 +294,7 @@ class WebworkAppState extends ChangeNotifier {
     this.annotations,
     this.diagnosticsLog,
     this.settingsStorage,
+    this.storeToken,
     this.diagnostics = const WebworkNullDiagnostics(),
     this.cache,
     WebworkPreferencesController? preferences,

@@ -1,0 +1,185 @@
+/// woneprpd156 — a storage command that needs an access token asks for one.
+///
+/// Neither root had any way to enter a GitHub token: the backend raised
+/// `WebworkTokenRequiredException`, the shell reported it, and the only
+/// advice pointed at a sign-in that did not exist. The shared storage step now
+/// asks — for a missing token and for a refused one — keeps the answer through
+/// the root's store, and runs the command again.
+library;
+
+import 'dart:typed_data';
+
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:tom_webwork_core/tom_webwork_core.dart';
+import 'package:tom_webwork_core/tom_webwork_kdbx.dart';
+import 'package:tom_webwork_ui/tom_webwork_ui.dart';
+
+const locator = 'github:acme/notes/plan.webwork.zip';
+const idRoot = 'd1560000-0000-4000-8000-000000000001';
+
+/// A `github:` backend that wants a token and checks it.
+class _GatedStorage extends WebworkStorage {
+  _GatedStorage(this.tokens, this.bytes);
+
+  final InMemoryTokenSource tokens;
+  final Uint8List bytes;
+  int reads = 0;
+
+  @override
+  bool handles(String l) => l.startsWith('github:');
+
+  Future<void> _authorise(String l) async {
+    final token = await tokens.tokenFor('github.com');
+    if (token == null) throw const WebworkTokenRequiredException('github.com');
+    if (token.secret != 'good') {
+      throw WebworkTokenRejectedException(l, 'github.com', 'refused');
+    }
+  }
+
+  @override
+  Future<Uint8List> readBytes(String l) async {
+    await _authorise(l);
+    reads++;
+    return bytes;
+  }
+
+  @override
+  Future<String?> headOf(String l) async {
+    await _authorise(l);
+    return 'h1';
+  }
+
+  @override
+  Future<List<WebworkStorageEntry>> list(String l) async => const [];
+  @override
+  Future<BundleMedium> readBundle(String l) =>
+      throw UnimplementedError('single-file only');
+  @override
+  Future<String> commit(
+    String l,
+    WebworkChangeset c, {
+    String? expectedHead,
+    String? message,
+    WebworkCommitProgressSink? onProgress,
+  }) async => 'h2';
+  @override
+  Future<void> delete(String l) async {}
+}
+
+Future<Uint8List> _zip() async {
+  final medium = MemoryBundleMedium();
+  await const WebworkBundleStore().save(
+    WebworkDocument(rootId: idRoot)..adoptSection(
+      WebworkSection(
+        id: idRoot,
+        headline: 'Plan',
+        type: WebworkSectionType.container,
+      ),
+    ),
+    medium,
+  );
+  return medium.toZip();
+}
+
+typedef _Rig = ({
+  WebworkAppState state,
+  InMemoryTokenSource tokens,
+  List<WebworkToken> stored,
+});
+
+Future<_Rig> _rig(WidgetTester tester, {WebworkToken? held}) async {
+  final tokens = InMemoryTokenSource();
+  if (held != null) tokens.put(held);
+  final stored = <WebworkToken>[];
+  final bytes = (await tester.runAsync(_zip))!;
+  final keys = WebworkKeyController(
+    provider: WebworkKeyProvider(),
+    store: InMemoryWebworkKeyStore(),
+  );
+  final state = WebworkAppState(
+    workspace: WebworkWorkspaceController(),
+    lifecycle: WebworkLifecycleController(
+      keys: keys,
+      backends: [_GatedStorage(tokens, bytes)],
+    ),
+    keys: keys,
+    storeToken: (token) async {
+      tokens.put(token);
+      stored.add(token);
+      return true;
+    },
+  );
+  addTearDown(state.dispose);
+  await tester.pumpWidget(
+    MaterialApp(
+      home: WebworkAppScope(
+        state: state,
+        child: const Scaffold(body: SafeArea(child: WebworkShell())),
+      ),
+    ),
+  );
+  return (state: state, tokens: tokens, stored: stored);
+}
+
+Future<void> _open(WidgetTester tester) async {
+  runWebworkOpen(
+    tester.element(find.byType(WebworkShell)),
+    pickLocator: (_) async => locator,
+  );
+  await tester.pumpAndSettle();
+}
+
+Future<void> _answer(WidgetTester tester, String secret) async {
+  await tester.enterText(find.byKey(const Key('webwork-token-secret')), secret);
+  await tester.tap(find.byKey(const Key('webwork-token-confirm')));
+  await tester.pumpAndSettle();
+}
+
+void main() {
+  testWidgets(
+    'WONEPRPD156-T1: no token held — the command asks, keeps the answer, '
+    'and opens [1001]',
+    (tester) async {
+      final r = await _rig(tester);
+      await _open(tester);
+      expect(find.byKey(const Key('webwork-token-prompt')), findsOneWidget);
+      expect(
+        find.textContaining('Access token for github.com'),
+        findsOneWidget,
+      );
+      await _answer(tester, 'good');
+      expect(r.stored.single.secret, 'good');
+      expect(r.state.workspace.documents.keys, [locator]);
+      expect(find.byKey(const Key('webwork-storage-failure')), findsNothing);
+    },
+  );
+
+  testWidgets(
+    'WONEPRPD156-T2: a refused token says so, and a new one replaces it '
+    '[1001]',
+    (tester) async {
+      final r = await _rig(
+        tester,
+        held: const WebworkToken(host: 'github.com', secret: 'expired'),
+      );
+      await _open(tester);
+      expect(find.textContaining('refused the access token'), findsOneWidget);
+      await _answer(tester, 'good');
+      expect(r.state.workspace.documents.keys, [locator]);
+    },
+  );
+
+  testWidgets(
+    'WONEPRPD156-T3: declining the prompt ends the command quietly [1001]',
+    (tester) async {
+      final r = await _rig(tester);
+      await _open(tester);
+      await tester.tap(find.byKey(const Key('webwork-token-cancel')));
+      await tester.pumpAndSettle();
+      expect(r.state.workspace.documents, isEmpty);
+      expect(r.stored, isEmpty);
+      expect(find.byKey(const Key('webwork-storage-failure')), findsNothing);
+    },
+  );
+}

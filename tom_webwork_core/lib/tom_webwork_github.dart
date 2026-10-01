@@ -7,6 +7,4 @@
 library;
 
 export 'src/github/github_issue_store.dart';
-export 'src/github/github_locator.dart';
 export 'src/github/github_storage.dart';
-export 'src/storage/token_source.dart';

@@ -151,6 +151,7 @@ export 'src/storage/storage.dart';
 export 'src/storage/storage_failure.dart';
 export 'src/storage/storage_cache.dart';
 export 'src/storage/token_source.dart';
+export 'src/github/github_locator.dart';
 export 'src/store/bundle_medium.dart';
 export 'src/store/bundle_store.dart';
 export 'src/store/merge.dart';

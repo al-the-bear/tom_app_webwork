@@ -456,45 +456,86 @@ Future<bool> showWebworkPendingOnExitDialog(
   return leave ?? false;
 }
 
-/// The D3 §1.2 `locations` picker — "where do you keep this?", before the
-/// platform's own file dialog.
+/// The storage tiers a document can live in (D3 §2).
+///
+/// A host offers the ones it can reach: the desktop root both, the browser
+/// root GitHub alone (D3 §5).
+enum WebworkStorageTier {
+  localFolder,
+  gitHub;
+
+  /// The tier [locator] belongs to.
+  static WebworkStorageTier of(String locator) =>
+      locator.startsWith('github:') ? gitHub : localFolder;
+}
+
+/// What the `locations` picker answered — never confused with a dismissal,
+/// which is null.
+sealed class WebworkLocationPick {
+  const WebworkLocationPick();
+}
+
+/// A registered location: start there.
+final class WebworkPickedLocation extends WebworkLocationPick {
+  final String locator;
+
+  const WebworkPickedLocation(this.locator);
+
+  WebworkStorageTier get tier => WebworkStorageTier.of(locator);
+}
+
+/// Somewhere not registered, in [tier]: the host's own way of choosing a
+/// place there — a native dialog for a folder, a locator for a repository.
+final class WebworkPickElsewhere extends WebworkLocationPick {
+  final WebworkStorageTier tier;
+
+  const WebworkPickElsewhere(this.tier);
+}
+
+/// The D3 §1.2 `locations` picker — "where do you keep this?".
 ///
 /// Raised by a composition root's lifecycle commands and never by the shell:
 /// the registry is reached through the settings container, which is exactly
 /// what `WebworkShellActions`' membership rule puts on the host side. The
 /// widget is here because both roots need it and it is ordinary shell chrome.
 ///
-/// It answers three different things and a caller must tell them apart:
+/// The registered locations of every tier are **one list**, which is what the
+/// group is for; below them is one row per tier in [tiers] for "somewhere
+/// else". So on a desktop that reaches both a folder and a repository, the
+/// choice between them is made here, once, rather than by a second question.
 ///
-///  * **null** — dismissed. The command stops; the user did not ask for a file
-///    dialog at all.
-///  * **the empty string** — "browse from anywhere". The native dialog opens
-///    with no starting folder.
-///  * **a locator** — start the native dialog there.
-///
-/// Collapsing the first two would make Escape open a file dialog, which is the
-/// opposite of what Escape means.
+/// Null is the dismissal: the command stops, and Escape never opens a dialog
+/// the user did not ask for.
 ///
 /// [onForget] removes a registered location. Forgetting one touches **nothing
 /// stored at it** — the group is a list of places the shell offers, not a list
 /// of places the user is allowed to open — which is why the row says "Forget"
 /// and not "Delete".
-Future<String?> showWebworkLocationPicker(
+Future<WebworkLocationPick?> showWebworkLocationPicker(
   BuildContext context, {
   required List<WebworkStorageLocation> locations,
   required Future<void> Function(String locator) onForget,
+  required List<WebworkStorageTier> tiers,
 }) =>
-    showModalBottomSheet<String>(
+    showModalBottomSheet<WebworkLocationPick>(
       context: context,
-      builder: (context) =>
-          _LocationPicker(locations: locations, onForget: onForget),
+      builder: (context) => _LocationPicker(
+        locations: locations,
+        onForget: onForget,
+        tiers: tiers,
+      ),
     );
 
 class _LocationPicker extends StatefulWidget {
   final List<WebworkStorageLocation> locations;
   final Future<void> Function(String locator) onForget;
+  final List<WebworkStorageTier> tiers;
 
-  const _LocationPicker({required this.locations, required this.onForget});
+  const _LocationPicker({
+    required this.locations,
+    required this.onForget,
+    required this.tiers,
+  });
 
   @override
   State<_LocationPicker> createState() => _LocationPickerState();
@@ -514,6 +555,16 @@ class _LocationPickerState extends State<_LocationPicker> {
     await widget.onForget(locator);
   }
 
+  static IconData _icon(WebworkStorageTier tier) => switch (tier) {
+        WebworkStorageTier.localFolder => Icons.folder_outlined,
+        WebworkStorageTier.gitHub => Icons.cloud_outlined,
+      };
+
+  static String _elsewhere(WebworkStorageTier tier) => switch (tier) {
+        WebworkStorageTier.localFolder => 'A folder on this computer…',
+        WebworkStorageTier.gitHub => 'A GitHub repository…',
+      };
+
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
@@ -522,14 +573,15 @@ class _LocationPickerState extends State<_LocationPicker> {
         key: const Key('webwork-location-picker'),
         shrinkWrap: true,
         children: [
-          Padding(
-            padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
-            child: Text('Locations', style: theme.textTheme.titleSmall),
-          ),
+          if (_locations.isNotEmpty)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
+              child: Text('Locations', style: theme.textTheme.titleSmall),
+            ),
           for (final location in _locations)
             ListTile(
               key: Key('webwork-location-${location.locator}'),
-              leading: const Icon(Icons.folder_outlined),
+              leading: Icon(_icon(WebworkStorageTier.of(location.locator))),
               title: Text(
                 location.displayName.isEmpty
                     ? location.locator
@@ -543,17 +595,25 @@ class _LocationPickerState extends State<_LocationPicker> {
                 icon: const Icon(Icons.close),
                 onPressed: () => _forget(location.locator),
               ),
-              onTap: () => Navigator.pop(context, location.locator),
+              onTap: () => Navigator.pop(
+                context,
+                WebworkPickedLocation(location.locator),
+              ),
             ),
-          ListTile(
-            key: const Key('webwork-location-browse'),
-            leading: const Icon(Icons.search),
-            title: const Text('Browse…'),
-            // The empty string, not null: null is the dismissal, and a caller
-            // that could not tell them apart would open a file dialog for a
-            // user who pressed Escape.
-            onTap: () => Navigator.pop(context, ''),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
+            child: Text(
+              _locations.isEmpty ? 'Where is it?' : 'Somewhere else',
+              style: theme.textTheme.titleSmall,
+            ),
           ),
+          for (final tier in widget.tiers)
+            ListTile(
+              key: Key('webwork-location-elsewhere-${tier.name}'),
+              leading: Icon(_icon(tier)),
+              title: Text(_elsewhere(tier)),
+              onTap: () => Navigator.pop(context, WebworkPickElsewhere(tier)),
+            ),
         ],
       ),
     );

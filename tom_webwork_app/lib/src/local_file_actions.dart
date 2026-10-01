@@ -9,14 +9,47 @@ import 'package:uuid/uuid.dart';
 
 import 'rich_clipboard.dart';
 
-/// The standalone app's [WebworkShellActions] over the local filesystem
-/// (spec_app_shell §4, spec_technical_design §2 local-FS backend). The direct
-/// GitHub backend (D3 §2.3) is the same lifecycle with another
-/// `WebworkStorage` registered; the offline journal (D3 §4) and the platform
-/// secret-store bootstrap (D3 §1.4) are the rest of the wave-1 storage layer.
+/// The platform's own file dialogs, behind one seam so a test can stand in
+/// for them — `file_selector` is a platform channel, which a widget test
+/// cannot answer.
+class WebworkNativeFilePickers {
+  const WebworkNativeFilePickers();
+
+  /// A single-file container (`.webwork.zip`, `.webwork.kdbx`), or null.
+  Future<String?> openContainerFile({String? initialDirectory}) async =>
+      (await openFile(
+        acceptedTypeGroups: const [
+          XTypeGroup(label: 'Webwork', extensions: ['zip', 'kdbx']),
+        ],
+        initialDirectory: initialDirectory,
+      ))?.path;
+
+  /// A directory — a folder bundle to open, or one to create a document in.
+  Future<String?> directory({String? initialDirectory}) =>
+      getDirectoryPath(initialDirectory: initialDirectory);
+
+  /// Where to write a new single-file container, or null.
+  Future<String?> saveLocation({
+    required String suggestedName,
+    String? initialDirectory,
+  }) async => (await getSaveLocation(
+    suggestedName: suggestedName,
+    initialDirectory: initialDirectory,
+  ))?.path;
+}
+
+/// The desktop root's [WebworkShellActions], over both wave-1 storage tiers
+/// (D3 §2): a folder on this computer, through the platform's file dialogs,
+/// and a GitHub repository, through a `github:` locator (§2.3).
 ///
-/// A locator here is a filesystem path whose extension picks the format
-/// (`…/doc.webwork/`, `…/doc.webwork.zip`, `…/doc.webwork.kdbx`). This class
+/// The choice between the two is made **once**, in the `locations` picker:
+/// it lists every registered location of either tier as one list, then
+/// "A folder on this computer…" and "A GitHub repository…". The browser root
+/// offers only the second; this root is the one that offers both.
+///
+/// A filesystem locator is a path whose extension picks the format
+/// (`…/doc.webwork/`, `…/doc.webwork.zip`, `…/doc.webwork.kdbx`); a GitHub one
+/// is `github:owner/repo[@branch]/path` with the same extensions. This class
 /// performs no IO itself: it picks locators, runs the dialogs, and hands the
 /// work to the lifecycle controller, so a save is one compare-and-swap commit
 /// here exactly as it is on any other backend.
@@ -38,30 +71,38 @@ class WebworkLocalFileActions implements WebworkShellActions {
   /// and the settings container is exactly that.
   WebworkLocationRegistry? locations;
 
-  WebworkLocalFileActions(this.app, {Uuid? uuid, this.locations})
-      : _uuid = uuid ?? const Uuid();
+  /// The platform file dialogs; a test passes its own.
+  final WebworkNativeFilePickers pickers;
+
+  WebworkLocalFileActions(
+    this.app, {
+    Uuid? uuid,
+    this.locations,
+    this.pickers = const WebworkNativeFilePickers(),
+  }) : _uuid = uuid ?? const Uuid();
 
   WebworkWorkspaceController get _ws => app.workspace;
 
   @override
   Future<void> newDocument(BuildContext context) => runWebworkCreate(
-        context,
-        pickLocator: (context, request) =>
-            _pickSaveLocation(context, request.format, request.title),
-        newId: _uuid.v4,
-        onCreated: _remember,
-      );
+    context,
+    pickLocator: (context, request) =>
+        _pickSaveLocation(context, request.format, request.title),
+    newId: _uuid.v4,
+    onCreated: _remember,
+  );
 
   @override
   Future<void> openDocument(BuildContext context) => runWebworkOpen(
-        context,
-        // The flow — the P8 key prompt, and the report when the backend
-        // refuses — is the shell's. This host supplies the picker.
-        pickLocator: _pickOpenLocation,
-        onOpened: _remember,
-      );
+    context,
+    // The flow — the P8 key prompt, and the report when the backend
+    // refuses — is the shell's. This host supplies the picker.
+    pickLocator: _pickOpenLocation,
+    onOpened: _remember,
+  );
 
-  /// Registers the folder [locator] sits in as a D3 §1.2 location.
+  /// Registers the folder [locator] sits in as a D3 §1.2 location — the
+  /// repository folder for a GitHub document, the directory for a local one.
   ///
   /// The **containing folder**, not the document: the group is a list of
   /// places to look, and a list of every document ever opened is the recent-
@@ -70,12 +111,19 @@ class WebworkLocalFileActions implements WebworkShellActions {
   Future<void> _remember(String locator) async {
     final registry = locations;
     if (registry == null) return;
+    if (WebworkStorageTier.of(locator) == WebworkStorageTier.gitHub) {
+      final location = webworkGitHubFolderLocation(locator);
+      if (location != null) await registry.register(location);
+      return;
+    }
     final folder = File(locator).parent.path;
     final name = folder.split(Platform.pathSeparator).last;
-    await registry.register(WebworkStorageLocation(
-      displayName: name.isEmpty ? folder : name,
-      locator: folder,
-    ));
+    await registry.register(
+      WebworkStorageLocation(
+        displayName: name.isEmpty ? folder : name,
+        locator: folder,
+      ),
+    );
   }
 
   // There is deliberately no `saveActiveDocument` here. A save writes to a
@@ -158,50 +206,61 @@ class WebworkLocalFileActions implements WebworkShellActions {
 
   // ── Internals ─────────────────────────────────────────────────────────────
 
-  /// Picks a document to open, starting from a registered location when the
-  /// user chooses one.
+  /// Where a document is, in either tier: one location picker, then the
+  /// tier's own way of naming the place.
   ///
-  /// With nothing registered this is the native picker and nothing else — an
-  /// intermediate dialog offering an empty list teaches the user that the step
-  /// is noise, which is the lesson they then apply to the useful one.
-  Future<String?> _pickOpenLocation(BuildContext context) async {
-    final registered = locations?.locations ?? const [];
-    String? start;
-    if (registered.isNotEmpty) {
-      final choice = await showWebworkLocationPicker(
+  /// The picker is shown even with nothing registered — unlike the browser
+  /// root, which has one tier and skips it — because here it is also the
+  /// question "a folder or a repository?", which has to be asked somewhere.
+  Future<WebworkLocationPick?> _pickLocation(BuildContext context) =>
+      showWebworkLocationPicker(
         context,
-        locations: registered,
+        locations: locations?.locations ?? const [],
         onForget: (locator) async {
           await locations?.forget(locator);
         },
+        tiers: const [
+          WebworkStorageTier.localFolder,
+          WebworkStorageTier.gitHub,
+        ],
       );
-      // Distinguishes "dismissed" from "browse from anywhere": the picker
-      // answers null for the first and an empty locator for the second.
-      if (choice == null) return null;
-      if (choice.isNotEmpty) start = choice;
+
+  Future<String?> _pickOpenLocation(BuildContext context) async {
+    final pick = await _pickLocation(context);
+    if (pick == null || !context.mounted) return null;
+    final (tier, start) = switch (pick) {
+      WebworkPickedLocation(:final locator) => (
+        WebworkStorageTier.of(locator),
+        locator,
+      ),
+      WebworkPickElsewhere(:final tier) => (tier, null),
+    };
+    if (tier == WebworkStorageTier.gitHub) {
+      return showWebworkGitHubLocatorDialog(
+        context,
+        title: 'Open a document from GitHub',
+        initial: start == null ? 'github:' : '$start/',
+      );
     }
     // Try a file first (zip/kdbx); fall back to a directory (folder bundle).
-    final file = await openFile(
-      acceptedTypeGroups: const [
-        XTypeGroup(label: 'Webwork', extensions: ['zip', 'kdbx']),
-      ],
-      initialDirectory: start,
-    );
-    if (file != null) return file.path;
-    return getDirectoryPath(initialDirectory: start);
+    final file = await pickers.openContainerFile(initialDirectory: start);
+    if (file != null) return file;
+    return pickers.directory(initialDirectory: start);
   }
 
   /// Reads a picked `.ics` as text. `text/calendar` files are UTF-8 by
   /// convention and the codec parses a string, so the host's job ends at
   /// turning a picked file into one.
   Future<String?> _pickICalendarFile() async {
-    final file = await openFile(acceptedTypeGroups: const [
-      XTypeGroup(
-        label: 'iCalendar',
-        extensions: ['ics'],
-        mimeTypes: ['text/calendar'],
-      ),
-    ]);
+    final file = await openFile(
+      acceptedTypeGroups: const [
+        XTypeGroup(
+          label: 'iCalendar',
+          extensions: ['ics'],
+          mimeTypes: ['text/calendar'],
+        ),
+      ],
+    );
     return file?.readAsString();
   }
 
@@ -211,7 +270,9 @@ class WebworkLocalFileActions implements WebworkShellActions {
   /// parameter, and a BOM is a byte sequence several readers hand back as part
   /// of the first property name.
   Future<String?> _writeICalendarFile(
-      String suggestedFileName, String ics) async {
+    String suggestedFileName,
+    String ics,
+  ) async {
     final location = await getSaveLocation(
       suggestedName: suggestedFileName,
       acceptedTypeGroups: const [
@@ -228,8 +289,7 @@ class WebworkLocalFileActions implements WebworkShellActions {
   }
 
   /// Runs the native save panel and writes one self-contained `.html` there.
-  Future<String?> _writeHtmlFile(
-      String suggestedFileName, String html) async {
+  Future<String?> _writeHtmlFile(String suggestedFileName, String html) async {
     final location = await getSaveLocation(
       suggestedName: suggestedFileName,
       acceptedTypeGroups: const [
@@ -269,10 +329,7 @@ class WebworkLocalFileActions implements WebworkShellActions {
       final scratch = await Directory.systemTemp.createTemp('webwork_print_');
       final file = File('${scratch.path}/print.html');
       await file.writeAsString(html, encoding: utf8, flush: true);
-      final result = await Process.run(
-        opener.$1,
-        [...opener.$2, file.path],
-      );
+      final result = await Process.run(opener.$1, [...opener.$2, file.path]);
       if (result.exitCode != 0) return null;
       return 'your browser — print or save as PDF from there';
     } on ProcessException {
@@ -287,29 +344,30 @@ class WebworkLocalFileActions implements WebworkShellActions {
     WebworkDocumentFormat format,
     String title,
   ) async {
-    final registered = locations?.locations ?? const [];
-    String? start;
-    if (registered.isNotEmpty) {
-      final choice = await showWebworkLocationPicker(
+    final pick = await _pickLocation(context);
+    if (pick == null || !context.mounted) return null;
+    final (tier, start) = switch (pick) {
+      WebworkPickedLocation(:final locator) => (
+        WebworkStorageTier.of(locator),
+        locator,
+      ),
+      WebworkPickElsewhere(:final tier) => (tier, null),
+    };
+    final name = '${webworkDocumentSlug(title)}${format.extension}';
+    if (tier == WebworkStorageTier.gitHub) {
+      return showWebworkGitHubLocatorDialog(
         context,
-        locations: registered,
-        onForget: (locator) async {
-          await locations?.forget(locator);
-        },
+        title: 'New document on GitHub',
+        // The name and the format's extension filled in, so the one part left
+        // to type is where in which repository.
+        initial: '${start ?? 'github:owner/repo'}/$name',
       );
-      if (choice == null) return null;
-      if (choice.isNotEmpty) start = choice;
     }
-    final slug = title.trim().isEmpty ? 'untitled' : title.trim();
     if (format == WebworkDocumentFormat.folderBundle) {
-      final dir = await getDirectoryPath(initialDirectory: start);
+      final dir = await pickers.directory(initialDirectory: start);
       if (dir == null) return null;
-      return '$dir/$slug${format.extension}';
+      return '$dir/$name';
     }
-    final location = await getSaveLocation(
-      suggestedName: '$slug${format.extension}',
-      initialDirectory: start,
-    );
-    return location?.path;
+    return pickers.saveLocation(suggestedName: name, initialDirectory: start);
   }
 }

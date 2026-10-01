@@ -120,6 +120,10 @@ String _sentence(WebworkStorageStep step, Object error, DateTime? now) {
   if (error is WebworkTokenRequiredException) {
     return 'No access token is configured for ${error.host}.';
   }
+  if (error is WebworkTokenRejectedException) {
+    return '${error.host} refused the access token. It may have expired or '
+        'been revoked.';
+  }
   if (error is WebworkStorageException) return error.message;
   final detail = '$error'.split('\n').first.trim();
   final reason = detail.isEmpty ? '.' : ': $detail';

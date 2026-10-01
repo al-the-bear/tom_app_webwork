@@ -15,7 +15,17 @@ implementations the shell's seams ask for.
   even when no token is configured yet: the backend authenticates lazily and
   raises `WebworkTokenRequiredException`, which is the accurate answer, whereas
   leaving it out would make a `github:` locator look like an unrecognised
-  address.
+  address. **Both tiers are reachable from the same two commands**:
+  `WebworkLocalFileActions` opens and creates through the shell's location
+  picker, which lists registered places of either tier as one list and then
+  offers "A folder on this computer…" (the platform's file dialogs, behind
+  `WebworkNativeFilePickers` so a test can stand in for them) and "A GitHub
+  repository…" (the shell's locator dialog). The picker is shown even with
+  nothing registered, because here it also asks which tier. A missing or
+  refused token is asked for by the shell's storage step; `WebworkAppTokenSource`
+  keeps the answer for the session ahead of the container — a token just
+  typed is the one meant, and it must work when the container is locked — and
+  records it in the D3 §1.2 `tokens` group.
 - **The D32 script host** — `WebworkD4rtScriptHost`, built by name here for
   the reason the AI provider is: `tom_webwork_ui` consumes `WebworkScriptHost`
   from core and may name neither this implementation nor the interpreter behind

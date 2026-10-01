@@ -436,6 +436,15 @@ class WebworkAppSettings implements WebworkLocationRegistry {
   /// change either way. Before a P8 key exists there is nowhere to write it at
   /// all (§1.3 forbids a plaintext copy), and the settings panel says so rather
   /// than pretending the edit was saved.
+  /// Records [token] in the D3 §1.2 `tokens` group; answers whether it landed.
+  ///
+  /// A KDBX entry per host, its secret a protected value — the reason tokens
+  /// live in the encrypted container and nowhere else (D3 §1.3).
+  Future<bool> persistToken(WebworkToken token) => _persist(
+        'Store an access token for ${token.host}',
+        (store) => store.tokenStore.put(token),
+      );
+
   Future<bool> _persist(
     String message,
     void Function(WebworkKdbxSettingsStore store) write,
@@ -504,9 +513,23 @@ class WebworkAppSettings implements WebworkLocationRegistry {
 class WebworkAppTokenSource extends WebworkTokenSource {
   final WebworkAppSettings? Function() _settings;
 
-  const WebworkAppTokenSource(this._settings);
+  /// Tokens entered this session, consulted before the settings container.
+  ///
+  /// Ahead of it on purpose: a token the user has just typed — after the one
+  /// on file was refused, typically — is the one they mean, and it must work
+  /// whether or not the container could take it (a locked container cannot).
+  final InMemoryTokenSource _session = InMemoryTokenSource();
+
+  WebworkAppTokenSource(this._settings);
 
   @override
   Future<WebworkToken?> tokenFor(String host) async =>
-      await _settings()?.tokenFor(host);
+      await _session.tokenFor(host) ?? await _settings()?.tokenFor(host);
+
+  /// Keeps [token] for this session and records it in the container;
+  /// answers whether it was recorded. The shell's token prompt calls this.
+  Future<bool> store(WebworkToken token) async {
+    _session.put(token);
+    return await _settings()?.persistToken(token) ?? false;
+  }
 }

@@ -14,7 +14,6 @@ library;
 
 import 'package:flutter/material.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
-import 'package:tom_webwork_core/tom_webwork_github.dart';
 import 'package:tom_webwork_ui/tom_webwork_ui.dart';
 
 import 'browser_output.dart';
@@ -71,19 +70,20 @@ class WebworkGitHubActions implements WebworkShellActions {
           // typo'd locator is indistinguishable from an unrecognised one.
           final prefix = await _pickPrefix(context);
           if (prefix == null || !context.mounted) return null;
-          return _askForLocator(
+          return showWebworkGitHubLocatorDialog(
             context,
             title: 'New document on GitHub',
             // The suffix the chosen format requires, pre-filled so the one
             // part the user cannot get wrong is the one the format layer
             // cares about.
             initial: '${prefix.isEmpty ? 'github:owner/repo' : prefix}'
-                '/${_slug(request.title)}${request.format.extension}',
+                '/${webworkDocumentSlug(request.title)}'
+                '${request.format.extension}',
+            note: _formatNote,
           );
         },
         newId: newId,
         onCreated: _remember,
-        explain: _explain,
       );
 
   @override
@@ -92,10 +92,11 @@ class WebworkGitHubActions implements WebworkShellActions {
         pickLocator: (context) async {
           final prefix = await _pickPrefix(context);
           if (prefix == null || !context.mounted) return null;
-          final locator = await _askForLocator(
+          final locator = await showWebworkGitHubLocatorDialog(
             context,
             title: 'Open a document from GitHub',
             initial: prefix.isEmpty ? 'github:' : '$prefix/',
+            note: _formatNote,
           );
           if (locator == null || !context.mounted) return null;
           final usable = await _formatIsUsable(
@@ -105,15 +106,10 @@ class WebworkGitHubActions implements WebworkShellActions {
           return usable ? locator : null;
         },
         onOpened: _remember,
-        explain: _explain,
       );
 
-  /// The one failure this host can explain and the shell cannot: a missing
-  /// token is answered by a sign-in that only this root has.
-  String? _explain(Object error) => error is WebworkTokenRequiredException
-      ? 'No GitHub token for this session. Use "Sign in" in the status line '
-          'and try again.'
-      : null;
+  static const _formatNote = 'The browser build reads and writes plaintext '
+      'bundles (.webwork, .webwork.zip) on GitHub.';
 
   /// Offers the registered repositories, or goes straight through when none is.
   ///
@@ -124,11 +120,17 @@ class WebworkGitHubActions implements WebworkShellActions {
   Future<String?> _pickPrefix(BuildContext context) async {
     final registered = locations.locations;
     if (registered.isEmpty) return '';
-    return showWebworkLocationPicker(
+    final pick = await showWebworkLocationPicker(
       context,
       locations: registered,
       onForget: locations.forget,
+      tiers: const [WebworkStorageTier.gitHub],
     );
+    return switch (pick) {
+      null => null,
+      WebworkPickedLocation(:final locator) => locator,
+      WebworkPickElsewhere() => '',
+    };
   }
 
   /// Registers the repository folder [locator] sits in.
@@ -138,27 +140,8 @@ class WebworkGitHubActions implements WebworkShellActions {
   /// registers `github:owner/repo`, which is the address a user would
   /// otherwise retype.
   Future<void> _remember(String locator) async {
-    final WebworkGitHubLocator parsed;
-    try {
-      parsed = WebworkGitHubLocator.parse(locator);
-    } on FormatException {
-      // Unparseable locators are not registered and not reported: the open
-      // itself already failed or succeeded on its own terms, and this group is
-      // a convenience registry.
-      return;
-    }
-    final segments = parsed.path.split('/');
-    final folder = segments.length <= 1 ? '' : segments
-        .sublist(0, segments.length - 1)
-        .join('/');
-    final prefix = 'github:${parsed.owner}/${parsed.repo}'
-        '${folder.isEmpty ? '' : '/$folder'}';
-    await locations.register(WebworkStorageLocation(
-      displayName: folder.isEmpty
-          ? '${parsed.owner}/${parsed.repo}'
-          : '${parsed.owner}/${parsed.repo}/$folder',
-      locator: prefix,
-    ));
+    final location = webworkGitHubFolderLocation(locator);
+    if (location != null) await locations.register(location);
   }
 
   @override
@@ -279,31 +262,10 @@ class WebworkGitHubActions implements WebworkShellActions {
     return false;
   }
 
-  /// Asks for a `github:owner/repo[@branch]/path` locator.
-  ///
-  /// Validated with the locator parser itself rather than a regular expression
-  /// of its own, so the dialog accepts exactly what the backend accepts — a
-  /// second grammar here would drift from the one that matters.
-  Future<String?> _askForLocator(
-    BuildContext context, {
-    required String title,
-    required String initial,
-  }) =>
-      showDialog<String>(
-        context: context,
-        builder: (context) => _LocatorDialog(title: title, initial: initial),
-      );
-
   Future<String?> _pasteIcs(BuildContext context) => showDialog<String>(
         context: context,
         builder: (context) => const _PasteDialog(),
       );
-
-  static String _slug(String title) {
-    final trimmed = title.trim();
-    if (trimmed.isEmpty) return 'untitled';
-    return trimmed.replaceAll(RegExp(r'[^A-Za-z0-9._-]+'), '-');
-  }
 
   /// A root section id with no `uuid` dependency.
   ///
@@ -317,78 +279,6 @@ class WebworkGitHubActions implements WebworkShellActions {
     return '${tail.substring(0, 8)}-${tail.substring(8, 12)}-4000-8000-'
         '${DateTime.now().millisecondsSinceEpoch.toRadixString(16).padLeft(12, '0').substring(0, 12)}';
   }
-}
-
-class _LocatorDialog extends StatefulWidget {
-  final String title;
-  final String initial;
-
-  const _LocatorDialog({required this.title, required this.initial});
-
-  @override
-  State<_LocatorDialog> createState() => _LocatorDialogState();
-}
-
-class _LocatorDialogState extends State<_LocatorDialog> {
-  late final TextEditingController _controller =
-      TextEditingController(text: widget.initial);
-  String? _error;
-
-  @override
-  void dispose() {
-    _controller.dispose();
-    super.dispose();
-  }
-
-  void _submit() {
-    final value = _controller.text.trim();
-    try {
-      WebworkGitHubLocator.parse(value);
-    } on FormatException catch (e) {
-      setState(() => _error = e.message);
-      return;
-    }
-    Navigator.pop(context, value);
-  }
-
-  @override
-  Widget build(BuildContext context) => AlertDialog(
-        title: Text(widget.title),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            TextField(
-              key: const Key('webwork-web-locator'),
-              controller: _controller,
-              autofocus: true,
-              decoration: InputDecoration(
-                labelText: 'GitHub locator',
-                hintText: 'github:owner/repo@branch/path/doc.webwork',
-                errorText: _error,
-              ),
-              onSubmitted: (_) => _submit(),
-            ),
-            const SizedBox(height: 8),
-            Text(
-              'The browser build reads and writes plaintext bundles '
-              '(.webwork, .webwork.zip) on GitHub.',
-              style: Theme.of(context).textTheme.bodySmall,
-            ),
-          ],
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context),
-            child: const Text('Cancel'),
-          ),
-          FilledButton(
-            key: const Key('webwork-web-locator-confirm'),
-            onPressed: _submit,
-            child: const Text('OK'),
-          ),
-        ],
-      );
 }
 
 /// The browser's stand-in for a file picker: paste the `.ics` text.
