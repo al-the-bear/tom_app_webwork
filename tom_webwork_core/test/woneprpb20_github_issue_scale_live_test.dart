@@ -702,6 +702,16 @@ void main() {
               'new section (the 30/minute budget is the binding one)');
           report.line('- ${(m.requests / n).toStringAsFixed(1)} requests per '
               'new section');
+          if (!store.markerIndexComplete) {
+            // The incomplete-index regime: one search when the edit loads the
+            // section and one confirming negative after the shared wait, and
+            // for a cold store the enumeration's pages (at most ten). A third
+            // per section is the first pass searching again once the edit's
+            // negative expired — woneprpd167, measured at ~3 for fifty.
+            expect(m.searches, lessThanOrEqualTo(2 * n + (loaded ? 0 : 10)),
+                reason: 'more than two searches per new section with the '
+                    'index behind');
+          }
           if (loaded) {
             // Asserted BOTH ways, on the regime the load actually reached.
             // §6.1.1 licenses the skip only on a complete index, and against a

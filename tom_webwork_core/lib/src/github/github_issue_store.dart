@@ -789,13 +789,26 @@ final class WebworkGitHubIssueAnnotationStore extends WebworkAnnotationStoreBase
       // entire reason for coming back here.
       _noIssueSince.remove(sectionId);
     }
-    final resolved = await _resolveIssue(sectionId);
+    // The first pass asks the label and nothing more. A section the label
+    // does not find comes back as "needs an issue", and the second pass asks
+    // the marker after the shared wait — so a marker search here could only
+    // ever decide what the second pass decides again. It was the third search
+    // per new section (see [_settleIndex]).
+    final missedAt = _noIssueSince[sectionId];
+    final knownAbsent = _markerIndexComplete ||
+        (missedAt != null &&
+            clock().difference(missedAt) < listConsistencyWindow);
+    final resolved = await _resolveIssue(sectionId, searchMarker: mayCreate);
 
     final int number;
     if (resolved == null) {
       final local = state.sections[sectionId] ?? WebworkSectionAnnotations();
+      // Deferred even with nothing local to write, unless absence is already
+      // established: without the marker search this pass cannot know that no
+      // issue exists, and an issue the label lost (a transfer) may be owed a
+      // deletion.
+      if (!mayCreate) return !(local.isEmpty && knownAbsent);
       if (local.isEmpty) return false; // Nothing to say and nowhere to say it.
-      if (!mayCreate) return true;
       await _createIssue(sectionId, local);
       return false;
     } else {
@@ -936,7 +949,12 @@ final class WebworkGitHubIssueAnnotationStore extends WebworkAnnotationStoreBase
   // ── Issue resolution ────────────────────────────────────────────────────
 
   /// The issue carrying [sectionId]'s annotations, or null if none exists yet.
-  Future<int?> _resolveIssue(String sectionId) async {
+  ///
+  /// [searchMarker] false asks the label alone and answers null for "the label
+  /// found nothing", without recording a negative — a caller that has not
+  /// searched has not learned that no issue exists.
+  Future<int?> _resolveIssue(String sectionId,
+      {bool searchMarker = true}) async {
     final cached = _issueNumbers[sectionId];
     if (cached != null) {
       if (_needsLabelRestore.contains(sectionId)) {
@@ -983,6 +1001,7 @@ final class WebworkGitHubIssueAnnotationStore extends WebworkAnnotationStoreBase
       _noIssueSince[sectionId] = clock();
       return null;
     }
+    if (!searchMarker) return null;
 
     final found = await _findByMarker(sectionId);
     if (found == null) {
@@ -1037,6 +1056,31 @@ final class WebworkGitHubIssueAnnotationStore extends WebworkAnnotationStoreBase
   /// One wait serves the whole flush rather than one per section, which is the
   /// difference between importing fifty freshly annotated sections in one
   /// window and in fifty.
+  ///
+  /// **What a new section costs in searches**, the budget that binds (D11
+  /// §6.1: 30 a minute). With a complete marker index, none: the enumeration
+  /// already answered every section. With an incomplete one, exactly two —
+  /// the marker search the edit makes when it loads the section, and the
+  /// confirming negative after this wait. The flush's first pass asks the
+  /// label only and never searches. It used to search too, and that was the
+  /// third search a 50-section import measured live (woneprpc141: 1 → 2,
+  /// 10 → 20, 50 → ~150): the edit's cached negative expires after
+  /// [listConsistencyWindow], fifty edits that each pay for a search outlast
+  /// it, and so the first pass searched again for an answer the second pass
+  /// was always going to ask for after the wait. Re-measured live on
+  /// 2026-10-01 with the index behind (187 of 298 markers indexed): fifty new
+  /// sections cost 102 searches on a loaded store and 104 on a cold one (the
+  /// extra four are the enumeration's pages), with 2 throttled instead of 6.
+  ///
+  /// **Why not one enumeration after the wait instead of a search per
+  /// section.** In the regime where these searches happen at all, the
+  /// enumeration has just declined to vouch for itself — `incomplete_results`,
+  /// a total behind the issues the load knows exist, or the 1000-result
+  /// ceiling — so a section missing from it is not shown to be absent, and a
+  /// create on that negative is how a section gets a second issue. A search
+  /// for one marker returns a handful of results and is not subject to
+  /// either limit. Where the enumeration *is* complete, the per-section
+  /// searches are already skipped.
   Future<void> _settleIndex() async {
     if (listConsistencyWindow == Duration.zero) return;
     await Future<void>.delayed(listConsistencyWindow);
