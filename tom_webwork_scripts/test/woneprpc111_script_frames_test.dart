@@ -154,7 +154,7 @@ String main() {
 }
 ''';
       final analysis =
-          await host.analyze(const WebworkScriptSource(source: source));
+          await host.analyze(WebworkScriptSource(source: source));
       final result = await run(host, source);
 
       expect(analysis.ok, isFalse);
@@ -178,7 +178,7 @@ String main() {
       addTearDown(logging.dispose);
       await logging.run(WebworkScriptRun(
         document: doc(),
-        source: const WebworkScriptSource(source: '''
+        source: WebworkScriptSource(source: '''
 String main() {
   var SECRET_IDENTIFIER = ;
   return 'x';

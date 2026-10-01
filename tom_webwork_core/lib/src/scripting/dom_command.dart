@@ -4,6 +4,7 @@ import '../model/change_event.dart';
 import '../model/document.dart';
 import '../model/ref.dart';
 import '../model/section.dart';
+import '../ops/instantiate.dart';
 import '../ops/sheet_structure.dart';
 
 /// The closed set of writes a script can make (D32 §3.1).
@@ -32,6 +33,11 @@ enum WebworkDomCommandKind {
   insertChild,
   removeChild,
   moveChild,
+
+  /// D27 §3 — stamp a template within the run's document. The fresh ids travel
+  /// in the command, minted where the script runs, so the replay in the owner
+  /// produces exactly the sections the script read back from its replica.
+  instantiateTemplate,
 
   /// A D7 §6 row/column insert or delete on a spreadsheet. One command rather
   /// than an `updateContent` per affected sheet, so that the replay performs
@@ -176,6 +182,23 @@ void _applyCommand(
         str('id'),
         WebworkSectionType.parse(str('type')),
         label: 'Script: change section type',
+        origin: origin,
+      );
+    case WebworkDomCommandKind.instantiateTemplate:
+      final fresh = stringList('ids')!.iterator;
+      webworkInstantiateTemplate(
+        document: document,
+        templateId: str('templateId'),
+        parentId: str('parentId'),
+        index: intOrNull('index'),
+        clearTemplateFlag: boolOf('clearTemplateFlag'),
+        now: DateTime.parse(str('now')),
+        newId: () => fresh.moveNext()
+            ? fresh.current
+            : throw StateError('instantiateTemplate: the command carries fewer '
+                'ids than the template has sections — it was minted against a '
+                'different document state'),
+        label: 'Script: instantiate template',
         origin: origin,
       );
     case WebworkDomCommandKind.updateTemplate:

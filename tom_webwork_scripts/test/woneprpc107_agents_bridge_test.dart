@@ -63,7 +63,6 @@ Future<WebworkScriptResult> runScript(
       documentLocator: documentLocator,
       source: WebworkScriptSource(
         source: source,
-        sourceHash: webworkScriptSourceHash(source),
       ),
       profile: profile,
       settings: settings,

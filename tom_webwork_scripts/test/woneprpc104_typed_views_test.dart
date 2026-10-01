@@ -96,7 +96,6 @@ Future<WebworkScriptResult> runScript(
       document: document,
       source: WebworkScriptSource(
         source: source,
-        sourceHash: webworkScriptSourceHash(source),
       ),
       profile: profile,
       settings: ScriptingPermissionSet.empty,

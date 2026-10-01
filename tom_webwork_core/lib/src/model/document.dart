@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:collection';
 
+import 'asset.dart';
 import 'change_event.dart';
 import 'conflict.dart';
 import 'errors.dart';
@@ -60,6 +61,11 @@ class WebworkDocument {
   /// a side channel (S8).
   WebworkPreferences get preferences => _preferences;
   WebworkPreferences _preferences;
+
+  /// The document's embedded graphics (D21 §3): content-addressed bytes the
+  /// `webwork_image` blocks of its sections name. Not a section and not on
+  /// the change stream — see [WebworkAssetStore] for why.
+  final WebworkAssetStore assets = WebworkAssetStore();
 
   /// Where completed top-level inverses go — the seam the D2 §7 undo stack
   /// occupies. Null means nobody is recording, which is the right state for a
@@ -1065,6 +1071,10 @@ class WebworkDocument {
     for (final record in _conflicts.values) {
       copy._conflicts[record.sectionId] = record.clone();
     }
+    // Shared, not duplicated: an asset is immutable bytes under its own hash,
+    // so the copy can name the same objects without either side seeing the
+    // other change.
+    copy.assets.adoptAll(assets);
     return copy;
   }
 }
@@ -1264,7 +1274,7 @@ PasswordStripResult stripPasswordSections(WebworkDocument doc) {
     version: doc.version,
     preferences: doc.preferences.clone(),
     sections: kept,
-  );
+  )..assets.adoptAll(doc.assets);
   final warnings = [
     for (final id in removedIds)
       'Password section $id ("${doc.sections[id]!.headline}") was stripped: '

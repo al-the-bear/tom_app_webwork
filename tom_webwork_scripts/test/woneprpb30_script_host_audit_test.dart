@@ -51,7 +51,6 @@ Future<WebworkScriptResult> runWith(
       document: document,
       source: WebworkScriptSource(
         source: source,
-        sourceHash: webworkScriptSourceHash(source),
       ),
       profile: profile,
     ));
@@ -121,7 +120,7 @@ int main() {
       final wire = sink.events.single.toMap().toString();
       expect(wire, isNot(contains('hunter2-do-not-log-me')));
       expect(wire, isNot(contains('apiKey')));
-      expect(wire, contains(webworkScriptSourceHash(source)));
+      expect(wire, contains(webworkSha256OfText(source)));
     });
 
     test(
@@ -132,10 +131,7 @@ int main() {
       // bind diagnostics changes what a script does.
       final quiet = await WebworkD4rtScriptHost().run(WebworkScriptRun(
         document: sampleDoc(),
-        source: WebworkScriptSource(
-          source: 'int main() => 7;',
-          sourceHash: webworkScriptSourceHash('int main() => 7;'),
-        ),
+        source: WebworkScriptSource(source: 'int main() => 7;'),
       ));
       final sink = WebworkInMemoryDiagnostics();
       final loud = await runWith(sink, sampleDoc(), 'int main() => 7;');

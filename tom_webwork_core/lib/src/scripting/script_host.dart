@@ -1,6 +1,7 @@
 import '../agents/agent_audit.dart';
 import 'dart:async';
 
+import '../model/content_hash.dart';
 import '../model/document.dart';
 import '../ops/sheet_structure.dart';
 import 'cancellation.dart';
@@ -10,36 +11,30 @@ import 'script_run_record.dart';
 
 /// A program, plus enough identity to cache and audit it (D32 §4.2).
 ///
-/// [id] is the D33 `script` section's UUID when the source came from one, and
-/// null for a program the host synthesized. [sourceHash] is what the §6.1 AST
-/// cache and the §7.6 audit record key on — the record identifies *which*
-/// program without storing the program.
+/// [sectionId] is the D33 `script` section's UUID when the source came from
+/// one, and null for a program the host synthesized. [sourceHash] is what the
+/// §6.1 AST cache and the §7.6 audit record key on — the record identifies
+/// *which* program without storing the program.
 class WebworkScriptSource {
   final String source;
   final String? sectionId;
 
-  /// Content hash of [source], or **null when the caller cannot compute one**.
-  ///
-  /// Core is deliberately free of a crypto dependency, so the one
-  /// implementation lives in the host's package — which means the shell, which
-  /// may not name that package (S26), has no way to fill this in. Null is
-  /// therefore a real answer rather than an omission: the host computes the
-  /// hash and puts it on the record, so §7.6 identifies the program either way.
-  ///
-  /// A caller that already has the hash still supplies it, which is what keeps
-  /// a run's record and any future §6.1 cache key the same string for the same
-  /// program.
-  final String? sourceHash;
-
   /// The top-level function to invoke. `main` unless a caller says otherwise.
   final String entryPoint;
 
-  const WebworkScriptSource({
+  WebworkScriptSource({
     required this.source,
-    this.sourceHash,
     this.sectionId,
     this.entryPoint = 'main',
   });
+
+  /// The SHA-256 of [source] — derived, never supplied.
+  ///
+  /// Derived here, by the product's one hash ([webworkSha256OfText]), so every
+  /// caller that names the same program gets the same string: the shell, the
+  /// host and an agent tool cannot disagree about which program ran, because
+  /// none of them computes it.
+  late final String sourceHash = webworkSha256OfText(source);
 }
 
 /// What a run is asked to do, in one value (D32 §4.1).
@@ -354,11 +349,10 @@ class WebworkUnavailableScriptHost implements WebworkScriptHost {
         resolution,
         runId: 'unavailable',
         startedAt: DateTime.now().toUtc(),
-        // Empty rather than computed: this host links no interpreter and no
-        // crypto, and it ran nothing — there is no program to identify. D32
-        // §1.2 calls a record with this status a wiring bug, since the
-        // affordance should have been hidden.
-        sourceHash: run.source.sourceHash ?? '',
+        // D32 §1.2 calls a record with this status a wiring bug, since the
+        // affordance should have been hidden; it still names the program that
+        // was asked for.
+        sourceHash: run.source.sourceHash,
         status: ScriptRunStatus.unavailable,
         elapsed: Duration.zero,
         sectionId: run.source.sectionId,

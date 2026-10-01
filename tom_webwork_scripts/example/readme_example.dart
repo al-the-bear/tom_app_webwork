@@ -42,10 +42,7 @@ int main() {
   try {
     final result = await host.run(WebworkScriptRun(
       document: document,
-      source: WebworkScriptSource(
-        source: program,
-        sourceHash: webworkScriptSourceHash(program),
-      ),
+      source: WebworkScriptSource(source: program),
     ));
 
     if (!result.ok) {

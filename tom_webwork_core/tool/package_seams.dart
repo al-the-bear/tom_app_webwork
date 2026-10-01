@@ -477,8 +477,6 @@ const entryPointRules = <EntryPointRule>[
       'dart:io',
       // D3 §3.2's cipher is optional, so its implementation is too.
       'pointycastle',
-      // Core takes a hash as given.
-      'crypto',
     },
     bannedUris: {
       // D2 §7's reuse is the undo contract, not the Forge shell: the default

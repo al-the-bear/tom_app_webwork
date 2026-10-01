@@ -10,7 +10,6 @@ library;
 
 import 'dart:convert';
 
-import 'package:crypto/crypto.dart';
 import 'package:test/test.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 import 'package:tom_webwork_scripts/tom_webwork_scripts.dart';
@@ -128,7 +127,7 @@ void main() {
     expect(opening.scriptSectionId, idScript);
     expect(
       opening.scriptSourceSha256,
-      sha256.convert(utf8.encode(twoWrites)).toString(),
+      webworkSha256OfText(twoWrites),
     );
     expect(opening.outcome, WebworkAuditOutcome.applied);
     expect(entries[1].undoRef, 0);

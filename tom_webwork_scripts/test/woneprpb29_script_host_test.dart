@@ -54,7 +54,6 @@ WebworkDocument sampleDoc() {
 
 WebworkScriptSource sourceOf(String source) => WebworkScriptSource(
       source: source,
-      sourceHash: webworkScriptSourceHash(source),
     );
 
 Future<WebworkScriptResult> runScript(

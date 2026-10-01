@@ -250,9 +250,6 @@ class WebworkScriptController extends ChangeNotifier {
       result = await _host.run(WebworkScriptRun(
         document: document,
         documentLocator: locator,
-        // No `sourceHash`: the one implementation lives in the host's own
-        // package, which the shell may not name (S26), so the host fills it in
-        // and the §7.6 record still identifies the program.
         source: WebworkScriptSource(source: source, sectionId: section.id),
         settings: _settings,
         cancellation: run.cancellation.token,

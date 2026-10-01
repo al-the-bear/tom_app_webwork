@@ -88,10 +88,19 @@ class WebworkHtmlEmitter {
         _emitTable(block, out);
       case WebworkDividerBlock():
         out.writeln('<hr>');
-      case WebworkImageBlock(:final url, :final assetId, :final alt):
+      case WebworkImageBlock(:final url, :final assetId, :final kind, :final alt):
+        // A reference, never a fetch. §8 makes this document self-contained,
+        // and D21 forbids downloading an external image: an `<img src>` would
+        // do the first wrong for an asset (the id is not an address) and the
+        // second for a URL, the moment the print view loaded. Drawing the
+        // bytes is D21 §7's exporter work; until then the reader sees what is
+        // there and what it is called.
         out.writeln(
-          '<img src="${escape(url ?? assetId ?? '')}" '
-          'alt="${escape(alt)}">',
+          '<figure class="webwork-image" data-kind="${kind.name}"'
+          '${assetId == null ? '' : ' data-asset="${escape(assetId)}"'}'
+          '${url == null ? '' : ' data-url="${escape(url)}"'}>'
+          '<figcaption>${escape(alt.isEmpty ? '[image]' : '[image: $alt]')}'
+          '</figcaption></figure>',
         );
       case WebworkEmbedBlock(:final ref, :final sectionId, :final blocks):
         // The reference survives into the output, so a backend that rewrites

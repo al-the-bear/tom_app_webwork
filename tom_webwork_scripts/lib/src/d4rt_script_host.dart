@@ -1,24 +1,12 @@
 import 'dart:async';
-import 'dart:convert';
 import 'dart:isolate';
 
 import 'package:analyzer/dart/analysis/utilities.dart';
 import 'package:analyzer/error/error.dart';
-import 'package:crypto/crypto.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 import 'package:uuid/uuid.dart';
 
 import 'script_worker.dart';
-
-/// The content hash a [WebworkScriptSource] carries.
-///
-/// It lives here rather than in core because core is deliberately crypto-free
-/// (`sourceHash` is *supplied* to it). One implementation, so the §6.1 cache key
-/// and the §7.6 audit record's `sourceHash` are the same string for the same
-/// program — a second spelling would make a run's record fail to match the
-/// program it ran.
-String webworkScriptSourceHash(String source) =>
-    sha256.convert(utf8.encode(source)).toString();
 
 /// The D32 §4.1 [WebworkScriptHost], over the D4rt interpreter.
 ///
@@ -165,8 +153,7 @@ class WebworkD4rtScriptHost implements WebworkScriptHost {
         resolution,
         runId: runId,
         startedAt: startedAt,
-        sourceHash: run.source.sourceHash ??
-            webworkScriptSourceHash(run.source.source),
+        sourceHash: run.source.sourceHash,
         status: status,
         elapsed: stopwatch.elapsed,
         sectionId: run.source.sectionId,
@@ -566,10 +553,7 @@ class WebworkD4rtScriptHost implements WebworkScriptHost {
 
   @override
   Future<WebworkScriptAnalysis> analyze(WebworkScriptSource source) async {
-    // The cache key is the hash, which a caller may legitimately not have
-    // supplied — so it is computed here rather than left null, which would
-    // collapse every unhashed program onto one cache entry.
-    final hash = source.sourceHash ?? webworkScriptSourceHash(source.source);
+    final hash = source.sourceHash;
     final cached = _analyses[hash];
     if (cached != null) return cached;
 

@@ -321,7 +321,7 @@ int main() {
         final result = await logging.run(
           WebworkScriptRun(
             document: doc(),
-            source: const WebworkScriptSource(
+            source: WebworkScriptSource(
               source: '''
 import 'package:webwork/webwork.dart';
 

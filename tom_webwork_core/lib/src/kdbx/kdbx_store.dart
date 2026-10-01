@@ -3,6 +3,7 @@ import 'dart:typed_data';
 import 'package:kdbx/kdbx.dart';
 import 'package:yaml/yaml.dart' as yaml;
 
+import '../model/asset.dart';
 import '../model/conflict.dart';
 import '../model/document.dart';
 import '../model/preferences.dart';
@@ -48,10 +49,14 @@ class WebworkKdbxStore {
   /// value belongs to no entry — it is the index *into* those histories.
   static const keyConflicts = 'webwork.conflicts';
 
-  /// The reserved asset-store entry (§6.6, D21). Not built in wave 1, but the
-  /// read algorithm must already skip it — a wave-2 container opened by a
-  /// wave-1 build must not grow a bogus section, and must not lose its assets.
+  /// The reserved asset-store entry (§6.6, D21): every asset's bytes as a
+  /// binary attachment keyed by its id, and the metadata map as its
+  /// `webwork.content`.
   static const assetsEntryUuid = '00000000-0000-4000-8000-000000000021';
+
+  /// Title of the reserved asset entry (§6.6) — informational, for a KDBX
+  /// browser.
+  static const assetsEntryTitle = 'Webwork Assets';
 
   /// The reserved preferences entry (§6.7). Its `webwork.content` is the
   /// document's `preferences:` mapping as a canonical fragment — byte-identical
@@ -140,12 +145,14 @@ class WebworkKdbxStore {
     final group = file.body.rootGroup;
     final existing = <String, KdbxEntry>{};
     KdbxEntry? preferencesEntry;
+    KdbxEntry? assetsEntry;
     for (final entry in group.entries) {
       final entryId = canonicalFromKdbxUuid(entry.uuid);
       if (isNonSectionEntry(entry)) {
-        // The one reserved entry this build owns; every other non-section entry
+        // The reserved entries this build owns; every other non-section entry
         // is left exactly where it is, and so survives the stale sweep below.
         if (entryId == preferencesEntryUuid) preferencesEntry = entry;
+        if (entryId == assetsEntryUuid) assetsEntry = entry;
         continue;
       }
       existing[entryId] = entry;
@@ -205,6 +212,7 @@ class WebworkKdbxStore {
     _writeConflicts(
         doc, file, group, live, retainedIndexes, warnings ?? <String>[]);
     _writePreferences(doc, file, group, preferencesEntry);
+    _writeAssets(doc, file, group, assetsEntry);
 
     // Sections no longer in the document → recycle bin. Non-section entries
     // never entered [existing], so they cannot be swept.
@@ -374,7 +382,12 @@ class WebworkKdbxStore {
     final byId = <String, KdbxEntry>{};
     for (final entry in file.body.rootGroup.getAllEntries()) {
       if (entry.getString(keyType) == null) continue;
-      byId[canonicalFromKdbxUuid(entry.uuid)] = entry;
+      final id = canonicalFromKdbxUuid(entry.uuid);
+      // The asset entry's history is where retired assets live (§6.6), and,
+      // like the bundle's `.history/.assets/`, it is append-only: pruning it
+      // would orphan an image a retained section snapshot still names.
+      if (id == assetsEntryUuid) continue;
+      byId[id] = entry;
     }
     for (final id in live.keys) {
       byId[id] = live[id]!;
@@ -482,6 +495,100 @@ class WebworkKdbxStore {
     entry.setString(keyContent, PlainValue(fragment));
   }
 
+  /// Writes the §6.6 reserved asset entry from what [doc]'s live sections
+  /// reference (D21 §3.3).
+  ///
+  /// All binary changes of one save are made inside **one** `modify`, so the
+  /// entry gains exactly one history snapshot per save that changed its asset
+  /// set — the state before the save, which holds every asset this save
+  /// retires. That snapshot is the mode-b counterpart of `.history/.assets/`.
+  /// A save that changes nothing touches nothing, as for a section.
+  ///
+  /// Every asset to be written must already be loaded
+  /// ([WebworkAssetStore.materialize]); this writer is synchronous, as the
+  /// KDBX library is.
+  void _writeAssets(
+    WebworkDocument doc,
+    KdbxFile file,
+    KdbxGroup group,
+    KdbxEntry? existing,
+  ) {
+    final live = webworkReferencedAssetIds(doc.sections.values);
+    final held = <String, WebworkAsset>{
+      for (final id in live) id: ?doc.assets.assets[id],
+    };
+    // A live id the store no longer holds may still be a binary of this
+    // entry — an asset a stale-on-load store never adopted; keep it.
+    final current = <String>{
+      ...?existing?.binaryEntries.map((binary) => binary.key.key),
+    };
+    final keep = {...held.keys, ...live.intersection(current)};
+    final metadata = <String, Object?>{
+      for (final id in keep.toList()..sort())
+        id: held[id]?.metadata() ?? _storedMetadata(existing, id),
+    }..removeWhere((_, v) => v == null);
+    final fragment = metadata.isEmpty ? '' : emitCanonicalFragment(metadata);
+
+    if (keep.isEmpty && existing == null) {
+      _retireUnheld(doc, live);
+      return;
+    }
+    final unchanged = existing != null &&
+        current.length == keep.length &&
+        current.containsAll(keep) &&
+        (existing.getString(keyContent)?.getText() ?? '') == fragment;
+    if (unchanged) {
+      _retireUnheld(doc, live);
+      doc.assets.history = _historyOf(existing);
+      return;
+    }
+
+    var entry = existing;
+    if (entry == null) {
+      entry = KdbxEntry.create(file, group)
+        ..assignUuid(kdbxUuidFromCanonical(assetsEntryUuid));
+      group.addEntry(entry);
+    }
+    final target = entry;
+    target.modify(() {
+      target.setString(KdbxKeyCommon.TITLE, PlainValue(assetsEntryTitle));
+      target.setString(keyType, PlainValue(assetsEntryType));
+      target.setString(keyContent, PlainValue(fragment));
+      for (final id in current.difference(keep)) {
+        target.removeBinary(KdbxKey(id));
+      }
+      for (final id in keep.difference(current)) {
+        // Keyed by the id itself: an id is 64 hex characters, so the
+        // library's file-name uniquifier leaves it exactly as given.
+        target.createBinary(
+          isProtected: false,
+          name: id,
+          bytes: held[id]!.loadedBytes,
+        );
+      }
+    });
+    _retireUnheld(doc, live);
+    doc.assets.history = _historyOf(target);
+  }
+
+  /// Drops from the in-memory store what the live sections no longer name —
+  /// the container's history now holds it.
+  static void _retireUnheld(WebworkDocument doc, Set<String> live) {
+    for (final id in doc.assets.assets.keys.toList()) {
+      if (!live.contains(id)) doc.assets.retire(id);
+    }
+  }
+
+  /// The metadata [entry] already records for [id], if any.
+  Map<String, Object?>? _storedMetadata(KdbxEntry? entry, String id) {
+    final fragment = entry?.getString(keyContent)?.getText();
+    if (fragment == null || fragment.trim().isEmpty) return null;
+    final map = toPlain(yaml.loadYaml(fragment));
+    if (map is! Map) return null;
+    final meta = map[id];
+    return meta is Map ? meta.cast<String, Object?>() : null;
+  }
+
   /// A detached history-only entry holding [section].
   ///
   /// It is never added to [group] — only to a live entry's `history`, which is
@@ -548,12 +655,14 @@ class WebworkKdbxStore {
     final sectionEntries = <String, KdbxEntry>{};
     for (final entry in file.body.rootGroup.entries) {
       if (isNonSectionEntry(entry)) {
-        if (canonicalFromKdbxUuid(entry.uuid) == preferencesEntryUuid) {
+        final entryId = canonicalFromKdbxUuid(entry.uuid);
+        if (entryId == preferencesEntryUuid) {
           doc.adoptPreferences(WebworkPreferences.decode(
             entry.getString(keyContent)?.getText() ?? '',
             location: 'KDBX entry $preferencesEntryUuid',
           ));
         }
+        if (entryId == assetsEntryUuid) _readAssets(entry, doc);
         // Any other non-section entry is skipped, not dropped: it stays in the
         // file untouched (see [writeInto]) and simply never becomes a section.
         continue;
@@ -565,6 +674,57 @@ class WebworkKdbxStore {
     doc.adoptConflicts(_readConflicts(meta[keyConflicts], sectionEntries));
     doc.markClean();
     return doc;
+  }
+
+  /// Adopts every asset of the §6.6 entry, verifying each binary against its
+  /// id **now**: a decrypted container already holds the bytes, so the check
+  /// costs a hash and nothing else. A binary named in the metadata map but
+  /// absent is skipped — it resolves to the D21 §2.2 placeholder, never a
+  /// load failure.
+  void _readAssets(KdbxEntry entry, WebworkDocument doc) {
+    final where = 'KDBX entry $assetsEntryUuid';
+    final fragment = entry.getString(keyContent)?.getText() ?? '';
+    final map = fragment.trim().isEmpty
+        ? const <String, Object?>{}
+        : (toPlain(yaml.loadYaml(fragment)) as Map).cast<String, Object?>();
+    for (final item in map.entries) {
+      final binary = entry.getBinary(KdbxKey(item.key));
+      if (binary == null) continue;
+      final meta = (item.value as Map).cast<String, Object?>();
+      doc.assets.adopt(WebworkAsset.verified(
+        id: item.key,
+        mime: meta['mime'] as String,
+        kind: WebworkAssetKind.tryParse(meta['kind']) ??
+            (throw StateError('Asset ${item.key} in $where has kind '
+                '"${meta['kind']}", which is neither bitmap nor vector')),
+        bytes: binary.value,
+        where: where,
+      ));
+    }
+    doc.assets.history = _historyOf(entry);
+  }
+
+  /// The §6.6 entry's history as a [WebworkAssetHistory].
+  WebworkAssetHistory _historyOf(KdbxEntry entry) {
+    final where = 'KDBX entry $assetsEntryUuid';
+    return (id) async {
+      // Newest snapshot first: the most recent state that still held it.
+      for (final old in entry.history.reversed) {
+        final binary = old.getBinary(KdbxKey(id));
+        if (binary == null) continue;
+        final meta = _storedMetadata(old, id);
+        final mime = meta?['mime'] as String? ?? 'application/octet-stream';
+        return WebworkAsset.verified(
+          id: id,
+          mime: mime,
+          kind: WebworkAssetKind.tryParse(meta?['kind']) ??
+              WebworkAssetKind.bitmap,
+          bytes: binary.value,
+          where: '$where history',
+        );
+      }
+      return null;
+    };
   }
 
   /// Parses [keyConflicts] and rehydrates each record's losing state out of the

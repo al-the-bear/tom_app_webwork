@@ -60,6 +60,11 @@ class WebworkKdbxDocumentCodec extends WebworkDocumentCodec {
     DateTime? now,
   }) async {
     final existing = await _open(storage, locator);
+    // The KDBX writer is synchronous, so every asset it may have to write is
+    // brought into memory first — revived from history if an undo named it
+    // again (D21 §3.3), read from wherever it was loaded from otherwise.
+    final live = await document.assets.reviveReferenced(document.sections.values);
+    await document.assets.materialize(live);
     final warnings = <String>[];
     final KdbxFile file;
     if (existing == null) {

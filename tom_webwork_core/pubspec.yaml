@@ -12,6 +12,10 @@ environment:
 
 dependencies:
   archive: ^4.0.0
+  # SHA-256: the D21 asset id and the D32 §6.1 script source hash. One hash
+  # implementation for the whole product, in the package every other one
+  # depends on. Pure Dart, so the default barrel stays web-linkable.
+  crypto: ^3.0.7
   # Fork of authpass/kdbx.dart 2.4.2 carrying the patches this product needs.
   # The branch is named for the series rather than for any one patch, so it
   # stays accurate as the series grows; what is *in* it is listed here:

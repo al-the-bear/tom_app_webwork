@@ -634,6 +634,29 @@ run's rollback. Measured at a script run's mutation budget, one entry had held
 +451 MB (a rewrite loop) and +1.8 GB (an append loop); both now hold one body.
 `tool/measure_group_retention.dart` repeats the measurement.
 
+## Stamping a template (D27 §3)
+
+`webworkInstantiateTemplate` is the twelfth D2 §2.3 operation: a deep copy of a
+template's subtree under fresh UUIDs, slotted under a parent, returning the new
+root's id. It composes `attachSection` and `setChildren` inside one group, so it
+is one undo entry, emits the ordinary `added` / `childrenChanged` events, and
+adds no mutation kind.
+
+The subtree is what the template's internal **child slots** reach; a password
+section is never copied (its slot keeps pointing at the original). A reference
+is remapped iff it is internal and its target was copied — in child slots
+(keeping `embedded` and `alias`), `webwork_embed` blocks, sheet section cells,
+the sheet a formula names, and script embed markers — and everything else is
+copied verbatim, a broken reference included. The template is only read.
+`clearTemplateFlag` (default true) leaves the instance root an ordinary
+section. From another open document, pass it as `source` with the
+`sourceLocator` the target knows it by: a reference that leaves the copied
+subtree then names that document, and the copies bring their images (D21 §8).
+`webworkTemplateSubtree` answers which sections a stamp copies, in the order it
+mints their ids — what the D32 DOM uses to mint them before its command
+crosses an isolate, so a script's replica and the owner end up with the same
+sections. Placeholder substitution (D27 §4) is wave-2 work and not performed.
+
 ## Where a heading lands (D5 §6)
 
 `WebworkRebasedHeading` is the one place a heading's level is decided:
@@ -691,6 +714,58 @@ A load hands the list to the document as `WebworkDocument.storedWarnings`.
 `webworkStrippedHeadline` reads the section's headline out of one entry. A
 save's own result carries only what that save did. A KDBX container strips
 nothing, and a document read from one has an empty list.
+
+## The asset store (D21 §3)
+
+A document's embedded graphics live in `WebworkDocument.assets`, a
+`WebworkAssetStore` of content-addressed `WebworkAsset`s: the id is the
+lowercase hex SHA-256 of the exact bytes (`webworkSha256Hex`, the product's one
+hash), so identical bytes are one asset however many `webwork_image` blocks
+name it. `ingest` takes the document's `WebworkObjectCeiling` as a required
+argument, because D21 §3.4 makes the per-asset ceiling a MUST **at ingest** —
+an image over it is refused before anything is stored.
+
+The store is **not on the change stream**. A user changes `webwork_image`
+blocks, which are section content and go through the D2 §2.3 API like every
+other write; the store only holds the bytes they may name. Its population
+follows from the blocks at **save**, never inline: an asset is live while a
+live section references it (`webworkReferencedAssetIds`), and a save retires
+the rest into the container's history area. That is what makes undo safe
+without the store taking part in undo — deleting a block and undoing it before
+the next save finds the asset still here, and undoing it *after* a save brings
+it back from the history area (`reviveReferenced`), under the same id.
+
+Both serializations hold the same assets under the same ids:
+
+| | Bundle (§5.6) | KDBX (§6.6) |
+| --- | --- | --- |
+| Live bytes | `assets/<id>.<ext>` | binaries on the reserved entry `…-000000000021`, keyed by id |
+| Metadata | manifest `assets:` map `id → {file, mime, kind, bytes}` | the entry's `webwork.content`, `id → {mime, kind, bytes}` |
+| Retired bytes | `.history/.assets/<id>.<ext>` | the entry's history — one snapshot per save that changed the set |
+| Retention | append-only (outside §8.2's depth) | the entry is exempt from §8.2 pruning |
+
+Converting moves the bytes file ↔ binary with the id unchanged. A bundle's
+bytes are read **when first needed** — opening a GitHub bundle downloads no
+image, and saving back into the same container writes none, since an existing
+`assets/<id>.<ext>` holds exactly those bytes. They are verified against the id
+on that first read; a KDBX container already holds them decrypted, so it
+verifies on load. Either way a mismatch is `WebworkAssetCorruptException`,
+while an asset that is simply **absent** resolves as `WebworkAssetMissing` —
+the §2.2 placeholder, never a load failure. `resolve` answers live, then
+historical, then missing.
+
+A section that arrives from another document — `integrateReferences`, a
+cross-document inline — brings the assets it names; a merge takes the union of
+both sides, which cannot conflict because one id is one byte sequence.
+
+The `webwork_image` block's one-of rule (exactly one of `asset` / `url`, a
+`kind`, a vector only as an embedded asset) is `webworkImageBlockProblem`. A
+block that breaks it projects as a `WebworkMarkerKind.invalidImage` marker
+carrying its raw attributes; the node itself is never rewritten. A valid one
+projects as a `WebworkImageBlock` naming the asset or the URL and never
+carrying bytes (D5 §7), and the HTML emitter draws a reference rather than an
+`<img>` — an external URL is never fetched, and an asset id is not an address.
+Drawing the image is D21 §7's exporter work.
 
 ## The storage port (D3 §2)
 
@@ -1434,7 +1509,7 @@ Five libraries, split by what they force a consumer to link:
 
 | Library | Pulls in | For |
 | --- | --- | --- |
-| `package:tom_webwork_core/tom_webwork_core.dart` | nothing beyond `yaml` / `archive` | the model, the bundle store, search/TOC/merge — the plaintext path, **`kdbx`-free, network-free and `dart:io`-free** |
+| `package:tom_webwork_core/tom_webwork_core.dart` | nothing beyond `yaml` / `archive` / `crypto` (pure Dart: the one SHA-256) | the model, the bundle store, search/TOC/merge — the plaintext path, **`kdbx`-free, network-free and `dart:io`-free** |
 | `package:tom_webwork_core/tom_webwork_kdbx.dart` | `kdbx` (GPL-3.0) | the KDBX container: `WebworkKdbxStore`, `WebworkKeyProvider` (the KDBX binding of the key port), the settings store |
 | `package:tom_webwork_core/tom_webwork_github.dart` | `tom_github_api` + an HTTP stack | GitHub-backed storage (D3 §2.3) and issue-thread annotations (D11 §6) |
 | `package:tom_webwork_core/tom_webwork_cipher.dart` | `pointycastle` | D3 §3.2's cache encryption: `WebworkAesGcmCacheCipher` |

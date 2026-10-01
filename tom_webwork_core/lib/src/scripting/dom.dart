@@ -1,3 +1,5 @@
+import 'package:uuid/uuid.dart';
+
 import '../categories/category_resolver.dart';
 import '../model/board.dart';
 import '../model/board_projection.dart';
@@ -5,6 +7,7 @@ import '../model/document.dart';
 import '../model/password_exclusion.dart';
 import '../model/ref.dart';
 import '../model/section.dart';
+import '../ops/instantiate.dart';
 import '../ops/sheet_structure.dart';
 import 'content_views.dart';
 import 'dom_command.dart';
@@ -292,6 +295,33 @@ class WebworkDocumentHandle {
     }));
     return require(id);
   }
+
+  /// D27 §3 `instantiateTemplate`: a deep copy of [templateId]'s subtree under
+  /// fresh ids, slotted under [parentId] at [index] (appended when null).
+  /// Returns the new root. Within this document only — a run is scoped to one.
+  WebworkSectionHandle instantiateTemplate(
+    String templateId, {
+    required String parentId,
+    int? index,
+    bool clearTemplateFlag = true,
+  }) {
+    final count = webworkTemplateSubtree(_document, templateId).length;
+    if (count == 0) {
+      throw WebworkDomException('No section with id "$templateId" in this '
+          'document.');
+    }
+    const uuid = Uuid();
+    final ids = [for (var i = 0; i < count; i++) uuid.v4()];
+    _sink.apply(WebworkDomCommand(WebworkDomCommandKind.instantiateTemplate, {
+      'templateId': templateId,
+      'parentId': parentId,
+      'index': index,
+      'clearTemplateFlag': clearTemplateFlag,
+      'ids': ids,
+      'now': DateTime.now().toUtc().toIso8601String(),
+    }));
+    return require(ids.first);
+  }
 }
 
 /// §2.3 — one section.
@@ -577,6 +607,11 @@ class WebworkScopedDomSink implements WebworkDomSink {
         _creatable(args['type']);
       case WebworkDomCommandKind.deleteSection:
         _reachable(_present(args['id']));
+      case WebworkDomCommandKind.instantiateTemplate:
+        // A copy reads the whole subtree, so the whole subtree must be
+        // visible — the same rule a deletion obeys.
+        _reachable(_present(args['templateId']));
+        _present(args['parentId']);
       case WebworkDomCommandKind.updateHeadline ||
             WebworkDomCommandKind.updateContent ||
             WebworkDomCommandKind.updateCategories ||

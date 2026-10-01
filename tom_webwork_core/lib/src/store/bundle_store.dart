@@ -2,6 +2,7 @@ import 'dart:typed_data';
 
 import 'package:yaml/yaml.dart' as yaml;
 
+import '../model/asset.dart';
 import '../model/conflict.dart';
 import '../model/document.dart';
 import '../model/preferences.dart';
@@ -51,6 +52,19 @@ class BundleSaveResult {
 class WebworkBundleStore {
   static const manifestFileName = 'webwork.yaml';
   static const historyDirName = '.history';
+
+  /// The live asset folder (format spec §5.6).
+  static const assetsDirName = 'assets';
+
+  /// Where retired assets go (§5.6): `.history/.assets/<assetId>.<ext>`.
+  ///
+  /// **Append-only, and outside the §8.2 retention rule.** A historized section
+  /// that still names a retired asset resolves it from here (D21 §3.3), and a
+  /// pruned section snapshot does not prove that no retained one names it —
+  /// deciding that would mean reading every snapshot on every save. The KDBX
+  /// counterpart keeps the asset entry's history unpruned for the same reason,
+  /// so the two modes agree.
+  static const assetHistoryDirName = '$historyDirName/.assets';
 
   final SectionCodec codec;
 
@@ -134,6 +148,11 @@ class WebworkBundleStore {
       await medium.delete(entry.value);
     }
 
+    final assets = await _saveAssets(doc, stripped, medium, oldManifest);
+    // The document's history area is now this container's, whatever it was
+    // read from — a retirement this save made is only reachable here.
+    doc.assets.history = (id) => _historicalAsset(medium, id);
+
     // Extra history (merge losers etc.).
     final retainedPaths = <String, String>{};
     for (final entry in extraHistory.entries) {
@@ -174,6 +193,7 @@ class WebworkBundleStore {
           'version': newVersion,
           'root': stripped.rootId,
           'sections': newFiles,
+          if (assets.isNotEmpty) 'assets': assets,
           // §5.7: an empty mapping is written as an *absent* key, so a document
           // that never touches preferences stays byte-identical to one written
           // before the key existed.
@@ -218,6 +238,27 @@ class WebworkBundleStore {
       }
       doc.adoptSection(section);
     }
+    // §5.6: the bytes stay in the container until something needs them, and
+    // are checked against their id when it does. Verifying here would make
+    // opening a GitHub bundle download every image it holds.
+    for (final entry in manifest.assets.entries) {
+      final meta = entry.value;
+      final file = meta['file'] as String;
+      final mime = meta['mime'] as String;
+      final kind = WebworkAssetKind.tryParse(meta['kind']) ??
+          (throw StateError(
+              'Asset ${entry.key} in $manifestFileName has kind '
+              '"${meta['kind']}", which is neither bitmap nor vector'));
+      doc.assets.adopt(WebworkAsset.stored(
+        id: entry.key,
+        mime: mime,
+        kind: kind,
+        byteCount: (meta['bytes'] as num).toInt(),
+        load: () => medium.readBytes(file),
+        where: file,
+      ));
+    }
+    doc.assets.history = (id) => _historicalAsset(medium, id);
     // §8.4: a document with unresolved conflicts stays fully loadable, and the
     // records come back with it. The losing state is read out of the snapshot
     // the record names, so a reopened document can render the three-way view —
@@ -276,6 +317,94 @@ class WebworkBundleStore {
       load(MemoryBundleMedium.fromZip(bytes));
 
   // ── Internals ───────────────────────────────────────────────────────────
+
+  /// Brings `assets/` in line with what [stripped]'s sections reference, and
+  /// returns the manifest `assets:` map (format spec §5.6, D21 §3.3).
+  ///
+  /// * A referenced asset already in `assets/` costs nothing: the file name is
+  ///   the hash, so an existing file holds exactly these bytes. Only an asset
+  ///   the container lacks is written, which is what keeps a save proportional
+  ///   to the edit.
+  /// * A referenced asset the document no longer holds — retired by an
+  ///   earlier save and named again by an undo — comes back from the history
+  ///   area. Without that, undoing a block deletion across a save would leave
+  ///   a block whose bytes are on disk and unreachable.
+  /// * An asset nothing references is copied to `.history/.assets/` and then
+  ///   removed from `assets/` — never hard-deleted. One the container never
+  ///   held (ingested and then dropped before any save) goes to the history
+  ///   area too, so an undo after this save still finds it.
+  Future<Map<String, Object?>> _saveAssets(
+    WebworkDocument doc,
+    WebworkDocument stripped,
+    BundleMedium medium,
+    _Manifest? oldManifest,
+  ) async {
+    final live = await doc.assets.reviveReferenced(stripped.sections.values);
+    final oldAssets = oldManifest?.assets ?? const <String, Map<String, Object?>>{};
+    final written = <String, Object?>{};
+
+    for (final id in (live.toList()..sort())) {
+      final asset = doc.assets.assets[id];
+      if (asset == null) {
+        // Named and nowhere: the block renders the §2.2 placeholder. A stale
+        // manifest entry is kept only if its file is still there.
+        final stale = oldAssets[id];
+        if (stale != null && await medium.exists(stale['file'] as String)) {
+          written[id] = stale;
+        }
+        continue;
+      }
+      final file = '$assetsDirName/${asset.id}.${asset.extension}';
+      if (!await medium.exists(file)) {
+        await medium.writeBytes(file, await asset.bytes());
+      }
+      written[id] = {'file': file, ...asset.metadata()};
+    }
+
+    for (final entry in oldAssets.entries) {
+      if (live.contains(entry.key)) continue;
+      final file = entry.value['file'] as String;
+      if (!await medium.exists(file)) continue;
+      final retired = '$assetHistoryDirName/${file.split('/').last}';
+      if (!await medium.exists(retired)) {
+        await medium.writeBytes(retired, await medium.readBytes(file));
+      }
+      await medium.delete(file);
+    }
+    for (final asset in doc.assets.assets.values.toList()) {
+      if (live.contains(asset.id)) continue;
+      if (!oldAssets.containsKey(asset.id)) {
+        final retired = '$assetHistoryDirName/${asset.id}.${asset.extension}';
+        if (!await medium.exists(retired)) {
+          await medium.writeBytes(retired, await asset.bytes());
+        }
+      }
+      doc.assets.retire(asset.id);
+    }
+    return written;
+  }
+
+  /// A retired asset from `.history/.assets/`, or null when there is none.
+  ///
+  /// The file name is all the metadata there is, so the MIME type comes back
+  /// from the extension — the one place the §5.6 rule "resolution never uses
+  /// the file name" yields, because the manifest entry that named the file is
+  /// gone with the asset. The bytes are still verified against the id.
+  Future<WebworkAsset?> _historicalAsset(BundleMedium medium, String id) async {
+    for (final entry in webworkAssetMimeTypes.entries) {
+      final path = '$assetHistoryDirName/$id.${entry.value.$1}';
+      if (!await medium.exists(path)) continue;
+      final bytes = await medium.readBytes(path);
+      return WebworkAsset.verified(
+        id: id,
+        mime: entry.key,
+        kind: entry.value.$2,
+        bytes: bytes,
+        where: path,
+      );
+    }
+    return null;
+  }
 
   /// Writes one `.history/` snapshot and returns the path it landed on.
   ///
@@ -385,8 +514,10 @@ class WebworkBundleStore {
       final rest = path.substring(historyDirName.length + 1);
       final slash = rest.indexOf('/');
       // `.history/collaboration/…` is the D11 §5 sidecar's tree, not a
-      // section's, and is not this policy's to prune.
+      // section's, and is not this policy's to prune; `.history/.assets/` is
+      // append-only (see [assetHistoryDirName]).
       if (slash <= 0) continue;
+      if (path.startsWith('$assetHistoryDirName/')) continue;
       bySection.putIfAbsent(rest.substring(0, slash), () => []).add(path);
     }
     for (final paths in bySection.values) {
@@ -448,6 +579,8 @@ class WebworkBundleStore {
       root: body['root'] as String,
       sections: ((body['sections'] as Map<String, Object?>?) ?? {})
           .map((k, v) => MapEntry(k, v as String)),
+      assets: ((body['assets'] as Map<String, Object?>?) ?? {}).map(
+          (k, v) => MapEntry(k, (v as Map).cast<String, Object?>())),
       preferences: body['preferences'] == null
           ? WebworkPreferences.empty
           : WebworkPreferences.fromMap(
@@ -471,6 +604,7 @@ class _Manifest {
   final int version;
   final String root;
   final Map<String, String> sections;
+  final Map<String, Map<String, Object?>> assets;
   final WebworkPreferences preferences;
   final List<String> warnings;
   final List<WebworkConflictRecord> conflicts;
@@ -480,6 +614,7 @@ class _Manifest {
     required this.version,
     required this.root,
     required this.sections,
+    required this.assets,
     required this.preferences,
     required this.warnings,
     required this.conflicts,

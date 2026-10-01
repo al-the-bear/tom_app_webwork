@@ -15,6 +15,14 @@ Map<String, Object?> block(String type, [String text = 'words']) => {
       },
     };
 
+/// A `webwork_image` block D21 §2.2's one-of rule accepts. The generic
+/// [block] names neither an asset nor a URL, which projects as the §2.2
+/// placeholder — a different kind of block, held by woneqr11's suite.
+Map<String, Object?> get validImage => {
+      'type': WebworkBlockType.image.wire,
+      'data': {'url': 'https://example.org/a.png', 'kind': 'bitmap'},
+    };
+
 void main() {
   const codec = WebworkRichTextCodec();
 
@@ -25,7 +33,9 @@ void main() {
       for (final type in WebworkBlockType.values)
         type: codec
             .project({
-              'blocks': [block(type.wire)],
+              'blocks': [
+                type == WebworkBlockType.image ? validImage : block(type.wire),
+              ],
             })
             .map((b) => b.runtimeType)
             .toList(),

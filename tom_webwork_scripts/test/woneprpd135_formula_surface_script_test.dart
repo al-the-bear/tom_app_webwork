@@ -68,7 +68,6 @@ List<Object?> main() {
         document: sampleDoc(),
         source: WebworkScriptSource(
           source: source,
-          sourceHash: webworkScriptSourceHash(source),
         ),
         profile: ScriptProfile.agent,
         settings: ScriptingPermissionSet.empty,

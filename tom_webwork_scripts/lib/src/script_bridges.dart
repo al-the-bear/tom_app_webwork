@@ -423,6 +423,13 @@ BridgedClass _documentBridge() => BridgedClass(
           embedded: named['embedded'] as bool? ?? false,
           alias: named['alias'] as String?,
         ),
+        'instantiateTemplate': (_, target, positional, named, typeArgs) =>
+            (target as WebworkDocumentHandle).instantiateTemplate(
+          _requiredString(named, positional, 'templateId', 0),
+          parentId: named['parentId']! as String,
+          index: named['index'] as int?,
+          clearTemplateFlag: named['clearTemplateFlag'] as bool? ?? true,
+        ),
       },
     );
 

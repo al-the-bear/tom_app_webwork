@@ -197,10 +197,10 @@ void main() async {
       final store = WebworkKdbxStore();
       final file = store.create(docWithPreferences(), credentials);
 
-      // Two entries a wave-1 build cannot interpret: the wave-2 asset store,
-      // and something no specification has invented yet.
+      // Two entries this build cannot interpret: a reserved type a later
+      // specification might add, and a foreign entry with no type at all.
       for (final (uuid, type) in [
-        (WebworkKdbxStore.assetsEntryUuid, 'assets'),
+        ('00000000-0000-4000-8000-0000000000fe', 'laterReserved'),
         ('00000000-0000-4000-8000-0000000000ff', 'futureThing'),
       ]) {
         final entry = KdbxEntry.create(file, file.body.rootGroup)
@@ -230,7 +230,8 @@ void main() async {
           canonicalFromKdbxUuid(e.uuid):
               e.getString(KdbxKey('webwork.content'))?.getText(),
       };
-      expect(survivors[WebworkKdbxStore.assetsEntryUuid], 'opaque: assets');
+      expect(survivors['00000000-0000-4000-8000-0000000000fe'],
+          'opaque: laterReserved');
       expect(survivors['00000000-0000-4000-8000-0000000000ff'],
           'opaque: futureThing');
     });

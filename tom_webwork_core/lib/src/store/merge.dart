@@ -105,7 +105,14 @@ WebworkMergeResult mergeDocuments(
     formatVersion: ours.formatVersion,
     version: oursWins ? ours.version : theirs.version,
     preferences: winner.preferences.clone(),
-  );
+  )
+    // Assets are content-addressed (D21 §3.1), so the union of both sides
+    // cannot conflict: one id is one byte sequence. The union is the right
+    // input to the save's §3.3 rule, which retires whatever the merged
+    // sections no longer reference — so an image added on either side keeps
+    // its bytes, and one removed on both goes to the history area.
+    ..assets.adoptAll(ours.assets)
+    ..assets.adoptAll(theirs.assets);
   final conflicts = <WebworkMergeConflict>[];
   final allIds = {
     ...base.sections.keys,

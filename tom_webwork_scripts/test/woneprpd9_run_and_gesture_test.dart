@@ -60,7 +60,7 @@ void main() {
         // an earlier run, in that run's context.
         await host.run(WebworkScriptRun(
           document: doc(),
-          source: const WebworkScriptSource(source: _script),
+          source: WebworkScriptSource(source: _script),
         ));
       }
       final document = doc();
@@ -70,7 +70,7 @@ void main() {
 
       final result = await host.run(WebworkScriptRun(
         document: document,
-        source: const WebworkScriptSource(source: _script),
+        source: WebworkScriptSource(source: _script),
         onOutput: (_) {
           // The user, typing in another section while the script runs.
           typed = true;

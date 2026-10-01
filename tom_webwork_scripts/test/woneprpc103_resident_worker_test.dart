@@ -48,7 +48,7 @@ WebworkDocument doc({String headline = 'Note'}) {
 }
 
 WebworkScriptSource src(String source) => WebworkScriptSource(
-    source: source, sourceHash: webworkScriptSourceHash(source));
+    source: source);
 
 Future<WebworkScriptResult> run(
   WebworkD4rtScriptHost host,

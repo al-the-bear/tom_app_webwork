@@ -1,3 +1,4 @@
+import '../model/asset.dart';
 import '../model/ref.dart';
 
 /// The D5 §7 serialize intermediate: a small, closed set of block-level items
@@ -383,14 +384,25 @@ class WebworkDividerBlock extends WebworkSerializedBlock {
   const WebworkDividerBlock();
 }
 
-/// An image reference. Wave 1 carries the block so the text projection does
-/// not silently drop one; D21 gives it an asset store.
+/// A D21 `webwork_image` block, as a **reference** (D5 §7: the visitor never
+/// rasterizes). Exactly one of [assetId] / [url] is set — a block that breaks
+/// that rule projects as a [WebworkMarkerKind.invalidImage] marker instead.
+///
+/// The bytes of an [assetId] are the document's `assets` store's to give; an
+/// exporter that embeds images reads them there, and one that does not shows
+/// the reference.
 class WebworkImageBlock extends WebworkSerializedBlock {
   final String? url;
   final String? assetId;
+  final WebworkAssetKind kind;
   final String alt;
 
-  const WebworkImageBlock({this.url, this.assetId, this.alt = ''});
+  const WebworkImageBlock({
+    this.url,
+    this.assetId,
+    required this.kind,
+    this.alt = '',
+  });
 }
 
 /// An embedded section expanded **in place** at its `$ref` position (§7 walk
@@ -441,6 +453,10 @@ enum WebworkMarkerKind {
   /// to replace. Every such case also warns on the stream, exactly as the
   /// password exclusion does.
   unsupportedContent,
+
+  /// D21 §2.2: a `webwork_image` block whose attributes break the one-of rule
+  /// — the placeholder, carrying the raw attributes so nothing is lost.
+  invalidImage,
 }
 
 /// A visible marker standing in for content that was deliberately not

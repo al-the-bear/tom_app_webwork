@@ -108,6 +108,10 @@ IntegrationResult _integrate({
         );
       }
       host.attachSection(copy, label: label, origin: origin);
+      // A section copied in from another document brings the bytes its
+      // images name (D21 §8): the host's store is the only one its next save
+      // writes from.
+      host.assets.copyReferenced(external.assets, [copy]);
       integrated.add(id);
     }
   }

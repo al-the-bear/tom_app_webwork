@@ -197,6 +197,11 @@ WebworkInline webworkInlineEmbedded({
   );
 
   final external = !ref.isInternal;
+  // A part from another document brings the bytes its images name (D21 §8);
+  // within one document the store is shared and this is a no-op. Here, after
+  // every refusal, so a refused inline adds nothing to the store.
+  final partStore = part.document?.assets;
+  if (partStore != null) document.assets.copyReferenced(partStore, [part]);
   var deleted = false;
   document.runGroup(label, () {
     if (hostContent != null) {

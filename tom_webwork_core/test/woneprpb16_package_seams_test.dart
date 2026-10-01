@@ -243,8 +243,12 @@ void main() {
     });
 
     test(
-        'WONEPRPD74-S1: the default barrel reaching crypto or an HTTP stack '
-        'is caught (S26) [0930]', () {
+        'WONEPRPD74-S1: the default barrel reaching an HTTP stack is caught, '
+        'and its one hash dependency is not (S26) [1001]', () {
+      // `crypto` is the default barrel's SHA-256 — the D21 asset id and the
+      // D32 script source hash — and pure Dart, so it links on the web. Its
+      // presence beside the banned import is what shows the rule is about
+      // what a package *does*, not about its name.
       final root = fixture({
         ...coreEntryPoints(),
         'tom_webwork_core/lib/tom_webwork_core.dart':
@@ -256,8 +260,8 @@ void main() {
 
       final messages =
           auditEntryPoints(root).map((v) => v.message).join('\n');
-      expect(messages, contains('crypto'));
       expect(messages, contains('http'));
+      expect(messages, isNot(contains('crypto')));
     });
 
     test(

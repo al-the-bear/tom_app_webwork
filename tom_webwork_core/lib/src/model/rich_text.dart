@@ -1,6 +1,7 @@
 import '../serialize/plain_text_emitter.dart';
 import '../serialize/section_projection.dart';
 import '../serialize/serialized_block.dart';
+import 'asset.dart';
 import 'ref.dart';
 import 'rich_text_sets.dart';
 import 'section.dart';
@@ -130,9 +131,26 @@ class WebworkRichTextCodec {
         // Explicitly **not** walked below: the cells are the table.
         return;
       case WebworkBlockType.image:
+        // D21 §2.2: a node breaking the one-of rule is shown as the placeholder
+        // with its raw attributes, never dropped. The IR carries the
+        // *reference* and never the bytes: rasterizing, or inlining, is the
+        // exporter's decision (D5 §7).
+        final problem = webworkImageBlockProblem(attributes);
+        if (problem != null) {
+          final raw = {
+            for (final e in attributes.entries)
+              if (e.key != 'delta') '${e.key}': e.value,
+          };
+          out.add(WebworkMarkerBlock(
+            WebworkMarkerKind.invalidImage,
+            '[image not shown: $problem — attributes kept: $raw]',
+          ));
+          return;
+        }
         out.add(WebworkImageBlock(
           url: attributes['url'] as String?,
           assetId: attributes['asset'] as String?,
+          kind: WebworkAssetKind.tryParse(attributes['kind'])!,
           alt: (attributes['alt'] as String?) ?? '',
         ));
       case WebworkBlockType.webEmbed:

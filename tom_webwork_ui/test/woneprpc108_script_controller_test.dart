@@ -237,9 +237,9 @@ void main() {
               'shell names the real document rather than the placeholder');
       expect(run.source.sectionId, idScript);
       expect(run.source.source, 'int main() => 1;');
-      // The shell cannot compute a hash: the one implementation lives in the
-      // host's own package, which it may not name (S26).
-      expect(run.source.sourceHash, isNull);
+      // The hash is derived from the source in core, so the shell's run names
+      // its program exactly as the host's record will.
+      expect(run.source.sourceHash, webworkSha256OfText('int main() => 1;'));
       expect(run.settings.forProfile(ScriptProfile.full).dcliBridges, isFalse,
           reason: 'the D3 §1.2 ceiling reaches the run — without it every run '
               'would resolve against the built-in defaults whatever the user '

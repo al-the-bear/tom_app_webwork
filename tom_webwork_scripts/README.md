@@ -243,11 +243,11 @@ program with no section behind it — D34's lowered formulas, a host-synthesized
 run — keeps a generic label rather than borrowing one it does not have. The run
 id stays on the record, where a log can use it.
 
-`WebworkScriptSource.sourceHash` is **nullable**, and null is a real answer
-rather than an omission: the one hash implementation lives here, because core is
-deliberately crypto-free, so the shell — which may name neither this package nor
-an interpreter (S26) — has no way to fill it in. The host computes it and puts
-it on the §7.6 record, so a run identifies its program either way.
+`WebworkScriptSource.sourceHash` is **derived, never supplied**: the SHA-256 of
+the source, computed in core by the product's one hash (`webworkSha256OfText`,
+which also names a D21 asset). The shell, this host and an agent tool therefore
+cannot name the same program two ways, and the §6.1 cache key and the §7.6
+record's `sourceHash` are the same string by construction.
 
 ## Entry point
 
@@ -285,10 +285,7 @@ int main() {
   try {
     final result = await host.run(WebworkScriptRun(
       document: document,
-      source: WebworkScriptSource(
-        source: program,
-        sourceHash: webworkScriptSourceHash(program),
-      ),
+      source: WebworkScriptSource(source: program),
     ));
 
     if (!result.ok) {

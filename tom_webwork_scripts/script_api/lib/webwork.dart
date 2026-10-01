@@ -17,6 +17,7 @@ external OutputSink get stderr;
 abstract final class Document {
   dynamic get createSection;
   dynamic get find;
+  dynamic get instantiateTemplate;
   dynamic get require;
   dynamic get root;
   dynamic get rootId;

@@ -18,9 +18,6 @@ dependencies:
   analyzer: ^10.0.0
   # Fresh run ids, and the section ids a script mints.
   uuid: ^4.0.0
-  # `sha256` over a script's source: the §6.1 AST-cache key and the §7.6 audit
-  # record's `sourceHash`. Core stays crypto-free and takes the hash as given.
-  crypto: ^3.0.0
   # The interpreter. Resolved from **pub.dev, not by path**, and deliberately:
   # `tom_d4rt_dcli` depends on hosted `tom_d4rt`, and pub refuses to unify a
   # hosted dependency with a path one. Pinning both to the published versions
