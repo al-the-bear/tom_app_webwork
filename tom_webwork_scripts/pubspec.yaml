@@ -25,12 +25,24 @@ dependencies:
   # `tom_d4rt_dcli` depends on hosted `tom_d4rt`, and pub refuses to unify a
   # hosted dependency with a path one. Pinning both to the published versions
   # is the only resolution that admits the dcli bridge corpus at all.
-  tom_d4rt: ^1.29.0
+  #
+  # The floors are the versions the suite last ran against, raised with every
+  # sweep: `pub get` is lock-preserving, so a floor below the tested version
+  # lets a fresh clone resolve an interpreter nobody has run this suite on.
+  # The repository's frozen-lock guard
+  # (`tom_webwork_core/test/frozenlocks_resolution_guard_test.dart`) is what
+  # notices when this machine's lock falls behind the cache.
+  tom_d4rt: ^1.210.0
   # The dcli bridge corpus — the thing a `full` profile grants and an `agent`
   # profile does not. Registered only when the *resolved* permissions say
   # `dcliBridges`, which is what makes that flag a fact about a program rather
   # than about a data structure.
-  tom_d4rt_dcli: ^1.2.0
+  # 1.4.0 rather than 1.5.0, which this package resolves on its own: 1.5.0
+  # needs `dcli` 10 and so `win32` 6, and `tom_webwork_app` cannot take that
+  # while the `appflowy_editor` fork pins `device_info_plus` 11 (`win32` 5).
+  # The app therefore runs the corpus at 1.4.0, and the floor states the
+  # lowest version any build runs.
+  tom_d4rt_dcli: ^1.4.0
   tom_webwork_core:
     path: ../tom_webwork_core
 
