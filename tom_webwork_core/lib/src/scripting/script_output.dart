@@ -9,15 +9,15 @@ library;
 
 /// Which stream a line came from.
 enum WebworkScriptStream {
-  /// `print`, and writes to the `stdout` sink a script sees.
+  /// `print`, the `stdout` sink a script sees, and `dart:io`'s `stdout`,
+  /// which the host redirects here.
   stdout,
 
   /// Writes to the `stderr` sink a script sees.
   ///
-  /// Not `dart:io`'s `stderr`: the interpreter refuses `dart:io` unless the
-  /// host grants it filesystem permission, and this build grants none. So the
-  /// sink a script writes to is one the host supplies (D32 §4.1), which is also
-  /// the only way the two streams can be captured in one order.
+  /// The `stderr` sink the host supplies (D32 §4.1), and `dart:io`'s
+  /// `stderr`, which the host redirects here: both producers call one emitter,
+  /// which is how the two streams are captured in one order.
   stderr,
 }
 

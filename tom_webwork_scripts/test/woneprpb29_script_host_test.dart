@@ -14,7 +14,8 @@
 ///
 /// Note what is deliberately *not* asserted: that withholding `dcliBridges`
 /// contains a script. It does not (D-D32-5). The corpus is an ergonomic path;
-/// a script under any resolved set still reaches `dart:io` directly.
+/// a script under any resolved set still reaches `dart:io` directly, which the
+/// host grants — `woneprpd150_dart_io_test.dart` asserts it.
 library;
 
 import 'dart:io';

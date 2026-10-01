@@ -981,7 +981,8 @@ panel word a narrowing identically — and so the framing-vocabulary seam has on
 place to guard. That seam bans describing a preference as *restricting*,
 *containing*, *confining* or *sandboxing* a script, because it does none of
 those (D-D32-5): a resolved permission set is a bridge-registration set plus two
-flags and a deadline, and a script under any of them still reaches `dart:io`.
+flags and a deadline, and a script under any of them still reaches `dart:io`,
+which the D4rt host grants to every interpreter it builds.
 The audit strips comments (so design notes may quote the words they forbid), is
 scoped by discovery to scripting surfaces rather than product-wide, and carries
 two anti-vacuity guards — a word ban is satisfied perfectly by a scope that

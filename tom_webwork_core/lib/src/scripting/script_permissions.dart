@@ -3,7 +3,8 @@
 ///
 /// **A permission set is not a sandbox** (D-D32-5). It is a bridge-registration
 /// set plus two behavioural flags and a deadline. A script under *any* resolved
-/// set still reaches `dart:io`; withholding [ScriptPermissions.dcliBridges]
+/// set still reaches `dart:io` — the D4rt host grants it to every interpreter —
+/// and withholding [ScriptPermissions.dcliBridges]
 /// removes an ergonomic path, not a capability. Making the set document-stored
 /// changes **who decides it**, not what it achieves — so nothing in this
 /// library, and no message derived from it, may describe a preference as
@@ -457,7 +458,8 @@ class ScriptPermissionsResolution {
 /// The phrasing is a claim about **which paths were registered**, never about
 /// what the script was prevented from doing. That is not delicacy: withholding
 /// `dcliBridges` removes an ergonomic path and not a capability — a script
-/// under any resolved set still reaches `dart:io` — so "restricted",
+/// under any resolved set still reaches `dart:io`, which the host grants to
+/// every interpreter — so "restricted",
 /// "contained" or "sandboxed" would describe a mechanism that does not exist.
 /// `tool/package_seams.dart` scans every `tom_webwork_*` package for that
 /// vocabulary, and this function is the sentence it is guarding.

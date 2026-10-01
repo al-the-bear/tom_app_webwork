@@ -59,12 +59,14 @@
 library;
 
 import 'dart:async';
+import 'dart:io';
 import 'dart:isolate';
 
 import 'package:tom_d4rt/d4rt.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 
 import 'script_bridges.dart';
+import 'transcript_stdout.dart';
 
 /// Message tags on the worker → owner port. Strings rather than an enum because
 /// the value crosses an isolate boundary and an enum would have to be encoded
@@ -322,6 +324,7 @@ class WebworkResidentScriptWorker {
 
       final interpreter = _interpreters.putIfAbsent(request.bridgeSet, () {
         final fresh = D4rt();
+        webworkGrantScriptPermissions(fresh);
         registerWebworkScriptBridges(
           fresh,
           // The supplier, not the scope: this interpreter serves every later
@@ -349,16 +352,25 @@ class WebworkResidentScriptWorker {
       //
       // Only `execute` is wrapped, so the worker's own diagnostics are not
       // swallowed into somebody's transcript.
-      value = _sendableValue(runZoned(
-        () => interpreter.execute(
-          source: request.source,
-          name: request.entryPoint,
-          positionalArgs: request.arguments,
+      //
+      // `dart:io`'s `stdout` and `stderr` are redirected to the same transcript
+      // through `IOOverrides`, which is what those getters consult: the host
+      // grants `dart:io`, and a line written there would otherwise go to a
+      // console nobody using the app can see.
+      value = _sendableValue(IOOverrides.runZoned(
+        () => runZoned(
+          () => interpreter.execute(
+            source: request.source,
+            name: request.entryPoint,
+            positionalArgs: request.arguments,
+          ),
+          zoneSpecification: ZoneSpecification(
+            print: (self, parent, zone, line) =>
+                emit(WebworkScriptStream.stdout, line),
+          ),
         ),
-        zoneSpecification: ZoneSpecification(
-          print: (self, parent, zone, line) =>
-              emit(WebworkScriptStream.stdout, line),
-        ),
+        stdout: () => WebworkTranscriptStdout(WebworkScriptStream.stdout, emit),
+        stderr: () => WebworkTranscriptStdout(WebworkScriptStream.stderr, emit),
       ));
     } on WebworkDomBudgetException catch (e) {
       // The direct path: the sink raised it into Dart code. Reachable when the

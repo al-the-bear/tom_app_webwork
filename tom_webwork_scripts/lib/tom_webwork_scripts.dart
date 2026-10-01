@@ -10,7 +10,8 @@
 /// layers (built-in defaults ∧ D3 §1.2 settings ∧ D1 §5.7 document
 /// preferences), and **it is not a sandbox** (D-D32-5): the resolved set is a
 /// bridge-registration set plus two behavioural flags and a deadline. A script
-/// under any set still reaches `dart:io`. Withholding `dcliBridges` removes an
+/// under any set still reaches `dart:io`, which the host grants to every
+/// interpreter (`webworkGrantScriptPermissions`). Withholding `dcliBridges` removes an
 /// ergonomic path, not a capability — nothing here, and no message derived from
 /// it, may describe a preference as containing a script.
 ///

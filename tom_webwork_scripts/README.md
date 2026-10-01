@@ -42,8 +42,11 @@ throwing means the *host* failed, which is a different thing.
 
 D-D32-5, and it is load-bearing: a resolved `ScriptPermissions` is a
 bridge-registration set plus two behavioural flags and a deadline. A script
-under **any** resolved set still reaches `dart:io`. Withholding `dcliBridges`
-removes an ergonomic path, not a capability — nothing in this package, and no
+under **any** resolved set still reaches `dart:io`: the interpreter refuses it by
+default, so the host grants it to every interpreter it builds
+(`webworkGrantScriptPermissions` — files, processes, sockets and `Platform`),
+and `test/woneprpd150_dart_io_test.dart` asserts it under both profiles.
+Withholding `dcliBridges` removes an ergonomic path, not a capability — nothing in this package, and no
 message derived from it, may describe a preference as containing a script.
 
 ## Why the DOM is replicated rather than marshalled
@@ -193,15 +196,17 @@ that calls Dart's, which routes through `Zone.current.print` — so the worker
 wraps `execute` in a zone and captures it. Only `execute` is wrapped, so the
 worker's own diagnostics are not swallowed into somebody's transcript.
 
-**`dart:io` is not reachable at all.** The interpreter refuses it unless the
-host calls `grant(FilesystemPermission.any)`, and this build grants none: a
-script that touches `dart:io`'s `stderr` gets *"Access to dart:io requires
-FilesystemPermission"*. So §5.4's second stream has **no producer** unless the
-host supplies one — which is what D32 §4.1's `stdout`/`stderr` sinks are, and
-why they are registered in the webwork library rather than reached through
-`dart:io`. It also buys the property §5.4 actually wants: both streams arrive
-through one call, in one order, over a port that preserves it, so the
-interleaving is a fact rather than a reconstruction.
+**`dart:io`'s streams are redirected into the transcript.** The host grants
+`dart:io`, so a script can write to its `stdout` and `stderr` as well as to
+D32 §4.1's sinks in the webwork library — and left alone those lines would go to
+a console nobody using the app sees. The worker installs
+`WebworkTranscriptStdout` for both through `IOOverrides`, which is what
+`dart:io`'s getters consult, and it follows the transcript's rule: `write` and
+`writeln` are one line each, and bytes are decoded and split into lines. Every
+producer — `print`, the sinks, `dart:io` — calls the same emitter, which buys
+the property §5.4 actually wants: both streams arrive through one call, in one
+order, over a port that preserves it, so the interleaving is a fact rather than
+a reconstruction.
 
 The transcript is **bounded in the worker** — a host-side cap would still have
 paid the port for every line of a runaway — and the drop count travels back

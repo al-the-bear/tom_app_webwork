@@ -7,20 +7,19 @@
 ///     `NativeFunction` that calls Dart's, which routes through
 ///     `Zone.current.print` — so wrapping `execute` in a zone captures it. That
 ///     was measured before it was relied on.
-///  2. **`dart:io` is not reachable at all.** The interpreter refuses it
-///     unless the host calls `grant(FilesystemPermission.any)`, and this build
-///     grants none: a script that touches `stderr` from `dart:io` gets
-///     *"Access to dart:io requires FilesystemPermission"*. So §5.4's second
-///     stream has no producer unless the host supplies one — which is what
-///     D32 §4.1's `stdout`/`stderr` sinks are, and why they are registered in
-///     the webwork library rather than reached through `dart:io`.
+///  2. **`dart:io` is refused unless the host grants it.** A bare interpreter
+///     answers *"Access to dart:io requires FilesystemPermission"*; the host
+///     grants it (D-D32-5), and redirects `dart:io`'s `stdout`/`stderr` into
+///     the transcript with `IOOverrides`, so a script reaches the two streams
+///     through D32 §4.1's sinks or through `dart:io` and both land here.
 ///
-/// The second fact is also why interleaving is a *fact* here rather than a
-/// reconstruction: both streams arrive through one call, in one order, over a
-/// port that preserves it.
+/// Every producer calls the same emitter in the worker, which is why
+/// interleaving is a *fact* here rather than a reconstruction: both streams
+/// arrive through one call, in one order, over a port that preserves it.
 library;
 
 import 'package:test/test.dart';
+import 'package:tom_d4rt/d4rt.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 import 'package:tom_webwork_scripts/tom_webwork_scripts.dart';
 
@@ -120,24 +119,22 @@ int main() {
       ]);
     }, timeout: const Timeout(Duration(seconds: 90)));
 
-    test('WONEPRPC110-3: `dart:io` is refused, which is why the sinks exist '
-        '[0923]', () async {
-      // The measurement the design rests on, kept as a test so the day the
-      // interpreter's default changes is the day this fails rather than the day
-      // a transcript silently loses half its lines to the real stderr.
-      final result = await run(host, '''
+    test(
+        'WONEPRPC110-3: a bare interpreter still refuses `dart:io`, which is '
+        'why the host grants it [1001]', () {
+      // The interpreter's own default, pinned. The host's grant
+      // (`webworkGrantScriptPermissions`) exists because of it; the day the
+      // default changes is the day this fails, and the grant can be revisited
+      // rather than silently becoming redundant.
+      expect(
+        () => D4rt().execute(source: """
 import 'dart:io';
 
-String main() {
-  stderr.writeln('straight to the console');
-  return 'reached';
-}
-''');
-
-      expect(result.status, ScriptRunStatus.failed);
-      expect(result.error!.message, contains('FilesystemPermission'));
-      expect(result.output.lines, isEmpty);
-    }, timeout: const Timeout(Duration(seconds: 90)));
+String main() => Platform.pathSeparator;
+"""),
+        throwsA(predicate((e) => '$e'.contains('FilesystemPermission'))),
+      );
+    });
   });
 
   // ───────────────────────────────────────────────────────────────────────

@@ -63,6 +63,29 @@ class WebworkScriptRunScope {
   final WebworkAgentToolContext agents;
 }
 
+/// Grants [interpreter] what `dart:io`'s bridges ask for, under every profile.
+///
+/// The interpreter refuses `dart:io` unless the host grants it — measured:
+/// "Access to dart:io requires FilesystemPermission" — and D-D32-5 decides
+/// that scripts are unrestricted **by policy**, so the host grants it rather
+/// than letting an interpreter default stand in for a decision nobody made.
+/// The four permissions are the four the `dart:io` bridges check: the files
+/// and directories, `Process`, sockets, and `Platform` (which the interpreter
+/// files under `DangerousPermission`, alongside its code-evaluation and
+/// native-plugin paths — a script that can start a process reaches those
+/// anyway). `dart:isolate` is not `dart:io` and is not granted.
+///
+/// Every profile gets the same grant. What distinguishes `full` from `agent`
+/// is which **bridge corpora** are registered (dcli, the agents API) — an
+/// ergonomic and recursion-guard difference, not a capability one.
+void webworkGrantScriptPermissions(D4rt interpreter) {
+  interpreter
+    ..grant(FilesystemPermission.any)
+    ..grant(ProcessRunPermission.any)
+    ..grant(NetworkPermission.any)
+    ..grant(DangerousPermission.any);
+}
+
 /// Furnishes [interpreter] for every run it will serve.
 ///
 /// Called **once per resident interpreter**, not once per run: the worker keeps
@@ -83,8 +106,9 @@ class WebworkScriptRunScope {
 /// "Package module source not preloaded" error rather than at first use.
 ///
 /// Withholding it removes an ergonomic path, not a capability (D-D32-5): a
-/// script under any resolved set still reaches `dart:io`. Nothing here is a
-/// sandbox and no message derived from it may say otherwise.
+/// script under any resolved set still reaches `dart:io`, because
+/// [webworkGrantScriptPermissions] grants it to every interpreter. Nothing
+/// here is a sandbox and no message derived from it may say otherwise.
 void registerWebworkScriptBridges(
   D4rt interpreter,
   WebworkScriptRunScope Function() scope,
@@ -152,12 +176,11 @@ final class WebworkScriptGlobal {
 /// the **same** catalog the grid dispatches through — read-only, so nothing in
 /// it is gated — built per access over the run's document so a D7 §2.3
 /// reference resolves against the replica this run is reading. `stdout` and
-/// `stderr` are D32 §4.1's sinks and D33 §5.4's two streams. They are
-/// registered here rather than reached through `dart:io`, and that is forced:
-/// the interpreter refuses `dart:io` outright unless the host grants filesystem
-/// permission, which this build does not, so these are the only producers
-/// §5.4's second stream has. `print` is not here; the worker's zone captures
-/// it.
+/// `stderr` are D32 §4.1's sinks and D33 §5.4's two streams, so a script that
+/// imports only `package:webwork` can write to both. `dart:io`'s own `stdout`
+/// and `stderr` land in the same transcript: the worker redirects them with
+/// `IOOverrides` (see `WebworkTranscriptStdout`). `print` is not here; the
+/// worker's zone captures it.
 final List<WebworkScriptGlobal> webworkScriptGlobals = [
   WebworkScriptGlobal('document', 'Document', (scope) => scope().dom.document),
   WebworkScriptGlobal(
@@ -323,7 +346,8 @@ List<BridgedClass> webworkDomBridges() => [
 /// A `StringSink`-shaped surface and no more: `write`, `writeln` and
 /// `writeAll` are what a script uses to say something, and a wider one would
 /// be a second place to keep in step with `dart:io`'s for no gain — a script
-/// cannot reach that one anyway.
+/// that wants the full `IOSink` imports `dart:io`, whose `stdout` and `stderr`
+/// the worker redirects to the same transcript.
 ///
 /// It holds the **supplier**, not the scope, for the reason every other
 /// registered global does: one interpreter serves every later run.
