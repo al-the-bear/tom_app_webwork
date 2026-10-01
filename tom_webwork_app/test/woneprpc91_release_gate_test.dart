@@ -90,7 +90,7 @@ void main() {
         Directory('${source.path}${sep}node_modules').existsSync();
     if (!installed) {
       markTestSkipped('tom_webwork_ai/node has no node_modules — run '
-          '`npm ci --omit=optional` there');
+          '`npm ci --omit=dev` there');
       return;
     }
 

@@ -50,8 +50,8 @@ Future<void> main(List<String> args) async {
     exit(2);
   }
   if (platform != Platform.operatingSystem) {
-    // The payload is pruned to *this host's* ripgrep triple, so a cross build
-    // would ship a binary that cannot execute. Refusing is better than
+    // The payload carries only *this host's* native Claude Code CLI, so a
+    // cross build would ship a binary that cannot execute. Refusing is better than
     // shipping it: the failure would otherwise appear as a working app whose
     // searches fail on the user's machine.
     stderr.writeln(

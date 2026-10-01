@@ -48,9 +48,13 @@ void main() {
     final file = File(p.join(_repoRoot.path, 'THIRD_PARTY.md'));
 
     test('WONECODEPRPD10-1: the file exists at the repository root', () {
-      expect(file.existsSync(), isTrue,
-          reason: 'app_webwork has no THIRD_PARTY.md. The product ships '
-              'other people\'s work and must say whose.');
+      expect(
+        file.existsSync(),
+        isTrue,
+        reason:
+            'app_webwork has no THIRD_PARTY.md. The product ships '
+            'other people\'s work and must say whose.',
+      );
     });
 
     test('WONECODEPRPD10-2: every direct dependency has an entry', () {
@@ -63,11 +67,15 @@ void main() {
         for (final entry in dependencies.entries)
           if (!text.contains('| `${entry.key}` |')) entry.key: entry.value,
       };
-      expect(missing, isEmpty,
-          reason: 'THIRD_PARTY.md has no row for: '
-              '${missing.entries.map((e) => "${e.key} "
-                  "(declared by ${e.value.join(", ")})").join("; ")}. '
-              'Add a row stating upstream and licence.');
+      expect(
+        missing,
+        isEmpty,
+        reason:
+            'THIRD_PARTY.md has no row for: '
+            '${missing.entries.map((e) => "${e.key} "
+                "(declared by ${e.value.join(", ")})").join("; ")}. '
+            'Add a row stating upstream and licence.',
+      );
     });
 
     test('WONECODEPRPD10-3: no entry names a dependency nothing declares', () {
@@ -75,15 +83,19 @@ void main() {
       // about the product that is no longer true.
       final text = file.readAsStringSync();
       final section = text.substring(
-          text.indexOf('## Dart and Flutter packages'),
-          text.indexOf('## The AI server payload'));
-      final listed = RegExp(r'^\| `([a-z0-9_]+)` \|', multiLine: true)
-          .allMatches(section)
-          .map((m) => m.group(1)!)
-          .toSet();
+        text.indexOf('## Dart and Flutter packages'),
+        text.indexOf('## The AI server payload'),
+      );
+      final listed = RegExp(
+        r'^\| `([a-z0-9_]+)` \|',
+        multiLine: true,
+      ).allMatches(section).map((m) => m.group(1)!).toSet();
       expect(listed, isNotEmpty);
-      expect(listed.difference(_directDependencies().keys.toSet()), isEmpty,
-          reason: 'THIRD_PARTY.md lists packages no pubspec declares.');
+      expect(
+        listed.difference(_directDependencies().keys.toSet()),
+        isEmpty,
+        reason: 'THIRD_PARTY.md lists packages no pubspec declares.',
+      );
     });
 
     test('WONECODEPRPD10-4: both forks are stated as modified, with the '
@@ -93,11 +105,12 @@ void main() {
         'tom_webwork_core/pubspec.yaml',
         'tom_webwork_documents/pubspec.yaml',
       ]) {
-        final yaml = loadYaml(
-                File(p.join(_repoRoot.path, pubspecPath)).readAsStringSync())
-            as YamlMap;
-        final git = (yaml['dependencies'] as YamlMap)
-            .values
+        final yaml =
+            loadYaml(
+                  File(p.join(_repoRoot.path, pubspecPath)).readAsStringSync(),
+                )
+                as YamlMap;
+        final git = (yaml['dependencies'] as YamlMap).values
             .whereType<YamlMap>()
             .map((d) => d['git'])
             .whereType<YamlMap>()
@@ -106,8 +119,11 @@ void main() {
         // so moving the pin without moving the attribution fails here.
         final url = (git['url'] as String).replaceFirst(RegExp(r'\.git$'), '');
         expect(text, contains(url), reason: '$pubspecPath pins $url');
-        expect(text, contains('`${git['ref']}`'),
-            reason: '$pubspecPath pins ref ${git['ref']}');
+        expect(
+          text,
+          contains('`${git['ref']}`'),
+          reason: '$pubspecPath pins ref ${git['ref']}',
+        );
       }
       expect('Modified'.allMatches(text).length, greaterThanOrEqualTo(2));
       expect(text, contains('https://github.com/authpass/kdbx.dart'));
@@ -117,15 +133,67 @@ void main() {
     test('WONECODEPRPD10-5: every dependency of the AI server payload has '
         'an entry', () {
       final text = file.readAsStringSync();
-      final manifest = jsonDecode(File(p.join(
-              _repoRoot.path, 'tom_webwork_ai', 'node', 'package.json'))
-          .readAsStringSync()) as Map<String, dynamic>;
+      final manifest =
+          jsonDecode(
+                File(
+                  p.join(
+                    _repoRoot.path,
+                    'tom_webwork_ai',
+                    'node',
+                    'package.json',
+                  ),
+                ).readAsStringSync(),
+              )
+              as Map<String, dynamic>;
       final dependencies =
           (manifest['dependencies'] as Map<String, dynamic>).keys;
       expect(dependencies, isNotEmpty);
       for (final name in dependencies) {
-        expect(text, contains('| `$name` |'),
-            reason: 'the AI server payload ships $name');
+        expect(
+          text,
+          contains('| `$name` |'),
+          reason: 'the AI server payload ships $name',
+        );
+      }
+
+      // And what the SDK itself brings in that the server loads beside it:
+      // its declared peers, and its per-platform native CLI. Read from the
+      // tracked lockfile, so this holds with no `npm install`.
+      final lock =
+          jsonDecode(
+                File(
+                  p.join(
+                    _repoRoot.path,
+                    'tom_webwork_ai',
+                    'node',
+                    'package-lock.json',
+                  ),
+                ).readAsStringSync(),
+              )
+              as Map<String, dynamic>;
+      final sdk =
+          (lock['packages']
+                  as Map<
+                    String,
+                    dynamic
+                  >)['node_modules/@anthropic-ai/claude-agent-sdk']
+              as Map<String, dynamic>;
+      final peers = (sdk['peerDependencies'] as Map<String, dynamic>).keys;
+      expect(peers, isNotEmpty);
+      for (final name in peers) {
+        expect(
+          text,
+          contains('| `$name` |'),
+          reason: 'the Agent SDK requires its peer $name in the payload',
+        );
+      }
+      if ((sdk['optionalDependencies'] as Map<String, dynamic>?)?.isNotEmpty ??
+          false) {
+        expect(
+          text,
+          contains('| `@anthropic-ai/claude-agent-sdk-<platform>` |'),
+          reason: 'the payload ships the SDK\'s native CLI package',
+        );
       }
     });
   });

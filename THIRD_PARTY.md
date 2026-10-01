@@ -109,10 +109,13 @@ The desktop application ships a Node.js program beside its executable, under
 
 | Package | Upstream | Licence |
 | --- | --- | --- |
-| `@anthropic-ai/claude-agent-sdk` | Anthropic PBC — <https://www.npmjs.com/package/@anthropic-ai/claude-agent-sdk> | **Not open source.** © Anthropic PBC, all rights reserved; use is subject to Anthropic's legal agreements, <https://code.claude.com/docs/en/legal-and-compliance> |
-| `zod` | <https://github.com/colinhacks/zod>, Colin McDonnell | MIT — installed with the SDK |
-| `ripgrep` | <https://github.com/BurntSushi/ripgrep>, Andrew Gallant | MIT or Unlicense — a binary the SDK carries under `vendor/ripgrep/`, with its `COPYING` |
+| `@anthropic-ai/claude-agent-sdk` | Anthropic PBC — <https://www.npmjs.com/package/@anthropic-ai/claude-agent-sdk>, version 0.3.286 | **Not open source.** © Anthropic PBC, all rights reserved; use is subject to Anthropic's legal agreements, <https://code.claude.com/docs/en/legal-and-compliance> |
+| `@anthropic-ai/claude-agent-sdk-<platform>` | Anthropic PBC — the native Claude Code CLI the SDK spawns; one per platform, and the payload carries only the build host's | **Not open source**, on the same terms as the SDK |
+| `@anthropic-ai/sdk` | <https://github.com/anthropics/anthropic-sdk-typescript>, Anthropic PBC | MIT — a peer of the SDK |
+| `@modelcontextprotocol/sdk` | <https://github.com/modelcontextprotocol/typescript-sdk>, Anthropic PBC | MIT — a peer of the SDK |
+| `zod` | <https://github.com/colinhacks/zod>, Colin McDonnell | MIT — a peer of the SDK |
 
-The payload carries each of these with the licence files its publisher
-shipped. The Claude Agent SDK is neither covered by Webwork's GPL-3.0 licence
+The rest of the installed tree is what those packages depend on, under MIT,
+ISC, BSD-2-Clause, BSD-3-Clause or Unlicense terms. The payload carries each
+package with the licence files its publisher shipped. The Claude Agent SDK is neither covered by Webwork's GPL-3.0 licence
 nor relicensed by it.

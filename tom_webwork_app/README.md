@@ -252,8 +252,9 @@ refresh only the payload.
 **Nothing forces a release to use this step**, so the step proves its own
 output and `--verify` runs the same check against an existing build without
 touching it. It exits non-zero when the built bundle is not shippable — no
-payload directory, a missing server script or Agent SDK `cli.js`, a vendored
-`ripgrep` pruned to the wrong platform or one that lost its executable bit —
+payload directory, a missing server script, an Agent SDK whose entry point or
+peer packages are missing, a Claude Code CLI for another platform (or none for
+this one), or a CLI binary that lost its executable bit —
 and that exit code is what a release pipeline gates on. A plain `flutter build`
 output fails it, naming the step that was skipped.
 
@@ -269,9 +270,9 @@ is no population of users holding one of those and no Node. A machine without
 one gets the same closed gate, which is the specified degradation — never an
 install prompt.
 
-Cross-building is refused: the payload is pruned to the host's vendored
-`ripgrep` triple, so a macOS-built Linux payload would ship a binary that
-cannot execute.
+Cross-building is refused: the payload carries only the host's native Claude
+Code CLI (~225 MB per platform, pinned Agent SDK 0.3.286), so a macOS-built
+Linux payload would ship a binary that cannot execute.
 
 That is a design statement, not a gap. D3 §5 gives web *GitHub only* — no
 local-filesystem backend — whereas everything distinctive about this app is the

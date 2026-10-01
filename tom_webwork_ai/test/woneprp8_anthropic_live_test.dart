@@ -214,31 +214,22 @@ void main() {
     /// The real server, held to the contract the Dart fixture only imitates.
     ///
     /// The key is syntactically plausible and certainly invalid, so the run
-    /// reaches the SDK. What comes back depends on the SDK version the server
-    /// resolves, and both were measured on 2026-09-28 under a scrubbed `env -i`
-    /// so neither is an artifact of running inside a Claude Code session:
+    /// reaches the SDK. Under **Agent SDK 0.3.286** — the version
+    /// `node/package-lock.json` pins — each retry of the 401 is announced as a
+    /// `system/api_retry` event with `error_status: 401`, the first within a
+    /// fraction of a second, and the channel takes that first one as the
+    /// answer: `remote`, in a few seconds, with the query cancelled. (The SDK
+    /// itself still retries the 401 for about three minutes before concluding
+    /// — the part worth reporting upstream.)
     ///
-    /// - **0.1.77 — the version `node/package.json` pins, and the last
-    ///   confirmed to withhold the failure.** It emits `system/init` and then
-    ///   **nothing for about 180 s** — no event, no CLI stderr — while it
-    ///   retries the 401 invisibly, and only then reports "API Error: 401 …
-    ///   API key is invalid" as an error result. The same key sent to
-    ///   `api.anthropic.com` by curl is rejected in 0.2 s. With the 10 s bound
-    ///   below, the run ends as `timeout`.
-    /// - **0.3.284 states it.** Each retry is a `system/api_retry` event with
-    ///   `error_status: 401` / `error: authentication_failed`, the first within
-    ///   a quarter of a second, and the channel takes that first one as the
-    ///   answer: `remote`, at once, with the query cancelled. (The SDK itself
-    ///   still retries the 401 ten times over about three minutes before
-    ///   concluding — which is the part still worth reporting upstream.)
+    /// 0.1.77, which the server pinned before, emitted `system/init` and then
+    /// nothing for about 180 s while it retried invisibly, so the same run
+    /// ended as `timeout`, which named the wrong thing. The stall bound stays:
+    /// it is what catches a far end that goes quiet for any other reason.
     ///
-    /// So the assertion is kind-agnostic: the completion **terminates** as a
-    /// transport exception rather than hanging or succeeding empty. When the
-    /// pinned SDK is raised past 0.1.x this test should assert `remote`
-    /// outright. Getting this far still exercises the whole transport path
-    /// except the model's opinion: the server accepted the framed request,
-    /// found the stream id, and stayed live enough to be cancelled on the
-    /// right one.
+    /// Getting this far exercises the whole transport path except the model's
+    /// opinion: the server accepted the framed request, found the stream id,
+    /// and stayed live enough to be cancelled on the right one.
     test('starts, accepts a query, and terminates it rather than hanging',
         () async {
       final transport = StandaloneNodeAiTransport(
@@ -262,10 +253,14 @@ void main() {
         transport
             .complete(const WebworkAiCompletionRequest(prompt: 'ping'))
             .toList(),
-        throwsA(isA<WebworkAiTransportException>()),
-        reason: 'an invalid credential must surface as a transport exception, '
-            'not as a stream that never ends and not as an empty but '
-            'successful completion',
+        throwsA(isA<WebworkAiTransportException>().having(
+          (e) => e.kind,
+          'kind',
+          WebworkAiTransportErrorKind.remote,
+        )),
+        reason: 'a rejected credential is the far end answering, so it is '
+            '`remote` — not a stream that never ends, not a `timeout` after '
+            'the stall bound, and not an empty but successful completion',
       );
     }, timeout: const Timeout(Duration(minutes: 2)));
 
@@ -276,10 +271,8 @@ void main() {
       // key would hide every AI affordance until restart, and the user would
       // be told the server is down when it is running and answering.
       //
-      // Which of the two arrives depends on the SDK version (see the test
-      // above): `timeout` under the pinned 0.1.77, which says nothing while it
-      // retries, and `remote` under an SDK that announces the 401. Both are
-      // the correct side of the line this test draws — the server is up, and
+      // Under the pinned SDK it arrives as `remote` (see the test above); the
+      // line this test draws is the one §8 depends on — the server is up, and
       // one failed completion must not close the gate on it.
       final transport = StandaloneNodeAiTransport(
         nodeExecutable: node,

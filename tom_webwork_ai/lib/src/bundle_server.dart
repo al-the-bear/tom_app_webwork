@@ -2,12 +2,14 @@
 /// (spec_ai_integration §2.3, "Packaging").
 ///
 /// **What this exists to settle.** The standalone transport runs a Node script
-/// that imports the Claude Agent SDK. The SDK is not a library that can be
-/// flattened into one file: it ships `cli.js` as a *separate program* the SDK
-/// spawns as a grandchild process, two `.wasm` assets it loads by path, and a
-/// vendored native `ripgrep` per platform. A bundler flattens an import graph;
-/// none of those three is an import. So the dependency tree ships **expanded**,
-/// and something has to produce it at build time — this.
+/// that imports the Claude Agent SDK, and the SDK is not a library that can be
+/// flattened into one file: since 0.3 it runs the Claude Code CLI as a
+/// **native binary** it spawns as a grandchild process, shipped in a
+/// per-platform package (`@anthropic-ai/claude-agent-sdk-darwin-arm64` and
+/// seven siblings) that npm installs as an optional dependency of the SDK. A
+/// bundler flattens an import graph; a native executable is not an import. So
+/// the dependency tree ships **expanded**, and something has to produce it at
+/// build time — this.
 ///
 /// **What it deliberately does not do.** It does not fetch, embed, or otherwise
 /// provide a **Node runtime**. Node is a prerequisite the user supplies (§2.3):
@@ -15,14 +17,22 @@
 /// and there is no population of users who hold one of those and no Node. When
 /// it is absent the §8 gate simply stays shut.
 ///
-/// **Pruning is not an optimisation here, it is the difference between a
-/// shippable payload and an unshippable one.** A plain `npm ci` produces ~90 MB,
-/// of which ~53 MB is ripgrep for five platform triples and ~15 MB is `sharp`'s
-/// per-platform native binaries. One host's share is ~31 MB. Shipping the other
-/// four platforms' binaries inside a macOS app bundle is not caution, it is
-/// three times the download for bytes that cannot execute.
+/// **Pruning to one platform is not an optimisation, it is what makes the
+/// payload shippable.** The CLI binary is ~225 MB per platform, and the SDK
+/// declares eight. npm installs only the package whose `os`/`cpu` match the
+/// build host, so an ordinary install already holds one — but a tree installed
+/// with `--force`, or copied from another machine, holds others, and shipping a
+/// Linux binary inside a macOS app bundle is a quarter of a gigabyte of bytes
+/// that cannot execute. So the bundler drops every platform package but this
+/// host's, and the verifier refuses a payload that carries another.
+///
+/// **Optional dependencies are installed, not omitted.** Under 0.1.x the
+/// install ran `--omit=optional` to drop `sharp`'s image binaries; under 0.3
+/// the CLI itself is the optional dependency, and omitting it ships an SDK
+/// with nothing to spawn.
 library;
 
+import 'dart:convert';
 import 'dart:io';
 
 // For `webworkAiServerScriptName`. The producer, the verifier and the
@@ -30,30 +40,48 @@ import 'dart:io';
 // being a thing anyone has to remember.
 import 'transport/standalone_transport.dart';
 
-/// A platform triple in the Agent SDK's `vendor/ripgrep/` layout.
+/// The npm scope holding the SDK and its per-platform CLI packages.
+const _sdkScope = '@anthropic-ai';
+
+/// The SDK's package name within [_sdkScope]; a platform package is this plus
+/// `-<platform>`.
+const _sdkName = 'claude-agent-sdk';
+
+/// The Agent SDK's name for a host's platform package suffix — `darwin-arm64`,
+/// `linux-x64`, `win32-x64` — or null for a host it ships no CLI for.
 ///
-/// The names are the SDK's, not Dart's, so this is a translation rather than a
-/// formatting: `arm64-darwin`, `x64-linux`, `x64-win32`.
-String? webworkRipgrepTripleFor({
+/// The names are the SDK's (Node's `process.platform`-`process.arch`), not
+/// Dart's, so this is a translation rather than a formatting. On Linux the SDK
+/// also ships a `-musl` variant and picks between the two at run time by the
+/// host's libc, so the bundler keeps both when both are present.
+String? webworkAgentSdkPlatformFor({
   required String operatingSystem,
   required bool isArm64,
 }) {
   final arch = isArm64 ? 'arm64' : 'x64';
   return switch (operatingSystem) {
-    'macos' => '$arch-darwin',
-    'linux' => '$arch-linux',
-    // The SDK vendors no arm64 build for Windows; an arm64 Windows host runs
-    // the x64 binary under emulation, which is what the SDK itself assumes.
-    'windows' => 'x64-win32',
+    'macos' => 'darwin-$arch',
+    'linux' => 'linux-$arch',
+    'windows' => 'win32-$arch',
     _ => null,
   };
 }
 
-/// The triple for the machine this is running on.
-String? get webworkHostRipgrepTriple => webworkRipgrepTripleFor(
-      operatingSystem: Platform.operatingSystem,
-      isArm64: Platform.version.contains('arm64'),
-    );
+/// The platform suffix for the machine this is running on.
+String? get webworkHostAgentSdkPlatform => webworkAgentSdkPlatformFor(
+  operatingSystem: Platform.operatingSystem,
+  isArm64: Platform.version.contains('arm64'),
+);
+
+/// The platform package names [platform] keeps: itself, and on Linux its
+/// `-musl` twin, which the SDK chooses between at run time.
+Set<String> _keptPlatformPackages(String platform) => {
+  '$_sdkName-$platform',
+  if (platform.startsWith('linux-')) '$_sdkName-$platform-musl',
+};
+
+/// Whether [name], a directory under [_sdkScope], is a platform CLI package.
+bool _isPlatformPackage(String name) => name.startsWith('$_sdkName-');
 
 /// What a bundling run did, so a build log says something a human can check.
 class WebworkAiBundleReport {
@@ -66,27 +94,28 @@ class WebworkAiBundleReport {
   /// Bytes copied.
   final int byteCount;
 
-  /// Platform triples dropped from the vendored ripgrep tree.
-  final List<String> prunedTriples;
+  /// Platform CLI packages dropped, by package name.
+  final List<String> prunedPlatforms;
 
-  /// The triple kept, or null when the host is one the SDK does not vendor for
+  /// The platform kept, or null when the host is one the SDK ships no CLI for
   /// — in which case nothing was pruned, because guessing wrong would leave a
   /// payload with no usable binary at all.
-  final String? keptTriple;
+  final String? keptPlatform;
 
   const WebworkAiBundleReport({
     required this.destination,
     required this.fileCount,
     required this.byteCount,
-    required this.prunedTriples,
-    required this.keptTriple,
+    required this.prunedPlatforms,
+    required this.keptPlatform,
   });
 
   @override
-  String toString() => 'WebworkAiBundleReport($destination: $fileCount files, '
+  String toString() =>
+      'WebworkAiBundleReport($destination: $fileCount files, '
       '${(byteCount / (1024 * 1024)).toStringAsFixed(1)} MiB, '
-      'kept ${keptTriple ?? "every"} ripgrep'
-      '${prunedTriples.isEmpty ? '' : ', pruned ${prunedTriples.join(", ")}'})';
+      'kept ${keptPlatform ?? "every"} CLI'
+      '${prunedPlatforms.isEmpty ? '' : ', pruned ${prunedPlatforms.join(", ")}'})';
 }
 
 /// Thrown when the payload cannot be produced. A build failure, never a
@@ -105,15 +134,16 @@ class WebworkAiBundleException implements Exception {
 /// **replaced**, not merged: a stale `node_modules` left over from a previous
 /// SDK version is exactly the failure this would otherwise ship.
 ///
-/// [runInstall] controls whether `npm ci` runs first. A build machine wants it
-/// (it is the only thing that makes the payload reproducible from the committed
-/// lockfile); a test with an already-installed tree does not, because `npm ci`
-/// needs a network and a test that needs a network tests the network.
+/// [runInstall] controls whether `npm ci --omit=dev` runs first. A build
+/// machine wants it (it is the only thing that makes the payload reproducible
+/// from the committed lockfile); a test with an already-installed tree does
+/// not, because `npm ci` needs a network and a test that needs a network tests
+/// the network.
 Future<WebworkAiBundleReport> bundleWebworkAiServer({
   required String nodeSourceDir,
   required String destination,
   bool runInstall = true,
-  bool pruneForeignRipgrep = true,
+  bool pruneForeignPlatforms = true,
   String npmExecutable = 'npm',
   void Function(String message)? log,
 }) async {
@@ -132,12 +162,12 @@ Future<WebworkAiBundleReport> bundleWebworkAiServer({
   }
 
   if (runInstall) {
-    log?.call('npm ci --omit=optional in $nodeSourceDir');
+    log?.call('npm ci --omit=dev in $nodeSourceDir');
     final ProcessResult result;
     try {
       result = await Process.run(
         npmExecutable,
-        const ['ci', '--omit=optional'],
+        const ['ci', '--omit=dev'],
         workingDirectory: nodeSourceDir,
         runInShell: false,
       );
@@ -159,8 +189,8 @@ Future<WebworkAiBundleReport> bundleWebworkAiServer({
   if (!modules.existsSync()) {
     throw WebworkAiBundleException(
       'No node_modules in "$nodeSourceDir" — run with install enabled, or '
-      '`npm ci` there first. The tree is not committed (it is reproducible '
-      'from package-lock.json, which is).',
+      '`npm ci --omit=dev` there first. The tree is not committed (it is '
+      'reproducible from package-lock.json, which is).',
     );
   }
 
@@ -168,7 +198,12 @@ Future<WebworkAiBundleReport> bundleWebworkAiServer({
   if (target.existsSync()) target.deleteSync(recursive: true);
   target.createSync(recursive: true);
 
-  final keptTriple = pruneForeignRipgrep ? webworkHostRipgrepTriple : null;
+  final keptPlatform = pruneForeignPlatforms
+      ? webworkHostAgentSdkPlatform
+      : null;
+  final kept = keptPlatform == null
+      ? null
+      : _keptPlatformPackages(keptPlatform);
   final pruned = <String>{};
   var files = 0;
   var bytes = 0;
@@ -191,7 +226,7 @@ Future<WebworkAiBundleReport> bundleWebworkAiServer({
       final counted = _copyTree(
         Directory(from),
         Directory(to),
-        keptTriple: keptTriple,
+        keptPlatformPackages: kept,
         pruned: pruned,
       );
       files += counted.$1;
@@ -207,29 +242,12 @@ Future<WebworkAiBundleReport> bundleWebworkAiServer({
     destination: destination,
     fileCount: files,
     byteCount: bytes,
-    prunedTriples: pruned.toList()..sort(),
-    keptTriple: keptTriple,
+    prunedPlatforms: pruned.toList()..sort(),
+    keptPlatform: keptPlatform,
   );
   log?.call(report.toString());
   return report;
 }
-
-/// The Agent SDK package, relative to a payload's root.
-///
-/// Segments rather than a path, because the separator differs and a payload is
-/// verified on the machine that built it.
-///
-/// **Private, and the packaging tests deliberately do not use it.** They spell
-/// the layout out, which looks like duplication and is the opposite: the
-/// fixture is an independent statement of where the SDK actually sits, so a
-/// wrong value here fails against it instead of agreeing with it. A constant
-/// shared by the checker and the thing it is checked against cannot be wrong
-/// in any way either of them can detect.
-const _agentSdkSegments = <String>[
-  'node_modules',
-  '@anthropic-ai',
-  'claude-agent-sdk',
-];
 
 /// What [verifyWebworkAiPayload] found.
 ///
@@ -242,20 +260,19 @@ class WebworkAiPayloadVerification {
   /// Everything wrong with it, in the order checked. Empty means shippable.
   final List<String> problems;
 
-  /// The ripgrep triples actually present, sorted. Empty when the vendored
-  /// tree itself is missing.
-  final List<String> ripgrepTriples;
+  /// The platform CLI packages actually present, by suffix, sorted.
+  final List<String> cliPlatforms;
 
-  /// The triple the payload was expected to be pruned to, or null when this
-  /// host is one the SDK vendors no binary for — in which case the bundler
-  /// keeps every triple and so does the expectation.
-  final String? expectedTriple;
+  /// The platform the payload was expected to be pruned to, or null when this
+  /// host is one the SDK ships no CLI for — in which case the bundler keeps
+  /// every platform and so does the expectation.
+  final String? expectedPlatform;
 
   const WebworkAiPayloadVerification({
     required this.payloadDir,
     required this.problems,
-    required this.ripgrepTriples,
-    required this.expectedTriple,
+    required this.cliPlatforms,
+    required this.expectedPlatform,
   });
 
   /// Whether the payload is shippable.
@@ -264,10 +281,10 @@ class WebworkAiPayloadVerification {
   @override
   String toString() => ok
       ? 'WebworkAiPayloadVerification($payloadDir: ok, '
-          'ripgrep ${ripgrepTriples.join(", ")})'
+            'CLI ${cliPlatforms.join(", ")})'
       : 'WebworkAiPayloadVerification($payloadDir: ${problems.length} '
-          'problem${problems.length == 1 ? '' : 's'})\n'
-          '${problems.map((p) => '  • $p').join('\n')}';
+            'problem${problems.length == 1 ? '' : 's'})\n'
+            '${problems.map((p) => '  • $p').join('\n')}';
 }
 
 /// Checks that [payloadDir] holds a payload a packaged app can actually run.
@@ -285,37 +302,41 @@ class WebworkAiPayloadVerification {
 /// direction that matters (a verifier checking for something the bundler
 /// stopped shipping fails loudly; one that stopped checking does not).
 ///
-/// Verifies against this host's triple. Use [verifyWebworkAiPayloadFor] to
-/// state the triple, which is what the tests do — the host's is the one input
-/// a test cannot move.
+/// What the SDK needs is read from the SDK's own manifest where it says so —
+/// its entry point from `main`, its peers from `peerDependencies` — so an SDK
+/// release that renames its entry or adds a peer is checked for what it now
+/// requires rather than for what an earlier one did.
+///
+/// Verifies against this host's platform. Use [verifyWebworkAiPayloadFor] to
+/// state the platform, which is what the tests do — the host's is the one
+/// input a test cannot move.
 WebworkAiPayloadVerification verifyWebworkAiPayload({
   required String payloadDir,
-}) =>
-    verifyWebworkAiPayloadFor(
-      payloadDir: payloadDir,
-      expectedTriple: webworkHostRipgrepTriple,
-    );
+}) => verifyWebworkAiPayloadFor(
+  payloadDir: payloadDir,
+  expectedPlatform: webworkHostAgentSdkPlatform,
+);
 
 /// The verification proper, with the one unmockable input passed in.
 ///
-/// [expectedTriple] null means "this host has no vendored binary", which is the
-/// case in which the bundler keeps every triple — so the expectation becomes
-/// "at least one" rather than "exactly this one". It is not a way to switch the
-/// check off: a payload with no ripgrep at all is a problem either way.
+/// [expectedPlatform] null means "this host has no CLI package", which is the
+/// case in which the bundler keeps every platform — so the expectation becomes
+/// "at least one" rather than "this one". It is not a way to switch the check
+/// off: a payload with no CLI at all is a problem either way.
 WebworkAiPayloadVerification verifyWebworkAiPayloadFor({
   required String payloadDir,
-  required String? expectedTriple,
+  required String? expectedPlatform,
 }) {
   final sep = Platform.pathSeparator;
   final problems = <String>[];
-  final triples = <String>[];
+  final platforms = <String>[];
 
   WebworkAiPayloadVerification result() => WebworkAiPayloadVerification(
-        payloadDir: payloadDir,
-        problems: List.unmodifiable(problems),
-        ripgrepTriples: List.unmodifiable(triples..sort()),
-        expectedTriple: expectedTriple,
-      );
+    payloadDir: payloadDir,
+    problems: List.unmodifiable(problems),
+    cliPlatforms: List.unmodifiable(platforms..sort()),
+    expectedPlatform: expectedPlatform,
+  );
 
   if (!Directory(payloadDir).existsSync()) {
     // The whole-payload-missing case, and the one a plain `flutter build`
@@ -338,19 +359,16 @@ WebworkAiPayloadVerification verifyWebworkAiPayloadFor({
     }
   }
 
-  requireFile(
-    '$payloadDir$sep$webworkAiServerScriptName',
-    'the server script',
-  );
-  requireFile(
-    '$payloadDir${sep}package.json',
-    "the server's manifest",
-  );
+  requireFile('$payloadDir$sep$webworkAiServerScriptName', 'the server script');
+  requireFile('$payloadDir${sep}package.json', "the server's manifest");
 
-  final sdkDir = '$payloadDir$sep${_agentSdkSegments.join(sep)}';
-  if (!Directory(sdkDir).existsSync()) {
-    // One diagnosis rather than three: everything below addresses this
-    // directory, so reporting each of them separately would describe one fault
+  final modules = '$payloadDir${sep}node_modules';
+  final scope = '$modules$sep$_sdkScope';
+  final sdkDir = '$scope$sep$_sdkName';
+  final manifest = File('$sdkDir${sep}package.json');
+  if (!manifest.existsSync()) {
+    // One diagnosis rather than several: everything below addresses this
+    // package, so reporting each of them separately would describe one fault
     // as several and point at none of them.
     problems.add(
       'the Agent SDK is missing from the payload: "$sdkDir" — the '
@@ -360,76 +378,98 @@ WebworkAiPayloadVerification verifyWebworkAiPayloadFor({
     return result();
   }
 
-  // `cli.js` is a *separate program* the SDK spawns, not an import, so it is
-  // precisely what any flattening step drops while leaving an importable
-  // module graph that looks complete.
-  requireFile('$sdkDir${sep}cli.js', "the Agent SDK's cli.js");
-
-  // The `.wasm` assets are loaded by path for the same reason, and are the
-  // other thing a copy that filtered on extension would lose. Checked by
-  // extension rather than by name: the names are the SDK's and change.
-  final wasm = Directory(sdkDir)
-      .listSync()
-      .whereType<File>()
-      .where((f) => f.path.endsWith('.wasm'))
-      .toList();
-  if (wasm.isEmpty) {
-    problems.add('no .wasm assets under "$sdkDir" — the SDK loads them by '
-        'path, so a payload without them fails at first use, not at load');
-  }
-
-  final vendor = Directory('$sdkDir${sep}vendor${sep}ripgrep');
-  if (!vendor.existsSync()) {
-    problems.add(
-      'no vendored ripgrep tree at "${vendor.path}" — either it was not '
-      'copied, or the SDK moved it, in which case the bundler has silently '
-      'stopped pruning too',
-    );
+  Map<String, Object?> sdk;
+  try {
+    sdk = jsonDecode(manifest.readAsStringSync()) as Map<String, Object?>;
+  } on FormatException catch (e) {
+    problems.add('the Agent SDK\'s manifest is unreadable: ${e.message}');
     return result();
   }
 
-  triples.addAll(vendor
-      .listSync()
-      .whereType<Directory>()
-      .map((d) => d.path.split(sep).last));
-
-  if (expectedTriple == null) {
-    if (triples.isEmpty) {
-      problems.add('the vendored ripgrep tree at "${vendor.path}" is empty');
-    }
-  } else if (triples.length != 1 || triples.single != expectedTriple) {
-    // Both halves matter and for different reasons: a payload missing this
-    // host's triple cannot search at all, and one carrying the other four is
-    // ~53 MB of bytes that cannot execute on the machine it shipped to.
-    problems.add(
-      'the vendored ripgrep tree should hold exactly "$expectedTriple" and '
-      'holds ${triples.isEmpty ? "nothing" : '"${(triples..sort()).join('", "')}"'}',
+  // The importable half: what the server's `import` resolves to.
+  final main = sdk['main'];
+  if (main is! String || main.isEmpty) {
+    problems.add('the Agent SDK\'s manifest names no entry point (`main`)');
+  } else {
+    requireFile(
+      '$sdkDir$sep${main.replaceAll('/', sep)}',
+      "the Agent SDK's entry point",
     );
   }
 
-  // The bit, not the file: a native binary that arrived without `+x` fails at
-  // a depth no directory listing reveals, which is the whole reason the
-  // bundler re-applies it.
-  if (!Platform.isWindows) {
-    for (final triple in triples) {
-      final dir = Directory('${vendor.path}$sep$triple');
-      final executables = dir
-          .listSync()
-          .whereType<File>()
-          .where((f) => f.statSync().mode & 0x49 != 0);
-      if (executables.isEmpty) {
-        problems.add(
-          'nothing in "${dir.path}" is executable — the ripgrep binary lost '
-          'its mode on the way into the payload',
-        );
+  // npm installs peers since v7, so a missing one is a tree installed by a
+  // tool that does not — and the SDK fails at import, not at build.
+  final peers = sdk['peerDependencies'];
+  if (peers is Map) {
+    for (final peer in peers.keys.cast<String>()) {
+      final dir = '$modules$sep${peer.replaceAll('/', sep)}';
+      if (!File('$dir${sep}package.json').existsSync()) {
+        problems.add('the Agent SDK\'s peer "$peer" is missing: "$dir"');
       }
+    }
+  }
+
+  platforms.addAll(
+    Directory(scope)
+        .listSync()
+        .whereType<Directory>()
+        .map((d) => d.path.split(sep).last)
+        .where(_isPlatformPackage)
+        .map((name) => name.substring(_sdkName.length + 1)),
+  );
+
+  if (platforms.isEmpty) {
+    problems.add(
+      'no Claude Code CLI package under "$scope" — the SDK has nothing to '
+      'spawn; the tree was installed with optional dependencies omitted',
+    );
+    return result();
+  }
+  if (expectedPlatform != null) {
+    final allowed = {
+      for (final name in _keptPlatformPackages(expectedPlatform))
+        name.substring(_sdkName.length + 1),
+    };
+    final foreign = platforms.where((p) => !allowed.contains(p)).toList();
+    if (!platforms.any(allowed.contains)) {
+      problems.add(
+        'the payload carries no CLI for "$expectedPlatform", only '
+        '"${(platforms..sort()).join('", "')}"',
+      );
+    } else if (foreign.isNotEmpty) {
+      // Each foreign package is ~225 MB that cannot execute on the machine
+      // the payload ships to.
+      problems.add(
+        'the payload should carry only the "$expectedPlatform" CLI and also '
+        'carries "${(foreign..sort()).join('", "')}"',
+      );
+    }
+  }
+
+  for (final platform in platforms) {
+    final dir = '$scope$sep$_sdkName-$platform';
+    final binary = File(
+      '$dir$sep${platform.startsWith('win32-') ? 'claude.exe' : 'claude'}',
+    );
+    requireFile(binary.path, 'the Claude Code CLI for $platform');
+    // The bit, not the file: a native binary that arrived without `+x` fails
+    // at a depth no directory listing reveals, which is the whole reason the
+    // bundler re-applies it.
+    if (!Platform.isWindows &&
+        binary.existsSync() &&
+        binary.statSync().mode & 0x49 == 0) {
+      problems.add(
+        'the Claude Code CLI for $platform is not executable: '
+        '"${binary.path}" lost its mode on the way into the payload',
+      );
     }
   }
 
   return result();
 }
 
-/// Copies [from] to [to], skipping vendored ripgrep builds for other platforms.
+/// Copies [from] to [to], skipping platform CLI packages not in
+/// [keptPlatformPackages] (null keeps every one).
 ///
 /// Returns (files, bytes). Symlinks are resolved rather than recreated: an app
 /// bundle that carries a link into the build machine's home directory is a
@@ -437,22 +477,21 @@ WebworkAiPayloadVerification verifyWebworkAiPayloadFor({
 (int, int) _copyTree(
   Directory from,
   Directory to, {
-  required String? keptTriple,
+  required Set<String>? keptPlatformPackages,
   required Set<String> pruned,
 }) {
   var files = 0;
   var bytes = 0;
   to.createSync(recursive: true);
+  final inScope = from.path.endsWith('${Platform.pathSeparator}$_sdkScope');
   for (final entity in from.listSync(followLinks: false)) {
     final name = entity.path.split(Platform.pathSeparator).last;
     final target = '${to.path}${Platform.pathSeparator}$name';
 
-    // The vendored ripgrep tree: keep this host's triple, drop the rest.
-    if (keptTriple != null &&
-        from.path.endsWith(
-            '${Platform.pathSeparator}vendor${Platform.pathSeparator}ripgrep') &&
-        entity is Directory &&
-        name != keptTriple) {
+    if (keptPlatformPackages != null &&
+        inScope &&
+        _isPlatformPackage(name) &&
+        !keptPlatformPackages.contains(name)) {
       pruned.add(name);
       continue;
     }
@@ -462,7 +501,7 @@ WebworkAiPayloadVerification verifyWebworkAiPayloadFor({
       final counted = _copyTree(
         Directory(entity.path),
         Directory(target),
-        keptTriple: keptTriple,
+        keptPlatformPackages: keptPlatformPackages,
         pruned: pruned,
       );
       files += counted.$1;
@@ -470,20 +509,16 @@ WebworkAiPayloadVerification verifyWebworkAiPayloadFor({
     } else if (resolvedType == FileSystemEntityType.file) {
       final source = File(entity.path);
       final copied = source.copySync(target);
-      // Executable bits matter: the payload contains a native ripgrep binary,
+      // Executable bits matter: the payload contains the native CLI binary,
       // and a copy that arrives without the bit fails at a depth no file
       // listing reveals — the tree looks complete.
       //
       // **`copySync` does preserve the mode**, measured on macOS and Linux
       // (`100755` in and `100755` out), so this is a guard rather than a fix
-      // for an observed failure — and the comment that used to stand here said
-      // the opposite. `File.copySync`'s documentation promises nothing about
-      // permissions, so the guarantee is an implementation detail rather than a
-      // contract, and re-applying the bit costs one `chmod` per executable file
-      // in a payload built once at release time. `WONEPRPC89-1` asserts the
-      // outcome rather than this mechanism, which is why disabling this block
-      // does not fail it: the property is "the payload's ripgrep is
-      // executable", and two things deliver it.
+      // for an observed failure. `File.copySync`'s documentation promises
+      // nothing about permissions, so the guarantee is an implementation detail
+      // rather than a contract, and re-applying the bit costs one `chmod` per
+      // executable file in a payload built once at release time.
       if (!Platform.isWindows) {
         final mode = source.statSync().mode;
         if (mode & 0x49 != 0) {

@@ -8,7 +8,7 @@
 ///   --dest ../tom_webwork_app/build/macos/Build/Products/Release/Webwork.app/Contents/MacOS/ai
 /// ```
 ///
-/// The payload is ~31 MB (one platform's ripgrep, no `sharp`). It contains no
+/// The payload is ~246 MiB on macOS/arm64 (one platform's native Claude Code CLI). It contains no
 /// Node runtime — Node is a prerequisite the user supplies
 /// (`spec_ai_integration` §2.3) — so a machine without one gets a closed §8
 /// gate rather than a broken app.
@@ -62,7 +62,7 @@ Future<void> main(List<String> args) async {
       nodeSourceDir: source,
       destination: destination,
       runInstall: install,
-      pruneForeignRipgrep: prune,
+      pruneForeignPlatforms: prune,
       log: stdout.writeln,
     );
     stdout.writeln('AI server payload ready: ${report.destination}');
@@ -90,8 +90,10 @@ Usage: dart run tom_webwork_ai:bundle_ai_server --dest <dir> [options]
 
   -d, --dest <dir>    Where to write the payload (the app's `ai/` folder).
   -s, --source <dir>  The `node/` source folder. Defaults to this package's.
-      --no-install    Skip `npm ci`; use the node_modules already present.
-      --all-platforms Keep every vendored ripgrep build, not just this host's.
-                      Roughly triples the payload; only useful when building a
-                      payload on one platform for another.
+      --no-install    Skip `npm ci --omit=dev`; use the node_modules already
+                      present.
+      --all-platforms Keep every platform's Claude Code CLI package present,
+                      not just this host's. Each is ~225 MB; npm installs only
+                      the host's, so this matters only for a tree installed
+                      with --force or copied from another machine.
 ''';

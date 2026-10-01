@@ -36,8 +36,8 @@ import 'ai_transport.dart';
 ///
 /// **Measured, 2026-09-28.** The largest silence between two consecutive
 /// messages of a real completion was **8.3 s**: a pause between
-/// `thinking_delta` bursts of Opus 4.5 (Agent SDK 0.1.77, the standalone
-/// server) thinking on a 32k budget over a 170k-token context — the size the
+/// `thinking_delta` bursts of Opus 4.5 (Agent SDK 0.1.77, which the
+/// standalone server pinned at the time) thinking on a 32k budget over a 170k-token context — the size the
 /// D13 context assembler is allowed to reach. The other long silence is
 /// prefill, before `message_start`: 1.8 s at 50k tokens, 7.8 s at 170k.
 /// Over the hosted path (Agent SDK 0.3.282, Opus 5.5, 223k tokens, 16k
@@ -71,11 +71,11 @@ class CliServerAiChannel {
   ///
   /// **Why a bound exists at all.** The far end can accept a query and then
   /// stay silent far longer than any caller should wait. That is not
-  /// hypothetical: with an invalid credential Agent SDK 0.1.77 — the version
-  /// this package's server pins — emits `system/init` and then says nothing
-  /// for about three minutes while it retries the 401 invisibly, reporting
-  /// only afterwards a failure the Anthropic API itself states in a fifth of a
-  /// second. Newer SDKs announce each retry instead (see
+  /// hypothetical: with an invalid credential Agent SDK 0.1.77 emitted
+  /// `system/init` and then said nothing for about three minutes while it
+  /// retried the 401 invisibly, reporting only afterwards a failure the
+  /// Anthropic API itself states in a fifth of a second. 0.3.286, which the
+  /// standalone server now pins, announces each retry instead (see
   /// [isCredentialRejection]), but the bound does not exist for that one
   /// defect: any far end can die mid-run. Without it the stream never closes,
   /// the caller waits forever, and §8's availability gate — which reacts only

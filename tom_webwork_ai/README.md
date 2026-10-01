@@ -11,11 +11,12 @@ this package is only the Anthropic implementation of that port.
   attempt.
 - **The shipped payload** — `bundleWebworkAiServer` produces the
   `<app-executable-dir>/ai/` tree the standalone transport runs (the server
-  script, its manifest, and an expanded `node_modules` pruned to this host's
-  vendored `ripgrep`), and `verifyWebworkAiPayload` is its inverse: it checks
-  that a built bundle carries the script, the Agent SDK's `cli.js`, the `.wasm`
-  assets the SDK loads by path, and exactly one ripgrep triple that still has
-  its executable bit. `tom_webwork_app`'s `tool/package_app.dart` runs the
+  script, its manifest, and an expanded `node_modules` holding Agent SDK
+  0.3.286 with only this host's native Claude Code CLI), and
+  `verifyWebworkAiPayload` is its inverse: it checks that a built bundle carries
+  the script, the SDK's entry point and the peer packages its own manifest
+  declares, and this host's CLI binary — no other platform's — with its
+  executable bit. `tom_webwork_app`'s `tool/package_app.dart` runs the
   bundler and then the check, and `--verify` runs the check alone as a release
   gate — exiting non-zero, because a missing payload is a closed §8 gate at run
   time and therefore invisible: it looks exactly like a machine with no Node.
@@ -75,11 +76,12 @@ this package is only the Anthropic implementation of that port.
   budget — every message resets it, so a long completion is never cut off while
   a dead one is — and it exists because the far end can accept a query and then
   say nothing for longer than a caller should wait: with an invalid credential
-  the pinned Agent SDK (0.1.77) emits `system/init` and then stays silent for
-  about three minutes while it retries the 401 invisibly. Newer SDKs announce
-  each retry as a `system/api_retry` event, and the channel treats one carrying
-  a 401 as the answer — a `remote` failure at once, with the query cancelled —
-  rather than sitting through the retries; any other retry is liveness. That is
+  Agent SDK 0.1.77 emitted `system/init` and then stayed silent for about
+  three minutes while it retried the 401 invisibly. The pinned 0.3.286
+  announces each retry as a `system/api_retry` event, and the channel treats
+  one carrying a 401 as the answer — a `remote` failure at once, with the
+  query cancelled — rather than sitting through the retries; any other retry
+  is liveness. That is
   also why the query sets
   `includePartialMessages`: without it a thinking model is silent until its
   answer is complete, and the gap bound would be a cap on model latency wearing

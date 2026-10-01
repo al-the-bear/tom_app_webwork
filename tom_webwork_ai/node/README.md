@@ -28,23 +28,25 @@ it means "the same interface" is literal rather than approximate.
 
 ```bash
 cd tom_webwork_ai/node
-npm ci --omit=optional
+npm ci --omit=dev
 ```
 
 `npm ci` rather than `npm install`, because the payload a release ships has to
 be reproducible from the committed `package-lock.json` rather than from
-whatever the registry served that afternoon. `--omit=optional` drops `sharp`'s
-per-platform native image binaries (`@img`, ~15 MB), which nothing on the
-completion path calls — measured rather than assumed: a payload built from an
-`--omit=optional` tree starts, announces its port, accepts a framed request and
-reaches the SDK, failing only on the (deliberately invalid) credential.
+whatever the registry served that afternoon. The lockfile pins
+`@anthropic-ai/claude-agent-sdk` **0.3.286**. Optional dependencies are *not*
+omitted: since 0.3 the Claude Code CLI the SDK spawns is a native binary in a
+per-platform optional package (`@anthropic-ai/claude-agent-sdk-darwin-arm64`
+and seven siblings), and npm installs the one whose `os`/`cpu` match this
+machine. Omitting optionals ships an SDK with nothing to spawn. The SDK's
+peers — `@anthropic-ai/sdk`, `@modelcontextprotocol/sdk` and `zod` — are
+installed with it by npm ≥ 7.
 
-Install this way even for development. The alternative shapes still *work*, but
-they are not what a release ships, and the packaging suite's end-to-end group
-runs against whatever tree is present — so a differently-installed tree quietly
+Install this way even for development. The packaging suite's end-to-end group
+runs against whatever tree is present, so a differently-installed tree quietly
 turns that group into a test of a configuration nobody will ever download.
-Measured on macOS/arm64, the bundled payload is **29.6 MiB** from this install
-and 44.8 MiB from a plain `npm install`.
+Measured on macOS/arm64, the bundled payload is **246.1 MiB**, of which the
+native CLI is ~216 MiB.
 
 **Node ≥ 20 is a prerequisite the user supplies; the app bundles no runtime.**
 The SDK is ESM-only and the server uses `AbortController`, so the floor is real
@@ -54,10 +56,10 @@ population of users who hold one of those and no Node. When Node is absent —
 **or present but below the floor**, which the Dart-side probe checks rather than
 merely resolving a binary — the transport simply never becomes available (§8): a
 shut gate, not an error and never an install prompt. The floor is enforced
-because the Agent SDK spawns the Claude Code CLI as a *grandchild* under the bare
-name `node`, so the grandchild inherits the version; a probe that accepted any
-runtime answering `--version` would report available and then fail with an
-unreadable child error.
+because the server and the Agent SDK run in it — the SDK declares `>=18`, and
+`WONEPRPC82-2` holds our floor at or above whatever the locked SDK declares —
+so a probe that accepted any runtime answering `--version` would report
+available and then fail with an unreadable child error.
 
 ## Running
 
@@ -106,19 +108,19 @@ dart run tom_webwork_ai:bundle_ai_server \
   --dest <app-executable-dir>/ai
 ```
 
-The step runs `npm ci --omit=optional` here, then copies the three things the
+The step runs `npm ci --omit=dev` here, then copies the three things the
 server needs — deliberately not `package-lock.json` (a build input) and not
 this README — into a destination it **replaces** rather than merges, so a stale
-tree from a previous SDK version cannot survive an upgrade. It prunes the
-vendored `ripgrep` builds down to the host's platform triple (`--all-platforms`
-keeps them all); that takes the payload from ~90 MB to ~30 MB, which is the
-difference between a shippable download and an unshippable one. Because the
+tree from a previous SDK version cannot survive an upgrade. It keeps only this
+host's Claude Code CLI package (on Linux, with its `-musl` twin, which the SDK
+chooses between by libc) and drops any other (`--all-platforms` keeps them
+all): npm installs only the host's, but a tree installed with `--force` or
+copied from another machine carries others, at ~225 MB each. Because the
 install happens on the **build** machine, the end user's machine never needs a
 network or an `npm`.
 
 `node_modules` ships expanded because the alternatives do not exist. It cannot
-be flattened into one file: the SDK's `cli.js` is a *separate program* spawned
-as a grandchild process, its two `.wasm` assets are loaded by path, and
-`vendor/ripgrep/<triple>` is a native executable — a bundler flattens an import
-graph, and none of those three is an import. Installing on first run is ruled
+be flattened into one file: the Claude Code CLI is a native executable the SDK
+spawns as a grandchild process — a bundler flattens an import graph, and an
+executable is not an import. Installing on first run is ruled
 out by the offline-first constraint.
