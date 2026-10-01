@@ -13,3 +13,8 @@ pubspec.lock
 ztmp/
 testlog/
 .flutter-plugins-dependencies
+# webwork_app/ was the pre-promotion reference app's platform scaffold, deleted
+# from the tree on 2026-10-01. Hosts that built it still hold its Flutter-written
+# ios/ and macos/ files on disk, and a reconcile sweep would commit them the
+# moment the directory's own .gitignore was gone with it.
+/webwork_app/
