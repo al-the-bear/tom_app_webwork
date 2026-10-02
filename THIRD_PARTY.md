@@ -93,13 +93,16 @@ original authors published.
 | `tom_github_api` | Tom workspace, Peter Nicolai Alexis Kyaw | BSD-3-Clause | `tom_webwork_core`, `_app`, `_web` |
 | `tom_vscode_scripting_api` | Tom workspace, Peter Nicolai Alexis Kyaw | BSD-3-Clause | `tom_webwork_ai` |
 | `tom_forge_core` | Tom Forge, Peter Nicolai Alexis Kyaw | BSD-3-Clause | `tom_webwork_core`, `tom_webwork_forge` |
-| `tom_forge_ui` | Tom Forge, Peter Nicolai Alexis Kyaw | stated by Tom Forge | `tom_webwork_forge` |
+| `tom_forge_ui` | Tom Forge, Peter Nicolai Alexis Kyaw | BSD-3-Clause | `tom_webwork_forge` |
 | `tom_editors_shared` | Tom Forge, Peter Nicolai Alexis Kyaw | BSD-3-Clause | `tom_webwork_forge` |
 | `tom_dart_editor` | Tom Forge, Peter Nicolai Alexis Kyaw | BSD-3-Clause | `tom_webwork_views`, `tom_webwork_app`, `tom_webwork_web` |
 
 The last six rows are by Webwork's own author. They are listed because they
 are separate works with their own terms: Webwork depends on them and they
 never depend on Webwork, so Webwork's licence does not extend to them.
+Every package of the Tom Forge repository is BSD-3-Clause, so the whole Forge
+path that `tom_webwork_forge` and the D33 script editor link is under a licence
+that is one-way compatible into Webwork's GPL/AGPL terms.
 
 ## The AI server payload
 
