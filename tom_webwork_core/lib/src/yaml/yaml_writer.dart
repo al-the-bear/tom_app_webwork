@@ -121,14 +121,60 @@ String _scalar(Object? value) {
   return _quote(s);
 }
 
+/// The §3.4 rule-4 double-quoted form of [s].
+///
+/// `\\`, `\"`, `\n`, `\t` and `\r` by name; every other code point outside
+/// YAML's printable set — the C0 controls, DEL, the C1 controls, the line and
+/// paragraph separators, a byte-order mark and an unpaired surrogate — as `\u`
+/// with four uppercase hex digits (D1 §3.4, woneqr33 amendment). Written raw,
+/// a `\r` is folded into a line break by the reader and most other controls
+/// are rejected outright, so without the escape such a string could not
+/// round-trip. Iterates code units, so an astral character (a valid pair)
+/// passes through whole and a lone surrogate is escaped.
 String _quote(String s) {
-  final escaped = s
-      .replaceAll(r'\', r'\\')
-      .replaceAll('"', r'\"')
-      .replaceAll('\n', r'\n')
-      .replaceAll('\t', r'\t');
-  return '"$escaped"';
+  final out = StringBuffer('"');
+  for (var i = 0; i < s.length; i++) {
+    final unit = s.codeUnitAt(i);
+    if (unit >= 0xD800 && unit <= 0xDBFF && i + 1 < s.length) {
+      final next = s.codeUnitAt(i + 1);
+      if (next >= 0xDC00 && next <= 0xDFFF) {
+        out.writeCharCode(unit);
+        out.writeCharCode(next);
+        i++;
+        continue;
+      }
+    }
+    switch (unit) {
+      case 0x5C:
+        out.write(r'\\');
+      case 0x22:
+        out.write(r'\"');
+      case 0x0A:
+        out.write(r'\n');
+      case 0x09:
+        out.write(r'\t');
+      case 0x0D:
+        out.write(r'\r');
+      default:
+        if (_needsUnicodeEscape(unit)) {
+          out.write(
+              '\\u${unit.toRadixString(16).toUpperCase().padLeft(4, '0')}');
+        } else {
+          out.writeCharCode(unit);
+        }
+    }
+  }
+  out.write('"');
+  return out.toString();
 }
+
+bool _needsUnicodeEscape(int unit) =>
+    unit < 0x20 ||
+    (unit >= 0x7F && unit <= 0x9F) ||
+    unit == 0x2028 ||
+    unit == 0x2029 ||
+    unit == 0xFEFF ||
+    (unit >= 0xD800 && unit <= 0xDFFF);
 
 bool _isPath(List<String>? path, List<String>? target) {
   if (path == null || target == null || path.length != target.length) {

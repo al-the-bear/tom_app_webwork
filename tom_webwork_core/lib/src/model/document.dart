@@ -43,6 +43,12 @@ class WebworkDocument {
   /// Monotonic save counter; bumped by the stores on every save.
   int version;
 
+  /// The `formatVersion` the container declared when it was an **older
+  /// major** this document was migrated from on load (format spec §10), or
+  /// null. The document itself is in [currentFormatVersion]; its first save is
+  /// the migrating write.
+  final String? migratedFrom;
+
   /// UUID of the root section.
   String rootId;
 
@@ -122,6 +128,7 @@ class WebworkDocument {
     this.formatVersion = currentFormatVersion,
     this.version = 0,
     List<String> storedWarnings = const [],
+    this.migratedFrom,
   })  : storedWarnings = List.unmodifiable(storedWarnings),
         _sections = sections ?? {},
         _preferences = preferences {

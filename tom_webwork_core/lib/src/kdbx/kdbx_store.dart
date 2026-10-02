@@ -7,8 +7,10 @@ import '../model/asset.dart';
 import '../model/conflict.dart';
 import '../model/document.dart';
 import '../model/errors.dart';
+import '../model/format_migration.dart';
 import '../model/format_version.dart';
 import '../model/preferences.dart';
+import '../model/ref.dart';
 import '../model/section.dart';
 import '../store/bundle_store.dart' show webworkHistoryDepth;
 import '../yaml/section_codec.dart';
@@ -42,6 +44,11 @@ class WebworkKdbxStore {
   static const keyRootEntry = 'webwork.rootEntry';
   static const keyFormatVersion = 'webwork.formatVersion';
   static const keyVersion = 'webwork.version';
+
+  /// The native KDBX `Notes` string field — a password section's
+  /// `content.notes` (§6.2, §7.6). The `kdbx` library names no constant for
+  /// it, so it is spelled here once.
+  static final keyNotes = KdbxKey('Notes');
 
   /// The §8.4 unresolved-conflict list, as a canonical YAML fragment.
   ///
@@ -97,8 +104,14 @@ class WebworkKdbxStore {
   final KdbxFormat format;
   final SectionCodec codec;
 
-  WebworkKdbxStore({KdbxFormat? format, this.codec = const SectionCodec()})
-      : format = format ?? KdbxFormat();
+  /// The §10 migrations a read applies to a container in an older major.
+  final WebworkFormatMigrations migrations;
+
+  WebworkKdbxStore({
+    KdbxFormat? format,
+    this.codec = const SectionCodec(),
+    this.migrations = WebworkFormatMigrations.none,
+  }) : format = format ?? KdbxFormat();
 
   // ── Write ───────────────────────────────────────────────────────────────
 
@@ -134,6 +147,11 @@ class WebworkKdbxStore {
   /// (a writer always writes its own version, §10); a [file] already declaring
   /// a newer major is refused with a [WebworkVersionException] naming
   /// [locator] rather than overwritten.
+  ///
+  /// Refused before the file is touched, with a [WebworkFormatException]
+  /// naming [locator]: a document whose root is not one of its sections
+  /// (§2.1), and a section whose fragment fails the §3.4 round trip
+  /// ([SectionCodec.encodeChecked]).
   void writeInto(
     WebworkDocument doc,
     KdbxFile file, {
@@ -147,6 +165,11 @@ class WebworkKdbxStore {
     if (stored != null) {
       WebworkFormatVersion.checkReadable(stored, location: locator);
     }
+    if (!doc.sections.containsKey(doc.rootId) &&
+        !doc.partLoadErrors.any((e) => e.sectionId == doc.rootId)) {
+      throw _rootNotASection(doc.rootId, locator);
+    }
+    final fragments = _checkedFragments(doc, file, extraHistory, locator);
     final oldVersion = int.tryParse(meta[keyVersion] ?? '') ?? doc.version;
     final newVersion = oldVersion + 1;
     meta[keyRootEntry] = doc.rootId;
@@ -202,7 +225,7 @@ class WebworkKdbxStore {
           ..assignUuid(kdbxUuidFromCanonical(section.id));
         group.addEntry(entry);
       }
-      _writeSection(section, entry);
+      _writeSection(section, entry, fragment: fragments[section.id]);
       // A live entry is not a deleted one. Another client may have emptied
       // the recycle bin, which records the UUID as permanently deleted, and a
       // client merging two copies removes an entry older than that record.
@@ -219,7 +242,8 @@ class WebworkKdbxStore {
     for (final retained in extraHistory.entries) {
       final entry = live[retained.key];
       if (entry == null) continue;
-      entry.history.add(_historySnapshot(retained.value, file, group));
+      entry.history.add(_historySnapshot(retained.value, file, group,
+          fragment: fragments['history:${retained.key}']));
       retainedIndexes[retained.key] = entry.history.length - 1;
     }
 
@@ -251,6 +275,48 @@ class WebworkKdbxStore {
     _pruneHistory(doc, file, live, historyDepth);
     doc.markClean();
   }
+
+  /// Every fragment this write may store, keyed by section id (and by
+  /// `history:<id>` for [extraHistory]), each checked against the §3.4 round
+  /// trip **before** the file is touched — so a refusal leaves it as it was. A
+  /// section whose root-group entry already holds exactly its fragment is not
+  /// re-checked: it is not rewritten.
+  Map<String, String> _checkedFragments(
+    WebworkDocument doc,
+    KdbxFile file,
+    Map<String, WebworkSection> extraHistory,
+    String? locator,
+  ) {
+    final stored = <String, String?>{
+      for (final entry in file.body.rootGroup.entries)
+        canonicalFromKdbxUuid(entry.uuid):
+            entry.getString(keyContent)?.getText(),
+    };
+    final fragments = <String, String>{};
+    for (final section in doc.sections.values) {
+      if (section.type == WebworkSectionType.password) continue;
+      final fragment = codec.encode(section);
+      fragments[section.id] = stored[section.id] == fragment
+          ? fragment
+          : codec.encodeChecked(section, location: locator);
+    }
+    for (final entry in extraHistory.entries) {
+      if (entry.value.type == WebworkSectionType.password) continue;
+      fragments['history:${entry.key}'] =
+          codec.encodeChecked(entry.value, location: locator);
+    }
+    return fragments;
+  }
+
+  /// §2.1: the refusal of a document whose root is not a section — the same
+  /// sentence as the bundle store's.
+  static WebworkFormatException _rootNotASection(
+          String rootId, String? locator) =>
+      WebworkFormatException(
+        'root $rootId is not a key of sections — a document\'s root must be '
+        'one of its sections',
+        location: locator,
+      );
 
   /// Every entry under [group] that is **not** a live section, keyed by
   /// canonical UUID — the recycle bin above all, but any subgroup counts.
@@ -616,17 +682,24 @@ class WebworkKdbxStore {
   KdbxEntry _historySnapshot(
     WebworkSection section,
     KdbxFile file,
-    KdbxGroup group,
-  ) {
+    KdbxGroup group, {
+    String? fragment,
+  }) {
     final entry = KdbxEntry.create(file, group, isHistoryEntry: true)
       ..assignUuid(kdbxUuidFromCanonical(section.id));
-    _writeSection(section, entry);
+    _writeSection(section, entry, fragment: fragment);
     return entry;
   }
 
-  void _writeSection(WebworkSection section, KdbxEntry entry) {
+  /// Writes [section] onto [entry]. [fragment] is its already-checked
+  /// canonical fragment; without one it is encoded and checked here.
+  void _writeSection(
+    WebworkSection section,
+    KdbxEntry entry, {
+    String? fragment,
+  }) {
     final isPassword = section.type == WebworkSectionType.password;
-    final fragment = isPassword ? null : codec.encode(section);
+    fragment = isPassword ? null : fragment ?? codec.encodeChecked(section);
 
     // Skip untouched sections so no spurious history entries accumulate.
     if (!isPassword &&
@@ -642,6 +715,7 @@ class WebworkKdbxStore {
       final username = section.content['username'] as String?;
       final password = section.content['password'] as String?;
       final url = section.content['url'] as String?;
+      final notes = section.content['notes'] as String?;
       entry.setString(
         KdbxKeyCommon.USER_NAME,
         username == null ? null : PlainValue(username),
@@ -651,6 +725,7 @@ class WebworkKdbxStore {
         password == null ? null : ProtectedValue.fromString(password),
       );
       entry.setString(KdbxKeyCommon.URL, url == null ? null : PlainValue(url));
+      entry.setString(keyNotes, notes == null ? null : PlainValue(notes));
     } else {
       entry.setString(keyContent, PlainValue(fragment!));
     }
@@ -664,18 +739,29 @@ class WebworkKdbxStore {
   ///
   /// A `webwork.formatVersion` with a newer major than this build reads is
   /// refused with a [WebworkVersionException] naming both versions and
-  /// [locator] (§10); a newer minor loads.
+  /// [locator] (§10); a newer minor loads. An older major is migrated through
+  /// [migrations] on every fragment read, and the document comes back in the
+  /// current format with [WebworkDocument.migratedFrom] set; the next
+  /// [writeInto] rewrites each changed entry, which pushes its pre-migration
+  /// state to the entry history.
+  ///
+  /// `webwork.rootEntry` must name a root-group section entry (§2.1); one that
+  /// does not is refused with a [WebworkFormatException] naming [locator].
+  /// Section ids are normalized to canonical lower case (§2.3).
   WebworkDocument read(KdbxFile file, {String? locator}) {
     final meta = file.body.meta.customData;
-    final rootId = meta[keyRootEntry] ??
+    final rootId = webworkCanonicalSectionId(meta[keyRootEntry] ??
         (throw StateError('KDBX file has no $keyRootEntry meta custom-data — '
-            'not a Webwork container'));
+            'not a Webwork container')));
     final formatVersion =
         meta[keyFormatVersion] ?? WebworkDocument.currentFormatVersion;
     WebworkFormatVersion.checkReadable(formatVersion, location: locator);
+    final plan = migrations.planFor(formatVersion, location: locator);
     final doc = WebworkDocument(
       rootId: rootId,
-      formatVersion: formatVersion,
+      formatVersion:
+          plan == null ? formatVersion : WebworkDocument.currentFormatVersion,
+      migratedFrom: plan?.from,
       version: int.tryParse(meta[keyVersion] ?? '') ?? 0,
     );
     final sectionEntries = <String, KdbxEntry>{};
@@ -695,7 +781,7 @@ class WebworkKdbxStore {
       }
       final WebworkSection section;
       try {
-        section = _readSection(entry);
+        section = _readSection(entry, plan);
       } on WebworkBlockScalarTabException catch (e) {
         // D33 §2.5: a hard load error for this entry alone; the rest of the
         // document loads, and [writeInto] leaves the entry where it is.
@@ -712,7 +798,12 @@ class WebworkKdbxStore {
       sectionEntries[section.id] = entry;
       doc.adoptSection(section);
     }
-    doc.adoptConflicts(_readConflicts(meta[keyConflicts], sectionEntries));
+    if (!doc.sections.containsKey(rootId) &&
+        !doc.partLoadErrors.any((e) => e.sectionId == rootId)) {
+      throw _rootNotASection(rootId, locator);
+    }
+    doc.adoptConflicts(
+        _readConflicts(meta[keyConflicts], sectionEntries, plan));
     doc.markClean();
     return doc;
   }
@@ -786,6 +877,7 @@ class WebworkKdbxStore {
   List<WebworkConflictRecord> _readConflicts(
     String? fragment,
     Map<String, KdbxEntry> sectionEntries,
+    WebworkMigrationPlan? plan,
   ) {
     if (fragment == null || fragment.trim().isEmpty) return const [];
     final decoded = toPlain(yaml.loadYaml(fragment));
@@ -795,7 +887,7 @@ class WebworkKdbxStore {
     }
     final records = <WebworkConflictRecord>[];
     for (final raw in decoded.cast<Map<String, Object?>>()) {
-      final sectionId = raw['section'] as String;
+      final sectionId = webworkCanonicalSectionId(raw['section'] as String);
       final index = raw['loser'] as int;
       final entry = sectionEntries[sectionId];
       final resolves =
@@ -803,13 +895,13 @@ class WebworkKdbxStore {
       records.add(WebworkConflictRecord(
         sectionId: sectionId,
         loser: index.toString(),
-        retained: resolves ? _readSection(entry.history[index]) : null,
+        retained: resolves ? _readSection(entry.history[index], plan) : null,
       ));
     }
     return records;
   }
 
-  WebworkSection _readSection(KdbxEntry entry) {
+  WebworkSection _readSection(KdbxEntry entry, WebworkMigrationPlan? plan) {
     final id = canonicalFromKdbxUuid(entry.uuid);
     final typeName = entry.getString(keyType)?.getText() ??
         (throw StateError('Entry $id has no webwork.type string field'));
@@ -831,12 +923,15 @@ class WebworkKdbxStore {
             'password': entry.getString(KdbxKeyCommon.PASSWORD)!.getText(),
           if (entry.getString(KdbxKeyCommon.URL) != null)
             'url': entry.getString(KdbxKeyCommon.URL)!.getText(),
+          if (entry.getString(keyNotes) != null)
+            'notes': entry.getString(keyNotes)!.getText(),
         },
       );
     }
     final fragment = entry.getString(keyContent)?.getText() ??
         (throw StateError('Entry $id has no webwork.content string field'));
-    final section = codec.decode(fragment);
+    final map = codec.decodeMap(fragment);
+    final section = codec.fromMap(plan == null ? map : plan.migrate(map));
     if (section.id != id) {
       throw StateError(
         'Entry UUID $id does not match section id ${section.id} in its '

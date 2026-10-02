@@ -17,9 +17,11 @@ class SectionCodec {
 
   /// Canonical map form of a section (what the YAML fragment contains).
   ///
-  /// Key order is the ten-field order of format spec §3.1, which §3.4 rule 1
-  /// makes normative: history diffing and merge equality compare fragments
-  /// byte-wise, so a reordering is a spurious change.
+  /// Built from [fields], the declared §3.1 order table (seam S1): one row per
+  /// common field, in the order §3.4 rule 1 makes normative — history
+  /// diffing and merge equality compare fragments byte-wise, so a reordering is
+  /// a spurious change. A row that yields null is omitted. Children entries
+  /// come from [childFields] the same way.
   ///
   /// Three fields are **withheld from a password section** — `content`,
   /// `presentation` and `template` (§7.6, §3.1 fields 9/10). The withholding
@@ -30,30 +32,73 @@ class SectionCodec {
   /// comparison. Withheld rather than rejected, so a section that acquired a
   /// marker before its type changed still saves.
   Map<String, Object?> toMap(WebworkSection section) {
-    final isPassword = webworkWithholdsPasswordContent(section);
-    final presentation = section.presentation;
-    return {
-      'id': section.id,
-      'type': section.type.name,
-      'headline': section.headline,
-      if (section.categories.isNotEmpty) 'categories': section.categories,
-      'created': section.created.toIso8601String(),
-      'modified': section.modified.toIso8601String(),
-      if (!isPassword && section.content.isNotEmpty)
-        'content': _canonicalContent(section),
-      if (section.children.isNotEmpty)
-        'children': [
-          for (final child in section.children)
-            {
-              r'$ref': child.ref.encode(),
-              if (child.embedded) 'embedded': true,
-              if (child.alias != null) 'alias': child.alias,
-            },
-        ],
-      if (!isPassword && presentation != null && !presentation.isEmpty)
-        'presentation': presentation.toMap(),
-      if (!isPassword && section.template) 'template': true,
-    };
+    final map = <String, Object?>{};
+    for (final field in fields) {
+      final value = field.emit(this, section);
+      if (value != null) map[field.key] = value;
+    }
+    return map;
+  }
+
+  /// The §3.1 common fields, in emission order — the declared field-order
+  /// table seam S1 requires in place of a hand-written map. The reserved later
+  /// fields (`presentation`, `template`) already hold their positions; a
+  /// section that does not carry them emits nothing for them.
+  static final List<WebworkFragmentField<WebworkSection>> fields = [
+    WebworkFragmentField('id', (_, s) => s.id),
+    WebworkFragmentField('type', (_, s) => s.type.name),
+    WebworkFragmentField('headline', (_, s) => s.headline),
+    WebworkFragmentField(
+        'categories', (_, s) => s.categories.isEmpty ? null : s.categories),
+    WebworkFragmentField('created', (_, s) => s.created.toIso8601String()),
+    WebworkFragmentField('modified', (_, s) => s.modified.toIso8601String()),
+    WebworkFragmentField(
+      'content',
+      (codec, s) => webworkWithholdsPasswordContent(s) || s.content.isEmpty
+          ? null
+          : codec._canonicalContent(s),
+    ),
+    WebworkFragmentField(
+      'children',
+      (_, s) => s.children.isEmpty
+          ? null
+          : [for (final child in s.children) _childMap(child)],
+    ),
+    WebworkFragmentField(
+      'presentation',
+      (_, s) => webworkWithholdsPasswordContent(s) ||
+              s.presentation == null ||
+              s.presentation!.isEmpty
+          ? null
+          : s.presentation!.toMap(),
+    ),
+    WebworkFragmentField(
+      'template',
+      (_, s) => !webworkWithholdsPasswordContent(s) && s.template ? true : null,
+    ),
+  ];
+
+  /// The keys of [fields], in order.
+  static List<String> get fieldOrder => [for (final f in fields) f.key];
+
+  /// A children entry's fields (§3.2): `$ref`, `embedded` (omitted when
+  /// false), `alias` (omitted when absent).
+  static final List<WebworkFragmentField<WebworkChild>> childFields = [
+    WebworkFragmentField(r'$ref', (_, c) => c.ref.encode()),
+    WebworkFragmentField('embedded', (_, c) => c.embedded ? true : null),
+    WebworkFragmentField('alias', (_, c) => c.alias),
+  ];
+
+  /// The keys of [childFields], in order.
+  static List<String> get childFieldOrder => [for (final f in childFields) f.key];
+
+  static Map<String, Object?> _childMap(WebworkChild child) {
+    final map = <String, Object?>{};
+    for (final field in childFields) {
+      final value = field.emit(const SectionCodec(), child);
+      if (value != null) map[field.key] = value;
+    }
+    return map;
   }
 
   /// [section]'s `content`, in the order §3.4 rule 1 requires of it.
@@ -128,6 +173,35 @@ class SectionCodec {
             : null,
       );
 
+  /// [encode], verified against the §3.4 round-trip requirement: the fragment
+  /// is decoded and re-encoded, and a fragment whose bytes do not survive is
+  /// refused with a [WebworkFormatException] naming the section and
+  /// [location] — writers must not persist one.
+  ///
+  /// Used where a part is **written** (a bundle file, a `.history/` snapshot, a
+  /// KDBX `webwork.content`), not on every comparison: a part left untouched
+  /// because its stored bytes already equal the fragment passed when it was
+  /// written. Values the emitter has no round-trippable spelling for — a NaN, a
+  /// non-string key, a `DateTime` inside `content` — are what this catches.
+  String encodeChecked(WebworkSection section, {String? location}) {
+    final fragment = encode(section);
+    String? reread;
+    Object? failure;
+    try {
+      reread = encode(decode(fragment));
+    } on Object catch (e) {
+      failure = e;
+    }
+    if (reread != fragment) {
+      throw WebworkFormatException(
+        'the fragment of section ${section.id} does not survive the §3.4 '
+        'round trip${failure == null ? '' : ' ($failure)'}; refusing to write it',
+        location: location,
+      );
+    }
+    return fragment;
+  }
+
   /// The designated block-scalar key of format 1.0 (§3.4 rule 4, D33 §2.3).
   static const List<String> scriptSourcePath = ['content', 'source'];
 
@@ -140,7 +214,12 @@ class SectionCodec {
   /// indentation throws [WebworkBlockScalarTabException] naming the line
   /// (§2.5), so the store can report the cause against the part; any other
   /// parse failure propagates as the parser's own exception.
-  WebworkSection decode(String yamlText) {
+  WebworkSection decode(String yamlText) => fromMap(decodeMap(yamlText));
+
+  /// The YAML fragment [yamlText] as a plain mapping, before it becomes a
+  /// section — the form a §10 migration rewrites. Same error contract as
+  /// [decode].
+  Map<String, Object?> decodeMap(String yamlText) {
     final Object? parsed;
     try {
       parsed = yaml.loadYaml(yamlText);
@@ -151,11 +230,16 @@ class SectionCodec {
       }
       rethrow;
     }
-    final map = toPlain(parsed) as Map<String, Object?>;
-    return fromMap(map);
+    return toPlain(parsed) as Map<String, Object?>;
   }
 
+  /// Builds a section from its decoded fragment.
+  ///
+  /// The `id` and every `$ref` UUID come back in canonical lower case (§2.3).
+  /// A `$ref` that breaks the §4.1 grammar rejects the fragment with a
+  /// [WebworkFormatException] naming the section.
   WebworkSection fromMap(Map<String, Object?> map) {
+    final id = webworkCanonicalSectionId(map['id'] as String);
     final childrenRaw = (map['children'] as List?) ?? const [];
     final type = WebworkSectionType.parse(map['type'] as String);
     // D22 §2.3 / D27 §2.2: a reader ignores `presentation` and `template` on a
@@ -163,7 +247,7 @@ class SectionCodec {
     // and never stamped.
     final readsMarkers = !webworkTypeWithholdsContent(type);
     return WebworkSection(
-      id: map['id'] as String,
+      id: id,
       type: type,
       headline: (map['headline'] as String?) ?? '',
       categories: ((map['categories'] as List?) ?? const []).cast<String>().toList(),
@@ -173,7 +257,7 @@ class SectionCodec {
       children: [
         for (final raw in childrenRaw.cast<Map<String, Object?>>())
           WebworkChild(
-            ref: WebworkRef.parse(raw[r'$ref'] as String),
+            ref: _parseRef(raw[r'$ref'] as String, id),
             embedded: (raw['embedded'] as bool?) ?? false,
             alias: raw['alias'] as String?,
           ),
@@ -186,6 +270,24 @@ class SectionCodec {
       template: readsMarkers && ((map['template'] as bool?) ?? false),
     );
   }
+}
+
+/// [ref] parsed, or the §4.1 rejection of the fragment holding it.
+WebworkRef _parseRef(String ref, String sectionId) {
+  try {
+    return WebworkRef.parse(ref);
+  } on FormatException catch (e) {
+    throw WebworkFormatException(e.message, location: 'section $sectionId');
+  }
+}
+
+/// One row of a declared fragment field-order table (§3.4 rule 1, seam S1):
+/// the key, and how its value is taken from a [T]. A null value omits the key.
+final class WebworkFragmentField<T> {
+  final String key;
+  final Object? Function(SectionCodec codec, T value) emit;
+
+  const WebworkFragmentField(this.key, this.emit);
 }
 
 /// The 1-based line of the first tab that sits in a block scalar's

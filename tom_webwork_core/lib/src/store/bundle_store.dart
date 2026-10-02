@@ -6,8 +6,10 @@ import '../model/asset.dart';
 import '../model/conflict.dart';
 import '../model/document.dart';
 import '../model/errors.dart';
+import '../model/format_migration.dart';
 import '../model/format_version.dart';
 import '../model/preferences.dart';
+import '../model/ref.dart';
 import '../model/section.dart';
 import '../model/slug.dart';
 import '../yaml/section_codec.dart';
@@ -70,7 +72,13 @@ class WebworkBundleStore {
 
   final SectionCodec codec;
 
-  const WebworkBundleStore({this.codec = const SectionCodec()});
+  /// The §10 migrations a load applies to a container in an older major.
+  final WebworkFormatMigrations migrations;
+
+  const WebworkBundleStore({
+    this.codec = const SectionCodec(),
+    this.migrations = WebworkFormatMigrations.none,
+  });
 
   // ── Save ────────────────────────────────────────────────────────────────
 
@@ -92,6 +100,12 @@ class WebworkBundleStore {
   ///   rather than overwritten.
   /// * Two sections mapping to one file name (§5.2) fail the save with a
   ///   [WebworkNameCollisionException] before anything is written.
+  /// * A document whose root is not one of its sections (§2.1, §5.3) fails the
+  ///   save with a [WebworkFormatException] before anything is written.
+  /// * Every fragment written is checked against the §3.4 round trip
+  ///   ([SectionCodec.encodeChecked]); one that fails it fails the save.
+  /// * The manifest `sections:` map is emitted sorted by section id, so its
+  ///   bytes do not depend on the order sections were added.
   ///
   /// [locator] names the container in those refusals.
   Future<BundleSaveResult> save(
@@ -122,12 +136,35 @@ class WebworkBundleStore {
       if (!await medium.exists(error.part)) continue;
       newFiles[error.sectionId] = error.part;
     }
+    if (!newFiles.containsKey(stripped.rootId)) {
+      throw _rootNotASection(stripped.rootId, locator);
+    }
+    // Every fragment this save may write, checked against the §3.4 round trip
+    // before the container is touched — so a refusal leaves it as it was. A
+    // part whose stored bytes already equal its fragment is not re-checked: it
+    // passed when it was written, and it is not written now.
+    final fragments = <String, String>{};
+    final oldContents = <String, String>{};
     for (final section in stripped.sections.values) {
-      final fragment = codec.encode(section);
-      final fileName = newFiles[section.id]!;
       final oldFile = oldFiles[section.id];
       if (oldFile != null && await medium.exists(oldFile)) {
-        final oldContent = await medium.readString(oldFile);
+        oldContents[section.id] = await medium.readString(oldFile);
+      }
+      final fragment = codec.encode(section);
+      fragments[section.id] = oldContents[section.id] == fragment
+          ? fragment
+          : codec.encodeChecked(section, location: locator);
+    }
+    final retainedFragments = {
+      for (final entry in extraHistory.entries)
+        entry.key: codec.encodeChecked(entry.value, location: locator),
+    };
+    for (final section in stripped.sections.values) {
+      final fragment = fragments[section.id]!;
+      final fileName = newFiles[section.id]!;
+      final oldFile = oldFiles[section.id];
+      final oldContent = oldContents[section.id];
+      if (oldFile != null && oldContent != null) {
         // The partial changeset (woneprpb34). A section that encodes to exactly
         // what the container already holds, under exactly the name it already
         // has, is not written — so a save costs writes proportional to the
@@ -177,7 +214,7 @@ class WebworkBundleStore {
     final retainedPaths = <String, String>{};
     for (final entry in extraHistory.entries) {
       retainedPaths[entry.key] = await _writeHistory(
-          medium, entry.key, timestamp, codec.encode(entry.value));
+          medium, entry.key, timestamp, retainedFragments[entry.key]!);
     }
 
     // What this bundle has to say about itself, which outlives the save that
@@ -214,7 +251,9 @@ class WebworkBundleStore {
           'formatVersion': WebworkDocument.currentFormatVersion,
           'version': newVersion,
           'root': stripped.rootId,
-          'sections': newFiles,
+          'sections': {
+            for (final id in newFiles.keys.toList()..sort()) id: newFiles[id],
+          },
           if (assets.isNotEmpty) 'assets': assets,
           // §5.7: an empty mapping is written as an *absent* key, so a document
           // that never touches preferences stays byte-identical to one written
@@ -242,15 +281,37 @@ class WebworkBundleStore {
   ///
   /// A manifest whose `formatVersion` has a newer major than this build reads
   /// is refused with a [WebworkVersionException] naming both versions and
-  /// [locator] (§10); a newer minor loads.
+  /// [locator] (§10); a newer minor loads. An older major is migrated through
+  /// [migrations] — every fragment read, before it becomes a section — and the
+  /// document comes back in the current format with
+  /// [WebworkDocument.migratedFrom] set; a missing migration step refuses the
+  /// load with a [WebworkFormatException]. The load writes nothing: the first
+  /// save is the migrating write, and it snapshots every part it rewrites.
+  ///
+  /// Section ids are normalized to canonical lower case (§2.3) — manifest keys,
+  /// `root`, fragment ids, `$ref` targets and conflict records alike. A
+  /// manifest whose `root` is not a key of `sections` is refused with a
+  /// [WebworkFormatException] naming [locator] (§5.3).
   Future<WebworkDocument> load(BundleMedium medium, {String? locator}) async {
     final manifest = await _readManifest(medium, locator: locator);
     if (manifest == null) {
       throw StateError('Bundle has no $manifestFileName manifest');
     }
+    if (!manifest.sections.containsKey(manifest.root)) {
+      throw _rootNotASection(manifest.root, locator);
+    }
+    final plan = migrations.planFor(manifest.formatVersion, location: locator);
+    WebworkSection decodePart(String text) {
+      final map = codec.decodeMap(text);
+      return codec.fromMap(plan == null ? map : plan.migrate(map));
+    }
+
     final doc = WebworkDocument(
       rootId: manifest.root,
-      formatVersion: manifest.formatVersion,
+      formatVersion: plan == null
+          ? manifest.formatVersion
+          : WebworkDocument.currentFormatVersion,
+      migratedFrom: plan?.from,
       version: manifest.version,
       preferences: manifest.preferences,
       storedWarnings: manifest.warnings,
@@ -258,7 +319,7 @@ class WebworkBundleStore {
     for (final entry in manifest.sections.entries) {
       final WebworkSection section;
       try {
-        section = codec.decode(await medium.readString(entry.value));
+        section = decodePart(await medium.readString(entry.value));
       } on WebworkBlockScalarTabException catch (e) {
         // D33 §2.5: a hard load error for this part, and for this part only —
         // a document is not lost because one file in it was hand-broken.
@@ -307,7 +368,7 @@ class WebworkBundleStore {
     for (final record in manifest.conflicts) {
       final path = record.loser;
       if (path != null && await medium.exists(path)) {
-        record.retained = codec.decode(await medium.readString(path));
+        record.retained = decodePart(await medium.readString(path));
       }
     }
     doc.adoptConflicts(manifest.conflicts);
@@ -617,9 +678,18 @@ class WebworkBundleStore {
       medium,
       record.sectionId,
       timestamp,
-      codec.encode(retained),
+      codec.encodeChecked(retained),
     );
   }
+
+  /// §2.1/§5.3: the refusal of a document whose root is not a section.
+  static WebworkFormatException _rootNotASection(
+          String rootId, String? locator) =>
+      WebworkFormatException(
+        'root $rootId is not a key of sections — a document\'s root must be '
+        'one of its sections',
+        location: locator,
+      );
 
   /// The `.history/` file-name stamp: `yyyyMMddTHHmmssSSS`, UTC.
   ///
@@ -650,9 +720,9 @@ class WebworkBundleStore {
     return _Manifest(
       formatVersion: formatVersion,
       version: body['version'] as int,
-      root: body['root'] as String,
+      root: webworkCanonicalSectionId(body['root'] as String),
       sections: ((body['sections'] as Map<String, Object?>?) ?? {})
-          .map((k, v) => MapEntry(k, v as String)),
+          .map((k, v) => MapEntry(webworkCanonicalSectionId(k), v as String)),
       assets: ((body['assets'] as Map<String, Object?>?) ?? {}).map(
           (k, v) => MapEntry(k, (v as Map).cast<String, Object?>())),
       preferences: body['preferences'] == null
@@ -665,7 +735,8 @@ class WebworkBundleStore {
       conflicts: [
         for (final raw in (body['conflicts'] as List?) ?? const [])
           WebworkConflictRecord(
-            sectionId: (raw as Map)['section'] as String,
+            sectionId:
+                webworkCanonicalSectionId((raw as Map)['section'] as String),
             loser: raw['loser'] as String,
           ),
       ],

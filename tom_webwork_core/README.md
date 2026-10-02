@@ -37,7 +37,8 @@ as it was.
 manifest or KDBX meta declaring a newer major than
 `WebworkDocument.currentFormatVersion` is refused on load — and on a save over
 it — with `WebworkVersionException`, whose message names both versions and the
-container's locator; a newer minor loads. Every save writes
+container's locator; a newer minor loads, and an older major is migrated on
+load (see "What a load and a save check" below). Every save writes
 `WebworkDocument.currentFormatVersion`, whatever version the document was read
 in. A bundle save whose sections would share one file name (§5.2) fails with
 `WebworkNameCollisionException`, naming both section ids, before it writes
@@ -828,6 +829,62 @@ A load hands the list to the document as `WebworkDocument.storedWarnings`.
 `webworkStrippedHeadline` reads the section's headline out of one entry. A
 save's own result carries only what that save did. A KDBX container strips
 nothing, and a document read from one has an empty list.
+
+## What a load and a save check (D1 §2–§10)
+
+**The root is a section.** A bundle manifest whose `root` is not a key of
+`sections`, or a KDBX container whose `webwork.rootEntry` names no root-group
+section entry, is refused on load with a `WebworkFormatException` naming the
+container; a save of a document whose root is not one of its sections is
+refused the same way, before anything is written (§2.1, §5.3). A root part
+that failed to load (D33 §2.5) still counts as present.
+
+**Case is never identity.** Every section UUID a store reads — manifest keys
+and `root`, a fragment's `id`, the UUID part of a `$ref`, the KDBX
+`webwork.rootEntry`, the ids of `conflicts:` records — comes back in canonical
+lower case (`webworkCanonicalSectionId`, §2.3). Only a UUID-shaped value is
+touched. `WebworkRef.parse` splits at the **last** `#`, and rejects a missing
+`#` or an empty UUID; inside a fragment that rejection is a
+`WebworkFormatException` naming the section (§4.1).
+
+**The fragment is emitted from a declared table.** `SectionCodec.fields` is
+the §3.1 field-order table (seam S1): one `WebworkFragmentField` per common
+field, `id` to `template`, a null value omitting the key;
+`SectionCodec.childFields` is the same for a children entry (`$ref`,
+`embedded`, `alias`). The manifest's `sections:` map is sorted by id. Rule-4
+quoting escapes `\\`, `\"`, `\n`, `\t` and `\r` by name and every other
+non-printable code point (C0 and C1 controls, DEL, U+2028, U+2029, U+FEFF, a
+lone surrogate) as `\uXXXX`, so any string round-trips in any field.
+
+**A writer refuses what it could not read back.** Every fragment a store
+writes — a bundle file, a `.history/` snapshot, a KDBX `webwork.content` — goes
+through `SectionCodec.encodeChecked`, which decodes and re-encodes it and
+throws a `WebworkFormatException` naming the section when the bytes differ
+(§3.4). The checks run before the container is touched. A part whose stored
+bytes already equal its fragment is not rewritten and not re-checked.
+
+**Password notes are native.** A password section's `content.notes` is written
+to the KDBX entry's `Notes` string field and read back from it
+(`WebworkKdbxStore.keyNotes`), beside UserName, Password and URL (§6.2, §7.6).
+
+**Directory ↔ ZIP is a file copy** (§9.2). `repackageBundle(from, to)` copies
+every file of a bundle — manifest, sections, `assets/`, `.history/` — byte for
+byte into an empty medium; nothing is decoded and `version` does not move. It
+refuses a source with no manifest and a non-empty target. The directory pair
+is `webworkZipFromDirectory` / `webworkDirectoryFromZip` in
+`tom_webwork_io.dart`.
+
+**An older major is migrated on load** (§10). Both stores take a
+`WebworkFormatMigrations` registry (`WebworkFormatMigrations.none` by default
+— 1.0 is the first major) of `WebworkFormatMigration`s, one per major step,
+each rewriting a decoded fragment mapping. A load of an older major applies the
+chain to every fragment it reads, returns the document in the current format
+with `WebworkDocument.migratedFrom` set, and writes nothing; a missing step
+refuses the load with a `WebworkFormatException` naming both versions. The
+first save is the migrating write: it stamps the current version, and every
+part the migration changed is rewritten through the ordinary save, which puts
+the pre-migration bytes in `.history/<uuid>/` (mode a) or the entry's history
+(mode b) first.
 
 ## The asset store (D21 §3)
 
@@ -1658,7 +1715,7 @@ Five libraries, split by what they force a consumer to link:
 | `package:tom_webwork_core/tom_webwork_kdbx.dart` | `kdbx` (GPL-3.0) | the KDBX container: `WebworkKdbxStore`, `WebworkKeyProvider` (the KDBX binding of the key port), the settings store |
 | `package:tom_webwork_core/tom_webwork_github.dart` | `tom_github_api` + an HTTP stack | GitHub-backed storage (D3 §2.3) and issue-thread annotations (D11 §6) |
 | `package:tom_webwork_core/tom_webwork_cipher.dart` | `pointycastle` | D3 §3.2's cache encryption: `WebworkAesGcmCacheCipher` |
-| `package:tom_webwork_core/tom_webwork_io.dart` | `dart:io` | the local filesystem: `LocalFileSystemStorage`, `DirectoryBundleMedium`, the directory save/load pair — and the D3 §7.1 rolling log, `WebworkFileDiagnostics` |
+| `package:tom_webwork_core/tom_webwork_io.dart` | `dart:io` | the local filesystem: `LocalFileSystemStorage`, `DirectoryBundleMedium`, the directory save/load pair, the directory ↔ ZIP repackaging pair (`webworkZipFromDirectory`, `webworkDirectoryFromZip`) — and the D3 §7.1 rolling log, `WebworkFileDiagnostics` |
 
 **Sharing a test helper between packages.** A package's `test/` directory
 cannot be imported from another package, so a helper two packages' suites need
