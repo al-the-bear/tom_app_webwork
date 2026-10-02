@@ -27,7 +27,7 @@ class _QuotaExceeded implements Exception {
 
 /// A medium that refuses writes while [full] is set, and deletes while
 /// [failDeletes] is.
-class _FillableMedium extends MemoryBundleMedium {
+class _FillableMedium extends WebworkMemoryBundleMedium {
   bool full = false;
   bool failDeletes = false;
 

@@ -139,7 +139,7 @@ void main() {
     await tester.pumpWidget(WebworkApp(
       auditLog: WebworkMemoryAuditLog(),
       aiTransports: const [],
-      secrets: InMemoryWebworkSecretStore(),
+      secrets: WebworkInMemorySecretStore(),
       dataDirectory: dir.path,
     ));
     await tester.pumpAndSettle();
@@ -153,7 +153,7 @@ void main() {
 
     final device = WebworkDeviceSettings(
       locator: '${dir.path}/${WebworkDeviceSettings.fileName}',
-      storage: const LocalFileSystemStorage(),
+      storage: const WebworkLocalFileSystemStorage(),
     );
     await tester.runAsync(device.load);
     expect(device.diagnosticsLogPath, log);
@@ -172,7 +172,7 @@ void main() {
 
     final seed = WebworkDeviceSettings(
       locator: '${dir.path}/${WebworkDeviceSettings.fileName}',
-      storage: const LocalFileSystemStorage(),
+      storage: const WebworkLocalFileSystemStorage(),
     );
     await seed.load();
     seed.diagnosticsLogPath = chosen;
@@ -181,7 +181,7 @@ void main() {
     await tester.pumpWidget(WebworkApp(
       auditLog: WebworkMemoryAuditLog(),
       aiTransports: const [],
-      secrets: InMemoryWebworkSecretStore(),
+      secrets: WebworkInMemorySecretStore(),
       dataDirectory: dir.path,
     ));
     await tester.pumpAndSettle();
@@ -201,7 +201,7 @@ void main() {
 
     final device = WebworkDeviceSettings(
       locator: '${dir.path}/${WebworkDeviceSettings.fileName}',
-      storage: const LocalFileSystemStorage(),
+      storage: const WebworkLocalFileSystemStorage(),
     );
     await device.load();
     device.diagnosticsLogPath = chosen;
@@ -211,7 +211,7 @@ void main() {
     // through the §3.4-deterministic YAML the file is.
     final reread = WebworkDeviceSettings(
       locator: '${dir.path}/${WebworkDeviceSettings.fileName}',
-      storage: const LocalFileSystemStorage(),
+      storage: const WebworkLocalFileSystemStorage(),
     );
     await reread.load();
     expect(reread.diagnosticsLogPath, chosen);

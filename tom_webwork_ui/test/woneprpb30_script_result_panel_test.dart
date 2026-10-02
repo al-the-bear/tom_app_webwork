@@ -27,7 +27,7 @@ ScriptRunRecord recordOf({
   int mutationCount = 0,
 }) =>
     ScriptRunRecord.fromResolution(
-      resolveScriptPermissions(
+      webworkResolveScriptPermissions(
         profile: ScriptProfile.full,
         document: narrowed
             ? ScriptingPermissionSet.fromMap({

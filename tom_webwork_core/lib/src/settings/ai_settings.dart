@@ -236,7 +236,7 @@ class WebworkAiSettings {
   /// defaults" are the same situation and must not diverge.
   factory WebworkAiSettings.decode(String? fragment, {String? location}) {
     if (fragment == null || fragment.trim().isEmpty) return defaults;
-    final decoded = toPlain(yaml.loadYaml(fragment));
+    final decoded = webworkToPlain(yaml.loadYaml(fragment));
     if (decoded == null) return defaults;
     if (decoded is! Map) {
       throw WebworkFormatException(
@@ -340,7 +340,7 @@ class WebworkAiSettings {
 
   String encode() {
     final map = toMap();
-    return map.isEmpty ? '' : emitCanonicalFragment(map);
+    return map.isEmpty ? '' : webworkEmitCanonicalFragment(map);
   }
 
   @override

@@ -8,4 +8,4 @@ library;
 
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 
-BundleMedium openBrowserMediumImpl(String namespace) => MemoryBundleMedium();
+WebworkBundleMedium openBrowserMediumImpl(String namespace) => WebworkMemoryBundleMedium();

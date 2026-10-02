@@ -53,7 +53,7 @@ void main() {
       WebworkApp(
         auditLog: log,
         aiTransports: const [],
-        secrets: InMemoryWebworkSecretStore(),
+        secrets: WebworkInMemorySecretStore(),
         dataDirectory: dir.path,
       ),
     );

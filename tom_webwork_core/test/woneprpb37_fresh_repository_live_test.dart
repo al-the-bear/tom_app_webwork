@@ -238,7 +238,7 @@ void main() {
   /// A backend and a store over their own client, closed with the test.
   ({WebworkGitHubStorage storage, WebworkDocumentStore store}) device() {
     final storage = WebworkGitHubStorage(
-      tokens: InMemoryTokenSource([
+      tokens: WebworkInMemoryTokenSource([
         WebworkToken(host: WebworkGitHubStorage.host, secret: token),
       ]),
     );

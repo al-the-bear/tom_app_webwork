@@ -13,7 +13,7 @@ import 'package:tom_webwork_core/tom_webwork_core.dart';
 /// The shared container store. Head-guarded exactly as D3 §2.3 requires.
 ///
 /// Files are held as **bytes**, not text, which is the same primitive a
-/// `BundleMedium` carries and for the same reason: a `.webwork.kdbx` is an
+/// `WebworkBundleMedium` carries and for the same reason: a `.webwork.kdbx` is an
 /// encrypted binary blob and a bundle may hold D21 assets, so a store that
 /// decoded on the way in would corrupt them before a test could open them.
 /// [textSnapshot] decodes on the way out for the callers asserting against a
@@ -182,9 +182,9 @@ class MemoryStorage extends WebworkStorage {
   }
 
   @override
-  Future<BundleMedium> readBundle(String locator) async {
+  Future<WebworkBundleMedium> readBundle(String locator) async {
     _guardRead(locator);
-    return MemoryBundleMedium(remote.snapshot(locator));
+    return WebworkMemoryBundleMedium(remote.snapshot(locator));
   }
 
   @override

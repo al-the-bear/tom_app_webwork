@@ -175,7 +175,7 @@ class ProxyStorage extends WebworkStorage {
   Future<Uint8List> readBytes(String locator) => inner.readBytes(locator);
 
   @override
-  Future<BundleMedium> readBundle(String locator) => inner.readBundle(locator);
+  Future<WebworkBundleMedium> readBundle(String locator) => inner.readBundle(locator);
 
   @override
   Future<String> commit(

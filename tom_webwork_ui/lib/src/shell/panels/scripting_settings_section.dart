@@ -118,7 +118,7 @@ class _ScriptingFieldsState extends State<_ScriptingFields> {
       final withheld = _withheld[profile]!;
       set = set.withProfile(
         profile,
-        ScriptPermissionsNarrowing(
+        WebworkScriptPermissionsNarrowing(
           dcliBridges: withheld.contains('dcliBridges') ? false : null,
           agentsApi: withheld.contains('agentsApi') ? false : null,
           allowSave: withheld.contains('allowSave') ? false : null,

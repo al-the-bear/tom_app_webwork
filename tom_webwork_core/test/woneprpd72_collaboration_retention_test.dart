@@ -27,7 +27,7 @@ WebworkComment comment(int n) => WebworkComment(
 
 void main() {
   group('WONEPRPD72 the plaintext sidecar (D11 §2.1)', () {
-    late MemoryBundleMedium medium;
+    late WebworkMemoryBundleMedium medium;
     late int tick;
 
     /// One session: a store loaded over the folder as it stands.
@@ -48,7 +48,7 @@ void main() {
         ]..sort();
 
     setUp(() {
-      medium = MemoryBundleMedium();
+      medium = WebworkMemoryBundleMedium();
       tick = 0;
     });
 
@@ -188,7 +188,7 @@ void main() {
   group('WONEPRPD72 the encrypted container (D11 §2.2)', () {
     late Directory root;
     late String folder;
-    const storage = LocalFileSystemStorage();
+    const storage = WebworkLocalFileSystemStorage();
     final format = KdbxFormat();
     final keys = WebworkKeyProvider(
       defaultKey: Credentials(ProtectedValue.fromString('c')),

@@ -18,7 +18,7 @@ import 'package:tom_webwork_ui/tom_webwork_ui.dart';
 ForgeWebworkEditor hostWebworkInForge(String locator) {
   final keys = WebworkKeyController(
     provider: WebworkMemoryKeyRegistry(),
-    store: InMemoryWebworkKeyStore(),
+    store: WebworkInMemoryKeyStore(),
   );
   final app = WebworkAppState(
     workspace: WebworkWorkspaceController(),

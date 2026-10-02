@@ -63,13 +63,13 @@ WebworkDocument _doc() {
 Future<WebworkAppState> _shell(WidgetTester tester) async {
   final keys = WebworkKeyController(
     provider: WebworkKeyProvider(),
-    store: InMemoryWebworkKeyStore(),
+    store: WebworkInMemoryKeyStore(),
   );
   final app = WebworkAppState(
     workspace: WebworkWorkspaceController(),
     lifecycle: WebworkLifecycleController(
       keys: keys,
-      backends: const [LocalFileSystemStorage()],
+      backends: const [WebworkLocalFileSystemStorage()],
     ),
     keys: keys,
     ai: WebworkAiController(provider: _Available()),

@@ -90,7 +90,7 @@ import 'package:tom_webwork_views/tom_webwork_views.dart';
 void main() {
   final keys = WebworkKeyController(
     provider: WebworkMemoryKeyRegistry(),
-    store: InMemoryWebworkKeyStore(),
+    store: WebworkInMemoryKeyStore(),
   );
   final app = WebworkAppState(
     workspace: WebworkWorkspaceController(),

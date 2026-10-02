@@ -102,14 +102,14 @@ class WebworkKdbxStore {
   }
 
   final KdbxFormat format;
-  final SectionCodec codec;
+  final WebworkSectionCodec codec;
 
   /// The §10 migrations a read applies to a container in an older major.
   final WebworkFormatMigrations migrations;
 
   WebworkKdbxStore({
     KdbxFormat? format,
-    this.codec = const SectionCodec(),
+    this.codec = const WebworkSectionCodec(),
     this.migrations = WebworkFormatMigrations.none,
   }) : format = format ?? KdbxFormat();
 
@@ -151,7 +151,7 @@ class WebworkKdbxStore {
   /// Refused before the file is touched, with a [WebworkFormatException]
   /// naming [locator]: a document whose root is not one of its sections
   /// (§2.1), and a section whose fragment fails the §3.4 round trip
-  /// ([SectionCodec.encodeChecked]).
+  /// ([WebworkSectionCodec.encodeChecked]).
   void writeInto(
     WebworkDocument doc,
     KdbxFile file, {
@@ -184,7 +184,7 @@ class WebworkKdbxStore {
     KdbxEntry? preferencesEntry;
     KdbxEntry? assetsEntry;
     for (final entry in group.entries) {
-      final entryId = canonicalFromKdbxUuid(entry.uuid);
+      final entryId = webworkCanonicalFromKdbxUuid(entry.uuid);
       if (isNonSectionEntry(entry)) {
         // The reserved entries this build owns; every other non-section entry
         // is left exactly where it is, and so survives the stale sweep below.
@@ -222,7 +222,7 @@ class WebworkKdbxStore {
       }
       if (entry == null) {
         entry = KdbxEntry.create(file, group)
-          ..assignUuid(kdbxUuidFromCanonical(section.id));
+          ..assignUuid(webworkKdbxUuidFromCanonical(section.id));
         group.addEntry(entry);
       }
       _writeSection(section, entry, fragment: fragments[section.id]);
@@ -289,7 +289,7 @@ class WebworkKdbxStore {
   ) {
     final stored = <String, String?>{
       for (final entry in file.body.rootGroup.entries)
-        canonicalFromKdbxUuid(entry.uuid):
+        webworkCanonicalFromKdbxUuid(entry.uuid):
             entry.getString(keyContent)?.getText(),
     };
     final fragments = <String, String>{};
@@ -334,7 +334,7 @@ class WebworkKdbxStore {
     final index = <String, KdbxEntry>{};
     for (final entry in group.getAllEntries()) {
       if (entry.parent == group) continue; // already a live section
-      index.putIfAbsent(canonicalFromKdbxUuid(entry.uuid), () => entry);
+      index.putIfAbsent(webworkCanonicalFromKdbxUuid(entry.uuid), () => entry);
     }
     return index;
   }
@@ -419,7 +419,7 @@ class WebworkKdbxStore {
 
     final meta = file.body.meta.customData;
     if (records.isNotEmpty) {
-      meta[keyConflicts] = emitCanonicalFragment(records);
+      meta[keyConflicts] = webworkEmitCanonicalFragment(records);
       return;
     }
     // Nothing unresolved: the key **goes away**, rather than staying behind
@@ -468,7 +468,7 @@ class WebworkKdbxStore {
     final byId = <String, KdbxEntry>{};
     for (final entry in file.body.rootGroup.getAllEntries()) {
       if (entry.getString(keyType) == null) continue;
-      final id = canonicalFromKdbxUuid(entry.uuid);
+      final id = webworkCanonicalFromKdbxUuid(entry.uuid);
       // The asset entry's history is where retired assets live (§6.6), and,
       // like the bundle's `.history/.assets/`, it is append-only: pruning it
       // would orphan an image a retained section snapshot still names.
@@ -530,7 +530,7 @@ class WebworkKdbxStore {
       meta.remove(keyConflicts);
       return;
     }
-    meta[keyConflicts] = emitCanonicalFragment(records);
+    meta[keyConflicts] = webworkEmitCanonicalFragment(records);
   }
 
   /// What a save says when a §8.4 record cannot be written.
@@ -571,7 +571,7 @@ class WebworkKdbxStore {
     var entry = existing;
     if (entry == null) {
       entry = KdbxEntry.create(file, group)
-        ..assignUuid(kdbxUuidFromCanonical(preferencesEntryUuid));
+        ..assignUuid(webworkKdbxUuidFromCanonical(preferencesEntryUuid));
       group.addEntry(entry);
     } else if (entry.getString(keyContent)?.getText() == fragment) {
       return; // Untouched — no spurious history snapshot.
@@ -613,7 +613,7 @@ class WebworkKdbxStore {
       for (final id in keep.toList()..sort())
         id: held[id]?.metadata() ?? _storedMetadata(existing, id),
     }..removeWhere((_, v) => v == null);
-    final fragment = metadata.isEmpty ? '' : emitCanonicalFragment(metadata);
+    final fragment = metadata.isEmpty ? '' : webworkEmitCanonicalFragment(metadata);
 
     if (keep.isEmpty && existing == null) {
       _retireUnheld(doc, live);
@@ -632,7 +632,7 @@ class WebworkKdbxStore {
     var entry = existing;
     if (entry == null) {
       entry = KdbxEntry.create(file, group)
-        ..assignUuid(kdbxUuidFromCanonical(assetsEntryUuid));
+        ..assignUuid(webworkKdbxUuidFromCanonical(assetsEntryUuid));
       group.addEntry(entry);
     }
     final target = entry;
@@ -669,7 +669,7 @@ class WebworkKdbxStore {
   Map<String, Object?>? _storedMetadata(KdbxEntry? entry, String id) {
     final fragment = entry?.getString(keyContent)?.getText();
     if (fragment == null || fragment.trim().isEmpty) return null;
-    final map = toPlain(yaml.loadYaml(fragment));
+    final map = webworkToPlain(yaml.loadYaml(fragment));
     if (map is! Map) return null;
     final meta = map[id];
     return meta is Map ? meta.cast<String, Object?>() : null;
@@ -686,7 +686,7 @@ class WebworkKdbxStore {
     String? fragment,
   }) {
     final entry = KdbxEntry.create(file, group, isHistoryEntry: true)
-      ..assignUuid(kdbxUuidFromCanonical(section.id));
+      ..assignUuid(webworkKdbxUuidFromCanonical(section.id));
     _writeSection(section, entry, fragment: fragment);
     return entry;
   }
@@ -769,7 +769,7 @@ class WebworkKdbxStore {
     final sectionEntries = <String, KdbxEntry>{};
     for (final entry in file.body.rootGroup.entries) {
       if (isNonSectionEntry(entry)) {
-        final entryId = canonicalFromKdbxUuid(entry.uuid);
+        final entryId = webworkCanonicalFromKdbxUuid(entry.uuid);
         if (entryId == preferencesEntryUuid) {
           doc.adoptPreferences(WebworkPreferences.decode(
             entry.getString(keyContent)?.getText() ?? '',
@@ -787,7 +787,7 @@ class WebworkKdbxStore {
       } on WebworkBlockScalarTabException catch (e) {
         // D33 §2.5: a hard load error for this entry alone; the rest of the
         // document loads, and [writeInto] leaves the entry where it is.
-        final id = canonicalFromKdbxUuid(entry.uuid);
+        final id = webworkCanonicalFromKdbxUuid(entry.uuid);
         doc.adoptPartLoadError(WebworkPartLoadError(
           container: locator,
           part: id,
@@ -820,7 +820,7 @@ class WebworkKdbxStore {
     final fragment = entry.getString(keyContent)?.getText() ?? '';
     final map = fragment.trim().isEmpty
         ? const <String, Object?>{}
-        : (toPlain(yaml.loadYaml(fragment)) as Map).cast<String, Object?>();
+        : (webworkToPlain(yaml.loadYaml(fragment)) as Map).cast<String, Object?>();
     for (final item in map.entries) {
       final binary = entry.getBinary(KdbxKey(item.key));
       if (binary == null) continue;
@@ -885,7 +885,7 @@ class WebworkKdbxStore {
     String? locator,
   ) {
     if (fragment == null || fragment.trim().isEmpty) return const [];
-    final decoded = toPlain(yaml.loadYaml(fragment));
+    final decoded = webworkToPlain(yaml.loadYaml(fragment));
     if (decoded is! List) {
       throw WebworkFormatException(
         '$keyConflicts must be a list, found ${decoded.runtimeType} — not a '
@@ -921,7 +921,7 @@ class WebworkKdbxStore {
     WebworkMigrationPlan? plan,
     String? locator,
   ) {
-    final id = canonicalFromKdbxUuid(entry.uuid);
+    final id = webworkCanonicalFromKdbxUuid(entry.uuid);
     try {
       return _readSectionOf(entry, id, plan);
     } on WebworkFormatException catch (e) {
@@ -988,7 +988,7 @@ class WebworkKdbxStore {
 
   // There is deliberately **no** container-level merge here. Two divergent
   // `.webwork.kdbx` copies reconcile the way two divergent bundles do — read
-  // both, `mergeDocuments` against the common ancestor, [writeInto] the result
+  // both, `webworkMergeDocuments` against the common ancestor, [writeInto] the result
   // — which is what makes §8.3 one contract rather than a rule for mode a and a
   // library call for mode b.
   //

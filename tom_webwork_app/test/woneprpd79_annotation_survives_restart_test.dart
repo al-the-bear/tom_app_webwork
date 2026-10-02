@@ -25,7 +25,7 @@ final key = Credentials(ProtectedValue.fromString('collaboration'));
 
 /// One process of the desktop app, as far as annotations go.
 class Process {
-  Process(String folder, BundleMedium device, WebworkCollaborationForm form) {
+  Process(String folder, WebworkBundleMedium device, WebworkCollaborationForm form) {
     final keys = WebworkKeyProvider(defaultKey: key);
     scheduler = WebworkSyncScheduler();
     sync = WebworkSyncController(
@@ -37,13 +37,13 @@ class Process {
       sync: sync,
       createStore: webworkAnnotationStores(
         keys: keys,
-        tokens: InMemoryTokenSource(const []),
+        tokens: WebworkInMemoryTokenSource(const []),
         journalMedium: device,
-        storageBackends: const [LocalFileSystemStorage()],
+        storageBackends: const [WebworkLocalFileSystemStorage()],
       ),
       syncUnits: webworkCollaborationSyncUnits(
         documents: WebworkDocumentStore(
-          backends: const [LocalFileSystemStorage()],
+          backends: const [WebworkLocalFileSystemStorage()],
           codecs: const [],
         ),
         keys: keys,
@@ -66,7 +66,7 @@ class Process {
 void main() {
   late Directory folder;
   late String locator;
-  late MemoryBundleMedium device;
+  late WebworkMemoryBundleMedium device;
 
   setUp(() {
     folder = Directory(p.join(
@@ -75,7 +75,7 @@ void main() {
     ))
       ..createSync(recursive: true);
     locator = p.join(folder.path, 'handbook.webwork');
-    device = MemoryBundleMedium();
+    device = WebworkMemoryBundleMedium();
   });
 
   tearDown(() {
@@ -121,7 +121,7 @@ void main() {
       await second.scheduler.tick();
 
       expect(file.existsSync(), isTrue);
-      final third = Process(folder.path, MemoryBundleMedium(), form);
+      final third = Process(folder.path, WebworkMemoryBundleMedium(), form);
       addTearDown(third.kill);
       await third.annotations.retain(locator);
       expect(

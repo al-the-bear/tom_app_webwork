@@ -16,7 +16,7 @@ import 'todo.dart';
 /// Identical to the D9 appointment time form on purpose — a collaboration file
 /// holds both, and two timestamp spellings in one document would be a
 /// round-trip hazard for no gain.
-String encodeAnnotationTime(DateTime value) {
+String webworkEncodeAnnotationTime(DateTime value) {
   final u = value.toUtc();
   String p2(int v) => v.toString().padLeft(2, '0');
   return '${u.year.toString().padLeft(4, '0')}-${p2(u.month)}-${p2(u.day)}'
@@ -31,7 +31,7 @@ final RegExp _instantRe = RegExp(r'^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z$');
 /// file was produced by something that does not share this contract, and
 /// accepting it silently would let a non-canonical value survive a save and
 /// break the byte-identical determinism the codec promises.
-DateTime decodeAnnotationTime(Object value, String field) {
+DateTime webworkDecodeAnnotationTime(Object value, String field) {
   final text = value.toString();
   if (!_instantRe.hasMatch(text)) {
     throw FormatException(
@@ -41,8 +41,8 @@ DateTime decodeAnnotationTime(Object value, String field) {
 }
 
 /// Truncates to the second, so a value handed in from `DateTime.now()`
-/// round-trips through [encodeAnnotationTime] unchanged.
-DateTime canonicalAnnotationTime(DateTime value) {
+/// round-trips through [webworkEncodeAnnotationTime] unchanged.
+DateTime webworkCanonicalAnnotationTime(DateTime value) {
   final u = value.toUtc();
   return DateTime.utc(u.year, u.month, u.day, u.hour, u.minute, u.second);
 }
@@ -66,8 +66,8 @@ class WebworkAnnotationEnvelope {
     DateTime? updated,
     required this.author,
     this.blockId,
-  })  : created = canonicalAnnotationTime(created),
-        updated = updated == null ? null : canonicalAnnotationTime(updated);
+  })  : created = webworkCanonicalAnnotationTime(created),
+        updated = updated == null ? null : webworkCanonicalAnnotationTime(updated);
 
   /// The timestamp merge compares on (D11 §7.2): `updated`, or `created` when
   /// the annotation was never edited.
@@ -94,8 +94,8 @@ class WebworkAnnotationEnvelope {
   /// The envelope keys, in the D11 §1.5 order, ready to be appended to a
   /// payload map.
   Map<String, Object?> toMap() => {
-        'created': encodeAnnotationTime(created),
-        if (updated != null) 'updated': encodeAnnotationTime(updated!),
+        'created': webworkEncodeAnnotationTime(created),
+        if (updated != null) 'updated': webworkEncodeAnnotationTime(updated!),
         'author': author,
         if (blockId != null) 'blockId': blockId,
       };
@@ -112,8 +112,8 @@ class WebworkAnnotationEnvelope {
     }
     final updated = map['updated'];
     return WebworkAnnotationEnvelope(
-      created: decodeAnnotationTime(created, 'created'),
-      updated: updated == null ? null : decodeAnnotationTime(updated, 'updated'),
+      created: webworkDecodeAnnotationTime(created, 'created'),
+      updated: updated == null ? null : webworkDecodeAnnotationTime(updated, 'updated'),
       author: author,
       blockId: map['blockId'] as String?,
     );
@@ -132,7 +132,7 @@ class WebworkAnnotationEnvelope {
 
   @override
   String toString() =>
-      'WebworkAnnotationEnvelope($author @ ${encodeAnnotationTime(mergeStamp)})';
+      'WebworkAnnotationEnvelope($author @ ${webworkEncodeAnnotationTime(mergeStamp)})';
 }
 
 /// A D8 todo anchored on a section: the shared payload **verbatim**, plus the

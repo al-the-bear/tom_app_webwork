@@ -28,7 +28,7 @@ typedef WebworkSectionTextExtractor = String Function(WebworkSection section);
 /// stays a legitimate answer (`container`, `password`); it is now a decision
 /// spelled `_extractNone` rather than an omission.
 Map<WebworkSectionType, WebworkSectionTextExtractor>
-defaultSectionTextExtractors() => {
+webworkDefaultSectionTextExtractors() => {
   WebworkSectionType.text: _extractText,
   WebworkSectionType.spreadsheet: _extractSpreadsheet,
   WebworkSectionType.todo: _extractTodo,
@@ -81,7 +81,7 @@ String _extractScript(WebworkSection section) {
 /// deleted would put text in a comment that the user never selected.
 String webworkSectionPlainText(WebworkSection section, {String? blockId}) {
   if (blockId == null) {
-    final extractor = defaultSectionTextExtractors()[section.type];
+    final extractor = webworkDefaultSectionTextExtractors()[section.type];
     return extractor == null ? '' : extractor(section);
   }
   return switch (section.type) {

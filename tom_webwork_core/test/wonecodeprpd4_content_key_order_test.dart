@@ -24,7 +24,7 @@ const idB = 'd4000000-0000-4000-8000-000000000002';
 
 final t0 = DateTime.utc(2026, 9, 29, 9);
 
-const codec = SectionCodec();
+const codec = WebworkSectionCodec();
 
 WebworkSection _section(WebworkSectionType type, Map<String, Object?> content) =>
     WebworkSection(
@@ -38,7 +38,7 @@ WebworkSection _section(WebworkSectionType type, Map<String, Object?> content) =
 
 /// Encodes and reads back the `content` mapping as plain Dart, in emitted order.
 Map<String, Object?> _emitted(WebworkSection section) {
-  final map = toPlain(yaml.loadYaml(codec.encode(section))) as Map<String, Object?>;
+  final map = webworkToPlain(yaml.loadYaml(codec.encode(section))) as Map<String, Object?>;
   return map['content'] as Map<String, Object?>;
 }
 

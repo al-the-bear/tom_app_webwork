@@ -7,15 +7,15 @@ import 'bundle_medium.dart';
 
 /// Bundle backed by a real directory on disk (`mydoc.webwork/`).
 ///
-/// Separated from the [BundleMedium] contract and the in-memory
+/// Separated from the [WebworkBundleMedium] contract and the in-memory
 /// implementation so that the one `dart:io` import stays on the io side of the
-/// entry-point seam: the bundle store itself is written against [BundleMedium]
+/// entry-point seam: the bundle store itself is written against [WebworkBundleMedium]
 /// and therefore links on web, where D3 §5 gives the platform a GitHub backend
 /// and no local filesystem at all.
-class DirectoryBundleMedium extends BundleMedium {
+class WebworkDirectoryBundleMedium extends WebworkBundleMedium {
   final Directory root;
 
-  DirectoryBundleMedium(this.root);
+  WebworkDirectoryBundleMedium(this.root);
 
   File _file(String path) => File(p.join(root.path, path));
 
@@ -28,7 +28,7 @@ class DirectoryBundleMedium extends BundleMedium {
 
   /// Writes through a sibling temp file and renames it over the target.
   ///
-  /// The rename is what makes the write atomic (see [BundleMedium]): it is a
+  /// The rename is what makes the write atomic (see [WebworkBundleMedium]): it is a
   /// single directory operation on every filesystem Webwork targets, so a
   /// reader sees the old file or the new one and never a prefix. A **sibling**
   /// rather than a system temp directory, because rename is only atomic — and

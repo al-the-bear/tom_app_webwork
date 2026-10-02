@@ -70,7 +70,7 @@ void main() {
         // Deliberately not "some large number": the filesystem's own limits are
         // not Webwork's to restate, and a wrong restatement would refuse an
         // asset that would have saved fine.
-        expect(LocalFileSystemStorage().maxObjectBytes, isNull);
+        expect(WebworkLocalFileSystemStorage().maxObjectBytes, isNull);
       },
     );
 
@@ -78,7 +78,7 @@ void main() {
       'B15-3: the GitHub backend publishes the measured blob ceiling [0803]',
       () {
         final storage = WebworkGitHubStorage(
-          tokens: InMemoryTokenSource([
+          tokens: WebworkInMemoryTokenSource([
             const WebworkToken(
               host: WebworkGitHubStorage.host,
               secret: 'unused — the ceiling is a static property',

@@ -1,14 +1,14 @@
 /// woneprpc64 — the collaboration sidecar over a **real folder holding real
 /// documents**, and the two cross-cutting indexes reading from it.
 ///
-/// `woneprpb5` already drives D11 §4.1/§4.2 through `LocalFileSystemStorage`
+/// `woneprpb5` already drives D11 §4.1/§4.2 through `WebworkLocalFileSystemStorage`
 /// over a temp directory, so the precedence rules are not unit-tested against
 /// fakes. What was never exercised on a filesystem is everything *after* the
 /// decision:
 ///
-/// * **The plaintext sidecar has only ever run over `MemoryBundleMedium`.**
+/// * **The plaintext sidecar has only ever run over `WebworkMemoryBundleMedium`.**
 ///   Every `WebworkSidecarAnnotationStore` test in this package uses one, so
-///   `DirectoryBundleMedium` — the binding a desktop build actually gets — had
+///   `WebworkDirectoryBundleMedium` — the binding a desktop build actually gets — had
 ///   no coverage at all, `.history/collaboration/` included.
 /// * **Neither index has ever been fed from disk.** `WebworkTodoIndex` and
 ///   `WebworkEventIndex` are tested over fake stores and in-memory media, so
@@ -101,7 +101,7 @@ WebworkAppointment sidecarAppointment() => WebworkAppointment(
 void main() {
   late Directory folder;
   late WebworkAnnotationScope scope;
-  const storage = LocalFileSystemStorage();
+  const storage = WebworkLocalFileSystemStorage();
 
   final key = Credentials(ProtectedValue.fromString('woneprpc64'));
   WebworkKeyProvider keys() => WebworkKeyProvider(defaultKey: key);
@@ -136,7 +136,7 @@ void main() {
   WebworkSidecarAnnotationStore plaintextStore() =>
       WebworkSidecarAnnotationStore(
         scope: scope,
-        medium: DirectoryBundleMedium(folder),
+        medium: WebworkDirectoryBundleMedium(folder),
       );
 
   WebworkKdbxAnnotationStore encryptedStore() => WebworkKdbxAnnotationStore(
@@ -164,7 +164,7 @@ void main() {
 
       // Rule 3, bottom of the ladder: nothing here yet.
       expect(
-        ((await collaborationFormFor(storage: storage, scope: scope))).form,
+        ((await webworkCollaborationFormFor(storage: storage, scope: scope))).form,
         WebworkCollaborationForm.yaml,
       );
 
@@ -172,14 +172,14 @@ void main() {
       await writeKdbxDocument();
       await writeBundleDocument();
       expect(
-        ((await collaborationFormFor(storage: storage, scope: scope))).form,
+        ((await webworkCollaborationFormFor(storage: storage, scope: scope))).form,
         WebworkCollaborationForm.kdbx,
       );
 
       // Rule 2 outranks it: an encrypted document is a hint about the user's
       // habits, the setting is an instruction.
       expect(
-        (await collaborationFormFor(
+        (await webworkCollaborationFormFor(
           storage: storage,
           scope: scope,
           configured: WebworkCollaborationForm.yaml,
@@ -193,7 +193,7 @@ void main() {
       // an error anybody sees — it is annotations silently split in two.
       await seed(plaintextStore());
       expect(
-        (await collaborationFormFor(
+        (await webworkCollaborationFormFor(
           storage: storage,
           scope: scope,
           configured: WebworkCollaborationForm.kdbx,
@@ -209,29 +209,29 @@ void main() {
       // A bundle is a *directory*, and it is not named `.webwork.kdbx`, so
       // the name rule alone already rejects it.
       await writeBundleDocument();
-      expect(await folderHoldsKdbxDocument(storage: storage, scope: scope),
+      expect(await webworkFolderHoldsKdbxDocument(storage: storage, scope: scope),
           isFalse);
 
       // The shape the name rule alone does NOT reject, and the reason
-      // `folderHoldsKdbxDocument` asks `isFile`: a *directory* whose name ends
+      // `webworkFolderHoldsKdbxDocument` asks `isFile`: a *directory* whose name ends
       // in `.webwork.kdbx`. Nothing in Webwork writes one — a KDBX document is
       // a single file by definition — but the folder is a user's, and a
       // synced or hand-made directory can be called anything. Without the
       // check, its mere presence would make every later folder encrypted.
       Directory(p.join(folder.path, 'imposter.webwork.kdbx'))
           .createSync(recursive: true);
-      expect(await folderHoldsKdbxDocument(storage: storage, scope: scope),
+      expect(await webworkFolderHoldsKdbxDocument(storage: storage, scope: scope),
           isFalse);
 
       // The sidecar itself ends in `.webwork.kdbx` and must not count, or the
       // first encrypted sidecar would make every later folder encrypted by
       // its own existence.
       await seed(encryptedStore());
-      expect(await folderHoldsKdbxDocument(storage: storage, scope: scope),
+      expect(await webworkFolderHoldsKdbxDocument(storage: storage, scope: scope),
           isFalse);
 
       await writeKdbxDocument();
-      expect(await folderHoldsKdbxDocument(storage: storage, scope: scope),
+      expect(await webworkFolderHoldsKdbxDocument(storage: storage, scope: scope),
           isTrue);
     });
   });
@@ -245,7 +245,7 @@ void main() {
       final file =
           File(p.join(folder.path, WebworkCollaborationFiles.yaml));
       expect(file.existsSync(), isTrue,
-          reason: 'every sidecar test before this used MemoryBundleMedium, so '
+          reason: 'every sidecar test before this used WebworkMemoryBundleMedium, so '
               'the binding a desktop build gets had no coverage');
 
       final reopened = plaintextStore();

@@ -123,13 +123,13 @@ final class _MemoryStore extends WebworkAnnotationStoreBase {
 WebworkAppState _buildState({bool annotations = false}) {
   final keys = WebworkKeyController(
     provider: WebworkKeyProvider(),
-    store: InMemoryWebworkKeyStore(),
+    store: WebworkInMemoryKeyStore(),
   );
   final app = WebworkAppState(
     workspace: WebworkWorkspaceController(),
     lifecycle: WebworkLifecycleController(
       keys: keys,
-      backends: const [LocalFileSystemStorage()],
+      backends: const [WebworkLocalFileSystemStorage()],
     ),
     keys: keys,
     annotations: !annotations

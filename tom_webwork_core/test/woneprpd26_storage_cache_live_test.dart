@@ -85,10 +85,10 @@ void main() {
 
   /// One launch: a backend and a cache object, both new, over [medium].
   ({WebworkGitHubStorage storage, WebworkDocumentStore store}) process(
-    BundleMedium medium,
+    WebworkBundleMedium medium,
   ) {
     final storage = WebworkGitHubStorage(
-      tokens: InMemoryTokenSource([
+      tokens: WebworkInMemoryTokenSource([
         WebworkToken(host: WebworkGitHubStorage.host, secret: config.token),
       ]),
       cache: WebworkStorageCache(medium: medium),
@@ -107,7 +107,7 @@ void main() {
       () async {
     final locator =
         scratchBranch.locator('${liveRunPrefix()}/cached.webwork');
-    final medium = MemoryBundleMedium();
+    final medium = WebworkMemoryBundleMedium();
 
     final writer = process(medium);
     final saved = await writer.store.create(locator, sampleDoc(), now: t0);

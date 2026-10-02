@@ -9,7 +9,7 @@ import 'section.dart';
 
 /// The §5.3 spreadsheet body format identifier semantics: each cell is
 /// exactly one of **value / formula / embedded section** (requirement r).
-enum SheetCellKind { value, formula, section }
+enum WebworkSheetCellKind { value, formula, section }
 
 /// A spreadsheet cell address like `B12` (column letters + 1-based row).
 class CellAddress implements Comparable<CellAddress> {
@@ -99,11 +99,11 @@ class WebworkSheetCell {
       : value = null,
         formula = null;
 
-  SheetCellKind get kind => formula != null
-      ? SheetCellKind.formula
+  WebworkSheetCellKind get kind => formula != null
+      ? WebworkSheetCellKind.formula
       : ref != null
-          ? SheetCellKind.section
-          : SheetCellKind.value;
+          ? WebworkSheetCellKind.section
+          : WebworkSheetCellKind.value;
 
   /// Parses a §5.3 cell map, enforcing the exactly-one-of rule.
   static WebworkSheetCell fromMap(String address, Map<String, Object?> map) {
@@ -123,9 +123,9 @@ class WebworkSheetCell {
   }
 
   Map<String, Object?> toMap() => switch (kind) {
-        SheetCellKind.value => {'value': value},
-        SheetCellKind.formula => {'formula': formula},
-        SheetCellKind.section => {r'$ref': ref!.encode()},
+        WebworkSheetCellKind.value => {'value': value},
+        WebworkSheetCellKind.formula => {'formula': formula},
+        WebworkSheetCellKind.section => {r'$ref': ref!.encode()},
       };
 }
 
@@ -172,7 +172,7 @@ class WebworkSheet {
 /// Codec between [WebworkSheet] and the §5.3 spreadsheet `content` map.
 ///
 /// Emission is deterministic (columns in listed order, cells sorted by
-/// column-then-row) so saves through [emitYamlDocument] are byte-identical.
+/// column-then-row) so saves through [webworkEmitYamlDocument] are byte-identical.
 class WebworkSheetCodec {
   const WebworkSheetCodec();
 
@@ -311,7 +311,7 @@ class WebworkSheetCodec {
   ) {
     final cell = sheet.cells[address];
     if (cell == null) return '';
-    if (cell.kind == SheetCellKind.section) return cell.ref!.encode();
+    if (cell.kind == WebworkSheetCellKind.section) return cell.ref!.encode();
     return engine.valueOf(address).display;
   }
 }

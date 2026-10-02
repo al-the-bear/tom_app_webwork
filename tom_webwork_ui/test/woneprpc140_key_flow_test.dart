@@ -50,7 +50,7 @@ WebworkDocument _doc() {
   final provider = WebworkKeyProvider();
   final keys = WebworkKeyController(
     provider: provider,
-    store: InMemoryWebworkKeyStore(),
+    store: WebworkInMemoryKeyStore(),
   );
   return (
     keys: keys,

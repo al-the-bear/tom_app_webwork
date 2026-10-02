@@ -2,7 +2,7 @@
 ///
 /// This is the one function that has to know all three backends, and it is in
 /// the **composition root** for the reason seam S26 exists: the three take
-/// three unrelated transports — a `BundleMedium`, a `WebworkStorage` plus a
+/// three unrelated transports — a `WebworkBundleMedium`, a `WebworkStorage` plus a
 /// `WebworkKeyProvider`, a `GitHubApiClient` — and two of them sit behind
 /// non-default `tom_webwork_core` entry points. A shell that built them would
 /// drag `kdbx` and an HTTP stack into every build, including the web one that
@@ -10,7 +10,7 @@
 /// this file supplies it, exactly as `WebworkLifecycleController.backends`
 /// takes its storage backends from here rather than defaulting them.
 ///
-/// It never *chooses* a backend — `resolveAnnotationBackend` already did that
+/// It never *chooses* a backend — `webworkResolveAnnotationBackend` already did that
 /// (D11 §5), inside the controller, from the settings. This only builds what
 /// was chosen, and refuses when it cannot: a missing GitHub credential raises
 /// [WebworkAnnotationBackendUnavailable], which the controller records and the
@@ -42,7 +42,7 @@ import 'package:tom_webwork_ui/tom_webwork_ui.dart';
 /// [storageBackends] is the **same set** `WebworkLifecycleController.backends`
 /// is given, and it is a set rather than one backend because the sidecar has to
 /// be built over the transport that can actually reach the folder (woneprpc76).
-/// This took a single `LocalFileSystemStorage` and resolved nothing, so a
+/// This took a single `WebworkLocalFileSystemStorage` and resolved nothing, so a
 /// GitHub folder switched to the sidecar backend got a
 /// `WebworkSidecarAnnotationStore` over a **local directory named
 /// `github:owner/repo/…`** — silently, with no warning, from a shipped UI
@@ -54,7 +54,7 @@ import 'package:tom_webwork_ui/tom_webwork_ui.dart';
 WebworkAnnotationStoreFactory webworkAnnotationStores({
   required WebworkKeyProvider keys,
   required WebworkTokenSource tokens,
-  required BundleMedium journalMedium,
+  required WebworkBundleMedium journalMedium,
   required List<WebworkStorage> storageBackends,
   WebworkDiagnostics diagnostics = const WebworkNullDiagnostics(),
 }) =>
@@ -103,31 +103,31 @@ WebworkStorage _storageFor(
   );
 }
 
-/// Whether a **synchronous** [BundleMedium] can address [folder].
+/// Whether a **synchronous** [WebworkBundleMedium] can address [folder].
 ///
 /// The plaintext sidecar is the one store that takes a medium rather than a
-/// `WebworkStorage`, and `BundleMedium` is synchronous throughout —
+/// `WebworkStorage`, and `WebworkBundleMedium` is synchronous throughout —
 /// `readBytes`/`writeBytes` return and take bytes, not futures. `WebworkStorage`
 /// is async, so **no medium over it can exist** without changing that API;
 /// that is not an omission to be filled in later, it is why the plaintext form
 /// cannot serve a remote folder at all.
 ///
 /// The predicate is therefore "the folder is a local path", which is exactly
-/// what `LocalFileSystemStorage.handles` answers — anything without a
+/// what `WebworkLocalFileSystemStorage.handles` answers — anything without a
 /// `<scheme>:` prefix.
 bool _syncMediumCanReach(String folder) =>
-    const LocalFileSystemStorage().handles(folder);
+    const WebworkLocalFileSystemStorage().handles(folder);
 
 /// The D11 §6 issue-backed store for a `github:` folder.
 Future<WebworkAnnotationStore> _issueStore({
   required WebworkAnnotationScope scope,
   required WebworkTokenSource tokens,
-  required BundleMedium journalMedium,
+  required WebworkBundleMedium journalMedium,
   required WebworkDiagnostics diagnostics,
 }) async {
-  final repo = gitHubRepoOf(scope);
+  final repo = webworkGitHubRepoOf(scope);
   if (repo == null) {
-    // The controller only asks for this backend when `isGitHubScope` held, so
+    // The controller only asks for this backend when `webworkIsGitHubScope` held, so
     // reaching here means the locator parsed as GitHub but named no repository
     // — `github:owner` with nothing after it. Reported rather than asserted:
     // it is a locator the user typed, not an invariant we control.
@@ -182,7 +182,7 @@ Future<WebworkAnnotationStore> _issueStore({
 /// way). The KDBX store takes a `WebworkStorage` because it needs
 /// compare-and-swap on whole bytes: a KDBX file's bytes change on every save,
 /// so a lost update cannot be detected any other way (D-WONEPRPB5-3). The
-/// plaintext sidecar takes a `BundleMedium` over the folder — the same medium a
+/// plaintext sidecar takes a `WebworkBundleMedium` over the folder — the same medium a
 /// directory bundle is loaded through — and does not need CAS from the
 /// transport, because D28's sync unit gives the synced case a head-based CAS of
 /// its own and the unsynced case has one writer. Moving the sidecar onto
@@ -194,7 +194,7 @@ Future<WebworkAnnotationStoreResult> _sidecarStore({
   required WebworkKeyProvider keys,
   required WebworkStorage storage,
   required WebworkCollaborationForm? configured,
-  required BundleMedium journalMedium,
+  required WebworkBundleMedium journalMedium,
 }) async {
   // D11 §7.4: where a mutation is kept while the sync loop owns the
   // container and has not pushed it. On the device, beside the §7.3 queue
@@ -207,7 +207,7 @@ Future<WebworkAnnotationStoreResult> _sidecarStore({
     ),
   );
   final reachable = _syncMediumCanReach(scope.folder);
-  final choice = await collaborationFormFor(
+  final choice = await webworkCollaborationFormFor(
     storage: storage,
     scope: scope,
     // §4.2's fallback picks plaintext for a folder holding no KDBX document.
@@ -244,7 +244,7 @@ Future<WebworkAnnotationStoreResult> _sidecarStore({
           pendingJournal: pending,
         ),
       WebworkCollaborationForm.yaml => WebworkSidecarAnnotationStore(
-          medium: DirectoryBundleMedium(Directory(scope.folder)),
+          medium: WebworkDirectoryBundleMedium(Directory(scope.folder)),
           scope: scope,
           pendingJournal: pending,
         ),
@@ -257,7 +257,7 @@ Future<WebworkAnnotationStoreResult> _sidecarStore({
 /// The D11 §4.2 container-form conversion, for the desktop app.
 ///
 /// Here rather than in the shell for exactly the reason the store factory is:
-/// `convertCollaborationContainer` is implemented over `package:kdbx` and sits
+/// `webworkConvertCollaborationContainer` is implemented over `package:kdbx` and sits
 /// behind `tom_webwork_core/tom_webwork_kdbx.dart`, which seam S26 forbids
 /// `tom_webwork_ui` to import. A build that has no KDBX supplies no converter
 /// and the action is simply absent there.
@@ -267,9 +267,9 @@ Future<WebworkAnnotationStoreResult> _sidecarStore({
 /// alongside for the same reason: a test drives both through one fake.
 WebworkCollaborationConverter webworkCollaborationConverter({
   required WebworkKeyProvider keys,
-  WebworkStorage storage = const LocalFileSystemStorage(),
+  WebworkStorage storage = const WebworkLocalFileSystemStorage(),
 }) =>
-    (scope, target) => convertCollaborationContainer(
+    (scope, target) => webworkConvertCollaborationContainer(
           storage: storage,
           scope: scope,
           target: target,
@@ -291,7 +291,7 @@ WebworkCollaborationConverter webworkCollaborationConverter({
 /// file the codec reads cannot disagree.
 ///
 /// Returns null for a folder no registered backend handles. That is not a
-/// failure: a store can exist over a `BundleMedium` the storage port knows
+/// failure: a store can exist over a `WebworkBundleMedium` the storage port knows
 /// nothing about, and a unit over a backend that cannot address the container
 /// would fail on its first cycle rather than at composition.
 WebworkCollaborationSyncUnitFactory webworkCollaborationSyncUnits({

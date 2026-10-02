@@ -1,6 +1,6 @@
 /// woneprpc58 — a §8.4 record whose superseded state is gone, in both modes.
 ///
-/// `woneprpb17` made `mergeDocuments` the one merge for both serializations,
+/// `woneprpb17` made `webworkMergeDocuments` the one merge for both serializations,
 /// which puts weight on converting a document that still carries **unresolved**
 /// conflicts. The round trip itself was already closed and is covered by
 /// `WONECODEPRPB1-11`: a record converts between a `.history/` path and an
@@ -63,12 +63,12 @@ WebworkMergeResult conflictingMerge(WebworkDocument stored) {
   restateSection(theirs, idIntro,
       content: {'text': 'their intro edit'},
       modified: DateTime.utc(2026, 9, 21, 9, 20, 0));
-  return mergeDocuments(ours, theirs, base: ancestor);
+  return webworkMergeDocuments(ours, theirs, base: ancestor);
 }
 
 /// A bundle holding one unresolved conflict, with its `.history/` snapshot.
-Future<MemoryBundleMedium> conflictedBundle(WebworkBundleStore store) async {
-  final medium = MemoryBundleMedium();
+Future<WebworkMemoryBundleMedium> conflictedBundle(WebworkBundleStore store) async {
+  final medium = WebworkMemoryBundleMedium();
   await store.save(sampleDoc(), medium, now: DateTime.utc(2026, 9, 21, 9, 5, 0));
   final result = conflictingMerge(await store.load(medium));
   await store.save(result.merged, medium,
@@ -93,7 +93,7 @@ void main() async {
       final inKdbx = kdbxStore.read(await kdbxStore
           .load(await kdbxStore.saveBytes(kdbxStore.create(fromBundle, testKey)),
               testKey));
-      final back = MemoryBundleMedium();
+      final back = WebworkMemoryBundleMedium();
       await store.save(inKdbx, back, now: DateTime.utc(2026, 9, 21, 10, 0, 0));
       final reopened = await store.load(back);
 
@@ -184,7 +184,7 @@ void main() async {
       await medium.delete(path);
       final doc = await store.load(medium);
 
-      final bundleWarnings = (await store.save(doc, MemoryBundleMedium(),
+      final bundleWarnings = (await store.save(doc, WebworkMemoryBundleMedium(),
               now: DateTime.utc(2026, 9, 21, 11)))
           .warnings;
       final kdbxWarnings = <String>[];
@@ -224,7 +224,7 @@ void main() async {
       final doc = await store.load(medium);
 
       expect(
-          (await store.save(doc, MemoryBundleMedium(),
+          (await store.save(doc, WebworkMemoryBundleMedium(),
                   now: DateTime.utc(2026, 9, 21, 11)))
               .warnings,
           isEmpty);

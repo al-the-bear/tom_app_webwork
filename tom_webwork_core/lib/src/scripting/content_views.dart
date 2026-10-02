@@ -341,9 +341,9 @@ class WebworkCellHandle {
   /// Literal text, the `=formula` source, or the encoded `$ref` — whichever
   /// this cell holds. Empty for an empty cell.
   String get raw => switch (_cell?.kind) {
-        SheetCellKind.formula => _cell!.formula!,
-        SheetCellKind.section => _cell!.ref!.encode(),
-        SheetCellKind.value => '${_cell!.value ?? ''}',
+        WebworkSheetCellKind.formula => _cell!.formula!,
+        WebworkSheetCellKind.section => _cell!.ref!.encode(),
+        WebworkSheetCellKind.value => '${_cell!.value ?? ''}',
         null => '',
       };
 
@@ -885,7 +885,7 @@ class WebworkCalendarContentView extends WebworkContentView {
 ///
 /// **No member returns a field value, under any profile.** That is not enforced
 /// by a check this class makes: the isolate snapshot a run reads is encoded
-/// through `SectionCodec`, which withholds a password body entirely (format
+/// through `WebworkSectionCodec`, which withholds a password body entirely (format
 /// §7.6), so inside a run there is no value here to return. This view is built
 /// to be *honest about a body it cannot see* rather than to appear to guard one
 /// it can — which is why [fieldNames] reports what the body actually carries

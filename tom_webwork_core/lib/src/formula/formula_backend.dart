@@ -95,7 +95,7 @@ final class NativeFormulaBackend implements FormulaEvaluationBackend {
 }
 
 /// The process's backend. Exactly one is active (§4.1), chosen at
-/// composition time with [useWebworkFormulaBackend]; native until then.
+/// composition time with [webworkUseFormulaBackend]; native until then.
 FormulaEvaluationBackend get webworkFormulaBackend => _active;
 
 FormulaEvaluationBackend _active = const NativeFormulaBackend();
@@ -105,7 +105,7 @@ FormulaEvaluationBackend _active = const NativeFormulaBackend();
 /// For a composition root, before the first sheet is evaluated: a sheet keeps
 /// the backend it was built with, so switching later would leave two answering
 /// at once.
-void useWebworkFormulaBackend(FormulaEvaluationBackend backend) {
+void webworkUseFormulaBackend(FormulaEvaluationBackend backend) {
   _active = backend;
 }
 

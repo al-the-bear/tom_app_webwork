@@ -1,6 +1,6 @@
 /// woneprpc10 — D8 §3.4 item promotion, and the D5 §2 matrix row behind it.
 ///
-/// `extractToEmbedded` had no callers at all: the §2 type matrix was a table
+/// `webworkExtractToEmbedded` had no callers at all: the §2 type matrix was a table
 /// with no implementation behind any row. This is the first one, and the tests
 /// are about the three things that make it an *extraction* rather than a
 /// bespoke copy — the items move, the host gains an embedded `$ref`, and both

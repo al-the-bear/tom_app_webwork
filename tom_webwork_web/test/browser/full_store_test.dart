@@ -21,10 +21,10 @@ const locator = 'mem:/notes/plan.webwork';
 const idRoot = 'd1570000-0000-4000-8000-000000000001';
 
 /// The real IndexedDB medium, refusing writes the way a full origin does.
-class _FullStore extends BundleMedium {
+class _FullStore extends WebworkBundleMedium {
   _FullStore(this.inner);
 
-  final BundleMedium inner;
+  final WebworkBundleMedium inner;
   bool full = true;
 
   @override

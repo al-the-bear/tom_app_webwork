@@ -140,14 +140,14 @@ late WebworkAnnotationStore annotations;
 WebworkAppState buildState() {
   final keys = WebworkKeyController(
     provider: WebworkKeyProvider(),
-    store: InMemoryWebworkKeyStore(),
+    store: WebworkInMemoryKeyStore(),
   );
   annotations = _MemoryStore(WebworkAnnotationScope.forDocument(locator));
   final state = WebworkAppState(
     workspace: WebworkWorkspaceController(),
     lifecycle: WebworkLifecycleController(
       keys: keys,
-      backends: const [LocalFileSystemStorage()],
+      backends: const [WebworkLocalFileSystemStorage()],
     ),
     keys: keys,
     annotations: WebworkAnnotationController(

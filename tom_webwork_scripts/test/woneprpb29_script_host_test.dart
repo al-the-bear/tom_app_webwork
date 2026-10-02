@@ -3,7 +3,7 @@
 /// The four claims this suite exists to settle are the todo's DONE-WHEN, and
 /// each of them is a claim about a *program* rather than about a data
 /// structure — which is the whole point of building the host at all. woneprp9
-/// produced a `ScriptPermissionsResolution` nobody read; until a run actually
+/// produced a `WebworkScriptPermissionsResolution` nobody read; until a run actually
 /// registers the bridge set that resolution names, `dcliBridges: false` is a
 /// field, not a fact.
 ///
@@ -461,7 +461,7 @@ String main() {
 ''');
 
       expect(result.error?.message, isNull);
-      // The snapshot is built through `SectionCodec`, which withholds a
+      // The snapshot is built through `WebworkSectionCodec`, which withholds a
       // password body (format §7.6) — so the exclusion is a property of what
       // crossed the boundary, not of a check the worker could skip.
       expect(result.value, 'Bank|password|0');

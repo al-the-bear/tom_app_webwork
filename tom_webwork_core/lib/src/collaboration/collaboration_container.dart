@@ -148,7 +148,7 @@ class WebworkCollaborationDiscovery {
 /// Two head reads, not a directory listing: a head read is the one operation
 /// every [WebworkStorage] backend answers cheaply for a named path, and the
 /// question here is exactly "does this path exist".
-Future<WebworkCollaborationDiscovery> discoverCollaboration({
+Future<WebworkCollaborationDiscovery> webworkDiscoverCollaboration({
   required WebworkStorage storage,
   required WebworkAnnotationScope scope,
 }) async {
@@ -178,12 +178,12 @@ Future<WebworkCollaborationDiscovery> discoverCollaboration({
 /// the kind of thing a caller must be able to pass on. Returning only the form
 /// made that warning uncomputable at every call site and unreachable from this
 /// one (`woneprpc13`).
-Future<WebworkCollaborationChoice> collaborationFormFor({
+Future<WebworkCollaborationChoice> webworkCollaborationFormFor({
   required WebworkStorage storage,
   required WebworkAnnotationScope scope,
   WebworkCollaborationForm? configured,
 }) async {
-  final found = await discoverCollaboration(storage: storage, scope: scope);
+  final found = await webworkDiscoverCollaboration(storage: storage, scope: scope);
   final existing = found.form;
   if (existing != null) {
     return WebworkCollaborationChoice(form: existing, discovery: found);
@@ -192,7 +192,7 @@ Future<WebworkCollaborationChoice> collaborationFormFor({
     return WebworkCollaborationChoice(form: configured, discovery: found);
   }
   return WebworkCollaborationChoice(
-    form: await folderHoldsKdbxDocument(storage: storage, scope: scope)
+    form: await webworkFolderHoldsKdbxDocument(storage: storage, scope: scope)
         ? WebworkCollaborationForm.kdbx
         : WebworkCollaborationForm.yaml,
     discovery: found,
@@ -226,7 +226,7 @@ class WebworkCollaborationChoice {
 ///
 /// A folder that does not exist yet holds nothing — that is not an error, it is
 /// the first-annotation-in-a-new-folder case §4.2 is written for.
-Future<bool> folderHoldsKdbxDocument({
+Future<bool> webworkFolderHoldsKdbxDocument({
   required WebworkStorage storage,
   required WebworkAnnotationScope scope,
 }) async {

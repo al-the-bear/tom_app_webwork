@@ -14,7 +14,7 @@ document format ("second brain") — with **dual serialization** over one model:
   sections (KDBX-only; stripped with a listed warning when exporting to a
   plaintext bundle), and per-file keys via `WebworkKeyProvider`.
 
-**Merging is one contract, not one per format.** `mergeDocuments` (D1 §8.3) is
+**Merging is one contract, not one per format.** `webworkMergeDocuments` (D1 §8.3) is
 the only document merge: both serializations read into the shared model,
 classify per section UUID against the common ancestor, and write the result
 back. The kdbx-native `KdbxFile.merge` is deliberately unused — it is two-way
@@ -33,7 +33,7 @@ with it, a sync cycle reports it as its error — and the working copy is left
 as it was.
 
 **A merge edits the open document; it does not replace it** (D2 §7, §8.2).
-`mergeDocuments` computes the result as a value. `mergeInto` — what the store's
+`webworkMergeDocuments` computes the result as a value. `webworkMergeInto` — what the store's
 lost-race re-merge and the sync unit's pull call — applies that result to the
 document somebody has open, through the mutation API, as **one** composite
 group (`webworkMergeLabel`) whose every event has origin `merge`. The
@@ -285,7 +285,7 @@ transfer), and a waiter behind a failed flush tries at once with the sections
 the failure left dirty, receiving its own verdict (woneprpd88).
 
 The D11 §5 backend switch has its two primitives here, because both are
-transports-and-model work rather than UI: `migrateAnnotations` copies one store
+transports-and-model work rather than UI: `webworkMigrateAnnotations` copies one store
 into another and returns a report (including the count it **skipped** because
 the target already held it — so re-running an interrupted migration is safe),
 and `WebworkAnnotationStoreBase.retireSource()` makes the source
@@ -538,7 +538,7 @@ cross-parent `moveChild` each run as one `runGroup`, so a step that throws — a
 parent that does not exist — rolls the others back and records nothing, and a
 synchronous group's rollback also restores `dirty` and `unsavedSectionIds`.
 The root cannot be deleted or detached, `attachSection` refuses an id the
-document already holds, and `integrateReferences` checks every section it is
+document already holds, and `webworkIntegrateReferences` checks every section it is
 about to copy against the host before it copies any (D2 §2.3: every mutation
 leaves a document that serializes).
 
@@ -605,7 +605,7 @@ encrypted form). The encrypted container keeps each bucket's newest
 `webworkHistoryDepth` versions, recycled buckets included.
 
 `tool/check_package_seams.dart` is the command that runs the audit; it reports
-**twenty-three** boundaries. Beside S8 and S8-R above: **S8-A**, the same obligation for the D11
+**twenty-four** boundaries. Beside S8 and S8-R above: **S8-A**, the same obligation for the D11
 §3 collaboration store, whose nine mutators return `Future<void>` and so leave a
 direct caller with no way back — a human-authored annotation write goes through
 `WebworkAnnotationEdit`, the §8.1 annotation panel and the D8 §3.3 todo
@@ -663,6 +663,13 @@ literal, or declares a block of its own; neither set has a `script` member —
 getter or a parameterless method as well as directly, which is the half
 `use_build_context_synchronously` does not see
 (`app_webwork/_copilot_guidelines/context_across_await.md`) —
+**PREFIX**, D2 §1.1/§1.2: every public type the five entry points export is
+named `Webwork…` and every public function `webwork…`, except the names
+another specification fixes (D34's `Formula*` types, `formula*` library
+functions, `NativeFormulaBackend`, `SheetEngine` and the formula AST nodes,
+D7's `CellAddress`, D32's `Script*` types), which are listed once, in
+`prefixExemptions`; an exemption that no longer matches a declared name fails,
+and so does a walk that finds no declaration at all —
 and the scripting framing vocabulary described next. `specification.webwork.md` §6.8
 classifies all 33 integration seams as mechanical, test or prose, so a seam that
 is *not* audited says so rather than being missing.
@@ -834,11 +841,11 @@ probe reads it; the KDBX store checks it when it opens the file.
 
 ## A script's source is a block scalar (D1 §3.4 rule 4, D33 §2)
 
-`SectionCodec.encode` writes every string by D1 §3.4 rule 4 — plain or
+`WebworkSectionCodec.encode` writes every string by D1 §3.4 rule 4 — plain or
 double-quoted — except the one designated block-scalar key of format 1.0,
 `content.source` of a `script` section, which is a YAML literal block scalar
-(`emitYamlDocument(blockScalarPath: SectionCodec.scriptSourcePath)`,
-`emitLiteralBlock`):
+(`webworkEmitYamlDocument(blockScalarPath: WebworkSectionCodec.scriptSourcePath)`,
+`webworkEmitLiteralBlock`):
 
 - `|` when the source ends with a newline, `|-` when it does not; never `|+`.
 - Every content line, an empty one included, sits two spaces deeper than the
@@ -861,7 +868,7 @@ whitespace-only → `''`). The codec applies it once more as a backstop; reading
 never does.
 
 A tab in a block scalar's **indentation** makes a fragment ill-formed YAML.
-`SectionCodec.decode` reports it as `WebworkBlockScalarTabException` with the
+`WebworkSectionCodec.decode` reports it as `WebworkBlockScalarTabException` with the
 line, and both stores turn that into a **per-part** load error
 (`WebworkDocument.partLoadErrors`, each a `WebworkPartLoadError` naming the
 container, the part file or entry UUID, the line and the cause) while the rest
@@ -908,10 +915,10 @@ touched. `WebworkRef.parse` splits at the **last** `#`, and rejects a missing
 `#` or an empty UUID with a `FormatException`; inside a fragment that rejection
 is a `WebworkFormatException` whose `sectionId` names the section (§4.1).
 
-**The fragment is emitted from a declared table.** `SectionCodec.fields` is
+**The fragment is emitted from a declared table.** `WebworkSectionCodec.fields` is
 the §3.1 field-order table (seam S1): one `WebworkFragmentField` per common
 field, `id` to `template`, a null value omitting the key;
-`SectionCodec.childFields` is the same for a children entry (`$ref`,
+`WebworkSectionCodec.childFields` is the same for a children entry (`$ref`,
 `embedded`, `alias`). The manifest's `sections:` map is sorted by id. Rule-4
 quoting escapes `\\`, `\"`, `\n`, `\t` and `\r` by name and every other
 non-printable code point (C0 and C1 controls, DEL, U+2028, U+2029, U+FEFF, a
@@ -919,7 +926,7 @@ lone surrogate) as `\uXXXX`, so any string round-trips in any field.
 
 **A writer refuses what it could not read back.** Every fragment a store
 writes — a bundle file, a `.history/` snapshot, a KDBX `webwork.content` — goes
-through `SectionCodec.encodeChecked`, which decodes and re-encodes it and
+through `WebworkSectionCodec.encodeChecked`, which decodes and re-encodes it and
 throws a `WebworkFormatException` naming the section when the bytes differ
 (§3.4). The checks run before the container is touched. A part whose stored
 bytes already equal its fragment is not rewritten and not re-checked.
@@ -928,7 +935,7 @@ bytes already equal its fragment is not rewritten and not re-checked.
 to the KDBX entry's `Notes` string field and read back from it
 (`WebworkKdbxStore.keyNotes`), beside UserName, Password and URL (§6.2, §7.6).
 
-**Directory ↔ ZIP is a file copy** (§9.2). `repackageBundle(from, to)` copies
+**Directory ↔ ZIP is a file copy** (§9.2). `webworkRepackageBundle(from, to)` copies
 every file of a bundle — manifest, sections, `assets/`, `.history/` — byte for
 byte into an empty medium; nothing is decoded and `version` does not move. It
 refuses a source with no manifest and a non-empty target. The directory pair
@@ -986,7 +993,7 @@ while an asset that is simply **absent** resolves as `WebworkAssetMissing` —
 the §2.2 placeholder, never a load failure. `resolve` answers live, then
 historical, then missing.
 
-A section that arrives from another document — `integrateReferences`, a
+A section that arrives from another document — `webworkIntegrateReferences`, a
 cross-document inline — brings the assets it names; a merge takes the union of
 both sides, which cannot conflict because one id is one byte sequence.
 
@@ -1004,7 +1011,7 @@ Drawing the image is D21 §7's exporter work.
 `WebworkStorage` is what a document is read from and committed to, and four of
 its properties are decisions rather than plumbing.
 
-**A `BundleMedium` carries bytes, and text is the convenience.** `readBytes` /
+**A `WebworkBundleMedium` carries bytes, and text is the convenience.** `readBytes` /
 `writeBytes` are what an implementation supplies; `readString` / `writeString`
 are utf8 over them, defined once on the base class so no medium can encode a
 section file differently from another. It was a keyed *text* medium until
@@ -1025,7 +1032,7 @@ actually compares — proportional to the document, not to its past. The
 interface is the load-bearing part: the selectivity could have been pushed into
 `readBundle` (fetch the manifest, then only the blobs it names), but that
 teaches the storage layer the format's file layout, which is a seam otherwise
-kept clean. `readBundle` returns a `ReadOnlyBundleMedium` on both tiers,
+kept clean. `readBundle` returns a `WebworkReadOnlyBundleMedium` on both tiers,
 because a lazily-read container is a view of a commit and writing through it
 would write behind the CAS.
 
@@ -1037,7 +1044,7 @@ ordinary blobs — and the diagnosis is unchanged, still naming the
 bundle-relative path identically across both transports.
 
 **A write is atomic, by contract.** A reader sees a file's previous contents or
-its new ones, never a prefix — stated on `BundleMedium` rather than offered as
+its new ones, never a prefix — stated on `WebworkBundleMedium` rather than offered as
 an opt-in `writeBytesAtomic`, because no caller wants a torn file and an opt-in
 safety primitive is one the next caller forgets. The sharp case is the D3 §4
 commit journal, which rewrites its whole file on every mutation and exists to
@@ -1101,7 +1108,7 @@ regardless.
 ## The on-disk cache (D3 §3)
 
 `WebworkStorageCache` keeps what a backend has read where the next process can
-find it. It is built over a `BundleMedium` of its own — a directory, browser
+find it. It is built over a `WebworkBundleMedium` of its own — a directory, browser
 storage or memory, as the composition root decides — and has two areas:
 
 | Area | Holds | Keyed by | Served |
@@ -1111,7 +1118,7 @@ storage or memory, as the composition root decides — and has two areas:
 
 ```dart
 final cache = WebworkStorageCache(
-  medium: DirectoryBundleMedium(Directory('$dataDirectory/cache')),
+  medium: WebworkDirectoryBundleMedium(Directory('$dataDirectory/cache')),
   policy: () async => WebworkCachePolicy(quotaBytes: 1 << 30, cipher: cipher),
 );
 final github = WebworkGitHubStorage(tokens: tokens, cache: cache);
@@ -1278,7 +1285,7 @@ in that time, and is retired by the first read that meets it.
 Core owns the **scripting contract** and none of its implementation: the D32
 §4.1 `ScriptHost` port, the DOM and its command stream, the §4.3 permission
 model (`ScriptProfile`, `ScriptPermissions`, the narrowing-only
-`resolveScriptPermissions`) and the §7.6 `ScriptRunRecord`. All of it describes
+`webworkResolveScriptPermissions`) and the §7.6 `ScriptRunRecord`. All of it describes
 what a run *is*; the D4rt implementation lives in `tom_webwork_scripts`, which is
 the only package in the product that may name an interpreter.
 
@@ -1568,7 +1575,7 @@ keeps every value for an aggregate to skip, so both backends meet that rule in
 one place; a range or section as a cell's *result* is `#VALUE!`
 (`webworkFormulaCellResult`). `NativeFormulaBackend` walks the AST and is the
 default; exactly one backend is active per process, set by a composition root
-with `useWebworkFormulaBackend` before any sheet is evaluated. Core names no
+with `webworkUseFormulaBackend` before any sheet is evaluated. Core names no
 interpreter — the second backend lives in `tom_webwork_scripts` (S29).
 
 ## Row and column operations (D7 §6)
@@ -1727,7 +1734,7 @@ body. The body is private to the tool, so no presentation can run a tool
 without recording it. `WebworkAgentToolRegistry.invoke` records a call naming a
 tool that does not exist as well.
 
-Writes are seen where every DOM write happens, `applyWebworkDomCommand`, through
+Writes are seen where every DOM write happens, `webworkApplyDomCommand`, through
 an observer the recording installs as a zone value for the length of its call.
 So each D2 operation is one entry. An agent's script run is framed as the run,
 its mutations and a terminal entry, and a run that rolled back keeps its entries
@@ -1776,7 +1783,7 @@ Five libraries, split by what they force a consumer to link:
 | `package:tom_webwork_core/tom_webwork_kdbx.dart` | `kdbx` (GPL-3.0) | the KDBX container: `WebworkKdbxStore`, `WebworkKeyProvider` (the KDBX binding of the key port), the settings store |
 | `package:tom_webwork_core/tom_webwork_github.dart` | `tom_github_api` + an HTTP stack | GitHub-backed storage (D3 §2.3) and issue-thread annotations (D11 §6) |
 | `package:tom_webwork_core/tom_webwork_cipher.dart` | `pointycastle` | D3 §3.2's cache encryption: `WebworkAesGcmCacheCipher` |
-| `package:tom_webwork_core/tom_webwork_io.dart` | `dart:io` | the local filesystem: `LocalFileSystemStorage`, `DirectoryBundleMedium`, the directory save/load pair, the directory ↔ ZIP repackaging pair (`webworkZipFromDirectory`, `webworkDirectoryFromZip`) — and the D3 §7.1 rolling log, `WebworkFileDiagnostics` |
+| `package:tom_webwork_core/tom_webwork_io.dart` | `dart:io` | the local filesystem: `WebworkLocalFileSystemStorage`, `WebworkDirectoryBundleMedium`, the directory save/load pair, the directory ↔ ZIP repackaging pair (`webworkZipFromDirectory`, `webworkDirectoryFromZip`) — and the D3 §7.1 rolling log, `WebworkFileDiagnostics` |
 
 **Sharing a test helper between packages.** A package's `test/` directory
 cannot be imported from another package, so a helper two packages' suites need
@@ -1827,7 +1834,7 @@ Future<void> main() async {
     );
 
   const store = WebworkBundleStore();
-  final medium = MemoryBundleMedium();
+  final medium = WebworkMemoryBundleMedium();
   await store.save(doc, medium);
 
   // One file per section, plus the root manifest. The filename carries the

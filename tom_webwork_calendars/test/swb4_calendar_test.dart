@@ -121,7 +121,7 @@ WebworkCollaboration collaboration() {
 /// in play; this fixture goes through the real sidecar store for the same
 /// reason, rather than through a stand-in that would only prove the shape.
 Future<WebworkAnnotationStore> annotationStore() async {
-  final medium = MemoryBundleMedium();
+  final medium = WebworkMemoryBundleMedium();
   await medium.writeString(
     WebworkCollaborationFiles.yaml,
     const WebworkCollaborationCodec().encode(collaboration()),
@@ -191,8 +191,8 @@ void main() {
       final reparsed = calendarCodec.appointmentsFromContent(content);
       expect(reparsed, appointments);
       // Deterministic: encode → YAML → re-encode is byte-identical.
-      final yaml1 = emitYamlDocument(content);
-      final yaml2 = emitYamlDocument(
+      final yaml1 = webworkEmitYamlDocument(content);
+      final yaml2 = webworkEmitYamlDocument(
           calendarCodec.contentFromAppointments(reparsed));
       expect(yaml2, yaml1);
     });

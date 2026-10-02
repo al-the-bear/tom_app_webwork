@@ -102,7 +102,7 @@ void main() async {
 
       final entry = file.body.rootGroup.entries.firstWhere(
         (e) =>
-            canonicalFromKdbxUuid(e.uuid) ==
+            webworkCanonicalFromKdbxUuid(e.uuid) ==
             WebworkKdbxStore.preferencesEntryUuid,
       );
       expect(
@@ -129,7 +129,7 @@ void main() async {
       final store = WebworkKdbxStore();
       final file = store.create(sampleDoc(), credentials);
       expect(
-        file.body.rootGroup.entries.map((e) => canonicalFromKdbxUuid(e.uuid)),
+        file.body.rootGroup.entries.map((e) => webworkCanonicalFromKdbxUuid(e.uuid)),
         isNot(contains(WebworkKdbxStore.preferencesEntryUuid)),
       );
     });
@@ -147,7 +147,7 @@ void main() async {
       final file = WebworkKdbxStore().create(doc, credentials);
       final entryValue = file.body.rootGroup.entries
           .firstWhere((e) =>
-              canonicalFromKdbxUuid(e.uuid) ==
+              webworkCanonicalFromKdbxUuid(e.uuid) ==
               WebworkKdbxStore.preferencesEntryUuid)
           .getString(KdbxKey('webwork.content'))!
           .getText();
@@ -204,7 +204,7 @@ void main() async {
         ('00000000-0000-4000-8000-0000000000ff', 'futureThing'),
       ]) {
         final entry = KdbxEntry.create(file, file.body.rootGroup)
-          ..assignUuid(kdbxUuidFromCanonical(uuid));
+          ..assignUuid(webworkKdbxUuidFromCanonical(uuid));
         file.body.rootGroup.addEntry(entry);
         entry.setString(KdbxKey('webwork.type'), PlainValue(type));
         entry.setString(KdbxKey('webwork.content'), PlainValue('opaque: $type'));
@@ -227,7 +227,7 @@ void main() async {
 
       final survivors = {
         for (final e in reopened.body.rootGroup.entries)
-          canonicalFromKdbxUuid(e.uuid):
+          webworkCanonicalFromKdbxUuid(e.uuid):
               e.getString(KdbxKey('webwork.content'))?.getText(),
       };
       expect(survivors['00000000-0000-4000-8000-0000000000fe'],
@@ -309,7 +309,7 @@ void main() async {
     });
 
     test('W9-13: a document withholds what the ceiling grants', () {
-      final resolution = resolveScriptPermissions(
+      final resolution = webworkResolveScriptPermissions(
         profile: ScriptProfile.full,
         document: ScriptingPermissionSet.fromMap({
           'full': {'dcliBridges': false, 'timeoutMs': 5000},
@@ -324,7 +324,7 @@ void main() async {
 
     test('W9-14: a document asking for a capability the ceiling withholds '
         'does not get it', () {
-      final resolution = resolveScriptPermissions(
+      final resolution = webworkResolveScriptPermissions(
         profile: ScriptProfile.agent,
         // The settings layer has said nothing; the *built-in* agent defaults
         // already withhold these. The document asks for all three, loudly.
@@ -349,7 +349,7 @@ void main() async {
 
     test('W9-15: the settings layer narrows too — it cannot re-arm the '
         'agent recursion guard', () {
-      final resolution = resolveScriptPermissions(
+      final resolution = webworkResolveScriptPermissions(
         profile: ScriptProfile.agent,
         settings: ScriptingPermissionSet.fromMap({
           'agent': {'agentsApi': true},
@@ -378,7 +378,7 @@ void main() async {
         final defaults = ScriptPermissions.defaultsFor(profile);
         for (final settingsShape in shapes()) {
           for (final documentShape in shapes()) {
-            final r = resolveScriptPermissions(
+            final r = webworkResolveScriptPermissions(
               profile: profile,
               settings:
                   ScriptingPermissionSet.fromMap({profile.name: settingsShape}),
@@ -411,7 +411,7 @@ void main() async {
     });
 
     test('W9-17: an omitted key leaves the layer beneath untouched', () {
-      final resolution = resolveScriptPermissions(
+      final resolution = webworkResolveScriptPermissions(
         profile: ScriptProfile.full,
         document: ScriptingPermissionSet.fromMap({'full': <String, Object?>{}}),
       );
@@ -470,7 +470,7 @@ void main() async {
 
       // 3. The resolver takes no third opinion. Two layers, both narrowing.
       final signature = source.substring(
-        source.indexOf('ScriptPermissionsResolution resolveScriptPermissions('),
+        source.indexOf('WebworkScriptPermissionsResolution webworkResolveScriptPermissions('),
         source.indexOf('final defaults = ScriptPermissions.defaultsFor'),
       );
       expect(signature, contains('required ScriptProfile profile'));
@@ -662,7 +662,7 @@ void main() async {
       final file = store.create(sampleDoc(), credentials);
       final entry = KdbxEntry.create(file, file.body.rootGroup)
         ..assignUuid(
-            kdbxUuidFromCanonical(WebworkKdbxStore.preferencesEntryUuid));
+            webworkKdbxUuidFromCanonical(WebworkKdbxStore.preferencesEntryUuid));
       file.body.rootGroup.addEntry(entry);
       entry.setString(KdbxKey('webwork.type'), PlainValue('preferences'));
       entry.setString(
@@ -697,7 +697,7 @@ void main() async {
       );
       expect(
         ScriptRunRecord.fromResolution(
-          resolveScriptPermissions(profile: ScriptProfile.full),
+          webworkResolveScriptPermissions(profile: ScriptProfile.full),
           runId: 'r1',
           startedAt: t0,
           sourceHash: 'abc',
@@ -712,7 +712,7 @@ void main() async {
   // ───────────────────────────────────────────────────────────────────────
   group('R6 the framing — a run is reproducible from its record', () {
     test('W9-33: the record carries the resolved set and the narrowing', () {
-      final resolution = resolveScriptPermissions(
+      final resolution = webworkResolveScriptPermissions(
         profile: ScriptProfile.full,
         document: ScriptingPermissionSet.fromMap({
           'full': {'dcliBridges': false},
@@ -742,7 +742,7 @@ void main() async {
     });
 
     test('W9-34: the narrowing summary states a choice, not a containment', () {
-      final summary = resolveScriptPermissions(
+      final summary = webworkResolveScriptPermissions(
         profile: ScriptProfile.full,
         document: ScriptingPermissionSet.fromMap({
           'full': {'dcliBridges': false},
@@ -756,7 +756,7 @@ void main() async {
 
     test('W9-35: a run with no narrowing says so', () {
       expect(
-        resolveScriptPermissions(profile: ScriptProfile.full)
+        webworkResolveScriptPermissions(profile: ScriptProfile.full)
             .documentNarrowingSummary,
         isNull,
       );
@@ -778,7 +778,7 @@ void main() async {
           'agent': {'timeoutMs': 1000},
         });
 
-      final merged = mergeDocuments(ours, theirs, base: base).merged;
+      final merged = webworkMergeDocuments(ours, theirs, base: base).merged;
       // Theirs won on version, so theirs is what is carried — whole. A blend
       // would show both keys, which is a set nobody authored.
       expect(merged.preferences['scripting'], {

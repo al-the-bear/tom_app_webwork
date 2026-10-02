@@ -174,7 +174,7 @@ void main() {
           },
         },
       );
-      final before = emitCanonicalFragment(section.content);
+      final before = webworkEmitCanonicalFragment(section.content);
       final program = FormulaProgram(
         '=SUM(A1:A1)*2',
         FormulaParser.parse('=SUM(A1:A1)*2'),
@@ -184,7 +184,7 @@ void main() {
         SheetEngine.forSection(section).valueOf(at('B1')),
         const FormulaNumber(4),
       );
-      expect(emitCanonicalFragment(section.content), before);
+      expect(webworkEmitCanonicalFragment(section.content), before);
       expect(before, isNot(contains('formula.')));
       expect(webworkSectionPlainText(section), isNot(contains('formula.')));
     });
@@ -229,10 +229,10 @@ void main() {
       expect(engine.valueOf(at('C1')), const FormulaNumber(12));
     });
 
-    test('useWebworkFormulaBackend sets the process backend', () {
+    test('webworkUseFormulaBackend sets the process backend', () {
       final backend = _CountingBackend();
-      useWebworkFormulaBackend(backend);
-      addTearDown(() => useWebworkFormulaBackend(const NativeFormulaBackend()));
+      webworkUseFormulaBackend(backend);
+      addTearDown(() => webworkUseFormulaBackend(const NativeFormulaBackend()));
       SheetEngine(WebworkSheet(columns: const [], cells: {
         at('A1'): WebworkSheetCell.formula('=1'),
       }));

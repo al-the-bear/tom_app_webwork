@@ -379,7 +379,7 @@ void main() {
 
   group('the visitor owns no per-type formatting', () {
     test('the projection table is total over WebworkSectionType', () {
-      final table = defaultSectionProjections();
+      final table = webworkDefaultSectionProjections();
       expect(table.keys.toSet(), WebworkSectionType.values.toSet());
     });
 
@@ -389,7 +389,7 @@ void main() {
 
       final visitor = WebworkSerializeVisitor(
         projections: {
-          ...defaultSectionProjections(),
+          ...webworkDefaultSectionProjections(),
           WebworkSectionType.todo: (context) =>
               const [WebworkParagraphBlock('SENTINEL')],
         },
@@ -405,7 +405,7 @@ void main() {
     test('a missing table entry throws rather than printing nothing', () {
       final section = todoSection();
       final document = documentWith([section]);
-      final table = defaultSectionProjections()..remove(WebworkSectionType.todo);
+      final table = webworkDefaultSectionProjections()..remove(WebworkSectionType.todo);
 
       expect(
         () => WebworkSerializeVisitor(projections: table)

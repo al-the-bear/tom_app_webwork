@@ -33,7 +33,7 @@ void main() {
   setUp(() => dir = Directory.systemTemp.createTempSync('webwork-loc-'));
   tearDown(() => dir.deleteSync(recursive: true));
 
-  Future<WebworkAppSettings> open(InMemoryWebworkSecretStore secrets) =>
+  Future<WebworkAppSettings> open(WebworkInMemorySecretStore secrets) =>
       WebworkAppSettings.local(
         keys: WebworkKeyProvider(),
         secrets: secrets,
@@ -44,7 +44,7 @@ void main() {
   group('L1 a registered location survives a relaunch', () {
     test('WONEPRPC115-L1: registering writes the group; hydrate reads it back '
         '[0923]', () async {
-      final secrets = InMemoryWebworkSecretStore();
+      final secrets = WebworkInMemorySecretStore();
       final settings = await open(secrets);
 
       expect(settings.locations, isEmpty, reason: 'nothing on a first run');
@@ -68,7 +68,7 @@ void main() {
       // A user with a `notes` repository and a `notes` folder is not making a
       // mistake. Keying on the display name would silently merge them, and the
       // one that lost would be whichever was registered first.
-      final secrets = InMemoryWebworkSecretStore();
+      final secrets = WebworkInMemorySecretStore();
       final settings = await open(secrets);
 
       await settings.register(const WebworkStorageLocation(
@@ -86,7 +86,7 @@ void main() {
 
     test('WONEPRPC115-L3: re-registering the same URL replaces, never '
         'duplicates [0923]', () async {
-      final secrets = InMemoryWebworkSecretStore();
+      final secrets = WebworkInMemorySecretStore();
       final settings = await open(secrets);
 
       await settings.register(const WebworkStorageLocation(
@@ -107,7 +107,7 @@ void main() {
       // The credential for a location is a `tokens` entry keyed by host.
       // Copying it here would give a secret a second home for §1.3 to defend,
       // and a second home is where the copies diverge after a revocation.
-      final secrets = InMemoryWebworkSecretStore();
+      final secrets = WebworkInMemorySecretStore();
       final settings = await open(secrets);
       await settings.register(const WebworkStorageLocation(
           displayName: 'Handbook', locator: 'github:acme/handbook'));
@@ -127,7 +127,7 @@ void main() {
       // Somebody with a password manager can add an entry to this group by
       // hand. A malformed one should cost them a missing row, not an error
       // dialog on a launch that is otherwise fine.
-      final secrets = InMemoryWebworkSecretStore();
+      final secrets = WebworkInMemorySecretStore();
       final settings = await open(secrets);
       await settings.register(const WebworkStorageLocation(
           displayName: 'Handbook', locator: 'github:acme/handbook'));
@@ -151,7 +151,7 @@ void main() {
   group('L3 forgetting is not deleting', () {
     test('WONEPRPC115-L6: forgetting a location leaves what is stored at it '
         '[0923]', () async {
-      final secrets = InMemoryWebworkSecretStore();
+      final secrets = WebworkInMemorySecretStore();
       final settings = await open(secrets);
 
       // Something really stored *at* the location.
@@ -174,7 +174,7 @@ void main() {
 
     test('WONEPRPC115-L7: forgetting one nobody registered is not an error '
         '[0923]', () async {
-      final settings = await open(InMemoryWebworkSecretStore());
+      final settings = await open(WebworkInMemorySecretStore());
       expect(await settings.forget('github:acme/nowhere'), isTrue);
       expect(settings.locations, isEmpty);
     });
@@ -188,7 +188,7 @@ void main() {
       // The browser root (D3 §5). "Registered for this session" is the
       // truthful answer; a registry that returned true would be claiming
       // something the platform cannot do.
-      final registry = InMemoryWebworkLocationRegistry();
+      final registry = WebworkInMemoryLocationRegistry();
 
       expect(
         await registry.register(const WebworkStorageLocation(

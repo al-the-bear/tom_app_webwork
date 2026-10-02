@@ -11,11 +11,11 @@
 ///
 /// The design says this is safe, and the argument is entirely about ORDER:
 ///
-/// * the swap to the target happens only **after** `migrateAnnotations`
+/// * the swap to the target happens only **after** `webworkMigrateAnnotations`
 ///   returns, so a throw leaves the folder on its old backend with a disposed
 ///   target;
 /// * the §5 pin is written after the swap, so it is not written either;
-/// * `migrateAnnotations` skips an item whose id the target already holds, so
+/// * `webworkMigrateAnnotations` skips an item whose id the target already holds, so
 ///   the re-run reports the partial copy as already-present rather than
 ///   duplicating it.
 ///
@@ -135,7 +135,7 @@ void main() {
         'migration and no pin written [0921]', () async {
       final controller = await seeded();
       // Fails on the flush after two of the three sections are durable — the
-      // shape a real interrupted migration has, because `migrateAnnotations`
+      // shape a real interrupted migration has, because `webworkMigrateAnnotations`
       // buffers every section and flushes once.
       arm = (store) {
         if (store.backend == WebworkAnnotationBackend.sidecar) {
@@ -247,7 +247,7 @@ void main() {
         'as it was [0921]', () async {
       // The other end of "any point in the copy": the failure lands before a
       // single write. Worth its own case because it is the branch where
-      // `migrateAnnotations` never ran at all, so nothing about the SKIP logic
+      // `webworkMigrateAnnotations` never ran at all, so nothing about the SKIP logic
       // is protecting the folder — only the order is.
       final controller = await seeded();
       arm = (store) {

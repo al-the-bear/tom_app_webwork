@@ -92,14 +92,14 @@ void main() {
       ))!;
       final keys = WebworkKeyController(
         provider: WebworkKeyProvider(),
-        store: InMemoryWebworkKeyStore(),
+        store: WebworkInMemoryKeyStore(),
       );
       final host = _RecordingHost();
       final app = WebworkAppState(
         workspace: WebworkWorkspaceController(),
         lifecycle: WebworkLifecycleController(
           keys: keys,
-          backends: const [LocalFileSystemStorage()],
+          backends: const [WebworkLocalFileSystemStorage()],
         ),
         keys: keys,
         scripts: WebworkScriptController(host: host),
@@ -200,7 +200,7 @@ void main() {
         WebworkApp(
           auditLog: WebworkMemoryAuditLog(),
           aiTransports: const [],
-          secrets: InMemoryWebworkSecretStore(),
+          secrets: WebworkInMemorySecretStore(),
           dataDirectory: dir.path,
           scriptEditor: (editor: null, unavailableReason: 'no summaries here'),
         ),

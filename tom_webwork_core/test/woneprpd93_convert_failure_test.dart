@@ -23,7 +23,7 @@ const idIntro = 'd9300000-0000-4000-8000-000000000001';
 
 /// The real filesystem backend, with one operation made to fail per locator.
 final class _FailingStorage extends WebworkStorage {
-  final WebworkStorage inner = const LocalFileSystemStorage();
+  final WebworkStorage inner = const WebworkLocalFileSystemStorage();
   final Set<String> deleteFails = {};
   final Set<String> commitFails = {};
 
@@ -37,7 +37,7 @@ final class _FailingStorage extends WebworkStorage {
   Future<Uint8List> readBytes(String locator) => inner.readBytes(locator);
 
   @override
-  Future<BundleMedium> readBundle(String locator) => inner.readBundle(locator);
+  Future<WebworkBundleMedium> readBundle(String locator) => inner.readBundle(locator);
 
   @override
   Future<String> commit(String locator, WebworkChangeset changeset,
@@ -100,7 +100,7 @@ void main() {
     if (Directory(folder).existsSync()) Directory(folder).deleteSync(recursive: true);
   });
 
-  Future<WebworkCollaborationForm> convert() => convertCollaborationContainer(
+  Future<WebworkCollaborationForm> convert() => webworkConvertCollaborationContainer(
         storage: storage,
         scope: scope(),
         target: WebworkCollaborationForm.kdbx,
@@ -113,7 +113,7 @@ void main() {
     expect(File(kdbxPath()).existsSync(), isTrue);
     expect(File(yamlPath()).existsSync(), isFalse,
         reason: 'the source is removed, not merely superseded');
-    final found = await discoverCollaboration(storage: storage, scope: scope());
+    final found = await webworkDiscoverCollaboration(storage: storage, scope: scope());
     expect(found.form, WebworkCollaborationForm.kdbx);
     expect(found.bothPresent, isFalse);
   });
@@ -124,7 +124,7 @@ void main() {
     await expectLater(convert(), throwsA(isA<WebworkStorageException>()));
     expect(File(yamlPath()).existsSync(), isTrue);
     expect(File(kdbxPath()).existsSync(), isFalse);
-    final found = await discoverCollaboration(storage: storage, scope: scope());
+    final found = await webworkDiscoverCollaboration(storage: storage, scope: scope());
     expect(found.form, WebworkCollaborationForm.yaml);
   });
 
@@ -137,7 +137,7 @@ void main() {
     expect(File(yamlPath()).existsSync(), isTrue, reason: 'the source stays');
     expect(File(kdbxPath()).existsSync(), isFalse,
         reason: 'the target it had written is discarded');
-    final found = await discoverCollaboration(storage: storage, scope: scope());
+    final found = await webworkDiscoverCollaboration(storage: storage, scope: scope());
     expect(found.form, WebworkCollaborationForm.yaml);
     expect(found.bothPresent, isFalse);
     expect(codec.decode(File(yamlPath()).readAsStringSync())
@@ -152,7 +152,7 @@ void main() {
     await expectLater(convert(), throwsA(isA<WebworkStorageException>()));
     expect(File(yamlPath()).existsSync(), isTrue);
     expect(File(kdbxPath()).existsSync(), isTrue);
-    final found = await discoverCollaboration(storage: storage, scope: scope());
+    final found = await webworkDiscoverCollaboration(storage: storage, scope: scope());
     expect(found.bothPresent, isTrue, reason: 'what §4.1 reports on re-open');
   });
 }

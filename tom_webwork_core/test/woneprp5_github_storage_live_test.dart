@@ -206,7 +206,7 @@ void main() {
   setUp(() {
     decided = WebworkInMemoryDiagnostics();
     storage = WebworkGitHubStorage(
-      tokens: InMemoryTokenSource([
+      tokens: WebworkInMemoryTokenSource([
         WebworkToken(host: WebworkGitHubStorage.host, secret: token),
       ]),
       diagnostics: decided,

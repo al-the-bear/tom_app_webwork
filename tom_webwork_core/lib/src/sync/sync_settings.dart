@@ -236,7 +236,7 @@ class WebworkSyncSettings {
   /// defaults" are the same situation and must not diverge.
   factory WebworkSyncSettings.decode(String? fragment, {String? location}) {
     if (fragment == null || fragment.trim().isEmpty) return defaults;
-    final decoded = toPlain(yaml.loadYaml(fragment));
+    final decoded = webworkToPlain(yaml.loadYaml(fragment));
     if (decoded == null) return defaults;
     if (decoded is! Map) {
       throw WebworkFormatException(
@@ -447,7 +447,7 @@ class WebworkSyncSettings {
   /// writes as "no entry".
   String encode() {
     final map = toMap();
-    return map.isEmpty ? '' : emitCanonicalFragment(map);
+    return map.isEmpty ? '' : webworkEmitCanonicalFragment(map);
   }
 
   @override

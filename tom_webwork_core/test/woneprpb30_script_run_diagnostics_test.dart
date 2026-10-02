@@ -22,18 +22,18 @@ import 'package:tom_webwork_core/tom_webwork_core.dart';
 void main() {
   /// A resolution in which the document withholds `dcliBridges` from a `full`
   /// run — the §4.3.2 shape the whole todo is about.
-  ScriptPermissionsResolution narrowed() => resolveScriptPermissions(
+  WebworkScriptPermissionsResolution narrowed() => webworkResolveScriptPermissions(
         profile: ScriptProfile.full,
         document: ScriptingPermissionSet.fromMap({
           'full': {'dcliBridges': false},
         }),
       );
 
-  ScriptPermissionsResolution wideOpen() =>
-      resolveScriptPermissions(profile: ScriptProfile.full);
+  WebworkScriptPermissionsResolution wideOpen() =>
+      webworkResolveScriptPermissions(profile: ScriptProfile.full);
 
   WebworkScriptResult resultOf(
-    ScriptPermissionsResolution resolution, {
+    WebworkScriptPermissionsResolution resolution, {
     ScriptRunStatus status = ScriptRunStatus.ok,
     Object? value,
     WebworkScriptError? error,

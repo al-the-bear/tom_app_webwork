@@ -4,7 +4,7 @@
 /// One entrance, [webworkExtractSelection], over the whole §2 matrix. A row is
 /// a function from a selection to the new section's body plus what is left of
 /// the host; the structural half — one new section, an embedded `$ref` in the
-/// host, one undo group — is [extractToEmbedded], the same for every row.
+/// host, one undo group — is [webworkExtractToEmbedded], the same for every row.
 ///
 /// **Where the host keeps the position.** Every extraction leaves an embedded
 /// child slot, which is what makes the new part reachable from the tree.
@@ -311,7 +311,7 @@ class _Job {
       for (final extra in further) {
         document.attachSection(extra, label: label);
       }
-      extractToEmbedded(
+      webworkExtractToEmbedded(
         doc: document,
         hostId: host.id,
         extracted: section,
@@ -625,7 +625,7 @@ WebworkExtraction _fromSheet(_Job job, WebworkCellRange selection) {
   String shown(CellAddress address) {
     final cell = sheet.cells[address];
     if (cell == null) return '';
-    if (cell.kind == SheetCellKind.section) return cell.ref!.encode();
+    if (cell.kind == WebworkSheetCellKind.section) return cell.ref!.encode();
     return engine.valueOf(address).display;
   }
 

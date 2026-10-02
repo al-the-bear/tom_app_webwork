@@ -89,7 +89,7 @@ class WebworkPreferences {
           location: location,
         );
       }
-      final group = (deepSortKeys(value) as Map).cast<String, Object?>();
+      final group = (webworkDeepSortKeys(value) as Map).cast<String, Object?>();
       _rejectExcludedKey(entry.key, group, location);
       groups[entry.key] = group;
     }
@@ -101,7 +101,7 @@ class WebworkPreferences {
   /// An empty or blank fragment is the empty mapping.
   factory WebworkPreferences.decode(String fragment, {String? location}) {
     if (fragment.trim().isEmpty) return empty;
-    final decoded = toPlain(yaml.loadYaml(fragment));
+    final decoded = webworkToPlain(yaml.loadYaml(fragment));
     if (decoded == null) return empty;
     if (decoded is! Map) {
       throw WebworkFormatException(
@@ -132,14 +132,14 @@ class WebworkPreferences {
   /// Plain nested form, for splicing into the bundle manifest.
   Map<String, Object?> toMap() => {
         for (final entry in _groups.entries)
-          entry.key: deepSortKeys(entry.value),
+          entry.key: webworkDeepSortKeys(entry.value),
       };
 
   /// The canonical fragment (§3.4, sorted keys) — the KDBX §6.7
   /// `webwork.content` value, byte-identical with the manifest block's value.
   /// The empty mapping encodes to the empty string, which is the signal to omit
   /// the manifest key and the reserved entry entirely.
-  String encode() => isEmpty ? '' : emitCanonicalFragment(toMap());
+  String encode() => isEmpty ? '' : webworkEmitCanonicalFragment(toMap());
 
   /// This mapping with [group] replaced wholesale, or removed when [mapping] is
   /// null. Whole-group by design: a half-authored permission set is one nobody
@@ -149,7 +149,7 @@ class WebworkPreferences {
     if (mapping == null) {
       next.remove(group);
     } else {
-      final sorted = (deepSortKeys(mapping) as Map).cast<String, Object?>();
+      final sorted = (webworkDeepSortKeys(mapping) as Map).cast<String, Object?>();
       _rejectExcludedKey(group, sorted, null);
       next[group] = sorted;
     }
@@ -159,12 +159,12 @@ class WebworkPreferences {
 
   WebworkPreferences clone() => WebworkPreferences._({
         for (final entry in _groups.entries)
-          entry.key: (deepSortKeys(entry.value) as Map).cast<String, Object?>(),
+          entry.key: (webworkDeepSortKeys(entry.value) as Map).cast<String, Object?>(),
       });
 
   @override
   bool operator ==(Object other) =>
-      other is WebworkPreferences && deepEquals(toMap(), other.toMap());
+      other is WebworkPreferences && webworkDeepEquals(toMap(), other.toMap());
 
   @override
   int get hashCode => encode().hashCode;

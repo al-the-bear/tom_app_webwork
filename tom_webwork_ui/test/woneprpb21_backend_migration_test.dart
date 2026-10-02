@@ -1,7 +1,7 @@
 /// woneprpb21 — switching a folder's annotation backend, from the UI (D11 §5).
 ///
-/// `migrateAnnotations` has copied buckets between backends since D11 landed,
-/// and `retireMigrationSource` now retires the source. Neither had a caller, so
+/// `webworkMigrateAnnotations` has copied buckets between backends since D11 landed,
+/// and `webworkRetireMigrationSource` now retires the source. Neither had a caller, so
 /// a folder pinned to the wrong backend was stuck: §5 forbids reading both at
 /// once — precisely so a half-switched folder cannot show each caller half its
 /// annotations — which makes "unreachable", not "inconvenient", the state of
@@ -25,7 +25,7 @@
 /// discovery — so abandoning is safe and retiring is unhurried.
 ///
 /// The pin is the third thing that has to move, and it is easy to miss:
-/// `resolveAnnotationBackend` reads `settings.backendFor(folder)`, so a switch
+/// `webworkResolveAnnotationBackend` reads `settings.backendFor(folder)`, so a switch
 /// that does not write the pin is undone by the next restart — which would then
 /// resolve to a backend whose store had just been retired.
 library;
@@ -117,7 +117,7 @@ void main() {
       expect(controller.backendOf(scope), WebworkAnnotationBackend.githubIssues);
       expect(
         controller.backendsAvailableTo(scope),
-        // Order is the preference order `availableBackends` states, and the UI
+        // Order is the preference order `webworkAvailableBackends` states, and the UI
         // shows it as offered rather than sorting it into its own opinion.
         [
           WebworkAnnotationBackend.githubIssues,
@@ -429,7 +429,7 @@ void main() {
   group('woneprpb21 an interrupted migration re-runs safely', () {
     test('re-running before retirement reports the overlap and changes nothing',
         () async {
-      // The id-keyed skip in `migrateAnnotations` is what makes this safe. The
+      // The id-keyed skip in `webworkMigrateAnnotations` is what makes this safe. The
       // UI must not undo it — by regenerating ids, say — so the assertion is on
       // the *second* report: everything skipped, nothing added.
       final controller = controllerFor();
@@ -630,7 +630,7 @@ void main() {
 WebworkAppState _appState(WebworkAnnotationController controller) {
   final keys = WebworkKeyController(
     provider: WebworkKeyProvider(),
-    store: InMemoryWebworkKeyStore(),
+    store: WebworkInMemoryKeyStore(),
   );
   return WebworkAppState(
     workspace: WebworkWorkspaceController(),

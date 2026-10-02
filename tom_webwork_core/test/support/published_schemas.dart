@@ -10,7 +10,7 @@
 ///
 /// The instance under test is always the output of a real codec, never a
 /// hand-written literal. Validating a literal proves the schema is
-/// self-consistent; validating `SectionCodec.encode` output proves the schema
+/// self-consistent; validating `WebworkSectionCodec.encode` output proves the schema
 /// and the writer agree, which is the thing that can break.
 library;
 
@@ -75,7 +75,7 @@ void expectMatchesSchema(
   String yamlText, {
   required String what,
 }) {
-  final instance = jsonDecode(jsonEncode(toPlain(yaml.loadYaml(yamlText))));
+  final instance = jsonDecode(jsonEncode(webworkToPlain(yaml.loadYaml(yamlText))));
   final result = schema.validate(instance);
   if (result.isValid) return;
   // A per-type body failure arrives as one pathless `allOf` violation; the
@@ -132,9 +132,9 @@ List<ValidationError> _branchErrors(JsonSchema schema, Object? instance) {
 }
 
 /// Validates a section's canonical fragment against the published section
-/// schema, through the real [SectionCodec].
+/// schema, through the real [WebworkSectionCodec].
 void expectSectionConforms(WebworkSection section) {
-  final fragment = const SectionCodec().encode(section);
+  final fragment = const WebworkSectionCodec().encode(section);
   final what = 'Section "${section.headline}" (${section.type.name})';
   expectMatchesSchema(sectionSchema, fragment, what: what);
   expectNoComputedValuesPersisted(fragment, what: what);
@@ -193,7 +193,7 @@ const datasetIntrinsics = <String>{
 /// originally did — there is nothing else to put it in yet. Its home is
 /// `WebworkDatasetIndex`, which is also the only thing that can complete it.
 void expectDatasetNamesResolve(String yamlText, {required String what}) {
-  final fragment = toPlain(yaml.loadYaml(yamlText)) as Map<String, Object?>;
+  final fragment = webworkToPlain(yaml.loadYaml(yamlText)) as Map<String, Object?>;
   if (fragment['type'] != 'dataset') return;
   final content = fragment['content'] as Map<String, Object?>? ?? const {};
 
@@ -273,7 +273,7 @@ void expectDatasetNamesResolve(String yamlText, {required String what}) {
 /// write time and produces a file that validates, loads, and quietly serves a
 /// stale computed value forever after the inputs change.
 void expectNoComputedValuesPersisted(String yamlText, {required String what}) {
-  final fragment = toPlain(yaml.loadYaml(yamlText)) as Map<String, Object?>;
+  final fragment = webworkToPlain(yaml.loadYaml(yamlText)) as Map<String, Object?>;
   if (fragment['type'] != 'dataset') return;
   final content = fragment['content'] as Map<String, Object?>? ?? const {};
 

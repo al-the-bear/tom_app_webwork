@@ -107,7 +107,7 @@ Widget _stubTodoRow(BuildContext context, WebworkAnnotationTodoContext data) =>
     _harness(WebworkAnnotationStore store) {
   final keys = WebworkKeyController(
     provider: WebworkKeyProvider(),
-    store: InMemoryWebworkKeyStore(),
+    store: WebworkInMemoryKeyStore(),
   );
   final controller = WebworkAnnotationController(
     settings: WebworkCollaborationSettings(),
@@ -118,7 +118,7 @@ Widget _stubTodoRow(BuildContext context, WebworkAnnotationTodoContext data) =>
     workspace: WebworkWorkspaceController(),
     lifecycle: WebworkLifecycleController(
       keys: keys,
-      backends: const [LocalFileSystemStorage()],
+      backends: const [WebworkLocalFileSystemStorage()],
     ),
     keys: keys,
     annotations: controller,
@@ -413,7 +413,7 @@ void main() {
     testWidgets(
         'WONEPRPC61-09: a comment authored in the panel is in the plaintext '
         'sidecar a fresh store opens [0921]', (tester) async {
-      final medium = MemoryBundleMedium();
+      final medium = WebworkMemoryBundleMedium();
       final scope = WebworkAnnotationScope.forDocument(locator);
       final id = await authorOver(
           tester, WebworkSidecarAnnotationStore(scope: scope, medium: medium));

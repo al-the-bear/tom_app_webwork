@@ -155,14 +155,14 @@ void main() {
         keys: WebworkKeyProvider(
           defaultKey: Credentials(ProtectedValue.fromString('woneprpc76')),
         ),
-        tokens: InMemoryTokenSource([
+        tokens: WebworkInMemoryTokenSource([
           WebworkToken(host: WebworkGitHubStorage.host, secret: config.token),
         ]),
-        journalMedium: MemoryBundleMedium(),
+        journalMedium: WebworkMemoryBundleMedium(),
         storageBackends: [
-          const LocalFileSystemStorage(),
+          const WebworkLocalFileSystemStorage(),
           WebworkGitHubStorage(
-            tokens: InMemoryTokenSource([
+            tokens: WebworkInMemoryTokenSource([
               WebworkToken(
                   host: WebworkGitHubStorage.host, secret: config.token),
             ]),
@@ -385,7 +385,7 @@ void main() {
     // The storage the factory itself resolves for this folder, held here
     // only to ASK the repository what it holds — never to write.
     final storage = WebworkGitHubStorage(
-      tokens: InMemoryTokenSource([
+      tokens: WebworkInMemoryTokenSource([
         WebworkToken(host: WebworkGitHubStorage.host, secret: config.token),
       ]),
     );

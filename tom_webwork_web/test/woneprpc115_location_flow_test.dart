@@ -56,7 +56,7 @@ class MemoryStorage extends WebworkStorage {
   }
 
   @override
-  Future<BundleMedium> readBundle(String locator) =>
+  Future<WebworkBundleMedium> readBundle(String locator) =>
       throw UnimplementedError('single-file only');
 
   @override
@@ -91,7 +91,7 @@ class MemoryStorage extends WebworkStorage {
 WebworkAppState buildState(MemoryStorage storage) {
   final keys = WebworkKeyController(
     provider: WebworkKeyProvider(),
-    store: InMemoryWebworkKeyStore(),
+    store: WebworkInMemoryKeyStore(),
   );
   return WebworkAppState(
     workspace: WebworkWorkspaceController(),
@@ -154,7 +154,7 @@ void main() {
     final storage = MemoryStorage();
     final state = buildState(storage);
     addTearDown(state.dispose);
-    final registry = InMemoryWebworkLocationRegistry();
+    final registry = WebworkInMemoryLocationRegistry();
     final actions = WebworkGitHubActions(
       state,
       newId: () => '00000000-0000-4000-8000-00000000c115',
@@ -204,7 +204,7 @@ void main() {
     final storage = MemoryStorage();
     final state = buildState(storage);
     addTearDown(state.dispose);
-    final registry = InMemoryWebworkLocationRegistry();
+    final registry = WebworkInMemoryLocationRegistry();
     final actions = WebworkGitHubActions(
       state,
       newId: () => '00000000-0000-4000-8000-00000000c116',
@@ -238,7 +238,7 @@ void main() {
     final storage = MemoryStorage()..refuse = 'acme/readonly';
     final state = buildState(storage);
     addTearDown(state.dispose);
-    final registry = InMemoryWebworkLocationRegistry();
+    final registry = WebworkInMemoryLocationRegistry();
     final actions = WebworkGitHubActions(
       state,
       newId: () => '00000000-0000-4000-8000-00000000c117',

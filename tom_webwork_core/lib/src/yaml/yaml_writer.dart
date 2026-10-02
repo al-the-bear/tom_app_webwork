@@ -10,11 +10,11 @@ library;
 ///
 /// [blockScalarPath] names the one **designated block-scalar key** of format
 /// spec §3.4 rule 4 — the mapping path, from the top, of a string emitted as a
-/// literal block scalar instead of the double-quoted form ([emitLiteralBlock]).
+/// literal block scalar instead of the double-quoted form ([webworkEmitLiteralBlock]).
 /// In format 1.0 the only designation is `['content', 'source']` of a `script`
-/// section (D33 §2.3), which `SectionCodec` passes; every other caller emits
+/// section (D33 §2.3), which `WebworkSectionCodec` passes; every other caller emits
 /// rule 4 unchanged.
-String emitYamlDocument(Object? value, {List<String>? blockScalarPath}) {
+String webworkEmitYamlDocument(Object? value, {List<String>? blockScalarPath}) {
   final buffer = StringBuffer();
   _emit(buffer, value, 0,
       atLineStart: true,
@@ -46,7 +46,7 @@ String emitYamlDocument(Object? value, {List<String>? blockScalarPath}) {
 /// a character YAML does not admit in a block scalar. D33 §2.4 normalization
 /// removes all but the last before a source reaches the model, and the
 /// double-quoted fallback keeps any such value round-tripping.
-String? emitLiteralBlock(String value, int keyIndent) {
+String? webworkEmitLiteralBlock(String value, int keyIndent) {
   if (value.trim().isEmpty) return null;
   if (value.contains('\r') || value.endsWith('\n\n')) return null;
   for (final rune in value.runes) {
@@ -89,20 +89,20 @@ bool _blockPrintable(int rune) =>
 /// fragments they resolve against — have no such schema to appeal to, and
 /// sorting is the only ordering that stays deterministic when a later
 /// specification adds a key this build has never heard of.
-Object? deepSortKeys(Object? value) {
+Object? webworkDeepSortKeys(Object? value) {
   if (value is Map) {
     final keys = value.keys.map((k) => k.toString()).toList()..sort();
     return <String, Object?>{
-      for (final key in keys) key: deepSortKeys(value[key]),
+      for (final key in keys) key: webworkDeepSortKeys(value[key]),
     };
   }
-  if (value is List) return [for (final item in value) deepSortKeys(item)];
+  if (value is List) return [for (final item in value) webworkDeepSortKeys(item)];
   return value;
 }
 
 /// Emits [value] as a **canonical fragment** (§3.4) with sorted keys.
-String emitCanonicalFragment(Object? value) =>
-    emitYamlDocument(deepSortKeys(value));
+String webworkEmitCanonicalFragment(Object? value) =>
+    webworkEmitYamlDocument(webworkDeepSortKeys(value));
 
 final _plainScalarRe = RegExp(r'^[A-Za-z0-9][A-Za-z0-9 _.\/@-]*$');
 final _plainKeyRe = RegExp(r'^[A-Za-z0-9_$][A-Za-z0-9_.$-]*$');
@@ -210,7 +210,7 @@ void _emit(
       final v = entry.value;
       final childPath = path == null ? null : [...path, entry.key.toString()];
       final block = v is String && _isPath(childPath, blockScalarPath)
-          ? emitLiteralBlock(v, indent * 2)
+          ? webworkEmitLiteralBlock(v, indent * 2)
           : null;
       if (block != null) {
         out.write('$prefix$k: $block');

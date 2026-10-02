@@ -50,7 +50,7 @@ WebworkAppointment _appointment(String id, String title) =>
 
 Future<WebworkAnnotationStore> _store() async {
   final store = WebworkSidecarAnnotationStore(
-    medium: MemoryBundleMedium(),
+    medium: WebworkMemoryBundleMedium(),
     scope: WebworkAnnotationScope('memory:woneprpd120'),
   );
   await store.load();

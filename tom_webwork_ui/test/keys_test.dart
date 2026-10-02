@@ -53,9 +53,9 @@ void main() {
     });
   });
 
-  group('InMemoryWebworkKeyStore', () {
+  group('WebworkInMemoryKeyStore', () {
     test('stores and clears the default key', () async {
-      final store = InMemoryWebworkKeyStore();
+      final store = WebworkInMemoryKeyStore();
       expect(await store.loadDefaultKey(), isNull);
       await store.saveDefaultKey(const WebworkKeyMaterial(passphrase: 'd'));
       expect((await store.loadDefaultKey())!.passphrase, 'd');
@@ -64,7 +64,7 @@ void main() {
     });
 
     test('stores and removes per-file overrides', () async {
-      final store = InMemoryWebworkKeyStore();
+      final store = WebworkInMemoryKeyStore();
       await store.saveOverride(
           locator, const WebworkKeyMaterial(passphrase: 'x'));
       expect((await store.loadOverrides())[locator]!.passphrase, 'x');
@@ -76,7 +76,7 @@ void main() {
   group('WebworkKeyController', () {
     test('hydrate loads the default key and overrides into the provider',
         () async {
-      final store = InMemoryWebworkKeyStore();
+      final store = WebworkInMemoryKeyStore();
       await store.saveDefaultKey(const WebworkKeyMaterial(passphrase: 'root'));
       await store.saveOverride(
           locator, const WebworkKeyMaterial(passphrase: 'file'));
@@ -91,7 +91,7 @@ void main() {
     });
 
     test('registerOverride with remember persists to the store', () async {
-      final store = InMemoryWebworkKeyStore();
+      final store = WebworkInMemoryKeyStore();
       final provider = WebworkKeyProvider();
       final controller =
           WebworkKeyController(provider: provider, store: store);
@@ -105,7 +105,7 @@ void main() {
     });
 
     test('registerOverride without remember stays session-only', () async {
-      final store = InMemoryWebworkKeyStore();
+      final store = WebworkInMemoryKeyStore();
       final provider = WebworkKeyProvider();
       final controller =
           WebworkKeyController(provider: provider, store: store);
@@ -120,7 +120,7 @@ void main() {
 
     test('forgetOverride clears the override in memory and in the store',
         () async {
-      final store = InMemoryWebworkKeyStore();
+      final store = WebworkInMemoryKeyStore();
       final provider = WebworkKeyProvider();
       final controller =
           WebworkKeyController(provider: provider, store: store);
@@ -138,7 +138,7 @@ void main() {
 
     test('hydrate copies the document default across when no collaboration '
         'key is configured', () async {
-      final store = InMemoryWebworkKeyStore();
+      final store = WebworkInMemoryKeyStore();
       await store.saveDefaultKey(const WebworkKeyMaterial(passphrase: 'root'));
 
       final documents = WebworkKeyProvider();
@@ -159,7 +159,7 @@ void main() {
     });
 
     test('a configured collaboration default is kept independent', () async {
-      final store = InMemoryWebworkKeyStore();
+      final store = WebworkInMemoryKeyStore();
       await store.saveDefaultKey(const WebworkKeyMaterial(passphrase: 'docs'));
       await store.saveCollaborationDefaultKey(
           const WebworkKeyMaterial(passphrase: 'shared'));
@@ -179,7 +179,7 @@ void main() {
     });
 
     test('hydrate skips an override whose key file was never read', () async {
-      final store = InMemoryWebworkKeyStore();
+      final store = WebworkInMemoryKeyStore();
       // What the `keys` group hands back for a key-file override: a path, no
       // bytes. Building credentials from it would throw; the flow's answer is
       // to leave the file without an override so the W11 prompt asks.
@@ -195,7 +195,7 @@ void main() {
     });
 
     test('registerOverride registers in both scopes', () async {
-      final store = InMemoryWebworkKeyStore();
+      final store = WebworkInMemoryKeyStore();
       final controller = WebworkKeyController(
           provider: WebworkKeyProvider(), store: store);
 

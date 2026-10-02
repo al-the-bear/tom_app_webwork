@@ -1210,7 +1210,7 @@ class WebworkDocument {
   /// group whose every event has origin `merge` — D2 §7's "applying a merge
   /// result is one composite group".
   ///
-  /// The merge (`mergeDocuments`) computes its result as a value; this is how
+  /// The merge (`webworkMergeDocuments`) computes its result as a value; this is how
   /// the result reaches the document somebody has open. It used to *replace*
   /// that document, which cost the shell its undo history and every index its
   /// subscription, and put a transition on no change stream at all. Applied
@@ -1232,7 +1232,7 @@ class WebworkDocument {
   /// neither is on the change stream (the counter is the stores', the assets
   /// are content-addressed and only ever gain), so neither is undone.
   ///
-  /// `@internal`: the merge calls it (`mergeInto`), and a caller that wanted
+  /// `@internal`: the merge calls it (`webworkMergeInto`), and a caller that wanted
   /// to make one document look like another would be asking for a second
   /// write path with a merge's name.
   @internal
@@ -1508,14 +1508,14 @@ void _applySectionFields(WebworkSection section, WebworkSectionEdit edit) {
 }
 
 /// Result of stripping password sections for a plaintext (YAML) save.
-class PasswordStripResult {
+class WebworkPasswordStripResult {
   final WebworkDocument document;
 
   /// One human-readable warning per stripped password section; the bundle
   /// store lists these in the manifest (`warnings:`).
   final List<String> warnings;
 
-  const PasswordStripResult({required this.document, required this.warnings});
+  const WebworkPasswordStripResult({required this.document, required this.warnings});
 }
 
 /// Removes all [WebworkSectionType.password] sections (P7: passwords are
@@ -1533,7 +1533,7 @@ class PasswordStripResult {
 String? webworkStrippedHeadline(String warning) =>
     RegExp(r'^Password section \S+ \("(.*)"\) was stripped').firstMatch(warning)?[1];
 
-PasswordStripResult stripPasswordSections(WebworkDocument doc) {
+WebworkPasswordStripResult webworkStripPasswordSections(WebworkDocument doc) {
   final removedIds = {
     for (final section in doc.sections.values)
       if (webworkWithholdsPasswordContent(section)) section.id,
@@ -1575,7 +1575,7 @@ PasswordStripResult stripPasswordSections(WebworkDocument doc) {
           'password sections are KDBX-only and cannot be stored in a '
           'plaintext YAML bundle.',
   ];
-  return PasswordStripResult(document: stripped, warnings: warnings);
+  return WebworkPasswordStripResult(document: stripped, warnings: warnings);
 }
 
 /// Whether two §8.4 records say the same thing: one section, one stored

@@ -61,7 +61,7 @@ to write.
 **The D3 §3 cache is held in memory, for the session.** D3 §3.2 wants a web
 cache sealed under a key in the platform secret store, and a browser has none;
 a key kept in the same browser storage as the cache seals nothing. So this root
-gives the GitHub backend a `WebworkStorageCache` over a `MemoryBundleMedium`
+gives the GitHub backend a `WebworkStorageCache` over a `WebworkMemoryBundleMedium`
 with a 64 MiB quota: a section read once in a session is not fetched again in
 it, nothing that was read is written to browser storage, and a document cannot
 be opened offline after a reload. The Settings panel has no cache section here.
@@ -84,7 +84,7 @@ under `localStorage` by an earlier build is carried over.
 
 Until `woneprpc117` that medium was compiled and never executed. Every test ran
 on the VM, where `session_storage_stub.dart` substitutes a
-`MemoryBundleMedium` — the honest stand-in for "what durable browser storage
+`WebworkMemoryBundleMedium` — the honest stand-in for "what durable browser storage
 does this process have", but one that made the suite prove the journal works
 over a *volatile* medium. `test/browser/` now runs on real Chrome against real
 IndexedDB, and `test/browser_suite_test.dart` drives it from the ordinary
@@ -153,7 +153,7 @@ See the D3 §5 amendment recorded in `wave1.spec_technical_design.webwork.md`.
   stand-in at all, because a download **is** the browser's destination picker —
   the user chooses where it lands afterwards, in their own chrome.
 - **`src/annotation_stores.dart`** — the D11 factory with one backend. The
-  plaintext sidecar needs a `BundleMedium` over a folder, which off a filesystem
+  plaintext sidecar needs a `WebworkBundleMedium` over a folder, which off a filesystem
   there is nothing to make; it is **refused** with the reason rather than
   silently substituted, the rule D11 §5 sets.
 - **`src/browser_output*.dart`** — the D5 §7/§8 host hooks, and both are
@@ -233,10 +233,10 @@ import 'package:tom_webwork_web/src/session_storage.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
-  final tokens = InMemoryTokenSource(); // session only — no container
+  final tokens = WebworkInMemoryTokenSource(); // session only — no container
   final keys = WebworkKeyController(
     provider: WebworkMemoryKeyRegistry(), // holds keys, opens nothing
-    store: InMemoryWebworkKeyStore(), // in-session, permanently
+    store: WebworkInMemoryKeyStore(), // in-session, permanently
   );
 
   final app = WebworkAppState(

@@ -44,7 +44,7 @@ class _GitHubMap extends WebworkStorage {
   Future<Uint8List> readBytes(String locator) async =>
       objects[locator] ?? (throw WebworkContainerNotFoundException(locator));
   @override
-  Future<BundleMedium> readBundle(String locator) =>
+  Future<WebworkBundleMedium> readBundle(String locator) =>
       throw UnimplementedError('single-file only');
   @override
   Future<String> commit(
@@ -119,13 +119,13 @@ Future<_Rig> _rig(
 ) async {
   final keys = WebworkKeyController(
     provider: WebworkKeyProvider(),
-    store: InMemoryWebworkKeyStore(),
+    store: WebworkInMemoryKeyStore(),
   );
   final app = WebworkAppState(
     workspace: WebworkWorkspaceController(),
     lifecycle: WebworkLifecycleController(
       keys: keys,
-      backends: [const LocalFileSystemStorage(), github],
+      backends: [const WebworkLocalFileSystemStorage(), github],
     ),
     keys: keys,
   );
@@ -187,7 +187,7 @@ void main() {
       addTearDown(() => dir.deleteSync(recursive: true));
       final github = _GitHubMap();
       final pickers = _Pickers();
-      final locations = InMemoryWebworkLocationRegistry();
+      final locations = WebworkInMemoryLocationRegistry();
       const remote = 'github:acme/notes/plan.webwork.zip';
       // The desktop's default format is a folder bundle, made in a directory.
       final local = '${dir.path}/Journal.webwork';

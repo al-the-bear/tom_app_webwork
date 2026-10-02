@@ -12,7 +12,7 @@
 ///    code, not a loosened constraint. The schema is only edited to follow a
 ///    D1 amendment.
 /// 2. **The instance is real output.** Every assertion runs
-///    `SectionCodec.encode` / `WebworkBundleStore.save` and validates what
+///    `WebworkSectionCodec.encode` / `WebworkBundleStore.save` and validates what
 ///    they actually wrote — including the YAML emitter. A hand-written
 ///    literal would prove only that the schema is self-consistent.
 ///
@@ -44,7 +44,7 @@ const idItem = 'bb000000-0000-4a5b-8c6d-00000000000a';
 
 final t0 = DateTime.utc(2026, 8, 2, 10, 30);
 
-const codec = SectionCodec();
+const codec = WebworkSectionCodec();
 const bundleStore = WebworkBundleStore();
 
 WebworkSection _section(
@@ -313,7 +313,7 @@ void main() {
       final fragment = codec.encode(section);
       expectSectionConforms(section);
 
-      final children = (toPlain(yaml.loadYaml(fragment))
+      final children = (webworkToPlain(yaml.loadYaml(fragment))
           as Map<String, Object?>)['children'] as List;
       expect(children, hasLength(3));
       // §3.4 rule 1 fixes the within-entry order `$ref, embedded, alias`, and
@@ -344,7 +344,7 @@ void main() {
       );
       expectSectionConforms(section);
 
-      final map = toPlain(yaml.loadYaml(codec.encode(section)))
+      final map = webworkToPlain(yaml.loadYaml(codec.encode(section)))
           as Map<String, Object?>;
       expect(
         (map['presentation'] as Map).keys.toList(),
@@ -376,7 +376,7 @@ void main() {
         template: true,
       );
       expectSectionConforms(marked);
-      final keys = (toPlain(yaml.loadYaml(codec.encode(marked)))
+      final keys = (webworkToPlain(yaml.loadYaml(codec.encode(marked)))
               as Map<String, Object?>)
           .keys
           .toList();
@@ -478,7 +478,7 @@ void main() {
       final manifest = File('${dir.path}/webwork.yaml').readAsStringSync();
       expectMatchesSchema(manifestSchema, manifest, what: 'Bundle manifest');
 
-      final body = (toPlain(yaml.loadYaml(manifest))
+      final body = (webworkToPlain(yaml.loadYaml(manifest))
           as Map<String, Object?>)['webwork'] as Map<String, Object?>;
       expect(body['preferences'], isNotNull);
       expect(body['warnings'], isNotEmpty);
@@ -503,7 +503,7 @@ void main() {
           content: {'blocks': <Object?>[], 'version': 2},
           modified: t0.add(const Duration(minutes: 20)));
 
-      final result = mergeDocuments(ours, theirs, base: ancestor);
+      final result = webworkMergeDocuments(ours, theirs, base: ancestor);
       expect(result.conflicts, hasLength(1));
       await bundleStore.saveToDirectory(result.merged, dir,
           extraHistory: result.losersForHistory);
@@ -511,7 +511,7 @@ void main() {
       final manifest = File('${dir.path}/webwork.yaml').readAsStringSync();
       expectMatchesSchema(manifestSchema, manifest, what: 'Bundle manifest');
 
-      final body = (toPlain(yaml.loadYaml(manifest))
+      final body = (webworkToPlain(yaml.loadYaml(manifest))
           as Map<String, Object?>)['webwork'] as Map<String, Object?>;
       final conflicts = (body['conflicts'] as List).cast<Map<String, Object?>>();
       expect(conflicts, hasLength(1));
@@ -530,7 +530,7 @@ void main() {
       // loop between the two schemas on one real save.
       final doc = documentOfEachType();
       await bundleStore.saveToDirectory(doc, dir);
-      final manifest = (toPlain(yaml.loadYaml(
+      final manifest = (webworkToPlain(yaml.loadYaml(
         File('${dir.path}/webwork.yaml').readAsStringSync(),
       )) as Map<String, Object?>)['webwork'] as Map<String, Object?>;
       final files = (manifest['sections'] as Map).values.cast<String>();
@@ -712,7 +712,7 @@ void main() {
             entry.getString(WebworkKdbxStore.keyContent)?.getText();
         // A password entry carries no fragment at all (P7, §7.6) — its
         // absence is the format rule, not a gap in the fixture.
-        final id = canonicalFromKdbxUuid(entry.uuid);
+        final id = webworkCanonicalFromKdbxUuid(entry.uuid);
         if (doc.sections[id]!.type == WebworkSectionType.password) {
           expect(fragment, isNull);
           continue;
@@ -772,7 +772,7 @@ void main() {
       // break without breaking anything visible: the file still validates,
       // still loads, and then serves a stale `total` forever. So it is
       // enforced where a fragment is *produced* rather than checked after the
-      // fact — [SectionCodec] drops a key the body's own schema declares
+      // fact — [WebworkSectionCodec] drops a key the body's own schema declares
       // computed, on every path that writes a fragment.
       //
       // Both kinds in one pass: they share one rule, and guarding only the one
@@ -788,7 +788,7 @@ void main() {
       });
 
       final fragment = codec.encode(polluted);
-      final row = ((toPlain(yaml.loadYaml(fragment)) as Map<String, Object?>)
+      final row = ((webworkToPlain(yaml.loadYaml(fragment)) as Map<String, Object?>)
           ['content']! as Map<String, Object?>)['records'] as List;
       expect(
         (row.first as Map<String, Object?>).keys,
@@ -1008,7 +1008,7 @@ void main() {
           reason: 'the input must actually be out of order');
 
       final fragment = codec.encode(scrambled);
-      final emitted = (toPlain(yaml.loadYaml(fragment))
+      final emitted = (webworkToPlain(yaml.loadYaml(fragment))
           as Map<String, Object?>)['content'] as Map<String, Object?>;
       expect(emitted.keys.toList(), ['schema', 'records', 'source', 'views']);
 

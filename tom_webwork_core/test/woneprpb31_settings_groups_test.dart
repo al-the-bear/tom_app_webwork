@@ -425,7 +425,7 @@ void main() {
 
     test('B31-20: first run mints a key, records the handle, and opens',
         () async {
-      final secrets = InMemoryWebworkSecretStore();
+      final secrets = WebworkInMemorySecretStore();
       final keys = WebworkKeyProvider();
       final container = await bootstrapWith(secrets, keys).ensure();
 
@@ -452,18 +452,18 @@ void main() {
 
     test('B31-21: a minted key is not guessable', () async {
       final a = await bootstrapWith(
-        InMemoryWebworkSecretStore(),
+        WebworkInMemorySecretStore(),
         WebworkKeyProvider(),
       ).ensure();
       final secondRemote = MemoryRemote();
       storage = MemoryStorage(secondRemote);
       final b = await bootstrapWith(
-        InMemoryWebworkSecretStore(),
+        WebworkInMemorySecretStore(),
         WebworkKeyProvider(),
       ).ensure();
       expect(a.locator, b.locator);
 
-      final secrets = InMemoryWebworkSecretStore();
+      final secrets = WebworkInMemorySecretStore();
       await bootstrapWith(secrets, WebworkKeyProvider()).ensure();
       final device = WebworkDeviceSettings(
         locator: deviceLocator,
@@ -476,7 +476,7 @@ void main() {
 
     test('B31-22: a second run reuses the stored key and reads back the file',
         () async {
-      final secrets = InMemoryWebworkSecretStore();
+      final secrets = WebworkInMemorySecretStore();
 
       final first = await bootstrapWith(secrets, WebworkKeyProvider()).ensure();
       final store = await first.load();
@@ -492,7 +492,7 @@ void main() {
 
     test('B31-23: a lost secret does not silently replace the settings file',
         () async {
-      final secrets = InMemoryWebworkSecretStore();
+      final secrets = WebworkInMemorySecretStore();
       final first = await bootstrapWith(secrets, WebworkKeyProvider()).ensure();
       await first.load();
       await first.save();

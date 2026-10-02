@@ -8,7 +8,7 @@ library;
 
 // `MergeContext` is deliberately absent: mode b has no container-level merge to
 // report a context for. Two divergent `.webwork.kdbx` copies reconcile through
-// the one D1 §8.3 contract, `mergeDocuments`, exactly as two bundles do — see
+// the one D1 §8.3 contract, `webworkMergeDocuments`, exactly as two bundles do — see
 // the note at the foot of `WebworkKdbxStore`.
 // `PlainValue` and `KdbxKey` are exported alongside `ProtectedValue` because
 // the D3 §1.2 groups distinguish the two: a token or a key is a protected

@@ -10,7 +10,7 @@
 /// granularity, which here is the whole bucket — two devices that each added a
 /// comment to the same section would keep one comment and silently lose the
 /// other. §7.2 requires additions to union, so this store reuses the *one*
-/// `mergeAnnotations` implementation the sidecar uses. The KDBX entry structure
+/// `webworkMergeAnnotations` implementation the sidecar uses. The KDBX entry structure
 /// supplies history, not merge semantics.
 ///
 /// Behind `tom_webwork_kdbx.dart` (seam S26): the plaintext path discovers,
@@ -36,8 +36,8 @@ import 'uuid_convert.dart';
 
 /// `WebworkAnnotationStore` over the folder's encrypted collaboration file.
 ///
-/// The transport is [WebworkStorage] rather than the sidecar's `BundleMedium`
-/// because a KDBX container is bytes, and `BundleMedium` carries strings. That
+/// The transport is [WebworkStorage] rather than the sidecar's `WebworkBundleMedium`
+/// because a KDBX container is bytes, and `WebworkBundleMedium` carries strings. That
 /// also gives this store compare-and-swap for free: a KDBX file's bytes change
 /// on every save even when its content does not, so "did somebody else write?"
 /// can only be answered by the container head, never by comparing bytes.
@@ -153,7 +153,7 @@ final class WebworkKdbxAnnotationStore extends WebworkAnnotationStoreBase {
         final theirs = opened.file == null
             ? WebworkCollaboration()
             : readCollaboration(opened.file!);
-        final result = mergeAnnotations(state, theirs, base: _base);
+        final result = webworkMergeAnnotations(state, theirs, base: _base);
         conflicts
           ..clear()
           ..addAll(result.conflicts);
@@ -312,7 +312,7 @@ final class WebworkKdbxAnnotationStore extends WebworkAnnotationStoreBase {
     final sections = <String, WebworkSectionAnnotations>{};
     for (final entry in file.body.rootGroup.entries) {
       if (!isBucketEntry(entry)) continue;
-      final sectionId = canonicalFromKdbxUuid(entry.uuid);
+      final sectionId = webworkCanonicalFromKdbxUuid(entry.uuid);
       final bucket =
           _codec.decodeBucket(entry.getString(keyContent)?.getText() ?? '');
       if (bucket.isEmpty) continue;
@@ -335,7 +335,7 @@ final class WebworkKdbxAnnotationStore extends WebworkAnnotationStoreBase {
     final group = file.body.rootGroup;
     final existing = <String, KdbxEntry>{
       for (final entry in group.entries)
-        if (isBucketEntry(entry)) canonicalFromKdbxUuid(entry.uuid): entry,
+        if (isBucketEntry(entry)) webworkCanonicalFromKdbxUuid(entry.uuid): entry,
     };
 
     // Sorted so a freshly created container lists its entries in the same order
@@ -346,7 +346,7 @@ final class WebworkKdbxAnnotationStore extends WebworkAnnotationStoreBase {
       var entry = existing.remove(sectionId);
       if (entry == null) {
         entry = KdbxEntry.create(file, group)
-          ..assignUuid(kdbxUuidFromCanonical(sectionId));
+          ..assignUuid(webworkKdbxUuidFromCanonical(sectionId));
         group.addEntry(entry);
       }
       writeBucket(entry, sectionId, bucket);
@@ -419,7 +419,7 @@ final class WebworkKdbxAnnotationStore extends WebworkAnnotationStoreBase {
 /// already exist (§4.1's diagnostic — converting would silently discard one),
 /// and when neither does (there is nothing to convert, and creating an empty
 /// file in the target form is what §4.2's lazy creation already does).
-Future<WebworkCollaborationForm> convertCollaborationContainer({
+Future<WebworkCollaborationForm> webworkConvertCollaborationContainer({
   required WebworkStorage storage,
   required WebworkAnnotationScope scope,
   required WebworkCollaborationForm target,
@@ -427,7 +427,7 @@ Future<WebworkCollaborationForm> convertCollaborationContainer({
   KdbxFormat? format,
 }) async {
   final kdbxFormat = format ?? KdbxFormat();
-  final found = await discoverCollaboration(storage: storage, scope: scope);
+  final found = await webworkDiscoverCollaboration(storage: storage, scope: scope);
   if (found.bothPresent) {
     throw StateError(
       'Cannot convert the collaboration file in ${scope.folder}: both '
@@ -575,14 +575,14 @@ Future<void> _convertYamlToKdbx({
     final bucket = current.sections[sectionId]!;
     if (bucket.isEmpty) continue;
     final entry = KdbxEntry.create(file, group)
-      ..assignUuid(kdbxUuidFromCanonical(sectionId));
+      ..assignUuid(webworkKdbxUuidFromCanonical(sectionId));
     group.addEntry(entry);
     // A section whose history exists but which is gone from the current file
     // gets no entry — the same rule the document store applies, and the reason
     // is the same: there is nothing live to hang the history off.
     for (final past in snapshots[sectionId] ?? const []) {
       final historyEntry = KdbxEntry.create(file, group, isHistoryEntry: true)
-        ..assignUuid(kdbxUuidFromCanonical(sectionId));
+        ..assignUuid(webworkKdbxUuidFromCanonical(sectionId));
       WebworkKdbxAnnotationStore.writeBucket(historyEntry, sectionId, past);
       entry.history.add(historyEntry);
     }
@@ -621,7 +621,7 @@ Future<void> _convertKdbxToYaml({
   final stamps = <DateTime>{};
   for (final entry in file.body.rootGroup.entries) {
     if (!WebworkKdbxAnnotationStore.isBucketEntry(entry)) continue;
-    final sectionId = canonicalFromKdbxUuid(entry.uuid);
+    final sectionId = webworkCanonicalFromKdbxUuid(entry.uuid);
     for (final past in entry.history) {
       if (!WebworkKdbxAnnotationStore.isBucketEntry(past)) continue;
       final at = past.times.lastModificationTime.get();

@@ -50,13 +50,13 @@ class _AuditingHost extends FakeScriptHost {
 WebworkAppState _state({WebworkScriptHost? host, WebworkAuditLog? audit}) {
   final keys = WebworkKeyController(
     provider: WebworkKeyProvider(),
-    store: InMemoryWebworkKeyStore(),
+    store: WebworkInMemoryKeyStore(),
   );
   return WebworkAppState(
     workspace: WebworkWorkspaceController(),
     lifecycle: WebworkLifecycleController(
       keys: keys,
-      backends: const [LocalFileSystemStorage()],
+      backends: const [WebworkLocalFileSystemStorage()],
     ),
     keys: keys,
     scripts: WebworkScriptController(host: host),

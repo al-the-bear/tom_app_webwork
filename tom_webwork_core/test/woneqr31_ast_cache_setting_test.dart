@@ -61,7 +61,7 @@ void main() {
       final set = ScriptingPermissionSet.empty
           .withAstCacheCapacity(4)
           .withProfile(ScriptProfile.full,
-              const ScriptPermissionsNarrowing(dcliBridges: false));
+              const WebworkScriptPermissionsNarrowing(dcliBridges: false));
       expect(set.astCacheCapacity, 4);
       expect(set.forProfile(ScriptProfile.full).dcliBridges, isFalse);
       expect(set.withAstCacheCapacity(null).astCacheCapacity, isNull);

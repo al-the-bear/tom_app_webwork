@@ -1,7 +1,7 @@
 /// woneprpc116 — a durability hole in the durability mechanism.
 ///
 /// `woneprpb32` established that the D3 §4 commit journal exists to survive a
-/// process death. `DirectoryBundleMedium.writeBytes` was a direct overwrite,
+/// process death. `WebworkDirectoryBundleMedium.writeBytes` was a direct overwrite,
 /// and the journal rewrites its whole file on every mutation — so the moment
 /// the journal is most likely to be asked to do its job was exactly the moment
 /// its own write could be interrupted.
@@ -11,7 +11,7 @@
 /// one**, so the failure is silent: the queue is gone and nothing says so.
 ///
 /// The fix is in the contract rather than in an opt-in primitive
-/// (`writeBytesAtomic`), because no caller of a `BundleMedium` wants a torn
+/// (`writeBytesAtomic`), because no caller of a `WebworkBundleMedium` wants a torn
 /// file and an opt-in safety primitive is one the next caller forgets. The
 /// journal is the sharpest case, not the only one — `webwork.yaml` is the map
 /// from section UUIDs to files, so a torn manifest is the whole document.
@@ -27,11 +27,11 @@ import 'package:tom_webwork_core/tom_webwork_io.dart';
 
 void main() {
   late Directory dir;
-  late DirectoryBundleMedium medium;
+  late WebworkDirectoryBundleMedium medium;
 
   setUp(() {
     dir = Directory.systemTemp.createTempSync('webwork-atomic-');
-    medium = DirectoryBundleMedium(dir);
+    medium = WebworkDirectoryBundleMedium(dir);
   });
   tearDown(() => dir.deleteSync(recursive: true));
 
@@ -83,7 +83,7 @@ void main() {
       // interrupted write would otherwise cause *after* the interruption.
       await medium.writeString('notes.webwork.yaml', 'id: notes\n');
       File('${dir.path}/notes.webwork.yaml.99.0'
-              '${DirectoryBundleMedium.tempSuffix}')
+              '${WebworkDirectoryBundleMedium.tempSuffix}')
           .writeAsStringSync('half a fi');
 
       expect(onDisk(), hasLength(2), reason: 'the temp really is there');
@@ -105,7 +105,7 @@ void main() {
 
       // Interrupted: a temp beside the journal, from a write that died.
       final journalPath = '${dir.path}/.webwork/commit-journal.yaml';
-      File('$journalPath.99.0${DirectoryBundleMedium.tempSuffix}')
+      File('$journalPath.99.0${WebworkDirectoryBundleMedium.tempSuffix}')
           .writeAsStringSync('entries:\n  - locator: a.web');
 
       final reopened = WebworkMediumCommitJournal(medium: medium);
@@ -123,10 +123,10 @@ void main() {
       // from a write that has already finished or died.
       await medium.writeString('notes.webwork.yaml', 'first');
       final stale = File('${dir.path}/notes.webwork.yaml.99.0'
-          '${DirectoryBundleMedium.tempSuffix}')
+          '${WebworkDirectoryBundleMedium.tempSuffix}')
         ..writeAsStringSync('half');
       final other = File('${dir.path}/other.webwork.yaml.99.0'
-          '${DirectoryBundleMedium.tempSuffix}')
+          '${WebworkDirectoryBundleMedium.tempSuffix}')
         ..writeAsStringSync('half');
 
       await medium.writeString('notes.webwork.yaml', 'second');
@@ -196,7 +196,7 @@ void main() {
       expect(await journal.pending(), isEmpty);
 
       expect(
-        onDisk().where((f) => f.endsWith(DirectoryBundleMedium.tempSuffix)),
+        onDisk().where((f) => f.endsWith(WebworkDirectoryBundleMedium.tempSuffix)),
         isEmpty,
       );
     });

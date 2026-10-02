@@ -462,15 +462,15 @@ class WebworkGitHubStorage extends WebworkStorage {
   ///
   /// Not detached any more, and it cannot be — a lazy medium is a live view by
   /// definition. The guarantee that nothing reaches the repository until
-  /// `commit` moved to `RecordingBundleMedium`, which buffers writes and is
+  /// `commit` moved to `WebworkRecordingBundleMedium`, which buffers writes and is
   /// what every save goes through.
   @override
-  Future<BundleMedium> readBundle(String locator) async {
+  Future<WebworkBundleMedium> readBundle(String locator) async {
     final loc = await _locate(locator);
     final snapshot = await _snapshot(loc);
     final blobs = snapshot?.tree.blobsUnder(loc.path) ?? const {};
     if (blobs.isEmpty) throw WebworkContainerNotFoundException(locator);
-    return ReadOnlyBundleMedium(_LazyBlobMedium(
+    return WebworkReadOnlyBundleMedium(_LazyBlobMedium(
       storage: this,
       loc: loc,
       locator: locator,
@@ -1541,7 +1541,7 @@ class _TreeSnapshot {
   String? objectShaFor(String path) => entryAt(path)?.sha;
 }
 
-/// The [BundleMedium] `WebworkGitHubStorage.readBundle` hands back.
+/// The [WebworkBundleMedium] `WebworkGitHubStorage.readBundle` hands back.
 ///
 /// Reads are resolved against the tree listing the snapshot already carried —
 /// so `listFiles` and `exists` cost nothing — and a `getBlob` is issued only
@@ -1549,7 +1549,7 @@ class _TreeSnapshot {
 /// store reads a manifest once and a section file once, and a second fetch for
 /// the same bytes would be pure waste.
 ///
-class _LazyBlobMedium extends BundleMedium {
+class _LazyBlobMedium extends WebworkBundleMedium {
   final WebworkGitHubStorage storage;
   final WebworkGitHubLocator loc;
   final String locator;
@@ -1583,7 +1583,7 @@ class _LazyBlobMedium extends BundleMedium {
   @override
   Future<List<String>> listFiles() async => shas.keys.toList()..sort();
 
-  // No write members: `readBundle` wraps this in a `ReadOnlyBundleMedium`,
+  // No write members: `readBundle` wraps this in a `WebworkReadOnlyBundleMedium`,
   // so the refusal is stated once for both storage tiers rather than per
   // backend.
   @override

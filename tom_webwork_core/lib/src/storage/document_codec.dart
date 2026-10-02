@@ -80,7 +80,7 @@ class WebworkBundleDocumentCodec extends WebworkDocumentCodec {
         WebworkDocumentFormat.zipBundle;
     return store.load(
       isZip
-          ? MemoryBundleMedium.fromZip(await storage.readBytes(locator))
+          ? WebworkMemoryBundleMedium.fromZip(await storage.readBytes(locator))
           : await storage.readBundle(locator),
       locator: locator,
     );
@@ -111,7 +111,7 @@ class WebworkBundleDocumentCodec extends WebworkDocumentCodec {
       );
     }
 
-    final recorder = RecordingBundleMedium(await _bundleMedium(storage, locator));
+    final recorder = WebworkRecordingBundleMedium(await _bundleMedium(storage, locator));
     final result = await store.save(
       document,
       recorder,
@@ -128,25 +128,25 @@ class WebworkBundleDocumentCodec extends WebworkDocumentCodec {
 
   /// The container's current contents, or an empty bundle when it does not
   /// exist yet — saving into nothing is how a document is created.
-  Future<BundleMedium> _bundleMedium(
+  Future<WebworkBundleMedium> _bundleMedium(
     WebworkStorage storage,
     String locator,
   ) async {
     try {
       return await storage.readBundle(locator);
     } on WebworkContainerNotFoundException {
-      return MemoryBundleMedium();
+      return WebworkMemoryBundleMedium();
     }
   }
 
-  Future<MemoryBundleMedium> _zipMedium(
+  Future<WebworkMemoryBundleMedium> _zipMedium(
     WebworkStorage storage,
     String locator,
   ) async {
     try {
-      return MemoryBundleMedium.fromZip(await storage.readBytes(locator));
+      return WebworkMemoryBundleMedium.fromZip(await storage.readBytes(locator));
     } on WebworkContainerNotFoundException {
-      return MemoryBundleMedium();
+      return WebworkMemoryBundleMedium();
     }
   }
 }

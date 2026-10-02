@@ -18,7 +18,7 @@ FormulaEvaluationBackend webworkFormulaBackendFor(String? id) =>
 /// names the process's, and answers the choice the Settings area edits.
 Future<WebworkDesktopFormulaBackendChoice> selectWebworkFormulaBackend(
   String dataDirectory, {
-  WebworkStorage storage = const LocalFileSystemStorage(),
+  WebworkStorage storage = const WebworkLocalFileSystemStorage(),
 }) async {
   final device = WebworkDeviceSettings(
     locator: '$dataDirectory/${WebworkDeviceSettings.fileName}',
@@ -26,7 +26,7 @@ Future<WebworkDesktopFormulaBackendChoice> selectWebworkFormulaBackend(
   );
   await device.load();
   final backend = webworkFormulaBackendFor(device.formulaBackend);
-  useWebworkFormulaBackend(backend);
+  webworkUseFormulaBackend(backend);
   return WebworkDesktopFormulaBackendChoice(device, active: backend.id);
 }
 

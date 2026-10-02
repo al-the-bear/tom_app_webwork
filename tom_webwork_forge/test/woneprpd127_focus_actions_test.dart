@@ -87,7 +87,7 @@ WebworkDocument _doc() => WebworkDocument.of(rootId: _idRoot, sections: [
 ({WebworkAppState app, ForgeWebworkEditor editor}) _hosted() {
   final keys = WebworkKeyController(
     provider: WebworkKeyProvider(),
-    store: InMemoryWebworkKeyStore(),
+    store: WebworkInMemoryKeyStore(),
   );
   final app = WebworkAppState(
     workspace: WebworkWorkspaceController(),

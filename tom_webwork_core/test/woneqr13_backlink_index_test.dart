@@ -259,9 +259,9 @@ void main() {
     test('WONEQR13-8: it is never persisted — a save with an index open '
         'writes what a save without one writes [1001]', () async {
       const store = WebworkBundleStore();
-      final plain = MemoryBundleMedium();
+      final plain = WebworkMemoryBundleMedium();
       await store.save(docA(), plain, now: t0);
-      final withIndex = MemoryBundleMedium();
+      final withIndex = WebworkMemoryBundleMedium();
       final a = docA();
       followed({locA: a});
       await store.save(a, withIndex, now: t0);
@@ -297,7 +297,7 @@ void main() {
     test('WONEQR13-10: an aliased slot round-trips byte for byte through '
         'bundle, zip and KDBX, in the key order \$ref, embedded, alias, and '
         'is omitted when absent [1001]', () async {
-      const codec = SectionCodec();
+      const codec = WebworkSectionCodec();
       final a = docA();
       final fragment = codec.encode(a.sections[idRootA]!);
       // The aliased slot's own entry: from its `$ref` to the next entry.
@@ -349,7 +349,7 @@ void main() {
             ],
           ),
         );
-      integrateReferences(
+      webworkIntegrateReferences(
         host: host,
         externalDocs: {locB: docB()},
         deep: false,

@@ -40,11 +40,11 @@ import 'bundle_medium.dart';
 /// that exception is in the rule rather than in a caller.
 const int webworkHistoryDepth = 20;
 
-class BundleSaveResult {
+class WebworkBundleSaveResult {
   final int version;
   final List<String> warnings;
 
-  const BundleSaveResult({required this.version, required this.warnings});
+  const WebworkBundleSaveResult({required this.version, required this.warnings});
 }
 
 /// Plaintext YAML bundle store — one section per file, `webwork.yaml` root
@@ -70,13 +70,13 @@ class WebworkBundleStore {
   /// so the two modes agree.
   static const assetHistoryDirName = '$historyDirName/.assets';
 
-  final SectionCodec codec;
+  final WebworkSectionCodec codec;
 
   /// The §10 migrations a load applies to a container in an older major.
   final WebworkFormatMigrations migrations;
 
   const WebworkBundleStore({
-    this.codec = const SectionCodec(),
+    this.codec = const WebworkSectionCodec(),
     this.migrations = WebworkFormatMigrations.none,
   });
 
@@ -103,21 +103,21 @@ class WebworkBundleStore {
   /// * A document whose root is not one of its sections (§2.1, §5.3) fails the
   ///   save with a [WebworkFormatException] before anything is written.
   /// * Every fragment written is checked against the §3.4 round trip
-  ///   ([SectionCodec.encodeChecked]); one that fails it fails the save.
+  ///   ([WebworkSectionCodec.encodeChecked]); one that fails it fails the save.
   /// * The manifest `sections:` map is emitted sorted by section id, so its
   ///   bytes do not depend on the order sections were added.
   ///
   /// [locator] names the container in those refusals.
-  Future<BundleSaveResult> save(
+  Future<WebworkBundleSaveResult> save(
     WebworkDocument doc,
-    BundleMedium medium, {
+    WebworkBundleMedium medium, {
     Map<String, WebworkSection> extraHistory = const {},
     DateTime? now,
     int historyDepth = webworkHistoryDepth,
     String? locator,
   }) async {
     final timestamp = historyTimestamp(now ?? DateTime.now().toUtc());
-    final strip = stripPasswordSections(doc);
+    final strip = webworkStripPasswordSections(doc);
     final stripped = strip.document;
 
     final oldManifest = await _readManifest(medium, locator: locator);
@@ -171,7 +171,7 @@ class WebworkBundleStore {
         // *edit* rather than to the document.
         //
         // This is not a micro-optimization, and it is the only thing standing
-        // between a one-word edit and a full rewrite. `RecordingBundleMedium`
+        // between a one-word edit and a full rewrite. `WebworkRecordingBundleMedium`
         // turns whatever this loop does into the changeset a `WebworkStorage`
         // commits, so on the GitHub tier every write here is a blob upload and
         // every skip is one that does not happen; a 200-section document would
@@ -246,7 +246,7 @@ class WebworkBundleStore {
       ..formatVersion = WebworkDocument.currentFormatVersion;
     await medium.writeString(
       manifestFileName,
-      emitYamlDocument({
+      webworkEmitYamlDocument({
         'webwork': {
           'formatVersion': WebworkDocument.currentFormatVersion,
           'version': newVersion,
@@ -272,7 +272,7 @@ class WebworkBundleStore {
     // hands to the document as `storedWarnings`; a conflict the writer could
     // not record is a fact about **this save**, and writing it into the file
     // would have it reported again every time the document is opened.
-    return BundleSaveResult(version: newVersion, warnings: warnings);
+    return WebworkBundleSaveResult(version: newVersion, warnings: warnings);
   }
 
   // ── Load ────────────────────────────────────────────────────────────────
@@ -292,7 +292,7 @@ class WebworkBundleStore {
   /// `root`, fragment ids, `$ref` targets and conflict records alike. A
   /// manifest whose `root` is not a key of `sections` is refused with a
   /// [WebworkFormatException] naming [locator] (§5.3).
-  Future<WebworkDocument> load(BundleMedium medium, {String? locator}) async {
+  Future<WebworkDocument> load(WebworkBundleMedium medium, {String? locator}) async {
     final manifest = await _readManifest(medium, locator: locator);
     if (manifest == null) {
       throw WebworkFormatException(
@@ -396,7 +396,7 @@ class WebworkBundleStore {
 
   /// History file paths for [sectionId], oldest first.
   Future<List<String>> historyFiles(
-          BundleMedium medium, String sectionId) async =>
+          WebworkBundleMedium medium, String sectionId) async =>
       (await medium.listFiles())
           .where((f) => f.startsWith('$historyDirName/$sectionId/'))
           .toList()
@@ -404,7 +404,7 @@ class WebworkBundleStore {
 
   /// Decoded history versions for [sectionId], oldest first.
   Future<List<WebworkSection>> historyVersions(
-          BundleMedium medium, String sectionId) async =>
+          WebworkBundleMedium medium, String sectionId) async =>
       [
         for (final path in await historyFiles(medium, sectionId))
           codec.decode(await medium.readString(path)),
@@ -427,14 +427,14 @@ class WebworkBundleStore {
     DateTime? now,
   }) async {
     final medium = existing == null
-        ? MemoryBundleMedium()
-        : MemoryBundleMedium.fromZip(existing);
+        ? WebworkMemoryBundleMedium()
+        : WebworkMemoryBundleMedium.fromZip(existing);
     await save(doc, medium, extraHistory: extraHistory, now: now);
     return medium.toZip();
   }
 
   Future<WebworkDocument> loadFromZip(Uint8List bytes) =>
-      load(MemoryBundleMedium.fromZip(bytes));
+      load(WebworkMemoryBundleMedium.fromZip(bytes));
 
   // ── Internals ───────────────────────────────────────────────────────────
 
@@ -448,7 +448,7 @@ class WebworkBundleStore {
     final names = <String, String>{};
     final owners = <String, String>{};
     for (final section in stripped.sections.values) {
-      final fileName = sectionFileName(section.id, section.headline);
+      final fileName = webworkSectionFileName(section.id, section.headline);
       final owner = owners[fileName];
       if (owner != null) {
         throw WebworkNameCollisionException(
@@ -482,7 +482,7 @@ class WebworkBundleStore {
   Future<Map<String, Object?>> _saveAssets(
     WebworkDocument doc,
     WebworkDocument stripped,
-    BundleMedium medium,
+    WebworkBundleMedium medium,
     _Manifest? oldManifest,
   ) async {
     final live = await doc.assets.reviveReferenced(stripped.sections.values);
@@ -536,7 +536,7 @@ class WebworkBundleStore {
   /// from the extension — the one place the §5.6 rule "resolution never uses
   /// the file name" yields, because the manifest entry that named the file is
   /// gone with the asset. The bytes are still verified against the id.
-  Future<WebworkAsset?> _historicalAsset(BundleMedium medium, String id) async {
+  Future<WebworkAsset?> _historicalAsset(WebworkBundleMedium medium, String id) async {
     for (final entry in webworkAssetMimeTypes.entries) {
       final path = '$assetHistoryDirName/$id.${entry.value.$1}';
       if (!await medium.exists(path)) continue;
@@ -559,7 +559,7 @@ class WebworkBundleStore {
   /// a `_1`, `_2`… suffix, and a §8.4 conflict record has to name the file that
   /// was actually written.
   Future<String> _writeHistory(
-    BundleMedium medium,
+    WebworkBundleMedium medium,
     String sectionId,
     String timestamp,
     String content,
@@ -596,7 +596,7 @@ class WebworkBundleStore {
   Future<List<Map<String, Object?>>> _storeConflicts(
     WebworkDocument doc,
     WebworkDocument stripped,
-    BundleMedium medium,
+    WebworkBundleMedium medium,
     String timestamp,
     Map<String, String> retainedPaths,
     List<String> warnings,
@@ -646,7 +646,7 @@ class WebworkBundleStore {
   /// collision appends sort after the bare stamp, which is the order they were
   /// written in.
   Future<void> _pruneHistory(
-    BundleMedium medium,
+    WebworkBundleMedium medium,
     List<Map<String, Object?>> conflicts,
     int depth,
   ) async {
@@ -679,14 +679,14 @@ class WebworkBundleStore {
 
   /// The record's own path, if it names one that is still on disk.
   Future<String?> _storedLoserPath(
-      BundleMedium medium, WebworkConflictRecord record) async {
+      WebworkBundleMedium medium, WebworkConflictRecord record) async {
     final path = record.loser;
     if (path == null || !path.startsWith('$historyDirName/')) return null;
     return await medium.exists(path) ? path : null;
   }
 
   Future<String?> _retainLoser(
-    BundleMedium medium,
+    WebworkBundleMedium medium,
     WebworkConflictRecord record,
     String timestamp,
   ) async {
@@ -725,13 +725,13 @@ class WebworkBundleStore {
   /// The manifest, or null when [medium] holds none — refused by §10 when it
   /// declares a newer major format version than this build reads.
   Future<_Manifest?> _readManifest(
-    BundleMedium medium, {
+    WebworkBundleMedium medium, {
     String? locator,
   }) async {
     if (!await medium.exists(manifestFileName)) return null;
     final Object? raw;
     try {
-      raw = toPlain(yaml.loadYaml(await medium.readString(manifestFileName)));
+      raw = webworkToPlain(yaml.loadYaml(await medium.readString(manifestFileName)));
     } on yaml.YamlException catch (e) {
       throw WebworkFormatException(
         '$manifestFileName is not well-formed YAML: ${e.message}',

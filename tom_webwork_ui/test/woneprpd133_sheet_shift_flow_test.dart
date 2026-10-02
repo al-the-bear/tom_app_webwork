@@ -54,7 +54,7 @@ class _ShiftingScriptHost implements WebworkScriptHost {
     });
     return WebworkScriptResult(
       record: ScriptRunRecord.fromResolution(
-        resolveScriptPermissions(
+        webworkResolveScriptPermissions(
           profile: ScriptProfile.full,
           settings: ScriptingPermissionSet.empty,
           document: ScriptingPermissionSet.empty,
@@ -85,13 +85,13 @@ Future<WebworkAppState> openTwo(
 }) async {
   final keys = WebworkKeyController(
     provider: WebworkKeyProvider(),
-    store: InMemoryWebworkKeyStore(),
+    store: WebworkInMemoryKeyStore(),
   );
   final state = WebworkAppState(
     workspace: WebworkWorkspaceController(),
     lifecycle: WebworkLifecycleController(
       keys: keys,
-      backends: const [LocalFileSystemStorage()],
+      backends: const [WebworkLocalFileSystemStorage()],
     ),
     keys: keys,
     scripts: scriptHost == null

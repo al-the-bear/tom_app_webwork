@@ -42,10 +42,10 @@ abstract class WebworkTokenSource {
 /// For tests and for a session in which the user pasted a token without
 /// choosing to persist it. It is **not** a settings store: nothing here is
 /// written anywhere.
-class InMemoryTokenSource extends WebworkTokenSource {
+class WebworkInMemoryTokenSource extends WebworkTokenSource {
   final Map<String, WebworkToken> _tokens;
 
-  InMemoryTokenSource([Iterable<WebworkToken> tokens = const []])
+  WebworkInMemoryTokenSource([Iterable<WebworkToken> tokens = const []])
       : _tokens = {for (final token in tokens) token.host: token};
 
   void put(WebworkToken token) => _tokens[token.host] = token;

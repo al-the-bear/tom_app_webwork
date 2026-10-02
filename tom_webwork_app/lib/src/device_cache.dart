@@ -51,7 +51,7 @@ class WebworkDeviceCache {
   }) {
     final initial = Completer<WebworkCachePolicy>();
     final cache = WebworkStorageCache(
-      medium: DirectoryBundleMedium(
+      medium: WebworkDirectoryBundleMedium(
         Directory('$dataDirectory/$directoryName'),
       ),
       policy: () => initial.future,

@@ -3,11 +3,11 @@ import '../model/document.dart';
 import '../model/section.dart';
 
 /// Result of integrating external references into a host document (§3.5).
-class IntegrationResult {
+class WebworkIntegrationResult {
   /// Section ids copied into the host document.
   final List<String> integratedIds;
 
-  const IntegrationResult({required this.integratedIds});
+  const WebworkIntegrationResult({required this.integratedIds});
 }
 
 /// Turns external references into internal content ("integrate references on
@@ -34,7 +34,7 @@ class IntegrationResult {
 /// locator, and the host is untouched: copying it would overwrite the host's
 /// own section, which is the one thing integration must never do. A
 /// referenced section missing from its document is refused the same way.
-IntegrationResult integrateReferences({
+WebworkIntegrationResult webworkIntegrateReferences({
   required WebworkDocument host,
   required Map<String, WebworkDocument> externalDocs,
   required bool deep,
@@ -52,7 +52,7 @@ IntegrationResult integrateReferences({
       ),
     );
 
-IntegrationResult _integrate({
+WebworkIntegrationResult _integrate({
   required WebworkDocument host,
   required Map<String, WebworkDocument> externalDocs,
   required bool deep,
@@ -161,7 +161,7 @@ IntegrationResult _integrate({
   }
 
   integrated.sort();
-  return IntegrationResult(integratedIds: integrated);
+  return WebworkIntegrationResult(integratedIds: integrated);
 }
 
 bool _isSatisfiedExternal(

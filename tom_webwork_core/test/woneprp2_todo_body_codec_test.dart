@@ -104,7 +104,7 @@ void main() async {
     test(
         'WONEPRP2-01: an item carrying every shared field emits the §2.1 key '
         'order [0727]', () {
-      final fragment = const SectionCodec().encode(todoSection());
+      final fragment = const WebworkSectionCodec().encode(todoSection());
       // The emitted keys of the first item, in emission order.
       final keys = _itemKeyOrder(fragment).first;
       expect(keys, [
@@ -123,7 +123,7 @@ void main() async {
     test(
         'WONEPRP2-02: re-encode is idempotent — encode(decode(encode(x))) is '
         'byte-identical [0727]', () {
-      const sectionCodec = SectionCodec();
+      const sectionCodec = WebworkSectionCodec();
       final once = sectionCodec.encode(todoSection());
       final twice = sectionCodec.encode(sectionCodec.decode(once));
       expect(twice, once);
@@ -139,7 +139,7 @@ void main() async {
           WebworkTodo(id: idItemB, title: 'Bare', status: WebworkTodoStatus.notStarted),
         ]),
       );
-      final fragment = const SectionCodec().encode(section);
+      final fragment = const WebworkSectionCodec().encode(section);
       expect(_itemKeyOrder(fragment).single, ['id', 'title', 'status']);
       expect(fragment, isNot(contains('[]')));
       expect(fragment, isNot(contains('priority')));
@@ -189,7 +189,7 @@ void main() async {
       expect(_itemKeyOrder(onDisk).first[1], 'title');
 
       final reloaded = await bundleStore.loadFromDirectory(dir);
-      expect(const SectionCodec().encode(reloaded.sections[idTasks]!), onDisk);
+      expect(const WebworkSectionCodec().encode(reloaded.sections[idTasks]!), onDisk);
     });
 
     test(
@@ -255,11 +255,11 @@ void main() async {
       final bytes = await kdbx.saveBytes(kdbx.create(sampleDoc(), creds));
       final fromKdbx = kdbx.read(await kdbx.load(bytes, creds));
 
-      final medium = MemoryBundleMedium();
+      final medium = WebworkMemoryBundleMedium();
       await bundleStore.save(sampleDoc(), medium, now: t0);
       final fromBundle = await bundleStore.load(medium);
 
-      const sectionCodec = SectionCodec();
+      const sectionCodec = WebworkSectionCodec();
       expect(
         sectionCodec.encode(fromKdbx.sections[idTasks]!),
         sectionCodec.encode(fromBundle.sections[idTasks]!),
@@ -397,7 +397,7 @@ void main() async {
       );
 
       final annotations = WebworkSidecarAnnotationStore(
-        medium: MemoryBundleMedium(),
+        medium: WebworkMemoryBundleMedium(),
         scope: const WebworkAnnotationScope('memory://folder'),
       );
       await annotations.addTodo(
@@ -463,7 +463,7 @@ void main() async {
     test(
         'WONEPRP2-20: the search extractor indexes item titles under the new '
         'name [0727]', () {
-      final text = defaultSectionTextExtractors()[WebworkSectionType.todo]!(
+      final text = webworkDefaultSectionTextExtractors()[WebworkSectionType.todo]!(
         todoSection(),
       );
       expect(text, contains('Ship the C3 body codec'));

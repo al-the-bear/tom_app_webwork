@@ -64,7 +64,7 @@ class WebworkAnnotationBackendUnavailable
 }
 
 /// Whether [scope] names a GitHub-hosted folder (D3 §2.3).
-bool isGitHubScope(WebworkAnnotationScope scope) =>
+bool webworkIsGitHubScope(WebworkAnnotationScope scope) =>
     WebworkGitHubLocator.matches(scope.folder);
 
 /// The repository [scope] lives in, or null when it is not GitHub-hosted.
@@ -76,10 +76,10 @@ bool isGitHubScope(WebworkAnnotationScope scope) =>
 /// nothing to parse with. It lives here rather than beside the locator because
 /// this file already owns what is GitHub-shaped *about a scope*, which is the
 /// one place a consumer is allowed to ask.
-({String owner, String repo, String? branch})? gitHubRepoOf(
+({String owner, String repo, String? branch})? webworkGitHubRepoOf(
   WebworkAnnotationScope scope,
 ) {
-  if (!isGitHubScope(scope)) return null;
+  if (!webworkIsGitHubScope(scope)) return null;
   final rest = scope.folder.substring(WebworkGitHubLocator.scheme.length);
   final segments = rest.split('/').where((s) => s.isNotEmpty).toList();
   if (segments.length < 2) return null;
@@ -102,8 +102,8 @@ bool isGitHubScope(WebworkAnnotationScope scope) =>
 /// A GitHub-hosted folder can serve both; the Issues backend leads because it
 /// is the strategy's primary target and gives humans native issue UX. A local
 /// folder can only ever serve the sidecar.
-List<WebworkAnnotationBackend> availableBackends(WebworkAnnotationScope scope) =>
-    isGitHubScope(scope)
+List<WebworkAnnotationBackend> webworkAvailableBackends(WebworkAnnotationScope scope) =>
+    webworkIsGitHubScope(scope)
         ? const [
             WebworkAnnotationBackend.githubIssues,
             WebworkAnnotationBackend.sidecar,
@@ -114,17 +114,17 @@ List<WebworkAnnotationBackend> availableBackends(WebworkAnnotationScope scope) =
 ///
 /// [configured] is the per-storage-location setting (D3 §1); null means "no
 /// preference recorded", which resolves to the scope's default — the first
-/// entry of [availableBackends].
+/// entry of [webworkAvailableBackends].
 ///
 /// A [configured] backend the scope cannot serve throws. It does **not**
 /// degrade to the default: a user who pinned a folder to GitHub Issues and got
 /// a sidecar instead would not find out until the annotations were in the
 /// wrong place.
-WebworkAnnotationBackend resolveAnnotationBackend(
+WebworkAnnotationBackend webworkResolveAnnotationBackend(
   WebworkAnnotationScope scope, {
   WebworkAnnotationBackend? configured,
 }) {
-  final available = availableBackends(scope);
+  final available = webworkAvailableBackends(scope);
   if (configured == null) return available.first;
   if (!available.contains(configured)) {
     throw WebworkAnnotationBackendUnavailable(
@@ -187,7 +187,7 @@ class WebworkAnnotationMigrationReport {
 ///
 /// Idempotent: an item whose id already exists in the target is skipped, not
 /// overwritten, so an interrupted migration can simply be re-run.
-Future<WebworkAnnotationMigrationReport> migrateAnnotations({
+Future<WebworkAnnotationMigrationReport> webworkMigrateAnnotations({
   required WebworkAnnotationStore from,
   required WebworkAnnotationBackend fromBackend,
   required WebworkAnnotationStore to,
@@ -286,7 +286,7 @@ Future<WebworkAnnotationMigrationReport> migrateAnnotations({
 ///
 /// Delegates the how to [WebworkAnnotationStore.retire]; what "retire" means
 /// differs per backend and is the backend's business, not the caller's.
-Future<void> retireMigrationSource({
+Future<void> webworkRetireMigrationSource({
   required WebworkAnnotationStore source,
   required WebworkAnnotationBackend sourceBackend,
   required WebworkAnnotationMigrationReport report,

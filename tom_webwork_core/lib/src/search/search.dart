@@ -81,7 +81,7 @@ class WebworkSearch {
     Map<WebworkSectionType, WebworkSectionTextExtractor>? extractors,
   })  : _resolver = resolver,
         _extractors = {
-          ...defaultSectionTextExtractors(),
+          ...webworkDefaultSectionTextExtractors(),
           ...?extractors,
         };
 

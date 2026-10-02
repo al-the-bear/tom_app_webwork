@@ -23,7 +23,7 @@ void main() {
   ({WebworkAppState app, ForgeWebworkEditor editor}) hosted() {
     final keys = WebworkKeyController(
       provider: WebworkKeyProvider(),
-      store: InMemoryWebworkKeyStore(),
+      store: WebworkInMemoryKeyStore(),
     );
     final app = WebworkAppState(
       workspace: WebworkWorkspaceController(),

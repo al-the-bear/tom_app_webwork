@@ -1,6 +1,6 @@
 /// The D11 §7.2 annotation merge: per `(sectionId, kind, id)` three-way.
 ///
-/// It is the same principle as the document merge (D1 §8.3, `mergeDocuments`)
+/// It is the same principle as the document merge (D1 §8.3, `webworkMergeDocuments`)
 /// applied one level finer. A document merges per section because a section is
 /// the unit a user edits; a collaboration file merges per **annotation item**
 /// because two people annotating the same section are not in conflict — they
@@ -81,7 +81,7 @@ class WebworkAnnotationMergeResult {
 /// Merges two divergent copies of a folder's collaboration content against
 /// their common ancestor [base].
 ///
-/// Classification per item, mirroring `mergeDocuments`:
+/// Classification per item, mirroring `webworkMergeDocuments`:
 ///
 /// * neither side changed it, or only one did → take that side, no conflict;
 /// * both changed it to the same thing → take it, no conflict;
@@ -89,14 +89,14 @@ class WebworkAnnotationMergeResult {
 ///   [_winner].
 ///
 /// [base] is required rather than optional for the same reason it is in
-/// `mergeDocuments`: a caller that cannot name the ancestor is merging blind,
+/// `webworkMergeDocuments`: a caller that cannot name the ancestor is merging blind,
 /// and passing an empty [WebworkCollaboration] says so explicitly.
 ///
 /// **Anchoring is preserved, never resolved by merge** (D11 §7.2): no item is
 /// dropped because its `blockId`/`sectionId` no longer resolves. That is a
 /// presentation-time degrade (D2 §4.2), and a merge that pruned orphans would
 /// delete a user's comment as a side effect of an unrelated edit.
-WebworkAnnotationMergeResult mergeAnnotations(
+WebworkAnnotationMergeResult webworkMergeAnnotations(
   WebworkCollaboration ours,
   WebworkCollaboration theirs, {
   required WebworkCollaboration base,
@@ -221,7 +221,7 @@ void _mergeKind<T>({
 
 bool _same<T>(T? a, T? b, Map<String, Object?> Function(T) mapOf) {
   if (a == null || b == null) return a == null && b == null;
-  return deepEquals(mapOf(a), mapOf(b));
+  return webworkDeepEquals(mapOf(a), mapOf(b));
 }
 
 /// Picks the surviving version of a genuinely conflicting item.
@@ -235,7 +235,7 @@ bool _same<T>(T? a, T? b, Map<String, Object?> Function(T) mapOf) {
 ///    form wins.
 ///
 /// Rule 3 is not arbitrary tie-breaking, it is what makes the merge
-/// **convergent**. `mergeDocuments` can afford "ours on a tie" because two
+/// **convergent**. `webworkMergeDocuments` can afford "ours on a tie" because two
 /// sections rarely share a `modified` instant; here appointments carry no
 /// timestamp at all (D11 §1.4), so a side-preferring tiebreak would have each
 /// host keep its own version forever and the folder would never converge. A
@@ -257,8 +257,8 @@ WebworkAnnotationSide _winner<T>(
         : WebworkAnnotationSide.ours;
   }
 
-  final ourText = emitYamlDocument(mapOf(our));
-  final theirText = emitYamlDocument(mapOf(their));
+  final ourText = webworkEmitYamlDocument(mapOf(our));
+  final theirText = webworkEmitYamlDocument(mapOf(their));
   return theirText.compareTo(ourText) > 0
       ? WebworkAnnotationSide.theirs
       : WebworkAnnotationSide.ours;

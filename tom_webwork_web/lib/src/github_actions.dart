@@ -54,7 +54,7 @@ class WebworkGitHubActions implements WebworkShellActions {
     String Function()? newId,
     WebworkLocationRegistry? locations,
   })  : newId = newId ?? _timeOrderedId,
-        locations = locations ?? InMemoryWebworkLocationRegistry();
+        locations = locations ?? WebworkInMemoryLocationRegistry();
 
   WebworkWorkspaceController get _ws => app.workspace;
 

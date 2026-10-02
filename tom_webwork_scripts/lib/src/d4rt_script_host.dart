@@ -110,7 +110,7 @@ class WebworkD4rtScriptHost implements WebworkScriptHost {
 
   @override
   Future<WebworkScriptResult> run(WebworkScriptRun run) async {
-    final resolution = resolveScriptPermissions(
+    final resolution = webworkResolveScriptPermissions(
       profile: run.profile,
       settings: run.settings,
       document: run.document.scriptingPermissions,
@@ -267,7 +267,7 @@ class WebworkD4rtScriptHost implements WebworkScriptHost {
           Zone.current);
       worker.requests.send(WebworkScriptRequest(
         runId: runId,
-        // Encoded through `SectionCodec`, which withholds a password
+        // Encoded through `WebworkSectionCodec`, which withholds a password
         // section's body (format §7.6) — so no password content crosses into
         // the interpreter's isolate at all. §5's exclusion holds here by the
         // shape of the snapshot, not by a check the worker could skip.

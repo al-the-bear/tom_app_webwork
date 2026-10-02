@@ -21,10 +21,10 @@ import 'package:tom_webwork_web/src/session_storage.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
-  final tokens = InMemoryTokenSource(); // session only — no container
+  final tokens = WebworkInMemoryTokenSource(); // session only — no container
   final keys = WebworkKeyController(
     provider: WebworkMemoryKeyRegistry(), // holds keys, opens nothing
-    store: InMemoryWebworkKeyStore(), // in-session, permanently
+    store: WebworkInMemoryKeyStore(), // in-session, permanently
   );
 
   final app = WebworkAppState(

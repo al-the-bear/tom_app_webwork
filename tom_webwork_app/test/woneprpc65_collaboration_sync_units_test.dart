@@ -50,7 +50,7 @@ class _PrefixStorage extends WebworkStorage {
       throw UnimplementedError();
 
   @override
-  Future<BundleMedium> readBundle(String locator) =>
+  Future<WebworkBundleMedium> readBundle(String locator) =>
       throw UnimplementedError();
 
   @override
@@ -138,7 +138,7 @@ void main() {
     final store = _Store(unreachable);
     addTearDown(store.dispose);
 
-    // Not a failure: a store can exist over a `BundleMedium` the storage port
+    // Not a failure: a store can exist over a `WebworkBundleMedium` the storage port
     // knows nothing about, and a unit over a backend that cannot address the
     // container would fail on its first cycle rather than at composition.
     expect(

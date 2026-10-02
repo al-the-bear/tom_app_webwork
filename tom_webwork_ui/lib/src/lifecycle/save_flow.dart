@@ -26,7 +26,7 @@ import '../shell/dialogs.dart';
 /// The serializer's warnings that the pre-save dialog did **not** already make.
 ///
 /// `WebworkSaveResult.warnings` is what the serializer actually did;
-/// [stripPasswordSections] run on the in-memory document is what the shell
+/// [webworkStripPasswordSections] run on the in-memory document is what the shell
 /// could *predict*. The two agree today only because one implementation feeds
 /// both — and “today” is the whole point: a format-specific drop, or a field a
 /// container will not take, is produced by the writer and cannot be foreseen by
@@ -96,7 +96,7 @@ Future<WebworkSaveResult?> runWebworkSaveDocument(
   // subtract, or it repeats the list the user has just agreed to.
   var reported = const <String>[];
   if (!open.format.isEncrypted) {
-    final strip = stripPasswordSections(open.document);
+    final strip = webworkStripPasswordSections(open.document);
     if (strip.warnings.isNotEmpty) {
       if (!context.mounted) return null;
       final proceed = await showWebworkStripWarning(context, strip.warnings);

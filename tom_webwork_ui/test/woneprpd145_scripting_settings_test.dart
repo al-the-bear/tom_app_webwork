@@ -19,13 +19,13 @@ WebworkAppState _state({
 }) {
   final keys = WebworkKeyController(
     provider: WebworkKeyProvider(),
-    store: InMemoryWebworkKeyStore(),
+    store: WebworkInMemoryKeyStore(),
   );
   return WebworkAppState(
     workspace: WebworkWorkspaceController(),
     lifecycle: WebworkLifecycleController(
       keys: keys,
-      backends: const [LocalFileSystemStorage()],
+      backends: const [WebworkLocalFileSystemStorage()],
     ),
     keys: keys,
     scripts: WebworkScriptController(
@@ -127,11 +127,11 @@ void main() {
       final expected = ScriptingPermissionSet.empty
           .withProfile(
             ScriptProfile.full,
-            const ScriptPermissionsNarrowing(dcliBridges: false),
+            const WebworkScriptPermissionsNarrowing(dcliBridges: false),
           )
           .withProfile(
             ScriptProfile.agent,
-            const ScriptPermissionsNarrowing(timeout: Duration(seconds: 4)),
+            const WebworkScriptPermissionsNarrowing(timeout: Duration(seconds: 4)),
           );
       expect(written, [expected]);
       expect(state.scripts.settings, expected);
@@ -141,7 +141,7 @@ void main() {
         findsNothing,
       );
 
-      final resolution = resolveScriptPermissions(
+      final resolution = webworkResolveScriptPermissions(
         profile: ScriptProfile.full,
         settings: state.scripts.settings,
       );
@@ -204,7 +204,7 @@ void main() {
   ) async {
     final stored = ScriptingPermissionSet.empty.withProfile(
       ScriptProfile.full,
-      const ScriptPermissionsNarrowing(
+      const WebworkScriptPermissionsNarrowing(
         allowSave: false,
         timeout: Duration(seconds: 7),
       ),

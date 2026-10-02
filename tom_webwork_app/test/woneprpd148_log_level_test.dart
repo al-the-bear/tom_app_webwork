@@ -33,7 +33,7 @@ Directory _scratch() {
 
 WebworkDeviceSettings _device(Directory dir) => WebworkDeviceSettings(
   locator: '${dir.path}/${WebworkDeviceSettings.fileName}',
-  storage: const LocalFileSystemStorage(),
+  storage: const WebworkLocalFileSystemStorage(),
 );
 
 Future<void> _boot(WidgetTester tester, Directory dir) async {
@@ -42,7 +42,7 @@ Future<void> _boot(WidgetTester tester, Directory dir) async {
       key: UniqueKey(),
       auditLog: WebworkMemoryAuditLog(),
       aiTransports: const [],
-      secrets: InMemoryWebworkSecretStore(),
+      secrets: WebworkInMemorySecretStore(),
       dataDirectory: dir.path,
     ),
   );

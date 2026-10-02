@@ -245,7 +245,7 @@ class _WebworkBoardViewState extends State<WebworkBoardView> {
     // The objection to an open group across an `await` is that an unrelated
     // mutation landing meanwhile would join it. Measured rather than assumed:
     // the D28 sync loop is the one async mutator in wave 1 and it does **not**
-    // touch a live document — `mergeDocuments` returns a new object and the
+    // touch a live document — `webworkMergeDocuments` returns a new object and the
     // handle is repointed at it (`sync_unit.dart`), so its inverses cannot
     // reach a group opened on the old one. What remains is a script run, which
     // is a user-initiated interleaving that `runGroupAsync` already exposes for

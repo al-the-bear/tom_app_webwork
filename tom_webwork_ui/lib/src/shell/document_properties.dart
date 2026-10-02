@@ -65,7 +65,7 @@ class _PropertiesDialogState extends State<_PropertiesDialog> {
     setState(() {});
   }
 
-  void _setNarrowing(ScriptProfile profile, ScriptPermissionsNarrowing next) {
+  void _setNarrowing(ScriptProfile profile, WebworkScriptPermissionsNarrowing next) {
     final raw = Map<String, Object?>.from(_doc.scriptingPermissions.toMap());
     if (next.isEmpty) {
       raw.remove(profile.name);
@@ -139,7 +139,7 @@ class _PropertiesDialogState extends State<_PropertiesDialog> {
                   leading: const Icon(Icons.lock_outline, size: 18),
                   title: Text(group),
                   subtitle: Text(
-                    '${emitCanonicalFragment(prefs[group]).trim()}\n'
+                    '${webworkEmitCanonicalFragment(prefs[group]).trim()}\n'
                     'Written by a newer or different version. This one keeps '
                     'it exactly as it is and cannot change it.',
                   ),
@@ -166,8 +166,8 @@ class _PropertiesDialogState extends State<_PropertiesDialog> {
 /// would look as though it granted something.
 class _ProfileNarrowing extends StatefulWidget {
   final ScriptProfile profile;
-  final ScriptPermissionsNarrowing narrowing;
-  final ValueChanged<ScriptPermissionsNarrowing> onChanged;
+  final WebworkScriptPermissionsNarrowing narrowing;
+  final ValueChanged<WebworkScriptPermissionsNarrowing> onChanged;
 
   const _ProfileNarrowing({
     required this.profile,
@@ -195,14 +195,14 @@ class _ProfileNarrowingState extends State<_ProfileNarrowing> {
     super.dispose();
   }
 
-  ScriptPermissionsNarrowing _with({
+  WebworkScriptPermissionsNarrowing _with({
     Object? dcliBridges = _keep,
     Object? agentsApi = _keep,
     Object? allowSave = _keep,
     Object? timeout = _keep,
   }) {
     final n = widget.narrowing;
-    return ScriptPermissionsNarrowing(
+    return WebworkScriptPermissionsNarrowing(
       dcliBridges: identical(dcliBridges, _keep)
           ? n.dcliBridges
           : dcliBridges as bool?,
@@ -244,7 +244,7 @@ class _ProfileNarrowingState extends State<_ProfileNarrowing> {
       String key,
       String label,
       bool? value,
-      ScriptPermissionsNarrowing Function(bool) next,
+      WebworkScriptPermissionsNarrowing Function(bool) next,
     ) => SwitchListTile(
       key: Key('webwork-docprefs-$name-$key'),
       dense: true,

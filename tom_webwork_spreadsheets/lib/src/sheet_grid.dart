@@ -36,7 +36,7 @@ class WebworkSheetCellView extends StatelessWidget {
     final cell = this.cell;
     if (cell == null) return const SizedBox.shrink();
     switch (cell.kind) {
-      case SheetCellKind.section:
+      case WebworkSheetCellKind.section:
         final section = scope.resolver(cell.ref!);
         if (section == null) {
           return Text('[unresolved reference: ${cell.ref!.encode()}]');
@@ -53,12 +53,12 @@ class WebworkSheetCellView extends StatelessWidget {
             ),
           ),
         );
-      case SheetCellKind.formula:
+      case WebworkSheetCellKind.formula:
         return Text(
           engine.valueOf(address).display,
           style: const TextStyle(fontStyle: FontStyle.italic),
         );
-      case SheetCellKind.value:
+      case WebworkSheetCellKind.value:
         return Text(formulaValueOfLiteral(cell.value).display);
     }
   }
@@ -257,9 +257,9 @@ class WebworkSheetGridState extends State<WebworkSheetGrid> {
     final cell = _sheet.cells[address];
     if (cell == null) return '';
     return switch (cell.kind) {
-      SheetCellKind.formula => cell.formula!,
-      SheetCellKind.section => cell.ref!.encode(),
-      SheetCellKind.value => formulaValueOfLiteral(cell.value).display,
+      WebworkSheetCellKind.formula => cell.formula!,
+      WebworkSheetCellKind.section => cell.ref!.encode(),
+      WebworkSheetCellKind.value => formulaValueOfLiteral(cell.value).display,
     };
   }
 

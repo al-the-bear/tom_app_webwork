@@ -137,7 +137,7 @@ void main() {
     final keys = WebworkKeyController(
       provider: WebworkKeyProvider(),
       collaborationProvider: WebworkKeyProvider(),
-      store: InMemoryWebworkKeyStore(),
+      store: WebworkInMemoryKeyStore(),
     );
     final controller = WebworkAnnotationController(
       settings: WebworkCollaborationSettings(
@@ -147,12 +147,12 @@ void main() {
       createStore: stores ??
           webworkAnnotationStores(
             keys: WebworkKeyProvider(),
-            tokens: InMemoryTokenSource([
+            tokens: WebworkInMemoryTokenSource([
               WebworkToken(
                   host: WebworkGitHubStorage.host, secret: config.token),
             ]),
-            journalMedium: MemoryBundleMedium(),
-            storageBackends: const [LocalFileSystemStorage()],
+            journalMedium: WebworkMemoryBundleMedium(),
+            storageBackends: const [WebworkLocalFileSystemStorage()],
           ),
     );
     controllers.add(controller);
@@ -479,7 +479,7 @@ void main() {
     // the network goes — and the other is `woneprpd75`.
     final transport = _SwitchableClient();
     addTearDown(transport.close);
-    final medium = MemoryBundleMedium();
+    final medium = WebworkMemoryBundleMedium();
     WebworkAnnotationJournal journal() => WebworkMediumAnnotationJournal(
           medium: medium,
           path: WebworkMediumAnnotationJournal.pathFor(scope),

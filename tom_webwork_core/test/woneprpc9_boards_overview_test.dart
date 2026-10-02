@@ -101,7 +101,7 @@ Future<WebworkAnnotationStore> folderStore({
   bool onAbsentSection = false,
 }) async {
   final store = WebworkSidecarAnnotationStore(
-    medium: MemoryBundleMedium(),
+    medium: WebworkMemoryBundleMedium(),
     scope: const WebworkAnnotationScope('/folder'),
   );
   await store.load();

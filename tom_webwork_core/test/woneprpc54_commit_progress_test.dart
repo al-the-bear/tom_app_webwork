@@ -193,7 +193,7 @@ void main() {
       addTearDown(() => dir.deleteSync(recursive: true));
       final seen = <WebworkCommitProgress>[];
 
-      await const LocalFileSystemStorage().commit(
+      await const WebworkLocalFileSystemStorage().commit(
         '${dir.path}/mydoc.webwork',
         changesetOf({'a.yaml': 10}),
         expectedHead: null,
@@ -312,7 +312,7 @@ class _YieldingStorage extends WebworkStorage {
   Future<Uint8List> readBytes(String locator) async => Uint8List(0);
 
   @override
-  Future<BundleMedium> readBundle(String locator) async => MemoryBundleMedium();
+  Future<WebworkBundleMedium> readBundle(String locator) async => WebworkMemoryBundleMedium();
 
   @override
   Future<void> delete(String locator) async {}

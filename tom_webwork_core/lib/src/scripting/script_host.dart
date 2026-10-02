@@ -340,7 +340,7 @@ class WebworkUnavailableScriptHost implements WebworkScriptHost {
 
   @override
   Future<WebworkScriptResult> run(WebworkScriptRun run) async {
-    final resolution = resolveScriptPermissions(
+    final resolution = webworkResolveScriptPermissions(
       profile: run.profile,
       settings: run.settings,
       document: run.document.scriptingPermissions,

@@ -106,7 +106,7 @@ class WebworkRoamingPreferences {
     String? location,
   }) {
     if (fragment == null || fragment.trim().isEmpty) return defaults;
-    final decoded = toPlain(yaml.loadYaml(fragment));
+    final decoded = webworkToPlain(yaml.loadYaml(fragment));
     if (decoded == null) return defaults;
     if (decoded is! Map) {
       throw WebworkFormatException(
@@ -195,7 +195,7 @@ class WebworkRoamingPreferences {
   /// as "no entry".
   String encode() {
     final map = toMap();
-    return map.isEmpty ? '' : emitCanonicalFragment(map);
+    return map.isEmpty ? '' : webworkEmitCanonicalFragment(map);
   }
 
   /// Equality over the *canonical* form, so two values that differ only in the

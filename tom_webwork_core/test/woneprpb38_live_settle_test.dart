@@ -73,7 +73,7 @@ class ScriptedReader extends WebworkStorage {
       throw UnimplementedError();
 
   @override
-  Future<BundleMedium> readBundle(String locator) async =>
+  Future<WebworkBundleMedium> readBundle(String locator) async =>
       throw UnimplementedError();
 
   @override

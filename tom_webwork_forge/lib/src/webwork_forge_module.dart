@@ -67,7 +67,7 @@ class WebworkForgeHosting {
     return WebworkForgeHosting(
       keys: WebworkKeyController(
         provider: provider,
-        store: InMemoryWebworkKeyStore(),
+        store: WebworkInMemoryKeyStore(),
       ),
       keyProvider: provider,
       diagnostics: const WebworkNullDiagnostics(),
@@ -126,7 +126,7 @@ WebworkAppState webworkForgeDefaultApp(WebworkForgeHosting hosting) {
     workspace: WebworkWorkspaceController(),
     lifecycle: WebworkLifecycleController(
       keys: hosting.keys,
-      backends: const [LocalFileSystemStorage()],
+      backends: const [WebworkLocalFileSystemStorage()],
       codecs: [
         const WebworkBundleDocumentCodec(),
         WebworkKdbxDocumentCodec(keys: hosting.keyProvider),
@@ -216,7 +216,7 @@ class WebworkForgeModule extends ForgeModule {
     WebworkPrintHtml? printHtml,
     WebworkPlaceOnClipboard? placeOnClipboard,
   })  : _createApp = createApp ?? webworkForgeDefaultApp,
-        _keyStore = keyStore ?? InMemoryWebworkKeyStore(),
+        _keyStore = keyStore ?? WebworkInMemoryKeyStore(),
         _openSettings = openSettings,
         _printHtml = printHtml,
         _placeOnClipboard = placeOnClipboard;

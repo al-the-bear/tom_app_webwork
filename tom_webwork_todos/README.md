@@ -82,7 +82,7 @@ is scoped to exactly what needs a widget tree.
   fact drift.
 
 - **Promote to section (D8 §3.4)** — the todo-flavoured entrance to the D5 §2
-  extraction machinery, and its first caller: `extractToEmbedded` had existed
+  extraction machinery, and its first caller: `webworkExtractToEmbedded` had existed
   with no callers at all, so the §2 type matrix was a table with no
   implementation behind any row. `webworkPromoteTodoItems` (in
   `tom_webwork_core`) implements the **todo items** row — `todo → todo`

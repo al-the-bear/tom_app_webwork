@@ -326,7 +326,7 @@ abstract class WebworkStorage {
   Future<Uint8List> readBytes(String locator);
 
   /// The directory-shaped bundle at [locator], as a detached medium.
-  Future<BundleMedium> readBundle(String locator);
+  Future<WebworkBundleMedium> readBundle(String locator);
 
   /// Applies [changeset] atomically, refusing the write if the container has
   /// moved away from [expectedHead].

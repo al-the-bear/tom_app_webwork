@@ -76,7 +76,7 @@ class FakeWebworkAiProvider implements WebworkAiProvider {
 void main() {
   group('WebworkAiProvider port (§2, §8)', () {
     test('an unavailable provider gates every feature off', () {
-      const provider = UnavailableWebworkAiProvider();
+      const provider = WebworkUnavailableAiProvider();
       expect(provider.isAvailable, isFalse);
       expect(provider.capabilities.canComplete, isFalse);
       expect(provider.capabilities.canEmbed, isFalse);

@@ -43,7 +43,7 @@ import 'support/sync_devices.dart';
 
 /// A section id whose first eight hex characters are unique per [i].
 ///
-/// The bundle names files `<slug>--<shortId>`, and `shortId` is the first eight
+/// The bundle names files `<slug>--<webworkShortId>`, and `webworkShortId` is the first eight
 /// characters of the UUID — so ids that differ only in a late digit collide on
 /// the filename, and a colliding file compares unequal to every section that
 /// maps to it. That failure looks exactly like the bug under test, which is why
@@ -108,7 +108,7 @@ void main() {
               'manifest — in a 43-section document');
       expect(
         lastSectionFiles(remote),
-        {sectionFileName(idIntro, device.document.sections[idIntro]!.headline)},
+        {webworkSectionFileName(idIntro, device.document.sections[idIntro]!.headline)},
       );
       expect(lastWrites(remote), contains(WebworkBundleStore.manifestFileName));
       expect(lastHistoryIds(remote), {idIntro},
@@ -202,7 +202,7 @@ void main() {
       addTearDown(device.engine.dispose);
       final doomed = bulkId(3);
       final file =
-          sectionFileName(doomed, device.document.sections[doomed]!.headline);
+          webworkSectionFileName(doomed, device.document.sections[doomed]!.headline);
 
       device.document.detachSection(doomed);
       await device.engine.syncNow();
@@ -222,12 +222,12 @@ void main() {
       final device = await seedWide(remote, count: 5);
       addTearDown(device.engine.dispose);
       final oldFile =
-          sectionFileName(idIntro, device.document.sections[idIntro]!.headline);
+          webworkSectionFileName(idIntro, device.document.sections[idIntro]!.headline);
 
       device.document.updateHeadline(idIntro, 'Completely Different');
       await device.engine.syncNow();
 
-      final newFile = sectionFileName(idIntro, 'Completely Different');
+      final newFile = webworkSectionFileName(idIntro, 'Completely Different');
       expect(newFile, isNot(oldFile));
       expect(lastDeletes(remote), {oldFile});
       expect(lastSectionFiles(remote), {newFile});
@@ -311,7 +311,7 @@ void main() {
       // never displaced.
       expect(
         lastSectionFiles(remote),
-        {sectionFileName(idTasks, b.document.sections[idTasks]!.headline)},
+        {webworkSectionFileName(idTasks, b.document.sections[idTasks]!.headline)},
         reason: "the container already holds A's section; only B's is new",
       );
       expect(lastHistoryIds(remote), {idTasks});

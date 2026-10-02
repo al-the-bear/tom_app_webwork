@@ -1,4 +1,4 @@
-/// woneprpc51 — `BundleMedium` carries bytes, and text is the convenience.
+/// woneprpc51 — `WebworkBundleMedium` carries bytes, and text is the convenience.
 ///
 /// The premise the todo names is that a bundle could only hold text: the
 /// medium's primitives were `readString` / `writeString`, the zip codec went
@@ -65,17 +65,17 @@ void main() async {
     });
 
     test('C51-02: a memory medium round-trips bytes [0918]', () async {
-      final medium = MemoryBundleMedium();
+      final medium = WebworkMemoryBundleMedium();
       await medium.writeBytes(assetPath, payload);
       expect(await medium.readBytes(assetPath), payload);
     });
 
     test('C51-03: the zip codec round-trips bytes [0918]', () async {
-      final source = MemoryBundleMedium();
+      final source = WebworkMemoryBundleMedium();
       await source.writeBytes(assetPath, payload);
       await source.writeString(sectionPath, sectionText);
 
-      final restored = MemoryBundleMedium.fromZip(source.toZip());
+      final restored = WebworkMemoryBundleMedium.fromZip(source.toZip());
 
       expect(await restored.readBytes(assetPath), payload);
       expect(await restored.readString(sectionPath), sectionText,
@@ -87,12 +87,12 @@ void main() async {
       final dir = Directory.systemTemp.createTempSync('woneprpc51_dir');
       addTearDown(() => dir.deleteSync(recursive: true));
 
-      final medium = DirectoryBundleMedium(dir);
+      final medium = WebworkDirectoryBundleMedium(dir);
       await medium.writeBytes(assetPath, payload);
 
       expect(File('${dir.path}/$assetPath').readAsBytesSync(), payload,
           reason: 'what the medium wrote is what is on disk');
-      expect(await DirectoryBundleMedium(dir).readBytes(assetPath), payload,
+      expect(await WebworkDirectoryBundleMedium(dir).readBytes(assetPath), payload,
           reason: 'and a medium that did not write it reads the same bytes');
     });
 
@@ -107,7 +107,7 @@ void main() async {
       File('${dir.path}/$sectionPath').writeAsStringSync(sectionText);
 
       final medium =
-          await const LocalFileSystemStorage().readBundle(dir.path);
+          await const WebworkLocalFileSystemStorage().readBundle(dir.path);
 
       expect(await medium.listFiles(), contains(assetPath),
           reason: 'the old reader skipped what it could not decode, so an '
@@ -151,7 +151,7 @@ void main() async {
     test(
         'C51-07: `move` is byte-preserving, so the D21 §3 snapshot that '
         'retires an asset is the asset [0918]', () async {
-      final medium = MemoryBundleMedium();
+      final medium = WebworkMemoryBundleMedium();
       await medium.writeBytes(assetPath, payload);
 
       await medium.move(assetPath, '.history/.assets/2b1c4f.png');
@@ -163,7 +163,7 @@ void main() async {
     test(
         'C51-08: the recorder carries the written bytes into the changeset '
         'verbatim [0918]', () async {
-      final recorder = RecordingBundleMedium(MemoryBundleMedium());
+      final recorder = WebworkRecordingBundleMedium(WebworkMemoryBundleMedium());
       await recorder.writeBytes(assetPath, payload);
       await recorder.writeString(sectionPath, sectionText);
 
@@ -182,10 +182,10 @@ void main() async {
       addTearDown(() => dir.deleteSync(recursive: true));
 
       final expected = Uint8List.fromList(utf8.encode(sectionText));
-      for (final medium in <BundleMedium>[
-        MemoryBundleMedium(),
-        DirectoryBundleMedium(dir),
-        RecordingBundleMedium(MemoryBundleMedium()),
+      for (final medium in <WebworkBundleMedium>[
+        WebworkMemoryBundleMedium(),
+        WebworkDirectoryBundleMedium(dir),
+        WebworkRecordingBundleMedium(WebworkMemoryBundleMedium()),
       ]) {
         await medium.writeString(sectionPath, sectionText);
         expect(await medium.readBytes(sectionPath), expected,
@@ -197,8 +197,8 @@ void main() async {
 
     test('C51-10: `fromText` and the byte map build the same bundle [0918]',
         () {
-      final fromText = MemoryBundleMedium.fromText({sectionPath: sectionText});
-      final fromBytes = MemoryBundleMedium({
+      final fromText = WebworkMemoryBundleMedium.fromText({sectionPath: sectionText});
+      final fromBytes = WebworkMemoryBundleMedium({
         sectionPath: Uint8List.fromList(utf8.encode(sectionText)),
       });
       expect(fromText.files, fromBytes.files);

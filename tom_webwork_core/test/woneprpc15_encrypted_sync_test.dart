@@ -233,7 +233,7 @@ void main() {
           .toSet();
       // §7.2: additions union. `KdbxFile.merge` would have kept one side's
       // bucket and lost the other's comment, which is why the encrypted form
-      // reuses `mergeAnnotations` rather than the format's own merge.
+      // reuses `webworkMergeAnnotations` rather than the format's own merge.
       expect(bodies, {'ours', 'theirs', 'more'});
     });
 

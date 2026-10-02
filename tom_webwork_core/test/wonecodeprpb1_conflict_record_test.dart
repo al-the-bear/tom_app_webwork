@@ -62,7 +62,7 @@ WebworkMergeResult conflictingMerge(WebworkDocument stored) {
   restateSection(theirs, idIntro,
       content: {'text': 'their intro edit'},
       modified: DateTime.utc(2026, 8, 2, 9, 20, 0));
-  return mergeDocuments(ours, theirs, base: ancestor);
+  return webworkMergeDocuments(ours, theirs, base: ancestor);
 }
 
 void main() async {
@@ -70,7 +70,7 @@ void main() async {
 
   group('wonecodeprpb1 - the merge stamps the record onto the document', () {
     test(
-        'WONECODEPRPB1-01: mergeDocuments records every surfaced conflict on '
+        'WONECODEPRPB1-01: webworkMergeDocuments records every surfaced conflict on '
         'the merged document, carrying the losing state [0802]', () {
       final result = conflictingMerge(sampleDoc());
 
@@ -99,7 +99,7 @@ void main() async {
           modified: DateTime.utc(2026, 8, 2, 9, 10, 0));
       theirs.detachSection(idIntro);
 
-      final result = mergeDocuments(ours, theirs, base: ancestor);
+      final result = webworkMergeDocuments(ours, theirs, base: ancestor);
       expect(result.conflicts, hasLength(1));
       expect(result.conflicts.single.loser, isNull);
       expect(result.merged.hasConflicts, isFalse);
@@ -110,7 +110,7 @@ void main() async {
     test(
         'WONECODEPRPB1-03: a saved conflict lands in the manifest with a '
         '.history/ loser and reloads with its record intact [0802]', () async {
-      final medium = MemoryBundleMedium();
+      final medium = WebworkMemoryBundleMedium();
       await store.save(sampleDoc(), medium, now: DateTime.utc(2026, 8, 2, 9, 5, 0));
 
       final result = conflictingMerge(await store.load(medium));
@@ -139,7 +139,7 @@ void main() async {
     test(
         'WONECODEPRPB1-04: the loser snapshot is written once — a re-save '
         'reuses the path it already named [0802]', () async {
-      final medium = MemoryBundleMedium();
+      final medium = WebworkMemoryBundleMedium();
       await store.save(sampleDoc(), medium, now: DateTime.utc(2026, 8, 2, 9, 5, 0));
 
       final result = conflictingMerge(await store.load(medium));
@@ -161,7 +161,7 @@ void main() async {
     test(
         'WONECODEPRPB1-05: resolving a conflict removes the record and leaves '
         'the retained state in history [0802]', () async {
-      final medium = MemoryBundleMedium();
+      final medium = WebworkMemoryBundleMedium();
       await store.save(sampleDoc(), medium, now: DateTime.utc(2026, 8, 2, 9, 5, 0));
 
       final result = conflictingMerge(await store.load(medium));
@@ -195,7 +195,7 @@ void main() async {
     test(
         'WONECODEPRPB1-06: a clean document emits no conflicts: key at all '
         '[0802]', () async {
-      final medium = MemoryBundleMedium();
+      final medium = WebworkMemoryBundleMedium();
       await store.save(sampleDoc(), medium, now: DateTime.utc(2026, 8, 2, 9, 5, 0));
       expect(await medium.readString(WebworkBundleStore.manifestFileName),
           isNot(contains('conflicts')));
@@ -239,7 +239,7 @@ void main() async {
       expect(reloaded.dirty, isFalse);
 
       final entry = reopened.body.rootGroup.entries.singleWhere(
-          (KdbxEntry e) => canonicalFromKdbxUuid(e.uuid) == idIntro);
+          (KdbxEntry e) => webworkCanonicalFromKdbxUuid(e.uuid) == idIntro);
       expect(entry.history, isNotEmpty);
       expect(int.parse(record.loser!), lessThan(entry.history.length));
     });
@@ -255,7 +255,7 @@ void main() async {
       kdbxStore.writeInto(result.merged, file,
           extraHistory: result.losersForHistory);
       final entry = file.body.rootGroup.entries.singleWhere(
-          (KdbxEntry e) => canonicalFromKdbxUuid(e.uuid) == idIntro);
+          (KdbxEntry e) => webworkCanonicalFromKdbxUuid(e.uuid) == idIntro);
       final historyLength = entry.history.length;
       final index = result.merged.conflictFor(idIntro)!.loser;
 
@@ -278,7 +278,7 @@ void main() async {
 
       final doc = kdbxStore.read(file);
       final entry = file.body.rootGroup.entries.singleWhere(
-          (KdbxEntry e) => canonicalFromKdbxUuid(e.uuid) == idIntro);
+          (KdbxEntry e) => webworkCanonicalFromKdbxUuid(e.uuid) == idIntro);
       final historyLength = entry.history.length;
       final retainedIndex = int.parse(doc.conflictFor(idIntro)!.loser!);
 
@@ -327,7 +327,7 @@ void main() async {
     test(
         'WONECODEPRPB1-11: a record converts between a .history/ path and an '
         'entry-history index in both directions [0802]', () async {
-      final medium = MemoryBundleMedium();
+      final medium = WebworkMemoryBundleMedium();
       await store.save(sampleDoc(), medium, now: DateTime.utc(2026, 8, 2, 9, 5, 0));
       final result = conflictingMerge(await store.load(medium));
       await store.save(result.merged, medium,
@@ -347,7 +347,7 @@ void main() async {
       expect(kdbxRecord.retained!.content['text'], 'our intro edit');
 
       // (b) → (a): and back to a path.
-      final medium2 = MemoryBundleMedium();
+      final medium2 = WebworkMemoryBundleMedium();
       await store.save(inKdbx, medium2, now: DateTime.utc(2026, 8, 2, 10, 0, 0));
       final backInBundle = await store.load(medium2);
       final bundleRecord = backInBundle.conflictFor(idIntro)!;

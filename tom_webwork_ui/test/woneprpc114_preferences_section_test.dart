@@ -25,13 +25,13 @@ import 'package:tom_webwork_ui/tom_webwork_ui.dart';
 WebworkAppState buildState({WebworkPreferencesController? preferences}) {
   final keys = WebworkKeyController(
     provider: WebworkKeyProvider(),
-    store: InMemoryWebworkKeyStore(),
+    store: WebworkInMemoryKeyStore(),
   );
   return WebworkAppState(
     workspace: WebworkWorkspaceController(),
     lifecycle: WebworkLifecycleController(
       keys: keys,
-      backends: const [LocalFileSystemStorage()],
+      backends: const [WebworkLocalFileSystemStorage()],
     ),
     keys: keys,
     preferences: preferences,
@@ -201,11 +201,11 @@ void main() {
       // to fix — only dressed up as a working feature.
       final keys = WebworkKeyController(
         provider: WebworkKeyProvider(),
-        store: InMemoryWebworkKeyStore(),
+        store: WebworkInMemoryKeyStore(),
       );
       final lifecycle = WebworkLifecycleController(
         keys: keys,
-        backends: const [LocalFileSystemStorage()],
+        backends: const [WebworkLocalFileSystemStorage()],
       );
 
       final document = lifecycle.newDocument(

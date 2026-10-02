@@ -53,7 +53,7 @@ WebworkAppState buildDesktopRoot() {
   final keys = WebworkKeyController(
     provider: documentKeys,
     collaborationProvider: collaborationKeys,
-    store: InMemoryWebworkKeyStore(),
+    store: WebworkInMemoryKeyStore(),
   );
 
   // 2. Which storage backends exist. This is the desktop root, so both wave-1
@@ -64,7 +64,7 @@ WebworkAppState buildDesktopRoot() {
   // backend that can actually reach the folder, so the same set the documents
   // resolve through is what the store factory is given (woneprpc76).
   final storageBackends = <WebworkStorage>[
-    const LocalFileSystemStorage(),
+    const WebworkLocalFileSystemStorage(),
     WebworkGitHubStorage(tokens: tokens),
   ];
   final lifecycle = WebworkLifecycleController(
@@ -89,7 +89,7 @@ WebworkAppState buildDesktopRoot() {
       //     it is a root decision like the backends above — a folder here,
       //     browser storage on a web root.
       journal: WebworkMediumCommitJournal(
-        medium: DirectoryBundleMedium(Directory(dataDirectory)),
+        medium: WebworkDirectoryBundleMedium(Directory(dataDirectory)),
       ),
       // The same store save uses — two stores would reconcile different files.
       documentStore: lifecycle.store,
@@ -115,7 +115,7 @@ WebworkAppState buildDesktopRoot() {
         // written while GitHub is unreachable survives a restart, and §7.1.1
         // that one written while the sync loop owns a folder's container
         // does too; only a real medium delivers either.
-        journalMedium: DirectoryBundleMedium(Directory(dataDirectory)),
+        journalMedium: WebworkDirectoryBundleMedium(Directory(dataDirectory)),
         // Passed rather than defaulted: a single backend resolves nothing for
         // a remote folder, so the factory takes the whole set.
         storageBackends: storageBackends,

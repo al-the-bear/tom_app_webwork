@@ -23,7 +23,7 @@ const idRoot = 'd6000000-0000-4000-8000-000000000001';
 /// counts how often it was asked.
 class _StubStorage extends WebworkStorage {
   Object? Function()? refuse;
-  final MemoryBundleMedium medium = MemoryBundleMedium();
+  final WebworkMemoryBundleMedium medium = WebworkMemoryBundleMedium();
   int reads = 0;
 
   @override
@@ -37,7 +37,7 @@ class _StubStorage extends WebworkStorage {
       throw WebworkContainerNotFoundException(locator);
 
   @override
-  Future<BundleMedium> readBundle(String locator) async {
+  Future<WebworkBundleMedium> readBundle(String locator) async {
     reads++;
     final error = refuse?.call();
     if (error != null) throw error;
@@ -84,7 +84,7 @@ Future<Rig> rig(WidgetTester tester) async {
   );
   final keys = WebworkKeyController(
     provider: WebworkKeyProvider(),
-    store: InMemoryWebworkKeyStore(),
+    store: WebworkInMemoryKeyStore(),
   );
   final log = WebworkInMemoryDiagnostics();
   final state = WebworkAppState(

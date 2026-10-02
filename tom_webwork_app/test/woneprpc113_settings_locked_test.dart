@@ -52,7 +52,7 @@ void main() {
       '${dir.path}/${WebworkSettingsContainer.fileName}';
 
   /// Writes a real container with a real setting in it, then returns its bytes.
-  Future<List<int>> seedContainer(InMemoryWebworkSecretStore secrets) async {
+  Future<List<int>> seedContainer(WebworkInMemorySecretStore secrets) async {
     final settings = await WebworkAppSettings.local(
       keys: WebworkKeyProvider(),
       secrets: secrets,
@@ -70,7 +70,7 @@ void main() {
   group('L1 the container says why it did not open', () {
     test('WONEPRPC113-L1: a wiped keychain is reported as locked, and the '
         'container is left alone [0923]', () async {
-      final secrets = InMemoryWebworkSecretStore();
+      final secrets = WebworkInMemorySecretStore();
       final before = await seedContainer(secrets);
 
       // The keychain is gone. The handle in `device.webwork.yaml` survives —
@@ -106,7 +106,7 @@ void main() {
 
     test('WONEPRPC113-L2: the sentence names the settings and exonerates the '
         'documents [0923]', () async {
-      final secrets = InMemoryWebworkSecretStore();
+      final secrets = WebworkInMemorySecretStore();
       await seedContainer(secrets);
 
       final settings = await WebworkAppSettings.local(
@@ -145,7 +145,7 @@ void main() {
         ),
         device: WebworkDeviceSettings(
           locator: '${dir.path}/${WebworkDeviceSettings.fileName}',
-          storage: const LocalFileSystemStorage(),
+          storage: const WebworkLocalFileSystemStorage(),
         ),
         diagnostics: WebworkInMemoryDiagnostics(),
       );
@@ -159,7 +159,7 @@ void main() {
 
     test('WONEPRPC113-L4: a refused write is recorded, since the snack bar is '
         'gone long before the complaint arrives [0923]', () async {
-      final secrets = InMemoryWebworkSecretStore();
+      final secrets = WebworkInMemorySecretStore();
       final before = await seedContainer(secrets);
 
       final log = WebworkInMemoryDiagnostics();
@@ -188,7 +188,7 @@ void main() {
   group('L2 the user is told, once', () {
     testWidgets('WONEPRPC113-L5: a launch over a locked container raises the '
         'notice, and only once [0923]', (tester) async {
-      final secrets = InMemoryWebworkSecretStore();
+      final secrets = WebworkInMemorySecretStore();
       await seedContainer(secrets);
 
       await tester.pumpWidget(WebworkApp(
@@ -217,7 +217,7 @@ void main() {
       // End to end, through the sink the app builds for itself rather than one
       // a test handed it — so this is the line a support reader would actually
       // find.
-      final secrets = InMemoryWebworkSecretStore();
+      final secrets = WebworkInMemorySecretStore();
       await seedContainer(secrets);
 
       await tester.pumpWidget(WebworkApp(
@@ -251,13 +251,13 @@ void main() {
       // second composition root reports something during its own build.
       final keys = WebworkKeyController(
         provider: WebworkKeyProvider(),
-        store: InMemoryWebworkKeyStore(),
+        store: WebworkInMemoryKeyStore(),
       );
       final app = WebworkAppState(
         workspace: WebworkWorkspaceController(),
         lifecycle: WebworkLifecycleController(
           keys: keys,
-          backends: const [LocalFileSystemStorage()],
+          backends: const [WebworkLocalFileSystemStorage()],
         ),
         keys: keys,
       );
@@ -287,7 +287,7 @@ void main() {
       // The other half of "once": a notice that also fires on the ordinary
       // path is one a user learns to dismiss unread, and this is the path
       // every launch takes.
-      final secrets = InMemoryWebworkSecretStore();
+      final secrets = WebworkInMemorySecretStore();
       await seedContainer(secrets);
 
       await tester.pumpWidget(WebworkApp(

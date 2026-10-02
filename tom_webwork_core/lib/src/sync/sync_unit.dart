@@ -171,7 +171,7 @@ final class WebworkDocumentSyncUnit implements WebworkSyncUnit {
   Future<List<WebworkSyncConflict>> pull(String remoteHead) async {
     final theirs = await store.codecFor(locator).read(storage, locator);
     final level = !open.document.dirty;
-    final result = mergeInto(
+    final result = webworkMergeInto(
       open.document,
       theirs,
       base: open.base,
@@ -237,9 +237,9 @@ final class WebworkDocumentSyncUnit implements WebworkSyncUnit {
 /// documents — a head is the object sha of a *path*, which is exactly what
 /// makes many containers on one branch independent units.
 ///
-/// The merge is [mergeAnnotations] — the existing D11 §7.2 per-`(section, kind,
+/// The merge is [webworkMergeAnnotations] — the existing D11 §7.2 per-`(section, kind,
 /// id)` three-way, called and not reimplemented, for the same reason the
-/// document unit calls [mergeDocuments].
+/// document unit calls [webworkMergeDocuments].
 ///
 /// **No `.history/` write on this path** — normative, D11 §2.1. The
 /// medium-backed [WebworkSidecarAnnotationStore.persist] snapshots the replaced
@@ -353,7 +353,7 @@ final class WebworkCollaborationSyncUnit implements WebworkSyncUnit {
   Future<List<WebworkSyncConflict>> pull(String remoteHead) async {
     final theirs = await _read();
     final result =
-        mergeAnnotations(annotations.state, theirs.content, base: _base);
+        webworkMergeAnnotations(annotations.state, theirs.content, base: _base);
     annotations.adoptMerged(result.merged);
     head = remoteHead;
     // The container holds `theirs`; the merged state is derived from it, so it
@@ -500,7 +500,7 @@ final class WebworkCollaborationSyncUnit implements WebworkSyncUnit {
     final remoteHead = await storage.headOf(locator);
     final theirs = await _read();
     final result =
-        mergeAnnotations(annotations.state, theirs.content, base: _base);
+        webworkMergeAnnotations(annotations.state, theirs.content, base: _base);
     annotations.adoptMerged(result.merged);
     head = remoteHead;
     _base = theirs.content;

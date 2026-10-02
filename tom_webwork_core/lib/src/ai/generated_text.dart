@@ -51,7 +51,7 @@ const _label = 'Generate content';
 /// The per-type appliers, **total** over [WebworkSectionType.values]. A null
 /// value means the type has no text-bearing body (see the library doc).
 Map<WebworkSectionType, WebworkGeneratedTextApplier?>
-    defaultGeneratedTextAppliers() => const {
+    webworkDefaultGeneratedTextAppliers() => const {
           WebworkSectionType.text: _applyToRichText,
           WebworkSectionType.todo: _applyToTodo,
           WebworkSectionType.script: _applyToScript,
@@ -69,7 +69,7 @@ Map<WebworkSectionType, WebworkGeneratedTextApplier?>
 /// does not name, because a new section type that nobody decided about is a
 /// bug, not a default.
 bool webworkSectionAcceptsGeneratedText(WebworkSectionType type) {
-  final appliers = defaultGeneratedTextAppliers();
+  final appliers = webworkDefaultGeneratedTextAppliers();
   if (!appliers.containsKey(type)) {
     throw StateError('No generated-text rule for section type ${type.name}');
   }
@@ -85,7 +85,7 @@ WebworkSectionEdit? webworkApplyGeneratedText(
   WebworkSection section,
   String text,
 ) {
-  final applier = defaultGeneratedTextAppliers()[section.type];
+  final applier = webworkDefaultGeneratedTextAppliers()[section.type];
   if (applier == null) {
     throw StateError(
       'Section type ${section.type.name} accepts no generated text',

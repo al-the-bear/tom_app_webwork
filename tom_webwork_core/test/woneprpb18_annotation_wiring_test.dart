@@ -80,7 +80,7 @@ void main() {
     test('reads owner/repo/branch off a folder scope with no document path',
         () {
       final repo =
-          gitHubRepoOf(const WebworkAnnotationScope('github:al-the-bear/docs'));
+          webworkGitHubRepoOf(const WebworkAnnotationScope('github:al-the-bear/docs'));
       expect(repo, isNotNull);
       expect(repo!.owner, 'al-the-bear');
       expect(repo.repo, 'docs');
@@ -88,7 +88,7 @@ void main() {
     });
 
     test('reads them off a folder scope that still has a path', () {
-      final repo = gitHubRepoOf(
+      final repo = webworkGitHubRepoOf(
           const WebworkAnnotationScope('github:al-the-bear/docs@main/notes'));
       expect(repo!.owner, 'al-the-bear');
       expect(repo.repo, 'docs');
@@ -96,7 +96,7 @@ void main() {
     });
 
     test('is null for a local scope', () {
-      expect(gitHubRepoOf(const WebworkAnnotationScope('/Users/a/docs')),
+      expect(webworkGitHubRepoOf(const WebworkAnnotationScope('/Users/a/docs')),
           isNull);
     });
   });
@@ -138,22 +138,22 @@ void main() {
       );
     });
 
-    test('the settings feed resolveAnnotationBackend', () {
+    test('the settings feed webworkResolveAnnotationBackend', () {
       const scope = WebworkAnnotationScope('github:al-the-bear/docs/notes');
       final settings = WebworkCollaborationSettings()
           .withBackend('github:al-the-bear', WebworkAnnotationBackend.sidecar);
       expect(
-        resolveAnnotationBackend(scope, configured: settings.backendFor(scope.folder)),
+        webworkResolveAnnotationBackend(scope, configured: settings.backendFor(scope.folder)),
         WebworkAnnotationBackend.sidecar,
       );
       // With nothing configured a GitHub scope defaults to its issues backend.
-      expect(resolveAnnotationBackend(scope), WebworkAnnotationBackend.githubIssues);
+      expect(webworkResolveAnnotationBackend(scope), WebworkAnnotationBackend.githubIssues);
     });
   });
 
   group('woneprpb18 offlineFailures is on the interface (D11 §7.3)', () {
     test('every store exposes it, and the sidecar\'s is empty', () async {
-      final medium = MemoryBundleMedium();
+      final medium = WebworkMemoryBundleMedium();
       final WebworkAnnotationStore store = WebworkSidecarAnnotationStore(
         medium: medium,
         scope: const WebworkAnnotationScope('/folder'),
@@ -191,7 +191,7 @@ void main() {
         ));
 
       store = WebworkSidecarAnnotationStore(
-        medium: MemoryBundleMedium(),
+        medium: WebworkMemoryBundleMedium(),
         scope: const WebworkAnnotationScope('/folder'),
       );
       await store.load();

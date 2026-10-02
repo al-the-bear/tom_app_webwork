@@ -12,8 +12,8 @@ import 'yaml_writer.dart';
 /// The same YAML fragment is used verbatim as the bundle section-file content
 /// and as the KDBX entry's `webwork.content` value — the section ↔ part
 /// mapping is symmetric across both modes.
-class SectionCodec {
-  const SectionCodec();
+class WebworkSectionCodec {
+  const WebworkSectionCodec();
 
   /// Canonical map form of a section (what the YAML fragment contains).
   ///
@@ -95,7 +95,7 @@ class SectionCodec {
   static Map<String, Object?> _childMap(WebworkChild child) {
     final map = <String, Object?>{};
     for (final field in childFields) {
-      final value = field.emit(const SectionCodec(), child);
+      final value = field.emit(const WebworkSectionCodec(), child);
       if (value != null) map[field.key] = value;
     }
     return map;
@@ -165,8 +165,8 @@ class SectionCodec {
   ///
   /// A `script` section's `content.source` is the one designated block-scalar
   /// key of §3.4 rule 4 and is written as a literal block scalar (D33 §2.3,
-  /// [emitLiteralBlock]); every other string follows rule 4.
-  String encode(WebworkSection section) => emitYamlDocument(
+  /// [webworkEmitLiteralBlock]); every other string follows rule 4.
+  String encode(WebworkSection section) => webworkEmitYamlDocument(
         toMap(section),
         blockScalarPath: section.type == WebworkSectionType.script
             ? scriptSourcePath
@@ -231,7 +231,7 @@ class SectionCodec {
       throw WebworkFormatException('fragment is not well-formed YAML: '
           '${e.message}');
     }
-    final plain = toPlain(parsed);
+    final plain = webworkToPlain(parsed);
     if (plain is! Map<String, Object?>) {
       throw const WebworkFormatException('fragment is not a YAML mapping');
     }
@@ -322,7 +322,7 @@ WebworkRef _parseRef(String ref, String sectionId) {
 /// the key, and how its value is taken from a [T]. A null value omits the key.
 final class WebworkFragmentField<T> {
   final String key;
-  final Object? Function(SectionCodec codec, T value) emit;
+  final Object? Function(WebworkSectionCodec codec, T value) emit;
 
   const WebworkFragmentField(this.key, this.emit);
 }
@@ -580,35 +580,35 @@ List<String> _sortedRemainder(Iterable<String> all, List<String> known) =>
     ]..sort();
 
 /// Converts `package:yaml` node types into plain Dart maps/lists/scalars.
-Object? toPlain(Object? node) {
+Object? webworkToPlain(Object? node) {
   if (node is yaml.YamlMap) {
     return <String, Object?>{
-      for (final e in node.entries) e.key.toString(): toPlain(e.value),
+      for (final e in node.entries) e.key.toString(): webworkToPlain(e.value),
     };
   }
-  if (node is yaml.YamlList) return [for (final e in node) toPlain(e)];
+  if (node is yaml.YamlList) return [for (final e in node) webworkToPlain(e)];
   if (node is Map) {
     return <String, Object?>{
-      for (final e in node.entries) e.key.toString(): toPlain(e.value),
+      for (final e in node.entries) e.key.toString(): webworkToPlain(e.value),
     };
   }
-  if (node is List) return [for (final e in node) toPlain(e)];
+  if (node is List) return [for (final e in node) webworkToPlain(e)];
   return node;
 }
 
 /// Deep structural equality over plain maps / lists / scalars.
-bool deepEquals(Object? a, Object? b) {
+bool webworkDeepEquals(Object? a, Object? b) {
   if (a is Map && b is Map) {
     if (a.length != b.length) return false;
     for (final key in a.keys) {
-      if (!b.containsKey(key) || !deepEquals(a[key], b[key])) return false;
+      if (!b.containsKey(key) || !webworkDeepEquals(a[key], b[key])) return false;
     }
     return true;
   }
   if (a is List && b is List) {
     if (a.length != b.length) return false;
     for (var i = 0; i < a.length; i++) {
-      if (!deepEquals(a[i], b[i])) return false;
+      if (!webworkDeepEquals(a[i], b[i])) return false;
     }
     return true;
   }

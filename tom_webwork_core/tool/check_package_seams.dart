@@ -1,5 +1,5 @@
-/// The command that audits the twenty-three package-boundary seams (woneprpb16,
-/// woneprpb27, woneprpb30, woneprpc8, woneprpc13).
+/// The command that audits the twenty-four package-boundary seams (woneprpb16,
+/// woneprpb27, woneprpb30, woneprpc8, woneprpc13, woneqr34).
 ///
 /// D12 §8 requires the licence direction to be enforced mechanically rather
 /// than by convention, so it needs a command with an exit code — a test suite
@@ -74,6 +74,8 @@ void main(List<String> arguments) {
         auditTestSupportSharing(webworkRoot),
     'CONTEXT-GAP a State reads no context across an await, even through a getter':
         auditContextAcrossAwait(webworkRoot),
+    'PREFIX   every public name core exports carries the Webwork prefix':
+        auditPublicPrefix(webworkRoot),
   };
 
   var failed = 0;
@@ -93,5 +95,5 @@ void main(List<String> arguments) {
     stderr.writeln('\n$failed package-boundary violation(s).');
     exit(1);
   }
-  if (!quiet) stdout.writeln('\nAll twenty-three package boundaries hold.');
+  if (!quiet) stdout.writeln('\nAll twenty-four package boundaries hold.');
 }

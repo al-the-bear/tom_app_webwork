@@ -1,4 +1,4 @@
-/// The browser-local [BundleMedium] this root keeps its D3 §4 commit journal
+/// The browser-local [WebworkBundleMedium] this root keeps its D3 §4 commit journal
 /// in, selected at compile time.
 ///
 /// IndexedDB (`IndexedDbBundleMedium`): bytes stored as they are, a quota that
@@ -19,5 +19,5 @@ import 'session_storage_stub.dart'
     if (dart.library.js_interop) 'session_storage_web.dart';
 
 /// The medium holding [namespace]'s durable state for this origin.
-BundleMedium openBrowserMedium(String namespace) =>
+WebworkBundleMedium openBrowserMedium(String namespace) =>
     openBrowserMediumImpl(namespace);

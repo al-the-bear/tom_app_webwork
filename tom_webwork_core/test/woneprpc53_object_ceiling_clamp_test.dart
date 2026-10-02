@@ -54,8 +54,8 @@ class _TightStorage extends WebworkStorage {
   Future<Uint8List> readBytes(String locator) async => Uint8List(0);
 
   @override
-  Future<BundleMedium> readBundle(String locator) async =>
-      MemoryBundleMedium();
+  Future<WebworkBundleMedium> readBundle(String locator) async =>
+      WebworkMemoryBundleMedium();
 
   @override
   Future<void> delete(String locator) async {}
@@ -159,7 +159,7 @@ void main() {
         'C53-07: the same bytes are refused for one locator and accepted for '
         'another, in one store [0918]', () {
       final store = WebworkDocumentStore(
-        backends: [_TightStorage(1000), const LocalFileSystemStorage()],
+        backends: [_TightStorage(1000), const WebworkLocalFileSystemStorage()],
       );
 
       expect(
@@ -178,7 +178,7 @@ void main() {
         'C53-08: moving the document to a tighter backend tightens it [0918]',
         () {
       final store = WebworkDocumentStore(
-        backends: [_TightStorage(1000), const LocalFileSystemStorage()],
+        backends: [_TightStorage(1000), const WebworkLocalFileSystemStorage()],
       );
 
       expect(store.objectCeilingFor('/var/data/doc.webwork').effective,
@@ -243,7 +243,7 @@ void main() {
       final dir = Directory.systemTemp.createTempSync('woneprpc53_local');
       addTearDown(() => dir.deleteSync(recursive: true));
 
-      final head = await const LocalFileSystemStorage().commit(
+      final head = await const WebworkLocalFileSystemStorage().commit(
         '${dir.path}/mydoc.webwork',
         WebworkChangeset(
           writes: {

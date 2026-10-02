@@ -828,7 +828,7 @@ final class WebworkGitHubIssueAnnotationStore extends WebworkAnnotationStoreBase
       final remote = _structuredOf(issue.body)
         ..comments.addAll(await _threadOf(sectionId, number));
 
-      final result = mergeAnnotations(
+      final result = webworkMergeAnnotations(
         WebworkCollaboration(sections: {sectionId: local}),
         WebworkCollaboration(sections: {sectionId: remote}),
         base: WebworkCollaboration(sections: {sectionId: _baseOf(sectionId)}),
@@ -1525,7 +1525,7 @@ final class WebworkGitHubIssueAnnotationStore extends WebworkAnnotationStoreBase
         ..write('\n')
         ..write(_fenceOpen)
         ..write('\n')
-        ..write(emitYamlDocument(structured))
+        ..write(webworkEmitYamlDocument(structured))
         ..write(_fenceClose)
         ..write('\n');
     }

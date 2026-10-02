@@ -96,7 +96,7 @@ void main() {
       final theirs = withEdit(base, idTasks, 'their tasks',
           at: t0.add(const Duration(minutes: 2)));
 
-      final result = mergeDocuments(ours, theirs, base: base);
+      final result = webworkMergeDocuments(ours, theirs, base: base);
 
       expect(result.conflicts, isEmpty,
           reason: 'neither side touched what the other changed');
@@ -112,7 +112,7 @@ void main() {
           at: t0.add(const Duration(minutes: 1)));
 
       // The remote is exactly the ancestor: nobody else has saved.
-      final result = mergeDocuments(ours, base.clone(), base: base);
+      final result = webworkMergeDocuments(ours, base.clone(), base: base);
 
       expect(result.conflicts, isEmpty,
           reason: 'differing from the ancestor is not disagreement');
@@ -125,7 +125,7 @@ void main() {
       final base = ancestorDoc();
       final ours = without(base, idTasks);
 
-      final result = mergeDocuments(ours, base.clone(), base: base);
+      final result = webworkMergeDocuments(ours, base.clone(), base: base);
 
       expect(result.conflicts, isEmpty);
       expect(result.merged.sections.containsKey(idTasks), isFalse);
@@ -137,7 +137,7 @@ void main() {
       final base = ancestorDoc();
       final theirs = without(base, idTasks);
 
-      final result = mergeDocuments(base.clone(), theirs, base: base);
+      final result = webworkMergeDocuments(base.clone(), theirs, base: base);
 
       expect(result.conflicts, isEmpty);
       expect(result.merged.sections.containsKey(idTasks), isFalse);
@@ -151,7 +151,7 @@ void main() {
       final theirs = withEdit(base, idIntro, 'their intro',
           at: t0.add(const Duration(minutes: 5)));
 
-      final result = mergeDocuments(ours, theirs, base: base);
+      final result = webworkMergeDocuments(ours, theirs, base: base);
 
       expect(result.conflicts, hasLength(1));
       final conflict = result.conflicts.single;
@@ -172,7 +172,7 @@ void main() {
       final ours = withEdit(base, idIntro, 'same text', at: at);
       final theirs = withEdit(base, idIntro, 'same text', at: at);
 
-      final result = mergeDocuments(ours, theirs, base: base);
+      final result = webworkMergeDocuments(ours, theirs, base: base);
 
       expect(result.conflicts, isEmpty);
       expect(result.merged.sections[idIntro]!.content['text'], 'same text');
@@ -188,7 +188,7 @@ void main() {
       final theirs = withEdit(base, idIntro, 'theirs (newer)',
           at: t0.add(const Duration(minutes: 9)));
 
-      final result = mergeDocuments(ours, theirs, base: base);
+      final result = webworkMergeDocuments(ours, theirs, base: base);
 
       expect(result.conflicts, hasLength(1));
       expect(result.conflicts.single.chosen.content['text'], 'theirs (newer)');
@@ -207,7 +207,7 @@ void main() {
         ..detachSection(idTasks);
 
       // The honest "I cannot name an ancestor" case: nothing is shared.
-      final result = mergeDocuments(
+      final result = webworkMergeDocuments(
         ours,
         theirs,
         base: WebworkDocument(rootId: idRoot),

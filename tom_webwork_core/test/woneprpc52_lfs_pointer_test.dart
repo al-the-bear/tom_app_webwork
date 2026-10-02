@@ -172,7 +172,7 @@ void main() {
         ..writeAsStringSync(pointer);
 
       await expectLater(
-        const LocalFileSystemStorage().readBytes(file.path),
+        const WebworkLocalFileSystemStorage().readBytes(file.path),
         throwsA(isA<WebworkLfsObjectException>()
             .having((e) => e.path, 'path', 'a.webwork.kdbx')
             .having((e) => e.message, 'remedy', contains('git lfs pull'))),
@@ -188,7 +188,7 @@ void main() {
         ..parent.createSync(recursive: true)
         ..writeAsStringSync(pointer);
 
-      final medium = await const LocalFileSystemStorage().readBundle(dir.path);
+      final medium = await const WebworkLocalFileSystemStorage().readBundle(dir.path);
       expect(await medium.readString('webwork.yaml'), contains('version'),
           reason: 'the clean member is unaffected by the pointer beside it');
 
@@ -212,7 +212,7 @@ void main() {
       final remote = await _refusalOf(() =>
           h.storage.readBytes('github:al-the-bear/docs/a.webwork.kdbx'));
       final local = await _refusalOf(
-          () => const LocalFileSystemStorage().readBytes('${dir.path}/a.webwork.kdbx'));
+          () => const WebworkLocalFileSystemStorage().readBytes('${dir.path}/a.webwork.kdbx'));
 
       expect(remote.pointer.oid, local.pointer.oid,
           reason: 'one parser, so the diagnosis cannot differ by transport');

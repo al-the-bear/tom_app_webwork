@@ -14,7 +14,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:tom_webwork_app/main.dart';
 import 'package:tom_webwork_desktop/tom_webwork_desktop.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
-// `LocalFileSystemStorage` sits behind the io entry point (seam S26).
+// `WebworkLocalFileSystemStorage` sits behind the io entry point (seam S26).
 import 'package:tom_webwork_core/tom_webwork_io.dart';
 import 'package:tom_webwork_core/tom_webwork_kdbx.dart';
 import 'package:tom_webwork_ui/tom_webwork_ui.dart';
@@ -27,7 +27,7 @@ void main() {
 
   testWidgets('B31-28: a first launch mints a key and records only its handle',
       (tester) async {
-    final secrets = InMemoryWebworkSecretStore();
+    final secrets = WebworkInMemorySecretStore();
 
     await tester.pumpWidget(WebworkApp(
       auditLog: WebworkMemoryAuditLog(),
@@ -56,7 +56,7 @@ void main() {
     // And the minted key is in the platform store, not in the plaintext file.
     final device = WebworkDeviceSettings(
         locator: '${dir.path}/${WebworkDeviceSettings.fileName}',
-        storage: const LocalFileSystemStorage());
+        storage: const WebworkLocalFileSystemStorage());
     await device.load();
     final handle = device.settingsKeyHandle;
     expect(handle, isNotNull);
@@ -69,7 +69,7 @@ void main() {
 
   testWidgets('B31-29: a second launch reuses the key rather than replacing '
       'the file', (tester) async {
-    final secrets = InMemoryWebworkSecretStore();
+    final secrets = WebworkInMemorySecretStore();
 
     // First launch: mint, then write something into a group.
     final first = await WebworkAppSettings.local(
@@ -103,7 +103,7 @@ void main() {
 
   testWidgets('B31-30: the key store binds only after the container is open',
       (tester) async {
-    final secrets = InMemoryWebworkSecretStore();
+    final secrets = WebworkInMemorySecretStore();
     final settings = await WebworkAppSettings.local(
       keys: WebworkKeyProvider(),
       secrets: secrets,
@@ -128,7 +128,7 @@ void main() {
 
   testWidgets('WONEPRPC18-17: the persisted identity reaches the annotation '
       'controller, not just the settings object', (tester) async {
-    final secrets = InMemoryWebworkSecretStore();
+    final secrets = WebworkInMemorySecretStore();
     final first = await WebworkAppSettings.local(
       keys: WebworkKeyProvider(),
       secrets: secrets,

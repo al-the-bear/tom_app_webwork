@@ -91,9 +91,9 @@ void main() {
       ),
       createStore: webworkAnnotationStores(
         keys: WebworkKeyProvider(defaultKey: key),
-        tokens: InMemoryTokenSource(const []),
-        journalMedium: MemoryBundleMedium(),
-        storageBackends: const [LocalFileSystemStorage()],
+        tokens: WebworkInMemoryTokenSource(const []),
+        journalMedium: WebworkMemoryBundleMedium(),
+        storageBackends: const [WebworkLocalFileSystemStorage()],
       ),
     );
   }

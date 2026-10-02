@@ -14,7 +14,7 @@ import 'storage_failure.dart';
 ///
 /// [document] is **final**: it is the one model of this container for as long
 /// as the handle lives. A lost CAS race and a D28 sync pull both fold the
-/// container's changes into it in place, as one undoable group ([mergeInto],
+/// container's changes into it in place, as one undoable group ([webworkMergeInto],
 /// D2 §7) — so editors, the undo history and every index stay bound to the
 /// object they were given.
 class WebworkOpenDocument {
@@ -152,7 +152,7 @@ class WebworkCommitFailedException extends WebworkStorageException {
 ///
 /// This is where requirements (3) and (4) live: a save is **one changeset,
 /// committed under compare-and-swap**, and a lost race is resolved by
-/// re-reading, merging **per section UUID** with [mergeDocuments] — the
+/// re-reading, merging **per section UUID** with [webworkMergeDocuments] — the
 /// existing D1 §8.3 merge, called and not reimplemented — and retrying, up to
 /// [maxAttempts] times. The merge is given
 /// [WebworkOpenDocument.base] as the ancestor, which is what keeps an ordinary
@@ -472,7 +472,7 @@ class WebworkDocumentStore {
       return;
     }
     final theirs = await codec.read(storage, open.locator);
-    final result = mergeInto(
+    final result = webworkMergeInto(
       open.document,
       theirs,
       base: open.base,

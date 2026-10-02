@@ -67,7 +67,7 @@ class WebworkWebApp extends StatefulWidget {
   /// A parameter so a test can supply one; `main` passes none, and the user
   /// signs in through the settings area. This is the whole of D3 §1.3's
   /// credential story on web: a token that lives as long as the tab does.
-  final InMemoryTokenSource? tokens;
+  final WebworkInMemoryTokenSource? tokens;
 
   /// The durable medium behind the D3 §4 commit journal.
   ///
@@ -75,7 +75,7 @@ class WebworkWebApp extends StatefulWidget {
   /// one: the journal has to exist before the first sync tick can fail a push,
   /// so it cannot be hydrated late, and a test cannot reach browser storage.
   /// `main` leaves it null and gets IndexedDB.
-  final BundleMedium? journalMedium;
+  final WebworkBundleMedium? journalMedium;
 
   /// The D35 §6 audit trail — IndexedDB in [main], and required for the
   /// reason the desktop root's is: the only default a widget could write is
@@ -106,7 +106,7 @@ const _sessionCacheBytes = 64 << 20;
 
 class _WebworkWebAppState extends State<WebworkWebApp> {
   late final WebworkKeyController _keys;
-  late final InMemoryTokenSource _tokens;
+  late final WebworkInMemoryTokenSource _tokens;
   late final WebworkLifecycleController _lifecycle;
   late final WebworkSyncScheduler _scheduler;
 
@@ -131,7 +131,7 @@ class _WebworkWebAppState extends State<WebworkWebApp> {
 
   /// Browser-local storage — the D3 §4 commit journal and the D11 §7.3
   /// annotation queues both live in it.
-  late final BundleMedium _deviceMedium;
+  late final WebworkBundleMedium _deviceMedium;
   late final WebworkAppState _app;
 
   /// Removes the page's D4 §4.5 `beforeunload` guard (see `unload_guard.dart`).
@@ -149,9 +149,9 @@ class _WebworkWebAppState extends State<WebworkWebApp> {
       // Holds what the W11 prompt collects and opens nothing: there is no
       // KDBX codec in this build for a key to be used by.
       provider: WebworkMemoryKeyRegistry(),
-      store: InMemoryWebworkKeyStore(),
+      store: WebworkInMemoryKeyStore(),
     );
-    _tokens = widget.tokens ?? InMemoryTokenSource();
+    _tokens = widget.tokens ?? WebworkInMemoryTokenSource();
     // One backend. Not "the desktop list minus one" — D3 §5's web row is a
     // list of one, and a root says what its build contains.
     // The store is built here rather than left to the controller's default,
@@ -174,7 +174,7 @@ class _WebworkWebAppState extends State<WebworkWebApp> {
             // storage, and what the cache buys here is that a section read
             // once in a session is not fetched again in it.
             cache: WebworkStorageCache(
-              medium: MemoryBundleMedium(),
+              medium: WebworkMemoryBundleMedium(),
               policy: () async => const WebworkCachePolicy(
                 quotaBytes: _sessionCacheBytes,
               ),
@@ -223,7 +223,7 @@ class _WebworkWebAppState extends State<WebworkWebApp> {
       // No `sync`/`syncUnits`, and the absence is measured rather than an
       // omission (D28 §9, woneprpc65). A collaboration *container* is a file in
       // a folder, and this root can build neither sidecar form: the plaintext
-      // one needs a `BundleMedium` over a folder, which off a filesystem there
+      // one needs a `WebworkBundleMedium` over a folder, which off a filesystem there
       // is nothing to make, and `package:kdbx` does not run under dart2js. So
       // every folder here is issue-backed, every `WebworkAnnotationStoreResult`
       // carries a null container, and a unit factory bound here would never be

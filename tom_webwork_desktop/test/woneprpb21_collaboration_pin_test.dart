@@ -7,7 +7,7 @@
 /// app-support container.
 ///
 /// Which makes the wiring load-bearing rather than incidental. Without it every
-/// migration is silently temporary: `resolveAnnotationBackend` reads the
+/// migration is silently temporary: `webworkResolveAnnotationBackend` reads the
 /// `collaboration` group at each open, so the next launch would put the folder
 /// back on the backend it migrated *away* from — and the operator may by then
 /// have retired that store, which is the one act of the whole flow that is not
@@ -40,7 +40,7 @@ void main() {
   WebworkAppSettings settingsWith(WebworkKeyProvider keys) => WebworkAppSettings(
         WebworkSettingsContainer(
           locator: locator,
-          storage: const LocalFileSystemStorage(),
+          storage: const WebworkLocalFileSystemStorage(),
           keys: keys,
         ),
       );

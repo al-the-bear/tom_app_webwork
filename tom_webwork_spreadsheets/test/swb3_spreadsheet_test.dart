@@ -380,15 +380,15 @@ void main() {
     test('SHEET-3.1: each single-key cell form parses to its kind', () {
       expect(
         WebworkSheetCell.fromMap('A1', {'value': 42}).kind,
-        SheetCellKind.value,
+        WebworkSheetCellKind.value,
       );
       expect(
         WebworkSheetCell.fromMap('A1', {'formula': '=A1*2'}).kind,
-        SheetCellKind.formula,
+        WebworkSheetCellKind.formula,
       );
       expect(
         WebworkSheetCell.fromMap('A1', {r'$ref': '#$idTodo'}).kind,
-        SheetCellKind.section,
+        WebworkSheetCellKind.section,
       );
     });
 
@@ -426,7 +426,7 @@ void main() {
     test(
         'SHEET-4.1: section YAML → sheet → content preserves values, '
         'formulas, and refs', () {
-      const sectionCodec = SectionCodec();
+      const sectionCodec = WebworkSectionCodec();
       final original = sheetSection();
       final yamlText = sectionCodec.encode(original);
 
@@ -442,14 +442,14 @@ void main() {
       // Content emitted from the reloaded sheet is structurally identical
       // to the §5.3 body it came from.
       expect(
-        deepEquals(codec.contentFromSheet(sheet), original.content),
+        webworkDeepEquals(codec.contentFromSheet(sheet), original.content),
         isTrue,
       );
     });
 
     test('SHEET-4.2: emission is deterministic — byte-identical re-encode',
         () {
-      const sectionCodec = SectionCodec();
+      const sectionCodec = WebworkSectionCodec();
       final section = sheetSection();
       // Normalize once through the sheet codec (cells sorted
       // column-then-row); every save goes through this path.
@@ -466,7 +466,7 @@ void main() {
     test(
         'SHEET-4.3: an engine edit round-trips — edited value persists, '
         'untouched formulas and refs survive verbatim', () {
-      const sectionCodec = SectionCodec();
+      const sectionCodec = WebworkSectionCodec();
       final section = sheetSection();
       final sheet = codec.sheetFromSection(section);
       SheetEngine(sheet).setValue(addr('A1'), 10);

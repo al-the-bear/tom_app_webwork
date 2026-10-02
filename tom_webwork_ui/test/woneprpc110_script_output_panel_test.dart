@@ -73,7 +73,7 @@ class ScriptedHost implements WebworkScriptHost {
   }) =>
       _done!.complete(WebworkScriptResult(
         record: ScriptRunRecord.fromResolution(
-          resolveScriptPermissions(
+          webworkResolveScriptPermissions(
             profile: ScriptProfile.full,
             settings: ScriptingPermissionSet.empty,
             document: ScriptingPermissionSet.empty,

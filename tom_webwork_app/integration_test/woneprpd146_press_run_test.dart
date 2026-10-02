@@ -90,7 +90,7 @@ void main() {
 
       final keys = WebworkKeyController(
         provider: WebworkKeyProvider(),
-        store: InMemoryWebworkKeyStore(),
+        store: WebworkInMemoryKeyStore(),
       );
       final host = WebworkD4rtScriptHost();
       addTearDown(host.dispose);
@@ -98,7 +98,7 @@ void main() {
         workspace: WebworkWorkspaceController(),
         lifecycle: WebworkLifecycleController(
           keys: keys,
-          backends: const [LocalFileSystemStorage()],
+          backends: const [WebworkLocalFileSystemStorage()],
         ),
         keys: keys,
         scripts: WebworkScriptController(host: host),

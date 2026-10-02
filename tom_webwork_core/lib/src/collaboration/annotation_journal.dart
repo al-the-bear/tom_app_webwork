@@ -18,7 +18,7 @@
 /// writers doing that at once each read the same file and the second write
 /// replaced the first, so one mutation was gone from the only record of it
 /// (measured, `woneprpd85`). So the journal is a **directory of one file per
-/// entry**: an append is one atomic write (the `BundleMedium` contract) and
+/// entry**: an append is one atomic write (the `WebworkBundleMedium` contract) and
 /// touches no other writer's file, `pending` lists the directory, `complete`
 /// deletes one file. The key is `<queuedAt µs>-<instance>-<counter>`, which
 /// sorts by time across writers on one device and by counter within one.
@@ -78,7 +78,7 @@ class WebworkAnnotationJournalEntry {
         'kind': kind.name,
         'change': change.name,
         'id': id,
-        'queuedAt': encodeAnnotationTime(queuedAt),
+        'queuedAt': webworkEncodeAnnotationTime(queuedAt),
         if (payload != null) 'payload': payload,
       };
 
@@ -95,7 +95,7 @@ class WebworkAnnotationJournalEntry {
       kind: _byName(WebworkAnnotationKind.values, map['kind'], 'kind'),
       change: change,
       id: map['id'] as String,
-      queuedAt: decodeAnnotationTime(map['queuedAt'], 'queuedAt'),
+      queuedAt: webworkDecodeAnnotationTime(map['queuedAt'], 'queuedAt'),
       payload: rawPayload == null
           ? null
           : {
@@ -239,7 +239,7 @@ final class WebworkMemoryAnnotationJournal implements WebworkAnnotationJournal {
 }
 
 /// Journal persisted as a **directory of one YAML file per entry** in a
-/// [BundleMedium].
+/// [WebworkBundleMedium].
 ///
 /// Over the medium rather than `dart:io` for the same reason the sidecar is:
 /// the journal must work over a real folder, an in-memory one, and a remote
@@ -254,7 +254,7 @@ final class WebworkMediumAnnotationJournal implements WebworkAnnotationJournal {
 
   static const formatVersion = '2';
 
-  final BundleMedium medium;
+  final WebworkBundleMedium medium;
 
   /// The directory in [medium] this queue lives under — [pathFor] when one
   /// medium serves more than one folder.
@@ -344,7 +344,7 @@ final class WebworkMediumAnnotationJournal implements WebworkAnnotationJournal {
     );
     await medium.writeString(
       _fileFor(entry.key),
-      emitYamlDocument({
+      webworkEmitYamlDocument({
         'journal': {'version': formatVersion, 'entry': entry.toMap()},
       }),
     );

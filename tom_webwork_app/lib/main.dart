@@ -160,7 +160,7 @@ class _WebworkAppState extends State<WebworkApp> {
 
   /// This device's own storage — the D3 §4 commit journal and the D11 §7.3
   /// annotation queues both live under it.
-  late final BundleMedium _deviceMedium;
+  late final WebworkBundleMedium _deviceMedium;
 
   /// The D3 §3 on-disk cache: what has been read from GitHub, kept so the next
   /// launch does not fetch it again and so a launch with no network can still
@@ -246,7 +246,7 @@ class _WebworkAppState extends State<WebworkApp> {
     _keys = WebworkKeyController(
       provider: _documentKeys,
       collaborationProvider: _collaborationKeys,
-      store: InMemoryWebworkKeyStore(),
+      store: WebworkInMemoryKeyStore(),
     );
     // Credentials come from the settings container, which is hydrated after the
     // first frame — so the source is indirect. Every consumer resolves a token
@@ -286,7 +286,7 @@ class _WebworkAppState extends State<WebworkApp> {
       diagnostics: _diagnostics,
     );
     _storageBackends = [
-      const LocalFileSystemStorage(),
+      const WebworkLocalFileSystemStorage(),
       WebworkGitHubStorage(
         tokens: _tokens,
         diagnostics: _diagnostics,
@@ -321,7 +321,7 @@ class _WebworkAppState extends State<WebworkApp> {
     // and never inside a document bundle, where a queue of undelivered commits
     // would be pushed to the remote *as part of* the document it is still
     // waiting to deliver.
-    _deviceMedium = DirectoryBundleMedium(Directory(widget.dataDirectory));
+    _deviceMedium = WebworkDirectoryBundleMedium(Directory(widget.dataDirectory));
     _journal = WebworkMediumCommitJournal(medium: _deviceMedium);
     // The D13 §2.3 transports, in preference order: a running VS Code first
     // (it costs nothing and holds the credential itself), our own Node child

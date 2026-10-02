@@ -59,7 +59,7 @@ enum WebworkDomCommandKind {
 /// A script's writes are values rather than direct calls because a run happens
 /// in a worker isolate (D32 §6.2) and a `WebworkDocument` cannot cross an
 /// isolate boundary — it owns a broadcast `StreamController`. So the worker
-/// emits commands, the owner applies them, and [applyWebworkDomCommand] is the
+/// emits commands, the owner applies them, and [webworkApplyDomCommand] is the
 /// single place a script write becomes a §2.3 call. That is exactly seam S27:
 /// the DOM is a façade over the mutation API, never a second write path.
 ///
@@ -93,7 +93,7 @@ class WebworkDomCommand {
 /// that the write lands on the change stream and inside the run's undo group.
 /// One implementation, applied twice, is what makes the replica and the
 /// document agree.
-void applyWebworkDomCommand(
+void webworkApplyDomCommand(
   WebworkDocument document,
   WebworkDomCommand command, {
   WebworkChangeOrigin origin = WebworkChangeOrigin.user,
@@ -110,7 +110,7 @@ void applyWebworkDomCommand(
 }
 
 /// The zone key under which an observer of applied DOM commands is installed
-/// — `void Function(WebworkDomCommand)`. See [applyWebworkDomCommand].
+/// — `void Function(WebworkDomCommand)`. See [webworkApplyDomCommand].
 const webworkDomCommandObserverKey = #webworkDomCommandObserver;
 
 void _applyCommand(

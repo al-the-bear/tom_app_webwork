@@ -122,14 +122,14 @@ void main() {
   }) async {
     final keys = WebworkKeyController(
       provider: WebworkKeyProvider(),
-      store: InMemoryWebworkKeyStore(),
+      store: WebworkInMemoryKeyStore(),
     );
     final actions = _PrintActions();
     final app = WebworkAppState(
       workspace: WebworkWorkspaceController(),
       lifecycle: WebworkLifecycleController(
         keys: keys,
-        backends: const [LocalFileSystemStorage()],
+        backends: const [WebworkLocalFileSystemStorage()],
       ),
       keys: keys,
       actions: actions,

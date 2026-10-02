@@ -60,7 +60,7 @@ class _PathStorage extends WebworkStorage {
   Future<Uint8List> readBytes(String locator) => throw UnimplementedError();
 
   @override
-  Future<BundleMedium> readBundle(String locator) => throw UnimplementedError();
+  Future<WebworkBundleMedium> readBundle(String locator) => throw UnimplementedError();
 
   @override
   Future<String> commit(
@@ -91,9 +91,9 @@ Future<WebworkAnnotationStoreResult> build({
 }) {
   final factory = webworkAnnotationStores(
     keys: _keys(),
-    tokens: InMemoryTokenSource(tokens),
+    tokens: WebworkInMemoryTokenSource(tokens),
     storageBackends: [_PathStorage(paths)],
-    journalMedium: MemoryBundleMedium(),
+    journalMedium: WebworkMemoryBundleMedium(),
   );
   // What the controller hands over: the form the group asks for here.
   return Future.value(

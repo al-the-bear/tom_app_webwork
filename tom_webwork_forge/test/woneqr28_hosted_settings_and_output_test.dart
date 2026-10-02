@@ -121,7 +121,7 @@ void main() {
     test('WONEQR28-1: a remembered key and every settings group survive a '
         'restart, in Webwork\'s container [1002]', () async {
       final device = Directory('${dir.path}/device-1')..createSync();
-      final secrets = InMemoryWebworkSecretStore();
+      final secrets = WebworkInMemorySecretStore();
       WebworkForgeModule module() => WebworkForgeModule(
             openSettings: webworkForgeDeviceSettings(
               directory: device.path,
@@ -157,7 +157,7 @@ void main() {
       await _until(() => app.ai.settingsPersisted == true);
       final ceiling = ScriptingPermissionSet.empty.withProfile(
         ScriptProfile.full,
-        const ScriptPermissionsNarrowing(dcliBridges: false),
+        const WebworkScriptPermissionsNarrowing(dcliBridges: false),
       );
       app.scripts.applySettings(ceiling);
       await _until(() => app.scripts.settingsPersisted == true);
@@ -202,7 +202,7 @@ void main() {
     test('WONEQR28-2: identity and collaboration written from a hosted '
         'annotation controller land in the same container [1002]', () async {
       final device = Directory('${dir.path}/device-2')..createSync();
-      final secrets = InMemoryWebworkSecretStore();
+      final secrets = WebworkInMemorySecretStore();
       final opener = webworkForgeDeviceSettings(
         directory: device.path,
         secrets: secrets,
@@ -216,7 +216,7 @@ void main() {
           workspace: WebworkWorkspaceController(),
           lifecycle: WebworkLifecycleController(
             keys: hosting.keys,
-            backends: const [LocalFileSystemStorage()],
+            backends: const [WebworkLocalFileSystemStorage()],
           ),
           keys: hosting.keys,
           annotations: WebworkAnnotationController(

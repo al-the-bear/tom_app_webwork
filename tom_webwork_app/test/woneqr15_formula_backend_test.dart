@@ -25,7 +25,7 @@ Directory _scratch() {
 }
 
 void main() {
-  tearDown(() => useWebworkFormulaBackend(const NativeFormulaBackend()));
+  tearDown(() => webworkUseFormulaBackend(const NativeFormulaBackend()));
 
   test('WONEQR15-A1: a device that states nothing evaluates natively',
       () async {
@@ -54,7 +54,7 @@ void main() {
     expect(await second.select('native'), isTrue);
     final device = WebworkDeviceSettings(
       locator: '${dir.path}/${WebworkDeviceSettings.fileName}',
-      storage: const LocalFileSystemStorage(),
+      storage: const WebworkLocalFileSystemStorage(),
     );
     await device.load();
     expect(device[WebworkDeviceSettings.formulaBackendKey], isNull);
@@ -68,7 +68,7 @@ void main() {
     // The settings layer writes the log's location after the first frame.
     final other = WebworkDeviceSettings(
       locator: '${dir.path}/${WebworkDeviceSettings.fileName}',
-      storage: const LocalFileSystemStorage(),
+      storage: const WebworkLocalFileSystemStorage(),
     );
     await other.load();
     other.diagnosticsLogPath = '/somewhere/webwork.log';

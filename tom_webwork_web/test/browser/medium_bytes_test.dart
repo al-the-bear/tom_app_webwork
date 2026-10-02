@@ -55,7 +55,7 @@ void main() {
   });
 
   test('WONEPRPD59-1: this run selected the browser half, not the stub', () {
-    expect(openBrowserMedium(ns), isNot(isA<MemoryBundleMedium>()));
+    expect(openBrowserMedium(ns), isNot(isA<WebworkMemoryBundleMedium>()));
   });
 
   test(

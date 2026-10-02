@@ -9,7 +9,7 @@
 ///
 /// This is not a portability nicety, it is D3 §5 spelled in code. The platform
 /// matrix gives web **GitHub only** and states there is *no* local-FS backend
-/// there — so on web the right outcome is that [LocalFileSystemStorage] is
+/// there — so on web the right outcome is that [WebworkLocalFileSystemStorage] is
 /// absent, not that it is present and throws. A stub would turn a link-time
 /// guarantee into a runtime surprise, and would be the "behavior fork per
 /// platform" the same section forbids.

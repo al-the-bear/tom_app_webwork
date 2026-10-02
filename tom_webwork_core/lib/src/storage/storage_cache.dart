@@ -97,7 +97,7 @@ class _Held {
   _Held({required this.size, required this.usedAt, required this.sealed});
 }
 
-/// The D3 §3 cache over one [BundleMedium].
+/// The D3 §3 cache over one [WebworkBundleMedium].
 ///
 /// The medium is the cache's own: everything in it is the cache, so clearing
 /// the cache is emptying the medium and a listing of it is a listing of the
@@ -121,7 +121,7 @@ class WebworkStorageCache {
   /// disk write.
   static const _useGranularity = Duration(minutes: 1);
 
-  final BundleMedium medium;
+  final WebworkBundleMedium medium;
   final WebworkDiagnostics diagnostics;
   final DateTime Function() _clock;
   final Future<WebworkCachePolicy> Function()? _resolvePolicy;

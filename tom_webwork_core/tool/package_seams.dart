@@ -155,7 +155,7 @@ const sectionApplyAllowList = <String>{
 /// * the `restore*` family is the body of an inverse, reached through
 ///   `WebworkMutation.undo`, so it belongs to `mutation.dart`;
 /// * `applyMerged` is the merge applied to the open document, reached through
-///   `mergeInto`.
+///   `webworkMergeInto`.
 ///
 /// `document.dart` declares all of them and is on every list. A test builds a
 /// document with `WebworkDocument.of` and writes through the mutation API —
@@ -1121,7 +1121,7 @@ List<SeamViolation> _auditNonRecordingWrites(String webworkRoot) {
       violations.add(const SeamViolation(
         'S8',
         'WebworkOpenDocument.document is not a final field. A merge edits the '
-            'open document in place (D2 §7, mergeInto); a handle whose document '
+            'open document in place (D2 §7, webworkMergeInto); a handle whose document '
             'can be swapped is a write on no change stream.',
       ));
     }
@@ -3388,6 +3388,513 @@ List<SeamViolation> auditAiStateIndependence(String webworkRoot) {
   return violations;
 }
 
+// ---------------------------------------------------------------------------
+// Seam 24 — core's public names carry the `Webwork` prefix (PREFIX)
+// ---------------------------------------------------------------------------
+
+/// The entry points whose export namespace the prefix rule covers: all five
+/// of core's libraries, relative to `tom_webwork_core`.
+const prefixedEntryPoints = <String>[
+  'lib/tom_webwork_core.dart',
+  'lib/tom_webwork_kdbx.dart',
+  'lib/tom_webwork_github.dart',
+  'lib/tom_webwork_io.dart',
+  'lib/tom_webwork_cipher.dart',
+];
+
+/// A public name another specification fixes, and so keeps without the
+/// prefix (D2 §1.1).
+///
+/// [name] is matched exactly unless [family] is set, in which case it is a
+/// prefix that must be followed by an upper-case letter — `Formula` covers
+/// `FormulaValue` and `formula` covers `formulaSum`, but neither covers a
+/// name that merely starts with the same letters.
+class PrefixExemption {
+  const PrefixExemption(this.name, this.source, {this.family = false});
+
+  final String name;
+
+  /// The specification section that fixes the name.
+  final String source;
+  final bool family;
+
+  bool covers(String declared) {
+    if (!family) return declared == name;
+    if (!declared.startsWith(name) || declared.length == name.length) {
+      return false;
+    }
+    final next = declared[name.length];
+    return next.toUpperCase() == next && next.toLowerCase() != next;
+  }
+}
+
+/// The one list of exemptions. D2 §1.1 states the same list in prose; a name
+/// added here is a spec decision, and one that no longer matches a declared
+/// name fails the audit, so the list cannot outlive what it exempts.
+const prefixExemptions = <PrefixExemption>[
+  // D34 — the formula pipeline. The value type, the port and its backends,
+  // the parser and the AST are named by D34 §1.2, §4 and §5.3 and by D7 §2.1;
+  // the shared function library is D34 §5.
+  PrefixExemption('Formula', 'D34 §4, §5.3; D7 §2.1', family: true),
+  PrefixExemption('formula', 'D34 §5 (the shared function library)',
+      family: true),
+  PrefixExemption('NativeFormulaBackend', 'D34 §4.2'),
+  PrefixExemption('SheetEngine', 'D34 §1, D7 §4 (the recalculation engine)'),
+  PrefixExemption('BinaryOp', 'D7 §2.1, D34 §1.2 (formula AST)'),
+  PrefixExemption('BoolLiteral', 'D7 §2.1, D34 §1.2 (formula AST)'),
+  PrefixExemption('CellReference', 'D7 §2.1, D34 §1.2 (formula AST)'),
+  PrefixExemption('ErrorLiteral', 'D7 §2.1, D34 §1.2 (formula AST)'),
+  PrefixExemption('FunctionCall', 'D7 §2.1, D34 §1.2 (formula AST)'),
+  PrefixExemption('NumberLiteral', 'D7 §2.1, D34 §1.2 (formula AST)'),
+  PrefixExemption('RangeReference', 'D7 §2.1, D34 §1.2 (formula AST)'),
+  PrefixExemption('StringLiteral', 'D7 §2.1, D34 §1.2 (formula AST)'),
+  PrefixExemption('UnaryOp', 'D7 §2.1, D34 §1.2 (formula AST)'),
+  // D7 — the cell model.
+  PrefixExemption('CellAddress', 'D7 §1.1'),
+  // D32 — the scripting environment's types, under the names D32 gives them.
+  PrefixExemption('ScriptProfile', 'D32 §4.3'),
+  PrefixExemption('ScriptingPermissionSet', 'D32 §4.3, §4.3.2'),
+  PrefixExemption('ScriptPermissions', 'D32 §4.3.1'),
+  PrefixExemption('ScriptRunStatus', 'D32 §4.5'),
+  PrefixExemption('ScriptRunRecord', 'D32 §4.5, §7.6'),
+];
+
+/// One public top-level declaration in an entry point's export namespace.
+class PublicDeclaration {
+  const PublicDeclaration(this.name, this.kind, this.file);
+
+  final String name;
+
+  /// `class`, `mixin`, `enum`, `extension`, `typedef`, `function`, `getter`
+  /// or `setter`.
+  final String kind;
+
+  /// The declaring file.
+  final String file;
+
+  bool get isType => const {'class', 'mixin', 'enum', 'extension', 'typedef'}
+      .contains(kind);
+}
+
+/// [source] with its comments removed and everything else — string literals
+/// included — kept, newlines and all.
+///
+/// [stripDartComments] reads a string as running to the next quote of its
+/// kind, which is right for the prose scans it serves and wrong for a
+/// structural one: `'"${v.replaceAll('"', '""')}"'` ends early there, and
+/// every comment after it is read as code. This one follows an
+/// interpolation's braces, so a quote inside `${…}` does not end the string.
+String dartCodeWithoutComments(String source) {
+  final s = source;
+  final out = StringBuffer();
+  late final int Function(int, bool) code;
+
+  int string(int i) {
+    final raw = i > 0 && (s[i - 1] == 'r' || s[i - 1] == 'R');
+    final quote = s[i];
+    final terminator = s.startsWith(quote * 3, i) ? quote * 3 : quote;
+    out.write(terminator);
+    i += terminator.length;
+    while (i < s.length && !s.startsWith(terminator, i)) {
+      if (!raw && s[i] == r'\' && i + 1 < s.length) {
+        out.write(s.substring(i, i + 2));
+        i += 2;
+        continue;
+      }
+      if (!raw && s.startsWith(r'${', i)) {
+        out.write(r'${');
+        i = code(i + 2, true);
+        continue;
+      }
+      out.write(s[i]);
+      i++;
+    }
+    if (i < s.length) out.write(terminator);
+    return i + terminator.length;
+  }
+
+  code = (int i, bool untilBrace) {
+    var depth = 0;
+    while (i < s.length) {
+      final c = s[i];
+      if (s.startsWith('//', i)) {
+        while (i < s.length && s[i] != '\n') {
+          i++;
+        }
+        continue;
+      }
+      if (s.startsWith('/*', i)) {
+        var nesting = 0;
+        while (i < s.length) {
+          if (s.startsWith('/*', i)) {
+            nesting++;
+            i += 2;
+          } else if (s.startsWith('*/', i)) {
+            i += 2;
+            if (--nesting == 0) break;
+          } else {
+            if (s[i] == '\n') out.write('\n');
+            i++;
+          }
+        }
+        continue;
+      }
+      if (c == "'" || c == '"') {
+        i = string(i);
+        continue;
+      }
+      if (untilBrace) {
+        if (c == '{') depth++;
+        if (c == '}') {
+          if (depth == 0) {
+            out.write('}');
+            return i + 1;
+          }
+          depth--;
+        }
+      }
+      out.write(c);
+      i++;
+    }
+    return i;
+  };
+
+  code(0, false);
+  return out.toString();
+}
+
+/// The top-level declarations of [source], public and private, in order.
+///
+/// A scanner rather than a line pattern, because the declarations a line
+/// pattern misses are exactly the awkward ones: a return type on the line
+/// above its function, a record return type, a named-parameter brace that is
+/// not a body, a brace inside a string. Comments go first; strings, including
+/// interpolations, are skipped as units; a body is skipped by balance; what is
+/// left at the top level is a header, classified by its keyword.
+List<({String name, String kind})> topLevelDeclarations(String source) {
+  final s = dartCodeWithoutComments(source);
+  final found = <({String name, String kind})>[];
+
+  // Index just past the bracket that closes the one opening at its argument;
+  // declared first because a string's interpolation and a bracket's string
+  // each skip the other.
+  late final int Function(int) skipBalanced;
+
+  // Index just past the string literal opening at [i].
+  int skipString(int i) {
+    final raw = i > 0 && (s[i - 1] == 'r' || s[i - 1] == 'R');
+    final quote = s[i];
+    final triple = s.startsWith(quote * 3, i);
+    final terminator = triple ? quote * 3 : quote;
+    i += terminator.length;
+    while (i < s.length && !s.startsWith(terminator, i)) {
+      if (!raw && s[i] == r'\') {
+        i += 2;
+        continue;
+      }
+      if (!raw && s.startsWith(r'${', i)) {
+        i = skipBalanced(i + 1);
+        continue;
+      }
+      i++;
+    }
+    return i + terminator.length;
+  }
+
+  skipBalanced = (int i) {
+    var depth = 0;
+    while (i < s.length) {
+      final c = s[i];
+      if (c == "'" || c == '"') {
+        i = skipString(i);
+        continue;
+      }
+      if (c == '{' || c == '(' || c == '[') depth++;
+      if (c == '}' || c == ')' || c == ']') {
+        depth--;
+        if (depth == 0) return i + 1;
+      }
+      i++;
+    }
+    return i;
+  };
+
+  // Index just past the `;` that ends the expression starting at [i].
+  int skipToSemicolon(int i) {
+    while (i < s.length) {
+      final c = s[i];
+      if (c == "'" || c == '"') {
+        i = skipString(i);
+      } else if (c == '{' || c == '(' || c == '[') {
+        i = skipBalanced(i);
+      } else if (c == ';') {
+        return i + 1;
+      } else {
+        i++;
+      }
+    }
+    return i;
+  }
+
+  final typeHeader = RegExp(
+    r'^(?:(?:abstract|base|final|sealed|interface|mixin)\s+)*class\s+(\w+)'
+    r'|^(?:base\s+)?mixin\s+(\w+)'
+    r'|^enum\s+(\w+)'
+    r'|^extension\s+type\s+(?:const\s+)?(\w+)'
+    r'|^extension\s+(?!on\b)(\w+)'
+    r'|^typedef\s+(\w+)',
+  );
+  const typeKinds = [
+    'class', 'mixin', 'enum', 'extension', 'extension', 'typedef', //
+  ];
+  final directive = RegExp(r'^(?:library|import|export|part)\b');
+  final accessor = RegExp(r'\b(get|set)\s+(\w+)\s*$');
+  final parameterList = RegExp(r'([A-Za-z_$][\w$]*)\s*(?:<[^()]*>)?\s*\(');
+
+  String withoutAnnotations(String header) {
+    var h = header.trimLeft();
+    while (h.startsWith('@')) {
+      final name = RegExp(r'^@[\w.]+').firstMatch(h)!;
+      h = h.substring(name.end).trimLeft();
+      if (h.startsWith('(')) {
+        var depth = 0;
+        var j = 0;
+        for (; j < h.length; j++) {
+          if (h[j] == '(') depth++;
+          if (h[j] == ')' && --depth == 0) break;
+        }
+        h = h.substring(j + 1).trimLeft();
+      }
+    }
+    return h.replaceAll(RegExp(r'\s+'), ' ').trim();
+  }
+
+  void classify(String rawHeader, {required bool initializer}) {
+    final header = withoutAnnotations(rawHeader);
+    if (header.isEmpty || directive.hasMatch(header)) return;
+    final type = typeHeader.firstMatch(header);
+    if (type != null) {
+      for (var g = 1; g <= typeKinds.length; g++) {
+        final name = type.group(g);
+        if (name != null) {
+          found.add((name: name, kind: typeKinds[g - 1]));
+          return;
+        }
+      }
+    }
+    if (initializer) return; // a variable
+    // The parameter list is the first `name(` at bracket depth 0 that is not
+    // a function type — a record return type opens with a parenthesis too.
+    RegExpMatch? call;
+    for (final m in parameterList.allMatches(header)) {
+      final before = header.substring(0, m.start);
+      final depth = '('.allMatches(before).length -
+          ')'.allMatches(before).length;
+      if (depth == 0 && m.group(1) != 'Function') {
+        call = m;
+        break;
+      }
+    }
+    final signature = call == null
+        ? header
+        : header.substring(0, call.start + call.group(1)!.length);
+    final asAccessor = accessor.firstMatch(signature);
+    if (asAccessor != null) {
+      found.add((
+        name: asAccessor.group(2)!,
+        kind: asAccessor.group(1) == 'get' ? 'getter' : 'setter',
+      ));
+      return;
+    }
+    if (call != null) found.add((name: call.group(1)!, kind: 'function'));
+  }
+
+  final header = StringBuffer();
+  var i = 0;
+  while (i < s.length) {
+    final c = s[i];
+    if (c == "'" || c == '"') {
+      final end = skipString(i);
+      header.write(s.substring(i, end));
+      i = end;
+    } else if (c == '(' || c == '[') {
+      final end = skipBalanced(i);
+      header.write(s.substring(i, end));
+      i = end;
+    } else if (c == '{') {
+      classify(header.toString(), initializer: false);
+      header.clear();
+      i = skipBalanced(i);
+    } else if (c == ';') {
+      classify(header.toString(), initializer: false);
+      header.clear();
+      i++;
+    } else if (s.startsWith('=>', i)) {
+      classify(header.toString(), initializer: false);
+      header.clear();
+      i = skipToSemicolon(i + 2);
+    } else if (c == '=') {
+      classify(header.toString(), initializer: true);
+      header.clear();
+      i = skipToSemicolon(i + 1);
+    } else {
+      header.write(c);
+      i++;
+    }
+  }
+  return found;
+}
+
+final _exportDirective = RegExp(
+  r'''^\s*export\s+(['"])([^'"]+)\1([^;]*);''',
+  multiLine: true,
+);
+final _partDirective = RegExp(
+  r'''^\s*part\s+(['"])([^'"]+)\1\s*;''',
+  multiLine: true,
+);
+
+/// The public declarations [entryPoint] exports, keyed by name: its own,
+/// its parts', and those of every file it re-exports within its package,
+/// with `show` / `hide` applied.
+///
+/// A `package:` export of another package is not followed. Those names are
+/// that package's — `tom_webwork_kdbx.dart` re-exports `kdbx`'s `KdbxFile`
+/// so that a consumer does not import the library directly — and cannot be
+/// renamed here.
+Map<String, PublicDeclaration> exportedDeclarationsOf(String entryPoint) {
+  final context = _PackageContext.of(entryPoint);
+  final visiting = <String>{};
+
+  Map<String, PublicDeclaration> namespaceOf(String file) {
+    final path = p.normalize(p.absolute(file));
+    final handle = File(path);
+    if (!handle.existsSync() || !visiting.add(path)) return const {};
+    final source = handle.readAsStringSync();
+    final stripped = dartCodeWithoutComments(source);
+    final names = <String, PublicDeclaration>{};
+    void declareFrom(String declaringFile, String text) {
+      for (final d in topLevelDeclarations(text)) {
+        if (d.name.startsWith('_')) continue;
+        names.putIfAbsent(
+            d.name, () => PublicDeclaration(d.name, d.kind, declaringFile));
+      }
+    }
+
+    declareFrom(path, source);
+    for (final part in _partDirective.allMatches(stripped)) {
+      final partFile = p.normalize(p.join(p.dirname(path), part.group(2)!));
+      if (File(partFile).existsSync()) {
+        declareFrom(partFile, File(partFile).readAsStringSync());
+      }
+    }
+    for (final export in _exportDirective.allMatches(stripped)) {
+      final uri = export.group(2)!;
+      String? target;
+      final selfPrefix = context == null ? null : 'package:${context.name}/';
+      if (selfPrefix != null && uri.startsWith(selfPrefix)) {
+        target = p.join(context!.libDirectory, uri.substring(selfPrefix.length));
+      } else if (!uri.contains(':')) {
+        target = p.join(p.dirname(path), uri);
+      }
+      if (target == null) continue;
+      var exported = namespaceOf(target);
+      final combinators = export.group(3)!;
+      for (final c in RegExp(r'\b(show|hide)\b([^;]*?)(?=\b(?:show|hide)\b|$)')
+          .allMatches(combinators)) {
+        final listed = {
+          for (final n in c.group(2)!.split(',')) n.trim(),
+        }..remove('');
+        exported = {
+          for (final e in exported.entries)
+            if (listed.contains(e.key) == (c.group(1) == 'show'))
+              e.key: e.value,
+        };
+      }
+      for (final e in exported.entries) {
+        names.putIfAbsent(e.key, () => e.value);
+      }
+    }
+    visiting.remove(path);
+    return names;
+  }
+
+  return namespaceOf(entryPoint);
+}
+
+/// Every public top-level declaration core exports carries the `Webwork`
+/// prefix — `Webwork` on a type, `webwork` on a function — unless another
+/// specification fixes its name (D2 §1.1, §1.2).
+///
+/// By export rather than by file: the rule is about the API a consumer meets,
+/// so a public helper in `lib/src` that no entry point exports is not in it,
+/// and a name that becomes exported tomorrow is. Private names and members
+/// are out of scope; a member is named by the type that holds it.
+///
+/// Three guards keep the rule honest. A missing entry point fails rather than
+/// contributing nothing. A walk that finds no declaration fails, because then
+/// the scanner, not the API, changed. And an exemption that no longer matches
+/// a declared name fails, so the list cannot keep a name alive after the type
+/// it excused is gone.
+List<SeamViolation> auditPublicPrefix(String webworkRoot) {
+  final violations = <SeamViolation>[];
+  final core = p.join(webworkRoot, 'tom_webwork_core');
+  final declared = <String, PublicDeclaration>{};
+  for (final entryPoint in prefixedEntryPoints) {
+    final file = p.join(core, entryPoint);
+    if (!File(file).existsSync()) {
+      violations.add(SeamViolation(
+        'PREFIX',
+        'tom_webwork_core: entry point $entryPoint does not exist, so its '
+            'exports were not checked.',
+      ));
+      continue;
+    }
+    for (final e in exportedDeclarationsOf(file).entries) {
+      declared.putIfAbsent(e.key, () => e.value);
+    }
+  }
+  if (declared.isEmpty) {
+    violations.add(SeamViolation(
+      'PREFIX',
+      'no public declaration was found behind core\'s entry points under '
+          '$webworkRoot, so the check proved nothing.',
+    ));
+    return violations;
+  }
+
+  final used = <PrefixExemption>{};
+  final names = declared.keys.toList()..sort();
+  for (final name in names) {
+    final d = declared[name]!;
+    final prefix = d.isType ? 'Webwork' : 'webwork';
+    if (name.startsWith(prefix)) continue;
+    final exemption =
+        prefixExemptions.where((e) => e.covers(name)).firstOrNull;
+    if (exemption != null) {
+      used.add(exemption);
+      continue;
+    }
+    violations.add(SeamViolation(
+      'PREFIX',
+      '${p.relative(d.file, from: webworkRoot)} exports the ${d.kind} $name '
+          'without the `$prefix` prefix. Every public name core exports '
+          'carries it (D2 §1.2); a name another specification fixes is listed '
+          'in prefixExemptions and in D2 §1.1.',
+    ));
+  }
+  for (final exemption in prefixExemptions) {
+    if (used.contains(exemption)) continue;
+    violations.add(SeamViolation(
+      'PREFIX',
+      'the exemption for ${exemption.name}${exemption.family ? '*' : ''} '
+          '(${exemption.source}) matches no unprefixed name core exports. '
+          'Remove it here and in D2 §1.1.',
+    ));
+  }
+  return violations;
+}
+
 List<SeamViolation> auditAllSeams({
   required String webworkRoot,
   required String workspaceRoot,
@@ -3416,6 +3923,7 @@ List<SeamViolation> auditAllSeams({
       ...auditClosedBlockSet(webworkRoot),
       ...auditTestSupportSharing(webworkRoot),
       ...auditContextAcrossAwait(webworkRoot),
+      ...auditPublicPrefix(webworkRoot),
     ];
 
 /// The `app_webwork` directory, resolved from a file inside `tom_webwork_core`.

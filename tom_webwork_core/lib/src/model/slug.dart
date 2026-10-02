@@ -6,7 +6,7 @@
 library;
 
 /// Lowercase, ascii-safe slug of [headline]; empty headlines become "section".
-String slugify(String headline) {
+String webworkSlugify(String headline) {
   final slug = headline
       .toLowerCase()
       .replaceAll(RegExp(r'[^a-z0-9]+'), '-')
@@ -16,9 +16,9 @@ String slugify(String headline) {
 }
 
 /// First 8 hex chars of the canonical UUID (`7f3c9e21-…` → `7f3c9e21`).
-String shortId(String uuid) => uuid.replaceAll('-', '').substring(0, 8);
+String webworkShortId(String uuid) => uuid.replaceAll('-', '').substring(0, 8);
 
 /// Canonical section file name inside a bundle:
 /// `<headline-slug>--<short-id>.webwork.yaml`.
-String sectionFileName(String uuid, String headline) =>
-    '${slugify(headline)}--${shortId(uuid)}.webwork.yaml';
+String webworkSectionFileName(String uuid, String headline) =>
+    '${webworkSlugify(headline)}--${webworkShortId(uuid)}.webwork.yaml';

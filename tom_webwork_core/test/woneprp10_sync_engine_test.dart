@@ -7,7 +7,7 @@
 /// independently-failing devices over one remote converge (§6), and **E** a
 /// save made with the transport down survives and is delivered later (D3 §4).
 ///
-/// Groups A and B run against `mergeDocuments` directly, because that is where
+/// Groups A and B run against `webworkMergeDocuments` directly, because that is where
 /// the rules live — the engine calls it and does not reimplement it (D-D28-1).
 /// Groups C–E run the real [WebworkSyncEngine] over the real
 /// [WebworkDocumentStore] and a compare-and-swap remote, so the cycle exercised
@@ -37,7 +37,7 @@ void main() {
       final base = buildDoc([rootSection(), text(idIntro, 'original')]);
 
       final result =
-          mergeDocuments(base.clone(), base.clone(), base: base);
+          webworkMergeDocuments(base.clone(), base.clone(), base: base);
 
       expect(result.conflicts, isEmpty);
       expect(result.merged.sections[idIntro]!.content['text'], 'original');
@@ -48,7 +48,7 @@ void main() {
       final ours =
           buildDoc([rootSection(), text(idIntro, 'ours', modified: at(1))]);
 
-      final result = mergeDocuments(ours, base.clone(), base: base);
+      final result = webworkMergeDocuments(ours, base.clone(), base: base);
 
       expect(result.conflicts, isEmpty, reason: 'one-sided change is not a '
           'disagreement');
@@ -60,7 +60,7 @@ void main() {
       final theirs =
           buildDoc([rootSection(), text(idIntro, 'theirs', modified: at(1))]);
 
-      final result = mergeDocuments(base.clone(), theirs, base: base);
+      final result = webworkMergeDocuments(base.clone(), theirs, base: base);
 
       expect(result.conflicts, isEmpty);
       expect(result.merged.sections[idIntro]!.content['text'], 'theirs');
@@ -72,7 +72,7 @@ void main() {
       final edited =
           buildDoc([rootSection(), text(idIntro, 'same', modified: at(1))]);
 
-      final result = mergeDocuments(edited.clone(), edited.clone(), base: base);
+      final result = webworkMergeDocuments(edited.clone(), edited.clone(), base: base);
 
       expect(result.conflicts, isEmpty,
           reason: 'agreement reached independently is still agreement');
@@ -87,7 +87,7 @@ void main() {
       final theirs =
           buildDoc([rootSection(), text(idIntro, 'theirs', modified: at(2))]);
 
-      final result = mergeDocuments(ours, theirs, base: base);
+      final result = webworkMergeDocuments(ours, theirs, base: base);
 
       expect(result.conflicts.single.sectionId, idIntro);
     });
@@ -101,7 +101,7 @@ void main() {
       final ours =
           buildDoc([rootSection(), text(idNotes, 'new', modified: at(1))]);
 
-      final result = mergeDocuments(ours, base.clone(), base: base);
+      final result = webworkMergeDocuments(ours, base.clone(), base: base);
 
       expect(result.conflicts, isEmpty);
       expect(result.merged.sections[idNotes]!.content['text'], 'new');
@@ -113,7 +113,7 @@ void main() {
       final added =
           buildDoc([rootSection(), text(idNotes, 'new', modified: at(1))]);
 
-      final result = mergeDocuments(added.clone(), added.clone(), base: base);
+      final result = webworkMergeDocuments(added.clone(), added.clone(), base: base);
 
       expect(result.conflicts, isEmpty);
       expect(result.merged.sections[idNotes]!.content['text'], 'new');
@@ -126,7 +126,7 @@ void main() {
       final theirs =
           buildDoc([rootSection(), text(idIntro, 'theirs', modified: at(1))]);
 
-      final result = mergeDocuments(ours, theirs, base: base);
+      final result = webworkMergeDocuments(ours, theirs, base: base);
 
       expect(result.merged.sections[idIntro]!.content['text'], 'theirs',
           reason: 'the deleter can delete again; the editor cannot retype');
@@ -142,7 +142,7 @@ void main() {
       final deleted = buildDoc([rootSection()]);
 
       final result =
-          mergeDocuments(deleted.clone(), deleted.clone(), base: base);
+          webworkMergeDocuments(deleted.clone(), deleted.clone(), base: base);
 
       expect(result.conflicts, isEmpty);
       expect(result.merged.sections.containsKey(idIntro), isFalse);
@@ -160,7 +160,7 @@ void main() {
       final theirs = seedDoc()
         ..putSection(text(idTasks, 'their tasks', modified: at(2)));
 
-      final result = mergeDocuments(ours, theirs, base: base);
+      final result = webworkMergeDocuments(ours, theirs, base: base);
 
       expect(result.conflicts, isEmpty);
       expect(result.merged.sections[idIntro]!.content['text'], 'our intro');
@@ -173,7 +173,7 @@ void main() {
       final ours = seedDoc()..putSection(text(idIntro, 'ours', modified: at(1)));
       final theirs = seedDoc()..putSection(text(idIntro, 'theirs', modified: at(5)));
 
-      final result = mergeDocuments(ours, theirs, base: base);
+      final result = webworkMergeDocuments(ours, theirs, base: base);
 
       expect(result.merged.sections[idIntro]!.content['text'], 'theirs');
     });
@@ -184,7 +184,7 @@ void main() {
       final ours = seedDoc()..putSection(text(idIntro, 'ours', modified: at(1)));
       final theirs = seedDoc()..putSection(text(idIntro, 'theirs', modified: at(5)));
 
-      final conflict = mergeDocuments(ours, theirs, base: base).conflicts.single;
+      final conflict = webworkMergeDocuments(ours, theirs, base: base).conflicts.single;
 
       expect(conflict.ours!.content['text'], 'ours');
       expect(conflict.theirs!.content['text'], 'theirs');
@@ -197,7 +197,7 @@ void main() {
       final ours = seedDoc()..putSection(text(idIntro, 'ours', modified: at(1)));
       final theirs = seedDoc()..putSection(text(idIntro, 'theirs', modified: at(5)));
 
-      final result = mergeDocuments(ours, theirs, base: base);
+      final result = webworkMergeDocuments(ours, theirs, base: base);
 
       expect(result.losersForHistory[idIntro]!.content['text'], 'ours',
           reason: 'auto-settling is not discarding — both sides stay '
@@ -210,7 +210,7 @@ void main() {
       final ours = seedDoc()..putSection(text(idIntro, 'ours', modified: at(3)));
       final theirs = seedDoc()..putSection(text(idIntro, 'theirs', modified: at(3)));
 
-      final result = mergeDocuments(ours, theirs, base: base);
+      final result = webworkMergeDocuments(ours, theirs, base: base);
 
       expect(result.merged.sections[idIntro]!.content['text'], 'ours');
       expect(result.losersForHistory[idIntro]!.content['text'], 'theirs');
@@ -222,7 +222,7 @@ void main() {
       final ours = seedDoc()..detachSection(idIntro);
       final theirs = seedDoc()..putSection(text(idIntro, 'theirs', modified: at(5)));
 
-      final result = mergeDocuments(ours, theirs, base: base);
+      final result = webworkMergeDocuments(ours, theirs, base: base);
 
       expect(result.conflicts.single.chosen.content['text'], 'theirs');
       expect(result.losersForHistory.containsKey(idIntro), isFalse);
@@ -236,7 +236,7 @@ void main() {
         ..putSection(text(idTasks, 'our tasks', modified: at(2)))
         ..attachSection(text(idNotes, 'our notes', modified: at(3)));
 
-      final result = mergeDocuments(ours, seedDoc(), base: base);
+      final result = webworkMergeDocuments(ours, seedDoc(), base: base);
 
       expect(result.conflicts, isEmpty);
       expect(result.merged.sections, hasLength(4));

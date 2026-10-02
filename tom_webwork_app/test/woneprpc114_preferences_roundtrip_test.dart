@@ -44,7 +44,7 @@ void main() {
 
   testWidgets('WONEPRPC114-R1: an edit made in the panel survives a relaunch '
       '[0923]', (tester) async {
-    final secrets = InMemoryWebworkSecretStore();
+    final secrets = WebworkInMemorySecretStore();
 
     final app = await launch(tester, secrets);
     expect(app.preferences.preferences.themeMode, WebworkThemeMode.system,
@@ -76,7 +76,7 @@ void main() {
 
   testWidgets('WONEPRPC114-R2: and the relaunched app adopts it without '
       'writing it back [0923]', (tester) async {
-    final secrets = InMemoryWebworkSecretStore();
+    final secrets = WebworkInMemorySecretStore();
     final seed = await WebworkAppSettings.local(
       keys: WebworkKeyProvider(),
       secrets: secrets,
@@ -107,7 +107,7 @@ void main() {
     // The join the section suite cannot see. Before this the root held its own
     // field, so a panel that changed the controller would have been correct
     // and the screen would not have moved.
-    final app = await launch(tester, InMemoryWebworkSecretStore());
+    final app = await launch(tester, WebworkInMemorySecretStore());
     expect(tester.widget<MaterialApp>(find.byType(MaterialApp)).themeMode,
         ThemeMode.system);
 

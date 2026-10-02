@@ -222,7 +222,7 @@ void main() {
         // store must apply an entry it did not queue itself, because the
         // replay is the only thing that can.
         final server = gh.serverWithRepos();
-        final medium = MemoryBundleMedium();
+        final medium = WebworkMemoryBundleMedium();
         final journal = WebworkMediumAnnotationJournal(medium: medium);
 
         final mineHttp = gh.SwitchableClient(server.client);

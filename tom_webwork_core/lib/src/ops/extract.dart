@@ -13,7 +13,7 @@ import '../model/section.dart';
 /// Runs as **one** D2 §7 group: the new section and the host's new slot arrive
 /// together, so an undo removes both in a single step rather than leaving an
 /// orphan section or a slot pointing at nothing.
-WebworkSection extractToEmbedded({
+WebworkSection webworkExtractToEmbedded({
   required WebworkDocument doc,
   required String hostId,
   required WebworkSection extracted,

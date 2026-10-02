@@ -5,7 +5,7 @@
 /// Both routes are driven through their real store, not a double: a section
 /// item lands in a real `WebworkSection` body via the real `WebworkTodoCodec`,
 /// and an anchored todo goes through a real `WebworkSidecarAnnotationStore`
-/// over a `MemoryBundleMedium` — so a bug in the write-behind or in the
+/// over a `WebworkMemoryBundleMedium` — so a bug in the write-behind or in the
 /// envelope handling shows up here rather than being mocked away.
 ///
 /// The load-bearing claims:
@@ -82,7 +82,7 @@ WebworkAnnotatedTodo anchoredTodo({
     );
 
 Future<WebworkSidecarAnnotationStore> sidecarWithTodo(
-  MemoryBundleMedium medium,
+  WebworkMemoryBundleMedium medium,
 ) async {
   final store = WebworkSidecarAnnotationStore(
     medium: medium,
@@ -211,7 +211,7 @@ void main() {
         'WONEPRPB6-06: ticking an anchored todo persists through the '
         'annotation store and reaches the sidecar file on flush [0803]',
         () async {
-      final medium = MemoryBundleMedium();
+      final medium = WebworkMemoryBundleMedium();
       final store = await sidecarWithTodo(medium);
       final index = WebworkTodoIndex.build(
         annotations: store,
@@ -237,7 +237,7 @@ void main() {
     test(
         'WONEPRPB6-07: the write stamps the D11 §1.3 envelope with the index '
         'clock and author, and keeps `created` [0803]', () async {
-      final store = await sidecarWithTodo(MemoryBundleMedium());
+      final store = await sidecarWithTodo(WebworkMemoryBundleMedium());
       final index = WebworkTodoIndex.build(
         annotations: store,
         author: 'bea',
@@ -257,7 +257,7 @@ void main() {
     test(
         'WONEPRPB6-08: a null author keeps the annotation\'s existing one — the '
         'honest default while the shell has no identity [0803]', () async {
-      final store = await sidecarWithTodo(MemoryBundleMedium());
+      final store = await sidecarWithTodo(WebworkMemoryBundleMedium());
       final index =
           WebworkTodoIndex.build(annotations: store, clock: () => tWrite);
 
@@ -271,7 +271,7 @@ void main() {
     test(
         'WONEPRPB6-09: the collaboration inverse restores payload AND envelope, '
         'so an undone edit cannot win a later §7.2 merge [0803]', () async {
-      final store = await sidecarWithTodo(MemoryBundleMedium());
+      final store = await sidecarWithTodo(WebworkMemoryBundleMedium());
       final before = storedAnnotation(store, idIntro, idAnchored);
       final index = WebworkTodoIndex.build(
         annotations: store,
@@ -298,7 +298,7 @@ void main() {
     test(
         'WONEPRPB6-10: the write goes through the store\'s mutation API, so it '
         'emits one identity-only change event [0803]', () async {
-      final store = await sidecarWithTodo(MemoryBundleMedium());
+      final store = await sidecarWithTodo(WebworkMemoryBundleMedium());
       final seen = <WebworkAnnotationChange>[];
       final sub = store.changes.listen(seen.add);
       final index =
@@ -322,7 +322,7 @@ void main() {
     test(
         'WONEPRPB6-11: the store\'s frozen snapshot is not edited in place — '
         'the pre-write annotation object survives the write [0803]', () async {
-      final store = await sidecarWithTodo(MemoryBundleMedium());
+      final store = await sidecarWithTodo(WebworkMemoryBundleMedium());
       final snapshot = storedAnnotation(store, idIntro, idAnchored);
       final index =
           WebworkTodoIndex.build(annotations: store, clock: () => tWrite);
@@ -358,7 +358,7 @@ void main() {
     test(
         'WONEPRPB6-13: a collaboration write behaves the same way, and rebuild '
         'carries the write-side inputs forward [0803]', () async {
-      final store = await sidecarWithTodo(MemoryBundleMedium());
+      final store = await sidecarWithTodo(WebworkMemoryBundleMedium());
       final index = WebworkTodoIndex.build(
         annotations: store,
         author: 'bea',
@@ -385,7 +385,7 @@ void main() {
         'WONEPRPB6-14: one index routes both kinds by origin, with identical '
         'call shape [0803]', () async {
       final section = todoSection();
-      final store = await sidecarWithTodo(MemoryBundleMedium());
+      final store = await sidecarWithTodo(WebworkMemoryBundleMedium());
       final index = WebworkTodoIndex.build(
         sections: [section],
         annotations: store,
@@ -422,7 +422,7 @@ void main() {
     test(
         'WONEPRPB6-16: an index built without a store has no collaboration '
         'entries at all, so it cannot be asked to write one [0803]', () async {
-      final store = await sidecarWithTodo(MemoryBundleMedium());
+      final store = await sidecarWithTodo(WebworkMemoryBundleMedium());
       final withStore = WebworkTodoIndex.build(annotations: store);
       final withoutStore = WebworkTodoIndex.build(sections: [todoSection()]);
 
@@ -458,7 +458,7 @@ void main() {
     test(
         'WONEPRPB6-18: an anchored todo removed behind the index\'s back is a '
         'StateError [0803]', () async {
-      final store = await sidecarWithTodo(MemoryBundleMedium());
+      final store = await sidecarWithTodo(WebworkMemoryBundleMedium());
       final index =
           WebworkTodoIndex.build(annotations: store, clock: () => tWrite);
 

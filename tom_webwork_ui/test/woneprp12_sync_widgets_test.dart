@@ -99,7 +99,7 @@ class _DeadStorage extends WebworkStorage {
       throw WebworkStorageException(locator, 'unreachable');
 
   @override
-  Future<BundleMedium> readBundle(String locator) async =>
+  Future<WebworkBundleMedium> readBundle(String locator) async =>
       throw WebworkStorageException(locator, 'unreachable');
 
   @override
@@ -156,7 +156,7 @@ class _KeyBlockedStorage extends WebworkStorage {
   Future<Uint8List> readBytes(String locator) async => throw _refusal(locator);
 
   @override
-  Future<BundleMedium> readBundle(String locator) async =>
+  Future<WebworkBundleMedium> readBundle(String locator) async =>
       throw _refusal(locator);
 
   @override
@@ -190,7 +190,7 @@ WebworkAppState buildState({
   final provider = WebworkKeyProvider();
   final keys = WebworkKeyController(
     provider: provider,
-    store: InMemoryWebworkKeyStore(),
+    store: WebworkInMemoryKeyStore(),
   );
   final documentStore = WebworkDocumentStore(
     backends: [keyBlocked ? _KeyBlockedStorage(provider) : _DeadStorage()],
@@ -205,7 +205,7 @@ WebworkAppState buildState({
     workspace: WebworkWorkspaceController(),
     lifecycle: WebworkLifecycleController(
       keys: keys,
-      backends: const [LocalFileSystemStorage()],
+      backends: const [WebworkLocalFileSystemStorage()],
     ),
     keys: keys,
     sync: syncing

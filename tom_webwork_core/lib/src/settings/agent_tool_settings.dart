@@ -54,7 +54,7 @@ class WebworkAgentToolSettings {
 
   factory WebworkAgentToolSettings.decode(String? fragment, {String? location}) {
     if (fragment == null || fragment.trim().isEmpty) return defaults;
-    final decoded = toPlain(yaml.loadYaml(fragment));
+    final decoded = webworkToPlain(yaml.loadYaml(fragment));
     if (decoded == null) return defaults;
     if (decoded is! Map) {
       throw WebworkFormatException(
@@ -120,7 +120,7 @@ class WebworkAgentToolSettings {
           _keyRetention: auditRetention.inDays,
       };
 
-  String encode() => emitYamlDocument(toMap());
+  String encode() => webworkEmitYamlDocument(toMap());
 
   WebworkAgentToolSettings copyWith({
     int? scriptStepBudget,

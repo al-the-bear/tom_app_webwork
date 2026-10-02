@@ -62,7 +62,7 @@ WebworkDocument docWith(String source) {
   return doc;
 }
 
-const codec = SectionCodec();
+const codec = WebworkSectionCodec();
 
 /// The `content:` block of [fragment] — the last key of a script fragment
 /// with no children.
@@ -126,18 +126,18 @@ final List<Fixture> fixtures = [
 ];
 
 KdbxEntry entryOf(KdbxFile file, String id) => file.body.rootGroup.entries
-    .singleWhere((e) => canonicalFromKdbxUuid(e.uuid) == id);
+    .singleWhere((e) => webworkCanonicalFromKdbxUuid(e.uuid) == id);
 
 String fragmentIn(KdbxFile file, String id) =>
     entryOf(file, id).getString(WebworkKdbxStore.keyContent)!.getText()!;
 
-String bundleFragment(MemoryBundleMedium medium) {
+String bundleFragment(WebworkMemoryBundleMedium medium) {
   final name = medium.files.keys.singleWhere(
       (f) => f.startsWith('script--') && f.endsWith('.webwork.yaml'));
   return utf8.decode(medium.files[name]!);
 }
 
-String bundleFileOf(MemoryBundleMedium medium) => medium.files.keys
+String bundleFileOf(WebworkMemoryBundleMedium medium) => medium.files.keys
     .singleWhere((f) => f.startsWith('script--') && !f.contains('/'));
 
 void main() {
@@ -167,12 +167,12 @@ void main() {
     test('WONEQR32-3: a value no literal block can carry falls back to rule 4 '
         '[1002]', () {
       // Only reachable through the bare emitter: the codec normalizes first.
-      expect(emitLiteralBlock('a\n\n', 2), isNull, reason: 'would need |+');
-      expect(emitLiteralBlock('a\r\nb', 2), isNull);
-      expect(emitLiteralBlock('a  \nb', 2), isNull);
-      expect(emitLiteralBlock('\ta', 2), isNull);
-      expect(emitLiteralBlock('a\u0007', 2), isNull);
-      expect(emitYamlDocument({'source': 'x\ny'}), 'source: "x\\ny"\n',
+      expect(webworkEmitLiteralBlock('a\n\n', 2), isNull, reason: 'would need |+');
+      expect(webworkEmitLiteralBlock('a\r\nb', 2), isNull);
+      expect(webworkEmitLiteralBlock('a  \nb', 2), isNull);
+      expect(webworkEmitLiteralBlock('\ta', 2), isNull);
+      expect(webworkEmitLiteralBlock('a\u0007', 2), isNull);
+      expect(webworkEmitYamlDocument({'source': 'x\ny'}), 'source: "x\\ny"\n',
           reason: 'no designation, no block scalar');
     });
 
@@ -195,7 +195,7 @@ void main() {
       test('WONEQR32-5 ${fixture.name}: byte-identical in bundle and KDBX, '
           'and over a second save [1002]', () async {
         const store = WebworkBundleStore();
-        final medium = MemoryBundleMedium();
+        final medium = WebworkMemoryBundleMedium();
         await store.save(docWith(fixture.source), medium);
         final inBundle = bundleFragment(medium);
         expect(contentOf(inBundle), fixture.content);
@@ -232,7 +232,7 @@ void main() {
       test('WONEQR32-6 $name: read, and rewritten canonically on the next save '
           '[1002]', () async {
         const store = WebworkBundleStore();
-        final medium = MemoryBundleMedium();
+        final medium = WebworkMemoryBundleMedium();
         await store.save(docWith('placeholder();\n'), medium);
         final file = bundleFileOf(medium);
         final canonical = utf8.decode(medium.files[file]!);
@@ -409,7 +409,7 @@ void main() {
     test('WONEQR32-15 bundle: the part fails, the rest loads, and a save '
         'leaves the part alone [1002]', () async {
       const store = WebworkBundleStore();
-      final medium = MemoryBundleMedium();
+      final medium = WebworkMemoryBundleMedium();
       await store.save(docWith('a();\n'), medium);
       final file = bundleFileOf(medium);
       final handBroken = utf8

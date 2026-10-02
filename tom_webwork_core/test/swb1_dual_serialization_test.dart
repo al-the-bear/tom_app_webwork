@@ -107,7 +107,7 @@ WebworkDocument externalLibraryDoc() {
 }
 
 Map<String, Object?> canonical(WebworkDocument doc,
-    {SectionCodec codec = const SectionCodec()}) {
+    {WebworkSectionCodec codec = const WebworkSectionCodec()}) {
   final ids = doc.sections.keys.toList()..sort();
   return {
     'root': doc.rootId,
@@ -127,7 +127,7 @@ void main() async {
       // (a) YAML bundle (ZIP flavour)
       final zip1 = await store.saveToZip(original.clone());
       final fromBundle = await store.loadFromZip(zip1);
-      expect(deepEquals(canonical(fromBundle), canonical(original)), isTrue);
+      expect(webworkDeepEquals(canonical(fromBundle), canonical(original)), isTrue);
 
       // (a) -> (b) KDBX
       final kdbxStore = WebworkKdbxStore();
@@ -136,12 +136,12 @@ void main() async {
           .saveBytes(kdbxStore.create(fromBundle.clone(), creds));
       final fromKdbx =
           kdbxStore.read(await kdbxStore.load(kdbxBytes, creds));
-      expect(deepEquals(canonical(fromKdbx), canonical(original)), isTrue);
+      expect(webworkDeepEquals(canonical(fromKdbx), canonical(original)), isTrue);
 
       // (b) -> (a) bundle again
       final zip2 = await store.saveToZip(fromKdbx.clone());
       final backToBundle = await store.loadFromZip(zip2);
-      expect(deepEquals(canonical(backToBundle), canonical(original)), isTrue);
+      expect(webworkDeepEquals(canonical(backToBundle), canonical(original)), isTrue);
 
       // UUIDs and refs unchanged, byte-identical ref strings.
       expect(backToBundle.sections.keys.toSet(),
@@ -175,7 +175,7 @@ void main() async {
     test(
         'SWB1-03: bundle files use <headline-slug>--<short-id> naming and '
         'the manifest indexes them by UUID [0720]', () async {
-      final medium = MemoryBundleMedium();
+      final medium = WebworkMemoryBundleMedium();
       await store.save(sampleDoc(), medium);
       expect(await medium.exists('handbook--7f3c9e21.webwork.yaml'), isTrue);
       expect(await medium.exists('introduction--7f3c9e21.webwork.yaml'), isTrue);
@@ -195,7 +195,7 @@ void main() async {
       final file = kdbxStore.create(sampleDoc(), creds);
       final byId = {
         for (final e in file.body.rootGroup.entries)
-          canonicalFromKdbxUuid(e.uuid): e,
+          webworkCanonicalFromKdbxUuid(e.uuid): e,
       };
       expect(byId.keys.toSet(), {idRoot, idIntro, idTasks});
       expect(byId[idIntro]!.label, 'Introduction');
@@ -229,7 +229,7 @@ void main() async {
         'and survives save/load [0720]', () async {
       const extractedId = '7f3c9e21-5555-4a5b-8c6d-000000000005';
       final doc = sampleDoc();
-      extractToEmbedded(
+      webworkExtractToEmbedded(
         doc: doc,
         hostId: idIntro,
         extracted: WebworkSection(
@@ -264,7 +264,7 @@ void main() async {
       final fromKdbx = kdbxStore.read(await kdbxStore.load(bytes, creds));
       expect(fromKdbx.sections.containsKey(idLogin), isTrue);
 
-      final medium = MemoryBundleMedium();
+      final medium = WebworkMemoryBundleMedium();
       final result = await store.save(fromKdbx, medium);
       expect(result.warnings, hasLength(1));
       expect(result.warnings.single, contains(idLogin));
@@ -287,7 +287,7 @@ void main() async {
         'SWB1-08: editing a section snapshots the old file to '
         '.history/<uuid>/<timestamp> and bumps the manifest version [0720]',
         () async {
-      final medium = MemoryBundleMedium();
+      final medium = WebworkMemoryBundleMedium();
       final doc = sampleDoc();
       final first = await store.save(doc, medium,
           now: DateTime.utc(2026, 7, 20, 13, 0, 0));
@@ -327,7 +327,7 @@ void main() async {
       kdbxStore.writeInto(edited, reopened);
 
       final entry = reopened.body.rootGroup.entries.singleWhere(
-          (KdbxEntry e) => canonicalFromKdbxUuid(e.uuid) == idIntro);
+          (KdbxEntry e) => webworkCanonicalFromKdbxUuid(e.uuid) == idIntro);
       expect(entry.history, isNotEmpty);
       expect(
         reopened.body.meta.customData[WebworkKdbxStore.keyVersion],
@@ -340,7 +340,7 @@ void main() async {
     test(
         'SWB1-10: divergent copies merge per section UUID; a same-section '
         'conflict is surfaced and both sides land in history [0720]', () async {
-      final medium = MemoryBundleMedium();
+      final medium = WebworkMemoryBundleMedium();
       final base = sampleDoc();
       await store.save(base, medium, now: DateTime.utc(2026, 7, 20, 15, 0, 0));
 
@@ -368,7 +368,7 @@ void main() async {
           content: {'text': 'their intro edit'},
           modified: DateTime.utc(2026, 7, 20, 15, 20, 0));
 
-      final result = mergeDocuments(ours, theirs, base: ancestor);
+      final result = webworkMergeDocuments(ours, theirs, base: ancestor);
       expect(result.conflicts, hasLength(1));
       final conflict = result.conflicts.single;
       expect(conflict.sectionId, idIntro);
@@ -423,7 +423,7 @@ void main() async {
       // what makes §8.3 one contract instead of a rule for mode a and a
       // library call for mode b. woneprpb17 measures why the kdbx-native
       // merge is not that contract.
-      final result = mergeDocuments(
+      final result = webworkMergeDocuments(
         kdbxStore.read(fileA),
         kdbxStore.read(fileB),
         base: baseDoc,
@@ -442,7 +442,7 @@ void main() async {
     test('SWB1-12: deep integration copies the transitive tree and rewrites '
         'refs to internal [0720]', () {
       final host = sampleDoc();
-      final result = integrateReferences(
+      final result = webworkIntegrateReferences(
         host: host,
         externalDocs: {'../library.webwork': externalLibraryDoc()},
         deep: true,
@@ -467,7 +467,7 @@ void main() async {
     test('SWB1-13: shallow integration copies only direct targets and '
         'rewrites onward refs to external [0720]', () {
       final host = sampleDoc();
-      final result = integrateReferences(
+      final result = webworkIntegrateReferences(
         host: host,
         externalDocs: {'../library.webwork': externalLibraryDoc()},
         deep: false,

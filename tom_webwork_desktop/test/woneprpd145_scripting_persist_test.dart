@@ -15,15 +15,15 @@ void main() {
   tearDown(() => dir.deleteSync(recursive: true));
 
   testWidgets('WONEPRPD145-A1: the ceiling survives a restart', (tester) async {
-    final secrets = InMemoryWebworkSecretStore();
+    final secrets = WebworkInMemorySecretStore();
     final ceiling = ScriptingPermissionSet.empty
         .withProfile(
           ScriptProfile.full,
-          const ScriptPermissionsNarrowing(dcliBridges: false),
+          const WebworkScriptPermissionsNarrowing(dcliBridges: false),
         )
         .withProfile(
           ScriptProfile.agent,
-          const ScriptPermissionsNarrowing(timeout: Duration(seconds: 3)),
+          const WebworkScriptPermissionsNarrowing(timeout: Duration(seconds: 3)),
         );
 
     await tester.runAsync(() async {

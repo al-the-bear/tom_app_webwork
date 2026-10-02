@@ -86,12 +86,12 @@ void main() {
   // ── The medium-backed path: history records replacements ──────────────────
 
   group('woneprpb40 medium-backed sidecar history', () {
-    late MemoryBundleMedium medium;
+    late WebworkMemoryBundleMedium medium;
     late WebworkSidecarAnnotationStore store;
     var tick = 0;
 
     setUp(() async {
-      medium = MemoryBundleMedium();
+      medium = WebworkMemoryBundleMedium();
       tick = 0;
       store = WebworkSidecarAnnotationStore(
         medium: medium,

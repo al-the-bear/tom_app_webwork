@@ -99,7 +99,7 @@ class _DeadStorage extends WebworkStorage {
       throw WebworkStorageException(locator, 'unreachable');
 
   @override
-  Future<BundleMedium> readBundle(String locator) async =>
+  Future<WebworkBundleMedium> readBundle(String locator) async =>
       throw WebworkStorageException(locator, 'unreachable');
 
   @override

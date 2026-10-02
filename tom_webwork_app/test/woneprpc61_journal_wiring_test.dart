@@ -27,16 +27,16 @@ const _manual = WebworkAnnotationScope('github:acme/docs/manual');
 WebworkKeyProvider _keys() => WebworkKeyProvider();
 
 Future<WebworkGitHubIssueAnnotationStore> _issueStore(
-  BundleMedium medium,
+  WebworkBundleMedium medium,
   WebworkAnnotationScope scope,
 ) async {
   final factory = webworkAnnotationStores(
     keys: _keys(),
-    tokens: InMemoryTokenSource(const [
+    tokens: WebworkInMemoryTokenSource(const [
       WebworkToken(host: WebworkGitHubStorage.host, secret: 'ghp_x'),
     ]),
     journalMedium: medium,
-    storageBackends: const [LocalFileSystemStorage()],
+    storageBackends: const [WebworkLocalFileSystemStorage()],
   );
   final built =
       await factory(scope, WebworkAnnotationBackend.githubIssues, null);
@@ -48,7 +48,7 @@ void main() {
     test(
         'WONEPRPC61-27: the Issues store gets a medium-backed journal, not the '
         'in-memory default [0921]', () async {
-      final medium = MemoryBundleMedium();
+      final medium = WebworkMemoryBundleMedium();
       final store = await _issueStore(medium, _handbook);
 
       final journal = store.journal;
@@ -63,7 +63,7 @@ void main() {
     test(
         'WONEPRPC61-28: and each folder gets its own file, so a replay cannot '
         'push one repository\'s annotations into another [0921]', () async {
-      final medium = MemoryBundleMedium();
+      final medium = WebworkMemoryBundleMedium();
       final one = await _issueStore(medium, _handbook);
       final two = await _issueStore(medium, _manual);
 
@@ -78,7 +78,7 @@ void main() {
     test(
         'WONEPRPC61-29: an entry queued by one store is found by the next one '
         'over the same medium — the restart case [0921]', () async {
-      final medium = MemoryBundleMedium();
+      final medium = WebworkMemoryBundleMedium();
       final before = await _issueStore(medium, _handbook);
       await before.journal.append(
         sectionId: 'c6100000-2222-4000-8000-000000000001',

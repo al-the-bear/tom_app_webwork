@@ -1,7 +1,7 @@
 /// D8 §3.4 — promoting checklist items into their own section.
 ///
 /// The todo-flavoured entrance to the D5 §2 extraction machinery, and its first
-/// caller: `extractToEmbedded` has existed since the mutation API landed and
+/// caller: `webworkExtractToEmbedded` has existed since the mutation API landed and
 /// nothing had used it, so the §2 type matrix was a table with no
 /// implementation behind any of its rows. This implements the **todo items**
 /// row — `todo → todo` verbatim, `todo → text`, `todo → calendar` — and reuses
@@ -107,7 +107,7 @@ WebworkExtraction webworkPromoteTodoItems({
       ),
       label: label,
     );
-    extractToEmbedded(
+    webworkExtractToEmbedded(
       doc: document,
       hostId: host.id,
       extracted: section,

@@ -1359,7 +1359,7 @@ void main() {
         'same medium delivers what the old one journalled [0921]', () async {
       final server = serverWithRepos();
       final http = SwitchableClient(server.client);
-      final medium = MemoryBundleMedium();
+      final medium = WebworkMemoryBundleMedium();
       final scope = WebworkAnnotationScope('github:$slug/handbook');
       WebworkAnnotationJournal durable() => WebworkMediumAnnotationJournal(
         medium: medium,
@@ -1388,7 +1388,7 @@ void main() {
         'or the durability buys nothing [0921]', () async {
       final server = serverWithRepos();
       final http = SwitchableClient(server.client);
-      final medium = MemoryBundleMedium();
+      final medium = WebworkMemoryBundleMedium();
       final scope = WebworkAnnotationScope('github:$slug/handbook');
       WebworkAnnotationJournal durable() => WebworkMediumAnnotationJournal(
         medium: medium,

@@ -17,7 +17,7 @@
 ///
 /// Like `WebworkSyncController.persistSettings`, the store *construction* is a
 /// callback rather than something this class does itself. The three backends
-/// take three unrelated transports (a `BundleMedium`, a `WebworkStorage` plus a
+/// take three unrelated transports (a `WebworkBundleMedium`, a `WebworkStorage` plus a
 /// `WebworkKeyProvider`, a `GitHubApiClient`), and two of them sit behind
 /// non-default `tom_webwork_core` entry points (seam S26). A shell that
 /// constructed them would drag `kdbx` and an HTTP stack into every build,
@@ -384,7 +384,7 @@ class WebworkBackendMigration {
   /// neutralised).
   Future<void> retireSource() async {
     if (_settled) return;
-    await retireMigrationSource(
+    await webworkRetireMigrationSource(
       source: _source,
       sourceBackend: from,
       report: report,
@@ -484,7 +484,7 @@ class WebworkAnnotationController extends ChangeNotifier {
   ///
   /// This controller has exactly one reason to *edit* settings — [beginMigration]
   /// moves the §5 backend pin — and it is not optional bookkeeping. The pin is
-  /// what `resolveAnnotationBackend` reads, so a switch that does not write it
+  /// what `webworkResolveAnnotationBackend` reads, so a switch that does not write it
   /// is undone by the next launch, which would then re-resolve the folder to a
   /// backend whose store had just been retired. It reports whether the write
   /// landed because it legitimately may not (D3 §1.3 allows no plaintext
@@ -737,7 +737,7 @@ class WebworkAnnotationController extends ChangeNotifier {
   /// [errors], no store in the map, and nothing left undisposed.
   Future<void> _open(WebworkAnnotationScope scope, _Opening open) async {
     try {
-      final backend = resolveAnnotationBackend(
+      final backend = webworkResolveAnnotationBackend(
         scope,
         configured: settings.backendFor(scope.folder),
       );
@@ -943,7 +943,7 @@ class WebworkAnnotationController extends ChangeNotifier {
   /// open — which is why it is not `null` alongside a null [backendOf].
   List<WebworkAnnotationBackend> backendsAvailableTo(
           WebworkAnnotationScope scope) =>
-      availableBackends(scope);
+      webworkAvailableBackends(scope);
 
   /// The copy awaiting a verdict for [scope], if there is one.
   WebworkBackendMigration? pendingMigration(WebworkAnnotationScope scope) =>
@@ -981,7 +981,7 @@ class WebworkAnnotationController extends ChangeNotifier {
     }
     final orphans = <WebworkOrphanedSource>[];
     final unreachable = <WebworkAnnotationBackend, Object>{};
-    for (final backend in availableBackends(scope)) {
+    for (final backend in webworkAvailableBackends(scope)) {
       // Never the live one. Retiring the store the folder is being served by
       // is the one act this path must be unable to reach.
       if (backend == entry.backend) continue;
@@ -1031,7 +1031,7 @@ class WebworkAnnotationController extends ChangeNotifier {
 
   /// Retires an orphan by building a store for it, retiring, and disposing.
   ///
-  /// Deliberately **not** through `retireMigrationSource`: that takes the
+  /// Deliberately **not** through `webworkRetireMigrationSource`: that takes the
   /// migration report and refuses without one, which is exactly the check this
   /// path cannot satisfy — the report died with the session. What stands in for
   /// it is narrower and checkable: the backend is not the one serving the
@@ -1098,7 +1098,7 @@ class WebworkAnnotationController extends ChangeNotifier {
         '${scope.folder} already uses the "${to.wire}" backend',
       );
     }
-    if (!availableBackends(scope).contains(to)) {
+    if (!webworkAvailableBackends(scope).contains(to)) {
       throw WebworkAnnotationBackendUnavailable(
         scope: scope,
         requested: to,
@@ -1117,7 +1117,7 @@ class WebworkAnnotationController extends ChangeNotifier {
     final target = built.store;
     try {
       await target.load();
-      final report = await migrateAnnotations(
+      final report = await webworkMigrateAnnotations(
         from: entry.store,
         fromBackend: entry.backend,
         to: target,
@@ -1329,7 +1329,7 @@ class WebworkAnnotationController extends ChangeNotifier {
   Future<void> _reopen(WebworkAnnotationScope scope, int holders) async {
     if (_disposed || holders <= 0) return;
     try {
-      final backend = resolveAnnotationBackend(
+      final backend = webworkResolveAnnotationBackend(
         scope,
         configured: settings.backendFor(scope.folder),
       );

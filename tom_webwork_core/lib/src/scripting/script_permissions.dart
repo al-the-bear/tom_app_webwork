@@ -110,7 +110,7 @@ class ScriptPermissions {
   /// two; an omitted key leaves this set untouched. There is no other
   /// combinator, and deliberately no inverse: a layer can withhold and can
   /// never grant.
-  ScriptPermissions narrowedBy(ScriptPermissionsNarrowing narrowing) {
+  ScriptPermissions narrowedBy(WebworkScriptPermissionsNarrowing narrowing) {
     final other = narrowing.timeout;
     return ScriptPermissions(
       dcliBridges: dcliBridges && (narrowing.dcliBridges ?? true),
@@ -151,7 +151,7 @@ class ScriptPermissions {
 /// Named for what it does. Every field is nullable because **omission is the
 /// neutral element**, not a default value — a layer that says nothing about a
 /// capability leaves the layer beneath it exactly as it was.
-class ScriptPermissionsNarrowing {
+class WebworkScriptPermissionsNarrowing {
   /// The YAML key for [timeout]. Spelled with its unit because YAML has no
   /// duration type and a bare `timeout: 30` would be ambiguous.
   static const timeoutKey = 'timeoutMs';
@@ -161,7 +161,7 @@ class ScriptPermissionsNarrowing {
   final bool? allowSave;
   final Duration? timeout;
 
-  const ScriptPermissionsNarrowing({
+  const WebworkScriptPermissionsNarrowing({
     this.dcliBridges,
     this.agentsApi,
     this.allowSave,
@@ -169,7 +169,7 @@ class ScriptPermissionsNarrowing {
   });
 
   /// States nothing — the identity of [ScriptPermissions.narrowedBy].
-  static const none = ScriptPermissionsNarrowing();
+  static const none = WebworkScriptPermissionsNarrowing();
 
   bool get isEmpty =>
       dcliBridges == null &&
@@ -177,7 +177,7 @@ class ScriptPermissionsNarrowing {
       allowSave == null &&
       timeout == null;
 
-  factory ScriptPermissionsNarrowing.fromMap(
+  factory WebworkScriptPermissionsNarrowing.fromMap(
     Map<String, Object?> raw, {
     String? location,
   }) {
@@ -212,7 +212,7 @@ class ScriptPermissionsNarrowing {
       );
     }
 
-    return ScriptPermissionsNarrowing(
+    return WebworkScriptPermissionsNarrowing(
       dcliBridges: boolAt('dcliBridges'),
       agentsApi: boolAt('agentsApi'),
       allowSave: boolAt('allowSave'),
@@ -229,7 +229,7 @@ class ScriptPermissionsNarrowing {
 
   @override
   bool operator ==(Object other) =>
-      other is ScriptPermissionsNarrowing &&
+      other is WebworkScriptPermissionsNarrowing &&
       other.dcliBridges == dcliBridges &&
       other.agentsApi == agentsApi &&
       other.allowSave == allowSave &&
@@ -269,7 +269,7 @@ class ScriptingPermissionSet {
   /// the documents themselves.
   static const defaultAstCacheCapacity = 32;
 
-  final Map<ScriptProfile, ScriptPermissionsNarrowing> _byProfile;
+  final Map<ScriptProfile, WebworkScriptPermissionsNarrowing> _byProfile;
 
   /// How many parsed programs the §6.1 cache may hold, or null when this group
   /// states nothing — [effectiveAstCacheCapacity] resolves that to the default.
@@ -294,10 +294,10 @@ class ScriptingPermissionSet {
     return ScriptingPermissionSet._(_byProfile, astCacheCapacity: capacity);
   }
 
-  /// What this layer says about [profile] — [ScriptPermissionsNarrowing.none]
+  /// What this layer says about [profile] — [WebworkScriptPermissionsNarrowing.none]
   /// when it says nothing.
-  ScriptPermissionsNarrowing forProfile(ScriptProfile profile) =>
-      _byProfile[profile] ?? ScriptPermissionsNarrowing.none;
+  WebworkScriptPermissionsNarrowing forProfile(ScriptProfile profile) =>
+      _byProfile[profile] ?? WebworkScriptPermissionsNarrowing.none;
 
   /// Decodes the group's mapping.
   ///
@@ -320,7 +320,7 @@ class ScriptingPermissionSet {
         location: location,
       );
     }
-    final byProfile = <ScriptProfile, ScriptPermissionsNarrowing>{};
+    final byProfile = <ScriptProfile, WebworkScriptPermissionsNarrowing>{};
     int? capacity;
     for (final entry in raw.entries) {
       if (entry.key == astCacheCapacityKey) {
@@ -352,7 +352,7 @@ class ScriptingPermissionSet {
           location: location,
         );
       }
-      byProfile[profile] = ScriptPermissionsNarrowing.fromMap(
+      byProfile[profile] = WebworkScriptPermissionsNarrowing.fromMap(
         value.cast<String, Object?>(),
         location: location,
       );
@@ -371,13 +371,13 @@ class ScriptingPermissionSet {
   /// which is what a reader of the settings file needs to see.
   ScriptingPermissionSet withProfile(
     ScriptProfile profile,
-    ScriptPermissionsNarrowing narrowing,
+    WebworkScriptPermissionsNarrowing narrowing,
   ) {
     final builtIn = ScriptPermissions.defaultsFor(profile);
     bool? withheld(bool? stated, bool byDefault) =>
         stated == false && byDefault ? false : null;
     final timeout = narrowing.timeout;
-    final reduced = ScriptPermissionsNarrowing(
+    final reduced = WebworkScriptPermissionsNarrowing(
       dcliBridges: withheld(narrowing.dcliBridges, builtIn.dcliBridges),
       agentsApi: withheld(narrowing.agentsApi, builtIn.agentsApi),
       allowSave: withheld(narrowing.allowSave, builtIn.allowSave),
@@ -406,7 +406,7 @@ class ScriptingPermissionSet {
   /// Parses a `webwork.content` fragment (the D3 §1.2 settings-group value).
   factory ScriptingPermissionSet.decode(String? fragment, {String? location}) {
     if (fragment == null || fragment.trim().isEmpty) return empty;
-    final decoded = toPlain(yaml.loadYaml(fragment));
+    final decoded = webworkToPlain(yaml.loadYaml(fragment));
     if (decoded == null) return empty;
     if (decoded is! Map) {
       throw WebworkFormatException(
@@ -430,7 +430,7 @@ class ScriptingPermissionSet {
 
   /// The canonical fragment (§3.4, sorted keys) — byte-identical wherever it is
   /// stored.
-  String encode() => isEmpty ? '' : emitCanonicalFragment(toMap());
+  String encode() => isEmpty ? '' : webworkEmitCanonicalFragment(toMap());
 
   static bool _containsKey(Object? node, String key) {
     if (node is Map) {
@@ -484,7 +484,7 @@ extension WebworkDocumentScripting on WebworkDocument {
 /// record can say *the document you opened chose this*, which is
 /// what makes a run failing for a reason the user chose distinguishable from
 /// one failing for a reason they did not.
-class ScriptPermissionsResolution {
+class WebworkScriptPermissionsResolution {
   final ScriptProfile profile;
 
   /// Built-in defaults narrowed by the settings group. What this machine's
@@ -501,7 +501,7 @@ class ScriptPermissionsResolution {
   /// Capability names the **document** withheld from the ceiling.
   final List<String> documentWithheld;
 
-  const ScriptPermissionsResolution({
+  const WebworkScriptPermissionsResolution({
     required this.profile,
     required this.ceiling,
     required this.resolved,
@@ -558,7 +558,7 @@ String? webworkDocumentNarrowingSummary(
 /// could *raise* the agent profile would re-enable the agents API bridge for
 /// agent runs and defeat the §4.3.1 agent → script → agent recursion guard,
 /// which is a structural invariant and not a user preference.
-ScriptPermissionsResolution resolveScriptPermissions({
+WebworkScriptPermissionsResolution webworkResolveScriptPermissions({
   required ScriptProfile profile,
   ScriptingPermissionSet settings = ScriptingPermissionSet.empty,
   ScriptingPermissionSet document = ScriptingPermissionSet.empty,
@@ -566,7 +566,7 @@ ScriptPermissionsResolution resolveScriptPermissions({
   final defaults = ScriptPermissions.defaultsFor(profile);
   final ceiling = defaults.narrowedBy(settings.forProfile(profile));
   final resolved = ceiling.narrowedBy(document.forProfile(profile));
-  return ScriptPermissionsResolution(
+  return WebworkScriptPermissionsResolution(
     profile: profile,
     ceiling: ceiling,
     resolved: resolved,

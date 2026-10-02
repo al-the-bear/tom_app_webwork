@@ -125,7 +125,7 @@ class WebworkAppSettings implements WebworkLocationRegistry {
     required WebworkKeyProvider keys,
     required WebworkSecretStore secrets,
     required String directory,
-    WebworkStorage storage = const LocalFileSystemStorage(),
+    WebworkStorage storage = const WebworkLocalFileSystemStorage(),
     WebworkDiagnostics diagnostics = const WebworkNullDiagnostics(),
   }) async {
     final device = WebworkDeviceSettings(
@@ -552,7 +552,7 @@ class WebworkAppTokenSource extends WebworkTokenSource {
   /// Ahead of it on purpose: a token the user has just typed — after the one
   /// on file was refused, typically — is the one they mean, and it must work
   /// whether or not the container could take it (a locked container cannot).
-  final InMemoryTokenSource _session = InMemoryTokenSource();
+  final WebworkInMemoryTokenSource _session = WebworkInMemoryTokenSource();
 
   WebworkAppTokenSource(this._settings);
 

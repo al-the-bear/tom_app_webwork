@@ -149,7 +149,7 @@ webwork:
     33000000-0000-4000-8000-00000000000b: $fixtureFileB
 ''';
 
-MemoryBundleMedium fixtureBundle() => MemoryBundleMedium.fromText({
+WebworkMemoryBundleMedium fixtureBundle() => WebworkMemoryBundleMedium.fromText({
       WebworkBundleStore.manifestFileName: fixtureManifest,
       fixtureFileA: fixtureDataset,
       fixtureFileB: fixtureKanban,
@@ -185,7 +185,7 @@ void main() {
   group('woneqr33 root ∈ sections (§2.1, §5.3)', () {
     test('WONEQR33-1: a bundle whose manifest root is not a section is refused '
         'on load, naming the container [1002]', () async {
-      final medium = MemoryBundleMedium();
+      final medium = WebworkMemoryBundleMedium();
       await bundles.save(twoSectionDoc(), medium, now: t0);
       final manifest =
           await medium.readString(WebworkBundleStore.manifestFileName);
@@ -201,7 +201,7 @@ void main() {
 
     test('WONEQR33-2: a bundle save of a document whose root is not a section '
         'is refused before anything is written [1002]', () async {
-      final medium = MemoryBundleMedium();
+      final medium = WebworkMemoryBundleMedium();
       await expectLater(
         bundles.save(twoSectionDoc(rootId: idC), medium,
             now: t0, locator: locator),
@@ -240,9 +240,9 @@ void main() {
     test('WONEQR33-5: a bundle with upper-case manifest keys, root, fragment id '
         'and \$ref loads with every id in canonical lower case [1002]',
         () async {
-      final medium = MemoryBundleMedium();
+      final medium = WebworkMemoryBundleMedium();
       await bundles.save(twoSectionDoc(), medium, now: t0);
-      final upper = MemoryBundleMedium();
+      final upper = WebworkMemoryBundleMedium();
       for (final path in await medium.listFiles()) {
         upper.files[path] = Uint8List.fromList(utf8.encode(
             (await medium.readString(path))
@@ -250,7 +250,7 @@ void main() {
                 .replaceAll(idB, idB.toUpperCase())));
       }
       // The fragment's own id stays mixed: it must still match its key.
-      final fileB = sectionFileName(idB, 'Intro');
+      final fileB = webworkSectionFileName(idB, 'Intro');
       upper.files[fileB] = Uint8List.fromList(utf8.encode(
           (await upper.readString(fileB))
               .replaceFirst('id: ${idB.toUpperCase()}', 'id: 33000000-0000-4000-8000-00000000000B')));
@@ -296,7 +296,7 @@ void main() {
   group('woneqr33 canonical fragment (§3.4, S1)', () {
     test('WONEQR33-8: the common fields come from one declared table, in the '
         '§3.1 order [1002]', () {
-      expect(SectionCodec.fieldOrder, [
+      expect(WebworkSectionCodec.fieldOrder, [
         'id',
         'type',
         'headline',
@@ -308,22 +308,22 @@ void main() {
         'presentation',
         'template',
       ]);
-      expect(SectionCodec.childFieldOrder, [r'$ref', 'embedded', 'alias']);
+      expect(WebworkSectionCodec.childFieldOrder, [r'$ref', 'embedded', 'alias']);
 
-      final section = const SectionCodec().decode(fixtureDataset);
-      expect(const SectionCodec().toMap(section).keys.toList(),
-          SectionCodec.fieldOrder);
+      final section = const WebworkSectionCodec().decode(fixtureDataset);
+      expect(const WebworkSectionCodec().toMap(section).keys.toList(),
+          WebworkSectionCodec.fieldOrder);
       final topLevel = [
-        for (final line in const SectionCodec().encode(section).split('\n'))
+        for (final line in const WebworkSectionCodec().encode(section).split('\n'))
           if (line.isNotEmpty && !line.startsWith(' '))
             line.substring(0, line.indexOf(':')),
       ];
-      expect(topLevel, SectionCodec.fieldOrder);
+      expect(topLevel, WebworkSectionCodec.fieldOrder);
     });
 
     test('WONEQR33-9: an absent optional field is omitted, not emitted empty '
         '[1002]', () {
-      final map = const SectionCodec().toMap(WebworkSection(
+      final map = const WebworkSectionCodec().toMap(WebworkSection(
         id: idC,
         headline: '',
         type: WebworkSectionType.container,
@@ -349,7 +349,7 @@ void main() {
         ))
         ..attachSection(textSection(idB, headline: 'B'))
         ..attachSection(textSection(idA, headline: 'A'));
-      final medium = MemoryBundleMedium();
+      final medium = WebworkMemoryBundleMedium();
       await bundles.save(doc, medium, now: t0);
       final manifest =
           await medium.readString(WebworkBundleStore.manifestFileName);
@@ -372,13 +372,13 @@ void main() {
         modified: t0,
         content: {'format': 'webwork', 'blocks': [], 'weight': double.nan},
       ));
-      final medium = MemoryBundleMedium();
+      final medium = WebworkMemoryBundleMedium();
       await expectLater(
         bundles.save(doc, medium, now: t0, locator: locator),
         throwsA(formatError(idB, location: locator)),
       );
       expect(
-        () => const SectionCodec().encodeChecked(doc.sections[idB]!),
+        () => const WebworkSectionCodec().encodeChecked(doc.sections[idB]!),
         throwsA(isA<WebworkFormatException>()),
       );
       expect(
@@ -390,7 +390,7 @@ void main() {
     test('WONEQR33-12: rule-4 scalar quoting — plain only for the safe '
         'alphabet, never for a reserved word, a number or a trailing space '
         '[1002]', () {
-      String emit(Object? v) => emitYamlDocument({'k': v});
+      String emit(Object? v) => webworkEmitYamlDocument({'k': v});
       expect(emit('plain text-1_2./@'), 'k: plain text-1_2./@\n');
       for (final reserved in ['true', 'False', 'NULL', 'yes', 'No', 'on', 'OFF']) {
         expect(emit(reserved), 'k: "$reserved"\n');
@@ -406,14 +406,14 @@ void main() {
       expect(emit(null), 'k: null\n');
       expect(emit(true), 'k: true\n');
       expect(emit(7), 'k: 7\n');
-      expect(emitYamlDocument({'needs quote': 1, r'$ref': 2}),
+      expect(webworkEmitYamlDocument({'needs quote': 1, r'$ref': 2}),
           '"needs quote": 1\n\$ref: 2\n');
     });
 
     test('WONEQR33-13: rule-4 quoting escapes \\r and every other control '
         'character, and such strings round-trip in any field [1002]', () {
-      expect(emitYamlDocument({'k': 'a\rb'}), 'k: "a\\rb"\n');
-      expect(emitYamlDocument({'k': 'x\u0000\u0007\u001b\u007f\u0085 '
+      expect(webworkEmitYamlDocument({'k': 'a\rb'}), 'k: "a\\rb"\n');
+      expect(webworkEmitYamlDocument({'k': 'x\u0000\u0007\u001b\u007f\u0085 '
               ' ﻿y'}),
           'k: "x\\u0000\\u0007\\u001B\\u007F\\u0085\\u2028\\u2029\\uFEFFy"\n');
 
@@ -436,7 +436,7 @@ void main() {
         ],
         presentation: const WebworkPresentation(notes: nasty),
       );
-      const codec = SectionCodec();
+      const codec = WebworkSectionCodec();
       final fragment = codec.encodeChecked(section);
       final back = codec.decode(fragment);
       expect(back.headline, nasty);
@@ -464,7 +464,7 @@ void main() {
         'fragments and the manifest [1002]', () async {
       final medium = fixtureBundle();
       final doc = await bundles.load(medium);
-      final out = MemoryBundleMedium();
+      final out = WebworkMemoryBundleMedium();
       await bundles.save(doc, out, now: t0);
       for (final path in await out.listFiles()) {
         final text = await out.readString(path);
@@ -479,7 +479,7 @@ void main() {
 
     test('WONEQR33-15: the fixed canonical text decodes and re-encodes to the '
         'same bytes, every reserved field kept in place [1002]', () {
-      const codec = SectionCodec();
+      const codec = WebworkSectionCodec();
       for (final fixture in [fixtureDataset, fixtureKanban]) {
         final section = codec.decode(fixture);
         expect(codec.encode(section), fixture);
@@ -498,7 +498,7 @@ void main() {
         'fixture file byte for byte, and the manifest with only the version '
         'bumped [1002]', () async {
       final doc = await bundles.load(fixtureBundle());
-      final out = MemoryBundleMedium();
+      final out = WebworkMemoryBundleMedium();
       await bundles.save(doc, out, now: t0);
       expect(await out.readString(fixtureFileA), fixtureDataset);
       expect(await out.readString(fixtureFileB), fixtureKanban);
@@ -552,7 +552,7 @@ void main() {
         'fragment holding one [1002]', () {
       expect(() => WebworkRef.parse(idA), throwsFormatException);
       expect(
-        () => const SectionCodec().decode(
+        () => const WebworkSectionCodec().decode(
             fixtureKanban.replaceFirst('content:', 'children:\n  - \$ref: $idA\ncontent:')),
         throwsA(formatError('no "#"', sectionId: idB)),
       );
@@ -563,7 +563,7 @@ void main() {
       expect(() => WebworkRef.parse('../x.webwork#'), throwsFormatException);
       expect(() => WebworkRef.parse('#'), throwsFormatException);
       expect(
-        () => const SectionCodec().decode(fixtureKanban.replaceFirst(
+        () => const WebworkSectionCodec().decode(fixtureKanban.replaceFirst(
             'content:', 'children:\n  - \$ref: "../x.webwork#"\ncontent:')),
         throwsA(formatError('empty section id', sectionId: idB)),
       );
@@ -601,7 +601,7 @@ void main() {
       expect(WebworkKdbxStore.assetsEntryUuid,
           '00000000-0000-4000-8000-000000000021');
       final entry = file.body.rootGroup.entries.singleWhere((e) =>
-          e.uuid == kdbxUuidFromCanonical('00000000-0000-4000-8000-000000000021'));
+          e.uuid == webworkKdbxUuidFromCanonical('00000000-0000-4000-8000-000000000021'));
       expect(entry.getString(WebworkKdbxStore.keyType)?.getText(), 'assets');
       expect(entry.getBinary(KdbxKey(asset.id)), isNotNull);
     });
@@ -625,7 +625,7 @@ void main() {
       ));
       final file = await sealed(store, doc);
       final entry = file.body.rootGroup.entries
-          .singleWhere((e) => e.uuid == kdbxUuidFromCanonical(idPw));
+          .singleWhere((e) => e.uuid == webworkKdbxUuidFromCanonical(idPw));
       expect(entry.getString(KdbxKey('Notes'))?.getText(),
           'Recovery codes are in the safe.\nRotate yearly.');
       expect(entry.getString(WebworkKdbxStore.keyContent), isNull);
@@ -670,34 +670,34 @@ void main() {
       doc.putSection(textSection(idB, headline: 'Board'));
       await bundles.saveToDirectory(doc, source,
           now: t0.add(const Duration(minutes: 1)));
-      final before = await DirectoryBundleMedium(source).listFiles();
+      final before = await WebworkDirectoryBundleMedium(source).listFiles();
       expect(before, contains(startsWith('.history/')));
 
       final zip = await webworkZipFromDirectory(source);
       final target = Directory('${scratch.path}/b.webwork');
       await webworkDirectoryFromZip(zip, target);
 
-      final a = DirectoryBundleMedium(source);
-      final b = DirectoryBundleMedium(target);
+      final a = WebworkDirectoryBundleMedium(source);
+      final b = WebworkDirectoryBundleMedium(target);
       expect(await b.listFiles(), before);
       for (final path in before) {
         expect(await b.readBytes(path), await a.readBytes(path), reason: path);
       }
-      final zipped = MemoryBundleMedium.fromZip(zip);
+      final zipped = WebworkMemoryBundleMedium.fromZip(zip);
       expect(await zipped.listFiles(), before);
       expect((await bundles.load(b)).version, doc.version);
     });
 
     test('WONEQR33-24: repackaging refuses a non-empty target and a source '
         'without a manifest [1002]', () async {
-      final target = MemoryBundleMedium.fromText({'stray.txt': 'x'});
+      final target = WebworkMemoryBundleMedium.fromText({'stray.txt': 'x'});
       await expectLater(
-        repackageBundle(fixtureBundle(), target),
+        webworkRepackageBundle(fixtureBundle(), target),
         throwsA(isA<StateError>()),
       );
       await expectLater(
-        repackageBundle(MemoryBundleMedium.fromText({'x.yaml': 'a: 1\n'}),
-            MemoryBundleMedium()),
+        webworkRepackageBundle(WebworkMemoryBundleMedium.fromText({'x.yaml': 'a: 1\n'}),
+            WebworkMemoryBundleMedium()),
         throwsA(isA<StateError>()),
       );
     });
@@ -725,7 +725,7 @@ children:
   - \$ref: "#33000000-0000-4000-8000-00000000000b"
 ''';
 
-    MemoryBundleMedium legacyBundle() => MemoryBundleMedium.fromText({
+    WebworkMemoryBundleMedium legacyBundle() => WebworkMemoryBundleMedium.fromText({
           WebworkBundleStore.manifestFileName: '''
 webwork:
   formatVersion: "0.9"
@@ -788,7 +788,7 @@ webwork:
       final store = plain(migrations: migrations);
       final file = await sealed(store, twoSectionDoc());
       final entry = file.body.rootGroup.entries
-          .singleWhere((e) => e.uuid == kdbxUuidFromCanonical(idB));
+          .singleWhere((e) => e.uuid == webworkKdbxUuidFromCanonical(idB));
       entry.setString(WebworkKdbxStore.keyContent, PlainValue(legacyText(idB)));
       file.body.meta.customData[WebworkKdbxStore.keyFormatVersion] = '0.9';
       final reopened = await store.load(await store.saveBytes(file), key);
@@ -805,7 +805,7 @@ webwork:
       expect(reopened.body.meta.customData[WebworkKdbxStore.keyFormatVersion],
           '1.0');
       final live = reopened.body.rootGroup.entries
-          .singleWhere((e) => e.uuid == kdbxUuidFromCanonical(idB));
+          .singleWhere((e) => e.uuid == webworkKdbxUuidFromCanonical(idB));
       expect(live.getString(WebworkKdbxStore.keyContent)!.getText(),
           isNot(contains('paragraphs')));
       expect(

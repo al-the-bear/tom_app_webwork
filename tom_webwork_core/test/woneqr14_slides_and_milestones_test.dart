@@ -114,7 +114,7 @@ void main() {
   group('D22 the presentation field', () {
     test('WONEQR14-1: canonical key order, an empty field omitted, the same '
         'fragment in a bundle file and a KDBX entry [1001]', () async {
-      const codec = SectionCodec();
+      const codec = WebworkSectionCodec();
       const full = WebworkPresentation(
         filter: WebworkDeckFilter.slides,
         aspect: WebworkDeckAspect.fourThree,
@@ -150,7 +150,7 @@ void main() {
       expect(codec.encode(empty), isNot(contains('presentation')));
 
       final doc = deck();
-      final medium = MemoryBundleMedium();
+      final medium = WebworkMemoryBundleMedium();
       await const WebworkBundleStore().save(doc, medium, now: t0);
       final file = medium.files.keys.firstWhere(
         (p) => p.startsWith('highlights--'),
@@ -170,7 +170,7 @@ void main() {
 
     test('WONEQR14-2: on a password section the field is dropped on write and '
         'ignored on read — and so is template [1001]', () {
-      const codec = SectionCodec();
+      const codec = WebworkSectionCodec();
       final login = WebworkSection(
         id: idLogin,
         headline: 'Bank login',
@@ -508,7 +508,7 @@ void main() {
       expectSectionConforms(board);
 
       final misplaced =
-          jsonDecode(jsonEncode(const SectionCodec().toMap(board)))
+          jsonDecode(jsonEncode(const WebworkSectionCodec().toMap(board)))
               as Map<String, Object?>;
       ((misplaced['content']! as Map)['columns'] as List)[0]['milestone'] = {
         'target': '2026-12-01',

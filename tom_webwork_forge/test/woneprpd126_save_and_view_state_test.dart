@@ -51,7 +51,7 @@ WebworkDocument _doc() => WebworkDocument.of(rootId: _idRoot, sections: [
 Future<({WebworkAppState app, ForgeWebworkEditor editor})> _hosted() async {
   final keys = WebworkKeyController(
     provider: WebworkKeyProvider(),
-    store: InMemoryWebworkKeyStore(),
+    store: WebworkInMemoryKeyStore(),
   );
   final lifecycle = WebworkLifecycleController(
     keys: keys,

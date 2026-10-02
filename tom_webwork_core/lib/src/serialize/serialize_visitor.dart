@@ -145,13 +145,13 @@ class WebworkSerializedStream {
 /// diverging from copy-paste output is never noticed until a user compares
 /// them.
 class WebworkSerializeVisitor {
-  /// Per-type body projections. Defaults to [defaultSectionProjections]; a
+  /// Per-type body projections. Defaults to [webworkDefaultSectionProjections]; a
   /// consumer MAY override an entry, exactly as with the search extractors.
   final Map<WebworkSectionType, WebworkSectionProjection> projections;
 
   WebworkSerializeVisitor({
     Map<WebworkSectionType, WebworkSectionProjection>? projections,
-  }) : projections = projections ?? defaultSectionProjections();
+  }) : projections = projections ?? webworkDefaultSectionProjections();
 
   /// Serializes the subtree rooted at [rootId] of [document].
   WebworkSerializedStream serialize(

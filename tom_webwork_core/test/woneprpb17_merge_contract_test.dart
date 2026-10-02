@@ -152,7 +152,7 @@ void main() async {
   group('woneprpb17 A — one merge contract, both serializations', () {
     test(
         'WONEPRPB17-01: a contended save settles identically in mode a and '
-        'mode b, because both converge through mergeDocuments [0809]',
+        'mode b, because both converge through webworkMergeDocuments [0809]',
         () async {
       final bundle = await raceOn('mem:handbook.webwork');
       final kdbx = await raceOn('mem:handbook.webwork.kdbx');
@@ -263,7 +263,7 @@ void main() async {
               'three-way view has no superseded side to show');
 
       // The same divergence, classified.
-      final classified = mergeDocuments(
+      final classified = webworkMergeDocuments(
         store.read(fileA),
         store.read(fileB),
         base: seedDoc(),
@@ -296,7 +296,7 @@ void main() async {
 
       // The same divergence, classified: a surfaced conflict with a retained
       // loser and a record the container carries.
-      final classified = mergeDocuments(
+      final classified = webworkMergeDocuments(
         edited(idIntro, 'A intro', DateTime.utc(2026, 8, 9, 13)),
         edited(idIntro, 'B intro', DateTime.utc(2026, 8, 9, 13, 30)),
         base: seedDoc(),
@@ -321,7 +321,7 @@ void main() async {
         reason: "measured: their deletion swallowed our edit",
       );
 
-      final classified = mergeDocuments(
+      final classified = webworkMergeDocuments(
         edited(idTasks, 'A tasks', DateTime.utc(2026, 8, 9, 13)),
         deleted(idTasks),
         base: seedDoc(),
@@ -335,10 +335,10 @@ void main() async {
         'WONEPRPB17-06: mode a retains the losing edit and the ancestor it '
         'replaced [0809]', () async {
       final store = WebworkBundleStore();
-      final medium = MemoryBundleMedium();
+      final medium = WebworkMemoryBundleMedium();
       await store.save(seedDoc(), medium, now: t0);
 
-      final result = mergeDocuments(
+      final result = webworkMergeDocuments(
         edited(idIntro, 'ours', DateTime.utc(2026, 8, 9, 13)),
         edited(idIntro, 'theirs', DateTime.utc(2026, 8, 9, 13, 30)),
         base: seedDoc(),
@@ -360,7 +360,7 @@ void main() async {
         () async {
       // We edit, they delete. §8.3: the edit wins; the losing side has no
       // version to snapshot.
-      WebworkMergeResult classify() => mergeDocuments(
+      WebworkMergeResult classify() => webworkMergeDocuments(
             edited(idIntro, 'ours', DateTime.utc(2026, 8, 9, 13)),
             deleted(idIntro),
             base: seedDoc(),
@@ -370,7 +370,7 @@ void main() async {
       expect(classify().losersForHistory, isEmpty);
 
       final bundleStore = WebworkBundleStore();
-      final medium = MemoryBundleMedium();
+      final medium = WebworkMemoryBundleMedium();
       await bundleStore.save(seedDoc(), medium, now: t0);
       final a = classify();
       await bundleStore.save(a.merged, medium,
@@ -397,11 +397,11 @@ void main() async {
         'modes — mode a in .history/, mode b as the entry it was [0809]',
         () async {
       final classified =
-          mergeDocuments(deleted(idTasks), seedDoc(), base: seedDoc());
+          webworkMergeDocuments(deleted(idTasks), seedDoc(), base: seedDoc());
       expect(classified.merged.sections.containsKey(idTasks), isFalse);
 
       final bundleStore = WebworkBundleStore();
-      final medium = MemoryBundleMedium();
+      final medium = WebworkMemoryBundleMedium();
       await bundleStore.save(seedDoc(), medium, now: t0);
       await bundleStore.save(classified.merged, medium,
           now: DateTime.utc(2026, 8, 9, 13, 45));
@@ -416,7 +416,7 @@ void main() async {
       kdbxStore.writeInto(classified.merged, file);
       expect(kdbxStore.read(file).sections.containsKey(idTasks), isFalse);
       final binned = file.recycleBin?.entries
-              .where((e) => canonicalFromKdbxUuid(e.uuid) == idTasks)
+              .where((e) => webworkCanonicalFromKdbxUuid(e.uuid) == idTasks)
               .toList() ??
           const <KdbxEntry>[];
       expect(binned, hasLength(1));
@@ -441,7 +441,7 @@ void main() async {
 
       final withUuid = file.body.rootGroup
           .getAllEntries()
-          .where((e) => canonicalFromKdbxUuid(e.uuid) == idTasks)
+          .where((e) => webworkCanonicalFromKdbxUuid(e.uuid) == idTasks)
           .toList();
       expect(
         withUuid,
@@ -480,11 +480,11 @@ String _withoutComments(String source) => source
 /// The live (non-recycled) entry for [sectionId].
 KdbxEntry liveEntry(KdbxFile file, String sectionId) =>
     file.body.rootGroup.entries.firstWhere(
-      (e) => canonicalFromKdbxUuid(e.uuid) == sectionId,
+      (e) => webworkCanonicalFromKdbxUuid(e.uuid) == sectionId,
     );
 
 String? kdbxSectionText(KdbxEntry entry) {
   final fragment = entry.getString(WebworkKdbxStore.keyContent)?.getText();
   if (fragment == null) return null;
-  return const SectionCodec().decode(fragment).content['text'] as String?;
+  return const WebworkSectionCodec().decode(fragment).content['text'] as String?;
 }

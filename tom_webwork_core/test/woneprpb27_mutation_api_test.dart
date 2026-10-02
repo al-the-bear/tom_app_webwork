@@ -231,7 +231,7 @@ void main() {
       ]);
       expect(built.dirty, isFalse);
 
-      final medium = MemoryBundleMedium();
+      final medium = WebworkMemoryBundleMedium();
       await const WebworkBundleStore().save(built, medium);
       final loaded = await const WebworkBundleStore().load(medium);
 

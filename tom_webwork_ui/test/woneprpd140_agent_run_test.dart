@@ -76,13 +76,13 @@ _harness({bool canUseTools = true, WebworkScriptHost? host}) {
   final provider = _ToolProvider(canUseTools: canUseTools);
   final keys = WebworkKeyController(
     provider: WebworkKeyProvider(),
-    store: InMemoryWebworkKeyStore(),
+    store: WebworkInMemoryKeyStore(),
   );
   final app = WebworkAppState(
     workspace: WebworkWorkspaceController(),
     lifecycle: WebworkLifecycleController(
       keys: keys,
-      backends: const [LocalFileSystemStorage()],
+      backends: const [WebworkLocalFileSystemStorage()],
     ),
     keys: keys,
     ai: WebworkAiController(provider: provider),

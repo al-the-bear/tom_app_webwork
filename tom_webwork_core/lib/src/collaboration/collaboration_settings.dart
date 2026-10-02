@@ -41,7 +41,7 @@ class WebworkCollaborationSettings {
   /// Preferred annotation backend per **storage location**, keyed exactly as
   /// [forms] is.
   ///
-  /// This is the setting `resolveAnnotationBackend`'s `configured` argument
+  /// This is the setting `webworkResolveAnnotationBackend`'s `configured` argument
   /// reads. Without it the selection function could only ever return a scope's
   /// default, which would make D11 §5's central promise — that a folder pinned
   /// to a backend is *never* silently served by the other — unstatable rather
@@ -124,7 +124,7 @@ class WebworkCollaborationSettings {
     String? location,
   }) {
     if (fragment == null || fragment.trim().isEmpty) return defaults;
-    final decoded = toPlain(yaml.loadYaml(fragment));
+    final decoded = webworkToPlain(yaml.loadYaml(fragment));
     if (decoded == null) return defaults;
     if (decoded is! Map) {
       throw WebworkFormatException(
@@ -248,7 +248,7 @@ class WebworkCollaborationSettings {
   /// empty string, which the store writes as "no entry".
   String encode() {
     final map = toMap();
-    return map.isEmpty ? '' : emitCanonicalFragment(map);
+    return map.isEmpty ? '' : webworkEmitCanonicalFragment(map);
   }
 
   @override

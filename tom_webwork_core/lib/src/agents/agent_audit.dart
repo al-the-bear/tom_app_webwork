@@ -10,7 +10,7 @@
 /// [WebworkAgentTool.call] and that is where the recording is made.
 ///
 /// **Where the writes are seen.** A tool call's mutations are observed at
-/// [applyWebworkDomCommand], the one function every DOM write runs through on
+/// [webworkApplyDomCommand], the one function every DOM write runs through on
 /// both sides of the isolate boundary, through a zone value the recording
 /// installs for exactly the duration of its call. So an observation cannot
 /// leak into a concurrent call's recording, and an agent-initiated script run
@@ -333,7 +333,7 @@ final class WebworkMemoryAuditLog extends WebworkAuditLog {
 }
 
 /// The audit stream of the device-local journal (D35 §6.1): its own
-/// [BundleMedium], one file per appended batch, filed under the UTC day it was
+/// [WebworkBundleMedium], one file per appended batch, filed under the UTC day it was
 /// written (`<yyyy-mm-dd>/<µs>-<instance>-<n>.json`).
 ///
 /// **One file per batch, never a rewrite** — the shape the annotation queue
@@ -346,7 +346,7 @@ final class WebworkMemoryAuditLog extends WebworkAuditLog {
 final class WebworkMediumAuditLog extends WebworkAuditLog {
   WebworkMediumAuditLog._(this.medium, {super.retention, super.clock});
 
-  final BundleMedium medium;
+  final WebworkBundleMedium medium;
 
   Future<void> _pending = Future.value();
   late final String _instance = (clock().microsecondsSinceEpoch % 0xfffff)
@@ -361,7 +361,7 @@ final class WebworkMediumAuditLog extends WebworkAuditLog {
   /// write, and refusing to start the agent surface over it would turn one
   /// lost batch into none being recorded at all.
   static Future<WebworkMediumAuditLog> open(
-    BundleMedium medium, {
+    WebworkBundleMedium medium, {
     Duration retention = WebworkAuditLog.defaultRetention,
     DateTime Function()? clock,
   }) async {

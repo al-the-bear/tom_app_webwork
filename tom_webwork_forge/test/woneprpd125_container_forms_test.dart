@@ -46,11 +46,11 @@ void main() {
     final provider = WebworkKeyProvider();
     final keys = WebworkKeyController(
       provider: provider,
-      store: InMemoryWebworkKeyStore(),
+      store: WebworkInMemoryKeyStore(),
     );
     final lifecycle = WebworkLifecycleController(
       keys: keys,
-      backends: const [LocalFileSystemStorage()],
+      backends: const [WebworkLocalFileSystemStorage()],
       codecs: [
         const WebworkBundleDocumentCodec(),
         WebworkKdbxDocumentCodec(keys: provider),

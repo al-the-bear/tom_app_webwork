@@ -77,13 +77,13 @@ Future<KdbxFile> sealed(WebworkKdbxStore store, WebworkDocument doc) async =>
 List<KdbxEntry> entriesFor(KdbxFile file, String sectionId) => file
     .body.rootGroup
     .getAllEntries()
-    .where((e) => canonicalFromKdbxUuid(e.uuid) == sectionId)
+    .where((e) => webworkCanonicalFromKdbxUuid(e.uuid) == sectionId)
     .toList();
 
 String? bodyOf(KdbxEntry entry) {
   final fragment = entry.getString(WebworkKdbxStore.keyContent)?.getText();
   if (fragment == null) return null;
-  return const SectionCodec().decode(fragment).content['text'] as String?;
+  return const WebworkSectionCodec().decode(fragment).content['text'] as String?;
 }
 
 void main() {
@@ -147,7 +147,7 @@ void main() {
       final group = file.body.rootGroup;
       final folder = file.createGroup(parent: group, name: 'Filed');
       file.move(entriesFor(file, idAt(0)).single, folder);
-      expect(group.entries.map((e) => canonicalFromKdbxUuid(e.uuid)),
+      expect(group.entries.map((e) => webworkCanonicalFromKdbxUuid(e.uuid)),
           isNot(contains(idAt(0))));
 
       store.writeInto(docWith([0], body: 'restored'), file);
@@ -246,7 +246,7 @@ void main() {
       purge(file, idAt(0));
       purge(file, idAt(1));
       file = await store.load(await store.saveBytes(file), testKey);
-      expect(file.isDeleted(kdbxUuidFromCanonical(idAt(0))), isTrue);
+      expect(file.isDeleted(webworkKdbxUuidFromCanonical(idAt(0))), isTrue);
 
       // `DeletedObjects` is how a KDBX client settles a deletion against an
       // edit when it merges two copies: an object last modified before its
@@ -258,9 +258,9 @@ void main() {
       file = await store.load(await store.saveBytes(file), testKey);
 
       expect(entriesFor(file, idAt(0)), hasLength(1));
-      expect(file.isDeleted(kdbxUuidFromCanonical(idAt(0))), isFalse);
+      expect(file.isDeleted(webworkKdbxUuidFromCanonical(idAt(0))), isFalse);
       expect(
-        file.isDeleted(kdbxUuidFromCanonical(idAt(1))),
+        file.isDeleted(webworkKdbxUuidFromCanonical(idAt(1))),
         isTrue,
         reason: 'a section that did not return stays recorded as deleted',
       );
@@ -292,11 +292,11 @@ void main() {
       WebworkKdbxAnnotationStore.writeCollaboration(
           file, WebworkCollaboration());
       purge(file, idAt(0));
-      expect(file.isDeleted(kdbxUuidFromCanonical(idAt(0))), isTrue);
+      expect(file.isDeleted(webworkKdbxUuidFromCanonical(idAt(0))), isTrue);
 
       WebworkKdbxAnnotationStore.writeCollaboration(file, holding('again'));
 
-      expect(file.isDeleted(kdbxUuidFromCanonical(idAt(0))), isFalse);
+      expect(file.isDeleted(webworkKdbxUuidFromCanonical(idAt(0))), isFalse);
     });
 
     test(

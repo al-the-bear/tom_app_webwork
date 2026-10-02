@@ -20,13 +20,13 @@ WebworkLifecycleController controller({Credentials? defaultKey}) {
   if (defaultKey != null) provider.defaultKey = defaultKey;
   final keys = WebworkKeyController(
     provider: provider,
-    store: InMemoryWebworkKeyStore(),
+    store: WebworkInMemoryKeyStore(),
   );
   // The codecs a desktop root registers. The shell registers none of its own,
   // so a controller built without them serves plaintext bundles only.
   return WebworkLifecycleController(
     keys: keys,
-    backends: const [LocalFileSystemStorage()],
+    backends: const [WebworkLocalFileSystemStorage()],
     codecs: [
       const WebworkBundleDocumentCodec(),
       WebworkKdbxDocumentCodec(keys: provider),
@@ -169,11 +169,11 @@ void main() {
         () async {
       final keys = WebworkKeyController(
         provider: WebworkMemoryKeyRegistry(),
-        store: InMemoryWebworkKeyStore(),
+        store: WebworkInMemoryKeyStore(),
       );
       final bundleOnly = WebworkLifecycleController(
         keys: keys,
-        backends: const [LocalFileSystemStorage()],
+        backends: const [WebworkLocalFileSystemStorage()],
       );
       await expectLater(
         bundleOnly.create(at('vault.webwork.kdbx'), docWithPassword()),

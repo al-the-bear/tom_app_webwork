@@ -10,14 +10,14 @@ import '../yaml/section_codec.dart';
 /// and a recorder that reaches back into the owner's undo stack. So the worker
 /// gets a snapshot and rebuilds a replica from it.
 ///
-/// The section half reuses [SectionCodec] rather than inventing a second
-/// encoding, which buys one property outright: `SectionCodec.toMap` withholds
+/// The section half reuses [WebworkSectionCodec] rather than inventing a second
+/// encoding, which buys one property outright: `WebworkSectionCodec.toMap` withholds
 /// `content` from a `password` section (format spec §7.6), so **no password
 /// body ever crosses into the interpreter's isolate at all**. D32 §5 asks for
 /// that exclusion to be a matter of surface shape rather than containment; here
 /// it is a matter of the bytes not existing on the other side.
 Map<String, Object?> webworkEncodeDocumentSnapshot(WebworkDocument document) {
-  const codec = SectionCodec();
+  const codec = WebworkSectionCodec();
   return {
     'formatVersion': document.formatVersion,
     'version': document.version,
@@ -35,7 +35,7 @@ Map<String, Object?> webworkEncodeDocumentSnapshot(WebworkDocument document) {
 /// it unchanged — which is what lets a script read back its own writes without
 /// the DOM keeping a shadow copy of anything.
 WebworkDocument webworkDecodeDocumentSnapshot(Map<Object?, Object?> snapshot) {
-  const codec = SectionCodec();
+  const codec = WebworkSectionCodec();
   final sections = <String, WebworkSection>{};
   for (final raw in (snapshot['sections']! as List)) {
     final section = codec.fromMap(Map<String, Object?>.from(raw! as Map));

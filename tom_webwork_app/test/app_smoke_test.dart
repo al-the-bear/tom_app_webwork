@@ -23,7 +23,7 @@ void main() {
     await tester.pumpWidget(WebworkApp(
       auditLog: WebworkMemoryAuditLog(),
       aiTransports: const [],
-      secrets: InMemoryWebworkSecretStore(),
+      secrets: WebworkInMemorySecretStore(),
       dataDirectory: dir.path,
     ));
     await tester.pumpAndSettle();

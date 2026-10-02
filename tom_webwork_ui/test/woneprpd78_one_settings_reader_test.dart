@@ -35,7 +35,7 @@ void main() {
         return WebworkAnnotationStoreResult(
           WebworkSidecarAnnotationStore(
             scope: scope,
-            medium: MemoryBundleMedium(),
+            medium: WebworkMemoryBundleMedium(),
           ),
         );
       },

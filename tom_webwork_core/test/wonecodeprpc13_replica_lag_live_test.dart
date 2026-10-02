@@ -419,7 +419,7 @@ void main() {
           reason: 'every sample timed out, which is a finding about the '
               'account or the network rather than about replica lag');
 
-      final window = WebworkGitHubStorage(tokens: InMemoryTokenSource())
+      final window = WebworkGitHubStorage(tokens: WebworkInMemoryTokenSource())
           .refReplicaWindow;
       // ignore: avoid_print
       print('WONECODEPRPC13 ref-replica lag, ${_fineStep.inMilliseconds}ms '

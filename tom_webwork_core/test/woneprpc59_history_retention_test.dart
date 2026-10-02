@@ -64,7 +64,7 @@ WebworkMergeResult conflictingMerge(WebworkDocument stored) {
       content: {'text': 'ours'}, modified: DateTime.utc(2026, 9, 21, 9, 10));
   restateSection(theirs, idIntro,
       content: {'text': 'theirs'}, modified: DateTime.utc(2026, 9, 21, 9, 20));
-  return mergeDocuments(ours, theirs, base: ancestor);
+  return webworkMergeDocuments(ours, theirs, base: ancestor);
 }
 
 void main() async {
@@ -72,8 +72,8 @@ void main() async {
   final kdbxStore = WebworkKdbxStore();
 
   /// Saves [edits] successive versions of `idIntro` into a fresh bundle.
-  Future<MemoryBundleMedium> bundleWith(int edits, {int? depth}) async {
-    final medium = MemoryBundleMedium();
+  Future<WebworkMemoryBundleMedium> bundleWith(int edits, {int? depth}) async {
+    final medium = WebworkMemoryBundleMedium();
     var doc = sampleDoc();
     await store.save(doc, medium,
         now: t0, historyDepth: depth ?? webworkHistoryDepth);
@@ -87,7 +87,7 @@ void main() async {
     return medium;
   }
 
-  Future<List<String>> historyOf(MemoryBundleMedium medium) =>
+  Future<List<String>> historyOf(WebworkMemoryBundleMedium medium) =>
       store.historyFiles(medium, idIntro);
 
   group('WONEPRPC59 mode a keeps the newest N per section', () {
@@ -104,7 +104,7 @@ void main() async {
       // survivors are the last three saves.
       final texts = [
         for (final path in kept)
-          const SectionCodec().decode(await medium.readString(path))
+          const WebworkSectionCodec().decode(await medium.readString(path))
               .content['text'],
       ];
       expect(texts, ['v5', 'v6', 'v7'],
@@ -117,7 +117,7 @@ void main() async {
       // The rule that cannot bend. Pruning it would manufacture, in a routine
       // save, exactly the unreachable-loser state woneprpc58 had to teach the
       // merge view to render.
-      final medium = MemoryBundleMedium();
+      final medium = WebworkMemoryBundleMedium();
       await store.save(sampleDoc(), medium, now: t0);
       final merged = conflictingMerge(await store.load(medium));
       await store.save(merged.merged, medium,
@@ -269,7 +269,7 @@ void main() async {
     test(
         'C59-08: the protected snapshot is kept even when it falls below the '
         'bound [0921]', () async {
-      final medium = MemoryBundleMedium();
+      final medium = WebworkMemoryBundleMedium();
       await store.save(sampleDoc(), medium, now: t0);
       final merged = conflictingMerge(await store.load(medium));
       await store.save(merged.merged, medium,

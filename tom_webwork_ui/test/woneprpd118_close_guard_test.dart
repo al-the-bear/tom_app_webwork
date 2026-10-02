@@ -73,7 +73,7 @@ Future<WebworkAppState> _state(
 }) async {
   final keys = WebworkKeyController(
     provider: WebworkKeyProvider(),
-    store: InMemoryWebworkKeyStore(),
+    store: WebworkInMemoryKeyStore(),
   );
   final lifecycle = WebworkLifecycleController(
     keys: keys,

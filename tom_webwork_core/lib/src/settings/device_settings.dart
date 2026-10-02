@@ -187,7 +187,7 @@ class WebworkDeviceSettings {
       _head = null;
       return;
     }
-    final decoded = toPlain(yaml.loadYaml(utf8.decode(bytes)));
+    final decoded = webworkToPlain(yaml.loadYaml(utf8.decode(bytes)));
     if (decoded is Map) {
       _values.addAll(decoded.cast<String, Object?>());
     }
@@ -195,7 +195,7 @@ class WebworkDeviceSettings {
 
   /// Commits the current values, refusing the write if the file moved.
   Future<String?> save({String? message}) async {
-    final text = _values.isEmpty ? '{}\n' : emitCanonicalFragment(_values);
+    final text = _values.isEmpty ? '{}\n' : webworkEmitCanonicalFragment(_values);
     final head = await storage.commit(
       locator,
       WebworkChangeset.singleFile(

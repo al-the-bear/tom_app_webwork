@@ -15,9 +15,9 @@
 /// (D-WONEPRP10-6): those two values are all a process that never saw the edit
 /// gets.
 ///
-/// Both media are exercised. [MemoryBundleMedium] carries the scenarios,
-/// because it keeps them fast and it is a faithful `BundleMedium`; a real
-/// [DirectoryBundleMedium] carries the round-trip, because "survives a restart"
+/// Both media are exercised. [WebworkMemoryBundleMedium] carries the scenarios,
+/// because it keeps them fast and it is a faithful `WebworkBundleMedium`; a real
+/// [WebworkDirectoryBundleMedium] carries the round-trip, because "survives a restart"
 /// asserted only against a map in RAM is the same tautology the E group already
 /// had.
 library;
@@ -28,7 +28,7 @@ import 'dart:typed_data';
 
 import 'package:test/test.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
-// `DirectoryBundleMedium` sits behind the io entry point (seam S26).
+// `WebworkDirectoryBundleMedium` sits behind the io entry point (seam S26).
 import 'package:tom_webwork_core/tom_webwork_io.dart';
 import 'package:yaml/yaml.dart' as yaml;
 
@@ -66,11 +66,11 @@ void main() {
 
   group('A: the record round-trips through a real directory', () {
     late Directory dir;
-    late DirectoryBundleMedium medium;
+    late WebworkDirectoryBundleMedium medium;
 
     setUp(() {
       dir = Directory.systemTemp.createTempSync('webwork-journal-');
-      medium = DirectoryBundleMedium(dir);
+      medium = WebworkDirectoryBundleMedium(dir);
     });
     tearDown(() => dir.deleteSync(recursive: true));
 
@@ -155,10 +155,10 @@ void main() {
   // ── B — the queue survives losing its object ────────────────────────────
 
   group('B: restart semantics', () {
-    late MemoryBundleMedium medium;
+    late WebworkMemoryBundleMedium medium;
     WebworkCommitJournal reopen() => WebworkMediumCommitJournal(medium: medium);
 
-    setUp(() => medium = MemoryBundleMedium());
+    setUp(() => medium = WebworkMemoryBundleMedium());
 
     test('B32-6: sequence ordering survives the restart [0905]', () async {
       final journal = WebworkMediumCommitJournal(medium: medium);
@@ -248,7 +248,7 @@ void main() {
       }
 
       expect(await trace(WebworkMemoryCommitJournal()),
-          await trace(WebworkMediumCommitJournal(medium: MemoryBundleMedium())));
+          await trace(WebworkMediumCommitJournal(medium: WebworkMemoryBundleMedium())));
     });
   });
 
@@ -257,7 +257,7 @@ void main() {
   group('C: a previous process\'s edit is delivered after a restart', () {
     test('B32-12: the offline edit reaches the remote, made by an engine that '
         'never saw it [0905]', () async {
-      final medium = MemoryBundleMedium();
+      final medium = WebworkMemoryBundleMedium();
       final remote = MemoryRemote();
       final before = await seedRemote(remote,
           journal: WebworkMediumCommitJournal(medium: medium));
@@ -289,7 +289,7 @@ void main() {
 
     test('B32-13: the delivered entry is retired from the file, not merely '
         'from memory [0905]', () async {
-      final medium = MemoryBundleMedium();
+      final medium = WebworkMemoryBundleMedium();
       final remote = MemoryRemote();
       final before = await seedRemote(remote,
           journal: WebworkMediumCommitJournal(medium: medium));
@@ -314,7 +314,7 @@ void main() {
 
     test('B32-14: an edit that stays undelivered is still queued two restarts '
         'later [0905]', () async {
-      final medium = MemoryBundleMedium();
+      final medium = WebworkMemoryBundleMedium();
       final remote = MemoryRemote();
       var device = await seedRemote(remote,
           journal: WebworkMediumCommitJournal(medium: medium));
@@ -350,8 +350,8 @@ void main() {
   // reader comparing the two files should be able to see that claim.
 
   group('D: the E-group scenarios on the medium-backed journal', () {
-    late MemoryBundleMedium medium;
-    setUp(() => medium = MemoryBundleMedium());
+    late WebworkMemoryBundleMedium medium;
+    setUp(() => medium = WebworkMemoryBundleMedium());
 
     Future<(Device, Device)> diverged(MemoryRemote remote) =>
         divergedWithOfflineB(remote,
@@ -462,7 +462,7 @@ void main() {
     // The journal is device-local and workspace-wide (D3 §3.1), so two engines
     // genuinely do write to one file. `pending(locator:)` is what keeps them
     // apart, and `completeAll` is scoped for the same reason.
-    final medium = MemoryBundleMedium();
+    final medium = WebworkMemoryBundleMedium();
     final journal = WebworkMediumCommitJournal(medium: medium);
     await queue(journal, body: 'handbook');
     await queue(journal, locator: otherLocator, body: 'appendix');

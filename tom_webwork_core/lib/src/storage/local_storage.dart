@@ -23,10 +23,10 @@ import 'storage.dart';
 /// its size and modification time, for a directory the same over every part.
 /// It is opaque and only ever compared, which is what makes it interchangeable
 /// with a git commit sha.
-class LocalFileSystemStorage extends WebworkStorage {
+class WebworkLocalFileSystemStorage extends WebworkStorage {
   static const _tempSuffix = '.webwork-tmp';
 
-  const LocalFileSystemStorage();
+  const WebworkLocalFileSystemStorage();
 
   /// Anything without a `<scheme>:` prefix. A bare Windows drive letter
   /// (`C:\…`) is a path, not a scheme, so it is deliberately not matched.
@@ -121,10 +121,10 @@ class LocalFileSystemStorage extends WebworkStorage {
   /// it is actually read, instead of failing the whole open because some
   /// unrelated snapshot nobody was going to look at is LFS-stored.
   @override
-  Future<BundleMedium> readBundle(String locator) async {
+  Future<WebworkBundleMedium> readBundle(String locator) async {
     final dir = Directory(locator);
     if (!dir.existsSync()) throw WebworkContainerNotFoundException(locator);
-    return ReadOnlyBundleMedium(_LocalBundleMedium(dir, locator));
+    return WebworkReadOnlyBundleMedium(_LocalBundleMedium(dir, locator));
   }
 
   @override
@@ -269,12 +269,12 @@ class LocalFileSystemStorage extends WebworkStorage {
 /// Reads a folder's files on demand, guarding each against D3 §2.3's LFS
 /// pointer.
 ///
-/// Separate from `DirectoryBundleMedium`, which is the *writable* medium the
+/// Separate from `WebworkDirectoryBundleMedium`, which is the *writable* medium the
 /// io convenience pair and the device-local journal use. The guard belongs to
 /// the storage tier rather than to the medium: an LFS pointer is a fact about
 /// a repository working tree, and the journal's own medium has no business
 /// knowing about it.
-class _LocalBundleMedium extends BundleMedium {
+class _LocalBundleMedium extends WebworkBundleMedium {
   final Directory root;
   final String locator;
 
@@ -293,7 +293,7 @@ class _LocalBundleMedium extends BundleMedium {
     }
     final bytes = file.readAsBytesSync();
     webworkRefuseLfsPointer(locator, path, bytes,
-        remedy: LocalFileSystemStorage.lfsRemedy);
+        remedy: WebworkLocalFileSystemStorage.lfsRemedy);
     return bytes;
   }
 

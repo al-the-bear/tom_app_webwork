@@ -30,12 +30,12 @@ Future<WebworkAnnotationJournalEntry> add(
 );
 
 void main() {
-  late MemoryBundleMedium medium;
+  late WebworkMemoryBundleMedium medium;
   late WebworkMediumAnnotationJournal a;
   late WebworkMediumAnnotationJournal b;
 
   setUp(() {
-    medium = MemoryBundleMedium();
+    medium = WebworkMemoryBundleMedium();
     a = WebworkMediumAnnotationJournal(medium: medium);
     b = WebworkMediumAnnotationJournal(medium: medium);
   });

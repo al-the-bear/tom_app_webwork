@@ -31,11 +31,11 @@ class BrokenSecretStore implements WebworkSecretStore {
 
 void main() {
   late Directory data;
-  late InMemoryWebworkSecretStore secrets;
+  late WebworkInMemorySecretStore secrets;
 
   setUp(() {
     data = Directory.systemTemp.createTempSync('woneprpd26_app');
-    secrets = InMemoryWebworkSecretStore();
+    secrets = WebworkInMemorySecretStore();
   });
   tearDown(() => data.deleteSync(recursive: true));
 
@@ -45,7 +45,7 @@ void main() {
   }) async {
     final settings = WebworkDeviceSettings(
       locator: '${data.path}/${WebworkDeviceSettings.fileName}',
-      storage: const LocalFileSystemStorage(),
+      storage: const WebworkLocalFileSystemStorage(),
     );
     await settings.load();
     if (quota != null || encryption != null) {
@@ -178,7 +178,7 @@ void main() {
       'WONEPRPD26-A6: the cache is a directory of its own, so the journal '
       'beside it is not in what emptying it removes [0929]', () async {
     final journal = WebworkMediumCommitJournal(
-      medium: DirectoryBundleMedium(data),
+      medium: WebworkDirectoryBundleMedium(data),
     );
     await journal.append(
       locator: 'github:o/r@main/notes.webwork',

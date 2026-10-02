@@ -41,7 +41,7 @@ void main() {
   test(
       'WONEPRPD58-1: a stripped bundle, reopened, carries what it left out '
       '[0929]', () async {
-    final medium = MemoryBundleMedium();
+    final medium = WebworkMemoryBundleMedium();
     final saved = await store.save(withPassword(), medium, now: t0);
     expect(saved.warnings, hasLength(1));
 
@@ -56,7 +56,7 @@ void main() {
 
   test('WONEPRPD58-2: a bundle that left nothing out carries nothing [0929]',
       () async {
-    final medium = MemoryBundleMedium();
+    final medium = WebworkMemoryBundleMedium();
     final plain = withPassword()..detachSection(idBank);
     await store.save(plain, medium, now: t0);
     expect((await store.load(medium)).storedWarnings, isEmpty);
@@ -66,7 +66,7 @@ void main() {
   test(
       'WONEPRPD58-3: saving the reopened bundle again does not erase the '
       'record [0929]', () async {
-    final medium = MemoryBundleMedium();
+    final medium = WebworkMemoryBundleMedium();
     await store.save(withPassword(), medium, now: t0);
 
     final reopened = await store.load(medium);
@@ -83,7 +83,7 @@ void main() {
   });
 
   test('WONEPRPD58-4: the same strip twice is recorded once [0929]', () async {
-    final medium = MemoryBundleMedium();
+    final medium = WebworkMemoryBundleMedium();
     await store.save(withPassword(), medium, now: t0);
     await store.save(withPassword(), medium,
         now: t0.add(const Duration(minutes: 1)));

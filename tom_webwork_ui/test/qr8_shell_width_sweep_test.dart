@@ -250,13 +250,13 @@ WebworkAppState buildState({
 }) {
   final keys = WebworkKeyController(
     provider: WebworkKeyProvider(),
-    store: InMemoryWebworkKeyStore(),
+    store: WebworkInMemoryKeyStore(),
   );
   return WebworkAppState(
     workspace: WebworkWorkspaceController(),
     lifecycle: WebworkLifecycleController(
       keys: keys,
-      backends: const [LocalFileSystemStorage()],
+      backends: const [WebworkLocalFileSystemStorage()],
     ),
     keys: keys,
     actions: _NoopActions(),
@@ -487,7 +487,7 @@ Future<WebworkAnnotationController> annotatedFolder(String locator) async {
   final scope = WebworkAnnotationScope.forDocument(locator);
   final store = WebworkSidecarAnnotationStore(
     scope: scope,
-    medium: MemoryBundleMedium(),
+    medium: WebworkMemoryBundleMedium(),
   );
   await store.load();
   final at = DateTime.utc(2026, 9, 30, 9);

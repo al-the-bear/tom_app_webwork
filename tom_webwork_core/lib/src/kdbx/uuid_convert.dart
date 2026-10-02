@@ -5,7 +5,7 @@ import 'package:kdbx/kdbx.dart';
 
 /// Converts a canonical `8-4-4-4-12` UUID string to a [KdbxUuid]
 /// (base64 of the same 16 bytes) — the section id *is* the entry UUID.
-KdbxUuid kdbxUuidFromCanonical(String uuid) {
+KdbxUuid webworkKdbxUuidFromCanonical(String uuid) {
   final hex = uuid.replaceAll('-', '');
   if (hex.length != 32) {
     throw FormatException('Not a canonical UUID: "$uuid"');
@@ -18,7 +18,7 @@ KdbxUuid kdbxUuidFromCanonical(String uuid) {
 }
 
 /// Converts a [KdbxUuid] back to the canonical lowercase UUID string.
-String canonicalFromKdbxUuid(KdbxUuid uuid) {
+String webworkCanonicalFromKdbxUuid(KdbxUuid uuid) {
   final bytes = base64.decode(uuid.uuid);
   final hex =
       bytes.map((b) => b.toRadixString(16).padLeft(2, '0')).join();

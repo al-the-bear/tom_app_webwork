@@ -96,11 +96,11 @@ class WebworkMergeResult {
 /// with different roots, or with `formatVersion`s of different majors, are
 /// refused with a [WebworkMergeRefusedException] naming [locator] — before
 /// any section is compared, so a refused merge has classified nothing.
-WebworkMergeResult mergeDocuments(
+WebworkMergeResult webworkMergeDocuments(
   WebworkDocument ours,
   WebworkDocument theirs, {
   required WebworkDocument base,
-  SectionCodec codec = const SectionCodec(),
+  WebworkSectionCodec codec = const WebworkSectionCodec(),
   String? locator,
 }) {
   _refuseUnrelated(ours, theirs, locator);
@@ -206,25 +206,25 @@ WebworkMergeResult mergeDocuments(
 /// Merges [theirs] into [ours] **in place** — the merge a document somebody
 /// has open receives (D2 §7, §8.2).
 ///
-/// [mergeDocuments] computes the result as a value; this applies it to [ours]
+/// [webworkMergeDocuments] computes the result as a value; this applies it to [ours]
 /// through the mutation API as **one** composite group with origin `merge`
 /// ([WebworkDocument.applyMerged]). So the open document stays the same
 /// object: the shell keeps its undo history and every index its subscription,
 /// each hears exactly the sections that changed, and one undo restores the
 /// document as it was before the merge. [ours] is the left side and the
-/// target; the rules are [mergeDocuments]'s, unchanged.
+/// target; the rules are [webworkMergeDocuments]'s, unchanged.
 ///
 /// Returns the result for what only it carries — the conflicts, and the
 /// losers a save must snapshot.
-WebworkMergeResult mergeInto(
+WebworkMergeResult webworkMergeInto(
   WebworkDocument ours,
   WebworkDocument theirs, {
   required WebworkDocument base,
-  SectionCodec codec = const SectionCodec(),
+  WebworkSectionCodec codec = const WebworkSectionCodec(),
   String? locator,
   String label = webworkMergeLabel,
 }) {
-  final result = mergeDocuments(
+  final result = webworkMergeDocuments(
     ours,
     theirs,
     base: base,
@@ -237,9 +237,9 @@ WebworkMergeResult mergeInto(
 
 /// Whether two versions of a section are the same, treating absence as a
 /// version in its own right so a deletion compares like any other change.
-bool _same(SectionCodec codec, WebworkSection? a, WebworkSection? b) {
+bool _same(WebworkSectionCodec codec, WebworkSection? a, WebworkSection? b) {
   if (a == null || b == null) return a == null && b == null;
-  return deepEquals(codec.toMap(a), codec.toMap(b));
+  return webworkDeepEquals(codec.toMap(a), codec.toMap(b));
 }
 
 /// Picks the surviving version of a genuinely conflicting section.

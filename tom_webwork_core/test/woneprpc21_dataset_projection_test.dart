@@ -268,7 +268,7 @@ void main() {
       // `script` were absent and indexed as the empty string — which is
       // indistinguishable from a body with no text.
       expect(
-        defaultSectionTextExtractors().keys.toSet(),
+        webworkDefaultSectionTextExtractors().keys.toSet(),
         WebworkSectionType.values.toSet(),
       );
     });

@@ -154,7 +154,7 @@ String stamp(
 );
 
 void main() {
-  const codec = SectionCodec();
+  const codec = WebworkSectionCodec();
 
   group('the copy', () {
     test('WONEQR12-1: the subtree is copied under fresh UUIDs; boundaries and '

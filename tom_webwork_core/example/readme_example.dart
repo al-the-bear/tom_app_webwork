@@ -25,7 +25,7 @@ Future<void> main() async {
     );
 
   const store = WebworkBundleStore();
-  final medium = MemoryBundleMedium();
+  final medium = WebworkMemoryBundleMedium();
   await store.save(doc, medium);
 
   // One file per section, plus the root manifest. The filename carries the

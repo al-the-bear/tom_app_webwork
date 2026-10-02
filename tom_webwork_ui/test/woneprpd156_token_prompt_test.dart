@@ -24,7 +24,7 @@ const idRoot = 'd1560000-0000-4000-8000-000000000001';
 class _GatedStorage extends WebworkStorage {
   _GatedStorage(this.tokens, this.bytes);
 
-  final InMemoryTokenSource tokens;
+  final WebworkInMemoryTokenSource tokens;
   final Uint8List bytes;
   int reads = 0;
 
@@ -55,7 +55,7 @@ class _GatedStorage extends WebworkStorage {
   @override
   Future<List<WebworkStorageEntry>> list(String l) async => const [];
   @override
-  Future<BundleMedium> readBundle(String l) =>
+  Future<WebworkBundleMedium> readBundle(String l) =>
       throw UnimplementedError('single-file only');
   @override
   Future<String> commit(
@@ -70,7 +70,7 @@ class _GatedStorage extends WebworkStorage {
 }
 
 Future<Uint8List> _zip() async {
-  final medium = MemoryBundleMedium();
+  final medium = WebworkMemoryBundleMedium();
   await const WebworkBundleStore().save(
     WebworkDocument.of(rootId: idRoot, sections: [
       WebworkSection(
@@ -86,18 +86,18 @@ Future<Uint8List> _zip() async {
 
 typedef _Rig = ({
   WebworkAppState state,
-  InMemoryTokenSource tokens,
+  WebworkInMemoryTokenSource tokens,
   List<WebworkToken> stored,
 });
 
 Future<_Rig> _rig(WidgetTester tester, {WebworkToken? held}) async {
-  final tokens = InMemoryTokenSource();
+  final tokens = WebworkInMemoryTokenSource();
   if (held != null) tokens.put(held);
   final stored = <WebworkToken>[];
   final bytes = (await tester.runAsync(_zip))!;
   final keys = WebworkKeyController(
     provider: WebworkKeyProvider(),
-    store: InMemoryWebworkKeyStore(),
+    store: WebworkInMemoryKeyStore(),
   );
   final state = WebworkAppState(
     workspace: WebworkWorkspaceController(),

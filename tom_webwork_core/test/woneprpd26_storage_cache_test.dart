@@ -1,4 +1,4 @@
-/// D3 §3: the on-disk cache — `blobs/` and `meta/` over a `BundleMedium`, and
+/// D3 §3: the on-disk cache — `blobs/` and `meta/` over a `WebworkBundleMedium`, and
 /// the GitHub backend using them as a floor under what it remembers in memory.
 ///
 /// A "process" here is a backend, a cache object and an HTTP client built
@@ -88,7 +88,7 @@ class Process {
 
   factory Process(
     FakeGitHubServer server, {
-    BundleMedium? medium,
+    WebworkBundleMedium? medium,
     WebworkCachePolicy policy = const WebworkCachePolicy(),
     bool offline = false,
   }) {
@@ -143,7 +143,7 @@ void expectOnlyFreeQuestions(Process process, FakeGitHubServer server) {
 
 /// Every file the medium holds under [area].
 Future<Map<String, Uint8List>> filesUnder(
-  BundleMedium medium,
+  WebworkBundleMedium medium,
   String area,
 ) async =>
     {
@@ -152,7 +152,7 @@ Future<Map<String, Uint8List>> filesUnder(
     };
 
 /// A medium whose writes fail — a full disk, a revoked permission.
-class RefusingMedium extends MemoryBundleMedium {
+class RefusingMedium extends WebworkMemoryBundleMedium {
   @override
   Future<void> writeBytes(String path, Uint8List bytes) async =>
       throw const FileSystemException('No space left on device');
@@ -190,7 +190,7 @@ class _MemoryFileStorage extends WebworkStorage {
   Future<List<WebworkStorageEntry>> list(String locator) async => const [];
 
   @override
-  Future<BundleMedium> readBundle(String locator) async =>
+  Future<WebworkBundleMedium> readBundle(String locator) async =>
       throw UnsupportedError('a single file');
 
   @override
@@ -217,7 +217,7 @@ void main() {
     test(
         'WONEPRPD26-01: a blob is read back by its address, and an address '
         'nobody stored is a miss [0929]', () async {
-      final cache = WebworkStorageCache(medium: MemoryBundleMedium());
+      final cache = WebworkStorageCache(medium: WebworkMemoryBundleMedium());
       await cache.writeBlob('aa11', bytesOf('section body'));
 
       expect(await cache.readBlob('aa11'), bytesOf('section body'));
@@ -227,7 +227,7 @@ void main() {
     test(
         'WONEPRPD26-02: what one cache object stored, another over the same '
         'medium reads [0929]', () async {
-      final medium = MemoryBundleMedium();
+      final medium = WebworkMemoryBundleMedium();
       await WebworkStorageCache(medium: medium)
           .writeBlob('aa11', bytesOf('section body'));
       await WebworkStorageCache(medium: medium)
@@ -245,7 +245,7 @@ void main() {
         'WONEPRPD26-03: eviction keeps blobs/ inside the quota, takes the '
         'least recently used first, and never touches meta/ or the journal '
         '[0929]', () async {
-      final medium = MemoryBundleMedium();
+      final medium = WebworkMemoryBundleMedium();
       // The journal shares the medium here on purpose: it is the strongest
       // form of the claim. A root gives the cache a medium of its own.
       final journal = WebworkMediumCommitJournal(medium: medium);
@@ -298,7 +298,7 @@ void main() {
         'WONEPRPD26-04: a blob larger than the whole quota is not stored, and '
         'evicts nothing on its way to not being stored [0929]', () async {
       final cache = WebworkStorageCache(
-        medium: MemoryBundleMedium(),
+        medium: WebworkMemoryBundleMedium(),
         policy: () async => const WebworkCachePolicy(quotaBytes: 1500),
       );
       await cache.writeBlob('small', filled(1000, 1));
@@ -311,7 +311,7 @@ void main() {
     test(
         'WONEPRPD26-05: the order is rebuilt from a listing when the index is '
         'lost — the blobs are not [0929]', () async {
-      final medium = MemoryBundleMedium();
+      final medium = WebworkMemoryBundleMedium();
       final first = WebworkStorageCache(medium: medium);
       await first.writeBlob('aa11', filled(400, 1));
       await first.writeBlob('bb22', filled(600, 2));
@@ -325,7 +325,7 @@ void main() {
     test(
         'WONEPRPD26-06: a file deleted underneath the cache is a miss, not a '
         'failure [0929]', () async {
-      final medium = MemoryBundleMedium();
+      final medium = WebworkMemoryBundleMedium();
       final cache = WebworkStorageCache(medium: medium);
       await cache.writeBlob('aa11', bytesOf('body'));
       // The object is kept: its index still names the file.
@@ -358,7 +358,7 @@ void main() {
     });
 
     test('WONEPRPD26-08: clear() empties both areas [0929]', () async {
-      final medium = MemoryBundleMedium();
+      final medium = WebworkMemoryBundleMedium();
       final cache = WebworkStorageCache(medium: medium);
       await cache.writeBlob('aa11', bytesOf('body'));
       await cache.writeMeta(['github', 'o'], {'commit': 'c'});
@@ -373,7 +373,7 @@ void main() {
     test(
         'WONEPRPD26-09: a key segment is one path segment, so a branch named '
         'with a slash is not a directory [0929]', () async {
-      final cache = WebworkStorageCache(medium: MemoryBundleMedium());
+      final cache = WebworkStorageCache(medium: WebworkMemoryBundleMedium());
       await cache.writeMeta(['github', 'o', 'r', 'branches', 'a/b'], {'n': 1});
       await cache.writeMeta(['github', 'o', 'r', 'branches', 'a'], {'n': 2});
 
@@ -422,8 +422,8 @@ void main() {
     test(
         'WONEPRPD26-12: the device key is minted once into the secret store '
         'and found there afterwards — never in the cache [0929]', () async {
-      final secrets = InMemoryWebworkSecretStore();
-      final medium = MemoryBundleMedium();
+      final secrets = WebworkInMemorySecretStore();
+      final medium = WebworkMemoryBundleMedium();
       final first = await WebworkAesGcmCacheCipher.forDevice(secrets);
       final key = await secrets.read(WebworkAesGcmCacheCipher.keyHandle);
       expect(base64.decode(key!), hasLength(32));
@@ -451,7 +451,7 @@ void main() {
     test(
         'WONEPRPD26-13: with a cipher, no plaintext reaches the medium — in '
         'blobs/ or in meta/ [0929]', () async {
-      final medium = MemoryBundleMedium();
+      final medium = WebworkMemoryBundleMedium();
       final cache = WebworkStorageCache(
         medium: medium,
         policy: () async => WebworkCachePolicy(cipher: cipherOf(1)),
@@ -475,7 +475,7 @@ void main() {
     test(
         'WONEPRPD26-14: a cache sealed under a key the device no longer has '
         'is a cache of misses [0929]', () async {
-      final medium = MemoryBundleMedium();
+      final medium = WebworkMemoryBundleMedium();
       await WebworkStorageCache(
         medium: medium,
         policy: () async => WebworkCachePolicy(cipher: cipherOf(1)),
@@ -504,7 +504,7 @@ void main() {
         final remote =
             server.bytesAt('al-the-bear/docs', 'notes/handbook.webwork.kdbx')!;
 
-        final medium = MemoryBundleMedium();
+        final medium = WebworkMemoryBundleMedium();
         final process = Process(
           server,
           medium: medium,
@@ -534,7 +534,7 @@ void main() {
     test(
         'WONEPRPD26-27: turning sealing on empties the cache, so no plaintext '
         'file outlives the setting that allowed it [0929]', () async {
-      final medium = MemoryBundleMedium();
+      final medium = WebworkMemoryBundleMedium();
       final cache = WebworkStorageCache(medium: medium);
       await cache.writeBlob('aa11', bytesOf('Hello world.'));
       await cache.writeMeta(['github', 'o'], {'path': 'quarterly-losses'});
@@ -559,7 +559,7 @@ void main() {
         'of quota alone keeps what fits [0929]', () async {
       var now = t0;
       final cache = WebworkStorageCache(
-        medium: MemoryBundleMedium(),
+        medium: WebworkMemoryBundleMedium(),
         clock: () => now,
       );
       for (final (index, address) in ['a', 'b', 'c'].indexed) {
@@ -614,7 +614,7 @@ void main() {
         'read [0929]', () async {
       final server = newServer();
       await Process(server).store.create(bundle, sampleDoc(), now: t0);
-      final medium = MemoryBundleMedium();
+      final medium = WebworkMemoryBundleMedium();
 
       final first = Process(server, medium: medium);
       final opened = await first.store.open(bundle);
@@ -637,7 +637,7 @@ void main() {
         'WONEPRPD26-17: write-through — what a save wrote, the next process '
         'reads without fetching a blob, a tree or a commit [0929]', () async {
       final server = newServer();
-      final medium = MemoryBundleMedium();
+      final medium = WebworkMemoryBundleMedium();
       final writer = Process(server, medium: medium);
       final saved = await writer.store.create(bundle, sampleDoc(), now: t0);
 
@@ -669,7 +669,7 @@ void main() {
         'all [0929]', () async {
       final server = newServer();
       await Process(server).store.create(bundle, sampleDoc(), now: t0);
-      final medium = MemoryBundleMedium();
+      final medium = WebworkMemoryBundleMedium();
       final online = await Process(server, medium: medium).store.open(bundle);
 
       server.requestLog.clear();
@@ -687,7 +687,7 @@ void main() {
         '[0929]', () async {
       final server = newServer();
       await Process(server).store.create(bundle, sampleDoc(), now: t0);
-      final medium = MemoryBundleMedium();
+      final medium = WebworkMemoryBundleMedium();
       await Process(server, medium: medium).store.open(bundleOnDefault);
 
       final offline = Process(server, medium: medium, offline: true);
@@ -702,7 +702,7 @@ void main() {
       final server = newServer();
       await Process(server).store.create(bundle, sampleDoc(), now: t0);
 
-      for (final medium in [null, MemoryBundleMedium()]) {
+      for (final medium in [null, WebworkMemoryBundleMedium()]) {
         final offline = Process(server, medium: medium, offline: true);
         await expectLater(
           offline.storage.headOf(bundle),
@@ -720,7 +720,7 @@ void main() {
         'commit that can be journaled, and writes nothing [0929]', () async {
       final server = newServer();
       await Process(server).store.create(bundle, sampleDoc(), now: t0);
-      final medium = MemoryBundleMedium();
+      final medium = WebworkMemoryBundleMedium();
       await Process(server, medium: medium).store.open(bundle);
       final commits = server.commits.length;
 
@@ -743,7 +743,7 @@ void main() {
       final author = Process(server);
       var open = WebworkOpenDocument(locator: bundle, document: sampleDoc());
       await author.store.save(open, now: t0);
-      final medium = MemoryBundleMedium();
+      final medium = WebworkMemoryBundleMedium();
       final before = await Process(server, medium: medium).store.open(bundle);
 
       open = handleWith(open, sampleDoc(text: 'Revised elsewhere.'));
@@ -766,7 +766,7 @@ void main() {
         'WONEPRPD26-23: a deleted document is not served from disk afterwards '
         '[0929]', () async {
       final server = newServer();
-      final medium = MemoryBundleMedium();
+      final medium = WebworkMemoryBundleMedium();
       final process = Process(server, medium: medium);
       await process.store.create(bundle, sampleDoc(), now: t0);
       await process.storage.delete(bundle);
@@ -787,7 +787,7 @@ void main() {
             'spec/v1\noid sha256:${'a' * 64}\nsize 12345\n',
       });
       const locator = 'github:al-the-bear/docs@main/notes/big.webwork';
-      final medium = MemoryBundleMedium();
+      final medium = WebworkMemoryBundleMedium();
 
       for (var launch = 0; launch < 2; launch++) {
         final process = Process(server, medium: medium);
@@ -819,7 +819,7 @@ void main() {
       // The layout a desktop root builds: the journal in the data directory,
       // the cache in a directory of its own beneath it.
       final journal = WebworkMediumCommitJournal(
-        medium: DirectoryBundleMedium(data),
+        medium: WebworkDirectoryBundleMedium(data),
       );
       await journal.append(
         locator: bundle,
@@ -828,7 +828,7 @@ void main() {
         version: 2,
       );
       final cacheDirectory = Directory('${data.path}/cache');
-      BundleMedium cacheMedium() => DirectoryBundleMedium(cacheDirectory);
+      WebworkBundleMedium cacheMedium() => WebworkDirectoryBundleMedium(cacheDirectory);
 
       final first = await Process(server, medium: cacheMedium())
           .store
@@ -857,7 +857,7 @@ void main() {
         'not there [0929]', () async {
       final server = newServer();
       await Process(server).store.create(bundle, sampleDoc(), now: t0);
-      final medium = MemoryBundleMedium();
+      final medium = WebworkMemoryBundleMedium();
       await Process(server, medium: medium).store.open(bundle);
       for (final path in (await filesUnder(medium, 'meta')).keys) {
         await medium.writeString(path, '{"commit": 7, "entries": "none"}');

@@ -572,7 +572,7 @@ final class _AnnotationRow extends _ConflictRow {
       '${conflict.kind.name} · kept ${conflict.winner.name} · '
       '${conflict.sectionId}';
 
-  /// Two sides, never three: [mergeAnnotations] classifies against a base but
+  /// Two sides, never three: [webworkMergeAnnotations] classifies against a base but
   /// does not retain it in the record, and showing an empty "base" pane would
   /// claim there was no ancestor rather than that it is not carried.
   @override

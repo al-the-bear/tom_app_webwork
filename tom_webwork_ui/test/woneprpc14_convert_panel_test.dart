@@ -107,7 +107,7 @@ WebworkAppState _appState(WebworkAnnotationController controller) {
   final keys = WebworkKeyController(
     provider: WebworkKeyProvider(),
     collaborationProvider: WebworkKeyProvider(),
-    store: InMemoryWebworkKeyStore(),
+    store: WebworkInMemoryKeyStore(),
   );
   return WebworkAppState(
     workspace: WebworkWorkspaceController(),

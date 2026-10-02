@@ -73,7 +73,7 @@ class WebworkAiController extends ChangeNotifier {
     WebworkAiSettings settings = WebworkAiSettings.defaults,
     WebworkAgentToolSettings agentToolSettings =
         WebworkAgentToolSettings.defaults,
-  }) : _provider = provider ?? const UnavailableWebworkAiProvider(),
+  }) : _provider = provider ?? const WebworkUnavailableAiProvider(),
        _settings = settings,
        _agentToolSettings = agentToolSettings {
     if (notices != null) {

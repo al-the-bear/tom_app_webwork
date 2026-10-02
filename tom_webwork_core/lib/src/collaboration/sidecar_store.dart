@@ -13,14 +13,14 @@ import 'collaboration_container.dart';
 
 /// `WebworkAnnotationStore` over the folder's plaintext collaboration file.
 ///
-/// The folder is reached through [BundleMedium] — the same keyed file
+/// The folder is reached through [WebworkBundleMedium] — the same keyed file
 /// abstraction the bundle store and the GitHub document storage already use —
 /// so a sidecar works unchanged over a real directory, an in-memory folder, or
 /// a remote one, and needs no filesystem knowledge of its own.
 final class WebworkSidecarAnnotationStore extends WebworkAnnotationStoreBase {
   static const _codec = WebworkCollaborationCodec();
 
-  final BundleMedium medium;
+  final WebworkBundleMedium medium;
 
   @override
   final WebworkAnnotationScope scope;
@@ -96,7 +96,7 @@ final class WebworkSidecarAnnotationStore extends WebworkAnnotationStoreBase {
     if (foreign) {
       final theirs =
           onDisk == null ? WebworkCollaboration() : _codec.decode(onDisk);
-      final result = mergeAnnotations(state, theirs, base: _base);
+      final result = webworkMergeAnnotations(state, theirs, base: _base);
       conflicts.addAll(result.conflicts);
       state.sections
         ..clear()

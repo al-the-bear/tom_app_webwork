@@ -44,7 +44,7 @@ class FakeAnnotationTransportFailure implements Exception {
 /// loads nothing.
 ///
 /// Deliberately *not* a stub that returns canned reports either — the
-/// migration under test is the real `migrateAnnotations`, so the idempotence
+/// migration under test is the real `webworkMigrateAnnotations`, so the idempotence
 /// and the per-kind counts are the production ones.
 final class FakeDurableAnnotationStore extends WebworkAnnotationStoreBase {
   FakeDurableAnnotationStore(this.scope, this.backend, this._durable);
@@ -77,7 +77,7 @@ final class FakeDurableAnnotationStore extends WebworkAnnotationStoreBase {
 
   /// Makes [persist] write this many sections and then throw, leaving a
   /// **durable partial copy** — the shape a real interrupted migration has,
-  /// since `migrateAnnotations` buffers every section and flushes once.
+  /// since `webworkMigrateAnnotations` buffers every section and flushes once.
   int? failPersistAfter;
 
   /// Makes the first N retirements throw — a transport that refuses the one
@@ -114,7 +114,7 @@ final class FakeDurableAnnotationStore extends WebworkAnnotationStoreBase {
   @override
   Future<void> persist(Set<String> sections) async {
     persisted.add(sections);
-    // Sorted, so "the first N" is the same N twice — `migrateAnnotations`
+    // Sorted, so "the first N" is the same N twice — `webworkMigrateAnnotations`
     // walks its sections sorted for the same reason.
     final ordered = sections.toList()..sort();
     for (final id in ordered) {

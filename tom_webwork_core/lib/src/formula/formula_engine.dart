@@ -736,7 +736,7 @@ class SheetEngine implements WebworkFormulaSheet {
   }
 
   void _index(CellAddress address, WebworkSheetCell cell) {
-    if (cell.kind != SheetCellKind.formula) return;
+    if (cell.kind != WebworkSheetCellKind.formula) return;
     late final FormulaNode ast;
     try {
       ast = FormulaParser.parse(cell.formula!);
@@ -769,13 +769,13 @@ class SheetEngine implements WebworkFormulaSheet {
       switch (cell?.kind) {
         case null:
           _computed.remove(address);
-        case SheetCellKind.value:
+        case WebworkSheetCellKind.value:
           _computed[address] = formulaValueOfLiteral(cell!.value);
-        case SheetCellKind.section:
+        case WebworkSheetCellKind.section:
           // A section cell has no scalar value; formulas referencing it
           // see #VALUE! via _lookup.
           _computed.remove(address);
-        case SheetCellKind.formula:
+        case WebworkSheetCellKind.formula:
           formulaCells.add(address);
       }
     }
@@ -872,10 +872,10 @@ class SheetEngine implements WebworkFormulaSheet {
     final cell = sheet.cells[address];
     if (cell == null) return FormulaBlank.instance;
     return switch (cell.kind) {
-      SheetCellKind.section => FormulaSection.instance,
+      WebworkSheetCellKind.section => FormulaSection.instance,
       // Not yet computed only while a cycle is being walked.
-      SheetCellKind.formula => _computed[address] ?? FormulaBlank.instance,
-      SheetCellKind.value => formulaValueOfLiteral(cell.value),
+      WebworkSheetCellKind.formula => _computed[address] ?? FormulaBlank.instance,
+      WebworkSheetCellKind.value => formulaValueOfLiteral(cell.value),
     };
   }
 }
@@ -930,11 +930,11 @@ class _CrossSheets {
     final cell = sheet.cells[address];
     if (cell == null) return FormulaBlank.instance;
     switch (cell.kind) {
-      case SheetCellKind.section:
+      case WebworkSheetCellKind.section:
         return FormulaSection.instance;
-      case SheetCellKind.value:
+      case WebworkSheetCellKind.value:
         return formulaValueOfLiteral(cell.value);
-      case SheetCellKind.formula:
+      case WebworkSheetCellKind.formula:
         final key = (section.id, address);
         if (active.contains(key)) return FormulaError.cycle;
         final FormulaNode ast;

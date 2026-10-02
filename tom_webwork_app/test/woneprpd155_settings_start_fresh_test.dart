@@ -65,7 +65,7 @@ void main() {
       await tester.runAsync(() async {
         final seeded = await WebworkAppSettings.local(
           keys: WebworkKeyProvider(),
-          secrets: InMemoryWebworkSecretStore(),
+          secrets: WebworkInMemorySecretStore(),
           directory: dir.path,
         );
         expect(
@@ -79,7 +79,7 @@ void main() {
 
       // The keychain is gone: this launch's store is empty, so the bootstrap
       // mints a new secret under the old handle and the file refuses it.
-      final afterWipe = InMemoryWebworkSecretStore();
+      final afterWipe = WebworkInMemorySecretStore();
       await _boot(tester, dir, afterWipe);
       expect(_status(tester).state, WebworkSettingsStorageState.locked);
       expect(_status(tester).canStartFresh, isTrue);
@@ -109,7 +109,7 @@ void main() {
     (tester) async {
       final dir = _scratch();
       addTearDown(() => dir.deleteSync(recursive: true));
-      await _boot(tester, dir, InMemoryWebworkSecretStore());
+      await _boot(tester, dir, WebworkInMemorySecretStore());
       expect(_status(tester).state, WebworkSettingsStorageState.writable);
       expect(_status(tester).canStartFresh, isFalse);
     },

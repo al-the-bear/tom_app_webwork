@@ -1,5 +1,5 @@
 /// The browser half of [openBrowserMedium]'s conditional import: a
-/// [BundleMedium] over IndexedDB.
+/// [WebworkBundleMedium] over IndexedDB.
 library;
 
 import 'dart:async';
@@ -9,7 +9,7 @@ import 'dart:typed_data';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 import 'package:web/web.dart' as web;
 
-BundleMedium openBrowserMediumImpl(String namespace) =>
+WebworkBundleMedium openBrowserMediumImpl(String namespace) =>
     IndexedDbBundleMedium(namespace);
 
 /// What the browser said when it refused a read or a write.
@@ -32,7 +32,7 @@ class BrowserStorageException implements Exception {
       : 'the browser refused to store it ($name: $message)';
 }
 
-/// A [BundleMedium] whose files are records in one IndexedDB database per
+/// A [WebworkBundleMedium] whose files are records in one IndexedDB database per
 /// namespace, keyed by path.
 ///
 /// **IndexedDB rather than `localStorage`, by decision** (woneprpd157,
@@ -53,8 +53,8 @@ class BrowserStorageException implements Exception {
 /// `readwrite` transaction opened with `durability: 'strict'`, and the future
 /// completes on the transaction's `complete` — after the browser has committed
 /// it — rather than on the request's `success`. A torn record cannot exist,
-/// which is the [BundleMedium] contract the D3 §4 journal relies on.
-class IndexedDbBundleMedium extends BundleMedium {
+/// which is the [WebworkBundleMedium] contract the D3 §4 journal relies on.
+class IndexedDbBundleMedium extends WebworkBundleMedium {
   IndexedDbBundleMedium(this.namespace);
 
   final String namespace;

@@ -46,7 +46,7 @@ WebworkComment comment(String body, {DateTime? at}) => WebworkComment(
 WebworkAppState appFor(CollaborationSyncClient client) {
   final keys = WebworkKeyController(
     provider: WebworkKeyProvider(),
-    store: InMemoryWebworkKeyStore(),
+    store: WebworkInMemoryKeyStore(),
   );
   return WebworkAppState(
     workspace: WebworkWorkspaceController(),

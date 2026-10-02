@@ -110,7 +110,7 @@ class _StalledScriptHost implements WebworkScriptHost {
 ({WebworkAppState app, WebworkD4rtScriptHost host}) _buildState() {
   final keys = WebworkKeyController(
     provider: WebworkKeyProvider(),
-    store: InMemoryWebworkKeyStore(),
+    store: WebworkInMemoryKeyStore(),
   );
   // Built by name, which is the whole point: this is the layer that may.
   final host = WebworkD4rtScriptHost();
@@ -118,7 +118,7 @@ class _StalledScriptHost implements WebworkScriptHost {
     workspace: WebworkWorkspaceController(),
     lifecycle: WebworkLifecycleController(
       keys: keys,
-      backends: const [LocalFileSystemStorage()],
+      backends: const [WebworkLocalFileSystemStorage()],
     ),
     keys: keys,
     scripts: WebworkScriptController(host: host),
@@ -219,14 +219,14 @@ void main() {
 
     final keys = WebworkKeyController(
       provider: WebworkKeyProvider(),
-      store: InMemoryWebworkKeyStore(),
+      store: WebworkInMemoryKeyStore(),
     );
     final host = _StalledScriptHost();
     final app = WebworkAppState(
       workspace: WebworkWorkspaceController(),
       lifecycle: WebworkLifecycleController(
         keys: keys,
-        backends: const [LocalFileSystemStorage()],
+        backends: const [WebworkLocalFileSystemStorage()],
       ),
       keys: keys,
       scripts: WebworkScriptController(host: host),
@@ -302,13 +302,13 @@ void main() {
 
     final keys = WebworkKeyController(
       provider: WebworkKeyProvider(),
-      store: InMemoryWebworkKeyStore(),
+      store: WebworkInMemoryKeyStore(),
     );
     final app = WebworkAppState(
       workspace: WebworkWorkspaceController(),
       lifecycle: WebworkLifecycleController(
         keys: keys,
-        backends: const [LocalFileSystemStorage()],
+        backends: const [WebworkLocalFileSystemStorage()],
       ),
       keys: keys,
     );
@@ -357,7 +357,7 @@ void _teardownTests() {
     await tester.pumpWidget(WebworkApp(
       auditLog: WebworkMemoryAuditLog(),
       aiTransports: const [],
-      secrets: InMemoryWebworkSecretStore(),
+      secrets: WebworkInMemorySecretStore(),
       dataDirectory: dir.path,
       scriptHost: host,
     ));

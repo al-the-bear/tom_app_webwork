@@ -69,7 +69,7 @@ void main() {
   testWidgets('WONEQR15-S1: a formula cell shows its lowered expression',
       (tester) async {
     final section = sheetSection();
-    final before = emitCanonicalFragment(section.content);
+    final before = webworkEmitCanonicalFragment(section.content);
     await pumpGrid(tester, section);
     await rightClick(tester, '50');
     expect(find.text('Insert row above'), findsOneWidget);
@@ -83,7 +83,7 @@ void main() {
       'formula.rangeSum(currentSheet.range(0, 0, 1, 0))',
     );
     expect(find.byKey(const Key('webwork-sheet-dart-copy')), findsOneWidget);
-    expect(emitCanonicalFragment(section.content), before,
+    expect(webworkEmitCanonicalFragment(section.content), before,
         reason: 'diagnostic only — nothing is stored (§3.3)');
   });
 

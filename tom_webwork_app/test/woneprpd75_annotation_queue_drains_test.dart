@@ -41,7 +41,7 @@ WebworkComment comment(String id, String body) =>
 
 /// One process: a loop, and an annotation controller that is on it.
 class Device {
-  Device(FakeGitHubServer server, this.network, BundleMedium journals) {
+  Device(FakeGitHubServer server, this.network, WebworkBundleMedium journals) {
     scheduler = WebworkSyncScheduler();
     sync = WebworkSyncController(
       scheduler: scheduler,
@@ -100,7 +100,7 @@ void main() {
       'network returns, in one session [0930]', () async {
     final server = FakeGitHubServer()..repo(slug);
     final network = SwitchableClient(server.client);
-    final device = Device(server, network, MemoryBundleMedium());
+    final device = Device(server, network, WebworkMemoryBundleMedium());
     addTearDown(device.quit);
     await device.annotations.retain(locator);
     expect(device.scheduler.retries, hasLength(1));
@@ -128,7 +128,7 @@ void main() {
       'WONEPRPD75-A2: written offline, the application quit, opened again '
       'with the network back: delivered by the first tick [0930]', () async {
     final server = FakeGitHubServer()..repo(slug);
-    final journals = MemoryBundleMedium();
+    final journals = WebworkMemoryBundleMedium();
     final network = SwitchableClient(server.client);
 
     final before = Device(server, network, journals);
@@ -158,7 +158,7 @@ void main() {
       'closes [0930]', () async {
     final server = FakeGitHubServer()..repo(slug);
     final device =
-        Device(server, SwitchableClient(server.client), MemoryBundleMedium());
+        Device(server, SwitchableClient(server.client), WebworkMemoryBundleMedium());
     addTearDown(device.quit);
     await device.annotations.retain(locator);
     expect(device.scheduler.retries, hasLength(1));
@@ -175,7 +175,7 @@ void main() {
     // queue written in an earlier session waits for an open that succeeds.
     final server = FakeGitHubServer()..repo(slug);
     final network = SwitchableClient(server.client)..offline = true;
-    final device = Device(server, network, MemoryBundleMedium());
+    final device = Device(server, network, WebworkMemoryBundleMedium());
     addTearDown(device.quit);
 
     await device.annotations.retain(locator);

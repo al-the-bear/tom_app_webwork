@@ -1,7 +1,7 @@
 /// woneprpc50 — the serializer's own warnings reach the user.
 ///
 /// `WebworkSaveResult.warnings` is "what the serializer actually did"; the
-/// W13 pre-save dialog is `stripPasswordSections` run on the in-memory document,
+/// W13 pre-save dialog is `webworkStripPasswordSections` run on the in-memory document,
 /// which is "what the shell could predict". Nothing read the first. The two
 /// agree today only because one implementation feeds both, so the discard was
 /// invisible: any warning a writer raises that a pre-flight cannot foresee — a
@@ -108,15 +108,15 @@ WebworkAppState buildState({bool warningCodec = true}) {
   final provider = WebworkKeyProvider();
   final keys = WebworkKeyController(
     provider: provider,
-    store: InMemoryWebworkKeyStore(),
+    store: WebworkInMemoryKeyStore(),
   );
   return WebworkAppState(
     workspace: WebworkWorkspaceController(),
     lifecycle: WebworkLifecycleController(
       keys: keys,
-      backends: const [LocalFileSystemStorage()],
+      backends: const [WebworkLocalFileSystemStorage()],
       store: WebworkDocumentStore(
-        backends: const [LocalFileSystemStorage()],
+        backends: const [WebworkLocalFileSystemStorage()],
         codecs: [
           if (warningCodec)
             const _WarningCodec(WebworkBundleDocumentCodec())

@@ -45,7 +45,7 @@ void main() {
     test('WONEPRPC117-D1: test/browser passes on Chrome [0923]', () async {
       // `--platform chrome` is what selects `session_storage_web.dart` over
       // the stub. On the VM the same files would run against a
-      // `MemoryBundleMedium` and prove nothing about durability, which is why
+      // `WebworkMemoryBundleMedium` and prove nothing about durability, which is why
       // they are `@TestOn('browser')` and why this driver exists.
       final result = await Process.run(
         flutter!,

@@ -36,7 +36,7 @@ void main() {
 
   testWidgets('WONEQR28-D1: a remembered key is on disk when the write '
       'returns, with no other group written [1002]', (tester) async {
-    final secrets = InMemoryWebworkSecretStore();
+    final secrets = WebworkInMemorySecretStore();
     await tester.runAsync(() async {
       final first = await open(secrets);
       await first.keyStore!.saveOverride(
@@ -56,7 +56,7 @@ void main() {
 
   testWidgets('WONEQR28-D2: writes issued together all land [1002]',
       (tester) async {
-    final secrets = InMemoryWebworkSecretStore();
+    final secrets = WebworkInMemorySecretStore();
     await tester.runAsync(() async {
       final first = await open(secrets);
       const theme =

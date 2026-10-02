@@ -391,7 +391,7 @@ void main() {
     test(
       'WONEPRPD139-11: survives a reopen, numbering on from where it was',
       () async {
-        final medium = MemoryBundleMedium();
+        final medium = WebworkMemoryBundleMedium();
         var now = DateTime.utc(2026, 9, 30, 12);
         DateTime clock() => now;
 
@@ -416,7 +416,7 @@ void main() {
     test(
       'WONEPRPD139-12: retention deletes whole days, and only old ones',
       () async {
-        final medium = MemoryBundleMedium();
+        final medium = WebworkMemoryBundleMedium();
         var now = DateTime.utc(2026, 7, 1, 12);
         DateTime clock() => now;
         final log = await WebworkMediumAuditLog.open(
@@ -443,7 +443,7 @@ void main() {
     );
 
     test('WONEPRPD139-13: an unreadable file is skipped, not fatal', () async {
-      final medium = MemoryBundleMedium();
+      final medium = WebworkMemoryBundleMedium();
       await medium.writeString('2026-09-30/torn.json', '{"version": 1, "ent');
       final log = await WebworkMediumAuditLog.open(
         medium,

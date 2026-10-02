@@ -170,7 +170,7 @@ abstract class WebworkAiProvider {
 /// backend nobody asked for.
 const webworkAiNotConfiguredReason = 'AI is not configured in this build.';
 
-class UnavailableWebworkAiProvider implements WebworkAiProvider {
+class WebworkUnavailableAiProvider implements WebworkAiProvider {
   /// [unavailableReason] defaults to the one true thing this provider can say
   /// about itself: no AI was wired at all.
   ///
@@ -178,7 +178,7 @@ class UnavailableWebworkAiProvider implements WebworkAiProvider {
   /// without AI — so the sentence says "not configured" and never "could not
   /// be reached", which would be an accusation about a backend nobody asked
   /// for.
-  const UnavailableWebworkAiProvider({
+  const WebworkUnavailableAiProvider({
     this.unavailableReason = webworkAiNotConfiguredReason,
   });
 

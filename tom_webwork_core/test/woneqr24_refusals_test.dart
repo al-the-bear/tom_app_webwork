@@ -6,7 +6,7 @@
 ///   container (format spec §10); a newer minor loads; every save writes
 ///   [WebworkDocument.currentFormatVersion]; a save over a newer-major
 ///   container is refused rather than overwriting it.
-/// - `mergeDocuments` refuses inputs that are not copies of one document
+/// - `webworkMergeDocuments` refuses inputs that are not copies of one document
 ///   (§8.3 rule 4) before comparing a single section, and the two callers —
 ///   the store's save-time merge and the sync unit's pull — pass the refusal
 ///   on rather than crashing or swallowing it.
@@ -55,8 +55,8 @@ WebworkDocument doc({String rootId = idRoot, String text = 'hello'}) =>
       );
 
 /// A bundle whose manifest declares [version].
-Future<MemoryBundleMedium> bundleStamped(String version) async {
-  final medium = MemoryBundleMedium();
+Future<WebworkMemoryBundleMedium> bundleStamped(String version) async {
+  final medium = WebworkMemoryBundleMedium();
   await const WebworkBundleStore().save(doc(), medium, now: t0);
   final manifest = await medium.readString(WebworkBundleStore.manifestFileName);
   final stamped = manifest.replaceFirst(
@@ -76,13 +76,13 @@ Future<KdbxFile> kdbxStamped(String version) async {
   return store.load(await store.saveBytes(file), key);
 }
 
-Future<String> manifestVersion(BundleMedium medium) async {
+Future<String> manifestVersion(WebworkBundleMedium medium) async {
   final manifest = await medium.readString(WebworkBundleStore.manifestFileName);
   return RegExp(r'formatVersion: (.*)').firstMatch(manifest)!.group(1)!;
 }
 
 /// A codec that fails the moment a merge compares a section.
-class _NoCompareCodec extends SectionCodec {
+class _NoCompareCodec extends WebworkSectionCodec {
   const _NoCompareCodec();
 
   @override
@@ -222,7 +222,7 @@ void main() {
     test('WONEQR24-R8: two documents with different roots are refused before '
         'any section is compared [1002]', () {
       expect(
-        () => mergeDocuments(
+        () => webworkMergeDocuments(
           doc(),
           doc(rootId: idOtherRoot),
           base: doc(),
@@ -243,7 +243,7 @@ void main() {
         '[1002]', () {
       final newer = doc()..formatVersion = '2.0';
       expect(
-        () => mergeDocuments(
+        () => webworkMergeDocuments(
           doc(),
           newer,
           base: doc(),
@@ -258,7 +258,7 @@ void main() {
         ),
       );
       final minor = doc(text: 'theirs')..formatVersion = '1.9';
-      final merged = mergeDocuments(doc(), minor, base: doc()).merged;
+      final merged = webworkMergeDocuments(doc(), minor, base: doc()).merged;
       expect(merged.sections[idText]!.content['text'], 'theirs');
     });
 
@@ -321,8 +321,8 @@ void main() {
     test('WONEQR24-R12: two sections with one file name fail the save naming '
         'both ids, before anything is written [1002]', () async {
       expect(
-        sectionFileName(idText, 'Intro'),
-        sectionFileName(idTextTwin, 'Intro'),
+        webworkSectionFileName(idText, 'Intro'),
+        webworkSectionFileName(idTextTwin, 'Intro'),
       );
       final colliding = doc()
         ..attachSection(
@@ -335,7 +335,7 @@ void main() {
             content: {'text': 'twin'},
           ),
         );
-      final medium = MemoryBundleMedium();
+      final medium = WebworkMemoryBundleMedium();
 
       await expectLater(
         const WebworkBundleStore().save(colliding, medium, locator: locator),
@@ -344,7 +344,7 @@ void main() {
               .having(
                 (e) => e.fileName,
                 'fileName',
-                sectionFileName(idText, 'Intro'),
+                webworkSectionFileName(idText, 'Intro'),
               )
               .having((e) => {e.firstSectionId, e.secondSectionId}, 'ids', {
                 idText,
@@ -369,7 +369,7 @@ void main() {
             content: {'text': 'twin'},
           ),
         );
-      final medium = MemoryBundleMedium();
+      final medium = WebworkMemoryBundleMedium();
       await const WebworkBundleStore().save(distinct, medium);
       final back = await const WebworkBundleStore().load(medium);
       expect(back.sections[idTextTwin]!.content['text'], 'twin');

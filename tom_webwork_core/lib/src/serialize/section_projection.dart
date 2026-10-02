@@ -75,7 +75,7 @@ typedef WebworkSectionProjection = List<WebworkSerializedBlock> Function(
 /// convention. The visitor holds function references; it cannot switch on a
 /// type because it never sees one.
 ///
-/// Mirrors `defaultSectionTextExtractors` deliberately: same shape, same
+/// Mirrors `webworkDefaultSectionTextExtractors` deliberately: same shape, same
 /// override story, one more reason a content type has exactly one place to put
 /// its rendering.
 ///
@@ -83,12 +83,12 @@ typedef WebworkSectionProjection = List<WebworkSerializedBlock> Function(
 /// values. A missing entry would not be a compile error — it would be a
 /// section that silently prints as nothing — so the visitor treats a lookup
 /// miss as a programming error rather than as an empty body.
-Map<WebworkSectionType, WebworkSectionProjection> defaultSectionProjections() =>
+Map<WebworkSectionType, WebworkSectionProjection> webworkDefaultSectionProjections() =>
     {
       WebworkSectionType.text: const WebworkRichTextCodec().projectBody,
       WebworkSectionType.spreadsheet: const WebworkSheetCodec().projectBody,
       WebworkSectionType.todo: const WebworkTodoCodec().projectBody,
-      WebworkSectionType.kanban: projectBoardBody,
+      WebworkSectionType.kanban: webworkProjectBoardBody,
       WebworkSectionType.calendar: const WebworkCalendarCodec().projectBody,
       WebworkSectionType.password: const WebworkPasswordCodec().projectBody,
       WebworkSectionType.script: const WebworkScriptCodec().projectBody,

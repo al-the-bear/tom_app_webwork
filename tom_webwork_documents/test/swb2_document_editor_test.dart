@@ -201,7 +201,7 @@ Widget editorApp(EditorState editorState, WebworkRenderScope scope) {
 
 void main() {
   const codec = WebworkBlocksCodec();
-  const sectionCodec = SectionCodec();
+  const sectionCodec = WebworkSectionCodec();
 
   group('swb2 SP-DOC — JSON<->YAML persistence (assertion 1)', () {
     test('SWB2-01: editor Document loads from a text section [2026-07-20]',
@@ -228,13 +228,13 @@ void main() {
       final yamlText = sectionCodec.encode(section);
       final decoded = sectionCodec.decode(yamlText);
 
-      expect(deepEquals(decoded.content, section.content), isTrue,
+      expect(webworkDeepEquals(decoded.content, section.content), isTrue,
           reason: 'content map must survive the YAML round-trip unchanged');
 
       // And the editor document rebuilt from the decoded YAML is identical.
       final reloaded = codec.documentFromSection(decoded);
       expect(
-        deepEquals(reloaded.root.toJson(), document.root.toJson()),
+        webworkDeepEquals(reloaded.root.toJson(), document.root.toJson()),
         isTrue,
         reason: 'editor document JSON must survive the YAML round-trip',
       );
@@ -270,7 +270,7 @@ void main() {
 
       expect(reloaded.root.children.length, 5);
       expect(
-        deepEquals(
+        webworkDeepEquals(
           reloaded.root.toJson(),
           editorState.document.root.toJson(),
         ),
@@ -283,7 +283,7 @@ void main() {
         '[2026-07-20]', () async {
       final doc = sampleDoc();
       final store = WebworkBundleStore();
-      final medium = MemoryBundleMedium();
+      final medium = WebworkMemoryBundleMedium();
       await store.save(doc, medium);
       final loaded = await store.load(medium);
 
@@ -291,7 +291,7 @@ void main() {
           codec.documentFromSection(loaded.sections[idHost]!);
       final original = codec.documentFromSection(hostSection());
       expect(
-        deepEquals(reloaded.root.toJson(), original.root.toJson()),
+        webworkDeepEquals(reloaded.root.toJson(), original.root.toJson()),
         isTrue,
       );
     });
@@ -411,8 +411,8 @@ void main() {
       final embed = document.root.children.single;
       expect(embed.children.single.attributes[webworkEmbedRefKey],
           '#$idTodo');
-      expect(deepEquals(toPlain(document.root.toJson()['children']),
-          toPlain((json['document'] as Map)['children'])),
+      expect(webworkDeepEquals(webworkToPlain(document.root.toJson()['children']),
+          webworkToPlain((json['document'] as Map)['children'])),
           isTrue);
     });
   });
@@ -443,7 +443,7 @@ void main() {
       expect(node!.type, webworkEmbedBlockType);
       expect(node.attributes[webworkEmbedRefKey], '#$idTodo');
 
-      const sectionCodec = SectionCodec();
+      const sectionCodec = WebworkSectionCodec();
       final decoded = sectionCodec.decode(sectionCodec.encode(section));
       final reloaded = codec.documentFromSection(decoded);
       expect(reloaded.nodeAtPath([1])!.type, webworkEmbedBlockType);

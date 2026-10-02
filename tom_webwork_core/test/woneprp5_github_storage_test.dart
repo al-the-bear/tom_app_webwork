@@ -11,7 +11,7 @@
 /// 3. **WRITE** — a save is **one commit** carrying every changed part, under
 ///    branch-HEAD compare-and-swap.
 /// 4. **RETRY** — a lost race is re-read, re-merged per section UUID by the
-///    existing [mergeDocuments], and retried, bounded at
+///    existing [webworkMergeDocuments], and retried, bounded at
 ///    [WebworkDocumentStore.maxAttempts].
 /// 5. **LIMITS** — rate-limit backoff, and head checks batched so several
 ///    documents on one branch cost one read.
@@ -246,7 +246,7 @@ void main() {
     test(
         'WONEPRP5-05: the token is taken from the token source, lazily, and '
         'its absence is a typed prompt-me error [0727]', () async {
-      final source = InMemoryTokenSource();
+      final source = WebworkInMemoryTokenSource();
       // Constructing the backend must not require a credential — the app wires
       // storage up long before the user opens anything from GitHub.
       final storage = WebworkGitHubStorage(tokens: source);
@@ -1288,7 +1288,7 @@ void main() {
       // That claim is only true while the window is shorter than the shortest
       // interval D28 will poll at — and nothing else in the codebase would
       // notice if someone raised one of the two numbers.
-      final window = WebworkGitHubStorage(tokens: InMemoryTokenSource())
+      final window = WebworkGitHubStorage(tokens: WebworkInMemoryTokenSource())
           .refReplicaWindow;
 
       expect(window, lessThan(WebworkSyncSettings.minPollInterval),

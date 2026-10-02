@@ -54,8 +54,8 @@ class WebworkComment {
     required this.body,
     this.replyTo,
     this.resolved = false,
-  })  : created = canonicalAnnotationTime(created),
-        updated = updated == null ? null : canonicalAnnotationTime(updated) {
+  })  : created = webworkCanonicalAnnotationTime(created),
+        updated = updated == null ? null : webworkCanonicalAnnotationTime(updated) {
     if (id.isEmpty) {
       throw const FormatException('Comment "id" must not be empty');
     }
@@ -116,8 +116,8 @@ class WebworkComment {
   /// equal comments serialize differently.
   Map<String, Object?> toMap() => {
         'id': id,
-        'created': encodeAnnotationTime(created),
-        if (updated != null) 'updated': encodeAnnotationTime(updated!),
+        'created': webworkEncodeAnnotationTime(created),
+        if (updated != null) 'updated': webworkEncodeAnnotationTime(updated!),
         'author': author,
         if (blockId != null) 'blockId': blockId,
         'body': body,
@@ -160,8 +160,8 @@ class WebworkComment {
     }
     return WebworkComment(
       id: id,
-      created: decodeAnnotationTime(created, 'created'),
-      updated: updated == null ? null : decodeAnnotationTime(updated, 'updated'),
+      created: webworkDecodeAnnotationTime(created, 'created'),
+      updated: updated == null ? null : webworkDecodeAnnotationTime(updated, 'updated'),
       author: author,
       blockId: map['blockId'] as String?,
       body: body,

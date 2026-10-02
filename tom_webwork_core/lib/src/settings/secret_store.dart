@@ -40,7 +40,7 @@ abstract interface class WebworkSecretStore {
 /// It is honest rather than convenient: a run against this store re-mints the
 /// settings key every launch, and the *existing* settings container then
 /// refuses to open, which is exactly what a lost device secret means.
-class InMemoryWebworkSecretStore implements WebworkSecretStore {
+class WebworkInMemorySecretStore implements WebworkSecretStore {
   final Map<String, String> _secrets = {};
 
   @override

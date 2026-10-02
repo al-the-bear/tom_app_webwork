@@ -3,7 +3,7 @@
 /// The item's third DONE-WHEN clause, and the one nothing checked. The web root
 /// has built a `WebworkMediumCommitJournal` over browser storage since it was
 /// written, but **every test of it ran on the VM**, where
-/// `session_storage_stub.dart` substitutes a `MemoryBundleMedium`. That stub is
+/// `session_storage_stub.dart` substitutes a `WebworkMemoryBundleMedium`. That stub is
 /// the honest stand-in for "what durable browser storage does this process
 /// have" — it is not a bug — but it means the suite proved the journal works
 /// over a *volatile* medium, which is precisely the failure `woneprpb32`
@@ -62,7 +62,7 @@ void main() {
     test('WONEPRPC117-B1: the browser half of the import is what is running '
         '[0923]', () {
       // Anti-vacuity, and the reason this file exists: on the VM the same call
-      // returns a `MemoryBundleMedium` and every assertion below still passes
+      // returns a `WebworkMemoryBundleMedium` and every assertion below still passes
       // while proving nothing about durability.
       expect(openBrowserMedium(ns).runtimeType.toString(),
           'IndexedDbBundleMedium');

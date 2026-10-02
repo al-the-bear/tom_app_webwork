@@ -96,7 +96,7 @@ class ScriptRunRecord {
   /// Builds a record from a resolution, so the two can never disagree about
   /// what the run was permitted.
   factory ScriptRunRecord.fromResolution(
-    ScriptPermissionsResolution resolution, {
+    WebworkScriptPermissionsResolution resolution, {
     required String runId,
     required DateTime startedAt,
     required String sourceHash,

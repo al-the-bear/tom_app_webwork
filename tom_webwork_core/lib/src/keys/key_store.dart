@@ -50,7 +50,7 @@ abstract class WebworkKeyStore {
 /// honest rather than convenient: a run against this store prompts for every
 /// key on every launch, which is exactly what "the keys were not persisted"
 /// means.
-class InMemoryWebworkKeyStore implements WebworkKeyStore {
+class WebworkInMemoryKeyStore implements WebworkKeyStore {
   WebworkKeyMaterial? _defaultKey;
   WebworkKeyMaterial? _collaborationDefaultKey;
   final Map<String, WebworkKeyMaterial> _overrides = {};

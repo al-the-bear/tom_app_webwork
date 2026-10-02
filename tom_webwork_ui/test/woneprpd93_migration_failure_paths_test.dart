@@ -36,7 +36,7 @@ Future<void> _press(WidgetTester tester, String key) async {
 
 void main() {
   group('the retirement check refuses a report from the wrong backend', () {
-    test('D93-05: retireMigrationSource refuses, retires nothing, and the '
+    test('D93-05: webworkRetireMigrationSource refuses, retires nothing, and the '
         'sentence is the refusal itself [0930]', () async {
       final durable = <String, Map<String, WebworkSectionAnnotations>>{};
       final source = FakeDurableAnnotationStore(
@@ -52,7 +52,7 @@ void main() {
       );
       Object? failure;
       try {
-        await retireMigrationSource(
+        await webworkRetireMigrationSource(
           source: source,
           sourceBackend: WebworkAnnotationBackend.githubIssues,
           report: report,
@@ -108,7 +108,7 @@ void main() {
       final keys = WebworkKeyController(
         provider: WebworkKeyProvider(),
         collaborationProvider: WebworkKeyProvider(),
-        store: InMemoryWebworkKeyStore(),
+        store: WebworkInMemoryKeyStore(),
       );
       return WebworkAppState(
         workspace: WebworkWorkspaceController(),

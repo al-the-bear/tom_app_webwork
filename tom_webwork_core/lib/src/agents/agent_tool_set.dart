@@ -26,7 +26,7 @@ import 'agent_audit.dart';
 import 'agent_tool.dart';
 
 const _uuid = Uuid();
-const _sectionCodec = SectionCodec();
+const _sectionCodec = WebworkSectionCodec();
 
 /// The types an agent may create.
 ///

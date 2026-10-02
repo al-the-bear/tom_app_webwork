@@ -179,7 +179,7 @@ String _stepReassurance(
     switch (step) {
       // Two claims, both measured by `woneprpc74`: the swap happens only after
       // the copy returns, so a failure leaves the folder on its source; and
-      // `migrateAnnotations` skips an item whose id the target already holds,
+      // `webworkMigrateAnnotations` skips an item whose id the target already holds,
       // so a partial copy is re-run rather than duplicated.
       WebworkMigrationStep.copy =>
         'The copy did not finish, so nothing was switched — this folder still '

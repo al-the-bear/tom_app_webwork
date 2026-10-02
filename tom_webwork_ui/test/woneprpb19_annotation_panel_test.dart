@@ -117,7 +117,7 @@ Widget _stubTodoRow(BuildContext context, WebworkAnnotationTodoContext data) {
   final store = _MemoryStore(WebworkAnnotationScope.forDocument(locator));
   final keys = WebworkKeyController(
     provider: WebworkKeyProvider(),
-    store: InMemoryWebworkKeyStore(),
+    store: WebworkInMemoryKeyStore(),
   );
   final controller = WebworkAnnotationController(
     settings: WebworkCollaborationSettings(),
@@ -127,7 +127,7 @@ Widget _stubTodoRow(BuildContext context, WebworkAnnotationTodoContext data) {
     workspace: WebworkWorkspaceController(),
     lifecycle: WebworkLifecycleController(
       keys: keys,
-      backends: const [LocalFileSystemStorage()],
+      backends: const [WebworkLocalFileSystemStorage()],
     ),
     keys: keys,
     annotations: controller,
@@ -596,13 +596,13 @@ void main() {
     testWidgets('with no store configured the panel says so', (tester) async {
       final keys = WebworkKeyController(
         provider: WebworkKeyProvider(),
-        store: InMemoryWebworkKeyStore(),
+        store: WebworkInMemoryKeyStore(),
       );
       final app = WebworkAppState(
         workspace: WebworkWorkspaceController(),
         lifecycle: WebworkLifecycleController(
           keys: keys,
-          backends: const [LocalFileSystemStorage()],
+          backends: const [WebworkLocalFileSystemStorage()],
         ),
         keys: keys,
       );

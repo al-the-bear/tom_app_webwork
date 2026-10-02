@@ -13,7 +13,7 @@ void main() {
   test('WONEPRPD145-1: only real narrowing is stored', () {
     final set = ScriptingPermissionSet.empty.withProfile(
       ScriptProfile.agent,
-      const ScriptPermissionsNarrowing(
+      const WebworkScriptPermissionsNarrowing(
         dcliBridges: false, // the agent profile has none to withhold
         agentsApi: true, // true withholds nothing
         allowSave: false, // nothing to withhold either
@@ -22,7 +22,7 @@ void main() {
     );
     expect(
       set.forProfile(ScriptProfile.agent),
-      const ScriptPermissionsNarrowing(timeout: Duration(seconds: 5)),
+      const WebworkScriptPermissionsNarrowing(timeout: Duration(seconds: 5)),
     );
     expect(set.encode(), contains('timeoutMs: 5000'));
     expect(set.encode(), isNot(contains('agentsApi')));
@@ -32,11 +32,11 @@ void main() {
     final set = ScriptingPermissionSet.empty
         .withProfile(
           ScriptProfile.full,
-          const ScriptPermissionsNarrowing(dcliBridges: false),
+          const WebworkScriptPermissionsNarrowing(dcliBridges: false),
         )
         .withProfile(
           ScriptProfile.full,
-          const ScriptPermissionsNarrowing(timeout: Duration(minutes: 5)),
+          const WebworkScriptPermissionsNarrowing(timeout: Duration(minutes: 5)),
         );
     expect(
       set.isEmpty,
@@ -49,12 +49,12 @@ void main() {
   test('WONEPRPD145-3: the stored set resolves as the section shows it', () {
     final set = ScriptingPermissionSet.empty.withProfile(
       ScriptProfile.full,
-      const ScriptPermissionsNarrowing(
+      const WebworkScriptPermissionsNarrowing(
         dcliBridges: false,
         timeout: Duration(seconds: 12),
       ),
     );
-    final resolution = resolveScriptPermissions(
+    final resolution = webworkResolveScriptPermissions(
       profile: ScriptProfile.full,
       settings: set,
     );

@@ -225,7 +225,7 @@ final class WebworkMemoryCommitJournal implements WebworkCommitJournal {
   }
 }
 
-/// Journal persisted as one YAML file in a [BundleMedium].
+/// Journal persisted as one YAML file in a [WebworkBundleMedium].
 ///
 /// Over the medium rather than `dart:io` for the same reason every other
 /// persisted queue in this package is: the journal has to work over a real
@@ -238,7 +238,7 @@ final class WebworkMediumCommitJournal implements WebworkCommitJournal {
 
   static const formatVersion = '1';
 
-  final BundleMedium medium;
+  final WebworkBundleMedium medium;
   final DateTime Function() clock;
 
   WebworkMediumCommitJournal({required this.medium, DateTime Function()? clock})
@@ -315,7 +315,7 @@ final class WebworkMediumCommitJournal implements WebworkCommitJournal {
       ..sort((a, b) => a.sequence.compareTo(b.sequence));
     await medium.writeString(
       path,
-      emitYamlDocument({
+      webworkEmitYamlDocument({
         'journal': {
           'version': formatVersion,
           'entries': [for (final entry in sorted) entry.toMap()],

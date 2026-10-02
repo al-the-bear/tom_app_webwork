@@ -82,10 +82,10 @@ class MemoryStorage extends WebworkStorage {
   }
 
   @override
-  Future<BundleMedium> readBundle(String locator) async {
+  Future<WebworkBundleMedium> readBundle(String locator) async {
     final files = containers[locator];
     if (files == null) throw WebworkContainerNotFoundException(locator);
-    return MemoryBundleMedium({...files});
+    return WebworkMemoryBundleMedium({...files});
   }
 
   @override

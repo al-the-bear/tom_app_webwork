@@ -3,7 +3,7 @@ import 'dart:typed_data';
 import '../store/bundle_medium.dart';
 import 'storage.dart';
 
-/// A [BundleMedium] that remembers what was changed.
+/// A [WebworkBundleMedium] that remembers what was changed.
 ///
 /// This is what lets `WebworkBundleStore.save` stay exactly as it is and still
 /// produce a [WebworkChangeset]: the store writes and deletes as it always
@@ -16,8 +16,8 @@ import 'storage.dart';
 /// copy — and made every save cost the document's entire history. A lazy
 /// medium cannot be a copy, so the guarantee moved to the one place a save
 /// passes through: writes are buffered here and `base` is never mutated.
-class RecordingBundleMedium extends BundleMedium {
-  final BundleMedium base;
+class WebworkRecordingBundleMedium extends WebworkBundleMedium {
+  final WebworkBundleMedium base;
 
   /// Writes, buffered rather than passed through.
   ///
@@ -33,7 +33,7 @@ class RecordingBundleMedium extends BundleMedium {
   final Map<String, Uint8List> _writes = {};
   final Set<String> _deleted = {};
 
-  RecordingBundleMedium(this.base);
+  WebworkRecordingBundleMedium(this.base);
 
   /// Everything written and deleted since construction.
   ///

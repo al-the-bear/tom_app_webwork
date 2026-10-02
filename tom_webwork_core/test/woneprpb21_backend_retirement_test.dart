@@ -3,7 +3,7 @@
 ///
 /// §5 says switching backends is "an explicit migration, never an automatic
 /// sync", and that "retiring the source is a separate, deliberate step: the
-/// report is what makes it verifiable". `migrateAnnotations` only ever did the
+/// report is what makes it verifiable". `webworkMigrateAnnotations` only ever did the
 /// first half. This file pins the second.
 ///
 /// The contract is one sentence, and every backend answers it differently:
@@ -75,7 +75,7 @@ WebworkAppointment appointment({String id = idAppointment}) =>
 Credentials key(String pass) => Credentials(ProtectedValue.fromString(pass));
 
 WebworkSidecarAnnotationStore sidecar(
-  BundleMedium medium, {
+  WebworkBundleMedium medium, {
   String folder = '/folder',
   DateTime Function()? clock,
 }) =>
@@ -90,7 +90,7 @@ WebworkSidecarAnnotationStore sidecar(
 /// Retirement is a whole-folder act, so a one-bucket fixture would leave the
 /// "every bucket" half of every assertion untested.
 Future<WebworkSidecarAnnotationStore> populatedSidecar(
-  BundleMedium medium, {
+  WebworkBundleMedium medium, {
   DateTime Function()? clock,
 }) async {
   final store = sidecar(medium, clock: clock);
@@ -138,7 +138,7 @@ void main() {
     test(
         'WONEPRPB21-01: retiring deletes the sidecar and snapshots it into '
         '.history/collaboration [0809]', () async {
-      final medium = MemoryBundleMedium();
+      final medium = WebworkMemoryBundleMedium();
       final store = await populatedSidecar(medium, clock: () => t0);
       final before = await medium.readString(WebworkCollaborationFiles.yaml);
 
@@ -159,7 +159,7 @@ void main() {
     test(
         'WONEPRPB21-02: a fresh store on a retired folder loads nothing, and '
         'the folder discovers no container [0809]', () async {
-      final medium = MemoryBundleMedium();
+      final medium = WebworkMemoryBundleMedium();
       final store = await populatedSidecar(medium);
       await store.retire();
       await store.dispose();
@@ -174,7 +174,7 @@ void main() {
     test(
         'WONEPRPB21-03: a retired store is spent — it holds no buckets and a '
         'stray flush writes nothing back [0809]', () async {
-      final medium = MemoryBundleMedium();
+      final medium = WebworkMemoryBundleMedium();
       final store = await populatedSidecar(medium);
 
       await store.retire();
@@ -192,7 +192,7 @@ void main() {
     test(
         'WONEPRPB21-04: retiring a folder that has no sidecar is a no-op, not '
         'an error [0809]', () async {
-      final medium = MemoryBundleMedium();
+      final medium = WebworkMemoryBundleMedium();
       final store = sidecar(medium);
       await store.load();
 
@@ -209,7 +209,7 @@ void main() {
   group('woneprpb21 KDBX container retirement (D11 §5)', () {
     late Directory root;
     late String folder;
-    const storage = LocalFileSystemStorage();
+    const storage = WebworkLocalFileSystemStorage();
 
     WebworkKdbxAnnotationStore store({DateTime Function()? clock}) =>
         WebworkKdbxAnnotationStore(
@@ -284,7 +284,7 @@ void main() {
       await s.retire();
       await s.dispose();
 
-      final found = await discoverCollaboration(
+      final found = await webworkDiscoverCollaboration(
           storage: storage, scope: WebworkAnnotationScope(folder));
       expect(found.exists, isFalse);
 
@@ -312,12 +312,12 @@ void main() {
       // On disk, not `readBundle`'s detached copy: the conversion reads the
       // folder itself.
       final plain =
-          sidecar(DirectoryBundleMedium(Directory(folder)), folder: folder);
+          sidecar(WebworkDirectoryBundleMedium(Directory(folder)), folder: folder);
       await plain.addComment(idTasks, comment(body: 'Plaintext era.'));
       await plain.flush();
       await plain.dispose();
 
-      final form = await convertCollaborationContainer(
+      final form = await webworkConvertCollaborationContainer(
         storage: storage,
         scope: WebworkAnnotationScope(folder),
         target: WebworkCollaborationForm.kdbx,
@@ -459,9 +459,9 @@ void main() {
     test(
         'WONEPRPB21-13: retiring against a report from a different source is '
         'refused [0809]', () async {
-      final from = await populatedSidecar(MemoryBundleMedium());
-      final to = sidecar(MemoryBundleMedium());
-      final report = await migrateAnnotations(
+      final from = await populatedSidecar(WebworkMemoryBundleMedium());
+      final to = sidecar(WebworkMemoryBundleMedium());
+      final report = await webworkMigrateAnnotations(
         from: from,
         fromBackend: WebworkAnnotationBackend.sidecar,
         to: to,
@@ -471,7 +471,7 @@ void main() {
       // The mistake this catches is the expensive one: migrating one way and
       // then retiring the *other* end — the store that now holds the only copy.
       await expectLater(
-        retireMigrationSource(
+        webworkRetireMigrationSource(
           source: to,
           sourceBackend: WebworkAnnotationBackend.githubIssues,
           report: report,
@@ -488,12 +488,12 @@ void main() {
     test(
         'WONEPRPB21-14: sidecar → issues: the report is readable first, then '
         'the source is retired and the target is intact [0809]', () async {
-      final medium = MemoryBundleMedium();
+      final medium = WebworkMemoryBundleMedium();
       final from = await populatedSidecar(medium);
       final server = serverWithRepo();
       final to = issueStore(server);
 
-      final report = await migrateAnnotations(
+      final report = await webworkMigrateAnnotations(
         from: from,
         fromBackend: WebworkAnnotationBackend.sidecar,
         to: to,
@@ -505,7 +505,7 @@ void main() {
       expect(await medium.exists(WebworkCollaborationFiles.yaml), isTrue,
           reason: 'the copy retires nothing — that is the second step');
 
-      await retireMigrationSource(
+      await webworkRetireMigrationSource(
         source: from,
         sourceBackend: WebworkAnnotationBackend.sidecar,
         report: report,
@@ -541,9 +541,9 @@ void main() {
       // wrote the annotations still has every thread in memory, so migrating
       // from it would prove nothing about what a migration actually reads.
       final from = issueStore(server);
-      final medium = MemoryBundleMedium();
+      final medium = WebworkMemoryBundleMedium();
       final to = sidecar(medium);
-      final report = await migrateAnnotations(
+      final report = await webworkMigrateAnnotations(
         from: from,
         fromBackend: WebworkAnnotationBackend.githubIssues,
         to: to,
@@ -552,7 +552,7 @@ void main() {
       expect(report.sections, 2);
       expect(report.total, 2);
 
-      await retireMigrationSource(
+      await webworkRetireMigrationSource(
         source: from,
         sourceBackend: WebworkAnnotationBackend.githubIssues,
         report: report,
@@ -582,18 +582,18 @@ void main() {
     test(
         'WONEPRPB21-16: re-running an interrupted migration before retirement '
         'reports the overlap and changes nothing [0809]', () async {
-      final medium = MemoryBundleMedium();
+      final medium = WebworkMemoryBundleMedium();
       final from = await populatedSidecar(medium);
       final server = serverWithRepo();
       final to = issueStore(server);
 
-      await migrateAnnotations(
+      await webworkMigrateAnnotations(
         from: from,
         fromBackend: WebworkAnnotationBackend.sidecar,
         to: to,
         toBackend: WebworkAnnotationBackend.githubIssues,
       );
-      final second = await migrateAnnotations(
+      final second = await webworkMigrateAnnotations(
         from: from,
         fromBackend: WebworkAnnotationBackend.sidecar,
         to: to,

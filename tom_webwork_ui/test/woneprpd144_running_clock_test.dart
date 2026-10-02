@@ -39,7 +39,7 @@ Widget _panel(WebworkScriptRunState state, _Clock clock) => MaterialApp(
           ? null
           : WebworkScriptResult(
               record: ScriptRunRecord.fromResolution(
-                resolveScriptPermissions(
+                webworkResolveScriptPermissions(
                   profile: ScriptProfile.full,
                   settings: ScriptingPermissionSet.empty,
                   document: ScriptingPermissionSet.empty,

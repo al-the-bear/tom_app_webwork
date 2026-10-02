@@ -24,7 +24,7 @@ const locator = 'mem:/library/handbook.webwork';
 final t0 = DateTime.utc(2026, 7, 28, 9);
 DateTime at(int minutes) => t0.add(Duration(minutes: minutes));
 
-const sectionCodec = SectionCodec();
+const sectionCodec = WebworkSectionCodec();
 
 WebworkSection rootSection([List<String> childIds = const []]) => WebworkSection(
       id: idRoot,
@@ -70,7 +70,7 @@ bool docEquals(WebworkDocument a, WebworkDocument b) {
   for (final entry in a.sections.entries) {
     final other = b.sections[entry.key];
     if (other == null) return false;
-    if (!deepEquals(sectionCodec.toMap(entry.value), sectionCodec.toMap(other))) {
+    if (!webworkDeepEquals(sectionCodec.toMap(entry.value), sectionCodec.toMap(other))) {
       return false;
     }
   }

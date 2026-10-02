@@ -101,7 +101,7 @@ class FakeScriptHost implements WebworkScriptHost {
   }) =>
       WebworkScriptResult(
         record: ScriptRunRecord.fromResolution(
-          resolveScriptPermissions(
+          webworkResolveScriptPermissions(
             profile: ScriptProfile.full,
             settings: ScriptingPermissionSet.empty,
             document: ScriptingPermissionSet.empty,

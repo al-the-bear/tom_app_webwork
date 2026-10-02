@@ -16,7 +16,7 @@ import 'dom_command.dart';
 ///
 /// Two implementations exist because a run happens in a worker isolate: the
 /// owner applies straight onto the real document, the worker applies onto its
-/// replica *and* forwards. Both route through [applyWebworkDomCommand], so
+/// replica *and* forwards. Both route through [webworkApplyDomCommand], so
 /// there is exactly one place a script write becomes a §2.3 mutation.
 abstract interface class WebworkDomSink {
   /// Applies one write. Throws [WebworkDomBudgetException] once the run has
@@ -78,7 +78,7 @@ class WebworkLocalDomSink implements WebworkDomSink {
   void apply(WebworkDomCommand command) {
     if (_count >= budget) throw WebworkDomBudgetException(budget);
     _count++;
-    applyWebworkDomCommand(document, command);
+    webworkApplyDomCommand(document, command);
     if (command.kind == WebworkDomCommandKind.restructureSheet) {
       _sheetShifts.add(WebworkSheetShiftRecord(
         command.args['id']! as String,
@@ -119,7 +119,7 @@ class WebworkReplicaDomSink implements WebworkDomSink {
     // Apply first: a command the replica rejects (a missing parent, an id that
     // is already taken) must not reach the owner, or the two would diverge and
     // the owner's rollback would be undoing a write the script never made.
-    applyWebworkDomCommand(replica, command);
+    webworkApplyDomCommand(replica, command);
     _count++;
     onCommand(command);
   }

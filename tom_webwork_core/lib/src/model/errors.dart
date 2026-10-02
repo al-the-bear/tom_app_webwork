@@ -143,7 +143,7 @@ class WebworkMergeRefusedException implements Exception {
 ///
 /// Only hand-editing produces one: Webwork writes spaces only, and normalizes
 /// leading tabs away before a source reaches the model (D33 §2.4). Thrown by
-/// `SectionCodec.decode` in place of the parser's generic complaint, so a
+/// `WebworkSectionCodec.decode` in place of the parser's generic complaint, so a
 /// store can report the specific cause against the part; [line] is 1-based
 /// within the fragment.
 class WebworkBlockScalarTabException implements Exception {

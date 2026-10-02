@@ -21,7 +21,7 @@ class WebworkBlocksCodec {
     _stampIds(document.root.children, blocks);
     return <String, Object?>{
       'format': webworkDocFormat,
-      'blocks': toPlain(blocks),
+      'blocks': webworkToPlain(blocks),
     };
   }
 
@@ -85,7 +85,7 @@ class WebworkBlocksCodec {
         '(expected $webworkDocFormat)',
       );
     }
-    final blocks = (toPlain(content['blocks']) as List?) ?? const [];
+    final blocks = (webworkToPlain(content['blocks']) as List?) ?? const [];
     final document = Document.fromJson({
       'document': {'type': 'page', 'children': blocks},
     });

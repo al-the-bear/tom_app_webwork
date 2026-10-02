@@ -36,7 +36,7 @@ typedef WebworkSectionAnchorExtractor = Set<String> Function(
 /// The default per-type anchor extractors. See the library doc for why three
 /// types return the empty set.
 Map<WebworkSectionType, WebworkSectionAnchorExtractor>
-    defaultSectionAnchorExtractors() => {
+    webworkDefaultSectionAnchorExtractors() => {
           WebworkSectionType.text: _textBlocks,
           WebworkSectionType.spreadsheet: _spreadsheetCells,
           WebworkSectionType.todo: _todoItems,
@@ -53,7 +53,7 @@ Map<WebworkSectionType, WebworkSectionAnchorExtractor>
 /// for the types that anchor nothing, where *every* block anchor is orphaned
 /// and will therefore render degraded rather than disappear.
 Set<String> webworkSectionAnchors(WebworkSection section) =>
-    (defaultSectionAnchorExtractors()[section.type] ?? _none)(section);
+    (webworkDefaultSectionAnchorExtractors()[section.type] ?? _none)(section);
 
 Set<String> _none(WebworkSection section) => const {};
 

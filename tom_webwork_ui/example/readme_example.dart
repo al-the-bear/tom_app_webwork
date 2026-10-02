@@ -16,7 +16,7 @@ void main() {
     // one holds what the key prompt collects and opens nothing, so the
     // example links no `kdbx`.
     provider: WebworkMemoryKeyRegistry(),
-    store: InMemoryWebworkKeyStore(),
+    store: WebworkInMemoryKeyStore(),
   );
   final state = WebworkAppState(
     workspace: WebworkWorkspaceController(),

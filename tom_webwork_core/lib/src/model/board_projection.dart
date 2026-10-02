@@ -415,7 +415,7 @@ class WebworkBoardProjection {
 /// Lives here rather than in the registry because a board's rendering is the
 /// board's business: the registry only says *which* function, never *what* it
 /// emits.
-List<WebworkSerializedBlock> projectBoardBody(
+List<WebworkSerializedBlock> webworkProjectBoardBody(
         WebworkProjectionContext context) =>
     WebworkBoardProjection.build(
       document: context.document,

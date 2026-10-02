@@ -1,12 +1,12 @@
 /// woneprpb5 — the encrypted collaboration container (D11 §2.2, §2.3) and the
 /// §4.1/§4.2 container machinery that decides which form a folder has.
 ///
-/// The transport is a **real temp directory behind `LocalFileSystemStorage`**,
+/// The transport is a **real temp directory behind `WebworkLocalFileSystemStorage`**,
 /// not the in-memory harness the sync tests use. `MemoryRemote` stores file
 /// contents as `String` (it `utf8.decode`s every write), so it cannot carry a
 /// KDBX container at all — and widening it to bytes would change what
 /// `woneprp10`/`woneprp13` read back out of `remote.snapshot`. Using the real
-/// backend also gives `LocalFileSystemStorage` its first tests, which is where
+/// backend also gives `WebworkLocalFileSystemStorage` its first tests, which is where
 /// the "a collaboration file is not a document, so `WebworkDocumentFormat`
 /// cannot classify its locator" bug surfaced.
 library;
@@ -78,7 +78,7 @@ WebworkSectionAnnotations fullBucket() => WebworkSectionAnnotations(
 
 Credentials key(String pass) => Credentials(ProtectedValue.fromString(pass));
 
-/// [LocalFileSystemStorage] with a hook that fires **inside** a commit, after
+/// [WebworkLocalFileSystemStorage] with a hook that fires **inside** a commit, after
 /// the caller has read the head it is committing against.
 ///
 /// That window is the only place a compare-and-swap can actually be lost, and
@@ -87,7 +87,7 @@ Credentials key(String pass) => Credentials(ProtectedValue.fromString(pass));
 /// this, the retry loop is unreachable code that no test distinguishes from a
 /// loop that gives up.
 class RacingStorage extends WebworkStorage {
-  static const _inner = LocalFileSystemStorage();
+  static const _inner = WebworkLocalFileSystemStorage();
 
   /// Called before each commit is attempted; return normally to let it proceed.
   Future<void> Function(int attempt)? onCommit;
@@ -104,7 +104,7 @@ class RacingStorage extends WebworkStorage {
   Future<Uint8List> readBytes(String locator) => _inner.readBytes(locator);
 
   @override
-  Future<BundleMedium> readBundle(String locator) => _inner.readBundle(locator);
+  Future<WebworkBundleMedium> readBundle(String locator) => _inner.readBundle(locator);
 
   @override
   Future<void> delete(String locator) => _inner.delete(locator);
@@ -134,7 +134,7 @@ class RacingStorage extends WebworkStorage {
 void main() {
   late Directory root;
   late String folder;
-  const storage = LocalFileSystemStorage();
+  const storage = WebworkLocalFileSystemStorage();
   const scopeless = WebworkAnnotationScope('');
 
   WebworkAnnotationScope scope() => WebworkAnnotationScope(folder);
@@ -171,7 +171,7 @@ void main() {
         'WONEPRPB5-01: a folder with no collaboration file discovers none, and '
         'reports no diagnostic [0803]', () async {
       final found =
-          await discoverCollaboration(storage: storage, scope: scope());
+          await webworkDiscoverCollaboration(storage: storage, scope: scope());
       expect(found.exists, isFalse);
       expect(found.form, isNull);
       expect(found.locator, isNull);
@@ -186,7 +186,7 @@ void main() {
       write(WebworkCollaborationFiles.kdbx, 'not-really-kdbx');
 
       final found =
-          await discoverCollaboration(storage: storage, scope: scope());
+          await webworkDiscoverCollaboration(storage: storage, scope: scope());
       expect(found.form, WebworkCollaborationForm.kdbx);
       expect(found.locator, path(WebworkCollaborationFiles.kdbx));
       expect(found.bothPresent, isTrue);
@@ -213,7 +213,7 @@ void main() {
         'fixes the form at creation [0803]', () async {
       write(WebworkCollaborationFiles.yaml, codec.encode(WebworkCollaboration()));
       expect(
-        (await collaborationFormFor(
+        (await webworkCollaborationFormFor(
           storage: storage,
           scope: scope(),
           configured: WebworkCollaborationForm.kdbx,
@@ -227,7 +227,7 @@ void main() {
         'WONEPRPB5-04: with no file, the configured form decides; failing that '
         'a folder holding a KDBX document defaults to KDBX [0803]', () async {
       expect(
-        (await collaborationFormFor(
+        (await webworkCollaborationFormFor(
           storage: storage,
           scope: scope(),
           configured: WebworkCollaborationForm.kdbx,
@@ -237,20 +237,20 @@ void main() {
       );
 
       expect(
-        (await collaborationFormFor(storage: storage, scope: scope())).form,
+        (await webworkCollaborationFormFor(storage: storage, scope: scope())).form,
         WebworkCollaborationForm.yaml,
       );
 
       write('handbook.webwork.kdbx', 'bytes');
       expect(
-        (await collaborationFormFor(storage: storage, scope: scope())).form,
+        (await webworkCollaborationFormFor(storage: storage, scope: scope())).form,
         WebworkCollaborationForm.kdbx,
       );
 
       // …but the *setting* still outranks the inference: an encrypted document
       // is a hint about the user's habits, not an instruction.
       expect(
-        (await collaborationFormFor(
+        (await webworkCollaborationFormFor(
           storage: storage,
           scope: scope(),
           configured: WebworkCollaborationForm.yaml,
@@ -265,7 +265,7 @@ void main() {
         'document [0803]', () async {
       write(WebworkCollaborationFiles.kdbx, 'bytes');
       expect(
-        await folderHoldsKdbxDocument(storage: storage, scope: scope()),
+        await webworkFolderHoldsKdbxDocument(storage: storage, scope: scope()),
         isFalse,
         reason: 'otherwise an encrypted sidecar would justify its own form, '
             'which makes the §4.2 default unfalsifiable',
@@ -277,11 +277,11 @@ void main() {
         'first-annotation-in-a-new-folder case [0803]', () async {
       const missing = WebworkAnnotationScope('/no/such/folder');
       expect(
-        await folderHoldsKdbxDocument(storage: storage, scope: missing),
+        await webworkFolderHoldsKdbxDocument(storage: storage, scope: missing),
         isFalse,
       );
       expect(
-        (await discoverCollaboration(storage: storage, scope: missing)).exists,
+        (await webworkDiscoverCollaboration(storage: storage, scope: missing)).exists,
         isFalse,
       );
     });
@@ -307,7 +307,7 @@ void main() {
         'round-trips byte-identically [0803]', () {
       final fragment = codec.encodeBucket(fullBucket());
 
-      // Not `emitCanonicalFragment`: that sorts keys and would give
+      // Not `webworkEmitCanonicalFragment`: that sorts keys and would give
       // "appointments, comments, todos", which is not the §1.5 order.
       expect(
         RegExp(r'^(comments|todos|appointments):', multiLine: true)
@@ -387,11 +387,11 @@ void main() {
       final entries = file.body.rootGroup.entries.toList();
       expect(entries, hasLength(2));
       expect(
-        entries.map((e) => canonicalFromKdbxUuid(e.uuid)).toSet(),
+        entries.map((e) => webworkCanonicalFromKdbxUuid(e.uuid)).toSet(),
         {idIntro, idTasks},
       );
       for (final entry in entries) {
-        final sectionId = canonicalFromKdbxUuid(entry.uuid);
+        final sectionId = webworkCanonicalFromKdbxUuid(entry.uuid);
         expect(entry.getString(KdbxKeyCommon.TITLE)?.getText(), sectionId,
             reason: 'a bucket has no headline; the UUID is what identifies it '
                 'in a KDBX browser');
@@ -428,7 +428,7 @@ void main() {
       final foreign = KdbxEntry.create(file, file.body.rootGroup)
         ..setString(KdbxKeyCommon.TITLE, PlainValue('a password'));
       file.body.rootGroup.addEntry(foreign);
-      final foreignUuid = canonicalFromKdbxUuid(foreign.uuid);
+      final foreignUuid = webworkCanonicalFromKdbxUuid(foreign.uuid);
       await storage.commit(
         writer.locator,
         WebworkChangeset.singleFile(await file.save()),
@@ -496,7 +496,7 @@ void main() {
       );
       final byId = {
         for (final e in file.body.rootGroup.entries)
-          canonicalFromKdbxUuid(e.uuid): e,
+          webworkCanonicalFromKdbxUuid(e.uuid): e,
       };
       expect(byId[idIntro]!.history, hasLength(1),
           reason: 'the bucket changed once, so it has one prior version');
@@ -692,7 +692,7 @@ void main() {
       WebworkCollaborationForm target, {
       Credentials? credentials,
     }) =>
-        convertCollaborationContainer(
+        webworkConvertCollaborationContainer(
           storage: storage,
           scope: scope(),
           target: target,
@@ -744,7 +744,7 @@ void main() {
         key('c'),
       );
       final entry = file.body.rootGroup.entries
-          .singleWhere((e) => canonicalFromKdbxUuid(e.uuid) == idIntro);
+          .singleWhere((e) => webworkCanonicalFromKdbxUuid(e.uuid) == idIntro);
       expect(entry.history, hasLength(1));
       expect(bucketOf(entry.history.single).comments.single.body, 'v1.');
       expect(bucketOf(entry).comments, hasLength(2));
@@ -815,7 +815,7 @@ void main() {
         'discarding the plaintext file [0803]', () async {
       write(WebworkCollaborationFiles.yaml, codec.encode(WebworkCollaboration()));
       await expectLater(
-        convertCollaborationContainer(
+        webworkConvertCollaborationContainer(
           storage: storage,
           scope: scope(),
           target: WebworkCollaborationForm.kdbx,
@@ -897,7 +897,7 @@ void main() {
 
 /// The section ids of [entries], in iteration order.
 Iterable<String> sectionIdsOf(Iterable<KdbxEntry> entries) =>
-    entries.map((e) => canonicalFromKdbxUuid(e.uuid));
+    entries.map((e) => webworkCanonicalFromKdbxUuid(e.uuid));
 
 /// The bucket an entry carries — read through the same codec the store uses,
 /// so a test cannot pass because it decoded the fragment more leniently than

@@ -57,7 +57,7 @@ import 'package:archive/archive.dart';
 /// manifest, then only the blobs it names), but that would teach the storage
 /// layer the format's file layout, which is a seam this codebase has otherwise
 /// kept clean.
-abstract class BundleMedium {
+abstract class WebworkBundleMedium {
   Future<bool> exists(String path);
 
   Future<Uint8List> readBytes(String path);
@@ -99,22 +99,22 @@ abstract class BundleMedium {
 }
 
 /// Bundle backed by an in-memory path→bytes map; converts to/from ZIP.
-class MemoryBundleMedium extends BundleMedium {
+class WebworkMemoryBundleMedium extends WebworkBundleMedium {
   final Map<String, Uint8List> files;
 
-  MemoryBundleMedium([Map<String, Uint8List>? files]) : files = files ?? {};
+  WebworkMemoryBundleMedium([Map<String, Uint8List>? files]) : files = files ?? {};
 
   /// A bundle whose files are given as text — the shape a test or a fixture
   /// naturally writes, encoded utf8 on the way in so the map this holds is
   /// the same map either constructor produces.
-  factory MemoryBundleMedium.fromText(Map<String, String> files) =>
-      MemoryBundleMedium({
+  factory WebworkMemoryBundleMedium.fromText(Map<String, String> files) =>
+      WebworkMemoryBundleMedium({
         for (final entry in files.entries)
           entry.key: Uint8List.fromList(utf8.encode(entry.value)),
       });
 
   /// Decodes a `mydoc.webwork.zip` archive into a memory bundle.
-  factory MemoryBundleMedium.fromZip(Uint8List bytes) {
+  factory WebworkMemoryBundleMedium.fromZip(Uint8List bytes) {
     final archive = ZipDecoder().decodeBytes(bytes);
     final files = <String, Uint8List>{};
     for (final entry in archive) {
@@ -122,7 +122,7 @@ class MemoryBundleMedium extends BundleMedium {
         files[entry.name] = Uint8List.fromList(entry.content as List<int>);
       }
     }
-    return MemoryBundleMedium(files);
+    return WebworkMemoryBundleMedium(files);
   }
 
   /// Encodes this bundle (including `.history/`) as a ZIP archive.
@@ -161,17 +161,17 @@ class MemoryBundleMedium extends BundleMedium {
 /// What `WebworkStorage.readBundle` hands back. It used to hand back a
 /// pre-fetched *copy*, which was detached by being a copy — and which made
 /// every save cost the whole container, `.history/` included. A lazy medium
-/// cannot be a copy, so detachment moved to `RecordingBundleMedium` (which
+/// cannot be a copy, so detachment moved to `WebworkRecordingBundleMedium` (which
 /// buffers writes) and the read side became explicitly read-only here.
 ///
 /// Refusing rather than accepting-and-discarding is the point: a medium that
 /// silently swallowed a write would produce a save that looked like it worked
 /// and sent nothing. One decorator rather than a refusal per backend, so the
 /// two tiers cannot disagree about what a `readBundle` result does.
-class ReadOnlyBundleMedium extends BundleMedium {
-  final BundleMedium base;
+class WebworkReadOnlyBundleMedium extends WebworkBundleMedium {
+  final WebworkBundleMedium base;
 
-  ReadOnlyBundleMedium(this.base);
+  WebworkReadOnlyBundleMedium(this.base);
 
   @override
   Future<bool> exists(String path) => base.exists(path);
@@ -191,7 +191,7 @@ class ReadOnlyBundleMedium extends BundleMedium {
 
   static const _message =
       'A `readBundle` medium is a view of the container. Writes go through '
-      'RecordingBundleMedium and reach storage as one commit.';
+      'WebworkRecordingBundleMedium and reach storage as one commit.';
 }
 
 /// Copies the bundle [from] holds into the empty medium [to], every file byte
@@ -204,7 +204,7 @@ class ReadOnlyBundleMedium extends BundleMedium {
 /// written: a source with no `webwork.yaml` manifest is not a bundle, and a
 /// non-empty target would keep files the source does not hold, so the result
 /// would not be the same tree.
-Future<void> repackageBundle(BundleMedium from, BundleMedium to) async {
+Future<void> webworkRepackageBundle(WebworkBundleMedium from, WebworkBundleMedium to) async {
   final files = await from.listFiles();
   if (!files.contains(_manifestFileName)) {
     throw StateError(

@@ -45,7 +45,7 @@ abstract interface class WebworkLocationRegistry {
 /// it is the same decision already made for P8 keys on that platform: an
 /// in-session store is the truthful answer, where a store that claimed to
 /// persist would not be.
-class InMemoryWebworkLocationRegistry implements WebworkLocationRegistry {
+class WebworkInMemoryLocationRegistry implements WebworkLocationRegistry {
   /// Insertion-ordered, keyed by locator — never by display name. Two
   /// locations may share a name: a `notes` repository and a `notes` folder are
   /// not a mistake, so the label is a label and never a key.

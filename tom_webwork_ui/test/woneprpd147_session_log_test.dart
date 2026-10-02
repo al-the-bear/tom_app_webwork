@@ -67,7 +67,7 @@ Future<MemoryRemote> _vault() async {
   final provider = WebworkKeyProvider();
   final keys = WebworkKeyController(
     provider: provider,
-    store: InMemoryWebworkKeyStore(),
+    store: WebworkInMemoryKeyStore(),
   );
   await keys.registerOverride(
     locator,
@@ -89,7 +89,7 @@ _Rig _device(MemoryRemote remote) {
   final provider = WebworkKeyProvider();
   final keys = WebworkKeyController(
     provider: provider,
-    store: InMemoryWebworkKeyStore(),
+    store: WebworkInMemoryKeyStore(),
   );
   final lifecycle = WebworkLifecycleController(
     keys: keys,

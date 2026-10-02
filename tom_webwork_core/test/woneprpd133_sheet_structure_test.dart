@@ -311,7 +311,7 @@ void main() {
 
     Future<WebworkSidecarAnnotationStore> storeWith() async {
       final store = WebworkSidecarAnnotationStore(
-        medium: MemoryBundleMedium(),
+        medium: WebworkMemoryBundleMedium(),
         scope: const WebworkAnnotationScope('/folder'),
       );
       await store.load();

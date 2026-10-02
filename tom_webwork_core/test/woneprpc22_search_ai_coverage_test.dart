@@ -229,11 +229,11 @@ void main() {
       // satisfy both assertions while being invisible to exactly one of search
       // and print.
       expect(
-        defaultSectionTextExtractors().keys.toSet(),
-        defaultSectionProjections().keys.toSet(),
+        webworkDefaultSectionTextExtractors().keys.toSet(),
+        webworkDefaultSectionProjections().keys.toSet(),
       );
       expect(
-        defaultSectionTextExtractors().keys.toSet(),
+        webworkDefaultSectionTextExtractors().keys.toSet(),
         WebworkSectionType.values.toSet(),
       );
     });

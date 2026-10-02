@@ -102,9 +102,9 @@ void main() {
       settings: WebworkCollaborationSettings(backends: {folder: backend}),
       createStore: webworkAnnotationStores(
         keys: WebworkKeyProvider(),
-        tokens: InMemoryTokenSource(tokens),
-        journalMedium: MemoryBundleMedium(),
-        storageBackends: const [LocalFileSystemStorage()],
+        tokens: WebworkInMemoryTokenSource(tokens),
+        journalMedium: WebworkMemoryBundleMedium(),
+        storageBackends: const [WebworkLocalFileSystemStorage()],
       ),
     );
     controllers.add(controller);
@@ -248,7 +248,7 @@ void main() {
     // first folder closed — and each half would still be correct on its own,
     // which is why only a test at this level can see it.
     final storage = WebworkGitHubStorage(
-      tokens: InMemoryTokenSource(liveToken()),
+      tokens: WebworkInMemoryTokenSource(liveToken()),
     );
     addTearDown(storage.close);
     // A path the scratch repository is guaranteed to have: `headOf` answers

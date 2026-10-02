@@ -76,7 +76,7 @@ editor's operation — and a run that fails, times out or is cancelled rolls bac
 whatever had landed, newest-first, which is what §3.1 requires either way.
 
 **The password exclusion comes free at that boundary.** The snapshot is encoded
-through `SectionCodec`, which withholds a password section's body (format
+through `WebworkSectionCodec`, which withholds a password section's body (format
 §7.6), so no password content crosses into the interpreter's isolate at all.
 §5's exclusion holds by the shape of the snapshot rather than by a check the
 worker could skip.

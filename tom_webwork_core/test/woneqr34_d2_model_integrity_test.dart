@@ -92,7 +92,7 @@ List<WebworkChangeEvent> observe(WebworkDocument doc) {
   return events;
 }
 
-const sectionCodec = SectionCodec();
+const sectionCodec = WebworkSectionCodec();
 
 /// The whole document as plain data, sections keyed by id.
 Map<String, Object?> snapshot(WebworkDocument doc) => {
@@ -109,7 +109,7 @@ final kdbxKey = Credentials(ProtectedValue.fromString('woneqr34'));
 /// Saves [doc] in both serializations and reads it back; returns the two
 /// reloaded documents.
 Future<List<WebworkDocument>> roundTrip(WebworkDocument doc) async {
-  final medium = MemoryBundleMedium();
+  final medium = WebworkMemoryBundleMedium();
   await const WebworkBundleStore().save(doc, medium, now: t0);
   final fromBundle =
       await const WebworkBundleStore().load(medium, locator: locator);
@@ -244,7 +244,7 @@ void main() {
     });
 
     test(
-        'WONEQR34-7: integrateReferences refuses a section the host already '
+        'WONEQR34-7: webworkIntegrateReferences refuses a section the host already '
         'holds before it copies anything [1002]', () {
       const other = 'mem:/woneqr34/other.webwork';
       final external = WebworkDocument.of(rootId: idRoot, sections: [
@@ -273,7 +273,7 @@ void main() {
       final before = snapshot(host);
 
       expect(
-        () => integrateReferences(
+        () => webworkIntegrateReferences(
             host: host, externalDocs: {other: external}, deep: true),
         throwsA(isA<StateError>()
             .having((e) => e.message, 'message', contains(idB))),
@@ -454,7 +454,7 @@ void main() {
         sync.text(sync.idTasks, 'original tasks'),
       ]);
 
-      final result = mergeInto(ours, theirs, base: base);
+      final result = webworkMergeInto(ours, theirs, base: base);
 
       expect(result.conflicts.single.sectionId, sync.idIntro);
       expect(ours.sections[sync.idIntro]!.content['text'], 'theirs');
@@ -482,7 +482,7 @@ void main() {
         }),
       )..version = 9;
 
-      mergeInto(ours, theirs, base: sync.seedDoc());
+      webworkMergeInto(ours, theirs, base: sync.seedDoc());
       expect(ours.preferences['someFutureGroup'], {'k': 1});
       expect(ours.version, 9);
 
@@ -496,7 +496,7 @@ void main() {
       final ours = tree();
       final other = WebworkDocument.of(
           rootId: idB, sections: [container(idB, 'B')]);
-      expect(() => mergeInto(ours, other, base: tree()),
+      expect(() => webworkMergeInto(ours, other, base: tree()),
           throwsA(isA<WebworkMergeRefusedException>()));
       expect(ours.dirty, isFalse);
     });
@@ -682,13 +682,13 @@ void main() {
             .having((e) => e.sectionId, 'sectionId', sectionId)
             .having((e) => e.message, 'message', contains(message));
 
-    Future<MemoryBundleMedium> saved() async {
-      final medium = MemoryBundleMedium();
+    Future<WebworkMemoryBundleMedium> saved() async {
+      final medium = WebworkMemoryBundleMedium();
       await bundles.save(tree(), medium, now: t0);
       return medium;
     }
 
-    Future<String> fileOf(MemoryBundleMedium medium, String id) async {
+    Future<String> fileOf(WebworkMemoryBundleMedium medium, String id) async {
       final manifest =
           await medium.readString(WebworkBundleStore.manifestFileName);
       final line = manifest
@@ -698,7 +698,7 @@ void main() {
     }
 
     test('WONEQR34-21: a bundle with no manifest [1002]', () async {
-      final medium = MemoryBundleMedium();
+      final medium = WebworkMemoryBundleMedium();
       await medium.writeString('stray.webwork.yaml', 'id: x\n');
       await expectLater(bundles.load(medium, locator: locator),
           throwsA(formatError(message: 'manifest')));
@@ -761,7 +761,7 @@ void main() {
 
       final noContent = await sealed();
       final entry = noContent.body.rootGroup.entries
-          .firstWhere((e) => canonicalFromKdbxUuid(e.uuid) == idB);
+          .firstWhere((e) => webworkCanonicalFromKdbxUuid(e.uuid) == idB);
       entry.removeString(WebworkKdbxStore.keyContent);
       expect(() => kdbx.read(noContent, locator: locator),
           throwsA(formatError(sectionId: idB, message: 'webwork.content')));
