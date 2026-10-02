@@ -112,6 +112,16 @@ class WebworkBundleStore {
     final oldFiles = oldManifest?.sections ?? const <String, String>{};
 
     final newFiles = _sectionFileNames(stripped, locator);
+    // A part this document could not load (D33 §2.5) is kept exactly as it
+    // is — its manifest binding and its file, unread and unwritten — when the
+    // save goes back into the container it came from. Without this the save
+    // after a per-part load error would treat the part as a deleted section.
+    for (final error in doc.partLoadErrors) {
+      if (newFiles.containsKey(error.sectionId)) continue;
+      if (oldFiles[error.sectionId] != error.part) continue;
+      if (!await medium.exists(error.part)) continue;
+      newFiles[error.sectionId] = error.part;
+    }
     for (final section in stripped.sections.values) {
       final fragment = codec.encode(section);
       final fileName = newFiles[section.id]!;
@@ -246,7 +256,21 @@ class WebworkBundleStore {
       storedWarnings: manifest.warnings,
     );
     for (final entry in manifest.sections.entries) {
-      final section = codec.decode(await medium.readString(entry.value));
+      final WebworkSection section;
+      try {
+        section = codec.decode(await medium.readString(entry.value));
+      } on WebworkBlockScalarTabException catch (e) {
+        // D33 §2.5: a hard load error for this part, and for this part only —
+        // a document is not lost because one file in it was hand-broken.
+        doc.adoptPartLoadError(WebworkPartLoadError(
+          container: locator,
+          part: entry.value,
+          sectionId: entry.key,
+          line: e.line,
+          cause: WebworkBlockScalarTabException.cause,
+        ));
+        continue;
+      }
       if (section.id != entry.key) {
         throw StateError(
           'Section file ${entry.value} declares id ${section.id} but the '

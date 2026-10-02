@@ -780,6 +780,42 @@ KeePass database named `*.kdbx` is never claimed. The `webwork.*` meta data
 that tells a Webwork container from a KeePass database is encrypted, so no
 probe reads it; the KDBX store checks it when it opens the file.
 
+## A script's source is a block scalar (D1 §3.4 rule 4, D33 §2)
+
+`SectionCodec.encode` writes every string by D1 §3.4 rule 4 — plain or
+double-quoted — except the one designated block-scalar key of format 1.0,
+`content.source` of a `script` section, which is a YAML literal block scalar
+(`emitYamlDocument(blockScalarPath: SectionCodec.scriptSourcePath)`,
+`emitLiteralBlock`):
+
+- `|` when the source ends with a newline, `|-` when it does not; never `|+`.
+- Every content line, an empty one included, sits two spaces deeper than the
+  `source:` key (column 4 under `content:`).
+- An explicit indentation indicator when the first line is empty or begins
+  with a space — `|2` / `|2-`, because YAML counts the indicator from the
+  indentation of the mapping that holds the key, not from column 0.
+- `source: ""` for an empty or whitespace-only source.
+
+Because the fragment is the same bytes in both modes, a script fragment is
+byte-identical in a bundle file and in a KDBX `webwork.content` field.
+
+A reader is lenient: a quoted, folded or differently indented `source` loads,
+and the next save rewrites it canonically. Writers are strict, and every
+writer — the editor, D5 extraction and inlining, the D32 DOM (`ScriptView` and
+`setContent`, so the D35 agent tools too) and generated text — runs the source
+through `webworkNormalizeScriptSource` (D33 §2.4: `\r\n`/`\r` → `\n`, leading
+tabs → two spaces, trailing whitespace stripped, at most one trailing newline;
+whitespace-only → `''`). The codec applies it once more as a backstop; reading
+never does.
+
+A tab in a block scalar's **indentation** makes a fragment ill-formed YAML.
+`SectionCodec.decode` reports it as `WebworkBlockScalarTabException` with the
+line, and both stores turn that into a **per-part** load error
+(`WebworkDocument.partLoadErrors`, each a `WebworkPartLoadError` naming the
+container, the part file or entry UUID, the line and the cause) while the rest
+of the document loads. Saving back into the same container leaves the broken
+part — file and manifest binding, or KDBX entry — exactly as it was.
+
 ## What a bundle left out (D1 §5.3, §9.3)
 
 A plaintext save strips password sections and every reference to them, so the

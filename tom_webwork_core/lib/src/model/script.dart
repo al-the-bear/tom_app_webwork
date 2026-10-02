@@ -20,6 +20,81 @@ class WebworkScript {
   static const String defaultLanguage = 'dart';
 }
 
+/// The D33 §2.4 ingest normalization of a script `source` — the one function
+/// every writer runs a source through before it reaches the model.
+///
+/// 1. `\r\n` and a lone `\r` become `\n`;
+/// 2. each tab in a line's **leading** whitespace becomes two spaces (a tab
+///    after the first non-whitespace character is content and is kept);
+/// 3. trailing spaces and tabs are stripped from every line;
+/// 4. trailing newlines collapse to at most one.
+///
+/// A source with no non-whitespace character normalizes to `''`, which is the
+/// value §2.3 rule 4 emits for it — so the model holds what the file holds.
+///
+/// Idempotent, and applied on **write only**: a reader takes whatever string
+/// the fragment decodes to (§2.3 rule 5), so a hand-written file is never
+/// altered by being opened — only by being saved.
+///
+/// Why every writer and not only the codec: the canonical literal block
+/// scalar of §2.3 can only represent a normalized string (YAML folds `\r`,
+/// forbids tabs in indentation and needs `|+` for two trailing newlines), and
+/// a model that held anything else would be a document whose in-memory state
+/// differs from what its next save writes.
+String webworkNormalizeScriptSource(String source) {
+  if (source.isEmpty) return source;
+  final lines = source
+      .replaceAll('\r\n', '\n')
+      .replaceAll('\r', '\n')
+      .split('\n');
+  for (var i = 0; i < lines.length; i++) {
+    lines[i] = _normalizeLine(lines[i]);
+  }
+  var out = lines.join('\n');
+  if (out.trim().isEmpty) return '';
+  var end = out.length;
+  while (end > 1 &&
+      out.codeUnitAt(end - 1) == 0x0A &&
+      out.codeUnitAt(end - 2) == 0x0A) {
+    end--;
+  }
+  if (end != out.length) out = out.substring(0, end);
+  return out;
+}
+
+String _normalizeLine(String line) {
+  var end = line.length;
+  while (end > 0) {
+    final c = line.codeUnitAt(end - 1);
+    if (c != 0x20 && c != 0x09) break;
+    end--;
+  }
+  if (end == 0) return '';
+  var lead = 0;
+  while (lead < end) {
+    final c = line.codeUnitAt(lead);
+    if (c != 0x20 && c != 0x09) break;
+    lead++;
+  }
+  final indent = line.substring(0, lead);
+  final body = line.substring(lead, end);
+  return indent.contains('\t')
+      ? '${indent.replaceAll('\t', '  ')}$body'
+      : '$indent$body';
+}
+
+/// [content] with its `source` run through [webworkNormalizeScriptSource] —
+/// for the writers that hold a `script` body as a map rather than as a
+/// [WebworkScript]. Anything that is not a string `source` is left alone.
+Map<String, Object?> webworkNormalizeScriptContent(
+    Map<String, Object?> content) {
+  final source = content['source'];
+  if (source is! String) return content;
+  final normalized = webworkNormalizeScriptSource(source);
+  if (identical(normalized, source) || normalized == source) return content;
+  return {...content, 'source': normalized};
+}
+
 /// Codec between [WebworkScript] and the C9 `script` `content` map, plus the
 /// type's D5 §7 projection.
 class WebworkScriptCodec {
@@ -39,9 +114,13 @@ class WebworkScriptCodec {
     return scriptFromContent(section.content);
   }
 
+  /// The `content` map for [script]; the source is normalized (§2.4) on the
+  /// way in, which is what makes every writer built on this codec — the
+  /// editor, D5 extraction, inlining, the D32 view — normalize without
+  /// knowing it has to.
   Map<String, Object?> contentFromScript(WebworkScript script) => {
         'language': script.language,
-        'source': script.source,
+        'source': webworkNormalizeScriptSource(script.source),
       };
 
   /// Replaces [section]'s body with [script]'s, through the D2 §2.3 mutation

@@ -30,6 +30,7 @@ import '../model/rich_text_sets.dart';
 import '../model/document.dart';
 import '../model/mutation.dart';
 import '../model/rich_text.dart';
+import '../model/script.dart';
 import '../model/section.dart';
 import '../model/todo.dart';
 import '../model/todo_list.dart';
@@ -148,18 +149,20 @@ WebworkSectionEdit? _applyToTodo(WebworkSection section, String text) {
   return codec.storeListInSection(section, list, label: _label);
 }
 
-/// C9 `script` (D33): appended to `content.source`, verbatim.
+/// C9 `script` (D33): appended to `content.source`, then normalized (§2.4) —
+/// generated text is the writer most likely to carry `\r\n` or tab indents.
 ///
 /// Not line-split: source is one text, and splitting it would lose the blank
 /// lines that separate its declarations.
 WebworkSectionEdit? _applyToScript(WebworkSection section, String text) {
   final source = section.content['source'];
   final existing = source is String ? source : '';
+  final joined = existing.isEmpty ? text : '$existing\n$text';
   return webworkWriteContent(
     section,
     {
       ...section.content,
-      'source': existing.isEmpty ? text : '$existing\n$text',
+      'source': webworkNormalizeScriptSource(joined),
     },
     label: _label,
   );

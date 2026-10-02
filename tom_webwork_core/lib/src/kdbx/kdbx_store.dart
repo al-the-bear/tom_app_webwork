@@ -6,6 +6,7 @@ import 'package:yaml/yaml.dart' as yaml;
 import '../model/asset.dart';
 import '../model/conflict.dart';
 import '../model/document.dart';
+import '../model/errors.dart';
 import '../model/format_version.dart';
 import '../model/preferences.dart';
 import '../model/section.dart';
@@ -226,6 +227,12 @@ class WebworkKdbxStore {
         doc, file, group, live, retainedIndexes, warnings ?? <String>[]);
     _writePreferences(doc, file, group, preferencesEntry);
     _writeAssets(doc, file, group, assetsEntry);
+
+    // A part the document could not load (D33 §2.5) is not a deleted
+    // section: its entry stays, unread and unwritten.
+    for (final error in doc.partLoadErrors) {
+      if (!live.containsKey(error.sectionId)) existing.remove(error.sectionId);
+    }
 
     // Sections no longer in the document → recycle bin. Non-section entries
     // never entered [existing], so they cannot be swept.
@@ -686,7 +693,22 @@ class WebworkKdbxStore {
         // file untouched (see [writeInto]) and simply never becomes a section.
         continue;
       }
-      final section = _readSection(entry);
+      final WebworkSection section;
+      try {
+        section = _readSection(entry);
+      } on WebworkBlockScalarTabException catch (e) {
+        // D33 §2.5: a hard load error for this entry alone; the rest of the
+        // document loads, and [writeInto] leaves the entry where it is.
+        final id = canonicalFromKdbxUuid(entry.uuid);
+        doc.adoptPartLoadError(WebworkPartLoadError(
+          container: locator,
+          part: id,
+          sectionId: id,
+          line: e.line,
+          cause: WebworkBlockScalarTabException.cause,
+        ));
+        continue;
+      }
       sectionEntries[section.id] = entry;
       doc.adoptSection(section);
     }

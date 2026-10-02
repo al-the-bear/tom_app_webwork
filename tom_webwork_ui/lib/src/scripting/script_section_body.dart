@@ -296,15 +296,22 @@ class _WebworkScriptSectionBodyState extends State<WebworkScriptSectionBody> {
   String get _source => _session == null ? _text.text : _lastStored;
 
   /// One write per edit, from either surface.
+  ///
+  /// The source is normalized (D33 §2.4) before it is stored, and
+  /// [_lastStored] holds the **normalized** text — what the model now holds.
+  /// The field keeps what the user typed: a trailing space is stripped from
+  /// the model, not from under the caret, because [_reconcile] compares the
+  /// document against [_lastStored] and so sees no foreign edit to take back.
   void _writeSource(String source) {
     if (widget.data.readOnly) return;
-    if (source == _lastStored) return;
-    _lastStored = source;
+    final normalized = webworkNormalizeScriptSource(source);
+    if (normalized == _lastStored) return;
+    _lastStored = normalized;
     _codec.storeScriptInSection(
       widget.data.section,
       WebworkScript(
         language: _codec.scriptFromContent(widget.data.section.content).language,
-        source: source,
+        source: normalized,
       ),
     );
     widget.data.onChanged?.call();

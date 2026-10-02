@@ -1001,13 +1001,15 @@ WebworkExtraction _fromScript(_Job job, WebworkLineRange selection) {
   }
   final dedented = webworkDedent(selected);
   final source = dedented.lines.join('\n');
+  // The host's remaining source is a write too, so it is normalized (D33
+  // §2.4) like the extracted part, which the codec normalizes on its way in.
   final hostContent = {
     ...job.host.content,
-    'source': [
+    'source': webworkNormalizeScriptSource([
       ...lines.sublist(0, first),
       webworkScriptEmbedMarkerLine(job.ref, indent: dedented.indent),
       ...lines.sublist(first + selection.count),
-    ].join('\n'),
+    ].join('\n')),
   };
 
   switch (job.target) {

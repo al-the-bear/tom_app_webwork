@@ -109,3 +109,76 @@ class WebworkMergeRefusedException implements Exception {
   @override
   String toString() => 'WebworkMergeRefusedException: $message';
 }
+
+/// A fragment that is not well-formed YAML because a **tab** sits in a block
+/// scalar's indentation (D33 §2.5).
+///
+/// Only hand-editing produces one: Webwork writes spaces only, and normalizes
+/// leading tabs away before a source reaches the model (D33 §2.4). Thrown by
+/// `SectionCodec.decode` in place of the parser's generic complaint, so a
+/// store can report the specific cause against the part; [line] is 1-based
+/// within the fragment.
+class WebworkBlockScalarTabException implements Exception {
+  /// The 1-based fragment line holding the tab.
+  final int line;
+
+  /// What the YAML parser said, kept for diagnosis.
+  final String? parserMessage;
+
+  const WebworkBlockScalarTabException(this.line, {this.parserMessage});
+
+  /// D33 §2.5's wording of the cause.
+  static const String cause = 'tab character in block-scalar indentation; '
+      'Webwork writes spaces only (D33 §2.4)';
+
+  @override
+  String toString() => 'WebworkBlockScalarTabException: line $line: $cause';
+}
+
+/// One part of a container that could not be loaded — a **per-part** hard
+/// load error (D33 §2.5).
+///
+/// The rest of the document loads: a document is not lost because one part
+/// was hand-broken. The part is absent from the model, and the store that read
+/// it leaves it **untouched on disk** when the document is saved back into the
+/// same container, so the next save does not turn a load error into a
+/// deletion. Saving into a different container cannot carry it — the model
+/// never understood it — which is why the error stays on the document
+/// ([WebworkDocument.partLoadErrors]) for a UI to report.
+class WebworkPartLoadError {
+  /// The container's locator, when the store was given one.
+  final String? container;
+
+  /// The part as the container names it: the section file name in mode a, the
+  /// entry UUID in mode b.
+  final String part;
+
+  /// The section id the container binds to the part — the manifest key in mode
+  /// a, the entry UUID in mode b.
+  final String sectionId;
+
+  /// The 1-based line within the part, when the cause has one.
+  final int? line;
+
+  /// The specific cause, as a sentence fragment.
+  final String cause;
+
+  const WebworkPartLoadError({
+    this.container,
+    required this.part,
+    required this.sectionId,
+    this.line,
+    required this.cause,
+  });
+
+  /// One line for a person: container, part, line and cause.
+  String get message => [
+        if (container != null) '$container: ',
+        part,
+        if (line != null) ', line $line',
+        ': $cause',
+      ].join();
+
+  @override
+  String toString() => 'WebworkPartLoadError: $message';
+}

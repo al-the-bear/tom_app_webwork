@@ -102,6 +102,19 @@ class WebworkDocument {
   /// one, which strips nothing.
   final List<String> storedWarnings;
 
+  /// The parts of the container this document was read from that could not
+  /// be loaded (D33 §2.5) — absent from [sections], left untouched on disk by
+  /// a save back into the same container. Empty for a document that loaded
+  /// whole.
+  List<WebworkPartLoadError> get partLoadErrors =>
+      List.unmodifiable(_partLoadErrors);
+  final List<WebworkPartLoadError> _partLoadErrors = [];
+
+  /// Records that a store could not load one part. Load-time only: the stores
+  /// call it while building the document, before [markClean].
+  void adoptPartLoadError(WebworkPartLoadError error) =>
+      _partLoadErrors.add(error);
+
   WebworkDocument({
     required this.rootId,
     Map<String, WebworkSection>? sections,
@@ -1075,6 +1088,7 @@ class WebworkDocument {
     for (final record in _conflicts.values) {
       copy._conflicts[record.sectionId] = record.clone();
     }
+    copy._partLoadErrors.addAll(_partLoadErrors);
     // Shared, not duplicated: an asset is immutable bytes under its own hash,
     // so the copy can name the same objects without either side seeing the
     // other change.

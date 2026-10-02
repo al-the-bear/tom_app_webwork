@@ -274,7 +274,7 @@
               },
               "source": {
                 "type": "string",
-                "description": "Opaque to the format layer: never parsed, tokenized, reformatted, or validated as Dart. A section whose source does not compile is a valid section. MAY be empty. The one designated block-scalar key of §3.4 rule 4."
+                "description": "Opaque to the format layer: never parsed, tokenized, reformatted, or validated as Dart. A section whose source does not compile is a valid section. MAY be empty. The one designated block-scalar key of §3.4 rule 4: written as a YAML literal block scalar (`|` with a trailing newline, `|-` without, never `|+`; content two spaces deeper than the key; `|2`/`|2-` when the first line is empty or starts with a space; `\"\"` when empty or whitespace-only), read in any YAML representation (D33 §2.3)."
               }
             }
           }

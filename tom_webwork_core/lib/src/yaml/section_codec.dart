@@ -1,7 +1,9 @@
 import 'package:yaml/yaml.dart' as yaml;
 
+import '../model/errors.dart';
 import '../model/password_exclusion.dart';
 import '../model/ref.dart';
+import '../model/script.dart';
 import '../model/section.dart';
 import 'yaml_writer.dart';
 
@@ -103,19 +105,53 @@ class SectionCodec {
               'appointments': (v) => _orderedItems(v, _appointmentKeys),
             },
           ),
-        WebworkSectionType.script =>
-          _orderedMapping(section.content, const ['language', 'source']),
+        // D33 §2.4 normalization is a writer's duty, and every writer in this
+        // codebase does it; running it here as well makes "no `\r` survives
+        // into a fragment" hold for a caller that built a body by hand.
+        WebworkSectionType.script => _orderedMapping(
+            webworkNormalizeScriptContent(section.content),
+            const ['language', 'source']),
         WebworkSectionType.container ||
         WebworkSectionType.password =>
           section.content,
       };
 
   /// Serializes a section to its canonical YAML fragment.
-  String encode(WebworkSection section) => emitYamlDocument(toMap(section));
+  ///
+  /// A `script` section's `content.source` is the one designated block-scalar
+  /// key of §3.4 rule 4 and is written as a literal block scalar (D33 §2.3,
+  /// [emitLiteralBlock]); every other string follows rule 4.
+  String encode(WebworkSection section) => emitYamlDocument(
+        toMap(section),
+        blockScalarPath: section.type == WebworkSectionType.script
+            ? scriptSourcePath
+            : null,
+      );
 
-  /// Parses a canonical YAML fragment back into a section.
+  /// The designated block-scalar key of format 1.0 (§3.4 rule 4, D33 §2.3).
+  static const List<String> scriptSourcePath = ['content', 'source'];
+
+  /// Parses a YAML fragment back into a section.
+  ///
+  /// Lenient, as D33 §2.3 rule 5 requires: any representation that decodes to
+  /// the string is accepted — a quoted, folded or differently indented
+  /// `source` loads, and is rewritten canonically by the next [encode]. A
+  /// fragment the parser rejects because a tab sits in a block scalar's
+  /// indentation throws [WebworkBlockScalarTabException] naming the line
+  /// (§2.5), so the store can report the cause against the part; any other
+  /// parse failure propagates as the parser's own exception.
   WebworkSection decode(String yamlText) {
-    final map = toPlain(yaml.loadYaml(yamlText)) as Map<String, Object?>;
+    final Object? parsed;
+    try {
+      parsed = yaml.loadYaml(yamlText);
+    } on yaml.YamlException catch (e) {
+      final line = webworkBlockScalarTabLine(yamlText);
+      if (line != null) {
+        throw WebworkBlockScalarTabException(line, parserMessage: e.message);
+      }
+      rethrow;
+    }
+    final map = toPlain(parsed) as Map<String, Object?>;
     return fromMap(map);
   }
 
@@ -150,6 +186,54 @@ class SectionCodec {
       template: readsMarkers && ((map['template'] as bool?) ?? false),
     );
   }
+}
+
+/// The 1-based line of the first tab that sits in a block scalar's
+/// **indentation** in [text], or null when there is none (D33 §2.5).
+///
+/// A tab *after* a block's indentation is content and legal (D33 §2.4); one
+/// before the indentation is reached is what makes the fragment ill-formed.
+/// The block's indentation is the explicit indicator when the header has one,
+/// else the first non-empty line's — as YAML infers it.
+int? webworkBlockScalarTabLine(String text) {
+  final header = RegExp(
+      r'^( *)(?:- +)*[^#\s].*?:[ \t]+[|>]([1-9]?)[+-]?([1-9]?)[ \t]*(?:#.*)?$');
+  final lines = text.split('\n');
+  int? parent; // the header line's indentation, while inside a block
+  int? content; // the block's content indentation, once known
+  for (var i = 0; i < lines.length; i++) {
+    final line = lines[i].endsWith('\r')
+        ? lines[i].substring(0, lines[i].length - 1)
+        : lines[i];
+    if (parent != null) {
+      var spaces = 0;
+      while (spaces < line.length && line.codeUnitAt(spaces) == 0x20) {
+        spaces++;
+      }
+      final rest = line.substring(spaces);
+      final blank = rest.trim().isEmpty;
+      final tabAt = rest.startsWith('\t');
+      if (tabAt && (content == null || spaces < content)) {
+        if (content != null || spaces > parent || !blank) return i + 1;
+      }
+      if (blank) continue;
+      if (content == null && spaces > parent) {
+        content = spaces;
+        continue;
+      }
+      if (content != null && spaces >= content) continue;
+      parent = null;
+      content = null;
+    }
+    final match = header.firstMatch(line);
+    if (match != null) {
+      parent = match.group(1)!.length;
+      final digit =
+          match.group(2)!.isNotEmpty ? match.group(2)! : match.group(3)!;
+      content = digit.isEmpty ? null : parent + int.parse(digit);
+    }
+  }
+  return null;
 }
 
 /// §7.3's shared todo field set, "emitted in exactly this order".

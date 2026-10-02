@@ -3,6 +3,7 @@ import 'dart:async';
 import '../model/change_event.dart';
 import '../model/document.dart';
 import '../model/ref.dart';
+import '../model/script.dart';
 import '../model/section.dart';
 import '../ops/instantiate.dart';
 import '../ops/sheet_structure.dart';
@@ -135,14 +136,28 @@ void _applyCommand(
     return Map<String, Object?>.from(value as Map);
   }
 
+  // D33 §2.4: a script body is normalized at the DOM boundary, so every D32
+  // write — a script's `ScriptView.source`, a `setContent`, a D35 agent tool —
+  // stores what the next save writes. Here because this is the one function
+  // every DOM write runs through, on both sides of the isolate boundary, so
+  // the worker's replica and the UI document normalize identically.
+  Map<String, Object?>? scriptBody(
+    Map<String, Object?>? content,
+    WebworkSectionType? type,
+  ) =>
+      content != null && type == WebworkSectionType.script
+          ? webworkNormalizeScriptContent(content)
+          : content;
+
   switch (command.kind) {
     case WebworkDomCommandKind.createSection:
+      final type = WebworkSectionType.parse(str('type'));
       document.createSection(
         id: str('id'),
-        type: WebworkSectionType.parse(str('type')),
+        type: type,
         headline: strOrNull('headline') ?? '',
         categories: stringList('categories'),
-        content: mapOf('content'),
+        content: scriptBody(mapOf('content'), type),
         parentId: strOrNull('parentId'),
         index: intOrNull('index'),
         embedded: boolOf('embedded'),
@@ -166,7 +181,8 @@ void _applyCommand(
     case WebworkDomCommandKind.updateContent:
       document.updateContent(
         str('id'),
-        mapOf('content') ?? const {},
+        scriptBody(mapOf('content'), document.sections[str('id')]?.type) ??
+            const {},
         label: 'Script: edit content',
         origin: origin,
       );
