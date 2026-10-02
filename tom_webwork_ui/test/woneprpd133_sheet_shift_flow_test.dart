@@ -113,68 +113,60 @@ Future<WebworkAppState> openTwo(
     ),
   );
 
-  final home = WebworkDocument(rootId: _idRoot)
-    ..adoptSection(
-      WebworkSection(
-        id: _idRoot,
-        headline: 'Root',
-        type: WebworkSectionType.container,
-        children: const [
-          WebworkChild(ref: WebworkRef(sectionId: _idHost)),
-          WebworkChild(ref: WebworkRef(sectionId: _idScript)),
+  final home = WebworkDocument.of(rootId: _idRoot, sections: [
+    WebworkSection(
+      id: _idRoot,
+      headline: 'Root',
+      type: WebworkSectionType.container,
+      children: const [
+        WebworkChild(ref: WebworkRef(sectionId: _idHost)),
+        WebworkChild(ref: WebworkRef(sectionId: _idScript)),
+      ],
+    ),
+    WebworkSection(
+      id: _idHost,
+      headline: 'Budget',
+      type: WebworkSectionType.spreadsheet,
+      content: {
+        'columns': [
+          {'key': 'A'},
+          {'key': 'B'},
         ],
-      ),
-    )
-    ..adoptSection(
-      WebworkSection(
-        id: _idHost,
-        headline: 'Budget',
-        type: WebworkSectionType.spreadsheet,
-        content: {
-          'columns': [
-            {'key': 'A'},
-            {'key': 'B'},
-          ],
-          'cells': {
-            'A1': {'value': 2},
-            'A2': {'value': 3},
-            'B2': {'formula': '=A1+A2'},
-          },
+        'cells': {
+          'A1': {'value': 2},
+          'A2': {'value': 3},
+          'B2': {'formula': '=A1+A2'},
         },
-      ),
-    )
-    ..adoptSection(
-      WebworkSection(
-        id: _idScript,
-        headline: 'Tidy',
-        type: WebworkSectionType.script,
-        content: {'language': 'dart', 'source': 'int main() => 0;'},
-      ),
-    );
-  final other = WebworkDocument(rootId: _idRoot)
-    ..adoptSection(
-      WebworkSection(
-        id: _idRoot,
-        headline: 'Other root',
-        type: WebworkSectionType.container,
-        children: const [WebworkChild(ref: WebworkRef(sectionId: _idReader))],
-      ),
-    )
-    ..adoptSection(
-      WebworkSection(
-        id: _idReader,
-        headline: 'Reader',
-        type: WebworkSectionType.spreadsheet,
-        content: {
-          'columns': [
-            {'key': 'A'},
-          ],
-          'cells': {
-            'A1': {'formula': "='$_home#$_idHost'!B2*2"},
-          },
+      },
+    ),
+    WebworkSection(
+      id: _idScript,
+      headline: 'Tidy',
+      type: WebworkSectionType.script,
+      content: {'language': 'dart', 'source': 'int main() => 0;'},
+    ),
+  ]);
+  final other = WebworkDocument.of(rootId: _idRoot, sections: [
+    WebworkSection(
+      id: _idRoot,
+      headline: 'Other root',
+      type: WebworkSectionType.container,
+      children: const [WebworkChild(ref: WebworkRef(sectionId: _idReader))],
+    ),
+    WebworkSection(
+      id: _idReader,
+      headline: 'Reader',
+      type: WebworkSectionType.spreadsheet,
+      content: {
+        'columns': [
+          {'key': 'A'},
+        ],
+        'cells': {
+          'A1': {'formula': "='$_home#$_idHost'!B2*2"},
         },
-      ),
-    );
+      },
+    ),
+  ]);
   state.workspace
     ..openDocument(WebworkOpenDocument(locator: _home, document: home))
     ..openDocument(WebworkOpenDocument(locator: _other, document: other));

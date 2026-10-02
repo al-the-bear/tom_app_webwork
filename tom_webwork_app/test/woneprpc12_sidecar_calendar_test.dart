@@ -60,8 +60,8 @@ final class _MemoryStore extends WebworkAnnotationStoreBase {
 }
 
 WebworkDocument doc() {
-  final d = WebworkDocument(rootId: idRoot)
-    ..adoptSection(WebworkSection(
+  final d = WebworkDocument.of(rootId: idRoot, sections: [
+    WebworkSection(
       id: idRoot,
       headline: 'Root',
       type: WebworkSectionType.container,
@@ -69,8 +69,8 @@ WebworkDocument doc() {
         const WebworkChild(ref: WebworkRef(sectionId: idCalendar)),
         const WebworkChild(ref: WebworkRef(sectionId: idText)),
       ],
-    ))
-    ..adoptSection(WebworkSection(
+    ),
+    WebworkSection(
       id: idCalendar,
       headline: 'Team calendar',
       type: WebworkSectionType.calendar,
@@ -87,12 +87,13 @@ WebworkDocument doc() {
           },
         ],
       },
-    ))
-    ..adoptSection(WebworkSection(
+    ),
+    WebworkSection(
       id: idText,
       headline: 'Chapter 1',
       type: WebworkSectionType.text,
-    ));
+    ),
+  ]);
   return d;
 }
 
@@ -256,7 +257,7 @@ void main() {
 
     final document = doc();
     const idOther = '00000000-0000-4000-8000-00000000000d';
-    document.adoptSection(WebworkSection(
+    document.attachSection(WebworkSection(
       id: idOther,
       headline: 'Other calendar',
       type: WebworkSectionType.calendar,

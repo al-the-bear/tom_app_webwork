@@ -91,7 +91,7 @@ WebworkChild embed(String? locator, String id) => WebworkChild(
 WebworkDocument mainDocument() {
   final d = WebworkDocument(rootId: idMain);
   d
-    ..adoptSection(WebworkSection(
+    ..attachSection(WebworkSection(
       id: idMain,
       headline: 'Main',
       type: WebworkSectionType.container,
@@ -101,12 +101,12 @@ WebworkDocument mainDocument() {
         WebworkChild(ref: WebworkRef(sectionId: idScript)),
       ],
     ))
-    ..adoptSection(text(idChapter, 'Chapter', 'main body',
+    ..attachSection(text(idChapter, 'Chapter', 'main body',
         children: [embed(handbookRef, idHb)]))
-    ..adoptSection(sheet(idSheet, {'formula': "='$handbookRef#$idHbSheet'!A1+1"}))
-    ..adoptSection(script(idScript,
+    ..attachSection(sheet(idSheet, {'formula': "='$handbookRef#$idHbSheet'!A1+1"}))
+    ..attachSection(script(idScript,
         "print('main');\n// webwork:embed $handbookRef#$idHbScript"))
-    ..adoptSection(text(idHbInner, 'Decoy', 'WRONG: main holds no inner part'));
+    ..attachSection(text(idHbInner, 'Decoy', 'WRONG: main holds no inner part'));
   return d;
 }
 
@@ -115,7 +115,7 @@ WebworkDocument mainDocument() {
 WebworkDocument handbook(String place) {
   final d = WebworkDocument(rootId: idHbRoot);
   d
-    ..adoptSection(WebworkSection(
+    ..attachSection(WebworkSection(
       id: idHbRoot,
       headline: 'Handbook',
       type: WebworkSectionType.container,
@@ -125,12 +125,12 @@ WebworkDocument handbook(String place) {
         WebworkChild(ref: WebworkRef(sectionId: idHbScript)),
       ],
     ))
-    ..adoptSection(text(idHb, 'Handbook part', 'handbook body $place',
+    ..attachSection(text(idHb, 'Handbook part', 'handbook body $place',
         children: [embed(appendixRef, idApp), embed(null, idHbInner)]))
-    ..adoptSection(text(idHbInner, 'Inner part', 'inner body $place'))
-    ..adoptSection(
+    ..attachSection(text(idHbInner, 'Inner part', 'inner body $place'))
+    ..attachSection(
         sheet(idHbSheet, {'formula': "='$appendixRef#$idAppSheet'!A1*10"}))
-    ..adoptSection(script(idHbScript,
+    ..attachSection(script(idHbScript,
         "print('handbook $place');\n// webwork:embed $appendixRef#$idAppScript"));
   return d;
 }
@@ -139,9 +139,9 @@ WebworkDocument handbook(String place) {
 WebworkDocument appendix(String place, int value) {
   final d = WebworkDocument(rootId: idApp);
   d
-    ..adoptSection(text(idApp, 'Appendix', 'appendix body $place'))
-    ..adoptSection(sheet(idAppSheet, {'value': value}))
-    ..adoptSection(script(idAppScript, "print('appendix $place');"));
+    ..attachSection(text(idApp, 'Appendix', 'appendix body $place'))
+    ..attachSection(sheet(idAppSheet, {'value': value}))
+    ..attachSection(script(idAppScript, "print('appendix $place');"));
   return d;
 }
 

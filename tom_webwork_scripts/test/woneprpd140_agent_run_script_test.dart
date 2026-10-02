@@ -11,34 +11,29 @@ const idRoot = '00000000-0000-4000-8000-0000000014d0';
 const idNote = '00000000-0000-4000-8000-0000000014d1';
 const idScript = '00000000-0000-4000-8000-0000000014d2';
 
-WebworkDocument documentWith(String source) => WebworkDocument(rootId: idRoot)
-  ..adoptSection(
-    WebworkSection(
-      id: idRoot,
-      headline: 'Root',
-      type: WebworkSectionType.container,
-      children: const [
-        WebworkChild(ref: WebworkRef(sectionId: idNote)),
-        WebworkChild(ref: WebworkRef(sectionId: idScript)),
-      ],
-    ),
-  )
-  ..adoptSection(
-    WebworkSection(
-      id: idNote,
-      headline: 'Note',
-      type: WebworkSectionType.text,
-      content: const {'blocks': []},
-    ),
-  )
-  ..adoptSection(
-    WebworkSection(
-      id: idScript,
-      headline: 'Tidy',
-      type: WebworkSectionType.script,
-      content: {'language': 'dart', 'source': source},
-    ),
-  );
+WebworkDocument documentWith(String source) => WebworkDocument.of(rootId: idRoot, sections: [
+  WebworkSection(
+    id: idRoot,
+    headline: 'Root',
+    type: WebworkSectionType.container,
+    children: const [
+      WebworkChild(ref: WebworkRef(sectionId: idNote)),
+      WebworkChild(ref: WebworkRef(sectionId: idScript)),
+    ],
+  ),
+  WebworkSection(
+    id: idNote,
+    headline: 'Note',
+    type: WebworkSectionType.text,
+    content: const {'blocks': []},
+  ),
+  WebworkSection(
+    id: idScript,
+    headline: 'Tidy',
+    type: WebworkSectionType.script,
+    content: {'language': 'dart', 'source': source},
+  ),
+]);
 
 WebworkAgentToolBinding bindingFor(
   WebworkDocument doc,

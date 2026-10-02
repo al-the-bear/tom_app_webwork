@@ -116,31 +116,32 @@ final loudAggregate = WebworkAggregateSyncStatus(
 /// A document deep enough that the section frame's breadcrumb has four rungs,
 /// each with a headline long enough to matter.
 WebworkDocument deepDocument() {
-  final d = WebworkDocument(rootId: idRoot);
-  d.adoptSection(WebworkSection(
-    id: idRoot,
-    headline: 'The Distributed Systems Handbook, Second Edition',
-    type: WebworkSectionType.container,
-    children: [WebworkChild(ref: const WebworkRef(sectionId: idPart))],
-  ));
-  d.adoptSection(WebworkSection(
-    id: idPart,
-    headline: 'Part III — Replication, Consistency and Recovery',
-    type: WebworkSectionType.container,
-    children: [WebworkChild(ref: const WebworkRef(sectionId: idChapter))],
-  ));
-  d.adoptSection(WebworkSection(
-    id: idChapter,
-    headline: longHeadline,
-    type: WebworkSectionType.container,
-    children: [WebworkChild(ref: const WebworkRef(sectionId: idLeaf))],
-  ));
-  d.adoptSection(WebworkSection(
-    id: idLeaf,
-    headline: 'Worked example — a three-way merge over a partitioned replica',
-    type: WebworkSectionType.text,
-    content: {'text': 'The body of the section.'},
-  ));
+  final d = WebworkDocument.of(rootId: idRoot, sections: [
+    WebworkSection(
+      id: idRoot,
+      headline: 'The Distributed Systems Handbook, Second Edition',
+      type: WebworkSectionType.container,
+      children: [WebworkChild(ref: const WebworkRef(sectionId: idPart))],
+    ),
+    WebworkSection(
+      id: idPart,
+      headline: 'Part III — Replication, Consistency and Recovery',
+      type: WebworkSectionType.container,
+      children: [WebworkChild(ref: const WebworkRef(sectionId: idChapter))],
+    ),
+    WebworkSection(
+      id: idChapter,
+      headline: longHeadline,
+      type: WebworkSectionType.container,
+      children: [WebworkChild(ref: const WebworkRef(sectionId: idLeaf))],
+    ),
+    WebworkSection(
+      id: idLeaf,
+      headline: 'Worked example — a three-way merge over a partitioned replica',
+      type: WebworkSectionType.text,
+      content: {'text': 'The body of the section.'},
+    ),
+  ]);
   return d;
 }
 
@@ -430,18 +431,19 @@ String tallHeadline(int n) => 'Appendix ${n + 1} — a worked example of '
 /// A document whose tree, table of contents and search results each run to
 /// several screens.
 WebworkDocument tallDocument() {
-  final d = WebworkDocument(rootId: idRoot);
-  d.adoptSection(WebworkSection(
-    id: idRoot,
-    headline: 'The Distributed Systems Handbook, Second Edition',
-    type: WebworkSectionType.container,
-    children: [
-      for (var n = 0; n < tallCount; n++)
-        WebworkChild(ref: WebworkRef(sectionId: tallId(n))),
-    ],
-  ));
+  final d = WebworkDocument.of(rootId: idRoot, sections: [
+    WebworkSection(
+      id: idRoot,
+      headline: 'The Distributed Systems Handbook, Second Edition',
+      type: WebworkSectionType.container,
+      children: [
+        for (var n = 0; n < tallCount; n++)
+          WebworkChild(ref: WebworkRef(sectionId: tallId(n))),
+      ],
+    ),
+  ]);
   for (var n = 0; n < tallCount; n++) {
-    d.adoptSection(text(tallId(n), tallHeadline(n), 'Appendix body $n.'));
+    d.attachSection(text(tallId(n), tallHeadline(n), 'Appendix body $n.'));
   }
   return d;
 }
@@ -450,31 +452,32 @@ const idTasks = '00000000-0000-4000-8000-000000000201';
 
 /// A document whose one task list runs to several screens of the Boards area.
 WebworkDocument taskDocument() {
-  final d = WebworkDocument(rootId: idRoot);
-  d.adoptSection(WebworkSection(
-    id: idRoot,
-    headline: 'Operations',
-    type: WebworkSectionType.container,
-    children: const [WebworkChild(ref: WebworkRef(sectionId: idTasks))],
-  ));
-  d.adoptSection(WebworkSection(
-    id: idTasks,
-    headline: 'Everything that has to happen before the release',
-    type: WebworkSectionType.todo,
-    content: {
-      'items': [
-        for (var n = 0; n < tallCount; n++)
-          {
-            // Padded, so the order of the ids is the order of the numbers.
-            'id': 'task-${n.toString().padLeft(2, '0')}',
-            'title': 'Task ${n + 1} — verify the replicated cluster '
-                'recovers from a partition without operator action',
-            'status': 'not-started',
-            'priority': 'high',
-          },
-      ],
-    },
-  ));
+  final d = WebworkDocument.of(rootId: idRoot, sections: [
+    WebworkSection(
+      id: idRoot,
+      headline: 'Operations',
+      type: WebworkSectionType.container,
+      children: const [WebworkChild(ref: WebworkRef(sectionId: idTasks))],
+    ),
+    WebworkSection(
+      id: idTasks,
+      headline: 'Everything that has to happen before the release',
+      type: WebworkSectionType.todo,
+      content: {
+        'items': [
+          for (var n = 0; n < tallCount; n++)
+            {
+              // Padded, so the order of the ids is the order of the numbers.
+              'id': 'task-${n.toString().padLeft(2, '0')}',
+              'title': 'Task ${n + 1} — verify the replicated cluster '
+                  'recovers from a partition without operator action',
+              'status': 'not-started',
+              'priority': 'high',
+            },
+        ],
+      },
+    ),
+  ]);
   return d;
 }
 

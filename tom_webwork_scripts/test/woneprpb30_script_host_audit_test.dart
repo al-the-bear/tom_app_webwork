@@ -23,21 +23,22 @@ const idNote = '7f3c9e21-2222-4a5b-8c6d-000000000002';
 final t0 = DateTime.utc(2026, 9, 5, 9);
 
 WebworkDocument sampleDoc() {
-  final doc = WebworkDocument(rootId: idRoot);
-  doc.adoptSection(WebworkSection(
-    id: idRoot,
-    headline: 'Programmable Handbook',
-    type: WebworkSectionType.container,
-    created: t0,
-    children: [WebworkChild(ref: WebworkRef(sectionId: idNote))],
-  ));
-  doc.adoptSection(WebworkSection(
-    id: idNote,
-    headline: 'Note',
-    type: WebworkSectionType.text,
-    created: t0,
-    content: {'text': 'A note.'},
-  ));
+  final doc = WebworkDocument.of(rootId: idRoot, sections: [
+    WebworkSection(
+      id: idRoot,
+      headline: 'Programmable Handbook',
+      type: WebworkSectionType.container,
+      created: t0,
+      children: [WebworkChild(ref: WebworkRef(sectionId: idNote))],
+    ),
+    WebworkSection(
+      id: idNote,
+      headline: 'Note',
+      type: WebworkSectionType.text,
+      created: t0,
+      content: {'text': 'A note.'},
+    ),
+  ]);
   return doc;
 }
 

@@ -15,51 +15,46 @@ const idRoot = '7f3c9e21-1111-4a5b-8c6d-000000001331';
 const idSheet = '7f3c9e21-3333-4a5b-8c6d-000000001332';
 const idReader = '7f3c9e21-3333-4a5b-8c6d-000000001333';
 
-WebworkDocument sampleDoc() => WebworkDocument(rootId: idRoot)
-  ..adoptSection(
-    WebworkSection(
-      id: idRoot,
-      headline: 'Root',
-      type: WebworkSectionType.container,
-      children: [
-        WebworkChild(ref: WebworkRef(sectionId: idSheet)),
-        WebworkChild(ref: WebworkRef(sectionId: idReader)),
+WebworkDocument sampleDoc() => WebworkDocument.of(rootId: idRoot, sections: [
+  WebworkSection(
+    id: idRoot,
+    headline: 'Root',
+    type: WebworkSectionType.container,
+    children: [
+      WebworkChild(ref: WebworkRef(sectionId: idSheet)),
+      WebworkChild(ref: WebworkRef(sectionId: idReader)),
+    ],
+  ),
+  WebworkSection(
+    id: idSheet,
+    headline: 'Numbers',
+    type: WebworkSectionType.spreadsheet,
+    content: {
+      'columns': [
+        {'key': 'A'},
+        {'key': 'B'},
       ],
-    ),
-  )
-  ..adoptSection(
-    WebworkSection(
-      id: idSheet,
-      headline: 'Numbers',
-      type: WebworkSectionType.spreadsheet,
-      content: {
-        'columns': [
-          {'key': 'A'},
-          {'key': 'B'},
-        ],
-        'cells': {
-          'A1': {'value': 2},
-          'A2': {'value': 3},
-          'B2': {'formula': '=A1+A2'},
-        },
+      'cells': {
+        'A1': {'value': 2},
+        'A2': {'value': 3},
+        'B2': {'formula': '=A1+A2'},
       },
-    ),
-  )
-  ..adoptSection(
-    WebworkSection(
-      id: idReader,
-      headline: 'Reader',
-      type: WebworkSectionType.spreadsheet,
-      content: {
-        'columns': [
-          {'key': 'A'},
-        ],
-        'cells': {
-          'A1': {'formula': "='#$idSheet'!B2"},
-        },
+    },
+  ),
+  WebworkSection(
+    id: idReader,
+    headline: 'Reader',
+    type: WebworkSectionType.spreadsheet,
+    content: {
+      'columns': [
+        {'key': 'A'},
+      ],
+      'cells': {
+        'A1': {'formula': "='#$idSheet'!B2"},
       },
-    ),
-  );
+    },
+  ),
+]);
 
 String? formulaAt(WebworkSection s, String a1) => const WebworkSheetCodec()
     .sheetFromSection(s)

@@ -20,7 +20,7 @@ const idIntro = 'd3000000-0000-4000-8000-000000000002';
 
 WebworkDocument _doc() {
   final doc = WebworkDocument(rootId: idRoot);
-  doc.adoptSection(WebworkSection(
+  doc.attachSection(WebworkSection(
     id: idRoot,
     headline: 'Root',
     type: WebworkSectionType.container,
@@ -119,7 +119,7 @@ void main() {
       addTearDown(stack.dispose);
 
       final inverse = doc.recordConflict(_record(loser: 'second'));
-      expect(inverse.previousRecord!.loser, 'first');
+      expect(inverse!.previousRecord!.loser, 'first');
       expect(doc.conflictFor(idIntro)!.loser, 'second');
 
       await stack.undo();

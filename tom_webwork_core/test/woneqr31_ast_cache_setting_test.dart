@@ -71,7 +71,7 @@ void main() {
 
     test('WONEQR31-S5: a document cannot size the cache [1002]', () {
       final document = WebworkDocument(rootId: idRoot)
-        ..adoptSection(WebworkSection(
+        ..attachSection(WebworkSection(
             id: idRoot, headline: 'Root', type: WebworkSectionType.container));
       document.updatePreferences(
           WebworkPreferences.scriptingGroup, {'astCacheCapacity': 4});
@@ -87,7 +87,7 @@ void main() {
     test('WONEQR31-S6: storing a settings set on a document drops the '
         'capacity [1002]', () {
       final document = WebworkDocument(rootId: idRoot)
-        ..adoptSection(WebworkSection(
+        ..attachSection(WebworkSection(
             id: idRoot, headline: 'Root', type: WebworkSectionType.container));
       document.setScriptingPermissions(ScriptingPermissionSet.fromMap({
         'astCacheCapacity': 4,

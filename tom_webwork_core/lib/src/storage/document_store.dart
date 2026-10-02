@@ -12,14 +12,15 @@ import 'storage_failure.dart';
 
 /// An open document, together with the container revision it was read from.
 ///
-/// [document] is reassignable because a merge produces a **new**
-/// [WebworkDocument] rather than mutating either input — so after a lost CAS
-/// race the handle points at the converged document and the caller's editors
-/// re-bind to it.
+/// [document] is **final**: it is the one model of this container for as long
+/// as the handle lives. A lost CAS race and a D28 sync pull both fold the
+/// container's changes into it in place, as one undoable group ([mergeInto],
+/// D2 §7) — so editors, the undo history and every index stay bound to the
+/// object they were given.
 class WebworkOpenDocument {
   final String locator;
 
-  WebworkDocument document;
+  final WebworkDocument document;
 
   /// The container revision [document] was read from, and the revision the
   /// next save compares against. Null means "this container does not exist
@@ -471,13 +472,12 @@ class WebworkDocumentStore {
       return;
     }
     final theirs = await codec.read(storage, open.locator);
-    final result = mergeDocuments(
+    final result = mergeInto(
       open.document,
       theirs,
       base: open.base,
       locator: open.locator,
     );
-    open.document = result.merged;
     open.head = head;
     // The container now holds `theirs`, and the merged document is derived
     // from it — so it is the ancestor for a second lost race. Not cloned: it

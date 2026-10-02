@@ -104,11 +104,11 @@ void main() {
     WebworkDocument buildDoc() {
       final d = WebworkDocument(rootId: idRoot);
       d
-        ..adoptSection(textSection(idRoot, 'Root', 'root body',
+        ..attachSection(textSection(idRoot, 'Root', 'root body',
             children: [childOf(idFocus)]))
-        ..adoptSection(textSection(idFocus, 'Focus', 'focus body',
+        ..attachSection(textSection(idFocus, 'Focus', 'focus body',
             children: [childOf(idChild)]))
-        ..adoptSection(textSection(idChild, 'Child', 'child body'));
+        ..attachSection(textSection(idChild, 'Child', 'child body'));
       return d;
     }
 
@@ -138,9 +138,9 @@ void main() {
       // A long child body forces truncation under a tiny budget; the focus is
       // always kept, the child (outermost/deepest) is dropped.
       final d = WebworkDocument(rootId: idFocus)
-        ..adoptSection(textSection(idFocus, 'Focus', 'short',
+        ..attachSection(textSection(idFocus, 'Focus', 'short',
             children: [childOf(idChild)]))
-        ..adoptSection(textSection(idChild, 'Child', 'x' * 400));
+        ..attachSection(textSection(idChild, 'Child', 'x' * 400));
       final result = WebworkAiContextAssembler()
           .assemble(d, idFocus, maxContextTokens: 5);
       expect(result.metadata.truncated, isTrue);
@@ -151,9 +151,9 @@ void main() {
 
     test('password sections never contribute body text (§4)', () {
       final d = WebworkDocument(rootId: idFocus)
-        ..adoptSection(textSection(idFocus, 'Focus', 'visible',
+        ..attachSection(textSection(idFocus, 'Focus', 'visible',
             children: [childOf(idPassword)]))
-        ..adoptSection(WebworkSection(
+        ..attachSection(WebworkSection(
           id: idPassword,
           headline: 'My login',
           type: WebworkSectionType.password,
@@ -189,7 +189,7 @@ void main() {
         ]),
       );
       final d = WebworkDocument(rootId: idPassword)
-        ..adoptSection(WebworkSection(
+        ..attachSection(WebworkSection(
           id: idPassword,
           headline: 'My login',
           type: WebworkSectionType.password,
@@ -202,7 +202,7 @@ void main() {
     test('a password section that IS the focus is its title and nothing else',
         () {
       final d = WebworkDocument(rootId: idPassword)
-        ..adoptSection(WebworkSection(
+        ..attachSection(WebworkSection(
           id: idPassword,
           headline: 'My login',
           type: WebworkSectionType.password,
@@ -214,9 +214,9 @@ void main() {
 
     test('cuts cycles at the closing edge', () {
       final d = WebworkDocument(rootId: idFocus)
-        ..adoptSection(textSection(idFocus, 'Focus', 'f',
+        ..attachSection(textSection(idFocus, 'Focus', 'f',
             children: [childOf(idChild)]))
-        ..adoptSection(textSection(idChild, 'Child', 'c',
+        ..attachSection(textSection(idChild, 'Child', 'c',
             children: [childOf(idFocus)])); // back-edge to focus
       final result = WebworkAiContextAssembler().assemble(d, idFocus);
       // Focus appears once (as level-1 focus); the back-edge does not recurse.

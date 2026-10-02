@@ -52,17 +52,18 @@ Map<String, Object?> appointment(String id, String title, String day) => {
     };
 
 WebworkDocument doc() {
-  final d = WebworkDocument(rootId: idRoot);
-  d.adoptSection(WebworkSection(
-      id: idRoot, headline: 'Root', type: WebworkSectionType.container));
-  d.adoptSection(WebworkSection(
-    id: idCal,
-    headline: 'Calendar',
-    type: WebworkSectionType.calendar,
-    content: {
-      'appointments': [appointment('a1', 'Standup', '02')],
-    },
-  ));
+  final d = WebworkDocument.of(rootId: idRoot, sections: [
+    WebworkSection(
+    id: idRoot, headline: 'Root', type: WebworkSectionType.container),
+    WebworkSection(
+      id: idCal,
+      headline: 'Calendar',
+      type: WebworkSectionType.calendar,
+      content: {
+        'appointments': [appointment('a1', 'Standup', '02')],
+      },
+    ),
+  ]);
   d.markClean();
   return d;
 }

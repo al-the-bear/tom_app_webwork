@@ -185,7 +185,7 @@ void main() {
 
   group('WONEPRPD16 — an export is the same on every machine', () {
     WebworkDocument document() => WebworkDocument(rootId: 'c')
-      ..adoptSection(WebworkSection(
+      ..attachSection(WebworkSection(
         id: 'c',
         headline: 'Team calendar',
         type: WebworkSectionType.calendar,

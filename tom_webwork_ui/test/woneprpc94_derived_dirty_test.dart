@@ -43,9 +43,10 @@ WebworkAppState buildState() {
 }
 
 WebworkDocument doc() {
-  final d = WebworkDocument(rootId: idRoot);
-  d.adoptSection(WebworkSection(
-      id: idRoot, headline: 'Root', type: WebworkSectionType.container));
+  final d = WebworkDocument.of(rootId: idRoot, sections: [
+    WebworkSection(
+    id: idRoot, headline: 'Root', type: WebworkSectionType.container),
+  ]);
   d.createSection(
       id: idChild, type: WebworkSectionType.text, headline: 'Child');
   d.markClean();

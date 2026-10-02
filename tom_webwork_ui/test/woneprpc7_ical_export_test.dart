@@ -126,23 +126,24 @@ class _ExportActions implements WebworkShellActions {
 }
 
 WebworkDocument _doc() {
-  final d = WebworkDocument(rootId: _idRoot);
-  d.adoptSection(WebworkSection(
-    id: _idRoot,
-    headline: 'Root',
-    type: WebworkSectionType.container,
-    children: [
-      const WebworkChild(ref: WebworkRef(sectionId: _idCalendar)),
-      const WebworkChild(ref: WebworkRef(sectionId: _idText)),
-    ],
-  ));
+  final d = WebworkDocument.of(rootId: _idRoot, sections: [
+    WebworkSection(
+      id: _idRoot,
+      headline: 'Root',
+      type: WebworkSectionType.container,
+      children: [
+        const WebworkChild(ref: WebworkRef(sectionId: _idCalendar)),
+        const WebworkChild(ref: WebworkRef(sectionId: _idText)),
+      ],
+    ),
+  ]);
   final calendar = WebworkSection(
     id: _idCalendar,
     headline: 'Team calendar',
     type: WebworkSectionType.calendar,
   );
-  d.adoptSection(calendar);
-  d.adoptSection(WebworkSection(
+  d.attachSection(calendar);
+  d.attachSection(WebworkSection(
     id: _idText,
     headline: 'Chapter 1',
     type: WebworkSectionType.text,

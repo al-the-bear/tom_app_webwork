@@ -64,9 +64,8 @@ class WebworkWorkspaceController extends ChangeNotifier {
   /// Open documents by locator, as **handles** rather than bare models.
   ///
   /// The handle is what carries the container revision the next save compares
-  /// against, and a merge after a lost race replaces `handle.document` with a
-  /// converged model — so holding the model directly here would leave the shell
-  /// bound to a document that is no longer the one being saved.
+  /// against; its `document` is the one model for that container while it is
+  /// open — a merge after a lost race edits it in place (D2 §7).
   final Map<String, WebworkOpenDocument> _documents = {};
   final List<WebworkPane> _panes = [WebworkPane()];
 

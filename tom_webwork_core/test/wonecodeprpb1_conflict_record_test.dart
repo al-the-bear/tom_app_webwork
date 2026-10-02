@@ -23,7 +23,7 @@ final t0 = DateTime.utc(2026, 8, 2, 9, 0, 0);
 
 WebworkDocument sampleDoc() {
   final doc = WebworkDocument(rootId: idRoot);
-  doc.adoptSection(WebworkSection(
+  doc.attachSection(WebworkSection(
     id: idRoot,
     headline: 'Handbook',
     type: WebworkSectionType.container,
@@ -33,14 +33,14 @@ WebworkDocument sampleDoc() {
       WebworkChild(ref: WebworkRef(sectionId: idNotes)),
     ],
   ));
-  doc.adoptSection(WebworkSection(
+  doc.attachSection(WebworkSection(
     id: idIntro,
     headline: 'Introduction',
     type: WebworkSectionType.text,
     created: t0,
     content: {'text': 'base intro'},
   ));
-  doc.adoptSection(WebworkSection(
+  doc.attachSection(WebworkSection(
     id: idNotes,
     headline: 'Notes',
     type: WebworkSectionType.text,

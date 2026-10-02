@@ -23,43 +23,36 @@ const idSecret = '00000000-0000-4000-8000-0000000013a3';
 const sourceMarker = 'SOURCE-MARKER-d139';
 
 WebworkDocument documentWith(String source) {
-  final doc = WebworkDocument(rootId: idRoot)
-    ..adoptSection(
-      WebworkSection(
-        id: idRoot,
-        headline: 'Root',
-        type: WebworkSectionType.container,
-        children: const [
-          WebworkChild(ref: WebworkRef(sectionId: idNote)),
-          WebworkChild(ref: WebworkRef(sectionId: idScript)),
-          WebworkChild(ref: WebworkRef(sectionId: idSecret)),
-        ],
-      ),
-    )
-    ..adoptSection(
-      WebworkSection(
-        id: idNote,
-        headline: 'Note',
-        type: WebworkSectionType.text,
-        content: const {'blocks': []},
-      ),
-    )
-    ..adoptSection(
-      WebworkSection(
-        id: idScript,
-        headline: 'Tidy',
-        type: WebworkSectionType.script,
-        content: {'language': 'dart', 'source': source},
-      ),
-    )
-    ..adoptSection(
-      WebworkSection(
-        id: idSecret,
-        headline: 'Bank login',
-        type: WebworkSectionType.password,
-        content: const {'UserName': 'alexis', 'Password': 'hunter2'},
-      ),
-    );
+  final doc = WebworkDocument.of(rootId: idRoot, sections: [
+    WebworkSection(
+      id: idRoot,
+      headline: 'Root',
+      type: WebworkSectionType.container,
+      children: const [
+        WebworkChild(ref: WebworkRef(sectionId: idNote)),
+        WebworkChild(ref: WebworkRef(sectionId: idScript)),
+        WebworkChild(ref: WebworkRef(sectionId: idSecret)),
+      ],
+    ),
+    WebworkSection(
+      id: idNote,
+      headline: 'Note',
+      type: WebworkSectionType.text,
+      content: const {'blocks': []},
+    ),
+    WebworkSection(
+      id: idScript,
+      headline: 'Tidy',
+      type: WebworkSectionType.script,
+      content: {'language': 'dart', 'source': source},
+    ),
+    WebworkSection(
+      id: idSecret,
+      headline: 'Bank login',
+      type: WebworkSectionType.password,
+      content: const {'UserName': 'alexis', 'Password': 'hunter2'},
+    ),
+  ]);
   doc.markClean();
   return doc;
 }

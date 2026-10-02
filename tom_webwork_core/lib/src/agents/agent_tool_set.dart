@@ -258,7 +258,13 @@ final _getToc = WebworkAgentTool(
     for (final entry in entries) {
       var relative = entry.depth;
       if (rootId != null) {
-        final at = entry.path.indexOf(rootId);
+        // The sections the walk passed through: each hop's parent, then the
+        // entry itself.
+        final passed = [
+          for (final hop in entry.path.hops) hop.parentId,
+          entry.sectionId,
+        ];
+        final at = passed.indexOf(rootId);
         if (at < 0) continue;
         matched = true;
         relative = entry.depth - at;
@@ -268,7 +274,7 @@ final _getToc = WebworkAgentTool(
         'sectionId': entry.sectionId,
         'headline': entry.headline,
         'depth': relative,
-        'path': entry.path,
+        'path': entry.path.toJson(),
         if (entry.unresolved) 'unresolved': true,
       });
     }
@@ -629,6 +635,13 @@ void _write(void Function() body) {
       WebworkAgentErrorCode.invalidArgument,
       e.message?.toString() ?? 'Index out of range.',
       argument: 'toIndex',
+    );
+  } on ArgumentError catch (e) {
+    // The mutation API refusing a call (D2 §8.3) — an id the document does
+    // not hold, or one it already holds. The transaction did not happen.
+    throw WebworkAgentToolException(
+      WebworkAgentErrorCode.transactionFailed,
+      '${e.message ?? e}',
     );
   }
 }

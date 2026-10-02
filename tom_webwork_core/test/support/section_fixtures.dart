@@ -9,11 +9,17 @@
 /// the stamp **is** the fixture. Pinning it through a mutation would assert
 /// against the wall clock instead of against the contract.
 ///
-/// So these go in through the load path — [WebworkDocument.adoptSection] — which
-/// is the same path the bundle store, the KDBX store and the merge assembler
-/// use. That keeps the fixtures honest in both directions: they exercise the
-/// real ingest, and they cannot accidentally pass because a test was allowed a
-/// write nothing in production is allowed.
+/// So a restatement goes in through the **restore** path —
+/// [WebworkDocument.restoreSectionFields] and [WebworkDocument.restoreChildren],
+/// the bodies of an undo — which put a captured state back, stamp included,
+/// with origin `load`. That path is `@internal` and confined by the S8 seam
+/// audit (`nonRecordingWriteAllowList`); this file is the one test file the
+/// audit allows it in, so a test that needs a pinned stamp says so by
+/// importing it, and no test can pin one by accident.
+///
+/// It is no longer the load path (`adoptSection`): that one refuses an id the
+/// document already holds, since adopting over a section replaced it with no
+/// `removed` event and no inverse.
 library;
 
 import 'package:tom_webwork_core/tom_webwork_core.dart';
@@ -21,8 +27,8 @@ import 'package:tom_webwork_core/tom_webwork_core.dart';
 /// Re-states the section [id] of [document] as stored state, replacing only the
 /// fields named and carrying every other one across unchanged.
 ///
-/// Returns the new section, which is the one now in the document — the old
-/// instance is detached and must not be reused.
+/// Returns the section, which is the same instance as before — a restatement
+/// edits it in place.
 WebworkSection restateSection(
   WebworkDocument document,
   String id, {
@@ -39,20 +45,61 @@ WebworkSection restateSection(
   if (old == null) {
     throw ArgumentError.value(id, 'id', 'No such section in the document');
   }
-  final replacement = WebworkSection(
-    id: id,
-    headline: headline ?? old.headline,
-    type: type ?? old.type,
-    categories: categories ?? old.categories,
-    content: content ?? old.content,
-    children: children ?? old.children,
-    created: old.created,
-    modified: modified ?? old.modified,
-    presentation: presentation ?? old.presentation,
-    template: template ?? old.template,
+  final stamp = modified ?? old.modified;
+  if (children != null) {
+    document.restoreChildren(
+      WebworkChildrenEdit(
+        parentId: id,
+        label: 'Restate section',
+        previousChildren: children,
+        previousModified: stamp,
+      ),
+      origin: WebworkChangeOrigin.load,
+    );
+  }
+  document.restoreSectionFields(
+    WebworkSectionEdit(
+      sectionId: id,
+      label: 'Restate section',
+      previousHeadline: headline ?? old.headline,
+      previousType: type ?? old.type,
+      previousCategories: categories ?? old.categories,
+      previousContent: content ?? old.content,
+      previousPresentation: presentation ?? old.presentation,
+      previousTemplate: template ?? old.template,
+      previousModified: stamp,
+    ),
+    origin: WebworkChangeOrigin.load,
   );
-  document.adoptSection(replacement);
-  return replacement;
+  return document.sections[id]!;
+}
+
+/// Puts a whole section into a document as a fixture.
+extension WebworkFixtureDocument on WebworkDocument {
+  /// Puts [section] in: an id the document already holds is **restated** to
+  /// [section]'s fields, slots and stamp ([restateSection]); a new one is
+  /// attached through the mutation API.
+  ///
+  /// For the fixture that describes "this document, with that section as
+  /// another device stored it" — the shape a merge or sync test is built from.
+  void putSection(WebworkSection section) {
+    if (!sections.containsKey(section.id)) {
+      attachSection(section);
+      return;
+    }
+    restateSection(
+      this,
+      section.id,
+      headline: section.headline,
+      type: section.type,
+      categories: section.categories,
+      content: section.content,
+      children: section.children,
+      modified: section.modified,
+      presentation: section.presentation,
+      template: section.template,
+    );
+  }
 }
 
 /// A copy of [section] with the fields named replaced — for the unowned case,

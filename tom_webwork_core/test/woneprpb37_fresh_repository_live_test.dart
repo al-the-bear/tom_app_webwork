@@ -126,7 +126,7 @@ const bootstrapMessage = 'webwork: initialize repository';
 
 WebworkDocument sampleDoc() {
   final doc = WebworkDocument(rootId: idRoot);
-  doc.adoptSection(WebworkSection(
+  doc.attachSection(WebworkSection(
     id: idRoot,
     headline: 'Fresh Handbook',
     type: WebworkSectionType.container,
@@ -134,7 +134,7 @@ WebworkDocument sampleDoc() {
     modified: t0,
     children: [WebworkChild(ref: WebworkRef(sectionId: idIntro))],
   ));
-  doc.adoptSection(WebworkSection(
+  doc.attachSection(WebworkSection(
     id: idIntro,
     headline: 'Introduction',
     type: WebworkSectionType.text,
@@ -146,20 +146,43 @@ WebworkDocument sampleDoc() {
 }
 
 WebworkDocument withIntro(WebworkDocument doc, String text, {required DateTime at}) {
-  final clone = doc.clone();
-  final section = clone.sections[idIntro]!;
-  clone.adoptSection(WebworkSection(
-    id: section.id,
-    headline: section.headline,
-    type: section.type,
-    categories: section.categories,
-    created: section.created,
-    modified: at,
-    children: section.children,
-    content: {'text': text},
-  ));
-  return clone;
+  final section = doc.sections[idIntro]!;
+  return WebworkDocument.of(
+    rootId: doc.rootId,
+    preferences: doc.preferences.clone(),
+    sections: [
+      for (final other in doc.sections.values)
+        if (other.id == idIntro)
+          WebworkSection(
+            id: section.id,
+            headline: section.headline,
+            type: section.type,
+            categories: section.categories,
+            created: section.created,
+            modified: at,
+            children: section.children,
+            content: {'text': text},
+          )
+        else
+          other.clone(),
+    ],
+  );
 }
+
+/// [open] holding [document] instead — the same revision and ancestor, with
+/// a different working copy. A handle's document is final (D2 §7: a merge
+/// edits it in place), so a test that stands in for another device's edit
+/// builds the handle that device would hold.
+WebworkOpenDocument handleWith(
+  WebworkOpenDocument open,
+  WebworkDocument document,
+) =>
+    WebworkOpenDocument(
+      locator: open.locator,
+      document: document,
+      head: open.head,
+      base: open.base,
+    );
 
 void main() {
   final adminToken = githubRepoAdminToken;
@@ -356,10 +379,10 @@ void main() {
       // nothing about what this one can see.
       final second = device();
       await settleObject(second.storage, locator, expected: created.head);
-      final open = await second.store.open(locator);
+      var open = await second.store.open(locator);
       final at = t0.add(const Duration(minutes: 1));
-      open.document = withIntro(open.document, 'Edited by the second device',
-          at: at);
+      open = handleWith(open, withIntro(open.document, 'Edited by the second device',
+          at: at));
       final saved = await second.store.save(open, now: at);
       expect(saved.attempts, 1);
 

@@ -21,48 +21,43 @@ Map<String, Object?> paragraph(String id, String text) => {
   },
 };
 
-WebworkDocument sampleDoc() => WebworkDocument(rootId: idRoot)
-  ..adoptSection(
-    WebworkSection(
-      id: idRoot,
-      headline: 'Root',
-      type: WebworkSectionType.container,
-      children: [WebworkChild(ref: WebworkRef(sectionId: idHost))],
-    ),
-  )
-  ..adoptSection(
-    WebworkSection(
-      id: idHost,
-      headline: 'Host',
-      type: WebworkSectionType.text,
-      content: {
-        'format': webworkDocFormat,
-        'blocks': [
-          paragraph('b1', 'Before.'),
-          {
-            'id': 'e1',
-            'type': webworkEmbedBlockType,
-            'data': {webworkEmbedRefKey: '#$idInner'},
-          },
-          paragraph('b2', 'After.'),
-        ],
-      },
-      children: [
-        WebworkChild(ref: WebworkRef(sectionId: idInner), embedded: true),
+WebworkDocument sampleDoc() => WebworkDocument.of(rootId: idRoot, sections: [
+  WebworkSection(
+    id: idRoot,
+    headline: 'Root',
+    type: WebworkSectionType.container,
+    children: [WebworkChild(ref: WebworkRef(sectionId: idHost))],
+  ),
+  WebworkSection(
+    id: idHost,
+    headline: 'Host',
+    type: WebworkSectionType.text,
+    content: {
+      'format': webworkDocFormat,
+      'blocks': [
+        paragraph('b1', 'Before.'),
+        {
+          'id': 'e1',
+          'type': webworkEmbedBlockType,
+          'data': {webworkEmbedRefKey: '#$idInner'},
+        },
+        paragraph('b2', 'After.'),
       ],
-    ),
-  )
-  ..adoptSection(
-    WebworkSection(
-      id: idInner,
-      headline: 'Inner',
-      type: WebworkSectionType.text,
-      content: {
-        'format': webworkDocFormat,
-        'blocks': [paragraph('i1', 'Embedded words.')],
-      },
-    ),
-  );
+    },
+    children: [
+      WebworkChild(ref: WebworkRef(sectionId: idInner), embedded: true),
+    ],
+  ),
+  WebworkSection(
+    id: idInner,
+    headline: 'Inner',
+    type: WebworkSectionType.text,
+    content: {
+      'format': webworkDocFormat,
+      'blocks': [paragraph('i1', 'Embedded words.')],
+    },
+  ),
+]);
 
 void main() {
   test(

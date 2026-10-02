@@ -127,8 +127,8 @@ void main() {
       a.edit(idIntro, 'a intro', when: at(1));
       await a.engine.syncNow();
 
-      // B's cycle merges, which builds a **new** WebworkDocument; the unit has
-      // to re-subscribe or it goes deaf and B is never dirty again.
+      // B's cycle merges into the document it holds (D2 §7), so the unit's
+      // one subscription is still the right one after it.
       await b.engine.syncNow();
       expect(b.engine.state, WebworkSyncState.clean);
 
@@ -137,8 +137,8 @@ void main() {
       expect(b.engine.state, WebworkSyncState.dirty);
     });
 
-    test('B33-7: the pre-merge document object is no longer listened to '
-        '[0905]', () async {
+    test('B33-7: a merge keeps the document object, so an editor holding it '
+        'is still heard [0905]', () async {
       final remote = MemoryRemote();
       final a = await seedRemote(remote);
       final b = await joinRemote(remote);
@@ -149,15 +149,15 @@ void main() {
       a.edit(idIntro, 'a intro', when: at(1));
       await a.engine.syncNow();
       await b.engine.syncNow();
-      expect(identical(before, b.document), isFalse,
-          reason: 'the merge produced a new object, or this proves nothing');
+      expect(identical(before, b.document), isTrue,
+          reason: 'the merge edits the open document in place (D2 §7)');
+      expect(before.sections[idIntro]!.content['text'], 'a intro');
 
-      before.updateHeadline(idTasks, 'written to the orphan');
+      before.updateHeadline(idTasks, 'written after the merge');
 
-      expect(b.engine.state, WebworkSyncState.clean,
-          reason: 'an editor holding a stale document object is a bug in the '
-              'editor; the loop must not report its writes as pending work it '
-              'will never push');
+      expect(b.engine.state, WebworkSyncState.dirty,
+          reason: 'an editor bound before a merge is bound to the document '
+              'the loop pushes');
     });
   });
 

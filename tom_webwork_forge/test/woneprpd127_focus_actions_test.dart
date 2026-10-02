@@ -36,60 +36,53 @@ const _structural = {
   StandardEditingActions.saveActionId,
 };
 
-WebworkDocument _doc() => WebworkDocument(rootId: _idRoot)
-  ..adoptSection(
-    WebworkSection(
-      id: _idRoot,
-      headline: 'Root',
-      type: WebworkSectionType.container,
-      children: const [
-        WebworkChild(ref: WebworkRef(sectionId: _idText)),
-        WebworkChild(ref: WebworkRef(sectionId: _idSheet)),
-        WebworkChild(ref: WebworkRef(sectionId: _idSecret)),
-      ],
-    ),
-  )
-  ..adoptSection(
-    WebworkSection(
-      id: _idText,
-      headline: 'Notes',
-      type: WebworkSectionType.text,
-      content: const {
-        'blocks': [
-          {
-            'type': 'paragraph',
-            'data': {
-              'delta': [
-                {'insert': 'Hello world'},
-              ],
-            },
+WebworkDocument _doc() => WebworkDocument.of(rootId: _idRoot, sections: [
+  WebworkSection(
+    id: _idRoot,
+    headline: 'Root',
+    type: WebworkSectionType.container,
+    children: const [
+      WebworkChild(ref: WebworkRef(sectionId: _idText)),
+      WebworkChild(ref: WebworkRef(sectionId: _idSheet)),
+      WebworkChild(ref: WebworkRef(sectionId: _idSecret)),
+    ],
+  ),
+  WebworkSection(
+    id: _idText,
+    headline: 'Notes',
+    type: WebworkSectionType.text,
+    content: const {
+      'blocks': [
+        {
+          'type': 'paragraph',
+          'data': {
+            'delta': [
+              {'insert': 'Hello world'},
+            ],
           },
-        ],
-      },
-    ),
-  )
-  ..adoptSection(
-    WebworkSection(
-      id: _idSheet,
-      headline: 'Numbers',
-      type: WebworkSectionType.spreadsheet,
-      content: const {
-        'columns': [
-          {'key': 'A'},
-        ],
-        'cells': {
-          'A1': {'value': 'forty-two'},
         },
+      ],
+    },
+  ),
+  WebworkSection(
+    id: _idSheet,
+    headline: 'Numbers',
+    type: WebworkSectionType.spreadsheet,
+    content: const {
+      'columns': [
+        {'key': 'A'},
+      ],
+      'cells': {
+        'A1': {'value': 'forty-two'},
       },
-    ),
-  )
-  ..adoptSection(
-    WebworkSection(
-      id: _idSecret,
-      headline: 'Vault',
-      type: WebworkSectionType.password,
-    ),
-  );
+    },
+  ),
+  WebworkSection(
+    id: _idSecret,
+    headline: 'Vault',
+    type: WebworkSectionType.password,
+  ),
+]);
 
 ({WebworkAppState app, ForgeWebworkEditor editor}) _hosted() {
   final keys = WebworkKeyController(

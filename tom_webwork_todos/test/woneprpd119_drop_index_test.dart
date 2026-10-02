@@ -17,50 +17,45 @@ const idRoot = '00000000-0000-4000-8000-000000001191';
 const idTodos = '00000000-0000-4000-8000-000000001192';
 const idBoard = '00000000-0000-4000-8000-000000001193';
 
-WebworkDocument _document() => WebworkDocument(rootId: idRoot)
-  ..adoptSection(
-    WebworkSection(
-      id: idRoot,
-      headline: 'Root',
-      type: WebworkSectionType.container,
-      children: const [
-        WebworkChild(ref: WebworkRef(sectionId: idTodos)),
-        WebworkChild(ref: WebworkRef(sectionId: idBoard)),
+WebworkDocument _document() => WebworkDocument.of(rootId: idRoot, sections: [
+  WebworkSection(
+    id: idRoot,
+    headline: 'Root',
+    type: WebworkSectionType.container,
+    children: const [
+      WebworkChild(ref: WebworkRef(sectionId: idTodos)),
+      WebworkChild(ref: WebworkRef(sectionId: idBoard)),
+    ],
+  ),
+  WebworkSection(
+    id: idTodos,
+    headline: 'Tasks',
+    type: WebworkSectionType.todo,
+    content: const {
+      'items': [
+        {'id': 'i1', 'title': 'Write it', 'status': 'not-started'},
+        {'id': 'i2', 'title': 'Shipped', 'status': 'completed'},
       ],
-    ),
-  )
-  ..adoptSection(
-    WebworkSection(
-      id: idTodos,
-      headline: 'Tasks',
-      type: WebworkSectionType.todo,
-      content: const {
-        'items': [
-          {'id': 'i1', 'title': 'Write it', 'status': 'not-started'},
-          {'id': 'i2', 'title': 'Shipped', 'status': 'completed'},
-        ],
-      },
-    ),
-  )
-  ..adoptSection(
-    WebworkSection(
-      id: idBoard,
-      headline: 'Board',
-      type: WebworkSectionType.kanban,
-      content: const {
-        'columns': [
-          {
-            'name': 'Open',
-            'match': {'status': 'not-started'},
-          },
-          {
-            'name': 'Done',
-            'match': {'status': 'completed'},
-          },
-        ],
-      },
-    ),
-  );
+    },
+  ),
+  WebworkSection(
+    id: idBoard,
+    headline: 'Board',
+    type: WebworkSectionType.kanban,
+    content: const {
+      'columns': [
+        {
+          'name': 'Open',
+          'match': {'status': 'not-started'},
+        },
+        {
+          'name': 'Done',
+          'match': {'status': 'completed'},
+        },
+      ],
+    },
+  ),
+]);
 
 WebworkTodoStatus _statusOf(WebworkDocument doc, String id) =>
     const WebworkTodoCodec()

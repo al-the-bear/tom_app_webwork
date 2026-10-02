@@ -62,7 +62,7 @@ List<String> brokenPages(String html) => [
 WebworkDocument documentWith(List<WebworkSection> sections) {
   final document = WebworkDocument(rootId: sections.first.id);
   for (final section in sections) {
-    document.adoptSection(section);
+    document.attachSection(section);
   }
   return document;
 }

@@ -30,18 +30,19 @@ Map<String, Object?> block(String type, String text,
     };
 
 WebworkContentViewContext contextFor(List<Object?> blocks) {
-  final document = WebworkDocument(rootId: idRoot)
-    ..adoptSection(WebworkSection(
+  final document = WebworkDocument.of(rootId: idRoot, sections: [
+    WebworkSection(
       id: idRoot,
       headline: 'Root',
       type: WebworkSectionType.container,
-    ))
-    ..adoptSection(WebworkSection(
+    ),
+    WebworkSection(
       id: idText,
       headline: 'Note',
       type: WebworkSectionType.text,
       content: {'format': webworkDocFormat, 'blocks': blocks},
-    ));
+    ),
+  ]);
   final registry = WebworkContentViewRegistry();
   return WebworkContentViewContext(
     scope: WebworkRenderScope(

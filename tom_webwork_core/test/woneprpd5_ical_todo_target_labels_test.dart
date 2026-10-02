@@ -26,8 +26,7 @@ WebworkSection section(String id, String headline, WebworkSectionType type,
     );
 
 List<WebworkICalTodoTarget> targetsOf(List<WebworkSection> sections) {
-  final doc = WebworkDocument(rootId: idRoot);
-  sections.forEach(doc.adoptSection);
+  final doc = WebworkDocument.of(rootId: idRoot, sections: sections);
   return WebworkICalImportPlan.compute(
     import: const WebworkICalImport(),
     target: doc.sections[idCalendar]!,

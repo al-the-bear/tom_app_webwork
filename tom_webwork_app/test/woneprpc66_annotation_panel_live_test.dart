@@ -64,21 +64,22 @@ final identity = WebworkIdentity(
 );
 
 WebworkDocument document() {
-  final doc = WebworkDocument(rootId: idRoot);
-  doc.adoptSection(WebworkSection(
-    id: idRoot,
-    headline: 'Handbook',
-    type: WebworkSectionType.container,
-    created: _t0,
-    children: const [WebworkChild(ref: WebworkRef(sectionId: idText))],
-  ));
-  doc.adoptSection(WebworkSection(
-    id: idText,
-    headline: 'Chapter 1',
-    type: WebworkSectionType.text,
-    created: _t0,
-    content: {'text': 'base'},
-  ));
+  final doc = WebworkDocument.of(rootId: idRoot, sections: [
+    WebworkSection(
+      id: idRoot,
+      headline: 'Handbook',
+      type: WebworkSectionType.container,
+      created: _t0,
+      children: const [WebworkChild(ref: WebworkRef(sectionId: idText))],
+    ),
+    WebworkSection(
+      id: idText,
+      headline: 'Chapter 1',
+      type: WebworkSectionType.text,
+      created: _t0,
+      content: {'text': 'base'},
+    ),
+  ]);
   return doc;
 }
 

@@ -47,13 +47,8 @@ WebworkSection text(String id, String body, {DateTime? modified}) =>
       content: {'text': body},
     );
 
-WebworkDocument buildDoc(List<WebworkSection> sections) {
-  final doc = WebworkDocument(rootId: idRoot);
-  for (final section in sections) {
-    doc.adoptSection(section);
-  }
-  return doc;
-}
+WebworkDocument buildDoc(List<WebworkSection> sections) =>
+    WebworkDocument.of(rootId: idRoot, sections: sections);
 
 /// The seed both devices start from: a root plus two text sections.
 ///
@@ -145,11 +140,12 @@ class Device {
   /// reason. That is the point of the harness — a scenario that nudged the
   /// engine by hand would prove the state machine and not the wiring.
   ///
-  /// The stamp is then pinned through the load path, because §8.3 reconciles on
-  /// `modified` and a sync test that took the wall clock would be asserting
-  /// against the machine it runs on rather than against the ordering contract.
-  /// That second write is origin `load` and therefore does *not* dirty — the
-  /// `user` event from the line above already did.
+  /// The stamp is then pinned through the restore path ([restateSection]),
+  /// because §8.3 reconciles on `modified` and a sync test that took the wall
+  /// clock would be asserting against the machine it runs on rather than
+  /// against the ordering contract. Only the stamp differs by then, so that
+  /// second write emits nothing and records nothing — the `user` event from
+  /// the line above is the one the loop hears.
   void edit(String sectionId, String body, {required DateTime when}) {
     final doc = open.document;
     doc.updateContent(
@@ -160,10 +156,10 @@ class Device {
   /// Adds a pre-stamped section through §2.3 `attachSection`, which is the
   /// creation path an editor uses and which emits origin `user`.
   ///
-  /// Not `adoptSection`: that is the load path, it emits origin `load`, and a
-  /// section added that way would leave the document dirty in fact and clean to
-  /// the loop. `attachSection` takes the section as given, so the fixture's
-  /// `modified` stamp survives.
+  /// Not the load path: that one is the stores' alone (S8), it emits origin
+  /// `load`, and a section added that way would leave the document dirty in
+  /// fact and clean to the loop. `attachSection` takes the section as given,
+  /// so the fixture's `modified` stamp survives.
   void addSection(WebworkSection section) {
     open.document.attachSection(section);
   }

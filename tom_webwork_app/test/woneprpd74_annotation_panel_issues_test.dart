@@ -36,33 +36,34 @@ final identity = WebworkIdentity(
 );
 
 WebworkDocument document() {
-  final doc = WebworkDocument(rootId: idRoot);
-  doc.adoptSection(WebworkSection(
-    id: idRoot,
-    headline: 'Handbook',
-    type: WebworkSectionType.container,
-    created: t0,
-    children: const [WebworkChild(ref: WebworkRef(sectionId: idText))],
-  ));
-  doc.adoptSection(WebworkSection(
-    id: idText,
-    headline: 'Chapter 1',
-    type: WebworkSectionType.text,
-    created: t0,
-    content: {
-      'blocks': [
-        {
-          'id': 'blk-1',
-          'type': 'paragraph',
-          'data': {
-            'delta': [
-              {'insert': 'The first paragraph.'},
-            ],
+  final doc = WebworkDocument.of(rootId: idRoot, sections: [
+    WebworkSection(
+      id: idRoot,
+      headline: 'Handbook',
+      type: WebworkSectionType.container,
+      created: t0,
+      children: const [WebworkChild(ref: WebworkRef(sectionId: idText))],
+    ),
+    WebworkSection(
+      id: idText,
+      headline: 'Chapter 1',
+      type: WebworkSectionType.text,
+      created: t0,
+      content: {
+        'blocks': [
+          {
+            'id': 'blk-1',
+            'type': 'paragraph',
+            'data': {
+              'delta': [
+                {'insert': 'The first paragraph.'},
+              ],
+            },
           },
-        },
-      ],
-    },
-  ));
+        ],
+      },
+    ),
+  ]);
   return doc;
 }
 

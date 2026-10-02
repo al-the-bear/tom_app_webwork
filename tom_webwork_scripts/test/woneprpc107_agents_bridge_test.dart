@@ -21,31 +21,32 @@ const idRoot = '7f3c9e21-1111-4a5b-8c6d-000000000401';
 const idNote = '7f3c9e21-2222-4a5b-8c6d-000000000402';
 
 WebworkDocument sampleDoc() {
-  final doc = WebworkDocument(rootId: idRoot);
-  doc.adoptSection(WebworkSection(
-    id: idRoot,
-    headline: 'Programmable Handbook',
-    type: WebworkSectionType.container,
-    children: [WebworkChild(ref: WebworkRef(sectionId: idNote))],
-  ));
-  doc.adoptSection(WebworkSection(
-    id: idNote,
-    headline: 'Chapter One',
-    type: WebworkSectionType.text,
-    content: {
-      'blocks': [
-        {
-          'type': 'paragraph',
-          'id': 'p1',
-          'data': {
-            'delta': [
-              {'insert': 'The quick brown fox.'},
-            ],
+  final doc = WebworkDocument.of(rootId: idRoot, sections: [
+    WebworkSection(
+      id: idRoot,
+      headline: 'Programmable Handbook',
+      type: WebworkSectionType.container,
+      children: [WebworkChild(ref: WebworkRef(sectionId: idNote))],
+    ),
+    WebworkSection(
+      id: idNote,
+      headline: 'Chapter One',
+      type: WebworkSectionType.text,
+      content: {
+        'blocks': [
+          {
+            'type': 'paragraph',
+            'id': 'p1',
+            'data': {
+              'delta': [
+                {'insert': 'The quick brown fox.'},
+              ],
+            },
           },
-        },
-      ],
-    },
-  ));
+        ],
+      },
+    ),
+  ]);
   doc.markClean();
   return doc;
 }

@@ -108,13 +108,13 @@ WebworkDocument documentWith(
   Map<String, Object?>? content,
 }) {
   final document = WebworkDocument(rootId: idRoot)
-    ..adoptSection(WebworkSection(
+    ..attachSection(WebworkSection(
       id: idRoot,
       headline: 'Root',
       type: WebworkSectionType.container,
       children: [const WebworkChild(ref: WebworkRef.section(idHost))],
     ))
-    ..adoptSection(WebworkSection(
+    ..attachSection(WebworkSection(
       id: idHost,
       headline: 'Host',
       type: type,
@@ -131,12 +131,12 @@ WebworkDocument documentWith(
     ));
   if (type == WebworkSectionType.container) {
     document
-      ..adoptSection(WebworkSection(
+      ..attachSection(WebworkSection(
         id: idOther,
         headline: 'First child',
         type: WebworkSectionType.text,
       ))
-      ..adoptSection(WebworkSection(
+      ..attachSection(WebworkSection(
         id: '44444444-4444-4444-8444-444444444444',
         headline: 'Second child',
         type: WebworkSectionType.text,
@@ -927,7 +927,7 @@ void main() {
         'through the resolver', () {
       final document = linked();
       final other = WebworkDocument(rootId: 'r2')
-        ..adoptSection(WebworkSection(
+        ..attachSection(WebworkSection(
           id: 'r2',
           headline: 'Handbook',
           type: WebworkSectionType.text,

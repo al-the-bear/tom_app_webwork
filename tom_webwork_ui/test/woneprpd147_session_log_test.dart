@@ -30,33 +30,28 @@ const passphrase = 'correct horse d147';
 const contentMarker = 'CONTENT-MARKER-D147';
 const secretMarker = 'hunter2-SECRET-D147';
 
-WebworkDocument _doc() => WebworkDocument(rootId: idRoot)
-  ..adoptSection(
-    WebworkSection(
-      id: idRoot,
-      headline: 'Handbook',
-      type: WebworkSectionType.container,
-      children: const [
-        WebworkChild(ref: WebworkRef(sectionId: idNote)),
-        WebworkChild(ref: WebworkRef(sectionId: idLogin)),
-      ],
-    ),
-  )
-  ..adoptSection(
-    WebworkSection(
-      id: idNote,
-      headline: 'Notes $contentMarker',
-      type: WebworkSectionType.text,
-    ),
-  )
-  ..adoptSection(
-    WebworkSection(
-      id: idLogin,
-      headline: 'Mail login',
-      type: WebworkSectionType.password,
-      content: const {'username': 'alexis', 'password': secretMarker},
-    ),
-  );
+WebworkDocument _doc() => WebworkDocument.of(rootId: idRoot, sections: [
+  WebworkSection(
+    id: idRoot,
+    headline: 'Handbook',
+    type: WebworkSectionType.container,
+    children: const [
+      WebworkChild(ref: WebworkRef(sectionId: idNote)),
+      WebworkChild(ref: WebworkRef(sectionId: idLogin)),
+    ],
+  ),
+  WebworkSection(
+    id: idNote,
+    headline: 'Notes $contentMarker',
+    type: WebworkSectionType.text,
+  ),
+  WebworkSection(
+    id: idLogin,
+    headline: 'Mail login',
+    type: WebworkSectionType.password,
+    content: const {'username': 'alexis', 'password': secretMarker},
+  ),
+]);
 
 class _Rig {
   _Rig(this.app, this.storage, this.log, this.remote);

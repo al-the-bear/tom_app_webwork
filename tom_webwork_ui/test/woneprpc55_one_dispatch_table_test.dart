@@ -56,7 +56,7 @@ WebworkSection section(
 WebworkDocument documentOf(List<WebworkSection> sections) {
   final doc = WebworkDocument(rootId: sections.first.id);
   for (final s in sections) {
-    doc.adoptSection(s);
+    doc.attachSection(s);
   }
   return doc;
 }

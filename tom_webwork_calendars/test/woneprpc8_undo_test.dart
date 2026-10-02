@@ -28,7 +28,7 @@ WebworkSection sectionWith(List<Map<String, Object?>> appointments) {
     type: WebworkSectionType.calendar,
     content: {'appointments': appointments},
   );
-  document.adoptSection(section);
+  document.attachSection(section);
   return section;
 }
 

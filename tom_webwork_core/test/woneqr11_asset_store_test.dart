@@ -56,7 +56,7 @@ Map<String, Object?> get emptyBody => {
 /// A two-section document whose text section shows one ingested PNG.
 (WebworkDocument, WebworkAsset) imageDoc({int seed = 1}) {
   final doc = WebworkDocument(rootId: idRoot)
-    ..adoptSection(
+    ..attachSection(
       WebworkSection(
         id: idRoot,
         headline: 'Root',
@@ -70,7 +70,7 @@ Map<String, Object?> get emptyBody => {
     mime: 'image/png',
     ceiling: ceiling,
   );
-  doc.adoptSection(
+  doc.attachSection(
     WebworkSection(
       id: idText,
       headline: 'Picture',
@@ -421,7 +421,7 @@ void main() {
     test('WONEQR11-13: an image that only links a URL is never fetched and '
         'stores nothing (D21 never-download) [1001]', () async {
       final doc = WebworkDocument(rootId: idText)
-        ..adoptSection(
+        ..attachSection(
           WebworkSection(
             id: idText,
             headline: 'Linked',
@@ -540,7 +540,7 @@ void main() {
         'the asset it shows [1001]', () {
       final (library, asset) = imageDoc(seed: 5);
       final host = WebworkDocument(rootId: idOther)
-        ..adoptSection(
+        ..attachSection(
           WebworkSection(
             id: idOther,
             headline: 'Host',

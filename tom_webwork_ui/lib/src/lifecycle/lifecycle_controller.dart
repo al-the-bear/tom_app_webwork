@@ -64,19 +64,19 @@ class WebworkLifecycleController {
     required String rootId,
     required List<String> categories,
   }) {
-    final doc = WebworkDocument(rootId: rootId);
-    // `adoptSection`, not `createSection`: the root of a brand-new document is
-    // the document's initial *state*, not a mutation of it. Creating it as a
-    // user edit would leave the document dirty and push an inverse whose undo
-    // would remove the root — an undo step for a document the user has not
-    // edited yet, ending in a document with no root at all.
-    doc.adoptSection(WebworkSection(
-      id: rootId,
-      headline: title,
-      type: WebworkSectionType.container,
-      categories: categories,
-    ));
-    return doc;
+    // Constructed, not created: the root of a brand-new document is the
+    // document's initial *state*, not a mutation of it. Creating it as a user
+    // edit would leave the document dirty and push an inverse whose undo would
+    // remove the root — an undo step for a document the user has not edited
+    // yet, ending in a document with no root at all.
+    return WebworkDocument.of(rootId: rootId, sections: [
+      WebworkSection(
+        id: rootId,
+        headline: title,
+        type: WebworkSectionType.container,
+        categories: categories,
+      ),
+    ]);
   }
 
   /// Writes [document] to [locator] for the first time, failing if a container
@@ -104,8 +104,9 @@ class WebworkLifecycleController {
   /// Saves [open] as one atomic commit, converging with any concurrent save.
   ///
   /// The handle is advanced to the new revision, and — if the save had to
-  /// merge — its `document` is the converged model, so the shell re-binds to
-  /// what actually landed.
+  /// merge — the concurrent changes were folded into its `document` in place,
+  /// as one undoable entry (D2 §7), so the shell is already showing what
+  /// landed.
   Future<WebworkSaveResult> save(
     WebworkOpenDocument open, {
     WebworkCommitProgressSink? onProgress,

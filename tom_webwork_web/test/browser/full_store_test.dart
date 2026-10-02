@@ -57,14 +57,13 @@ void main() {
       final store = WebworkDocumentStore(backends: [storage]);
       final open = WebworkOpenDocument(
         locator: locator,
-        document: WebworkDocument(rootId: idRoot)
-          ..adoptSection(
-            WebworkSection(
-              id: idRoot,
-              headline: 'Plan',
-              type: WebworkSectionType.container,
-            ),
+        document: WebworkDocument.of(rootId: idRoot, sections: [
+          WebworkSection(
+            id: idRoot,
+            headline: 'Plan',
+            type: WebworkSectionType.container,
           ),
+        ]),
       );
       await store.save(open);
 

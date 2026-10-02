@@ -45,13 +45,13 @@ WebworkDocument _doc() {
       'review': {'reviewers': 2},
     }),
   );
-  d.adoptSection(WebworkSection(
+  d.attachSection(WebworkSection(
     id: _idRoot,
     headline: 'Handbook',
     type: WebworkSectionType.container,
     children: const [WebworkChild(ref: WebworkRef(sectionId: _idText))],
   ));
-  d.adoptSection(WebworkSection(
+  d.attachSection(WebworkSection(
     id: _idText,
     headline: 'Introduction',
     type: WebworkSectionType.text,

@@ -360,7 +360,7 @@ void main() {
         content: {'appointments': <Object?>[]},
         modified: DateTime.utc(2026, 7, 1),
       );
-      document.adoptSection(section);
+      document.attachSection(section);
       final edit = WebworkSectionEdit.capture(
           section: section, label: 'Add appointment');
 
@@ -385,14 +385,14 @@ void main() {
       final orphan = WebworkSection(
           id: idCal, headline: 'A', type: WebworkSectionType.calendar);
       final other = WebworkDocument(rootId: idOther);
-      other.adoptSection(WebworkSection(
+      other.attachSection(WebworkSection(
           id: idOther, headline: 'B', type: WebworkSectionType.calendar));
       final edit = WebworkSectionEdit.capture(section: orphan, label: 'x');
       // An inverse names its section by id, so replaying it against a document
       // that has no such section is not a silent no-op — it is the one case
       // where the undo stack and the document have got out of step, and it has
       // to say so rather than restore nothing.
-      expect(() => edit.undo(other), throwsA(isA<WebworkFormatException>()));
+      expect(() => edit.undo(other), throwsArgumentError);
     });
   });
 }

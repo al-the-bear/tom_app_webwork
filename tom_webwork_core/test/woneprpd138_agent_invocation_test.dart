@@ -10,13 +10,13 @@ const idScript = '00000000-0000-4000-8000-000000001381';
 
 WebworkAgentToolContext contextWith(WebworkAgentInvocation invocation) {
   final document = WebworkDocument(rootId: idRoot)
-    ..adoptSection(WebworkSection(
+    ..attachSection(WebworkSection(
       id: idRoot,
       headline: 'Root',
       type: WebworkSectionType.container,
       children: const [WebworkChild(ref: WebworkRef.section(idScript))],
     ))
-    ..adoptSection(WebworkSection(
+    ..attachSection(WebworkSection(
       id: idScript,
       headline: 'Tidy',
       type: WebworkSectionType.script,

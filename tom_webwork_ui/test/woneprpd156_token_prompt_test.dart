@@ -72,13 +72,13 @@ class _GatedStorage extends WebworkStorage {
 Future<Uint8List> _zip() async {
   final medium = MemoryBundleMedium();
   await const WebworkBundleStore().save(
-    WebworkDocument(rootId: idRoot)..adoptSection(
+    WebworkDocument.of(rootId: idRoot, sections: [
       WebworkSection(
         id: idRoot,
         headline: 'Plan',
         type: WebworkSectionType.container,
       ),
-    ),
+    ]),
     medium,
   );
   return medium.toZip();

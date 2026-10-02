@@ -47,11 +47,12 @@ WebworkAppState _buildApp() {
 }
 
 WebworkDocument _doc() {
-  final d = WebworkDocument(rootId: _idRoot);
-  d.adoptSection(WebworkSection(
-      id: _idRoot, headline: 'Root', type: WebworkSectionType.container));
-  d.adoptSection(WebworkSection(
-      id: _idText, headline: 'start', type: WebworkSectionType.text));
+  final d = WebworkDocument.of(rootId: _idRoot, sections: [
+    WebworkSection(
+    id: _idRoot, headline: 'Root', type: WebworkSectionType.container),
+    WebworkSection(
+    id: _idText, headline: 'start', type: WebworkSectionType.text),
+  ]);
   d.markClean();
   return d;
 }

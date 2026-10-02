@@ -25,26 +25,23 @@ const _locator = '/docs/handbook.webwork';
 const _idRoot = '00000000-0000-4000-8000-0000000d1431';
 const _idScript = '00000000-0000-4000-8000-0000000d1432';
 
-WebworkDocument _document() => WebworkDocument(rootId: _idRoot)
-  ..adoptSection(
-    WebworkSection(
-      id: _idRoot,
-      headline: 'Handbook',
-      type: WebworkSectionType.container,
-      children: const [WebworkChild(ref: WebworkRef(sectionId: _idScript))],
-    ),
-  )
-  ..adoptSection(
-    WebworkSection(
-      id: _idScript,
-      headline: 'Tidy up',
-      type: WebworkSectionType.script,
-      content: const {
-        'language': 'dart',
-        'source': 'int main() => document.sections.length;',
-      },
-    ),
-  )
+WebworkDocument _document() => WebworkDocument.of(rootId: _idRoot, sections: [
+  WebworkSection(
+    id: _idRoot,
+    headline: 'Handbook',
+    type: WebworkSectionType.container,
+    children: const [WebworkChild(ref: WebworkRef(sectionId: _idScript))],
+  ),
+  WebworkSection(
+    id: _idScript,
+    headline: 'Tidy up',
+    type: WebworkSectionType.script,
+    content: const {
+      'language': 'dart',
+      'source': 'int main() => document.sections.length;',
+    },
+  ),
+])
   ..markClean();
 
 /// A host that records a run and answers at once.

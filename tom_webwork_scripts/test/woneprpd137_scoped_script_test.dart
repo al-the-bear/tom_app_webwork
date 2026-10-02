@@ -14,29 +14,24 @@ const idRoot = '7f3c9e21-1111-4a5b-8c6d-000000001371';
 const idNote = '7f3c9e21-2222-4a5b-8c6d-000000001372';
 const idSecret = '7f3c9e21-3333-4a5b-8c6d-000000001373';
 
-WebworkDocument sampleDoc() => WebworkDocument(rootId: idRoot)
-  ..adoptSection(
-    WebworkSection(
-      id: idRoot,
-      headline: 'Root',
-      type: WebworkSectionType.container,
-      children: [
-        WebworkChild(ref: WebworkRef(sectionId: idNote)),
-        WebworkChild(ref: WebworkRef(sectionId: idSecret)),
-      ],
-    ),
-  )
-  ..adoptSection(
-    WebworkSection(id: idNote, headline: 'Note', type: WebworkSectionType.text),
-  )
-  ..adoptSection(
-    WebworkSection(
-      id: idSecret,
-      headline: 'Bank',
-      type: WebworkSectionType.password,
-      content: {'UserName': 'alexis', 'Password': 'hunter2'},
-    ),
-  );
+WebworkDocument sampleDoc() => WebworkDocument.of(rootId: idRoot, sections: [
+  WebworkSection(
+    id: idRoot,
+    headline: 'Root',
+    type: WebworkSectionType.container,
+    children: [
+      WebworkChild(ref: WebworkRef(sectionId: idNote)),
+      WebworkChild(ref: WebworkRef(sectionId: idSecret)),
+    ],
+  ),
+  WebworkSection(id: idNote, headline: 'Note', type: WebworkSectionType.text),
+  WebworkSection(
+    id: idSecret,
+    headline: 'Bank',
+    type: WebworkSectionType.password,
+    content: {'UserName': 'alexis', 'Password': 'hunter2'},
+  ),
+]);
 
 Future<WebworkScriptResult> runScript(
   WebworkD4rtScriptHost host,

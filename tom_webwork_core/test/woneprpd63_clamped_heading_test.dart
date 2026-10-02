@@ -15,7 +15,7 @@ String id(int n) => 'd6300000-0000-4000-8000-${n.toString().padLeft(12, '0')}';
 WebworkDocument chain(int depth) {
   final doc = WebworkDocument(rootId: id(1));
   for (var n = 1; n <= depth; n++) {
-    doc.adoptSection(WebworkSection(
+    doc.attachSection(WebworkSection(
       id: id(n),
       headline: 'Level $n',
       type: WebworkSectionType.container,

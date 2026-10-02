@@ -28,23 +28,20 @@ const source =
     '}';
 
 WebworkDocument doc() {
-  final d = WebworkDocument(rootId: idRoot);
-  d.adoptSection(
+  final d = WebworkDocument.of(rootId: idRoot, sections: [
     WebworkSection(
       id: idRoot,
       headline: 'Handbook',
       type: WebworkSectionType.container,
       children: const [WebworkChild(ref: WebworkRef.section(idScript))],
     ),
-  );
-  d.adoptSection(
     WebworkSection(
       id: idScript,
       headline: 'Tidy up',
       type: WebworkSectionType.script,
       content: const {'language': 'dart', 'source': source},
     ),
-  );
+  ]);
   return d;
 }
 

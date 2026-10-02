@@ -53,11 +53,12 @@ final class _MemoryStore extends WebworkAnnotationStoreBase {
 }
 
 WebworkDocument _doc() {
-  final d = WebworkDocument(rootId: _idRoot);
-  d.adoptSection(WebworkSection(
-      id: _idRoot, headline: 'Root', type: WebworkSectionType.container));
-  d.adoptSection(WebworkSection(
-      id: _idText, headline: 'Chapter 1', type: WebworkSectionType.text));
+  final d = WebworkDocument.of(rootId: _idRoot, sections: [
+    WebworkSection(
+    id: _idRoot, headline: 'Root', type: WebworkSectionType.container),
+    WebworkSection(
+    id: _idText, headline: 'Chapter 1', type: WebworkSectionType.text),
+  ]);
   d.markClean();
   return d;
 }

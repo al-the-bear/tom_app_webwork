@@ -20,7 +20,7 @@ const idSheet = '00000000-0000-4000-8000-000000001351';
 const idOther = '00000000-0000-4000-8000-000000001352';
 
 WebworkDocument doc() => WebworkDocument(rootId: idRoot)
-  ..adoptSection(
+  ..attachSection(
     WebworkSection(
       id: idRoot,
       headline: 'Root',
@@ -31,7 +31,7 @@ WebworkDocument doc() => WebworkDocument(rootId: idRoot)
       ],
     ),
   )
-  ..adoptSection(
+  ..attachSection(
     WebworkSection(
       id: idSheet,
       headline: 'Sheet',
@@ -52,7 +52,7 @@ WebworkDocument doc() => WebworkDocument(rootId: idRoot)
       },
     ),
   )
-  ..adoptSection(
+  ..attachSection(
     WebworkSection(
       id: idOther,
       headline: 'Other',

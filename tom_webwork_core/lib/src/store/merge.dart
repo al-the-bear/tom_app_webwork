@@ -3,6 +3,7 @@ import '../model/conflict.dart';
 import '../model/document.dart';
 import '../model/errors.dart';
 import '../model/format_version.dart';
+import '../model/mutation.dart';
 import '../model/section.dart';
 import '../yaml/section_codec.dart';
 
@@ -200,6 +201,38 @@ WebworkMergeResult mergeDocuments(
   }
 
   return WebworkMergeResult(merged: merged, conflicts: conflicts);
+}
+
+/// Merges [theirs] into [ours] **in place** — the merge a document somebody
+/// has open receives (D2 §7, §8.2).
+///
+/// [mergeDocuments] computes the result as a value; this applies it to [ours]
+/// through the mutation API as **one** composite group with origin `merge`
+/// ([WebworkDocument.applyMerged]). So the open document stays the same
+/// object: the shell keeps its undo history and every index its subscription,
+/// each hears exactly the sections that changed, and one undo restores the
+/// document as it was before the merge. [ours] is the left side and the
+/// target; the rules are [mergeDocuments]'s, unchanged.
+///
+/// Returns the result for what only it carries — the conflicts, and the
+/// losers a save must snapshot.
+WebworkMergeResult mergeInto(
+  WebworkDocument ours,
+  WebworkDocument theirs, {
+  required WebworkDocument base,
+  SectionCodec codec = const SectionCodec(),
+  String? locator,
+  String label = webworkMergeLabel,
+}) {
+  final result = mergeDocuments(
+    ours,
+    theirs,
+    base: base,
+    codec: codec,
+    locator: locator,
+  );
+  ours.applyMerged(result.merged, label: label);
+  return result;
 }
 
 /// Whether two versions of a section are the same, treating absence as a

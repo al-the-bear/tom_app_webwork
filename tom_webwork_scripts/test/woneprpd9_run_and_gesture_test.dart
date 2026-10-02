@@ -27,20 +27,21 @@ int main() {
 ''';
 
 WebworkDocument doc() {
-  final d = WebworkDocument(rootId: idRoot);
-  d.adoptSection(WebworkSection(
-    id: idRoot,
-    headline: 'Handbook',
-    type: WebworkSectionType.container,
-    children: [
-      WebworkChild(ref: WebworkRef(sectionId: idNote)),
-      WebworkChild(ref: WebworkRef(sectionId: idOther)),
-    ],
-  ));
-  d.adoptSection(WebworkSection(
-      id: idNote, headline: 'Notes', type: WebworkSectionType.text));
-  d.adoptSection(WebworkSection(
-      id: idOther, headline: 'Other', type: WebworkSectionType.text));
+  final d = WebworkDocument.of(rootId: idRoot, sections: [
+    WebworkSection(
+      id: idRoot,
+      headline: 'Handbook',
+      type: WebworkSectionType.container,
+      children: [
+        WebworkChild(ref: WebworkRef(sectionId: idNote)),
+        WebworkChild(ref: WebworkRef(sectionId: idOther)),
+      ],
+    ),
+    WebworkSection(
+    id: idNote, headline: 'Notes', type: WebworkSectionType.text),
+    WebworkSection(
+    id: idOther, headline: 'Other', type: WebworkSectionType.text),
+  ]);
   d.markClean();
   return d;
 }

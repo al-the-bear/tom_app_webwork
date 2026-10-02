@@ -66,7 +66,7 @@ WebworkSection passwordSection() => WebworkSection(
 WebworkDocument buildDoc() {
   final document = WebworkDocument(rootId: idRoot);
   document
-    ..adoptSection(WebworkSection(
+    ..attachSection(WebworkSection(
       id: idRoot,
       headline: 'Handbook',
       type: WebworkSectionType.container,
@@ -76,9 +76,9 @@ WebworkDocument buildDoc() {
         WebworkChild(ref: WebworkRef(sectionId: idPassword)),
       ],
     ))
-    ..adoptSection(scriptSection())
-    ..adoptSection(datasetSection())
-    ..adoptSection(passwordSection());
+    ..attachSection(scriptSection())
+    ..attachSection(datasetSection())
+    ..attachSection(passwordSection());
   return document;
 }
 

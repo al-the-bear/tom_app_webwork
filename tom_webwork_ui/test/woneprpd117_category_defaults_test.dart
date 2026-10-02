@@ -42,14 +42,13 @@ WebworkAppState buildState(WebworkPreferencesController preferences) {
 /// A root, a child with no categories, and a child that overrides with its
 /// own — the override must not pick the defaults up.
 WebworkDocument doc() {
-  final d = WebworkDocument(rootId: idRoot);
-  d.adoptSection(
+  final d = WebworkDocument.of(rootId: idRoot, sections: [
     WebworkSection(
       id: idRoot,
       headline: 'Root',
       type: WebworkSectionType.container,
     ),
-  );
+  ]);
   d.createSection(
     id: idChild,
     type: WebworkSectionType.text,

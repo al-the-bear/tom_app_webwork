@@ -19,7 +19,7 @@ const idInnerSecret = '00000000-0000-4000-8000-000000001375';
 const idNever = '00000000-0000-4000-8000-00000000137f';
 
 WebworkDocument sampleDoc() => WebworkDocument(rootId: idRoot)
-  ..adoptSection(
+  ..attachSection(
     WebworkSection(
       id: idRoot,
       headline: 'Handbook',
@@ -31,14 +31,14 @@ WebworkDocument sampleDoc() => WebworkDocument(rootId: idRoot)
       ],
     ),
   )
-  ..adoptSection(
+  ..attachSection(
     WebworkSection(
       id: idNote,
       headline: 'Release notes',
       type: WebworkSectionType.text,
     ),
   )
-  ..adoptSection(
+  ..attachSection(
     WebworkSection(
       id: idSecret,
       headline: 'Bank login',
@@ -46,7 +46,7 @@ WebworkDocument sampleDoc() => WebworkDocument(rootId: idRoot)
       content: {'UserName': 'alexis', 'Password': 'hunter2'},
     ),
   )
-  ..adoptSection(
+  ..attachSection(
     WebworkSection(
       id: idFolder,
       headline: 'Accounts',
@@ -57,14 +57,14 @@ WebworkDocument sampleDoc() => WebworkDocument(rootId: idRoot)
       ],
     ),
   )
-  ..adoptSection(
+  ..attachSection(
     WebworkSection(
       id: idInner,
       headline: 'Notes on accounts',
       type: WebworkSectionType.text,
     ),
   )
-  ..adoptSection(
+  ..attachSection(
     WebworkSection(
       id: idInnerSecret,
       headline: 'Mail login',

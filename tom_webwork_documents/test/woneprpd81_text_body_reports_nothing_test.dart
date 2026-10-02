@@ -47,7 +47,9 @@ void main() {
         ],
       },
     );
-    final doc = WebworkDocument(rootId: idText)..adoptSection(section);
+    final doc = WebworkDocument.of(rootId: idText, sections: [
+      section,
+    ]);
     // Both ids resolve — a report *would* have anchored.
     expect(webworkSectionHasBlock(section, 'blk-head'), isTrue);
     expect(webworkSectionHasBlock(section, 'blk-para'), isTrue);

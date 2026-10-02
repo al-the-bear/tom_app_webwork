@@ -20,7 +20,7 @@ void main() {
     test('WONEPRPD117-D1: an inheriting child is found under its parent\'s '
         'category, and a removing one is not [0930]', () {
       final document = WebworkDocument(rootId: idRoot)
-        ..adoptSection(
+        ..attachSection(
           WebworkSection(
             id: idRoot,
             headline: 'Root',
@@ -32,14 +32,14 @@ void main() {
             ],
           ),
         )
-        ..adoptSection(
+        ..attachSection(
           WebworkSection(
             id: idChild,
             headline: 'Child',
             type: WebworkSectionType.text,
           ),
         )
-        ..adoptSection(
+        ..attachSection(
           WebworkSection(
             id: idRemoved,
             headline: 'Opted out',

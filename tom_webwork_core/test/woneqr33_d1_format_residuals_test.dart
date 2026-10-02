@@ -29,6 +29,8 @@ import 'package:tom_webwork_core/tom_webwork_io.dart';
 import 'package:tom_webwork_core/tom_webwork_kdbx.dart';
 import 'package:tom_webwork_testkit/workspace_roots.dart';
 
+import 'support/section_fixtures.dart';
+
 const idA = '33000000-0000-4000-8000-00000000000a';
 const idB = '33000000-0000-4000-8000-00000000000b';
 const idC = '33000000-0000-4000-8000-00000000000c';
@@ -50,7 +52,7 @@ WebworkSection textSection(String id, {String headline = 'Intro'}) =>
 
 WebworkDocument twoSectionDoc({String rootId = idA}) =>
     WebworkDocument(rootId: rootId)
-      ..adoptSection(WebworkSection(
+      ..attachSection(WebworkSection(
         id: idA,
         headline: 'Root',
         type: WebworkSectionType.container,
@@ -58,17 +60,18 @@ WebworkDocument twoSectionDoc({String rootId = idA}) =>
         modified: t0,
         children: [WebworkChild(ref: WebworkRef(sectionId: idB))],
       ))
-      ..adoptSection(textSection(idB))
+      ..attachSection(textSection(idB))
       ..markClean();
 
 /// A KDBX container holding [doc], saved and reopened.
 Future<KdbxFile> sealed(WebworkKdbxStore store, WebworkDocument doc) async =>
     store.load(await store.saveBytes(store.create(doc, key)), key);
 
-Matcher formatError(Pattern message, {String? location}) =>
+Matcher formatError(Pattern message, {String? location, String? sectionId}) =>
     isA<WebworkFormatException>()
         .having((e) => e.message, 'message', contains(message))
-        .having((e) => e.location, 'location', location);
+        .having((e) => e.location, 'location', location)
+        .having((e) => e.sectionId, 'sectionId', sectionId);
 
 // ── The fixed-text harness fixture (§3.4 / S1) ──────────────────────────────
 //
@@ -333,7 +336,7 @@ void main() {
     test('WONEQR33-10: the manifest sections map is sorted by key [1002]',
         () async {
       final doc = WebworkDocument(rootId: idC)
-        ..adoptSection(WebworkSection(
+        ..attachSection(WebworkSection(
           id: idC,
           headline: 'Root',
           type: WebworkSectionType.container,
@@ -344,8 +347,8 @@ void main() {
             WebworkChild(ref: WebworkRef(sectionId: idA)),
           ],
         ))
-        ..adoptSection(textSection(idB, headline: 'B'))
-        ..adoptSection(textSection(idA, headline: 'A'));
+        ..attachSection(textSection(idB, headline: 'B'))
+        ..attachSection(textSection(idA, headline: 'A'));
       final medium = MemoryBundleMedium();
       await bundles.save(doc, medium, now: t0);
       final manifest =
@@ -361,7 +364,7 @@ void main() {
         'the same section, and writes nothing [1002]', () async {
       // A NaN number is emitted unquoted and re-read as the string "NaN".
       final doc = twoSectionDoc();
-      doc.adoptSection(WebworkSection(
+      doc.putSection(WebworkSection(
         id: idB,
         headline: 'Intro',
         type: WebworkSectionType.text,
@@ -551,7 +554,7 @@ void main() {
       expect(
         () => const SectionCodec().decode(
             fixtureKanban.replaceFirst('content:', 'children:\n  - \$ref: $idA\ncontent:')),
-        throwsA(formatError('no "#"', location: 'section $idB')),
+        throwsA(formatError('no "#"', sectionId: idB)),
       );
     });
 
@@ -562,7 +565,7 @@ void main() {
       expect(
         () => const SectionCodec().decode(fixtureKanban.replaceFirst(
             'content:', 'children:\n  - \$ref: "../x.webwork#"\ncontent:')),
-        throwsA(formatError('empty section id', location: 'section $idB')),
+        throwsA(formatError('empty section id', sectionId: idB)),
       );
     });
   });
@@ -578,7 +581,7 @@ void main() {
         ceiling: const WebworkObjectCeiling(
             configured: webworkDefaultAssetCeilingBytes),
       );
-      doc.adoptSection(WebworkSection(
+      doc.putSection(WebworkSection(
         id: idB,
         headline: 'Intro',
         type: WebworkSectionType.text,
@@ -607,7 +610,7 @@ void main() {
         'Notes field and read back into content.notes [1002]', () async {
       final store = WebworkKdbxStore();
       final doc = twoSectionDoc();
-      doc.adoptSection(WebworkSection(
+      doc.attachSection(WebworkSection(
         id: idPw,
         headline: 'GitHub',
         type: WebworkSectionType.password,
@@ -636,7 +639,7 @@ void main() {
       });
 
       // Clearing the notes removes the field.
-      back.adoptSection(WebworkSection(
+      back.putSection(WebworkSection(
         id: idPw,
         headline: 'GitHub',
         type: WebworkSectionType.password,
@@ -664,7 +667,7 @@ void main() {
       await bundles.saveToDirectory(doc, source, now: t0);
       // A second save that replaces a section gives the bundle a .history/
       // tree to carry.
-      doc.adoptSection(textSection(idB, headline: 'Board'));
+      doc.putSection(textSection(idB, headline: 'Board'));
       await bundles.saveToDirectory(doc, source,
           now: t0.add(const Duration(minutes: 1)));
       final before = await DirectoryBundleMedium(source).listFiles();

@@ -11,7 +11,7 @@ const idBank = 'd5800000-0000-4000-8000-000000000003';
 
 WebworkDocument withPassword() {
   final d = WebworkDocument(rootId: idRoot);
-  d.adoptSection(WebworkSection(
+  d.attachSection(WebworkSection(
     id: idRoot,
     headline: 'Root',
     type: WebworkSectionType.container,
@@ -20,13 +20,13 @@ WebworkDocument withPassword() {
       WebworkChild(ref: WebworkRef(sectionId: idBank)),
     ],
   ));
-  d.adoptSection(WebworkSection(
+  d.attachSection(WebworkSection(
     id: idNotes,
     headline: 'Notes',
     type: WebworkSectionType.text,
     content: {'text': 'plain'},
   ));
-  d.adoptSection(WebworkSection(
+  d.attachSection(WebworkSection(
     id: idBank,
     headline: 'Bank',
     type: WebworkSectionType.password,

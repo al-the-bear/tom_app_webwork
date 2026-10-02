@@ -28,7 +28,7 @@ WebworkSection container(String id, String headline) => WebworkSection(
 WebworkDocument document(String rootId, List<WebworkSection> sections) {
   final doc = WebworkDocument(rootId: rootId);
   for (final section in sections) {
-    doc.adoptSection(section);
+    doc.attachSection(section);
   }
   return doc;
 }

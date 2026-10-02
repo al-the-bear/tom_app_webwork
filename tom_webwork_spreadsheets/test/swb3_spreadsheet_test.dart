@@ -67,7 +67,7 @@ WebworkSection sheetSection({Map<String, Object?> cells = const {}}) {
       WebworkChild(ref: WebworkRef.parse('#$idText'), embedded: true),
     ],
   );
-  WebworkDocument(rootId: idSheet).adoptSection(section);
+  WebworkDocument(rootId: idSheet).attachSection(section);
   return section;
 }
 

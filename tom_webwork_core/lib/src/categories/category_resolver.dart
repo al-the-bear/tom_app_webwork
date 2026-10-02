@@ -1,5 +1,6 @@
 import '../model/document.dart';
 import '../model/section.dart';
+import '../model/tree_path.dart';
 
 /// Resolves effective category sets from the verbatim, unresolved category
 /// lists stored on sections (spec_core_model §3).
@@ -52,16 +53,41 @@ class WebworkCategoryResolver {
     return result;
   }
 
-  /// Resolves the effective category set for the section reached by [path] — a
-  /// list of sections from the root section to the target, inclusive. The root
-  /// section resolves against [documentDefaults]; every deeper section against
-  /// its parent's effective set.
+  /// Resolves the effective category set at [path] in [document] — D2 §3.3's
+  /// `effective(path)`. The start section resolves against
+  /// [documentDefaults]; each `(parent, index)` hop against the set above it.
+  ///
+  /// A path names **slots**, so a section a parent holds twice, or two parents
+  /// hold, resolves per slot (§2.2). Each hop must name the section the path
+  /// has reached, an existing slot of it, and an internal child that resolves;
+  /// anything else is an [ArgumentError] — a stale or foreign path, not a
+  /// document state. External children are not followed: a referenced
+  /// section's category context belongs to its own document.
   Set<String> effectiveForPath(
-    List<WebworkSection> path, {
+    WebworkDocument document,
+    WebworkTreePath path, {
     Set<String> documentDefaults = const {},
   }) {
-    var inherited = _ordered(documentDefaults);
-    for (final section in path) {
+    var section = document.sections[path.startId] ??
+        (throw ArgumentError.value(
+            path, 'path', 'The start section is not in the document'));
+    var inherited = apply(section.categories, _ordered(documentDefaults));
+    for (final hop in path.hops) {
+      if (hop.parentId != section.id) {
+        throw ArgumentError.value(path, 'path',
+            'Hop $hop does not start at ${section.id}, where the path is');
+      }
+      final children = section.children;
+      if (hop.index < 0 || hop.index >= children.length) {
+        throw ArgumentError.value(path, 'path', 'Hop $hop names no slot');
+      }
+      final ref = children[hop.index].ref;
+      final next = ref.isInternal ? document.sections[ref.sectionId] : null;
+      if (next == null) {
+        throw ArgumentError.value(
+            path, 'path', 'Hop $hop is not an internal child that resolves');
+      }
+      section = next;
       inherited = apply(section.categories, inherited);
     }
     return inherited;

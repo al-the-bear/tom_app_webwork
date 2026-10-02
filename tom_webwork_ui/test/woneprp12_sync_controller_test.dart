@@ -28,9 +28,10 @@ const locB = 'mem:/library/b.webwork';
 final t0 = DateTime.utc(2026, 8, 2, 9);
 
 WebworkDocument doc() {
-  final d = WebworkDocument(rootId: idRoot);
-  d.adoptSection(WebworkSection(
-      id: idRoot, headline: 'Root', type: WebworkSectionType.container));
+  final d = WebworkDocument.of(rootId: idRoot, sections: [
+    WebworkSection(
+    id: idRoot, headline: 'Root', type: WebworkSectionType.container),
+  ]);
   return d;
 }
 

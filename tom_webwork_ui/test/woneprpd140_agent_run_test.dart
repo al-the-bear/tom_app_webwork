@@ -56,23 +56,20 @@ class _ToolProvider implements WebworkAiProvider {
   Future<List<double>> embed(String text) => throw UnsupportedError('no');
 }
 
-WebworkDocument _doc() => WebworkDocument(rootId: idRoot)
-  ..adoptSection(
-    WebworkSection(
-      id: idRoot,
-      headline: 'Root',
-      type: WebworkSectionType.container,
-      children: const [WebworkChild(ref: WebworkRef(sectionId: idText))],
-    ),
-  )
-  ..adoptSection(
-    WebworkSection(
-      id: idText,
-      headline: 'Chapter 1',
-      type: WebworkSectionType.text,
-      content: {'format': webworkDocFormat, 'blocks': <Object?>[]},
-    ),
-  );
+WebworkDocument _doc() => WebworkDocument.of(rootId: idRoot, sections: [
+  WebworkSection(
+    id: idRoot,
+    headline: 'Root',
+    type: WebworkSectionType.container,
+    children: const [WebworkChild(ref: WebworkRef(sectionId: idText))],
+  ),
+  WebworkSection(
+    id: idText,
+    headline: 'Chapter 1',
+    type: WebworkSectionType.text,
+    content: {'format': webworkDocFormat, 'blocks': <Object?>[]},
+  ),
+]);
 
 ({WebworkAppState app, _ToolProvider provider, WebworkDocument document})
 _harness({bool canUseTools = true, WebworkScriptHost? host}) {

@@ -44,7 +44,7 @@ String locatorFor(int n) => 'mem:/library/doc$n.webwork';
 
 WebworkDocument seedDoc() {
   final doc = WebworkDocument(rootId: idRoot);
-  doc.adoptSection(WebworkSection(
+  doc.attachSection(WebworkSection(
     id: idRoot,
     headline: 'Handbook',
     type: WebworkSectionType.container,
@@ -55,7 +55,7 @@ WebworkDocument seedDoc() {
       WebworkChild(ref: WebworkRef(sectionId: idTasks)),
     ],
   ));
-  doc.adoptSection(WebworkSection(
+  doc.attachSection(WebworkSection(
     id: idIntro,
     headline: 'Introduction',
     type: WebworkSectionType.text,
@@ -63,7 +63,7 @@ WebworkDocument seedDoc() {
     modified: t0,
     content: {'text': 'original intro'},
   ));
-  doc.adoptSection(WebworkSection(
+  doc.attachSection(WebworkSection(
     id: idTasks,
     headline: 'Tasks',
     type: WebworkSectionType.text,

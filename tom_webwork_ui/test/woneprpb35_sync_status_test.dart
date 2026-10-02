@@ -51,15 +51,16 @@ const resetLabel = 'Paused until 14:20';
 // ── Fixtures ───────────────────────────────────────────────────────────────
 
 WebworkDocument doc() {
-  final d = WebworkDocument(rootId: idRoot);
-  d.adoptSection(WebworkSection(
-      id: idRoot, headline: 'Root', type: WebworkSectionType.container));
-  d.adoptSection(WebworkSection(
-    id: idIntro,
-    headline: 'Intro',
-    type: WebworkSectionType.text,
-    content: {'text': 'live'},
-  ));
+  final d = WebworkDocument.of(rootId: idRoot, sections: [
+    WebworkSection(
+    id: idRoot, headline: 'Root', type: WebworkSectionType.container),
+    WebworkSection(
+      id: idIntro,
+      headline: 'Intro',
+      type: WebworkSectionType.text,
+      content: {'text': 'live'},
+    ),
+  ]);
   return d;
 }
 

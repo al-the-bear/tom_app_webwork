@@ -13,7 +13,7 @@ const idIntro = 'd5700000-0000-4000-8000-000000000002';
 
 WebworkDocument doc() {
   final doc = WebworkDocument(rootId: idRoot);
-  doc.adoptSection(WebworkSection(
+  doc.attachSection(WebworkSection(
     id: idRoot,
     headline: 'Root',
     type: WebworkSectionType.container,

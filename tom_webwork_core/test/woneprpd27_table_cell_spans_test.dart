@@ -242,7 +242,7 @@ void main() {
   group('through the entry points a user reaches', () {
     WebworkDocument documentWith(Map<String, Object?> content) {
       final doc = WebworkDocument(rootId: '7f3c9e21-1111-4a5b-8c6d-000000000001');
-      doc.adoptSection(section(WebworkSectionType.text, content));
+      doc.attachSection(section(WebworkSectionType.text, content));
       return doc;
     }
 

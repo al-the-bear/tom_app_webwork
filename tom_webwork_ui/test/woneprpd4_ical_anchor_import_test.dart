@@ -116,26 +116,27 @@ Future<WebworkAppState> openCalendar(
     ),
   ));
 
-  final d = WebworkDocument(rootId: _idRoot);
-  d.adoptSection(WebworkSection(
-    id: _idRoot,
-    headline: 'Root',
-    type: WebworkSectionType.container,
-    children: const [
-      WebworkChild(ref: WebworkRef(sectionId: _idCalendar)),
-      WebworkChild(ref: WebworkRef(sectionId: _idText)),
-    ],
-  ));
-  d.adoptSection(WebworkSection(
-    id: _idCalendar,
-    headline: 'Team calendar',
-    type: WebworkSectionType.calendar,
-  ));
-  d.adoptSection(WebworkSection(
-    id: _idText,
-    headline: 'Notes',
-    type: WebworkSectionType.text,
-  ));
+  final d = WebworkDocument.of(rootId: _idRoot, sections: [
+    WebworkSection(
+      id: _idRoot,
+      headline: 'Root',
+      type: WebworkSectionType.container,
+      children: const [
+        WebworkChild(ref: WebworkRef(sectionId: _idCalendar)),
+        WebworkChild(ref: WebworkRef(sectionId: _idText)),
+      ],
+    ),
+    WebworkSection(
+      id: _idCalendar,
+      headline: 'Team calendar',
+      type: WebworkSectionType.calendar,
+    ),
+    WebworkSection(
+      id: _idText,
+      headline: 'Notes',
+      type: WebworkSectionType.text,
+    ),
+  ]);
   state.workspace
       .openDocument(WebworkOpenDocument(locator: _locator, document: d));
   state.workspace.openSection(locator: _locator, sectionId: _idCalendar);

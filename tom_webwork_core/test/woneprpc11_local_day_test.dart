@@ -32,7 +32,7 @@ WebworkSection sectionWith(List<WebworkAppointment> appointments) {
     headline: 'Team calendar',
     type: WebworkSectionType.calendar,
   );
-  document.adoptSection(section);
+  document.attachSection(section);
   _codec.storeAppointmentsInSection(section, appointments);
   return section;
 }

@@ -105,9 +105,9 @@ class ForgeWebworkEditor extends ForgeSchemaEditor {
   /// The hosted document's D2 §7 history, or null when the document is not open.
   ///
   /// Read through [WebworkAppState.undoFor] on every access rather than cached,
-  /// because the shell drops and rebuilds a stack when the model is replaced by
-  /// a §8.3 merge — a cached handle would outlive the model its inverses were
-  /// captured against.
+  /// because the shell binds a new stack when the locator is re-opened with a
+  /// new model — a cached handle would outlive the model its inverses were
+  /// captured against. A §8.3 merge does not: it is an entry in this stack.
   WebworkUndoStack? get undoStack => app.undoFor(documentLocator);
 
   WebworkDocument? get _document => app.workspace.documents[documentLocator];

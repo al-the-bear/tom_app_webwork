@@ -33,7 +33,9 @@ Widget unbounded(Widget child) => MaterialApp(
 );
 
 WebworkRenderScope scope(WebworkSection section) => WebworkRenderScope(
-  document: WebworkDocument(rootId: idSheet)..adoptSection(section),
+  document: WebworkDocument.of(rootId: idSheet, sections: [
+    section,
+  ]),
   registry: WebworkContentViewRegistry(),
   resolver: (_) => null,
 );

@@ -22,14 +22,13 @@ import 'package:tom_webwork_testkit/workspace_roots.dart';
 
 const idRoot = '7f3c9e21-1111-4a5b-8c6d-000000001501';
 
-WebworkDocument doc() => WebworkDocument(rootId: idRoot)
-  ..adoptSection(
-    WebworkSection(
-      id: idRoot,
-      headline: 'Handbook',
-      type: WebworkSectionType.container,
-    ),
-  )
+WebworkDocument doc() => WebworkDocument.of(rootId: idRoot, sections: [
+  WebworkSection(
+    id: idRoot,
+    headline: 'Handbook',
+    type: WebworkSectionType.container,
+  ),
+])
   ..markClean();
 
 Future<WebworkScriptResult> run(

@@ -78,13 +78,13 @@ WebworkSection _text(String id, String headline, String body,
     );
 
 /// A document whose focus section has an ordinary child and a password child.
-WebworkDocument _documentWithASecret() => WebworkDocument(rootId: _idFocus)
-  ..adoptSection(_text(_idFocus, 'Release notes', 'Ship the thing.', children: [
+WebworkDocument _documentWithASecret() => WebworkDocument.of(rootId: _idFocus, sections: [
+  _text(_idFocus, 'Release notes', 'Ship the thing.', children: [
     WebworkChild(ref: WebworkRef(sectionId: _idNote)),
     WebworkChild(ref: WebworkRef(sectionId: _idPassword)),
-  ]))
-  ..adoptSection(_text(_idNote, 'Checklist', 'Tag the release.'))
-  ..adoptSection(WebworkSection(
+  ]),
+  _text(_idNote, 'Checklist', 'Tag the release.'),
+  WebworkSection(
     id: _idPassword,
     headline: 'Deployment vault',
     type: WebworkSectionType.password,
@@ -94,7 +94,8 @@ WebworkDocument _documentWithASecret() => WebworkDocument(rootId: _idFocus)
       'url': _secretUrl,
       'notes': _secretNotes,
     },
-  ));
+  ),
+]);
 
 /// The request a user would actually issue on a section that happens to have a
 /// password child.

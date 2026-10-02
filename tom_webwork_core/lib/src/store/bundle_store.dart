@@ -295,15 +295,24 @@ class WebworkBundleStore {
   Future<WebworkDocument> load(BundleMedium medium, {String? locator}) async {
     final manifest = await _readManifest(medium, locator: locator);
     if (manifest == null) {
-      throw StateError('Bundle has no $manifestFileName manifest');
+      throw WebworkFormatException(
+        'the bundle has no $manifestFileName manifest',
+        location: locator,
+      );
     }
     if (!manifest.sections.containsKey(manifest.root)) {
       throw _rootNotASection(manifest.root, locator);
     }
     final plan = migrations.planFor(manifest.formatVersion, location: locator);
-    WebworkSection decodePart(String text) {
-      final map = codec.decodeMap(text);
-      return codec.fromMap(plan == null ? map : plan.migrate(map));
+    // A structural problem in a fragment names its section; this adds the
+    // container (D2 §8.3).
+    WebworkSection decodePart(String text, {String? sectionId}) {
+      try {
+        final map = codec.decodeMap(text);
+        return codec.fromMap(plan == null ? map : plan.migrate(map));
+      } on WebworkFormatException catch (e) {
+        throw e.at(location: locator, sectionId: sectionId);
+      }
     }
 
     final doc = WebworkDocument(
@@ -319,7 +328,10 @@ class WebworkBundleStore {
     for (final entry in manifest.sections.entries) {
       final WebworkSection section;
       try {
-        section = decodePart(await medium.readString(entry.value));
+        section = decodePart(
+          await medium.readString(entry.value),
+          sectionId: entry.key,
+        );
       } on WebworkBlockScalarTabException catch (e) {
         // D33 §2.5: a hard load error for this part, and for this part only —
         // a document is not lost because one file in it was hand-broken.
@@ -333,9 +345,11 @@ class WebworkBundleStore {
         continue;
       }
       if (section.id != entry.key) {
-        throw StateError(
-          'Section file ${entry.value} declares id ${section.id} but the '
+        throw WebworkFormatException(
+          'section file ${entry.value} declares id ${section.id} but the '
           'manifest maps it to ${entry.key}',
+          location: locator,
+          sectionId: entry.key,
         );
       }
       doc.adoptSection(section);
@@ -348,9 +362,10 @@ class WebworkBundleStore {
       final file = meta['file'] as String;
       final mime = meta['mime'] as String;
       final kind = WebworkAssetKind.tryParse(meta['kind']) ??
-          (throw StateError(
-              'Asset ${entry.key} in $manifestFileName has kind '
-              '"${meta['kind']}", which is neither bitmap nor vector'));
+          (throw WebworkFormatException(
+              'asset ${entry.key} in $manifestFileName has kind '
+              '"${meta['kind']}", which is neither bitmap nor vector',
+              location: locator));
       doc.assets.adopt(WebworkAsset.stored(
         id: entry.key,
         mime: mime,
@@ -368,7 +383,10 @@ class WebworkBundleStore {
     for (final record in manifest.conflicts) {
       final path = record.loser;
       if (path != null && await medium.exists(path)) {
-        record.retained = decodePart(await medium.readString(path));
+        record.retained = decodePart(
+          await medium.readString(path),
+          sectionId: record.sectionId,
+        );
       }
     }
     doc.adoptConflicts(manifest.conflicts);
@@ -711,36 +729,64 @@ class WebworkBundleStore {
     String? locator,
   }) async {
     if (!await medium.exists(manifestFileName)) return null;
-    final raw =
-        toPlain(yaml.loadYaml(await medium.readString(manifestFileName)))
-            as Map<String, Object?>;
-    final body = raw['webwork'] as Map<String, Object?>;
+    final Object? raw;
+    try {
+      raw = toPlain(yaml.loadYaml(await medium.readString(manifestFileName)));
+    } on yaml.YamlException catch (e) {
+      throw WebworkFormatException(
+        '$manifestFileName is not well-formed YAML: ${e.message}',
+        location: locator,
+      );
+    }
+    final body = raw is Map ? raw['webwork'] : null;
+    if (body is! Map<String, Object?>) {
+      throw WebworkFormatException(
+        '$manifestFileName has no "webwork" mapping',
+        location: locator,
+      );
+    }
+    final root = body['root'];
+    if (root is! String) {
+      throw WebworkFormatException(
+        '$manifestFileName names no root section',
+        location: locator,
+      );
+    }
     final formatVersion = body['formatVersion'].toString();
     WebworkFormatVersion.checkReadable(formatVersion, location: locator);
-    return _Manifest(
-      formatVersion: formatVersion,
-      version: body['version'] as int,
-      root: webworkCanonicalSectionId(body['root'] as String),
-      sections: ((body['sections'] as Map<String, Object?>?) ?? {})
-          .map((k, v) => MapEntry(webworkCanonicalSectionId(k), v as String)),
-      assets: ((body['assets'] as Map<String, Object?>?) ?? {}).map(
-          (k, v) => MapEntry(k, (v as Map).cast<String, Object?>())),
-      preferences: body['preferences'] == null
-          ? WebworkPreferences.empty
-          : WebworkPreferences.fromMap(
-              (body['preferences'] as Map).cast<String, Object?>(),
-              location: manifestFileName,
+    try {
+      return _Manifest(
+        formatVersion: formatVersion,
+        version: body['version'] as int,
+        root: webworkCanonicalSectionId(root),
+        sections: ((body['sections'] as Map<String, Object?>?) ?? {}).map(
+            (k, v) => MapEntry(webworkCanonicalSectionId(k), v as String)),
+        assets: ((body['assets'] as Map<String, Object?>?) ?? {}).map(
+            (k, v) => MapEntry(k, (v as Map).cast<String, Object?>())),
+        preferences: body['preferences'] == null
+            ? WebworkPreferences.empty
+            : WebworkPreferences.fromMap(
+                (body['preferences'] as Map).cast<String, Object?>(),
+                location: manifestFileName,
+              ),
+        warnings: [
+          ...((body['warnings'] as List?) ?? const []).cast<String>()
+        ],
+        conflicts: [
+          for (final raw in (body['conflicts'] as List?) ?? const [])
+            WebworkConflictRecord(
+              sectionId:
+                  webworkCanonicalSectionId((raw as Map)['section'] as String),
+              loser: raw['loser'] as String,
             ),
-      warnings: [...((body['warnings'] as List?) ?? const []).cast<String>()],
-      conflicts: [
-        for (final raw in (body['conflicts'] as List?) ?? const [])
-          WebworkConflictRecord(
-            sectionId:
-                webworkCanonicalSectionId((raw as Map)['section'] as String),
-            loser: raw['loser'] as String,
-          ),
-      ],
-    );
+        ],
+      );
+    } on TypeError catch (e) {
+      throw WebworkFormatException(
+        '$manifestFileName has a field of the wrong shape ($e)',
+        location: locator,
+      );
+    }
   }
 }
 

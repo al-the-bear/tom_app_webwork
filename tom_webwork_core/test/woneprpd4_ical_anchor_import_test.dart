@@ -41,7 +41,7 @@ String ics(List<String> components) =>
 
 WebworkDocument document() {
   final doc = WebworkDocument(rootId: idRoot);
-  doc.adoptSection(WebworkSection(
+  doc.attachSection(WebworkSection(
     id: idRoot,
     headline: 'Root',
     type: WebworkSectionType.container,
@@ -58,7 +58,7 @@ WebworkDocument document() {
     (idTodos, WebworkSectionType.todo),
     (idText, WebworkSectionType.text),
   ]) {
-    doc.adoptSection(WebworkSection(id: id, headline: id, type: type));
+    doc.attachSection(WebworkSection(id: id, headline: id, type: type));
   }
   return doc;
 }

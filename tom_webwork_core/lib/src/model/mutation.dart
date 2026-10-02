@@ -113,12 +113,20 @@ class WebworkSectionEdit extends WebworkMutation {
   /// True when nothing actually differs — the mutation API drops these rather
   /// than pushing an undo entry that would undo nothing.
   bool matches(WebworkSection section) =>
+      metaMatches(section) && contentMatches(section);
+
+  /// True when none of the §3 fields a `metaChanged` event reports differ —
+  /// headline, type, categories, presentation, template (D2 §8.2).
+  bool metaMatches(WebworkSection section) =>
       section.headline == previousHeadline &&
       section.type == previousType &&
       _sameStrings(section.categories, previousCategories) &&
-      _sameContent(section.content, previousContent) &&
       section.presentation == previousPresentation &&
       section.template == previousTemplate;
+
+  /// True when the body a `contentChanged` event reports does not differ.
+  bool contentMatches(WebworkSection section) =>
+      _sameContent(section.content, previousContent);
 
   @override
   void _applyInverse(WebworkDocument document) =>
@@ -242,10 +250,15 @@ class WebworkPreferencesEdit extends WebworkMutation {
   }) : previousMapping =
             previousMapping == null ? null : webworkFreezeMap(previousMapping);
 
+  /// Through the restore path rather than `updatePreferences`: the group
+  /// being put back may be one this build does not know, which a merge may
+  /// write and which `updatePreferences` refuses.
   @override
-  void _applyInverse(WebworkDocument document) => document.updatePreferences(
+  void _applyInverse(WebworkDocument document) =>
+      document.restorePreferenceGroup(
         group,
         previousMapping,
+        label: label,
         origin: WebworkChangeOrigin.undo,
       );
 
@@ -357,6 +370,10 @@ class WebworkMutationGroup extends WebworkMutation {
 /// (D5 §5). Named, because it is read back: the history is asked whether an
 /// entry with this label is among the unsaved changes.
 const webworkResolveConflictLabel = 'Resolve conflict';
+
+/// The label of the one history entry applying a merge makes (D2 §7) — a
+/// lost save race or a sync pull, folded into the open document.
+const webworkMergeLabel = 'Merge changes';
 
 /// Where completed top-level mutations go.
 ///

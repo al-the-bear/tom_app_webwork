@@ -27,22 +27,19 @@ const idRoot = '7f3c9e21-1111-4a5b-8c6d-000000000601';
 const idNote = '7f3c9e21-2222-4a5b-8c6d-000000000602';
 
 WebworkDocument doc() {
-  final d = WebworkDocument(rootId: idRoot);
-  d.adoptSection(
+  final d = WebworkDocument.of(rootId: idRoot, sections: [
     WebworkSection(
       id: idRoot,
       headline: 'Handbook',
       type: WebworkSectionType.container,
       children: [WebworkChild(ref: WebworkRef(sectionId: idNote))],
     ),
-  );
-  d.adoptSection(
     WebworkSection(
       id: idNote,
       headline: 'Notes',
       type: WebworkSectionType.text,
     ),
-  );
+  ]);
   d.markClean();
   return d;
 }

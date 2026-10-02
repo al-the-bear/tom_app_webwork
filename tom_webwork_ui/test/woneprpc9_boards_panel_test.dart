@@ -44,8 +44,8 @@ final class _MemoryStore extends WebworkAnnotationStoreBase {
   Future<void> retireSource() async {}
 }
 
-WebworkDocument _documentA() => WebworkDocument(rootId: idRootA)
-  ..adoptSection(WebworkSection(
+WebworkDocument _documentA() => WebworkDocument.of(rootId: idRootA, sections: [
+  WebworkSection(
     id: idRootA,
     headline: 'Handbook',
     type: WebworkSectionType.container,
@@ -55,8 +55,8 @@ WebworkDocument _documentA() => WebworkDocument(rootId: idRootA)
       const WebworkChild(ref: WebworkRef(sectionId: idTextA)),
       const WebworkChild(ref: WebworkRef(sectionId: idCalA)),
     ],
-  ))
-  ..adoptSection(WebworkSection(
+  ),
+  WebworkSection(
     id: idCalA,
     headline: 'A calendar',
     type: WebworkSectionType.calendar,
@@ -70,8 +70,8 @@ WebworkDocument _documentA() => WebworkDocument(rootId: idRootA)
         },
       ],
     },
-  ))
-  ..adoptSection(WebworkSection(
+  ),
+  WebworkSection(
     id: idBoardA,
     headline: 'Sprint board',
     type: WebworkSectionType.kanban,
@@ -83,8 +83,8 @@ WebworkDocument _documentA() => WebworkDocument(rootId: idRootA)
         },
       ],
     },
-  ))
-  ..adoptSection(WebworkSection(
+  ),
+  WebworkSection(
     id: idTodosA,
     headline: 'Sprint tasks',
     type: WebworkSectionType.todo,
@@ -94,15 +94,16 @@ WebworkDocument _documentA() => WebworkDocument(rootId: idRootA)
         {'id': 'a-2', 'title': 'Ship it', 'status': 'completed'},
       ],
     },
-  ))
-  ..adoptSection(WebworkSection(
+  ),
+  WebworkSection(
     id: idTextA,
     headline: 'Chapter 1',
     type: WebworkSectionType.text,
-  ));
+  ),
+]);
 
-WebworkDocument _documentB() => WebworkDocument(rootId: idRootB)
-  ..adoptSection(WebworkSection(
+WebworkDocument _documentB() => WebworkDocument.of(rootId: idRootB, sections: [
+  WebworkSection(
     id: idRootB,
     headline: 'Runbook',
     type: WebworkSectionType.container,
@@ -110,13 +111,13 @@ WebworkDocument _documentB() => WebworkDocument(rootId: idRootB)
       const WebworkChild(ref: WebworkRef(sectionId: idBoardB)),
       const WebworkChild(ref: WebworkRef(sectionId: idCalB)),
     ],
-  ))
-  ..adoptSection(WebworkSection(
+  ),
+  WebworkSection(
     id: idBoardB,
     headline: 'Ops board',
     type: WebworkSectionType.kanban,
-  ))
-  ..adoptSection(WebworkSection(
+  ),
+  WebworkSection(
     id: idCalB,
     headline: 'B calendar',
     type: WebworkSectionType.calendar,
@@ -130,7 +131,8 @@ WebworkDocument _documentB() => WebworkDocument(rootId: idRootB)
         },
       ],
     },
-  ));
+  ),
+]);
 
 ({WebworkAppState app, _MemoryStore? store}) _buildState({
   bool annotations = false,

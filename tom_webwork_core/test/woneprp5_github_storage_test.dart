@@ -35,6 +35,8 @@ import 'package:tom_webwork_core/tom_webwork_kdbx.dart';
 
 import 'package:tom_webwork_testkit/fake_github_server.dart';
 
+import 'support/section_fixtures.dart';
+
 const idRoot = '7f3c9e21-1111-4a5b-8c6d-000000000001';
 const idIntro = '7f3c9e21-2222-4a5b-8c6d-000000000002';
 const idTasks = '7f3c9e21-3333-4a5b-8c6d-000000000003';
@@ -48,7 +50,7 @@ Uint8List _bytes(String text) => Uint8List.fromList(utf8.encode(text));
 
 WebworkDocument sampleDoc() {
   final doc = WebworkDocument(rootId: idRoot);
-  doc.adoptSection(WebworkSection(
+  doc.attachSection(WebworkSection(
     id: idRoot,
     headline: 'Handbook',
     type: WebworkSectionType.container,
@@ -59,7 +61,7 @@ WebworkDocument sampleDoc() {
       WebworkChild(ref: WebworkRef(sectionId: idTasks)),
     ],
   ));
-  doc.adoptSection(WebworkSection(
+  doc.attachSection(WebworkSection(
     id: idIntro,
     headline: 'Introduction',
     type: WebworkSectionType.text,
@@ -67,7 +69,7 @@ WebworkDocument sampleDoc() {
     modified: t0,
     content: {'text': 'Hello world.'},
   ));
-  doc.adoptSection(WebworkSection(
+  doc.attachSection(WebworkSection(
     id: idTasks,
     headline: 'Open Tasks',
     type: WebworkSectionType.todo,
@@ -90,19 +92,27 @@ WebworkDocument edited(
   Map<String, Object?> content, {
   required DateTime at,
 }) {
-  final clone = doc.clone();
-  final section = clone.sections[sectionId]!;
-  clone.adoptSection(WebworkSection(
-    id: section.id,
-    headline: section.headline,
-    type: section.type,
-    categories: section.categories,
-    created: section.created,
-    modified: at,
-    children: section.children,
-    content: content,
-  ));
-  return clone;
+  final section = doc.sections[sectionId]!;
+  return WebworkDocument.of(
+    rootId: doc.rootId,
+    preferences: doc.preferences.clone(),
+    sections: [
+      for (final other in doc.sections.values)
+        if (other.id == sectionId)
+          WebworkSection(
+            id: section.id,
+            headline: section.headline,
+            type: section.type,
+            categories: section.categories,
+            created: section.created,
+            modified: at,
+            children: section.children,
+            content: content,
+          )
+        else
+          other.clone(),
+    ],
+  );
 }
 
 /// A backend over the fake server, plus a store that speaks both formats.
@@ -135,6 +145,21 @@ WebworkDocument edited(
   );
   return (server: server, storage: storage, store: store);
 }
+
+/// [open] holding [document] instead — the same revision and ancestor, with
+/// a different working copy. A handle's document is final (D2 §7: a merge
+/// edits it in place), so a test that stands in for another device's edit
+/// builds the handle that device would hold.
+WebworkOpenDocument handleWith(
+  WebworkOpenDocument open,
+  WebworkDocument document,
+) =>
+    WebworkOpenDocument(
+      locator: open.locator,
+      document: document,
+      head: open.head,
+      base: open.base,
+    );
 
 void main() {
   // ── Requirement 2 (locators) ─────────────────────────────────────────────
@@ -299,7 +324,7 @@ void main() {
         'part changes and stands still when the rest of the repo does [0727]',
         () async {
       final h = harness();
-      final open = await h.store.open(locator).catchError(
+      var open = await h.store.open(locator).catchError(
             (_) => WebworkOpenDocument(locator: locator, document: sampleDoc()),
           );
       final first = await h.store.save(open, now: t0);
@@ -310,12 +335,12 @@ void main() {
       expect(await h.storage.headOf(locator), first.head);
 
       // Now the document itself changes.
-      open.document = edited(
+      open = handleWith(open, edited(
         open.document,
         idIntro,
         {'text': 'Hello again.'},
         at: t0.add(const Duration(minutes: 5)),
-      );
+      ));
       final second = await h.store.save(open, now: t0);
       expect(second.head, isNot(first.head));
       expect(await h.storage.headOf(locator), second.head);
@@ -325,16 +350,16 @@ void main() {
         'WONEPRP5-10: a second save rewrites only what changed and snapshots '
         'the old part into .history/ [0727]', () async {
       final h = harness();
-      final open = WebworkOpenDocument(locator: locator, document: sampleDoc());
+      var open = WebworkOpenDocument(locator: locator, document: sampleDoc());
       await h.store.save(open, now: t0);
       final before = h.server.commits.length;
 
-      open.document = edited(
+      open = handleWith(open, edited(
         open.document,
         idIntro,
         {'text': 'Revised.'},
         at: t0.add(const Duration(minutes: 5)),
-      );
+      ));
       await h.store.save(open, now: t0.add(const Duration(minutes: 5)));
 
       expect(h.server.commits.length, before + 1,
@@ -454,15 +479,15 @@ void main() {
       // Writer A and writer B both open the same document.
       final seed = WebworkOpenDocument(locator: locator, document: sampleDoc());
       await h.store.save(seed, now: t0);
-      final a = await h.store.open(locator);
-      final b = await h.store.open(locator);
+      var a = await h.store.open(locator);
+      var b = await h.store.open(locator);
       expect(a.head, b.head);
 
       // A edits the intro; B edits the todo list. Disjoint sections, so the
       // per-UUID merge must settle them without a conflict.
-      a.document = edited(a.document, idIntro, {'text': 'A was here.'},
-          at: t0.add(const Duration(minutes: 1)));
-      b.document = edited(
+      a = handleWith(a, edited(a.document, idIntro, {'text': 'A was here.'},
+          at: t0.add(const Duration(minutes: 1))));
+      b = handleWith(b, edited(
         b.document,
         idTasks,
         {
@@ -471,7 +496,7 @@ void main() {
           ],
         },
         at: t0.add(const Duration(minutes: 2)),
-      );
+      ));
 
       // B lands first. A is still holding the head it opened at, so A's save
       // is a lost race however the interleaving actually happened — which is
@@ -502,13 +527,13 @@ void main() {
       final h = harness();
       final seed = WebworkOpenDocument(locator: locator, document: sampleDoc());
       await h.store.save(seed, now: t0);
-      final a = await h.store.open(locator);
-      final b = await h.store.open(locator);
+      var a = await h.store.open(locator);
+      var b = await h.store.open(locator);
 
-      a.document = edited(a.document, idIntro, {'text': 'A wins (later).'},
-          at: t0.add(const Duration(minutes: 9)));
-      b.document = edited(b.document, idIntro, {'text': 'B loses (earlier).'},
-          at: t0.add(const Duration(minutes: 2)));
+      a = handleWith(a, edited(a.document, idIntro, {'text': 'A wins (later).'},
+          at: t0.add(const Duration(minutes: 9))));
+      b = handleWith(b, edited(b.document, idIntro, {'text': 'B loses (earlier).'},
+          at: t0.add(const Duration(minutes: 2))));
 
       await h.store.save(b, now: t0.add(const Duration(minutes: 2)));
       final result =
@@ -534,11 +559,11 @@ void main() {
         'WONEPRP5-18: an unrelated commit on the branch is an outer-CAS loss '
         'and still converges [0727]', () async {
       final h = harness();
-      final open = WebworkOpenDocument(locator: locator, document: sampleDoc());
+      var open = WebworkOpenDocument(locator: locator, document: sampleDoc());
       await h.store.save(open, now: t0);
 
-      open.document = edited(open.document, idIntro, {'text': 'Edit.'},
-          at: t0.add(const Duration(minutes: 1)));
+      open = handleWith(open, edited(open.document, idIntro, {'text': 'Edit.'},
+          at: t0.add(const Duration(minutes: 1))));
 
       // Someone commits elsewhere in the repository between our tree read and
       // our ref update. Our document's object sha has not moved (the inner CAS
@@ -564,11 +589,11 @@ void main() {
         'attempt gives up with the merged work intact in the caller [0727]',
         () async {
       final h = harness();
-      final open = WebworkOpenDocument(locator: locator, document: sampleDoc());
+      var open = WebworkOpenDocument(locator: locator, document: sampleDoc());
       await h.store.save(open, now: t0);
 
-      open.document = edited(open.document, idIntro, {'text': 'Mine.'},
-          at: t0.add(const Duration(minutes: 1)));
+      open = handleWith(open, edited(open.document, idIntro, {'text': 'Mine.'},
+          at: t0.add(const Duration(minutes: 1))));
 
       // Re-arm the hook after every firing, so every attempt loses.
       void arm() {
@@ -604,16 +629,16 @@ void main() {
       final h = harness();
       final seed = WebworkOpenDocument(locator: locator, document: sampleDoc());
       final first = await h.store.save(seed, now: t0);
-      final a = await h.store.open(locator);
-      final b = await h.store.open(locator);
+      var a = await h.store.open(locator);
+      var b = await h.store.open(locator);
 
-      b.document = edited(b.document, idTasks, {'items': const []},
-          at: t0.add(const Duration(minutes: 2)));
+      b = handleWith(b, edited(b.document, idTasks, {'items': const []},
+          at: t0.add(const Duration(minutes: 2))));
       final second = await h.store.save(b, now: t0.add(const Duration(minutes: 2)));
       expect(second.version, first.version + 1);
 
-      a.document = edited(a.document, idIntro, {'text': 'Third.'},
-          at: t0.add(const Duration(minutes: 3)));
+      a = handleWith(a, edited(a.document, idIntro, {'text': 'Third.'},
+          at: t0.add(const Duration(minutes: 3))));
       final third = await h.store.save(a, now: t0.add(const Duration(minutes: 3)));
       expect(third.attempts, 2);
       expect(third.version, second.version + 1,
@@ -919,7 +944,7 @@ void main() {
       await h.store.create(locator, sampleDoc(), now: t0);
 
       final open = await h.store.open(locator);
-      open.document.adoptSection(WebworkSection(
+      open.document.putSection(WebworkSection(
         id: idIntro,
         headline: 'Introduction',
         type: WebworkSectionType.text,
@@ -1327,9 +1352,9 @@ void main() {
       final before = h.server.commits.length;
 
       h.server.staleRefReads = 1;
-      final open = await h.store.open(one);
-      open.document = edited(open.document, idIntro, {'text': 'Edited.'},
-          at: t0.add(const Duration(minutes: 1)));
+      var open = await h.store.open(one);
+      open = handleWith(open, edited(open.document, idIntro, {'text': 'Edited.'},
+          at: t0.add(const Duration(minutes: 1))));
       final saved =
           await h.store.save(open, now: t0.add(const Duration(minutes: 1)));
 
@@ -1372,12 +1397,12 @@ void main() {
       // loop being correct without it".
       final h = harness();
       await h.store.create(one, sampleDoc(), now: t0);
-      final a = await h.store.open(one);
-      final b = await h.store.open(one);
-      a.document = edited(a.document, idIntro, {'text': 'A was here'},
-          at: t0.add(const Duration(minutes: 1)));
-      b.document = edited(b.document, idTasks, {'text': 'B was here'},
-          at: t0.add(const Duration(minutes: 2)));
+      var a = await h.store.open(one);
+      var b = await h.store.open(one);
+      a = handleWith(a, edited(a.document, idIntro, {'text': 'A was here'},
+          at: t0.add(const Duration(minutes: 1))));
+      b = handleWith(b, edited(b.document, idTasks, {'text': 'B was here'},
+          at: t0.add(const Duration(minutes: 2))));
       await h.store.save(b, now: t0.add(const Duration(minutes: 2)));
 
       h.storage.refReplicaWindow = Duration.zero;
@@ -1428,12 +1453,12 @@ void main() {
       // one read would have passed every test in it.
       final h = harness();
       await h.store.create(one, sampleDoc(), now: t0);
-      final a = await h.store.open(one);
-      final b = await h.store.open(one);
-      a.document = edited(a.document, idIntro, {'text': 'A was here'},
-          at: t0.add(const Duration(minutes: 1)));
-      b.document = edited(b.document, idTasks, {'text': 'B was here'},
-          at: t0.add(const Duration(minutes: 2)));
+      var a = await h.store.open(one);
+      var b = await h.store.open(one);
+      a = handleWith(a, edited(a.document, idIntro, {'text': 'A was here'},
+          at: t0.add(const Duration(minutes: 1))));
+      b = handleWith(b, edited(b.document, idTasks, {'text': 'B was here'},
+          at: t0.add(const Duration(minutes: 2))));
       await h.store.save(b, now: t0.add(const Duration(minutes: 2)));
 
       h.server.staleRefReads = 4;
@@ -1461,9 +1486,9 @@ void main() {
       final first = await h.store.create(one, sampleDoc(), now: t0);
       final rewindTo = h.server.repo('al-the-bear/docs').refs['heads/main']!;
 
-      final open = await h.store.open(one);
-      open.document = edited(open.document, idIntro, {'text': 'Edited.'},
-          at: t0.add(const Duration(minutes: 1)));
+      var open = await h.store.open(one);
+      open = handleWith(open, edited(open.document, idIntro, {'text': 'Edited.'},
+          at: t0.add(const Duration(minutes: 1))));
       final second =
           await h.store.save(open, now: t0.add(const Duration(minutes: 1)));
       expect(second.head, isNot(first.head));

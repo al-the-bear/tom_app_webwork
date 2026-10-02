@@ -27,6 +27,13 @@ class IntegrationResult {
 /// however many sections and slot lists it rewrites, so undoing it must be one
 /// act too — a half-integrated document has refs pointing at sections that are
 /// no longer there.
+///
+/// **The host is checked before anything is copied.** A section to copy whose
+/// UUID the host already holds — or that two of [externalDocs] both supply —
+/// refuses the whole integration with a [StateError] naming the id and the
+/// locator, and the host is untouched: copying it would overwrite the host's
+/// own section, which is the one thing integration must never do. A
+/// referenced section missing from its document is refused the same way.
 IntegrationResult integrateReferences({
   required WebworkDocument host,
   required Map<String, WebworkDocument> externalDocs,
@@ -65,11 +72,14 @@ IntegrationResult _integrate({
     }
   }
 
-  // 2. Copy sections in (with transitive closure when deep).
+  // 2. Plan every copy (with transitive closure when deep), and check the plan
+  //    against the host before anything is written.
+  final plan = <String, Set<String>>{};
+  final copiedFrom = <String, String>{};
   for (final entry in directTargets.entries) {
     final locator = entry.key;
     final external = externalDocs[locator]!;
-    final toCopy = <String>{};
+    final toCopy = plan[locator] = <String>{};
     final queue = [...entry.value];
     while (queue.isNotEmpty) {
       final id = queue.removeLast();
@@ -78,13 +88,32 @@ IntegrationResult _integrate({
       if (section == null) {
         throw StateError('Referenced section $id not found in $locator');
       }
+      if (host.sections.containsKey(id)) {
+        throw StateError(
+          'Cannot integrate section $id from $locator: the host document '
+          'already holds a section with that id',
+        );
+      }
+      final other = copiedFrom[id];
+      if (other != null) {
+        throw StateError(
+          'Cannot integrate section $id: both $other and $locator supply it',
+        );
+      }
+      copiedFrom[id] = locator;
       if (deep) {
         for (final child in section.children) {
           if (child.ref.isInternal) queue.add(child.ref.sectionId);
         }
       }
     }
-    for (final id in toCopy) {
+  }
+
+  // 3. Copy sections in.
+  for (final entry in plan.entries) {
+    final locator = entry.key;
+    final external = externalDocs[locator]!;
+    for (final id in entry.value) {
       final copy = external.sections[id]!.clone();
       if (deep) {
         // Internal refs stay internal — the whole tree came along.
@@ -116,7 +145,7 @@ IntegrationResult _integrate({
     }
   }
 
-  // 3. Rewrite the host's now-satisfied external refs to internal refs.
+  // 4. Rewrite the host's now-satisfied external refs to internal refs.
   for (final section in host.sections.values.toList()) {
     host.setChildren(
       section.id,

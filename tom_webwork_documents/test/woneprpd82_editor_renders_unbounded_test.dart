@@ -41,7 +41,9 @@ void main() {
         ],
       },
     );
-    final doc = WebworkDocument(rootId: idText)..adoptSection(section);
+    final doc = WebworkDocument.of(rootId: idText, sections: [
+      section,
+    ]);
     await tester.pumpWidget(
       MaterialApp(
         home: Scaffold(

@@ -42,8 +42,8 @@ const _boardCodec = WebworkBoardCodec();
 /// The board carries a **manual** column pinning the item the test drags, so
 /// the drop writes two bodies — the item's section and the board's — which is
 /// what makes "one undo entry" a claim worth checking rather than a tautology.
-WebworkDocument _documentA() => WebworkDocument(rootId: _idRootA)
-  ..adoptSection(WebworkSection(
+WebworkDocument _documentA() => WebworkDocument.of(rootId: _idRootA, sections: [
+  WebworkSection(
     id: _idRootA,
     headline: 'Sprint',
     type: WebworkSectionType.container,
@@ -51,8 +51,8 @@ WebworkDocument _documentA() => WebworkDocument(rootId: _idRootA)
       WebworkChild(ref: WebworkRef(sectionId: _idTodosA)),
       WebworkChild(ref: WebworkRef(sectionId: _idBoardA)),
     ],
-  ))
-  ..adoptSection(WebworkSection(
+  ),
+  WebworkSection(
     id: _idTodosA,
     headline: 'Sprint items',
     type: WebworkSectionType.todo,
@@ -63,8 +63,8 @@ WebworkDocument _documentA() => WebworkDocument(rootId: _idRootA)
         {'id': 'i3', 'title': 'Celebrate', 'status': 'completed'},
       ],
     },
-  ))
-  ..adoptSection(WebworkSection(
+  ),
+  WebworkSection(
     id: _idBoardA,
     headline: 'Sprint board',
     type: WebworkSectionType.kanban,
@@ -85,22 +85,24 @@ WebworkDocument _documentA() => WebworkDocument(rootId: _idRootA)
         },
       ],
     },
-  ));
+  ),
+]);
 
 /// Document B: a second board, so the panel's cross-document listing is
 /// exercised in the real composition root and not only in the shell package.
-WebworkDocument _documentB() => WebworkDocument(rootId: _idRootB)
-  ..adoptSection(WebworkSection(
+WebworkDocument _documentB() => WebworkDocument.of(rootId: _idRootB, sections: [
+  WebworkSection(
     id: _idRootB,
     headline: 'Runbook',
     type: WebworkSectionType.container,
     children: const [WebworkChild(ref: WebworkRef(sectionId: _idBoardB))],
-  ))
-  ..adoptSection(WebworkSection(
+  ),
+  WebworkSection(
     id: _idBoardB,
     headline: 'Ops board',
     type: WebworkSectionType.kanban,
-  ));
+  ),
+]);
 
 final class _MemoryStore extends WebworkAnnotationStoreBase {
   _MemoryStore(this.scope);

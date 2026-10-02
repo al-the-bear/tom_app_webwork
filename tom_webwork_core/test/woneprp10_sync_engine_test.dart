@@ -26,6 +26,7 @@ import 'package:tom_webwork_core/tom_webwork_core.dart';
 
 import 'package:tom_webwork_testkit/memory_remote.dart';
 import 'support/sync_devices.dart';
+import 'support/section_fixtures.dart';
 
 void main() {
   // ── A — per-UUID classification (D28 §5) ────────────────────────────────
@@ -155,9 +156,9 @@ void main() {
         '[0728]', () {
       final base = seedDoc();
       final ours = seedDoc()
-        ..adoptSection(text(idIntro, 'our intro', modified: at(1)));
+        ..putSection(text(idIntro, 'our intro', modified: at(1)));
       final theirs = seedDoc()
-        ..adoptSection(text(idTasks, 'their tasks', modified: at(2)));
+        ..putSection(text(idTasks, 'their tasks', modified: at(2)));
 
       final result = mergeDocuments(ours, theirs, base: base);
 
@@ -169,8 +170,8 @@ void main() {
     test('WONEPRP10-11: a two-sided divergence auto-settles to the newer '
         'modified [0728]', () {
       final base = seedDoc();
-      final ours = seedDoc()..adoptSection(text(idIntro, 'ours', modified: at(1)));
-      final theirs = seedDoc()..adoptSection(text(idIntro, 'theirs', modified: at(5)));
+      final ours = seedDoc()..putSection(text(idIntro, 'ours', modified: at(1)));
+      final theirs = seedDoc()..putSection(text(idIntro, 'theirs', modified: at(5)));
 
       final result = mergeDocuments(ours, theirs, base: base);
 
@@ -180,8 +181,8 @@ void main() {
     test('WONEPRP10-12: the conflict record carries both divergent versions '
         '[0728]', () {
       final base = seedDoc();
-      final ours = seedDoc()..adoptSection(text(idIntro, 'ours', modified: at(1)));
-      final theirs = seedDoc()..adoptSection(text(idIntro, 'theirs', modified: at(5)));
+      final ours = seedDoc()..putSection(text(idIntro, 'ours', modified: at(1)));
+      final theirs = seedDoc()..putSection(text(idIntro, 'theirs', modified: at(5)));
 
       final conflict = mergeDocuments(ours, theirs, base: base).conflicts.single;
 
@@ -193,8 +194,8 @@ void main() {
     test('WONEPRP10-13: the losing version is offered for .history/ [0728]',
         () {
       final base = seedDoc();
-      final ours = seedDoc()..adoptSection(text(idIntro, 'ours', modified: at(1)));
-      final theirs = seedDoc()..adoptSection(text(idIntro, 'theirs', modified: at(5)));
+      final ours = seedDoc()..putSection(text(idIntro, 'ours', modified: at(1)));
+      final theirs = seedDoc()..putSection(text(idIntro, 'theirs', modified: at(5)));
 
       final result = mergeDocuments(ours, theirs, base: base);
 
@@ -206,8 +207,8 @@ void main() {
     test('WONEPRP10-14: identical modified timestamps settle to ours [0728]',
         () {
       final base = seedDoc();
-      final ours = seedDoc()..adoptSection(text(idIntro, 'ours', modified: at(3)));
-      final theirs = seedDoc()..adoptSection(text(idIntro, 'theirs', modified: at(3)));
+      final ours = seedDoc()..putSection(text(idIntro, 'ours', modified: at(3)));
+      final theirs = seedDoc()..putSection(text(idIntro, 'theirs', modified: at(3)));
 
       final result = mergeDocuments(ours, theirs, base: base);
 
@@ -219,7 +220,7 @@ void main() {
         'nothing to snapshot [0728]', () {
       final base = seedDoc();
       final ours = seedDoc()..detachSection(idIntro);
-      final theirs = seedDoc()..adoptSection(text(idIntro, 'theirs', modified: at(5)));
+      final theirs = seedDoc()..putSection(text(idIntro, 'theirs', modified: at(5)));
 
       final result = mergeDocuments(ours, theirs, base: base);
 
@@ -231,9 +232,9 @@ void main() {
         'records at all [0728]', () {
       final base = seedDoc();
       final ours = seedDoc()
-        ..adoptSection(text(idIntro, 'our intro', modified: at(1)))
-        ..adoptSection(text(idTasks, 'our tasks', modified: at(2)))
-        ..adoptSection(text(idNotes, 'our notes', modified: at(3)));
+        ..putSection(text(idIntro, 'our intro', modified: at(1)))
+        ..putSection(text(idTasks, 'our tasks', modified: at(2)))
+        ..attachSection(text(idNotes, 'our notes', modified: at(3)));
 
       final result = mergeDocuments(ours, seedDoc(), base: base);
 

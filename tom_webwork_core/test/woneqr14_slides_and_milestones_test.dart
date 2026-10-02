@@ -52,7 +52,7 @@ WebworkDocument deck({WebworkPresentation? rootMarker}) {
     Map<String, Object?>? content,
     List<WebworkChild> children = const [],
     WebworkPresentation? presentation,
-  }) => doc.adoptSection(
+  }) => doc.attachSection(
     WebworkSection(
       id: id,
       headline: headline,
@@ -365,8 +365,8 @@ void main() {
         },
       );
       final doc = WebworkDocument(rootId: idTodos)
-        ..adoptSection(todos)
-        ..adoptSection(board);
+        ..attachSection(todos)
+        ..attachSection(board);
       final projection = WebworkBoardProjection.build(
         document: doc,
         boardSection: board,

@@ -19,14 +19,13 @@ import 'package:tom_webwork_ui/tom_webwork_ui.dart';
 const _idRoot = 'd1290000-0000-4000-8000-000000000001';
 const _passphrase = 'correct horse';
 
-WebworkDocument _doc() => WebworkDocument(rootId: _idRoot)
-  ..adoptSection(
-    WebworkSection(
-      id: _idRoot,
-      headline: 'Vault',
-      type: WebworkSectionType.container,
-    ),
-  );
+WebworkDocument _doc() => WebworkDocument.of(rootId: _idRoot, sections: [
+  WebworkSection(
+    id: _idRoot,
+    headline: 'Vault',
+    type: WebworkSectionType.container,
+  ),
+]);
 
 ({DefaultShellApi shell, WebworkForgeModule module}) _hosted(
   GlobalKey<NavigatorState> navigatorKey,

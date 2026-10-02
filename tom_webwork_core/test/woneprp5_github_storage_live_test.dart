@@ -85,7 +85,7 @@ final t0 = DateTime.utc(2026, 7, 20, 12);
 
 WebworkDocument sampleDoc() {
   final doc = WebworkDocument(rootId: idRoot);
-  doc.adoptSection(WebworkSection(
+  doc.attachSection(WebworkSection(
     id: idRoot,
     headline: 'Live Handbook',
     type: WebworkSectionType.container,
@@ -96,7 +96,7 @@ WebworkDocument sampleDoc() {
       WebworkChild(ref: WebworkRef(sectionId: idTasks)),
     ],
   ));
-  doc.adoptSection(WebworkSection(
+  doc.attachSection(WebworkSection(
     id: idIntro,
     headline: 'Introduction',
     type: WebworkSectionType.text,
@@ -104,7 +104,7 @@ WebworkDocument sampleDoc() {
     modified: t0,
     content: {'text': 'Hello from the live test.'},
   ));
-  doc.adoptSection(WebworkSection(
+  doc.attachSection(WebworkSection(
     id: idTasks,
     headline: 'Open Tasks',
     type: WebworkSectionType.text,
@@ -121,20 +121,43 @@ WebworkDocument withEdit(
   String text, {
   required DateTime at,
 }) {
-  final clone = doc.clone();
-  final section = clone.sections[sectionId]!;
-  clone.adoptSection(WebworkSection(
-    id: section.id,
-    headline: section.headline,
-    type: section.type,
-    categories: section.categories,
-    created: section.created,
-    modified: at,
-    children: section.children,
-    content: {'text': text},
-  ));
-  return clone;
+  final section = doc.sections[sectionId]!;
+  return WebworkDocument.of(
+    rootId: doc.rootId,
+    preferences: doc.preferences.clone(),
+    sections: [
+      for (final other in doc.sections.values)
+        if (other.id == sectionId)
+          WebworkSection(
+            id: section.id,
+            headline: section.headline,
+            type: section.type,
+            categories: section.categories,
+            created: section.created,
+            modified: at,
+            children: section.children,
+            content: {'text': text},
+          )
+        else
+          other.clone(),
+    ],
+  );
 }
+
+/// [open] holding [document] instead — the same revision and ancestor, with
+/// a different working copy. A handle's document is final (D2 §7: a merge
+/// edits it in place), so a test that stands in for another device's edit
+/// builds the handle that device would hold.
+WebworkOpenDocument handleWith(
+  WebworkOpenDocument open,
+  WebworkDocument document,
+) =>
+    WebworkOpenDocument(
+      locator: open.locator,
+      document: document,
+      head: open.head,
+      base: open.base,
+    );
 
 void main() {
   final config = GitHubLiveConfig.fromEnvironment();
@@ -284,9 +307,9 @@ void main() {
       expect(await storage.headOf(locator), first.head,
           reason: 'a neighbouring document must not move our head');
 
-      final open = await store.open(locator);
-      open.document = withEdit(open.document, idIntro, 'edited live',
-          at: t0.add(const Duration(minutes: 1)));
+      var open = await store.open(locator);
+      open = handleWith(open, withEdit(open.document, idIntro, 'edited live',
+          at: t0.add(const Duration(minutes: 1))));
       final second =
           await store.save(open, now: t0.add(const Duration(minutes: 1)));
       expect(second.head, isNot(first.head),
@@ -302,14 +325,14 @@ void main() {
 
       // Two independent handles on the same document, both pinned to the same
       // head — exactly two editors that opened before either saved.
-      final a = await store.open(locator);
-      final b = await store.open(locator);
+      var a = await store.open(locator);
+      var b = await store.open(locator);
       expect(a.head, b.head);
 
-      a.document = withEdit(a.document, idIntro, 'A was here',
-          at: t0.add(const Duration(minutes: 1)));
-      b.document = withEdit(b.document, idTasks, 'B was here',
-          at: t0.add(const Duration(minutes: 2)));
+      a = handleWith(a, withEdit(a.document, idIntro, 'A was here',
+          at: t0.add(const Duration(minutes: 1))));
+      b = handleWith(b, withEdit(b.document, idTasks, 'B was here',
+          at: t0.add(const Duration(minutes: 2))));
 
       final savedB = await store.save(b, now: t0.add(const Duration(minutes: 2)));
       // A must *lose* the race, which it can only do against a head it can see:
@@ -338,13 +361,13 @@ void main() {
       final created = await store.create(locator, sampleDoc(), now: t0);
       await settleObject(storage, locator, expected: created.head);
 
-      final a = await store.open(locator);
-      final b = await store.open(locator);
+      var a = await store.open(locator);
+      var b = await store.open(locator);
 
-      a.document = withEdit(a.document, idIntro, 'A wins (later)',
-          at: t0.add(const Duration(minutes: 9)));
-      b.document = withEdit(b.document, idIntro, 'B loses (earlier)',
-          at: t0.add(const Duration(minutes: 2)));
+      a = handleWith(a, withEdit(a.document, idIntro, 'A wins (later)',
+          at: t0.add(const Duration(minutes: 9))));
+      b = handleWith(b, withEdit(b.document, idIntro, 'B loses (earlier)',
+          at: t0.add(const Duration(minutes: 2))));
 
       final savedB =
           await store.save(b, now: t0.add(const Duration(minutes: 2)));

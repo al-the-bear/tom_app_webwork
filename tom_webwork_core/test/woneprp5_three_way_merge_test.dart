@@ -16,6 +16,8 @@ library;
 import 'package:test/test.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 
+import 'support/section_fixtures.dart';
+
 const idRoot = '7f3c9e21-1111-4a5b-8c6d-000000000001';
 const idIntro = '7f3c9e21-2222-4a5b-8c6d-000000000002';
 const idTasks = '7f3c9e21-3333-4a5b-8c6d-000000000003';
@@ -24,7 +26,7 @@ final t0 = DateTime.utc(2026, 7, 20, 12);
 
 WebworkDocument ancestorDoc() {
   final doc = WebworkDocument(rootId: idRoot);
-  doc.adoptSection(WebworkSection(
+  doc.attachSection(WebworkSection(
     id: idRoot,
     headline: 'Handbook',
     type: WebworkSectionType.container,
@@ -35,7 +37,7 @@ WebworkDocument ancestorDoc() {
       WebworkChild(ref: WebworkRef(sectionId: idTasks)),
     ],
   ));
-  doc.adoptSection(WebworkSection(
+  doc.attachSection(WebworkSection(
     id: idIntro,
     headline: 'Introduction',
     type: WebworkSectionType.text,
@@ -43,7 +45,7 @@ WebworkDocument ancestorDoc() {
     modified: t0,
     content: {'text': 'original intro'},
   ));
-  doc.adoptSection(WebworkSection(
+  doc.attachSection(WebworkSection(
     id: idTasks,
     headline: 'Open Tasks',
     type: WebworkSectionType.text,
@@ -63,7 +65,7 @@ WebworkDocument withEdit(
 }) {
   final clone = doc.clone();
   final section = clone.sections[sectionId]!;
-  clone.adoptSection(WebworkSection(
+  clone.putSection(WebworkSection(
     id: section.id,
     headline: section.headline,
     type: section.type,

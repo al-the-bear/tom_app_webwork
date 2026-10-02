@@ -22,7 +22,7 @@ final now = DateTime.utc(2026, 9, 29, 12);
 
 WebworkDocument document({bool filled = true}) {
   final doc = WebworkDocument(rootId: idRoot);
-  doc.adoptSection(WebworkSection(
+  doc.attachSection(WebworkSection(
     id: idRoot,
     headline: 'Root',
     type: WebworkSectionType.container,
@@ -39,7 +39,7 @@ WebworkDocument document({bool filled = true}) {
     (idOtherTodos, WebworkSectionType.todo),
     (idText, WebworkSectionType.text),
   ]) {
-    doc.adoptSection(WebworkSection(id: id, headline: id, type: type));
+    doc.attachSection(WebworkSection(id: id, headline: id, type: type));
   }
   if (!filled) return doc;
   const WebworkTodoCodec().storeListInSection(

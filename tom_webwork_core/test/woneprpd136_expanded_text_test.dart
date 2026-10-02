@@ -36,7 +36,7 @@ Map<String, Object?> embed(String id, String target) => {
 
 WebworkDocument doc({List<Map<String, Object?>>? hostBlocks}) =>
     WebworkDocument(rootId: idRoot)
-      ..adoptSection(
+      ..attachSection(
         WebworkSection(
           id: idRoot,
           headline: 'Root',
@@ -44,7 +44,7 @@ WebworkDocument doc({List<Map<String, Object?>>? hostBlocks}) =>
           children: const [WebworkChild(ref: WebworkRef.section(idHost))],
         ),
       )
-      ..adoptSection(
+      ..attachSection(
         WebworkSection(
           id: idHost,
           headline: 'Host',
@@ -66,7 +66,7 @@ WebworkDocument doc({List<Map<String, Object?>>? hostBlocks}) =>
           ],
         ),
       )
-      ..adoptSection(
+      ..attachSection(
         WebworkSection(
           id: idInner,
           headline: 'Inner',
@@ -79,7 +79,7 @@ WebworkDocument doc({List<Map<String, Object?>>? hostBlocks}) =>
           },
         ),
       )
-      ..adoptSection(
+      ..attachSection(
         WebworkSection(
           id: idChild,
           headline: 'Child',
@@ -90,7 +90,7 @@ WebworkDocument doc({List<Map<String, Object?>>? hostBlocks}) =>
           },
         ),
       )
-      ..adoptSection(
+      ..attachSection(
         WebworkSection(
           id: idSecret,
           headline: 'Bank',

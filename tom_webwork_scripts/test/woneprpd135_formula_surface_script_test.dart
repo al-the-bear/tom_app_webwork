@@ -10,32 +10,29 @@ import 'package:tom_webwork_scripts/tom_webwork_scripts.dart';
 const idRoot = '7f3c9e21-1111-4a5b-8c6d-000000001351';
 const idSheet = '7f3c9e21-2222-4a5b-8c6d-000000001352';
 
-WebworkDocument sampleDoc() => WebworkDocument(rootId: idRoot)
-  ..adoptSection(
-    WebworkSection(
-      id: idRoot,
-      headline: 'Root',
-      type: WebworkSectionType.container,
-      children: [WebworkChild(ref: WebworkRef(sectionId: idSheet))],
-    ),
-  )
-  ..adoptSection(
-    WebworkSection(
-      id: idSheet,
-      headline: 'Numbers',
-      type: WebworkSectionType.spreadsheet,
-      content: {
-        'columns': [
-          {'key': 'A'},
-        ],
-        'cells': {
-          'A1': {'value': 4},
-          'A2': {'value': 6},
-          'A3': {'formula': '=1/0'},
-        },
+WebworkDocument sampleDoc() => WebworkDocument.of(rootId: idRoot, sections: [
+  WebworkSection(
+    id: idRoot,
+    headline: 'Root',
+    type: WebworkSectionType.container,
+    children: [WebworkChild(ref: WebworkRef(sectionId: idSheet))],
+  ),
+  WebworkSection(
+    id: idSheet,
+    headline: 'Numbers',
+    type: WebworkSectionType.spreadsheet,
+    content: {
+      'columns': [
+        {'key': 'A'},
+      ],
+      'cells': {
+        'A1': {'value': 4},
+        'A2': {'value': 6},
+        'A3': {'formula': '=1/0'},
       },
-    ),
-  );
+    },
+  ),
+]);
 
 void main() {
   test('WONEPRPD135-S1: operators, constructors, a held error and a sheet by '

@@ -125,7 +125,7 @@ Map<WebworkChangeKind, _Row> _tableRows() {
 /// Drives one mutation per kind and returns the event each produced.
 Map<WebworkChangeKind, WebworkChangeEvent> _emitAll() {
   final doc = WebworkDocument(rootId: 'root');
-  doc.adoptSection(WebworkSection(
+  doc.attachSection(WebworkSection(
     id: 'root',
     headline: 'Root',
     type: WebworkSectionType.container,

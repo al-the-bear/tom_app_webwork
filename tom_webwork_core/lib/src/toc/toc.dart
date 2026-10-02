@@ -2,6 +2,7 @@ import '../model/ref_resolver.dart';
 import '../model/document.dart';
 import '../model/ref.dart';
 import '../model/section.dart';
+import '../model/tree_path.dart';
 
 /// One table-of-contents entry produced by the headline generator
 /// (spec_core_model §6).
@@ -16,8 +17,10 @@ class WebworkTocEntry {
   /// Nesting depth; the root section is depth 0.
   final int depth;
 
-  /// Section ids from the root section to this entry, inclusive.
-  final List<String> path;
+  /// Where in the tree this entry is: the root and the `(parent, index)` hops
+  /// down to it (D2 §2.2). A section reached through two slots — of two
+  /// parents, or of one parent twice — has two entries with two paths.
+  final WebworkTreePath path;
 
   /// Whether this entry stands in for a `$ref` that could not be resolved.
   final bool unresolved;
@@ -42,10 +45,10 @@ class WebworkTocEntry {
 /// define those blocks.
 abstract class WebworkTocGenerator<E> {
   /// Called in pre-order for each resolved section.
-  void onSection(WebworkSection section, int depth, List<String> path);
+  void onSection(WebworkSection section, int depth, WebworkTreePath path);
 
   /// Called for a `$ref` that could not be resolved.
-  void onUnresolved(WebworkRef ref, int depth, List<String> path);
+  void onUnresolved(WebworkRef ref, int depth, WebworkTreePath path);
 
   /// The entries collected so far, in walk order.
   List<E> get entries;
@@ -60,22 +63,22 @@ class WebworkHeadlineTocGenerator
   List<WebworkTocEntry> get entries => List.unmodifiable(_entries);
 
   @override
-  void onSection(WebworkSection section, int depth, List<String> path) {
+  void onSection(WebworkSection section, int depth, WebworkTreePath path) {
     _entries.add(WebworkTocEntry(
       sectionId: section.id,
       headline: section.headline,
       depth: depth,
-      path: List.unmodifiable(path),
+      path: path,
     ));
   }
 
   @override
-  void onUnresolved(WebworkRef ref, int depth, List<String> path) {
+  void onUnresolved(WebworkRef ref, int depth, WebworkTreePath path) {
     _entries.add(WebworkTocEntry(
       sectionId: ref.sectionId,
       headline: '(unresolved reference: ${ref.encode()})',
       depth: depth,
-      path: List.unmodifiable(path),
+      path: path,
       unresolved: true,
     ));
   }
@@ -101,7 +104,7 @@ class WebworkTocVisitor {
       document: document,
       section: root,
       depth: 0,
-      path: [root.id],
+      path: WebworkTreePath.start(root.id),
       ancestors: {root.id},
       generator: generator,
       resolver: resolver,
@@ -122,17 +125,19 @@ class WebworkTocVisitor {
     required WebworkDocument document,
     required WebworkSection section,
     required int depth,
-    required List<String> path,
+    required WebworkTreePath path,
     required Set<String> ancestors,
     required WebworkTocGenerator generator,
     required WebworkDocumentResolver resolver,
   }) {
     generator.onSection(section, depth, path);
 
-    for (final child in section.children) {
+    final children = section.children;
+    for (var index = 0; index < children.length; index++) {
+      final child = children[index];
       final resolved = document.resolveRef(child.ref, resolver: resolver);
       final childDepth = depth + 1;
-      final childPath = [...path, child.ref.sectionId];
+      final childPath = path.child(section.id, index);
 
       if (resolved == null) {
         generator.onUnresolved(child.ref, childDepth, childPath);

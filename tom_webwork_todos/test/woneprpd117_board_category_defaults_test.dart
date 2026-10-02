@@ -18,47 +18,42 @@ const idRoot = '00000000-0000-4000-8000-00000000117a';
 const idTodos = '00000000-0000-4000-8000-00000000117b';
 const idBoard = '00000000-0000-4000-8000-00000000117c';
 
-WebworkDocument document() => WebworkDocument(rootId: idRoot)
-  ..adoptSection(
-    WebworkSection(
-      id: idRoot,
-      headline: 'Root',
-      type: WebworkSectionType.container,
-      children: const [
-        WebworkChild(ref: WebworkRef(sectionId: idTodos)),
-        WebworkChild(ref: WebworkRef(sectionId: idBoard)),
+WebworkDocument document() => WebworkDocument.of(rootId: idRoot, sections: [
+  WebworkSection(
+    id: idRoot,
+    headline: 'Root',
+    type: WebworkSectionType.container,
+    children: const [
+      WebworkChild(ref: WebworkRef(sectionId: idTodos)),
+      WebworkChild(ref: WebworkRef(sectionId: idBoard)),
+    ],
+  ),
+  WebworkSection(
+    id: idTodos,
+    headline: 'Tasks',
+    type: WebworkSectionType.todo,
+    content: const {
+      'items': [
+        {'id': 'task-1', 'title': 'Write it', 'status': 'not-started'},
       ],
-    ),
-  )
-  ..adoptSection(
-    WebworkSection(
-      id: idTodos,
-      headline: 'Tasks',
-      type: WebworkSectionType.todo,
-      content: const {
-        'items': [
-          {'id': 'task-1', 'title': 'Write it', 'status': 'not-started'},
-        ],
-      },
-    ),
-  )
-  ..adoptSection(
-    WebworkSection(
-      id: idBoard,
-      headline: 'Board',
-      type: WebworkSectionType.kanban,
-      content: const {
-        'columns': [
-          {
-            'name': 'Team work',
-            // `status` makes it an item column (D8 §5.2): with section facets
-            // alone the column would project sections, not tasks.
-            'match': {'category': 'team', 'status': 'not-started'},
-          },
-        ],
-      },
-    ),
-  );
+    },
+  ),
+  WebworkSection(
+    id: idBoard,
+    headline: 'Board',
+    type: WebworkSectionType.kanban,
+    content: const {
+      'columns': [
+        {
+          'name': 'Team work',
+          // `status` makes it an item column (D8 §5.2): with section facets
+          // alone the column would project sections, not tasks.
+          'match': {'category': 'team', 'status': 'not-started'},
+        },
+      ],
+    },
+  ),
+]);
 
 Widget board(WebworkDocument doc, Set<String> defaults) => MaterialApp(
   home: Scaffold(

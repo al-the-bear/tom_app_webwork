@@ -32,7 +32,7 @@ Credentials _key(String passphrase) =>
 
 WebworkDocument _doc() {
   final d = WebworkDocument(rootId: idRoot);
-  d.adoptSection(WebworkSection(
+  d.attachSection(WebworkSection(
     id: idRoot,
     headline: 'Handbook',
     type: WebworkSectionType.container,
@@ -40,7 +40,7 @@ WebworkDocument _doc() {
     modified: t0,
     children: [WebworkChild(ref: WebworkRef(sectionId: idIntro))],
   ));
-  d.adoptSection(WebworkSection(
+  d.attachSection(WebworkSection(
     id: idIntro,
     headline: 'Introduction',
     type: WebworkSectionType.text,

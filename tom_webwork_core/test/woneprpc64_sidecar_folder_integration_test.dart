@@ -47,7 +47,7 @@ final t0 = DateTime.utc(2026, 9, 21, 9);
 
 WebworkDocument document({String headline = 'Handbook'}) {
   final doc = WebworkDocument(rootId: idRoot);
-  doc.adoptSection(WebworkSection(
+  doc.attachSection(WebworkSection(
     id: idRoot,
     headline: headline,
     type: WebworkSectionType.container,
@@ -57,14 +57,14 @@ WebworkDocument document({String headline = 'Handbook'}) {
       WebworkChild(ref: WebworkRef(sectionId: idTasks)),
     ],
   ));
-  doc.adoptSection(WebworkSection(
+  doc.attachSection(WebworkSection(
     id: idIntro,
     headline: 'Introduction',
     type: WebworkSectionType.text,
     created: t0,
     content: {'text': 'base intro'},
   ));
-  doc.adoptSection(WebworkSection(
+  doc.attachSection(WebworkSection(
     id: idTasks,
     headline: 'Open Tasks',
     type: WebworkSectionType.text,
@@ -370,7 +370,7 @@ void main() {
       // (asking a container for its appointments is a caller error); asking
       // an *aggregator* for a document's events is not.
       final doc = document();
-      doc.adoptSection(WebworkSection(
+      doc.attachSection(WebworkSection(
         id: 'c6400000-4444-4000-8000-000000000001',
         headline: 'Schedule',
         type: WebworkSectionType.calendar,

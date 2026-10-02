@@ -34,7 +34,7 @@ WebworkSection sheetSection() {
       },
     },
   );
-  WebworkDocument(rootId: idSheet).adoptSection(section);
+  WebworkDocument(rootId: idSheet).attachSection(section);
   return section;
 }
 

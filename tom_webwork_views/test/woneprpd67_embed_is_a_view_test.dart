@@ -38,13 +38,13 @@ Map<String, Object?> block(String id, String type, String text,
     };
 
 WebworkDocument doc() {
-  final d = WebworkDocument(rootId: idRoot)
-    ..adoptSection(WebworkSection(
+  final d = WebworkDocument.of(rootId: idRoot, sections: [
+    WebworkSection(
       id: idRoot,
       headline: 'Root',
       type: WebworkSectionType.container,
-    ))
-    ..adoptSection(WebworkSection(
+    ),
+    WebworkSection(
       id: idHost,
       headline: 'Host',
       type: WebworkSectionType.text,
@@ -52,8 +52,8 @@ WebworkDocument doc() {
         'format': webworkDocFormat,
         'blocks': [block('blk-host', 'paragraph', 'Host text')],
       },
-    ))
-    ..adoptSection(WebworkSection(
+    ),
+    WebworkSection(
       id: idPart,
       headline: 'Part',
       type: WebworkSectionType.text,
@@ -64,7 +64,8 @@ WebworkDocument doc() {
           block('blk-p', 'paragraph', 'Part text'),
         ],
       },
-    ));
+    ),
+  ]);
   d.insertChild(idRoot, null, WebworkRef(sectionId: idHost));
   d.insertChild(idRoot, null, WebworkRef(sectionId: idPart));
   webworkInsertReference(

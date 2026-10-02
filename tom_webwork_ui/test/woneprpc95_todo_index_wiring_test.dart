@@ -41,19 +41,20 @@ WebworkAppState buildState() {
 }
 
 WebworkDocument doc() {
-  final d = WebworkDocument(rootId: idRoot);
-  d.adoptSection(WebworkSection(
-      id: idRoot, headline: 'Root', type: WebworkSectionType.container));
-  d.adoptSection(WebworkSection(
-    id: idTodos,
-    headline: 'Tasks',
-    type: WebworkSectionType.todo,
-    content: {
-      'items': [
-        {'id': 'i1', 'title': 'Alpha', 'status': 'not-started'},
-      ],
-    },
-  ));
+  final d = WebworkDocument.of(rootId: idRoot, sections: [
+    WebworkSection(
+    id: idRoot, headline: 'Root', type: WebworkSectionType.container),
+    WebworkSection(
+      id: idTodos,
+      headline: 'Tasks',
+      type: WebworkSectionType.todo,
+      content: {
+        'items': [
+          {'id': 'i1', 'title': 'Alpha', 'status': 'not-started'},
+        ],
+      },
+    ),
+  ]);
   d.markClean();
   return d;
 }

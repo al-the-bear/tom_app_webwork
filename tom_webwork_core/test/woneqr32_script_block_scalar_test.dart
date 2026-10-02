@@ -17,6 +17,8 @@ import 'package:test/test.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 import 'package:tom_webwork_core/tom_webwork_kdbx.dart';
 
+import 'support/section_fixtures.dart';
+
 const idRoot = '00000000-0000-4000-8000-000000000001';
 const idScript = '11111111-1111-4111-8111-111111111111';
 const idOther = '22222222-2222-4222-8222-222222222222';
@@ -36,7 +38,7 @@ WebworkSection scriptSection(String source, {String id = idScript}) =>
 
 WebworkDocument docWith(String source) {
   final doc = WebworkDocument(rootId: idRoot);
-  doc.adoptSection(WebworkSection(
+  doc.attachSection(WebworkSection(
     id: idRoot,
     headline: 'Root',
     type: WebworkSectionType.container,
@@ -47,8 +49,8 @@ WebworkDocument docWith(String source) {
       WebworkChild(ref: WebworkRef(sectionId: idOther)),
     ],
   ));
-  doc.adoptSection(scriptSection(source));
-  doc.adoptSection(WebworkSection(
+  doc.attachSection(scriptSection(source));
+  doc.attachSection(WebworkSection(
     id: idOther,
     headline: 'Notes',
     type: WebworkSectionType.text,
@@ -277,7 +279,7 @@ void main() {
     test('WONEQR32-8: the codec — the editor\'s write path — normalizes '
         '[1002]', () {
       final section = scriptSection('');
-      docWith('').adoptSection(section);
+      docWith('').putSection(section);
       const WebworkScriptCodec().storeScriptInSection(
           section, const WebworkScript(source: 'a();  \r\n\tb();\r\n\r\n'));
       expect(section.content['source'], 'a();\n  b();\n');

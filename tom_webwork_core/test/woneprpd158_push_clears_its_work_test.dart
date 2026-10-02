@@ -112,9 +112,9 @@ void main() {
       final a = await seedRemote(remote);
       final b = await joinRemote(remote);
       // The unit is pushed directly, with no pull before it, so the save
-      // itself meets the moved container: it loses the race, merges, and
-      // hands back a new document object. Through the engine the cycle's
-      // pull would re-bind first and hide a push that forgot to.
+      // itself meets the moved container: it loses the race and merges into
+      // the open document. Through the engine the cycle's pull would merge
+      // first and hide a push that lost track of the document.
       final unit = WebworkDocumentSyncUnit(store: b.store, open: b.open);
       addTearDown(unit.dispose);
 
@@ -125,7 +125,12 @@ void main() {
       await unit.push();
       expect(
         identical(before, b.open.document),
-        isFalse,
+        isTrue,
+        reason: 'the save merged into the document it was given (D2 §7)',
+      );
+      expect(
+        b.open.document.sections[idTasks]!.content['text'],
+        'theirs',
         reason: 'precondition: the save merged',
       );
       expect(unit.hasLocalChanges, isFalse, reason: 'precondition: it landed');

@@ -65,13 +65,13 @@ WebworkChild embed(String locator, String id) => WebworkChild(
 WebworkDocument documentA({List<WebworkChild>? hostChildren}) {
   final d = WebworkDocument(rootId: idRootA);
   d
-    ..adoptSection(WebworkSection(
+    ..attachSection(WebworkSection(
       id: idRootA,
       headline: 'Handbook',
       type: WebworkSectionType.container,
       children: const [WebworkChild(ref: WebworkRef(sectionId: idHostA))],
     ))
-    ..adoptSection(text(idHostA, 'Chapter', 'chapter body',
+    ..attachSection(text(idHostA, 'Chapter', 'chapter body',
         children: hostChildren ?? [embed(locatorB, idRootB)]));
   return d;
 }
@@ -80,14 +80,14 @@ WebworkDocument documentA({List<WebworkChild>? hostChildren}) {
 /// about without walking A.
 WebworkDocument documentB() {
   final d = WebworkDocument(rootId: idRootB);
-  d.adoptSection(text(idRootB, 'Shared chapter', 'shared body',
+  d.attachSection(text(idRootB, 'Shared chapter', 'shared body',
       children: [embed(locatorCFromB, idRootC)]));
   return d;
 }
 
 WebworkDocument documentC() {
   final d = WebworkDocument(rootId: idRootC);
-  d.adoptSection(text(idRootC, 'Appendix', 'appendix body'));
+  d.attachSection(text(idRootC, 'Appendix', 'appendix body'));
   return d;
 }
 

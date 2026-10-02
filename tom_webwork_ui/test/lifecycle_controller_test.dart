@@ -35,15 +35,16 @@ WebworkLifecycleController controller({Credentials? defaultKey}) {
 }
 
 WebworkDocument docWithPassword() {
-  final d = WebworkDocument(rootId: idRoot);
-  d.adoptSection(WebworkSection(
-    id: idRoot,
-    headline: 'Root',
-    type: WebworkSectionType.container,
-    children: [WebworkChild(ref: WebworkRef(sectionId: idPass))],
-  ));
-  d.adoptSection(WebworkSection(
-      id: idPass, headline: 'Login', type: WebworkSectionType.password));
+  final d = WebworkDocument.of(rootId: idRoot, sections: [
+    WebworkSection(
+      id: idRoot,
+      headline: 'Root',
+      type: WebworkSectionType.container,
+      children: [WebworkChild(ref: WebworkRef(sectionId: idPass))],
+    ),
+    WebworkSection(
+    id: idPass, headline: 'Login', type: WebworkSectionType.password),
+  ]);
   return d;
 }
 
@@ -220,7 +221,7 @@ void main() {
 
       // Somebody else saves the same document meanwhile.
       final theirs = await c.open(locator);
-      theirs.document.adoptSection(WebworkSection(
+      theirs.document.attachSection(WebworkSection(
         id: '00000000-0000-4000-8000-00000000000b',
         headline: 'Theirs',
         type: WebworkSectionType.text,
@@ -228,7 +229,7 @@ void main() {
       await c.save(theirs);
 
       // Our handle still points at the pre-race revision.
-      mine.document.adoptSection(WebworkSection(
+      mine.document.attachSection(WebworkSection(
         id: '00000000-0000-4000-8000-00000000000a',
         headline: 'Mine',
         type: WebworkSectionType.text,

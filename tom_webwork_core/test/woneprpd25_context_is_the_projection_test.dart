@@ -19,7 +19,7 @@ const idText = '00000000-0000-4000-8000-000000000006';
 
 WebworkDocument document({List<WebworkChild>? rootChildren}) {
   final d = WebworkDocument(rootId: idRoot);
-  d.adoptSection(WebworkSection(
+  d.attachSection(WebworkSection(
     id: idRoot,
     headline: 'Plan',
     type: WebworkSectionType.container,
@@ -32,7 +32,7 @@ WebworkDocument document({List<WebworkChild>? rootChildren}) {
           WebworkChild(ref: WebworkRef.section(idText)),
         ],
   ));
-  d.adoptSection(WebworkSection(
+  d.attachSection(WebworkSection(
     id: idSheet,
     headline: 'Budget',
     type: WebworkSectionType.spreadsheet,
@@ -47,7 +47,7 @@ WebworkDocument document({List<WebworkChild>? rootChildren}) {
       },
     },
   ));
-  d.adoptSection(WebworkSection(
+  d.attachSection(WebworkSection(
     id: idTodos,
     headline: 'Tasks',
     type: WebworkSectionType.todo,
@@ -64,19 +64,19 @@ WebworkDocument document({List<WebworkChild>? rootChildren}) {
       ],
     },
   ));
-  d.adoptSection(WebworkSection(
+  d.attachSection(WebworkSection(
     id: idScript,
     headline: 'Tidy',
     type: WebworkSectionType.script,
     content: {'language': 'dart', 'source': 'int main() => 1;'},
   ));
-  d.adoptSection(WebworkSection(
+  d.attachSection(WebworkSection(
     id: idSecret,
     headline: 'Bank login',
     type: WebworkSectionType.password,
     content: {'username': 'admin', 'password': 'hunter2'},
   ));
-  d.adoptSection(WebworkSection(
+  d.attachSection(WebworkSection(
     id: idText,
     headline: 'Notes',
     type: WebworkSectionType.text,

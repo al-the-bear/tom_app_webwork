@@ -48,12 +48,13 @@ final class _EmptyStore extends WebworkAnnotationStoreBase {
 }
 
 WebworkDocument _doc() {
-  final d = WebworkDocument(rootId: _idRoot);
-  d.adoptSection(WebworkSection(
-    id: _idRoot,
-    headline: 'Root',
-    type: WebworkSectionType.container,
-  ));
+  final d = WebworkDocument.of(rootId: _idRoot, sections: [
+    WebworkSection(
+      id: _idRoot,
+      headline: 'Root',
+      type: WebworkSectionType.container,
+    ),
+  ]);
   return d;
 }
 

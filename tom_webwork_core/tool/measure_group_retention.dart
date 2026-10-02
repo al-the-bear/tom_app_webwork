@@ -22,14 +22,15 @@ import 'package:tom_webwork_core/tom_webwork_core.dart';
 const _root = '00000000-0000-4000-8000-000000000001';
 const _body = '00000000-0000-4000-8000-000000000002';
 
-WebworkDocument _document() => WebworkDocument(rootId: _root)
-  ..adoptSection(WebworkSection(
-      id: _root, headline: 'Root', type: WebworkSectionType.container))
-  ..adoptSection(WebworkSection(
-      id: _body,
-      headline: 'Body',
-      type: WebworkSectionType.text,
-      content: const {'text': ''}));
+WebworkDocument _document() => WebworkDocument.of(rootId: _root, sections: [
+      WebworkSection(
+          id: _root, headline: 'Root', type: WebworkSectionType.container),
+      WebworkSection(
+          id: _body,
+          headline: 'Body',
+          type: WebworkSectionType.text,
+          content: const {'text': ''}),
+    ]);
 
 int _mb(int bytes) => (bytes / (1024 * 1024)).round();
 

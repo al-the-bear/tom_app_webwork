@@ -31,12 +31,13 @@ const idRoot = 'c1400000-0000-4000-8000-000000000001';
 const right = 'correct horse';
 
 WebworkDocument _doc() {
-  final d = WebworkDocument(rootId: idRoot);
-  d.adoptSection(WebworkSection(
-    id: idRoot,
-    headline: 'Handbook',
-    type: WebworkSectionType.container,
-  ));
+  final d = WebworkDocument.of(rootId: idRoot, sections: [
+    WebworkSection(
+      id: idRoot,
+      headline: 'Handbook',
+      type: WebworkSectionType.container,
+    ),
+  ]);
   return d;
 }
 

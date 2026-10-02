@@ -124,7 +124,9 @@ class _HarnessState extends State<_Harness> {
 ({Widget widget, WebworkDocument document, List<String?> reports}) harness(
   WebworkSection section,
 ) {
-  final doc = WebworkDocument(rootId: section.id)..adoptSection(section);
+  final doc = WebworkDocument.of(rootId: section.id, sections: [
+    section,
+  ]);
   final reports = <String?>[];
   return (
     document: doc,

@@ -141,6 +141,74 @@ const sectionApplyAllowList = <String>{
   'lib/src/model/document.dart',
 };
 
+/// The document's `@internal` **non-recording** writes, each with the only
+/// files permitted to name it, relative to `tom_webwork_core` (S8, D2 §2.3).
+///
+/// Every one of them changes the document and records nothing, so a call on a
+/// document somebody is editing is an edit no undo reaches — the same hole the
+/// apply-hand ban closes, one layer up. Each has a legitimate caller, and only
+/// that one:
+///
+/// * the `adopt*` family is the **load** path — a store building a document
+///   before anybody holds it — and `adoptSection` is also how the merge
+///   assembles its result as a value;
+/// * the `restore*` family is the body of an inverse, reached through
+///   `WebworkMutation.undo`, so it belongs to `mutation.dart`;
+/// * `applyMerged` is the merge applied to the open document, reached through
+///   `mergeInto`.
+///
+/// `document.dart` declares all of them and is on every list. A test builds a
+/// document with `WebworkDocument.of` and writes through the mutation API —
+/// the same rule the apply-hand ban puts on `test/` — with one named
+/// exception: core's `test/support/section_fixtures.dart` restates a section
+/// with a **pinned `modified` stamp** through the restore path, because a merge
+/// or sync fixture describes a document as another device stored it and §8.3
+/// orders on that stamp, which no mutation lets a caller choose. A test that
+/// needs it imports that file; nothing else in `test/` may reach the path.
+const nonRecordingWriteAllowList = <String, Set<String>>{
+  'adoptSection': {
+    'lib/src/model/document.dart',
+    'lib/src/store/bundle_store.dart',
+    'lib/src/kdbx/kdbx_store.dart',
+    'lib/src/store/merge.dart',
+    // The test that pins the refusal of an id the document already holds —
+    // which no store and no merge can reach, so it is called directly.
+    'test/woneqr34_d2_model_integrity_test.dart',
+  },
+  'adoptConflicts': {
+    'lib/src/model/document.dart',
+    'lib/src/store/bundle_store.dart',
+    'lib/src/kdbx/kdbx_store.dart',
+  },
+  'adoptPreferences': {
+    'lib/src/model/document.dart',
+    'lib/src/kdbx/kdbx_store.dart',
+  },
+  'adoptPartLoadError': {
+    'lib/src/model/document.dart',
+    'lib/src/store/bundle_store.dart',
+    'lib/src/kdbx/kdbx_store.dart',
+  },
+  'restoreSectionFields': {
+    'lib/src/model/document.dart',
+    'lib/src/model/mutation.dart',
+    'test/support/section_fixtures.dart',
+  },
+  'restoreChildren': {
+    'lib/src/model/document.dart',
+    'lib/src/model/mutation.dart',
+    'test/support/section_fixtures.dart',
+  },
+  'restorePreferenceGroup': {
+    'lib/src/model/document.dart',
+    'lib/src/model/mutation.dart',
+  },
+  'applyMerged': {
+    'lib/src/model/document.dart',
+    'lib/src/store/merge.dart',
+  },
+};
+
 // ---------------------------------------------------------------------------
 // Primitives
 // ---------------------------------------------------------------------------
@@ -826,7 +894,10 @@ Map<String, List<String>> _copyleftReachableFrom(Pubspec root) {
 /// ban on that member satisfied by a tree in which it is entirely unguarded.
 /// Checking the list wholesale would notice only a total rename.
 List<SeamViolation> auditWritePath(String webworkRoot) {
-  final violations = <SeamViolation>[..._auditInverseConstruction(webworkRoot)];
+  final violations = <SeamViolation>[
+    ..._auditInverseConstruction(webworkRoot),
+    ..._auditNonRecordingWrites(webworkRoot),
+  ];
   final use = RegExp(r'\.(' + sectionApplySetters.join('|') + r')\b');
   final allowed = {
     for (final relative in sectionApplyAllowList)
@@ -971,6 +1042,103 @@ List<SeamViolation> auditReversalPath(String webworkRoot) {
       'mutation.dart no longer declares WebworkMutationRecorder.record(...); '
           'the one legitimate receiver has been renamed or removed, so the ban '
           'above now passes vacuously.',
+    ));
+  }
+  return violations;
+}
+
+/// S8 one layer up from the apply-hand: **only the load path, the merge and
+/// the inverses call a write that records nothing** ([nonRecordingWriteAllowList]).
+///
+/// The apply-hand ban keeps the section *fields* behind the document. These
+/// members are the document's own, and each writes without an event of origin
+/// `user`, without a §7 inverse, or without setting `dirty` — correct for a
+/// store reading a container nobody holds yet, for the body of an undo, and
+/// for a merge applied as one group, and a silent second write path anywhere
+/// else. `@internal` covers a downstream `lib/` only as an info, and core's own
+/// files and tests not at all, so the rule is checked here, over `lib/`,
+/// `test/`, `tool/` and `example/` alike, as the setter ban is.
+///
+/// Two more facts are checked because the same hole has a second shape:
+///
+/// * `WebworkOpenDocument.document` is **final**. A merge that replaced the
+///   handle's document instead of editing it was a write on no change stream
+///   at all; a reassignable field is the invitation to do it again.
+/// * Anti-vacuity, gated on `document.dart` existing (as the inverse ban's
+///   is): each member is still declared there and still `@internal`, so a
+///   rename cannot leave the ban passing over nothing.
+List<SeamViolation> _auditNonRecordingWrites(String webworkRoot) {
+  final violations = <SeamViolation>[];
+  final core = p.join(webworkRoot, 'tom_webwork_core');
+  // A reference, not only a call: a tear-off (`final adopt = doc.adopt…;`)
+  // hands the same write out without a parenthesis in sight.
+  final use =
+      RegExp(r'\.(' + nonRecordingWriteAllowList.keys.join('|') + r')\b');
+
+  for (final pubspec in packagesIn(webworkRoot)) {
+    if (!pubspec.name.startsWith('tom_webwork_')) continue;
+    for (final sub in const ['lib', 'test', 'tool', 'example']) {
+      final dir = Directory(p.join(pubspec.directory, sub));
+      if (!dir.existsSync()) continue;
+      for (final file in dir.listSync(recursive: true).whereType<File>()) {
+        if (!file.path.endsWith('.dart')) continue;
+        final path = p.normalize(file.path);
+        final offenders = <String>[];
+        var lineNumber = 0;
+        for (final line in const LineSplitter()
+            .convert(stripDartComments(file.readAsStringSync()))) {
+          lineNumber++;
+          for (final match in use.allMatches(line)) {
+            final member = match.group(1)!;
+            final allowed = {
+              for (final relative in nonRecordingWriteAllowList[member]!)
+                p.normalize(p.join(core, relative)),
+            };
+            if (!allowed.contains(path)) offenders.add('$lineNumber: $member');
+          }
+        }
+        if (offenders.isEmpty) continue;
+        violations.add(SeamViolation(
+          'S8',
+          '${pubspec.name}/${p.relative(path, from: pubspec.directory)} calls '
+              'a write that records nothing (${offenders.join(', ')}). Those '
+              'are the load path, the merge and the body of an undo; anything '
+              'else builds a document with WebworkDocument.of or writes through '
+              'the D2 §2.3 mutation API, so the write emits, dirties and can '
+              'be undone.',
+        ));
+      }
+    }
+  }
+
+  final store = File(p.join(core, 'lib/src/storage/document_store.dart'));
+  if (store.existsSync()) {
+    final source = stripDartComments(store.readAsStringSync());
+    final handle = RegExp(r'class\s+WebworkOpenDocument\b[^{]*\{([\s\S]*?)\n\}')
+        .firstMatch(source);
+    final body = handle?.group(1) ?? '';
+    if (!RegExp(r'\bfinal\s+WebworkDocument\s+document\s*;').hasMatch(body)) {
+      violations.add(const SeamViolation(
+        'S8',
+        'WebworkOpenDocument.document is not a final field. A merge edits the '
+            'open document in place (D2 §7, mergeInto); a handle whose document '
+            'can be swapped is a write on no change stream.',
+      ));
+    }
+  }
+
+  final api = File(p.join(core, 'lib/src/model/document.dart'));
+  if (!api.existsSync()) return violations;
+  final source = stripDartComments(api.readAsStringSync());
+  for (final member in nonRecordingWriteAllowList.keys) {
+    if (RegExp('@internal\\s+[\\w<>?, ]*\\b$member\\s*\\(').hasMatch(source)) {
+      continue;
+    }
+    violations.add(SeamViolation(
+      'S8',
+      'document.dart no longer declares "$member" as @internal; the member has '
+          'been renamed, removed or published, so the ban on it now passes '
+          'vacuously or guards a public door.',
     ));
   }
   return violations;

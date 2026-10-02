@@ -14,11 +14,11 @@ const idB = '00000000-0000-4000-8000-000000001183';
 
 WebworkDocument doc() {
   final d = WebworkDocument(rootId: idRoot)
-    ..adoptSection(WebworkSection(
+    ..attachSection(WebworkSection(
         id: idRoot, headline: 'Root', type: WebworkSectionType.container))
-    ..adoptSection(WebworkSection(
+    ..attachSection(WebworkSection(
         id: idA, headline: 'A', type: WebworkSectionType.text))
-    ..adoptSection(WebworkSection(
+    ..attachSection(WebworkSection(
         id: idB, headline: 'B', type: WebworkSectionType.text));
   d.markClean();
   return d;

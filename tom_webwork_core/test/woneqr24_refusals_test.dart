@@ -33,7 +33,7 @@ Credentials get key => Credentials(ProtectedValue.fromString('woneqr24-key'));
 
 WebworkDocument doc({String rootId = idRoot, String text = 'hello'}) =>
     WebworkDocument(rootId: rootId)
-      ..adoptSection(
+      ..attachSection(
         WebworkSection(
           id: rootId,
           headline: 'Notes',
@@ -43,7 +43,7 @@ WebworkDocument doc({String rootId = idRoot, String text = 'hello'}) =>
           children: [WebworkChild(ref: WebworkRef(sectionId: idText))],
         ),
       )
-      ..adoptSection(
+      ..attachSection(
         WebworkSection(
           id: idText,
           headline: 'Intro',
@@ -325,7 +325,7 @@ void main() {
         sectionFileName(idTextTwin, 'Intro'),
       );
       final colliding = doc()
-        ..adoptSection(
+        ..attachSection(
           WebworkSection(
             id: idTextTwin,
             headline: 'Intro',
@@ -359,7 +359,7 @@ void main() {
     test('WONEQR24-R13: the same short id under different headlines is not a '
         'collision [1002]', () async {
       final distinct = doc()
-        ..adoptSection(
+        ..attachSection(
           WebworkSection(
             id: idTextTwin,
             headline: 'Outro',

@@ -20,12 +20,13 @@ const locA = 'mem:a.webwork';
 final t0 = DateTime.utc(2026, 9, 30, 9);
 DateTime now = t0;
 
-WebworkDocument doc() => WebworkDocument(rootId: idRoot)
-  ..adoptSection(WebworkSection(
+WebworkDocument doc() => WebworkDocument.of(rootId: idRoot, sections: [
+  WebworkSection(
     id: idRoot,
     headline: 'Root',
     type: WebworkSectionType.container,
-  ));
+  ),
+]);
 
 class ThrottledStorage extends WebworkStorage {
   DateTime? refuseUntil;

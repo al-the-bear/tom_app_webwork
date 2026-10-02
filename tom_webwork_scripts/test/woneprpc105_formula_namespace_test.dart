@@ -18,35 +18,36 @@ const idRoot = '7f3c9e21-1111-4a5b-8c6d-000000000201';
 const idSheet = '7f3c9e21-2222-4a5b-8c6d-000000000202';
 
 WebworkDocument sampleDoc() {
-  final doc = WebworkDocument(rootId: idRoot);
-  doc.adoptSection(WebworkSection(
-    id: idRoot,
-    headline: 'Programmable Handbook',
-    type: WebworkSectionType.container,
-    children: [WebworkChild(ref: WebworkRef(sectionId: idSheet))],
-  ));
-  doc.adoptSection(WebworkSection(
-    id: idSheet,
-    headline: 'Numbers',
-    type: WebworkSectionType.spreadsheet,
-    content: {
-      'columns': [
-        {'key': 'A'},
-        {'key': 'B'},
-        {'key': 'C'},
-      ],
-      'cells': {
-        'A1': {'value': 1},
-        'B1': {'value': 2},
-        'C1': {'value': 3},
-        'A2': {'value': 4},
-        'B2': {'value': 'text'},
-        'C2': {'value': 6},
-        // The grid's own answer for the same range, to compare against.
-        'A3': {'formula': '=SUM(A1:C2)'},
+  final doc = WebworkDocument.of(rootId: idRoot, sections: [
+    WebworkSection(
+      id: idRoot,
+      headline: 'Programmable Handbook',
+      type: WebworkSectionType.container,
+      children: [WebworkChild(ref: WebworkRef(sectionId: idSheet))],
+    ),
+    WebworkSection(
+      id: idSheet,
+      headline: 'Numbers',
+      type: WebworkSectionType.spreadsheet,
+      content: {
+        'columns': [
+          {'key': 'A'},
+          {'key': 'B'},
+          {'key': 'C'},
+        ],
+        'cells': {
+          'A1': {'value': 1},
+          'B1': {'value': 2},
+          'C1': {'value': 3},
+          'A2': {'value': 4},
+          'B2': {'value': 'text'},
+          'C2': {'value': 6},
+          // The grid's own answer for the same range, to compare against.
+          'A3': {'formula': '=SUM(A1:C2)'},
+        },
       },
-    },
-  ));
+    ),
+  ]);
   return doc;
 }
 

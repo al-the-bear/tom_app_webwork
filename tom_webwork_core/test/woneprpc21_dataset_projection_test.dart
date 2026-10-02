@@ -34,7 +34,7 @@ WebworkSection dataset(Map<String, Object?> content, {String headline = 'Clients
 WebworkDocument documentWith(List<WebworkSection> sections) {
   final document = WebworkDocument(rootId: sections.first.id);
   for (final section in sections) {
-    document.adoptSection(section);
+    document.attachSection(section);
   }
   return document;
 }

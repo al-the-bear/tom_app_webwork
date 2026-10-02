@@ -24,22 +24,19 @@ const locatorC = 'mem:/vault/c.webwork';
 const idRoot = 'd1180000-0000-4000-8000-000000000001';
 const idChild = 'd1180000-0000-4000-8000-000000000002';
 
-WebworkDocument _doc(String title) => WebworkDocument(rootId: idRoot)
-  ..adoptSection(
-    WebworkSection(
-      id: idRoot,
-      headline: title,
-      type: WebworkSectionType.container,
-      children: const [WebworkChild(ref: WebworkRef(sectionId: idChild))],
-    ),
-  )
-  ..adoptSection(
-    WebworkSection(
-      id: idChild,
-      headline: 'Chapter',
-      type: WebworkSectionType.text,
-    ),
-  );
+WebworkDocument _doc(String title) => WebworkDocument.of(rootId: idRoot, sections: [
+  WebworkSection(
+    id: idRoot,
+    headline: title,
+    type: WebworkSectionType.container,
+    children: const [WebworkChild(ref: WebworkRef(sectionId: idChild))],
+  ),
+  WebworkSection(
+    id: idChild,
+    headline: 'Chapter',
+    type: WebworkSectionType.text,
+  ),
+]);
 
 /// A sync controller reporting [pending] undelivered commits, as the journal
 /// would after an offline stretch.

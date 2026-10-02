@@ -19,38 +19,40 @@ const otherLocator = '../other.webwork';
 /// Root → [A (text), Embed (embedded text), Branch (container)]; Branch →
 /// [back-ref to root (cycle), unresolved #idMissing, external other#idExt].
 WebworkDocument doc() {
-  final d = WebworkDocument(rootId: idRoot);
-  d.adoptSection(WebworkSection(
-    id: idRoot,
-    headline: 'Root',
-    type: WebworkSectionType.container,
-    children: [
-      WebworkChild(ref: WebworkRef(sectionId: idA)),
-      WebworkChild(ref: WebworkRef(sectionId: idEmbed), embedded: true),
-      WebworkChild(ref: WebworkRef(sectionId: idBranch)),
-    ],
-  ));
-  d.adoptSection(WebworkSection(id: idA, headline: 'A', type: WebworkSectionType.text));
-  d.adoptSection(WebworkSection(
-      id: idEmbed, headline: 'Embedded', type: WebworkSectionType.text));
-  d.adoptSection(WebworkSection(
-    id: idBranch,
-    headline: 'Branch',
-    type: WebworkSectionType.container,
-    children: [
-      WebworkChild(ref: WebworkRef(sectionId: idRoot)), // cycle
-      WebworkChild(ref: WebworkRef(sectionId: idMissing)), // unresolved
-      WebworkChild(
-          ref: WebworkRef(documentLocator: otherLocator, sectionId: idExt)),
-    ],
-  ));
+  final d = WebworkDocument.of(rootId: idRoot, sections: [
+    WebworkSection(
+      id: idRoot,
+      headline: 'Root',
+      type: WebworkSectionType.container,
+      children: [
+        WebworkChild(ref: WebworkRef(sectionId: idA)),
+        WebworkChild(ref: WebworkRef(sectionId: idEmbed), embedded: true),
+        WebworkChild(ref: WebworkRef(sectionId: idBranch)),
+      ],
+    ),
+    WebworkSection(id: idA, headline: 'A', type: WebworkSectionType.text),
+    WebworkSection(
+    id: idEmbed, headline: 'Embedded', type: WebworkSectionType.text),
+    WebworkSection(
+      id: idBranch,
+      headline: 'Branch',
+      type: WebworkSectionType.container,
+      children: [
+        WebworkChild(ref: WebworkRef(sectionId: idRoot)), // cycle
+        WebworkChild(ref: WebworkRef(sectionId: idMissing)), // unresolved
+        WebworkChild(
+            ref: WebworkRef(documentLocator: otherLocator, sectionId: idExt)),
+      ],
+    ),
+  ]);
   return d;
 }
 
 Map<String, WebworkDocument> externals() {
-  final other = WebworkDocument(rootId: idExt);
-  other.adoptSection(WebworkSection(
-      id: idExt, headline: 'External', type: WebworkSectionType.text));
+  final other = WebworkDocument.of(rootId: idExt, sections: [
+    WebworkSection(
+    id: idExt, headline: 'External', type: WebworkSectionType.text),
+  ]);
   return {otherLocator: other};
 }
 

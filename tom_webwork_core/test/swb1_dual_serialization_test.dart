@@ -24,7 +24,7 @@ final t0 = DateTime.utc(2026, 7, 20, 12, 0, 0);
 
 WebworkDocument sampleDoc({bool withPassword = false}) {
   final doc = WebworkDocument(rootId: idRoot);
-  doc.adoptSection(WebworkSection(
+  doc.attachSection(WebworkSection(
     id: idRoot,
     headline: 'Handbook',
     type: WebworkSectionType.container,
@@ -42,7 +42,7 @@ WebworkDocument sampleDoc({bool withPassword = false}) {
       ),
     ],
   ));
-  doc.adoptSection(WebworkSection(
+  doc.attachSection(WebworkSection(
     id: idIntro,
     headline: 'Introduction',
     type: WebworkSectionType.text,
@@ -51,7 +51,7 @@ WebworkDocument sampleDoc({bool withPassword = false}) {
       'text': 'Hello **world**!\nSecond line: with colons & "quotes".',
     },
   ));
-  doc.adoptSection(WebworkSection(
+  doc.attachSection(WebworkSection(
     id: idTasks,
     headline: 'Open Tasks',
     type: WebworkSectionType.todo,
@@ -64,7 +64,7 @@ WebworkDocument sampleDoc({bool withPassword = false}) {
     },
   ));
   if (withPassword) {
-    doc.adoptSection(WebworkSection(
+    doc.attachSection(WebworkSection(
       id: idLogin,
       headline: 'GitHub Login',
       type: WebworkSectionType.password,
@@ -81,7 +81,7 @@ WebworkDocument sampleDoc({bool withPassword = false}) {
 
 WebworkDocument externalLibraryDoc() {
   final doc = WebworkDocument(rootId: idExtA);
-  doc.adoptSection(WebworkSection(
+  doc.attachSection(WebworkSection(
     id: idExtA,
     headline: 'Shared Chapter',
     type: WebworkSectionType.container,
@@ -93,7 +93,7 @@ WebworkDocument externalLibraryDoc() {
       ),
     ],
   ));
-  doc.adoptSection(WebworkSection(
+  doc.attachSection(WebworkSection(
     id: idExtB,
     headline: 'Shared Detail',
     type: WebworkSectionType.text,
@@ -355,7 +355,7 @@ void main() async {
           content: {'text': 'our intro edit'},
           modified: DateTime.utc(2026, 7, 20, 15, 10, 0));
       const idNew = '7f3c9e21-6666-4a5b-8c6d-000000000006';
-      ours.adoptSection(WebworkSection(
+      ours.attachSection(WebworkSection(
         id: idNew,
         headline: 'Ours Only',
         type: WebworkSectionType.text,

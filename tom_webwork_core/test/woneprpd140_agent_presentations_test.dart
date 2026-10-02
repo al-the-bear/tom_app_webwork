@@ -16,7 +16,7 @@ const idNoteB = '00000000-0000-4000-8000-0000000014b1';
 const idNever = '00000000-0000-4000-8000-0000000014af';
 
 WebworkDocument docA() => WebworkDocument(rootId: idRoot)
-  ..adoptSection(
+  ..attachSection(
     WebworkSection(
       id: idRoot,
       headline: 'Handbook',
@@ -27,14 +27,14 @@ WebworkDocument docA() => WebworkDocument(rootId: idRoot)
       ],
     ),
   )
-  ..adoptSection(
+  ..attachSection(
     WebworkSection(
       id: idNote,
       headline: 'Release notes',
       type: WebworkSectionType.text,
     ),
   )
-  ..adoptSection(
+  ..attachSection(
     WebworkSection(
       id: idSecret,
       headline: 'Bank login',
@@ -44,7 +44,7 @@ WebworkDocument docA() => WebworkDocument(rootId: idRoot)
   );
 
 WebworkDocument docB() => WebworkDocument(rootId: idRootB)
-  ..adoptSection(
+  ..attachSection(
     WebworkSection(
       id: idRootB,
       headline: 'Journal',
@@ -52,7 +52,7 @@ WebworkDocument docB() => WebworkDocument(rootId: idRootB)
       children: const [WebworkChild(ref: WebworkRef.section(idNoteB))],
     ),
   )
-  ..adoptSection(
+  ..attachSection(
     WebworkSection(
       id: idNoteB,
       headline: 'Monday',

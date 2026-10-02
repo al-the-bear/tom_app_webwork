@@ -87,7 +87,7 @@ WebworkSection todoSection({WebworkTodoList? list}) {
 
 WebworkDocument sampleDoc() {
   final doc = WebworkDocument(rootId: idRoot);
-  doc.adoptSection(WebworkSection(
+  doc.attachSection(WebworkSection(
     id: idRoot,
     headline: 'Plan',
     type: WebworkSectionType.container,
@@ -95,7 +95,7 @@ WebworkDocument sampleDoc() {
     modified: t0,
     children: [WebworkChild(ref: WebworkRef(sectionId: idTasks))],
   ));
-  doc.adoptSection(todoSection());
+  doc.attachSection(todoSection());
   return doc;
 }
 

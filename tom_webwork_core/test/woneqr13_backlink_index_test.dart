@@ -41,7 +41,7 @@ WebworkSection section(
 /// A: root → note (aliased), plan (embedded), b's target (relative locator),
 /// and a broken ref. The plan links back to the root, closing a cycle.
 WebworkDocument docA() => WebworkDocument(rootId: idRootA)
-  ..adoptSection(
+  ..attachSection(
     section(
       idRootA,
       'A',
@@ -56,8 +56,8 @@ WebworkDocument docA() => WebworkDocument(rootId: idRootA)
       ],
     ),
   )
-  ..adoptSection(section(idNote, 'Note'))
-  ..adoptSection(
+  ..attachSection(section(idNote, 'Note'))
+  ..attachSection(
     section(
       idPlan,
       'Plan',
@@ -68,7 +68,7 @@ WebworkDocument docA() => WebworkDocument(rootId: idRootA)
   ..markClean();
 
 WebworkDocument docB() => WebworkDocument(rootId: idRootB)
-  ..adoptSection(
+  ..attachSection(
     section(
       idRootB,
       'B',
@@ -76,7 +76,7 @@ WebworkDocument docB() => WebworkDocument(rootId: idRootB)
       children: [WebworkChild(ref: WebworkRef.section(idTarget))],
     ),
   )
-  ..adoptSection(section(idTarget, 'Target'))
+  ..attachSection(section(idTarget, 'Target'))
   ..markClean();
 
 /// An index that follows [docs]' change streams, as a shell would.
@@ -336,7 +336,7 @@ void main() {
     test('WONEQR13-11: an alias survives integration and is never an '
         'identity — the target resolves by \$ref alone [1001]', () {
       final host = WebworkDocument(rootId: idRootA)
-        ..adoptSection(
+        ..attachSection(
           section(
             idRootA,
             'A',

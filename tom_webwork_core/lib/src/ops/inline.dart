@@ -239,13 +239,14 @@ WebworkInline webworkInlineEmbedded({
   // A scratch document, so the conversion runs through the one entrance and
   // writes nothing the caller's document will ever see.
   const scratchId = 'inline-scratch';
-  final scratch = WebworkDocument(rootId: part.id)
-    ..adoptSection(WebworkSection(
+  final scratch = WebworkDocument.of(rootId: part.id, sections: [
+    WebworkSection(
       id: part.id,
       headline: part.headline,
       type: part.type,
       content: part.content,
-    ));
+    ),
+  ]);
   final result = webworkExtractSelection(
     host: scratch.sections[part.id]!,
     selection: selection,

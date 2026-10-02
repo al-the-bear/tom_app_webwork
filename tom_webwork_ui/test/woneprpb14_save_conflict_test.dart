@@ -52,14 +52,15 @@ WebworkSection text(String id, String headline, String body) => WebworkSection(
 /// A root container with one text section — the smallest document in which two
 /// devices can disagree about the same thing.
 WebworkDocument seed() {
-  final d = WebworkDocument(rootId: idRoot);
-  d.adoptSection(WebworkSection(
-    id: idRoot,
-    headline: 'Root',
-    type: WebworkSectionType.container,
-    children: [WebworkChild(ref: WebworkRef(sectionId: idIntro))],
-  ));
-  d.adoptSection(text(idIntro, 'Intro', 'base'));
+  final d = WebworkDocument.of(rootId: idRoot, sections: [
+    WebworkSection(
+      id: idRoot,
+      headline: 'Root',
+      type: WebworkSectionType.container,
+      children: [WebworkChild(ref: WebworkRef(sectionId: idIntro))],
+    ),
+    text(idIntro, 'Intro', 'base'),
+  ]);
   return d;
 }
 
@@ -116,10 +117,10 @@ void main() {
     state.workspace.openDocument(mine);
 
     final theirs = await state.lifecycle.open(locator);
-    theirs.document.adoptSection(text(idIntro, 'Intro', 'theirs'));
+    theirs.document.updateContent(idIntro, const {'text': 'theirs'});
     await state.lifecycle.save(theirs);
 
-    mine.document.attachSection(text(idIntro, 'Intro', 'ours'));
+    mine.document.updateContent(idIntro, const {'text': 'ours'});
     // The save button enables on the active tab, so the tree has to have seen
     // the document before a tap can mean anything.
     await tester.pump();
@@ -213,7 +214,7 @@ void main() {
     final locator = '${dir.path}/b.webwork';
     final mine = await state.lifecycle.create(locator, seed());
     state.workspace.openDocument(mine);
-    mine.document.attachSection(text(idIntro, 'Intro', 'ours'));
+    mine.document.updateContent(idIntro, const {'text': 'ours'});
     await tester.pump();
 
     await tester.tap(find.byKey(const Key('webwork-action-save')));

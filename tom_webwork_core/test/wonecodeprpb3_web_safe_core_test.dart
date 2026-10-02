@@ -165,7 +165,7 @@ import 'package:tom_webwork_core/tom_webwork_core.dart';
 
 void main() {
   final doc = WebworkDocument(rootId: 'r');
-  doc.adoptSection(WebworkSection(
+  doc.attachSection(WebworkSection(
       id: 'r', headline: 'root', type: WebworkSectionType.container));
   doc.updateHeadline('r', 'renamed');
   print(const SectionCodec().encode(doc.root));

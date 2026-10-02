@@ -102,7 +102,7 @@ const probeEvery = Duration(minutes: 1);
 WebworkDocument sampleDoc() {
   final t0 = DateTime.utc(2026, 9, 28, 9);
   final doc = WebworkDocument(rootId: idRoot);
-  doc.adoptSection(WebworkSection(
+  doc.attachSection(WebworkSection(
     id: idRoot,
     headline: 'Secondary limit probe',
     type: WebworkSectionType.container,
@@ -110,7 +110,7 @@ WebworkDocument sampleDoc() {
     modified: t0,
     children: [WebworkChild(ref: WebworkRef(sectionId: idIntro))],
   ));
-  doc.adoptSection(WebworkSection(
+  doc.attachSection(WebworkSection(
     id: idIntro,
     headline: 'Body',
     type: WebworkSectionType.text,

@@ -17,7 +17,7 @@ import 'package:tom_webwork_core/tom_webwork_core.dart';
 /// the tree reads A first.
 WebworkDocument _twoPlaces() {
   final doc = WebworkDocument(rootId: 'root');
-  doc.adoptSection(WebworkSection(
+  doc.attachSection(WebworkSection(
       id: 'root', headline: 'Root', type: WebworkSectionType.container));
   doc.createSection(
       id: 'B', type: WebworkSectionType.container, parentId: 'root', index: 0);

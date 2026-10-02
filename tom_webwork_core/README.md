@@ -32,6 +32,17 @@ save-time re-merge and the sync unit's pull pass the refusal on — a save fails
 with it, a sync cycle reports it as its error — and the working copy is left
 as it was.
 
+**A merge edits the open document; it does not replace it** (D2 §7, §8.2).
+`mergeDocuments` computes the result as a value. `mergeInto` — what the store's
+lost-race re-merge and the sync unit's pull call — applies that result to the
+document somebody has open, through the mutation API, as **one** composite
+group (`webworkMergeLabel`) whose every event has origin `merge`. The
+`WebworkOpenDocument.document` is final: editors, the shell's undo history and
+every index stay bound to the one object, each hears exactly the sections that
+changed, and one Undo restores the document as it was before the merge. A pull
+into a document that held no unsaved work leaves it clean, since it then holds
+nothing the container does not.
+
 **A newer major format is refused, never misread** (D1 §10).
 `WebworkFormatVersion` parses `"<major>.<minor>"` for both stores. A bundle
 manifest or KDBX meta declaring a newer major than
@@ -460,6 +471,14 @@ reaches. A tab carries no path (D4 §2.2), so a section referenced from two
 places is always acted on at its first occurrence, and every "insert beside"
 agrees with the breadcrumb.
 
+Where ancestry matters, a place in the tree is a `WebworkTreePath`: a start
+section and the `(parent, index)` hops below it (D2 §2.2). A path names
+**slots**, not sections, so a section held by two parents — or by one parent
+twice — has a path per slot. The TOC gives each entry one
+(`WebworkTocEntry.path`), and `WebworkCategoryResolver.effectiveForPath`
+resolves effective categories along one, refusing a hop that names no slot or
+does not start where the path is with an `ArgumentError`.
+
 `webworkLongestLocationPrefix` / `webworkLocationCovers` is the one rule by
 which a setting keyed by storage location applies to a folder: the longest
 covering location wins, matched on a path boundary (a rule on `…/team` does not
@@ -506,19 +525,51 @@ and no others, so a script run and a gesture in one document are two entries;
 a callback registered outside the body joins it by running in its zone.
 `group(label, body)` makes everything a body
 records **one** entry — the document's inverses and any annotation edits
-together, since a document group cannot hold a collaboration write. The history is per document and is dropped when the
-model is replaced, because inverses captured against a superseded model may name
-sections a §8.3-converged one does not have. Its depth is a **Webwork** number
+together, since a document group cannot hold a collaboration write. The history is per document and lives as long as the
+model; a merge is an entry in it rather than a reason to drop it. Its depth is a **Webwork** number
 rather than the manager's default — `webworkUndoHistoryDepth`, 1000, measured
 through the real C1 editor, where `appflowy_editor` does not coalesce keystrokes
 so ten characters are ten entries and the inherited 100 was about one sentence
 of typing. Past the bound the oldest entry is dropped silently, because every
 further write drops another and a notice would be permanently on.
 
+**An operation is whole or not at all.** `createSection`, `deleteSection` and a
+cross-parent `moveChild` each run as one `runGroup`, so a step that throws — a
+parent that does not exist — rolls the others back and records nothing, and a
+synchronous group's rollback also restores `dirty` and `unsavedSectionIds`.
+The root cannot be deleted or detached, `attachSection` refuses an id the
+document already holds, and `integrateReferences` checks every section it is
+about to copy against the host before it copies any (D2 §2.3: every mutation
+leaves a document that serializes).
+
+**Construction is not a write.** `WebworkDocument.of(rootId:, sections:)` builds
+a document from sections — a new document, a scratch document, a test fixture —
+before anything subscribes to it, so nothing is emitted, dirtied or recorded.
+After that every change goes through the §2.3 operations. The writes that
+record nothing — `adoptSection`, `adoptConflicts`, `adoptPreferences` and
+`adoptPartLoadError` (the stores' load path), `restoreSectionFields`,
+`restoreChildren` and `restorePreferenceGroup` (the bodies of an undo) and
+`applyMerged` (the merge applied to the open document) — are `@internal` and
+named, per member, only in the files that are their one legitimate caller.
+`adoptSection` refuses an id the document already holds.
+
+**Misuse is a program error, not a format one** (D2 §8.3). A call naming a
+section the document does not hold, an id it already holds, the root as a
+deletion target, or a preference group this build does not know throws
+`ArgumentError` (an index out of range, `RangeError`); a call the document's
+state refuses — closing a group that is not open — throws `StateError`.
+`WebworkFormatException` is reserved for what is wrong with a container.
+
 The seam is audited as **source text** — `tool/package_seams.dart` scans every
 `tom_webwork_*` package's `lib`, `test`, `tool` and `example` for the apply-hand
-names. A pubspec or package-graph check cannot express "these identifiers, from
-these two files only".
+names, and for any reference — a call or a tear-off — to one of the
+non-recording writes outside its allowed files; it also requires
+`WebworkOpenDocument.document` to stay final. One test file is allowed the
+restore path: core's `test/support/section_fixtures.dart`, which restates a
+section with a pinned `modified` stamp, because a merge fixture describes a
+document as another device stored it and no mutation lets a caller choose the
+stamp. A pubspec or package-graph check cannot express "these identifiers, from
+these files only".
 
 It has a second half, which is the same property seen from the other end: no
 `lib/` file outside `mutation.dart` and `document.dart` may **construct** a
@@ -832,6 +883,16 @@ nothing, and a document read from one has an empty list.
 
 ## What a load and a save check (D1 §2–§10)
 
+**A structural problem is a `WebworkFormatException` that says where.** A
+bundle with no manifest, a manifest that names no root, a section file whose
+`id` is not the one the manifest maps it to, a fragment that is not YAML or
+lacks `id` / `type` / `created` / `modified`, a bad `$ref`, a KDBX container
+with no `webwork.rootEntry`, and a section entry with no `webwork.content` are
+all refused on load with a `WebworkFormatException` whose `location` is the
+container's locator and whose `sectionId` names the section, where one applies
+(D2 §8.3). A KDBX entry with no `webwork.type` is not a section entry at all —
+the type is what makes it one — so it is skipped and kept, not refused.
+
 **The root is a section.** A bundle manifest whose `root` is not a key of
 `sections`, or a KDBX container whose `webwork.rootEntry` names no root-group
 section entry, is refused on load with a `WebworkFormatException` naming the
@@ -844,8 +905,8 @@ and `root`, a fragment's `id`, the UUID part of a `$ref`, the KDBX
 `webwork.rootEntry`, the ids of `conflicts:` records — comes back in canonical
 lower case (`webworkCanonicalSectionId`, §2.3). Only a UUID-shaped value is
 touched. `WebworkRef.parse` splits at the **last** `#`, and rejects a missing
-`#` or an empty UUID; inside a fragment that rejection is a
-`WebworkFormatException` naming the section (§4.1).
+`#` or an empty UUID with a `FormatException`; inside a fragment that rejection
+is a `WebworkFormatException` whose `sectionId` names the section (§4.1).
 
 **The fragment is emitted from a declared table.** `SectionCodec.fields` is
 the §3.1 field-order table (seam S1): one `WebworkFragmentField` per common

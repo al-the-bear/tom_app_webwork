@@ -30,14 +30,14 @@ final t0 = DateTime.utc(2026, 7, 28, 9, 0, 0);
 
 WebworkDocument sampleDoc() {
   final doc = WebworkDocument(rootId: idRoot);
-  doc.adoptSection(WebworkSection(
+  doc.attachSection(WebworkSection(
     id: idRoot,
     headline: 'Programmable Handbook',
     type: WebworkSectionType.container,
     created: t0,
     children: [WebworkChild(ref: WebworkRef(sectionId: idNote))],
   ));
-  doc.adoptSection(WebworkSection(
+  doc.attachSection(WebworkSection(
     id: idNote,
     headline: 'Note',
     type: WebworkSectionType.text,
@@ -534,7 +534,7 @@ void main() async {
       final doc = sampleDoc();
       expect(
         () => doc.updatePreferences('some-future-group', {'a': 1}),
-        throwsA(isA<WebworkFormatException>()),
+        throwsArgumentError,
       );
     });
 

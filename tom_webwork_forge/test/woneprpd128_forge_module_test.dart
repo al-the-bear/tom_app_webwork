@@ -22,14 +22,13 @@ import 'package:tom_webwork_ui/tom_webwork_ui.dart';
 
 const _idRoot = 'd1280000-0000-4000-8000-000000000001';
 
-WebworkDocument _doc() => WebworkDocument(rootId: _idRoot)
-  ..adoptSection(
-    WebworkSection(
-      id: _idRoot,
-      headline: 'Handbook',
-      type: WebworkSectionType.container,
-    ),
-  );
+WebworkDocument _doc() => WebworkDocument.of(rootId: _idRoot, sections: [
+  WebworkSection(
+    id: _idRoot,
+    headline: 'Handbook',
+    type: WebworkSectionType.container,
+  ),
+]);
 
 /// A Forge shell with the module registered and activated, over documents
 /// written to [dir].

@@ -27,23 +27,20 @@ const _idRoot = '00000000-0000-4000-8000-0000000027a0';
 const _idText = '00000000-0000-4000-8000-0000000027a1';
 const _idNever = '00000000-0000-4000-8000-0000000027af';
 
-WebworkDocument _document() => WebworkDocument(rootId: _idRoot)
-  ..adoptSection(
-    WebworkSection(
-      id: _idRoot,
-      headline: 'Root',
-      type: WebworkSectionType.container,
-      children: const [WebworkChild(ref: WebworkRef(sectionId: _idText))],
-    ),
-  )
-  ..adoptSection(
-    WebworkSection(
-      id: _idText,
-      headline: 'Chapter 1',
-      type: WebworkSectionType.text,
-      content: {'format': webworkDocFormat, 'blocks': <Object?>[]},
-    ),
-  );
+WebworkDocument _document() => WebworkDocument.of(rootId: _idRoot, sections: [
+  WebworkSection(
+    id: _idRoot,
+    headline: 'Root',
+    type: WebworkSectionType.container,
+    children: const [WebworkChild(ref: WebworkRef(sectionId: _idText))],
+  ),
+  WebworkSection(
+    id: _idText,
+    headline: 'Chapter 1',
+    type: WebworkSectionType.text,
+    content: {'format': webworkDocFormat, 'blocks': <Object?>[]},
+  ),
+]);
 
 WebworkAgentToolBinding _binding(WebworkDocument document) =>
     WebworkAgentToolBinding(

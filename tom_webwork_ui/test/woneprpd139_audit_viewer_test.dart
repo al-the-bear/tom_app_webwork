@@ -70,23 +70,20 @@ void main() {
     () async {
       final state = _state(host: _AuditingHost());
       addTearDown(state.dispose);
-      final document = WebworkDocument(rootId: idRoot)
-        ..adoptSection(
-          WebworkSection(
-            id: idRoot,
-            headline: 'Root',
-            type: WebworkSectionType.container,
-            children: const [WebworkChild(ref: WebworkRef.section(idScript))],
-          ),
-        )
-        ..adoptSection(
-          WebworkSection(
-            id: idScript,
-            headline: 'Tidy',
-            type: WebworkSectionType.script,
-            content: const {'language': 'dart', 'source': 'void main() {}'},
-          ),
-        );
+      final document = WebworkDocument.of(rootId: idRoot, sections: [
+        WebworkSection(
+          id: idRoot,
+          headline: 'Root',
+          type: WebworkSectionType.container,
+          children: const [WebworkChild(ref: WebworkRef.section(idScript))],
+        ),
+        WebworkSection(
+          id: idScript,
+          headline: 'Tidy',
+          type: WebworkSectionType.script,
+          content: const {'language': 'dart', 'source': 'void main() {}'},
+        ),
+      ]);
 
       await state.scripts.run(
         document: document,

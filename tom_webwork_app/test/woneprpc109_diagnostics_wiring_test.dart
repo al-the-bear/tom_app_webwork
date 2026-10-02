@@ -42,8 +42,8 @@ const _idNote = '00000000-0000-4000-8000-0000000c1096';
 /// finding it anywhere in the log is proof that a body reached the file.
 const _canary = 'CANARY_SOURCE_MUST_NOT_BE_LOGGED';
 
-WebworkDocument _document() => WebworkDocument(rootId: _idRoot)
-  ..adoptSection(WebworkSection(
+WebworkDocument _document() => WebworkDocument.of(rootId: _idRoot, sections: [
+  WebworkSection(
     id: _idRoot,
     headline: 'Handbook',
     type: WebworkSectionType.container,
@@ -51,26 +51,27 @@ WebworkDocument _document() => WebworkDocument(rootId: _idRoot)
       WebworkChild(ref: WebworkRef(sectionId: _idScript)),
       WebworkChild(ref: WebworkRef(sectionId: _idNote)),
     ],
-  ))
-  ..adoptSection(WebworkSection(
-    id: _idScript,
-    headline: 'Tidy up',
-    type: WebworkSectionType.script,
-    content: const {
-      'language': 'dart',
-      'source': '''
-import 'package:webwork/webwork.dart';
+  ),
+  WebworkSection(
+      id: _idScript,
+      headline: 'Tidy up',
+      type: WebworkSectionType.script,
+      content: const {
+        'language': 'dart',
+        'source': '''
+  import 'package:webwork/webwork.dart';
 
-String main() {
-  var note = document.require('$_idNote');
-  note.headline = '$_canary';
-  return '$_canary';
-}
-''',
-    },
-  ))
-  ..adoptSection(WebworkSection(
-      id: _idNote, headline: 'Notes', type: WebworkSectionType.text))
+  String main() {
+    var note = document.require('$_idNote');
+    note.headline = '$_canary';
+    return '$_canary';
+  }
+  ''',
+      },
+    ),
+  WebworkSection(
+  id: _idNote, headline: 'Notes', type: WebworkSectionType.text),
+])
   ..markClean();
 
 Directory _scratch() {

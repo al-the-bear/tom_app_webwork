@@ -68,15 +68,15 @@ Map<String, Object?> _body() => {
 
 WebworkDocument _doc() {
   final d = WebworkDocument(rootId: _idRoot);
-  d.adoptSection(WebworkSection(
+  d.attachSection(WebworkSection(
       id: _idRoot, headline: 'Root', type: WebworkSectionType.container));
-  d.adoptSection(WebworkSection(
+  d.attachSection(WebworkSection(
     id: _idText,
     headline: 'Note',
     type: WebworkSectionType.text,
     content: _body(),
   ));
-  d.adoptSection(WebworkSection(
+  d.attachSection(WebworkSection(
       id: _idOther, headline: 'Other', type: WebworkSectionType.text));
   d.markClean();
   return d;

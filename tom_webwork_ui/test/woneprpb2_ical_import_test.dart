@@ -101,18 +101,19 @@ WebworkAppState buildState(WebworkShellActions actions) {
 }
 
 WebworkDocument doc() {
-  final d = WebworkDocument(rootId: _idRoot);
-  d.adoptSection(WebworkSection(
-    id: _idRoot,
-    headline: 'Root',
-    type: WebworkSectionType.container,
-    children: [const WebworkChild(ref: WebworkRef(sectionId: _idCalendar))],
-  ));
-  d.adoptSection(WebworkSection(
-    id: _idCalendar,
-    headline: 'Team calendar',
-    type: WebworkSectionType.calendar,
-  ));
+  final d = WebworkDocument.of(rootId: _idRoot, sections: [
+    WebworkSection(
+      id: _idRoot,
+      headline: 'Root',
+      type: WebworkSectionType.container,
+      children: [const WebworkChild(ref: WebworkRef(sectionId: _idCalendar))],
+    ),
+    WebworkSection(
+      id: _idCalendar,
+      headline: 'Team calendar',
+      type: WebworkSectionType.calendar,
+    ),
+  ]);
   return d;
 }
 

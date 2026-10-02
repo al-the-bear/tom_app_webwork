@@ -76,14 +76,14 @@ void main() {
       ];
 
       final doc = WebworkDocument(rootId: idRoot);
-      doc.adoptSection(WebworkSection(
+      doc.attachSection(WebworkSection(
         id: idRoot,
         headline: 'Aged',
         type: WebworkSectionType.container,
         children: [for (final id in ids) WebworkChild(ref: WebworkRef.section(id))],
       ));
       for (var i = 0; i < sections; i++) {
-        doc.adoptSection(WebworkSection(
+        doc.putSection(WebworkSection(
           id: ids[i],
           headline: 'S$i',
           type: WebworkSectionType.text,

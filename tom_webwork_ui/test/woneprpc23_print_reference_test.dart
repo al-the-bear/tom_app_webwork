@@ -93,22 +93,25 @@ void main() {
   /// A embeds B's root; B embeds C's root. Locators are absolute paths, which
   /// is what the local-filesystem backend uses.
   ({WebworkDocument a, WebworkDocument b, WebworkDocument c}) documents() {
-    final a = WebworkDocument(rootId: idRootA)
-      ..adoptSection(WebworkSection(
+    final a = WebworkDocument.of(rootId: idRootA, sections: [
+      WebworkSection(
         id: idRootA,
         headline: 'Handbook',
         type: WebworkSectionType.container,
         children: const [WebworkChild(ref: WebworkRef(sectionId: idHostA))],
-      ))
-      ..adoptSection(text(idHostA, 'Chapter', 'chapter body',
-          children: [embed(at('library.webwork'), idRootB)]));
+      ),
+      text(idHostA, 'Chapter', 'chapter body',
+      children: [embed(at('library.webwork'), idRootB)]),
+    ]);
 
-    final b = WebworkDocument(rootId: idRootB)
-      ..adoptSection(text(idRootB, 'Shared chapter', 'shared body',
-          children: [embed(at('appendix.webwork'), idRootC)]));
+    final b = WebworkDocument.of(rootId: idRootB, sections: [
+      text(idRootB, 'Shared chapter', 'shared body',
+      children: [embed(at('appendix.webwork'), idRootC)]),
+    ]);
 
-    final c = WebworkDocument(rootId: idRootC)
-      ..adoptSection(text(idRootC, 'Appendix', 'appendix body'));
+    final c = WebworkDocument.of(rootId: idRootC, sections: [
+      text(idRootC, 'Appendix', 'appendix body'),
+    ]);
 
     return (a: a, b: b, c: c);
   }

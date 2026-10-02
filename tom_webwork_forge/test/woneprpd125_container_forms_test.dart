@@ -25,14 +25,13 @@ import 'package:tom_webwork_ui/tom_webwork_ui.dart';
 
 const _idRoot = '00000000-0000-4000-8000-000000001251';
 
-WebworkDocument _doc() => WebworkDocument(rootId: _idRoot)
-  ..adoptSection(
-    WebworkSection(
-      id: _idRoot,
-      headline: 'Root',
-      type: WebworkSectionType.container,
-    ),
-  );
+WebworkDocument _doc() => WebworkDocument.of(rootId: _idRoot, sections: [
+  WebworkSection(
+    id: _idRoot,
+    headline: 'Root',
+    type: WebworkSectionType.container,
+  ),
+]);
 
 void main() {
   // The editor follows the keyboard focus from its constructor (D12 §3.1),

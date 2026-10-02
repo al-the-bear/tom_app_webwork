@@ -52,10 +52,10 @@ WebworkSection calendarSection(
 
 WebworkDocument documentWith(List<WebworkSection> sections) {
   final d = WebworkDocument(rootId: idRoot);
-  d.adoptSection(WebworkSection(
+  d.attachSection(WebworkSection(
       id: idRoot, headline: 'Root', type: WebworkSectionType.container));
   for (final section in sections) {
-    d.adoptSection(section);
+    d.attachSection(section);
   }
   d.markClean();
   return d;

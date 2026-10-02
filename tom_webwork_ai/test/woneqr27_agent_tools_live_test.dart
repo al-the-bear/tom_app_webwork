@@ -66,23 +66,20 @@ bool _skipWithoutModel(WebworkAiProbe probe) {
   }
 }
 
-WebworkDocument _document() => WebworkDocument(rootId: _idRoot)
-  ..adoptSection(
-    WebworkSection(
-      id: _idRoot,
-      headline: 'Handbook',
-      type: WebworkSectionType.container,
-      children: const [WebworkChild(ref: WebworkRef(sectionId: _idText))],
-    ),
-  )
-  ..adoptSection(
-    WebworkSection(
-      id: _idText,
-      headline: 'Chapter 1',
-      type: WebworkSectionType.text,
-      content: {'format': webworkDocFormat, 'blocks': <Object?>[]},
-    ),
-  );
+WebworkDocument _document() => WebworkDocument.of(rootId: _idRoot, sections: [
+  WebworkSection(
+    id: _idRoot,
+    headline: 'Handbook',
+    type: WebworkSectionType.container,
+    children: const [WebworkChild(ref: WebworkRef(sectionId: _idText))],
+  ),
+  WebworkSection(
+    id: _idText,
+    headline: 'Chapter 1',
+    type: WebworkSectionType.text,
+    content: {'format': webworkDocFormat, 'blocks': <Object?>[]},
+  ),
+]);
 
 /// Drives one agent run through [transport] and checks the model read, then
 /// wrote, through the binding.

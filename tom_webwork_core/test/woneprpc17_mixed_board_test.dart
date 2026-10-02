@@ -79,13 +79,13 @@ WebworkSection _boardSection({List<String> pinned = const []}) =>
 
 WebworkDocument _document(List<WebworkSection> sections) {
   final d = WebworkDocument(rootId: _idRoot)
-    ..adoptSection(WebworkSection(
+    ..attachSection(WebworkSection(
       id: _idRoot,
       headline: 'Root',
       type: WebworkSectionType.container,
     ));
   for (final s in sections) {
-    d.adoptSection(s);
+    d.attachSection(s);
   }
   return d;
 }

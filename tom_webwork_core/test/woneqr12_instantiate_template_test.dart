@@ -39,7 +39,7 @@ WebworkDocument fixture() {
     Map<String, Object?>? content,
     List<WebworkChild> children = const [],
     bool template = false,
-  }) => doc.adoptSection(
+  }) => doc.attachSection(
     WebworkSection(
       id: id,
       headline: headline,
@@ -231,13 +231,15 @@ void main() {
         'two stamps share no id with each other [1001]', () {
       final doc = fixture();
       final first = stamp(doc);
+      // A second minter of its own, so the two stamps cannot share an id by
+      // construction of the generator. (It used to number by the section
+      // count, which is the same for every id one stamp mints — the copies
+      // overwrote each other until attachSection began refusing a held id.)
+      var n = 0;
       final second = stamp(
         doc,
-        newId: () {
-          final id =
-              'd0000000-0000-4000-8000-${doc.sections.length.toString().padLeft(12, '0')}';
-          return id;
-        },
+        newId: () =>
+            'd0000000-0000-4000-8000-${(++n).toString().padLeft(12, '0')}',
       );
       expect(doc.sections[first]!.template, isFalse);
       expect(first, isNot(second));
@@ -340,7 +342,7 @@ void main() {
         ],
       });
       final host = WebworkDocument(rootId: idTarget)
-        ..adoptSection(
+        ..attachSection(
           WebworkSection(
             id: idTarget,
             headline: 'Meetings',

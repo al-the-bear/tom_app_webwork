@@ -112,40 +112,37 @@ List<WebworkAiTransport> _transports() => [
 /// model does with the *content* — a section that says nothing gives it nothing
 /// to be wrong about.
 WebworkDocument _doc() {
-  final d = WebworkDocument(rootId: idRoot)
-    ..adoptSection(
-      WebworkSection(
-        id: idRoot,
-        headline: 'Root',
-        type: WebworkSectionType.container,
-        children: const [WebworkChild(ref: WebworkRef(sectionId: idText))],
-      ),
-    )
-    ..adoptSection(
-      WebworkSection(
-        id: idText,
-        headline: 'Deploying the API gateway',
-        type: WebworkSectionType.text,
-        content: {
-          'format': webworkDocFormat,
-          'blocks': <Object?>[
-            {
-              'id': 'c88-block-1',
-              'type': 'paragraph',
-              'data': {
-                'delta': [
-                  {
-                    'insert': 'The gateway is deployed with Terraform to the '
-                        'staging account first. Rollbacks are performed by '
-                        'reverting the module version and re-applying.',
-                  },
-                ],
-              },
+  final d = WebworkDocument.of(rootId: idRoot, sections: [
+    WebworkSection(
+      id: idRoot,
+      headline: 'Root',
+      type: WebworkSectionType.container,
+      children: const [WebworkChild(ref: WebworkRef(sectionId: idText))],
+    ),
+    WebworkSection(
+      id: idText,
+      headline: 'Deploying the API gateway',
+      type: WebworkSectionType.text,
+      content: {
+        'format': webworkDocFormat,
+        'blocks': <Object?>[
+          {
+            'id': 'c88-block-1',
+            'type': 'paragraph',
+            'data': {
+              'delta': [
+                {
+                  'insert': 'The gateway is deployed with Terraform to the '
+                      'staging account first. Rollbacks are performed by '
+                      'reverting the module version and re-applying.',
+                },
+              ],
             },
-          ],
-        },
-      ),
-    );
+          },
+        ],
+      },
+    ),
+  ]);
   return d;
 }
 

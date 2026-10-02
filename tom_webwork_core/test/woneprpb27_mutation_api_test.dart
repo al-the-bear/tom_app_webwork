@@ -39,7 +39,7 @@ List<WebworkChangeEvent> observe(WebworkDocument document) {
 
 WebworkDocument documentWithRoot({String rootId = 'root'}) {
   final doc = WebworkDocument(rootId: rootId);
-  doc.adoptSection(WebworkSection(
+  doc.attachSection(WebworkSection(
     id: rootId,
     headline: 'Root',
     type: WebworkSectionType.container,
@@ -218,17 +218,28 @@ void main() {
               'to discover');
     });
 
-    test('WONEPRPB27-11: a load adopts without dirtying [0810]', () {
-      final doc = documentWithRoot();
-      final events = observe(doc);
+    test('WONEPRPB27-11: a load adopts without dirtying [0810]', () async {
+      // The load path is the stores' own (S8 confines `adoptSection` to
+      // them), so it is exercised through one: a construction and a load are
+      // both stored state, and neither may look unsaved.
+      const root = '27000000-0000-4000-8000-000000000001';
+      const s1 = '27000000-0000-4000-8000-000000000002';
+      final built = WebworkDocument.of(rootId: root, sections: [
+        WebworkSection(
+            id: root, headline: 'Root', type: WebworkSectionType.container),
+        WebworkSection(id: s1, headline: '', type: WebworkSectionType.text),
+      ]);
+      expect(built.dirty, isFalse);
 
-      doc.adoptSection(WebworkSection(
-          id: 's1', headline: '', type: WebworkSectionType.text));
+      final medium = MemoryBundleMedium();
+      await const WebworkBundleStore().save(built, medium);
+      final loaded = await const WebworkBundleStore().load(medium);
 
-      expect(events.single.origin, WebworkChangeOrigin.load);
-      expect(doc.dirty, isFalse,
+      expect(loaded.sections.keys, containsAll([root, s1]));
+      expect(loaded.dirty, isFalse,
           reason: 'a load that dirtied the document would make every open look '
               'unsaved');
+      expect(loaded.unsavedSectionIds, isEmpty);
     });
 
     test('WONEPRPB27-12: a field mutation stamps modified; preferences do not '

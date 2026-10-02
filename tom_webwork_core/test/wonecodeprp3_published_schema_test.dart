@@ -449,7 +449,7 @@ void main() {
     WebworkDocument documentOfEachType() {
       final doc = WebworkDocument(rootId: idRoot);
       for (final section in _oneOfEachType().values) {
-        doc.adoptSection(section);
+        doc.attachSection(section);
       }
       return doc;
     }
@@ -696,7 +696,7 @@ void main() {
         'fragment byte-for-byte', () async {
       final doc = WebworkDocument(rootId: idRoot);
       for (final section in _oneOfEachType().values) {
-        doc.adoptSection(section);
+        doc.attachSection(section);
       }
 
       final kdbxStore = WebworkKdbxStore();

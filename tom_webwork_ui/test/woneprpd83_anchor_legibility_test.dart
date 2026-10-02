@@ -50,8 +50,7 @@ Map<String, Object?> _block(String id, String text, {String type = 'paragraph'})
 };
 
 WebworkDocument _doc() {
-  final d = WebworkDocument(rootId: idRoot);
-  d.adoptSection(
+  final d = WebworkDocument.of(rootId: idRoot, sections: [
     WebworkSection(
       id: idRoot,
       headline: 'Root',
@@ -61,8 +60,6 @@ WebworkDocument _doc() {
         WebworkChild(ref: WebworkRef(sectionId: idOther)),
       ],
     ),
-  );
-  d.adoptSection(
     WebworkSection(
       id: idText,
       headline: 'Chapter 1',
@@ -75,8 +72,6 @@ WebworkDocument _doc() {
         ],
       },
     ),
-  );
-  d.adoptSection(
     WebworkSection(
       id: idOther,
       headline: 'Chapter 2',
@@ -85,7 +80,7 @@ WebworkDocument _doc() {
         'blocks': [_block('blk-z', 'Elsewhere')],
       },
     ),
-  );
+  ]);
   return d;
 }
 

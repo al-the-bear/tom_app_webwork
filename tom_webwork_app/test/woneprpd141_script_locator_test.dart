@@ -22,45 +22,40 @@ const _idRoot = '00000000-0000-4000-8000-0000000d1411';
 const _idScript = '00000000-0000-4000-8000-0000000d1412';
 const _idNote = '00000000-0000-4000-8000-0000000d1413';
 
-WebworkDocument _document() => WebworkDocument(rootId: _idRoot)
-  ..adoptSection(
-    WebworkSection(
-      id: _idRoot,
-      headline: 'Handbook',
-      type: WebworkSectionType.container,
-      children: const [
-        WebworkChild(ref: WebworkRef(sectionId: _idScript)),
-        WebworkChild(ref: WebworkRef(sectionId: _idNote)),
-      ],
-    ),
-  )
-  ..adoptSection(
-    WebworkSection(
-      id: _idScript,
-      headline: 'Where am I',
-      type: WebworkSectionType.script,
-      content: const {
-        'language': 'dart',
-        'source': '''
-import 'package:webwork/webwork.dart';
-import 'package:webwork/agents.dart';
+WebworkDocument _document() => WebworkDocument.of(rootId: _idRoot, sections: [
+  WebworkSection(
+    id: _idRoot,
+    headline: 'Handbook',
+    type: WebworkSectionType.container,
+    children: const [
+      WebworkChild(ref: WebworkRef(sectionId: _idScript)),
+      WebworkChild(ref: WebworkRef(sectionId: _idNote)),
+    ],
+  ),
+  WebworkSection(
+        id: _idScript,
+        headline: 'Where am I',
+        type: WebworkSectionType.script,
+        content: const {
+          'language': 'dart',
+          'source': '''
+  import 'package:webwork/webwork.dart';
+  import 'package:webwork/agents.dart';
 
-String main() {
-  var listed = agents.invoke('webwork_list_documents', {});
-  var found = agents.invoke('webwork_find_sections', {'query': 'Quarterly'});
-  return 'listed=\$listed found=\$found';
-}
-''',
-      },
-    ),
-  )
-  ..adoptSection(
-    WebworkSection(
-      id: _idNote,
-      headline: 'Quarterly notes',
-      type: WebworkSectionType.text,
-    ),
-  )
+  String main() {
+    var listed = agents.invoke('webwork_list_documents', {});
+    var found = agents.invoke('webwork_find_sections', {'query': 'Quarterly'});
+    return 'listed=\$listed found=\$found';
+  }
+  ''',
+        },
+      ),
+  WebworkSection(
+    id: _idNote,
+    headline: 'Quarterly notes',
+    type: WebworkSectionType.text,
+  ),
+])
   ..markClean();
 
 void main() {

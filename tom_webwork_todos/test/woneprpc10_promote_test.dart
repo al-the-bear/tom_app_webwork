@@ -22,8 +22,8 @@ const idNew = '33333333-3333-4333-8333-333333333333';
 const codec = WebworkTodoCodec();
 
 WebworkDocument documentWith({bool board = false}) {
-  final document = WebworkDocument(rootId: idRoot)
-    ..adoptSection(WebworkSection(
+  final document = WebworkDocument.of(rootId: idRoot, sections: [
+    WebworkSection(
       id: idRoot,
       headline: 'Root',
       type: WebworkSectionType.container,
@@ -31,8 +31,8 @@ WebworkDocument documentWith({bool board = false}) {
         const WebworkChild(ref: WebworkRef(sectionId: idTodos)),
         if (board) const WebworkChild(ref: WebworkRef(sectionId: idBoard)),
       ],
-    ))
-    ..adoptSection(WebworkSection(
+    ),
+    WebworkSection(
       id: idTodos,
       headline: 'Sprint',
       type: WebworkSectionType.todo,
@@ -47,9 +47,10 @@ WebworkDocument documentWith({bool board = false}) {
           },
         ],
       },
-    ));
+    ),
+  ]);
   if (board) {
-    document.adoptSection(WebworkSection(
+    document.attachSection(WebworkSection(
       id: idBoard,
       headline: 'Sprint board',
       type: WebworkSectionType.kanban,

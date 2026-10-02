@@ -24,7 +24,7 @@ WebworkSection sectionWith(List<WebworkAppointment> appointments) {
     content:
         const WebworkCalendarCodec().contentFromAppointments(appointments),
   );
-  document.adoptSection(section);
+  document.attachSection(section);
   return section;
 }
 

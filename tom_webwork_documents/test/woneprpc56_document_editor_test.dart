@@ -61,7 +61,9 @@ WebworkSection textSection({
     );
 
 WebworkDocument documentWith(WebworkSection section) =>
-    WebworkDocument(rootId: section.id)..adoptSection(section);
+    WebworkDocument.of(rootId: section.id, sections: [
+      section,
+    ]);
 
 ({Widget widget, WebworkDocument document, int Function() changes}) harness(
   WebworkSection section, {

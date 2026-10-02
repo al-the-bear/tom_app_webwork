@@ -32,51 +32,52 @@ Map<String, Object?> _paragraph(String id, String text) => {
     };
 
 WebworkDocument _doc() {
-  final d = WebworkDocument(rootId: _idRoot);
-  d.adoptSection(WebworkSection(
-    id: _idRoot,
-    headline: 'Handbook',
-    type: WebworkSectionType.container,
-    children: const [
-      WebworkChild(ref: WebworkRef.section(_idText)),
-      WebworkChild(ref: WebworkRef.section(_idTodos)),
-      WebworkChild(ref: WebworkRef.section(_idSecret)),
-      WebworkChild(ref: WebworkRef.section(_idBoard)),
-    ],
-  ));
-  d.adoptSection(WebworkSection(
-    id: _idText,
-    headline: 'Chapter 1',
-    type: WebworkSectionType.text,
-    content: {
-      'format': webworkDocFormat,
-      'blocks': [
-        _paragraph('b1', 'Kickoff 2026-08-10'),
-        _paragraph('b2', 'No date here'),
-        _paragraph('b3', 'Closing words'),
+  final d = WebworkDocument.of(rootId: _idRoot, sections: [
+    WebworkSection(
+      id: _idRoot,
+      headline: 'Handbook',
+      type: WebworkSectionType.container,
+      children: const [
+        WebworkChild(ref: WebworkRef.section(_idText)),
+        WebworkChild(ref: WebworkRef.section(_idTodos)),
+        WebworkChild(ref: WebworkRef.section(_idSecret)),
+        WebworkChild(ref: WebworkRef.section(_idBoard)),
       ],
-    },
-  ));
-  d.adoptSection(WebworkSection(
-    id: _idTodos,
-    headline: 'Tasks',
-    type: WebworkSectionType.todo,
-    content: {
-      'items': [
-        {'id': 'one', 'title': 'Write the report', 'status': 'not-started'},
-      ],
-    },
-  ));
-  d.adoptSection(WebworkSection(
-    id: _idSecret,
-    headline: 'Logins',
-    type: WebworkSectionType.password,
-  ));
-  d.adoptSection(WebworkSection(
-    id: _idBoard,
-    headline: 'Board',
-    type: WebworkSectionType.kanban,
-  ));
+    ),
+    WebworkSection(
+      id: _idText,
+      headline: 'Chapter 1',
+      type: WebworkSectionType.text,
+      content: {
+        'format': webworkDocFormat,
+        'blocks': [
+          _paragraph('b1', 'Kickoff 2026-08-10'),
+          _paragraph('b2', 'No date here'),
+          _paragraph('b3', 'Closing words'),
+        ],
+      },
+    ),
+    WebworkSection(
+      id: _idTodos,
+      headline: 'Tasks',
+      type: WebworkSectionType.todo,
+      content: {
+        'items': [
+          {'id': 'one', 'title': 'Write the report', 'status': 'not-started'},
+        ],
+      },
+    ),
+    WebworkSection(
+      id: _idSecret,
+      headline: 'Logins',
+      type: WebworkSectionType.password,
+    ),
+    WebworkSection(
+      id: _idBoard,
+      headline: 'Board',
+      type: WebworkSectionType.kanban,
+    ),
+  ]);
   return d;
 }
 
@@ -420,12 +421,13 @@ void main() {
     testWidgets('WONEPRPD13-U16: a reference into another open document '
         'carries the locator the workspace resolves', (t) async {
       final app = await open(t, _idText);
-      final other = WebworkDocument(rootId: 'r2')
-        ..adoptSection(WebworkSection(
+      final other = WebworkDocument.of(rootId: 'r2', sections: [
+        WebworkSection(
           id: 'r2',
           headline: 'Appendix',
           type: WebworkSectionType.text,
-        ));
+        ),
+      ]);
       app.workspace.openDocument(
           WebworkOpenDocument(locator: 'b.webwork', document: other));
       app.workspace.openSection(locator: _locator, sectionId: _idText);

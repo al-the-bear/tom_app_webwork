@@ -48,7 +48,7 @@ WebworkSection calendarSection({List<WebworkAppointment> appointments = const []
     headline: 'Team calendar',
     type: WebworkSectionType.calendar,
   );
-  document.adoptSection(section);
+  document.attachSection(section);
   const WebworkCalendarCodec().storeAppointmentsInSection(section, appointments);
   return section;
 }

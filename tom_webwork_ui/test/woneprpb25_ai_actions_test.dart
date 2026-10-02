@@ -101,47 +101,48 @@ class _FakeProvider implements WebworkAiProvider {
 }
 
 WebworkDocument _doc() {
-  final d = WebworkDocument(rootId: idRoot);
-  d.adoptSection(WebworkSection(
-    id: idRoot,
-    headline: 'Root',
-    type: WebworkSectionType.container,
-    children: const [
-      WebworkChild(ref: WebworkRef(sectionId: idText)),
-      WebworkChild(ref: WebworkRef(sectionId: idPassword)),
-      WebworkChild(ref: WebworkRef(sectionId: idSheet)),
-      WebworkChild(ref: WebworkRef(sectionId: idTodo)),
-    ],
-  ));
-  d.adoptSection(WebworkSection(
-    id: idText,
-    headline: 'Chapter 1',
-    type: WebworkSectionType.text,
-    categories: ['handbook'],
-    content: {'format': webworkDocFormat, 'blocks': <Object?>[]},
-  ));
-  d.adoptSection(WebworkSection(
-    id: idPassword,
-    headline: 'Router login',
-    type: WebworkSectionType.password,
-    content: {'username': 'admin', 'password': 'hunter2-not-for-a-model'},
-  ));
-  d.adoptSection(WebworkSection(
-    id: idSheet,
-    headline: 'Budget',
-    type: WebworkSectionType.spreadsheet,
-    content: {'cells': <String, Object?>{}},
-  ));
-  d.adoptSection(WebworkSection(
-    id: idTodo,
-    headline: 'Tasks',
-    type: WebworkSectionType.todo,
-    content: {
-      'items': [
-        {'id': 'item-1', 'title': 'Draft the release note'},
+  final d = WebworkDocument.of(rootId: idRoot, sections: [
+    WebworkSection(
+      id: idRoot,
+      headline: 'Root',
+      type: WebworkSectionType.container,
+      children: const [
+        WebworkChild(ref: WebworkRef(sectionId: idText)),
+        WebworkChild(ref: WebworkRef(sectionId: idPassword)),
+        WebworkChild(ref: WebworkRef(sectionId: idSheet)),
+        WebworkChild(ref: WebworkRef(sectionId: idTodo)),
       ],
-    },
-  ));
+    ),
+    WebworkSection(
+      id: idText,
+      headline: 'Chapter 1',
+      type: WebworkSectionType.text,
+      categories: ['handbook'],
+      content: {'format': webworkDocFormat, 'blocks': <Object?>[]},
+    ),
+    WebworkSection(
+      id: idPassword,
+      headline: 'Router login',
+      type: WebworkSectionType.password,
+      content: {'username': 'admin', 'password': 'hunter2-not-for-a-model'},
+    ),
+    WebworkSection(
+      id: idSheet,
+      headline: 'Budget',
+      type: WebworkSectionType.spreadsheet,
+      content: {'cells': <String, Object?>{}},
+    ),
+    WebworkSection(
+      id: idTodo,
+      headline: 'Tasks',
+      type: WebworkSectionType.todo,
+      content: {
+        'items': [
+          {'id': 'item-1', 'title': 'Draft the release note'},
+        ],
+      },
+    ),
+  ]);
   return d;
 }
 

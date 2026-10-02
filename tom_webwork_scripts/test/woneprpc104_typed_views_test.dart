@@ -22,67 +22,68 @@ const idPassword = '7f3c9e21-4444-4a5b-8c6d-000000000104';
 const idText = '7f3c9e21-5555-4a5b-8c6d-000000000105';
 
 WebworkDocument sampleDoc() {
-  final doc = WebworkDocument(rootId: idRoot);
-  doc.adoptSection(WebworkSection(
-    id: idRoot,
-    headline: 'Programmable Handbook',
-    type: WebworkSectionType.container,
-    children: [
-      WebworkChild(ref: WebworkRef(sectionId: idTodo)),
-      WebworkChild(ref: WebworkRef(sectionId: idSheet)),
-      WebworkChild(ref: WebworkRef(sectionId: idPassword)),
-      WebworkChild(ref: WebworkRef(sectionId: idText)),
-    ],
-  ));
-  doc.adoptSection(WebworkSection(
-    id: idTodo,
-    headline: 'Tasks',
-    type: WebworkSectionType.todo,
-    content: {
-      'items': [
-        {'id': 'a', 'title': 'Write the views', 'status': 'not-started'},
-        {'id': 'b', 'title': 'Bridge them', 'status': 'not-started'},
+  final doc = WebworkDocument.of(rootId: idRoot, sections: [
+    WebworkSection(
+      id: idRoot,
+      headline: 'Programmable Handbook',
+      type: WebworkSectionType.container,
+      children: [
+        WebworkChild(ref: WebworkRef(sectionId: idTodo)),
+        WebworkChild(ref: WebworkRef(sectionId: idSheet)),
+        WebworkChild(ref: WebworkRef(sectionId: idPassword)),
+        WebworkChild(ref: WebworkRef(sectionId: idText)),
       ],
-    },
-  ));
-  doc.adoptSection(WebworkSection(
-    id: idSheet,
-    headline: 'Numbers',
-    type: WebworkSectionType.spreadsheet,
-    content: {
-      'columns': [
-        {'key': 'A'},
-        {'key': 'B'},
-      ],
-      'cells': {
-        'A1': {'value': 2},
-        'B1': {'formula': '=A1*10'},
+    ),
+    WebworkSection(
+      id: idTodo,
+      headline: 'Tasks',
+      type: WebworkSectionType.todo,
+      content: {
+        'items': [
+          {'id': 'a', 'title': 'Write the views', 'status': 'not-started'},
+          {'id': 'b', 'title': 'Bridge them', 'status': 'not-started'},
+        ],
       },
-    },
-  ));
-  doc.adoptSection(WebworkSection(
-    id: idPassword,
-    headline: 'Bank',
-    type: WebworkSectionType.password,
-    content: {'UserName': 'alexis', 'Password': 'hunter2'},
-  ));
-  doc.adoptSection(WebworkSection(
-    id: idText,
-    headline: 'Note',
-    type: WebworkSectionType.text,
-    content: {
-      'blocks': [
-        {
-          'type': 'paragraph',
-          'data': {
-            'delta': [
-              {'insert': 'A note.'},
-            ],
-          },
+    ),
+    WebworkSection(
+      id: idSheet,
+      headline: 'Numbers',
+      type: WebworkSectionType.spreadsheet,
+      content: {
+        'columns': [
+          {'key': 'A'},
+          {'key': 'B'},
+        ],
+        'cells': {
+          'A1': {'value': 2},
+          'B1': {'formula': '=A1*10'},
         },
-      ],
-    },
-  ));
+      },
+    ),
+    WebworkSection(
+      id: idPassword,
+      headline: 'Bank',
+      type: WebworkSectionType.password,
+      content: {'UserName': 'alexis', 'Password': 'hunter2'},
+    ),
+    WebworkSection(
+      id: idText,
+      headline: 'Note',
+      type: WebworkSectionType.text,
+      content: {
+        'blocks': [
+          {
+            'type': 'paragraph',
+            'data': {
+              'delta': [
+                {'insert': 'A note.'},
+              ],
+            },
+          },
+        ],
+      },
+    ),
+  ]);
   return doc;
 }
 

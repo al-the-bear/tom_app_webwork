@@ -70,14 +70,15 @@ WebworkSection boardSection() => WebworkSection(
     );
 
 WebworkDocument documentWith(List<WebworkSection> sections) {
-  final document = WebworkDocument(rootId: idRoot)
-    ..adoptSection(WebworkSection(
+  final document = WebworkDocument.of(rootId: idRoot, sections: [
+    WebworkSection(
       id: idRoot,
       headline: 'Root',
       type: WebworkSectionType.container,
-    ));
+    ),
+  ]);
   for (final section in sections) {
-    document.adoptSection(section);
+    document.attachSection(section);
   }
   return document;
 }

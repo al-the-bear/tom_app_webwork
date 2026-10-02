@@ -61,12 +61,12 @@ WebworkSection _todoSection() => WebworkSection(
 /// than the draft path.
 WebworkDocument _documentWith(WebworkSection section) {
   final d = WebworkDocument(rootId: _idRoot)
-    ..adoptSection(WebworkSection(
+    ..attachSection(WebworkSection(
       id: _idRoot,
       headline: 'Root',
       type: WebworkSectionType.container,
     ))
-    ..adoptSection(section);
+    ..attachSection(section);
   return d;
 }
 

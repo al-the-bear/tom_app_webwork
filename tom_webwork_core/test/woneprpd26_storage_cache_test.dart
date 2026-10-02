@@ -40,7 +40,7 @@ Uint8List filled(int length, int value) =>
 
 WebworkDocument sampleDoc({String text = 'Hello world.'}) {
   final doc = WebworkDocument(rootId: idRoot);
-  doc.adoptSection(WebworkSection(
+  doc.attachSection(WebworkSection(
     id: idRoot,
     headline: 'Handbook',
     type: WebworkSectionType.container,
@@ -48,7 +48,7 @@ WebworkDocument sampleDoc({String text = 'Hello world.'}) {
     modified: t0,
     children: [WebworkChild(ref: WebworkRef(sectionId: idIntro))],
   ));
-  doc.adoptSection(WebworkSection(
+  doc.attachSection(WebworkSection(
     id: idIntro,
     headline: 'Introduction',
     type: WebworkSectionType.text,
@@ -196,6 +196,21 @@ class _MemoryFileStorage extends WebworkStorage {
   @override
   Future<void> delete(String locator) async => _bytes = null;
 }
+
+/// [open] holding [document] instead — the same revision and ancestor, with
+/// a different working copy. A handle's document is final (D2 §7: a merge
+/// edits it in place), so a test that stands in for another device's edit
+/// builds the handle that device would hold.
+WebworkOpenDocument handleWith(
+  WebworkOpenDocument open,
+  WebworkDocument document,
+) =>
+    WebworkOpenDocument(
+      locator: open.locator,
+      document: document,
+      head: open.head,
+      base: open.base,
+    );
 
 void main() {
   group('woneprpd26 the cache itself (D3 §3.1)', () {
@@ -726,12 +741,12 @@ void main() {
         'supplies the question and never the answer [0929]', () async {
       final server = newServer();
       final author = Process(server);
-      final open = WebworkOpenDocument(locator: bundle, document: sampleDoc());
+      var open = WebworkOpenDocument(locator: bundle, document: sampleDoc());
       await author.store.save(open, now: t0);
       final medium = MemoryBundleMedium();
       final before = await Process(server, medium: medium).store.open(bundle);
 
-      open.document = sampleDoc(text: 'Revised elsewhere.');
+      open = handleWith(open, sampleDoc(text: 'Revised elsewhere.'));
       await author.store.save(open, now: t0.add(const Duration(minutes: 5)));
 
       server.requestLog.clear();

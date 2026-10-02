@@ -73,12 +73,13 @@ typedef Rig = ({
 Future<Rig> rig(WidgetTester tester) async {
   final storage = _StubStorage();
   await const WebworkBundleStore().save(
-    WebworkDocument(rootId: idRoot)
-      ..adoptSection(WebworkSection(
+    WebworkDocument.of(rootId: idRoot, sections: [
+      WebworkSection(
         id: idRoot,
         headline: 'Root',
         type: WebworkSectionType.container,
-      )),
+      ),
+    ]),
     storage.medium,
   );
   final keys = WebworkKeyController(

@@ -44,7 +44,7 @@ WebworkChild embed(String? locator, String id) => WebworkChild(
 WebworkDocument document(String rootId, List<WebworkSection> sections) {
   final d = WebworkDocument(rootId: rootId);
   for (final s in sections) {
-    d.adoptSection(s);
+    d.attachSection(s);
   }
   return d;
 }

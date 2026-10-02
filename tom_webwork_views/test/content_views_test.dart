@@ -47,9 +47,9 @@ WebworkAppState buildState() {
 WebworkDocument doc() {
   final d = WebworkDocument(rootId: idRoot);
   d
-    ..adoptSection(WebworkSection(
+    ..attachSection(WebworkSection(
         id: idRoot, headline: 'Root', type: WebworkSectionType.container))
-    ..adoptSection(WebworkSection(
+    ..attachSection(WebworkSection(
       id: idText,
       headline: 'A note',
       type: WebworkSectionType.text,
@@ -66,7 +66,7 @@ WebworkDocument doc() {
         ],
       },
     ))
-    ..adoptSection(WebworkSection(
+    ..attachSection(WebworkSection(
       id: idSheet,
       headline: 'Numbers',
       type: WebworkSectionType.spreadsheet,
@@ -77,13 +77,13 @@ WebworkDocument doc() {
         'cells': <String, Object?>{},
       },
     ))
-    ..adoptSection(WebworkSection(
+    ..attachSection(WebworkSection(
       id: idCalendar,
       headline: 'Schedule',
       type: WebworkSectionType.calendar,
       content: {'appointments': <Object?>[]},
     ))
-    ..adoptSection(WebworkSection(
+    ..attachSection(WebworkSection(
       id: idTodo,
       headline: 'Sprint',
       type: WebworkSectionType.todo,
@@ -93,7 +93,7 @@ WebworkDocument doc() {
         ],
       },
     ))
-    ..adoptSection(WebworkSection(
+    ..attachSection(WebworkSection(
       id: idBoard,
       headline: 'Sprint board',
       type: WebworkSectionType.kanban,

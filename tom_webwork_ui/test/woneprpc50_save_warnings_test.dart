@@ -81,19 +81,20 @@ WebworkSection text(String id, String headline, String body) => WebworkSection(
     );
 
 WebworkDocument seed({bool withPassword = false}) {
-  final d = WebworkDocument(rootId: idRoot);
-  d.adoptSection(WebworkSection(
-    id: idRoot,
-    headline: 'Root',
-    type: WebworkSectionType.container,
-    children: [
-      WebworkChild(ref: WebworkRef(sectionId: idIntro)),
-      if (withPassword) WebworkChild(ref: WebworkRef(sectionId: idSecret)),
-    ],
-  ));
-  d.adoptSection(text(idIntro, 'Intro', 'base'));
+  final d = WebworkDocument.of(rootId: idRoot, sections: [
+    WebworkSection(
+      id: idRoot,
+      headline: 'Root',
+      type: WebworkSectionType.container,
+      children: [
+        WebworkChild(ref: WebworkRef(sectionId: idIntro)),
+        if (withPassword) WebworkChild(ref: WebworkRef(sectionId: idSecret)),
+      ],
+    ),
+    text(idIntro, 'Intro', 'base'),
+  ]);
   if (withPassword) {
-    d.adoptSection(WebworkSection(
+    d.attachSection(WebworkSection(
       id: idSecret,
       headline: 'Mail login',
       type: WebworkSectionType.password,
@@ -158,7 +159,7 @@ void main() {
       seed(withPassword: withPassword),
     );
     state.workspace.openDocument(open);
-    open.document.attachSection(text(idIntro, 'Intro', 'edited'));
+    open.document.updateContent(idIntro, const {'text': 'edited'});
     await tester.pump();
     return locator;
   }

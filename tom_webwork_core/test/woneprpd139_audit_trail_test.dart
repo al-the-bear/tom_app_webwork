@@ -23,7 +23,7 @@ const bodySentinel = 'SENTINEL-BODY-d139';
 const headlineSentinel = 'SENTINEL-HEADLINE-d139';
 
 WebworkDocument sampleDoc() => WebworkDocument(rootId: idRoot)
-  ..adoptSection(
+  ..attachSection(
     WebworkSection(
       id: idRoot,
       headline: 'Handbook',
@@ -35,14 +35,14 @@ WebworkDocument sampleDoc() => WebworkDocument(rootId: idRoot)
       ],
     ),
   )
-  ..adoptSection(
+  ..attachSection(
     WebworkSection(
       id: idNote,
       headline: 'Release notes',
       type: WebworkSectionType.text,
     ),
   )
-  ..adoptSection(
+  ..attachSection(
     WebworkSection(
       id: idSecret,
       headline: 'Bank login',
@@ -50,7 +50,7 @@ WebworkDocument sampleDoc() => WebworkDocument(rootId: idRoot)
       content: {'UserName': 'alexis', 'Password': 'hunter2'},
     ),
   )
-  ..adoptSection(
+  ..attachSection(
     WebworkSection(
       id: idFolder,
       headline: 'Accounts',
@@ -58,7 +58,7 @@ WebworkDocument sampleDoc() => WebworkDocument(rootId: idRoot)
       children: const [WebworkChild(ref: WebworkRef.section(idInnerSecret))],
     ),
   )
-  ..adoptSection(
+  ..attachSection(
     WebworkSection(
       id: idInnerSecret,
       headline: 'Mail login',

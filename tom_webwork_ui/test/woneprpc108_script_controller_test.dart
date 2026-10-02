@@ -30,24 +30,25 @@ const idScript = '00000000-0000-4000-8000-0000000c1082';
 const idText = '00000000-0000-4000-8000-0000000c1083';
 
 WebworkDocument doc({String language = 'dart'}) {
-  final d = WebworkDocument(rootId: idRoot);
-  d.adoptSection(WebworkSection(
-    id: idRoot,
-    headline: 'Handbook',
-    type: WebworkSectionType.container,
-    children: [
-      WebworkChild(ref: WebworkRef(sectionId: idScript)),
-      WebworkChild(ref: WebworkRef(sectionId: idText)),
-    ],
-  ));
-  d.adoptSection(WebworkSection(
-    id: idScript,
-    headline: 'Tidy up',
-    type: WebworkSectionType.script,
-    content: {'language': language, 'source': 'int main() => 1;'},
-  ));
-  d.adoptSection(WebworkSection(
-      id: idText, headline: 'Notes', type: WebworkSectionType.text));
+  final d = WebworkDocument.of(rootId: idRoot, sections: [
+    WebworkSection(
+      id: idRoot,
+      headline: 'Handbook',
+      type: WebworkSectionType.container,
+      children: [
+        WebworkChild(ref: WebworkRef(sectionId: idScript)),
+        WebworkChild(ref: WebworkRef(sectionId: idText)),
+      ],
+    ),
+    WebworkSection(
+      id: idScript,
+      headline: 'Tidy up',
+      type: WebworkSectionType.script,
+      content: {'language': language, 'source': 'int main() => 1;'},
+    ),
+    WebworkSection(
+    id: idText, headline: 'Notes', type: WebworkSectionType.text),
+  ]);
   d.markClean();
   return d;
 }

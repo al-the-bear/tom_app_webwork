@@ -86,8 +86,8 @@ final class D34Corpus {
       ...row.cells,
       if (row.formula != null) row.target: {'formula': row.formula},
     };
-    final document = WebworkDocument(rootId: _idRoot)
-      ..adoptSection(WebworkSection(
+    final document = WebworkDocument.of(rootId: _idRoot, sections: [
+      WebworkSection(
         id: _idRoot,
         headline: 'Root',
         type: WebworkSectionType.container,
@@ -96,22 +96,24 @@ final class D34Corpus {
           WebworkChild(ref: WebworkRef(sectionId: _idOther)),
           WebworkChild(ref: WebworkRef(sectionId: _idProse)),
         ],
-      ))
-      ..adoptSection(_sheet(_idMain, 'Main', main))
-      ..adoptSection(_sheet(_idOther, 'Other', other))
-      ..adoptSection(WebworkSection(
+      ),
+      _sheet(_idMain, 'Main', main),
+      _sheet(_idOther, 'Other', other),
+      WebworkSection(
         id: _idProse,
         headline: 'Prose',
         type: WebworkSectionType.text,
-      ));
-    final book = WebworkDocument(rootId: _idExtRoot)
-      ..adoptSection(WebworkSection(
+      ),
+    ]);
+    final book = WebworkDocument.of(rootId: _idExtRoot, sections: [
+      WebworkSection(
         id: _idExtRoot,
         headline: 'Book',
         type: WebworkSectionType.container,
         children: const [WebworkChild(ref: WebworkRef(sectionId: _idExt))],
-      ))
-      ..adoptSection(_sheet(_idExt, 'Ext', ext));
+      ),
+      _sheet(_idExt, 'Ext', ext),
+    ]);
     final engine = SheetEngine.forSection(
       document.sections[_idMain]!,
       resolver: WebworkOpenDocuments({_extLocator: book}),

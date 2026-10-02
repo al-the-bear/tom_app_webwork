@@ -44,19 +44,20 @@ WebworkSection text(String id, String headline, List<Object?> blocks) =>
 
 /// `Holder` embeds `A note`, so embedding `Holder` into `A note` is a cycle.
 WebworkDocument doc() {
-  final d = WebworkDocument(rootId: idRoot)
-    ..adoptSection(WebworkSection(
+  final d = WebworkDocument.of(rootId: idRoot, sections: [
+    WebworkSection(
       id: idRoot,
       headline: 'Root',
       type: WebworkSectionType.container,
-    ))
-    ..adoptSection(text(idNote, 'A note', [
+    ),
+    text(idNote, 'A note', [
       paragraph('blk-one', 'First'),
       paragraph('blk-two', 'Second'),
       paragraph('blk-three', 'Third'),
-    ]))
-    ..adoptSection(text(idTarget, 'Target', [paragraph('blk-t', 'Shown')]))
-    ..adoptSection(text(idHolder, 'Holder', [paragraph('blk-h', 'Holds')]));
+    ]),
+    text(idTarget, 'Target', [paragraph('blk-t', 'Shown')]),
+    text(idHolder, 'Holder', [paragraph('blk-h', 'Holds')]),
+  ]);
   for (final id in [idNote, idTarget, idHolder]) {
     d.insertChild(idRoot, null, WebworkRef(sectionId: id));
   }
@@ -70,13 +71,14 @@ WebworkDocument doc() {
 }
 
 WebworkDocument farDoc() {
-  final d = WebworkDocument(rootId: idFarRoot)
-    ..adoptSection(WebworkSection(
+  final d = WebworkDocument.of(rootId: idFarRoot, sections: [
+    WebworkSection(
       id: idFarRoot,
       headline: 'Far root',
       type: WebworkSectionType.container,
-    ))
-    ..adoptSection(text(idFar, 'Far away', [paragraph('blk-f', 'Distant')]));
+    ),
+    text(idFar, 'Far away', [paragraph('blk-f', 'Distant')]),
+  ]);
   d.insertChild(idFarRoot, null, WebworkRef(sectionId: idFar));
   d.markClean();
   return d;

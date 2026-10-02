@@ -32,13 +32,13 @@ Map<String, Object?> paragraph(String id, String text) => {
     };
 
 WebworkDocument doc() {
-  final d = WebworkDocument(rootId: idRoot)
-    ..adoptSection(WebworkSection(
+  final d = WebworkDocument.of(rootId: idRoot, sections: [
+    WebworkSection(
       id: idRoot,
       headline: 'Root',
       type: WebworkSectionType.container,
-    ))
-    ..adoptSection(WebworkSection(
+    ),
+    WebworkSection(
       id: idText,
       headline: 'A note',
       type: WebworkSectionType.text,
@@ -48,15 +48,16 @@ WebworkDocument doc() {
           paragraph('blk-two', 'Second line'),
         ],
       },
-    ))
-    ..adoptSection(WebworkSection(
+    ),
+    WebworkSection(
       id: idOther,
       headline: 'Another note',
       type: WebworkSectionType.text,
       content: {
         'blocks': [paragraph('blk-x', 'Elsewhere')],
       },
-    ));
+    ),
+  ]);
   d.insertChild(idRoot, null, WebworkRef(sectionId: idText));
   d.insertChild(idRoot, null, WebworkRef(sectionId: idOther));
   d.markClean();

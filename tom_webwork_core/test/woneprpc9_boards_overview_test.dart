@@ -25,12 +25,12 @@ const locatorB = '/folder/b.webwork';
 
 WebworkDocument documentA() {
   final d = WebworkDocument(rootId: idRootA)
-    ..adoptSection(WebworkSection(
+    ..attachSection(WebworkSection(
       id: idRootA,
       headline: 'A',
       type: WebworkSectionType.container,
     ))
-    ..adoptSection(WebworkSection(
+    ..attachSection(WebworkSection(
       id: idBoardA,
       headline: 'Sprint board',
       type: WebworkSectionType.kanban,
@@ -44,7 +44,7 @@ WebworkDocument documentA() {
         ],
       },
     ))
-    ..adoptSection(WebworkSection(
+    ..attachSection(WebworkSection(
       id: idTodosA,
       headline: 'Sprint tasks',
       type: WebworkSectionType.todo,
@@ -55,7 +55,7 @@ WebworkDocument documentA() {
         ],
       },
     ))
-    ..adoptSection(WebworkSection(
+    ..attachSection(WebworkSection(
       id: idTextA,
       headline: 'Chapter 1',
       type: WebworkSectionType.text,
@@ -65,12 +65,12 @@ WebworkDocument documentA() {
 
 WebworkDocument documentB() {
   final d = WebworkDocument(rootId: idRootB)
-    ..adoptSection(WebworkSection(
+    ..attachSection(WebworkSection(
       id: idRootB,
       headline: 'B',
       type: WebworkSectionType.container,
     ))
-    ..adoptSection(WebworkSection(
+    ..attachSection(WebworkSection(
       id: idBoardB,
       headline: 'Ops board',
       type: WebworkSectionType.kanban,
@@ -83,7 +83,7 @@ WebworkDocument documentB() {
         ],
       },
     ))
-    ..adoptSection(WebworkSection(
+    ..attachSection(WebworkSection(
       id: idTodosB,
       headline: 'Ops tasks',
       type: WebworkSectionType.todo,
@@ -138,13 +138,13 @@ void main() {
 
     WebworkDocument withCalendar(String rootId, String calId, String title) {
       final d = WebworkDocument(rootId: rootId)
-        ..adoptSection(WebworkSection(
+        ..attachSection(WebworkSection(
           id: rootId,
           headline: 'Root',
           type: WebworkSectionType.container,
           children: [WebworkChild(ref: WebworkRef(sectionId: calId))],
         ))
-        ..adoptSection(WebworkSection(
+        ..attachSection(WebworkSection(
           id: calId,
           headline: 'Calendar',
           type: WebworkSectionType.calendar,
@@ -212,12 +212,12 @@ void main() {
     test('WONEPRPC12-9: a recurring appointment appears ONCE, as its series',
         () {
       final document = WebworkDocument(rootId: idRootA)
-        ..adoptSection(WebworkSection(
+        ..attachSection(WebworkSection(
           id: idRootA,
           headline: 'Root',
           type: WebworkSectionType.container,
         ))
-        ..adoptSection(WebworkSection(
+        ..attachSection(WebworkSection(
           id: idCalA,
           headline: 'Calendar',
           type: WebworkSectionType.calendar,
@@ -260,12 +260,12 @@ void main() {
 
     test('WONEPRPC9-2: a board with no headline is listed under its id', () {
       final document = WebworkDocument(rootId: idRootA)
-        ..adoptSection(WebworkSection(
+        ..attachSection(WebworkSection(
           id: idRootA,
           headline: 'A',
           type: WebworkSectionType.container,
         ))
-        ..adoptSection(WebworkSection(
+        ..attachSection(WebworkSection(
           id: idBoardA,
           headline: '   ',
           type: WebworkSectionType.kanban,
@@ -401,13 +401,13 @@ void main() {
       // a comparison. Evaluated through `WebworkMatchCondition.lower`, so there
       // is one answer to it in the product.
       final document = WebworkDocument(rootId: idRootA)
-        ..adoptSection(WebworkSection(
+        ..attachSection(WebworkSection(
           id: idRootA,
           headline: 'A',
           type: WebworkSectionType.container,
           children: [const WebworkChild(ref: WebworkRef(sectionId: idTodosA))],
         ))
-        ..adoptSection(WebworkSection(
+        ..attachSection(WebworkSection(
           id: idTodosA,
           headline: 'Tasks',
           type: WebworkSectionType.todo,
@@ -450,14 +450,14 @@ void main() {
       // parent is matched by the inherited name — which a lookup built from the
       // section's own verbatim list would miss.
       final document = WebworkDocument(rootId: idRootA)
-        ..adoptSection(WebworkSection(
+        ..attachSection(WebworkSection(
           id: idRootA,
           headline: 'A',
           type: WebworkSectionType.container,
           categories: ['project-alpha'],
           children: [const WebworkChild(ref: WebworkRef(sectionId: idTodosA))],
         ))
-        ..adoptSection(WebworkSection(
+        ..attachSection(WebworkSection(
           id: idTodosA,
           headline: 'Tasks',
           type: WebworkSectionType.todo,

@@ -33,7 +33,7 @@ const idSecret = '00000000-0000-4000-8000-0000000c1074';
 
 WebworkDocument sampleDoc() {
   final doc = WebworkDocument(rootId: idRoot);
-  doc.adoptSection(WebworkSection(
+  doc.attachSection(WebworkSection(
     id: idRoot,
     headline: 'Handbook',
     type: WebworkSectionType.container,
@@ -42,7 +42,7 @@ WebworkDocument sampleDoc() {
       WebworkChild(ref: WebworkRef(sectionId: idSecret)),
     ],
   ));
-  doc.adoptSection(WebworkSection(
+  doc.attachSection(WebworkSection(
     id: idNote,
     headline: 'Chapter One',
     type: WebworkSectionType.text,
@@ -62,12 +62,12 @@ WebworkDocument sampleDoc() {
     },
     children: [WebworkChild(ref: WebworkRef(sectionId: idChild))],
   ));
-  doc.adoptSection(WebworkSection(
+  doc.attachSection(WebworkSection(
     id: idChild,
     headline: 'A Sub-Chapter',
     type: WebworkSectionType.text,
   ));
-  doc.adoptSection(WebworkSection(
+  doc.attachSection(WebworkSection(
     id: idSecret,
     headline: 'Bank login',
     type: WebworkSectionType.password,

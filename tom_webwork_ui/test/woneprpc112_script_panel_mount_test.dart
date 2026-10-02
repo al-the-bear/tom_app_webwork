@@ -40,19 +40,20 @@ const program = 'int main() => 1;';
 late WebworkDocument document;
 
 WebworkDocument doc() {
-  final d = WebworkDocument(rootId: idRoot);
-  d.adoptSection(WebworkSection(
-    id: idRoot,
-    headline: 'Handbook',
-    type: WebworkSectionType.container,
-    children: [WebworkChild(ref: WebworkRef(sectionId: idScript))],
-  ));
-  d.adoptSection(WebworkSection(
-    id: idScript,
-    headline: 'Tidy up',
-    type: WebworkSectionType.script,
-    content: {'language': 'dart', 'source': program},
-  ));
+  final d = WebworkDocument.of(rootId: idRoot, sections: [
+    WebworkSection(
+      id: idRoot,
+      headline: 'Handbook',
+      type: WebworkSectionType.container,
+      children: [WebworkChild(ref: WebworkRef(sectionId: idScript))],
+    ),
+    WebworkSection(
+      id: idScript,
+      headline: 'Tidy up',
+      type: WebworkSectionType.script,
+      content: {'language': 'dart', 'source': program},
+    ),
+  ]);
   d.markClean();
   return d;
 }

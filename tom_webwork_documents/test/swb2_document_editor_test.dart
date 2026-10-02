@@ -132,10 +132,11 @@ WebworkSection todoSection() => WebworkSection(
     );
 
 WebworkDocument sampleDoc() {
-  final doc = WebworkDocument(rootId: idHost);
-  doc.adoptSection(hostSection());
-  doc.adoptSection(embeddedTextSection());
-  doc.adoptSection(todoSection());
+  final doc = WebworkDocument.of(rootId: idHost, sections: [
+    hostSection(),
+    embeddedTextSection(),
+    todoSection(),
+  ]);
   return doc;
 }
 

@@ -213,7 +213,7 @@ class SectionCodec {
   /// fragment the parser rejects because a tab sits in a block scalar's
   /// indentation throws [WebworkBlockScalarTabException] naming the line
   /// (§2.5), so the store can report the cause against the part; any other
-  /// parse failure propagates as the parser's own exception.
+  /// parse failure is a [WebworkFormatException] (D2 §8.3).
   WebworkSection decode(String yamlText) => fromMap(decodeMap(yamlText));
 
   /// The YAML fragment [yamlText] as a plain mapping, before it becomes a
@@ -228,20 +228,50 @@ class SectionCodec {
       if (line != null) {
         throw WebworkBlockScalarTabException(line, parserMessage: e.message);
       }
-      rethrow;
+      throw WebworkFormatException('fragment is not well-formed YAML: '
+          '${e.message}');
     }
-    return toPlain(parsed) as Map<String, Object?>;
+    final plain = toPlain(parsed);
+    if (plain is! Map<String, Object?>) {
+      throw const WebworkFormatException('fragment is not a YAML mapping');
+    }
+    return plain;
   }
 
   /// Builds a section from its decoded fragment.
   ///
   /// The `id` and every `$ref` UUID come back in canonical lower case (§2.3).
-  /// A `$ref` that breaks the §4.1 grammar rejects the fragment with a
-  /// [WebworkFormatException] naming the section.
+  /// A fragment that lacks a required field (`id`, `type`, `created`,
+  /// `modified`), names an unknown type, holds a field of the wrong shape, or
+  /// carries a `$ref` that breaks the §4.1 grammar is rejected with a
+  /// [WebworkFormatException] naming the section (D2 §8.3). The container is
+  /// not known here; the store that read the fragment adds it
+  /// ([WebworkFormatException.at]).
   WebworkSection fromMap(Map<String, Object?> map) {
-    final id = webworkCanonicalSectionId(map['id'] as String);
+    final rawId = map['id'];
+    if (rawId is! String || rawId.isEmpty) {
+      throw const WebworkFormatException('fragment has no string "id" field');
+    }
+    final id = webworkCanonicalSectionId(rawId);
+    try {
+      return _fromMap(map, id);
+    } on WebworkFormatException catch (e) {
+      throw e.at(sectionId: id);
+    } on FormatException catch (e) {
+      throw WebworkFormatException(e.message, sectionId: id);
+    } on TypeError catch (e) {
+      throw WebworkFormatException('a field has the wrong shape ($e)',
+          sectionId: id);
+    }
+  }
+
+  WebworkSection _fromMap(Map<String, Object?> map, String id) {
     final childrenRaw = (map['children'] as List?) ?? const [];
-    final type = WebworkSectionType.parse(map['type'] as String);
+    final typeName = map['type'];
+    if (typeName is! String) {
+      throw const WebworkFormatException('fragment has no string "type" field');
+    }
+    final type = WebworkSectionType.parse(typeName);
     // D22 §2.3 / D27 §2.2: a reader ignores `presentation` and `template` on a
     // password section, as a writer drops them — a password is never a slide
     // and never stamped.
@@ -251,13 +281,13 @@ class SectionCodec {
       type: type,
       headline: (map['headline'] as String?) ?? '',
       categories: ((map['categories'] as List?) ?? const []).cast<String>().toList(),
-      created: DateTime.parse(map['created'] as String),
-      modified: DateTime.parse(map['modified'] as String),
+      created: DateTime.parse(_requiredString(map, 'created')),
+      modified: DateTime.parse(_requiredString(map, 'modified')),
       content: (map['content'] as Map<String, Object?>?) ?? {},
       children: [
         for (final raw in childrenRaw.cast<Map<String, Object?>>())
           WebworkChild(
-            ref: _parseRef(raw[r'$ref'] as String, id),
+            ref: _parseRef(_requiredString(raw, r'$ref'), id),
             embedded: (raw['embedded'] as bool?) ?? false,
             alias: raw['alias'] as String?,
           ),
@@ -272,12 +302,19 @@ class SectionCodec {
   }
 }
 
+/// The string under [key], or the §8.3 rejection naming the field.
+String _requiredString(Map<String, Object?> map, String key) {
+  final value = map[key];
+  if (value is String) return value;
+  throw WebworkFormatException('fragment has no string "$key" field');
+}
+
 /// [ref] parsed, or the §4.1 rejection of the fragment holding it.
 WebworkRef _parseRef(String ref, String sectionId) {
   try {
     return WebworkRef.parse(ref);
   } on FormatException catch (e) {
-    throw WebworkFormatException(e.message, location: 'section $sectionId');
+    throw WebworkFormatException(e.message, sectionId: sectionId);
   }
 }
 

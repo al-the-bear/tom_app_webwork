@@ -28,9 +28,10 @@ import 'package:tom_webwork_scripts/tom_webwork_scripts.dart';
 
 const idRoot = '7f3c9e21-1111-4a5b-8c6d-000000000901';
 
-WebworkDocument doc() => WebworkDocument(rootId: idRoot)
-  ..adoptSection(WebworkSection(
-      id: idRoot, headline: 'Root', type: WebworkSectionType.container))
+WebworkDocument doc() => WebworkDocument.of(rootId: idRoot, sections: [
+  WebworkSection(
+  id: idRoot, headline: 'Root', type: WebworkSectionType.container),
+])
   ..markClean();
 
 Future<WebworkScriptResult> run(WebworkD4rtScriptHost host, String source) =>

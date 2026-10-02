@@ -85,23 +85,24 @@ WebworkAppState buildState(WebworkShellActions actions) {
 }
 
 WebworkDocument doc({bool todoSection = false}) {
-  final d = WebworkDocument(rootId: _idRoot);
-  d.adoptSection(WebworkSection(
-    id: _idRoot,
-    headline: 'Root',
-    type: WebworkSectionType.container,
-    children: [
-      const WebworkChild(ref: WebworkRef(sectionId: _idCalendar)),
-      if (todoSection) const WebworkChild(ref: WebworkRef(sectionId: _idTodos)),
-    ],
-  ));
-  d.adoptSection(WebworkSection(
-    id: _idCalendar,
-    headline: 'Team calendar',
-    type: WebworkSectionType.calendar,
-  ));
+  final d = WebworkDocument.of(rootId: _idRoot, sections: [
+    WebworkSection(
+      id: _idRoot,
+      headline: 'Root',
+      type: WebworkSectionType.container,
+      children: [
+        const WebworkChild(ref: WebworkRef(sectionId: _idCalendar)),
+        if (todoSection) const WebworkChild(ref: WebworkRef(sectionId: _idTodos)),
+      ],
+    ),
+    WebworkSection(
+      id: _idCalendar,
+      headline: 'Team calendar',
+      type: WebworkSectionType.calendar,
+    ),
+  ]);
   if (todoSection) {
-    d.adoptSection(WebworkSection(
+    d.attachSection(WebworkSection(
       id: _idTodos,
       headline: 'Team tasks',
       type: WebworkSectionType.todo,

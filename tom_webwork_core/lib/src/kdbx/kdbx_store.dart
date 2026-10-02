@@ -751,8 +751,10 @@ class WebworkKdbxStore {
   WebworkDocument read(KdbxFile file, {String? locator}) {
     final meta = file.body.meta.customData;
     final rootId = webworkCanonicalSectionId(meta[keyRootEntry] ??
-        (throw StateError('KDBX file has no $keyRootEntry meta custom-data — '
-            'not a Webwork container')));
+        (throw WebworkFormatException(
+            'the KDBX file has no $keyRootEntry meta custom-data — not a '
+            'Webwork container',
+            location: locator)));
     final formatVersion =
         meta[keyFormatVersion] ?? WebworkDocument.currentFormatVersion;
     WebworkFormatVersion.checkReadable(formatVersion, location: locator);
@@ -774,14 +776,14 @@ class WebworkKdbxStore {
             location: 'KDBX entry $preferencesEntryUuid',
           ));
         }
-        if (entryId == assetsEntryUuid) _readAssets(entry, doc);
+        if (entryId == assetsEntryUuid) _readAssets(entry, doc, locator);
         // Any other non-section entry is skipped, not dropped: it stays in the
         // file untouched (see [writeInto]) and simply never becomes a section.
         continue;
       }
       final WebworkSection section;
       try {
-        section = _readSection(entry, plan);
+        section = _readSection(entry, plan, locator);
       } on WebworkBlockScalarTabException catch (e) {
         // D33 §2.5: a hard load error for this entry alone; the rest of the
         // document loads, and [writeInto] leaves the entry where it is.
@@ -803,7 +805,7 @@ class WebworkKdbxStore {
       throw _rootNotASection(rootId, locator);
     }
     doc.adoptConflicts(
-        _readConflicts(meta[keyConflicts], sectionEntries, plan));
+        _readConflicts(meta[keyConflicts], sectionEntries, plan, locator));
     doc.markClean();
     return doc;
   }
@@ -813,7 +815,7 @@ class WebworkKdbxStore {
   /// costs a hash and nothing else. A binary named in the metadata map but
   /// absent is skipped — it resolves to the D21 §2.2 placeholder, never a
   /// load failure.
-  void _readAssets(KdbxEntry entry, WebworkDocument doc) {
+  void _readAssets(KdbxEntry entry, WebworkDocument doc, String? locator) {
     final where = 'KDBX entry $assetsEntryUuid';
     final fragment = entry.getString(keyContent)?.getText() ?? '';
     final map = fragment.trim().isEmpty
@@ -827,8 +829,10 @@ class WebworkKdbxStore {
         id: item.key,
         mime: meta['mime'] as String,
         kind: WebworkAssetKind.tryParse(meta['kind']) ??
-            (throw StateError('Asset ${item.key} in $where has kind '
-                '"${meta['kind']}", which is neither bitmap nor vector')),
+            (throw WebworkFormatException(
+                'asset ${item.key} in $where has kind "${meta['kind']}", '
+                'which is neither bitmap nor vector',
+                location: locator)),
         bytes: binary.value,
         where: where,
       ));
@@ -878,12 +882,16 @@ class WebworkKdbxStore {
     String? fragment,
     Map<String, KdbxEntry> sectionEntries,
     WebworkMigrationPlan? plan,
+    String? locator,
   ) {
     if (fragment == null || fragment.trim().isEmpty) return const [];
     final decoded = toPlain(yaml.loadYaml(fragment));
     if (decoded is! List) {
-      throw StateError('$keyConflicts must be a list, found '
-          '${decoded.runtimeType} — not a conforming §8.4 record');
+      throw WebworkFormatException(
+        '$keyConflicts must be a list, found ${decoded.runtimeType} — not a '
+        'conforming §8.4 record',
+        location: locator,
+      );
     }
     final records = <WebworkConflictRecord>[];
     for (final raw in decoded.cast<Map<String, Object?>>()) {
@@ -895,17 +903,46 @@ class WebworkKdbxStore {
       records.add(WebworkConflictRecord(
         sectionId: sectionId,
         loser: index.toString(),
-        retained: resolves ? _readSection(entry.history[index], plan) : null,
+        retained: resolves
+            ? _readSection(entry.history[index], plan, locator)
+            : null,
       ));
     }
     return records;
   }
 
-  WebworkSection _readSection(KdbxEntry entry, WebworkMigrationPlan? plan) {
+  /// One section entry as a section. Every structural problem — a missing
+  /// `webwork.type` or `webwork.content` field, an unknown type, a fragment
+  /// that does not decode, an id that disagrees with the entry UUID — is a
+  /// [WebworkFormatException] naming [locator] and the entry's section
+  /// (D2 §8.3).
+  WebworkSection _readSection(
+    KdbxEntry entry,
+    WebworkMigrationPlan? plan,
+    String? locator,
+  ) {
     final id = canonicalFromKdbxUuid(entry.uuid);
+    try {
+      return _readSectionOf(entry, id, plan);
+    } on WebworkFormatException catch (e) {
+      throw e.at(location: locator, sectionId: id);
+    }
+  }
+
+  WebworkSection _readSectionOf(
+    KdbxEntry entry,
+    String id,
+    WebworkMigrationPlan? plan,
+  ) {
     final typeName = entry.getString(keyType)?.getText() ??
-        (throw StateError('Entry $id has no webwork.type string field'));
-    final type = WebworkSectionType.parse(typeName);
+        (throw const WebworkFormatException(
+            'the entry has no webwork.type string field'));
+    final WebworkSectionType type;
+    try {
+      type = WebworkSectionType.parse(typeName);
+    } on FormatException catch (e) {
+      throw WebworkFormatException(e.message);
+    }
     if (type == WebworkSectionType.password) {
       final tags = entry.tags.get() ?? '';
       return WebworkSection(
@@ -929,12 +966,13 @@ class WebworkKdbxStore {
       );
     }
     final fragment = entry.getString(keyContent)?.getText() ??
-        (throw StateError('Entry $id has no webwork.content string field'));
+        (throw const WebworkFormatException(
+            'the entry has no webwork.content string field'));
     final map = codec.decodeMap(fragment);
     final section = codec.fromMap(plan == null ? map : plan.migrate(map));
     if (section.id != id) {
-      throw StateError(
-        'Entry UUID $id does not match section id ${section.id} in its '
+      throw WebworkFormatException(
+        'the entry UUID $id does not match section id ${section.id} in its '
         'webwork.content fragment',
       );
     }

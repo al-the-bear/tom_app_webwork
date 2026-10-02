@@ -98,16 +98,14 @@ abstract interface class WebworkSyncUnit {
 ///
 /// A thin adapter, and thin on purpose: [WebworkDocumentStore.save] already
 /// owns the CAS retry, the re-merge between attempts and the `.history/`
-/// snapshotting, so this class adds exactly two things the store cannot know —
-/// the losers a *pull* produced, which only the following push can snapshot,
-/// and the re-subscription that keeps the edit stream attached after a merge
-/// replaces [WebworkOpenDocument.document] with a new object.
+/// snapshotting, so this class adds exactly one thing the store cannot know —
+/// the losers a *pull* produced, which only the following push can snapshot.
 final class WebworkDocumentSyncUnit implements WebworkSyncUnit {
   final WebworkDocumentStore store;
 
-  /// The open document. The engine reassigns [WebworkOpenDocument.document] on
-  /// a merge, which is why editors must read sections through the handle rather
-  /// than cache the [WebworkDocument] instance.
+  /// The open document. A pull merges into [WebworkOpenDocument.document] in
+  /// place (D2 §7), so the object the shell holds is the object the loop
+  /// converges, for the life of the handle.
   final WebworkOpenDocument open;
 
   /// Losers from a merge the *pull* phase performed. They have to reach
@@ -162,24 +160,29 @@ final class WebworkDocumentSyncUnit implements WebworkSyncUnit {
   @override
   bool get hasLocalChanges => _hasLocalChanges || open.head == null;
 
+  /// Folds the container into the open document as one `merge` group.
+  ///
+  /// A document that was level with what it last stored before the pull is
+  /// level with the container after it — it holds nothing the container does
+  /// not — so it is marked clean: a pull that brought in only other people's
+  /// work is not unsaved work here. One that had local edits stays dirty, and
+  /// the push that follows stores them.
   @override
   Future<List<WebworkSyncConflict>> pull(String remoteHead) async {
     final theirs = await store.codecFor(locator).read(storage, locator);
-    final result = mergeDocuments(
+    final level = !open.document.dirty;
+    final result = mergeInto(
       open.document,
       theirs,
       base: open.base,
       locator: open.locator,
     );
-    open.document = result.merged;
+    if (level) open.document.markClean();
     open.head = remoteHead;
     // The container holds `theirs`, and the merged document is derived from it
     // — so `theirs` is the ancestor the next merge classifies against.
     open.base = theirs;
     _pendingHistory.addAll(result.losersForHistory);
-    // The merge produced a new document object; the edit subscription has to
-    // follow it or the unit goes deaf.
-    _bind();
     return result.conflicts;
   }
 
@@ -189,17 +192,11 @@ final class WebworkDocumentSyncUnit implements WebworkSyncUnit {
     // commit is in flight sets it again and is sent by the next cycle; and
     // restored if the save does not land, because then nothing was carried.
     _hasLocalChanges = false;
-    final before = open.document;
     try {
       final result = await store.save(open, extraHistory: _pendingHistory);
       _pendingHistory.clear();
-      // A save that lost a race merged and handed back a new document object;
-      // the edit subscription follows it, as it does after a pull, or every
-      // later edit would go unnoticed by the loop.
-      if (!identical(before, open.document)) _bind();
       return result.conflicts;
     } catch (_) {
-      if (!identical(before, open.document)) _bind();
       _hasLocalChanges = true;
       rethrow;
     }
@@ -213,7 +210,6 @@ final class WebworkDocumentSyncUnit implements WebworkSyncUnit {
   /// coming back round, and treating them as local edits would make every pull
   /// re-dirty the document and the loop never settle.
   void _bind() {
-    unawaited(_source?.cancel());
     _source = open.document.changes.listen((event) {
       if (event.origin == WebworkChangeOrigin.user ||
           event.origin == WebworkChangeOrigin.undo) {

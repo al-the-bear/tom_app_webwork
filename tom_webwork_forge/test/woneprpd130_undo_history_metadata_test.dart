@@ -30,14 +30,13 @@ void main() {
       lifecycle: WebworkLifecycleController(keys: keys, backends: const []),
       keys: keys,
     );
-    final document = WebworkDocument(rootId: _idRoot)
-      ..adoptSection(
-        WebworkSection(
-          id: _idRoot,
-          headline: 'Salaries 2027',
-          type: WebworkSectionType.container,
-        ),
-      );
+    final document = WebworkDocument.of(rootId: _idRoot, sections: [
+      WebworkSection(
+        id: _idRoot,
+        headline: 'Salaries 2027',
+        type: WebworkSectionType.container,
+      ),
+    ]);
     app.workspace.openDocument(
       WebworkOpenDocument(locator: _locator, document: document),
     );

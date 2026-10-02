@@ -154,12 +154,13 @@ void main() {
   group('WONEPRPD20 — the sync layer lets go the same way', () {
     testWidgets('WONEPRPD20-7: a unit, an engine and a scheduler dispose to '
         'their end', (t) async {
-      final document = WebworkDocument(rootId: 'r')
-        ..adoptSection(WebworkSection(
+      final document = WebworkDocument.of(rootId: 'r', sections: [
+        WebworkSection(
           id: 'r',
           headline: 'Root',
           type: WebworkSectionType.container,
-        ));
+        ),
+      ]);
       final unit = WebworkDocumentSyncUnit(
         store: WebworkDocumentStore(backends: const []),
         open: WebworkOpenDocument(locator: 'a.webwork', document: document),

@@ -79,19 +79,20 @@ final class _MemoryStore extends WebworkAnnotationStoreBase {
 }
 
 WebworkDocument _doc() {
-  final d = WebworkDocument(rootId: idRoot);
-  d.adoptSection(WebworkSection(
-    id: idRoot,
-    headline: 'Root',
-    type: WebworkSectionType.container,
-    children: [const WebworkChild(ref: WebworkRef(sectionId: idText))],
-  ));
-  d.adoptSection(WebworkSection(
-    id: idText,
-    headline: 'Chapter 1',
-    type: WebworkSectionType.text,
-    content: {'text': 'body'},
-  ));
+  final d = WebworkDocument.of(rootId: idRoot, sections: [
+    WebworkSection(
+      id: idRoot,
+      headline: 'Root',
+      type: WebworkSectionType.container,
+      children: [const WebworkChild(ref: WebworkRef(sectionId: idText))],
+    ),
+    WebworkSection(
+      id: idText,
+      headline: 'Chapter 1',
+      type: WebworkSectionType.text,
+      content: {'text': 'body'},
+    ),
+  ]);
   return d;
 }
 

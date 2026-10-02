@@ -69,7 +69,7 @@ WebworkSection todoSection({List<Map<String, Object?>>? items}) {
 /// [section], owned by a throwaway document that holds only it — an editable
 /// section with no neighbours, which is what a checklist test is describing.
 WebworkSection owned(WebworkSection section) {
-  WebworkDocument(rootId: section.id).adoptSection(section);
+  WebworkDocument(rootId: section.id).attachSection(section);
   return section;
 }
 
@@ -79,16 +79,15 @@ WebworkUndoStack stackFor(WebworkSection section) =>
     WebworkUndoStack(section.document!);
 
 WebworkDocument documentWith(List<WebworkSection> sections) {
-  final document = WebworkDocument(rootId: idRoot)
-    ..adoptSection(
-      WebworkSection(
-        id: idRoot,
-        headline: 'Root',
-        type: WebworkSectionType.container,
-      ),
-    );
+  final document = WebworkDocument.of(rootId: idRoot, sections: [
+    WebworkSection(
+      id: idRoot,
+      headline: 'Root',
+      type: WebworkSectionType.container,
+    ),
+  ]);
   for (final section in sections) {
-    document.adoptSection(section);
+    document.attachSection(section);
     document.insertChild(idRoot, null, WebworkRef(sectionId: section.id));
   }
   return document;

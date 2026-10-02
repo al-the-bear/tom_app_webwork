@@ -1,6 +1,8 @@
 import 'dart:async';
 import 'dart:collection';
 
+import 'package:meta/meta.dart';
+
 import 'asset.dart';
 import 'change_event.dart';
 import 'conflict.dart';
@@ -55,8 +57,8 @@ class WebworkDocument {
   final Map<String, WebworkSection> _sections;
 
   /// All sections of this document, keyed by UUID — **read-only**. The write
-  /// paths are [createSection], [attachSection], [detachSection],
-  /// [deleteSection] and [adoptSection].
+  /// paths are [createSection], [attachSection], [detachSection] and
+  /// [deleteSection]; the stores' load path is [adoptSection].
   late final Map<String, WebworkSection> sections =
       UnmodifiableMapView(_sections);
 
@@ -117,7 +119,9 @@ class WebworkDocument {
   final List<WebworkPartLoadError> _partLoadErrors = [];
 
   /// Records that a store could not load one part. Load-time only: the stores
-  /// call it while building the document, before [markClean].
+  /// call it while building the document, before [markClean]. `@internal`
+  /// and confined to the stores by the seam audit (S8).
+  @internal
   void adoptPartLoadError(WebworkPartLoadError error) =>
       _partLoadErrors.add(error);
 
@@ -135,6 +139,34 @@ class WebworkDocument {
     for (final section in _sections.values) {
       section.applyOwner(this);
     }
+  }
+
+  /// A document **built** from [sections] — construction, not a write.
+  ///
+  /// The path a new document, a scratch document and a test fixture take. A
+  /// document under construction has no subscriber, no recorder and no
+  /// stored state to differ from, so there is nothing for an event, an
+  /// inverse or the dirty flag to report; it is the one place sections enter a
+  /// document without the mutation API, and the reason [adoptSection] can be
+  /// confined to the stores. Once constructed, every change goes through the
+  /// §2.3 operations.
+  ///
+  /// Two sections with one id are an [ArgumentError].
+  factory WebworkDocument.of({
+    required String rootId,
+    required Iterable<WebworkSection> sections,
+    WebworkPreferences preferences = WebworkPreferences.empty,
+  }) {
+    final byId = <String, WebworkSection>{};
+    for (final section in sections) {
+      if (byId.containsKey(section.id)) {
+        throw ArgumentError.value(
+            section.id, 'sections', 'Two sections share this id');
+      }
+      byId[section.id] = section;
+    }
+    return WebworkDocument(
+        rootId: rootId, sections: byId, preferences: preferences);
   }
 
   WebworkSection get root =>
@@ -209,7 +241,16 @@ class WebworkDocument {
   /// it and pushes no undo entry. The rollback is a reverse replay of the
   /// inverses rather than a restored snapshot, because a snapshot per step
   /// would not survive the sequences those runs produce.
+  ///
+  /// "Exactly as it found it" includes [dirty] and [unsavedSectionIds]: the
+  /// rollback is itself a run of mutations, each of which dirties, so a
+  /// refused `createSection` on a clean document would otherwise leave it
+  /// looking edited. A synchronous group can restore both because nothing
+  /// else wrote while it was open; [runGroupAsync] cannot know that, and
+  /// leaves them as the rollback set them.
   T runGroup<T>(String label, T Function() body) {
+    final wasDirty = _dirty;
+    final unsaved = {..._unsavedSections};
     final group = beginGroup(label);
     try {
       final result = body();
@@ -217,6 +258,10 @@ class WebworkDocument {
       return result;
     } catch (_) {
       _rollbackGroup(group);
+      _dirty = wasDirty;
+      _unsavedSections
+        ..clear()
+        ..addAll(unsaved);
       rethrow;
     }
   }
@@ -421,13 +466,30 @@ class WebworkDocument {
   // ── §2.3 structure ──────────────────────────────────────────────────────
 
   /// Adopts [section] as stored state — the stores' load path and the merge's
-  /// assembly path. Not a user mutation, so it leaves [dirty] alone and
-  /// produces no inverse: there is no pre-state to return to, and a load that
-  /// dirtied the document would make every open look unsaved.
+  /// assembly of its result document. Not a user mutation, so it leaves
+  /// [dirty] alone and produces no inverse: there is no pre-state to return
+  /// to, and a load that dirtied the document would make every open look
+  /// unsaved.
+  ///
+  /// **Not a write path, and confined so it cannot become one (S8).** It
+  /// records nothing, so a call on a document somebody is editing would be an
+  /// edit no undo could reach. `@internal`, and `tool/package_seams.dart`
+  /// names the files that may call it: the stores, which build a document
+  /// before anybody holds it, and the merge, which builds its result as a
+  /// value. Everything else — tests included — builds a document with the
+  /// constructor's `sections:` or writes through [attachSection].
+  ///
+  /// An id the document already holds is refused with a [StateError]: adopting
+  /// over a section would replace it with no inverse and no `removed` event.
+  @internal
   void adoptSection(
     WebworkSection section, {
     WebworkChangeOrigin origin = WebworkChangeOrigin.load,
   }) {
+    if (_sections.containsKey(section.id)) {
+      throw StateError(
+          'Cannot adopt section ${section.id}: the document already has one.');
+    }
     section.applyOwner(this);
     _sections[section.id] = section;
     _emit(WebworkChangeEvent(
@@ -497,6 +559,12 @@ class WebworkDocument {
   /// `(parentId, index)` — §2.3 `createSection`.
   ///
   /// Returns the new section. `created`/`modified` are now (UTC).
+  ///
+  /// **One group, whole or not at all.** The section and its slot are two
+  /// steps; a parent that does not exist fails the second, and the group then
+  /// rolls the first back, so a refused creation leaves no orphan, no dirty
+  /// flag and no undo entry. An id the document already holds is an
+  /// [ArgumentError], refused before anything is applied.
   WebworkSection createSection({
     required String id,
     required WebworkSectionType type,
@@ -511,8 +579,8 @@ class WebworkDocument {
     WebworkChangeOrigin origin = WebworkChangeOrigin.user,
   }) {
     if (_sections.containsKey(id)) {
-      throw WebworkFormatException(
-          'Cannot create section $id: the document already has one.');
+      throw ArgumentError.value(
+          id, 'id', 'Cannot create section: the document already has one');
     }
     final section = WebworkSection(
       id: id,
@@ -521,13 +589,9 @@ class WebworkDocument {
       categories: categories,
       content: content,
     );
-    if (parentId == null) {
+    runGroup(label, () {
       attachSection(section, label: label, origin: origin);
-      return section;
-    }
-    beginGroup(label);
-    try {
-      attachSection(section, label: label, origin: origin);
+      if (parentId == null) return;
       insertChild(
         parentId,
         index,
@@ -537,9 +601,7 @@ class WebworkDocument {
         label: label,
         origin: origin,
       );
-    } finally {
-      endGroup();
-    }
+    });
     return section;
   }
 
@@ -549,11 +611,20 @@ class WebworkDocument {
   /// Does **not** create a child slot: whether the new section is reachable is
   /// the caller's structural decision, and a slot invented here would be a
   /// slot no inverse accounted for.
+  ///
+  /// An id the document already holds is an [ArgumentError]. Attaching over a
+  /// section used to replace it silently — no `removed` event, and an inverse
+  /// whose undo deleted both — which is how an integrate of a section the host
+  /// already had lost the host's copy.
   void attachSection(
     WebworkSection section, {
     String label = 'Add section',
     WebworkChangeOrigin origin = WebworkChangeOrigin.user,
   }) {
+    if (_sections.containsKey(section.id)) {
+      throw ArgumentError.value(section.id, 'section',
+          'Cannot attach section: the document already has one with this id');
+    }
     section.applyOwner(this);
     _sections[section.id] = section;
     _dirty = true;
@@ -575,6 +646,7 @@ class WebworkDocument {
     String label = 'Remove section',
     WebworkChangeOrigin origin = WebworkChangeOrigin.user,
   }) {
+    _refuseRoot(id, 'remove');
     final section = _sections.remove(id);
     if (section == null) return null;
     section.applyOwner(null);
@@ -593,15 +665,20 @@ class WebworkDocument {
   /// theirs to keep (format spec §4.3).
   ///
   /// One group, so undo restores the section and every slot that pointed at it
-  /// in a single step.
+  /// in a single step — and a step that throws rolls the others back.
+  ///
+  /// The root is refused with an [ArgumentError]: a document without one does
+  /// not serialize (§2.3's "every mutation leaves a valid container"). An id
+  /// the document does not hold is a no-op, as it always was — a delete of
+  /// something already gone has nothing to do.
   void deleteSection(
     String id, {
     String label = 'Delete section',
     WebworkChangeOrigin origin = WebworkChangeOrigin.user,
   }) {
+    _refuseRoot(id, 'delete');
     if (!_sections.containsKey(id)) return;
-    beginGroup(label);
-    try {
+    runGroup(label, () {
       for (final parent in _sections.values.toList()) {
         if (parent.id == id) continue;
         if (!parent.children
@@ -619,8 +696,14 @@ class WebworkDocument {
         );
       }
       detachSection(id, label: label, origin: origin);
-    } finally {
-      endGroup();
+    });
+  }
+
+  /// The §2.3 refusal of an operation that would leave the document rootless.
+  void _refuseRoot(String id, String verb) {
+    if (id == rootId) {
+      throw ArgumentError.value(
+          id, 'id', 'Cannot $verb the root section of a document');
     }
   }
 
@@ -661,7 +744,9 @@ class WebworkDocument {
   }
 
   /// §2.3 `moveChild`. Within one parent this is one edit; across two it is a
-  /// group, so undo puts the slot back in one step rather than two.
+  /// group, so undo puts the slot back in one step rather than two, and a
+  /// failing second step rolls the first back rather than leaving the slot
+  /// removed from both parents.
   void moveChild(
     String fromParentId,
     int fromIndex,
@@ -682,17 +767,14 @@ class WebworkDocument {
       return;
     }
     _requireSection(toParentId);
-    beginGroup(label);
-    try {
+    runGroup(label, () {
       final moved = from.children[fromIndex];
       removeChild(fromParentId, fromIndex, label: label, origin: origin);
       final to = _requireSection(toParentId);
       final next = [...to.children]
         ..insert(toIndex.clamp(0, to.children.length), moved);
       setChildren(toParentId, next, label: label, origin: origin);
-    } finally {
-      endGroup();
-    }
+    });
   }
 
   /// Replaces a parent's whole child-slot list — the primitive the three
@@ -827,6 +909,15 @@ class WebworkDocument {
   /// [WebworkMutation.undo]), or the recorder (a restoration performed as a
   /// user act, e.g. from the §5 merge view) — is [_record]'s decision, not
   /// this method's.
+  ///
+  /// It emits the kinds the fields it changed belong to (§8.2): `metaChanged`
+  /// when a §3 field moved, `contentChanged` when the body did, both when both
+  /// did. An undo of a rename is a rename, and an index that listens for
+  /// `metaChanged` must hear it.
+  ///
+  /// `@internal`: it is the body of an inverse, reached through
+  /// [WebworkMutation.undo], and the seam audit keeps it there (S8).
+  @internal
   WebworkSectionEdit? restoreSectionFields(
     WebworkSectionEdit edit, {
     WebworkChangeOrigin origin = WebworkChangeOrigin.undo,
@@ -838,17 +929,38 @@ class WebworkDocument {
     if (inverse.matches(section)) return null;
     _dirty = true;
     _record(inverse);
-    _emit(WebworkChangeEvent(
-      sectionId: section.id,
-      kind: WebworkChangeKind.contentChanged,
-      origin: origin,
-    ));
+    _emitFieldKinds(section, inverse, origin);
     return inverse;
+  }
+
+  /// The §8.2 events for a field write whose previous state is [before]:
+  /// `metaChanged` when a §3 field differs, `contentChanged` when the body
+  /// does.
+  void _emitFieldKinds(
+    WebworkSection section,
+    WebworkSectionEdit before,
+    WebworkChangeOrigin origin,
+  ) {
+    if (!before.metaMatches(section)) {
+      _emit(WebworkChangeEvent(
+        sectionId: section.id,
+        kind: WebworkChangeKind.metaChanged,
+        origin: origin,
+      ));
+    }
+    if (!before.contentMatches(section)) {
+      _emit(WebworkChangeEvent(
+        sectionId: section.id,
+        kind: WebworkChangeKind.contentChanged,
+        origin: origin,
+      ));
+    }
   }
 
   /// Restores a captured child-slot list — the body of
   /// [WebworkChildrenEdit.undo]. Produces its own inverse, per
-  /// [restoreSectionFields].
+  /// [restoreSectionFields]; `@internal` for the same reason.
+  @internal
   WebworkChildrenEdit? restoreChildren(
     WebworkChildrenEdit edit, {
     WebworkChangeOrigin origin = WebworkChangeOrigin.undo,
@@ -887,9 +999,12 @@ class WebworkDocument {
     return inverse;
   }
 
+  /// The section [id] names, or the [ArgumentError] a call naming a section
+  /// this document does not hold gets (D2 §8.3: misuse of the mutation API is
+  /// a program error, not a format one).
   WebworkSection _requireSection(String id) =>
       _sections[id] ??
-      (throw WebworkFormatException('No section $id in this document'));
+      (throw ArgumentError.value(id, 'id', 'No section with this id'));
 
   // ── preferences ─────────────────────────────────────────────────────────
 
@@ -906,6 +1021,8 @@ class WebworkDocument {
   ///
   /// Emits a [WebworkChangeKind.preferencesChanged] event with a **null**
   /// `sectionId` and does not touch any section's `modified`.
+  ///
+  /// An unknown [group] is an [ArgumentError] (D2 §8.3).
   WebworkPreferencesEdit? updatePreferences(
     String group,
     Map<String, Object?>? mapping, {
@@ -913,12 +1030,39 @@ class WebworkDocument {
     WebworkChangeOrigin origin = WebworkChangeOrigin.user,
   }) {
     if (!WebworkPreferences.knownGroups.contains(group)) {
-      throw WebworkFormatException(
-        'preference group "$group" is not known to this build. Unknown groups '
-        'are preserved verbatim and cannot be written or removed through '
-        'updatePreferences.',
+      throw ArgumentError.value(
+        group,
+        'group',
+        'Preference group is not known to this build. Unknown groups are '
+            'preserved verbatim and cannot be written or removed through '
+            'updatePreferences',
       );
     }
+    return _setPreferenceGroup(group, mapping, label, origin);
+  }
+
+  /// Puts one group back as it was — the body of
+  /// [WebworkPreferencesEdit.undo], and the merge's write of a group.
+  ///
+  /// Unlike [updatePreferences] it takes a group this build does not know:
+  /// the group it restores or merges is one the document already held, whole,
+  /// and §5.7's rule is to keep such a group, not to refuse to put it back.
+  /// `@internal` for that reason (S8).
+  @internal
+  WebworkPreferencesEdit? restorePreferenceGroup(
+    String group,
+    Map<String, Object?>? mapping, {
+    String label = 'Edit preferences',
+    WebworkChangeOrigin origin = WebworkChangeOrigin.undo,
+  }) =>
+      _setPreferenceGroup(group, mapping, label, origin);
+
+  WebworkPreferencesEdit? _setPreferenceGroup(
+    String group,
+    Map<String, Object?>? mapping,
+    String label,
+    WebworkChangeOrigin origin,
+  ) {
     final next = _preferences.withGroup(group, mapping);
     if (next == _preferences) return null;
     final inverse = WebworkPreferencesEdit(
@@ -959,12 +1103,18 @@ class WebworkDocument {
   /// like every other §2.3 write, so a record that arrives inside a group (an
   /// undo re-recording it, a merge applied as one group) is undone with the
   /// group. The merge's own call lands on the freshly built merged document,
-  /// which has no recorder, so nothing reaches a user's history from there.
-  WebworkConflictEdit recordConflict(
+  /// which has no recorder; what reaches a user's history is the merge's
+  /// application to the open document, one group ([applyMerged]).
+  ///
+  /// A record equal to the one already held changes nothing, and so returns
+  /// null and emits nothing (§8.2).
+  WebworkConflictEdit? recordConflict(
     WebworkConflictRecord record, {
     String label = 'Record conflict',
     WebworkChangeOrigin origin = WebworkChangeOrigin.merge,
   }) {
+    final held = _conflicts[record.sectionId];
+    if (held != null && _sameRecord(held, record)) return null;
     final inverse = WebworkConflictEdit(
       sectionId: record.sectionId,
       label: label,
@@ -1015,7 +1165,9 @@ class WebworkDocument {
   }
 
   /// Adopts [records] as the stored set — the stores' load path, which is not
-  /// a user mutation and so leaves [dirty] alone.
+  /// a user mutation and so leaves [dirty] alone. `@internal`, confined to the
+  /// stores (S8).
+  @internal
   void adoptConflicts(
     Iterable<WebworkConflictRecord> records, {
     WebworkChangeOrigin origin = WebworkChangeOrigin.load,
@@ -1032,9 +1184,12 @@ class WebworkDocument {
     }
   }
 
-  /// Adopts [preferences] as the stored state — used by the stores on load and
-  /// by merge, neither of which is a user mutation. Emits a `load`/`merge`
-  /// event so incremental consumers still see the transition.
+  /// Adopts [preferences] as the stored state — the stores' load path, which
+  /// is not a user mutation. Emits a `load` event per group so incremental
+  /// consumers still see the transition. `@internal`, confined to the stores
+  /// (S8); a merge writes groups through [restorePreferenceGroup] instead, so
+  /// that its undo can put them back.
+  @internal
   void adoptPreferences(
     WebworkPreferences preferences, {
     WebworkChangeOrigin origin = WebworkChangeOrigin.load,
@@ -1045,6 +1200,120 @@ class WebworkDocument {
         kind: WebworkChangeKind.preferencesChanged,
         origin: origin,
         group: group,
+      ));
+    }
+  }
+
+  // ── §7 / §8.2 applying a merge ──────────────────────────────────────────
+
+  /// Brings this document to [merged]'s state **in place**, as one composite
+  /// group whose every event has origin `merge` — D2 §7's "applying a merge
+  /// result is one composite group".
+  ///
+  /// The merge (`mergeDocuments`) computes its result as a value; this is how
+  /// the result reaches the document somebody has open. It used to *replace*
+  /// that document, which cost the shell its undo history and every index its
+  /// subscription, and put a transition on no change stream at all. Applied
+  /// here, a merge is a mutation like any other: each index hears what changed,
+  /// the history keeps everything before it, and one undo restores the
+  /// pre-merge document.
+  ///
+  /// [merged] must be a merge result for this document — the same root — and
+  /// is read, not adopted: what lands here are clones. The steps, in an order
+  /// in which no slot ever names a section that is not there:
+  ///
+  /// 1. sections only [merged] has are attached;
+  /// 2. sections both have take [merged]'s fields, stamp and slots;
+  /// 3. sections only this document has are detached;
+  /// 4. preference groups and §8.4 records are brought level, group by group
+  ///    and record by record.
+  ///
+  /// The save counter ([version]) and the asset store follow [merged] too;
+  /// neither is on the change stream (the counter is the stores', the assets
+  /// are content-addressed and only ever gain), so neither is undone.
+  ///
+  /// `@internal`: the merge calls it (`mergeInto`), and a caller that wanted
+  /// to make one document look like another would be asking for a second
+  /// write path with a merge's name.
+  @internal
+  void applyMerged(
+    WebworkDocument merged, {
+    String label = webworkMergeLabel,
+  }) {
+    if (merged.rootId != rootId) {
+      throw ArgumentError.value(merged.rootId, 'merged',
+          'A merge result for root $rootId has a different root');
+    }
+    const origin = WebworkChangeOrigin.merge;
+    runGroup(label, () {
+      final before = _sections.keys.toSet();
+      for (final section in merged._sections.values) {
+        if (!before.contains(section.id)) {
+          attachSection(section.clone(), label: label, origin: origin);
+        }
+      }
+      for (final section in merged._sections.values) {
+        if (before.contains(section.id)) {
+          _mergeSectionState(_sections[section.id]!, section, label);
+        }
+      }
+      for (final id in before) {
+        if (!merged._sections.containsKey(id)) {
+          detachSection(id, label: label, origin: origin);
+        }
+      }
+      final groups = {
+        ..._preferences.groupNames,
+        ...merged._preferences.groupNames,
+      };
+      for (final group in groups) {
+        _setPreferenceGroup(group, merged._preferences[group], label, origin);
+      }
+      for (final id in _conflicts.keys.toList()) {
+        if (!merged._conflicts.containsKey(id)) {
+          resolveConflict(id, label: label, origin: origin);
+        }
+      }
+      for (final record in merged._conflicts.values) {
+        recordConflict(record.clone(), label: label, origin: origin);
+      }
+    });
+    version = merged.version;
+    assets.adoptAll(merged.assets);
+  }
+
+  /// Puts [theirs]'s fields, stamp and slots onto [mine], recording the
+  /// inverse of each half that differed.
+  ///
+  /// The stamp is part of the state a merge settles — the next merge reads it
+  /// to pick a winner — so a section whose fields agree and whose stamp does
+  /// not still records its inverse, and an undo puts the old stamp back. It
+  /// emits nothing for a stamp alone: no field a consumer reads changed.
+  void _mergeSectionState(
+    WebworkSection mine,
+    WebworkSection theirs,
+    String label,
+  ) {
+    const origin = WebworkChangeOrigin.merge;
+    final fields = WebworkSectionEdit.capture(section: mine, label: label);
+    if (!fields.matches(theirs) || mine.modified != theirs.modified) {
+      _applySectionFields(
+        mine,
+        WebworkSectionEdit.capture(section: theirs, label: label),
+      );
+      _dirty = true;
+      _record(fields);
+      _emitFieldKinds(mine, fields, origin);
+    }
+    final slots = WebworkChildrenEdit.capture(parent: mine, label: label);
+    if (!slots.matches(theirs)) {
+      mine.applyChildren = theirs.children;
+      _dirty = true;
+      _record(slots);
+      _emit(WebworkChangeEvent(
+        sectionId: mine.id,
+        kind: WebworkChangeKind.childrenChanged,
+        origin: origin,
       ));
     }
   }
@@ -1307,6 +1576,19 @@ PasswordStripResult stripPasswordSections(WebworkDocument doc) {
           'plaintext YAML bundle.',
   ];
   return PasswordStripResult(document: stripped, warnings: warnings);
+}
+
+/// Whether two §8.4 records say the same thing: one section, one stored
+/// loser, and the same retained state (fields, slots and stamp).
+bool _sameRecord(WebworkConflictRecord a, WebworkConflictRecord b) {
+  if (a.sectionId != b.sectionId || a.loser != b.loser) return false;
+  final x = a.retained;
+  final y = b.retained;
+  if (x == null || y == null) return x == null && y == null;
+  return x.id == y.id &&
+      x.modified == y.modified &&
+      _sameChildren(x.children, y.children) &&
+      WebworkSectionEdit.capture(section: x, label: '').matches(y);
 }
 
 bool _sameChildren(List<WebworkChild> a, List<WebworkChild> b) {

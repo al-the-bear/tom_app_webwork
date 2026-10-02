@@ -43,14 +43,15 @@ WebworkSection text(String id, String headline, String body) => WebworkSection(
     );
 
 WebworkDocument seed() {
-  final d = WebworkDocument(rootId: idRoot);
-  d.adoptSection(WebworkSection(
-    id: idRoot,
-    headline: 'Root',
-    type: WebworkSectionType.container,
-    children: [WebworkChild(ref: WebworkRef(sectionId: idIntro))],
-  ));
-  d.adoptSection(text(idIntro, 'Intro', 'base'));
+  final d = WebworkDocument.of(rootId: idRoot, sections: [
+    WebworkSection(
+      id: idRoot,
+      headline: 'Root',
+      type: WebworkSectionType.container,
+      children: [WebworkChild(ref: WebworkRef(sectionId: idIntro))],
+    ),
+    text(idIntro, 'Intro', 'base'),
+  ]);
   return d;
 }
 
@@ -104,10 +105,10 @@ void main() {
     state.workspace.openDocument(mine);
 
     final theirs = await state.lifecycle.open(locator);
-    theirs.document.adoptSection(text(idIntro, 'Intro', 'theirs'));
+    theirs.document.updateContent(idIntro, const {'text': 'theirs'});
     await state.lifecycle.save(theirs);
 
-    mine.document.attachSection(text(idIntro, 'Intro', 'ours'));
+    mine.document.updateContent(idIntro, const {'text': 'ours'});
     await tester.pump();
 
     await tester.tap(find.byKey(const Key('webwork-action-save')));
@@ -297,9 +298,9 @@ void main() {
     final mine = await state.lifecycle.open(locator);
     state.workspace.openDocument(mine);
     final theirs = await state.lifecycle.open(locator);
-    theirs.document.adoptSection(text(idIntro, 'Intro', 'theirs'));
+    theirs.document.updateContent(idIntro, const {'text': 'theirs'});
     await state.lifecycle.save(theirs);
-    mine.document.attachSection(text(idIntro, 'Intro', 'ours'));
+    mine.document.updateContent(idIntro, const {'text': 'ours'});
     await tester.pump();
 
     await tester.tap(find.byKey(const Key('webwork-action-save')));

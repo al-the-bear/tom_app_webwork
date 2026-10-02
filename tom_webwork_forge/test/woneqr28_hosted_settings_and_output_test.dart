@@ -31,8 +31,8 @@ const _idText = 'e0280000-0000-4000-8000-000000000003';
 const _passphrase = 'correct horse';
 
 WebworkDocument _doc() {
-  final d = WebworkDocument(rootId: _idRoot)
-    ..adoptSection(WebworkSection(
+  final d = WebworkDocument.of(rootId: _idRoot, sections: [
+    WebworkSection(
       id: _idRoot,
       headline: 'Handbook',
       type: WebworkSectionType.container,
@@ -40,15 +40,16 @@ WebworkDocument _doc() {
         const WebworkChild(ref: WebworkRef(sectionId: _idCalendar)),
         const WebworkChild(ref: WebworkRef(sectionId: _idText)),
       ],
-    ));
+    ),
+  ]);
   final calendar = WebworkSection(
     id: _idCalendar,
     headline: 'Team calendar',
     type: WebworkSectionType.calendar,
   );
   d
-    ..adoptSection(calendar)
-    ..adoptSection(WebworkSection(
+    ..attachSection(calendar)
+    ..attachSection(WebworkSection(
       id: _idText,
       headline: 'Chapter one',
       type: WebworkSectionType.text,

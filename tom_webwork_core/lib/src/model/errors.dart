@@ -1,21 +1,49 @@
 /// Structural violations found while reading or writing a container
 /// (spec_core_model §8.3).
 ///
-/// Distinct from [StateError] on purpose: a format exception says *the artifact
-/// is wrong*, which a UI can report against the file, whereas a state error says
-/// *this program is wrong*.
+/// Distinct from [StateError] and [ArgumentError] on purpose: a format
+/// exception says *the artifact is wrong*, which a UI can report against the
+/// file, whereas those two say *this program is wrong* — the mutation API
+/// throws them for a call it refuses (D2 §8.3), never this.
+///
+/// Every load-time structural problem is one of these, and each carries the
+/// container locator and, where one applies, the section UUID, so a failure
+/// ten frames deep still names what was being read.
 class WebworkFormatException implements Exception {
   final String message;
 
   /// The container, file or entry the violation was found in, when known.
   final String? location;
 
-  const WebworkFormatException(this.message, {this.location});
+  /// The section the violation belongs to, when it belongs to one.
+  final String? sectionId;
+
+  const WebworkFormatException(this.message, {this.location, this.sectionId});
+
+  /// This exception, placed: [location] and [sectionId] fill whichever of the
+  /// two it does not already carry.
+  ///
+  /// A decoder that reads one fragment knows the section and not the
+  /// container; the store that called it knows the container. The store adds
+  /// what it knows on the way out rather than each decoder being handed a
+  /// locator it has no other use for.
+  WebworkFormatException at({String? location, String? sectionId}) =>
+      WebworkFormatException(
+        message,
+        location: this.location ?? location,
+        sectionId: this.sectionId ?? sectionId,
+      );
 
   @override
-  String toString() => location == null
-      ? 'WebworkFormatException: $message'
-      : 'WebworkFormatException: $message (in $location)';
+  String toString() {
+    final where = [
+      if (sectionId != null) 'section $sectionId',
+      if (location != null) 'in $location',
+    ];
+    return where.isEmpty
+        ? 'WebworkFormatException: $message'
+        : 'WebworkFormatException: $message (${where.join(' ')})';
+  }
 }
 
 /// A container written in a newer **major** `formatVersion` than this build

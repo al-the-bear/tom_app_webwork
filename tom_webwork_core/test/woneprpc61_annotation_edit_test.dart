@@ -28,14 +28,14 @@ final t0 = DateTime.utc(2026, 9, 21, 10);
 
 WebworkDocument doc() {
   final d = WebworkDocument(rootId: idRoot);
-  d.adoptSection(WebworkSection(
+  d.attachSection(WebworkSection(
     id: idRoot,
     headline: 'Root',
     type: WebworkSectionType.container,
     created: t0,
     children: [const WebworkChild(ref: WebworkRef(sectionId: idText))],
   ));
-  d.adoptSection(WebworkSection(
+  d.attachSection(WebworkSection(
     id: idText,
     headline: 'Chapter 1',
     type: WebworkSectionType.text,

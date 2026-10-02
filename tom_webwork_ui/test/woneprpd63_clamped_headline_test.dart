@@ -20,7 +20,9 @@ WebworkSection host(String headline) => WebworkSection(
 
 Future<WebworkHeadline> framed(WidgetTester tester, int depth) async {
   final section = host('Depth $depth');
-  final doc = WebworkDocument(rootId: idHost)..adoptSection(section);
+  final doc = WebworkDocument.of(rootId: idHost, sections: [
+    section,
+  ]);
   await tester.pumpWidget(MaterialApp(
     home: Scaffold(
       body: SingleChildScrollView(

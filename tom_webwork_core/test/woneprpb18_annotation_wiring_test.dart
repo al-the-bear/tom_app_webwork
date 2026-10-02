@@ -170,13 +170,13 @@ void main() {
 
     setUp(() async {
       document = WebworkDocument(rootId: _sectionA)
-        ..adoptSection(WebworkSection(
+        ..attachSection(WebworkSection(
           id: _sectionA,
           headline: 'Handbook',
           type: WebworkSectionType.text,
           children: const [WebworkChild(ref: WebworkRef(sectionId: _boardId))],
         ))
-        ..adoptSection(WebworkSection(
+        ..attachSection(WebworkSection(
           id: _boardId,
           headline: 'Board',
           type: WebworkSectionType.kanban,

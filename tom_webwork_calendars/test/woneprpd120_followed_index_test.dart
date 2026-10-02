@@ -21,34 +21,29 @@ const idOther = '00000000-0000-4000-8000-000000001203';
 
 DateTime at(int h) => DateTime.utc(2026, 7, 22, h);
 
-WebworkDocument _document() => WebworkDocument(rootId: idRoot)
-  ..adoptSection(
-    WebworkSection(
-      id: idRoot,
-      headline: 'Root',
-      type: WebworkSectionType.container,
-      children: const [
-        WebworkChild(ref: WebworkRef(sectionId: idCal)),
-        WebworkChild(ref: WebworkRef(sectionId: idOther)),
-      ],
-    ),
-  )
-  ..adoptSection(
-    WebworkSection(
-      id: idCal,
-      headline: 'Calendar',
-      type: WebworkSectionType.calendar,
-      content: const {'appointments': <Object?>[]},
-    ),
-  )
-  ..adoptSection(
-    WebworkSection(
-      id: idOther,
-      headline: 'Another calendar',
-      type: WebworkSectionType.calendar,
-      content: const {'appointments': <Object?>[]},
-    ),
-  );
+WebworkDocument _document() => WebworkDocument.of(rootId: idRoot, sections: [
+  WebworkSection(
+    id: idRoot,
+    headline: 'Root',
+    type: WebworkSectionType.container,
+    children: const [
+      WebworkChild(ref: WebworkRef(sectionId: idCal)),
+      WebworkChild(ref: WebworkRef(sectionId: idOther)),
+    ],
+  ),
+  WebworkSection(
+    id: idCal,
+    headline: 'Calendar',
+    type: WebworkSectionType.calendar,
+    content: const {'appointments': <Object?>[]},
+  ),
+  WebworkSection(
+    id: idOther,
+    headline: 'Another calendar',
+    type: WebworkSectionType.calendar,
+    content: const {'appointments': <Object?>[]},
+  ),
+]);
 
 WebworkAppointment _appointment(String id, String title) =>
     WebworkAppointment(id: id, title: title, start: at(12), end: at(13));

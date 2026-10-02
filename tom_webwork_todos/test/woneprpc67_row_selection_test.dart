@@ -22,28 +22,25 @@ import 'package:tom_webwork_todos/tom_webwork_todos.dart';
 const idRoot = '11111111-6767-4111-8111-111111111111';
 const idTodos = '22222222-6767-4222-8222-222222222222';
 
-WebworkDocument documentWith() => WebworkDocument(rootId: idRoot)
-  ..adoptSection(
-    WebworkSection(
-      id: idRoot,
-      headline: 'Root',
-      type: WebworkSectionType.container,
-      children: [WebworkChild(ref: WebworkRef(sectionId: idTodos))],
-    ),
-  )
-  ..adoptSection(
-    WebworkSection(
-      id: idTodos,
-      headline: 'Sprint',
-      type: WebworkSectionType.todo,
-      content: {
-        'items': [
-          {'id': 'i1', 'title': 'Write the spec', 'status': 'not-started'},
-          {'id': 'i2', 'title': 'Ship it', 'status': 'not-started'},
-        ],
-      },
-    ),
-  );
+WebworkDocument documentWith() => WebworkDocument.of(rootId: idRoot, sections: [
+  WebworkSection(
+    id: idRoot,
+    headline: 'Root',
+    type: WebworkSectionType.container,
+    children: [WebworkChild(ref: WebworkRef(sectionId: idTodos))],
+  ),
+  WebworkSection(
+    id: idTodos,
+    headline: 'Sprint',
+    type: WebworkSectionType.todo,
+    content: {
+      'items': [
+        {'id': 'i1', 'title': 'Write the spec', 'status': 'not-started'},
+        {'id': 'i2', 'title': 'Ship it', 'status': 'not-started'},
+      ],
+    },
+  ),
+]);
 
 void main() {
   group('woneprpc67 the checklist reports its focused row', () {

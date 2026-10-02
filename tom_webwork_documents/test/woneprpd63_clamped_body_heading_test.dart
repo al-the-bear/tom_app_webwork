@@ -36,7 +36,9 @@ void main() {
         'blocks': [heading(2, 'Lands on six'), heading(3, 'Deeper than six')],
       },
     );
-    final doc = WebworkDocument(rootId: idText)..adoptSection(section);
+    final doc = WebworkDocument.of(rootId: idText, sections: [
+      section,
+    ]);
     final registry = WebworkContentViewRegistry()
       ..register(WebworkSectionType.text,
           (context, data) => WebworkTextSectionBody(data: data));

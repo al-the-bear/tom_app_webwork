@@ -126,64 +126,55 @@ final DateTime noon = () {
 
 WebworkDocument doc(WebworkSectionType type) {
   final part = fixture(type);
-  final d = WebworkDocument(rootId: idRoot)
-    ..adoptSection(
-      WebworkSection(
-        id: idRoot,
-        headline: 'Root',
-        type: WebworkSectionType.container,
-      ),
-    )
-    ..adoptSection(
-      WebworkSection(
-        id: idHost,
-        headline: 'Host',
-        type: WebworkSectionType.text,
-        content: {
-          'blocks': [
-            {
-              'id': 'blk-host',
-              'type': 'paragraph',
-              'data': {
-                'delta': [
-                  {'insert': 'Host text'},
-                ],
-              },
+  final d = WebworkDocument.of(rootId: idRoot, sections: [
+    WebworkSection(
+      id: idRoot,
+      headline: 'Root',
+      type: WebworkSectionType.container,
+    ),
+    WebworkSection(
+      id: idHost,
+      headline: 'Host',
+      type: WebworkSectionType.text,
+      content: {
+        'blocks': [
+          {
+            'id': 'blk-host',
+            'type': 'paragraph',
+            'data': {
+              'delta': [
+                {'insert': 'Host text'},
+              ],
             },
-          ],
-        },
-      ),
-    )
-    ..adoptSection(
-      WebworkSection(
-        id: idPart,
-        headline: 'Part',
-        type: type,
-        content: part.content,
-        children: type == WebworkSectionType.container
-            ? const [WebworkChild(ref: WebworkRef(sectionId: idChild))]
-            : const [],
-      ),
-    )
-    ..adoptSection(
-      WebworkSection(
-        id: idChild,
-        headline: 'Child section',
-        type: WebworkSectionType.text,
-      ),
-    )
-    ..adoptSection(
-      WebworkSection(
-        id: idTodoForBoard,
-        headline: 'Sprint',
-        type: WebworkSectionType.todo,
-        content: {
-          'items': [
-            {'id': 'b1', 'title': 'Board card', 'status': 'not-started'},
-          ],
-        },
-      ),
-    );
+          },
+        ],
+      },
+    ),
+    WebworkSection(
+      id: idPart,
+      headline: 'Part',
+      type: type,
+      content: part.content,
+      children: type == WebworkSectionType.container
+          ? const [WebworkChild(ref: WebworkRef(sectionId: idChild))]
+          : const [],
+    ),
+    WebworkSection(
+      id: idChild,
+      headline: 'Child section',
+      type: WebworkSectionType.text,
+    ),
+    WebworkSection(
+      id: idTodoForBoard,
+      headline: 'Sprint',
+      type: WebworkSectionType.todo,
+      content: {
+        'items': [
+          {'id': 'b1', 'title': 'Board card', 'status': 'not-started'},
+        ],
+      },
+    ),
+  ]);
   d.insertChild(idRoot, null, const WebworkRef(sectionId: idHost));
   d.insertChild(idRoot, null, const WebworkRef(sectionId: idPart));
   d.insertChild(idRoot, null, const WebworkRef(sectionId: idTodoForBoard));

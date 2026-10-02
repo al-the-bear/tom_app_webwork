@@ -47,80 +47,71 @@ final DateTime appointmentStart = () {
 }();
 
 WebworkDocument doc() {
-  final d = WebworkDocument(rootId: idRoot)
-    ..adoptSection(
-      WebworkSection(
-        id: idRoot,
-        headline: 'Root',
-        type: WebworkSectionType.container,
-      ),
-    )
-    ..adoptSection(
-      WebworkSection(
-        id: idText,
-        headline: 'A note',
-        type: WebworkSectionType.text,
-        content: {
-          'blocks': [
-            {
-              'id': 'blk-one',
-              'type': 'paragraph',
-              'data': {
-                'delta': [
-                  {'insert': 'Hello'},
-                ],
-              },
+  final d = WebworkDocument.of(rootId: idRoot, sections: [
+    WebworkSection(
+      id: idRoot,
+      headline: 'Root',
+      type: WebworkSectionType.container,
+    ),
+    WebworkSection(
+      id: idText,
+      headline: 'A note',
+      type: WebworkSectionType.text,
+      content: {
+        'blocks': [
+          {
+            'id': 'blk-one',
+            'type': 'paragraph',
+            'data': {
+              'delta': [
+                {'insert': 'Hello'},
+              ],
             },
-          ],
-        },
-      ),
-    )
-    ..adoptSection(
-      WebworkSection(
-        id: idSheet,
-        headline: 'Budget',
-        type: WebworkSectionType.spreadsheet,
-        content: {
-          'columns': [
-            {'key': 'A'},
-          ],
-          'cells': {
-            'A1': {'value': 42},
           },
+        ],
+      },
+    ),
+    WebworkSection(
+      id: idSheet,
+      headline: 'Budget',
+      type: WebworkSectionType.spreadsheet,
+      content: {
+        'columns': [
+          {'key': 'A'},
+        ],
+        'cells': {
+          'A1': {'value': 42},
         },
-      ),
-    )
-    ..adoptSection(
-      WebworkSection(
-        id: idTodo,
-        headline: 'Sprint',
-        type: WebworkSectionType.todo,
-        content: {
-          'items': [
-            {'id': 'i1', 'title': 'Write the spec', 'status': 'not-started'},
-          ],
-        },
-      ),
-    )
-    ..adoptSection(
-      WebworkSection(
-        id: idCalendar,
-        headline: 'Team calendar',
-        type: WebworkSectionType.calendar,
-        content: {
-          'appointments': [
-            {
-              'id': 'a1',
-              'title': 'Review',
-              'start': WebworkAppointment.encodeTime(appointmentStart),
-              'end': WebworkAppointment.encodeTime(
-                appointmentStart.add(const Duration(hours: 1)),
-              ),
-            },
-          ],
-        },
-      ),
-    );
+      },
+    ),
+    WebworkSection(
+      id: idTodo,
+      headline: 'Sprint',
+      type: WebworkSectionType.todo,
+      content: {
+        'items': [
+          {'id': 'i1', 'title': 'Write the spec', 'status': 'not-started'},
+        ],
+      },
+    ),
+    WebworkSection(
+      id: idCalendar,
+      headline: 'Team calendar',
+      type: WebworkSectionType.calendar,
+      content: {
+        'appointments': [
+          {
+            'id': 'a1',
+            'title': 'Review',
+            'start': WebworkAppointment.encodeTime(appointmentStart),
+            'end': WebworkAppointment.encodeTime(
+              appointmentStart.add(const Duration(hours: 1)),
+            ),
+          },
+        ],
+      },
+    ),
+  ]);
   for (final id in [idText, idSheet, idTodo, idCalendar]) {
     d.insertChild(idRoot, null, WebworkRef(sectionId: id));
   }

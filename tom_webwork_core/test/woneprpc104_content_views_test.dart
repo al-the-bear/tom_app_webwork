@@ -32,9 +32,9 @@ const _idContainer = '00000000-0000-4000-8000-00000000090a';
 
 WebworkDocument _doc() {
   final d = WebworkDocument(rootId: _idRoot);
-  d.adoptSection(WebworkSection(
+  d.attachSection(WebworkSection(
       id: _idRoot, headline: 'Root', type: WebworkSectionType.container));
-  d.adoptSection(WebworkSection(
+  d.attachSection(WebworkSection(
     id: _idTodo,
     headline: 'Tasks',
     type: WebworkSectionType.todo,
@@ -45,7 +45,7 @@ WebworkDocument _doc() {
       ],
     },
   ));
-  d.adoptSection(WebworkSection(
+  d.attachSection(WebworkSection(
     id: _idSheet,
     headline: 'Numbers',
     type: WebworkSectionType.spreadsheet,
@@ -61,7 +61,7 @@ WebworkDocument _doc() {
       },
     },
   ));
-  d.adoptSection(WebworkSection(
+  d.attachSection(WebworkSection(
     id: _idPassword,
     headline: 'Bank',
     type: WebworkSectionType.password,
@@ -70,7 +70,7 @@ WebworkDocument _doc() {
     // view never turns it into a value.
     content: {'UserName': 'alexis', 'Password': 'hunter2', 'URL': 'https://b'},
   ));
-  d.adoptSection(WebworkSection(
+  d.attachSection(WebworkSection(
     id: _idText,
     headline: 'Note',
     type: WebworkSectionType.text,
@@ -89,7 +89,7 @@ WebworkDocument _doc() {
       ],
     },
   ));
-  d.adoptSection(WebworkSection(
+  d.attachSection(WebworkSection(
     id: _idCalendar,
     headline: 'Dates',
     type: WebworkSectionType.calendar,
@@ -104,7 +104,7 @@ WebworkDocument _doc() {
       ],
     },
   ));
-  d.adoptSection(WebworkSection(
+  d.attachSection(WebworkSection(
     id: _idKanban,
     headline: 'Board',
     type: WebworkSectionType.kanban,
@@ -125,13 +125,13 @@ WebworkDocument _doc() {
       ],
     },
   ));
-  d.adoptSection(WebworkSection(
+  d.attachSection(WebworkSection(
     id: _idScript,
     headline: 'Automation',
     type: WebworkSectionType.script,
     content: {'language': 'dart', 'source': 'int main() => 1;'},
   ));
-  d.adoptSection(WebworkSection(
+  d.attachSection(WebworkSection(
     id: _idDataset,
     headline: 'Table',
     type: WebworkSectionType.dataset,
@@ -150,7 +150,7 @@ WebworkDocument _doc() {
       ],
     },
   ));
-  d.adoptSection(WebworkSection(
+  d.attachSection(WebworkSection(
       id: _idContainer,
       headline: 'Folder',
       type: WebworkSectionType.container));

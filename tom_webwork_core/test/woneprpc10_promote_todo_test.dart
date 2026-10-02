@@ -19,13 +19,13 @@ const codec = WebworkTodoCodec();
 
 WebworkDocument documentWith({List<Map<String, Object?>>? items}) {
   final document = WebworkDocument(rootId: idRoot)
-    ..adoptSection(WebworkSection(
+    ..attachSection(WebworkSection(
       id: idRoot,
       headline: 'Root',
       type: WebworkSectionType.container,
       children: [const WebworkChild(ref: WebworkRef(sectionId: idTodos))],
     ))
-    ..adoptSection(WebworkSection(
+    ..attachSection(WebworkSection(
       id: idTodos,
       headline: 'Sprint',
       type: WebworkSectionType.todo,
@@ -269,7 +269,7 @@ void main() {
   group('WONEPRPC10 — refusals', () {
     test('WONEPRPC10-11: a non-todo host is refused', () {
       final document = documentWith();
-      document.adoptSection(WebworkSection(
+      document.attachSection(WebworkSection(
         id: idNew,
         headline: 'Notes',
         type: WebworkSectionType.text,

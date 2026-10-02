@@ -105,6 +105,7 @@ export 'src/model/slug.dart';
 export 'src/model/todo.dart';
 export 'src/model/todo_index.dart';
 export 'src/model/todo_list.dart';
+export 'src/model/tree_path.dart';
 export 'src/model/undo.dart';
 export 'src/formula/formula_rewrite.dart';
 export 'src/ops/extract.dart';

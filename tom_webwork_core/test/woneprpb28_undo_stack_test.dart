@@ -27,7 +27,7 @@ const _scripting = WebworkPreferences.scriptingGroup;
 
 WebworkDocument documentWithRoot() {
   final doc = WebworkDocument(rootId: 'root');
-  doc.adoptSection(WebworkSection(
+  doc.attachSection(WebworkSection(
     id: 'root',
     headline: 'Root',
     type: WebworkSectionType.container,

@@ -30,19 +30,20 @@ const idRoot = '7f3c9e21-1111-4a5b-8c6d-000000000001';
 const idNote = '7f3c9e21-2222-4a5b-8c6d-000000000002';
 
 WebworkDocument doc({String headline = 'Note'}) {
-  final d = WebworkDocument(rootId: idRoot);
-  d.adoptSection(WebworkSection(
-    id: idRoot,
-    headline: 'Root',
-    type: WebworkSectionType.container,
-    children: [WebworkChild(ref: WebworkRef(sectionId: idNote))],
-  ));
-  d.adoptSection(WebworkSection(
-    id: idNote,
-    headline: headline,
-    type: WebworkSectionType.text,
-    content: {'text': 'A note.'},
-  ));
+  final d = WebworkDocument.of(rootId: idRoot, sections: [
+    WebworkSection(
+      id: idRoot,
+      headline: 'Root',
+      type: WebworkSectionType.container,
+      children: [WebworkChild(ref: WebworkRef(sectionId: idNote))],
+    ),
+    WebworkSection(
+      id: idNote,
+      headline: headline,
+      type: WebworkSectionType.text,
+      content: {'text': 'A note.'},
+    ),
+  ]);
   d.markClean();
   return d;
 }

@@ -79,7 +79,7 @@ DateTime at(int minutes) => t0.add(Duration(minutes: minutes));
 
 WebworkDocument sampleDoc() {
   final doc = WebworkDocument(rootId: idRoot);
-  doc.adoptSection(
+  doc.attachSection(
     WebworkSection(
       id: idRoot,
       headline: 'Sync Handbook',
@@ -92,7 +92,7 @@ WebworkDocument sampleDoc() {
       ],
     ),
   );
-  doc.adoptSection(
+  doc.attachSection(
     WebworkSection(
       id: idIntro,
       headline: 'Introduction',
@@ -102,7 +102,7 @@ WebworkDocument sampleDoc() {
       content: {'text': 'original intro'},
     ),
   );
-  doc.adoptSection(
+  doc.attachSection(
     WebworkSection(
       id: idTasks,
       headline: 'Open Tasks',

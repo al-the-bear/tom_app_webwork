@@ -11,7 +11,9 @@ import 'package:tom_webwork_ui/tom_webwork_ui.dart';
 const id = 'd8200000-0000-4000-8000-000000000001';
 
 WebworkContentViewContext context(WebworkSection section) {
-  final doc = WebworkDocument(rootId: id)..adoptSection(section);
+  final doc = WebworkDocument.of(rootId: id, sections: [
+    section,
+  ]);
   return WebworkContentViewContext(
     scope: WebworkRenderScope(
       document: doc,

@@ -11,18 +11,19 @@ const idA = '00000000-0000-4000-8000-000000000002';
 const idB = '00000000-0000-4000-8000-000000000003';
 
 WebworkDocument doc({String root = idRoot}) {
-  final d = WebworkDocument(rootId: root);
-  d.adoptSection(WebworkSection(
-    id: root,
-    headline: 'Root',
-    type: WebworkSectionType.container,
-    children: [
-      WebworkChild(ref: WebworkRef(sectionId: idA)),
-      WebworkChild(ref: WebworkRef(sectionId: idB)),
-    ],
-  ));
-  d.adoptSection(WebworkSection(id: idA, headline: 'A', type: WebworkSectionType.text));
-  d.adoptSection(WebworkSection(id: idB, headline: 'B', type: WebworkSectionType.text));
+  final d = WebworkDocument.of(rootId: root, sections: [
+    WebworkSection(
+      id: root,
+      headline: 'Root',
+      type: WebworkSectionType.container,
+      children: [
+        WebworkChild(ref: WebworkRef(sectionId: idA)),
+        WebworkChild(ref: WebworkRef(sectionId: idB)),
+      ],
+    ),
+    WebworkSection(id: idA, headline: 'A', type: WebworkSectionType.text),
+    WebworkSection(id: idB, headline: 'B', type: WebworkSectionType.text),
+  ]);
   return d;
 }
 

@@ -30,7 +30,7 @@ String locatorFor(int n) => 'mem:/library/doc$n.webwork';
 
 WebworkDocument seedDoc() {
   final doc = WebworkDocument(rootId: idRoot);
-  doc.adoptSection(
+  doc.attachSection(
     WebworkSection(
       id: idRoot,
       headline: 'Handbook',
@@ -40,7 +40,7 @@ WebworkDocument seedDoc() {
       children: [WebworkChild(ref: WebworkRef(sectionId: idIntro))],
     ),
   );
-  doc.adoptSection(
+  doc.attachSection(
     WebworkSection(
       id: idIntro,
       headline: 'Introduction',

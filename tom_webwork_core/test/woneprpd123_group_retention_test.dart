@@ -22,7 +22,7 @@ String _id(int n) =>
 
 WebworkDocument _document() {
   final doc = WebworkDocument(rootId: _root)
-    ..adoptSection(
+    ..attachSection(
       WebworkSection(
         id: _root,
         headline: 'Root',

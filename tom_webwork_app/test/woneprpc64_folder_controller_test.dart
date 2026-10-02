@@ -34,21 +34,22 @@ const idAppointment = 'c6400000-8888-4000-8000-000000000001';
 final t0 = DateTime.utc(2026, 9, 21, 9);
 
 WebworkDocument document() {
-  final doc = WebworkDocument(rootId: idRoot);
-  doc.adoptSection(WebworkSection(
-    id: idRoot,
-    headline: 'Handbook',
-    type: WebworkSectionType.container,
-    created: t0,
-    children: const [WebworkChild(ref: WebworkRef(sectionId: idTasks))],
-  ));
-  doc.adoptSection(WebworkSection(
-    id: idTasks,
-    headline: 'Open Tasks',
-    type: WebworkSectionType.text,
-    created: t0,
-    content: {'text': 'base tasks'},
-  ));
+  final doc = WebworkDocument.of(rootId: idRoot, sections: [
+    WebworkSection(
+      id: idRoot,
+      headline: 'Handbook',
+      type: WebworkSectionType.container,
+      created: t0,
+      children: const [WebworkChild(ref: WebworkRef(sectionId: idTasks))],
+    ),
+    WebworkSection(
+      id: idTasks,
+      headline: 'Open Tasks',
+      type: WebworkSectionType.text,
+      created: t0,
+      content: {'text': 'base tasks'},
+    ),
+  ]);
   return doc;
 }
 

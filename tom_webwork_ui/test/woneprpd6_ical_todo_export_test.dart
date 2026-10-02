@@ -73,25 +73,26 @@ class _Actions implements WebworkShellActions {
 }
 
 WebworkDocument _doc() {
-  final d = WebworkDocument(rootId: _idRoot);
-  d.adoptSection(WebworkSection(
-    id: _idRoot,
-    headline: 'Handbook',
-    type: WebworkSectionType.container,
-    children: const [
-      WebworkChild(ref: WebworkRef(sectionId: _idCalendar)),
-      WebworkChild(ref: WebworkRef(sectionId: _idTodos)),
-      WebworkChild(ref: WebworkRef(sectionId: _idOtherTodos)),
-      WebworkChild(ref: WebworkRef(sectionId: _idText)),
-    ],
-  ));
+  final d = WebworkDocument.of(rootId: _idRoot, sections: [
+    WebworkSection(
+      id: _idRoot,
+      headline: 'Handbook',
+      type: WebworkSectionType.container,
+      children: const [
+        WebworkChild(ref: WebworkRef(sectionId: _idCalendar)),
+        WebworkChild(ref: WebworkRef(sectionId: _idTodos)),
+        WebworkChild(ref: WebworkRef(sectionId: _idOtherTodos)),
+        WebworkChild(ref: WebworkRef(sectionId: _idText)),
+      ],
+    ),
+  ]);
   for (final (id, headline, type) in [
     (_idCalendar, 'Team calendar', WebworkSectionType.calendar),
     (_idTodos, 'Team tasks', WebworkSectionType.todo),
     (_idOtherTodos, 'Release tasks', WebworkSectionType.todo),
     (_idText, 'Chapter 1', WebworkSectionType.text),
   ]) {
-    d.adoptSection(WebworkSection(id: id, headline: headline, type: type));
+    d.attachSection(WebworkSection(id: id, headline: headline, type: type));
   }
   const WebworkCalendarCodec().storeAppointmentsInSection(
     d.sections[_idCalendar]!,

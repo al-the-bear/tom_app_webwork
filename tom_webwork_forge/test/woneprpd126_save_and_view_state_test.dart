@@ -24,33 +24,28 @@ const _idA = 'd1260000-0000-4000-8000-000000000002';
 const _idB = 'd1260000-0000-4000-8000-000000000003';
 const _secret = 'the body that must never reach Forge';
 
-WebworkDocument _doc() => WebworkDocument(rootId: _idRoot)
-  ..adoptSection(
-    WebworkSection(
-      id: _idRoot,
-      headline: 'Root',
-      type: WebworkSectionType.container,
-      children: const [
-        WebworkChild(ref: WebworkRef(sectionId: _idA)),
-        WebworkChild(ref: WebworkRef(sectionId: _idB)),
-      ],
-    ),
-  )
-  ..adoptSection(
-    WebworkSection(
-      id: _idA,
-      headline: 'Chapter A',
-      type: WebworkSectionType.text,
-      content: const {'text': _secret},
-    ),
-  )
-  ..adoptSection(
-    WebworkSection(
-      id: _idB,
-      headline: 'Chapter B',
-      type: WebworkSectionType.text,
-    ),
-  );
+WebworkDocument _doc() => WebworkDocument.of(rootId: _idRoot, sections: [
+  WebworkSection(
+    id: _idRoot,
+    headline: 'Root',
+    type: WebworkSectionType.container,
+    children: const [
+      WebworkChild(ref: WebworkRef(sectionId: _idA)),
+      WebworkChild(ref: WebworkRef(sectionId: _idB)),
+    ],
+  ),
+  WebworkSection(
+    id: _idA,
+    headline: 'Chapter A',
+    type: WebworkSectionType.text,
+    content: const {'text': _secret},
+  ),
+  WebworkSection(
+    id: _idB,
+    headline: 'Chapter B',
+    type: WebworkSectionType.text,
+  ),
+]);
 
 /// A hosted editor over an in-memory remote that already holds the document.
 Future<({WebworkAppState app, ForgeWebworkEditor editor})> _hosted() async {

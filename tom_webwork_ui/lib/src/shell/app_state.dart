@@ -260,8 +260,8 @@ class WebworkAppState extends ChangeNotifier {
   final Map<String, WebworkUndoStack> _undo = {};
 
   /// One subscription per open document, relaying its §8.4 conflict records
-  /// into the shell's queue. Keyed on locator and rebuilt whenever the model
-  /// is, for the reason [_bindModel] gives.
+  /// into the shell's queue. Keyed on locator and rebuilt when the locator is
+  /// re-opened with a new model, for the reason [_bindModel] gives.
   final Map<String, StreamSubscription<WebworkChangeEvent>> _conflictFeeds = {};
 
   /// The D8 §3.3 todo index per open document, converged from the same §8.2
@@ -350,11 +350,11 @@ class WebworkAppState extends ChangeNotifier {
 
   /// The D2 §7 undo history for [locator], or null when it is not open.
   ///
-  /// The history is bound to a *model*, not a locator, and [_syncIndex] drops
-  /// it when the model is replaced: a merge (§8.3) hands the handle a converged
-  /// document, and inverses captured against the model it replaced may name
-  /// sections that converged document does not have. An empty history after a
-  /// merge is a truthful one; a stale history is a crash waiting for a keypress.
+  /// The history is bound to a *model*, and a model lives as long as its
+  /// handle. A merge — a lost save race or a D28 sync pull — is applied to the
+  /// open document as one entry of this history (D2 §7), so the history
+  /// survives it and Undo reverses it in one step. Only re-opening the locator
+  /// replaces the model, and [_syncIndex] then binds a fresh history to it.
   WebworkUndoStack? undoFor(String locator) => _undo[locator];
 
   /// Undoes the newest entry of [locator]'s history and reports the result to
@@ -457,13 +457,12 @@ class WebworkAppState extends ChangeNotifier {
 
   /// Runs the same mirror pass a workspace change runs.
   ///
-  /// Not merely a `notifyListeners()`, because a sync cycle is the one thing
-  /// that replaces an open document's *model* without going through the
-  /// workspace: D28's engine reassigns `WebworkOpenDocument.document` after a
-  /// §8.3 merge. Everything keyed on model identity — the undo history and the
-  /// search index — is stale from that moment, and this is the only
-  /// notification that says so. The pass is idempotent, so running it for the
-  /// annotation and AI controllers too costs nothing.
+  /// A sync cycle changes what is open in only one way — a sync unit tracked
+  /// or released — and a merge it performs reaches every model-bound service
+  /// on the document's own change stream (D2 §7, §8.2), so the pass has
+  /// nothing to rebind for it. The pass is idempotent, so running it for the
+  /// sync, annotation, AI and script controllers alike costs nothing and keeps
+  /// one place that decides what is bound.
   void _onSyncChanged() {
     _syncIndex();
     notifyListeners();
@@ -521,15 +520,15 @@ class WebworkAppState extends ChangeNotifier {
     _refreshIndexAnnotations();
   }
 
-  /// Binds the two services that are keyed on *model identity* — the undo
-  /// history and the search index — to [locator]'s current [document].
+  /// Binds the services that are keyed on *model identity* — the undo history,
+  /// the search index and the shell's reactions — to [locator]'s current
+  /// [document].
   ///
-  /// Runs on every pass rather than only on first sight, because a document can
-  /// be *replaced* without being closed: that is what a §8.3 merge does, from
-  /// a save or from a D28 sync cycle. Both services are wrong the moment it
-  /// happens, and in different ways — a surviving history holds inverses
-  /// against a model nobody is editing any more, and a surviving index answers
-  /// searches from text the converged document may no longer contain.
+  /// A merge never replaces the model: it is applied to the open document as
+  /// one group whose events every subscription here already hears, and the
+  /// history keeps everything before it (D2 §7). The identity check remains
+  /// for the one case that does replace it — the workspace re-opening a
+  /// locator that is already open, which hands over a new handle.
   void _bindModel(String locator, WebworkDocument document) {
     _reportStripped(locator, document);
     final existing = _undo[locator];
@@ -657,9 +656,9 @@ class WebworkAppState extends ChangeNotifier {
   /// the relay admits from, so the queue must never hold a record it lacks.
   ///
   /// The subscription is per model rather than per locator because the model is
-  /// what emits: a §8.3 merge — from a save or a sync cycle — *replaces* the
-  /// open document, and a subscription left on the old one would relay a
-  /// document nobody is editing while the new one's records never arrived.
+  /// what emits. A §8.3 merge records and resolves conflicts on the open
+  /// document itself, so it reaches the queue through this subscription; only
+  /// a re-open, which replaces the model, needs a new one.
   void _bindShellReactions(String locator, WebworkDocument document) {
     unawaited(_conflictFeeds.remove(locator)?.cancel());
     _conflictFeeds[locator] = document.changes.listen((event) {

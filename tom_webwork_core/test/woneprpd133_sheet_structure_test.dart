@@ -38,7 +38,7 @@ Map<String, Object?> hostBody() => {
 
 WebworkDocument documentWith({Map<String, Object?>? reader}) {
   final document = WebworkDocument(rootId: idRoot)
-    ..adoptSection(
+    ..attachSection(
       WebworkSection(
         id: idRoot,
         headline: 'Root',
@@ -50,7 +50,7 @@ WebworkDocument documentWith({Map<String, Object?>? reader}) {
         ],
       ),
     )
-    ..adoptSection(
+    ..attachSection(
       WebworkSection(
         id: idHost,
         headline: 'Host',
@@ -59,7 +59,7 @@ WebworkDocument documentWith({Map<String, Object?>? reader}) {
       ),
     );
   if (reader != null) {
-    document.adoptSection(
+    document.attachSection(
       WebworkSection(
         id: idReader,
         headline: 'Reader',
@@ -252,7 +252,7 @@ void main() {
         'its reversal joins the host history', () async {
       final home = documentWith();
       final elsewhere = WebworkDocument(rootId: idRoot)
-        ..adoptSection(
+        ..attachSection(
           WebworkSection(
             id: idRoot,
             headline: 'Other root',
@@ -260,7 +260,7 @@ void main() {
             children: [const WebworkChild(ref: WebworkRef.section(idReader))],
           ),
         )
-        ..adoptSection(
+        ..attachSection(
           WebworkSection(
             id: idReader,
             headline: 'Reader',

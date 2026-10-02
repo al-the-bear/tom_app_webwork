@@ -14,9 +14,10 @@ import 'package:tom_webwork_ui/tom_webwork_ui.dart';
 void main() {
   test('D108-U1: for a section in two places, the breadcrumb\'s parent is the '
       'slot a "beside" insert uses [0930]', () {
-    final doc = WebworkDocument(rootId: 'root');
-    doc.adoptSection(WebworkSection(
-        id: 'root', headline: 'Root', type: WebworkSectionType.container));
+    final doc = WebworkDocument.of(rootId: 'root', sections: [
+      WebworkSection(
+      id: 'root', headline: 'Root', type: WebworkSectionType.container),
+    ]);
     // The map meets B first; the tree reads A first.
     doc.createSection(
         id: 'B', type: WebworkSectionType.container, parentId: 'root', index: 0);

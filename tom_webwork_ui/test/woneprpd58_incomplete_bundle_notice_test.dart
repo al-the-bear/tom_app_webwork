@@ -20,25 +20,26 @@ const idMail = 'd5810000-0000-4000-8000-000000000004';
 
 WebworkDocument document({List<String> passwords = const []}) {
   final ids = {'Bank': idBank, 'Mail': idMail};
-  final d = WebworkDocument(rootId: idRoot);
-  d.adoptSection(WebworkSection(
-    id: idRoot,
-    headline: 'Root',
-    type: WebworkSectionType.container,
-    children: [
-      WebworkChild(ref: WebworkRef(sectionId: idNotes)),
-      for (final name in passwords)
-        WebworkChild(ref: WebworkRef(sectionId: ids[name]!)),
-    ],
-  ));
-  d.adoptSection(WebworkSection(
-    id: idNotes,
-    headline: 'Notes',
-    type: WebworkSectionType.text,
-    content: {'text': 'plain'},
-  ));
+  final d = WebworkDocument.of(rootId: idRoot, sections: [
+    WebworkSection(
+      id: idRoot,
+      headline: 'Root',
+      type: WebworkSectionType.container,
+      children: [
+        WebworkChild(ref: WebworkRef(sectionId: idNotes)),
+        for (final name in passwords)
+          WebworkChild(ref: WebworkRef(sectionId: ids[name]!)),
+      ],
+    ),
+    WebworkSection(
+      id: idNotes,
+      headline: 'Notes',
+      type: WebworkSectionType.text,
+      content: {'text': 'plain'},
+    ),
+  ]);
   for (final name in passwords) {
-    d.adoptSection(WebworkSection(
+    d.attachSection(WebworkSection(
       id: ids[name]!,
       headline: name,
       type: WebworkSectionType.password,

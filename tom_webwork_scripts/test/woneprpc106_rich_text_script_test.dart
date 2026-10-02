@@ -24,46 +24,47 @@ const idRoot = '7f3c9e21-1111-4a5b-8c6d-000000000301';
 const idText = '7f3c9e21-2222-4a5b-8c6d-000000000302';
 
 WebworkDocument sampleDoc() {
-  final doc = WebworkDocument(rootId: idRoot);
-  doc.adoptSection(WebworkSection(
-    id: idRoot,
-    headline: 'Programmable Handbook',
-    type: WebworkSectionType.container,
-    children: [WebworkChild(ref: WebworkRef(sectionId: idText))],
-  ));
-  doc.adoptSection(WebworkSection(
-    id: idText,
-    headline: 'Chapter',
-    type: WebworkSectionType.text,
-    content: {
-      'blocks': [
-        {
-          'type': 'heading',
-          'id': 'h1',
-          'data': {
-            'level': 1,
-            'delta': [
-              {'insert': 'Introduction'},
-            ],
+  final doc = WebworkDocument.of(rootId: idRoot, sections: [
+    WebworkSection(
+      id: idRoot,
+      headline: 'Programmable Handbook',
+      type: WebworkSectionType.container,
+      children: [WebworkChild(ref: WebworkRef(sectionId: idText))],
+    ),
+    WebworkSection(
+      id: idText,
+      headline: 'Chapter',
+      type: WebworkSectionType.text,
+      content: {
+        'blocks': [
+          {
+            'type': 'heading',
+            'id': 'h1',
+            'data': {
+              'level': 1,
+              'delta': [
+                {'insert': 'Introduction'},
+              ],
+            },
           },
-        },
-        {
-          'type': 'paragraph',
-          'id': 'p1',
-          'data': {
-            'delta': [
-              {'insert': 'The first '},
-              {
-                'insert': 'paragraph',
-                'attributes': {'bold': true},
-              },
-              {'insert': '.'},
-            ],
+          {
+            'type': 'paragraph',
+            'id': 'p1',
+            'data': {
+              'delta': [
+                {'insert': 'The first '},
+                {
+                  'insert': 'paragraph',
+                  'attributes': {'bold': true},
+                },
+                {'insert': '.'},
+              ],
+            },
           },
-        },
-      ],
-    },
-  ));
+        ],
+      },
+    ),
+  ]);
   return doc;
 }
 

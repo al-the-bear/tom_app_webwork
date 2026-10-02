@@ -53,14 +53,13 @@ void main() {
       final provider = AnthropicWebworkAiProvider(selector: selector);
       expect(provider.capabilities.canUseTools, isFalse);
 
-      final document = WebworkDocument(rootId: 'root')
-        ..adoptSection(
-          WebworkSection(
-            id: 'root',
-            headline: 'Root',
-            type: WebworkSectionType.container,
-          ),
-        );
+      final document = WebworkDocument.of(rootId: 'root', sections: [
+        WebworkSection(
+          id: 'root',
+          headline: 'Root',
+          type: WebworkSectionType.container,
+        ),
+      ]);
       final binding = WebworkAgentToolBinding(
         context: WebworkAgentToolContext(
           invocation: WebworkAgentInvocation.mint(),

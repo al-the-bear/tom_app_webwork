@@ -48,7 +48,7 @@ WebworkDocument documentWith({
   List<WebworkTodo> stored = const [],
 }) {
   final document = WebworkDocument(rootId: _idRoot);
-  document.adoptSection(WebworkSection(
+  document.attachSection(WebworkSection(
     id: _idRoot,
     headline: 'Root',
     type: WebworkSectionType.container,
@@ -57,7 +57,7 @@ WebworkDocument documentWith({
       if (todoSection) const WebworkChild(ref: WebworkRef(sectionId: _idTodos)),
     ],
   ));
-  document.adoptSection(WebworkSection(
+  document.attachSection(WebworkSection(
     id: _idCalendar,
     headline: 'Team calendar',
     type: WebworkSectionType.calendar,
@@ -68,7 +68,7 @@ WebworkDocument documentWith({
       headline: 'Team tasks',
       type: WebworkSectionType.todo,
     );
-    document.adoptSection(section);
+    document.attachSection(section);
     const WebworkTodoCodec()
         .storeListInSection(section, WebworkTodoList(items: stored));
   }

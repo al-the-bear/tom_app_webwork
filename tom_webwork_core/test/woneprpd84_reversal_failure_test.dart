@@ -19,7 +19,7 @@ const idA = 'd8400000-0000-4000-8000-000000000002';
 const idB = 'd8400000-0000-4000-8000-000000000003';
 
 WebworkDocument doc() => WebworkDocument(rootId: idRoot)
-  ..adoptSection(
+  ..attachSection(
     WebworkSection(
       id: idRoot,
       headline: 'Root',
@@ -30,10 +30,10 @@ WebworkDocument doc() => WebworkDocument(rootId: idRoot)
       ],
     ),
   )
-  ..adoptSection(
+  ..attachSection(
     WebworkSection(id: idA, headline: 'A', type: WebworkSectionType.text),
   )
-  ..adoptSection(
+  ..attachSection(
     WebworkSection(id: idB, headline: 'B', type: WebworkSectionType.text),
   );
 
@@ -69,7 +69,7 @@ void main() {
     expect(notice.level, WebworkDiagnosticLevel.error);
     expect(notice.message, contains('Rename'));
     expect(notice.message, contains('Nothing in the step was changed'));
-    expect(notice.fields['error'], 'WebworkFormatException');
+    expect(notice.fields['error'], 'ArgumentError');
     expect(notice.fields.values.join(), isNot(contains('A, revised')),
         reason: 'no section content in a finding');
   });

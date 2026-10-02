@@ -20,42 +20,37 @@ const idTodo = 'd8200000-0000-4000-8000-000000000002';
 const idBoard = 'd8200000-0000-4000-8000-000000000003';
 
 WebworkDocument doc() {
-  final d = WebworkDocument(rootId: idRoot)
-    ..adoptSection(
-      WebworkSection(
-        id: idRoot,
-        headline: 'Root',
-        type: WebworkSectionType.container,
-      ),
-    )
-    ..adoptSection(
-      WebworkSection(
-        id: idTodo,
-        headline: 'Sprint',
-        type: WebworkSectionType.todo,
-        content: {
-          'items': [
-            for (var i = 1; i <= 30; i++)
-              {'id': 'i$i', 'title': 'Item $i', 'status': 'not-started'},
-          ],
-        },
-      ),
-    )
-    ..adoptSection(
-      WebworkSection(
-        id: idBoard,
-        headline: 'Board',
-        type: WebworkSectionType.kanban,
-        content: {
-          'columns': [
-            {
-              'name': 'Open',
-              'match': {'status': 'not-started'},
-            },
-          ],
-        },
-      ),
-    );
+  final d = WebworkDocument.of(rootId: idRoot, sections: [
+    WebworkSection(
+      id: idRoot,
+      headline: 'Root',
+      type: WebworkSectionType.container,
+    ),
+    WebworkSection(
+      id: idTodo,
+      headline: 'Sprint',
+      type: WebworkSectionType.todo,
+      content: {
+        'items': [
+          for (var i = 1; i <= 30; i++)
+            {'id': 'i$i', 'title': 'Item $i', 'status': 'not-started'},
+        ],
+      },
+    ),
+    WebworkSection(
+      id: idBoard,
+      headline: 'Board',
+      type: WebworkSectionType.kanban,
+      content: {
+        'columns': [
+          {
+            'name': 'Open',
+            'match': {'status': 'not-started'},
+          },
+        ],
+      },
+    ),
+  ]);
   d.insertChild(idRoot, null, const WebworkRef(sectionId: idTodo));
   d.insertChild(idRoot, null, const WebworkRef(sectionId: idBoard));
   return d;

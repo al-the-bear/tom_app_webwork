@@ -43,7 +43,7 @@ Credentials get testKey =>
 WebworkDocument docWith(Iterable<int> indexes, {String body = 'base'}) {
   final ids = indexes.map(idAt).toList();
   final doc = WebworkDocument(rootId: idRoot);
-  doc.adoptSection(WebworkSection(
+  doc.attachSection(WebworkSection(
     id: idRoot,
     headline: 'Handbook',
     type: WebworkSectionType.container,
@@ -53,7 +53,7 @@ WebworkDocument docWith(Iterable<int> indexes, {String body = 'base'}) {
     ],
   ));
   for (final id in ids) {
-    doc.adoptSection(WebworkSection(
+    doc.attachSection(WebworkSection(
       id: id,
       headline: 'Section $id',
       type: WebworkSectionType.text,

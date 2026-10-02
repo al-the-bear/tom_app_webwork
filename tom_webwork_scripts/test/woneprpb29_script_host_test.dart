@@ -34,21 +34,22 @@ const idNew2 = '7f3c9e21-4444-4a5b-8c6d-000000000004';
 final t0 = DateTime.utc(2026, 8, 10, 9, 0, 0);
 
 WebworkDocument sampleDoc() {
-  final doc = WebworkDocument(rootId: idRoot);
-  doc.adoptSection(WebworkSection(
-    id: idRoot,
-    headline: 'Programmable Handbook',
-    type: WebworkSectionType.container,
-    created: t0,
-    children: [WebworkChild(ref: WebworkRef(sectionId: idNote))],
-  ));
-  doc.adoptSection(WebworkSection(
-    id: idNote,
-    headline: 'Note',
-    type: WebworkSectionType.text,
-    created: t0,
-    content: {'text': 'A note.'},
-  ));
+  final doc = WebworkDocument.of(rootId: idRoot, sections: [
+    WebworkSection(
+      id: idRoot,
+      headline: 'Programmable Handbook',
+      type: WebworkSectionType.container,
+      created: t0,
+      children: [WebworkChild(ref: WebworkRef(sectionId: idNote))],
+    ),
+    WebworkSection(
+      id: idNote,
+      headline: 'Note',
+      type: WebworkSectionType.text,
+      created: t0,
+      content: {'text': 'A note.'},
+    ),
+  ]);
   return doc;
 }
 
@@ -441,7 +442,7 @@ int main() {
         () async {
       const idPassword = '7f3c9e21-5555-4a5b-8c6d-000000000005';
       final doc = sampleDoc();
-      doc.adoptSection(WebworkSection(
+      doc.attachSection(WebworkSection(
         id: idPassword,
         headline: 'Bank',
         type: WebworkSectionType.password,

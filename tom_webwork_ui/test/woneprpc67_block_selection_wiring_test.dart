@@ -33,35 +33,32 @@ const locator = 'memory:c67.webwork';
 const idRoot = 'c6700000-0000-4a5b-8c6d-00000000aaaa';
 const idText = 'c6700000-0000-4a5b-8c6d-00000000bbbb';
 
-WebworkDocument _doc() => WebworkDocument(rootId: idRoot)
-  ..adoptSection(
-    WebworkSection(
-      id: idRoot,
-      headline: 'Root',
-      type: WebworkSectionType.container,
-      children: const [WebworkChild(ref: WebworkRef(sectionId: idText))],
-    ),
-  )
-  ..adoptSection(
-    WebworkSection(
-      id: idText,
-      headline: 'A note',
-      type: WebworkSectionType.text,
-      content: {
-        'blocks': [
-          {
-            'id': 'blk-one',
-            'type': 'paragraph',
-            'data': {
-              'delta': [
-                {'insert': 'Hello'},
-              ],
-            },
+WebworkDocument _doc() => WebworkDocument.of(rootId: idRoot, sections: [
+  WebworkSection(
+    id: idRoot,
+    headline: 'Root',
+    type: WebworkSectionType.container,
+    children: const [WebworkChild(ref: WebworkRef(sectionId: idText))],
+  ),
+  WebworkSection(
+    id: idText,
+    headline: 'A note',
+    type: WebworkSectionType.text,
+    content: {
+      'blocks': [
+        {
+          'id': 'blk-one',
+          'type': 'paragraph',
+          'data': {
+            'delta': [
+              {'insert': 'Hello'},
+            ],
           },
-        ],
-      },
-    ),
-  );
+        },
+      ],
+    },
+  ),
+]);
 
 /// A stand-in content view that reports whatever the test tells it to.
 ///

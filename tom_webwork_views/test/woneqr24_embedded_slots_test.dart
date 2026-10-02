@@ -48,17 +48,16 @@ WebworkSection textSection(String id, String headline, String text) =>
 
 /// A document whose root holds [sections] as ordinary children.
 WebworkDocument document(List<WebworkSection> sections) {
-  final d = WebworkDocument(rootId: idRoot)
-    ..adoptSection(
-      WebworkSection(
-        id: idRoot,
-        headline: 'Root',
-        type: WebworkSectionType.container,
-      ),
-    );
+  final d = WebworkDocument.of(rootId: idRoot, sections: [
+    WebworkSection(
+      id: idRoot,
+      headline: 'Root',
+      type: WebworkSectionType.container,
+    ),
+  ]);
   for (final section in sections) {
     d
-      ..adoptSection(section)
+      ..attachSection(section)
       ..insertChild(idRoot, null, WebworkRef(sectionId: section.id));
   }
   return d;
@@ -173,7 +172,7 @@ void main() {
       type: WebworkSectionType.container,
     );
     final d = document([host])
-      ..adoptSection(textSection(idPart, 'Extracted', 'Contained text'));
+      ..attachSection(textSection(idPart, 'Extracted', 'Contained text'));
     d.insertChild(
       idHost,
       null,
@@ -197,7 +196,7 @@ void main() {
       content: const {'appointments': []},
     );
     final d = document([host])
-      ..adoptSection(textSection(idPart, 'Notes', 'Calendar note'));
+      ..attachSection(textSection(idPart, 'Notes', 'Calendar note'));
     d.insertChild(
       idHost,
       null,

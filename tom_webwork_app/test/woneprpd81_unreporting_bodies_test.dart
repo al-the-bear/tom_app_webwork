@@ -33,94 +33,81 @@ const idContainer = 'd8100000-0000-4000-8000-000000000006';
 const idNote = 'd8100000-0000-4000-8000-000000000007';
 
 WebworkDocument doc() {
-  final d = WebworkDocument(rootId: idRoot)
-    ..adoptSection(
-      WebworkSection(
-        id: idRoot,
-        headline: 'Root',
-        type: WebworkSectionType.container,
-      ),
-    )
-    ..adoptSection(
-      WebworkSection(
-        id: idTodo,
-        headline: 'Sprint',
-        type: WebworkSectionType.todo,
-        content: {
-          'items': [
-            {'id': 'i1', 'title': 'Ship the board', 'status': 'not-started'},
-          ],
-        },
-      ),
-    )
-    ..adoptSection(
-      WebworkSection(
-        id: idBoard,
-        headline: 'Board',
-        type: WebworkSectionType.kanban,
-        content: {
-          'columns': [
-            {
-              'name': 'Open',
-              'match': {'status': 'not-started'},
+  final d = WebworkDocument.of(rootId: idRoot, sections: [
+    WebworkSection(
+      id: idRoot,
+      headline: 'Root',
+      type: WebworkSectionType.container,
+    ),
+    WebworkSection(
+      id: idTodo,
+      headline: 'Sprint',
+      type: WebworkSectionType.todo,
+      content: {
+        'items': [
+          {'id': 'i1', 'title': 'Ship the board', 'status': 'not-started'},
+        ],
+      },
+    ),
+    WebworkSection(
+      id: idBoard,
+      headline: 'Board',
+      type: WebworkSectionType.kanban,
+      content: {
+        'columns': [
+          {
+            'name': 'Open',
+            'match': {'status': 'not-started'},
+          },
+        ],
+      },
+    ),
+    WebworkSection(
+      id: idScript,
+      headline: 'Script',
+      type: WebworkSectionType.script,
+      content: const {
+        'language': 'dart',
+        'source': 'void main() {\n  print(1);\n}\n',
+      },
+    ),
+    WebworkSection(
+      id: idDataset,
+      headline: 'Clients',
+      type: WebworkSectionType.dataset,
+      content: const {
+        'schema': [
+          {'name': 'name', 'type': 'text'},
+        ],
+        'records': [
+          {'id': 'r1', 'name': 'Acme'},
+        ],
+      },
+    ),
+    WebworkSection(
+      id: idNote,
+      headline: 'A note',
+      type: WebworkSectionType.text,
+      content: {
+        'blocks': [
+          {
+            'id': 'blk-one',
+            'type': 'paragraph',
+            'data': {
+              'delta': [
+                {'insert': 'Hello'},
+              ],
             },
-          ],
-        },
-      ),
-    )
-    ..adoptSection(
-      WebworkSection(
-        id: idScript,
-        headline: 'Script',
-        type: WebworkSectionType.script,
-        content: const {
-          'language': 'dart',
-          'source': 'void main() {\n  print(1);\n}\n',
-        },
-      ),
-    )
-    ..adoptSection(
-      WebworkSection(
-        id: idDataset,
-        headline: 'Clients',
-        type: WebworkSectionType.dataset,
-        content: const {
-          'schema': [
-            {'name': 'name', 'type': 'text'},
-          ],
-          'records': [
-            {'id': 'r1', 'name': 'Acme'},
-          ],
-        },
-      ),
-    )
-    ..adoptSection(
-      WebworkSection(
-        id: idNote,
-        headline: 'A note',
-        type: WebworkSectionType.text,
-        content: {
-          'blocks': [
-            {
-              'id': 'blk-one',
-              'type': 'paragraph',
-              'data': {
-                'delta': [
-                  {'insert': 'Hello'},
-                ],
-              },
-            },
-          ],
-        },
-      ),
-    )
-    ..adoptSection(
-      WebworkSection(
-        id: idContainer,
-        headline: 'Chapter',
-        type: WebworkSectionType.container,
-      ),
-    );
+          },
+        ],
+      },
+    ),
+    WebworkSection(
+      id: idContainer,
+      headline: 'Chapter',
+      type: WebworkSectionType.container,
+    ),
+  ]);
   for (final id in [idTodo, idBoard, idScript, idDataset, idContainer]) {
     d.insertChild(idRoot, null, WebworkRef(sectionId: id));
   }

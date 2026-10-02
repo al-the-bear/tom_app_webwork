@@ -42,8 +42,8 @@ const _idNote = '00000000-0000-4000-8000-0000000c1093';
 
 /// A document whose script renames a sibling **twice**, so "one undo entry" is
 /// a claim worth checking rather than a tautology.
-WebworkDocument _document() => WebworkDocument(rootId: _idRoot)
-  ..adoptSection(WebworkSection(
+WebworkDocument _document() => WebworkDocument.of(rootId: _idRoot, sections: [
+  WebworkSection(
     id: _idRoot,
     headline: 'Handbook',
     type: WebworkSectionType.container,
@@ -51,27 +51,28 @@ WebworkDocument _document() => WebworkDocument(rootId: _idRoot)
       WebworkChild(ref: WebworkRef(sectionId: _idScript)),
       WebworkChild(ref: WebworkRef(sectionId: _idNote)),
     ],
-  ))
-  ..adoptSection(WebworkSection(
-    id: _idScript,
-    headline: 'Tidy up',
-    type: WebworkSectionType.script,
-    content: const {
-      'language': 'dart',
-      'source': '''
-import 'package:webwork/webwork.dart';
+  ),
+  WebworkSection(
+      id: _idScript,
+      headline: 'Tidy up',
+      type: WebworkSectionType.script,
+      content: const {
+        'language': 'dart',
+        'source': '''
+  import 'package:webwork/webwork.dart';
 
-int main() {
-  var note = document.require('$_idNote');
-  note.headline = 'Renamed once';
-  note.headline = 'Renamed twice';
-  return document.sections.length;
-}
-''',
-    },
-  ))
-  ..adoptSection(WebworkSection(
-      id: _idNote, headline: 'Notes', type: WebworkSectionType.text))
+  int main() {
+    var note = document.require('$_idNote');
+    note.headline = 'Renamed once';
+    note.headline = 'Renamed twice';
+    return document.sections.length;
+  }
+  ''',
+      },
+    ),
+  WebworkSection(
+  id: _idNote, headline: 'Notes', type: WebworkSectionType.text),
+])
   ..markClean();
 
 /// A host that accepts a run and never answers.

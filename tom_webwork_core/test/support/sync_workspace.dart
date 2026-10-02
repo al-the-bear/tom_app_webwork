@@ -13,6 +13,8 @@ import 'package:tom_webwork_core/tom_webwork_github.dart';
 
 import 'package:tom_webwork_testkit/fake_github_server.dart';
 
+import 'section_fixtures.dart';
+
 const idRoot = 'c11c0de0-0000-4a5b-8c6d-000000000001';
 const idIntro = 'c11c0de0-0000-4a5b-8c6d-000000000002';
 const idTasks = 'c11c0de0-0000-4a5b-8c6d-000000000003';
@@ -27,7 +29,7 @@ String locatorFor(int n) => 'github:$slug/library/doc$n.webwork';
 
 WebworkDocument seedDoc() {
   final doc = WebworkDocument(rootId: idRoot);
-  doc.adoptSection(WebworkSection(
+  doc.attachSection(WebworkSection(
     id: idRoot,
     headline: 'Handbook',
     type: WebworkSectionType.container,
@@ -39,7 +41,7 @@ WebworkDocument seedDoc() {
     ],
   ));
   for (final id in const [idIntro, idTasks]) {
-    doc.adoptSection(WebworkSection(
+    doc.attachSection(WebworkSection(
       id: id,
       headline: id == idIntro ? 'Introduction' : 'Open Tasks',
       type: WebworkSectionType.text,
@@ -60,7 +62,7 @@ void editInPlace(WebworkOpenDocument open, String id, String body,
     {required DateTime when}) {
   final doc = open.document;
   doc.updateContent(id, {...doc.sections[id]!.content, 'text': body});
-  doc.adoptSection(WebworkSection(
+  doc.putSection(WebworkSection(
     id: id,
     headline: doc.sections[id]!.headline,
     type: doc.sections[id]!.type,
