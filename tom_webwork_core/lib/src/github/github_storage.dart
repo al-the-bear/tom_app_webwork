@@ -329,6 +329,21 @@ class WebworkGitHubStorage extends WebworkStorage {
   @override
   bool handles(String locator) => WebworkGitHubLocator.matches(locator);
 
+  /// `github/<owner>/<repo>`: tree listings and the default branch are kept
+  /// per repository, so a location naming a folder answers its repository.
+  /// Parsed leniently, because a location may name the repository root
+  /// (`github:owner/repo`), which is no document locator.
+  @override
+  List<String>? cacheMetaScope(String location) {
+    if (!handles(location)) return null;
+    final segments =
+        location.substring(WebworkGitHubLocator.scheme.length).split('/');
+    if (segments.length < 2 || segments[0].isEmpty) return null;
+    final repo = segments[1].split('@').first;
+    if (repo.isEmpty) return null;
+    return [_metaRoot, segments[0], repo];
+  }
+
   @override
   int? get maxObjectBytes => maxBlobBytes;
 
@@ -396,7 +411,7 @@ class WebworkGitHubStorage extends WebworkStorage {
   ) async {
     // Content-addressed, so a hit needs no revalidation (D3 §3.1) — and no
     // LFS check either, since only bytes that passed it are stored.
-    final held = await cache?.readBlob(sha);
+    final held = await cache?.readBlob(sha, owner: locator);
     if (held != null) return held;
     await authenticate();
     final bytes = await _wrap(
@@ -405,7 +420,12 @@ class WebworkGitHubStorage extends WebworkStorage {
       () => _api.git.getBlob(owner: loc.owner, repo: loc.repo, sha: sha),
     );
     webworkRefuseLfsPointer(locator, path, bytes, remedy: _lfsRemedy);
-    await cache?.writeBlob(sha, bytes, opaque: _isOpaque(path));
+    await cache?.writeBlob(
+      sha,
+      bytes,
+      opaque: _isOpaque(path),
+      owner: locator,
+    );
     return bytes;
   }
 
@@ -649,6 +669,7 @@ class WebworkGitHubStorage extends WebworkStorage {
           blob.key,
           blob.value.bytes,
           opaque: _isOpaque(blob.value.path),
+          owner: locator,
         );
       }
       final head = landed.objectShaFor(loc.path);

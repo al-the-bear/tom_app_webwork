@@ -70,6 +70,16 @@ class WebworkLocalFileActions implements WebworkShellActions {
   /// and the settings container is exactly that.
   WebworkLocationRegistry? locations;
 
+  /// Builds D3 §6's "Forget this repo/location" over [locations] and whatever
+  /// else the root holds at that moment — the `keys` group, the session's key
+  /// registries, the cache, the journal, the backends.
+  ///
+  /// A factory rather than a value because the key store is late-bound: it
+  /// lives inside the settings container. Null forgets the `locations` entry
+  /// and nothing else, which is everything a build holding no other trace has.
+  final WebworkLocationForgetting Function(WebworkLocationRegistry locations)?
+      forgetting;
+
   /// The platform file dialogs; a test passes its own.
   final WebworkNativeFilePickers pickers;
 
@@ -77,6 +87,7 @@ class WebworkLocalFileActions implements WebworkShellActions {
     this.app, {
     Uuid? uuid,
     this.locations,
+    this.forgetting,
     this.pickers = const WebworkNativeFilePickers(),
   }) : _uuid = uuid ?? const Uuid();
 
@@ -215,14 +226,32 @@ class WebworkLocalFileActions implements WebworkShellActions {
       showWebworkLocationPicker(
         context,
         locations: locations?.locations ?? const [],
-        onForget: (locator) async {
-          await locations?.forget(locator);
+        onForget: (context, locator) async {
+          final registry = locations;
+          if (registry == null) return false;
+          return runWebworkForgetLocation(
+            context,
+            forgetting: forgetting?.call(registry) ??
+                WebworkLocationForgetting(locations: registry),
+            location: locator,
+            displayName: _displayNameOf(registry, locator),
+          );
         },
         tiers: const [
           WebworkStorageTier.localFolder,
           WebworkStorageTier.gitHub,
         ],
       );
+
+  static String? _displayNameOf(
+    WebworkLocationRegistry registry,
+    String locator,
+  ) {
+    for (final location in registry.locations) {
+      if (location.locator == locator) return location.displayName;
+    }
+    return null;
+  }
 
   Future<String?> _pickOpenLocation(BuildContext context) async {
     final pick = await _pickLocation(context);

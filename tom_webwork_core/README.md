@@ -1102,6 +1102,18 @@ is invisible to `listFiles` and swept by the next write to the same path: one
 without the other is either a file that lives for ever or a stray entry read
 back as a section.
 
+**A local multi-file commit is atomic.** `WebworkLocalFileSystemStorage`
+stages every write as a `.webwork-tmp` sibling, then records one intent file,
+`.webwork-commit.json`, naming every rename and delete — written to a temp and
+renamed, so it is whole or absent, and that rename is the commit point — and
+only then applies them and removes the intent. A crash before the intent leaves
+the container as it was; a crash after it is finished by the next access, reads
+included, so a reader sees the old container or the whole new one and never a
+mixture. `headOf`, `list` and `readBundle` never count a temp or the intent, so
+a crashed save does not move the head and turn the next save into a conflict;
+the next commit sweeps the temps. `WebworkLocalCommitProbe` is the seam a test
+fails a commit through (WONEQR36-B1…B5).
+
 **A Git-LFS pointer is refused, not delivered.** A repository is an ordinary one
 that other tools push to, and a client with the filter installed leaves ~130
 bytes of pointer where the content should be — a blank image, or a YAML parse
@@ -1215,6 +1227,63 @@ on requests that are all answered `304`.
 
 The two device settings are `WebworkDeviceSettings.cacheQuotaBytes` and
 `cacheEncryption`; both answer null when the device states nothing.
+
+**Who reaches a blob.** Every blob records the container locators it was read
+or written for (`readBlob` / `writeBlob` take an `owner`; the GitHub backend
+passes the document's locator), and the index keeps them across restarts.
+That is what lets `scrubLocation` remove exactly the blobs reachable **only**
+from a forgotten location — see below.
+
+## Forgetting a location (D3 §6)
+
+`WebworkLocationForgetting` removes a storage location and every trace this
+device holds for it, keyed by the locators inside it (the path-boundary rule of
+`webworkLocationCovers`; a `\` continues a Windows path):
+
+| Trace | Removed by |
+| --- | --- |
+| the `locations` entry | `WebworkLocationRegistry.forget` |
+| per-file key overrides — persisted and session-only | `WebworkKeyStore.removeOverride`, `WebworkKeyRegistry.removeKeyFor` (enumerated by `overriddenLocators`) |
+| blobs reachable only from it | `WebworkStorageCache.scrubLocation` — a blob another location still owns stays; one with no recorded owner goes |
+| its `meta/` | the same, under `WebworkStorage.cacheMetaScope` (GitHub: `github/<owner>/<repo>`), kept while another registered location shares the scope |
+| its journal entries | `WebworkCommitJournal.scrubLocation` |
+
+```dart
+final forgetting = WebworkLocationForgetting(
+  locations: registry,
+  keyStore: keyStore,
+  keyRegistries: [documentKeys, collaborationKeys],
+  cache: cache,
+  journal: journal,
+  backends: backends,
+);
+final traces = await forgetting.survey('github:acme/notes@main/docs');
+if (traces.hasUnpushed) {
+  // Unpushed work: the shell's dialog names traces.unpushedLocators and asks
+  // before anything is removed.
+}
+await forgetting.forget('github:acme/notes@main/docs');
+```
+
+It is built **per action** over whatever the root holds then — the key store
+lives inside the settings container and arrives late. Nothing stored *at* the
+location is touched. The confirmation is the shell's
+`runWebworkForgetLocation` (WONEQR36-B6…B13).
+
+## The protected clipboard (D3 §6)
+
+`WebworkProtectedClipboard` is how a protected value — a password, a token, a
+key — reaches the clipboard. It places the value through a
+`WebworkClipboardPort` (marked concealed where the binding can), arms one
+timer, and clears **only while the clipboard still holds what it placed**: what
+the user copied since survives. A second protected copy supersedes the first.
+The delay is asked at copy time; roots bind it to the roaming `preferences`
+key `clipboardClearSeconds` (`WebworkRoamingPreferences.clipboardClearAfter`,
+default 30 s, at least 1). The bindings are the shell's
+`WebworkFlutterClipboardPort` and the desktop package's
+`WebworkDesktopClipboardPort`. The D10 password field's copy (woneqr16) is its
+first consumer; today no other surface copies a protected value
+(WONEQR36-B14…B18).
 
 ## Sync units and container codecs (D28 §9, D11 §2)
 
@@ -1472,6 +1541,7 @@ map is **data**: nothing is interpolated into a sentence on the way in.
 | `collaboration.migrate.failed` | error | the backend migration panel | A §5 copy or retirement failed: `folder`, `step`, and the failure's structural fields |
 | `cache.blob.evicted` | debug | `WebworkStorageCache` | Blobs evicted under the quota: `evicted`, `heldBytes`, `quotaBytes` |
 | `cache.blob.write-failed`, `cache.meta.write-failed`, `cache.index.write-failed` | warn | `WebworkStorageCache` | A cache write was dropped (the cache is disposable): `error` |
+| `cache.scrub.list-failed` | warn | `WebworkStorageCache` | A D3 §6 forget could not list `meta/`, so its records stayed (the blobs were scrubbed): `error` |
 | `cache.key.unavailable` | warn | the desktop root | The cache cipher key could not be read: `error` |
 | `github.snapshot.evicted`, `github.snapshot.thrash`, `github.snapshot.served-offline` | debug, warn, info | `WebworkGitHubStorage` | The tree-snapshot cache: `branch`, `entries`, `goneForMs`, `error` |
 | `github.ref.behind-refused`, `github.ref.behind-believed` | info, warn | `WebworkGitHubStorage` | A ref answer older than this client's own write, refused inside the replica window or believed past it: `branch`, `ref`, `head`, `ageMs`, `windowMs` |
@@ -1493,6 +1563,13 @@ else uses — never synced, never encrypted, and holding no secret. **User
 settings** are `settings.webwork.kdbx`, a storage location like any document,
 reached through `WebworkSettingsContainer` + `WebworkKdbxSettingsStore`.
 
+**The two scopes hold disjoint keys.** Every key belongs to exactly one scope —
+whether it describes the machine or the person — so there is no layered
+resolver: a key is read from its own scope or is the built-in default. A
+per-device variant of a user setting is a separate device key with its own
+name. `test/woneqr36_clipboard_and_scopes_test.dart` (WONEQR36-B19) reads both
+scopes' keys from the sources and fails on any overlap.
+
 **The §1.2 group table is an open registry (seam S23), and the store is not
 where it lives.** The store offers three things and nothing else: access to a
 group, access to an entry within it, and the sole-entry `webwork.content`
@@ -1512,7 +1589,7 @@ than a restatement:
 | `keys` | per-scope protected values + per-file entries keyed by URL | `WebworkKdbxKeyStore` |
 | `identity` | one entry, mapped onto `Title` / `UserName` | `WebworkKdbxIdentityStore` |
 | `locations` | per-location entries, keyed by URL | `WebworkKdbxLocationStore`, behind `WebworkLocationRegistry` |
-| `preferences` | one-entry `webwork.content` YAML fragment (`themeMode`, `defaultCategories`, `tocGenerators`) | `WebworkRoamingPreferences` |
+| `preferences` | one-entry `webwork.content` YAML fragment (`themeMode`, `defaultCategories`, `tocGenerators`, `clipboardClearSeconds`) | `WebworkRoamingPreferences` |
 | `scripting` / `collaboration` / `sync` / `ai` | one-entry `webwork.content` YAML fragments | the D32 / D11 / D28 / D13 settings types |
 
 `WebworkSettingsGroups` is the reader-facing registry — a list of groups has to

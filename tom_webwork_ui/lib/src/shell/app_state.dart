@@ -20,6 +20,7 @@ import '../sync/sync_controller.dart';
 import 'cache_controller.dart';
 import 'preferences_controller.dart';
 import 'panels/settings_storage_banner.dart';
+import 'protected_clipboard_port.dart';
 import 'shell_actions.dart';
 import '../content/sheet_shift_flow.dart';
 
@@ -93,6 +94,22 @@ class WebworkAppState extends ChangeNotifier {
   /// tree; the default categories are read here, as [categoryDefaults]. See
   /// [WebworkPreferencesController].
   final WebworkPreferencesController preferences;
+
+  /// D3 §6: the one way a protected value — a password, a token, a key —
+  /// reaches the clipboard. It clears the value after the `preferences`
+  /// group's `clipboardClearSeconds` (30 s by default), and only while the
+  /// clipboard still holds it.
+  ///
+  /// Over the port the root binds: the desktop roots bind one that marks the
+  /// value concealed where the platform can; the default compares text over
+  /// Flutter's `Clipboard`. The password field's copy (D10) consumes it; no
+  /// surface copies a protected value any other way.
+  late final WebworkProtectedClipboard protectedClipboard =
+      WebworkProtectedClipboard(
+    port: _clipboardPort,
+    clearAfter: () => preferences.preferences.clipboardClearAfter,
+  );
+  final WebworkClipboardPort _clipboardPort;
 
   /// The D2 §3.3 **root context** every open document resolves against: the
   /// `preferences` group's default categories, as the set they mean.
@@ -329,7 +346,9 @@ class WebworkAppState extends ChangeNotifier {
     WebworkAiController? ai,
     WebworkScriptController? scripts,
     WebworkAuditLog? audit,
+    WebworkClipboardPort clipboardPort = const WebworkFlutterClipboardPort(),
   })  : audit = audit ?? WebworkMemoryAuditLog(),
+        _clipboardPort = clipboardPort,
         registry = registry ?? WebworkContentViewRegistry(),
         annotationEditors =
             annotationEditors ?? WebworkAnnotationEditorRegistry(),
@@ -749,6 +768,8 @@ class WebworkAppState extends ChangeNotifier {
   @override
   void dispose() {
     _disposed = true;
+    // A protected value must not outlive the window that copied it.
+    unawaited(protectedClipboard.clearNow());
     referenced.removeListener(notifyListeners);
     referenced.dispose();
     workspace.removeListener(_onWorkspaceChanged);

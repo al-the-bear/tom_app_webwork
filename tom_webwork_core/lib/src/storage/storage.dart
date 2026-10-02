@@ -299,6 +299,16 @@ abstract class WebworkStorage {
   /// Whether this backend owns [locator]'s scheme.
   bool handles(String locator);
 
+  /// The D3 §3 `meta/` key prefix this backend keeps the records for the
+  /// storage location [location] under, or null when it keeps none.
+  ///
+  /// What D3 §6's "Forget this repo/location" scrubs. A backend whose records
+  /// are coarser than a location — GitHub keeps one tree listing per
+  /// repository, whatever folder of it a location names — answers the coarser
+  /// scope, and the caller keeps it when another registered location shares
+  /// it. The default is null: a backend that caches nothing has nothing here.
+  List<String>? cacheMetaScope(String location) => null;
+
   /// The largest a **single** path in a [WebworkChangeset] may be, or null when
   /// the backend imposes no limit of its own.
   ///

@@ -24,6 +24,7 @@ import 'dart:convert';
 import 'dart:typed_data';
 
 import '../diagnostics/diagnostics.dart';
+import '../settings/location_prefix.dart';
 import '../store/bundle_medium.dart';
 
 /// Seals and opens cache files (D3 §3.2's optional cache encryption).
@@ -94,7 +95,32 @@ class _Held {
   int usedAt;
   final bool sealed;
 
-  _Held({required this.size, required this.usedAt, required this.sealed});
+  /// The container locators this blob has been read or written for — what
+  /// [WebworkStorageCache.scrubLocation] asks to tell a blob reachable only
+  /// from a forgotten location from one another location still reaches.
+  final Set<String> owners;
+
+  _Held({
+    required this.size,
+    required this.usedAt,
+    required this.sealed,
+    Set<String>? owners,
+  }) : owners = owners ?? {};
+}
+
+/// What [WebworkStorageCache.scrubLocation] removed.
+class WebworkCacheScrub {
+  /// Blobs no remaining owner reaches, deleted.
+  final int blobsRemoved;
+
+  /// `meta/` records under the scrubbed scope, deleted.
+  final int metaRemoved;
+
+  const WebworkCacheScrub({this.blobsRemoved = 0, this.metaRemoved = 0});
+
+  @override
+  String toString() =>
+      'WebworkCacheScrub($blobsRemoved blobs, $metaRemoved meta records)';
 }
 
 /// The D3 §3 cache over one [WebworkBundleMedium].
@@ -181,7 +207,12 @@ class WebworkStorageCache {
   // ── blobs/ ──────────────────────────────────────────────────────────────
 
   /// The content at [address], or null when the cache does not hold it.
-  Future<Uint8List?> readBlob(String address) => _serial(() async {
+  ///
+  /// [owner] is the container locator the read is for. A hit for a container
+  /// that had not reached this blob before records it as a second owner, so a
+  /// blob two locations share survives either one being forgotten.
+  Future<Uint8List?> readBlob(String address, {String? owner}) =>
+      _serial(() async {
     final index = await _load();
     final held = index[address];
     if (held == null) return null;
@@ -194,8 +225,11 @@ class WebworkStorageCache {
         return null;
       }
       final now = _clock().millisecondsSinceEpoch;
+      final adopted = owner != null && held.owners.add(owner);
       if (now - held.usedAt >= _useGranularity.inMilliseconds) {
         held.usedAt = now;
+        await _writeIndex();
+      } else if (adopted) {
         await _writeIndex();
       }
       return bytes;
@@ -214,16 +248,24 @@ class WebworkStorageCache {
   /// nothing, and leaving it alone is what makes the cached file the
   /// container.
   ///
+  /// [owner] is the container locator the bytes were read or written for
+  /// (see [readBlob]).
+  ///
   /// Never throws. A cache that could fail a read it was only asked to
   /// remember would make reading less reliable than having no cache.
   Future<void> writeBlob(
     String address,
     Uint8List bytes, {
     bool opaque = false,
+    String? owner,
   }) => _serial(() async {
     final index = await _load();
     final policy = await _policyNow();
-    if (index.containsKey(address)) return;
+    final existing = index[address];
+    if (existing != null) {
+      if (owner != null && existing.owners.add(owner)) await _writeIndex();
+      return;
+    }
     final cipher = opaque ? null : policy.cipher;
     try {
       final stored = cipher == null ? bytes : await cipher.seal(bytes);
@@ -238,6 +280,7 @@ class WebworkStorageCache {
         size: stored.length,
         usedAt: _clock().millisecondsSinceEpoch,
         sealed: cipher != null,
+        owners: {?owner},
       );
       _heldBytes += stored.length;
       await _evict(policy.quotaBytes, keep: address);
@@ -292,6 +335,63 @@ class WebworkStorageCache {
     await _deleteQuietly(_metaPath(key, sealed: true));
     await _deleteQuietly(_metaPath(key, sealed: false));
   });
+
+  /// Removes every trace of the storage location [location] (D3 §6 "Forget
+  /// this repo/location").
+  ///
+  /// A blob is removed when, after every owner [location] covers is dropped,
+  /// **no owner is left** — the blobs reachable only from the forgotten
+  /// location. A blob another location also reaches stays, and so does its
+  /// place in the eviction order. A blob with no recorded owner at all is
+  /// removed too: its provenance is unknown, and a scrub that kept what it
+  /// could not account for would not be a scrub. The cache is disposable, so
+  /// the worst a wrong guess costs is a re-read.
+  ///
+  /// [metaScope], when given, is the `meta/` key prefix the location's backend
+  /// keeps its records under (`WebworkStorage.cacheMetaScope`); every record
+  /// under it is removed. The caller passes null when another registered
+  /// location shares the scope, because those records are reachable from it
+  /// too.
+  ///
+  /// Never throws, like every other write here.
+  Future<WebworkCacheScrub> scrubLocation(
+    String location, {
+    List<String>? metaScope,
+  }) =>
+      _serial(() async {
+        final index = await _load();
+        var blobs = 0;
+        for (final address in index.keys.toList()) {
+          final held = index[address]!;
+          final hadOwners = held.owners.isNotEmpty;
+          held.owners
+              .removeWhere((owner) => webworkLocationCovers(location, owner));
+          if (hadOwners && held.owners.isNotEmpty) continue;
+          await _forget(address, writeIndex: false);
+          blobs++;
+        }
+        if (blobs > 0) await _writeIndex();
+
+        var meta = 0;
+        if (metaScope != null && metaScope.isNotEmpty) {
+          final prefix =
+              '$metaArea/${metaScope.map(Uri.encodeComponent).join('/')}';
+          try {
+            for (final path in await medium.listFiles()) {
+              if (path != '$prefix.json' &&
+                  path != '$prefix.json$_sealedSuffix' &&
+                  !path.startsWith('$prefix/')) {
+                continue;
+              }
+              await _deleteQuietly(path);
+              meta++;
+            }
+          } on Object catch (error) {
+            _report('cache.scrub.list-failed', error);
+          }
+        }
+        return WebworkCacheScrub(blobsRemoved: blobs, metaRemoved: meta);
+      });
 
   /// Empties the cache. Loses nothing (D3 §3.1).
   Future<void> clear() => _serial(() async {
@@ -359,6 +459,11 @@ class WebworkStorageCache {
               size: (value[0] as num).toInt(),
               usedAt: (value[1] as num).toInt(),
               sealed: value[2] == true,
+              owners: {
+                if (value.length > 3 && value[3] is List)
+                  for (final owner in value[3] as List)
+                    if (owner is String) owner,
+              },
             );
           }
         }
@@ -413,6 +518,7 @@ class WebworkStorageCache {
               entry.value.size,
               entry.value.usedAt,
               entry.value.sealed,
+              entry.value.owners.toList()..sort(),
             ],
         }),
       );

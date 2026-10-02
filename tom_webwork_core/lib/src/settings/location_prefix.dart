@@ -9,8 +9,10 @@
 /// `github:o/r/team` as covering `github:o/r/teammates`, which is a different
 /// folder; for a consent setting that is a rule applied where nobody set it.
 /// A location covers a folder when they are equal, or when the folder
-/// continues the location at a `/`. A location that itself ends in `/` or
-/// `:` (a scheme root, `github:`) already ends on a boundary.
+/// continues the location at a `/` — or at a `\`, which is where a Windows
+/// path continues, and which a `github:` locator never contains. A location
+/// that itself ends in a separator or `:` (a scheme root, `github:`) already
+/// ends on a boundary.
 library;
 
 /// The value [map] holds for the longest location covering [folder], or null
@@ -28,6 +30,11 @@ T? webworkLongestLocationPrefix<T>(Map<String, T> map, String folder) {
 bool webworkLocationCovers(String location, String folder) {
   if (location.isEmpty || !folder.startsWith(location)) return false;
   if (folder.length == location.length) return true;
-  if (location.endsWith('/') || location.endsWith(':')) return true;
-  return folder[location.length] == '/';
+  if (location.endsWith('/') ||
+      location.endsWith(r'\') ||
+      location.endsWith(':')) {
+    return true;
+  }
+  final next = folder[location.length];
+  return next == '/' || next == r'\';
 }

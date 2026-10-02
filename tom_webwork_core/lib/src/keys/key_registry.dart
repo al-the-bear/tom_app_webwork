@@ -34,6 +34,10 @@ abstract interface class WebworkKeyRegistry {
 
   bool hasOverrideFor(String locator);
 
+  /// Every locator with a per-file key — session-only ones included, which no
+  /// key store knows about. What D3 §6's "Forget this repo/location" walks.
+  Iterable<String> get overriddenLocators;
+
   /// A second, empty registry of the same binding.
   ///
   /// P8 gives documents and collaboration files separate defaults, so a
@@ -71,6 +75,9 @@ class WebworkMemoryKeyRegistry implements WebworkKeyRegistry {
 
   @override
   bool hasOverrideFor(String locator) => _overrides.containsKey(locator);
+
+  @override
+  Iterable<String> get overriddenLocators => List.unmodifiable(_overrides.keys);
 
   @override
   WebworkKeyRegistry newScope() => WebworkMemoryKeyRegistry();

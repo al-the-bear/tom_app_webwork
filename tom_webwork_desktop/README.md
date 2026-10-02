@@ -46,7 +46,34 @@ implementation.
   a token typed this session wins over the one on file.
 - **`WebworkPlatformSecretStore`** — the D3 §1.4 secret store over
   `flutter_secure_storage` (BSD-3, so GPL-compatible). The one secret a device
-  holds is the settings container's master key.
+  holds is the settings container's master key, under
+  `webwork.settingsKey.<handle>`. Tested against the plugin's method channel
+  (WONEQR36-B23, -B24): a miss is `null`, and a keychain failure surfaces as
+  the `PlatformException` rather than as a miss. **On macOS it asks for the
+  login keychain** (`MacOsOptions(usesDataProtectionKeychain: false)`). The
+  plugin's default, the data-protection keychain, needs a
+  `keychain-access-groups` entitlement, and Xcode refuses that entitlement on
+  `tom_webwork_app`'s ad-hoc signed sandboxed build ("has entitlements that
+  require signing with a development certificate"); without it every call
+  fails with -34018. The login keychain needs no entitlement and is encrypted
+  under the user's login. Verified on the sandboxed release build: the first
+  launch minted the key into `login.keychain-db` (service
+  `flutter_secure_storage_service`) and recorded its handle, the second read it
+  back without rewriting it, and the log held no settings or keychain error.
+- **`WebworkDesktopClipboardPort`** — the D3 §6 protected-copy binding for
+  core's `WebworkProtectedClipboard`, which clears a copied password, token or
+  key after `clipboardClearSeconds` (30 s by default) and only while the
+  clipboard still holds it:
+
+  | Platform | Placed | Concealed | Cleared when |
+  | --- | --- | --- | --- |
+  | macOS | the runner, `placeConcealed` on `tom_webwork_app/clipboard` | yes — `org.nspasteboard.ConcealedType` + `TransientType`, which clipboard managers do not record | `NSPasteboard.changeCount` is unchanged (`clearIfUnchanged`) |
+  | Windows | Flutter's clipboard | no — the clipboard-history exclusion formats are not set; Win+V history may keep it | the text still matches |
+  | Linux | Flutter's clipboard | no — there is no cross-desktop flag; a clipboard manager may record it | the text still matches |
+  | a runner without the channel (Tom Forge) | Flutter's clipboard | no | the text still matches |
+
+  The D10 password field's copy (woneqr16, not built yet) is its first
+  consumer; both desktop hosts bind it (WONEQR36-B20…B22).
 - **`printWebworkHtml`** — the D5 §8 print path, a `WebworkPrintHtml`: the
   self-contained HTML goes to a scratch file and the OS opener hands it to the
   default browser, whose print dialog prints and saves a PDF. One rendering,

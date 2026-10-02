@@ -29,7 +29,7 @@ Future<void> pump(
   WidgetTester tester, {
   required List<WebworkStorageLocation> locations,
   required void Function(WebworkLocationPick?) onResult,
-  Future<void> Function(String)? onForget,
+  Future<bool> Function(BuildContext, String)? onForget,
   List<WebworkStorageTier> tiers = const [
     WebworkStorageTier.localFolder,
     WebworkStorageTier.gitHub,
@@ -42,7 +42,7 @@ Future<void> pump(
           onPressed: () async => onResult(await showWebworkLocationPicker(
             context,
             locations: locations,
-            onForget: onForget ?? (_) async {},
+            onForget: onForget ?? (_, _) async => false,
             tiers: tiers,
           )),
           child: const Text('open'),
@@ -128,7 +128,10 @@ void main() {
       tester,
       locations: const [handbook, notes],
       onResult: (_) {},
-      onForget: (locator) async => forgotten.add(locator),
+      onForget: (_, locator) async {
+        forgotten.add(locator);
+        return true;
+      },
     );
 
     await tester.tap(find.byKey(
@@ -136,8 +139,9 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(forgotten, ['github:acme/handbook']);
-    // The row goes when it is pressed rather than when a settings write comes
-    // back — on a build that persists nothing, nothing ever comes back.
+    // The row goes once the host answers that it forgot the location, not
+    // when a settings write comes back — on a build that persists nothing,
+    // nothing ever comes back.
     expect(find.byKey(const Key('webwork-location-github:acme/handbook')),
         findsNothing);
     expect(find.byKey(const Key('webwork-location-/Users/ada/notes')),

@@ -507,14 +507,17 @@ final class WebworkPickElsewhere extends WebworkLocationPick {
 /// Null is the dismissal: the command stops, and Escape never opens a dialog
 /// the user did not ask for.
 ///
-/// [onForget] removes a registered location. Forgetting one touches **nothing
-/// stored at it** — the group is a list of places the shell offers, not a list
-/// of places the user is allowed to open — which is why the row says "Forget"
-/// and not "Delete".
+/// [onForget] is D3 §6's "Forget this repo/location": the host runs
+/// `runWebworkForgetLocation`, which asks first and scrubs what this device
+/// kept for the location, and answers whether it was forgotten. The row goes
+/// only on true. Forgetting touches **nothing stored at** the location — the
+/// group is a list of places the shell offers, not a list of places the user
+/// is allowed to open — which is why the row says "Forget" and not "Delete".
 Future<WebworkLocationPick?> showWebworkLocationPicker(
   BuildContext context, {
   required List<WebworkStorageLocation> locations,
-  required Future<void> Function(String locator) onForget,
+  required Future<bool> Function(BuildContext context, String locator)
+      onForget,
   required List<WebworkStorageTier> tiers,
 }) =>
     showModalBottomSheet<WebworkLocationPick>(
@@ -528,7 +531,7 @@ Future<WebworkLocationPick?> showWebworkLocationPicker(
 
 class _LocationPicker extends StatefulWidget {
   final List<WebworkStorageLocation> locations;
-  final Future<void> Function(String locator) onForget;
+  final Future<bool> Function(BuildContext context, String locator) onForget;
   final List<WebworkStorageTier> tiers;
 
   const _LocationPicker({
@@ -545,14 +548,15 @@ class _LocationPickerState extends State<_LocationPicker> {
   late List<WebworkStorageLocation> _locations = widget.locations;
 
   Future<void> _forget(String locator) async {
-    // Dropped from this sheet first, so the row goes when it is pressed rather
-    // than when a settings write comes back — which on a build that persists
-    // nothing never reports anything at all.
+    // Dropped once the user has agreed and the scrub has run — not when a
+    // settings write comes back, which on a build that persists nothing never
+    // reports anything at all.
+    final forgotten = await widget.onForget(context, locator);
+    if (!mounted || !forgotten) return;
     setState(() => _locations = [
           for (final location in _locations)
             if (location.locator != locator) location,
         ]);
-    await widget.onForget(locator);
   }
 
   static IconData _icon(WebworkStorageTier tier) => switch (tier) {

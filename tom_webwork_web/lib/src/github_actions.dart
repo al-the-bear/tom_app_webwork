@@ -49,10 +49,17 @@ class WebworkGitHubActions implements WebworkShellActions {
   /// for P8 keys here.
   final WebworkLocationRegistry locations;
 
+  /// Builds D3 §6's "Forget this repo/location" over [locations] and the
+  /// traces this root keeps — the session's key registry, the session cache,
+  /// the journal. Null forgets the `locations` entry and nothing else.
+  final WebworkLocationForgetting Function(WebworkLocationRegistry locations)?
+      forgetting;
+
   WebworkGitHubActions(
     this.app, {
     String Function()? newId,
     WebworkLocationRegistry? locations,
+    this.forgetting,
   })  : newId = newId ?? _timeOrderedId,
         locations = locations ?? WebworkInMemoryLocationRegistry();
 
@@ -123,7 +130,16 @@ class WebworkGitHubActions implements WebworkShellActions {
     final pick = await showWebworkLocationPicker(
       context,
       locations: registered,
-      onForget: locations.forget,
+      onForget: (context, locator) => runWebworkForgetLocation(
+        context,
+        forgetting: forgetting?.call(locations) ??
+            WebworkLocationForgetting(locations: locations),
+        location: locator,
+        displayName: [
+          for (final location in registered)
+            if (location.locator == locator) location.displayName,
+        ].firstOrNull,
+      ),
       tiers: const [WebworkStorageTier.gitHub],
     );
     return switch (pick) {

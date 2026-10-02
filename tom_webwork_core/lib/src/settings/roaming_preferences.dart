@@ -74,11 +74,27 @@ class WebworkRoamingPreferences {
   /// runs what it has (`WebworkTocVisitor.generate`).
   final List<WebworkTocGeneratorKind> tocGenerators;
 
+  /// D3 §6: how long a copied protected value stays on the clipboard, in
+  /// seconds (settings key `clipboardClearSeconds`). Default
+  /// [defaultClipboardClearSeconds]; at least 1.
+  ///
+  /// It roams because it is a choice about how the person handles secrets,
+  /// not about the machine: someone who wants passwords gone after ten seconds
+  /// wants it on every device they sign in on.
+  final int clipboardClearSeconds;
+
+  /// D3 §6's default, 30 s.
+  static const defaultClipboardClearSeconds = 30;
+
   const WebworkRoamingPreferences({
     this.themeMode = WebworkThemeMode.system,
     this.defaultCategories = const [],
     this.tocGenerators = WebworkTocGeneratorKind.defaults,
+    this.clipboardClearSeconds = defaultClipboardClearSeconds,
   });
+
+  /// [clipboardClearSeconds] as the delay the clipboard service arms.
+  Duration get clipboardClearAfter => Duration(seconds: clipboardClearSeconds);
 
   /// What a workspace with no settings container does.
   static const defaults = WebworkRoamingPreferences();
@@ -119,11 +135,14 @@ class WebworkRoamingPreferences {
     WebworkThemeMode? themeMode,
     List<String>? defaultCategories,
     List<WebworkTocGeneratorKind>? tocGenerators,
+    int? clipboardClearSeconds,
   }) =>
       WebworkRoamingPreferences(
         themeMode: themeMode ?? this.themeMode,
         defaultCategories: defaultCategories ?? this.defaultCategories,
         tocGenerators: tocGenerators ?? this.tocGenerators,
+        clipboardClearSeconds:
+            clipboardClearSeconds ?? this.clipboardClearSeconds,
       );
 
   // ── Codec ───────────────────────────────────────────────────────────────
@@ -131,11 +150,13 @@ class WebworkRoamingPreferences {
   static const _keyThemeMode = 'themeMode';
   static const _keyDefaultCategories = 'defaultCategories';
   static const _keyTocGenerators = 'tocGenerators';
+  static const _keyClipboardClearSeconds = 'clipboardClearSeconds';
 
   static const _knownKeys = {
     _keyThemeMode,
     _keyDefaultCategories,
     _keyTocGenerators,
+    _keyClipboardClearSeconds,
   };
 
   /// Parses a `webwork.content` fragment. A null or blank fragment is
@@ -234,10 +255,26 @@ class WebworkRoamingPreferences {
       ];
     }
 
+    var clipboardClearSeconds = defaultClipboardClearSeconds;
+    if (raw.containsKey(_keyClipboardClearSeconds)) {
+      final value = raw[_keyClipboardClearSeconds];
+      // Refused, not clamped: a clear that never runs (0, negative) would be a
+      // security setting silently doing nothing.
+      if (value is! int || value < 1) {
+        throw WebworkFormatException(
+          'preference "$_keyClipboardClearSeconds" must be a whole number of '
+          'seconds, at least 1, found $value',
+          location: location,
+        );
+      }
+      clipboardClearSeconds = value;
+    }
+
     return WebworkRoamingPreferences(
       themeMode: themeMode,
       defaultCategories: categories,
       tocGenerators: tocGenerators,
+      clipboardClearSeconds: clipboardClearSeconds,
     );
   }
 
@@ -254,6 +291,8 @@ class WebworkRoamingPreferences {
         _keyTocGenerators: [
           for (final kind in canonicalTocGenerators) kind.name,
         ],
+      if (clipboardClearSeconds != defaultClipboardClearSeconds)
+        _keyClipboardClearSeconds: clipboardClearSeconds,
     };
   }
 
@@ -272,6 +311,7 @@ class WebworkRoamingPreferences {
   bool operator ==(Object other) {
     if (other is! WebworkRoamingPreferences) return false;
     if (other.themeMode != themeMode) return false;
+    if (other.clipboardClearSeconds != clipboardClearSeconds) return false;
     if (!_sameKinds(
         other.canonicalTocGenerators, canonicalTocGenerators)) {
       return false;
@@ -286,14 +326,18 @@ class WebworkRoamingPreferences {
   }
 
   @override
-  int get hashCode => Object.hash(themeMode,
-      Object.hashAll(canonicalCategories), Object.hashAll(canonicalTocGenerators));
+  int get hashCode => Object.hash(
+      themeMode,
+      Object.hashAll(canonicalCategories),
+      Object.hashAll(canonicalTocGenerators),
+      clipboardClearSeconds);
 
   @override
   String toString() {
     final categories = canonicalCategories;
     return 'WebworkRoamingPreferences(${themeMode.name}'
         '${categories.isEmpty ? '' : ', ${categories.length} default categories'}'
-        '${_defaultTocGenerators ? '' : ', TOC: ${canonicalTocGenerators.map((k) => k.name).join('+')}'})';
+        '${_defaultTocGenerators ? '' : ', TOC: ${canonicalTocGenerators.map((k) => k.name).join('+')}'}'
+        '${clipboardClearSeconds == defaultClipboardClearSeconds ? '' : ', clipboard ${clipboardClearSeconds}s'})';
   }
 }

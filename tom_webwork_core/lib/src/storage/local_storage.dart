@@ -11,22 +11,43 @@ import 'lfs_pointer.dart';
 import 'object_ceiling.dart';
 import 'storage.dart';
 
-/// Webwork documents on the local filesystem (D3 §2.3).
+/// Webwork documents on the local filesystem (D3 §2.1).
 ///
-/// Atomicity comes from staging: every write in a changeset lands in a
-/// `.webwork-tmp` sibling first, and only when all of them have been written
-/// does the backend rename them into place and apply the deletes. A crash
-/// before that point leaves the container untouched; a crash during it leaves
-/// stale temp files, which the next commit sweeps.
+/// A multi-file changeset is applied **all-or-nothing** in three steps:
+///
+/// 1. **Stage.** Every write lands in a `.webwork-tmp` sibling of its target.
+///    A failure here removes the temps and leaves the container untouched.
+/// 2. **Record.** One intent file, [intentName], names every rename and every
+///    delete the changeset makes. It is written to a temp and renamed into
+///    place, so it is either whole or absent — that rename is the commit
+///    point.
+/// 3. **Apply.** The temps are renamed over their targets, the deletes are
+///    applied, and the intent is removed.
+///
+/// A crash before step 2 leaves temps beside an unchanged container; they are
+/// ignored by every read and swept by the next commit. A crash after it leaves
+/// an intent, and **every** entry point — reads included — finishes the
+/// recorded renames and deletes before it looks at the container. So no reader
+/// ever sees a half-applied changeset: it sees the old container until the
+/// intent exists and the whole new one from then on.
 ///
 /// The head token is a digest of the container's own state — for a single file
 /// its size and modification time, for a directory the same over every part.
 /// It is opaque and only ever compared, which is what makes it interchangeable
 /// with a git commit sha.
 class WebworkLocalFileSystemStorage extends WebworkStorage {
-  static const _tempSuffix = '.webwork-tmp';
+  /// Marks a staged write. Shared with `WebworkDirectoryBundleMedium`, so a
+  /// temp either of them leaves is invisible to the other.
+  static const tempSuffix = '.webwork-tmp';
 
-  const WebworkLocalFileSystemStorage();
+  /// The recorded intent of a directory commit, inside the container.
+  static const intentName = '.webwork-commit.json';
+
+  /// Called between the steps of a directory commit — a test's way of failing
+  /// one midway, as a crash would. Null in every production composition.
+  final WebworkLocalCommitProbe? probe;
+
+  const WebworkLocalFileSystemStorage({this.probe});
 
   /// Anything without a `<scheme>:` prefix. A bare Windows drive letter
   /// (`C:\…`) is a path, not a scheme, so it is deliberately not matched.
@@ -68,9 +89,11 @@ class WebworkLocalFileSystemStorage extends WebworkStorage {
 
     final dir = Directory(locator);
     if (!dir.existsSync()) throw WebworkContainerNotFoundException(locator);
+    _recover(dir);
     final entries = <WebworkStorageEntry>[];
     for (final entity in dir.listSync(recursive: true)) {
       final relative = _relative(dir, entity.path);
+      if (_isScratch(relative)) continue;
       if (entity is File) {
         entries.add(WebworkStorageEntry(
           name: p.basename(relative),
@@ -124,6 +147,7 @@ class WebworkLocalFileSystemStorage extends WebworkStorage {
   Future<WebworkBundleMedium> readBundle(String locator) async {
     final dir = Directory(locator);
     if (!dir.existsSync()) throw WebworkContainerNotFoundException(locator);
+    _recover(dir);
     return WebworkReadOnlyBundleMedium(_LocalBundleMedium(dir, locator));
   }
 
@@ -140,6 +164,15 @@ class WebworkLocalFileSystemStorage extends WebworkStorage {
     WebworkCommitProgressSink? onProgress,
   }) async {
     webworkGuardChangeset(locator, changeset, this);
+    final directory = !changeset.isSingleFile;
+    if (directory && Directory(locator).existsSync()) {
+      final dir = Directory(locator);
+      _recover(dir);
+      _sweep(dir);
+    } else if (!directory) {
+      final stray = File('$locator$tempSuffix');
+      if (stray.existsSync()) stray.deleteSync();
+    }
     final actualHead = await headOf(locator);
     if (actualHead != expectedHead) {
       throw WebworkCasConflictException(
@@ -150,21 +183,31 @@ class WebworkLocalFileSystemStorage extends WebworkStorage {
     }
     if (changeset.isEmpty) return actualHead ?? WebworkStorage.emptyHead;
 
-    if (changeset.isSingleFile) {
-      _stageAndRename({locator: changeset.containerBytes});
+    if (!directory) {
+      // One file is one rename, which the filesystem already makes atomic.
+      final temp = _stage({locator: changeset.containerBytes});
+      File(temp.keys.single).renameSync(locator);
       return (await headOf(locator))!;
     }
 
-    final dir = Directory(locator);
-    dir.createSync(recursive: true);
-    _stageAndRename({
+    final dir = Directory(locator)..createSync(recursive: true);
+    final staged = _stage({
       for (final entry in changeset.writes.entries)
         p.join(dir.path, entry.key): entry.value,
     });
-    for (final relative in changeset.deletes) {
-      final file = File(p.join(dir.path, relative));
-      if (file.existsSync()) file.deleteSync();
+    try {
+      probe?.call(WebworkLocalCommitStep.staged);
+      _recordIntent(dir, staged, changeset.deletes);
+    } catch (_) {
+      // Before the commit point: the container is untouched, and the temps
+      // are all that has to go.
+      _discard(staged.keys);
+      rethrow;
     }
+    // Past the commit point a failure is not undone. The intent stays, and
+    // the next access to the container finishes what it records.
+    probe?.call(WebworkLocalCommitStep.recorded);
+    _applyIntent(dir);
     return (await headOf(locator))!;
   }
 
@@ -187,41 +230,107 @@ class WebworkLocalFileSystemStorage extends WebworkStorage {
     }
     final dir = Directory(locator);
     if (!dir.existsSync()) return null;
+    _recover(dir);
+    // A staged temp is not part of the container: counting one would move the
+    // head of a container nobody changed, and turn a crashed save into a CAS
+    // conflict for the next one.
     final tokens = <String>[
       for (final file in dir.listSync(recursive: true).whereType<File>())
-        '${_relative(dir, file.path)}=${_fileToken(file)}',
+        if (!_isScratch(_relative(dir, file.path)))
+          '${_relative(dir, file.path)}=${_fileToken(file)}',
     ]..sort();
     return _digest(tokens.join('\n'));
   }
 
   // ── Internals ───────────────────────────────────────────────────────────
 
-  /// Writes every entry to a temp sibling, then renames them all.
+  /// Writes every entry to a temp sibling, returning temp → target.
   ///
-  /// Splitting it this way is what bounds the window in which the container is
-  /// half-written to the rename loop, which touches no I/O beyond the
-  /// directory entries themselves.
-  void _stageAndRename(Map<String, Uint8List> writes) {
+  /// All-or-nothing on its own terms: a failure removes the temps it wrote.
+  Map<String, String> _stage(Map<String, Uint8List> writes) {
     final staged = <String, String>{};
     try {
       for (final entry in writes.entries) {
         final target = File(entry.key);
         target.parent.createSync(recursive: true);
-        final temp = '${entry.key}$_tempSuffix';
+        final temp = '${entry.key}$tempSuffix';
         File(temp).writeAsBytesSync(entry.value, flush: true);
         staged[temp] = entry.key;
       }
-    } catch (error) {
-      for (final temp in staged.keys) {
-        final file = File(temp);
-        if (file.existsSync()) file.deleteSync();
-      }
+    } catch (_) {
+      _discard(staged.keys);
       rethrow;
     }
-    for (final entry in staged.entries) {
-      File(entry.key).renameSync(entry.value);
+    return staged;
+  }
+
+  static void _discard(Iterable<String> paths) {
+    for (final path in paths) {
+      final file = File(path);
+      if (file.existsSync()) file.deleteSync();
     }
   }
+
+  /// Writes the intent whole or not at all: to a temp, then one rename.
+  static void _recordIntent(
+    Directory dir,
+    Map<String, String> staged,
+    Set<String> deletes,
+  ) {
+    final intent = File(p.join(dir.path, intentName));
+    final temp = File('${intent.path}$tempSuffix');
+    temp.writeAsStringSync(
+      jsonEncode({
+        'renames': [
+          for (final target in staged.values) _relative(dir, target),
+        ],
+        'deletes': deletes.toList()..sort(),
+      }),
+      flush: true,
+    );
+    temp.renameSync(intent.path);
+  }
+
+  /// Finishes a recorded commit, if one is pending.
+  ///
+  /// Idempotent, so a crash *during* recovery is recovered by the next access
+  /// just the same: a rename whose temp is gone has already happened, and a
+  /// delete of a file that is gone has too.
+  void _recover(Directory dir) {
+    if (File(p.join(dir.path, intentName)).existsSync()) _applyIntent(dir);
+  }
+
+  void _applyIntent(Directory dir) {
+    final intent = File(p.join(dir.path, intentName));
+    final decoded = jsonDecode(intent.readAsStringSync()) as Map;
+    for (final relative in (decoded['renames'] as List).cast<String>()) {
+      final target = p.join(dir.path, relative);
+      final temp = File('$target$tempSuffix');
+      if (temp.existsSync()) {
+        temp.renameSync(target);
+        probe?.call(WebworkLocalCommitStep.renamed);
+      }
+    }
+    for (final relative in (decoded['deletes'] as List).cast<String>()) {
+      final file = File(p.join(dir.path, relative));
+      if (file.existsSync()) file.deleteSync();
+    }
+    intent.deleteSync();
+  }
+
+  /// Removes every temp a crashed commit left behind before its commit point.
+  ///
+  /// Run by a commit only, never by a read, and after [_recover]: by then any
+  /// temp still present belongs to a changeset that never committed.
+  static void _sweep(Directory dir) {
+    for (final file in dir.listSync(recursive: true).whereType<File>()) {
+      if (file.path.endsWith(tempSuffix)) file.deleteSync();
+    }
+  }
+
+  /// A staged temp or the intent file — bookkeeping, never container content.
+  static bool _isScratch(String relative) =>
+      relative.endsWith(tempSuffix) || relative == intentName;
 
   static String _relative(Directory root, String path) =>
       p.relative(path, from: root.path).replaceAll(r'\', '/');
@@ -305,6 +414,7 @@ class _LocalBundleMedium extends WebworkBundleMedium {
         .whereType<File>()
         .map((f) => p.relative(f.path, from: root.path))
         .map((rel) => rel.replaceAll(r'\', '/'))
+        .where((rel) => !WebworkLocalFileSystemStorage._isScratch(rel))
         .toList()
       ..sort();
   }
@@ -317,3 +427,19 @@ class _LocalBundleMedium extends WebworkBundleMedium {
   Future<void> delete(String path) async =>
       throw UnsupportedError('unreachable: wrapped read-only');
 }
+
+/// The points between which a directory commit can be interrupted.
+enum WebworkLocalCommitStep {
+  /// Every write is staged; the intent is not yet recorded.
+  staged,
+
+  /// The intent is recorded — the commit point — and nothing is renamed yet.
+  recorded,
+
+  /// One staged write has been renamed over its target.
+  renamed,
+}
+
+/// Observes [WebworkLocalFileSystemStorage.commit]; throwing from it is how a
+/// test simulates a crash at that step.
+typedef WebworkLocalCommitProbe = void Function(WebworkLocalCommitStep step);

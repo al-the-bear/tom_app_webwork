@@ -13,5 +13,6 @@ library;
 
 export 'src/app_settings.dart';
 export 'src/desktop_print.dart';
+export 'src/protected_clipboard.dart';
 export 'src/rich_clipboard.dart';
 export 'src/secret_store.dart';

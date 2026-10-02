@@ -370,6 +370,9 @@ class _WebworkAppState extends State<WebworkApp> {
       lifecycle: _lifecycle,
       keys: _keys,
       sync: sync,
+      // D3 §6: a copied protected value is marked concealed where the
+      // platform has a flag for it, and cleared after the configured delay.
+      clipboardPort: const WebworkDesktopClipboardPort(),
       // D3 §7.1: the Settings area reports where the log is and offers to
       // reveal it. A fact plus one command, which is why it is its own small
       // port rather than three more members on `WebworkShellActions`.
@@ -484,7 +487,20 @@ class _WebworkAppState extends State<WebworkApp> {
       ),
     );
     // Wire the local-filesystem lifecycle commands into the shell chrome.
-    _app.actions = WebworkLocalFileActions(_app);
+    // D3 §6's forget scrubs every trace this root keeps for a location, so it
+    // is built over all of them, read when the user asks — the key store is
+    // replaced once the settings container opens.
+    _app.actions = WebworkLocalFileActions(
+      _app,
+      forgetting: (locations) => WebworkLocationForgetting(
+        locations: locations,
+        keyStore: _keys.store,
+        keyRegistries: [_keys.provider, _keys.collaborationProvider],
+        cache: _cache.cache,
+        journal: _journal,
+        backends: _storageBackends,
+      ),
+    );
     // D33 §3: the analyzer-backed editor where start-up proved it analyses;
     // otherwise the §3.7 editor, and the reason in the D3 §7 log.
     final opening = widget.scriptEditor;

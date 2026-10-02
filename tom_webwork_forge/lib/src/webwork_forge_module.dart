@@ -124,6 +124,9 @@ WebworkAppState webworkForgeDefaultApp(WebworkForgeHosting hosting) {
   final settings = hosting.settings;
   final app = WebworkAppState(
     workspace: WebworkWorkspaceController(),
+    // D3 §6: the desktop clipboard binding — concealed where this host's
+    // runner answers the channel, the portable text comparison where not.
+    clipboardPort: const WebworkDesktopClipboardPort(),
     lifecycle: WebworkLifecycleController(
       keys: hosting.keys,
       backends: const [WebworkLocalFileSystemStorage()],

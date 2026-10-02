@@ -129,6 +129,10 @@ class _WebworkWebAppState extends State<WebworkWebApp> {
   );
   late final WebworkCommitJournal _journal;
 
+  /// The session's D3 §3 cache and the one backend that fills it.
+  late final WebworkStorageCache _cache;
+  late final WebworkGitHubStorage _github;
+
   /// Browser-local storage — the D3 §4 commit journal and the D11 §7.3
   /// annotation queues both live in it.
   late final WebworkBundleMedium _deviceMedium;
@@ -159,29 +163,29 @@ class _WebworkWebAppState extends State<WebworkWebApp> {
     // bundles only: a `.webwork.kdbx` locator then fails at the store instead
     // of part-way through a read that cannot finish — and the actions refuse it
     // in front of the dialog, with the reason, so it never gets that far.
+    // The D3 §3 cache, held in memory for the session. D3 §3.2 wants a web
+    // cache sealed under a key in the platform secret store, and a browser
+    // has none: a key kept in the storage the cache is in seals nothing. So
+    // nothing read is written to the browser's storage, and what the cache
+    // buys here is that a section read once in a session is not fetched again
+    // in it. Held in a field because D3 §6's forget scrubs it.
+    _cache = WebworkStorageCache(
+      medium: WebworkMemoryBundleMedium(),
+      policy: () async => const WebworkCachePolicy(
+        quotaBytes: _sessionCacheBytes,
+      ),
+      diagnostics: _diagnostics,
+    );
+    _github = WebworkGitHubStorage(
+      tokens: _tokens,
+      diagnostics: _diagnostics,
+      cache: _cache,
+    );
     _lifecycle = WebworkLifecycleController(
       keys: _keys,
       backends: const [],
       store: WebworkDocumentStore(
-        backends: [
-          WebworkGitHubStorage(
-            tokens: _tokens,
-            diagnostics: _diagnostics,
-            // The D3 §3 cache, held in memory for the session. D3 §3.2 wants
-            // a web cache sealed under a key in the platform secret store,
-            // and a browser has none: a key kept in the storage the cache is
-            // in seals nothing. So nothing read is written to the browser's
-            // storage, and what the cache buys here is that a section read
-            // once in a session is not fetched again in it.
-            cache: WebworkStorageCache(
-              medium: WebworkMemoryBundleMedium(),
-              policy: () async => const WebworkCachePolicy(
-                quotaBytes: _sessionCacheBytes,
-              ),
-              diagnostics: _diagnostics,
-            ),
-          ),
-        ],
+        backends: [_github],
         codecs: const [WebworkBundleDocumentCodec()],
         diagnostics: _diagnostics,
       ),
@@ -255,7 +259,17 @@ class _WebworkWebAppState extends State<WebworkWebApp> {
       // unavailable, and both §2.3 transports are local processes a browser tab
       // cannot start.
     );
-    _app.actions = WebworkGitHubActions(_app);
+    _app.actions = WebworkGitHubActions(
+      _app,
+      forgetting: (locations) => WebworkLocationForgetting(
+        locations: locations,
+        keyStore: _keys.store,
+        keyRegistries: [_keys.provider, _keys.collaborationProvider],
+        cache: _cache,
+        journal: _journal,
+        backends: [_github],
+      ),
+    );
     registerWebworkContentViews(_app);
     _app.scriptSourceEditor = widget.scriptEditor?.editor;
     final editorReason = widget.scriptEditor?.unavailableReason;

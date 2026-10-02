@@ -105,8 +105,25 @@ and the Dart half of the clipboard — comes from
   over it after the first frame, and hands each D3 §1.2 group to the object
   that runs on it. Its runners are the native half of the clipboard
   (`linux/runner/webwork_clipboard_gtk.cc`,
-  `windows/runner/webwork_clipboard_win32.cpp`), answering on
-  `tom_webwork_app/clipboard`.
+  `windows/runner/webwork_clipboard_win32.cpp`, and on macOS
+  `macos/Runner/MainFlutterWindow.swift` for the D3 §6 protected copy —
+  `placeConcealed` / `clearIfUnchanged`, the value marked
+  `org.nspasteboard.ConcealedType`), answering on
+  `tom_webwork_app/clipboard`. The root binds `WebworkDesktopClipboardPort`, so
+  a copied password, token or key is cleared after the `preferences` group's
+  `clipboardClearSeconds`.
+
+**The macOS build is sandboxed and ad-hoc signed** (`CODE_SIGN_IDENTITY =
+"-"`), so its entitlements carry no `keychain-access-groups` — Xcode refuses
+that entitlement without a development certificate — and the D3 §1.4 secret
+store uses the login keychain instead of the data-protection keychain (see
+`tom_webwork_desktop`). `test/woneqr36_macos_entitlements_test.dart` keeps the
+two together. `flutter build macos --release` was run sandboxed on 2026-10-02
+and launched twice: the settings key was minted into the login keychain on the
+first launch and read back on the second, with no keychain error in
+`<data>/logs/webwork.log`. A stale `ai/node_modules` left inside a previous
+build's `.app` fails the build's final `codesign` ("code object is not signed
+at all"); deleting the `.app` before building clears it.
 
 ## Start-up ordering
 

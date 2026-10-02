@@ -418,11 +418,32 @@ more than one document at once:
   parser, and `webworkGitHubFolderLocation`, what a document there registers —
   and so is asking for an access token: the storage step every open, create
   and save runs through prompts for a missing or refused token and keeps it
-  through `WebworkAppState.storeToken`. Forgetting a row
-  removes it from the sheet immediately rather than when a settings write
-  returns, because on a build that persists nothing nothing ever returns; the
-  row says *Forget* and not *Delete*, since the group is a list of places the
-  shell offers and not a list of places the user is allowed to open.
+  through `WebworkAppState.storeToken`.
+
+  Forgetting a row is D3 §6's **"Forget this repo/location"**, a confirmed
+  action: the host's `onForget` runs `runWebworkForgetLocation`, which surveys
+  what the device keeps for the location (core's
+  `WebworkLocationForgetting`), asks — Keep is the default — and scrubs the
+  `locations` entry, the remembered document keys inside it, its cache blobs
+  and `meta/`, and its journal entries. While the offline journal holds
+  changes for the location that never reached the remote, the dialog lists
+  their documents and the action reads "Forget and discard N changes". The row
+  goes once the host answers that the location was forgotten, not when a
+  settings write returns — on a build that persists nothing nothing ever
+  returns. The row says *Forget* and not *Delete*: nothing stored at the
+  location is touched (WONEQR36-B25, -B26).
+
+- **The protected clipboard (D3 §6)** — `WebworkAppState.protectedClipboard`,
+  core's `WebworkProtectedClipboard` bound to the `preferences` group's
+  `clipboardClearSeconds` (30 s by default). It is the only way a protected
+  value — a password, a token, a key — reaches the clipboard; it clears the
+  value after the delay, only while the clipboard still holds it, and once more
+  when the app state is disposed. The root binds the port
+  (`clipboardPort:`): the default `WebworkFlutterClipboardPort` places plain
+  text and recognises its value by comparing text; the desktop roots bind
+  `tom_webwork_desktop`'s concealed one. The D10 password field's copy
+  (woneqr16, not built yet) is the first consumer; no shell surface copies a
+  protected value today (WONEQR36-B27).
 
 - **Print / export and copy-with-formatting (D5 §7/§8)** — `runWebworkPrint`
   with the W17 dialog (scope, target, three chrome switches) and

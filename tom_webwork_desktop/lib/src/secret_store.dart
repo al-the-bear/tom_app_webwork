@@ -25,8 +25,26 @@ class WebworkPlatformSecretStore implements WebworkSecretStore {
 
   final FlutterSecureStorage _storage;
 
+  /// The plugin as this store configures it.
+  ///
+  /// **macOS uses the file-based login keychain, not the data-protection
+  /// keychain** (`usesDataProtectionKeychain: false`). The data-protection
+  /// keychain is reachable only with a `keychain-access-groups` entitlement,
+  /// and that entitlement requires signing with a development certificate —
+  /// which `tom_webwork_app`'s ad-hoc signed (`CODE_SIGN_IDENTITY = "-"`)
+  /// sandboxed build refuses at build time ("has entitlements that require
+  /// signing with a development certificate"). Without the entitlement, the
+  /// plugin's default fails every call with -34018 ("a required entitlement
+  /// isn't present"). The login keychain needs no entitlement, is still
+  /// encrypted at rest under the user's login, and holds the one secret §1.4
+  /// gives a device. A build signed with a team identity may switch to the
+  /// data-protection keychain together with the entitlement.
+  static const platformStorage = FlutterSecureStorage(
+    mOptions: MacOsOptions(usesDataProtectionKeychain: false),
+  );
+
   const WebworkPlatformSecretStore({
-    FlutterSecureStorage storage = const FlutterSecureStorage(),
+    FlutterSecureStorage storage = platformStorage,
   }) : _storage = storage;
 
   String _key(String handle) => '$keyPrefix$handle';

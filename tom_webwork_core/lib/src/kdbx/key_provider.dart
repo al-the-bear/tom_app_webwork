@@ -56,6 +56,9 @@ class WebworkKeyProvider implements WebworkKeyRegistry {
   @override
   bool hasOverrideFor(String locator) => _overrides.containsKey(locator);
 
+  @override
+  Iterable<String> get overriddenLocators => List.unmodifiable(_overrides.keys);
+
   /// Opens the KDBX file at [locator] from [bytes].
   ///
   /// Tries the per-file override, then the default key. A missing or

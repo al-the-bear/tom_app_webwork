@@ -28,6 +28,7 @@ import 'dart:typed_data';
 
 import 'package:yaml/yaml.dart' as yaml;
 
+import '../settings/location_prefix.dart';
 import '../storage/storage.dart';
 import '../store/bundle_medium.dart';
 import '../yaml/yaml_writer.dart';
@@ -153,6 +154,16 @@ abstract interface class WebworkCommitJournal {
   /// Drops everything, for an operator abandoning a queue they have decided
   /// not to replay. Never part of a normal cycle.
   Future<void> clear();
+
+  /// Drops every entry for a container inside the storage location
+  /// [location], returning what was dropped.
+  ///
+  /// D3 §6's "Forget this repo/location", and nothing else: the entries are
+  /// **unpushed work**, so the caller surfaces them for confirmation first
+  /// (they are [pending] filtered by the same rule). The rule is
+  /// `webworkLocationCovers` — a path boundary, so forgetting `…/team` keeps
+  /// `…/teammates`.
+  Future<List<WebworkPendingCommit>> scrubLocation(String location);
 }
 
 /// Journal held in memory. For tests, and for a session that has explicitly
@@ -215,6 +226,17 @@ final class WebworkMemoryCommitJournal implements WebworkCommitJournal {
   Future<void> clear() async {
     _entries.clear();
     _resetIfDrained();
+  }
+
+  @override
+  Future<List<WebworkPendingCommit>> scrubLocation(String location) async {
+    final dropped = [
+      for (final entry in _entries)
+        if (webworkLocationCovers(location, entry.locator)) entry,
+    ];
+    _entries.removeWhere(dropped.contains);
+    _resetIfDrained();
+    return dropped;
   }
 
   /// Mirrors the durable journal's "an empty queue is an absent file": with
@@ -290,6 +312,21 @@ final class WebworkMediumCommitJournal implements WebworkCommitJournal {
 
   @override
   Future<void> clear() async => _write(const []);
+
+  @override
+  Future<List<WebworkPendingCommit>> scrubLocation(String location) async {
+    final entries = await _read();
+    final dropped = [
+      for (final entry in entries)
+        if (webworkLocationCovers(location, entry.locator)) entry,
+    ];
+    if (dropped.isEmpty) return dropped;
+    await _write([
+      for (final entry in entries)
+        if (!webworkLocationCovers(location, entry.locator)) entry,
+    ]);
+    return dropped;
+  }
 
   Future<List<WebworkPendingCommit>> _read() async {
     if (!await medium.exists(path)) return [];
