@@ -29,7 +29,7 @@ dependencies:
   # The repository's frozen-lock guard
   # (`tom_webwork_core/test/frozenlocks_resolution_guard_test.dart`) is what
   # notices when this machine's lock falls behind the cache.
-  tom_d4rt: ^1.210.0
+  tom_d4rt: ^1.224.0
   # The dcli bridge corpus — the thing a `full` profile grants and an `agent`
   # profile does not. Registered only when the *resolved* permissions say
   # `dcliBridges`, which is what makes that flag a fact about a program rather

@@ -171,15 +171,16 @@ class WebworkScriptError {
   final String message;
 
   /// Where in the script it happened, innermost first — **empty when nothing
-  /// stated a position**, which is the ordinary case for a runtime failure.
+  /// stated a position**.
   ///
-  /// `tom_d4rt` tracks no interpreted call stack and attaches no offset to a
-  /// runtime error: a script `throw` reaches the host as the thrown value
-  /// itself, with the *interpreter's* Dart trace. So the only producer that can
-  /// fill this is the one that owns a parser — the syntactic analyzer in front
-  /// of a run, which reports every parse error with an exact offset. An empty
-  /// list is therefore an honest "nobody knows", and §5.4's "degrade to the
-  /// message alone" is what happens by construction rather than by luck.
+  /// Two producers fill it. A parse failure is answered by the syntactic
+  /// analyzer in front of a run, which reports every parse error with an exact
+  /// offset. A runtime failure is answered by the interpreter's own call stack
+  /// — one frame per interpreted call the error passed through, with the
+  /// function's name and the line and column of the statement it was running.
+  /// Neither is ever read out of the message. An empty list is an honest
+  /// "nobody knows", and §5.4's "degrade to the message alone" is what happens
+  /// by construction rather than by luck.
   final List<WebworkScriptFrame> frames;
 
   /// The interpreter's exception type name, for a diagnostic that wants to

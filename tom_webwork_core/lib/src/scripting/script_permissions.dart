@@ -254,22 +254,61 @@ class ScriptingPermissionSet {
   /// drift apart silently.
   static const groupName = WebworkPreferences.scriptingGroup;
 
+  /// The top-level key sizing the D32 §6.1 parsed-AST cache.
+  ///
+  /// A **settings-layer** key only: the cache is process-local, so its size is
+  /// a fact about the machine running scripts, and the document binding
+  /// ([WebworkDocumentScripting.scriptingPermissions]) rejects it.
+  static const astCacheCapacityKey = 'astCacheCapacity';
+
+  /// The §6.1 cache size when the group states none.
+  ///
+  /// 32 programs: a document with a few dozen script sections and lowered
+  /// formulas re-runs each without re-parsing, and a parsed unit of a few kB of
+  /// source is a few hundred kB of AST at most, so the bound is small next to
+  /// the documents themselves.
+  static const defaultAstCacheCapacity = 32;
+
   final Map<ScriptProfile, ScriptPermissionsNarrowing> _byProfile;
 
-  const ScriptingPermissionSet._(this._byProfile);
+  /// How many parsed programs the §6.1 cache may hold, or null when this group
+  /// states nothing — [effectiveAstCacheCapacity] resolves that to the default.
+  final int? astCacheCapacity;
+
+  const ScriptingPermissionSet._(this._byProfile, {this.astCacheCapacity});
 
   static const empty = ScriptingPermissionSet._({});
 
-  bool get isEmpty => _byProfile.isEmpty;
+  bool get isEmpty => _byProfile.isEmpty && astCacheCapacity == null;
+
+  /// [astCacheCapacity], or [defaultAstCacheCapacity] when none is stated.
+  int get effectiveAstCacheCapacity =>
+      astCacheCapacity ?? defaultAstCacheCapacity;
+
+  /// This set with its §6.1 cache size replaced; null states nothing.
+  ScriptingPermissionSet withAstCacheCapacity(int? capacity) {
+    if (capacity != null && capacity < 1) {
+      throw ArgumentError.value(
+          capacity, 'capacity', 'must be a positive number of programs');
+    }
+    return ScriptingPermissionSet._(_byProfile, astCacheCapacity: capacity);
+  }
 
   /// What this layer says about [profile] — [ScriptPermissionsNarrowing.none]
   /// when it says nothing.
   ScriptPermissionsNarrowing forProfile(ScriptProfile profile) =>
       _byProfile[profile] ?? ScriptPermissionsNarrowing.none;
 
+  /// Decodes the group's mapping.
+  ///
+  /// [documentLayer] is true for a document's `preferences.scripting` group,
+  /// which may narrow permissions but may not carry [astCacheCapacityKey]:
+  /// rejected rather than ignored, because a key that is accepted and then has
+  /// no effect reads as a working setting.
   factory ScriptingPermissionSet.fromMap(
     Map<String, Object?> raw, {
     String? location,
+    bool documentLayer = false,
   }) {
     // The one key that is not a permission (D35 §5.2). Rejected rather than
     // ignored at *both* layers: silence here would look like a working grant.
@@ -282,7 +321,28 @@ class ScriptingPermissionSet {
       );
     }
     final byProfile = <ScriptProfile, ScriptPermissionsNarrowing>{};
+    int? capacity;
     for (final entry in raw.entries) {
+      if (entry.key == astCacheCapacityKey) {
+        if (documentLayer) {
+          throw WebworkFormatException(
+            'the document scripting group carries "$astCacheCapacityKey", '
+            'which sizes a process-local cache and belongs to the D3 §1.2 '
+            'settings group of the machine that runs scripts (D32 §6.1).',
+            location: location,
+          );
+        }
+        final value = entry.value;
+        if (value is! int || value < 1) {
+          throw WebworkFormatException(
+            'scripting "$astCacheCapacityKey" must be a positive integer, '
+            'found $value',
+            location: location,
+          );
+        }
+        capacity = value;
+        continue;
+      }
       final profile = ScriptProfile.parse(entry.key);
       final value = entry.value;
       if (value is! Map) {
@@ -297,7 +357,7 @@ class ScriptingPermissionSet {
         location: location,
       );
     }
-    return ScriptingPermissionSet._(byProfile);
+    return ScriptingPermissionSet._(byProfile, astCacheCapacity: capacity);
   }
 
   /// This set with [profile]'s narrowing replaced by [narrowing], which is
@@ -327,18 +387,21 @@ class ScriptingPermissionSet {
       for (final entry in _byProfile.entries)
         if (entry.key != profile) entry.key: entry.value,
       if (!reduced.isEmpty) profile: reduced,
-    });
+    }, astCacheCapacity: astCacheCapacity);
   }
 
   @override
   bool operator ==(Object other) =>
       other is ScriptingPermissionSet &&
+      other.astCacheCapacity == astCacheCapacity &&
       ScriptProfile.values.every(
           (profile) => other.forProfile(profile) == forProfile(profile));
 
   @override
-  int get hashCode => Object.hashAll(
-      [for (final profile in ScriptProfile.values) forProfile(profile)]);
+  int get hashCode => Object.hashAll([
+        astCacheCapacity,
+        for (final profile in ScriptProfile.values) forProfile(profile),
+      ]);
 
   /// Parses a `webwork.content` fragment (the D3 §1.2 settings-group value).
   factory ScriptingPermissionSet.decode(String? fragment, {String? location}) {
@@ -358,6 +421,7 @@ class ScriptingPermissionSet {
   }
 
   Map<String, Object?> toMap() => {
+        if (astCacheCapacity != null) astCacheCapacityKey: astCacheCapacity,
         for (final profile in ScriptProfile.values)
           if (_byProfile[profile] case final narrowing?
               when narrowing.isEmpty == false)
@@ -392,20 +456,26 @@ extension WebworkDocumentScripting on WebworkDocument {
       ScriptingPermissionSet.fromMap(
         preferences[WebworkPreferences.scriptingGroup] ?? const {},
         location: 'preferences.${WebworkPreferences.scriptingGroup}',
+        documentLayer: true,
       );
 
   /// Replaces the group through the D2 §2.3 mutation API — the one write path,
   /// so a preference change is a mutation on the change stream and never a
   /// side channel (S8). A [set] that states nothing removes the group.
+  ///
+  /// A settings-layer cache size on [set] is not written: the document group
+  /// may not carry one, and writing it would make the document unreadable.
   void setScriptingPermissions(
     ScriptingPermissionSet set, {
     WebworkChangeOrigin origin = WebworkChangeOrigin.user,
-  }) =>
-      updatePreferences(
-        WebworkPreferences.scriptingGroup,
-        set.isEmpty ? null : set.toMap(),
-        origin: origin,
-      );
+  }) {
+    final narrowing = set.withAstCacheCapacity(null);
+    updatePreferences(
+      WebworkPreferences.scriptingGroup,
+      narrowing.isEmpty ? null : narrowing.toMap(),
+      origin: origin,
+    );
+  }
 }
 
 /// The outcome of §4.3.2 resolution: what the run may do, and who decided it.

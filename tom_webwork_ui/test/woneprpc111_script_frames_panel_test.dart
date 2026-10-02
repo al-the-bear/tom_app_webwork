@@ -1,11 +1,11 @@
 /// woneprpc111 — the §5.4 frame list, and the jump it offers.
 ///
 /// The item asked for "the D4rt stack mapped back to script source positions,
-/// with a jump affordance". **There is no D4rt stack** — measured, and recorded
-/// in `tom_webwork_scripts`' own suite beside this one — so what a run can
-/// honestly state is the *parse* positions its analyzer already produced, and
-/// nothing else. This file owns the other half: that those positions reach a
-/// person, and that activating one moves the caret.
+/// with a jump affordance". The host produces the frames — the analyzer's
+/// positions for a parse failure, `D4rt.lastErrorTrace` for a runtime one
+/// (woneqr31), pinned in `tom_webwork_scripts`' own suite beside this one.
+/// This file owns the other half: that those positions reach a person, and
+/// that activating one moves the caret.
 ///
 /// Writing it found the larger defect. `WebworkScriptResultPanel` had **no
 /// production call site at all**: it was built in tests and nowhere else, so
@@ -42,6 +42,29 @@ String main() {
   return 'x';
 }''';
 
+/// A `throw` three interpreted calls deep — the shape of WONEPRPC111-3 in
+/// `tom_webwork_scripts`, whose real host reports exactly [threeDeepFrames].
+const threeDeep = '''
+void deep() {
+  throw StateError('boom');
+}
+void middle() {
+  deep();
+}
+String main() {
+  middle();
+  return 'x';
+}''';
+
+const threeDeepFrames = [
+  WebworkScriptFrame(line: 2, column: 3, member: 'deep'),
+  WebworkScriptFrame(line: 5, column: 3, member: 'middle'),
+  WebworkScriptFrame(line: 8, column: 3, member: 'main'),
+];
+
+/// The script section's source in [doc]; a test may swap it before building.
+String sectionSource = program;
+
 /// The document [buildState] opened — the shell indexes its documents by tab,
 /// and every test below wants the object itself.
 late WebworkDocument document;
@@ -58,7 +81,7 @@ WebworkDocument doc() {
     id: idScript,
     headline: 'Tidy up',
     type: WebworkSectionType.script,
-    content: {'language': 'dart', 'source': program},
+    content: {'language': 'dart', 'source': sectionSource},
   ));
   d.markClean();
   return d;
@@ -106,10 +129,11 @@ Future<void> completeFailure(
   FakeScriptHost host, {
   required List<WebworkScriptFrame> frames,
   String message = 'Expected an identifier.',
+  String kind = 'parse',
 }) async {
   host.pending!.complete(host.result(
     status: ScriptRunStatus.failed,
-    error: WebworkScriptError(message, frames: frames, kind: 'parse'),
+    error: WebworkScriptError(message, frames: frames, kind: kind),
   ));
   await tester.pump();
   await tester.pump();
@@ -121,6 +145,7 @@ Future<void> failWith(
   FakeScriptHost host, {
   required List<WebworkScriptFrame> frames,
   String message = 'Expected an identifier.',
+  String kind = 'parse',
 }) async {
   await tester.tap(find.byKey(const Key('webwork-action-script')));
   await tester.pumpAndSettle();
@@ -131,7 +156,8 @@ Future<void> failWith(
   // for the run to be over before asking whether it started.
   await tester.pump();
   await tester.pump(const Duration(milliseconds: 300));
-  await completeFailure(tester, host, frames: frames, message: message);
+  await completeFailure(tester, host,
+      frames: frames, message: message, kind: kind);
 }
 
 /// The caret offset in the §3.7 editor.
@@ -149,7 +175,10 @@ void main() {
     host = FakeScriptHost();
     state = buildState(host);
   });
-  tearDown(() => state.dispose());
+  tearDown(() {
+    state.dispose();
+    sectionSource = program;
+  });
 
   Future<void> pumpShell(WidgetTester tester) async {
     tester.view.physicalSize = const Size(1400, 900);
@@ -200,9 +229,9 @@ void main() {
 
     testWidgets('WONEPRPC111-P3: a failure with no position shows no frame '
         'list [0923]', (tester) async {
-      // §5.4's "degrade to the message alone", which is the ordinary case: a
-      // runtime throw has no position, because the interpreter tracks no
-      // interpreted call stack. The message is still there.
+      // §5.4's "degrade to the message alone": a failure whose producer
+      // stated no position (an undefined name, in `tom_d4rt` 1.224.0). The
+      // message is still there.
       await pumpShell(tester);
       await failWith(tester, host,
           frames: const [], message: 'Bad state: boom');
@@ -267,6 +296,49 @@ void main() {
       expect(caretOf(tester), lessThanOrEqualTo(program.length));
       expect(caretOf(tester), greaterThan(0),
           reason: 'clamped to the last line, not silently ignored and not 0');
+    });
+  });
+
+  // ───────────────────────────────────────────────────────────────────────
+  group('P2b a runtime failure lists its call stack', () {
+    testWidgets('WONEPRPC111-P8: a throw three calls deep shows three frames, '
+        'each jumping to its line [1002]', (tester) async {
+      state.dispose();
+      sectionSource = threeDeep;
+      state = buildState(host);
+      await pumpShell(tester);
+      await failWith(tester, host,
+          frames: threeDeepFrames,
+          message: 'Bad state: boom',
+          kind: 'StateError');
+
+      expect(find.text('Where (innermost first)'), findsOneWidget);
+      expect(find.text('deep (line 2:3)'), findsOneWidget);
+      expect(find.text('middle (line 5:3)'), findsOneWidget);
+      expect(find.text('main (line 8:3)'), findsOneWidget);
+
+      final lines = threeDeep.split('\n');
+      for (var i = 0; i < threeDeepFrames.length; i++) {
+        final frame = threeDeepFrames[i];
+        await tester.tap(find.byKey(Key('webwork-script-frame-$i')));
+        await tester.pump();
+        final expected = lines
+                .take(frame.line - 1)
+                .fold<int>(0, (n, l) => n + l.length + 1) +
+            frame.column! -
+            1;
+        expect(caretOf(tester), expected, reason: '${frame.member}');
+      }
+      // The characters themselves, so the assertion is about the jump and not
+      // about an arithmetic coincidence.
+      String at(int i) {
+        final f = threeDeepFrames[i];
+        return lines[f.line - 1].substring(f.column! - 1);
+      }
+
+      expect(at(0), startsWith('throw'));
+      expect(at(1), startsWith('deep();'));
+      expect(at(2), startsWith('middle();'));
     });
   });
 

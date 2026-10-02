@@ -93,7 +93,10 @@ abstract final class WebworkScriptMessage {
   /// it had completed.
   static const audit = 'audit';
 
-  /// The run finished. Payload: `{status, value, error, droppedLines}`.
+  /// The run finished. Payload: `{status, value, error, droppedLines,
+  /// parsed}` — `parsed` says whether this run parsed its source or took it
+  /// from the §6.1 cache, and `error` carries `frames` when the interpreter
+  /// reported any (D33 §5.4).
   static const done = 'done';
 }
 
@@ -122,6 +125,19 @@ class WebworkScriptRequest {
 
   final Map<String, Object?> snapshot;
   final String source;
+
+  /// `ScriptSource.sourceHash` of [source] — the D32 §6.1 AST-cache key.
+  ///
+  /// Computed once, by the host, which already holds it for the run record:
+  /// the worker keys its cache on the same value the record names, so "which
+  /// program" means one thing on both sides of the port.
+  final String sourceHash;
+
+  /// How many parsed programs the worker's §6.1 cache may hold, from the D3
+  /// §1.2 `scripting` settings group. Carried per run because the group can
+  /// change between runs; the worker evicts down to it before it serves.
+  final int astCacheCapacity;
+
   final String entryPoint;
   final List<Object?> arguments;
   final bool dcliBridges;
@@ -149,11 +165,13 @@ class WebworkScriptRequest {
     required this.runId,
     required this.snapshot,
     required this.source,
+    required this.sourceHash,
     required this.entryPoint,
     required this.arguments,
     required this.dcliBridges,
     required this.agentsApi,
     required this.budget,
+    this.astCacheCapacity = ScriptingPermissionSet.defaultAstCacheCapacity,
     this.documentLocator,
     this.scopedDocument = false,
   });
@@ -172,6 +190,8 @@ class WebworkScriptRequest {
         'runId': runId,
         'snapshot': snapshot,
         'source': source,
+        'sourceHash': sourceHash,
+        'astCacheCapacity': astCacheCapacity,
         'entryPoint': entryPoint,
         'arguments': arguments,
         'dcliBridges': dcliBridges,
@@ -186,6 +206,8 @@ class WebworkScriptRequest {
         runId: map['runId']! as String,
         snapshot: Map<String, Object?>.from(map['snapshot']! as Map),
         source: map['source']! as String,
+        sourceHash: map['sourceHash']! as String,
+        astCacheCapacity: map['astCacheCapacity']! as int,
         entryPoint: map['entryPoint']! as String,
         arguments: List<Object?>.from(map['arguments']! as List),
         dcliBridges: map['dcliBridges']! as bool,
@@ -243,6 +265,56 @@ class WebworkResidentScriptWorker {
   /// What the registered getters read. Repointed per run.
   WebworkScriptRunScope? _current;
 
+  /// The D32 §6.1 parsed-AST cache: programs keyed by `sourceHash`, least
+  /// recently used first.
+  ///
+  /// A [D4rtProgram] carries only syntax and holds no interpreter state, so one
+  /// entry serves every bridge set's interpreter, and two runs of it share
+  /// nothing — `executeProgram` rebuilds declarations and environment. Lives
+  /// as long as the worker: a host that discards the worker (timeout,
+  /// cancellation, death, `dispose`) discards the cache with it, which is the
+  /// "never persisted" half of §6.1 by construction.
+  final Map<String, D4rtProgram> _programs = {};
+
+  /// How many times this worker has called `D4rt.parse`.
+  ///
+  /// The observable form of §6.1's "MUST NOT re-parse": a test that runs one
+  /// source twice reads 1 here. Counts attempts, so a source that fails to
+  /// parse — and is therefore not cached — counts every time.
+  int get parseCount => _parseCount;
+  int _parseCount = 0;
+
+  /// How many programs the cache holds now.
+  int get cachedProgramCount => _programs.length;
+
+  /// The cached program for [request], parsing and caching it on a miss.
+  ///
+  /// Returns whether this call parsed, so the `done` message can say so.
+  (D4rtProgram, bool) _program(D4rt interpreter, WebworkScriptRequest request) {
+    final capacity = request.astCacheCapacity < 1 ? 1 : request.astCacheCapacity;
+    final hit = _programs.remove(request.sourceHash);
+    if (hit != null) {
+      // Re-inserted at the end: a `LinkedHashMap` iterates in insertion order,
+      // so the first key is always the least recently used.
+      _programs[request.sourceHash] = hit;
+      _evictTo(capacity);
+      return (hit, false);
+    }
+    _parseCount++;
+    // A parse failure throws here, before anything is cached: a source that
+    // does not parse has no program to keep.
+    final program = interpreter.parse(request.source);
+    _programs[request.sourceHash] = program;
+    _evictTo(capacity);
+    return (program, true);
+  }
+
+  void _evictTo(int capacity) {
+    while (_programs.length > capacity) {
+      _programs.remove(_programs.keys.first);
+    }
+  }
+
   /// Runs one request and reports its outcome. Never throws: a script's failure
   /// is a value (§3.3 rule 4), and a host failure here would kill the worker
   /// and take the residency with it.
@@ -254,6 +326,8 @@ class WebworkResidentScriptWorker {
     // printing" from "the worker stopped sending", and §5.4 requires the
     // truncation to be stated rather than silent.
     var dropped = 0;
+    var parsed = false;
+    D4rt? interpreter;
 
     try {
       final replica = webworkDecodeDocumentSnapshot(request.snapshot);
@@ -322,7 +396,7 @@ class WebworkResidentScriptWorker {
         ),
       );
 
-      final interpreter = _interpreters.putIfAbsent(request.bridgeSet, () {
+      final furnished = _interpreters.putIfAbsent(request.bridgeSet, () {
         final fresh = D4rt();
         webworkGrantScriptPermissions(fresh);
         registerWebworkScriptBridges(
@@ -345,12 +419,16 @@ class WebworkResidentScriptWorker {
         );
         return fresh;
       });
+      interpreter = furnished;
+
+      final (program, didParse) = _program(furnished, request);
+      parsed = didParse;
 
       // `print` is captured by the **zone**, which is what d4rt's own `print`
       // routes through — its `NativeFunction` calls Dart's `print`, and that
       // goes to `Zone.current.print`. Measured before it was relied on.
       //
-      // Only `execute` is wrapped, so the worker's own diagnostics are not
+      // Only the run is wrapped, so the worker's own diagnostics are not
       // swallowed into somebody's transcript.
       //
       // `dart:io`'s `stdout` and `stderr` are redirected to the same transcript
@@ -359,8 +437,8 @@ class WebworkResidentScriptWorker {
       // console nobody using the app can see.
       value = _sendableValue(IOOverrides.runZoned(
         () => runZoned(
-          () => interpreter.execute(
-            source: request.source,
+          () => furnished.executeProgram(
+            program,
             name: request.entryPoint,
             positionalArgs: request.arguments,
           ),
@@ -386,7 +464,10 @@ class WebworkResidentScriptWorker {
       error = {'message': e.toString(), 'kind': 'parse'};
     } catch (e, stack) {
       status = ScriptRunStatus.failed;
-      error = _budgetError(e) ?? _errorMap(e, stack);
+      error = {
+        ...(_budgetError(e) ?? _errorMap(e, stack)),
+        'frames': ?_frames(interpreter),
+      };
     } finally {
       // Dropped as soon as the run ends, so a resident interpreter does not
       // pin the previous run's replica — and so a stray access between runs
@@ -401,10 +482,10 @@ class WebworkResidentScriptWorker {
       // nothing residency is for: measured over eight runs, an arm that
       // disposes is not slower than one that does not.
       //
-      // **This is the line to revisit when the interpreter gains a parse/
-      // execute split.** `dispose` releases the module loader's parsed units,
-      // which is where a cached `CompilationUnit` would live, so an AST cache
-      // and an unconditional dispose cannot both be right.
+      // It does not touch the §6.1 cache. `dispose` releases the module
+      // loader's parsed units — the ones `executeProgram` loaded for imports —
+      // while a cached [D4rtProgram] holds its own unit outside the loader, so
+      // the cache and an unconditional dispose are both right.
       _interpreters[request.bridgeSet]?.dispose();
     }
 
@@ -416,6 +497,7 @@ class WebworkResidentScriptWorker {
         'value': value,
         'error': ?error,
         'droppedLines': dropped,
+        'parsed': parsed,
       },
     ]);
   }
@@ -442,20 +524,40 @@ Object? _sendableValue(Object? value) {
   return value.toString();
 }
 
-/// The §6.4 error shape: a message and a kind, and **no position**.
+/// The §6.4 error shape: a message and a kind.
 ///
-/// There is none to give. `tom_d4rt` tracks no interpreted call stack and
-/// attaches no offset to a runtime error — a script `throw` reaches the host as
-/// the thrown value itself, carrying the *interpreter's* Dart trace. This used
-/// to scrape `line N` out of the message with a regular expression, which found
-/// the right number for a parse diagnostic and would equally have found one a
-/// user had written into their own error text, pointing the panel at a line
-/// that had nothing to do with the failure. Positions now come from the one
-/// producer that knows any: the host's parser.
+/// Positions are **not** read from the message. A script `throw` reaches the
+/// host as the thrown value itself, carrying the *interpreter's* Dart trace;
+/// the script's own frames come from `D4rt.lastErrorTrace` ([_frames]). This
+/// used to scrape `line N` out of the message with a regular expression, which
+/// would equally have found one a user had written into their own error text.
 Map<String, Object?> _errorMap(Object error, StackTrace stack) => {
       'message': error.toString(),
       'kind': error.runtimeType.toString(),
     };
+
+/// The D33 §5.4 frames of the error that just left [interpreter], innermost
+/// first, as port-ready maps — or null when it reported none.
+///
+/// Only frames in the **main program** (`source == null`: `tom_d4rt` leaves
+/// its main source unnamed) are positions in the script the user wrote; a frame
+/// in an imported library would be a line in somebody else's file, and the
+/// panel would jump to the wrong text. The splice line map, which turns a line
+/// of the compiled source into a line of the section it was written in, is the
+/// UI controller's: it is the side that spliced.
+List<Map<String, Object?>>? _frames(D4rt? interpreter) {
+  if (interpreter == null) return null;
+  final frames = [
+    for (final frame in interpreter.lastErrorTrace)
+      if (frame.source == null)
+        WebworkScriptFrame(
+          line: frame.line,
+          column: frame.column,
+          member: frame.member,
+        ).toMap(),
+  ];
+  return frames.isEmpty ? null : frames;
+}
 
 /// The §6.2 budget failure, recovered from d4rt's wrapper — or null.
 ///

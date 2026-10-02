@@ -16,13 +16,12 @@
 /// hides the previous run's verdict and shows this run's lines, which is the
 /// only arrangement in which watching a run is possible.
 ///
-/// ## What it does not show yet
+/// ## The frame list
 ///
-/// §5.4 also asks for a jump affordance from an error frame to the offending
-/// line. It is not rendered here, because it does not exist to render:
-/// [WebworkScriptError] carries a line but no stack frame list, and faking one
-/// would put a claim on the panel that no run produced. The host capability is
-/// tracked as woneprpc111.
+/// §5.4's errors render with the frames [WebworkScriptError] carries, innermost
+/// first — the analyzer's positions for a parse failure, the interpreter's call
+/// stack for a runtime one — and each frame is the jump affordance to its line
+/// when the body supplies one.
 library;
 
 import 'dart:async';

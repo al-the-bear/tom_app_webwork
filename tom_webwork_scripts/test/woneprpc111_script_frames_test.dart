@@ -1,27 +1,25 @@
 /// woneprpc111 — where a failed run points, and where it refuses to.
 ///
 /// The item asked for "the D4rt stack mapped back to script source positions".
-/// **There is no such stack.** Measured against `tom_d4rt` as this workspace
-/// resolves it:
+/// The frames have two producers:
 ///
-///  * a script `throw` reaches the host as the **thrown value itself**
-///    (`Bad state: boom`), carrying the *interpreter's* Dart trace —
-///    `throwAsHostFacingError` unwraps and rethrows deliberately;
-///  * no `D4rtException` subtype carries an `AstNode`, an offset or a line, and
-///    the interpreter tracks no interpreted call stack anywhere;
-///  * only a **parse** failure states a position at all, and it states it as
-///    prose inside the message: `(line 2, column 11)`.
+///  * a **parse** failure is answered by the syntactic analyzer already in
+///    front of a run, which knows every parse error's exact offset — d4rt only
+///    states its own as prose inside the message;
+///  * a **runtime** failure is answered by the interpreter: since `tom_d4rt`
+///    1.224.0 (woneqr31) `D4rt.lastErrorTrace` lists the interpreted frames the
+///    error passed through, innermost first, each with the script function's
+///    name and the 1-based line and column of the statement it was executing.
+///    The worker carries the main program's frames over the port.
 ///
-/// So the frame list has exactly one producer, and it is not the interpreter:
-/// it is the syntactic analyzer already sitting in front of a run, which knows
-/// every parse error's exact offset. Everything else honestly has no position,
-/// which is what §5.4's "degrade to the message alone" means here — reached by
-/// there being nothing to show rather than by a check.
-///
-/// What this replaces is worse than nothing: the line used to be scraped out of
-/// the message with `RegExp(r'[Ll]ine[: ]\s*(\d+)')`, which found the right
+/// What a frame never comes from is the message. The line used to be scraped
+/// out of it with `RegExp(r'[Ll]ine[: ]\s*(\d+)')`, which found the right
 /// number for a parse diagnostic and would equally have found one a user wrote
 /// into their own error text.
+///
+/// One runtime failure still carries no frames, and that is the interpreter's
+/// to answer: an undefined name (WONEPRPC111-5) reaches the host with an empty
+/// `lastErrorTrace`. The panel degrades to the message alone, as §5.4 asks.
 library;
 
 import 'package:test/test.dart';
@@ -87,31 +85,45 @@ String main() {
   });
 
   // ───────────────────────────────────────────────────────────────────────
-  group('R2 a runtime failure has no position, and says none', () {
-    test('WONEPRPC111-3: a nested throw carries no frames [0923]', () async {
-      // The case the item was written for, and the one that cannot be served:
-      // d4rt hands the host the thrown value with the interpreter's own Dart
-      // trace, and tracks no interpreted call stack to map.
+  group('R2 a runtime failure points at the script\'s own frames', () {
+    test('WONEPRPC111-3: a nested throw carries one frame per interpreted '
+        'call, innermost first [1002]', () async {
+      // The case the item was written for. Three interpreted calls deep, so
+      // three frames: where `deep` threw, where `middle` called it, where
+      // `main` called `middle`.
       final result = await run(host, '''
-void deep() { throw StateError('boom'); }
-void middle() { deep(); }
-String main() { middle(); return 'x'; }
+void deep() {
+  throw StateError('boom');
+}
+void middle() {
+  deep();
+}
+String main() {
+  middle();
+  return 'x';
+}
 ''');
 
       expect(result.status, ScriptRunStatus.failed);
       expect(result.error!.message, contains('boom'));
-      expect(result.error!.frames, isEmpty);
-      expect(result.error!.line, isNull,
-          reason: '§5.4 degrades to the message alone — by there being nothing '
-              'to show, not by a check that could be forgotten');
+      expect(
+          [
+            for (final f in result.error!.frames)
+              '${f.member}@${f.line}:${f.column}'
+          ],
+          ['deep@2:3', 'middle@5:3', 'main@8:3'],
+          reason: 'the interpreter\'s own trace, mapped to script positions '
+              'and carried over the worker port');
+      expect(result.error!.line, 2, reason: 'the innermost frame is the throw');
+      expect(result.error!.frames.every((f) => f.sectionId == null), isTrue,
+          reason: 'the host knows one source; a splice is the controller\'s '
+              'to resolve');
     }, timeout: const Timeout(Duration(seconds: 90)));
 
     test('WONEPRPC111-4: a message that mentions a line does not become one '
-        '[0923]', () async {
+        '[1002]', () async {
       // The regression the regex made possible. `line 999` is the user's own
-      // prose; pointing the panel at it would send a reader to a line that has
-      // nothing to do with the failure — and in a shorter script, to one that
-      // does not exist.
+      // prose; the frame is where the throw actually is.
       final result = await run(host, '''
 String main() {
   throw StateError('failed at line 999 of the input');
@@ -120,15 +132,19 @@ String main() {
 
       expect(result.status, ScriptRunStatus.failed);
       expect(result.error!.message, contains('line 999'));
-      expect(result.error!.frames, isEmpty);
-      expect(result.error!.line, isNull);
+      expect(
+          [for (final f in result.error!.frames) '${f.member}@${f.line}:${f.column}'],
+          ['main@2:3']);
+      expect(result.error!.line, 2);
     }, timeout: const Timeout(Duration(seconds: 90)));
 
-    test('WONEPRPC111-5: an undefined name is a runtime failure too [0923]',
-        () async {
+    test('WONEPRPC111-5: an undefined name fails at run time with no frames '
+        '[1002]', () async {
       // `parseString` accepts it — it is a *resolution* error, not a syntax
-      // one — so this is the case that proves the frames come from the parser
-      // rather than from "the run failed".
+      // one — so the analyzer has nothing to say, and `tom_d4rt` 1.224.0
+      // reports an `UndefinedNameD4rtException` with an empty
+      // `lastErrorTrace`. Pinned so the day the interpreter attaches a trace
+      // to it, this test says so.
       final result = await run(host, '''
 String main() {
   return nosuchvariable;
@@ -137,7 +153,33 @@ String main() {
 
       expect(result.status, ScriptRunStatus.failed);
       expect(result.error!.message, contains('nosuchvariable'));
+      expect(result.error!.kind, isNot('parse'));
       expect(result.error!.frames, isEmpty);
+    }, timeout: const Timeout(Duration(seconds: 90)));
+
+    test('WONEPRPC111-8: a runtime frame logs its position and withholds its '
+        'member [1002]', () async {
+      // D3 §7.1: a line is a coordinate, a function name is program text.
+      final log = WebworkInMemoryDiagnostics();
+      final logging = WebworkD4rtScriptHost(diagnostics: log);
+      addTearDown(logging.dispose);
+      final result = await logging.run(WebworkScriptRun(
+        document: doc(),
+        source: WebworkScriptSource(source: '''
+void secretHelperName() {
+  throw StateError('boom');
+}
+String main() {
+  secretHelperName();
+  return 'x';
+}
+'''),
+      ));
+
+      expect(result.error!.frames.first.member, 'secretHelperName');
+      final logged = log.events.map((e) => '${e.toMap()}').join('\n');
+      expect(logged, contains('line: 2'));
+      expect(logged, isNot(contains('secretHelperName')));
     }, timeout: const Timeout(Duration(seconds: 90)));
   });
 

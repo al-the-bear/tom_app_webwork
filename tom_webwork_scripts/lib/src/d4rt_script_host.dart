@@ -49,14 +49,10 @@ class WebworkD4rtScriptHost implements WebworkScriptHost {
 
   /// Cache of [analyze] results, keyed on `sourceHash` (§6.1).
   ///
-  /// This is **not** the AST cache §6.1 also describes, and what is missing is
-  /// now an interpreter API rather than a shape. The worker is resident, so a
-  /// parsed unit *would* survive a run and be reachable by the next one — but
-  /// `D4rt.execute` parses its `source` itself and there is no public entry on
-  /// `D4rt` that accepts or returns a `CompilationUnit`, in the resolved
-  /// version or in any published since. Measured on a 6.4 kB script the parse
-  /// is 2.2 ms of a 6.7–9 ms run, so the saving is real and it is not
-  /// available from this side of the package boundary.
+  /// The **analysis** cache, on this side of the port. The parsed-AST cache
+  /// §6.1 requires lives in the resident worker, which is where the interpreter
+  /// that runs a program is (see `WebworkResidentScriptWorker`); this host
+  /// reports its effect through [programParseCount].
   final Map<String, WebworkScriptAnalysis> _analyses = {};
 
   /// Where the §7.6 audit line goes (D3 §7).
@@ -92,6 +88,16 @@ class WebworkD4rtScriptHost implements WebworkScriptHost {
   /// milliseconds is a test that fails on a loaded machine.
   int get workerSpawnCount => _workerSpawnCount;
   int _workerSpawnCount = 0;
+
+  /// How many runs this host has served whose worker had to **parse** the
+  /// source rather than take it from the D32 §6.1 AST cache.
+  ///
+  /// Summed from the worker's own report on each `done`, so it states the
+  /// cache as a property: three runs of one unmodified source report 1. A run
+  /// that never reached the worker's parse (a timeout before it, a dead
+  /// worker) adds nothing.
+  int get programParseCount => _programParseCount;
+  int _programParseCount = 0;
 
   WebworkD4rtScriptHost({
     this.mutationBudget = 100000,
@@ -267,6 +273,9 @@ class WebworkD4rtScriptHost implements WebworkScriptHost {
         // shape of the snapshot, not by a check the worker could skip.
         snapshot: webworkEncodeDocumentSnapshot(run.document),
         source: run.source.source,
+        sourceHash: run.source.sourceHash,
+        // D3 §1.2: the machine's settings group sizes the §6.1 cache.
+        astCacheCapacity: run.settings.effectiveAstCacheCapacity,
         entryPoint: run.source.entryPoint,
         arguments: run.arguments,
         dcliBridges: permissions.dcliBridges,
@@ -298,6 +307,7 @@ class WebworkD4rtScriptHost implements WebworkScriptHost {
           ),
         );
         transcript.dropped = (outcome['droppedLines'] as int?) ?? 0;
+        if (outcome['parsed'] == true) _programParseCount++;
         final status = ScriptRunStatus.values
             .firstWhere((s) => s.name == outcome['status']);
         if (status != ScriptRunStatus.ok) {
@@ -307,12 +317,18 @@ class WebworkD4rtScriptHost implements WebworkScriptHost {
             status,
             WebworkScriptError(
               raw?['message'] as String? ?? 'The script failed.',
-              // D33 §5.4's positions, and the **only** producer of any: the
-              // worker reports that the source would not parse, and the parser
-              // lives here. Asking it is exact — offsets through `lineInfo` —
-              // where the worker could only have handed over the line numbers
-              // d4rt writes into its prose.
-              frames: kind == 'parse' ? await _parseFrames(run.source) : const [],
+              // D33 §5.4's positions, from whichever producer knows them. A
+              // source that would not parse is answered by the parser that
+              // lives here — exact offsets through `lineInfo`, where the worker
+              // could only have handed over the line numbers d4rt writes into
+              // its prose. A runtime failure is answered by the interpreter's
+              // own `lastErrorTrace`, which the worker carried over the port.
+              frames: kind == 'parse'
+                  ? await _parseFrames(run.source)
+                  : [
+                      for (final frame in raw?['frames'] as List? ?? const [])
+                        WebworkScriptFrame.fromMap(frame as Map),
+                    ],
               kind: kind,
             ),
           );

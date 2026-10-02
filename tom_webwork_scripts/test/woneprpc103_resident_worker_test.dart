@@ -3,9 +3,9 @@
 /// §6.1 wants a parsed-AST cache keyed on `sourceHash`, and the per-run isolate
 /// made one impossible: nothing could both survive a run and be reachable by
 /// the next one. The worker is now resident, which is the structural half of
-/// that. The *parse* half is not here and cannot be — `D4rt.execute` parses its
-/// own `source` and no published `D4rt` exposes an entry that accepts or
-/// returns a `CompilationUnit`.
+/// that; the cache itself, over `D4rt.parse`/`executeProgram`, is pinned in
+/// `woneqr31_ast_cache_test.dart`. Runs here go through it, so the isolation
+/// properties below (WONEPRPC103-2/-3) hold for a cached program too.
 ///
 /// So what this file pins is what residency actually is, and what it must never
 /// cost:

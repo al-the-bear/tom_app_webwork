@@ -89,13 +89,35 @@ there is no source for an analyzer to read. D33 §3 gives the *editor* a real
 `AnalysisDriver` over a summary bundle; this is the cheap gate in front of a
 run, not a second implementation of that.
 
-Analyses are cached on `sourceHash`. This is **not** the §6.1 AST cache, and
-what is missing is now an interpreter API rather than a shape. The worker is
-resident, so a parsed unit *would* survive a run and be reachable by the next —
-but `D4rt.execute` parses its own `source` and no published `D4rt` exposes an
-entry that accepts or returns a `CompilationUnit`. Measured on a 6.4 kB script
-the parse is 2.2 ms of a 6.7–9 ms run, so the saving is real and it is not
-available from this side of the package boundary.
+Analyses are cached on `sourceHash`. That is the gate's cache; the §6.1 AST
+cache, which saves the interpreter's own parse, lives in the worker — see
+below.
+
+## The AST cache (D32 §6.1)
+
+`D4rt.parse` returns a `D4rtProgram` holding only syntax, and
+`D4rt.executeProgram` runs one without parsing again. The resident worker keeps
+a **bounded LRU** of them keyed by `ScriptSource.sourceHash`, which the host
+sends with each request, so re-running an unmodified script — or re-evaluating
+a lowered formula whose source has not changed — does not re-parse. Measured on
+a 6.4 kB script the parse is about 2.2 ms of a 6.7–9 ms run.
+
+- **Keyed by content.** An edit changes the hash, so it invalidates exactly the
+  edited script.
+- **Bounded.** The capacity is the D3 §1.2 `scripting` settings group's
+  `astCacheCapacity` (default 32), carried on every request; a smaller value
+  evicts at once. A document's own `preferences.scripting` group may not carry
+  the key: the cache is the machine's, not the document's.
+- **Process-local, never persisted.** The cache dies with the worker, so a
+  timeout, a cancellation, an isolate death or `dispose` empties it.
+- **One program, any interpreter, no shared state.** A program holds no
+  interpreter state, so one entry serves all four bridge-set interpreters, and
+  `executeProgram` rebuilds declarations and environment for every run.
+- **A source that will not parse is not cached.**
+- **Observable as a count.** `WebworkResidentScriptWorker.parseCount` counts
+  calls to `parse`, every `done` says whether its run parsed, and
+  `WebworkD4rtScriptHost.programParseCount` sums them: three runs of one source
+  report 1.
 
 ## The analysis stub (`script_api/`)
 
@@ -149,10 +171,9 @@ Residency costs three things, and each is answered rather than hoped for:
   life of the instance — the retention d4rt's own `dispose` exists to release,
   and the one residency would otherwise have introduced. It keeps the
   process-global pool, the warm parent and the bound module environments, so it
-  costs nothing residency is for. (It is also the line to revisit when the
-  interpreter gains a parse/execute split: `dispose` releases the module
-  loader's parsed units, so an AST cache and an unconditional dispose cannot
-  both be right.)
+  costs nothing residency is for, and it leaves the AST cache alone: `dispose`
+  releases the module loader's parsed units, while a cached `D4rtProgram`
+  holds its own unit outside the loader.
 - **An abandoned run discards the worker.** `D4rt.execute` is synchronous, so a
   runaway script cannot be asked to stop and the isolate must be killed. A
   timeout, a cancellation, a rejected write and an isolate death are all treated
@@ -162,29 +183,35 @@ Residency costs three things, and each is answered rather than hoped for:
 
 ## Where a run failed (D33 §5.4)
 
-**There is no D4rt stack**, and the measurement is the design. A script `throw`
-reaches the host as the thrown value itself, carrying the *interpreter's* Dart
-trace — `throwAsHostFacingError` unwraps and rethrows deliberately — and no
-`D4rtException` subtype carries an AST node, an offset or a line. Only
-`SourceCodeD4rtException`, a **parse** failure, states a position, and it
-states it as prose inside its message.
+`WebworkScriptError.frames` has two producers, and the message is neither.
 
-So `WebworkScriptError.frames` has one producer and it is not the interpreter:
-it is `analyze`, the syntactic gate already running in front of every run,
-which knows each parse error's exact offset. The host asks it again when a run
-comes back `kind: 'parse'`, so the gate and the verdict cannot disagree about
-where the problem is. Everything else honestly has no position and carries no
-frames.
+- **A parse failure** is answered by `analyze`, the syntactic gate already
+  running in front of every run, which knows each parse error's exact offset.
+  d4rt states its own as prose inside the message, so the worker forwards no
+  position for a parse failure; the host asks the analyzer again when a run
+  comes back `kind: 'parse'`, and the gate and the verdict cannot disagree.
+- **A runtime failure** is answered by the interpreter. `D4rt.lastErrorTrace`
+  lists the interpreted frames the error passed through, innermost first, each
+  with the script function's name and the 1-based line and column of the
+  statement it was running. The worker keeps the main program's frames (an
+  imported library's lines are somebody else's file) and carries them over the
+  port as `WebworkScriptFrame(line, column, member)`. A `throw` three calls
+  deep reports three frames. The UI controller maps a spliced line back to the
+  section it was written in.
+
+A failure whose producer stated nothing carries no frames — in `tom_d4rt`
+1.224.0 that includes an undefined name, which reaches the host with an empty
+trace — and the panel shows the message alone.
 
 What this replaced was worse than nothing: the line had been scraped out of the
 message with `RegExp(r'[Ll]ine[: ]\s*(\d+)')`, which found the right number for
 a parse diagnostic and would equally have found one a user wrote into their own
 error text.
 
-The worker therefore forwards **no position of its own** for a parse failure —
-and the log takes only the message's first line, because
-`SourceCodeD4rtException` quotes the whole program in
-`Problematic code: [...]` and D3 §7.1 logs locators, never contents.
+The log takes a frame's line and column and **withholds its `member`** (a
+function name is program text), and only the message's first line, because
+`SourceCodeD4rtException` quotes the whole program in `Problematic code: [...]`
+and D3 §7.1 logs locators, never contents.
 
 ## What a run prints (D33 §5.4)
 

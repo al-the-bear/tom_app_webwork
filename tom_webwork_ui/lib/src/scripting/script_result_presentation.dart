@@ -62,10 +62,11 @@ class WebworkScriptResultPresentation {
 
   /// Where the failure is in the script, innermost first (D33 §5.4).
   ///
-  /// Empty is the ordinary case: nothing but a parse failure has a position to
-  /// state, because the interpreter tracks no interpreted call stack. A panel
-  /// renders no frame list then, which is §5.4's "degrade to the message
-  /// alone" — reached by there being nothing to show rather than by a check.
+  /// A parse failure states the analyzer's positions; a runtime failure states
+  /// the interpreter's call stack, one frame per interpreted call. Empty when
+  /// the producer stated none — an undefined name, say — and a panel renders
+  /// no frame list then, which is §5.4's "degrade to the message alone",
+  /// reached by there being nothing to show rather than by a check.
   final List<WebworkScriptFrame> frames;
 
   /// The §4.3.2 narrowing notice, or **null** when the document withheld
