@@ -336,7 +336,11 @@ class _WebworkAppState extends State<WebworkApp> {
     _aiTransports = WebworkAiTransportSelector(widget.aiTransports ??
         [
           HostedCliServerAiTransport(),
-          StandaloneNodeAiTransport(),
+          // woneqr26: the server runs from `<data>/ai`, where the user's
+          // Install put it — the build ships its source, never the Agent SDK.
+          StandaloneNodeAiTransport.forApp(
+            appDataDirectory: widget.dataDirectory,
+          ),
         ]);
     // The D32 host. Built eagerly and cheaply: the worker isolate is spawned on
     // the first run, not here, so a session that never runs a script pays
@@ -452,6 +456,19 @@ class _WebworkAppState extends State<WebworkApp> {
         // (woneprpd106). The selector re-reports its outcome, so a retry that
         // fails says why again.
         retryAvailability: _aiTransports.retry,
+        // D13 §8 / §2.3 (woneqr26): when the gate is shut because the AI
+        // server is not installed, the notice offers Install. The selector
+        // installs and then retries, so success opens the gate; the shell is
+        // told either way because the gate is read live.
+        serverInstall: WebworkAiServerInstall(
+          isNeeded: () => _aiTransports.needsInstall,
+          explanationUrl: webworkAiInstallExplanationUrl,
+          run: (onProgress) async {
+            final outcome = await _aiTransports.install(onProgress: onProgress);
+            if (mounted) _app.ai.refresh();
+            return outcome.failure;
+          },
+        ),
       ),
       // D32/D33 §5. The shell gets the **port**; the interpreter stays behind
       // it, which is what keeps `tom_webwork_ui` free of `tom_d4rt` (arc §5

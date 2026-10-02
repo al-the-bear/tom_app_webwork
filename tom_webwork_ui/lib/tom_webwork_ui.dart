@@ -34,6 +34,7 @@ export 'src/ai/agent_run_dialog.dart';
 export 'src/ai/audit_viewer.dart';
 export 'src/ai/ai_controller.dart';
 export 'src/ai/ai_indicator.dart';
+export 'src/ai/ai_install_dialog.dart';
 export 'src/ai/ai_actions.dart';
 
 // Collaboration (D11): the folder-scoped annotation store registry, its status

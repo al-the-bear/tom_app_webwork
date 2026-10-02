@@ -9,17 +9,16 @@ this package is only the Anthropic implementation of that port.
   transport's delta stream through untouched, and on a transport-level failure
   closes the availability gate once rather than failing again on the next
   attempt.
-- **The shipped payload** — `bundleWebworkAiServer` produces the
-  `<app-executable-dir>/ai/` tree the standalone transport runs (the server
-  script, its manifest, and an expanded `node_modules` holding Agent SDK
-  0.3.286 with only this host's native Claude Code CLI), and
-  `verifyWebworkAiPayload` is its inverse: it checks that a built bundle carries
-  the script, the SDK's entry point and the peer packages its own manifest
-  declares, and this host's CLI binary — no other platform's — with its
-  executable bit. `tom_webwork_app`'s `tool/package_app.dart` runs the
-  bundler and then the check, and `--verify` runs the check alone as a release
-  gate — exiting non-zero, because a missing payload is a closed §8 gate at run
-  time and therefore invisible: it looks exactly like a machine with no Node.
+- **The AI server: shipped as source, installed by the user** — a build
+  carries `node/`'s three files (`webwork_ai_server.js`, `package.json`,
+  `package-lock.json`) in `<app-executable-dir>/ai/` and **no `node_modules`**:
+  Anthropic's Claude Agent SDK is proprietary and is not redistributed. When
+  the user presses Install in the §8 notice, `WebworkAiServerInstaller` runs
+  `npm ci --omit=dev` into `<app-data>/ai/` and `verifyWebworkAiPayload`
+  checks the result before anything calls it installed. `stageWebworkAiServer`
+  and `verifyWebworkAiServerSource` are the build side, used by
+  `tom_webwork_app`'s `tool/package_app.dart` (`--verify` is the release gate).
+  See [Installing the AI server](#installing-the-ai-server).
 
 - **`WebworkAiTransport` + `HostedCliServerAiTransport` /
   `StandaloneNodeAiTransport`** — Anthropic is reached *indirectly*, either
@@ -150,6 +149,63 @@ far end owns the Anthropic key in both paths: Webwork either never sees it
 (hosted) or hands it straight into a child process's environment and forgets it
 (standalone). Capabilities are static per transport and `canEmbed` is false, so
 D13 §6 search stays lexical in wave 1.
+
+## Installing the AI server
+
+Webwork's standalone AI transport runs a small Node.js server,
+`webwork_ai_server.js`, which is Webwork's own code under GPL-3.0-or-later.
+That server runs on **Anthropic's Claude Agent SDK**
+(`@anthropic-ai/claude-agent-sdk`), and the SDK is **proprietary software**:
+© Anthropic PBC, all rights reserved, usable under Anthropic's terms
+(<https://code.claude.com/docs/en/legal-and-compliance>). It is not open
+source, so Webwork does **not ship it** — redistributing it inside a GPL
+application is not ours to do. Instead the desktop app carries only the
+server's source and its lockfile, and **you install the SDK yourself**, from
+the app, when you decide to use AI.
+
+**What Install does.** When AI is unavailable because the server is not
+installed, the AI notice and the status-line indicator offer **Install…**.
+The dialog says what will be downloaded; nothing is downloaded until you press
+Install. Then Webwork:
+
+1. checks that Node.js **20 or newer** is available (the same check the AI
+   gate uses — without Node, Install is not offered and the notice says to
+   install Node.js);
+2. reads the shipped `package-lock.json` and checks that the locked SDK
+   version ships a Claude Code CLI for your Node's platform (`darwin-arm64`,
+   `win32-x64`, …) — on Windows on ARM with an SDK that has no `win32-arm64`
+   build, it refuses and tells you to use the x64 Node.js instead;
+3. runs `npm ci --omit=dev` with that Node's own npm, into a staging folder
+   beside `<app-data>/ai/`, downloading the SDK, its native Claude Code CLI for
+   your platform (~220 MB) and their dependencies from the npm registry;
+4. checks the installed tree (the SDK's entry point and peers, the CLI binary
+   and its executable bit) and only then moves it to `<app-data>/ai/`, where
+   the standalone transport runs it. A failed install leaves the previous state
+   untouched and shows npm's last lines.
+
+`<app-data>` is the app's platform support folder (on macOS
+`~/Library/Application Support/<bundle id>/`). The install is ~280 MB in
+total. When an app update moves the locked SDK version, AI reports the install
+as outdated and Install updates it.
+
+**Under whose terms.** By installing, you obtain the Agent SDK and the Claude
+Code CLI from Anthropic under Anthropic's terms, not under Webwork's licence.
+The SDK's open-source dependencies (`@anthropic-ai/sdk`,
+`@modelcontextprotocol/sdk`, `zod`, …) keep their own MIT/ISC/BSD licences.
+See `THIRD_PARTY.md` § "The AI server payload".
+
+**Removing it.** Delete `<app-data>/ai/`. AI then reports "not installed"
+again; nothing else depends on it.
+
+**From a terminal** (what CI does):
+
+```bash
+dart run tom_webwork_ai:install_ai_server --app-data <dir> [--node <node>]
+```
+
+**Developers** can skip all of this: `npm ci --omit=dev` in
+`tom_webwork_ai/node` and `WEBWORK_AI_SERVER_SCRIPT` pointing at
+`node/webwork_ai_server.js` run the server from the checkout.
 
 ## Two things a live run and a shutdown can rely on
 

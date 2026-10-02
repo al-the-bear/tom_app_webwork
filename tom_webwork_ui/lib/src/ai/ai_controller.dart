@@ -31,6 +31,35 @@ import 'package:tom_webwork_core/tom_webwork_core.dart';
 /// wave-1 case — and it arrives here while the gate is OPEN. That is why the
 /// snack bar carries no error styling: it is one neutral sentence either way,
 /// and a benign fact dressed as an error would be read as "AI is off".
+/// The D13 §8 install action, as the shell sees it (spec_ai_integration §2.3).
+///
+/// A packaged desktop build does not ship Anthropic's Claude Agent SDK — it is
+/// proprietary, and the payload it would ship in is GPL — so the standalone
+/// transport's server is installed by the user, from the app. The installer
+/// lives in `tom_webwork_ai`, which the shell may not name (S26), so the
+/// composition root hands it down as three plain members, the way it hands down
+/// [WebworkAiController.retryAvailability].
+class WebworkAiServerInstall {
+  /// Whether the gate is shut because the server is not installed — the one
+  /// condition under which Install is offered. Must be free to read: the
+  /// indicator asks on every rebuild.
+  final bool Function() isNeeded;
+
+  /// The page that explains what Install downloads, under whose terms, and
+  /// why Webwork does not ship it.
+  final String explanationUrl;
+
+  /// Runs the install, reporting progress line by line. Resolves to null on
+  /// success, or to the sentence explaining the failure. Never throws.
+  final Future<String?> Function(void Function(String line) onProgress) run;
+
+  const WebworkAiServerInstall({
+    required this.isNeeded,
+    required this.explanationUrl,
+    required this.run,
+  });
+}
+
 class WebworkAiController extends ChangeNotifier {
   WebworkAiController({
     WebworkAiProvider? provider,
@@ -40,6 +69,7 @@ class WebworkAiController extends ChangeNotifier {
     this.persistSettings,
     this.persistAgentToolSettings,
     this.retryAvailability,
+    this.serverInstall,
     WebworkAiSettings settings = WebworkAiSettings.defaults,
     WebworkAgentToolSettings agentToolSettings =
         WebworkAgentToolSettings.defaults,
@@ -86,8 +116,78 @@ class WebworkAiController extends ChangeNotifier {
   /// perform.
   final Future<bool> Function()? retryAvailability;
 
+  /// The D13 §8 install action, or null for a build with nothing to install
+  /// (the browser root; a build wired to an editor only).
+  final WebworkAiServerInstall? serverInstall;
+
   bool _retrying = false;
   bool _disposed = false;
+  bool _installing = false;
+  final List<String> _installLog = [];
+  String? _installFailure;
+  bool _installSucceeded = false;
+
+  /// Whether the user can install the AI server now: AI is switched on, the
+  /// gate is shut because the server is not installed, and no install is
+  /// running. A field read plus one callback that is itself a field read.
+  bool get needsServerInstall =>
+      !_installing &&
+      switchFor(null).isOn &&
+      !isAvailable &&
+      (serverInstall?.isNeeded() ?? false);
+
+  /// Whether an [installServer] is running.
+  bool get isInstalling => _installing;
+
+  /// The install's output so far (the last 200 lines), for the notice that
+  /// shows it moving.
+  List<String> get installLog => List.unmodifiable(_installLog);
+
+  /// Why the last install failed, or null.
+  String? get installFailure => _installFailure;
+
+  /// Whether the last install finished successfully.
+  bool get installSucceeded => _installSucceeded;
+
+  /// Installs the AI server, **because the user asked** — it downloads
+  /// third-party software under third-party terms, so nothing calls this on
+  /// its own initiative. Answers whether it succeeded; the outcome is also
+  /// logged (D3 §7.1), so an install that failed while nobody watched the
+  /// dialog leaves a trace.
+  Future<bool> installServer() async {
+    final install = serverInstall;
+    if (install == null || _installing) return false;
+    _installing = true;
+    _installFailure = null;
+    _installSucceeded = false;
+    _installLog.clear();
+    notifyListeners();
+    String? failure;
+    try {
+      failure = await install.run((line) {
+        _installLog.add(line);
+        if (_installLog.length > 200) _installLog.removeAt(0);
+        if (!_disposed) notifyListeners();
+      });
+    } on Object catch (e) {
+      failure = 'The install failed unexpectedly: ${e.runtimeType}.';
+    } finally {
+      _installing = false;
+    }
+    _installFailure = failure;
+    _installSucceeded = failure == null;
+    diagnostics.log(
+      WebworkDiagnosticEvent(
+        operation: failure == null ? 'ai.install.succeeded' : 'ai.install.failed',
+        level: failure == null
+            ? WebworkDiagnosticLevel.info
+            : WebworkDiagnosticLevel.warn,
+        fields: {'reason': ?failure},
+      ),
+    );
+    if (!_disposed) notifyListeners();
+    return failure == null;
+  }
 
   /// Whether a [retry] is in flight.
   bool get isRetrying => _retrying;

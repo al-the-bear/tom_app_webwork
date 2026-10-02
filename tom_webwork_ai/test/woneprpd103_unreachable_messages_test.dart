@@ -34,7 +34,18 @@ final _sites = <String, _Site>{
       // The sentence is `_nodeProblem`'s; its two answers are checked there.
       const _Site.remedy(
         ['Upgrade Node', 'Install ', 'point the setting'],
-        via: ['Future<String?> _nodeProblem(', 'get _notRunnableReason'],
+        via: [
+          'Future<String?> webworkNodeProblem(',
+          'String webworkNodeNotRunnableReason(',
+          'String webworkNodeTooOldReason(',
+        ],
+      ),
+  'standalone_transport.dart|\'Could not start the standalone AI server: \$installProblem':
+      // woneqr26: the server is not installed (or is outdated); the remedy is
+      // the Install action, and the sentence links the explanation.
+      const _Site.remedy(
+        ['select Install', 'Select Install', 'webworkAiInstallExplanationUrl'],
+        via: ['String? _installProblem('],
       ),
   'standalone_transport.dart|\'Could not start the standalone AI server: "\$nodeExecutable" is not':
       const _Site.remedy(['is not ', 'Install Node.js', 'point the setting']),

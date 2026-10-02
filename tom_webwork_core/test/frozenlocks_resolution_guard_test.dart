@@ -58,11 +58,12 @@ const Map<String, String> _frozenLockExceptions = <String, String>{
   'tom_webwork_app/tom_d4rt_dcli':
       '1.4.0 while 1.5.0 is cached. 1.5.0 needs `dcli` 10 and so `win32` 6; '
       'the app cannot take that while the `appflowy_editor` fork '
-      '(tom/6.2.0-flutter-3.44) pins `device_info_plus` ^11, which needs '
-      '`win32` 5. `device_info_plus` 13 already allows `win32` 6, so the '
-      'unfreeze is one constraint bump on the fork, owned by the webwork '
-      'quest (todo woneprpe21). `tom_webwork_scripts` floors the package at '
-      '^1.4.0 for the same reason.',
+      '(tom/6.2.0-flutter-3.44) pins `file_picker` ^10.2.0, whose releases '
+      'below 12 need `win32` 5 (`file_picker` 12 drops `win32`, but changes '
+      'the API the fork calls). Its `device_info_plus` pin, the first '
+      'blocker, is already widened to <14. Owned by the webwork quest; '
+      '`tom_webwork_scripts` floors the package at ^1.4.0 for the same '
+      'reason.',
 };
 
 /// Below this many distinct cached `tom_*` packages, a pass means nothing: the

@@ -65,6 +65,9 @@ class WebworkAiTransportSelector {
   bool _reportedUnavailable = false;
   bool _reportedSelection = false;
   String? _unavailableReason;
+  WebworkAiUnavailableKind? _unavailableKind;
+  WebworkAiInstallableTransport? _installable;
+  bool _installing = false;
 
   WebworkAiTransportSelector(this.candidates);
 
@@ -86,6 +89,55 @@ class WebworkAiTransportSelector {
   /// Also a field read, for the same reason [isAvailable] is: the surface that
   /// renders a disabled control asks on every rebuild.
   String? get unavailableReason => _unavailableReason;
+
+  /// What kind of unavailable the gate is, or null when it is open.
+  ///
+  /// [WebworkAiUnavailableKind.notInstalled] is reported whenever **any**
+  /// candidate is missing only its install, even when another candidate failed
+  /// for a different reason first: of everything that is wrong, it is the one
+  /// the app can fix itself, and it is the one the notice offers an action
+  /// for. Otherwise a missing runtime outranks an unanswered server, for the
+  /// same reason — it says what to install. A field read, like the gate.
+  WebworkAiUnavailableKind? get unavailableKind => _unavailableKind;
+
+  /// Whether a candidate is waiting for the user to install its server — the
+  /// condition under which the §8 notice offers Install. A field read.
+  bool get needsInstall => _installable != null;
+
+  /// Whether an [install] is running.
+  bool get isInstalling => _installing;
+
+  /// Installs the server of the candidate that reported
+  /// [WebworkAiUnavailableKind.notInstalled], then retries selection, so a
+  /// successful install opens the gate without a second action.
+  ///
+  /// Only ever called because the user asked (§2.3: the SDK is downloaded on
+  /// the user's request, never on the app's initiative). Never throws; a
+  /// second call while one runs answers a failure rather than starting two
+  /// `npm ci`s into the same folder.
+  Future<WebworkAiInstallOutcome> install({
+    void Function(String line)? onProgress,
+  }) async {
+    final target = _installable;
+    if (target == null) {
+      return const WebworkAiInstallOutcome.failed(
+        'no AI server is waiting to be installed',
+      );
+    }
+    if (_installing) {
+      return const WebworkAiInstallOutcome.failed(
+        'an install is already running',
+      );
+    }
+    _installing = true;
+    try {
+      final outcome = await target.install(onProgress: onProgress);
+      if (outcome.ok) await retry();
+      return outcome;
+    } finally {
+      _installing = false;
+    }
+  }
 
   /// Emits **once per unavailability episode**: when selection first fails,
   /// when a live transport drops, and on each explicit [retry] that fails.
@@ -109,10 +161,14 @@ class WebworkAiTransportSelector {
       // owes the user an explanation for the greyed-out control, and "nothing
       // was configured" is a different fact from "nothing answered".
       _unavailableReason = webworkAiNotConfiguredReason;
+      _unavailableKind = WebworkAiUnavailableKind.notConfigured;
+      _installable = null;
       return;
     }
 
     final failures = <String, String>{};
+    final kinds = <WebworkAiUnavailableKind>{};
+    WebworkAiInstallableTransport? installable;
 
     for (final candidate in candidates) {
       if (!await candidate.probe()) {
@@ -121,6 +177,13 @@ class WebworkAiTransportSelector {
         // missing Node runtime and a stopped CLI server are both "not
         // reachable" and neither is fixable from that sentence.
         failures[candidate.id] = candidate.unavailableReason ?? 'not reachable';
+        final kind = candidate is WebworkAiInstallableTransport
+            ? candidate.unavailableKind
+            : null;
+        kinds.add(kind ?? WebworkAiUnavailableKind.unreachable);
+        if (kind == WebworkAiUnavailableKind.notInstalled) {
+          installable ??= candidate as WebworkAiInstallableTransport;
+        }
         continue;
       }
       try {
@@ -128,16 +191,27 @@ class WebworkAiTransportSelector {
         _active = candidate;
         _reportedUnavailable = false;
         _unavailableReason = null;
+        _unavailableKind = null;
+        _installable = null;
         _announce(candidate);
         return;
       } on WebworkAiTransportException catch (e) {
         failures[candidate.id] = e.message;
+        kinds.add(WebworkAiUnavailableKind.unreachable);
       } on Object catch (e) {
         failures[candidate.id] = e.toString();
+        kinds.add(WebworkAiUnavailableKind.unreachable);
       }
     }
 
     _active = null;
+    _installable = installable;
+    _unavailableKind = [
+      WebworkAiUnavailableKind.notInstalled,
+      WebworkAiUnavailableKind.noRuntime,
+      WebworkAiUnavailableKind.unreachable,
+    ].firstWhere(kinds.contains,
+        orElse: () => WebworkAiUnavailableKind.unreachable);
     _report(failures);
   }
 
@@ -161,6 +235,8 @@ class WebworkAiTransportSelector {
     if (_active == null) return;
     final id = _active!.id;
     _active = null;
+    _unavailableKind = WebworkAiUnavailableKind.unreachable;
+    _installable = null;
     _report({id: error.message});
   }
 

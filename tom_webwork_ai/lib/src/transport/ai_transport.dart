@@ -182,3 +182,72 @@ abstract class WebworkAiTransport {
   /// standalone path, that includes terminating the child process it started.
   Future<void> close();
 }
+
+/// Why the §8 gate is shut, as a kind a program can branch on.
+///
+/// The reason sentence is for the user; this is for the code that decides what
+/// to *offer* beside it. Three of the four conditions have a remedy only the
+/// user can perform somewhere else (start an editor, install Node), and one —
+/// [notInstalled] — has a remedy the app can perform itself when asked, which
+/// is the whole reason the kinds are told apart rather than all reported as
+/// "unreachable".
+enum WebworkAiUnavailableKind {
+  /// The build wired no transport at all.
+  notConfigured,
+
+  /// A backend was expected and did not answer (an editor's CLI server that is
+  /// not running, a server that died while starting).
+  unreachable,
+
+  /// No usable Node.js runtime: none was found, or the one found is below
+  /// `requiredNodeMajorVersion`. The user installs Node; the app cannot.
+  noRuntime,
+
+  /// Node is fine, but the AI server's dependencies — Anthropic's Claude Agent
+  /// SDK and what it needs — are not installed in this app's data folder, or
+  /// were installed for an earlier version of the server. Webwork does not
+  /// ship the SDK (spec_ai_integration §2.3); the user installs it, from the
+  /// app, by pressing Install.
+  notInstalled,
+}
+
+/// What an on-demand install of a transport's server ended with.
+class WebworkAiInstallOutcome {
+  /// Whether the server is now installed and passed its post-install check.
+  final bool ok;
+
+  /// Why it is not, as a sentence for the user; null when [ok].
+  final String? failure;
+
+  const WebworkAiInstallOutcome.succeeded() : ok = true, failure = null;
+
+  const WebworkAiInstallOutcome.failed(String this.failure) : ok = false;
+
+  @override
+  String toString() => ok
+      ? 'WebworkAiInstallOutcome(ok)'
+      : 'WebworkAiInstallOutcome(failed: $failure)';
+}
+
+/// A transport that can say **which kind** of unavailable it is, and that can
+/// install what it is missing when the user asks it to.
+///
+/// A separate interface rather than two more members on [WebworkAiTransport],
+/// because only the standalone transport has anything to install, and every
+/// other implementation — the hosted one, the suites' stand-ins — would carry
+/// a member whose only honest body is "nothing". The selector asks with `is`.
+abstract interface class WebworkAiInstallableTransport
+    implements WebworkAiTransport {
+  /// The kind of the last false [probe], or null when the last probe
+  /// succeeded or none has run.
+  WebworkAiUnavailableKind? get unavailableKind;
+
+  /// Installs the server's dependencies. Never throws: a failed install is an
+  /// outcome the user is shown, not an error the caller has to catch.
+  ///
+  /// Only ever called because the user asked — it downloads third-party
+  /// software, and nothing in the app may do that on its own initiative.
+  Future<WebworkAiInstallOutcome> install({
+    void Function(String line)? onProgress,
+  });
+}

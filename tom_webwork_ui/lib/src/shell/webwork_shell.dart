@@ -5,6 +5,7 @@ import 'dart:ui' show AppExitResponse;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import '../ai/ai_install_dialog.dart';
 import '../collaboration/annotation_controller.dart';
 import '../collaboration/annotation_indicator.dart';
 import '../controller/workspace_controller.dart';
@@ -204,7 +205,21 @@ class _WebworkShellState extends State<WebworkShell> {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted || ai.pendingNotice != message) return;
       ScaffoldMessenger.maybeOf(context)?.showSnackBar(
-        SnackBar(key: const Key('webwork-ai-notice'), content: Text(message)),
+        SnackBar(
+          key: const Key('webwork-ai-notice'),
+          content: Text(message),
+          // woneqr26: the one shut gate the app can open itself — the AI
+          // server is not installed — offers that action beside the sentence.
+          // The dialog it opens says what Install downloads before anything
+          // is downloaded.
+          action: ai.needsServerInstall
+              ? SnackBarAction(
+                  key: const Key('webwork-ai-notice-install'),
+                  label: 'Install…',
+                  onPressed: () => showWebworkAiInstallDialog(context, ai),
+                )
+              : null,
+        ),
       );
       ai.clearNotice();
     });

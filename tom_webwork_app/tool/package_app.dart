@@ -1,30 +1,30 @@
-/// Release build: `flutter build`, then the standalone AI server payload.
+/// Release build: `flutter build`, then the standalone AI server's source.
 ///
 /// ```bash
 /// cd tom_webwork_app
 /// dart run tool/package_app.dart macos
 /// ```
 ///
-/// **Why this exists rather than a line in a README.** The payload has to land
-/// in `<app-executable-dir>/ai/`, and where that directory *is* differs per
-/// platform in ways that are easy to get subtly wrong (a macOS app bundle
-/// nests it three levels down; Linux and Windows put an architecture in the
-/// path). Encoding it once, here, is the difference between a build step that
-/// works and one that silently produces an app whose AI button is permanently
-/// grey — because a missing payload is a **closed §8 gate**, not an error, so
-/// nothing shouts when the copy went to the wrong place.
+/// **What it adds to the build, and what it never adds.** The build carries the
+/// AI server's three source files — `webwork_ai_server.js`, `package.json` and
+/// `package-lock.json`, all ours, GPL-3.0-or-later — in
+/// `<app-executable-dir>/ai/`. It carries **no `node_modules`** and nothing of
+/// Anthropic's Claude Agent SDK: the SDK is proprietary, and the user installs
+/// it under Anthropic's terms by pressing Install in the D13 §8 notice, which
+/// runs `npm ci` from this lockfile into the app's data folder
+/// (`spec_ai_integration` §2.3).
 ///
-/// Node itself is **not** shipped (`spec_ai_integration` §2.3): it is a
-/// prerequisite the user supplies. A machine without one gets the same closed
-/// gate, which is the specified behaviour and not a packaging failure.
+/// **Why this exists rather than a line in a README.** The `ai/` folder has to
+/// land beside the executable, and where that *is* differs per platform (a
+/// macOS app bundle nests it three levels down; Linux and Windows put an
+/// architecture in the path). A build without it runs, and its Install button
+/// has nothing to install from — invisible until a user presses it.
 ///
 /// **The step proves its own output, and `--verify` alone is a release gate.**
-/// Nothing forces anyone to run this script: a plain `flutter build macos`
-/// succeeds and yields a runnable app whose AI is permanently off, and because
-/// a missing payload is a closed gate rather than an error there is no log
-/// line anywhere that says so. So the payload is verified after it is written,
-/// and `--verify` runs the same check against an existing build without
-/// touching it — the form a release pipeline uses.
+/// The check runs after every staging, and `--verify` runs it against an
+/// existing build without touching it. It fails in both directions: a build
+/// missing the source, and a build carrying `node_modules` or any part of the
+/// SDK — a redistribution no user would ever report.
 library;
 
 import 'dart:io';
@@ -50,13 +50,12 @@ Future<void> main(List<String> args) async {
     exit(2);
   }
   if (platform != Platform.operatingSystem) {
-    // The payload carries only *this host's* native Claude Code CLI, so a
-    // cross build would ship a binary that cannot execute. Refusing is better than
-    // shipping it: the failure would otherwise appear as a working app whose
-    // searches fail on the user's machine.
+    // The AI source is platform-neutral now (the platform-specific CLI is
+    // chosen by the user's own install), but `flutter build` itself builds
+    // for the host only.
     stderr.writeln(
-      'Cross-building is not supported: the AI payload is pruned to the host '
-      'platform. Build $platform on a $platform machine.',
+      'Cross-building is not supported by flutter build: build $platform on '
+      'a $platform machine.',
     );
     exit(2);
   }
@@ -87,39 +86,39 @@ Future<void> main(List<String> args) async {
       '$executableDir${Platform.pathSeparator}$webworkAiServerPayloadDir';
 
   if (!verifyOnly) {
-    final report = await bundleWebworkAiServer(
-      nodeSourceDir: _nodeSourceDir(),
-      destination: payloadDir,
-      log: stdout.writeln,
-    );
-    stdout.writeln('AI payload: $report');
+    try {
+      final report = stageWebworkAiServer(
+        nodeSourceDir: _nodeSourceDir(),
+        destination: payloadDir,
+      );
+      stdout.writeln('AI server source: $report');
+    } on WebworkAiStagingException catch (e) {
+      stderr.writeln(e.message);
+      exit(1);
+    }
   }
 
-  // Always, not only under `--verify`. Producing the payload and *checking*
-  // the produced payload are different claims: the bundler reports what it
-  // copied, and a copy can succeed into a tree that is still not runnable — a
-  // prune that kept the wrong triple, a native binary that arrived without its
-  // mode. The check costs a handful of stats on a step that runs at release
-  // time.
-  final verification = verifyWebworkAiPayload(payloadDir: payloadDir);
+  // Always, not only under `--verify`: staging reports what it copied, and
+  // the check is what says the build carries exactly the source — no more.
+  final verification = verifyWebworkAiServerSource(sourceDir: payloadDir);
   if (!verification.ok) {
     stderr.writeln('This build is not shippable:\n$verification');
     exit(1);
   }
-  stdout.writeln('AI payload verified: $verification');
+  stdout.writeln('AI server source verified: $verification');
 }
 
 const _usage = '''
 Usage: dart run tool/package_app.dart [platform] [--no-flutter-build|--verify]
 
   platform             macos | linux | windows. Defaults to this host.
-  --no-flutter-build   Only refresh the AI payload of an existing build.
-  --verify             Check an existing build's payload and change nothing.
-                       Exits non-zero when the build is not shippable, which
-                       is what makes this usable as a release gate: a plain
-                       `flutter build` produces a runnable app whose AI is
-                       permanently and silently off, and that is the one thing
-                       a build log cannot tell you.
+  --no-flutter-build   Only refresh the AI server source of an existing build.
+  --verify             Check an existing build's AI server source and change
+                       nothing. Exits non-zero when the build is not
+                       shippable: the source is missing (a plain `flutter
+                       build`), or the build carries node_modules or any part
+                       of the Agent SDK, which is installed by the user and
+                       must never ship.
 ''';
 
 /// The directory holding the built executable, or null when there is no build.

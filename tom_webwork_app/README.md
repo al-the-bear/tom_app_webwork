@@ -202,37 +202,32 @@ dart run tool/package_app.dart          # this host's platform
 dart run tool/package_app.dart --verify # check a build, change nothing
 ```
 
-`flutter build … --release` alone produces an app whose **AI button is
-permanently grey**, because the D13 §2.3 standalone transport runs a Node
-server that has to be shipped beside the executable. This step runs the Flutter
-build and then `tom_webwork_ai`'s bundler into `<app-executable-dir>/ai/`,
-which is the one place the transport looks. Pass `--no-flutter-build` to
-refresh only the payload.
+The step runs the Flutter build and then stages the D13 §2.3 AI server's
+**source** — `webwork_ai_server.js`, `package.json` and `package-lock.json` —
+into `<app-executable-dir>/ai/`. Pass `--no-flutter-build` to refresh only that
+folder.
 
-**Nothing forces a release to use this step**, so the step proves its own
+**The build ships no `node_modules` and nothing of the Agent SDK.** Anthropic's
+Claude Agent SDK is proprietary; the user installs it under Anthropic's terms
+by pressing Install in the §8 notice, which runs `npm ci` from the shipped
+lockfile into the app's data folder (`<app-data>/ai/`). See `tom_webwork_ai`'s
+README, "Installing the AI server" — the page the notice links to.
+
+**Nothing forces a release to use this step**, so the step checks its own
 output and `--verify` runs the same check against an existing build without
-touching it. It exits non-zero when the built bundle is not shippable — no
-payload directory, a missing server script, an Agent SDK whose entry point or
-peer packages are missing, a Claude Code CLI for another platform (or none for
-this one), or a CLI binary that lost its executable bit —
-and that exit code is what a release pipeline gates on. A plain `flutter build`
-output fails it, naming the step that was skipped.
+touching it, exiting non-zero when the build is not shippable — in both
+directions: the source is missing (a plain `flutter build`, whose Install
+button would have nothing to install from), or the build carries
+`node_modules` or any part of the Agent SDK. That exit code is what a release
+pipeline gates on.
 
-The failure it exists to prevent is quiet: a payload copied to the wrong place
-is a **closed §8 gate**, not an error, so nothing complains — the AI
-affordances simply never appear. The per-platform executable directory is
-therefore encoded once, in the script, rather than in a README line that each
-release re-derives.
+**Node is not shipped either.** It is a prerequisite the user supplies (D13
+§2.3); without it the AI gate stays shut with a sentence saying to install
+Node.js 20 or newer, and Install is not offered.
 
-**Node is not shipped.** It is a prerequisite the user supplies (D13 §2.3): the
-standalone transport's other prerequisite is an Anthropic credential, and there
-is no population of users holding one of those and no Node. A machine without
-one gets the same closed gate, which is the specified degradation — never an
-install prompt.
-
-Cross-building is refused: the payload carries only the host's native Claude
-Code CLI (~225 MB per platform, pinned Agent SDK 0.3.286), so a macOS-built
-Linux payload would ship a binary that cannot execute.
+The staged source is platform-neutral — the platform's Claude Code CLI is
+chosen by the user's own install — so the only cross-build limit is
+`flutter build`'s own.
 
 That is a design statement, not a gap. D3 §5 gives web *GitHub only* — no
 local-filesystem backend — whereas everything distinctive about this app is the

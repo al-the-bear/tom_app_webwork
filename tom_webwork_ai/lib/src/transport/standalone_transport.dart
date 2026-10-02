@@ -39,6 +39,7 @@ import 'dart:io';
 import 'package:tom_vscode_scripting_api/tom_vscode_scripting_api.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 
+import '../server_payload.dart';
 import 'ai_transport.dart';
 import 'cli_server_channel.dart';
 
@@ -53,14 +54,14 @@ const standaloneScriptEnvVar = 'WEBWORK_AI_SERVER_SCRIPT';
 /// The file a packaged app ships and this transport runs.
 const webworkAiServerScriptName = 'webwork_ai_server.js';
 
-/// The subdirectory of the app-executable directory that a packaged app puts
-/// the server payload in — the script, its `package.json`, and the installed
-/// `node_modules` tree beside them.
+/// The name of the AI server's folder in both places it lives: beside the app
+/// executable, where a packaged app carries the server's **source** (the
+/// script, its `package.json` and its `package-lock.json` — no
+/// `node_modules`), and in the app's data folder, where the user's install
+/// puts the **runnable** server (spec_ai_integration §2.3).
 ///
-/// A subdirectory rather than the executable directory itself, because the
-/// payload is ~30 MB across several thousand files and scattering it beside
-/// the binary would make "what is the app and what is the AI server" a
-/// question nobody can answer from a directory listing.
+/// A subdirectory rather than the parent itself, so "what is the app and what
+/// is the AI server" stays answerable from a directory listing.
 const webworkAiServerPayloadDir = 'ai';
 
 /// The lowest Node major version the shipped server and the Agent SDK accept.
@@ -86,13 +87,24 @@ const webworkAiServerPayloadDir = 'ai';
 const requiredNodeMajorVersion = 20;
 
 /// Reaches Anthropic through a Node server Webwork starts and owns.
-class StandaloneNodeAiTransport implements WebworkAiTransport {
+class StandaloneNodeAiTransport implements WebworkAiInstallableTransport {
   /// The Node executable. A name is resolved on `PATH`; an absolute path is
   /// used as given.
   final String nodeExecutable;
 
-  /// The server script to run. Defaults to [resolveDefaultServerScript].
+  /// The server script to run. Defaults to the [installer]'s installed
+  /// script, or to [resolveDefaultServerScript] when there is no installer.
   final String serverScript;
+
+  /// Installs the server's dependencies on the user's request, or null for a
+  /// transport pointed at a server someone else installed (a developer's
+  /// checkout, `$standaloneScriptEnvVar`).
+  ///
+  /// With one, "is the server there?" is the installer's question — a script
+  /// in the install folder whose install never finished is not a server — and
+  /// a missing install is the [WebworkAiUnavailableKind.notInstalled] the §8
+  /// notice offers to fix.
+  final WebworkAiServerInstaller? installer;
 
   /// The Anthropic credential, handed to the child in its environment.
   ///
@@ -136,6 +148,7 @@ class StandaloneNodeAiTransport implements WebworkAiTransport {
   final List<String> _stderrTail = [];
   static const _stderrTailLines = 5;
   String? _unavailableReason;
+  WebworkAiUnavailableKind? _unavailableKind;
 
   /// Set by [close] so a [connect] still waiting for the ready line can tell
   /// *our* SIGTERM from the child dying on its own.
@@ -155,13 +168,51 @@ class StandaloneNodeAiTransport implements WebworkAiTransport {
   StandaloneNodeAiTransport({
     this.nodeExecutable = 'node',
     String? serverScript,
+    this.installer,
     this.apiKey,
     this.startupTimeout = const Duration(seconds: 20),
     this.stallTimeout = defaultAiStallTimeout,
     this.onStderr,
     CliServerAiChannel Function(int port)? channelFactory,
-  })  : serverScript = serverScript ?? resolveDefaultServerScript(),
+  })  : serverScript = serverScript ??
+            installer?.serverScript ??
+            resolveDefaultServerScript(),
         _channelFactory = channelFactory;
+
+  /// The transport a packaged app uses: the server installed under
+  /// [appDataDirectory], from the source the app carries beside its
+  /// executable (or, run from a checkout, `tom_webwork_ai/node`).
+  ///
+  /// `$standaloneScriptEnvVar` still wins, and then there is no installer: a
+  /// developer who points at a server has installed it already.
+  factory StandaloneNodeAiTransport.forApp({
+    required String appDataDirectory,
+    String nodeExecutable = 'node',
+    String? apiKey,
+    void Function(String line)? onStderr,
+  }) {
+    final override = Platform.environment[standaloneScriptEnvVar];
+    if (override != null && override.isNotEmpty) {
+      return StandaloneNodeAiTransport(
+        nodeExecutable: nodeExecutable,
+        serverScript: override,
+        apiKey: apiKey,
+        onStderr: onStderr,
+      );
+    }
+    return StandaloneNodeAiTransport(
+      nodeExecutable: nodeExecutable,
+      installer: WebworkAiServerInstaller(
+        sourceDir: resolveWebworkAiServerSourceFor(
+          executableDir: File(Platform.resolvedExecutable).parent.path,
+        ),
+        installDir: WebworkAiServerInstaller.installDirFor(appDataDirectory),
+        nodeExecutable: nodeExecutable,
+      ),
+      apiKey: apiKey,
+      onStderr: onStderr,
+    );
+  }
 
   @override
   String get id => 'standalone-node';
@@ -190,6 +241,47 @@ class StandaloneNodeAiTransport implements WebworkAiTransport {
   @override
   String? get unavailableReason => _unavailableReason;
 
+  @override
+  WebworkAiUnavailableKind? get unavailableKind => _unavailableKind;
+
+  /// Runs the [installer], on the user's request. A transport without one has
+  /// nothing to install and says so rather than pretending to.
+  @override
+  Future<WebworkAiInstallOutcome> install({
+    void Function(String line)? onProgress,
+  }) async {
+    final installer = this.installer;
+    if (installer == null) {
+      return const WebworkAiInstallOutcome.failed(
+        'this AI server was installed outside Webwork '
+        '($standaloneScriptEnvVar), so there is nothing for Webwork to '
+        'install',
+      );
+    }
+    return webworkAiInstallOutcomeOf(
+      await installer.install(onProgress: onProgress),
+    );
+  }
+
+  /// Why the [installer]'s server cannot run yet, or null when it can (or
+  /// there is no installer).
+  String? _installProblem() {
+    final installer = this.installer;
+    if (installer == null) return null;
+    return switch (installer.state) {
+      WebworkAiServerInstallState.installed => null,
+      WebworkAiServerInstallState.notInstalled =>
+        'the AI server is not installed yet. Webwork does not ship '
+            "Anthropic's Claude Agent SDK, which it runs on; select Install "
+            'to download it with npm into this app\'s data folder (see '
+            '$webworkAiInstallExplanationUrl)',
+      WebworkAiServerInstallState.outdated =>
+        'the installed AI server is from an earlier version of Webwork. '
+            'Select Install to update it (see '
+            '$webworkAiInstallExplanationUrl)',
+    };
+  }
+
   /// Always null: this transport starts the server it talks to, so there is
   /// never a choice between candidates for it to have resolved quietly.
   @override
@@ -211,7 +303,22 @@ class StandaloneNodeAiTransport implements WebworkAiTransport {
   Future<bool> probe() async {
     if (isConnected) {
       _unavailableReason = null;
+      _unavailableKind = null;
       return true;
+    }
+    final installProblem = _installProblem();
+    if (installProblem != null) {
+      // Node first: an install needs it, so offering Install on a machine
+      // without one offers a button that can only fail.
+      final nodeProblem = await webworkNodeProblem(nodeExecutable);
+      if (nodeProblem != null) {
+        _unavailableReason = nodeProblem;
+        _unavailableKind = WebworkAiUnavailableKind.noRuntime;
+        return false;
+      }
+      _unavailableReason = installProblem;
+      _unavailableKind = WebworkAiUnavailableKind.notInstalled;
+      return false;
     }
     if (!File(serverScript).existsSync()) {
       // Two remedies, in the order they apply. In a shipped app this is a
@@ -220,18 +327,20 @@ class StandaloneNodeAiTransport implements WebworkAiTransport {
       // produced. The developer's remedy still follows, because the same
       // sentence is what a source checkout shows.
       _unavailableReason =
-          'the AI server script was not found at "$serverScript" — this build '
-          'is missing its AI payload (a release must be produced with '
-          'tool/package_app.dart); in a source checkout, set '
-          '$standaloneScriptEnvVar to the script\'s location';
+          'the AI server script was not found at "$serverScript" — set '
+          '$standaloneScriptEnvVar to an installed server\'s script, or run '
+          '`npm ci --omit=dev` in tom_webwork_ai/node';
+      _unavailableKind = WebworkAiUnavailableKind.unreachable;
       return false;
     }
-    final problem = await _nodeProblem();
+    final problem = await webworkNodeProblem(nodeExecutable);
     if (problem != null) {
       _unavailableReason = problem;
+      _unavailableKind = WebworkAiUnavailableKind.noRuntime;
       return false;
     }
     _unavailableReason = null;
+    _unavailableKind = null;
     return true;
   }
 
@@ -244,6 +353,14 @@ class StandaloneNodeAiTransport implements WebworkAiTransport {
     // A new attempt's crash is explained by its own output, not an older one's.
     _stderrTail.clear();
 
+    final installProblem = _installProblem();
+    if (installProblem != null) {
+      throw WebworkAiTransportException(
+        WebworkAiTransportErrorKind.unreachable,
+        'Could not start the standalone AI server: $installProblem.',
+        transportId: id,
+      );
+    }
     if (!File(serverScript).existsSync()) {
       throw WebworkAiTransportException(
         WebworkAiTransportErrorKind.unreachable,
@@ -256,7 +373,7 @@ class StandaloneNodeAiTransport implements WebworkAiTransport {
     // Before spawning, not after: an under-floor Node starts the server fine
     // and only fails as a grandchild the user cannot see, so the one moment
     // this is cheap to explain is now.
-    final nodeProblem = await _nodeProblem();
+    final nodeProblem = await webworkNodeProblem(nodeExecutable);
     if (nodeProblem != null) {
       throw WebworkAiTransportException(
         // Permanent until the machine changes, so closing the §8 gate is the
@@ -480,61 +597,6 @@ class StandaloneNodeAiTransport implements WebworkAiTransport {
     };
   }
 
-  /// Why [nodeExecutable] cannot be used, as a sentence naming the remedy, or
-  /// null when it can.
-  ///
-  /// Shared by [probe] and [connect] so the two can never disagree about the
-  /// same runtime, and so the sentence a user sees in the §8 gate is the same
-  /// one they get if they force a connection anyway.
-  ///
-  /// **Why the version is checked and not only the runnability.** The Agent SDK
-  /// does not run the CLI in the server process: it spawns Claude Code as a
-  /// *grandchild*, which fails to parse its own bundle on an older Node. A
-  /// machine whose `node` is v16 therefore starts the server perfectly well and
-  /// then dies with "exited with code 1" from a process the user never asked
-  /// for. Checking here converts that into the sentence it always was.
-  ///
-  /// **Why an unrecognisable version passes.** The check exists to catch a
-  /// *known-too-old Node*, not to gatekeep identity: refusing everything it
-  /// could not parse would refuse any wrapper, launcher or stand-in that works
-  /// fine. Only a positively identified major below the floor is rejected.
-  Future<String?> _nodeProblem() async {
-    final ProcessResult result;
-    try {
-      result = await Process.run(
-        nodeExecutable,
-        const ['--version'],
-        runInShell: false,
-      );
-    } on ProcessException {
-      return _notRunnableReason;
-    }
-    if (result.exitCode != 0) return _notRunnableReason;
-
-    final major = _nodeMajorVersionIn('${result.stdout}${result.stderr}');
-    if (major != null && major < requiredNodeMajorVersion) {
-      return '"$nodeExecutable" is Node $major, and the AI server needs Node '
-          '$requiredNodeMajorVersion or newer — the Agent SDK runs the Claude '
-          'Code CLI on it, and older runtimes cannot parse it. Upgrade Node, '
-          'or point the setting at a newer installation';
-    }
-    return null;
-  }
-
-  String get _notRunnableReason =>
-      'no Node.js runtime — "$nodeExecutable" could not be run. Install '
-      'Node.js $requiredNodeMajorVersion or newer, or point the setting at '
-      'an existing installation';
-
-  /// The major version in a `node --version` line (`v20.19.6`), or null when
-  /// the output is not that shape — which is the answer for anything that is
-  /// not Node.
-  static int? _nodeMajorVersionIn(String output) {
-    final match = RegExp(r'^v(\d+)\.\d+\.\d+').firstMatch(output.trim());
-    if (match == null) return null;
-    return int.tryParse(match.group(1)!);
-  }
-
   CliServerAiChannel _buildChannel(int port) => CliServerAiChannel(
         transportId: id,
         client: VSCodeBridgeClient(host: '127.0.0.1', port: port),
@@ -542,11 +604,68 @@ class StandaloneNodeAiTransport implements WebworkAiTransport {
       );
 }
 
-/// Locates the bundled `webwork_ai_server.js`.
+/// Why [nodeExecutable] cannot run the AI server, as a sentence naming the
+/// remedy, or null when it can.
 ///
-/// Resolution order — environment override, then the two layouts that actually
-/// occur: a packaged app that ships the script beside its executable, and a
-/// source checkout running from the repository.
+/// One function for the transport's probe, its connect and the installer, so
+/// the three can never disagree about the same runtime, and the sentence a
+/// user sees in the §8 gate is the one they get if they force a connection or
+/// press Install anyway.
+///
+/// **Why the version is checked and not only the runnability.** The Agent SDK
+/// does not run the CLI in the server process: it spawns Claude Code as a
+/// *grandchild*, which fails to parse its own bundle on an older Node. A
+/// machine whose `node` is v16 therefore starts the server perfectly well and
+/// then dies with "exited with code 1" from a process the user never asked
+/// for. Checking here converts that into the sentence it always was.
+///
+/// **Why an unrecognisable version passes.** The check exists to catch a
+/// *known-too-old Node*, not to gatekeep identity: refusing everything it
+/// could not parse would refuse any wrapper, launcher or stand-in that works
+/// fine. Only a positively identified major below the floor is rejected.
+Future<String?> webworkNodeProblem(String nodeExecutable) async {
+  final ProcessResult result;
+  try {
+    result = await Process.run(
+      nodeExecutable,
+      const ['--version'],
+      runInShell: false,
+    );
+  } on ProcessException {
+    return webworkNodeNotRunnableReason(nodeExecutable);
+  }
+  if (result.exitCode != 0) return webworkNodeNotRunnableReason(nodeExecutable);
+
+  final match = RegExp(r'^v(\d+)\.\d+\.\d+')
+      .firstMatch('${result.stdout}${result.stderr}'.trim());
+  final major = match == null ? null : int.tryParse(match.group(1)!);
+  if (major != null && major < requiredNodeMajorVersion) {
+    return webworkNodeTooOldReason(nodeExecutable, major);
+  }
+  return null;
+}
+
+/// The sentence for a Node that cannot be run at all.
+String webworkNodeNotRunnableReason(String nodeExecutable) =>
+    'no Node.js runtime — "$nodeExecutable" could not be run. Install '
+    'Node.js $requiredNodeMajorVersion or newer, or point the setting at '
+    'an existing installation';
+
+/// The sentence for a Node below [requiredNodeMajorVersion].
+String webworkNodeTooOldReason(String nodeExecutable, int major) =>
+    '"$nodeExecutable" is Node $major, and the AI server needs Node '
+    '$requiredNodeMajorVersion or newer — the Agent SDK runs the Claude '
+    'Code CLI on it, and older runtimes cannot parse it. Upgrade Node, '
+    'or point the setting at a newer installation';
+
+/// Locates a runnable `webwork_ai_server.js` for a transport with no
+/// installer — a developer's tool, not the packaged app's path.
+///
+/// Resolution order: the environment override, then a source checkout's
+/// `tom_webwork_ai/node`, found by walking up. A packaged app does not come
+/// through here: the `ai/` folder beside its executable holds the server's
+/// *source* without its dependencies, which cannot run until the user has
+/// installed them (see [StandaloneNodeAiTransport.forApp]).
 String resolveDefaultServerScript() {
   final override = Platform.environment[standaloneScriptEnvVar];
   if (override != null && override.isNotEmpty) return override;
@@ -557,10 +676,8 @@ String resolveDefaultServerScript() {
 
 /// The resolution proper, with the one unmockable input passed in.
 ///
-/// Split out from [resolveDefaultServerScript] so the packaged layout is
-/// testable: a test can lay out a real directory and ask for it, whereas
-/// `Platform.resolvedExecutable` under `dart test` is the Dart VM and cannot
-/// be moved.
+/// [executableDir] only names the location reported when nothing is found;
+/// the packaged layout is never *run* from (see [resolveDefaultServerScript]).
 String resolveServerScriptFor({required String executableDir}) {
   final candidates = webworkAiServerScriptCandidates(
     executableDir: executableDir,
@@ -568,30 +685,51 @@ String resolveServerScriptFor({required String executableDir}) {
   for (final candidate in candidates) {
     if (File(candidate).existsSync()) return candidate;
   }
-  // Nothing found: return the packaged-layout path so the error message names
-  // a concrete location rather than an empty string.
-  return candidates.first;
+  // Nothing found: a concrete location rather than an empty string, so the
+  // error message names somewhere.
+  final sep = Platform.pathSeparator;
+  return '$executableDir$sep$webworkAiServerPayloadDir$sep'
+      '$webworkAiServerScriptName';
 }
 
-/// Every place the server script is looked for, in order.
-///
-/// The packaged layout comes first and the source checkout second, so a
-/// shipped app never picks up a developer's working tree that happens to sit
-/// above it on disk.
+/// Every place a runnable server script is looked for, in order: source
+/// checkouts only.
 List<String> webworkAiServerScriptCandidates({
   required String executableDir,
-}) {
-  const scriptName = webworkAiServerScriptName;
+}) =>
+    _sourceCandidates(webworkAiServerScriptName, Platform.pathSeparator);
+
+/// Every folder the server's **source** — the three files an install starts
+/// from — is looked for in, in order.
+///
+/// The packaged layout first and the source checkout second, so a shipped app
+/// never installs from a developer's working tree that happens to sit above it
+/// on disk.
+List<String> webworkAiServerSourceCandidates({required String executableDir}) {
   final sep = Platform.pathSeparator;
   return <String>[
-    // Packaged: the payload directory beside the app binary, then the binary's
-    // own directory for layouts that flatten it.
-    '$executableDir$sep$webworkAiServerPayloadDir$sep$scriptName',
-    '$executableDir$sep$scriptName',
-    // Source checkout: this package's `node/` folder, reached from the
-    // running script's location.
-    ..._sourceCandidates(scriptName, sep),
+    '$executableDir$sep$webworkAiServerPayloadDir',
+    for (final script in _sourceCandidates(webworkAiServerScriptName, sep))
+      File(script).parent.path,
   ];
+}
+
+/// The folder an install takes the server's source from: the first of
+/// [webworkAiServerSourceCandidates] holding all three source files, else the
+/// packaged location, so a failure names where the source was expected.
+String resolveWebworkAiServerSourceFor({required String executableDir}) {
+  final sep = Platform.pathSeparator;
+  final candidates = webworkAiServerSourceCandidates(
+    executableDir: executableDir,
+  );
+  for (final dir in candidates) {
+    if (webworkAiServerSourceFiles.every(
+      (name) => File('$dir$sep$name').existsSync(),
+    )) {
+      return dir;
+    }
+  }
+  return candidates.first;
 }
 
 List<String> _sourceCandidates(String scriptName, String sep) {

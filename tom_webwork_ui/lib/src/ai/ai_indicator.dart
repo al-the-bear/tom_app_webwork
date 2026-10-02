@@ -15,11 +15,16 @@
 /// a fixable condition and offers nothing is the shape the annotation
 /// indicator was corrected away from. A build with no retry bound shows the
 /// reason and no action, and says so in the tooltip.
+///
+/// **Except when the server is not installed** (woneqr26): then selecting it
+/// opens the install notice — what Install downloads, the link explaining it,
+/// and the button — because retrying cannot fix an install nobody has run.
 library;
 
 import 'package:flutter/material.dart';
 
 import 'ai_controller.dart';
+import 'ai_install_dialog.dart';
 
 /// Shows why AI is unavailable, and retries when selected.
 class WebworkAiIndicator extends StatelessWidget {
@@ -45,13 +50,21 @@ class WebworkAiIndicator extends StatelessWidget {
       final color = Theme.of(context).colorScheme.tertiary;
       final canRetry = controller.retryAvailability != null;
       final retrying = controller.isRetrying;
+      final installing = controller.isInstalling;
+      final canInstall = controller.needsServerInstall || installing;
       return Tooltip(
-        message: canRetry
+        message: canInstall
+            ? '$reason\nSelect to install the AI server.'
+            : canRetry
             ? '$reason\nSelect to try again.'
             : '$reason\nThis build cannot retry on its own.',
         child: InkWell(
           key: const Key('webwork-ai-indicator'),
-          onTap: canRetry && !retrying ? controller.retry : null,
+          onTap: canInstall
+              ? () => showWebworkAiInstallDialog(context, controller)
+              : canRetry && !retrying
+              ? controller.retry
+              : null,
           child: Padding(
             padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
             child: Row(
@@ -65,7 +78,11 @@ class WebworkAiIndicator extends StatelessWidget {
                     // whole defect was a reason reachable only by hovering.
                     // Ellipsised here, whole in the tooltip.
                     child: Text(
-                      retrying ? 'AI: trying again…' : 'AI: $reason',
+                      installing
+                          ? 'AI: installing the AI server…'
+                          : retrying
+                          ? 'AI: trying again…'
+                          : 'AI: $reason',
                       key: const Key('webwork-ai-indicator-label'),
                       style: Theme.of(
                         context,

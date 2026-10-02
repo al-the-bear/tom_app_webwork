@@ -85,14 +85,8 @@ void main() {
     // verification that follows it. Nothing here reaches for the bundler
     // directly — a test that builds the payload itself and then asks the tool
     // about it has not run the tool's own path.
-    final source = _sourceNodeDir();
-    final installed = source != null &&
-        Directory('${source.path}${sep}node_modules').existsSync();
-    if (!installed) {
-      markTestSkipped('tom_webwork_ai/node has no node_modules — run '
-          '`npm ci --omit=dev` there');
-      return;
-    }
+    expect(_sourceNodeDir(), isNotNull,
+        reason: 'the tracked server source is the input; it needs no npm');
 
     final buildRoot = plainBuild();
     expect(verify(buildRoot).exitCode, 1,
@@ -105,9 +99,35 @@ void main() {
     // The packaging step checks what it produced. Without this the step would
     // report a successful copy into a tree that is not runnable, which is the
     // failure that has no other observer.
-    expect(packaged.stdout, contains('AI payload verified'));
+    expect(packaged.stdout, contains('AI server source verified'));
+
+    // woneqr26: the build carries the source and NO node_modules — the Agent
+    // SDK is installed by the user, never shipped — even though the
+    // developer checkout it was staged from usually has one.
+    final ai = '${_executableDirIn(buildRoot, sep)}${sep}ai';
+    final shipped = Directory(ai)
+        .listSync(recursive: true)
+        .map((e) => e.path.substring(ai.length + 1))
+        .toList()
+      ..sort();
+    expect(shipped, ['package-lock.json', 'package.json', 'webwork_ai_server.js']);
 
     expect(verify(buildRoot).exitCode, 0);
+  }, timeout: const Timeout(Duration(minutes: 3)));
+
+  test(
+      'WONEQR26-A1: --verify refuses a build that carries node_modules '
+      '[1002]', () {
+    final buildRoot = plainBuild();
+    expect(run(buildRoot, ['--no-flutter-build']).exitCode, 0);
+    final ai = '${_executableDirIn(buildRoot, sep)}${sep}ai';
+    Directory('$ai${sep}node_modules$sep@anthropic-ai${sep}claude-agent-sdk')
+        .createSync(recursive: true);
+
+    final result = verify(buildRoot);
+    expect(result.exitCode, 1,
+        reason: 'stdout: ${result.stdout}\nstderr: ${result.stderr}');
+    expect(result.stderr, contains('node_modules'));
   }, timeout: const Timeout(Duration(minutes: 3)));
 }
 

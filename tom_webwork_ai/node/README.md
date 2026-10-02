@@ -42,9 +42,10 @@ cd tom_webwork_ai/node
 npm ci --omit=dev
 ```
 
-`npm ci` rather than `npm install`, because the payload a release ships has to
-be reproducible from the committed `package-lock.json` rather than from
-whatever the registry served that afternoon. The lockfile pins
+`npm ci` rather than `npm install`, because what a user's Install produces has
+to be reproducible from the committed `package-lock.json` — the app's
+installer runs exactly this command from exactly this lockfile — rather than
+from whatever the registry served that afternoon. The lockfile pins
 `@anthropic-ai/claude-agent-sdk` **0.3.286**. Optional dependencies are *not*
 omitted: since 0.3 the Claude Code CLI the SDK spawns is a native binary in a
 per-platform optional package (`@anthropic-ai/claude-agent-sdk-darwin-arm64`
@@ -53,11 +54,10 @@ machine. Omitting optionals ships an SDK with nothing to spawn. The SDK's
 peers — `@anthropic-ai/sdk`, `@modelcontextprotocol/sdk` and `zod` — are
 installed with it by npm ≥ 7.
 
-Install this way even for development. The packaging suite's end-to-end group
-runs against whatever tree is present, so a differently-installed tree quietly
-turns that group into a test of a configuration nobody will ever download.
-Measured on macOS/arm64, the bundled payload is **246.1 MiB**, of which the
-native CLI is ~216 MiB.
+Install this way even for development, so a developer's tree is the one a
+user's Install produces.
+Measured on macOS/arm64, an install is **~274 MiB**, of which the native CLI
+is ~216 MiB.
 
 **Node ≥ 20 is a prerequisite the user supplies; the app bundles no runtime.**
 The SDK is ESM-only and the server uses `AbortController`, so the floor is real
@@ -66,7 +66,8 @@ transport's other prerequisite is an Anthropic credential, and there is no
 population of users who hold one of those and no Node. When Node is absent —
 **or present but below the floor**, which the Dart-side probe checks rather than
 merely resolving a binary — the transport simply never becomes available (§8): a
-shut gate, not an error and never an install prompt. The floor is enforced
+shut gate, not an error, and no offer to install the SDK (it would need Node
+too). The floor is enforced
 because the server and the Agent SDK run in it — the SDK declares `>=18`, and
 `WONEPRPC82-2` holds our floor at or above whatever the locked SDK declares —
 so a probe that accepted any runtime answering `--version` would report
@@ -104,36 +105,26 @@ Code CLI server uses, so both can run at once — and prints it on stdout.
 
 ## Packaging
 
-`resolveDefaultServerScript()` looks for `webwork_ai_server.js` in this order:
+**A packaged app ships this file, its `package.json` and its
+`package-lock.json` — and no `node_modules`.** They go to
+`<app-executable-dir>/ai/` (`tom_webwork_app`'s `tool/package_app.dart`, via
+`stageWebworkAiServer`; `--verify` refuses a build that carries
+`node_modules` or any part of the Agent SDK). The Agent SDK is proprietary
+and is installed by the user, under Anthropic's terms, when they press
+Install in the app's AI notice: `WebworkAiServerInstaller` runs
+`npm ci --omit=dev` from this lockfile into `<app-data>/ai/` with the Node the
+server will run on — so npm picks the Claude Code CLI package for that Node's
+platform, which is the one the SDK looks for — and checks the tree before it
+is used. The full user-facing explanation is the `tom_webwork_ai` README
+section "Installing the AI server".
+
+`resolveDefaultServerScript()` — the path for a transport with no installer,
+i.e. development — looks for `webwork_ai_server.js` in this order:
 
 1. `$WEBWORK_AI_SERVER_SCRIPT`
-2. `<app-executable-dir>/ai/webwork_ai_server.js`
-3. `<app-executable-dir>/webwork_ai_server.js`
-4. this `node/` folder, found by walking up from the running script (source
-   checkouts)
+2. this `node/` folder, found by walking up from the working directory or the
+   running script (source checkouts)
 
-A packaged app ships this file, its `package.json` and its **expanded**
-`node_modules` in `<app-executable-dir>/ai/`. Produce that payload as a release
-build step:
-
-```bash
-dart run tom_webwork_ai:bundle_ai_server \
-  --dest <app-executable-dir>/ai
-```
-
-The step runs `npm ci --omit=dev` here, then copies the three things the
-server needs — deliberately not `package-lock.json` (a build input) and not
-this README — into a destination it **replaces** rather than merges, so a stale
-tree from a previous SDK version cannot survive an upgrade. It keeps only this
-host's Claude Code CLI package (on Linux, with its `-musl` twin, which the SDK
-chooses between by libc) and drops any other (`--all-platforms` keeps them
-all): npm installs only the host's, but a tree installed with `--force` or
-copied from another machine carries others, at ~225 MB each. Because the
-install happens on the **build** machine, the end user's machine never needs a
-network or an `npm`.
-
-`node_modules` ships expanded because the alternatives do not exist. It cannot
-be flattened into one file: the Claude Code CLI is a native executable the SDK
-spawns as a grandchild process — a bundler flattens an import graph, and an
-executable is not an import. Installing on first run is ruled
-out by the offline-first constraint.
+`node_modules` cannot be flattened into one file: the Claude Code CLI is a
+native executable the SDK spawns as a grandchild process — a bundler
+flattens an import graph, and an executable is not an import.

@@ -106,19 +106,29 @@ that is one-way compatible into Webwork's GPL/AGPL terms.
 
 ## The AI server payload
 
-The desktop application ships a Node.js program beside its executable, under
-`ai/`. It runs as a separate process and is absent from the browser build.
-`webwork_ai_server.js` is Webwork's own; what it loads is not.
+The desktop application carries a Node.js program beside its executable,
+under `ai/`: `webwork_ai_server.js`, its `package.json` and its
+`package-lock.json`. These three files are Webwork's own, **GPL-3.0-or-later**,
+and they are all the application ships of the AI server. It runs as a separate
+process and is absent from the browser build.
+
+**The packages below are not shipped.** They are what the server loads, and
+the user installs them — on request, from the app's AI notice, with `npm ci`
+from the shipped lockfile into the app's data folder — obtaining them from the
+npm registry under their publishers' terms. The Claude Agent SDK and the Claude
+Code CLI in particular are installed by the user **under Anthropic's terms**;
+Webwork neither distributes them nor relicenses them. See
+`tom_webwork_ai/README.md`, "Installing the AI server".
 
 | Package | Upstream | Licence |
 | --- | --- | --- |
 | `@anthropic-ai/claude-agent-sdk` | Anthropic PBC — <https://www.npmjs.com/package/@anthropic-ai/claude-agent-sdk>, version 0.3.286 | **Not open source.** © Anthropic PBC, all rights reserved; use is subject to Anthropic's legal agreements, <https://code.claude.com/docs/en/legal-and-compliance> |
-| `@anthropic-ai/claude-agent-sdk-<platform>` | Anthropic PBC — the native Claude Code CLI the SDK spawns; one per platform, and the payload carries only the build host's | **Not open source**, on the same terms as the SDK |
+| `@anthropic-ai/claude-agent-sdk-<platform>` | Anthropic PBC — the native Claude Code CLI the SDK spawns; npm installs the one for the user's Node platform | **Not open source**, on the same terms as the SDK |
 | `@anthropic-ai/sdk` | <https://github.com/anthropics/anthropic-sdk-typescript>, Anthropic PBC | MIT — a peer of the SDK |
 | `@modelcontextprotocol/sdk` | <https://github.com/modelcontextprotocol/typescript-sdk>, Anthropic PBC | MIT — a peer of the SDK |
 | `zod` | <https://github.com/colinhacks/zod>, Colin McDonnell | MIT — a peer of the SDK |
 
 The rest of the installed tree is what those packages depend on, under MIT,
-ISC, BSD-2-Clause, BSD-3-Clause or Unlicense terms. The payload carries each
-package with the licence files its publisher shipped. The Claude Agent SDK is neither covered by Webwork's GPL-3.0 licence
+ISC, BSD-2-Clause, BSD-3-Clause or Unlicense terms, each installed with the
+licence files its publisher shipped. The Claude Agent SDK is neither covered by Webwork's GPL-3.0 licence
 nor relicensed by it.

@@ -57,5 +57,7 @@ its reasons.
 
 One entry exists: `tom_webwork_app/tom_d4rt_dcli` stays at 1.4.0 because 1.5.0
 needs `dcli` 10 and so `win32` 6, which the app cannot take while the
-`appflowy_editor` fork pins `device_info_plus` 11 (`win32` 5). The unfreeze is a
-constraint bump on the fork.
+`appflowy_editor` fork pins `file_picker` ^10.2.0 (releases below 12 need
+`win32` 5). The fork's `device_info_plus` range already admits `win32` 6. The
+unfreeze is a `file_picker` bump on the fork, which `file_picker` 12's API
+change makes a code change rather than a constraint edit.

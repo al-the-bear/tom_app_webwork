@@ -36,7 +36,7 @@ dependencies:
   # than about a data structure.
   # 1.4.0 rather than 1.5.0, which this package resolves on its own: 1.5.0
   # needs `dcli` 10 and so `win32` 6, and `tom_webwork_app` cannot take that
-  # while the `appflowy_editor` fork pins `device_info_plus` 11 (`win32` 5).
+  # while the `appflowy_editor` fork pins `file_picker` ^10.2.0 (`win32` 5).
   # The app therefore runs the corpus at 1.4.0, and the floor states the
   # lowest version any build runs.
   tom_d4rt_dcli: ^1.4.0
