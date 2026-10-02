@@ -20,6 +20,8 @@
 /// type-free: a headline, an indent, and a lookup.
 library;
 
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 
@@ -373,9 +375,20 @@ class _EmbedMarker extends StatelessWidget {
   }
 }
 
-/// Resolves a `$ref` string and renders the referenced section inline, or an
-/// unresolved-reference placeholder.
-class WebworkEmbedView extends StatelessWidget {
+/// Resolves a `$ref` string and renders the referenced section inline, or a
+/// placeholder that says why it cannot.
+///
+/// **Lazy (D3 §2.4).** A reference into a document that is not loaded is not
+/// a dead end where the scope carries the shell's referenced set
+/// ([WebworkRenderScope.references]): the view asks it to load the document —
+/// through the lifecycle's open path and the P8 key flow — shows that it is
+/// loading, and draws the section when it lands. A load that failed (a
+/// declined key, an unreachable backend) is a marker naming the reason, which
+/// a tap retries; it is not asked again on every build.
+///
+/// A reference into another storage backend (D3 §2.2) never loads: it is an
+/// unresolved marker that says so.
+class WebworkEmbedView extends StatefulWidget {
   const WebworkEmbedView({
     super.key,
     required this.refString,
@@ -394,16 +407,70 @@ class WebworkEmbedView extends StatelessWidget {
   final int depth;
 
   @override
+  State<WebworkEmbedView> createState() => _WebworkEmbedViewState();
+}
+
+class _WebworkEmbedViewState extends State<WebworkEmbedView> {
+  @override
   Widget build(BuildContext context) {
-    final section = scope.resolver(WebworkRef.parse(refString));
-    if (section == null) {
-      return Text('[unresolved reference: $refString]');
+    final references = widget.scope.references;
+    if (references == null) return _resolve(context);
+    // Listened to here rather than relied on from above: a frame drawn in a
+    // card or a cell is not rebuilt by the shell when a document lands.
+    return ListenableBuilder(
+      listenable: references,
+      builder: (context, _) => _resolve(context),
+    );
+  }
+
+  Widget _resolve(BuildContext context) {
+    final scope = widget.scope;
+    final ref = WebworkRef.parse(widget.refString);
+    final section = scope.resolver(ref);
+    if (section != null) {
+      return WebworkSectionView(
+        section: section,
+        depth: widget.depth,
+        scope: scope,
+        ancestors: widget.ancestors,
+      );
     }
-    return WebworkSectionView(
-      section: section,
-      depth: depth,
-      scope: scope,
-      ancestors: ancestors,
+    final miss = scope.documents.unresolvedFrom(scope.document, ref) ??
+        WebworkUnresolvedReference(ref, WebworkUnresolvedReason.missingSection);
+    final references = scope.references;
+    if (miss.reason == WebworkUnresolvedReason.notLoaded &&
+        references != null) {
+      final locator = miss.locator!;
+      final failure = references.failureFor(locator);
+      if (failure != null) {
+        return _EmbedMarker(
+          key: const Key('webwork-embed-unavailable'),
+          icon: Icons.cloud_off_outlined,
+          label: '"$locator" is unavailable: $failure',
+          depth: widget.depth,
+          openLabel: 'Try loading "$locator" again',
+          onOpen: () => references.retry(locator),
+        );
+      }
+      if (!references.isLoading(locator)) {
+        // After the frame: a load notifies, and a build may not.
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (mounted) unawaited(references.load(context, locator));
+        });
+      }
+      return _EmbedMarker(
+        key: const Key('webwork-embed-loading'),
+        icon: Icons.downloading_outlined,
+        label: 'Loading "$locator"…',
+        depth: widget.depth,
+      );
+    }
+    return Tooltip(
+      message: miss.message,
+      child: Text(
+        '[${miss.label}]',
+        key: Key('webwork-embed-unresolved-${miss.reason.name}'),
+      ),
     );
   }
 }

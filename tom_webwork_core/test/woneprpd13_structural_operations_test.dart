@@ -943,7 +943,8 @@ void main() {
     });
 
     test('WONEPRPD13-42: a relative locator is relative to the referencing '
-        'document', () {
+        'document, and a reference into another storage backend is refused '
+        '(D3 §2.2)', () {
       expect(
         webworkRelativeLocator(
             from: 'docs/a/plan.webwork', to: 'docs/handbook.webwork'),
@@ -955,12 +956,39 @@ void main() {
             to: 'github:o/r/docs/b/x.webwork'),
         'b/x.webwork',
       );
+
+      // A local document and a GitHub one have no relative form — and in 1.0
+      // no reference either: the pair is refused before anything is written,
+      // although the target is open and would resolve.
+      final document = linked();
+      final other = WebworkDocument(rootId: 'r2')
+        ..attachSection(WebworkSection(
+          id: 'r2',
+          headline: 'Handbook',
+          type: WebworkSectionType.text,
+        ));
+      final resolver = WebworkOpenDocuments({
+        'docs/plan.webwork': document,
+        'github:o/r/x.webwork': other,
+      });
+      final written = webworkRelativeLocator(
+          from: 'docs/plan.webwork', to: 'github:o/r/x.webwork');
+      expect(written, 'github:o/r/x.webwork');
+      final before = document.sections[idHost]!.children.length;
       expect(
-        webworkRelativeLocator(
-            from: 'docs/plan.webwork', to: 'github:o/r/x.webwork'),
-        'github:o/r/x.webwork',
-        reason: 'two places with nothing in common have no relative form',
+        () => webworkInsertReference(
+          host: document.sections[idHost]!,
+          ref: WebworkRef(documentLocator: written, sectionId: 'r2'),
+          newId: counter('r'),
+          resolver: resolver,
+        ),
+        throwsA(isA<WebworkReferenceRefused>()
+            .having((e) => e.kind, 'kind', WebworkReferenceRefusal.crossBackend)
+            .having((e) => e.crossBackend?.holderBackend, 'holder', 'local')
+            .having((e) => e.crossBackend?.targetBackend, 'target', 'github')
+            .having((e) => e.reason, 'reason', contains('storage backend'))),
       );
+      expect(document.sections[idHost]!.children.length, before);
     });
   });
 

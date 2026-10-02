@@ -145,7 +145,10 @@ API, each one undo group and each refusing before it writes anything:
   sharing question a caller asks first.
 - `webworkInsertReference` adds a reference to a section that already exists
   and refuses one that would make a section embed itself, naming the cycle
-  (`webworkReferenceCycle`).
+  (`webworkReferenceCycle`). Every refusal is typed
+  (`WebworkReferenceRefused.kind`): a password host, a target on another
+  storage backend (D3 §2.2), one that does not resolve, a cycle, or an
+  occupied sheet cell.
 
 Every extraction leaves an **embedded child slot**. A host whose body is
 positional also marks the place in the body — a `webwork_embed` block in a
@@ -397,6 +400,20 @@ nested `#<uuid>` and `appendix/x.webwork` mean what they mean *there*. The
 locator recorded in `unloadedDocuments` is the joined one — exactly what the
 next pass will look up. A holder the resolver cannot place has no base, and its
 locators are taken as written.
+
+**A reference stays on one storage backend** (D3 §2.2). A locator's backend is
+its scheme — `github`, `mem`, or the local filesystem for a path
+(`webworkLocatorBackend`) — and a reference whose locator, joined to its
+holder's, names another backend than the holder's
+(`webworkCrossBackendReference`) is refused at every authoring path
+(`webworkCheckReferenceBackend`: insert-reference, the section picker, a
+script's DOM insert, whose sinks carry the run's document locator) and never
+resolves on load, whatever is open. Another GitHub repository is the same
+backend. `WebworkReferenceResolution.unresolvedFrom` says why any reference
+does not resolve — `crossBackend`, `notLoaded` or `missingSection` — and is
+what the serialize visitor's markers and warnings, and the shell's frame and
+Explorer, render from. A crossing is not reported in `unloadedDocuments`:
+loading cannot resolve it.
 
 **Totality is not enough on its own**, which is the one thing that registry
 taught. The `dataset` entry was registered, total and returned an empty block

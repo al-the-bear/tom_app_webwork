@@ -12,20 +12,85 @@ import '../model/rich_text.dart';
 import '../model/script.dart';
 import '../model/section.dart';
 import '../model/sheet.dart';
+import '../model/document.dart';
+import '../model/locator.dart';
 import 'section_refs.dart';
+
+/// Which rule refused a reference.
+enum WebworkReferenceRefusal {
+  /// A password section holds no references.
+  passwordHost,
+
+  /// The reference names a document on another storage backend than the
+  /// holder's (D3 §2.2). [WebworkReferenceRefused.crossBackend] says which.
+  crossBackend,
+
+  /// The target cannot be read, so it cannot be checked for a cycle.
+  unresolved,
+
+  /// The reference would make a section embed itself.
+  cycle,
+
+  /// The sheet cell it was to be placed in is not empty.
+  cellOccupied,
+}
 
 /// Raised when a reference is refused. Nothing has been written.
 class WebworkReferenceRefused implements Exception {
+  /// The rule that refused it — what a caller branches on.
+  final WebworkReferenceRefusal kind;
+
+  /// The reason, in a sentence a person can act on.
   final String reason;
 
   /// The cycle the reference would close, host first, as section headlines
   /// (ids where a section has none). Empty for any other refusal.
   final List<String> cycle;
 
-  const WebworkReferenceRefused(this.reason, {this.cycle = const []});
+  /// The crossing, for [WebworkReferenceRefusal.crossBackend].
+  final WebworkCrossBackendReference? crossBackend;
+
+  const WebworkReferenceRefused(
+    this.kind,
+    this.reason, {
+    this.cycle = const [],
+    this.crossBackend,
+  });
+
+  /// The D3 §2.2 refusal of a reference that leaves its holder's backend.
+  WebworkReferenceRefused.crossingBackend(WebworkCrossBackendReference crossing)
+      : this(
+          WebworkReferenceRefusal.crossBackend,
+          crossing.message,
+          crossBackend: crossing,
+        );
 
   @override
-  String toString() => 'WebworkReferenceRefused: $reason';
+  String toString() => 'WebworkReferenceRefused(${kind.name}): $reason';
+}
+
+/// Refuses [ref], to be held by a section of [holder], when its locator names
+/// another storage backend (D3 §2.2). [holderLocator] is where [holder] is
+/// loaded; when null it is asked of [resolver], and a holder neither can place
+/// is not checked — it has no backend to compare against.
+///
+/// The one check every authoring path runs: [webworkInsertReference], the
+/// section picker, and a script's DOM insert.
+void webworkCheckReferenceBackend({
+  required WebworkDocument holder,
+  required WebworkRef ref,
+  String? holderLocator,
+  WebworkDocumentResolver resolver = const WebworkNoExternalDocuments(),
+}) {
+  final written = ref.documentLocator;
+  if (written == null) return;
+  final base = holderLocator ?? resolver.locatorOf(holder);
+  if (base == null) return;
+  final crossing =
+      webworkCrossBackendReference(holder: base, written: written);
+  if (crossing != null) {
+    throw WebworkReferenceRefused.crossingBackend(crossing);
+  }
 }
 
 /// The cycle adding [ref] to [host] would close, as the sections on it, host
@@ -71,6 +136,10 @@ List<WebworkSection>? webworkReferenceCycle({
 /// when null), [cell] in a sheet, [line] (1-based, inserted before it) in a
 /// script. A sheet or a script given no position gets the slot alone.
 ///
+/// A reference whose locator names another storage backend than [host]'s
+/// document is refused first (D3 §2.2, [webworkCheckReferenceBackend]);
+/// [holderLocator] says where that document is loaded when [resolver] cannot.
+///
 /// One undo group.
 void webworkInsertReference({
   required WebworkSection host,
@@ -83,6 +152,7 @@ void webworkInsertReference({
   CellAddress? cell,
   int? line,
   WebworkDocumentResolver resolver = const WebworkNoExternalDocuments(),
+  String? holderLocator,
   String label = 'Insert reference',
 }) {
   final document = host.document;
@@ -91,11 +161,23 @@ void webworkInsertReference({
   }
   if (host.type == WebworkSectionType.password) {
     throw const WebworkReferenceRefused(
-        'a password section holds no references.');
+      WebworkReferenceRefusal.passwordHost,
+      'a password section holds no references.',
+    );
   }
+  // Before resolution: a reference across backends never resolves, and
+  // "does not resolve" would send the user to open a document that opening
+  // cannot help.
+  webworkCheckReferenceBackend(
+    holder: document,
+    ref: ref,
+    holderLocator: holderLocator,
+    resolver: resolver,
+  );
   final target = document.resolveRef(ref, resolver: resolver);
   if (target == null) {
     throw WebworkReferenceRefused(
+      WebworkReferenceRefusal.unresolved,
       'the reference ${ref.encode()} does not resolve. Open the document it '
       'names first: a target that cannot be read cannot be checked for a '
       'cycle.',
@@ -108,6 +190,7 @@ void webworkInsertReference({
         section.headline.isNotEmpty ? section.headline : section.id,
     ];
     throw WebworkReferenceRefused(
+      WebworkReferenceRefusal.cycle,
       'the reference would make a section embed itself: '
       '${names.join(' → ')}.',
       cycle: names,
@@ -134,6 +217,7 @@ void webworkInsertReference({
         final sheet = codec.sheetFromSection(host);
         if (sheet.cells.containsKey(cell)) {
           throw WebworkReferenceRefused(
+            WebworkReferenceRefusal.cellOccupied,
             'cell ${cell.encode()} is not empty. Clear it first, or choose '
             'another cell.',
           );

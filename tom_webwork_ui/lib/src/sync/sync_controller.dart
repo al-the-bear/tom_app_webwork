@@ -34,6 +34,82 @@ class WebworkDocumentConflicts {
   });
 }
 
+/// The storage location [locator]'s sync is reported under (D3 §4: "offline —
+/// N pending changes" **per storage location**).
+///
+/// **A location is what goes offline together and replays together**: for a
+/// `github:` locator the repository (`github:<owner>/<repo>`) — one remote,
+/// one credential, one journal replay path, and the unit D3 §6 forgets — with
+/// the branch dropped, since two branches of a repository are reachable or not
+/// together. For any other locator it is the folder holding the document, with
+/// the scheme kept (`mem:/library`, `/Users/me/notes`). A locator that does not
+/// parse as GitHub falls back to the folder rule rather than failing: grouping
+/// is a presentation, and a status must never be lost to it.
+String webworkSyncLocationOf(String locator) {
+  if (WebworkGitHubLocator.matches(locator)) {
+    try {
+      final parsed = WebworkGitHubLocator.parse(locator);
+      return '${WebworkGitHubLocator.scheme}${parsed.owner}/${parsed.repo}';
+    } on FormatException {
+      // The folder rule below.
+    }
+  }
+  final slash = locator.lastIndexOf('/');
+  if (slash <= 0) return locator;
+  return locator.substring(0, slash);
+}
+
+/// How a storage location reads in a sentence: `owner/repo` for GitHub, the
+/// location itself otherwise.
+String webworkSyncLocationLabel(String location) =>
+    location.startsWith(WebworkGitHubLocator.scheme)
+        ? location.substring(WebworkGitHubLocator.scheme.length)
+        : location;
+
+/// One storage location that is offline, and how much waits for it.
+class WebworkOfflineLocation {
+  /// The location, as [webworkSyncLocationOf] names it.
+  final String location;
+
+  /// Journaled commits waiting for it — the location's "N pending changes".
+  final int pendingCount;
+
+  const WebworkOfflineLocation(this.location, this.pendingCount);
+
+  @override
+  bool operator ==(Object other) =>
+      other is WebworkOfflineLocation &&
+      other.location == location &&
+      other.pendingCount == pendingCount;
+
+  @override
+  int get hashCode => Object.hash(location, pendingCount);
+
+  @override
+  String toString() => 'WebworkOfflineLocation($location, $pendingCount)';
+}
+
+/// One storage location's documents rolled into one status (D3 §4).
+class WebworkSyncLocationStatus {
+  /// The location, as [webworkSyncLocationOf] names it.
+  final String location;
+
+  /// The units tracked under it, by locator.
+  final List<String> locators;
+
+  /// The rollup over just those — the same reduction as the workspace's.
+  final WebworkAggregateSyncStatus status;
+
+  const WebworkSyncLocationStatus({
+    required this.location,
+    required this.locators,
+    required this.status,
+  });
+
+  /// [webworkSyncLocationLabel] of [location].
+  String get label => webworkSyncLocationLabel(location);
+}
+
 /// The workspace-level rollup D28 §8 asks for alongside the per-document
 /// indicators.
 class WebworkAggregateSyncStatus {
@@ -103,8 +179,17 @@ class WebworkAggregateSyncStatus {
   /// about several; a proportion is the truthful thing to say about one.
   final WebworkCommitProgress? commitProgress;
 
+  /// Every storage location with an offline document, and its pending count,
+  /// in the order the locations were first met (D3 §4).
+  ///
+  /// [offline] says *whether*; this says *where*, because "offline — 3
+  /// pending" over a workspace spanning two repositories does not tell the
+  /// user which remote holds their work back.
+  final List<WebworkOfflineLocation> offlineLocations;
+
   const WebworkAggregateSyncStatus({
     this.uploadingDocuments = 0,
+    this.offlineLocations = const [],
     this.unqueuedDocuments = 0,
     this.commitProgress,
     required this.documentCount,
@@ -170,9 +255,14 @@ class WebworkAggregateSyncStatus {
     WebworkRateLimitKind? resumeKind;
     DateTime? oldestSync;
     var everySynced = true;
+    final offlineAt = <String, int>{};
 
     for (final status in statuses) {
       documents++;
+      if (status.offline) {
+        final location = webworkSyncLocationOf(status.locator);
+        offlineAt[location] = (offlineAt[location] ?? 0) + status.pendingCount;
+      }
       if (_severity(status.state) > _severity(state)) state = status.state;
       if (status.state == WebworkSyncState.dirty) dirty++;
       if (status.conflicts.isNotEmpty) {
@@ -216,6 +306,10 @@ class WebworkAggregateSyncStatus {
     if (documents == 0 && resumeAt == null) return empty;
 
     return WebworkAggregateSyncStatus(
+      offlineLocations: [
+        for (final entry in offlineAt.entries)
+          WebworkOfflineLocation(entry.key, entry.value),
+      ],
       uploadingDocuments: uploading,
       unqueuedDocuments: unqueued,
       commitProgress: uploading == 1 ? onlyProgress : null,
@@ -889,6 +983,34 @@ class WebworkSyncController extends ChangeNotifier {
   bool? get settingsPersisted => _settingsPersisted;
 
   // ── Aggregate ───────────────────────────────────────────────────────────
+
+  /// The tracked units grouped by storage location (D3 §4), each rolled up
+  /// the way the workspace is — in the order the locations were first
+  /// tracked.
+  List<WebworkSyncLocationStatus> get locations {
+    final grouped = <String, List<WebworkSyncStatus>>{};
+    for (final status in _statuses.values) {
+      grouped
+          .putIfAbsent(webworkSyncLocationOf(status.locator), () => [])
+          .add(status);
+    }
+    return [
+      for (final entry in grouped.entries)
+        WebworkSyncLocationStatus(
+          location: entry.key,
+          locators: [for (final status in entry.value) status.locator],
+          status: WebworkAggregateSyncStatus.from(entry.value),
+        ),
+    ];
+  }
+
+  /// [location]'s rollup, or null when nothing tracked is stored there.
+  WebworkSyncLocationStatus? statusForLocation(String location) {
+    for (final candidate in locations) {
+      if (candidate.location == location) return candidate;
+    }
+    return null;
+  }
 
   WebworkAggregateSyncStatus get aggregate =>
       WebworkAggregateSyncStatus.from(

@@ -120,7 +120,11 @@ class WebworkD4rtScriptHost implements WebworkScriptHost {
     final runId = _uuid.v4();
     final startedAt = DateTime.now().toUtc();
     final stopwatch = Stopwatch()..start();
-    final sink = WebworkLocalDomSink(run.document, budget: _stepBudget(run));
+    final sink = WebworkLocalDomSink(
+      run.document,
+      budget: _stepBudget(run),
+      documentLocator: run.documentLocator,
+    );
     // Owned by `run` rather than by `_execute`, so a run that **failed** still
     // reports what it printed before it did — which is the commonest reason
     // anybody reads a transcript at all.

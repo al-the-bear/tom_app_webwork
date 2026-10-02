@@ -37,6 +37,19 @@ class WebworkTreeNode {
   /// (rendered as a broken-reference placeholder, §5.1).
   final bool unresolved;
 
+  /// Why an [unresolved] node does not resolve — a document that is not
+  /// loaded (which expanding the node loads, D3 §2.4), one on another storage
+  /// backend (D3 §2.2, never), or a section that is not there. Null for a
+  /// resolved node.
+  final WebworkUnresolvedReason? unresolvedReason;
+
+  /// The locator an expansion loads, for a [WebworkUnresolvedReason.notLoaded]
+  /// node — the reference's own joined to its holder's.
+  final String? unloadedLocator;
+
+  /// The sentence behind [unresolvedReason], for a tooltip.
+  final String? unresolvedMessage;
+
   /// Whether recursion was cut here because the section is already on the
   /// ancestor path (a cycle's closing edge). Such a node has no children even
   /// though the underlying section does.
@@ -53,6 +66,9 @@ class WebworkTreeNode {
     this.embedded = false,
     this.external = false,
     this.unresolved = false,
+    this.unresolvedReason,
+    this.unloadedLocator,
+    this.unresolvedMessage,
     this.cycle = false,
     List<WebworkTreeNode>? children,
   }) : children = children ?? [];
@@ -140,15 +156,23 @@ class WebworkTreeBuilder {
       final childExternal = !child.ref.isInternal;
 
       if (resolved == null) {
+        final miss = resolver.unresolvedFrom(document, child.ref) ??
+            WebworkUnresolvedReference(
+                child.ref, WebworkUnresolvedReason.missingSection);
         node.children.add(WebworkTreeNode(
           sectionId: child.ref.sectionId,
-          headline: '(unresolved reference: ${child.ref.encode()})',
+          headline: '(${miss.label})',
           type: null,
           depth: childDepth,
           path: List.unmodifiable(childPath),
           embedded: child.embedded,
           external: childExternal,
           unresolved: true,
+          unresolvedReason: miss.reason,
+          unloadedLocator: miss.reason == WebworkUnresolvedReason.notLoaded
+              ? miss.locator
+              : null,
+          unresolvedMessage: miss.message,
         ));
         continue;
       }

@@ -37,17 +37,15 @@ class WebworkSheetCellView extends StatelessWidget {
     if (cell == null) return const SizedBox.shrink();
     switch (cell.kind) {
       case WebworkSheetCellKind.section:
-        final section = scope.resolver(cell.ref!);
-        if (section == null) {
-          return Text('[unresolved reference: ${cell.ref!.encode()}]');
-        }
         // A section lays out at its natural height; the grid row is a
         // fixed-height host, so the embed scrolls (and clips) within the
-        // cell instead of overflowing it.
+        // cell instead of overflowing it. Through the embed view, so a cell
+        // that names an unloaded document loads it (D3 §2.4) and one that
+        // cannot resolve says why, as every other embed does.
         return ClipRect(
           child: SingleChildScrollView(
-            child: WebworkSectionView(
-              section: section,
+            child: WebworkEmbedView(
+              refString: cell.ref!.encode(),
               depth: embedDepth,
               scope: scope,
             ),

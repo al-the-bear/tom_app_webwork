@@ -31,7 +31,7 @@ class WebworkTocPanel extends StatelessWidget {
     // cross-document children is as incomplete as a print of one, and for
     // the same reason — nobody was telling the walk where to look.
     final entries =
-        _visitor.headlines(doc, resolver: app.workspace.resolver);
+        _visitor.headlines(doc, resolver: app.resolver);
     return ListView(
       key: const Key('webwork-toc'),
       children: [

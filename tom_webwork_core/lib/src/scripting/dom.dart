@@ -59,7 +59,12 @@ class WebworkLocalDomSink implements WebworkDomSink {
   final WebworkDocument document;
   final int budget;
 
-  WebworkLocalDomSink(this.document, {this.budget = 100000});
+  /// Where [document] is loaded, when known — what a cross-backend child slot
+  /// is refused against (D3 §2.2, [webworkApplyDomCommand]).
+  final String? documentLocator;
+
+  WebworkLocalDomSink(this.document,
+      {this.budget = 100000, this.documentLocator});
 
   @override
   int get mutationCount => _count;
@@ -78,7 +83,8 @@ class WebworkLocalDomSink implements WebworkDomSink {
   void apply(WebworkDomCommand command) {
     if (_count >= budget) throw WebworkDomBudgetException(budget);
     _count++;
-    webworkApplyDomCommand(document, command);
+    webworkApplyDomCommand(document, command,
+        documentLocator: documentLocator);
     if (command.kind == WebworkDomCommandKind.restructureSheet) {
       _sheetShifts.add(WebworkSheetShiftRecord(
         command.args['id']! as String,
@@ -103,10 +109,15 @@ class WebworkReplicaDomSink implements WebworkDomSink {
   final void Function(WebworkDomCommand command) onCommand;
   final int budget;
 
+  /// Where the document the replica copies is loaded, when known — see
+  /// [WebworkLocalDomSink.documentLocator].
+  final String? documentLocator;
+
   WebworkReplicaDomSink(
     this.replica,
     this.onCommand, {
     this.budget = 100000,
+    this.documentLocator,
   });
 
   @override
@@ -119,7 +130,8 @@ class WebworkReplicaDomSink implements WebworkDomSink {
     // Apply first: a command the replica rejects (a missing parent, an id that
     // is already taken) must not reach the owner, or the two would diverge and
     // the owner's rollback would be undoing a write the script never made.
-    webworkApplyDomCommand(replica, command);
+    webworkApplyDomCommand(replica, command,
+        documentLocator: documentLocator);
     _count++;
     onCommand(command);
   }

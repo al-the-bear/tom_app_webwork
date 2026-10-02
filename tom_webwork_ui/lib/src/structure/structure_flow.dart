@@ -152,7 +152,7 @@ Future<bool> runWebworkInline(BuildContext context) async {
         title: 'Cannot inline', message: unavailable);
     return false;
   }
-  final resolver = app.workspace.resolver;
+  final resolver = app.resolver;
   final candidates = <WebworkInlineCandidate>[];
   for (final ref in webworkOutgoingRefs(active.section).toSet()) {
     final part = active.document.resolveRef(ref, resolver: resolver);
@@ -304,7 +304,8 @@ Future<bool> _insertReference(
       embedded: picked.embedded,
       blockIndex: _blockAfter(active.section, anchor),
       cell: _emptyCell(active.section, anchor),
-      resolver: app.workspace.resolver,
+      resolver: app.resolver,
+      holderLocator: active.locator,
     );
   } on WebworkReferenceRefused catch (refused) {
     if (!context.mounted) return false;

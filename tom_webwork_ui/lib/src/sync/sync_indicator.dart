@@ -13,10 +13,11 @@ import 'package:flutter/material.dart';
 import '../keys/key_prompt.dart';
 import '../merge/merge_view.dart';
 import '../shell/app_state.dart';
+import 'sync_controller.dart';
 import 'sync_presentation.dart';
 
-/// Renders the sync state for one document, or for the workspace when
-/// [locator] is null.
+/// Renders the sync state for one document ([locator]), one storage location
+/// ([location], D3 §4), or the workspace when both are null.
 ///
 /// Renders **nothing** when the workspace has no sync loop *and* nothing is
 /// conflicted, key-blocked, or uploading. A local bundle has no remote to converge with,
@@ -30,13 +31,23 @@ import 'sync_presentation.dart';
 /// the poll loop is armed, so gating this on the loop would hide the only sign
 /// of a 27-second upload from anyone who had turned sync off.
 class WebworkSyncIndicator extends StatelessWidget {
-  /// The document to report on; null for the workspace aggregate.
+  /// The document to report on; null for a location or the workspace.
   final String? locator;
+
+  /// The storage location to report on (D3 §4, [webworkSyncLocationOf]);
+  /// null for a document or the workspace. At most one of the two is given.
+  final String? location;
 
   /// Drops the label and keeps the icon — the phone's compact strip.
   final bool iconOnly;
 
-  const WebworkSyncIndicator({super.key, this.locator, this.iconOnly = false});
+  const WebworkSyncIndicator({
+    super.key,
+    this.locator,
+    this.location,
+    this.iconOnly = false,
+  }) : assert(locator == null || location == null,
+            'An indicator reports on a document or a location, not both.');
 
   @override
   Widget build(BuildContext context) {
@@ -102,12 +113,18 @@ class WebworkSyncIndicator extends StatelessWidget {
     return Tooltip(
       message: presentation.tooltip,
       child: InkWell(
-        key: Key('webwork-sync-indicator${locator == null ? '' : '-$locator'}'),
+        key: Key(switch ((locator, location)) {
+          (final locator?, _) => 'webwork-sync-indicator-$locator',
+          (_, final location?) => 'webwork-sync-location-$location',
+          _ => 'webwork-sync-indicator',
+        }),
         onTap: switch (presentation) {
           // The key prompt before the merge view, in the same order and for the
           // same reason as D28 §9 puts them: a container that will not open has
           // no plaintext sections to merge, so offering the merge view first
           // would offer the step that cannot run.
+          // A location's prompt walks every blocked container in the
+          // workspace, as the workspace's does: the walk is per file already.
           WebworkSyncPresentation(opensKeyPrompt: true) => () =>
               resolveWebworkKeyBlocks(context, locator: locator),
           WebworkSyncPresentation(opensMergeView: true) => () =>
@@ -124,6 +141,12 @@ class WebworkSyncIndicator extends StatelessWidget {
 
   WebworkSyncPresentation? _presentationFor(WebworkAppState app) {
     final locator = this.locator;
+    final location = this.location;
+    if (location != null) {
+      final status = app.sync.statusForLocation(location);
+      if (status == null) return null;
+      return WebworkSyncPresentation.forLocation(status);
+    }
     if (locator == null) {
       final aggregate = app.sync.aggregate;
       if (aggregate.documentCount == 0) return null;

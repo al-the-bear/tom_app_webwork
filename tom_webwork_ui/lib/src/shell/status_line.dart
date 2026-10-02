@@ -3,6 +3,7 @@ import 'package:tom_webwork_core/tom_webwork_core.dart';
 
 import '../ai/ai_indicator.dart';
 import '../collaboration/annotation_indicator.dart';
+import '../sync/sync_controller.dart';
 import '../sync/sync_indicator.dart';
 import 'app_state.dart';
 
@@ -105,6 +106,15 @@ class WebworkStatusLine extends StatelessWidget {
                       locator: tab.documentLocator,
                     ),
                   ),
+                // D3 §4: the active document's storage location, when it says
+                // something the other two do not — more than one document is
+                // stored there, and the workspace spans more than it.
+                if (tab != null)
+                  if (_locationWorthShowing(app, tab.documentLocator)
+                      case final location?)
+                    Flexible(
+                      child: WebworkSyncIndicator(location: location),
+                    ),
                 const Flexible(child: WebworkSyncIndicator()),
                 // D11 §7.3: annotation writes that reached the offline journal
                 // instead of the backend. Beside the sync indicator rather than
@@ -131,6 +141,22 @@ class WebworkStatusLine extends StatelessWidget {
         ],
       ),
     );
+  }
+
+  /// The storage location of [locator] when its indicator adds information:
+  /// it holds more than one tracked document (else it says what the document
+  /// indicator says) and the workspace spans another location too (else it
+  /// says what the workspace indicator says).
+  static String? _locationWorthShowing(WebworkAppState app, String locator) {
+    final locations = app.sync.locations;
+    if (locations.length < 2) return null;
+    final location = webworkSyncLocationOf(locator);
+    for (final candidate in locations) {
+      if (candidate.location == location) {
+        return candidate.locators.length > 1 ? location : null;
+      }
+    }
+    return null;
   }
 }
 

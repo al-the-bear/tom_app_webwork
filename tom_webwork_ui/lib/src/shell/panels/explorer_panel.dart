@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 
@@ -41,7 +43,7 @@ class _DocumentTree extends StatelessWidget {
     // Resolved against the open documents, not against nothing: a child in
     // another open document rendered as `unresolved` in the Explorer while
     // sitting in a tab two panes over.
-    final root = app.treeBuilder.build(document, resolver: app.workspace.resolver);
+    final root = app.treeBuilder.build(document, resolver: app.resolver);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -76,14 +78,32 @@ class _TreeRow extends StatelessWidget {
 
   const _TreeRow({required this.locator, required this.node});
 
+  /// D3 §2.4: expanding a reference into a document that is not loaded loads
+  /// it — through the lifecycle's open path and the P8 key flow — into the
+  /// hidden referenced set, and the tree then resolves through it. A failed
+  /// load is retried by expanding again.
+  void _expand(BuildContext context, WebworkAppState app, String unloaded) {
+    app.referenced.retry(unloaded);
+    unawaited(app.referenced.load(context, unloaded));
+  }
+
   @override
   Widget build(BuildContext context) {
     final app = WebworkAppState.of(context);
+    final unloaded = node.unloadedLocator;
+    final failure =
+        unloaded == null ? null : app.referenced.failureFor(unloaded);
+    final loading = unloaded != null && app.referenced.isLoading(unloaded);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         InkWell(
-          onTap: node.unresolved
+          key: unloaded == null
+              ? null
+              : Key('webwork-tree-expand-${node.sectionId}'),
+          onTap: unloaded != null
+              ? (loading ? null : () => _expand(context, app, unloaded))
+              : node.unresolved
               ? null
               : () => app.workspace
                   .openSection(locator: locator, sectionId: node.sectionId),
@@ -101,7 +121,27 @@ class _TreeRow extends StatelessWidget {
             padding: EdgeInsets.fromLTRB(8.0 + node.depth * 14, 4, 8, 4),
             child: Row(
               children: [
-                Icon(_iconFor(node), size: 16),
+                if (unloaded != null)
+                  Tooltip(
+                    message: failure == null
+                        ? (loading
+                            ? 'Loading "$unloaded"…'
+                            : 'Expand to load "$unloaded"')
+                        : '"$unloaded" is unavailable: $failure. Expand to '
+                            'try again.',
+                    child: Icon(
+                      loading
+                          ? Icons.downloading_outlined
+                          : failure != null
+                              ? Icons.cloud_off_outlined
+                              : Icons.chevron_right,
+                      size: 16,
+                    ),
+                  )
+                else if (node.unresolvedMessage case final why?)
+                  Tooltip(message: why, child: Icon(_iconFor(node), size: 16))
+                else
+                  Icon(_iconFor(node), size: 16),
                 const SizedBox(width: 6),
                 Flexible(
                   child: Text(

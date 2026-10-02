@@ -52,3 +52,79 @@ String webworkAbsoluteLocator({required String base, required String ref}) {
   final joined = p.posix.join(p.posix.dirname(basePath), ref);
   return '$prefix${p.posix.normalize(joined)}';
 }
+
+/// The backend name of a locator with no `<scheme>:` prefix: the local
+/// filesystem (D3 §2.2).
+const webworkLocalBackend = 'local';
+
+/// A `<scheme>:` prefix of **two or more** characters — the rule the local
+/// filesystem backend uses to decline a locator, so a Windows drive letter
+/// (`C:\…`) is a path and not a scheme.
+final _backendScheme = RegExp(r'^([a-zA-Z][a-zA-Z0-9+.\-]+):');
+
+/// The storage backend [locator] lives on (D3 §2.2).
+///
+/// **The backend is the locator's scheme**: `github:o/r/x` is on `github`,
+/// `mem:/x` on `mem`, and a locator with no scheme — an absolute or relative
+/// path — on [webworkLocalBackend]. It is the same test each backend's
+/// `handles` applies, read without a registry: a document model knows which
+/// locator it was loaded under but not which backend object served it, and
+/// "the same backend" has to be answerable from the reference alone.
+///
+/// Two repositories on GitHub are the **same** backend. D3 §2.2 forbids a
+/// reference that crosses a backend, not one that crosses a container: a
+/// reference into another repository is written absolute
+/// ([webworkRelativeLocator] can do no better) and resolves through the same
+/// transport, cache and key flow as one into the holder's own.
+String webworkLocatorBackend(String locator) =>
+    _backendScheme.firstMatch(locator)?.group(1)?.toLowerCase() ??
+    webworkLocalBackend;
+
+/// A reference whose locator names a different storage backend from the
+/// document that holds it — refused in 1.0 (D3 §2.2).
+class WebworkCrossBackendReference {
+  /// The backend of the document that holds the reference.
+  final String holderBackend;
+
+  /// The backend the reference's locator names.
+  final String targetBackend;
+
+  /// The locator as written in the reference.
+  final String locator;
+
+  const WebworkCrossBackendReference({
+    required this.holderBackend,
+    required this.targetBackend,
+    required this.locator,
+  });
+
+  /// The reason, in a sentence a person can act on.
+  String get message =>
+      '"$locator" is on the $targetBackend storage backend and this document '
+      'is on $holderBackend. A reference stays within one backend in Webwork '
+      '1.0: move the two documents to the same place, or copy the section.';
+
+  @override
+  String toString() => 'WebworkCrossBackendReference($message)';
+}
+
+/// Why [written], a reference locator held by the document loaded under
+/// [holder], is refused — or null when it stays on [holder]'s backend.
+///
+/// A relative locator resolves inside its holder's backend by construction
+/// ([webworkAbsoluteLocator] keeps the holder's scheme), so only an absolute
+/// one — a scheme, or an absolute path inside a remote document — can cross.
+WebworkCrossBackendReference? webworkCrossBackendReference({
+  required String holder,
+  required String written,
+}) {
+  final holderBackend = webworkLocatorBackend(holder);
+  final targetBackend = webworkLocatorBackend(
+      webworkAbsoluteLocator(base: holder, ref: written));
+  if (holderBackend == targetBackend) return null;
+  return WebworkCrossBackendReference(
+    holderBackend: holderBackend,
+    targetBackend: targetBackend,
+    locator: written,
+  );
+}

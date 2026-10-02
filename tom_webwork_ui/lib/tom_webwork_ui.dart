@@ -96,6 +96,7 @@ export 'src/keys/key_prompt.dart';
 export 'src/lifecycle/close_flow.dart';
 export 'src/lifecycle/lifecycle_controller.dart';
 export 'src/lifecycle/open_flow.dart';
+export 'src/lifecycle/referenced_documents.dart';
 export 'src/lifecycle/save_flow.dart';
 
 // Shell.

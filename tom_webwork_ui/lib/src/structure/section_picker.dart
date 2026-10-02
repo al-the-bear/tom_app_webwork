@@ -3,7 +3,8 @@
 ///
 /// It returns a reference that **resolves** and has been checked: a pick that
 /// would make a section embed itself is shown as unavailable with the cycle
-/// named, and a document that is not open is opened before its section can be
+/// named, a section of a document on another storage backend is shown as
+/// unavailable with the backend named (D3 §2.2), and a document that is not open is opened before its section can be
 /// chosen — a target that cannot be read cannot be checked.
 library;
 
@@ -123,7 +124,7 @@ class _SectionPickerState extends State<_SectionPicker> {
   @override
   Widget build(BuildContext context) {
     final app = widget.app;
-    final resolver = app.workspace.resolver;
+    final resolver = app.resolver;
     final needle = _filter.text.trim().toLowerCase();
     final theme = Theme.of(context);
 
@@ -138,33 +139,57 @@ class _SectionPickerState extends State<_SectionPicker> {
             section,
       ];
       if (matching.isEmpty) continue;
+      // D3 §2.2: a document on another storage backend is listed — it is open,
+      // and hiding it would read as a bug — but none of its sections can be
+      // picked, and the header says why.
+      final crossing = webworkCrossBackendReference(
+        holder: widget.fromLocator,
+        written: entry.key,
+      );
       rows.add(Padding(
         padding: const EdgeInsets.fromLTRB(16, 8, 16, 2),
         child: Text(entry.key, style: theme.textTheme.labelSmall),
       ));
+      if (crossing != null) {
+        rows.add(Padding(
+          key: Key('webwork-pick-cross-backend-${entry.key}'),
+          padding: const EdgeInsets.fromLTRB(16, 0, 16, 4),
+          child: Text(
+            crossing.message,
+            style: theme.textTheme.bodySmall
+                ?.copyWith(color: theme.colorScheme.error),
+          ),
+        ));
+      }
       for (final section in matching) {
         final ref = webworkReferenceBetween(
           fromLocator: widget.fromLocator,
           toLocator: entry.key,
           sectionId: section.id,
         );
-        final cycle = webworkReferenceCycle(
-          host: widget.host,
-          ref: ref,
-          resolver: resolver,
-        );
+        final cycle = crossing != null
+            ? null
+            : webworkReferenceCycle(
+                host: widget.host,
+                ref: ref,
+                resolver: resolver,
+              );
+        final available = crossing == null && cycle == null;
         rows.add(ListTile(
           key: Key('webwork-pick-${section.id}'),
           dense: true,
-          enabled: cycle == null,
+          enabled: available,
           title: Text(section.headline.isEmpty ? section.id : section.headline),
-          subtitle: Text(cycle == null
-              ? webworkSectionTypeLabel(section.type)
-              : 'Would embed itself: ${[
-                  for (final s in cycle)
-                    s.headline.isEmpty ? s.id : s.headline,
-                ].join(' → ')}'),
-          onTap: cycle != null
+          subtitle: Text(switch ((crossing, cycle)) {
+            (final crossing?, _) =>
+              'On the ${crossing.targetBackend} storage backend',
+            (_, final cycle?) => 'Would embed itself: ${[
+                for (final s in cycle)
+                  s.headline.isEmpty ? s.id : s.headline,
+              ].join(' → ')}',
+            _ => webworkSectionTypeLabel(section.type),
+          }),
+          onTap: !available
               ? null
               : () => Navigator.of(context)
                   .pop(WebworkPickedReference(ref, embedded: _embedded)),

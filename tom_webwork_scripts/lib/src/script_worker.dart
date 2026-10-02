@@ -339,6 +339,9 @@ class WebworkResidentScriptWorker {
           command.toMap(),
         ]),
         budget: request.budget,
+        // D3 §2.2: a child slot into another storage backend is refused here,
+        // at the script's own call, as well as again by the owner.
+        documentLocator: request.documentLocator,
       );
       // D35 §4: the proxy is the only handle an agent tool call receives, so
       // the agents corpus gets it whatever the profile; the script's own

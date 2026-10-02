@@ -139,7 +139,7 @@ class _FrameBar extends StatelessWidget {
     final trail = app.treeBuilder.pathTo(
       doc,
       section.id,
-      resolver: app.workspace.resolver,
+      resolver: app.resolver,
     );
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),

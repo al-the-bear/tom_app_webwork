@@ -30,7 +30,10 @@ WebworkAgentToolBinding webworkAgentBindingFor(
     for (final entry in app.workspace.documents.entries)
       WebworkAgentDocument(
         locator: entry.key,
-        dom: WebworkScopedDom(entry.value, WebworkLocalDomSink(entry.value)),
+        dom: WebworkScopedDom(
+          entry.value,
+          WebworkLocalDomSink(entry.value, documentLocator: entry.key),
+        ),
         document: entry.value,
         aiEnabled: app.ai.isAvailableFor(entry.value, locator: entry.key),
       ),
@@ -118,7 +121,7 @@ class _AgentRunDialogState extends State<_AgentRunDialog> {
     final assembled = WebworkAiContextAssembler().assemble(
       document,
       section.id,
-      resolver: app.workspace.resolver,
+      resolver: app.resolver,
       maxContextTokens: app.ai.provider.capabilities.maxContextTokens,
     );
     setState(() => _phase = _Phase.running);

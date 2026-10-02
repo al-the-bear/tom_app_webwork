@@ -562,7 +562,10 @@ class WebworkAgentToolContext {
               final copy = document._document.clone();
               return WebworkAgentDocument(
                 locator: document.locator,
-                dom: WebworkScopedDom(copy, WebworkLocalDomSink(copy)),
+                dom: WebworkScopedDom(
+                  copy,
+                  WebworkLocalDomSink(copy, documentLocator: document.locator),
+                ),
                 document: copy,
                 writable: document.writable,
                 aiEnabled: document.aiEnabled,

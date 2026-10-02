@@ -12,6 +12,7 @@ import '../content/rich_text_commands.dart';
 import '../controller/workspace_controller.dart';
 import '../keys/key_controller.dart';
 import '../lifecycle/lifecycle_controller.dart';
+import '../lifecycle/referenced_documents.dart';
 import '../navigation/tree.dart';
 import '../scripting/script_source_editor.dart';
 import '../scripting/script_controller.dart';
@@ -37,6 +38,22 @@ class WebworkAppState extends ChangeNotifier {
   final WebworkContentViewRegistry registry;
   final WebworkSearch search;
   final WebworkTreeBuilder treeBuilder;
+
+  /// D3 §2.4 — documents loaded because a reference reached for them, held
+  /// **hidden**: they resolve, and they add no tab, tree, sync unit or search
+  /// entry. See [WebworkReferencedDocuments] for why.
+  late final WebworkReferencedDocuments referenced =
+      WebworkReferencedDocuments(open: lifecycle.open);
+
+  /// The one resolver every reader of a `$ref` uses: the open set first — it
+  /// carries unsaved edits — and the hidden referenced documents under it.
+  late final WebworkDocumentResolver resolver =
+      WebworkLayeredDocuments(workspace.resolver, referenced);
+
+  /// Whether the shell prefetches the documents an opened document refers to
+  /// directly (D3 §2.4). On by default; a host that must not read anything the
+  /// user did not ask for turns it off.
+  final bool prefetchReferences;
 
   /// The D28 §8 sync surface.
   ///
@@ -302,6 +319,7 @@ class WebworkAppState extends ChangeNotifier {
     this.storeToken,
     this.diagnostics = const WebworkNullDiagnostics(),
     this.cache,
+    this.prefetchReferences = true,
     WebworkPreferencesController? preferences,
     WebworkContentViewRegistry? registry,
     WebworkAnnotationEditorRegistry? annotationEditors,
@@ -328,7 +346,8 @@ class WebworkAppState extends ChangeNotifier {
     annotations?.addListener(_onSyncChanged);
     this.ai.addListener(_onSyncChanged);
     this.scripts.addListener(_onSyncChanged);
-    this.scripts.resolver = workspace.resolver;
+    referenced.addListener(notifyListeners);
+    this.scripts.resolver = resolver;
     this.scripts.audit = this.audit;
     this.ai.addListener(_onAgentToolSettings);
     _onAgentToolSettings();
@@ -395,7 +414,8 @@ class WebworkAppState extends ChangeNotifier {
       WebworkRenderScope.over(
         document,
         registry: registry,
-        documents: workspace.resolver,
+        documents: resolver,
+        references: referenced,
         onOpenSection: openSectionInTab,
         categoryDefaults: categoryDefaults,
         restructureSheet: (section, shift) =>
@@ -477,14 +497,17 @@ class WebworkAppState extends ChangeNotifier {
   /// store outlives the last document that needed it.
   void _syncIndex() {
     final open = workspace.documents;
+    final opened = <String>[];
     for (final entry in open.entries) {
       if (_indexed.add(entry.key)) {
         final handle = workspace.handleFor(entry.key);
         if (handle != null) sync.track(handle);
         unawaited(annotations?.retain(entry.key) ?? Future.value());
+        opened.add(entry.key);
       }
       _bindModel(entry.key, entry.value);
     }
+    if (opened.isNotEmpty) _afterOpen(opened);
     // Departed set first, teardown second, rather than a `removeWhere` that
     // tears down as it goes. Releasing a document notifies — `untrack` drops
     // its status and says so — and a listener that runs this pass again would
@@ -518,6 +541,29 @@ class WebworkAppState extends ChangeNotifier {
     // re-reading buckets already in memory costs nothing, so there is no
     // second "remember to call this" site to get wrong.
     _refreshIndexAnnotations();
+  }
+
+  /// D3 §2.4 after an open: an explicitly opened document replaces any hidden
+  /// copy of it, and the documents each one refers to directly are prefetched
+  /// in the background.
+  ///
+  /// In a microtask, not inline: this runs inside the pass a workspace change
+  /// started, and the prefetch's own notification belongs after it.
+  void _afterOpen(List<String> opened) {
+    referenced.releaseOpened(opened);
+    if (!prefetchReferences) return;
+    scheduleMicrotask(() {
+      if (_disposed) return;
+      for (final locator in opened) {
+        final document = workspace.documents[locator];
+        if (document == null) continue;
+        unawaited(referenced.prefetch(
+          locator,
+          document,
+          isOpen: (other) => workspace.handleFor(other) != null,
+        ));
+      }
+    });
   }
 
   /// Binds the services that are keyed on *model identity* — the undo history,
@@ -698,8 +744,13 @@ class WebworkAppState extends ChangeNotifier {
     }
   }
 
+  bool _disposed = false;
+
   @override
   void dispose() {
+    _disposed = true;
+    referenced.removeListener(notifyListeners);
+    referenced.dispose();
     workspace.removeListener(_onWorkspaceChanged);
     preferences.removeListener(_onPreferencesChanged);
     sync.removeListener(_onSyncChanged);

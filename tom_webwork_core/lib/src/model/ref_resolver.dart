@@ -17,6 +17,7 @@ library;
 
 import 'document.dart';
 import 'locator.dart';
+import 'ref.dart';
 
 /// Answers "is this document loaded, and if so which is it".
 ///
@@ -64,9 +65,127 @@ extension WebworkReferenceResolution on WebworkDocumentResolver {
   }
 
   /// The document [locator], written in [holder], names — or null when it is
-  /// not loaded.
+  /// not loaded, or when it is on another storage backend than [holder]
+  /// ([crossBackendFrom]): such a reference never resolves, whatever is open.
   WebworkDocument? documentFrom(WebworkDocument holder, String locator) =>
-      documentAt(locatorFrom(holder, locator));
+      crossBackendFrom(holder, locator) != null
+          ? null
+          : documentAt(locatorFrom(holder, locator));
+
+  /// Whether [locator], written in [holder], names another storage backend
+  /// (D3 §2.2) — and if so, which.
+  ///
+  /// Null when the two share a backend **and** when this resolver cannot place
+  /// [holder]: a holder with no locator has no backend to compare against, and
+  /// its locators are then taken as written ([locatorFrom]).
+  WebworkCrossBackendReference? crossBackendFrom(
+    WebworkDocument holder,
+    String locator,
+  ) {
+    final base = locatorOf(holder);
+    return base == null
+        ? null
+        : webworkCrossBackendReference(holder: base, written: locator);
+  }
+
+  /// Why [ref], held by [holder], does not resolve — or null when it does.
+  ///
+  /// The one answer every renderer of an unresolved reference draws from, so
+  /// the editor, the Explorer and the D5 §7 serialize visitor say the same
+  /// thing about the same reference.
+  WebworkUnresolvedReference? unresolvedFrom(
+    WebworkDocument holder,
+    WebworkRef ref,
+  ) {
+    if (ref.isInternal) {
+      return holder.sections.containsKey(ref.sectionId)
+          ? null
+          : WebworkUnresolvedReference(
+              ref, WebworkUnresolvedReason.missingSection);
+    }
+    final written = ref.documentLocator!;
+    final crossing = crossBackendFrom(holder, written);
+    if (crossing != null) {
+      return WebworkUnresolvedReference(
+        ref,
+        WebworkUnresolvedReason.crossBackend,
+        crossBackend: crossing,
+      );
+    }
+    final locator = locatorFrom(holder, written);
+    final document = documentAt(locator);
+    if (document == null) {
+      return WebworkUnresolvedReference(
+        ref,
+        WebworkUnresolvedReason.notLoaded,
+        locator: locator,
+      );
+    }
+    return document.sections.containsKey(ref.sectionId)
+        ? null
+        : WebworkUnresolvedReference(
+            ref, WebworkUnresolvedReason.missingSection,
+            locator: locator);
+  }
+}
+
+/// Why a `$ref` does not resolve.
+enum WebworkUnresolvedReason {
+  /// The reference names a document on another storage backend (D3 §2.2).
+  /// It never resolves in 1.0, so loading cannot help.
+  crossBackend,
+
+  /// The document it names is not loaded. Loading it (D3 §2.4) may resolve
+  /// it.
+  notLoaded,
+
+  /// The document is there and holds no such section: a broken reference,
+  /// which only an author can mend.
+  missingSection,
+}
+
+/// A reference that does not resolve, with the reason.
+class WebworkUnresolvedReference {
+  final WebworkRef ref;
+  final WebworkUnresolvedReason reason;
+
+  /// The locator the resolver looked the document up under — set for
+  /// [WebworkUnresolvedReason.notLoaded] (what to load) and for a missing
+  /// section in another document.
+  final String? locator;
+
+  /// The crossing, for [WebworkUnresolvedReason.crossBackend].
+  final WebworkCrossBackendReference? crossBackend;
+
+  const WebworkUnresolvedReference(
+    this.ref,
+    this.reason, {
+    this.locator,
+    this.crossBackend,
+  });
+
+  /// The placeholder text a renderer draws in the reference's place.
+  String get label => switch (reason) {
+        WebworkUnresolvedReason.crossBackend =>
+          'reference to another storage backend: ${ref.encode()}',
+        WebworkUnresolvedReason.notLoaded =>
+          'reference to an unopened document: ${ref.encode()}',
+        WebworkUnresolvedReason.missingSection =>
+          'unresolved reference: ${ref.encode()}',
+      };
+
+  /// The reason in a sentence, for a tooltip or a warning.
+  String get message => switch (reason) {
+        WebworkUnresolvedReason.crossBackend => crossBackend!.message,
+        WebworkUnresolvedReason.notLoaded =>
+          'Reference ${ref.encode()} points into "${ref.documentLocator}", '
+              'which is not loaded; its content was not included.',
+        WebworkUnresolvedReason.missingSection =>
+          'Unresolved reference ${ref.encode()}',
+      };
+
+  @override
+  String toString() => 'WebworkUnresolvedReference(${reason.name}, $label)';
 }
 
 /// A resolver over documents that are already in hand, keyed by locator.

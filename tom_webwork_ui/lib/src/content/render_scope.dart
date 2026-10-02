@@ -1,5 +1,6 @@
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 
+import '../lifecycle/referenced_documents.dart';
 import 'content_view_registry.dart';
 import 'embed_ref.dart';
 
@@ -39,6 +40,11 @@ class WebworkRenderScope {
   /// referenced document's own references through.
   final WebworkDocumentResolver documents;
 
+  /// Where a reference into a document that is not loaded loads it from
+  /// (D3 §2.4) — the shell's hidden referenced set — or null where there is no
+  /// shell, in which case such a reference renders as unresolved.
+  final WebworkReferencedDocuments? references;
+
   /// Opens a section as a tab of its own, or null where there is no shell to
   /// open one in.
   ///
@@ -73,6 +79,7 @@ class WebworkRenderScope {
     required this.registry,
     required this.resolver,
     this.documents = const WebworkNoExternalDocuments(),
+    this.references,
     this.onOpenSection,
     this.categoryDefaults = const {},
     this.restructureSheet,
@@ -86,6 +93,7 @@ class WebworkRenderScope {
     WebworkDocument document, {
     required WebworkContentViewRegistry registry,
     WebworkDocumentResolver documents = const WebworkNoExternalDocuments(),
+    WebworkReferencedDocuments? references,
     void Function(WebworkSection section)? onOpenSection,
     Set<String> categoryDefaults = const {},
     Future<void> Function(WebworkSection section, WebworkSheetShift shift)?
@@ -95,6 +103,7 @@ class WebworkRenderScope {
           registry: registry,
           resolver: (ref) => document.resolveRef(ref, resolver: documents),
           documents: documents,
+          references: references,
           onOpenSection: onOpenSection,
           categoryDefaults: categoryDefaults,
           restructureSheet: restructureSheet,
@@ -114,6 +123,7 @@ class WebworkRenderScope {
               owner,
               registry: registry,
               documents: documents,
+              references: references,
               onOpenSection: onOpenSection,
               categoryDefaults: categoryDefaults,
               restructureSheet: restructureSheet,

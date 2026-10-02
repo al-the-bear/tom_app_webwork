@@ -119,6 +119,7 @@ void main() {
   Future<({WebworkAppState app, _PrintActions actions})> openShell(
     WidgetTester tester, {
     required List<String> alsoOpen,
+    void Function()? beforeShell,
   }) async {
     final keys = WebworkKeyController(
       provider: WebworkKeyProvider(),
@@ -141,6 +142,7 @@ void main() {
     // otherwise. That is the point: the shell has to find them.
     await app.lifecycle.create(at('library.webwork'), docs.b);
     await app.lifecycle.create(at('appendix.webwork'), docs.c);
+    beforeShell?.call();
 
     await tester.pumpWidget(MaterialApp(
       home: WebworkAppScope(
@@ -209,10 +211,16 @@ void main() {
   testWidgets(
       'WONEPRPC23-12: a referenced document that cannot be opened is reported, '
       'and the rest still prints [0918]', (tester) async {
-    final built = await openShell(tester, alsoOpen: const []);
-    // Remove C after the shell is up: A still resolves through B, and B's
-    // reference to C now names a document that is gone rather than unloaded.
-    Directory(at('appendix.webwork')).deleteSync(recursive: true);
+    // Remove C before the shell draws anything: A still resolves through B,
+    // and B's reference to C names a document that is gone rather than
+    // unloaded. Before, not after — the editor loads what it renders (D3
+    // §2.4), so a C that existed when the tab was drawn is already held.
+    final built = await openShell(
+      tester,
+      alsoOpen: const [],
+      beforeShell: () =>
+          Directory(at('appendix.webwork')).deleteSync(recursive: true),
+    );
     await print(tester);
 
     final html = built.actions.printedHtml!;
@@ -220,6 +228,10 @@ void main() {
         reason: 'one unreachable document does not sink the whole render');
     // Reported once, by locator, in the confirmation.
     expect(find.textContaining('Could not open'), findsOneWidget);
-    expect(find.textContaining('appendix.webwork'), findsOneWidget);
+    // In the confirmation — the editor's frame and the Explorer name the
+    // missing document too, each in its own place.
+    expect(
+        tester.widget<Text>(find.byKey(const Key('webwork-print-done'))).data,
+        contains('appendix.webwork'));
   });
 }

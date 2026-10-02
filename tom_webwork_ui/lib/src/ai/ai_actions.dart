@@ -278,7 +278,7 @@ class _AiActionDialogState extends State<_AiActionDialog> {
       // D13 §3's context is the section *and its descendants*, which reach
       // across documents like any other subtree. Without this a transcluded
       // chapter simply was not in the prompt.
-      resolver: app.workspace.resolver,
+      resolver: app.resolver,
       maxContextTokens: app.ai.provider.capabilities.maxContextTokens,
     );
     var prompt = widget.action.prompt(section);

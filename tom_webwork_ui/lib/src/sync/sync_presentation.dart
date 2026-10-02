@@ -103,7 +103,43 @@ class WebworkSyncPresentation {
         : '${aggregate.documentCount} documents',
     commitProgress: aggregate.commitProgress,
     uploadingCount: aggregate.uploadingDocuments,
+    offlineLocations: aggregate.offlineLocations,
   );
+
+  /// The presentation for one storage location (D3 §4): the same reduction
+  /// as the workspace's, over the documents stored there, under the
+  /// location's name.
+  factory WebworkSyncPresentation.forLocation(
+    WebworkSyncLocationStatus location,
+  ) {
+    final aggregate = location.status;
+    final count = aggregate.documentCount;
+    return WebworkSyncPresentation._of(
+      state: aggregate.state,
+      offline: aggregate.offline,
+      pendingCount: aggregate.pendingCount,
+      conflictCount: aggregate.conflictCount,
+      keyRequiredCount: aggregate.keyRequiredDocuments,
+      unqueuedCount: aggregate.unqueuedDocuments,
+      rateLimitedUntil: aggregate.rateLimitedUntil,
+      rateLimitKind: aggregate.rateLimitKind,
+      lastSyncedAt: aggregate.lastSyncedAt,
+      scope: '${location.label} '
+          '(${count == 1 ? '1 document' : '$count documents'})',
+      commitProgress: aggregate.commitProgress,
+      uploadingCount: aggregate.uploadingDocuments,
+    );
+  }
+
+  /// `owner/repo: offline — 2 pending changes` — one storage location's line
+  /// in a rollup's tooltip (D3 §4).
+  static String offlineLocationLine(WebworkOfflineLocation location) {
+    final n = location.pendingCount;
+    final pending = n == 0
+        ? ''
+        : ' — ${n == 1 ? '1 pending change' : '$n pending changes'}';
+    return '${webworkSyncLocationLabel(location.location)}: offline$pending';
+  }
 
   /// The one mapping, shared by both scopes.
   ///
@@ -139,6 +175,7 @@ class WebworkSyncPresentation {
     required String scope,
     WebworkCommitProgress? commitProgress,
     int uploadingCount = 0,
+    List<WebworkOfflineLocation> offlineLocations = const [],
   }) {
     final since = lastSyncedAt == null
         ? 'never synced'
@@ -235,11 +272,20 @@ class WebworkSyncPresentation {
     }
 
     if (offline) {
+      // D3 §4: per storage location. A rollup over several names each one
+      // and what waits for it, so the line says *which* remote holds the work
+      // back; the label stays the total, because the status bar has one line.
+      final where = offlineLocations.length < 2
+          ? ''
+          : '${offlineLocations.map(offlineLocationLine).join('; ')}. ';
+      final unreachable = offlineLocations.length < 2
+          ? 'the remote is unreachable'
+          : '${offlineLocations.length} storage locations are unreachable';
       return WebworkSyncPresentation(
         icon: Icons.cloud_off_outlined,
         label: pendingCount > 0 ? 'Offline — $pending' : 'Offline',
         tooltip:
-            '$scope: the remote is unreachable. '
+            '$scope: $unreachable. $where'
             '${pendingCount > 0 ? '$pending queued. ' : ''}$since.',
         tone: WebworkSyncTone.attention,
       );

@@ -28,6 +28,28 @@ more than one document at once:
   resolver parameter that defaults to "see nothing" is one a caller can forget
   silently, and the three that forgot it were the most visible surfaces in the
   shell.
+
+  Those surfaces now read **`WebworkAppState.resolver`**, which layers the
+  open set over **`WebworkReferencedDocuments`** — the documents loaded only
+  because a reference reached for them (D3 §2.4). They are held **hidden**: they
+  resolve, and they add no tab, tree, sync unit, search entry or undo history.
+  The section frame (`WebworkEmbedView`, and a sheet's section cell through it)
+  loads an unloaded document when it draws the reference — "Loading …", then the
+  section — through the lifecycle's open path and the P8 key flow; a declined
+  key or an unreachable backend is a marker naming the reason, which a tap
+  retries. The Explorer offers such a reference as an expandable node and loads
+  it when expanded; drawing the tree loads nothing. After a document opens, the
+  shell **prefetches** the documents it refers to directly, in the background,
+  without a key prompt and without reporting a failure (`prefetchReferences`
+  turns it off). A print loads into the same set. Opening a hidden document
+  explicitly reads it afresh and drops the hidden copy.
+
+  A reference into **another storage backend** (D3 §2.2 — a locator's backend
+  is its scheme) never resolves and never loads: the frame and the Explorer
+  draw it as "reference to another storage backend", and the section picker
+  lists such a document with every section disabled and the backend named.
+  `webworkInsertReference` is given the holder's locator, so the refusal is
+  typed (`WebworkReferenceRefusal.crossBackend`) whichever path asked.
 - **`WebworkEditingSurface`** — a content body marks the subtree the keyboard
   edits in, naming its kind (rich text, a cell editor, a password field) and a
   `perform` over the closed `WebworkEditingCommand` set. A host reads the real
@@ -102,10 +124,17 @@ more than one document at once:
   forgets it.
 
 - **Sync status surface (D28 §8)** — `WebworkSyncController` →
-  `WebworkSyncIndicator` / `WebworkSyncNowButton`, per-document and
-  workspace-aggregate, including the "N pending changes" offline state. The
-  controller is always present and simply empty for a local-only workspace, so
-  no call site null-checks it.
+  `WebworkSyncIndicator` / `WebworkSyncNowButton`, per-document,
+  per-storage-location and workspace-aggregate, including the "Offline — N
+  pending changes" state. A storage location (D3 §4, `webworkSyncLocationOf`)
+  is a GitHub repository or, for any other locator, the folder holding the
+  document; `WebworkSyncController.locations` rolls each one up the way the
+  workspace is rolled up, `WebworkSyncIndicator(location: …)` shows it, and
+  the workspace tooltip names every offline location with its own count
+  (`WebworkAggregateSyncStatus.offlineLocations`). The status line adds the
+  active document's location when it holds more than one document and the
+  workspace spans another. The controller is always present and simply empty
+  for a local-only workspace, so no call site null-checks it.
 - **A conflict with nothing to compare (D5 §5, D1 §9.6)** — a §8.4 record
   read back without its superseded state is listed after the conflicts that
   can be compared, and its row says "nothing to compare". The side that

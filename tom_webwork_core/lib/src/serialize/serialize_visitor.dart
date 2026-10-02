@@ -368,9 +368,6 @@ class _Run {
   ) {
     final resolved = _resolve(ref, holder);
     if (resolved == null) {
-      // Order matters: the warning reads the resolver, the text records the
-      // locator. Both ask the same question; only one of them has a side
-      // effect, so it goes second.
       warnings.add(_missWarning(ref, holder));
       return [
         WebworkMarkerBlock(
@@ -495,40 +492,34 @@ class _Run {
   WebworkSection? _resolve(WebworkRef ref, WebworkSection holder) =>
       _holder(holder).resolveRef(ref, resolver: resolver);
 
-  /// Whether [ref] failed because its **document** is not loaded, as opposed to
-  /// because the section is not there.
+  /// Why [ref], held by [holder], did not resolve — from the one core
+  /// answer ([WebworkReferenceResolution.unresolvedFrom]), so this marker and
+  /// the editor's say the same thing.
   ///
-  /// Two facts a caller has to tell apart and which an empty map could not: one
-  /// is fixable by loading something, the other is a broken reference that will
-  /// stay broken. Recorded on the way past, so the caller gets the locator and
-  /// not just a sentence about it.
-  ///
-  /// The locator recorded is the one the resolver keys documents by — the
-  /// reference's own joined to its holder's — so a caller loads exactly what
-  /// the next walk will look up.
-  bool _isUnloaded(WebworkRef ref, WebworkSection holder) {
-    if (ref.isInternal) return false;
-    final locator =
-        resolver.locatorFrom(_holder(holder), ref.documentLocator!);
-    if (resolver.documentAt(locator) != null) return false;
-    unloaded.add(locator);
-    return true;
+  /// A **not-loaded** document is recorded on the way past, so the caller gets
+  /// the locator to load and not just a sentence about it; the locator is the
+  /// one the resolver keys documents by — the reference's own joined to its
+  /// holder's — so a caller loads exactly what the next walk will look up. A
+  /// reference into **another storage backend** (D3 §2.2) is not recorded:
+  /// loading cannot resolve it, and asking would send the caller to open a
+  /// document 1.0 will never follow a reference into.
+  WebworkUnresolvedReference _miss(WebworkRef ref, WebworkSection holder) {
+    final miss = resolver.unresolvedFrom(_holder(holder), ref) ??
+        WebworkUnresolvedReference(
+            ref, WebworkUnresolvedReason.missingSection);
+    if (miss.reason == WebworkUnresolvedReason.notLoaded) {
+      unloaded.add(miss.locator!);
+    }
+    return miss;
   }
 
   /// The marker text for a reference that did not resolve.
   String _missText(WebworkRef ref, WebworkSection holder) =>
-      _isUnloaded(ref, holder)
-          ? '[reference to an unopened document: ${ref.encode()}]'
-          : '[unresolved reference: ${ref.encode()}]';
+      '[${_miss(ref, holder).label}]';
 
   /// The warning for the same, said the way a user can act on.
   String _missWarning(WebworkRef ref, WebworkSection holder) =>
-      ref.isInternal ||
-              resolver.documentFrom(_holder(holder), ref.documentLocator!) !=
-                  null
-      ? 'Unresolved reference ${ref.encode()}'
-      : 'Reference ${ref.encode()} points into "${ref.documentLocator}", '
-          'which is not loaded; its content was not included.';
+      _miss(ref, holder).message;
 
   /// §6 normative arithmetic: `min(H + n, 6)`.
   static int _level(int hostLevel, int localLevel) =>

@@ -6,6 +6,7 @@ import '../model/ref.dart';
 import '../model/script.dart';
 import '../model/section.dart';
 import '../ops/instantiate.dart';
+import '../ops/reference.dart';
 import '../ops/sheet_structure.dart';
 
 /// The closed set of writes a script can make (D32 §3.1).
@@ -93,12 +94,19 @@ class WebworkDomCommand {
 /// that the write lands on the change stream and inside the run's undo group.
 /// One implementation, applied twice, is what makes the replica and the
 /// document agree.
+///
+/// [documentLocator] is where [document] is loaded, when the caller knows: a
+/// child slot naming a document on another storage backend is then refused
+/// with a [WebworkReferenceRefused] of kind
+/// [WebworkReferenceRefusal.crossBackend] (D3 §2.2), before anything is
+/// written. A run that states no locator has no backend to compare against.
 void webworkApplyDomCommand(
   WebworkDocument document,
   WebworkDomCommand command, {
   WebworkChangeOrigin origin = WebworkChangeOrigin.user,
+  String? documentLocator,
 }) {
-  _applyCommand(document, command, origin);
+  _applyCommand(document, command, origin, documentLocator);
   // After the write, so an observer sees only writes that happened. The D35
   // §6 audit recording is the observer: it installs itself for the duration
   // of one tool call, and this is the one function every DOM write runs
@@ -117,6 +125,7 @@ void _applyCommand(
   WebworkDocument document,
   WebworkDomCommand command,
   WebworkChangeOrigin origin,
+  String? documentLocator,
 ) {
   final args = command.args;
   String str(String key) => args[key]! as String;
@@ -225,13 +234,19 @@ void _applyCommand(
         origin: origin,
       );
     case WebworkDomCommandKind.insertChild:
+      final ref = WebworkRef(
+        documentLocator: strOrNull('documentLocator'),
+        sectionId: str('sectionId'),
+      );
+      webworkCheckReferenceBackend(
+        holder: document,
+        ref: ref,
+        holderLocator: documentLocator,
+      );
       document.insertChild(
         str('parentId'),
         intOrNull('index'),
-        WebworkRef(
-          documentLocator: strOrNull('documentLocator'),
-          sectionId: str('sectionId'),
-        ),
+        ref,
         embedded: boolOf('embedded'),
         alias: strOrNull('alias'),
         label: 'Script: insert child',

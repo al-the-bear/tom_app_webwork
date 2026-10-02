@@ -17,13 +17,12 @@ library;
 import 'package:flutter/material.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 
-import '../keys/key_prompt.dart';
 import '../shell/app_state.dart';
 
 /// The outcome of growing a resolver until a render stops asking.
 class WebworkReferenceLoad {
-  /// What to render with: the open documents, layered over anything loaded
-  /// only to satisfy this render.
+  /// What to render with: the open documents, layered over the hidden
+  /// referenced ones (D3 §2.4) — this render's loads among them.
   final WebworkDocumentResolver resolver;
 
   /// Locators a render asked for that could not be loaded — a missing file, a
@@ -35,7 +34,8 @@ class WebworkReferenceLoad {
   /// other is a document problem only an author can.
   final List<String> unavailable;
 
-  /// Documents loaded for this render and not adopted into the workspace.
+  /// Documents this render loaded, into the hidden referenced set and not into
+  /// the workspace.
   final Map<String, WebworkDocument> loaded;
 
   const WebworkReferenceLoad({
@@ -54,7 +54,10 @@ class WebworkReferenceLoad {
 ///
 /// The documents loaded here are deliberately **not** opened into the
 /// workspace: printing a document that embeds a chapter from another one should
-/// not leave that other one sitting in the user's tab bar afterwards.
+/// not leave that other one sitting in the user's tab bar afterwards. They load
+/// into the shell's hidden referenced set (D3 §2.4), the same one the editor's
+/// section frame loads into — so a print reuses what a render or a prefetch
+/// already read, and a later render reuses what the print read.
 Future<WebworkReferenceLoad> webworkLoadReferencedDocuments(
   BuildContext context, {
   required Set<String> Function(WebworkDocumentResolver resolver) probe,
@@ -66,11 +69,7 @@ Future<WebworkReferenceLoad> webworkLoadReferencedDocuments(
   // document whose load just failed, forever — the probe has no way to know a
   // load was attempted, only that the document still is not there.
   final attempted = <String>{};
-
-  var resolver = WebworkLayeredDocuments(
-    app.workspace.resolver,
-    WebworkOpenDocuments(loaded),
-  );
+  final resolver = app.resolver;
 
   while (true) {
     final wanted = probe(resolver).difference(attempted);
@@ -84,17 +83,18 @@ Future<WebworkReferenceLoad> webworkLoadReferencedDocuments(
           loaded: loaded,
         );
       }
-      final document = await _load(context, locator);
+      // Through the P8 key flow even though this is a background load: a
+      // referenced document may be an encrypted container, and asking for its
+      // key is the only way to include its content. A user who declines gets
+      // the reference reported as unavailable, which is the truthful outcome
+      // — not a silent gap.
+      final document = await app.referenced.load(context, locator);
       if (document == null) {
         unavailable.add(locator);
         continue;
       }
       loaded[locator] = document;
     }
-    resolver = WebworkLayeredDocuments(
-      app.workspace.resolver,
-      WebworkOpenDocuments(loaded),
-    );
   }
 
   return WebworkReferenceLoad(
@@ -102,27 +102,4 @@ Future<WebworkReferenceLoad> webworkLoadReferencedDocuments(
     unavailable: unavailable,
     loaded: loaded,
   );
-}
-
-/// Opens one referenced document, through the P8 key flow.
-///
-/// The key flow is not optional here even though this is a background load: a
-/// referenced document may be an encrypted container, and asking for its key is
-/// the only way to include its content. A user who declines gets the reference
-/// reported as unavailable, which is the truthful outcome — not a silent gap.
-Future<WebworkDocument?> _load(BuildContext context, String locator) async {
-  final app = WebworkAppState.of(context);
-  try {
-    final open = await withWebworkKeyFlow(
-      context,
-      locator,
-      () => app.lifecycle.open(locator),
-    );
-    return open?.document;
-  } on Object {
-    // Any failure is the same fact to the caller: this reference's document
-    // could not be read. Which backend refused, and why, is the key flow's and
-    // the storage layer's to report through their own surfaces.
-    return null;
-  }
 }
