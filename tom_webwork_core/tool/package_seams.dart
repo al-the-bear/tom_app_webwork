@@ -76,6 +76,13 @@ const contentTypePackages = <String>{
 /// Listed rather than discovered for the reason [contentTypePackages] is — a
 /// new root is a deployment decision, and one that appeared by accident would
 /// escape every rule that is stated as "everywhere except a root".
+///
+/// `tom_webwork_desktop` is deliberately **not** one. It holds the host
+/// capabilities both desktop roots bind — the settings container, the secret
+/// store, the print path, the clipboard — and constructs no annotation store
+/// and no container codec, so by D11-5's own definition it decides nothing a
+/// root decides. Were it to start building one, D11-5 would name it, which is
+/// the point of keeping it off this list.
 const compositionRootPackages = <String>{
   'tom_webwork_app',
   'tom_webwork_web',

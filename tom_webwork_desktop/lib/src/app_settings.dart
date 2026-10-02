@@ -1,7 +1,11 @@
-/// The standalone app's user-settings bootstrap (D3 §1.1/§1.2).
+/// The desktop hosts' user-settings bootstrap (D3 §1.1/§1.2).
+///
+/// Shared by both desktop hosts: the standalone app binds it in its root, and
+/// the Tom Forge adapter binds the same object for every document it hosts
+/// (D12 §5 — hosted settings live in Webwork's own container, never Forge's).
 ///
 /// D3 §1.1 places `settings.webwork.kdbx` at "a storage location like any
-/// document". The standalone app's only registered location in wave 1 is the
+/// document". A desktop host's only registered location in wave 1 is the
 /// local filesystem, so its default is the platform app-support directory —
 /// the same place the device settings would sit, reached through the *same*
 /// [WebworkStorage] backend the documents use rather than through `dart:io`, so
@@ -22,7 +26,7 @@ import 'package:tom_webwork_core/tom_webwork_io.dart';
 import 'package:tom_webwork_core/tom_webwork_kdbx.dart';
 import 'package:tom_webwork_ui/tom_webwork_ui.dart';
 
-/// Reads and writes the D3 §1.2 groups the standalone app uses.
+/// Reads and writes the D3 §1.2 groups the desktop hosts use.
 ///
 /// Deliberately thin: it owns *when* the container is read and committed, and
 /// delegates every question of layout to the group bindings
@@ -148,11 +152,21 @@ class WebworkAppSettings implements WebworkLocationRegistry {
   /// Key files are resolved through the container's own backend: a `keys` entry
   /// stores a *locator*, not the bytes, so the bytes come from wherever that
   /// locator points — the same place documents and settings come from.
+  ///
+  /// **Every write commits the container.** The `keys` group is entries inside
+  /// `settings.webwork.kdbx`, so a key put into it lives in memory until the
+  /// file is written; a key prompt's "remember" that waited for some *other*
+  /// group's write to carry it would be forgotten by any session that changed
+  /// nothing else. The commit fails closed like every other write here
+  /// ([_persist]): a container this device cannot open is never replaced.
   WebworkKeyStore? get keyStore {
     final store = container.store;
     return store == null
         ? null
-        : WebworkKdbxKeyStore(store, keyFiles: container.storage);
+        : _CommittingKeyStore(
+            WebworkKdbxKeyStore(store, keyFiles: container.storage),
+            (message) => _persist(message, (_) {}),
+          );
   }
 
   /// Which of the D3 §1.3/§1.4 states the container is in, as [hydrate] found
@@ -445,7 +459,27 @@ class WebworkAppSettings implements WebworkLocationRegistry {
         (store) => store.tokenStore.put(token),
       );
 
+  ///
+  /// **Writes are serialized.** Each one is a whole-file commit of the
+  /// container, and two in flight at once race each other's revision: the
+  /// second save finds the file changed underneath it and is refused, so a
+  /// setting the user just chose would be reported unsaved because some other
+  /// group — a location registered on open, a key remembered by the prompt —
+  /// happened to commit at the same moment. Queued, each write applies to the
+  /// container the previous one left.
   Future<bool> _persist(
+    String message,
+    void Function(WebworkKdbxSettingsStore store) write,
+  ) {
+    final result = _writes.then((_) => _persistNow(message, write));
+    _writes = result.then((_) {}, onError: (Object _) {});
+    return result;
+  }
+
+  /// The tail of the write queue [_persist] appends to.
+  Future<void> _writes = Future<void>.value();
+
+  Future<bool> _persistNow(
     String message,
     void Function(WebworkKdbxSettingsStore store) write,
   ) async {
@@ -531,5 +565,53 @@ class WebworkAppTokenSource extends WebworkTokenSource {
   Future<bool> store(WebworkToken token) async {
     _session.put(token);
     return await _settings()?.persistToken(token) ?? false;
+  }
+}
+
+/// A `keys` group whose every write is committed to the container it lives in.
+///
+/// Reads go straight through; a write lands in the KDBX entries first and is
+/// then committed, so the key a prompt was told to remember is on disk when the
+/// prompt returns. The commit's answer is not surfaced: the key is registered
+/// for the session either way, and a refused write is logged by the container.
+class _CommittingKeyStore implements WebworkKeyStore {
+  _CommittingKeyStore(this._inner, this._commit);
+
+  final WebworkKeyStore _inner;
+  final Future<bool> Function(String message) _commit;
+
+  @override
+  Future<WebworkKeyMaterial?> loadDefaultKey() => _inner.loadDefaultKey();
+
+  @override
+  Future<WebworkKeyMaterial?> loadCollaborationDefaultKey() =>
+      _inner.loadCollaborationDefaultKey();
+
+  @override
+  Future<Map<String, WebworkKeyMaterial>> loadOverrides() =>
+      _inner.loadOverrides();
+
+  @override
+  Future<void> saveDefaultKey(WebworkKeyMaterial? material) async {
+    await _inner.saveDefaultKey(material);
+    await _commit('Update the default document key');
+  }
+
+  @override
+  Future<void> saveCollaborationDefaultKey(WebworkKeyMaterial? material) async {
+    await _inner.saveCollaborationDefaultKey(material);
+    await _commit('Update the default collaboration key');
+  }
+
+  @override
+  Future<void> saveOverride(String locator, WebworkKeyMaterial material) async {
+    await _inner.saveOverride(locator, material);
+    await _commit('Remember the key for a document');
+  }
+
+  @override
+  Future<void> removeOverride(String locator) async {
+    await _inner.removeOverride(locator);
+    await _commit('Forget the key for a document');
   }
 }

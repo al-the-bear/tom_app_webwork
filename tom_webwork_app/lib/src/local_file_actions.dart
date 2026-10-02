@@ -4,10 +4,9 @@ import 'dart:io';
 import 'package:file_selector/file_selector.dart';
 import 'package:flutter/material.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
+import 'package:tom_webwork_desktop/tom_webwork_desktop.dart';
 import 'package:tom_webwork_ui/tom_webwork_ui.dart';
 import 'package:uuid/uuid.dart';
-
-import 'rich_clipboard.dart';
 
 /// The platform's own file dialogs, behind one seam so a test can stand in
 /// for them — `file_selector` is a platform channel, which a widget test
@@ -187,7 +186,7 @@ class WebworkLocalFileActions implements WebworkShellActions {
     await runWebworkPrint(
       context,
       sectionId: sectionId,
-      printHtml: _printHtml,
+      printHtml: printWebworkHtml,
       saveFile: _writeHtmlFile,
     );
   }
@@ -303,40 +302,6 @@ class WebworkLocalFileActions implements WebworkShellActions {
     if (location == null) return null;
     await File(location.path).writeAsString(html, encoding: utf8, flush: true);
     return location.path;
-  }
-
-  /// Hands the §8 rendering to the platform's own print pipeline.
-  ///
-  /// The mechanism is deliberately the boring one: write the self-contained
-  /// document to a scratch file and open it with the OS opener, which lands in
-  /// the default browser, whose print dialog both prints and saves a PDF. That
-  /// is what §8 means by "render the same HTML-equivalent layout via the
-  /// platform/print backend" — one rendering, laid out by the platform. A
-  /// second Dart-side PDF writer would be a second layout engine for a format
-  /// the platform already renders from the first.
-  ///
-  /// The file is *not* deleted afterwards: the opener returns as soon as the
-  /// handoff succeeds, long before the browser has read the file, and deleting
-  /// it here is a race whose loser is a blank print preview. It lands in the
-  /// OS scratch directory, which is the OS's to reclaim.
-  Future<String?> _printHtml(String jobTitle, String html) async {
-    final opener = switch (Platform.operatingSystem) {
-      'macos' => ('open', <String>[]),
-      'windows' => ('cmd', <String>['/c', 'start', '']),
-      _ => ('xdg-open', <String>[]),
-    };
-    try {
-      final scratch = await Directory.systemTemp.createTemp('webwork_print_');
-      final file = File('${scratch.path}/print.html');
-      await file.writeAsString(html, encoding: utf8, flush: true);
-      final result = await Process.run(opener.$1, [...opener.$2, file.path]);
-      if (result.exitCode != 0) return null;
-      return 'your browser — print or save as PDF from there';
-    } on ProcessException {
-      return null;
-    } on FileSystemException {
-      return null;
-    }
   }
 
   Future<String?> _pickSaveLocation(

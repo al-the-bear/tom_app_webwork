@@ -19,10 +19,11 @@ serialized two ways over **one** in-memory model: a plaintext YAML bundle
 | [`tom_webwork_ai`](tom_webwork_ai/) | The AI adapter — one Anthropic provider over one transport seam | D13 |
 | [`tom_webwork_ui`](tom_webwork_ui/) | The application shell — desktop/tablet and phone layouts, panes and tabs, sync status, merge view, print/export | D4, D5, D28 §8 |
 | [`tom_webwork_views`](tom_webwork_views/) | The one content-view registration — the call both composition roots make to put the editors into the shell's registry | D4, D6 §1 |
+| [`tom_webwork_desktop`](tom_webwork_desktop/) | The **desktop host capabilities** both desktop roots bind — the D3 §1 settings container and its bootstrap, the platform secret store, the D5 §8 print path and the D5 §7 two-flavor clipboard. Not a composition root: it supplies capabilities and decides no implementations | D3 §1, D5 §7/§8, D12 §5 |
 | [`tom_webwork_app`](tom_webwork_app/) | The standalone **desktop** composition root — the shell over the local filesystem and GitHub | D3, D4 |
 | [`tom_webwork_web`](tom_webwork_web/) | The **browser** composition root — the same shell over GitHub alone; a separate root rather than a flag, because every decision a root makes differs | D3 §5 |
 | [`tom_webwork_testkit`](tom_webwork_testkit/) | Test support shared between the packages' suites — the fake GitHub server, the in-memory remote, the live-credential contract, the workspace-root walk. A dev dependency only; nothing shipped depends on it | — |
-| [`tom_webwork_forge`](tom_webwork_forge/) | The **Tom Forge** adapter — `ForgeWebworkEditor`, on the Webwork side of the licence boundary because it depends on both shells. Its undo/redo seam is complete; the rest of the adapter is named in its README | D12 |
+| [`tom_webwork_forge`](tom_webwork_forge/) | The **Tom Forge** adapter — `ForgeWebworkEditor` and `WebworkForgeModule`, on the Webwork side of the licence boundary because it depends on both shells. Hosted documents keep their settings and remembered keys in Webwork's own container, and print, copy with formatting and export iCalendar through the desktop capabilities | D12 |
 
 Still to be built: `tom_webwork_passwords` (D10) and `tom_kdbx_inspect` (D14)
 in wave 1, and `tom_webwork_fileformats` (D23) in wave 2.

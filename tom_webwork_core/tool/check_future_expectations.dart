@@ -3,7 +3,7 @@
 ///
 /// The suite runs the same scan (`woneprpd160_future_expectations_test`); this
 /// is for running it alone, after a signature turned from synchronous to
-/// asynchronous and before running thirteen suites to find out where.
+/// asynchronous and before running fourteen suites to find out where.
 ///
 /// ```bash
 /// dart run tool/check_future_expectations.dart   # from tom_webwork_core

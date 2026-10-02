@@ -9,10 +9,10 @@ import 'package:tom_webwork_core/tom_webwork_io.dart';
 import 'package:tom_webwork_core/tom_webwork_kdbx.dart';
 import 'package:tom_webwork_ai/tom_webwork_ai.dart';
 import 'package:tom_webwork_scripts/tom_webwork_scripts.dart';
+import 'package:tom_webwork_desktop/tom_webwork_desktop.dart';
 import 'package:tom_webwork_ui/tom_webwork_ui.dart';
 
 import 'src/annotation_stores.dart';
-import 'src/app_settings.dart';
 import 'src/audit_log.dart';
 import 'generated/summary_scopes.g.dart';
 import 'src/device_cache.dart';
@@ -20,7 +20,6 @@ import 'package:tom_webwork_views/tom_webwork_views.dart';
 import 'src/diagnostics_log.dart';
 import 'src/formula_backend.dart';
 import 'src/local_file_actions.dart';
-import 'src/secret_store.dart';
 
 Future<void> main() async {
   // path_provider needs the binding.

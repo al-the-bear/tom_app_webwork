@@ -32,6 +32,12 @@ dependencies:
     path: ../tom_webwork_ui
   tom_webwork_core:
     path: ../tom_webwork_core
+  # D12 §5: the desktop host capabilities the standalone root binds too — the
+  # settings container hosted settings and remembered keys live in (never
+  # Forge's config, storage or secrets), the platform secret store holding its
+  # key, the print path and the two-flavor clipboard.
+  tom_webwork_desktop:
+    path: ../tom_webwork_desktop
 
   # The module is the Forge host's composition root for Webwork (D12 §4): it
   # registers the same content views both standalone roots register.

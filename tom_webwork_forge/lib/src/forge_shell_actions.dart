@@ -1,0 +1,153 @@
+import 'package:flutter/material.dart';
+import 'package:tom_forge_ui/tom_forge_ui.dart';
+import 'package:tom_webwork_desktop/tom_webwork_desktop.dart';
+import 'package:tom_webwork_ui/tom_webwork_ui.dart';
+
+/// The Forge host's [WebworkShellActions] — the D5 §7/§8 and D9 §6.2 flows,
+/// reachable from a hosted document.
+///
+/// The flows themselves are the shell's (`runWebworkPrint`,
+/// `runWebworkCopyWithFormatting`, `runWebworkICalendarExport`,
+/// `runWebworkICalendarImport`), exactly as the standalone root runs them. What
+/// a host supplies is the part that reaches outside the document, and this
+/// class supplies it from what a Forge host has:
+///
+/// - **a file a flow writes** — the shell's save dialog
+///   ([ForgeDialogManager.showSaveDialog]) picks it, and the shell's
+///   [ForgeFileSystem] writes it, so an export lands wherever the host's file
+///   system says (a real disk in the Forge app, the memory file system in a
+///   test);
+/// - **a file a flow reads** — the shell's open dialog and the same file
+///   system;
+/// - **a printer** — the desktop print path ([printWebworkHtml]);
+/// - **the clipboard** — the desktop two-flavor channel
+///   ([placeWebworkClipboard]). Forge's own `ForgeClipboard` carries text
+///   only, and §7 forbids the shortcut of placing just the plain flavor.
+///
+/// Opening, creating and switching documents are **Forge's**: one editor tab
+/// per document, opened through the module's commands and switched by Forge's
+/// own tab bar. So [openDocument] runs the module's open command,
+/// [switchDocument] does nothing, and [newDocument] says that a hosted Webwork
+/// creates no documents yet rather than appearing to.
+///
+/// Nothing here writes to Forge's configuration, module storage or secret
+/// store (D12 §5): a written file is a file the user chose.
+class WebworkForgeShellActions implements WebworkShellActions {
+  WebworkForgeShellActions({
+    required this.dialogs,
+    required this.files,
+    this.openDocumentCommand,
+    WebworkPrintHtml? printHtml,
+    WebworkPlaceOnClipboard? placeOnClipboard,
+  })  : printHtml = printHtml ?? printWebworkHtml,
+        placeOnClipboard = placeOnClipboard ?? placeWebworkClipboard;
+
+  /// The shell's dialog surface — where a save or open location is chosen.
+  final ForgeDialogManager dialogs;
+
+  /// The shell's file system — what writes an exported file and reads an
+  /// imported one.
+  final ForgeFileSystem files;
+
+  /// The module's open command, or null when the host offers none.
+  final Future<void> Function()? openDocumentCommand;
+
+  /// The print capability; the desktop print path unless a test says
+  /// otherwise.
+  final WebworkPrintHtml printHtml;
+
+  /// The clipboard capability; the desktop two-flavor channel unless a test
+  /// says otherwise.
+  final WebworkPlaceOnClipboard placeOnClipboard;
+
+  @override
+  Future<void> newDocument(BuildContext context) async {
+    ScaffoldMessenger.maybeOf(context)?.showSnackBar(const SnackBar(
+      content: Text(
+        key: Key('webwork-forge-new-unavailable'),
+        'Create Webwork documents in the Webwork app, then open them here.',
+      ),
+    ));
+  }
+
+  @override
+  Future<void> openDocument(BuildContext context) async =>
+      openDocumentCommand?.call();
+
+  /// Nothing to do: each hosted document is its own Forge tab, and Forge's tab
+  /// bar is how a user moves between them.
+  @override
+  Future<void> switchDocument(BuildContext context) async {}
+
+  @override
+  Future<void> importICalendar(BuildContext context) =>
+      runWebworkICalendarImport(context, pickFile: _readICalendarFile);
+
+  @override
+  Future<void> exportICalendar(BuildContext context) =>
+      runWebworkICalendarExport(
+        context,
+        saveFile: (name, ics) => _write(
+          name,
+          ics,
+          title: 'Export iCalendar',
+          filter: const FileFilter(name: 'iCalendar', extensions: ['ics']),
+        ),
+      );
+
+  @override
+  Future<void> printSection(BuildContext context, {String? sectionId}) =>
+      runWebworkPrint(
+        context,
+        sectionId: sectionId,
+        printHtml: printHtml,
+        saveFile: (name, html) => _write(
+          name,
+          html,
+          title: 'Export HTML',
+          filter: const FileFilter(name: 'HTML', extensions: ['html', 'htm']),
+        ),
+      );
+
+  @override
+  Future<void> copyWithFormatting(
+    BuildContext context, {
+    String? sectionId,
+  }) =>
+      runWebworkCopyWithFormatting(
+        context,
+        sectionId: sectionId,
+        placeOnClipboard: placeOnClipboard,
+      );
+
+  /// Asks the shell where [suggestedName] goes, writes [content] there, and
+  /// answers the path — null when the user cancelled.
+  ///
+  /// The suggestion is a bare file name; the dialog resolves it against
+  /// whatever directory it opens in.
+  Future<String?> _write(
+    String suggestedName,
+    String content, {
+    required String title,
+    required FileFilter filter,
+  }) async {
+    final target = await dialogs.showSaveDialog(
+      title: title,
+      defaultUri: Uri.file(suggestedName),
+      filters: [filter],
+    );
+    if (target == null) return null;
+    await files.write(target, content);
+    return target.toFilePath();
+  }
+
+  /// Reads a picked `.ics` as text, through the shell's dialog and file system.
+  Future<String?> _readICalendarFile() async {
+    final picked = await dialogs.showOpenDialog(
+      title: 'Import iCalendar',
+      filters: const [FileFilter(name: 'iCalendar', extensions: ['ics'])],
+    );
+    if (picked == null || picked.isEmpty) return null;
+    return files.read(picked.first);
+  }
+}

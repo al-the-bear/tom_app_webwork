@@ -10,7 +10,7 @@
 /// they do see. So the shape is held by `tool/future_expectations.dart`,
 /// which reads each suite with its types resolved.
 ///
-/// The corpus scan resolves thirteen packages and takes about a minute.
+/// The corpus scan resolves fourteen packages and takes about a minute.
 @Timeout(Duration(minutes: 5))
 library;
 
@@ -52,7 +52,7 @@ void main() {
     final roots = webworkPackageRoots(webworkRoot);
     expect(
       roots,
-      hasLength(greaterThanOrEqualTo(13)),
+      hasLength(greaterThanOrEqualTo(14)),
       reason: 'the package walk found too little to be the product',
     );
     final report = await findFutureExpectations(roots, excluding: [_fixture]);

@@ -38,10 +38,7 @@ which pops one and leaves the other standing. One history with one owner is the
 rule Webwork already applies to writes. The Edit menu needs no bridge: it asks
 the active editor, as the keystroke does.
 
-## What is not here yet
-
-The rest of D12, each piece with a todo of its own: persisting hosted settings
-and remembered keys, and print/export in Forge.
+## What is deliberately not handed to Forge
 
 The undo history is **not** handed to Forge: `getUndoHistoryMetadata` returns
 null and a restore is ignored. Forge uses that hook to persist the history to
@@ -57,6 +54,44 @@ key dialog on that navigator, and the key goes to the module's one
 config panel is the standalone settings panel. Warnings and errors from
 Webwork's diagnostics port appear in Forge's Problems panel
 (`WebworkForgeDiagnostics`), filed under the document they name.
+
+**Settings and remembered keys outlive the process.** Pass
+`openSettings: webworkForgeDeviceSettings(directory: …)` and the module opens
+the D3 §1.1 device container on `activate` — `settings.webwork.kdbx` and its
+device file in the directory the host names, the container's key in the
+platform keychain — the same `WebworkAppSettings` the standalone root binds,
+from `tom_webwork_desktop`. The module moves its `WebworkKeyController` onto the
+container's `keys` group, so a key remembered at the prompt is committed there
+and opens the document on the next launch with no prompt. Every hosted
+document state binds its settings callbacks — sync, preferences, AI and agent
+tools, scripting — over that one object (`WebworkForgeHosting.settings`), and
+adopts each group once the container is read; a host whose states carry an
+annotation controller binds collaboration and identity through
+`WebworkForgeHosting.persistCollaboration` / `persistIdentity`. Opening a
+document registers its folder in the `locations` group, as the standalone open
+does. The Settings area shows the container's banner — writable, no key yet,
+locked (with start-fresh) or unreadable — and `settingsLoaded` completes once
+the container has been read. Without `openSettings` nothing persists, and each
+edit is reported "applied, but not saved". Nothing is ever written to Forge's
+configuration, module storage or secret store.
+
+## Print, copy with formatting, iCalendar export
+
+Every hosted state carries a `WebworkForgeShellActions`, built from what a Forge
+host has: the shell's save and open dialogs and its file system for files a
+flow writes or reads, and the desktop print path and two-flavor clipboard
+channel from `tom_webwork_desktop` (both injectable — `printHtml`,
+`placeOnClipboard`). The module contributes `webwork.print` (D5 §8),
+`webwork.copyFormatted` (D5 §7) and `webwork.exportICalendar` (D9 §6.2) to the
+File and Edit menus and the editor context menu, disabled while no Webwork
+editor is on screen like the structural actions, and the Explorer view's row
+menu offers print and copy for the row it was opened on. The flows are the
+shell's own; only the host capabilities differ from the standalone root's.
+
+The clipboard's native halves on Linux and Windows are the standalone
+application's runners. A Forge build whose runner does not answer the
+`tom_webwork_app/clipboard` channel places the plain flavor and says so; macOS
+places both through `osascript`.
 
 ## Registering it with a Forge shell
 
@@ -168,5 +203,6 @@ License: GPL-3.0-or-later (all `tom_webwork_*` packages adopt the
 Quest context: `_ai/quests/webwork/` (D12, the Forge integration spec; D2 §7 for
 the history it routes to; constraint 3 for the direction the dependency runs).
 
-Status: 0.1.0 — the undo/redo seam is complete and guarded; the rest of the
-Forge-integration surface is named above and not yet built.
+Status: 0.1.0 — the Forge-integration surface is built and guarded: the editor, the module,
+hosted keys and settings in Webwork's own container, and the print, copy and
+export commands.

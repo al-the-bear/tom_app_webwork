@@ -8,13 +8,16 @@
 ///   `«class HTML»` together, run by `osascript`.
 /// * **Linux** — the runner, which is already a GTK application, takes the
 ///   ownership itself and offers `text/html` and the plain-text targets
-///   (`linux/runner/webwork_clipboard_gtk.cc`).
+///   (`tom_webwork_app/linux/runner/webwork_clipboard_gtk.cc`).
 /// * **Windows** — the runner, which is already a Win32 window, opens the
 ///   clipboard once and sets `CF_UNICODETEXT` and `HTML Format`
-///   (`windows/runner/webwork_clipboard_win32.cpp`).
+///   (`tom_webwork_app/windows/runner/webwork_clipboard_win32.cpp`).
 ///
 /// No second process on Linux or Windows, and no package: the application is
-/// the clipboard owner the platform expects it to be. What can be *wrong* is
+/// the clipboard owner the platform expects it to be. The native halves are
+/// the standalone application's runners; this Dart half is shared by both
+/// desktop hosts, and a host whose runner does not answer the channel gets
+/// [WebworkClipboardPlacement.plainTextOnly], said as such. What can be *wrong* is
 /// built here, as pure functions over two strings, and tested without a
 /// clipboard — the AppleScript program, the CF_HTML payload with its byte
 /// offsets, the Windows line endings.
@@ -30,6 +33,11 @@ import 'package:flutter/services.dart';
 import 'package:tom_webwork_ui/tom_webwork_ui.dart';
 
 /// The channel the Linux and Windows runners answer on.
+///
+/// Named for the application whose runners implement it, and kept so when the
+/// Dart half moved here: the name is written three times — here, in the GTK
+/// runner and in the Win32 runner — and renaming one is a
+/// `MissingPluginException` on a platform nobody is looking at.
 const MethodChannel webworkClipboardChannel =
     MethodChannel('tom_webwork_app/clipboard');
 

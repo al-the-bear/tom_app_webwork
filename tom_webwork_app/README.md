@@ -2,8 +2,11 @@
 
 The **standalone Webwork application** — the `tom_webwork_ui` shell (D4) hosted
 over the local-filesystem storage backend (D3 §2). This package is a
-composition root and almost nothing else: five files that pick the concrete
-implementations the shell's seams ask for.
+composition root and almost nothing else: a handful of files that pick the
+concrete implementations the shell's seams ask for. What it shares with the
+other desktop host — the settings container, the secret store, the print path
+and the Dart half of the clipboard — comes from
+[`tom_webwork_desktop`](../tom_webwork_desktop/), and this root binds it.
 
 - **`main.dart`** — assembles `WebworkAppState` from a
   `WebworkWorkspaceController`, a `WebworkLifecycleController`, a
@@ -93,60 +96,17 @@ implementations the shell's seams ask for.
   `tom_webwork_ui` rather than a content package because C9 has no Flutter
   package and cannot have one); `container` and `password` keep the read-only
   fallback until their editors land.
-- **`WebworkAppSettings`** — the D3 §1.1/§1.2 settings container in the
-  platform app-support directory, reached through the *same* `WebworkStorage`
-  backend the documents use, and supplied to the shell through its settings
-  **callback**. There is no plaintext fallback by design: the container holds
-  tokens and P8 keys, so D3 §1.3 forbids an unencrypted copy — until a key
-  exists, user settings cannot be stored at all; every write reports whether it
-  landed, which is what the settings area shows, and `storageState` says for
-  the whole session which state the container is in — writable, no key yet,
-  locked (a key the file refuses) or unreadable — and the Settings area leads
-  with it as a banner. The locked case offers the one way forward,
-  `startFresh`: confirmed in the shell, keeping the old file beside the new one
-  as `settings.webwork.kdbx.locked-<stamp>` unless the user declines, and
-  refused by the container itself unless the file really does not open. It is
-  the only thing in the product that removes a settings container. **A container it
-  cannot open is reported, not absorbed** — the D3 §1.4 bootstrap is built to
-  survive a wiped or migrated keychain (it re-mints under the same handle, and
-  never writes over a file it could not read), and before this that survival
-  was indistinguishable from a settings reset: every group reverted and nothing
-  said why. Both exits now log an event and hand a sentence to the shell
-  (`settings.container.locked` / `.unreadable`), and every sentence says the
-  documents are unaffected, because P8 keys are their own and that is the fact
-  which stops a user acting on the wrong problem. A refused *write* is logged
-  too and carries no notice: the panel that asked for it already reports the
-  refusal, and the record is for the complaint that arrives a week later. It caches the
-  `sync`, `collaboration`, `identity` and `preferences` groups but deliberately
-  **not** tokens: `tokenFor(host)` re-reads the container on every call, because
-  a token is read once per backend authentication and a stale copy is a session
-  that keeps using a credential the user just revoked. `persistCollaboration` is
-  also the D3 §1.2 `locations` registry — it *implements*
-  `WebworkLocationRegistry`, so the open and create commands register the folder
-  a document landed in and offer it next time, and the credential for a
-  location stays where it belongs (a `tokens` entry keyed by host; a location
-  entry carries no `Password`). `persistCollaboration` is
-  the write half for the collaboration group, and `persistPreferences` is bound
-  to `WebworkAppState.preferences` so the settings panel can write the roaming
-  group — which this root also *consumes*, the theme being applied to the
-  `MaterialApp` above the shell rather than to anything inside it. That is why
-  the group is held on a controller rather than in a field of this state: the
-  panel is below the widget that has to change, and a `setState` here would
-  need the panel to reach back up. `persistCollaboration` is
-  the write half: it is what lets a **completed** D11 §5 migration pin the
-  folder's new backend, and it is the one writer of that group — which is why
-  the write's answer matters here too, since a migration whose pin could not be saved
-  must say so rather than look complete.
-
-  Each group is hydrated **independently**, through a small `_group` helper that
-  falls back to that group's own defaults and logs a `WebworkDiagnosticEvent`.
-  Reading them in one `try` would make a single malformed `preferences` fragment
-  silently reset the sync cadence and the collaboration pin, which is a far
-  larger consequence than the fault that caused it.
-- **`WebworkPlatformSecretStore`** — the D3 §1.4 secret store over
-  `flutter_secure_storage` (BSD-3, so GPL-compatible). The one secret a device
-  holds is the settings-KDBX master key; §1.3 keeps it out of the plaintext
-  device file, which carries only its handle.
+- **The desktop host capabilities** — `WebworkAppSettings` (the D3 §1.1/§1.2
+  settings container and its §1.4 bootstrap, in the platform app-support
+  directory), `WebworkAppTokenSource`, `WebworkPlatformSecretStore`, the print
+  path and the clipboard's Dart half are `tom_webwork_desktop`'s, shared with
+  the Forge adapter, and documented there. This root decides only **where**:
+  it resolves the data directory before the first frame, opens the container
+  over it after the first frame, and hands each D3 §1.2 group to the object
+  that runs on it. Its runners are the native half of the clipboard
+  (`linux/runner/webwork_clipboard_gtk.cc`,
+  `windows/runner/webwork_clipboard_win32.cpp`), answering on
+  `tom_webwork_app/clipboard`.
 
 ## Start-up ordering
 
@@ -331,47 +291,14 @@ flutter test integration_test -d macos
 
 ## Printing and the clipboard (D5 §7/§8)
 
-Both are host capabilities the shell borrows, and this root's answers are
-deliberately unglamorous.
-
-**Printing** writes the §8 self-contained HTML to a scratch file and hands it to
-the OS opener, which lands in the default browser, whose print dialog both
-prints and saves a PDF. That *is* what §8 means by "render the same
-HTML-equivalent layout via the platform/print backend" — one rendering, laid out
-by the platform. A Dart-side PDF writer would be a second layout engine for a
-format the platform already renders from the first, which is why
-`WebworkPrintTarget` has two members rather than §8's three names. The scratch
-file is not deleted: the opener returns as soon as the handoff succeeds, long
-before the browser has read it, and deleting it here is a race whose loser is a
-blank print preview.
-
-**The clipboard.** Flutter's own `Clipboard` carries plain text and nothing
-else, so the rich flavor has to come from the platform. A clipboard is
-last-writer-wins, so both flavors are placed in **one act** on every platform,
-and `placeWebworkClipboard` answers `both` on all three:
-
-| Platform | Who places them | How |
-| --- | --- | --- |
-| macOS | `osascript` | one statement, `set the clipboard to {string:…, «class HTML»:«data HTML…»}`. The script goes to a file rather than through `-e`, because a hex-encoded HTML document is the size of a chapter and `ARG_MAX` is not |
-| Linux | the runner itself | it is already a GTK application, so it takes the ownership and offers `text/html` and every plain-text target (`linux/runner/webwork_clipboard_gtk.cc`) |
-| Windows | the runner itself | it is already a Win32 window, so it opens the clipboard once and sets `CF_UNICODETEXT` and `HTML Format` (`windows/runner/webwork_clipboard_win32.cpp`) |
-
-On Linux and Windows the shell reaches the runner over one method channel,
-`tom_webwork_app/clipboard`. There is no second process and no package: a
-helper program that has to stay alive to serve a selection, and a plugin that
-builds through a Rust toolchain on every machine, were both the price of not
-using the clipboard owner the platform already has.
-
-What can be wrong is built in Dart, as pure functions over two strings, and
-tested without a clipboard: the AppleScript program, the Windows line endings,
-and the **CF_HTML payload** — a descriptor of four byte offsets into itself,
-written ten digits wide so its own length does not depend on the values it
-states. A runner that refuses, raises or is not there leaves the plain flavor
-and the flow says one flavor; it never claims both.
-
-**What has been observed, and on what.** `tool/clipboard_check/run.sh`
-exercises the native halves inside containers, so it never touches the
-clipboard of the machine it runs on:
+Both are host capabilities the shell borrows, and both live in
+`tom_webwork_desktop`, which documents the mechanisms: the print path writes
+the §8 HTML to a scratch file and hands it to the OS opener, and the clipboard
+places both §7 flavors in one act. What is this package's own is the native
+half of the clipboard on Linux and Windows — the runners answer the
+`tom_webwork_app/clipboard` channel — and `tool/clipboard_check/run.sh`, which
+exercises those runners inside containers so it never touches the clipboard of
+the machine it runs on:
 
 - *Linux* — against a real X server. Both flavors are read back by another
   program byte-identical, under `text/html` and `UTF8_STRING`; the runner lets
@@ -406,6 +333,9 @@ import 'package:tom_webwork_core/tom_webwork_io.dart';
 // codec, the stores and `WebworkKeyProvider` from behind this entry point
 // (S26). The shell itself names none of them.
 import 'package:tom_webwork_core/tom_webwork_kdbx.dart';
+// The settings container and the token source over it: desktop host
+// capabilities this root shares with the Forge adapter.
+import 'package:tom_webwork_desktop/tom_webwork_desktop.dart';
 import 'package:tom_webwork_ui/tom_webwork_ui.dart';
 
 // In-package, because an application exports nothing. A file under `lib/`
@@ -413,7 +343,6 @@ import 'package:tom_webwork_ui/tom_webwork_ui.dart';
 // `package:tom_webwork_app/src/…` — the same libraries, addressed from where
 // the reader is standing.
 import 'package:tom_webwork_app/src/annotation_stores.dart';
-import 'package:tom_webwork_app/src/app_settings.dart';
 import 'package:tom_webwork_views/tom_webwork_views.dart';
 import 'package:tom_webwork_app/src/local_file_actions.dart';
 

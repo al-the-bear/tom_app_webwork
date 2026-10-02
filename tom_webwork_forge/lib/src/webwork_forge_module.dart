@@ -10,20 +10,54 @@ import 'package:tom_forge_ui/tom_forge_ui.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 import 'package:tom_webwork_core/tom_webwork_io.dart';
 import 'package:tom_webwork_core/tom_webwork_kdbx.dart';
+import 'package:tom_webwork_desktop/tom_webwork_desktop.dart';
 import 'package:tom_webwork_ui/tom_webwork_ui.dart';
 import 'package:tom_webwork_views/tom_webwork_views.dart';
 
 import 'forge_diagnostics.dart';
+import 'forge_shell_actions.dart';
 import 'forge_webwork_editor.dart';
 
+/// Opens the D3 §1.1 device settings container a hosted Webwork keeps its
+/// settings and remembered keys in (D12 §5).
+///
+/// Handed the module's document key provider — the container's own key comes
+/// from the platform secret store, but the bootstrap binds the document
+/// registry it opens — and the module's diagnostics sink, so a container that
+/// cannot be opened is a problem in Forge's Problems panel.
+typedef WebworkForgeSettingsOpener = Future<WebworkAppSettings> Function(
+  WebworkKeyProvider keys,
+  WebworkDiagnostics diagnostics,
+);
+
+/// The production [WebworkForgeSettingsOpener]: the container in [directory],
+/// its key minted into (and read back from) the platform keychain.
+///
+/// [directory] is the Forge host's decision — where this machine's
+/// Webwork device state lives — exactly as it is the standalone root's. The
+/// container is Webwork's own file in Webwork's own format; nothing reaches
+/// Forge's configuration, module storage or secret store.
+WebworkForgeSettingsOpener webworkForgeDeviceSettings({
+  required String directory,
+  WebworkSecretStore secrets = const WebworkPlatformSecretStore(),
+}) =>
+    (keys, diagnostics) => WebworkAppSettings.local(
+          keys: keys,
+          secrets: secrets,
+          directory: directory,
+          diagnostics: diagnostics,
+        );
+
 /// What every document state the module creates shares: the keys, which
-/// belong to the user's session rather than to one document, and the §6
-/// diagnostics sink.
+/// belong to the user's session rather than to one document, the §6
+/// diagnostics sink, and the §5 settings container.
 class WebworkForgeHosting {
   const WebworkForgeHosting({
     required this.keys,
     required this.keyProvider,
     required this.diagnostics,
+    this.settings = _noSettings,
+    this.settingsStorage,
   });
 
   /// Hosting with keys of its own and no diagnostics — for a state that is not
@@ -40,18 +74,54 @@ class WebworkForgeHosting {
     );
   }
 
+  static WebworkAppSettings? _noSettings() => null;
+
   final WebworkKeyController keys;
 
   /// The KDBX binding [keys] resolves through, which the KDBX codec needs.
   final WebworkKeyProvider keyProvider;
   final WebworkDiagnostics diagnostics;
+
+  /// The module's settings container, or null while it has not been opened —
+  /// or when the host gave the module none.
+  ///
+  /// A getter rather than a value, for the reason the standalone root reads
+  /// its container through one: the container opens after the first document
+  /// may already be showing, and every write path reads it at the moment of
+  /// the write. A write before it exists answers `false`, which the settings
+  /// panel shows as "applied, but not saved" — the truthful state.
+  final WebworkAppSettings? Function() settings;
+
+  /// The Settings area's banner state for the container (D3 §1.3/§1.4), or
+  /// null when the module keeps no container.
+  final WebworkSettingsStorageStatus? settingsStorage;
+
+  /// The D3 §1.2 `collaboration` write, for a state that carries an
+  /// annotation controller — pass it as `persistSettings`.
+  Future<bool> persistCollaboration(
+    WebworkCollaborationSettings value,
+  ) async =>
+      await settings()?.persistCollaboration(value) ?? false;
+
+  /// The D3 §1.2 `identity` write, for a state that carries an annotation
+  /// controller — pass it as `persistIdentity`.
+  Future<bool> persistIdentity(WebworkIdentity value) async =>
+      await settings()?.persistIdentity(value) ?? false;
 }
 
 /// The hosted workspace for one opened document — the standalone desktop
 /// root's wiring over the module's shared [WebworkForgeHosting]:
-/// local-filesystem storage, the bundle and KDBX codecs, and the one
-/// content-view registration both roots call.
+/// local-filesystem storage, the bundle and KDBX codecs, the one content-view
+/// registration both roots call, and every D3 §1.2 settings callback the
+/// state's controllers take, bound over the module's one container.
+///
+/// The callbacks are bound here, at construction, because the controllers
+/// take them as constructor arguments; the groups the container holds are
+/// *adopted* by the module (`webworkForgeAdoptSettings`), which also binds the
+/// mutable ones (preferences, actions) on any state, including one a custom
+/// `createApp` built.
 WebworkAppState webworkForgeDefaultApp(WebworkForgeHosting hosting) {
+  final settings = hosting.settings;
   final app = WebworkAppState(
     workspace: WebworkWorkspaceController(),
     lifecycle: WebworkLifecycleController(
@@ -65,9 +135,52 @@ WebworkAppState webworkForgeDefaultApp(WebworkForgeHosting hosting) {
     ),
     keys: hosting.keys,
     diagnostics: hosting.diagnostics,
+    settingsStorage: hosting.settingsStorage,
+    sync: WebworkSyncController.unsynced(
+      persistSettings: (value) async =>
+          await settings()?.persistSync(value) ?? false,
+    ),
+    ai: WebworkAiController(
+      diagnostics: hosting.diagnostics,
+      persistSettings: (value) async =>
+          await settings()?.persistAi(value) ?? false,
+      persistAgentToolSettings: (value) async =>
+          await settings()?.persistAgentTools(value) ?? false,
+    ),
+    scripts: WebworkScriptController(
+      diagnostics: hosting.diagnostics,
+      persistSettings: (value) async =>
+          await settings()?.persistScripting(value) ?? false,
+    ),
   );
+  app.preferences.persist = (value) async =>
+      await settings()?.persistPreferences(value) ?? false;
   registerWebworkContentViews(app);
   return app;
+}
+
+/// Hands each D3 §1.2 group [settings] holds to the controller of [app] that
+/// runs on it — by the **adopting** path, so reading the container does not
+/// commit it back.
+///
+/// The same hand-off the standalone root makes after its container opens, per
+/// hosted state: every document Forge has open shares the one container, so
+/// a theme chosen in one tab is the theme of the next document opened.
+void webworkForgeAdoptSettings(
+  WebworkAppState app,
+  WebworkAppSettings settings,
+) {
+  if (!settings.identity.isUnknown) {
+    app.annotations?.identity = settings.identity;
+  }
+  app.annotations?.adoptSettings(settings.collaboration);
+  app.preferences
+    ..adopt(settings.preferences)
+    ..persist ??= settings.persistPreferences;
+  app.sync.adoptSettings(settings.sync);
+  app.ai.adoptSettings(settings.ai);
+  app.ai.adoptAgentToolSettings(settings.agentTools);
+  app.scripts.adoptSettings(settings.scripting);
 }
 
 /// D12 §4: registers Webwork with a Forge shell.
@@ -84,13 +197,29 @@ WebworkAppState webworkForgeDefaultApp(WebworkForgeHosting hosting) {
 /// documents are opened through [openUri] instead, which the shell asks before
 /// it reads a file as text — something a directory bundle, a ZIP and an
 /// encrypted container would not survive.
+///
+/// **Settings and remembered keys are Webwork's, in Webwork's container
+/// (§5).** Given [openSettings], the module opens the D3 §1.1 device
+/// container on [activate] — the same `WebworkAppSettings` the standalone
+/// root binds, from `tom_webwork_desktop` — moves [keys] onto its `keys`
+/// group, and binds every hosted document state's settings callbacks over
+/// that one object. Without it, nothing outlives the process, and the
+/// Settings panel says each edit was applied but not saved. Forge's own
+/// configuration, module storage and secret store are never written.
 class WebworkForgeModule extends ForgeModule {
   WebworkForgeModule({
     this.navigatorKey,
     WebworkKeyStore? keyStore,
     WebworkAppState Function(WebworkForgeHosting hosting)? createApp,
+    WebworkForgeSettingsOpener? openSettings,
+    this.settingsLocation,
+    WebworkPrintHtml? printHtml,
+    WebworkPlaceOnClipboard? placeOnClipboard,
   })  : _createApp = createApp ?? webworkForgeDefaultApp,
-        _keyStore = keyStore ?? InMemoryWebworkKeyStore();
+        _keyStore = keyStore ?? InMemoryWebworkKeyStore(),
+        _openSettings = openSettings,
+        _printHtml = printHtml,
+        _placeOnClipboard = placeOnClipboard;
 
   /// The Forge shell's navigator — the host's dialog surface (D12 §5). The
   /// key prompt is shown on it; without it a document that needs a key is
@@ -101,6 +230,41 @@ class WebworkForgeModule extends ForgeModule {
 
   final WebworkKeyStore _keyStore;
   final WebworkKeyProvider _keyProvider = WebworkKeyProvider();
+
+  final WebworkForgeSettingsOpener? _openSettings;
+
+  /// Where the container is, for the Settings area's banner — display only.
+  final String? settingsLocation;
+
+  /// The host capabilities the print and copy flows reach; the desktop print
+  /// path and clipboard channel unless a test says otherwise.
+  final WebworkPrintHtml? _printHtml;
+  final WebworkPlaceOnClipboard? _placeOnClipboard;
+
+  /// The §5 container, once opened and read; null before that, and for a
+  /// module given no [openSettings].
+  WebworkAppSettings? get settings => _settings;
+  WebworkAppSettings? _settings;
+
+  /// Completes when the container has been opened and read — or has failed
+  /// to, which is logged — and every open document has adopted it.
+  Future<void> get settingsLoaded => _settingsLoaded.future;
+  Completer<void> _settingsLoaded = Completer<void>();
+
+  /// The Settings area's banner over the container (D3 §1.3/§1.4), shared by
+  /// every hosted state; null for a module that keeps no container.
+  late final WebworkSettingsStorageStatus? _settingsStorage =
+      _openSettings == null
+          ? null
+          : WebworkSettingsStorageStatus(
+              state: WebworkSettingsStorageState.keyPending,
+              location: settingsLocation,
+              onStartFresh: _startFreshSettings,
+            );
+
+  /// The Forge host's shell actions, built on [activate] from the shell's
+  /// dialogs and file system and handed to every hosted state.
+  WebworkForgeShellActions? _shellActions;
 
   /// The P8 keys, shared by every document this module opens and held by
   /// Webwork's own key store: a key entered in the prompt goes here and
@@ -138,6 +302,21 @@ class WebworkForgeModule extends ForgeModule {
     final collection = shell.diagnostics.createCollection('webwork');
     _collection = collection;
     _diagnostics = WebworkForgeDiagnostics(collection);
+    _shellActions = WebworkForgeShellActions(
+      dialogs: shell.dialogs,
+      files: shell.fileSystem,
+      openDocumentCommand: () async {
+        await openDocumentAction.execute(const <String, Object>{});
+      },
+      printHtml: _printHtml,
+      placeOnClipboard: _placeOnClipboard,
+    );
+    if (_settingsLoaded.isCompleted) _settingsLoaded = Completer<void>();
+    if (_openSettings == null) {
+      _settingsLoaded.complete();
+    } else {
+      unawaited(_loadSettings(shell));
+    }
     _subscriptions
       ..add(shell.systemState.onEditorsChanged.listen(_onEditorsChanged))
       ..add(shell.systemState.onFocusChanged.listen((_) => _refreshActive()))
@@ -164,7 +343,107 @@ class WebworkForgeModule extends ForgeModule {
     _collection?.dispose();
     _collection = null;
     _diagnostics = const WebworkNullDiagnostics();
+    _shellActions = null;
     _shell = null;
+  }
+
+  // ── Settings (§5) ──
+
+  /// Opens the container, moves [keys] onto its `keys` group, and hands each
+  /// group to every open document — the standalone root's hydration, with
+  /// the documents Forge already has open in place of its one state.
+  ///
+  /// **The container comes first**, for the reason it does there: its own key
+  /// is not a P8 key, so the `keys` group cannot be read until the container
+  /// has been. Never throws; a container that cannot be opened leaves every
+  /// group at its defaults, which is logged and shown on the banner.
+  Future<void> _loadSettings(ForgeShellApi shell) async {
+    final open = _openSettings!;
+    final loaded = _settingsLoaded;
+    try {
+      final WebworkAppSettings settings;
+      try {
+        settings = await open(_keyProvider, _diagnostics);
+        await settings.hydrate();
+      } catch (error) {
+        // The bootstrap reaches the platform keychain; a keychain that refuses
+        // is this case, and it is reported rather than absorbed.
+        // The catalogued name for a container that would not open (D3 §7);
+        // here the bootstrap itself failed, so there may be no file yet.
+        _diagnostics.log(WebworkDiagnosticEvent(
+          operation: 'settings.container.unreadable',
+          level: WebworkDiagnosticLevel.warn,
+          fields: {
+            'locator': ?settingsLocation,
+            'reason': '${error.runtimeType}',
+          },
+        ));
+        _settingsStorage?.state = WebworkSettingsStorageState.unreadable;
+        return;
+      }
+      if (!identical(_shell, shell)) return;
+      _settingsStorage?.state = settings.storageState;
+      final keyStore = settings.keyStore;
+      if (keyStore != null) {
+        keys.store = keyStore;
+        await keys.hydrate();
+      }
+      _settings = settings;
+      for (final editor in _open.values) {
+        webworkForgeAdoptSettings(editor.app, settings);
+      }
+      // The sentences the settings layer queued for the user; their events
+      // are already in the §6 log, and so in the Problems panel.
+      for (final notice in settings.takeNotices()) {
+        unawaited(shell.notifications.showWarning(notice.message));
+      }
+    } finally {
+      if (!loaded.isCompleted) loaded.complete();
+    }
+  }
+
+  /// The banner's confirmed start-fresh: a new container in place of a locked
+  /// one, and the `keys` group re-read from it so a key remembered from now on
+  /// is kept.
+  Future<String?> _startFreshSettings({required bool keepBackup}) async {
+    final settings = _settings;
+    if (settings == null) {
+      throw StateError('The settings container has not been opened yet.');
+    }
+    final backup = await settings.startFresh(keepBackup: keepBackup);
+    final keyStore = settings.keyStore;
+    if (keyStore != null) {
+      keys.store = keyStore;
+      await keys.hydrate();
+    }
+    return backup;
+  }
+
+  /// Binds what a hosted state takes after construction: the shell actions,
+  /// the preferences write and — once the container is open — every group.
+  void _bindHosted(WebworkAppState app) {
+    app.actions ??= _shellActions;
+    final settings = _settings;
+    if (settings != null) webworkForgeAdoptSettings(app, settings);
+  }
+
+  /// Registers the folder [locator] sits in as a D3 §1.2 location, as the
+  /// standalone root does on open: the group is the list of places Webwork
+  /// offers, and a place a document was just opened from is one.
+  Future<void> _rememberLocation(String locator) async {
+    final settings = _settings;
+    if (settings == null) return;
+    final trimmed = locator.endsWith('/')
+        ? locator.substring(0, locator.length - 1)
+        : locator;
+    final slash = trimmed.lastIndexOf('/');
+    if (slash <= 0) return;
+    final folder = trimmed.substring(0, slash);
+    final name = folder.substring(folder.lastIndexOf('/') + 1);
+    await settings.register(WebworkStorageLocation(
+      displayName: name.isEmpty ? folder : name,
+      locator: folder,
+    ));
   }
 
   void _onEditorsChanged(EditorListChangeEvent event) {
@@ -235,7 +514,10 @@ class WebworkForgeModule extends ForgeModule {
       keys: keys,
       keyProvider: _keyProvider,
       diagnostics: _diagnostics,
+      settings: () => _settings,
+      settingsStorage: _settingsStorage,
     ));
+    _bindHosted(app);
     try {
       final open = await _openWithKey(app, locator);
       if (open == null) {
@@ -259,6 +541,7 @@ class WebworkForgeModule extends ForgeModule {
     }
     final editor = ForgeWebworkEditor(app: app, documentLocator: locator);
     _open[locator] = editor;
+    unawaited(_rememberLocation(locator));
     shell.layout.openEditor(editor, editor.uri);
     _refreshActive();
     return editor;
@@ -395,6 +678,62 @@ class WebworkForgeModule extends ForgeModule {
     isVisible: () => true,
   );
 
+  /// Runs one of the active hosted state's [WebworkShellActions] from its
+  /// editor's rendering — the same host commands the standalone icon bar
+  /// runs, through the state's own actions so the Explorer's row menu and
+  /// these menu entries cannot reach different hosts.
+  Future<Object?> _hostCommand(
+    Future<void> Function(WebworkShellActions actions, BuildContext context)
+        command,
+  ) =>
+      _inActive((context) async {
+        final actions = activeEditor.value?.app.actions;
+        if (actions != null) await command(actions, context);
+        return null;
+      });
+
+  /// D5 §8 print/export of the active section, through the platform print
+  /// path or to an HTML file the shell's save dialog picks.
+  late final ForgeAction printAction = ForgeAction(
+    id: 'webwork.print',
+    label: 'Print or Export Section…',
+    icon: Icons.print_outlined,
+    menu: ForgeMenuLocation.file,
+    group: 'webwork',
+    execute: (_) => _hostCommand((a, c) => a.printSection(c)),
+    isEnabled: _hasActiveEditor,
+    isVisible: () => true,
+    showInContextMenu: true,
+  );
+
+  /// D5 §7 copy with formatting of the active section — both flavors, in one
+  /// act, through the desktop clipboard channel.
+  late final ForgeAction copyFormattedAction = ForgeAction(
+    id: 'webwork.copyFormatted',
+    label: 'Copy Section with Formatting',
+    icon: Icons.content_copy_outlined,
+    menu: ForgeMenuLocation.edit,
+    group: 'webwork',
+    execute: (_) => _hostCommand((a, c) => a.copyWithFormatting(c)),
+    isEnabled: _hasActiveEditor,
+    isVisible: () => true,
+    showInContextMenu: true,
+  );
+
+  /// D9 §6.2 iCalendar export of the active calendar or task list, to a file
+  /// the shell's save dialog picks.
+  late final ForgeAction exportICalendarAction = ForgeAction(
+    id: 'webwork.exportICalendar',
+    label: 'Export iCalendar…',
+    icon: Icons.event_outlined,
+    menu: ForgeMenuLocation.file,
+    group: 'webwork',
+    execute: (_) => _hostCommand((a, c) => a.exportICalendar(c)),
+    isEnabled: _hasActiveEditor,
+    isVisible: () => true,
+    showInContextMenu: true,
+  );
+
   @override
   List<ForgeAction> get actions => [
         openDocumentAction,
@@ -403,6 +742,9 @@ class WebworkForgeModule extends ForgeModule {
         inlineAction,
         insertReferenceAction,
         conflictsAction,
+        printAction,
+        copyFormattedAction,
+        exportICalendarAction,
       ];
 
   @override
@@ -414,7 +756,14 @@ class WebworkForgeModule extends ForgeModule {
 
   @override
   List<ForgeContextMenuContribution> get contextMenus => [
-        for (final action in [extractAction, inlineAction, insertReferenceAction])
+        for (final action in [
+          extractAction,
+          inlineAction,
+          insertReferenceAction,
+          printAction,
+          copyFormattedAction,
+          exportICalendarAction,
+        ])
           ForgeContextMenuContribution(
             action: action,
             isApplicable: (state) => state.activeEditor is ForgeWebworkEditor,

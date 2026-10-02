@@ -17,11 +17,6 @@ dependencies:
     sdk: flutter
   cupertino_icons: ^1.0.8
   file_selector: ^1.0.3
-  # The D3 §1.4 platform secret store. The one secret a device holds is the
-  # settings-KDBX master key, and §1.3 forbids it from sitting in the plaintext
-  # device-settings file — only its *handle* goes there. BSD-3, so
-  # GPL-compatible.
-  flutter_secure_storage: ^10.0.0
   path_provider: ^2.1.5
   uuid: ^4.5.1
   # The composition root is where transports are constructed, so it is the one
@@ -34,6 +29,12 @@ dependencies:
     path: ../tom_webwork_core
   tom_webwork_ui:
     path: ../tom_webwork_ui
+  # The desktop host capabilities this root shares with the Forge adapter: the
+  # D3 §1.4 settings bootstrap and `WebworkAppSettings`, the platform secret
+  # store, the D5 §8 print path and the Dart half of the D5 §7 clipboard
+  # (whose native halves are this application's runners).
+  tom_webwork_desktop:
+    path: ../tom_webwork_desktop
   tom_webwork_documents:
     path: ../tom_webwork_documents
   tom_webwork_spreadsheets:

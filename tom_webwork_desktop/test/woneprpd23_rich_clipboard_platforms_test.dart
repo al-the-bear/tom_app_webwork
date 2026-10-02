@@ -20,7 +20,8 @@ import 'dart:io';
 
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:tom_webwork_app/src/rich_clipboard.dart';
+import 'package:tom_webwork_desktop/tom_webwork_desktop.dart';
+import 'package:tom_webwork_testkit/workspace_roots.dart';
 import 'package:tom_webwork_ui/tom_webwork_ui.dart';
 
 /// A CF_HTML payload taken apart the way a reader takes it apart: by the
@@ -249,7 +250,10 @@ void main() {
     // MissingPluginException at run time, on a platform nobody is looking at.
     test('WONEPRPD23-16: one channel name and one method, in all three',
         () {
-      String read(String path) => File(path).readAsStringSync();
+      // The runners are the standalone application's; the Dart half that
+      // calls them lives here, so the check reads across the package line.
+      final app = '${findWebworkRepoRoot().path}/tom_webwork_app';
+      String read(String path) => File('$app/$path').readAsStringSync();
       final linux = read('linux/runner/my_application.cc');
       final windows = read('windows/runner/flutter_window.cpp');
 

@@ -115,6 +115,10 @@ void main() {
         'webwork.extract',
         'webwork.inline',
         'webwork.insertReference',
+        // woneqr28: the D5 §7/§8 and D9 §6.2 host commands.
+        'webwork.print',
+        'webwork.copyFormatted',
+        'webwork.exportICalendar',
       ]);
       expect(
         module.views.map((v) => v.title.value),

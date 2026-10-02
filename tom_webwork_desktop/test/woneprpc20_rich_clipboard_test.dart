@@ -15,7 +15,7 @@ library;
 import 'dart:convert';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:tom_webwork_app/src/rich_clipboard.dart';
+import 'package:tom_webwork_desktop/tom_webwork_desktop.dart';
 
 void main() {
   test('WONEPRPC20-21: both flavors are in one statement [0918]', () {

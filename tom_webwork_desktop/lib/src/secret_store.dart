@@ -1,4 +1,4 @@
-/// The D3 §1.4 platform secret store for the standalone desktop app.
+/// The D3 §1.4 platform secret store for the desktop hosts.
 ///
 /// §1.4 gives a device **exactly one** secret: the master key of
 /// `settings.webwork.kdbx`. Everything else a device knows — tokens, P8

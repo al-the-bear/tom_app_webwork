@@ -1,0 +1,43 @@
+name: tom_webwork_desktop
+description: >-
+  Webwork's desktop host capabilities, shared by both desktop hosts (the
+  standalone tom_webwork_app and the Tom Forge adapter tom_webwork_forge): the
+  D3 §1.4 settings bootstrap and WebworkAppSettings over settings.webwork.kdbx,
+  the platform secret store, the D5 §8 print path and the D5 §7 two-flavor
+  rich clipboard. License: GPL-3.0-or-later.
+publish_to: none
+version: 0.1.0
+repository: https://github.com/al-the-bear/tom_app_webwork
+
+environment:
+  sdk: ^3.10.8
+
+dependencies:
+  flutter:
+    sdk: flutter
+  # The D3 §1.4 platform secret store. The one secret a device holds is the
+  # settings-KDBX master key, and §1.3 forbids it from sitting in the plaintext
+  # device-settings file — only its *handle* goes there. BSD-3, so
+  # GPL-compatible.
+  flutter_secure_storage: ^10.0.0
+  # The settings container, its bootstrap and its `keys` / `tokens` groups —
+  # the last two behind the `tom_webwork_kdbx.dart` entry point, which is why
+  # neither the shell nor the browser root may depend on this package.
+  tom_webwork_core:
+    path: ../tom_webwork_core
+  # The ports this package answers: the settings-storage state the Settings
+  # area leads with, and the clipboard placement the copy flow reports.
+  tom_webwork_ui:
+    path: ../tom_webwork_ui
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^6.0.0
+  # Test support shared between the packages' suites — the repository-root
+  # walk the runner check uses.
+  tom_webwork_testkit:
+    path: ../tom_webwork_testkit
+
+flutter:
+  uses-material-design: true
