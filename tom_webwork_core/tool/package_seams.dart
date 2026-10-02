@@ -2892,6 +2892,16 @@ List<SeamViolation> auditTestRootDerivation(String webworkRoot) {
 const indexContract = 'WebworkIndex';
 const indexContractMixin = 'WebworkIndexQuery';
 
+/// The instances D2 §6a's table names: the todo index (D8 §3.3), the event
+/// index (D9 §5) and the backlink index (D26). Named, so that one leaving the
+/// contract — renamed out of the `…Index` shape, deleted, or rewritten without
+/// it — fails here by name rather than lowering a count nobody reads.
+const indexContractInstances = {
+  'WebworkTodoIndex',
+  'WebworkEventIndex',
+  'WebworkBacklinkIndex',
+};
+
 /// Every class named as an index is an instance of the one contract.
 ///
 /// The arc requires the cross-cutting aggregations to be instances of one
@@ -2907,6 +2917,10 @@ const indexContractMixin = 'WebworkIndexQuery';
 /// and declare a `build` factory, which is the part of the contract an
 /// interface cannot carry.
 ///
+/// **Which instances must exist** is [indexContractInstances]: each has to be
+/// declared, take the contract and carry `build`. A further instance that
+/// keeps the rule is allowed — the contract was drawn to take one.
+///
 /// Comments are stripped first, so prose may name an index that does not
 /// exist yet.
 List<SeamViolation> auditIndexContract(String webworkRoot) {
@@ -2918,6 +2932,7 @@ List<SeamViolation> auditIndexContract(String webworkRoot) {
   );
   var contractSeen = false;
   final instances = <String>[];
+  final declared = <String>{};
 
   for (final pubspec in packagesIn(webworkRoot)) {
     if (!pubspec.name.startsWith('tom_webwork_')) continue;
@@ -2939,6 +2954,7 @@ List<SeamViolation> auditIndexContract(String webworkRoot) {
         final name = match.group(1)!;
         if (name == indexContract) continue;
         final clauses = match.group(2)!;
+        declared.add(name);
         final takesContract =
             RegExp('\\b(?:$indexContractMixin|$indexContract)<')
                 .hasMatch(clauses);
@@ -2948,7 +2964,9 @@ List<SeamViolation> auditIndexContract(String webworkRoot) {
             '$relative declares $name, which is not an instance of '
                 '$indexContract. A cross-cutting index takes the one '
                 'contract (`with $indexContractMixin<T>`), so that its '
-                'consumers can be moved to the index that replaces it.',
+                'consumers can be moved to the index that replaces it.'
+                '${indexContractInstances.contains(name) ? ' D2 §6a names '
+                    '$name as one of the instances.' : ''}',
           ));
           continue;
         }
@@ -2970,13 +2988,18 @@ List<SeamViolation> auditIndexContract(String webworkRoot) {
       'no $indexContract contract was found under $webworkRoot, so the check '
           'proved nothing. The contract moved or was renamed.',
     ));
-  } else if (instances.length < 2) {
-    violations.add(SeamViolation(
-      'S5',
-      'only ${instances.length} instance of $indexContract was found; the '
-          'todo and the event aggregation make two at the least, so the walk '
-          'or the naming rule changed.',
-    ));
+  } else {
+    for (final name in indexContractInstances) {
+      // A declared one that left the contract is reported above, at its file.
+      if (declared.contains(name)) continue;
+      violations.add(SeamViolation(
+        'S5',
+        'no tom_webwork_* lib/ declares $name, which D2 §6a names as an '
+            'instance of $indexContract. It was renamed, removed or moved out '
+            'of the walk; the contract has lost an instance or the audit its '
+            'subject.',
+      ));
+    }
   }
   return violations;
 }

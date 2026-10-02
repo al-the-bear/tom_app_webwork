@@ -280,7 +280,9 @@ void main() {
     const good = 'class WebworkTodoIndex with WebworkIndexQuery<int> {\n'
         '  factory WebworkTodoIndex.build() => throw 0;\n}\n'
         'class WebworkEventIndex with WebworkIndexQuery<int> {\n'
-        '  factory WebworkEventIndex.build() => throw 0;\n}\n';
+        '  factory WebworkEventIndex.build() => throw 0;\n}\n'
+        'class WebworkBacklinkIndex with WebworkIndexQuery<int> {\n'
+        '  factory WebworkBacklinkIndex.build() => throw 0;\n}\n';
 
     test('WONEPRPD11-14: a further index class that is not an instance fails',
         () {
@@ -311,7 +313,7 @@ void main() {
       expect(found.single.message, contains('build'));
     });
 
-    test('WONEPRPD11-16: a walk that found no contract, or fewer than two '
+    test('WONEPRPD11-16: a walk that found no contract, or not the named '
         'instances, fails rather than passing empty', () {
       final none = fixture({
         'tom_webwork_core/pubspec.yaml': 'name: tom_webwork_core\n',
@@ -327,8 +329,10 @@ void main() {
             'class WebworkTodoIndex with WebworkIndexQuery<int> {\n'
                 '  factory WebworkTodoIndex.build() => throw 0;\n}\n',
       });
-      expect(auditIndexContract(one.path).map((v) => v.message).join(),
-          contains('only 1 instance'));
+      final missing = auditIndexContract(one.path).map((v) => v.message);
+      expect(missing, hasLength(2));
+      expect(missing.join(), contains('WebworkEventIndex'));
+      expect(missing.join(), contains('WebworkBacklinkIndex'));
     });
   });
 }

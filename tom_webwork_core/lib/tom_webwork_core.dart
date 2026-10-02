@@ -99,7 +99,6 @@ export 'src/model/rich_text_sets.dart';
 export 'src/model/script.dart';
 export 'src/model/section.dart';
 export 'src/model/section_index_target.dart';
-export 'src/model/section_anchors.dart';
 export 'src/model/sheet.dart';
 export 'src/model/slug.dart';
 export 'src/model/todo.dart';

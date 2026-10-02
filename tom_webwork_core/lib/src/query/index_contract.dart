@@ -157,7 +157,13 @@ class WebworkIndexSections {
     if (section == null) return null;
     if (key == WebworkMatchCondition.keyType) return section.type.name;
     final document = section.document;
-    if (document == null) return section.categories.toSet();
+    // A section no document holds is its own root: §3.1's mode rules applied
+    // to an empty inheritance, exactly what an orphan resolves to inside a
+    // document. The stored list is not the answer — `+x` / `-y` are
+    // operations, not category names.
+    if (document == null) {
+      return const WebworkCategoryResolver().apply(section.categories, const {});
+    }
     final resolved = _categories.putIfAbsent(
       document,
       () => const WebworkCategoryResolver().effectiveByPrimaryPath(document),

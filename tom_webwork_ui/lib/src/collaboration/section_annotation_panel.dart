@@ -353,9 +353,14 @@ class _WebworkSectionAnnotationPanelState
     _ask(store);
 
     final bucket = store.annotationsFor(widget.sectionId);
-    final anchors = _section == null
-        ? const <String>{}
-        : webworkSectionAnchors(_section!);
+    // D2 §4.2: a block anchor is orphaned exactly when the section no longer
+    // holds the unit it names — asked of `webworkSectionHasBlock`, the one
+    // per-type answer the editors and the projection use. A section that is
+    // gone holds nothing, so every block anchor on it is orphaned and shown
+    // degraded, never dropped.
+    final section = _section;
+    bool anchors(String blockId) =>
+        section != null && webworkSectionHasBlock(section, blockId);
 
     return Column(
       key: const Key('webwork-section-annotations'),
@@ -647,7 +652,7 @@ class _WebworkSectionAnnotationPanelState
     ThemeData theme,
     WebworkAnnotationStore store,
     WebworkSectionAnnotations bucket,
-    Set<String> anchors,
+    bool Function(String blockId) anchors,
   ) {
     final all = WebworkComment.sorted(bucket.comments);
     if (all.isEmpty) return const [];
@@ -790,8 +795,11 @@ class _WebworkSectionAnnotationPanelState
     ];
   }
 
-  static bool _isOrphaned(WebworkComment c, Set<String> anchors) =>
-      c.blockId != null && !anchors.contains(c.blockId);
+  static bool _isOrphaned(
+    WebworkComment c,
+    bool Function(String blockId) anchors,
+  ) =>
+      c.blockId != null && !anchors(c.blockId!);
 
   String? _excerptOf(String? blockId) =>
       blockId == null ? null : _anchorExcerpt(blockId);
@@ -819,7 +827,7 @@ class _WebworkSectionAnnotationPanelState
     WebworkAnnotationStore store,
     WebworkSectionAnnotations bucket,
     WebworkAnnotationEditorRegistry editors,
-    Set<String> anchors,
+    bool Function(String blockId) anchors,
   ) {
     final todos = WebworkAnnotatedTodo.sorted(bucket.todos);
     if (todos.isEmpty) return const [];
@@ -834,7 +842,7 @@ class _WebworkSectionAnnotationPanelState
         Row(
           children: [
             if (annotated.envelope.blockId != null)
-              anchors.contains(annotated.envelope.blockId)
+              anchors(annotated.envelope.blockId!)
                   ? _AnchorBadge(
                       id: annotated.id,
                       excerpt: _excerptOf(annotated.envelope.blockId),

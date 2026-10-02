@@ -154,7 +154,7 @@ bool webworkSectionHasBlock(WebworkSection section, String blockId) =>
         _findListEntry(section, 'items', blockId) != null,
       WebworkSectionType.calendar =>
         _findListEntry(section, 'appointments', blockId) != null,
-      WebworkSectionType.dataset => _datasetRecordText(section, blockId) != '',
+      WebworkSectionType.dataset => _findDatasetRecord(section, blockId) != null,
       WebworkSectionType.kanban ||
       WebworkSectionType.script ||
       WebworkSectionType.container ||
@@ -244,14 +244,26 @@ String _cellText(WebworkSection section, String cellRef) {
 /// rather than reading `content['records']` here: a quote and a printed row
 /// show the same cells in the same order.
 String _datasetRecordText(WebworkSection section, String recordId) {
+  final found = _findDatasetRecord(section, recordId);
+  return found == null
+      ? ''
+      : const WebworkDatasetCodec().recordText(found.record, found.dataset);
+}
+
+/// Dataset: the stored record with [recordId], or null — membership by id, so
+/// a record whose cells are all empty still anchors (its text is '', which is
+/// not the same fact as its absence). A section-backed dataset stores no
+/// records: its rows are the sections it selects, which anchor as themselves.
+({WebworkDataset dataset, WebworkDatasetRecord record})? _findDatasetRecord(
+  WebworkSection section,
+  String recordId,
+) {
   final dataset = WebworkDataset.fromSection(section);
-  if (!dataset.wellFormed || dataset.sectionBacked) return '';
+  if (!dataset.wellFormed || dataset.sectionBacked) return null;
   for (final record in dataset.records) {
-    if (record.id == recordId) {
-      return const WebworkDatasetCodec().recordText(record, dataset);
-    }
+    if (record.id == recordId) return (dataset: dataset, record: record);
   }
-  return '';
+  return null;
 }
 
 String _listEntryText(

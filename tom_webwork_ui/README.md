@@ -298,7 +298,11 @@ more than one document at once:
   amended): the header and the draft name the section or quote the block's
   first line — the same projection the quote inserts — and a listed annotation
   carries a badge for a resolvable block anchor and another for an orphaned
-  one; a reply anchors where its thread does. Its lazy thread has **three
+  one; a reply anchors where its thread does. Whether an anchor is orphaned is
+  `webworkSectionHasBlock`'s answer — the one exhaustive per-type predicate the
+  editors ask before reporting a block — so a record of a `dataset` section
+  anchors, and an annotation on a section that has been deleted stays in the
+  store and in the panel with every block anchor shown orphaned. Its lazy thread has **three
   states** a reader can tell apart — loading, could not be fetched (with Retry),
   and arrived-and-empty — and a build never re-asks a refused load
   (woneprpd89). The panel asks the store for its section once

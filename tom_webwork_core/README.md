@@ -75,7 +75,8 @@ settle the question have no widget tree: the D9 §6.2 iCalendar export is driven
 from `tom_webwork_ui`, which may not name a content-type package, and the
 D19/D20 planners are plain Dart.
 
-Both are **instances of one contract**, `WebworkIndex<T>` (seam S5): `entries`
+Both — and D26's `WebworkBacklinkIndex` — are **instances of one contract**,
+`WebworkIndex<T>` (seam S5): `entries`
 is what an index holds, each a `WebworkIndexEntry<T>` carrying its payload, its
 id, the section it belongs to and whether it came from a body or from the
 collaboration file; `query` takes the D8 §5.2 `match:` condition and is
@@ -85,7 +86,10 @@ carry, `properties` saying which keys it does. `build` is a factory on each
 instance. A consumer written against the contract reads either index, which
 is what lets the dataset index that replaces them be swapped in under the call
 sites. The package audit fails on a class named as an index that is not an
-instance.
+instance, and names the three instances D2 §6a lists: one that leaves the
+contract or disappears fails by name. `type` and `category` are answered from
+the entry's section; `category` is the **effective** set, also for a section no
+document holds, which resolves as its own root.
 
 Both offer their contents as export
 components (`toICalEvents`, `toICalTodos`), each carrying the section it
@@ -459,7 +463,12 @@ the section's own, a `dataset` record. Four have none, each for a reason
 stated on the predicate: `kanban` (a card is another section's todo, anchored
 there by D8 §5.4), `script` (one block scalar), `container` (its units are
 sections) and `password` (D10 §7). `webworkSectionPlainText(blockId:)`
-resolves through the same lookups, so the two cannot disagree.
+resolves through the same lookups, so the two cannot disagree. A `dataset`
+record is a unit by **membership** — one whose cells are all empty still
+anchors. It is also the D2 §4.2 orphan check: the annotation panel asks it,
+and there is no second resolver. An annotation outlives its section — neither a
+store nor `webworkMergeAnnotations` drops an item whose section or block is
+gone; it is shown degraded.
 `test/woneprpd81_anchorable_units_test.dart` holds the table.
 
 ## Where "beside" lands, and which rule covers a folder
@@ -622,7 +631,8 @@ rule that `tom_webwork_scripts` may not name the *full* D35 tool registry
 (a script's set is that registry filtered by `needsScriptExecution`, so the
 agent → script → agent guard follows the declaration rather than a second
 list) — **S5**, the rule that every class named as an index is an
-instance of the one `WebworkIndex` contract and declares a `build` factory —
+instance of the one `WebworkIndex` contract and declares a `build` factory, and
+that the todo, event and backlink indexes are such instances —
 **TEST-ROOT**, the one seam about tests rather than about `lib/`: no
 test in any package derives a real directory by climbing a fixed number of
 levels (`Directory('..')`, a `join` with an upward segment, `.parent` off the
@@ -791,6 +801,23 @@ The board grammar carries D19's two positions: `tag` as the last `match:`
 facet (an item facet over the todo's `tags`) and the `milestone: { target }`
 block on a manual column, in the key order `name, match, manual, milestone,
 sort, order`. Only their shape is wave 1.
+
+## The table of contents (D2 §6)
+
+`WebworkTocVisitor` walks the rendered tree depth-first, pre-order, following
+child slots in list order and driving a pluggable `WebworkTocGenerator`; each
+call is handed a `WebworkTocPlace` — depth, `WebworkTreePath`, the rebased
+heading and whether the slot is `embedded`. Every entry's heading comes from
+`WebworkRebasedHeading` (below), so the TOC and print name the same level and
+clamp at the same place. An **embedded** slot is part of its host's page: it
+carries its body and its own embeds, not its child sections, so below an
+embedded slot the walk follows embedded slots only — what the serialize visitor
+and the embed frame draw. A reference resolves in the document that holds it,
+so the children of a section reached through an external reference resolve in
+that section's own document. `WebworkTocGeneratorKind` declares the generators
+the roaming `tocGenerators` preference can name — `headlines` (shipped),
+`figures` and `citations` (declared, deferred) — and `generate` runs the
+shipped ones over one walk.
 
 ## Where a heading lands (D5 §6)
 
@@ -1468,7 +1495,7 @@ than a restatement:
 | `keys` | per-scope protected values + per-file entries keyed by URL | `WebworkKdbxKeyStore` |
 | `identity` | one entry, mapped onto `Title` / `UserName` | `WebworkKdbxIdentityStore` |
 | `locations` | per-location entries, keyed by URL | `WebworkKdbxLocationStore`, behind `WebworkLocationRegistry` |
-| `preferences` | one-entry `webwork.content` YAML fragment | `WebworkRoamingPreferences` |
+| `preferences` | one-entry `webwork.content` YAML fragment (`themeMode`, `defaultCategories`, `tocGenerators`) | `WebworkRoamingPreferences` |
 | `scripting` / `collaboration` / `sync` / `ai` | one-entry `webwork.content` YAML fragments | the D32 / D11 / D28 / D13 settings types |
 
 `WebworkSettingsGroups` is the reader-facing registry — a list of groups has to

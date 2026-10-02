@@ -17,6 +17,7 @@ library;
 import 'package:yaml/yaml.dart' as yaml;
 
 import '../model/errors.dart';
+import '../toc/toc.dart';
 import '../yaml/section_codec.dart';
 import '../yaml/yaml_writer.dart';
 
@@ -63,9 +64,20 @@ class WebworkRoamingPreferences {
   /// default set can be stated as one.
   final List<String> defaultCategories;
 
+  /// The TOC generators the user wants run (D2 §6, settings key
+  /// `tocGenerators`). Like [defaultCategories] it is a **set** held as given:
+  /// [canonicalTocGenerators] is the form everything compares and writes.
+  ///
+  /// It roams because it describes what the person wants to see, not what a
+  /// machine can show. A declared-but-deferred kind (`figures`, `citations`)
+  /// is accepted and kept: a build that ships it will run it, and this one
+  /// runs what it has (`WebworkTocVisitor.generate`).
+  final List<WebworkTocGeneratorKind> tocGenerators;
+
   const WebworkRoamingPreferences({
     this.themeMode = WebworkThemeMode.system,
     this.defaultCategories = const [],
+    this.tocGenerators = WebworkTocGeneratorKind.defaults,
   });
 
   /// What a workspace with no settings container does.
@@ -82,21 +94,49 @@ class WebworkRoamingPreferences {
     return List.unmodifiable(unique);
   }
 
+  /// [tocGenerators] as the set it means: de-duplicated, in declaration order.
+  List<WebworkTocGeneratorKind> get canonicalTocGenerators {
+    final named = tocGenerators.toSet();
+    return List.unmodifiable(
+        WebworkTocGeneratorKind.values.where(named.contains));
+  }
+
+  bool get _defaultTocGenerators => _sameKinds(
+      canonicalTocGenerators, WebworkTocGeneratorKind.defaults);
+
+  static bool _sameKinds(
+    List<WebworkTocGeneratorKind> a,
+    List<WebworkTocGeneratorKind> b,
+  ) {
+    if (a.length != b.length) return false;
+    for (var i = 0; i < a.length; i++) {
+      if (a[i] != b[i]) return false;
+    }
+    return true;
+  }
+
   WebworkRoamingPreferences copyWith({
     WebworkThemeMode? themeMode,
     List<String>? defaultCategories,
+    List<WebworkTocGeneratorKind>? tocGenerators,
   }) =>
       WebworkRoamingPreferences(
         themeMode: themeMode ?? this.themeMode,
         defaultCategories: defaultCategories ?? this.defaultCategories,
+        tocGenerators: tocGenerators ?? this.tocGenerators,
       );
 
   // ── Codec ───────────────────────────────────────────────────────────────
 
   static const _keyThemeMode = 'themeMode';
   static const _keyDefaultCategories = 'defaultCategories';
+  static const _keyTocGenerators = 'tocGenerators';
 
-  static const _knownKeys = {_keyThemeMode, _keyDefaultCategories};
+  static const _knownKeys = {
+    _keyThemeMode,
+    _keyDefaultCategories,
+    _keyTocGenerators,
+  };
 
   /// Parses a `webwork.content` fragment. A null or blank fragment is
   /// [defaults] — "the group states nothing" and "the group states the
@@ -172,9 +212,32 @@ class WebworkRoamingPreferences {
       }
     }
 
+    var tocGenerators = WebworkTocGeneratorKind.defaults;
+    if (raw.containsKey(_keyTocGenerators)) {
+      final value = raw[_keyTocGenerators];
+      if (value is! List) {
+        throw WebworkFormatException(
+          'preference "$_keyTocGenerators" must be a list of generator names, '
+          'found ${value.runtimeType}',
+          location: location,
+        );
+      }
+      tocGenerators = [
+        for (final item in value)
+          item is String
+              ? WebworkTocGeneratorKind.parse(item, location: location)
+              : throw WebworkFormatException(
+                  'preference "$_keyTocGenerators" must hold generator names, '
+                  'found $item',
+                  location: location,
+                ),
+      ];
+    }
+
     return WebworkRoamingPreferences(
       themeMode: themeMode,
       defaultCategories: categories,
+      tocGenerators: tocGenerators,
     );
   }
 
@@ -187,6 +250,10 @@ class WebworkRoamingPreferences {
     return {
       if (themeMode != WebworkThemeMode.system) _keyThemeMode: themeMode.name,
       if (categories.isNotEmpty) _keyDefaultCategories: categories.toList(),
+      if (!_defaultTocGenerators)
+        _keyTocGenerators: [
+          for (final kind in canonicalTocGenerators) kind.name,
+        ],
     };
   }
 
@@ -205,6 +272,10 @@ class WebworkRoamingPreferences {
   bool operator ==(Object other) {
     if (other is! WebworkRoamingPreferences) return false;
     if (other.themeMode != themeMode) return false;
+    if (!_sameKinds(
+        other.canonicalTocGenerators, canonicalTocGenerators)) {
+      return false;
+    }
     final mine = canonicalCategories;
     final theirs = other.canonicalCategories;
     if (mine.length != theirs.length) return false;
@@ -215,12 +286,14 @@ class WebworkRoamingPreferences {
   }
 
   @override
-  int get hashCode => Object.hash(themeMode, Object.hashAll(canonicalCategories));
+  int get hashCode => Object.hash(themeMode,
+      Object.hashAll(canonicalCategories), Object.hashAll(canonicalTocGenerators));
 
   @override
   String toString() {
     final categories = canonicalCategories;
     return 'WebworkRoamingPreferences(${themeMode.name}'
-        '${categories.isEmpty ? '' : ', ${categories.length} default categories'})';
+        '${categories.isEmpty ? '' : ', ${categories.length} default categories'}'
+        '${_defaultTocGenerators ? '' : ', TOC: ${canonicalTocGenerators.map((k) => k.name).join('+')}'})';
   }
 }
