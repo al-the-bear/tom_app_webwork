@@ -81,24 +81,13 @@ WebworkDocument handbook(String place) => document(idHbRoot, [
 WebworkDocument appendix(String place) =>
     document(idApp, [text(idApp, 'Appendix $place')]);
 
-/// A text body that draws its embedded children — enough of a body to make
-/// the recursion through the frame observable.
+/// A text body with no blocks, so it places none of its embedded children:
+/// the frame draws them after it (`WebworkSectionBody`, D5 §1.1), which is
+/// enough to make the recursion through the frame observable.
 WebworkContentViewRegistry registry() => WebworkContentViewRegistry()
   ..register(
     WebworkSectionType.text,
-    (context, data) => Column(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        for (final child in data.section.children)
-          if (child.embedded)
-            WebworkEmbedView(
-              refString: child.ref.encode(),
-              scope: data.scope,
-              depth: data.depth + 1,
-              ancestors: data.ancestors,
-            ),
-      ],
-    ),
+    (context, data) => const SizedBox.shrink(),
   );
 
 WebworkAppState shell({WebworkContentViewRegistry? views}) {

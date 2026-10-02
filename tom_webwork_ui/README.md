@@ -60,6 +60,21 @@ more than one document at once:
   pane: no rebasing, no indent, no headline in the body, because the shell owns
   that chrome).
 
+  **`WebworkSectionBody`** is what both the frame and a tab put in that body
+  slot: the registered body, followed by every `embedded: true` child slot the
+  body does not place itself (core's `webworkUnplacedEmbeds`, the D5 §7
+  visitor's rule). A text body places an embed at its `webwork-embed` block, a
+  sheet in its section cell and a script at its D33 §6.3 `//` marker; a
+  checklist, calendar, container or board has no place for one, so its
+  embedded sections (a promoted todo item, an extracted range) are drawn below
+  it — D5 §1.1's "the host is visually unchanged". Each is a
+  `WebworkEmbedView` one level deeper, so the frame's rebasing, depth-8 and
+  cycle guards and "open in a tab" control apply. A `source` view draws only the
+  stored content. The script body itself replaces each marker line with the
+  section it names when it is drawn inside a host; its own editor keeps the
+  marker as an editable line and draws the sections beneath the editor, each
+  labelled with its marker's line.
+
   `WebworkRenderScope` carries the rooting document, the registry and the `$ref`
   resolver as one value, because §3.7 rendering recurses and every level needs
   all three again. `WebworkAppState.renderScopeFor` builds it

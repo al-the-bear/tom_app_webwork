@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 
 import '../content/content_view_registry.dart';
+import '../content/section_renderer.dart';
 import '../shell/app_state.dart';
 import 'script_actions.dart';
 import 'script_controller.dart';
@@ -339,6 +340,13 @@ class _WebworkScriptSectionBodyState extends State<WebworkScriptSectionBody> {
       height: 1.4,
     );
     final lineCount = '\n'.allMatches(_text.text).length + 1;
+    final markers = _markers();
+    // D33 §6.3: "the renderer replaces the marker line with the embedded
+    // section rendered scope-aware". Inside a host the body is a view, so it
+    // can do exactly that.
+    if (widget.data.depth > 0 && markers.isNotEmpty) {
+      return _withMarkersReplaced(theme, mono);
+    }
     // Nullable, because this body is useful without a shell around it: the
     // D5 §5 merge view draws a section read-only, and §3.7's editor is an
     // editor rather than a run button. Where there is no controller there is
@@ -380,6 +388,22 @@ class _WebworkScriptSectionBodyState extends State<WebworkScriptSectionBody> {
                 ),
                 child: _surface(mono, lineCount),
               ),
+            // The own editor keeps the marker as the editable line it is —
+            // moving or deleting it is how the author moves the embed — so the
+            // sections it places are drawn beside the editor, each under the
+            // line it sits at.
+            if (_isOwnEditor && markers.isNotEmpty)
+              if (constraints.hasBoundedHeight)
+                ConstrainedBox(
+                  constraints: BoxConstraints(
+                    maxHeight: constraints.maxHeight * _embedShare,
+                  ),
+                  child: SingleChildScrollView(
+                    child: _markerEmbeds(theme, markers),
+                  ),
+                )
+              else
+                _markerEmbeds(theme, markers),
             if (_diagnostics.isNotEmpty) _diagnosticsStrip(theme),
             if (app != null && _isOwnEditor) _panel(app),
           ],
@@ -387,6 +411,113 @@ class _WebworkScriptSectionBodyState extends State<WebworkScriptSectionBody> {
       ),
     );
   }
+
+  /// The share of a bounded editor's height the marker embeds may take before
+  /// they scroll.
+  static const _embedShare = 0.4;
+
+  /// The D33 §6.3 markers in the source: 1-based line, indentation and the
+  /// reference string, in source order.
+  List<({int line, String indent, String ref})> _markers() {
+    final lines = _source.split('\n');
+    return [
+      for (var i = 0; i < lines.length; i++)
+        if (webworkScriptEmbedMarker.firstMatch(lines[i]) case final match?)
+          (line: i + 1, indent: match.group(1)!, ref: match.group(2)!),
+    ];
+  }
+
+  /// The section a marker names, drawn one level deeper than this body — the
+  /// frame rebases it and guards depth and cycles (D5 §6).
+  Widget _embed(String ref) => WebworkEmbedView(
+        refString: ref,
+        scope: widget.data.scope,
+        depth: widget.data.depth + 1,
+        ancestors: {...widget.data.ancestors, widget.data.section.id},
+      );
+
+  /// The source as a read-only view with every marker line replaced by the
+  /// section it names, at the marker's own indentation (D33 §6.3).
+  Widget _withMarkersReplaced(ThemeData theme, TextStyle? mono) {
+    final lines = _source.split('\n');
+    // A source ends with a newline; the empty line after it is not a line.
+    while (lines.length > 1 && lines.last.isEmpty) {
+      lines.removeLast();
+    }
+    final parts = <Widget>[];
+    final run = <String>[];
+    void flush() {
+      if (run.isEmpty) return;
+      parts.add(SelectableText(run.join('\n'), style: mono));
+      run.clear();
+    }
+
+    for (var i = 0; i < lines.length; i++) {
+      final match = webworkScriptEmbedMarker.firstMatch(lines[i]);
+      if (match == null) {
+        run.add(lines[i]);
+        continue;
+      }
+      flush();
+      parts.add(Padding(
+        key: Key('webwork-script-embed-line-${i + 1}'),
+        // The marker's indentation, in the monospaced cell width the code
+        // around it is drawn in.
+        padding: EdgeInsets.only(
+          left: match.group(1)!.length * ((mono?.fontSize ?? 14) * 0.6),
+          top: 4,
+          bottom: 4,
+        ),
+        child: _embed(match.group(2)!),
+      ));
+    }
+    flush();
+    return Container(
+      key: const Key('webwork-script-source-view'),
+      color: theme.colorScheme.surfaceContainerLowest,
+      padding: const EdgeInsets.all(8),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        mainAxisSize: MainAxisSize.min,
+        children: parts,
+      ),
+    );
+  }
+
+  /// The own editor's list of the sections its markers place, each under the
+  /// line its marker is on.
+  Widget _markerEmbeds(
+    ThemeData theme,
+    List<({int line, String indent, String ref})> markers,
+  ) =>
+      Padding(
+        key: const Key('webwork-script-embeds'),
+        padding: const EdgeInsets.fromLTRB(8, 4, 8, 4),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            for (final marker in markers)
+              Padding(
+                key: Key('webwork-script-embed-line-${marker.line}'),
+                padding: const EdgeInsets.only(top: 4),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text(
+                      'Line ${marker.line}',
+                      style: theme.textTheme.bodySmall?.copyWith(
+                        color: theme.colorScheme.onSurfaceVariant,
+                      ),
+                    ),
+                    _embed(marker.ref),
+                  ],
+                ),
+              ),
+          ],
+        ),
+      );
 
   /// The smallest the editor is drawn where nothing bounds it — about ten
   /// lines, which is enough for a program to be recognisable as one.

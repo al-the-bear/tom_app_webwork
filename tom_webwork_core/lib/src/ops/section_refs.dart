@@ -28,6 +28,27 @@ List<WebworkRef> webworkOutgoingRefs(WebworkSection section) => [
       ...webworkBodyRefs(section),
     ];
 
+/// The embedded child slots of [section] that its body does **not** place.
+///
+/// D5 §1.1: an extraction leaves the host visually unchanged, so every
+/// `embedded: true` slot has to be drawn somewhere in the host. Three bodies
+/// mark the place of a reference themselves — a text body's `webwork_embed`
+/// block, a sheet's section cell, a script's `//` marker (D33 §6.3) — and
+/// draw it there; every other body (a checklist, a calendar, a container, a
+/// board) has no place to put one. What is left over is drawn **after** the
+/// body, which is the rule the D5 §7 serialize visitor applies: a slot whose
+/// reference the body already placed is the same reference a second time,
+/// not a second embed.
+///
+/// Slot order, and a slot repeated in `children` appears once per repetition.
+List<WebworkChild> webworkUnplacedEmbeds(WebworkSection section) {
+  final placed = webworkBodyRefs(section).toSet();
+  return [
+    for (final child in section.children)
+      if (child.embedded && !placed.contains(child.ref)) child,
+  ];
+}
+
 /// The references [section] holds **in its body**.
 List<WebworkRef> webworkBodyRefs(WebworkSection section) {
   final out = <WebworkRef>[];

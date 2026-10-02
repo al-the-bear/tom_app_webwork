@@ -5,6 +5,7 @@ import 'package:tom_webwork_core/tom_webwork_core.dart';
 import '../ai/ai_actions.dart';
 import '../collaboration/annotation_editors.dart';
 import '../content/content_view_registry.dart';
+import '../content/section_renderer.dart';
 import '../controller/workspace_controller.dart';
 import '../navigation/tree.dart';
 import '../scripting/script_actions.dart';
@@ -42,9 +43,11 @@ class WebworkSectionEditor extends StatelessWidget {
         ),
         const Divider(height: 1),
         Expanded(
-          child: app.registry.build(
-            context,
-            WebworkContentViewContext(
+          // The registered body, and the embedded slots it does not place
+          // itself (D5 §1.1): a promoted item stays visible in its list.
+          child: WebworkSectionBody(
+            fillsHeight: true,
+            data: WebworkContentViewContext(
               // Depth 0 — a tab draws the section *as itself*: no rebasing, no
               // indent, no headline in the body, because `_FrameBar` above
               // already names it. The §3.7 frame is for a section drawn inside

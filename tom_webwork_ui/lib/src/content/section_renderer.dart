@@ -180,10 +180,10 @@ class WebworkSectionView extends StatelessWidget {
           // The one table. An unregistered type reaches
           // `WebworkFallbackSectionBody`, which says so — one failure, in one
           // place, instead of a silent `[<type> section <uuid>]` here and a
-          // named one there.
-          scope.registry.build(
-            context,
-            WebworkContentViewContext(
+          // named one there. The embedded slots the body does not place are
+          // drawn below it (D5 §1.1).
+          WebworkSectionBody(
+            data: WebworkContentViewContext(
               scope: scope,
               section: section,
               mode: WebworkViewMode.rendered,
@@ -201,6 +201,99 @@ class WebworkSectionView extends StatelessWidget {
 
   static String _name(WebworkSection section) =>
       section.headline.isNotEmpty ? section.headline : section.id;
+}
+
+/// A section's registered body, followed by the embedded child slots that
+/// body does not place itself.
+///
+/// D5 §1.1: an extraction leaves the host **visually unchanged**. A text body
+/// keeps that promise on its own — the extraction leaves a `webwork-embed`
+/// block where the content was, and the body draws the section there — and so
+/// do a sheet (a section cell) and a script (its `//` marker, D33 §6.3). A
+/// checklist, a calendar, a container or a board has no place in its body for
+/// a reference, so before this a promoted item or an extracted range simply
+/// disappeared from the host it came out of. What those bodies cannot place
+/// is drawn here, after the body, by [webworkUnplacedEmbeds] — the rule the
+/// D5 §7 serialize visitor applies, so a body that places some slots and not
+/// others draws each exactly once.
+///
+/// Each slot is a [WebworkEmbedView] one level deeper: the frame rebases it
+/// (D5 §6), applies the depth-8 and cycle guards, and offers "open in its own
+/// tab" (D6 §3.3) — an embed is a view wherever it is drawn.
+///
+/// Used by the frame and by a tab. A `source` view is the stored content and
+/// draws nothing extra.
+class WebworkSectionBody extends StatelessWidget {
+  const WebworkSectionBody({
+    super.key,
+    required this.data,
+    this.fillsHeight = false,
+  });
+
+  final WebworkContentViewContext data;
+
+  /// Whether the body fills a bounded height — a tab — rather than taking its
+  /// natural height inside a frame's `Column`.
+  ///
+  /// Stated by the caller rather than measured with a `LayoutBuilder`, because
+  /// a frame can sit where its height is asked for intrinsically (a card, a
+  /// cell) and a `LayoutBuilder` cannot answer that question.
+  final bool fillsHeight;
+
+  /// The share of a tab's height the slots may take before they scroll; the
+  /// body keeps the rest, because the body is still the editor.
+  static const double _slotShare = 0.4;
+
+  @override
+  Widget build(BuildContext context) {
+    final body = data.scope.registry.build(context, data);
+    if (data.mode == WebworkViewMode.source) return body;
+    final slots = webworkUnplacedEmbeds(data.section);
+    if (slots.isEmpty) return body;
+    final embeds = Column(
+      key: const Key('webwork-embed-slots'),
+      crossAxisAlignment: CrossAxisAlignment.start,
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        for (var i = 0; i < slots.length; i++)
+          Padding(
+            key: ValueKey('webwork-embed-slot-$i'),
+            padding: const EdgeInsets.only(top: 8),
+            child: WebworkEmbedView(
+              refString: slots[i].ref.encode(),
+              scope: data.scope,
+              depth: data.depth + 1,
+              ancestors: {...data.ancestors, data.section.id},
+            ),
+          ),
+      ],
+    );
+    Widget natural() => Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          mainAxisSize: MainAxisSize.min,
+          children: [body, embeds],
+        );
+    if (!fillsHeight) return natural();
+    return LayoutBuilder(
+      builder: (context, constraints) => !constraints.hasBoundedHeight
+          ? natural()
+          : Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Expanded(child: body),
+                ConstrainedBox(
+                  constraints: BoxConstraints(
+                    maxHeight: constraints.maxHeight * _slotShare,
+                  ),
+                  child: SingleChildScrollView(
+                    padding: const EdgeInsets.symmetric(horizontal: 8),
+                    child: embeds,
+                  ),
+                ),
+              ],
+            ),
+    );
+  }
 }
 
 /// A reference the renderer declined to follow (D5 §6).
