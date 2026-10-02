@@ -1043,15 +1043,19 @@ class WebworkDocument {
   /// Releases the change stream. A document that is closed emits nothing more.
   Future<void> dispose() => _changes.close();
 
-  /// Resolves a `$ref`: internal refs against this document, external refs
-  /// through [resolver]. Returns `null` when
-  /// the target is unknown.
+  /// Resolves a `$ref` held by this document: internal refs against this
+  /// document, external refs through [resolver] **relative to this document's
+  /// own locator** there (format spec §4.1 — `../handbook.webwork` means the
+  /// file beside this one's folder, not a workspace-wide key). Returns `null`
+  /// when the target is unknown.
   WebworkSection? resolveRef(
     WebworkRef ref, {
     WebworkDocumentResolver resolver = const WebworkNoExternalDocuments(),
   }) {
     if (ref.isInternal) return _sections[ref.sectionId];
-    return resolver.documentAt(ref.documentLocator!)?._sections[ref.sectionId];
+    return resolver
+        .documentFrom(this, ref.documentLocator!)
+        ?._sections[ref.sectionId];
   }
 
   /// Deep copy of the whole document. The copy owns its own sections and has

@@ -62,8 +62,11 @@ more than one document at once:
 
   `WebworkRenderScope` carries the rooting document, the registry and the `$ref`
   resolver as one value, because §3.7 rendering recurses and every level needs
-  all three again. `WebworkAppState.renderScopeFor` is the one place a resolver
-  is built. Every content package that draws an embedded or referenced section —
+  all three again. `WebworkAppState.renderScopeFor` builds it
+  (`WebworkRenderScope.over`) over the workspace resolver, which resolves a
+  reference **relative to the document that holds it**; the frame re-roots the
+  scope in a referenced section's own document (`rootedIn`) before drawing it,
+  so that section's references resolve from where they were written. Every content package that draws an embedded or referenced section —
   documents, spreadsheets, calendars, todos — reaches the frame here, which is
   what lets three of them do so without linking `appflowy_editor`. The recursion
   is bounded by D5 §6's cycle guard and depth-8 nesting limit.
@@ -442,7 +445,10 @@ more than one document at once:
   as a move. The section picker (`showWebworkSectionPicker`) lists the
   sections of every open document, filters by headline, shows a pick that
   would close a cycle as unavailable with the cycle named, and opens a
-  document that is not open before any of its sections can be chosen.
+  document that is not open before any of its sections can be chosen. A pick
+  in another document is recorded **relative to the holding document**
+  (`webworkRelativeLocator`), never as the folder this workspace opened it
+  from.
 - **iCalendar import / export (D9 §6.2)** — `runWebworkICalendarImport` and
   `runWebworkICalendarExport`, both driven from the icon bar and appearing
   **with** a section they apply to rather than sitting permanently disabled:

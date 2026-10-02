@@ -386,12 +386,16 @@ class WebworkAppState extends ChangeNotifier {
   /// copy per root of a rule — "resolve against this document, then against
   /// every other open one" — that neither root is the right owner of. The
   /// shell holds the workspace, so the shell answers it.
+  ///
+  /// A reference resolves **relative to the document that holds it** (format
+  /// spec §4.1), through the workspace's open set; a section drawn from
+  /// another document re-roots the scope in that one
+  /// ([WebworkRenderScope.rootedIn]).
   WebworkRenderScope renderScopeFor(WebworkDocument document) =>
-      WebworkRenderScope(
-        document: document,
+      WebworkRenderScope.over(
+        document,
         registry: registry,
-        resolver: (ref) =>
-            document.resolveRef(ref, resolver: workspace.resolver),
+        documents: workspace.resolver,
         onOpenSection: openSectionInTab,
         categoryDefaults: categoryDefaults,
         restructureSheet: (section, shift) =>

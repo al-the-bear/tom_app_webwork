@@ -373,4 +373,12 @@ class _OpenDocumentResolver implements WebworkDocumentResolver {
 
   @override
   WebworkDocument? documentAt(String locator) => _documents[locator]?.document;
+
+  @override
+  String? locatorOf(WebworkDocument document) {
+    for (final entry in _documents.entries) {
+      if (identical(entry.value.document, document)) return entry.key;
+    }
+    return null;
+  }
 }

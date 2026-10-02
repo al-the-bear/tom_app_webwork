@@ -113,6 +113,9 @@ class WebworkSectionView extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    // A section reached through a cross-document reference is drawn in its
+    // own document's scope: its references are written relative to it.
+    final scope = this.scope.rootedIn(section.document);
     // Both guards come before anything is drawn, because both mean "do not
     // follow this reference" — and the difference between them is worth
     // showing. A cycle is a **non-expanding** marker: following it leads back

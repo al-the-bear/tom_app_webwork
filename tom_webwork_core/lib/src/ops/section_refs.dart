@@ -134,7 +134,9 @@ List<WebworkReferenceSite> webworkReferenceSites({
           .where((ref) =>
               !ref.isInternal &&
               ref.sectionId == sectionId &&
-              identical(resolver.documentAt(ref.documentLocator!), document))
+              identical(
+                  resolver.documentFrom(entry.value, ref.documentLocator!),
+                  document))
           .length;
       if (count > 0) {
         sites.add(WebworkReferenceSite(

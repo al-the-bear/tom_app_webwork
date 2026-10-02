@@ -367,6 +367,21 @@ again — no second walk. "Not loaded" and "not there" stay distinct: the first 
 fixable by loading something and is recorded, the second is a broken reference
 that stays broken and is not, because retrying it would loop forever.
 
+**The port is base-aware.** A reference records its document relative to the
+document that holds it (`../handbook.webwork#<uuid>`, format spec §4.1), and a
+resolver keys documents by the locator each is loaded under — so a locator as
+written is not a key. The port answers both directions (`documentAt` for a key,
+`locatorOf` for the base), and every walk resolves through
+`WebworkDocument.resolveRef`, which joins the reference to its **holder's**
+locator with `webworkAbsoluteLocator` (`resolver.documentFrom(holder, …)`). As
+a walk crosses into another document the holder changes with it: the serialize
+visitor, the TOC, the script splice and a cross-document sheet's formulas all
+read a referenced section's own references from that section's document, so a
+nested `#<uuid>` and `appendix/x.webwork` mean what they mean *there*. The
+locator recorded in `unloadedDocuments` is the joined one — exactly what the
+next pass will look up. A holder the resolver cannot place has no base, and its
+locators are taken as written.
+
 **Totality is not enough on its own**, which is the one thing that registry
 taught. The `dataset` entry was registered, total and returned an empty block
 list, so the assertion passed while a dataset section printed as nothing — the

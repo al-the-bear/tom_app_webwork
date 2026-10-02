@@ -638,6 +638,15 @@ class SheetEngine implements WebworkFormulaSheet {
   /// only to recognise a cross-section cycle that comes back to it.
   final String? selfId;
 
+  /// How a reference read **inside another sheet** finds its target, once a
+  /// §2.3 read has crossed into a section [resolveSection] returned.
+  ///
+  /// [resolveSection] is bound to the origin's document, and a reference is
+  /// relative to the document that holds it (format spec §4.1) — so a remote
+  /// sheet's own references resolve through its own document and this port,
+  /// never through the origin's closure.
+  final WebworkDocumentResolver resolver;
+
   /// The D34 §4 backend every formula cell of this sheet is evaluated by.
   /// The scheduler — this class — owns the graph and the order; the backend
   /// only evaluates.
@@ -650,6 +659,7 @@ class SheetEngine implements WebworkFormulaSheet {
     this.sheet, {
     this.resolveSection,
     this.selfId,
+    this.resolver = const WebworkNoExternalDocuments(),
     FormulaEvaluationBackend? backend,
   }) : backend = backend ?? webworkFormulaBackend {
     for (final entry in sheet.cells.entries) {
@@ -845,6 +855,7 @@ class SheetEngine implements WebworkFormulaSheet {
           ? null
           : (ref) => document.resolveRef(ref, resolver: resolver),
       selfId: section.id,
+      resolver: resolver,
       backend: backend,
     );
   }
@@ -934,8 +945,11 @@ class _CrossSheets {
         }
         final within = {...active, key};
         final document = section.document;
-        WebworkSection? resolve(WebworkRef ref) =>
-            document?.resolveRef(ref) ?? _resolve(ref);
+        // The reference is written in [section]'s document: resolved from
+        // there, relative to its locator, not from the origin's.
+        WebworkSection? resolve(WebworkRef ref) => document == null
+            ? _resolve(ref)
+            : document.resolveRef(ref, resolver: _origin.resolver);
         return webworkFormulaCellResult(_origin.backend.evaluate(
           FormulaProgram(cell.formula!, ast),
           FormulaEvaluationContext(

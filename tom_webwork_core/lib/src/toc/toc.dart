@@ -146,8 +146,11 @@ class WebworkTocVisitor {
         continue;
       }
 
+      // A reference is relative to the document holding it (format spec
+      // §4.1): past a cross-document edge, the next level resolves from the
+      // referenced document, not from the one the walk started in.
       _visit(
-        document: document,
+        document: resolved.document ?? document,
         section: resolved,
         depth: childDepth,
         path: childPath,

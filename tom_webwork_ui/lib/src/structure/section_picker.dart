@@ -25,8 +25,11 @@ class WebworkPickedReference {
 }
 
 /// The reference from the document at [fromLocator] to [sectionId] of the
-/// document at [toLocator]: bare `#<uuid>` inside one document, and the
-/// locator the workspace resolves otherwise.
+/// document at [toLocator]: bare `#<uuid>` inside one document, and otherwise
+/// [toLocator] written **relative to** [fromLocator] (format spec §4.1,
+/// [webworkRelativeLocator]) — so the pair keeps resolving wherever the two
+/// are opened from together, and the reference does not record the folder
+/// this workspace happened to open them in.
 WebworkRef webworkReferenceBetween({
   required String fromLocator,
   required String toLocator,
@@ -34,7 +37,9 @@ WebworkRef webworkReferenceBetween({
 }) =>
     fromLocator == toLocator
         ? WebworkRef.section(sectionId)
-        : WebworkRef.section(sectionId).toExternal(toLocator);
+        : WebworkRef.section(sectionId).toExternal(
+            webworkRelativeLocator(from: fromLocator, to: toLocator),
+          );
 
 /// Asks for a section to reference from [host], a section of the document
 /// open at [fromLocator].

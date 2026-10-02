@@ -18,21 +18,26 @@ import 'embed_ref.dart';
 /// rest. Carrying the [registry] into the recursion is what lets the frame
 /// delegate instead of guessing.
 class WebworkRenderScope {
-  /// The document this rendering is **rooted** in.
+  /// The document this rendering is **rooted** in — the one the references
+  /// [resolver] reads are written in.
   ///
-  /// Not necessarily the document the section being drawn belongs to: a
-  /// cross-document `$ref` resolves to a section owned elsewhere, and its
-  /// nested refs are still followed through [resolver], which is built from
-  /// this document plus the open set. That is the behaviour the renderer has
-  /// always had; naming the field "rooted in" is only making it legible.
+  /// A cross-document `$ref` resolves to a section owned elsewhere, and its
+  /// own references are written relative to *its* document (format spec
+  /// §4.1): `#<uuid>` names a section of that document and `../x.webwork` a
+  /// file beside its folder. So the frame draws such a section in
+  /// [rootedIn] its document, never in this one.
   final WebworkDocument document;
 
   /// The one type-dispatch table (D4 §1.2).
   final WebworkContentViewRegistry registry;
 
-  /// Turns a `$ref` into a section, following cross-document references
-  /// through the open set.
+  /// Turns a `$ref` written in [document] into a section, following
+  /// cross-document references through the open set.
   final WebworkSectionResolver resolver;
+
+  /// The open set as the core resolver port — what [rootedIn] resolves a
+  /// referenced document's own references through.
+  final WebworkDocumentResolver documents;
 
   /// Opens a section as a tab of its own, or null where there is no shell to
   /// open one in.
@@ -67,8 +72,50 @@ class WebworkRenderScope {
     required this.document,
     required this.registry,
     required this.resolver,
+    this.documents = const WebworkNoExternalDocuments(),
     this.onOpenSection,
     this.categoryDefaults = const {},
     this.restructureSheet,
   });
+
+  /// The scope over [document] whose [resolver] reads a reference as written
+  /// in [document] — relative to its locator in [documents] — through
+  /// [documents]. The one rule a shell's scope and a referenced document's
+  /// scope are both built by.
+  WebworkRenderScope.over(
+    WebworkDocument document, {
+    required WebworkContentViewRegistry registry,
+    WebworkDocumentResolver documents = const WebworkNoExternalDocuments(),
+    void Function(WebworkSection section)? onOpenSection,
+    Set<String> categoryDefaults = const {},
+    Future<void> Function(WebworkSection section, WebworkSheetShift shift)?
+        restructureSheet,
+  }) : this(
+          document: document,
+          registry: registry,
+          resolver: (ref) => document.resolveRef(ref, resolver: documents),
+          documents: documents,
+          onOpenSection: onOpenSection,
+          categoryDefaults: categoryDefaults,
+          restructureSheet: restructureSheet,
+        );
+
+  /// This scope, re-rooted in [owner] — the document a section being drawn
+  /// belongs to. Itself when [owner] is this scope's document (or unknown).
+  ///
+  /// A section reached through a cross-document reference holds references
+  /// written in its own document; drawing it with this scope's [resolver]
+  /// would read them from the wrong place, and `../x.webwork` from the wrong
+  /// folder.
+  WebworkRenderScope rootedIn(WebworkDocument? owner) =>
+      owner == null || identical(owner, document)
+          ? this
+          : WebworkRenderScope.over(
+              owner,
+              registry: registry,
+              documents: documents,
+              onOpenSection: onOpenSection,
+              categoryDefaults: categoryDefaults,
+              restructureSheet: restructureSheet,
+            );
 }

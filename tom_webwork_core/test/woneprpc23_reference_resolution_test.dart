@@ -29,6 +29,11 @@ const idGone = 'c2300000-0000-4000-8000-0000000000ff';
 const locatorB = '../library.webwork';
 const locatorC = '../appendix.webwork';
 
+/// C as **B** writes it. A reference is relative to the document holding it
+/// (format spec §4.1): B sits at [locatorB], so its sibling C is
+/// `appendix.webwork` from B — the same file A would call [locatorC].
+const locatorCFromB = 'appendix.webwork';
+
 WebworkSection text(String id, String headline, String body,
         {List<WebworkChild>? children}) =>
     WebworkSection(
@@ -76,7 +81,7 @@ WebworkDocument documentA({List<WebworkChild>? hostChildren}) {
 WebworkDocument documentB() {
   final d = WebworkDocument(rootId: idRootB);
   d.adoptSection(text(idRootB, 'Shared chapter', 'shared body',
-      children: [embed(locatorC, idRootC)]));
+      children: [embed(locatorCFromB, idRootC)]));
   return d;
 }
 
@@ -298,4 +303,7 @@ class _CountingResolver implements WebworkDocumentResolver {
     queries.add(locator);
     return documents[locator];
   }
+  @override
+  String? locatorOf(WebworkDocument document) =>
+      WebworkOpenDocuments(documents).locatorOf(document);
 }

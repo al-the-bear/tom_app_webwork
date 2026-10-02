@@ -7,7 +7,7 @@ import '../model/change_event.dart';
 import '../model/document.dart';
 import '../model/ref.dart';
 import '../model/section.dart';
-import '../ops/reference.dart';
+import '../model/locator.dart';
 import 'index_contract.dart';
 
 /// One child slot, seen from the section it points at (D26 §2.1).

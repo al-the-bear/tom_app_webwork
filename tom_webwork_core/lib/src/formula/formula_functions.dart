@@ -9,8 +9,8 @@
 ///    [webworkFormulaCatalog] rather than through a `switch` of its own;
 /// 2. a user or agent **script**, through the `formula` namespace the script
 ///    bridge registers over this same map;
-/// 3. the D4rt formula backend (D34 §4.3), when it is built — its lowered
-///    expressions name these functions.
+/// 3. the D4rt formula backend (D34 §4.3, in `tom_webwork_scripts`) — its
+///    lowered expressions name these functions.
 ///
 /// Seam **S28** is the reason it is a map of named functions rather than a
 /// `switch`: "the same object the catalog resolves for `SUM`" has to be

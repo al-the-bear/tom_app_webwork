@@ -267,10 +267,11 @@ class _Run {
     if (profile.scope != WebworkSerializeScope.subtree) return;
     for (final child in section.children) {
       if (child.embedded) continue;
-      final resolved = _resolve(child.ref);
+      final resolved = _resolve(child.ref, section);
       final childPath = [...path, child.ref.sectionId];
       if (resolved == null) {
-        pages.add(_unresolvedPage(child.ref, hostLevel + 1, childPath));
+        pages.add(
+            _unresolvedPage(child.ref, section, hostLevel + 1, childPath));
         continue;
       }
       if (ancestors.contains(resolved.id)) {
@@ -307,7 +308,7 @@ class _Run {
     }
     final projected = projection(WebworkProjectionContext(
       section: section,
-      document: document,
+      document: _holder(section),
       resolver: resolver,
       today: profile.today,
       // A type with something to report reports it on the same stream the
@@ -331,9 +332,9 @@ class _Run {
 
     return [
       for (final block in projected)
-        ..._rebase(block, hostLevel, depth, ancestors),
+        ..._rebase(block, section, hostLevel, depth, ancestors),
       for (final ref in embedded)
-        ..._expand(ref, hostLevel, depth, ancestors),
+        ..._expand(ref, section, hostLevel, depth, ancestors),
     ];
   }
 
@@ -341,6 +342,7 @@ class _Run {
   /// embeds expand, everything else passes through unchanged.
   List<WebworkSerializedBlock> _rebase(
     WebworkSerializedBlock block,
+    WebworkSection holder,
     int hostLevel,
     int depth,
     Set<String> ancestors,
@@ -349,30 +351,31 @@ class _Run {
       case WebworkHeadingBlock(:final level, :final text):
         return [_heading(hostLevel, level, text)];
       case WebworkEmbedBlock(:final ref):
-        return _expand(ref, hostLevel, depth, ancestors);
+        return _expand(ref, holder, hostLevel, depth, ancestors);
       default:
         return [block];
     }
   }
 
-  /// Expands one embedded `$ref` in place (§7 walk order), one §6 level below
-  /// its host.
+  /// Expands one embedded `$ref` held by [holder] in place (§7 walk order),
+  /// one §6 level below its host.
   List<WebworkSerializedBlock> _expand(
     WebworkRef ref,
+    WebworkSection holder,
     int hostLevel,
     int depth,
     Set<String> ancestors,
   ) {
-    final resolved = _resolve(ref);
+    final resolved = _resolve(ref, holder);
     if (resolved == null) {
       // Order matters: the warning reads the resolver, the text records the
       // locator. Both ask the same question; only one of them has a side
       // effect, so it goes second.
-      warnings.add(_missWarning(ref));
+      warnings.add(_missWarning(ref, holder));
       return [
         WebworkMarkerBlock(
           WebworkMarkerKind.unresolvedReference,
-          _missText(ref),
+          _missText(ref, holder),
           ref: ref,
         ),
       ];
@@ -437,10 +440,11 @@ class _Run {
 
   WebworkSerializedPage _unresolvedPage(
     WebworkRef ref,
+    WebworkSection holder,
     int hostLevel,
     List<String> path,
   ) {
-    warnings.add(_missWarning(ref));
+    warnings.add(_missWarning(ref, holder));
     return WebworkSerializedPage(
       sectionId: ref.sectionId,
       ref: ref,
@@ -449,7 +453,7 @@ class _Run {
       blocks: [
         WebworkMarkerBlock(
           WebworkMarkerKind.unresolvedReference,
-          _missText(ref),
+          _missText(ref, holder),
           ref: ref,
         ),
       ],
@@ -478,8 +482,18 @@ class _Run {
     );
   }
 
-  WebworkSection? _resolve(WebworkRef ref) =>
-      document.resolveRef(ref, resolver: resolver);
+  /// The document holding [section]: the run's own for its sections, and the
+  /// referenced one once the walk has crossed into another document.
+  WebworkDocument _holder(WebworkSection section) =>
+      section.document ?? document;
+
+  /// Resolves [ref] **as written in [holder]'s document**. A reference is
+  /// relative to the document that holds it (format spec §4.1), so once the
+  /// walk has crossed into another document its references resolve from
+  /// there — `#<uuid>` against that document, `../x.webwork` against its
+  /// folder — never from the document the run started in.
+  WebworkSection? _resolve(WebworkRef ref, WebworkSection holder) =>
+      _holder(holder).resolveRef(ref, resolver: resolver);
 
   /// Whether [ref] failed because its **document** is not loaded, as opposed to
   /// because the section is not there.
@@ -488,22 +502,30 @@ class _Run {
   /// is fixable by loading something, the other is a broken reference that will
   /// stay broken. Recorded on the way past, so the caller gets the locator and
   /// not just a sentence about it.
-  bool _isUnloaded(WebworkRef ref) {
+  ///
+  /// The locator recorded is the one the resolver keys documents by — the
+  /// reference's own joined to its holder's — so a caller loads exactly what
+  /// the next walk will look up.
+  bool _isUnloaded(WebworkRef ref, WebworkSection holder) {
     if (ref.isInternal) return false;
-    final locator = ref.documentLocator!;
+    final locator =
+        resolver.locatorFrom(_holder(holder), ref.documentLocator!);
     if (resolver.documentAt(locator) != null) return false;
     unloaded.add(locator);
     return true;
   }
 
   /// The marker text for a reference that did not resolve.
-  String _missText(WebworkRef ref) => _isUnloaded(ref)
-      ? '[reference to an unopened document: ${ref.encode()}]'
-      : '[unresolved reference: ${ref.encode()}]';
+  String _missText(WebworkRef ref, WebworkSection holder) =>
+      _isUnloaded(ref, holder)
+          ? '[reference to an unopened document: ${ref.encode()}]'
+          : '[unresolved reference: ${ref.encode()}]';
 
   /// The warning for the same, said the way a user can act on.
-  String _missWarning(WebworkRef ref) => ref.isInternal ||
-          resolver.documentAt(ref.documentLocator!) != null
+  String _missWarning(WebworkRef ref, WebworkSection holder) =>
+      ref.isInternal ||
+              resolver.documentFrom(_holder(holder), ref.documentLocator!) !=
+                  null
       ? 'Unresolved reference ${ref.encode()}'
       : 'Reference ${ref.encode()} points into "${ref.documentLocator}", '
           'which is not loaded; its content was not included.';
