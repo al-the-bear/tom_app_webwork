@@ -1,6 +1,8 @@
 import '../model/change_event.dart';
 import '../model/conflict.dart';
 import '../model/document.dart';
+import '../model/errors.dart';
+import '../model/format_version.dart';
 import '../model/section.dart';
 import '../yaml/section_codec.dart';
 
@@ -88,12 +90,19 @@ class WebworkMergeResult {
 /// Every surfaced conflict is also stamped onto
 /// [WebworkMergeResult.merged] as a §8.4 [WebworkConflictRecord], so the
 /// document that gets saved is the document that remembers what is unsettled.
+///
+/// **Only copies of one document merge** (§8.3 rule 4). [ours] and [theirs]
+/// with different roots, or with `formatVersion`s of different majors, are
+/// refused with a [WebworkMergeRefusedException] naming [locator] — before
+/// any section is compared, so a refused merge has classified nothing.
 WebworkMergeResult mergeDocuments(
   WebworkDocument ours,
   WebworkDocument theirs, {
   required WebworkDocument base,
   SectionCodec codec = const SectionCodec(),
+  String? locator,
 }) {
+  _refuseUnrelated(ours, theirs, locator);
   // Preferences are document-scoped, not section-scoped, so they have no UUID
   // to merge by — §5.7 settles it by taking the winning manifest's block
   // *whole*. A key-by-key blend could compose a permission set neither side
@@ -208,4 +217,29 @@ WebworkSection _winner(WebworkSection? our, WebworkSection? their) {
   if (our == null) return their!;
   if (their == null) return our;
   return their.modified.isAfter(our.modified) ? their : our;
+}
+
+/// §8.3 rule 4: the inputs must be copies of one document.
+void _refuseUnrelated(
+  WebworkDocument ours,
+  WebworkDocument theirs,
+  String? locator,
+) {
+  if (ours.rootId != theirs.rootId) {
+    throw WebworkMergeRefusedException(
+      'their root sections differ (${ours.rootId} and ${theirs.rootId}).',
+      location: locator,
+    );
+  }
+  final ourMajor =
+      WebworkFormatVersion.parse(ours.formatVersion, location: locator).major;
+  final theirMajor =
+      WebworkFormatVersion.parse(theirs.formatVersion, location: locator).major;
+  if (ourMajor != theirMajor) {
+    throw WebworkMergeRefusedException(
+      'they are in different major format versions '
+      '(${ours.formatVersion} and ${theirs.formatVersion}).',
+      location: locator,
+    );
+  }
 }

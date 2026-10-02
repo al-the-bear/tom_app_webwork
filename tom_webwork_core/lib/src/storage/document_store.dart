@@ -471,7 +471,12 @@ class WebworkDocumentStore {
       return;
     }
     final theirs = await codec.read(storage, open.locator);
-    final result = mergeDocuments(open.document, theirs, base: open.base);
+    final result = mergeDocuments(
+      open.document,
+      theirs,
+      base: open.base,
+      locator: open.locator,
+    );
     open.document = result.merged;
     open.head = head;
     // The container now holds `theirs`, and the merged document is derived

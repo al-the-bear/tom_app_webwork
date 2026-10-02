@@ -6,6 +6,7 @@ import 'package:yaml/yaml.dart' as yaml;
 import '../model/asset.dart';
 import '../model/conflict.dart';
 import '../model/document.dart';
+import '../model/format_version.dart';
 import '../model/preferences.dart';
 import '../model/section.dart';
 import '../store/bundle_store.dart' show webworkHistoryDepth;
@@ -127,20 +128,32 @@ class WebworkKdbxStore {
   /// argument, the meaning and the caller are identical to
   /// `WebworkBundleStore.save(extraHistory: …)`, only the storage mechanism
   /// differs.
+  ///
+  /// `webwork.formatVersion` is stamped [WebworkDocument.currentFormatVersion]
+  /// (a writer always writes its own version, §10); a [file] already declaring
+  /// a newer major is refused with a [WebworkVersionException] naming
+  /// [locator] rather than overwritten.
   void writeInto(
     WebworkDocument doc,
     KdbxFile file, {
     Map<String, WebworkSection> extraHistory = const {},
     List<String>? warnings,
     int historyDepth = webworkHistoryDepth,
+    String? locator,
   }) {
     final meta = file.body.meta.customData;
+    final stored = meta[keyFormatVersion];
+    if (stored != null) {
+      WebworkFormatVersion.checkReadable(stored, location: locator);
+    }
     final oldVersion = int.tryParse(meta[keyVersion] ?? '') ?? doc.version;
     final newVersion = oldVersion + 1;
     meta[keyRootEntry] = doc.rootId;
-    meta[keyFormatVersion] = doc.formatVersion;
+    meta[keyFormatVersion] = WebworkDocument.currentFormatVersion;
     meta[keyVersion] = newVersion.toString();
-    doc.version = newVersion;
+    doc
+      ..version = newVersion
+      ..formatVersion = WebworkDocument.currentFormatVersion;
 
     final group = file.body.rootGroup;
     final existing = <String, KdbxEntry>{};
@@ -641,15 +654,21 @@ class WebworkKdbxStore {
   // ── Read ────────────────────────────────────────────────────────────────
 
   /// Rebuilds the document model from a KDBX file.
-  WebworkDocument read(KdbxFile file) {
+  ///
+  /// A `webwork.formatVersion` with a newer major than this build reads is
+  /// refused with a [WebworkVersionException] naming both versions and
+  /// [locator] (§10); a newer minor loads.
+  WebworkDocument read(KdbxFile file, {String? locator}) {
     final meta = file.body.meta.customData;
     final rootId = meta[keyRootEntry] ??
         (throw StateError('KDBX file has no $keyRootEntry meta custom-data — '
             'not a Webwork container'));
+    final formatVersion =
+        meta[keyFormatVersion] ?? WebworkDocument.currentFormatVersion;
+    WebworkFormatVersion.checkReadable(formatVersion, location: locator);
     final doc = WebworkDocument(
       rootId: rootId,
-      formatVersion:
-          meta[keyFormatVersion] ?? WebworkDocument.currentFormatVersion,
+      formatVersion: formatVersion,
       version: int.tryParse(meta[keyVersion] ?? '') ?? 0,
     );
     final sectionEntries = <String, KdbxEntry>{};

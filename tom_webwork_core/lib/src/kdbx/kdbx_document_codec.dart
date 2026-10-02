@@ -36,7 +36,7 @@ class WebworkKdbxDocumentCodec extends WebworkDocumentCodec {
   Future<WebworkDocument> read(WebworkStorage storage, String locator) async {
     final file = await _open(storage, locator);
     if (file == null) throw WebworkContainerNotFoundException(locator);
-    return store.read(file);
+    return store.read(file, locator: locator);
   }
 
   /// Serializes **unconditionally**, and must never consult `KdbxFile.isDirty`
@@ -87,6 +87,7 @@ class WebworkKdbxDocumentCodec extends WebworkDocumentCodec {
         existing,
         extraHistory: extraHistory,
         warnings: warnings,
+        locator: locator,
       );
       file = existing;
     }

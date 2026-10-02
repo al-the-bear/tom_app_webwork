@@ -263,6 +263,29 @@ void main() {
   });
 
   testWidgets(
+      'WONEPRPD60-W11: a container in a newer major format — the refusal '
+      'names both versions and the location, no retry, nothing opened [1002]',
+      (tester) async {
+    final r = await rig(tester);
+    final manifest = await r.storage.medium.readString('webwork.yaml');
+    await r.storage.medium.writeString(
+      'webwork.yaml',
+      manifest.replaceFirst(
+          RegExp(r'formatVersion: .*'), "formatVersion: '2.0'"),
+    );
+    await open(tester);
+
+    expect(failure(), findsOneWidget);
+    expect(why(tester), contains('format 2.0'));
+    expect(why(tester), contains('format 1.0'));
+    expect(why(tester), contains(locator));
+    expect(retry(), findsNothing);
+    expect(r.log.events.last.fields['error'], 'WebworkVersionException');
+    expect(r.state.workspace.documents, isEmpty);
+    await close(tester);
+  });
+
+  testWidgets(
       'WONEPRPD60-W7: a host explanation is what is shown, and the log still '
       'names the failure [0930]', (tester) async {
     final r = await rig(tester);

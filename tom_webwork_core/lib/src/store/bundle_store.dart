@@ -5,6 +5,8 @@ import 'package:yaml/yaml.dart' as yaml;
 import '../model/asset.dart';
 import '../model/conflict.dart';
 import '../model/document.dart';
+import '../model/errors.dart';
+import '../model/format_version.dart';
 import '../model/preferences.dart';
 import '../model/section.dart';
 import '../model/slug.dart';
@@ -84,27 +86,35 @@ class WebworkBundleStore {
   ///   `.history/` without touching the live files.
   /// * [doc]'s unresolved §8.4 conflicts are listed under `conflicts:`, each
   ///   naming the `.history/` snapshot that holds the auto-losing state.
+  /// * The manifest is stamped [WebworkDocument.currentFormatVersion] — a
+  ///   writer always writes its own version (§10) — and a container already
+  ///   holding a newer major is refused with a [WebworkVersionException]
+  ///   rather than overwritten.
+  /// * Two sections mapping to one file name (§5.2) fail the save with a
+  ///   [WebworkNameCollisionException] before anything is written.
+  ///
+  /// [locator] names the container in those refusals.
   Future<BundleSaveResult> save(
     WebworkDocument doc,
     BundleMedium medium, {
     Map<String, WebworkSection> extraHistory = const {},
     DateTime? now,
     int historyDepth = webworkHistoryDepth,
+    String? locator,
   }) async {
     final timestamp = historyTimestamp(now ?? DateTime.now().toUtc());
     final strip = stripPasswordSections(doc);
     final stripped = strip.document;
 
-    final oldManifest = await _readManifest(medium);
+    final oldManifest = await _readManifest(medium, locator: locator);
     final oldVersion = oldManifest?.version ?? doc.version;
     final newVersion = oldVersion + 1;
     final oldFiles = oldManifest?.sections ?? const <String, String>{};
 
-    final newFiles = <String, String>{};
+    final newFiles = _sectionFileNames(stripped, locator);
     for (final section in stripped.sections.values) {
       final fragment = codec.encode(section);
-      final fileName = sectionFileName(section.id, section.headline);
-      newFiles[section.id] = fileName;
+      final fileName = newFiles[section.id]!;
       final oldFile = oldFiles[section.id];
       if (oldFile != null && await medium.exists(oldFile)) {
         final oldContent = await medium.readString(oldFile);
@@ -184,12 +194,14 @@ class WebworkBundleStore {
     // first could delete the file the record was about to point at.
     await _pruneHistory(medium, conflicts, historyDepth);
 
-    doc.version = newVersion;
+    doc
+      ..version = newVersion
+      ..formatVersion = WebworkDocument.currentFormatVersion;
     await medium.writeString(
       manifestFileName,
       emitYamlDocument({
         'webwork': {
-          'formatVersion': stripped.formatVersion,
+          'formatVersion': WebworkDocument.currentFormatVersion,
           'version': newVersion,
           'root': stripped.rootId,
           'sections': newFiles,
@@ -216,8 +228,13 @@ class WebworkBundleStore {
 
   // ── Load ────────────────────────────────────────────────────────────────
 
-  Future<WebworkDocument> load(BundleMedium medium) async {
-    final manifest = await _readManifest(medium);
+  /// Loads the document [medium] holds.
+  ///
+  /// A manifest whose `formatVersion` has a newer major than this build reads
+  /// is refused with a [WebworkVersionException] naming both versions and
+  /// [locator] (§10); a newer minor loads.
+  Future<WebworkDocument> load(BundleMedium medium, {String? locator}) async {
+    final manifest = await _readManifest(medium, locator: locator);
     if (manifest == null) {
       throw StateError('Bundle has no $manifestFileName manifest');
     }
@@ -317,6 +334,32 @@ class WebworkBundleStore {
       load(MemoryBundleMedium.fromZip(bytes));
 
   // ── Internals ───────────────────────────────────────────────────────────
+
+  /// Every section's §5.2 file name, keyed by section id — computed in full
+  /// before the save writes anything, so a collision fails a save that has
+  /// not touched the container yet.
+  Map<String, String> _sectionFileNames(
+    WebworkDocument stripped,
+    String? locator,
+  ) {
+    final names = <String, String>{};
+    final owners = <String, String>{};
+    for (final section in stripped.sections.values) {
+      final fileName = sectionFileName(section.id, section.headline);
+      final owner = owners[fileName];
+      if (owner != null) {
+        throw WebworkNameCollisionException(
+          fileName: fileName,
+          firstSectionId: owner,
+          secondSectionId: section.id,
+          location: locator,
+        );
+      }
+      owners[fileName] = section.id;
+      names[section.id] = fileName;
+    }
+    return names;
+  }
 
   /// Brings `assets/` in line with what [stripped]'s sections reference, and
   /// returns the manifest `assets:` map (format spec §5.6, D21 §3.3).
@@ -567,14 +610,21 @@ class WebworkBundleStore {
         '${three(time.millisecond)}';
   }
 
-  Future<_Manifest?> _readManifest(BundleMedium medium) async {
+  /// The manifest, or null when [medium] holds none — refused by §10 when it
+  /// declares a newer major format version than this build reads.
+  Future<_Manifest?> _readManifest(
+    BundleMedium medium, {
+    String? locator,
+  }) async {
     if (!await medium.exists(manifestFileName)) return null;
     final raw =
         toPlain(yaml.loadYaml(await medium.readString(manifestFileName)))
             as Map<String, Object?>;
     final body = raw['webwork'] as Map<String, Object?>;
+    final formatVersion = body['formatVersion'].toString();
+    WebworkFormatVersion.checkReadable(formatVersion, location: locator);
     return _Manifest(
-      formatVersion: body['formatVersion'].toString(),
+      formatVersion: formatVersion,
       version: body['version'] as int,
       root: body['root'] as String,
       sections: ((body['sections'] as Map<String, Object?>?) ?? {})

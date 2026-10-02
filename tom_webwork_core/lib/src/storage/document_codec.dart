@@ -82,6 +82,7 @@ class WebworkBundleDocumentCodec extends WebworkDocumentCodec {
       isZip
           ? MemoryBundleMedium.fromZip(await storage.readBytes(locator))
           : await storage.readBundle(locator),
+      locator: locator,
     );
   }
 
@@ -101,6 +102,7 @@ class WebworkBundleDocumentCodec extends WebworkDocumentCodec {
         medium,
         extraHistory: extraHistory,
         now: now,
+        locator: locator,
       );
       return WebworkSerializedChange(
         changeset: WebworkChangeset.singleFile(medium.toZip()),
@@ -115,6 +117,7 @@ class WebworkBundleDocumentCodec extends WebworkDocumentCodec {
       recorder,
       extraHistory: extraHistory,
       now: now,
+      locator: locator,
     );
     return WebworkSerializedChange(
       changeset: recorder.changeset,

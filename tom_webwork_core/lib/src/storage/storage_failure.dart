@@ -9,6 +9,7 @@
 library;
 
 import '../diagnostics/diagnostics.dart';
+import '../model/errors.dart';
 import 'document_store.dart';
 import 'lfs_pointer.dart';
 import 'storage.dart';
@@ -125,6 +126,12 @@ String _sentence(WebworkStorageStep step, Object error, DateTime? now) {
         'been revoked.';
   }
   if (error is WebworkStorageException) return error.message;
+  // The format refusals already say what a person needs — both versions, both
+  // section ids, both roots — so their sentence is shown as it is, not behind
+  // the generic "could not be read" that would hide the remedy.
+  if (error is WebworkVersionException) return error.message;
+  if (error is WebworkNameCollisionException) return error.message;
+  if (error is WebworkMergeRefusedException) return error.message;
   final detail = '$error'.split('\n').first.trim();
   final reason = detail.isEmpty ? '.' : ': $detail';
   // Not a refusal by the backend. On the way in, the bytes arrived and are

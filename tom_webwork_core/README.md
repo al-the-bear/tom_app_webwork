@@ -25,6 +25,24 @@ reconciles *entries*, so document-scoped meta custom-data does not merge at all.
 each mode contributes is *retention* of the losing version: `.history/` in mode
 a, entry history (or the recycle bin, for a deletion) in mode b.
 
+Only copies of one document merge (§8.3 rule 4): inputs whose root sections
+differ, or whose `formatVersion`s have different majors, are refused with
+`WebworkMergeRefusedException` before any section is compared. The store's
+save-time re-merge and the sync unit's pull pass the refusal on — a save fails
+with it, a sync cycle reports it as its error — and the working copy is left
+as it was.
+
+**A newer major format is refused, never misread** (D1 §10).
+`WebworkFormatVersion` parses `"<major>.<minor>"` for both stores. A bundle
+manifest or KDBX meta declaring a newer major than
+`WebworkDocument.currentFormatVersion` is refused on load — and on a save over
+it — with `WebworkVersionException`, whose message names both versions and the
+container's locator; a newer minor loads. Every save writes
+`WebworkDocument.currentFormatVersion`, whatever version the document was read
+in. A bundle save whose sections would share one file name (§5.2) fails with
+`WebworkNameCollisionException`, naming both section ids, before it writes
+anything.
+
 Section references use the unified `[<document-locator>]#<section-uuid>`
 format, byte-identical across all three container formats — and so is a
 section's serialized fragment, which is what lets the same document move
@@ -732,8 +750,10 @@ changes a close would discard.
 turns whatever an open, a create or a save met into a
 `WebworkDiagnosticNotice`: the storage layer's own sentence to show, and
 fields to log that carry the locator and the failure's type and never the
-sentence. `webworkStorageFailureIsRetryable` is true only for a backend that
-did not answer or asked to wait.
+sentence. A format refusal (`WebworkVersionException`,
+`WebworkNameCollisionException`, `WebworkMergeRefusedException`) is shown in
+its own words. `webworkStorageFailureIsRetryable` is true only for a backend
+that did not answer or asked to wait.
 
 ## Which form a file is (D12 §2.1)
 

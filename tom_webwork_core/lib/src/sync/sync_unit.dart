@@ -165,7 +165,12 @@ final class WebworkDocumentSyncUnit implements WebworkSyncUnit {
   @override
   Future<List<WebworkSyncConflict>> pull(String remoteHead) async {
     final theirs = await store.codecFor(locator).read(storage, locator);
-    final result = mergeDocuments(open.document, theirs, base: open.base);
+    final result = mergeDocuments(
+      open.document,
+      theirs,
+      base: open.base,
+      locator: open.locator,
+    );
     open.document = result.merged;
     open.head = remoteHead;
     // The container holds `theirs`, and the merged document is derived from it
