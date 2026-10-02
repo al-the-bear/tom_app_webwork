@@ -7,8 +7,10 @@
 ///
 /// The protocol is the CLI server's existing one, unchanged: JSON-RPC 2.0 in
 /// 4-byte-big-endian-length-prefixed frames over a loopback TCP socket, with
-/// `agentSdk.queryVce` starting a query, `agentSdk.cancelVce` aborting it, and
-/// `agentSdk.chunk` notifications carrying the `SDKMessage`s back. That choice
+/// `agentSdk.queryVce` starting a query, `agentSdk.cancelVce` aborting it,
+/// `agentSdk.chunk` notifications carrying the `SDKMessage`s back, and — for a
+/// request carrying D35 document tools — the server→client `agentSdk.toolCall`
+/// request carrying each tool call back to the app. That choice
 /// is deliberate: the standalone server then implements a **subset of a
 /// protocol that already exists and already has a working peer**, so the
 /// hosted path needs no extension change to be exercised, and "the same CLI
@@ -69,6 +71,24 @@ import 'ai_transport.dart';
 /// this constant would be a cap on model latency wearing the name of a
 /// liveness bound.
 const defaultAiStallTimeout = Duration(seconds: 120);
+
+/// The in-process MCP server name the D35 tools are declared under; the model
+/// sees them as `mcp__webwork__<tool>`.
+const webworkToolServerName = 'webwork';
+
+/// How many model turns a tool-using run may take before the SDK ends it.
+///
+/// Each tool call costs a turn, so a plain completion's `maxTurns: 1` would
+/// end the run at the first call. Bounded all the same: a model that loops
+/// on a refusal must end in an error result the user sees, not run until the
+/// budget is gone. Twenty-four covers a read-modify-verify pass over a dozen
+/// sections, which is more than one instruction in the agent dialog asks for.
+const agentRunMaxTurns = 24;
+
+/// The SDK name of the D35 tool [name] as declared through
+/// [webworkToolServerName].
+String webworkMcpToolName(String name) =>
+    'mcp__${webworkToolServerName}__$name';
 
 /// A connected CLI-server endpoint, reduced to the one operation the AI
 /// adapter needs.
@@ -144,7 +164,11 @@ class CliServerAiChannel {
   /// Only assistant `text` blocks are emitted. `thinking` blocks are
   /// deliberately dropped — they are model scratch space, not the completion,
   /// and forwarding them would put text in the editor the user did not ask
-  /// for. Tool blocks cannot occur: the query disables tools outright.
+  /// for. Tool blocks are not emitted either: without [WebworkAiCompletionRequest.tools]
+  /// the query disables tools outright, and with them a call is answered
+  /// through the reverse request (see [_toolOptions]), not shown as text.
+  /// Text the model writes after a tool call is separated from what it wrote
+  /// before by a blank line, so the turns of a run do not run together.
   ///
   /// **Why this is a controller and not an `async*`.** The seam promises that
   /// cancelling the subscription aborts the remote completion, and an `async*`
@@ -203,6 +227,7 @@ class CliServerAiChannel {
     }
 
     controller.onListen = () {
+      final tools = request.tools;
       final query = _agent.query(
         prompt: request.wirePrompt,
         options: Options(
@@ -210,13 +235,23 @@ class CliServerAiChannel {
           systemPrompt: request.systemPrompt == null
               ? null
               : SystemPromptText(request.systemPrompt!),
-          // A completion, not an agent run: no tools, one turn. The D35
-          // document tools are a separate surface with its own gating; this
-          // transport is the plain-completion path and must not be able to act
-          // on anything.
+          // The SDK's own tools are off in every request: no file, no shell,
+          // no web. A plain completion gets nothing else and one turn — it
+          // must not be able to act on anything. A D35 agent run gets exactly
+          // the document tools it was handed, declared on an in-process MCP
+          // server whose calls come back to [tools] over this connection, and
+          // only those are allowed; `strictMcpConfig` keeps every MCP server
+          // from the far end's own settings out.
           tools: const ToolsList([]),
-          allowedTools: const [],
-          maxTurns: 1,
+          allowedTools: tools == null
+              ? const []
+              : [
+                  for (final declaration in tools.declarations)
+                    webworkMcpToolName(declaration.name),
+                ],
+          mcpServers: tools == null ? null : _toolOptions(tools, noteLiveness),
+          strictMcpConfig: tools == null ? null : true,
+          maxTurns: tools == null ? 1 : agentRunMaxTurns,
           // What makes [stallTimeout] a *gap* bound rather than a disguised
           // budget on model latency. Without this the only messages in a run
           // are `system/init`, the finished assistant message, and the result
@@ -229,6 +264,12 @@ class CliServerAiChannel {
           includePartialMessages: true,
         ),
       );
+
+      // Whether text has been emitted, and whether a tool call has happened
+      // since — together they decide whether the next text starts a new
+      // paragraph.
+      var emittedText = false;
+      var toolCallSinceText = false;
 
       subscription = query.listen(
         (message) {
@@ -249,8 +290,13 @@ class CliServerAiChannel {
           switch (message) {
             case SdkAssistantMessage():
               for (final block in message.content) {
-                if (block is TextBlock && block.text.isNotEmpty) {
-                  controller.add(block.text);
+                if (block is ToolUseBlock) {
+                  toolCallSinceText = true;
+                } else if (block is TextBlock && block.text.isNotEmpty) {
+                  final separate = emittedText && toolCallSinceText;
+                  controller.add(separate ? '\n\n${block.text}' : block.text);
+                  emittedText = true;
+                  toolCallSinceText = false;
                 }
               }
             case SdkResultMessage(isError: true, :final result):
@@ -295,6 +341,51 @@ class CliServerAiChannel {
 
     return controller.stream;
   }
+
+  /// The in-process MCP server that declares [tools] to the model.
+  ///
+  /// It crosses the wire as a **descriptor** — name, version, and each tool's
+  /// name, description and JSON Schema — and the far end rebuilds it into a
+  /// real SDK server: the VS Code extension's `AgentSdkBridge` on the hosted
+  /// path, `webwork_ai_server.js` on the standalone one. When the model calls
+  /// a tool, the far end sends `agentSdk.toolCall {streamId, server, tool,
+  /// args}` back over this same socket; `tom_vscode_scripting_api` routes it to
+  /// the handler here by `streamId`, and the handler's answer is the reply.
+  /// Nothing binds, listens or opens anything (D35 §7.2).
+  ///
+  /// A name the server does not declare has no handler, so the scripting API
+  /// answers it with a JSON-RPC error and nothing reaches [tools]: the SDK only
+  /// ever calls a tool it was given, so such a request is a defect in the far
+  /// end, not a model choice to report as a refusal.
+  ///
+  /// A call is evidence of life, and the far end says nothing while the app
+  /// runs one, so [noteLiveness] restarts the stall clock when a call arrives
+  /// and again when it has been answered.
+  static Map<String, McpServerConfig> _toolOptions(
+    WebworkAiToolSet tools,
+    void Function() noteLiveness,
+  ) => {
+    webworkToolServerName: McpSdkServerConfig(
+      name: webworkToolServerName,
+      tools: [
+        for (final declaration in tools.declarations)
+          SdkMcpTool(
+            name: declaration.name,
+            description: declaration.description,
+            inputSchema: declaration.inputSchema,
+            handler: (args) async {
+              noteLiveness();
+              final answer = await tools.call(
+                declaration.name,
+                args.cast<String, Object?>(),
+              );
+              noteLiveness();
+              return CallToolResult.text(answer.text, isError: answer.isError);
+            },
+          ),
+      ],
+    ),
+  };
 
   /// Whether a `system` event is the SDK announcing that the API rejected the
   /// credential.

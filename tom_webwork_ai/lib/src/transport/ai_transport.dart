@@ -45,11 +45,21 @@ class WebworkAiCompletionRequest {
   /// An optional model override; null means the far end's default.
   final String? model;
 
+  /// The D35 document tools the model may call during this request, or null
+  /// for a plain completion that can act on nothing.
+  ///
+  /// Narrow on purpose, like [context]: the transport is handed declarations
+  /// and a function that answers a call **with text**, never the binding, the
+  /// registry or a document. The tool runs in the app, behind its own gates
+  /// and its password-excluding proxy; the transport only relays.
+  final WebworkAiToolSet? tools;
+
   const WebworkAiCompletionRequest({
     required this.prompt,
     this.context = '',
     this.systemPrompt,
     this.model,
+    this.tools,
   });
 
   /// The single string actually put on the wire.
@@ -59,6 +69,54 @@ class WebworkAiCompletionRequest {
   /// they reach a server, never in what they say to it.
   String get wirePrompt =>
       context.isEmpty ? prompt : '$prompt\n\n---\n\n$context';
+}
+
+/// One tool as the model is told about it: the D35 registry entry's name,
+/// summary and JSON-Schema arguments, unchanged.
+typedef WebworkAiToolDeclaration = ({
+  String name,
+  String description,
+  Map<String, Object?> inputSchema,
+});
+
+/// What a tool call answers the model: the result or the §3.6 refusal, as
+/// text, and whether it is a refusal.
+typedef WebworkAiToolAnswer = ({bool isError, String text});
+
+/// The tools a request offers, reduced to what a transport needs to relay a
+/// call (D35 §7.3).
+final class WebworkAiToolSet {
+  /// Every tool the model may call, generated from the registry.
+  final List<WebworkAiToolDeclaration> declarations;
+
+  /// Runs the call [name] with [arguments] and answers the model. A refusal is
+  /// an answer with `isError: true`, never a throw.
+  final Future<WebworkAiToolAnswer> Function(
+    String name,
+    Map<String, Object?> arguments,
+  ) call;
+
+  const WebworkAiToolSet({required this.declarations, required this.call});
+
+  /// The tool set of [binding]: its registry's declarations, each call
+  /// dispatched back into it — so the gates, the proxy, the §6 audit and the
+  /// §7.4 step record all apply, and nothing here can declare a tool the
+  /// registry does not hold.
+  factory WebworkAiToolSet.fromBinding(WebworkAgentToolBinding binding) =>
+      WebworkAiToolSet(
+        declarations: [
+          for (final tool in binding.registry.tools)
+            (
+              name: tool.name,
+              description: tool.summary,
+              inputSchema: tool.arguments.toJsonSchema(),
+            ),
+        ],
+        call: (name, arguments) async {
+          final answer = await binding.dispatch(name, arguments);
+          return (isError: answer.isError, text: answer.toText());
+        },
+      );
 }
 
 /// The seam. One contract; the hosted and standalone paths implement it and

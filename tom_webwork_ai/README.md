@@ -171,12 +171,32 @@ after the channel closes. Past the bound the socket finishes on its own.
 
 ## Document tools (D35 §7.3)
 
-Both transports report `canUseTools: false`: the CLI-server wire has no route
-for a tool call to come back to the app, so neither can drive the D35 agent
-surface yet, and the shell's agent action stays absent. A request that carries a
-`toolBinding` anyway is refused by `AnthropicWebworkAiProvider` **before
-anything is sent**, because the prompt without its tools would run an agent
-that cannot act while appearing to.
+Both transports report `canUseTools: true` and carry tool calls the same way,
+over the connection the query already uses. When a `WebworkAiRequest` carries a
+`toolBinding`, `AnthropicWebworkAiProvider` hands the transport a
+`WebworkAiToolSet` — the registry's declarations and a function that answers a
+call with text — and `CliServerAiChannel` declares those tools on an in-process
+MCP server (`McpSdkServerConfig` named `webwork`, so the model sees
+`mcp__webwork__<tool>`). The server crosses the wire as a descriptor and the far
+end rebuilds it: the VS Code extension's `AgentSdkBridge` on the hosted path,
+`node/webwork_ai_server.js` on the standalone one. Each call comes back as the
+server→client request `agentSdk.toolCall {streamId, server, tool, args}`, is
+dispatched through `WebworkAgentToolBinding.dispatch` — the registry's gates,
+the password-excluding proxy, the §6 audit and the §7.4 step record — and is
+answered with `{content: [{type: text, text}], isError}`. A refusal is an
+answer with `isError: true`; a tool name the request did not declare has no
+handler and is answered with a JSON-RPC error. No socket, port or pipe is added
+(D35 §7.2).
+
+Such a query has the SDK's own tools off (`tools: []`), `allowedTools` exactly
+the declared document tools, `strictMcpConfig: true` so no MCP server from the
+far end's settings is reachable, and `maxTurns: agentRunMaxTurns` (24) instead
+of a plain completion's 1. A request without a binding is a plain completion
+exactly as before: no tools, no MCP server, one turn.
+
+A provider whose transport reports `canUseTools: false` and is handed a
+`toolBinding` anyway refuses it **before anything is sent**, because the prompt
+without its tools would run an agent that cannot act while appearing to.
 
 ## Entry point
 

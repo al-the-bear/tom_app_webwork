@@ -84,11 +84,15 @@ class AnthropicWebworkAiProvider implements WebworkAiProvider {
       );
     }
 
+    final binding = request.toolBinding;
     final completion = WebworkAiCompletionRequest(
       prompt: request.prompt,
       context: request.context,
       systemPrompt: systemPrompt,
       model: model ?? request.parameters['model'] as String?,
+      // D35 §7.3: the binding's registry, declared to the model for this
+      // request only; each call is dispatched back into the binding.
+      tools: binding == null ? null : WebworkAiToolSet.fromBinding(binding),
     );
 
     return transport.complete(completion).handleError((Object error) {

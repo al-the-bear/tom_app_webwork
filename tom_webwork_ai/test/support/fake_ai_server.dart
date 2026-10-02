@@ -74,6 +74,15 @@ enum FakeAiServerBehaviour {
   /// `system/api_retry` events carrying `error_status: 529` /
   /// `error: server_error`, then the answer.
   retryThenAnswer,
+
+  /// What the Agent SDK does with a query that declares in-process tools:
+  /// one assistant message with [FakeAiServer.replies]' first entry and a
+  /// `tool_use` block, then one `agentSdk.toolCall` **request** per entry of
+  /// [FakeAiServer.toolCalls], sent back over the same socket and each
+  /// awaited before the next, then an assistant message with the remaining
+  /// replies, then `done`. The client's answers land in
+  /// [FakeAiServer.toolAnswers].
+  callTools,
 }
 
 class FakeAiServer {
@@ -105,6 +114,17 @@ class FakeAiServer {
 
   /// Stream ids that received an `agentSdk.cancelVce`.
   final List<String> cancelled = [];
+
+  /// The calls made under [FakeAiServerBehaviour.callTools], in order:
+  /// `(server, tool, args)`.
+  List<(String, String, Map<String, Object?>)> toolCalls = const [];
+
+  /// The client's whole JSON-RPC answer to each `agentSdk.toolCall`, in order.
+  final List<Map<String, dynamic>> toolAnswers = [];
+
+  /// Reverse requests awaiting the client's answer, by id.
+  final Map<Object?, Completer<Map<String, dynamic>>> _pending = {};
+  int _nextRequestId = 1;
 
   FakeAiServer._(
     this._server, {
@@ -200,6 +220,12 @@ class FakeAiServer {
     final method = message['method'] as String?;
     final params = (message['params'] as Map?)?.cast<String, dynamic>() ?? {};
 
+    if (method == null && id != null) {
+      // The client's answer to a reverse request.
+      _pending.remove(id)?.complete(message);
+      return;
+    }
+
     switch (method) {
       case 'workspace.getInfoVce':
         _reply(socket, id, {
@@ -256,6 +282,8 @@ class FakeAiServer {
           case FakeAiServerBehaviour.retryThenAnswer:
             unawaited(_retry(socket, streamId,
                 status: 529, error: 'server_error', beats: thinkingBeats));
+          case FakeAiServerBehaviour.callTools:
+            unawaited(_callTools(socket, streamId));
         }
       case 'agentSdk.cancelVce':
         cancelled.add(params['streamId'] as String);
@@ -357,6 +385,52 @@ class FakeAiServer {
         'message': {
           'content': [
             {'type': 'text', 'text': replies.join()},
+          ],
+        },
+      },
+    });
+    _notify(socket, {'streamId': streamId, 'done': true});
+  }
+
+  /// Runs the [toolCalls] script; see [FakeAiServerBehaviour.callTools].
+  Future<void> _callTools(Socket socket, String streamId) async {
+    _notify(socket, {
+      'streamId': streamId,
+      'message': {
+        'type': 'assistant',
+        'message': {
+          'content': [
+            if (replies.isNotEmpty) {'type': 'text', 'text': replies.first},
+            for (final (_, tool, args) in toolCalls)
+              {'type': 'tool_use', 'id': 'toolu_$tool', 'name': tool, 'input': args},
+          ],
+        },
+      },
+    });
+    for (final (server, tool, args) in toolCalls) {
+      final id = 'fake-srv-${_nextRequestId++}';
+      final answer = Completer<Map<String, dynamic>>();
+      _pending[id] = answer;
+      _write(socket, {
+        'jsonrpc': '2.0',
+        'id': id,
+        'method': 'agentSdk.toolCall',
+        'params': {
+          'streamId': streamId,
+          'server': server,
+          'tool': tool,
+          'args': args,
+        },
+      });
+      toolAnswers.add(await answer.future);
+    }
+    _notify(socket, {
+      'streamId': streamId,
+      'message': {
+        'type': 'assistant',
+        'message': {
+          'content': [
+            for (final reply in replies.skip(1)) {'type': 'text', 'text': reply},
           ],
         },
       },

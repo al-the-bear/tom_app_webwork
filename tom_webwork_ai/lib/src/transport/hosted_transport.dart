@@ -159,13 +159,14 @@ class HostedCliServerAiTransport implements WebworkAiTransport {
   ///
   /// `canEmbed` is false and stays false: Anthropic exposes no embeddings API,
   /// so §6 semantic search degrades to lexical for the whole of wave 1.
-  /// `canUseTools` is false because this transport disables tools outright —
-  /// it is the completion path; D35's tool surface is a separate one.
+  /// `canUseTools` is true: a request carrying D35 tools declares them on an
+  /// in-process MCP server the extension rebuilds, and each call comes back
+  /// over this connection as `agentSdk.toolCall` (see [CliServerAiChannel]).
   @override
   WebworkAiCapabilities get capabilities => const WebworkAiCapabilities(
         canComplete: true,
         canEmbed: false,
-        canUseTools: false,
+        canUseTools: true,
         maxContextTokens: 180000,
       );
 

@@ -6,19 +6,30 @@ hand.
 
 ## What it is
 
-A ~200-line Node process that speaks the **VS Code CLI server's existing wire**
+A small Node process that speaks the **VS Code CLI server's existing wire**
 — JSON-RPC 2.0 in 4-byte-big-endian-length-prefixed frames over a loopback TCP
-socket — and implements exactly three of its methods:
+socket — and implements exactly four of its methods:
 
 | Direction | Method | Purpose |
 | --- | --- | --- |
 | client → server | `agentSdk.queryVce` | start a streaming completion |
 | client → server | `agentSdk.cancelVce` | abort a running completion |
 | server → client | `agentSdk.chunk` | stream `SDKMessage`s back |
+| server → client | `agentSdk.toolCall` | ask the app to run a D35 document tool |
 
 Nothing else exists here: no `workspace.*`, no `tom_todo.*`, no
-`executeExpressionVcb`, no reverse RPC. That is the point — Webwork's AI button
-needs a completion, not an editor.
+`executeExpressionVcb`. That is the point — Webwork's AI needs a completion and
+its own document tools, not an editor.
+
+`agentSdk.toolCall` is the extension's own reverse request, so a tool call
+crosses both transports identically. A query whose `options.mcpServers` holds
+`{type:'sdk'}` descriptors has each rebuilt into a real `createSdkMcpServer()`
+(JSON Schema → Zod mechanically: string, integer, number, boolean, array,
+object, string enums; `zod` is the SDK's peer). Each tool handler sends
+`agentSdk.toolCall {streamId, server, tool, args}` back over the same socket
+and awaits the app's `CallToolResult`. The tools run in the app; this process
+only relays. A pending call is rejected when its query is cancelled or ends, or
+the socket closes.
 
 Speaking the *existing* protocol rather than a new one is deliberate. It means
 the hosted path (a running VS Code) works with no extension change at all, and
@@ -85,9 +96,11 @@ Code CLI server uses, so both can run at once — and prints it on stdout.
 - **The credential arrives in the environment** (`ANTHROPIC_API_KEY`), never on
   a command line, never through a shell. It is passed to the Agent SDK and is
   never logged, echoed, or sent to a client.
-- **Tools are disabled by the caller.** The Dart side sends `tools: []`,
-  `allowedTools: []`, `maxTurns: 1`. This is the plain-completion path; the D35
-  document tools are a separate surface with their own gating.
+- **The SDK's own tools are off.** A plain completion arrives with
+  `tools: []`, `allowedTools: []`, `maxTurns: 1`. A query that carries document
+  tools has, whatever the caller sent, `tools: []`, `allowedTools` exactly the
+  relayed `mcp__<server>__<tool>` names and `strictMcpConfig: true` set here —
+  no file, shell or user-configured MCP tool is reachable.
 
 ## Packaging
 

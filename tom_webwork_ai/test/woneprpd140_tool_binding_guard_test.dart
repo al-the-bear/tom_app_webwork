@@ -1,6 +1,7 @@
 /// woneprpd140 — D35 §7.3: a provider that reports no tool use never sees a
-/// tool declaration. The wave-1 transports report `canUseTools: false`, so a
-/// request carrying a binding is refused before anything is sent — sending the
+/// tool declaration. A transport that reports `canUseTools: false` (the
+/// fixture here; both wave-1 transports report true since woneqr27) makes a
+/// request carrying a binding refused before anything is sent — sending the
 /// prompt without its tools would run an agent that cannot act while appearing
 /// to.
 library;

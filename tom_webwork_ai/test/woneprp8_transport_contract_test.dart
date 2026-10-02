@@ -103,9 +103,8 @@ void main() {
         // Anthropic exposes no embeddings API, so semantic search degrades to
         // lexical for the whole of wave 1 (§6, §8).
         expect(transport.capabilities.canEmbed, isFalse);
-        // The completion path disables tools outright; D35 is a separate
-        // surface.
-        expect(transport.capabilities.canUseTools, isFalse);
+        // Both carry a D35 tool call back as `agentSdk.toolCall` (woneqr27).
+        expect(transport.capabilities.canUseTools, isTrue);
         expect(transport.capabilities.maxContextTokens, greaterThan(0));
       });
 

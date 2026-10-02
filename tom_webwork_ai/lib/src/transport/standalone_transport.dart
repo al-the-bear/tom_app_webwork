@@ -173,7 +173,7 @@ class StandaloneNodeAiTransport implements WebworkAiTransport {
   WebworkAiCapabilities get capabilities => const WebworkAiCapabilities(
         canComplete: true,
         canEmbed: false,
-        canUseTools: false,
+        canUseTools: true,
         maxContextTokens: 180000,
       );
 

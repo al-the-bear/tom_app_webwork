@@ -9,16 +9,35 @@
  * what makes the hosted path testable without touching the VS Code extension,
  * and what makes "the same interface" literal.
  *
- * It implements only the three methods the Anthropic binding needs:
+ * It implements only the methods the Anthropic binding needs:
  *
  *   - `agentSdk.queryVce`  {streamId, prompt, options} -> {success, streamId}
  *   - `agentSdk.cancelVce` {streamId}                  -> {success}
  *   - `agentSdk.chunk`     (notification, server->client)
+ *   - `agentSdk.toolCall`  (request, server->client)
+ *                          {streamId, server, tool, args} -> CallToolResult
  *
  * and nothing else. There is no `workspace.*`, no `tom_todo.*`, no
- * `executeExpressionVcb`, and no reverse RPC. A document editor's AI button has
- * no business reaching any of them, and a surface that does not exist cannot be
- * misused.
+ * `executeExpressionVcb`. A document editor's AI button has no business
+ * reaching any of them, and a surface that does not exist cannot be misused.
+ *
+ * ## Document tools (D35 §7)
+ *
+ * `agentSdk.toolCall` is the one reverse request, and it is the VS Code
+ * extension's own (`AgentSdkBridge`, the Dart-defined tools of
+ * `tom_vscode_scripting_api`), so both transports carry a tool call the same
+ * way. A query whose `options.mcpServers` holds `{type:'sdk'}` *descriptors*
+ * (name, version, and each tool's name, description and JSON Schema) has each
+ * one rebuilt here into a real `createSdkMcpServer()`. Every tool's handler
+ * sends `agentSdk.toolCall` back over **the socket the query arrived on** and
+ * awaits the client's JSON-RPC answer — the `CallToolResult` the Dart
+ * `WebworkAgentToolBinding` produced. No new socket, port or pipe (D35 §7.2):
+ * the tools run in the app, this process only relays.
+ *
+ * Such a query gets the SDK's own tools switched off here, whatever the caller
+ * sent: `tools: []`, `allowedTools` exactly the relayed MCP tools, and
+ * `strictMcpConfig`, so no file, shell or user-configured MCP tool can be
+ * reached through the document editor.
  *
  * ## Lifecycle
  *
@@ -52,8 +71,19 @@ const CHUNK_METHOD = 'agentSdk.chunk';
 /** The stdout line the Dart side waits for. */
 const READY_PREFIX = 'WEBWORK_AI_SERVER_READY ';
 
+/** The reverse request a relayed tool handler is invoked over (mirrors the extension). */
+const TOOL_CALL_METHOD = 'agentSdk.toolCall';
+
 /** Live queries by streamId, so `agentSdk.cancelVce` can abort them. */
 const controllers = new Map();
+
+/**
+ * Reverse requests awaiting the client's answer, by JSON-RPC id:
+ * `{ streamId, resolve, reject }`. Rejected when their query is aborted or the
+ * socket closes, so a tool handler never waits on a client that has gone.
+ */
+const pendingRequests = new Map();
+let nextRequestId = 1;
 
 /** Lazily-loaded, ESM-only Agent SDK. */
 let sdkPromise = null;
@@ -99,11 +129,146 @@ function createFrameReader(onMessage, onProtocolError) {
 }
 
 // ---------------------------------------------------------------------------
-// The three methods.
+// The client -> server methods and the chunk notification.
 // ---------------------------------------------------------------------------
 
 function sendChunk(socket, params) {
     writeMessage(socket, { jsonrpc: '2.0', method: CHUNK_METHOD, params });
+}
+
+// ---------------------------------------------------------------------------
+// The reverse request: a tool call answered by the client.
+// ---------------------------------------------------------------------------
+
+/**
+ * Sends [method] to the client over [socket] and resolves with its answer.
+ * Settled by `handleReply`; rejected by `rejectPending` when the query is
+ * aborted or the socket closes.
+ */
+function requestClient(socket, streamId, method, params) {
+    const id = `webwork-srv-${nextRequestId++}`;
+    return new Promise((resolve, reject) => {
+        pendingRequests.set(id, { streamId, resolve, reject });
+        try {
+            writeMessage(socket, { jsonrpc: '2.0', id, method, params });
+        } catch (err) {
+            pendingRequests.delete(id);
+            reject(err);
+        }
+    });
+}
+
+/** Settles the pending request a client reply answers. Unknown ids are dropped. */
+function handleReply(message) {
+    const pending = pendingRequests.get(message.id);
+    if (!pending) return;
+    pendingRequests.delete(message.id);
+    if (message.error) {
+        const text =
+            message.error && message.error.message
+                ? message.error.message
+                : JSON.stringify(message.error);
+        pending.reject(new Error(text));
+    } else {
+        pending.resolve(message.result);
+    }
+}
+
+/** Rejects every pending request — of [streamId], or all when it is null. */
+function rejectPending(streamId, reason) {
+    for (const [id, pending] of pendingRequests) {
+        if (streamId === null || pending.streamId === streamId) {
+            pendingRequests.delete(id);
+            pending.reject(new Error(reason));
+        }
+    }
+}
+
+/**
+ * JSON Schema -> Zod raw shape, the subset the D35 registry declares (string,
+ * integer, number, boolean, array, object, string enums). The same mechanical
+ * conversion as the VS Code extension's `toRawShape`, so a tool reads the same
+ * to the model over either transport. Anything else becomes `unknown()` and is
+ * validated where the tool runs — by the registry, before any document access.
+ */
+function toRawShape(z, schema) {
+    function property(prop) {
+        if (!prop || typeof prop !== 'object') return z.unknown();
+        const values = Array.isArray(prop.enum)
+            ? prop.enum.filter((v) => typeof v === 'string')
+            : [];
+        if (values.length > 0) return z.enum(values);
+        switch (prop.type) {
+            case 'string':
+                return z.string();
+            case 'integer':
+                return z.number().int();
+            case 'number':
+                return z.number();
+            case 'boolean':
+                return z.boolean();
+            case 'array':
+                return z.array(prop.items ? property(prop.items) : z.unknown());
+            case 'object':
+                return z.record(z.string(), z.unknown());
+            default:
+                return z.unknown();
+        }
+    }
+    const shape = {};
+    const properties = (schema && schema.properties) || {};
+    const required = new Set(Array.isArray(schema && schema.required) ? schema.required : []);
+    for (const [name, prop] of Object.entries(properties)) {
+        let type = property(prop);
+        if (prop && typeof prop.description === 'string' && prop.description) {
+            type = type.describe(prop.description);
+        }
+        shape[name] = required.has(name) ? type : type.optional();
+    }
+    return shape;
+}
+
+/**
+ * Rebuilds the `{type:'sdk'}` descriptors in [mcpServers] into real in-process
+ * MCP servers whose handlers relay to the client. Returns the rebuilt map and
+ * the `mcp__<server>__<tool>` names it declares; null when there are none.
+ */
+async function buildToolServers(sdk, socket, streamId, mcpServers) {
+    const entries = Object.entries(mcpServers || {}).filter(
+        ([, value]) => value && typeof value === 'object' && value.type === 'sdk',
+    );
+    if (entries.length === 0) return null;
+    // `zod` is the Agent SDK's declared peer, installed beside it (the
+    // packaging suite checks it is present), and the one `tool()` expects.
+    const z = (await import('zod')).z;
+    const servers = {};
+    const toolNames = [];
+    for (const [serverName, descriptor] of entries) {
+        const tools = (descriptor.tools || []).map((t) => {
+            toolNames.push(`mcp__${serverName}__${t.name}`);
+            return sdk.tool(
+                t.name,
+                t.description || '',
+                toRawShape(z, t.inputSchema || {}),
+                (args) =>
+                    requestClient(socket, streamId, TOOL_CALL_METHOD, {
+                        streamId,
+                        server: serverName,
+                        tool: t.name,
+                        args: args || {},
+                    }),
+            );
+        });
+        servers[serverName] = sdk.createSdkMcpServer({
+            name: descriptor.name || serverName,
+            version: descriptor.version || '1.0.0',
+            // Declared up front rather than deferred behind tool search: with
+            // the SDK's own tools off there is no tool search to find them.
+            alwaysLoad: true,
+            tools,
+        });
+    }
+    return { servers, toolNames };
 }
 
 async function startQuery(socket, params) {
@@ -133,7 +298,17 @@ async function startQuery(socket, params) {
 
     let stream;
     try {
-        stream = sdk.query({ prompt, options: { ...callerOptions, abortController } });
+        const options = { ...callerOptions, abortController };
+        const relayed = await buildToolServers(sdk, socket, streamId, callerOptions.mcpServers);
+        if (relayed) {
+            // Only the relayed document tools: no built-in file or shell tool,
+            // no MCP server from the user's settings (see the file header).
+            options.mcpServers = relayed.servers;
+            options.tools = [];
+            options.allowedTools = relayed.toolNames;
+            options.strictMcpConfig = true;
+        }
+        stream = sdk.query({ prompt, options });
     } catch (err) {
         sendChunk(socket, { streamId, error: errorMessage(err) });
         controllers.delete(streamId);
@@ -160,6 +335,7 @@ async function pump(socket, streamId, stream) {
         }
     } finally {
         controllers.delete(streamId);
+        rejectPending(streamId, 'The query ended.');
     }
 }
 
@@ -169,6 +345,7 @@ function cancelQuery(params) {
         controller.abort();
         controllers.delete(params.streamId);
     }
+    rejectPending(params.streamId, 'The query was cancelled.');
     return { success: true };
 }
 
@@ -187,6 +364,11 @@ function handleConnection(socket) {
             async (message) => {
                 const { id, method, params } = message;
                 if (id === undefined) return; // a notification; we expect none
+                if (method === undefined) {
+                    // The client's answer to a reverse request (a tool call).
+                    handleReply(message);
+                    return;
+                }
                 try {
                     let result;
                     switch (method) {
@@ -229,6 +411,7 @@ function handleConnection(socket) {
     socket.on('close', () => {
         for (const controller of controllers.values()) controller.abort();
         controllers.clear();
+        rejectPending(null, 'The client disconnected.');
     });
 }
 
