@@ -7,12 +7,9 @@
 /// hold without anything new for them to know about.
 library;
 
-import '../formula/formula_engine.dart';
-import '../formula/formula_rewrite.dart';
 import '../model/change_event.dart';
 import '../model/document.dart';
 import '../model/ref.dart';
-import '../model/rich_text_sets.dart';
 import '../model/section.dart';
 import 'section_refs.dart';
 
@@ -113,13 +110,6 @@ String webworkInstantiateTemplate({
     return crossDocument ? ref.toExternal(sourceLocator!) : ref;
   }
 
-  String remapString(String raw) {
-    try {
-      return remap(WebworkRef.parse(raw)).encode();
-    } on FormatException {
-      return raw; // a malformed reference is a placeholder, kept as it is
-    }
-  }
 
   final stamp = (now ?? DateTime.now()).toUtc();
   final copies = [
@@ -132,7 +122,6 @@ String webworkInstantiateTemplate({
             ? false
             : from.sections[id]!.template,
         remap: remap,
-        remapString: remapString,
       ),
   ];
 
@@ -186,13 +175,12 @@ WebworkSection _copy(
   required DateTime at,
   required bool template,
   required WebworkRef Function(WebworkRef) remap,
-  required String Function(String) remapString,
 }) => WebworkSection(
   id: id,
   headline: original.headline,
   type: original.type,
   categories: original.categories,
-  content: _remapBody(original, remap, remapString),
+  content: webworkRemapBodyRefs(original, remap),
   children: [
     for (final child in original.children) child.withRef(remap(child.ref)),
   ],
@@ -201,74 +189,3 @@ WebworkSection _copy(
   presentation: original.presentation,
   template: template,
 );
-
-/// [section]'s content with every body reference passed through the remap —
-/// the four body places `webworkBodyRefs` reads, plus the sheet a formula
-/// names (D7 §2.3), which is a reference too.
-Map<String, Object?> _remapBody(
-  WebworkSection section,
-  WebworkRef Function(WebworkRef) remap,
-  String Function(String) remapString,
-) {
-  final content = _thaw(section.content) as Map<String, Object?>;
-  switch (section.type) {
-    case WebworkSectionType.text:
-      void walk(Object? nodes) {
-        if (nodes is! List) return;
-        for (final node in nodes) {
-          if (node is! Map) continue;
-          if (node['type'] == webworkEmbedBlockType) {
-            final data = node['data'] ?? node['attributes'];
-            final raw = data is Map ? data[webworkEmbedRefKey] : null;
-            if (raw is String) data[webworkEmbedRefKey] = remapString(raw);
-          }
-          walk(node['children']);
-        }
-      }
-      walk(content['blocks']);
-    case WebworkSectionType.spreadsheet:
-      final cells = content['cells'];
-      if (cells is Map) {
-        for (final cell in cells.values) {
-          if (cell is! Map) continue;
-          final raw = cell[r'$ref'];
-          if (raw is String) cell[r'$ref'] = remapString(raw);
-          final formula = cell['formula'];
-          if (formula is String) {
-            cell['formula'] = webworkRewriteFormula(
-              formula,
-              (reference) => switch (reference) {
-                CellReference(:final sheet?) || RangeReference(:final sheet?) =>
-                  webworkReferenceInSheet(reference, remapString(sheet)),
-                _ => reference,
-              },
-            );
-          }
-        }
-      }
-    case WebworkSectionType.script:
-      final source = content['source'];
-      if (source is String) {
-        content['source'] = [
-          for (final line in source.split('\n'))
-            switch (webworkScriptEmbedMarker.firstMatch(line)) {
-              final match? => webworkScriptEmbedMarkerLine(
-                remap(WebworkRef.parse(match.group(2)!)),
-                indent: match.group(1)!,
-              ),
-              null => line,
-            },
-        ].join('\n');
-      }
-    default:
-      break;
-  }
-  return content;
-}
-
-/// A mutable deep copy of a frozen content value.
-Object? _thaw(Object? value) => switch (value) {
-  Map() => {for (final e in value.entries) '${e.key}': _thaw(e.value)},
-  List() => [for (final v in value) _thaw(v)],
-  _ => value,
-};

@@ -564,9 +564,10 @@ cross-parent `moveChild` each run as one `runGroup`, so a step that throws — a
 parent that does not exist — rolls the others back and records nothing, and a
 synchronous group's rollback also restores `dirty` and `unsavedSectionIds`.
 The root cannot be deleted or detached, `attachSection` refuses an id the
-document already holds, and `webworkIntegrateReferences` checks every section it is
-about to copy against the host before it copies any (D2 §2.3: every mutation
-leaves a document that serializes).
+document already holds, and `webworkIntegrateReferences` plans every copy
+against the host before it writes any, keeping a section the host already holds
+rather than copying over it (D2 §2.3: every mutation leaves a document that
+serializes).
 
 **Construction is not a write.** `WebworkDocument.of(rootId:, sections:)` builds
 a document from sections — a new document, a scratch document, a test fixture —
@@ -775,6 +776,44 @@ subtree then names that document, and the copies bring their images (D21 §8).
 mints their ids — what the D32 DOM uses to mint them before its command
 crosses an isolate, so a script's replica and the owner end up with the same
 sections. Placeholder substitution (D27 §4) is wave-2 work and not performed.
+
+## Integrating references on save (D5 §4)
+
+`webworkIntegrateReferences` turns external references into internal content.
+The save flow hands it a list of `WebworkIntegration`s — a source locator as
+the resolver keys it, the section UUIDs to bring in (null: every section the
+saving document references there), and `deep` or `shallow` per source — plus
+the resolver it reads the sources through and whether the saving document is
+encrypted.
+
+* **Collect.** `shallow` takes exactly the selected sections; `deep` follows
+  them through child slots **and** body references — `webwork_embed` blocks,
+  sheet section cells, script markers (`webworkOutgoingRefs`).
+* **Dedupe.** A UUID the saving document already holds, or one an earlier
+  integration in the same set copied, is kept as it is: the existing copy wins
+  and is never overwritten (`dedupedIds`).
+* **Rewrite.** Every reference is resolved from the document that holds it.
+  A reference to a collected section becomes `#<uuid>` — a slot and the body
+  reference beside it together (`webworkRemapBodyRefs`, the rewriter template
+  stamping uses too). From a copy, a reference to an uncollected section of
+  the source becomes `<source>#<uuid>`, and one into a third document stays
+  external with its locator re-relativized against the saving document
+  (`webworkRelativeLocator`); one back into the saving document becomes
+  internal.
+* **Passwords.** A plaintext document never takes a password section (D10
+  §3.4): it stays an external reference and is reported in `keptExternal` as
+  "kept external: passwords cannot be integrated into a plaintext document".
+* **One act.** The whole set is one undo group. Every source, selected section
+  and backend is checked before the first write — `WebworkIntegrationRefused`
+  for a source that cannot be read or a selection that is not referenced,
+  `WebworkReferenceRefused` for a source on another storage backend — and any
+  later failure rolls the whole set back.
+
+`webworkIntegrationSources` lists what a dialog offers: every external document
+the saving document references (across storage backends and self-references
+left out), with the sections it references there and the document when it is
+loaded. `webworkPreviewIntegration` runs the same plan without writing, so a
+dialog can say what a selection would keep external.
 
 ## Who points at a section (D26 §2)
 

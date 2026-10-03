@@ -835,6 +835,29 @@ resolve a section's inherited categories against. Changing it re-follows every
 open document's search subscription, which holds the defaults it was opened
 with.
 
+## Integrating references on save (W12, D4 §4.3)
+
+The first step of `runWebworkSaveDocument`, before the password-strip warning
+and the write, so every save reaches it — the Save button, save-all, the close
+and exit prompts. It appears only when the document holds external references
+(`webworkIntegrationSources`). Sources not already open or loaded are read
+through the hidden referenced-documents set, which goes through the lifecycle
+and the P8 key flow; one that cannot be read is listed as unavailable and its
+references are kept.
+
+`WebworkIntegrateDialog` lists each source with a document checkbox, a
+deep/shallow choice (shallow until changed) and one checkbox per referenced
+section. **Nothing is selected by default.** A password section in a plaintext
+document has no checkbox and reads "kept external: passwords cannot be
+integrated into a plaintext document"; one a deep selection would reach only
+through another section is listed beneath, from `webworkPreviewIntegration`.
+*Keep references* saves without integrating, *Integrate + Save* integrates the
+selection as one undo step and saves, and dismissing the dialog cancels the
+save. A save that stops after an integration — a declined strip warning, a
+declined key, a refusing backend — keeps the integrated sections and says so
+(`showWebworkIntegratedNotSaved`); an integration the core refuses writes
+nothing and says that (`showWebworkIntegrationRefused`).
+
 ## A document that could not be opened, created or saved
 
 `runWebworkOpen`, `runWebworkCreate` and `runWebworkSave` are the three

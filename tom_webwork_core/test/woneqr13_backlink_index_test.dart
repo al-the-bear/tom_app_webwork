@@ -351,8 +351,14 @@ void main() {
         );
       webworkIntegrateReferences(
         host: host,
-        externalDocs: {locB: docB()},
-        deep: false,
+        integrations: const [
+          WebworkIntegration(
+            sourceLocator: locB,
+            mode: WebworkIntegrationMode.shallow,
+          ),
+        ],
+        resolver: WebworkOpenDocuments({locB: docB()}),
+        hostEncrypted: false,
       );
       final slot = host.sections[idRootA]!.children.single;
       expect(slot.ref, WebworkRef.section(idTarget));

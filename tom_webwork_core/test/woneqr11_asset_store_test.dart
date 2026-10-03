@@ -558,8 +558,14 @@ void main() {
         );
       webworkIntegrateReferences(
         host: host,
-        externalDocs: {'lib.webwork': library},
-        deep: false,
+        integrations: const [
+          WebworkIntegration(
+            sourceLocator: 'lib.webwork',
+            mode: WebworkIntegrationMode.shallow,
+          ),
+        ],
+        resolver: WebworkOpenDocuments({'lib.webwork': library}),
+        hostEncrypted: false,
       );
       expect(host.sections, contains(idText));
       expect(host.assets.assets, contains(asset.id));

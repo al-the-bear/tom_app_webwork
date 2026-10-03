@@ -7,6 +7,8 @@
 /// questions about all four, so they are answered from one list.
 library;
 
+import '../formula/formula_engine.dart';
+import '../formula/formula_rewrite.dart';
 import '../model/rich_text_sets.dart';
 import '../model/document.dart';
 import '../model/ref.dart';
@@ -95,6 +97,100 @@ List<WebworkRef> webworkBodyRefs(WebworkSection section) {
   }
   return out;
 }
+
+/// [section]'s content with every body reference passed through [remap] —
+/// the three body places [webworkBodyRefs] reads (a `webwork_embed` block, a
+/// sheet section cell, a script embed marker), plus the sheet a formula names
+/// (D7 §2.3), which is a reference too.
+///
+/// The one rewriter every operation that moves a section between reference
+/// spaces uses — template instantiation (D27 §3.3) and integrate-on-save
+/// (D5 §4.2 step 4) — so a body reference is never rewritten by one rule and
+/// its slot by another. A malformed reference string is a D5 §3.3
+/// placeholder and is kept as written. Returns a fresh, mutable map; the
+/// section is not touched.
+Map<String, Object?> webworkRemapBodyRefs(
+  WebworkSection section,
+  WebworkRef Function(WebworkRef) remap,
+) {
+  String remapString(String raw) {
+    try {
+      return remap(WebworkRef.parse(raw)).encode();
+    } on FormatException {
+      return raw;
+    }
+  }
+
+  final content = _thaw(section.content) as Map<String, Object?>;
+  switch (section.type) {
+    case WebworkSectionType.text:
+      void walk(Object? nodes) {
+        if (nodes is! List) return;
+        for (final node in nodes) {
+          if (node is! Map) continue;
+          if (node['type'] == webworkEmbedBlockType) {
+            final data = node['data'] ?? node['attributes'];
+            final raw = data is Map ? data[webworkEmbedRefKey] : null;
+            if (raw is String) data[webworkEmbedRefKey] = remapString(raw);
+          }
+          walk(node['children']);
+        }
+      }
+      walk(content['blocks']);
+    case WebworkSectionType.spreadsheet:
+      final cells = content['cells'];
+      if (cells is Map) {
+        for (final cell in cells.values) {
+          if (cell is! Map) continue;
+          final raw = cell[r'$ref'];
+          if (raw is String) cell[r'$ref'] = remapString(raw);
+          final formula = cell['formula'];
+          if (formula is String) {
+            cell['formula'] = webworkRewriteFormula(
+              formula,
+              (reference) => switch (reference) {
+                CellReference(:final sheet?) || RangeReference(:final sheet?) =>
+                  webworkReferenceInSheet(reference, remapString(sheet)),
+                _ => reference,
+              },
+            );
+          }
+        }
+      }
+    case WebworkSectionType.script:
+      final source = content['source'];
+      if (source is String) {
+        content['source'] = [
+          for (final line in source.split('\n'))
+            switch (webworkScriptEmbedMarker.firstMatch(line)) {
+              final match? => _remapMarker(match, remap),
+              null => line,
+            },
+        ].join('\n');
+      }
+    default:
+      break;
+  }
+  return content;
+}
+
+String _remapMarker(RegExpMatch match, WebworkRef Function(WebworkRef) remap) {
+  try {
+    return webworkScriptEmbedMarkerLine(
+      remap(WebworkRef.parse(match.group(2)!)),
+      indent: match.group(1)!,
+    );
+  } on FormatException {
+    return match.group(0)!;
+  }
+}
+
+/// A mutable deep copy of a frozen content value.
+Object? _thaw(Object? value) => switch (value) {
+      Map() => {for (final e in value.entries) '${e.key}': _thaw(e.value)},
+      List() => [for (final v in value) _thaw(v)],
+      _ => value,
+    };
 
 /// One place a section is referenced from.
 class WebworkReferenceSite {

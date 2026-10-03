@@ -439,13 +439,30 @@ void main() async {
   });
 
   group('swb1 assertion 8 - deep vs shallow reference integration', () {
-    test('SWB1-12: deep integration copies the transitive tree and rewrites '
-        'refs to internal [0720]', () {
+    // The host sits one folder below the library, so a reference the
+    // library writes relative to itself is a different string from the host.
+    const hostLocator = '/docs/handbook/handbook.webwork';
+    const libraryLocator = '/docs/library.webwork';
+    WebworkOpenDocuments documents(WebworkDocument host) =>
+        WebworkOpenDocuments({
+          hostLocator: host,
+          libraryLocator: externalLibraryDoc(),
+        });
+
+    test('SWB1-12: deep integration copies the transitive tree, rewrites '
+        'refs to internal and re-relativizes third-document refs against the '
+        'saving document [0720]', () {
       final host = sampleDoc();
       final result = webworkIntegrateReferences(
         host: host,
-        externalDocs: {'../library.webwork': externalLibraryDoc()},
-        deep: true,
+        integrations: const [
+          WebworkIntegration(
+            sourceLocator: libraryLocator,
+            mode: WebworkIntegrationMode.deep,
+          ),
+        ],
+        resolver: documents(host),
+        hostEncrypted: false,
       );
       expect(result.integratedIds, [idExtA, idExtB]);
       expect(host.sections.containsKey(idExtA), isTrue);
@@ -457,10 +474,11 @@ void main() async {
         host.sections[idRoot]!.children.map((c) => c.ref.encode()),
         contains('#$idExtA'),
       );
-      // Copied internal refs stay internal; external ones stay external.
+      // Copied internal refs stay internal; the library's `other2.webwork`
+      // is /docs/other2.webwork, which the host reaches as ../other2.webwork.
       expect(
         host.sections[idExtA]!.children.map((c) => c.ref.encode()).toList(),
-        ['#$idExtB', 'other2.webwork#$idExtC'],
+        ['#$idExtB', '../other2.webwork#$idExtC'],
       );
     });
 
@@ -469,8 +487,14 @@ void main() async {
       final host = sampleDoc();
       final result = webworkIntegrateReferences(
         host: host,
-        externalDocs: {'../library.webwork': externalLibraryDoc()},
-        deep: false,
+        integrations: const [
+          WebworkIntegration(
+            sourceLocator: libraryLocator,
+            mode: WebworkIntegrationMode.shallow,
+          ),
+        ],
+        resolver: documents(host),
+        hostEncrypted: false,
       );
       expect(result.integratedIds, [idExtA]);
       expect(host.sections.containsKey(idExtB), isFalse);
@@ -478,10 +502,11 @@ void main() async {
         host.sections[idRoot]!.children.map((c) => c.ref.encode()),
         contains('#$idExtA'),
       );
-      // Onward internal refs of the copied section became external refs.
+      // Onward internal refs of the copied section became external refs,
+      // written relative to the host.
       expect(
         host.sections[idExtA]!.children.map((c) => c.ref.encode()).toList(),
-        ['../library.webwork#$idExtB', 'other2.webwork#$idExtC'],
+        ['../library.webwork#$idExtB', '../other2.webwork#$idExtC'],
       );
     });
   });

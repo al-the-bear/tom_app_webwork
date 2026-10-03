@@ -1,4 +1,5 @@
-/// The shell's save flow (spec_app_shell §4.3): warn → key → commit → report.
+/// The shell's save flow (spec_app_shell §4.3): integrate → warn → key →
+/// commit → report.
 ///
 /// Saving the active document needs nothing from the host. It writes to a
 /// locator the document already has, so there is no picker; the P7/W13 strip
@@ -18,6 +19,7 @@ library;
 import 'package:flutter/widgets.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 
+import 'integrate_dialog.dart';
 import 'open_flow.dart';
 import '../merge/merge_view.dart';
 import '../shell/app_state.dart';
@@ -88,6 +90,21 @@ Future<WebworkSaveResult?> runWebworkSaveDocument(
   final open = app.workspace.handleFor(locator);
   if (open == null) return null;
 
+  // Step 1 (W12, D5 §4): integrate external references — before the strip,
+  // so what the strip and the write see is the document as integrated.
+  final integration = await _integrate(context, app, open);
+  if (integration == null) return null;
+  final integrated = !integration.isEmpty;
+  // A save that does not complete after an integration keeps it (D5 §4.2)
+  // and has to say so: the document now holds sections the user has not
+  // seen saved.
+  Future<WebworkSaveResult?> notSaved() async {
+    if (integrated && context.mounted) {
+      await showWebworkIntegratedNotSaved(context);
+    }
+    return null;
+  }
+
   // Warn before a plaintext save that would drop password sections (P7/W13).
   // The serializer strips them either way and reports it in the result; asking
   // first is what makes it a choice rather than a surprise.
@@ -100,7 +117,7 @@ Future<WebworkSaveResult?> runWebworkSaveDocument(
     if (strip.warnings.isNotEmpty) {
       if (!context.mounted) return null;
       final proceed = await showWebworkStripWarning(context, strip.warnings);
-      if (!proceed) return null;
+      if (!proceed) return notSaved();
       reported = strip.warnings;
     }
   }
@@ -130,7 +147,7 @@ Future<WebworkSaveResult?> runWebworkSaveDocument(
       }
     },
   );
-  if (result == null) return null;
+  if (result == null) return notSaved();
   app.workspace.documentSaved(open.locator);
 
   // What the serializer reported and the pre-flight could not. Before the
@@ -162,4 +179,68 @@ Future<WebworkSaveResult?> runWebworkSaveDocument(
     }
   }
   return result;
+}
+
+/// Runs W12 for [open]: lists the external documents it references, loads
+/// the ones not already loaded, asks, and integrates what was chosen.
+///
+/// Returns the result — empty when the document has no external references
+/// or the user kept them — or null when the save is not to go on: the dialog
+/// was dismissed, or the core refused the integration (nothing was written,
+/// and the refusal has been reported).
+///
+/// A source is loaded the way a reference loads it: an open document is used
+/// as it is, unsaved edits included; any other goes through the hidden
+/// referenced-documents set, which reads through the lifecycle and raises the
+/// P8 key prompt for an encrypted one. A source that cannot be read is listed
+/// as unavailable and its references are kept.
+Future<WebworkIntegrationResult?> _integrate(
+  BuildContext context,
+  WebworkAppState app,
+  WebworkOpenDocument open,
+) async {
+  const none = WebworkIntegrationResult(integratedIds: []);
+  var sources = webworkIntegrationSources(open.document, resolver: app.resolver);
+  if (sources.isEmpty) return none;
+  final unavailable = <String, String>{};
+  for (final source in sources) {
+    if (source.document != null) continue;
+    if (!context.mounted) return null;
+    final loaded = await app.referenced.load(context, source.locator);
+    if (loaded == null) {
+      unavailable[source.locator] =
+          app.referenced.failureFor(source.locator) ?? 'it could not be read';
+    }
+  }
+  // Again, now that the loads have landed: each source carries its document.
+  sources = webworkIntegrationSources(open.document, resolver: app.resolver);
+  if (!context.mounted) return null;
+  final chosen = await showWebworkIntegrateDialog(
+    context,
+    host: open.document,
+    sources: sources,
+    resolver: app.resolver,
+    hostEncrypted: open.format.isEncrypted,
+    unavailable: unavailable,
+  );
+  if (chosen == null) return null;
+  if (chosen.isEmpty) return none;
+  try {
+    return webworkIntegrateReferences(
+      host: open.document,
+      integrations: chosen,
+      resolver: app.resolver,
+      hostEncrypted: open.format.isEncrypted,
+    );
+  } on WebworkIntegrationRefused catch (refused) {
+    if (context.mounted) {
+      await showWebworkIntegrationRefused(context, refused.reason);
+    }
+    return null;
+  } on WebworkReferenceRefused catch (refused) {
+    if (context.mounted) {
+      await showWebworkIntegrationRefused(context, refused.reason);
+    }
+    return null;
+  }
 }

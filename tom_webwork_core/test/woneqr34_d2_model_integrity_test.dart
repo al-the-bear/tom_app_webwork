@@ -244,9 +244,10 @@ void main() {
     });
 
     test(
-        'WONEQR34-7: webworkIntegrateReferences refuses a section the host already '
-        'holds before it copies anything [1002]', () {
+        'WONEQR34-7: webworkIntegrateReferences keeps a section the host '
+        'already holds and never overwrites it [1002]', () {
       const other = 'mem:/woneqr34/other.webwork';
+      const here = 'mem:/woneqr34/host.webwork';
       final external = WebworkDocument.of(rootId: idRoot, sections: [
         container(idRoot, 'Other root', children: [idB]),
         container(idB, 'Their B'),
@@ -267,20 +268,25 @@ void main() {
         ),
         container(idB, 'Our B'),
       ]);
-      // idC is not in the external document either, but the held idB is
-      // checked in the same pass; either way, nothing is written.
       external.attachSection(container(idC, 'Their C'));
-      final before = snapshot(host);
+      final held = host.sections[idB];
 
-      expect(
-        () => webworkIntegrateReferences(
-            host: host, externalDocs: {other: external}, deep: true),
-        throwsA(isA<StateError>()
-            .having((e) => e.message, 'message', contains(idB))),
+      final result = webworkIntegrateReferences(
+        host: host,
+        integrations: const [
+          WebworkIntegration(
+              sourceLocator: other, mode: WebworkIntegrationMode.deep),
+        ],
+        resolver: WebworkOpenDocuments({here: host, other: external}),
+        hostEncrypted: false,
       );
-      expect(snapshot(host), before);
+      expect(result.integratedIds, [idC]);
+      expect(result.dedupedIds, [idB]);
+      expect(identical(host.sections[idB], held), isTrue);
       expect(host.sections[idB]!.headline, 'Our B');
-      expect(host.dirty, isFalse);
+      // Same UUID, same section: the reference resolves to the host's copy.
+      expect(host.sections[idA]!.children.map((c) => c.ref).toList(),
+          [WebworkRef.section(idC), WebworkRef.section(idB)]);
     });
 
     test(
