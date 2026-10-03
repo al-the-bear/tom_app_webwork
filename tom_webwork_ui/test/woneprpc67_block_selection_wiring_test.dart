@@ -225,7 +225,6 @@ void main() {
                   embedded = WebworkContentViewContext(
                     scope: app.renderScopeFor(doc),
                     section: doc.sections[idText]!,
-                    mode: WebworkViewMode.rendered,
                     onChanged: () {},
                   ).embed(doc.sections[idText]!, depth: 1);
                   return const SizedBox();

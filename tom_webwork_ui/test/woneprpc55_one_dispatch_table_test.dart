@@ -312,7 +312,6 @@ void main() {
       final data = WebworkContentViewContext(
         scope: scopeOf(doc),
         section: host_,
-        mode: WebworkViewMode.rendered,
         onChanged: () {},
         ancestors: {host_.id},
       );
@@ -330,7 +329,6 @@ void main() {
       final data = WebworkContentViewContext(
         scope: scopeOf(doc),
         section: host_,
-        mode: WebworkViewMode.rendered,
         onChanged: () {},
       );
       expect(data.depth, 0,
@@ -350,7 +348,6 @@ void main() {
       final data = WebworkContentViewContext(
         scope: scopeOf(doc),
         section: host_,
-        mode: WebworkViewMode.source,
         onChanged: () {},
         annotations: null,
         author: 'someone',
@@ -365,9 +362,6 @@ void main() {
               'editing it here would write through a host that does not own '
               'it');
       expect(nested.annotations, isNull);
-      expect(nested.mode, WebworkViewMode.rendered,
-          reason: 'a source dump of the host says nothing about how an '
-              'embedded section of another type should be drawn');
       expect(data.embed(child, depth: 4).depth, 4);
     });
   });

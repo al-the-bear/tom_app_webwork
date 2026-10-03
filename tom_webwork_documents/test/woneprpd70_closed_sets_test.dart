@@ -51,7 +51,6 @@ WebworkContentViewContext contextFor(List<Object?> blocks) {
       resolver: (ref) => document.sections[ref.sectionId],
     ),
     section: document.sections[idText]!,
-    mode: WebworkViewMode.rendered,
     depth: 1,
     readOnly: true,
   );

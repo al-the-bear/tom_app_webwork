@@ -44,11 +44,23 @@ class WebworkOpenDocument {
   /// every section is an addition.
   WebworkDocument base;
 
+  /// When this handle last committed [document] to its container — a save,
+  /// a create, a sync push or the Save as that produced it — or null when it
+  /// has not committed since it was opened.
+  ///
+  /// The D4 §2.3 status line's last-save time. On the handle, and stamped by
+  /// the store at the commit, because the commit is the one event every save
+  /// path shares: the save flow, Save all, a sync push and a conversion all
+  /// reach it, and a time kept by any one of their callers would be wrong
+  /// after the others. An open is not a save, so it leaves this null.
+  DateTime? savedAt;
+
   WebworkOpenDocument({
     required this.locator,
     required this.document,
     this.head,
     WebworkDocument? base,
+    this.savedAt,
   }) : base = base ?? WebworkDocument(rootId: document.rootId);
 
   WebworkDocumentFormat get format =>
@@ -334,6 +346,7 @@ class WebworkDocumentStore {
       try {
         final head = await _commit(storage, open, change, text, onProgress);
         open.head = head;
+        open.savedAt = DateTime.now();
         // What we just committed is what the container now holds, so it is
         // the ancestor the *next* save merges against.
         open.base = open.document.clone();
@@ -634,6 +647,7 @@ class WebworkDocumentStore {
         document: document,
         head: head,
         base: base,
+        savedAt: DateTime.now(),
       ),
       source: source.locator,
       version: version,

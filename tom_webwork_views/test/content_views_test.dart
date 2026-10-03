@@ -236,8 +236,8 @@ void main() {
             'a second one built per gesture');
   });
 
-  testWidgets('the source view mode shows a read-only content dump',
-      (tester) async {
+  testWidgets('the source view mode is the frame\'s canonical fragment, '
+      'not a body\'s dump', (tester) async {
     final state = buildState();
     addTearDown(state.dispose);
     await tester.pumpWidget(host(state));
@@ -247,8 +247,9 @@ void main() {
     state.workspace.setViewMode(tab, WebworkViewMode.source);
     await tester.pump();
 
-    // Source mode replaces the rendered document with the content dump.
+    // Source mode replaces the rendered document with the shell's editor
+    // over the §3.4 fragment; no registered body is asked for a source form.
     expect(find.byType(WebworkDocumentEditor), findsNothing);
-    expect(find.byType(SelectableText), findsOneWidget);
+    expect(find.byType(WebworkSectionSourceView), findsOneWidget);
   });
 }

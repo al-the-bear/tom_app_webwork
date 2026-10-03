@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 
+import '../controller/workspace_controller.dart';
 import '../ical/export_flow.dart';
 import '../lifecycle/close_flow.dart';
 import '../lifecycle/save_flow.dart';
@@ -258,18 +259,71 @@ class WebworkIconBar extends StatelessWidget {
               const VerticalDivider(width: 8, indent: 8, endIndent: 8),
               const WebworkSyncNowButton(),
             ],
+            // §2.4 group 5, View (W5): split-right and the source toggle.
+            // Desktop row only — the phone shows one pane, and its frame
+            // toggle switches a tab to source full-screen (§1.3).
             if (!compact) ...[
               const VerticalDivider(width: 8, indent: 8, endIndent: 8),
               IconButton(
+                key: const Key('webwork-action-split-right'),
                 tooltip: 'Split right',
                 icon: const Icon(Icons.splitscreen, size: 18),
                 onPressed: () => app.workspace.splitRight(),
               ),
+              _ToggleSourceButton(tab: tab, section: active),
             ],
           ],
           ),
         ),
       ),
+    );
+  }
+}
+
+/// The View group's source toggle (D4 §2.4, W5).
+///
+/// On, it opens the source **beside** the rendered view — the desktop form
+/// §1.3 offers — rather than replacing it, so the toggle never hides the
+/// editor a user was working in. Off, from either source form, it returns
+/// the tab to rendered. The frame's own toggle reaches the source-only mode.
+///
+/// Present-but-disabled on a password section, with the reason as the
+/// tooltip, on the undo/redo rule: source view applies to sections in
+/// general, so "not this one" is a state of this section.
+class _ToggleSourceButton extends StatelessWidget {
+  final WebworkTab? tab;
+  final WebworkSection? section;
+
+  const _ToggleSourceButton({required this.tab, required this.section});
+
+  @override
+  Widget build(BuildContext context) {
+    final app = WebworkAppState.of(context);
+    final tab = this.tab;
+    final section = this.section;
+    final password = section?.type == WebworkSectionType.password;
+    final showing = tab != null &&
+        section != null &&
+        webworkEffectiveViewMode(
+          tab.viewMode,
+          section.type,
+          WebworkLayoutMode.desktop,
+        ).showsSource;
+    return IconButton(
+      key: const Key('webwork-action-toggle-source'),
+      isSelected: showing,
+      tooltip: password
+          ? 'A password section has no source view'
+          : showing
+              ? 'Hide source'
+              : 'Show source beside the rendered view',
+      icon: const Icon(Icons.code, size: 18),
+      onPressed: tab == null || section == null || password
+          ? null
+          : () => app.workspace.setViewMode(
+                tab,
+                showing ? WebworkViewMode.rendered : WebworkViewMode.split,
+              ),
     );
   }
 }

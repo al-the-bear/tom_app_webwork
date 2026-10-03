@@ -113,7 +113,6 @@ class _HarnessState extends State<_Harness> {
           resolver: doc.resolveRef,
         ),
         section: doc.sections[idText]!,
-        mode: WebworkViewMode.rendered,
         onChanged: () => setState(() {}),
         onBlockSelected: widget.onSelected,
       ),

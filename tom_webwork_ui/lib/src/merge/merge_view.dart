@@ -27,7 +27,6 @@ import 'package:flutter/material.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 
 import '../content/content_view_registry.dart';
-import '../controller/workspace_controller.dart';
 import '../shell/app_state.dart';
 
 /// What the user has decided for one conflicted item.
@@ -1170,7 +1169,6 @@ class WebworkMergeSectionBody extends StatelessWidget {
             scope: WebworkAppState.of(context).renderScopeFor(document),
             section: section,
             ancestors: {section.id},
-            mode: WebworkViewMode.rendered,
             readOnly: readOnly,
             onChanged: onChanged,
           ),

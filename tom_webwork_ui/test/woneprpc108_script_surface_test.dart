@@ -319,7 +319,6 @@ void main() {
             data: WebworkContentViewContext(
               scope: scope,
               section: document.sections[idScript]!,
-              mode: WebworkViewMode.rendered,
               readOnly: true,
             ),
           ),

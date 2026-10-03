@@ -21,7 +21,6 @@ WebworkContentViewContext context(WebworkSection section) {
       resolver: doc.resolveRef,
     ),
     section: section,
-    mode: WebworkViewMode.rendered,
     depth: 1,
   );
 }

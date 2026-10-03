@@ -59,7 +59,8 @@ more than one document at once:
 - **`WebworkContentViewRegistry`** — the seam that keeps this package on
   `tom_webwork_core` alone. A content package registers a body builder per
   `WebworkSectionType`; the shell owns the section frame (headline, breadcrumb,
-  view-mode toggle) and never hard-depends on `appflowy_editor`, `pluto_grid`
+  view-mode toggle, category chips, annotation counts) and the §1.3 source view,
+  and never hard-depends on `appflowy_editor`, `pluto_grid`
   or `table_calendar`. Unregistered types get a read-only fallback, so the
   shell is functional before anything is wired in.
 - **`WebworkSectionView` / `WebworkHeadline` / `WebworkRenderScope`** — the §3.7
@@ -897,6 +898,49 @@ What it does to the open state:
   never reaches into another — and a notice says how many follow;
 - a per-file key is held for the session until the write lands and persisted
   only then, and only when asked.
+
+## The section frame, the source view and the status line (D4 §1.2–§2.4)
+
+**The frame bar** (`WebworkSectionEditor`, W3) carries the breadcrumb and the
+view-mode toggle on its first line and, on a second line drawn only when it
+has something to say, the section's **effective** categories as chips and its
+annotation counts. The chips are resolved down the slot path the tab was
+reached by (`webworkFrameCategories`, over core's `WebworkCategoryResolver`);
+a chip the section names itself is filled, one it inherited is an italic
+outline. The counts are the comments, todos and appointments the folder's
+annotation store holds for the section, each shown only when non-zero, and
+absent when no store is open.
+
+**The source view** (`WebworkSectionSourceView`, §1.3) is the frame's, not a
+body's: it is the section's canonical §3.4 fragment
+(`webworkSectionSourceText`), the same text for every type, so no registered
+body draws a source form and `WebworkContentViewContext` carries no view mode.
+The `id:` line sits read-only above the editor. An edit applies on commit —
+blur, *Apply*, or Ctrl/Cmd-Enter — through `webworkApplySectionSource`, which
+validates with the codec's decode and §3.4 round trip (what every store reads a
+part with) and writes through the D2 §2.3 API as **one** undo group. It refuses,
+with the reason shown inline and the model untouched: malformed YAML, a field
+the decode rejects, an invalid category name, a changed `id`, `type`,
+`created` or `modified`. While nothing is pending the text follows the model;
+a pending edit is never overwritten (*Revert* discards it). A password section
+has no source view anywhere. The tab's `WebworkViewMode` is `rendered`,
+`source` or `split`; `webworkEffectiveViewMode` draws a password section
+rendered and, on the phone, a split tab rendered — the phone's toggle offers
+rendered and source only.
+
+**The status line** (`WebworkStatusLine`, §2.3 / W4) shows, left to right, the
+sync indicators (storage and merge state are one widget), the document's name
+and format mode (`dir` / `zip` / `kdbx`), the key lock (closed for KDBX, open
+for plaintext), the section's headline, type and short id (`…--3f9a12bc`),
+the modified dot with the last-save time, and the view mode — then the
+undelivered-annotation and AI indicators. Every field opens a detail popover;
+the view-mode field's is the menu that switches the mode. The last-save time is
+`WebworkOpenDocument.savedAt`, which the store stamps at the commit, so the
+save flow, Save all, a sync push and Save as all set it.
+
+**The icon bar's View group** (§2.4 / W5) holds split-right and the source
+toggle: on, it opens the source beside the rendered view; off, it returns the
+tab to rendered. Disabled on a password section, with the reason as tooltip.
 
 ## A document that could not be opened, created or saved
 

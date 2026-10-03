@@ -73,8 +73,9 @@ import 'package:tom_webwork_ui/tom_webwork_ui.dart';
 /// this package's `test/woneprpb19_annotation_editor_wiring_test.dart` rather
 /// than trusted.
 ///
-/// In every case a `source` view mode renders a read-only content dump; the
-/// per-type widgets own the `rendered` surface. A `readOnly` context — what the
+/// Every body here is the *rendered* surface only. The D4 §1.3 source view is
+/// the section's canonical fragment, the same text for every type, and the
+/// shell's section frame draws it. A `readOnly` context — what the
 /// D5 §5 merge view hands in for its base/ours/theirs panes — is passed to
 /// every registered body that has an editing mode: the spreadsheet grid, the
 /// checklist, the board and the calendar. [WebworkTextSectionBody] renders
@@ -93,13 +94,6 @@ import 'package:tom_webwork_ui/tom_webwork_ui.dart';
 /// on the document (`runGroupAsync`), not a collector in the host: a group is
 /// the only form the undo stack can observe.
 void registerWebworkContentViews(WebworkAppState app) {
-  Widget renderedOrSource(
-    WebworkContentViewContext data,
-    Widget Function() rendered,
-  ) => data.mode == WebworkViewMode.source
-      ? _SourceBody(section: data.section)
-      : rendered();
-
   // The D6 editor at depth 0; the §3.7 read-only body inside a host.
   //
   // That an embed is read-only is D6 §3.3 as amended: an embed is a view, and
@@ -112,69 +106,57 @@ void registerWebworkContentViews(WebworkAppState app) {
   // editor at every depth would silently drop scope-aware rebasing the moment
   // a section was embedded, which is the one thing §3.7 is for.
   Widget documentBody(BuildContext context, WebworkContentViewContext data) =>
-      renderedOrSource(
-        data,
-        () => data.depth == 0
-            ? WebworkDocumentEditor(data: data)
-            : SingleChildScrollView(
-                padding: const EdgeInsets.all(16),
-                child: WebworkTextSectionBody(data: data),
-              ),
-      );
+      data.depth == 0
+          ? WebworkDocumentEditor(data: data)
+          : SingleChildScrollView(
+              padding: const EdgeInsets.all(16),
+              child: WebworkTextSectionBody(data: data),
+            );
 
   app.registry
     ..register(WebworkSectionType.text, documentBody)
     ..register(
       WebworkSectionType.todo,
-      (context, data) => renderedOrSource(
-        data,
-        () => WebworkTodoChecklist(
-          key: ValueKey(data.section.id),
-          onBlockSelected: data.onBlockSelected,
-          section: data.section,
-          readOnly: data.readOnly,
-          onChanged: data.onChanged,
-        ),
+      (context, data) => WebworkTodoChecklist(
+        key: ValueKey(data.section.id),
+        onBlockSelected: data.onBlockSelected,
+        section: data.section,
+        readOnly: data.readOnly,
+        onChanged: data.onChanged,
       ),
     )
     ..register(
       WebworkSectionType.kanban,
-      (context, data) => renderedOrSource(
-        data,
-        () => WebworkBoardView(
-          key: ValueKey(data.section.id),
-          document: data.document,
-          section: data.section,
-          scope: data.scope,
-          annotations: data.annotations,
-          // The shell's converged index for the document the board is in, so
-          // a drop and the Boards area read one index (D8 §3.3, seam S5).
-          todoIndex: switch (app.workspace.locatorOf(data.document)) {
-            final locator? => app.todoIndexFor(locator),
-            null => null,
-          },
-          author: data.author,
-          readOnly: data.readOnly,
-          onChanged: data.onChanged,
-        ),
+      (context, data) => WebworkBoardView(
+        key: ValueKey(data.section.id),
+        document: data.document,
+        section: data.section,
+        scope: data.scope,
+        annotations: data.annotations,
+        // The shell's converged index for the document the board is in, so
+        // a drop and the Boards area read one index (D8 §3.3, seam S5).
+        todoIndex: switch (app.workspace.locatorOf(data.document)) {
+          final locator? => app.todoIndexFor(locator),
+          null => null,
+        },
+        author: data.author,
+        readOnly: data.readOnly,
+        onChanged: data.onChanged,
       ),
     )
     ..register(
       WebworkSectionType.spreadsheet,
-      (context, data) => renderedOrSource(
-        data,
-        () => WebworkSheetGrid(
-          // Rebuild the grid when the tab switches to a different section.
-          key: ValueKey(data.section.id),
-          onBlockSelected: data.onBlockSelected,
-          section: data.section,
-          scope: data.scope,
-          // The grid is the one registered body with an editing mode, so it is
-          // the one that has to honour the flag. `WebworkSectionView` and
-          // `WebworkCalendarView` render only.
-          readOnly: data.readOnly,
-          onChanged: data.onChanged,
-        ),
+      (context, data) => WebworkSheetGrid(
+        // Rebuild the grid when the tab switches to a different section.
+        key: ValueKey(data.section.id),
+        onBlockSelected: data.onBlockSelected,
+        section: data.section,
+        scope: data.scope,
+        // The grid is the one registered body with an editing mode, so it is
+        // the one that has to honour the flag. `WebworkSectionView` and
+        // `WebworkCalendarView` render only.
+        readOnly: data.readOnly,
+        onChanged: data.onChanged,
       ),
     )
     // C9. The D33 §3.7 **degraded** editor — monospaced with line numbers, no
@@ -187,30 +169,24 @@ void registerWebworkContentViews(WebworkAppState app) {
     // isolate — so D33's UI already lives in the shell beside the §5.4 panel.
     ..register(
       WebworkSectionType.script,
-      (context, data) => renderedOrSource(
-        data,
-        () => WebworkScriptSectionBody(
-          key: ValueKey(data.section.id),
-          data: data,
-        ),
+      (context, data) => WebworkScriptSectionBody(
+        key: ValueKey(data.section.id),
+        data: data,
       ),
     )
     ..register(
       WebworkSectionType.calendar,
-      (context, data) => renderedOrSource(
-        data,
-        () => WebworkCalendarView(
-          key: ValueKey(data.section.id),
-          onBlockSelected: data.onBlockSelected,
-          // The calendar section's own §5.3 appointments *and* the folder's
-          // §6.1 sidecar appointments. The view builds that index once and
-          // follows both sources itself, so nothing is rebuilt per frame.
-          annotations: data.annotations,
-          scope: data.scope,
-          section: data.section,
-          readOnly: data.readOnly,
-          onChanged: data.onChanged,
-        ),
+      (context, data) => WebworkCalendarView(
+        key: ValueKey(data.section.id),
+        onBlockSelected: data.onBlockSelected,
+        // The calendar section's own §5.3 appointments *and* the folder's
+        // §6.1 sidecar appointments. The view builds that index once and
+        // follows both sources itself, so nothing is rebuilt per frame.
+        annotations: data.annotations,
+        scope: data.scope,
+        section: data.section,
+        readOnly: data.readOnly,
+        onChanged: data.onChanged,
       ),
     );
 
@@ -231,29 +207,4 @@ void registerWebworkContentViews(WebworkAppState app) {
         initial: initial,
         heading: 'Appointment',
       );
-}
-
-/// The read-only `source` view shared by every registered type: the section's
-/// content map shown verbatim. Password fields never reach here — the shell
-/// forces password sections to `rendered` mode (§1.3).
-class _SourceBody extends StatelessWidget {
-  const _SourceBody({required this.section});
-
-  final WebworkSection section;
-
-  @override
-  Widget build(BuildContext context) {
-    final text = section.content.isEmpty
-        ? '(empty section)'
-        : section.content.entries.map((e) => '${e.key}: ${e.value}').join('\n');
-    return SingleChildScrollView(
-      padding: const EdgeInsets.all(16),
-      child: SelectableText(
-        text,
-        style: Theme.of(
-          context,
-        ).textTheme.bodyMedium?.copyWith(fontFamily: 'monospace'),
-      ),
-    );
-  }
 }

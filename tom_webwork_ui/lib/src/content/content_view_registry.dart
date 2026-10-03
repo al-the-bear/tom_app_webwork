@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 
-import '../controller/workspace_controller.dart';
 import 'render_scope.dart';
 import 'rich_text_commands.dart';
 
@@ -9,8 +8,9 @@ import 'rich_text_commands.dart';
 /// (spec_app_shell §1.2, Option C: one common section frame, pluggable bodies).
 ///
 /// The shell owns the section-frame chrome (headline, breadcrumb, view-mode
-/// toggle); a registered [WebworkContentViewBuilder] supplies only the *body*
-/// for the section's [WebworkSectionType].
+/// toggle) and the §1.3 source view, which is the section's canonical fragment
+/// for every type alike; a registered [WebworkContentViewBuilder] supplies only
+/// the rendered *body* for the section's [WebworkSectionType].
 class WebworkContentViewContext {
   /// Where this rendering is rooted, which registry dispatches it, and how a
   /// `$ref` resolves — see [WebworkRenderScope].
@@ -51,11 +51,6 @@ class WebworkContentViewContext {
   /// recursion goes **through** a registered body: a text body draws the embed
   /// block, so the path has to survive the hop out of the frame and back.
   final Set<String> ancestors;
-
-  /// Per-tab view mode. Password sections never expose a source view (§1.3);
-  /// the shell already refuses to hand a [WebworkViewMode.source] here for
-  /// them, so a builder may assume [mode] is valid for its type.
-  final WebworkViewMode mode;
 
   /// Called by a body editor when the user edits [section], or null when the
   /// host has nothing to do with that.
@@ -167,7 +162,6 @@ class WebworkContentViewContext {
   const WebworkContentViewContext({
     required this.scope,
     required this.section,
-    required this.mode,
     this.depth = 0,
     this.ancestors = const {},
     this.readOnly = false,
@@ -190,7 +184,6 @@ class WebworkContentViewContext {
       WebworkContentViewContext(
         scope: scope,
         section: section,
-        mode: WebworkViewMode.rendered,
         depth: depth ?? this.depth + 1,
         ancestors: {...ancestors, this.section.id},
         readOnly: true,

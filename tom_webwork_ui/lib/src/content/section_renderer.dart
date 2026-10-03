@@ -25,7 +25,6 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 
-import '../controller/workspace_controller.dart';
 import 'content_view_registry.dart';
 import 'render_scope.dart';
 
@@ -188,7 +187,6 @@ class WebworkSectionView extends StatelessWidget {
             data: WebworkContentViewContext(
               scope: scope,
               section: section,
-              mode: WebworkViewMode.rendered,
               depth: depth,
               // This section joins the path, so a body that draws an embed of
               // it — directly or eight levels down — is drawing a cycle.
@@ -249,7 +247,6 @@ class WebworkSectionBody extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final body = data.scope.registry.build(context, data);
-    if (data.mode == WebworkViewMode.source) return body;
     final slots = webworkUnplacedEmbeds(data.section);
     if (slots.isEmpty) return body;
     final embeds = Column(

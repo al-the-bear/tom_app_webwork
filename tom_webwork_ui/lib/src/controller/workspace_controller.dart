@@ -2,7 +2,49 @@ import 'package:flutter/foundation.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 
 /// Per-tab view mode (spec_app_shell §1.3).
-enum WebworkViewMode { rendered, source }
+///
+/// [split] is the desktop/tablet side-by-side form — the source editor beside
+/// the rendered body. The phone has no room for two editors, so there a split
+/// tab is shown rendered and the toggle offers [rendered] and [source] only
+/// ([webworkEffectiveViewMode]).
+enum WebworkViewMode {
+  rendered,
+  source,
+  split;
+
+  /// The status-line and toggle label.
+  String get label => switch (this) {
+        WebworkViewMode.rendered => 'rendered',
+        WebworkViewMode.source => 'source',
+        WebworkViewMode.split => 'side by side',
+      };
+
+  /// Whether the canonical source editor is on screen in this mode.
+  bool get showsSource => this != WebworkViewMode.rendered;
+
+  /// Whether the registered rendered body is on screen in this mode.
+  bool get showsRendered => this != WebworkViewMode.source;
+}
+
+/// The view mode [tab] is actually drawn in, for a section of [type] in
+/// [layout] (§1.3).
+///
+/// Two rules override the tab's own choice. **A password section has no
+/// source view** — its secrets live in native KDBX fields and are never text —
+/// so it is always [WebworkViewMode.rendered], whatever the tab holds. **The
+/// phone has no split**, so a split tab shows rendered there; the mode is kept
+/// on the tab, so widening the window back past 600 lp restores the split.
+WebworkViewMode webworkEffectiveViewMode(
+  WebworkViewMode mode,
+  WebworkSectionType type,
+  WebworkLayoutMode layout,
+) {
+  if (type == WebworkSectionType.password) return WebworkViewMode.rendered;
+  if (layout == WebworkLayoutMode.phone && mode == WebworkViewMode.split) {
+    return WebworkViewMode.rendered;
+  }
+  return mode;
+}
 
 /// The fixed activity-panel areas (spec_app_shell §2.1). The set is closed in
 /// 1.0 — no plug-in areas.

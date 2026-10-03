@@ -362,7 +362,6 @@ void main() {
                 data: WebworkContentViewContext(
                   scope: state.renderScopeFor(document),
                   section: section,
-                  mode: WebworkViewMode.rendered,
                   readOnly: true,
                 ),
               ),

@@ -341,7 +341,6 @@ void main() {
       WebworkContentViewContext(
         scope: scope,
         section: section,
-        mode: WebworkViewMode.rendered,
         onEmbedSection: (_) async {},
       ),
     );
@@ -351,7 +350,6 @@ void main() {
       WebworkContentViewContext(
         scope: scope,
         section: section,
-        mode: WebworkViewMode.rendered,
         readOnly: true,
         onEmbedSection: (_) async {},
       ),
@@ -359,7 +357,6 @@ void main() {
       WebworkContentViewContext(
         scope: scope,
         section: section,
-        mode: WebworkViewMode.rendered,
       ),
     ]) {
       expect(

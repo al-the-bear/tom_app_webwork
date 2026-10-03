@@ -11,11 +11,20 @@ import '../navigation/tree.dart';
 import '../scripting/script_actions.dart';
 import '../structure/structure_flow.dart';
 import 'app_state.dart';
+import 'section_source_view.dart';
+import 'webwork_shell.dart';
 
-/// The common section-editor frame (spec_app_shell §1.2, Option C): breadcrumb
-/// + view-mode toggle chrome around a pluggable per-type body from the
-/// [WebworkContentViewRegistry]. Password sections never expose a source view
-/// (§1.3), so the toggle is hidden for them.
+/// The common section-editor frame (spec_app_shell §1.2, Option C): the frame
+/// bar — breadcrumb, view-mode toggle, the section's category chips and its
+/// annotation counts — around a pluggable per-type body from the
+/// [WebworkContentViewRegistry].
+///
+/// The §1.3 source view is the **frame's**, not a body's: it is the section's
+/// canonical §3.4 fragment, which is the same text for every type, so it is
+/// drawn here once ([WebworkSectionSourceView]) rather than by each registered
+/// body. A tab shows the rendered body, the source, or — on desktop/tablet —
+/// both side by side ([webworkEffectiveViewMode]). Password sections never
+/// expose a source view, so the toggle is hidden for them.
 class WebworkSectionEditor extends StatelessWidget {
   final WebworkTab tab;
 
@@ -29,9 +38,16 @@ class WebworkSectionEditor extends StatelessWidget {
     if (doc == null || section == null) {
       return const Center(child: Text('This section is no longer available.'));
     }
-    final isPassword = section.type == WebworkSectionType.password;
-    final mode = isPassword ? WebworkViewMode.rendered : tab.viewMode;
+    final layout = WebworkShell.layoutFor(MediaQuery.sizeOf(context));
+    final mode = webworkEffectiveViewMode(tab.viewMode, section.type, layout);
 
+    final source = WebworkSectionSourceView(
+      // Keyed on the section so a tab that is re-pointed starts a fresh
+      // editor rather than carrying another section's pending edit.
+      key: ValueKey('webwork-source-${section.id}'),
+      document: doc,
+      section: section,
+    );
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -39,99 +55,121 @@ class WebworkSectionEditor extends StatelessWidget {
           tab: tab,
           doc: doc,
           section: section,
-          showToggle: !isPassword,
+          layout: layout,
+          showToggle: section.type != WebworkSectionType.password,
         ),
         const Divider(height: 1),
         Expanded(
-          // The registered body, and the embedded slots it does not place
-          // itself (D5 §1.1): a promoted item stays visible in its list.
-          child: WebworkSectionBody(
-            fillsHeight: true,
-            data: WebworkContentViewContext(
-              // Depth 0 — a tab draws the section *as itself*: no rebasing, no
-              // indent, no headline in the body, because `_FrameBar` above
-              // already names it. The §3.7 frame is for a section drawn inside
-              // another's scope, which a tab is not.
-              scope: app.renderScopeFor(doc),
-              section: section,
-              // The tab's own section seeds the D5 §6 path, so a section that
-              // embeds *itself* is caught at the first hop rather than after
-              // one pointless round of rendering.
-              ancestors: {section.id},
-              mode: mode,
-              annotations: app.annotationsFor(tab.documentLocator),
-              author:
-                  app.annotations?.author ?? WebworkIdentity.unknownAuthorId,
-              // No stamp bump here any more: the body write itself went
-              // through the §2.3 mutation API, which owns `modified`. Stamping
-              // again from the frame would be the second write path seam S8
-              // exists to prevent — and would move the stamp even for a view
-              // that reported a change it did not make.
-              // D2 §4.1's block anchor, and the **only** place it is wired:
-              // a tab is the one rendering a user edits, so it is the one
-              // whose selection an annotation may anchor against. Every other
-              // context keeps the discarding default.
-              onBlockSelected: (blockId) => _reportBlockSelection(
-                app,
-                blockId == null
-                    ? null
-                    : WebworkBlockSelection(
-                        documentLocator: tab.documentLocator,
-                        sectionId: section.id,
-                        blockId: blockId,
-                      ),
+          child: switch (mode) {
+            WebworkViewMode.rendered => _rendered(context, app, doc, section),
+            WebworkViewMode.source => source,
+            // Rendered where it was, the source opened beside it.
+            WebworkViewMode.split => Row(
+                key: const Key('webwork-split-view'),
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Expanded(child: _rendered(context, app, doc, section)),
+                  const VerticalDivider(width: 1),
+                  Expanded(child: source),
+                ],
               ),
-              // D6 §4, wired where block selection is and for its reason: a
-              // tab is the one rendering a user edits, so its body is the one
-              // the formatting group may command.
-              // D6 §3.2: the body's own "Embed section…" runs the shell's
-              // flow, for this tab's section and the block the body names.
-              onEmbedSection: (afterBlockId) => runWebworkEmbedSection(
-                context,
-                locator: tab.documentLocator,
-                section: section,
-                afterBlockId: afterBlockId,
-              ),
-              onRichTextBody: (body) => _deferred(() {
-                if (body == null) {
-                  final held = app.richText.sinkFor(
-                      tab.documentLocator, section.id);
-                  if (held != null) app.richText.withdraw(held);
-                } else {
-                  app.richText.register(
-                    body,
-                    locator: tab.documentLocator,
-                    sectionId: section.id,
-                  );
-                }
-              }),
-            ),
-          ),
+          },
         ),
       ],
     );
   }
+
+  Widget _rendered(
+    BuildContext context,
+    WebworkAppState app,
+    WebworkDocument doc,
+    WebworkSection section,
+  ) =>
+      // The registered body, and the embedded slots it does not place
+      // itself (D5 §1.1): a promoted item stays visible in its list.
+      WebworkSectionBody(
+        fillsHeight: true,
+        data: WebworkContentViewContext(
+          // Depth 0 — a tab draws the section *as itself*: no rebasing, no
+          // indent, no headline in the body, because `_FrameBar` above
+          // already names it. The §3.7 frame is for a section drawn inside
+          // another's scope, which a tab is not.
+          scope: app.renderScopeFor(doc),
+          section: section,
+          // The tab's own section seeds the D5 §6 path, so a section that
+          // embeds *itself* is caught at the first hop rather than after
+          // one pointless round of rendering.
+          ancestors: {section.id},
+          annotations: app.annotationsFor(tab.documentLocator),
+          author: app.annotations?.author ?? WebworkIdentity.unknownAuthorId,
+          // No stamp bump here any more: the body write itself went
+          // through the §2.3 mutation API, which owns `modified`. Stamping
+          // again from the frame would be the second write path seam S8
+          // exists to prevent — and would move the stamp even for a view
+          // that reported a change it did not make.
+          // D2 §4.1's block anchor, and the **only** place it is wired:
+          // a tab is the one rendering a user edits, so it is the one
+          // whose selection an annotation may anchor against. Every other
+          // context keeps the discarding default.
+          onBlockSelected: (blockId) => _reportBlockSelection(
+            app,
+            blockId == null
+                ? null
+                : WebworkBlockSelection(
+                    documentLocator: tab.documentLocator,
+                    sectionId: section.id,
+                    blockId: blockId,
+                  ),
+          ),
+          // D6 §4, wired where block selection is and for its reason: a
+          // tab is the one rendering a user edits, so its body is the one
+          // the formatting group may command.
+          // D6 §3.2: the body's own "Embed section…" runs the shell's
+          // flow, for this tab's section and the block the body names.
+          onEmbedSection: (afterBlockId) => runWebworkEmbedSection(
+            context,
+            locator: tab.documentLocator,
+            section: section,
+            afterBlockId: afterBlockId,
+          ),
+          onRichTextBody: (body) => _deferred(() {
+            if (body == null) {
+              final held =
+                  app.richText.sinkFor(tab.documentLocator, section.id);
+              if (held != null) app.richText.withdraw(held);
+            } else {
+              app.richText.register(
+                body,
+                locator: tab.documentLocator,
+                sectionId: section.id,
+              );
+            }
+          }),
+        ),
+      );
 }
 
 class _FrameBar extends StatelessWidget {
   final WebworkTab tab;
   final WebworkDocument doc;
   final WebworkSection section;
+  final WebworkLayoutMode layout;
   final bool showToggle;
 
   const _FrameBar({
     required this.tab,
     required this.doc,
     required this.section,
+    required this.layout,
     required this.showToggle,
   });
 
-  /// Below this the labelled two-segment toggle cannot be drawn without eating
-  /// the whole bar, so the icon form takes over. Measured against the widest
-  /// segment pair ("Rendered"/"Source") plus a breadcrumb rung worth seeing —
+  /// Below this the labelled toggle cannot be drawn without eating the whole
+  /// bar, so the menu form takes over. Measured against the widest segment
+  /// set ("Rendered"/"Source"/"Split") plus a breadcrumb rung worth seeing —
   /// a toggle that leaves no room for the path it belongs to is chrome about
   /// chrome.
-  static const double _labelledToggleFloor = 320;
+  static const double _labelledToggleFloor = 440;
 
   @override
   Widget build(BuildContext context) {
@@ -141,6 +179,7 @@ class _FrameBar extends StatelessWidget {
       section.id,
       resolver: app.resolver,
     );
+    final modes = webworkViewModesFor(layout);
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
       // The bar has to survive a pane one quarter of a 660 px window wide, so
@@ -150,42 +189,248 @@ class _FrameBar extends StatelessWidget {
       // rather than overflow, starving the editor body below it. The toggle
       // drops its labels rather than push the row past its constraint.
       child: LayoutBuilder(
-        builder: (context, constraints) => Row(
+        builder: (context, constraints) => Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          mainAxisSize: MainAxisSize.min,
           children: [
-            Expanded(
-              child: _Breadcrumb(tab: tab, trail: trail),
+            Row(
+              children: [
+                Expanded(
+                  child: _Breadcrumb(tab: tab, trail: trail),
+                ),
+                if (showToggle)
+                  constraints.maxWidth < _labelledToggleFloor
+                      ? _CompactViewModeToggle(
+                          tab: tab,
+                          modes: modes,
+                          current: webworkEffectiveViewMode(
+                              tab.viewMode, section.type, layout),
+                        )
+                      : SegmentedButton<WebworkViewMode>(
+                          key: const Key('webwork-view-mode'),
+                          showSelectedIcon: false,
+                          style: const ButtonStyle(
+                            visualDensity: VisualDensity.compact,
+                          ),
+                          segments: [
+                            for (final mode in modes)
+                              ButtonSegment(
+                                value: mode,
+                                label: Text(_segmentLabel(mode)),
+                              ),
+                          ],
+                          selected: {
+                            webworkEffectiveViewMode(
+                                tab.viewMode, section.type, layout),
+                          },
+                          onSelectionChanged: (s) =>
+                              app.workspace.setViewMode(tab, s.first),
+                        ),
+                // The D13 §5 points, section-scoped because that is what they
+                // act on. Hides itself where AI can never apply (§4 password
+                // sections), disables itself where it merely cannot right now
+                // (§8).
+                WebworkAiActionButton(tab: tab),
+                // D33 §5.1 — Run lives in the section frame, never on the icon
+                // bar (D4 §2.4 keeps that fixed). Absent unless this build
+                // links a script host and this section is a `script` section.
+                WebworkScriptActionButton(tab: tab),
+              ],
             ),
-            if (showToggle)
-              constraints.maxWidth < _labelledToggleFloor
-                  ? _CompactViewModeToggle(tab: tab)
-                  : SegmentedButton<WebworkViewMode>(
-                      key: const Key('webwork-view-mode'),
-                      showSelectedIcon: false,
-                      style: const ButtonStyle(
-                        visualDensity: VisualDensity.compact,
+            _FrameBadges(tab: tab, doc: doc, section: section, trail: trail),
+          ],
+        ),
+      ),
+    );
+  }
+
+  static String _segmentLabel(WebworkViewMode mode) => switch (mode) {
+        WebworkViewMode.rendered => 'Rendered',
+        WebworkViewMode.source => 'Source',
+        WebworkViewMode.split => 'Split',
+      };
+}
+
+/// The view modes a tab may be switched to in [layout] (§1.3): the phone has
+/// no room for two editors, so it toggles rendered and source only.
+List<WebworkViewMode> webworkViewModesFor(WebworkLayoutMode layout) =>
+    layout == WebworkLayoutMode.phone
+        ? const [WebworkViewMode.rendered, WebworkViewMode.source]
+        : WebworkViewMode.values;
+
+/// One category chip of the frame: its name, and whether it reached the
+/// section by inheritance rather than from the section's own list.
+typedef WebworkFrameCategory = ({String name, bool inherited});
+
+/// The effective categories of [section] along [trail] (D2 §3.3), each marked
+/// as set here or inherited (W3).
+///
+/// The parent context is resolved hop by hop down [trail] from
+/// [documentDefaults] — the slot path the tab was reached by, which is what
+/// "effective" means for a section with more than one parent. A hop outside
+/// [document] (a cross-document node) is not followed: a referenced
+/// section's category context belongs to its own document, as the resolver
+/// says.
+///
+/// A name is **inherited** when it is in the parent context and the section's
+/// own list did not name it: every name when the list is empty (inherit
+/// mode), none when the list has no prefixed entry (replace mode cuts the
+/// inheritance), and in modify mode the names that survived from above
+/// without a `+name` or bare entry of their own.
+List<WebworkFrameCategory> webworkFrameCategories(
+  WebworkDocument document,
+  WebworkSection section,
+  List<WebworkTreeNode> trail, {
+  Set<String> documentDefaults = const {},
+}) {
+  const resolver = WebworkCategoryResolver();
+  var parent = <String>{...documentDefaults};
+  try {
+    for (final node in trail) {
+      if (node.sectionId == section.id) break;
+      final ancestor = document.sections[node.sectionId];
+      if (ancestor == null) continue;
+      parent = resolver.apply(ancestor.categories, parent);
+    }
+    final effective = resolver.apply(section.categories, parent);
+    final own = section.categories;
+    final replaces =
+        own.isNotEmpty && !own.any((c) => c.startsWith('+') || c.startsWith('-'));
+    final named = {
+      for (final entry in own)
+        if (!entry.startsWith('-'))
+          entry.startsWith('+') ? entry.substring(1) : entry,
+    };
+    return [
+      for (final name in effective)
+        (
+          name: name,
+          inherited: !replaces && parent.contains(name) && !named.contains(name),
+        ),
+    ];
+  } on FormatException {
+    // A hand-broken name somewhere up the path: show the section's own list
+    // verbatim rather than nothing, so the chip row still says something
+    // true about this section.
+    return [
+      for (final name in section.categories) (name: name, inherited: false),
+    ];
+  }
+}
+
+/// The frame's second row (W3): the section's category chips, then its
+/// annotation counts. Absent when there is neither — a row that is always
+/// present and usually blank costs every tab a line of editor.
+///
+/// One horizontally scrolling line, for the reason the breadcrumb is one: a
+/// pane may be a quarter of a narrow window, and a `Wrap` here would grow
+/// downward into the body instead.
+class _FrameBadges extends StatelessWidget {
+  final WebworkTab tab;
+  final WebworkDocument doc;
+  final WebworkSection section;
+  final List<WebworkTreeNode> trail;
+
+  const _FrameBadges({
+    required this.tab,
+    required this.doc,
+    required this.section,
+    required this.trail,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final app = WebworkAppState.of(context);
+    final categories = webworkFrameCategories(
+      doc,
+      section,
+      trail,
+      documentDefaults: app.categoryDefaults,
+    );
+    // The folder's store when one is open; nothing to count otherwise.
+    final annotations =
+        app.annotationsFor(tab.documentLocator)?.annotationsFor(section.id);
+    final counts = [
+      if (annotations != null) ...[
+        (Icons.chat_bubble_outline, annotations.comments.length, 'comments',
+            'comment'),
+        (Icons.check_box_outlined, annotations.todos.length, 'todos', 'todo'),
+        (Icons.event_outlined, annotations.appointments.length,
+            'appointments', 'appointment'),
+      ],
+    ].where((c) => c.$2 > 0).toList();
+    if (categories.isEmpty && counts.isEmpty) return const SizedBox.shrink();
+
+    final theme = Theme.of(context);
+    final style = theme.textTheme.labelSmall;
+    return Padding(
+      key: const Key('webwork-frame-badges'),
+      padding: const EdgeInsets.only(top: 2),
+      child: SingleChildScrollView(
+        scrollDirection: Axis.horizontal,
+        child: Row(
+          children: [
+            if (categories.isNotEmpty) ...[
+              Icon(Icons.sell_outlined, size: 14, color: theme.hintColor),
+              const SizedBox(width: 4),
+            ],
+            for (final category in categories)
+              Padding(
+                padding: const EdgeInsets.only(right: 4),
+                child: Tooltip(
+                  message: category.inherited
+                      ? 'Inherited from an enclosing section'
+                      : 'Set on this section',
+                  child: Container(
+                    key: Key('webwork-frame-category-'
+                        '${category.inherited ? 'inherited' : 'own'}-'
+                        '${category.name}'),
+                    padding:
+                        const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
+                    decoration: BoxDecoration(
+                      // Own chips are filled; inherited ones are an outline
+                      // only, in the hint colour, so the eye reads them as
+                      // context rather than as something set here.
+                      color: category.inherited
+                          ? null
+                          : theme.colorScheme.secondaryContainer,
+                      border: Border.all(
+                        color: category.inherited
+                            ? theme.hintColor
+                            : theme.colorScheme.secondaryContainer,
                       ),
-                      segments: const [
-                        ButtonSegment(
-                          value: WebworkViewMode.rendered,
-                          label: Text('Rendered'),
-                        ),
-                        ButtonSegment(
-                          value: WebworkViewMode.source,
-                          label: Text('Source'),
-                        ),
-                      ],
-                      selected: {tab.viewMode},
-                      onSelectionChanged: (s) =>
-                          app.workspace.setViewMode(tab, s.first),
+                      borderRadius: BorderRadius.circular(8),
                     ),
-            // The D13 §5 points, section-scoped because that is what they act
-            // on. Hides itself where AI can never apply (§4 password sections),
-            // disables itself where it merely cannot right now (§8).
-            WebworkAiActionButton(tab: tab),
-            // D33 §5.1 — Run lives in the section frame, never on the icon
-            // bar (D4 §2.4 keeps that fixed). Absent unless this build links a
-            // script host and this section is a `script` section.
-            WebworkScriptActionButton(tab: tab),
+                    child: Text(
+                      category.name,
+                      style: category.inherited
+                          ? style?.copyWith(
+                              fontStyle: FontStyle.italic,
+                              color: theme.hintColor,
+                            )
+                          : style?.copyWith(
+                              color: theme.colorScheme.onSecondaryContainer,
+                            ),
+                    ),
+                  ),
+                ),
+              ),
+            for (final (icon, count, kind, one) in counts)
+              Tooltip(
+                message: '$count ${count == 1 ? one : kind}',
+                child: Padding(
+                  key: Key('webwork-frame-$kind'),
+                  padding: const EdgeInsets.only(left: 8),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Icon(icon, size: 14),
+                      const SizedBox(width: 2),
+                      Text('$count', style: style),
+                    ],
+                  ),
+                ),
+              ),
           ],
         ),
       ),
@@ -233,31 +478,47 @@ class _Breadcrumb extends StatelessWidget {
   }
 }
 
-/// The view-mode toggle for panes too narrow for labels: one icon that flips
-/// the mode, carrying the same key so the toggle is one contract at every
-/// width rather than two widgets a caller has to know about.
+/// The view-mode toggle for panes too narrow for labels: one icon that opens
+/// the modes as a menu, carrying the same key so the toggle is one contract
+/// at every width rather than two widgets a caller has to know about.
 class _CompactViewModeToggle extends StatelessWidget {
   final WebworkTab tab;
+  final List<WebworkViewMode> modes;
+  final WebworkViewMode current;
 
-  const _CompactViewModeToggle({required this.tab});
+  const _CompactViewModeToggle({
+    required this.tab,
+    required this.modes,
+    required this.current,
+  });
 
   @override
   Widget build(BuildContext context) {
     final app = WebworkAppState.of(context);
-    final source = tab.viewMode == WebworkViewMode.source;
-    return IconButton(
+    return PopupMenuButton<WebworkViewMode>(
       key: const Key('webwork-view-mode'),
-      visualDensity: VisualDensity.compact,
-      isSelected: source,
-      tooltip: source ? 'Show rendered view' : 'Show source view',
-      icon: Icon(source ? Icons.code : Icons.article_outlined, size: 18),
-      onPressed: () => app.workspace.setViewMode(
-        tab,
-        source ? WebworkViewMode.rendered : WebworkViewMode.source,
-      ),
+      tooltip: 'View mode: ${current.label}',
+      icon: Icon(webworkViewModeIcon(current), size: 18),
+      onSelected: (mode) => app.workspace.setViewMode(tab, mode),
+      itemBuilder: (context) => [
+        for (final mode in modes)
+          CheckedPopupMenuItem(
+            key: Key('webwork-view-mode-${mode.name}'),
+            value: mode,
+            checked: mode == current,
+            child: Text(mode.label),
+          ),
+      ],
     );
   }
 }
+
+/// The icon a view mode is drawn with, wherever it is drawn.
+IconData webworkViewModeIcon(WebworkViewMode mode) => switch (mode) {
+      WebworkViewMode.rendered => Icons.article_outlined,
+      WebworkViewMode.source => Icons.code,
+      WebworkViewMode.split => Icons.vertical_split_outlined,
+    };
 
 /// Hands a reported block selection to the shell, deferring it out of a build.
 ///

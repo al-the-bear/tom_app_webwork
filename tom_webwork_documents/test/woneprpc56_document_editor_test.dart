@@ -118,7 +118,6 @@ class _HostState extends State<_Host> {
         data: WebworkContentViewContext(
           scope: widget.scope,
           section: widget.document.sections[idText]!,
-          mode: WebworkViewMode.rendered,
           readOnly: widget.readOnly,
           onChanged: () {
             widget.onChanged();

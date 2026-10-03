@@ -46,7 +46,6 @@ Future<WebworkDocument> pumpBody(WidgetTester tester) async {
         data: WebworkContentViewContext(
           scope: scope,
           section: document.sections[idScript]!,
-          mode: WebworkViewMode.rendered,
         ),
       ),
     ),

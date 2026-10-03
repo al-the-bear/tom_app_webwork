@@ -307,7 +307,6 @@ void main() {
                 data: WebworkContentViewContext(
                   scope: state.renderScopeFor(document),
                   section: section,
-                  mode: WebworkViewMode.rendered,
                 ),
               ),
             ),
@@ -380,7 +379,6 @@ void main() {
                 data: WebworkContentViewContext(
                   scope: state.renderScopeFor(document),
                   section: section,
-                  mode: WebworkViewMode.rendered,
                   // Depth alone, so it is depth being tested and not the
                   // read-only flag `embed()` also sets.
                   depth: 1,
@@ -418,7 +416,6 @@ void main() {
                 data: WebworkContentViewContext(
                   scope: state.renderScopeFor(document),
                   section: section,
-                  mode: WebworkViewMode.rendered,
                   // Depth 0, so it is the read-only flag being tested and not
                   // the depth clause M12 already covers.
                   readOnly: true,
@@ -450,7 +447,6 @@ void main() {
                 data: WebworkContentViewContext(
                   scope: state.renderScopeFor(document),
                   section: section,
-                  mode: WebworkViewMode.rendered,
                   depth: 1,
                 ),
               ),

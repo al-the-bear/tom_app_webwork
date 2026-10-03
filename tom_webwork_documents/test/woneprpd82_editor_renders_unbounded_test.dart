@@ -56,7 +56,6 @@ void main() {
                   resolver: doc.resolveRef,
                 ),
                 section: section,
-                mode: WebworkViewMode.rendered,
                 depth: 1,
               ),
             ),
