@@ -285,8 +285,8 @@ class WebworkAppState extends ChangeNotifier {
   /// they outlive the panel, which is rebuilt whenever the area switches.
   final WebworkExplorerController explorer = WebworkExplorerController();
 
-  /// D4 §2.1/§2.2: writes the side panel's width and the pane arrangement to
-  /// device settings once the composition root binds its `write` and a
+  /// D4 §2.1/§2.2/§3.2: writes the side panel's width, the pane arrangement
+  /// and the phone overlay cluster's corner and arrangement to device settings once the composition root binds its `write` and a
   /// restore has armed it.
   late final WebworkLayoutPersistence layoutPersistence =
       WebworkLayoutPersistence(workspace);

@@ -93,6 +93,29 @@ class WebworkDeviceSettings {
   /// what should open on another.
   static const workspaceLayoutKey = 'workspaceLayout';
 
+  /// D4 §3.2: the corner the phone overlay cluster sits in on this device —
+  /// one of [overlayClusterCorners].
+  ///
+  /// Device-scoped for the reason [sidePanelWidthKey] is: where a thumb rests
+  /// is a fact about the hand and the handset, and the same user's tablet has
+  /// no cluster at all.
+  static const overlayClusterCornerKey = 'overlayClusterCorner';
+
+  /// The values [overlayClusterCornerKey] may hold.
+  static const overlayClusterCorners = {
+    'topLeft',
+    'topRight',
+    'bottomLeft',
+    'bottomRight',
+  };
+
+  /// D4 §3.2: whether the phone overlay cluster is a column or a row on this
+  /// device — one of [overlayClusterArrangements].
+  static const overlayClusterArrangementKey = 'overlayClusterArrangement';
+
+  /// The values [overlayClusterArrangementKey] may hold.
+  static const overlayClusterArrangements = {'column', 'row'};
+
   final String locator;
   final WebworkStorage storage;
 
@@ -207,6 +230,36 @@ class WebworkDeviceSettings {
 
   set workspaceLayout(Map<String, Object?>? layout) =>
       this[workspaceLayoutKey] = layout;
+
+  /// D4 §3.2: the overlay cluster's corner, or null when this device states
+  /// none and the default (lower right) applies. A value that names no corner
+  /// states nothing.
+  String? get overlayClusterCorner {
+    final value = _values[overlayClusterCornerKey];
+    return overlayClusterCorners.contains(value) ? value as String : null;
+  }
+
+  set overlayClusterCorner(String? corner) {
+    assert(corner == null || overlayClusterCorners.contains(corner),
+        'not a corner: $corner');
+    this[overlayClusterCornerKey] = corner;
+  }
+
+  /// D4 §3.2: the overlay cluster's arrangement, or null when this device
+  /// states none and the default (a column) applies. A value that names no
+  /// arrangement states nothing.
+  String? get overlayClusterArrangement {
+    final value = _values[overlayClusterArrangementKey];
+    return overlayClusterArrangements.contains(value) ? value as String : null;
+  }
+
+  set overlayClusterArrangement(String? arrangement) {
+    assert(
+        arrangement == null ||
+            overlayClusterArrangements.contains(arrangement),
+        'not an arrangement: $arrangement');
+    this[overlayClusterArrangementKey] = arrangement;
+  }
 
   /// Reads the file, treating "no file" as "an empty file".
   ///

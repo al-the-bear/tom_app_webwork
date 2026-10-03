@@ -92,8 +92,6 @@ class WebworkLocalFileActions
     this.pickers = const WebworkNativeFilePickers(),
   }) : _uuid = uuid ?? const Uuid();
 
-  WebworkWorkspaceController get _ws => app.workspace;
-
   @override
   Future<void> newDocument(BuildContext context) => runWebworkCreate(
     context,
@@ -176,33 +174,6 @@ class WebworkLocalFileActions
   // locator the document already carries, through backends the lifecycle
   // controller already holds, so no part of it needs this host — it is
   // `runWebworkSave` in the shell, invoked by the shell's own save affordances.
-
-  @override
-  Future<void> switchDocument(BuildContext context) async {
-    final locators = _ws.documents.keys.toList();
-    if (locators.isEmpty) return;
-    final chosen = await showModalBottomSheet<String>(
-      context: context,
-      builder: (context) => SafeArea(
-        child: ListView(
-          shrinkWrap: true,
-          children: [
-            for (final locator in locators)
-              ListTile(
-                title: Text(locator, overflow: TextOverflow.ellipsis),
-                trailing: _ws.isDirty(locator)
-                    ? const Icon(Icons.circle, size: 8)
-                    : null,
-                onTap: () => Navigator.pop(context, locator),
-              ),
-          ],
-        ),
-      ),
-    );
-    if (chosen == null) return;
-    final doc = _ws.documents[chosen];
-    if (doc != null) _ws.openSection(locator: chosen, sectionId: doc.rootId);
-  }
 
   @override
   Future<void> importICalendar(BuildContext context) async {

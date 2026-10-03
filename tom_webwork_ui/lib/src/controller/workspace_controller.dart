@@ -146,6 +146,9 @@ class WebworkWorkspaceController extends ChangeNotifier {
   WebworkActivityArea _activityArea = WebworkActivityArea.explorer;
   bool _sidePanelCollapsed = false;
   double _sidePanelWidth = defaultSidePanelWidth;
+  WebworkOverlayCorner _overlayCorner = WebworkOverlayCorner.bottomRight;
+  WebworkOverlayArrangement _overlayArrangement =
+      WebworkOverlayArrangement.column;
 
   /// The open handles by locator.
   Map<String, WebworkOpenDocument> get openDocuments =>
@@ -179,6 +182,26 @@ class WebworkWorkspaceController extends ChangeNotifier {
     final next = width.clamp(minSidePanelWidth, maxSidePanelWidth).toDouble();
     if (next == _sidePanelWidth) return;
     _sidePanelWidth = next;
+    notifyListeners();
+  }
+
+  /// The corner the phone overlay cluster sits in, a device setting (§3.2).
+  /// Lower right until somebody drags it.
+  WebworkOverlayCorner get overlayCorner => _overlayCorner;
+
+  void setOverlayCorner(WebworkOverlayCorner corner) {
+    if (corner == _overlayCorner) return;
+    _overlayCorner = corner;
+    notifyListeners();
+  }
+
+  /// Whether the phone overlay cluster is a column or a row, a device setting
+  /// (§3.2). A column until somebody holds it.
+  WebworkOverlayArrangement get overlayArrangement => _overlayArrangement;
+
+  void setOverlayArrangement(WebworkOverlayArrangement arrangement) {
+    if (arrangement == _overlayArrangement) return;
+    _overlayArrangement = arrangement;
     notifyListeners();
   }
 
@@ -537,6 +560,8 @@ class WebworkWorkspaceController extends ChangeNotifier {
   /// The arrangement as it stands, for device settings.
   WebworkWorkspaceLayout get layout => WebworkWorkspaceLayout(
         sidePanelWidth: _sidePanelWidth,
+        overlayCorner: _overlayCorner,
+        overlayArrangement: _overlayArrangement,
         documents: _documents.keys.toList(),
         activePane: _activePaneIndex,
         panes: [
@@ -581,6 +606,10 @@ class WebworkWorkspaceController extends ChangeNotifier {
     if (layout.sidePanelWidth case final width?) {
       _sidePanelWidth =
           width.clamp(minSidePanelWidth, maxSidePanelWidth).toDouble();
+    }
+    if (layout.overlayCorner case final corner?) _overlayCorner = corner;
+    if (layout.overlayArrangement case final arrangement?) {
+      _overlayArrangement = arrangement;
     }
     if (_panes.every((pane) => pane.isEmpty)) {
       final restored = <WebworkPane>[];

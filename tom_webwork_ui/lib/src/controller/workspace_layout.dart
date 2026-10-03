@@ -1,17 +1,44 @@
 /// The editing area as D4 §2.2 persists it: the open documents, the panes
-/// with their proportions and tabs, and the side panel's width (§2.1).
+/// with their proportions and tabs, the side panel's width (§2.1), and the
+/// phone overlay cluster's corner and arrangement (§3.2).
 ///
 /// Plain data with an encode/decode pair and no widgets, so the shape written
 /// to `device.webwork.yaml` is decided — and tested — in one place. Where it
 /// is written is the composition root's decision (S26): the root maps
 /// [WebworkWorkspaceLayout.sidePanelWidth] to the device file's
-/// `sidePanelWidth` key and [WebworkWorkspaceLayout.encode] to its
-/// `workspaceLayout` key.
+/// `sidePanelWidth` key, [WebworkWorkspaceLayout.overlayCorner] and
+/// [WebworkWorkspaceLayout.overlayArrangement] to its `overlayClusterCorner`
+/// and `overlayClusterArrangement` keys (by enum name), and
+/// [WebworkWorkspaceLayout.encode] to its `workspaceLayout` key.
 library;
 
 import 'dart:convert';
 
 import 'workspace_controller.dart';
+
+/// The four corners the phone overlay cluster snaps to (D4 §3.2). The names
+/// are the values of the device file's `overlayClusterCorner` key.
+enum WebworkOverlayCorner {
+  topLeft,
+  topRight,
+  bottomLeft,
+  bottomRight;
+
+  /// The corner named [name], or null for anything else.
+  static WebworkOverlayCorner? named(String? name) =>
+      values.where((c) => c.name == name).firstOrNull;
+}
+
+/// The phone overlay cluster's two arrangements (D4 §3.2). The names are the
+/// values of the device file's `overlayClusterArrangement` key.
+enum WebworkOverlayArrangement {
+  column,
+  row;
+
+  /// The arrangement named [name], or null for anything else.
+  static WebworkOverlayArrangement? named(String? name) =>
+      values.where((a) => a.name == name).firstOrNull;
+}
 
 /// One tab as it is remembered: a section of a document, and its view mode.
 class WebworkTabLayout {
@@ -45,6 +72,12 @@ class WebworkWorkspaceLayout {
   /// The side panel's width in logical pixels, or null for the default.
   final double? sidePanelWidth;
 
+  /// The phone overlay cluster's corner, or null for the default.
+  final WebworkOverlayCorner? overlayCorner;
+
+  /// The phone overlay cluster's arrangement, or null for the default.
+  final WebworkOverlayArrangement? overlayArrangement;
+
   /// Every open document, in the order the Explorer lists them — including
   /// one with no tab, which is still open.
   final List<String> documents;
@@ -54,6 +87,8 @@ class WebworkWorkspaceLayout {
 
   const WebworkWorkspaceLayout({
     this.sidePanelWidth,
+    this.overlayCorner,
+    this.overlayArrangement,
     this.documents = const [],
     this.panes = const [],
     this.activePane = 0,
@@ -89,9 +124,15 @@ class WebworkWorkspaceLayout {
   static WebworkWorkspaceLayout decode(
     Object? arrangement, {
     double? sidePanelWidth,
+    WebworkOverlayCorner? overlayCorner,
+    WebworkOverlayArrangement? overlayArrangement,
   }) {
     if (arrangement is! Map) {
-      return WebworkWorkspaceLayout(sidePanelWidth: sidePanelWidth);
+      return WebworkWorkspaceLayout(
+        sidePanelWidth: sidePanelWidth,
+        overlayCorner: overlayCorner,
+        overlayArrangement: overlayArrangement,
+      );
     }
     final documents = <String>[
       for (final locator in _list(arrangement['documents']))
@@ -126,6 +167,8 @@ class WebworkWorkspaceLayout {
     final active = arrangement['activePane'];
     return WebworkWorkspaceLayout(
       sidePanelWidth: sidePanelWidth,
+      overlayCorner: overlayCorner,
+      overlayArrangement: overlayArrangement,
       documents: documents,
       panes: panes,
       activePane: active is int ? active : 0,
@@ -138,5 +181,7 @@ class WebworkWorkspaceLayout {
   /// Whether [other] would be written as the same file.
   bool sameAs(WebworkWorkspaceLayout other) =>
       sidePanelWidth == other.sidePanelWidth &&
+      overlayCorner == other.overlayCorner &&
+      overlayArrangement == other.overlayArrangement &&
       jsonEncode(encode()) == jsonEncode(other.encode());
 }

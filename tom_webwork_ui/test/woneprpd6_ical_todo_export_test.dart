@@ -60,9 +60,6 @@ class _Actions implements WebworkShellActions {
   Future<void> openDocument(BuildContext context) async {}
 
   @override
-  Future<void> switchDocument(BuildContext context) async {}
-
-  @override
   Future<void> saveDocumentAs(BuildContext context, {String? locator}) async {}
 
   @override

@@ -15,15 +15,11 @@
 /// and that it is wired to the flow rather than to a host that may or may not
 /// have one.
 ///
-/// **Both save affordances are driven here, and they are in one file on
-/// purpose** (`woneprpc48`). The shell has two: the §2.4 icon bar on desktop
-/// and the §3.2 floating overlay cluster on the phone. They used to be
-/// identical because both delegated to the same host command; since
-/// `woneprpb14` made saving host-free, each carries **its own enablement
-/// expression** — `!hasActive` in the icon bar, `app.workspace.activeTab ==
-/// null` in the overlay. Two expressions that must agree, in two files, is how
-/// they drift; keeping their tests adjacent is what makes a divergence show up
-/// as a diff rather than as a bug report from a phone.
+/// **The save affordance is driven at both breakpoints, in one file on
+/// purpose** (`woneprpc48`): the §2.4 icon bar on desktop and its §3.1
+/// reduced row on the phone. Both are `WebworkIconBar`, and the phone layout
+/// differs enough — a different scaffold, the §3.2 overlay cluster over the
+/// editor — that "reachable and wired" can break on one and not the other.
 library;
 
 import 'dart:async';
@@ -227,27 +223,15 @@ void main() {
     expect(state.workspace.isDirty(locator), isFalse);
   });
 
-  // ── The §3.2 phone overlay, the shell's OTHER save affordance ────────────
+  // ── The phone breakpoint ────────────────────────────────────────────────
   //
-  // Everything above taps `webwork-action-save`. The phone additionally has a
-  // save in the §3.2 floating overlay cluster, with its OWN enablement
-  // expression — and nothing drove it, so nothing would have noticed it losing
-  // its wiring. The failure would also have been invisible on every machine a
-  // developer tests on, since the cluster is not built above the §3.9
-  // breakpoint at all.
-  //
-  // Worth knowing while reading these, because the first draft of B14-6
-  // asserted the opposite and was caught by its own guard: the phone shell
-  // does NOT drop the icon bar. It renders `WebworkIconBar(compact: true)` in
-  // its AppBar, and Save survives the §3.1 reduction — so on a phone BOTH
-  // affordances are on screen at once, each computing its own answer to the
-  // same question. (Whether Save should be dropped from the compact row, by
-  // that row's own stated criterion, is `woneprpd56`.)
-  //
-  // The overlay's claim is materially different from the icon bar's, too: the
-  // cluster is inside an `Align` inside a `Padding` inside a `Draggable`, and
-  // re-lays-out as a row or a column, so "reachable and wired" is a thing that
-  // can break there for reasons that cannot touch a toolbar button.
+  // Everything above taps `webwork-action-save` on the desktop shell. On a
+  // phone the same button sits in the §3.1 reduced row
+  // (`WebworkIconBar(compact: true)`), under a different scaffold and beside
+  // the §3.2 overlay cluster — which carries no save of its own (W8: menu,
+  // switch, create). Nothing would notice the phone row losing its wiring on
+  // any machine a developer tests on, since the phone shell is not built above
+  // the §3.9 breakpoint at all.
 
   /// A phone-sized surface. 360×800 is the sweep's own "phone portrait", and
   /// `layoutFor` is asserted rather than assumed — a breakpoint change would
@@ -263,8 +247,8 @@ void main() {
             'moves they must fail rather than quietly test the desktop one');
   }
 
-  testWidgets('B14-6: the phone overlay save opens the merge view too — the '
-      'same race, the other affordance', (tester) async {
+  testWidgets('B14-6: the phone row save opens the merge view too — the '
+      'same race, the other breakpoint', (tester) async {
     phoneSurface(tester);
     final state = buildState();
     addTearDown(state.dispose);
@@ -277,14 +261,14 @@ void main() {
     expect(find.byType(WebworkPhoneShell), findsOneWidget);
     expect(find.byType(WebworkMergeView), findsNothing);
 
-    await tester.tap(find.byKey(const Key('webwork-overlay-save')));
+    await tester.tap(find.byKey(const Key('webwork-action-save')));
     await tester.pumpAndSettle();
 
     expect(find.byType(WebworkMergeView), findsOneWidget);
     expect(find.text('Intro'), findsWidgets);
   });
 
-  testWidgets('B14-7: the overlay save needs no host either — B14-2 at the '
+  testWidgets('B14-7: the phone save needs no host either — B14-2 at the '
       'other breakpoint', (tester) async {
     phoneSurface(tester);
     final state = buildState();
@@ -294,13 +278,14 @@ void main() {
     await tester.pumpWidget(host(state));
     await raceOnIntro(tester, state);
 
-    final save = tester.widget<FloatingActionButton>(
-      find.byKey(const Key('webwork-overlay-save')),
+    final save = tester.widget<IconButton>(
+      find.byKey(const Key('webwork-action-save')),
     );
     expect(save.onPressed, isNotNull);
 
-    // Its neighbours are the control: they DO need a host, so a change that
-    // enabled everything would satisfy the line above while breaking §3.2.
+    // The cluster's create button is the control: it DOES need a host, so a
+    // change that enabled everything would satisfy the line above while
+    // breaking §3.2.
     final open = tester.widget<FloatingActionButton>(
       find.byKey(const Key('webwork-overlay-new')),
     );
@@ -533,11 +518,10 @@ void main() {
     await tester.pump();
     expect(
       tester
-          .widget<FloatingActionButton>(
-              find.byKey(const Key('webwork-overlay-save')))
+          .widget<IconButton>(find.byKey(const Key('webwork-action-save')))
           .onPressed,
       isNull,
-      reason: 'the phone overlay offers a save with no document open',
+      reason: 'the phone row offers a save with no document open',
     );
 
     tester.view.physicalSize = const Size(1400, 900);

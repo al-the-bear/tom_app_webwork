@@ -112,9 +112,6 @@ class _ExportActions implements WebworkShellActions {
   Future<void> openDocument(BuildContext context) async {}
 
   @override
-  Future<void> switchDocument(BuildContext context) async {}
-
-  @override
   Future<void> saveDocumentAs(BuildContext context, {String? locator}) async {}
 
   @override
@@ -125,7 +122,6 @@ class _ExportActions implements WebworkShellActions {
     BuildContext context, {
     String? sectionId,
   }) async {}
-
 }
 
 WebworkDocument _doc() {

@@ -175,7 +175,7 @@ String webworkStatusShortId(String sectionId) =>
     '…--${webworkShortId(sectionId)}';
 
 /// `HH:MM` in local time.
-String _clock(DateTime time) {
+String webworkStatusClock(DateTime time) {
   final local = time.toLocal();
   String two(int n) => n.toString().padLeft(2, '0');
   return '${two(local.hour)}:${two(local.minute)}';
@@ -302,8 +302,8 @@ class _DirtyField extends StatelessWidget {
     final label = savedAt == null
         ? (dirty ? 'modified' : 'not saved yet')
         : (dirty
-              ? 'modified · saved ${_clock(savedAt)}'
-              : 'saved ${_clock(savedAt)}');
+              ? 'modified · saved ${webworkStatusClock(savedAt)}'
+              : 'saved ${webworkStatusClock(savedAt)}');
     final unsaved = document.unsavedSectionIds.length;
     return _PopoverField(
       id: 'webwork-status-dirty',

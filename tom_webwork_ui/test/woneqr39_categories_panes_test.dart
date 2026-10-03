@@ -202,9 +202,6 @@ class _Host implements WebworkShellActions, WebworkLocationBrowser {
   Future<void> saveDocumentAs(BuildContext context, {String? locator}) async {}
 
   @override
-  Future<void> switchDocument(BuildContext context) async {}
-
-  @override
   Future<void> importICalendar(BuildContext context) async {}
 
   @override

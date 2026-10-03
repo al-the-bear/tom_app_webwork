@@ -24,12 +24,13 @@ import 'package:tom_webwork_ui/tom_webwork_ui.dart';
 ///   ([placeWebworkClipboard]). Forge's own `ForgeClipboard` carries text
 ///   only, and §7 forbids the shortcut of placing just the plain flavor.
 ///
-/// Opening, creating and switching documents are **Forge's**: one editor tab
-/// per document, opened through the module's commands and switched by Forge's
-/// own tab bar. So [openDocument] runs the module's open command,
-/// [switchDocument] does nothing, and [newDocument] and [saveDocumentAs] say
-/// that a hosted Webwork creates and converts no documents yet rather than
-/// appearing to.
+/// Opening and creating documents are **Forge's**: one editor tab per
+/// document, opened through the module's commands and switched by Forge's own
+/// tab bar. So [openDocument] runs the module's open command, and
+/// [newDocument] and [saveDocumentAs] say that a hosted Webwork creates and
+/// converts no documents yet rather than appearing to. (Switching among the
+/// documents one shell holds is the shell's own W9 switcher, not a host
+/// command.)
 ///
 /// Nothing here writes to Forge's configuration, module storage or secret
 /// store (D12 §5): a written file is a file the user chose.
@@ -93,11 +94,6 @@ class WebworkForgeShellActions implements WebworkShellActions {
   @override
   Future<void> openDocument(BuildContext context) async =>
       openDocumentCommand?.call();
-
-  /// Nothing to do: each hosted document is its own Forge tab, and Forge's tab
-  /// bar is how a user moves between them.
-  @override
-  Future<void> switchDocument(BuildContext context) async {}
 
   @override
   Future<void> importICalendar(BuildContext context) =>

@@ -64,8 +64,6 @@ class WebworkGitHubActions
   })  : newId = newId ?? _timeOrderedId,
         locations = locations ?? WebworkInMemoryLocationRegistry();
 
-  WebworkWorkspaceController get _ws => app.workspace;
-
   @override
   Future<void> newDocument(BuildContext context) => runWebworkCreate(
         context,
@@ -201,33 +199,6 @@ class WebworkGitHubActions
   Future<void> _remember(String locator) async {
     final location = webworkGitHubFolderLocation(locator);
     if (location != null) await locations.register(location);
-  }
-
-  @override
-  Future<void> switchDocument(BuildContext context) async {
-    final locators = _ws.documents.keys.toList();
-    if (locators.isEmpty) return;
-    final chosen = await showModalBottomSheet<String>(
-      context: context,
-      builder: (context) => SafeArea(
-        child: ListView(
-          shrinkWrap: true,
-          children: [
-            for (final locator in locators)
-              ListTile(
-                title: Text(locator, overflow: TextOverflow.ellipsis),
-                trailing: _ws.isDirty(locator)
-                    ? const Icon(Icons.circle, size: 8)
-                    : null,
-                onTap: () => Navigator.pop(context, locator),
-              ),
-          ],
-        ),
-      ),
-    );
-    if (chosen == null) return;
-    final doc = _ws.documents[chosen];
-    if (doc != null) _ws.openSection(locator: chosen, sectionId: doc.rootId);
   }
 
   @override

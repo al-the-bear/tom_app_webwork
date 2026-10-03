@@ -203,9 +203,6 @@ class _NoopActions implements WebworkShellActions {
   Future<void> openDocument(BuildContext context) async {}
 
   @override
-  Future<void> switchDocument(BuildContext context) async {}
-
-  @override
   Future<void> saveDocumentAs(BuildContext context, {String? locator}) async {}
 
   @override
@@ -222,7 +219,6 @@ class _NoopActions implements WebworkShellActions {
     BuildContext context, {
     String? sectionId,
   }) async {}
-
 }
 
 /// A diagnostics log that stopped, at a path as long as a real one: the
@@ -889,6 +885,50 @@ void main() {
       await tester.tap(find.byTooltip('Details'));
       await tester.pumpAndSettle();
       expect(find.byKey(const Key('webwork-details-sync')), findsOneWidget);
+    });
+
+    sweep('QR8-26', 'the W9 document switcher lays out', (tester, size) async {
+      final state = buildState();
+      addTearDown(state.dispose);
+      await tester.pumpWidget(host(state));
+      populate(state);
+      await tester.pump();
+      if (!isPhone(size)) return;
+
+      await tester.tap(find.byKey(const Key('webwork-overlay-switch')));
+      await tester.pumpAndSettle();
+      await driveToEnd(
+        tester,
+        find.byKey(const Key('webwork-switcher')),
+        reaches: find.byKey(const Key('webwork-switcher-open')),
+        at: '$size',
+        mayFit: true,
+      );
+    });
+
+    sweep('QR8-27', 'the W8 cluster as a row, in each corner', (tester, size) async {
+      final state = buildState();
+      addTearDown(state.dispose);
+      await tester.pumpWidget(host(state));
+      populate(state);
+      await tester.pump();
+      if (!isPhone(size)) return;
+
+      state.workspace.setOverlayArrangement(WebworkOverlayArrangement.row);
+      for (final corner in WebworkOverlayCorner.values) {
+        state.workspace.setOverlayCorner(corner);
+        await tester.pump();
+        for (final id in ['menu', 'switch', 'new']) {
+          final rect = tester.getRect(find.byKey(Key('webwork-overlay-$id')));
+          final screen = Offset.zero & size;
+          expect(
+            screen.contains(rect.topLeft) &&
+                screen.contains(rect.bottomRight - const Offset(1, 1)),
+            isTrue,
+            reason: '$id in $corner at $size: $rect is off screen',
+          );
+        }
+      }
     });
   });
 

@@ -617,8 +617,9 @@ class _WebworkAppState extends State<WebworkApp> {
     await _reconcileLogLocation(settings);
   }
 
-  /// D4 §2.1/§2.2: the side panel's width and the pane and tab arrangement
-  /// live in **device** settings, written as they change and restored here.
+  /// D4 §2.1/§2.2/§3.2: the side panel's width, the pane and tab arrangement
+  /// and the phone overlay cluster's corner and arrangement live in **device**
+  /// settings, written as they change and restored here.
   ///
   /// After the `keys` group is hydrated, on purpose: the restore opens each
   /// remembered document through the lifecycle without prompting, so a KDBX
@@ -631,6 +632,8 @@ class _WebworkAppState extends State<WebworkApp> {
     _app.layoutPersistence.write = (layout) async {
       device
         ..sidePanelWidth = layout.sidePanelWidth
+        ..overlayClusterCorner = layout.overlayCorner?.name
+        ..overlayClusterArrangement = layout.overlayArrangement?.name
         ..workspaceLayout = layout.encode();
       try {
         await device.save(message: 'Record the Webwork workspace layout');
@@ -646,6 +649,10 @@ class _WebworkAppState extends State<WebworkApp> {
       WebworkWorkspaceLayout.decode(
         device.workspaceLayout,
         sidePanelWidth: device.sidePanelWidth,
+        overlayCorner: WebworkOverlayCorner.named(device.overlayClusterCorner),
+        overlayArrangement: WebworkOverlayArrangement.named(
+          device.overlayClusterArrangement,
+        ),
       ),
     );
   }

@@ -475,8 +475,8 @@ more than one document at once:
   Both leave the §3.1 reduced phone row. The row's rule is that a button
   leaves when the phone offers the same action somewhere **anchored**, and the
   long-press menu is anchored to the tree. The §3.2 overlay cluster is not —
-  the user drags it to any corner — so `New` and `Save`, which the cluster
-  also carries, stay in the row. The icon bar itself scrolls rather than
+  the user drags it to any corner — so `New`, which the cluster also carries,
+  stays in the row, and so does `Save`. The icon bar itself scrolls rather than
   overflowing: it has grown three times, and "which button leaves" is the wrong
   question to have to answer about a desktop row rendered narrow.
 - **Letting go of a store or a subscription** — one rule, shared with the
@@ -1098,13 +1098,14 @@ proportions as they were.
 **The arrangement persists in device settings.** `WebworkLayoutPersistence`
 (`WebworkAppState.layoutPersistence`) writes the workspace's
 `WebworkWorkspaceLayout` — open documents, panes with weights and tabs, view
-modes, the active tab and pane, the side panel's width — through a `write`
+modes, the active tab and pane, the side panel's width, the phone overlay
+cluster's corner and arrangement — through a `write`
 callback the composition root binds, because where device settings live is the
 root's decision. It is **inert until armed**, so the empty workspace a start
 begins with never overwrites the stored arrangement, and **debounced** (750 ms),
 so a separator drag is one write; a change that leaves the layout as written
-writes nothing. The desktop root maps it to the device file's `sidePanelWidth`
-and `workspaceLayout` keys.
+writes nothing. The desktop root maps it to the device file's `sidePanelWidth`,
+`overlayClusterCorner`, `overlayClusterArrangement` and `workspaceLayout` keys.
 
 `restoreWebworkWorkspace` re-opens the remembered documents **through the
 lifecycle** and lays out their tabs, then arms the writer. **It never prompts**:
@@ -1115,6 +1116,53 @@ start that asked for keys to documents nobody has asked to see yet, in an
 order nobody chose, would be worse than one click in LOCATIONS. If the user
 arranged the area while the start was still reading settings, the documents
 still reopen but the user's panes are kept.
+
+## The phone shell (D4 §3, W6–W9)
+
+`WebworkPhoneShell` is what `WebworkShell` builds below the 600-lp shortest
+side: one editor filling the screen, the §3.1 reduced icon row (save, undo,
+redo, formatting, overflow — no hamburger), a compact status strip and the
+§3.2 overlay cluster.
+
+**The drawer** carries every activity area — Explorer, Search, Categories,
+Boards, Collaboration, Settings — each the same widget as on the desktop, plus
+a TOC tab (the phone's Explorer leaves out its TOC sub-panel). It is full
+screen, so it closes from its own button; its tab row scrolls, because seven
+tabs at the minimum touch size do not fit a 320-lp screen.
+
+**The compact strip** shows the dirty dot, the section headline, the sync and
+AI icons, and the details button. **The details sheet (W7)** reads the active
+tab live: the document with its format mode and lock, the key state and where
+the key came from, the section with its type and short id, storage, a
+**Conflicts** row whose *Resolve…* closes the sheet and opens the D5 §5 merge
+view over the shell, the last-save time with the modified dot, the view toggle
+(rendered ⇄ source; no split on a phone, none at all for a password section),
+and the AI reason when there is one.
+
+**The overlay cluster (W8)** is `WebworkOverlayCluster`: hamburger, switch
+document, create document. All of its gestures sit on one long-press
+recognizer, so a tap and a hold never both fire:
+
+- a **tap** activates the button;
+- **hold, then move** carries the cluster under the finger and snaps it to the
+  nearest corner on release;
+- a **hold of 2 s** without moving toggles row ↔ column;
+- **3 s** without a touch dims it to 40 %; a touch restores it and still
+  activates what it touched.
+
+The buttons carry semantic labels, not tooltips: a Material tooltip is itself
+a long-press recognizer and would win the arena against the relocating hold.
+Corner and arrangement are `WebworkWorkspaceController.overlayCorner` and
+`overlayArrangement`, part of the persisted layout above.
+
+**The document switcher (W9)** is `showWebworkDocumentSwitcher` — the shell's,
+not a host's, since choosing among open documents needs nothing a host holds;
+`WebworkShellActions` has no switch command. It lists every open document by
+file name with its dirty dot, a lock for an encrypted one and a warning for
+pending changes or conflicts, marks the active one, and brings forward the
+active pane's most recent tab on the chosen document (its root section when it
+has none). Its last row, *Open another document…*, runs the host's
+`openDocument` and is disabled when no host is bound.
 
 ## Entry point
 

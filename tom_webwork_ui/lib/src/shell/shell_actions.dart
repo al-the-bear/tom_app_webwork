@@ -12,7 +12,11 @@ import 'package:tom_webwork_core/tom_webwork_core.dart';
 /// document-lifecycle three despite being a content operation — the picker is
 /// the only part of it the shell cannot do.
 ///
-/// By the same rule, **saving is not here** — and Save as is, because it needs
+/// By the same rule, **switching between open documents is not here**: the
+/// W9 switcher (`showWebworkDocumentSwitcher`) needs nothing but the open
+/// documents, and its "open another document…" row calls [openDocument].
+///
+/// And by the same rule, **saving is not here** — and Save as is, because it needs
 /// a place the open document does not name. A save writes to a locator the
 /// open document already carries, through backends the shell's own lifecycle
 /// controller holds, so there is no part of it a host is the only one able to
@@ -47,9 +51,6 @@ abstract class WebworkShellActions {
   /// row menu converts the document of the row that was pressed, which need
   /// not be the one the active tab shows.
   Future<void> saveDocumentAs(BuildContext context, {String? locator});
-
-  /// Switch/close between open documents (phone overlay: switch-document).
-  Future<void> switchDocument(BuildContext context);
 
   /// Import an `.ics` into the open calendar section (D9 §6.2): pick or paste
   /// the source, review the warnings report, then apply.
