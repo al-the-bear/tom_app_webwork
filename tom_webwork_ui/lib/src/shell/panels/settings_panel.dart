@@ -1,19 +1,27 @@
-/// The Settings activity area (shell §5 / W15).
+/// The Settings activity area (shell §5 / W15): two tabs, one per D3 §1.1
+/// scope.
 ///
-/// One section per D3 §1.2 settings group, and the group's section is the only
-/// place in the shell that knows the group exists — the same open-registry
-/// shape the settings *container* has (seam S23). Adding a group is adding a
-/// widget to [_groups], never editing this panel's plumbing.
+/// - **This device** edits `device.webwork.yaml` — the appearance override,
+///   the cache with what this device kept for each location, the layout
+///   reset, the log and the formula backend. A build that keeps no device
+///   file (the browser) says so at the top of the tab.
+/// - **My settings (synced)** edits `settings.webwork.kdbx` — one section per
+///   D3 §1.2 group, led by the storage banner because it decides what every
+///   section below can promise.
 ///
-/// Wave 1 ships the `sync` group (D28 §11), the `identity` and roaming
-/// `preferences` groups (D3 §1.2), the `collaboration` group (D11 §4.2 / §5)
-/// and the `ai` group (D13 §9); the rest arrive with the features that own
-/// them.
+/// Each tab is an **open registry** of sections, and a group's section is the
+/// only place in the shell that knows the group exists — the same shape the
+/// settings *container* has (seam S23). Adding a group is adding a widget to
+/// [WebworkSettingsPanel.deviceSections] or [WebworkSettingsPanel.userSections],
+/// never editing this panel's plumbing. A section whose group has nothing to
+/// configure on this build is absent rather than empty.
 ///
-/// The last two sections are the odd ones and say so where they are declared:
-/// the D3 §3 cache and D3 §7.1's log location are **device** settings, not
-/// §1.2 user groups, so they are read from the host rather than from the
-/// settings container.
+/// Every heading states its scope (`WebworkSettingsScopeTag`), and a device
+/// value shadowing a user value carries the override badge on both fields.
+///
+/// "My settings" opens first: it holds most of what a person comes here for,
+/// and the storage banner at its top is the one fact that qualifies every
+/// other line.
 library;
 
 import 'dart:async';
@@ -28,9 +36,13 @@ import '../../collaboration/backend_prose.dart';
 import '../app_state.dart';
 import '../preferences_controller.dart';
 import '../shell_actions.dart';
+import 'account_settings_sections.dart';
 import 'cache_settings_section.dart';
 import 'agent_tools_settings_section.dart';
+import 'device_settings_sections.dart';
+import 'location_settings_sections.dart';
 import 'scripting_settings_section.dart';
+import 'settings_scope.dart';
 import 'settings_storage_banner.dart';
 
 /// What the identity section says under *Display name*.
@@ -48,33 +60,123 @@ const String webworkDisplayNameHelp =
 class WebworkSettingsPanel extends StatelessWidget {
   const WebworkSettingsPanel({super.key});
 
-  static const _groups = <Widget>[
+  /// The "This device" tab — D3 §1.1 device keys.
+  static const deviceSections = <Widget>[
+    WebworkDeviceScopeHeader(),
+    WebworkAppearanceSettingsSection(),
+    WebworkCacheSettingsSection(),
+    WebworkDeviceLocationsSettingsSection(),
+    WebworkLayoutSettingsSection(),
+    WebworkDiagnosticsSettingsSection(),
+    WebworkFormulaBackendSettingsSection(),
+  ];
+
+  /// The "My settings (synced)" tab — the D3 §1.2 groups.
+  static const userSections = <Widget>[
+    // First, because it decides what every section below can promise.
+    WebworkSettingsStorageBanner(),
     WebworkIdentitySettingsSection(),
     WebworkPreferencesSettingsSection(),
+    WebworkLocationsSettingsSection(),
+    WebworkTokensSettingsSection(),
+    WebworkKeysSettingsSection(),
     WebworkSyncSettingsSection(),
     WebworkCollaborationSettingsSection(),
     WebworkAiSettingsSection(),
     WebworkScriptingSettingsSection(),
     WebworkAgentToolsSettingsSection(),
-    WebworkCacheSettingsSection(),
-    WebworkFormulaBackendSettingsSection(),
-    WebworkDiagnosticsSettingsSection(),
   ];
 
   @override
-  Widget build(BuildContext context) => ListView(
-    key: const Key('webwork-settings-panel'),
-    padding: const EdgeInsets.symmetric(vertical: 8),
-    children: [
-      Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
-        child: Text('Settings', style: Theme.of(context).textTheme.titleSmall),
-      ),
-      // First, because it decides what every section below can promise.
-      const WebworkSettingsStorageBanner(),
-      ..._groups,
-    ],
-  );
+  Widget build(BuildContext context) => DefaultTabController(
+        length: 2,
+        initialIndex: 1,
+        child: Column(
+          key: const Key('webwork-settings-panel'),
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(12, 12, 12, 0),
+              child:
+                  Text('Settings', style: Theme.of(context).textTheme.titleSmall),
+            ),
+            const TabBar(
+              key: Key('webwork-settings-tabs'),
+              tabs: [
+                Tab(
+                  key: Key('webwork-settings-tab-device'),
+                  child: _TabLabel('This device', Icons.computer_outlined),
+                ),
+                Tab(
+                  key: Key('webwork-settings-tab-user'),
+                  child: _TabLabel('My settings', Icons.sync),
+                ),
+              ],
+            ),
+            Expanded(
+              child: TabBarView(
+                children: [
+                  _ScopedTab(
+                    key: const Key('webwork-settings-device'),
+                    scope: WebworkSettingsScope.device,
+                    sections: deviceSections,
+                  ),
+                  _ScopedTab(
+                    key: const Key('webwork-settings-user'),
+                    scope: WebworkSettingsScope.synced,
+                    sections: userSections,
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      );
+}
+
+/// A tab's name and the scope's icon, ellipsized before it overflows a
+/// narrow side panel.
+class _TabLabel extends StatelessWidget {
+  final String text;
+  final IconData icon;
+
+  const _TabLabel(this.text, this.icon);
+
+  @override
+  Widget build(BuildContext context) => Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Flexible(child: Text(text, overflow: TextOverflow.ellipsis)),
+          const SizedBox(width: 4),
+          Icon(icon, size: 14),
+        ],
+      );
+}
+
+/// One tab: its sections, each heading labelled with the tab's scope.
+///
+/// A column in a scroll view rather than a lazy list: a tab holds a dozen
+/// sections of very different heights, some of which grow when a read
+/// completes, and a lazy list's estimated extent then overshoots the real one
+/// — the end of the tab is where a scroll lands and the list springs back.
+/// Laying all of them out once costs nothing at this size.
+class _ScopedTab extends StatelessWidget {
+  final WebworkSettingsScope scope;
+  final List<Widget> sections;
+
+  const _ScopedTab({super.key, required this.scope, required this.sections});
+
+  @override
+  Widget build(BuildContext context) => WebworkSettingsScopeTag(
+        scope: scope,
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.symmetric(vertical: 8),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: sections,
+          ),
+        ),
+      );
 }
 
 /// The D3 §1.2 `identity` group — who authored content is attributed to.
@@ -159,10 +261,7 @@ class _IdentityFieldsState extends State<_IdentityFields> {
       key: const Key('webwork-settings-identity'),
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 12),
-          child: Text('Identity', style: theme.textTheme.labelLarge),
-        ),
+        const WebworkSettingsHeading('Identity'),
         Padding(
           padding: const EdgeInsets.fromLTRB(12, 8, 12, 0),
           child: TextField(
@@ -317,18 +416,17 @@ class _PreferenceFieldsState extends State<_PreferenceFields> {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final device = WebworkAppState.of(context).device;
     return ListenableBuilder(
-      listenable: widget.controller,
+      listenable: Listenable.merge([widget.controller, device]),
       builder: (context, _) {
         final preferences = widget.controller.preferences;
+        final overridden = device.themeOverride;
         return Column(
           key: const Key('webwork-settings-preferences'),
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 12),
-              child: Text('Preferences', style: theme.textTheme.labelLarge),
-            ),
+            const WebworkSettingsHeading('Preferences'),
             Padding(
               padding: const EdgeInsets.fromLTRB(12, 8, 12, 0),
               child: DropdownButtonFormField<WebworkThemeMode>(
@@ -343,16 +441,34 @@ class _PreferenceFieldsState extends State<_PreferenceFields> {
                   for (final mode in WebworkThemeMode.values)
                     DropdownMenuItem(
                       value: mode,
-                      child: Text(switch (mode) {
-                        WebworkThemeMode.system => 'Follow the system',
-                        WebworkThemeMode.light => 'Light',
-                        WebworkThemeMode.dark => 'Dark',
-                      }),
+                      child: Text(webworkThemeModeLabel(mode)),
                     ),
                 ],
                 onChanged: _selectTheme,
               ),
             ),
+            // D3 §1.1 / D4 §5: the device theme shadows this one here, and
+            // the badge is on the overridden field too — this is where a user
+            // changes the theme and sees nothing happen.
+            if (overridden case final mode?)
+              Padding(
+                padding: const EdgeInsets.fromLTRB(12, 4, 12, 0),
+                child: Row(
+                  children: [
+                    const WebworkSettingsOverrideBadge(
+                      key: Key('webwork-settings-theme-overridden'),
+                      explanation: 'Set under This device → Appearance.',
+                    ),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Text(
+                        'This device uses ${webworkThemeModeLabel(mode)}.',
+                        style: theme.textTheme.bodySmall,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
             Padding(
               padding: const EdgeInsets.fromLTRB(12, 8, 12, 0),
               child: TextField(
@@ -413,11 +529,16 @@ class WebworkSyncSettingsSection extends StatelessWidget {
     final theme = Theme.of(context);
 
     if (!sync.isSyncing) {
-      return const ListTile(
+      return const Column(
         key: Key('webwork-settings-sync-unavailable'),
-        dense: true,
-        title: Text('Sync'),
-        subtitle: Text('This workspace has no sync target.'),
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          WebworkSettingsHeading('Sync'),
+          ListTile(
+            dense: true,
+            subtitle: Text('This workspace has no sync target.'),
+          ),
+        ],
       );
     }
 
@@ -428,10 +549,7 @@ class WebworkSyncSettingsSection extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         const Divider(height: 16),
-        Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 12),
-          child: Text('Sync', style: theme.textTheme.labelLarge),
-        ),
+        const WebworkSettingsHeading('Sync'),
         SwitchListTile(
           key: const Key('webwork-settings-sync-enabled'),
           dense: true,
@@ -853,10 +971,7 @@ class _CollaborationFields extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           const Divider(height: 16),
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 12),
-            child: Text('Collaboration', style: theme.textTheme.labelLarge),
-          ),
+          const WebworkSettingsHeading('Collaboration'),
           if (locations.isEmpty)
             const ListTile(
               key: Key('webwork-settings-collaboration-empty'),
@@ -1111,29 +1226,21 @@ class _AiFieldsState extends State<_AiFields> {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
         const Divider(height: 16),
-        Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 12),
-          child: Row(
-            children: [
-              Expanded(
-                child: Text('AI', style: theme.textTheme.labelLarge),
-              ),
-              if (ai.isDiscovering)
-                const SizedBox(
+        WebworkSettingsHeading(
+          'AI',
+          trailing: ai.isDiscovering
+              ? const SizedBox(
                   key: Key('webwork-settings-ai-scanning'),
                   width: 14,
                   height: 14,
                   child: CircularProgressIndicator(strokeWidth: 2),
                 )
-              else
-                IconButton(
+              : IconButton(
                   key: const Key('webwork-settings-ai-rescan'),
                   icon: const Icon(Icons.refresh, size: 18),
                   tooltip: 'Look for VS Code windows again',
                   onPressed: ai.refreshWorkspaces,
                 ),
-            ],
-          ),
         ),
         SwitchListTile(
           key: const Key('webwork-settings-ai-enabled'),
@@ -1305,7 +1412,7 @@ class _DiagnosticsSettingsSectionState
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text('Diagnostics', style: theme.textTheme.labelLarge),
+          const WebworkSettingsHeading('Logs', padding: EdgeInsets.zero),
           const SizedBox(height: 4),
           Text(
             'Operations are logged to a rolling file on this device. It '
@@ -1406,7 +1513,10 @@ class _FormulaBackendSettingsSectionState
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text('Formula evaluation', style: theme.textTheme.labelLarge),
+          const WebworkSettingsHeading(
+            'Formula evaluation',
+            padding: EdgeInsets.zero,
+          ),
           const SizedBox(height: 4),
           Text(
             'Both backends compute the same values. The interpreter evaluates '

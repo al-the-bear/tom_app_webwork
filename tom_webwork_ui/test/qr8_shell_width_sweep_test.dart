@@ -242,25 +242,89 @@ class _StoppedLog implements WebworkDiagnosticsLog {
   Future<bool> setLevel(WebworkDiagnosticLevel level) async => false;
 }
 
+/// The location browser D4 §5's Locations sections list: two long places.
+class _LocatingActions extends _NoopActions implements WebworkLocationBrowser {
+  @override
+  List<WebworkStorageLocation> get registeredLocations => const [
+        WebworkStorageLocation(displayName: longHeadline, locator: longLocator),
+        WebworkStorageLocation(displayName: '', locator: otherLocator),
+      ];
+
+  @override
+  Future<void> openFrom(BuildContext context, String locator) async {}
+
+  @override
+  Future<bool> forgetLocation(BuildContext context, String locator) async =>
+      false;
+}
+
+/// A token keeper holding a token for a long host and account.
+class _LongTokens implements WebworkTokenKeeper {
+  @override
+  bool get keepsBeyondSession => true;
+
+  @override
+  Future<List<WebworkTokenListing>> listTokens() async => const [
+        WebworkTokenListing(
+          host: 'git.a-very-long-enterprise-hostname.example.com',
+          account: 'a-reviewer-with-a-long-account-name',
+        ),
+      ];
+
+  @override
+  Future<bool> storeToken(WebworkToken token) async => false;
+
+  @override
+  Future<bool> revokeToken(String host) async => false;
+}
+
 WebworkAppState buildState({
   bool loud = true,
   WebworkAnnotationController? annotations,
   WebworkDiagnosticsLog? diagnosticsLog,
+  bool settingsFull = false,
 }) {
-  final keys = WebworkKeyController(
-    provider: WebworkKeyProvider(),
-    store: WebworkInMemoryKeyStore(),
-  );
+  final provider = WebworkKeyProvider();
+  final keyStore = WebworkInMemoryKeyStore();
+  final keys = WebworkKeyController(provider: provider, store: keyStore);
+  if (settingsFull) {
+    // The Keys section at its tallest: both defaults and a long override.
+    unawaited(keyStore.saveDefaultKey(
+        const WebworkKeyMaterial(passphrase: 'a')));
+    unawaited(keyStore.saveCollaborationDefaultKey(
+        const WebworkKeyMaterial(passphrase: 'b')));
+    unawaited(keyStore.saveOverride(
+        '$longLocator.webwork.kdbx', const WebworkKeyMaterial(passphrase: 'c')));
+  }
   return WebworkAppState(
     workspace: WebworkWorkspaceController(),
     lifecycle: WebworkLifecycleController(
       keys: keys,
       backends: const [WebworkLocalFileSystemStorage()],
+      codecs: [
+        const WebworkBundleDocumentCodec(),
+        if (settingsFull) WebworkKdbxDocumentCodec(keys: provider),
+      ],
     ),
     keys: keys,
-    actions: _NoopActions(),
+    actions: settingsFull ? _LocatingActions() : _NoopActions(),
     annotations: annotations,
     diagnosticsLog: diagnosticsLog,
+    tokens: settingsFull ? _LongTokens() : null,
+    cache: settingsFull
+        ? WebworkCacheController(
+            location: '/Users/a-reviewer-with-a-long-account-name/Library/'
+                'Application Support/net.kyaw.webwork/cache',
+            persist: (_) async => false,
+          )
+        : null,
+    device: settingsFull
+        ? (WebworkDeviceSettingsController(
+            location: '/Users/a-reviewer-with-a-long-account-name/Library/'
+                'Application Support/net.kyaw.webwork/device.webwork.yaml',
+            persistThemeOverride: (_) async => false,
+          )..adoptThemeOverride(WebworkThemeMode.dark))
+        : null,
     sync: loud
         ? _LoudSyncController()
         : WebworkSyncController(
@@ -706,23 +770,34 @@ void main() {
       await tester.pump();
     });
 
-    sweep('QR8-10', 'the settings panel lays out', (tester, size) async {
+    sweep('QR8-10', 'the settings panel lays out, both tabs',
+        (tester, size) async {
       final annotations = pinnedAnnotations();
       final state = buildState(
         annotations: annotations,
         diagnosticsLog: _StoppedLog(),
+        settingsFull: true,
       );
       addTearDown(state.dispose);
       addTearDown(annotations.dispose);
       await tester.pumpWidget(host(state, const WebworkSettingsPanel()));
       populate(state);
-      await tester.pump();
+      await tester.pumpAndSettle();
+      // My settings opens first; its last group on this build.
       await driveToEnd(
         tester,
         find.byKey(const Key('webwork-settings-panel')),
-        // The last group of the panel.
+        reaches: find.byKey(const Key('webwork-settings-collaboration')),
+        at: '$size, my settings',
+      );
+      await tester.tap(find.byKey(const Key('webwork-settings-tab-device')));
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+      await driveToEnd(
+        tester,
+        find.byKey(const Key('webwork-settings-panel')),
         reaches: find.byKey(const Key('webwork-settings-diagnostics')),
-        at: '$size',
+        at: '$size, this device',
       );
     });
   });

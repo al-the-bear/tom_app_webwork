@@ -221,6 +221,22 @@ class WebworkLocalFileActions
     );
   }
 
+  /// D3 §6 "Forget this repo/location", for the picker and both Settings
+  /// tabs alike: asks, then scrubs every trace this root keeps for [locator].
+  /// Nothing to forget before the settings container has been read.
+  @override
+  Future<bool> forgetLocation(BuildContext context, String locator) async {
+    final registry = locations;
+    if (registry == null) return false;
+    return runWebworkForgetLocation(
+      context,
+      forgetting: forgetting?.call(registry) ??
+          WebworkLocationForgetting(locations: registry),
+      location: locator,
+      displayName: _displayNameOf(registry, locator),
+    );
+  }
+
   // ── Internals ─────────────────────────────────────────────────────────────
 
   /// Where a document is, in either tier: one location picker, then the
@@ -233,17 +249,7 @@ class WebworkLocalFileActions
       showWebworkLocationPicker(
         context,
         locations: locations?.locations ?? const [],
-        onForget: (context, locator) async {
-          final registry = locations;
-          if (registry == null) return false;
-          return runWebworkForgetLocation(
-            context,
-            forgetting: forgetting?.call(registry) ??
-                WebworkLocationForgetting(locations: registry),
-            location: locator,
-            displayName: _displayNameOf(registry, locator),
-          );
-        },
+        onForget: forgetLocation,
         tiers: const [
           WebworkStorageTier.localFolder,
           WebworkStorageTier.gitHub,

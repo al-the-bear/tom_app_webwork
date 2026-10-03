@@ -61,11 +61,18 @@ Future<void> _choose(WidgetTester tester, String id) async {
   await tester.pumpAndSettle();
 }
 
+/// The section is on the Settings panel's "This device" tab (D4 §5).
+Future<void> _toDevice(WidgetTester tester) async {
+  await tester.tap(find.byKey(const Key('webwork-settings-tab-device')));
+  await tester.pumpAndSettle();
+}
+
 void main() {
   testWidgets('WONEQR15-U1: no choice offered, no section', (tester) async {
     final state = _state();
     addTearDown(state.dispose);
     await tester.pumpWidget(_host(state));
+    await _toDevice(tester);
     expect(find.byKey(const Key('webwork-settings-formula-backend')),
         findsNothing);
     expect(find.byKey(const Key('webwork-settings-panel')), findsOneWidget);
@@ -77,6 +84,7 @@ void main() {
     final state = _state(choice: choice);
     addTearDown(state.dispose);
     await tester.pumpWidget(_host(state));
+    await _toDevice(tester);
     expect(find.text('Native (default)'), findsOneWidget);
     expect(find.byKey(const Key('webwork-formula-backend-pending')),
         findsNothing);
@@ -93,6 +101,7 @@ void main() {
     final state = _state(choice: choice);
     addTearDown(state.dispose);
     await tester.pumpWidget(_host(state));
+    await _toDevice(tester);
     await _choose(tester, 'd4rt');
     expect(find.byKey(const Key('webwork-formula-backend-not-saved')),
         findsOneWidget);

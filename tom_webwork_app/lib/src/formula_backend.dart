@@ -1,5 +1,4 @@
 import 'package:tom_webwork_core/tom_webwork_core.dart';
-import 'package:tom_webwork_core/tom_webwork_io.dart';
 import 'package:tom_webwork_scripts/tom_webwork_scripts.dart';
 import 'package:tom_webwork_ui/tom_webwork_ui.dart';
 
@@ -13,18 +12,14 @@ FormulaEvaluationBackend webworkFormulaBackendFor(String? id) =>
 
 /// D34 §4.1: the desktop root's one backend, chosen at composition time.
 ///
-/// Reads this device's settings file — before the first frame, so no sheet is
-/// ever evaluated by a backend the process then abandons — makes the backend it
-/// names the process's, and answers the choice the Settings area edits.
-Future<WebworkDesktopFormulaBackendChoice> selectWebworkFormulaBackend(
-  String dataDirectory, {
-  WebworkStorage storage = const WebworkLocalFileSystemStorage(),
-}) async {
-  final device = WebworkDeviceSettings(
-    locator: '$dataDirectory/${WebworkDeviceSettings.fileName}',
-    storage: storage,
-  );
-  await device.load();
+/// Takes this device's settings file as read — before the first frame, so no
+/// sheet is ever evaluated by a backend the process then abandons — makes the
+/// backend it names the process's, and answers the choice the Settings area
+/// edits. The file is the root's one object for it: the choice is recorded
+/// through the same writer queue as every other device key.
+WebworkDesktopFormulaBackendChoice selectWebworkFormulaBackend(
+  WebworkDeviceSettings device,
+) {
   final backend = webworkFormulaBackendFor(device.formulaBackend);
   webworkUseFormulaBackend(backend);
   return WebworkDesktopFormulaBackendChoice(device, active: backend.id);
@@ -43,14 +38,13 @@ class WebworkDesktopFormulaBackendChoice
   @override
   String get selected => _device.formulaBackend ?? NativeFormulaBackend.backendId;
 
-  /// Re-reads the file first: the settings layer writes the same file after
-  /// the first frame (the log's location), and a save over a stale head is
-  /// refused. Native is recorded as nothing, so a device set back to the
-  /// default has the file it would have had if nobody had touched it.
+  /// Native is recorded as nothing, so a device set back to the default has
+  /// the file it would have had if nobody had touched it. Written through the
+  /// file's queue, so it is never refused for a head another writer of the
+  /// same file moved.
   @override
   Future<bool> select(String id) async {
     try {
-      await _device.load();
       _device.formulaBackend =
           id == NativeFormulaBackend.backendId ? null : id;
       await _device.save(message: 'Set the Webwork formula backend');

@@ -158,6 +158,10 @@ class _Host implements WebworkShellActions, WebworkLocationBrowser {
       openedFrom.add(locator);
 
   @override
+  Future<bool> forgetLocation(BuildContext context, String locator) async =>
+      false;
+
+  @override
   Future<void> openDocument(BuildContext context) =>
       runWebworkOpen(context, pickLocator: (_) async => locB);
 

@@ -104,6 +104,15 @@ abstract interface class WebworkLocationBrowser {
   /// Opens a document from [locator], a registered location: the host's own
   /// way of picking inside it, then `runWebworkOpen`.
   Future<void> openFrom(BuildContext context, String locator);
+
+  /// D3 §6 "Forget this repo/location": `runWebworkForgetLocation` over every
+  /// trace the host keeps for [locator] — it asks first — answering whether
+  /// the location was forgotten.
+  ///
+  /// One member for every surface that offers it: the `locations` picker and
+  /// both Settings tabs (D4 §5) forget through the same scrub, so a location
+  /// forgotten from one is gone from all of them.
+  Future<bool> forgetLocation(BuildContext context, String locator);
 }
 
 /// D34 §4.5 — which formula backend this device evaluates with.

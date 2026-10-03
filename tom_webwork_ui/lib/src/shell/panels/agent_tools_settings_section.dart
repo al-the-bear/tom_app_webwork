@@ -17,6 +17,7 @@ import 'package:tom_webwork_core/tom_webwork_core.dart';
 import '../../ai/ai_controller.dart';
 import '../../ai/audit_viewer.dart';
 import '../app_state.dart';
+import 'settings_scope.dart';
 
 class WebworkAgentToolsSettingsSection extends StatelessWidget {
   const WebworkAgentToolsSettingsSection({super.key});
@@ -98,7 +99,7 @@ class _AgentToolFieldsState extends State<_AgentToolFields> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text('Agent tools', style: theme.textTheme.titleSmall),
+          const WebworkSettingsHeading('Agent tools', padding: EdgeInsets.zero),
           const SizedBox(height: 4),
           const Text(
             'When you allow an agent to run a script for an action, the run is '

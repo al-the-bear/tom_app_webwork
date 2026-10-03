@@ -581,6 +581,42 @@ class WebworkWorkspaceController extends ChangeNotifier {
         ],
       );
 
+  /// D4 §5's "Reset pane layout": the arrangement back to the shell's
+  /// defaults, with nothing closed.
+  ///
+  /// The panes become one, holding every tab in pane order — a section open in
+  /// two panes keeps one tab, the first — with the active tab still active;
+  /// the side panel goes back to [defaultSidePanelWidth] and the phone overlay
+  /// cluster to the lower right, as a column. Documents stay open, because a
+  /// reset that closed them would discard unsaved work to tidy a screen.
+  void resetLayout() {
+    final active = activeTab;
+    final tabs = <WebworkTab>[];
+    for (final pane in _panes) {
+      for (final tab in pane.tabs) {
+        final duplicate = tabs.any((kept) =>
+            kept.documentLocator == tab.documentLocator &&
+            kept.sectionId == tab.sectionId);
+        if (!duplicate) tabs.add(tab);
+      }
+    }
+    var activeIndex = 0;
+    if (active != null) {
+      final index = tabs.indexWhere((tab) =>
+          tab.documentLocator == active.documentLocator &&
+          tab.sectionId == active.sectionId);
+      if (index >= 0) activeIndex = index;
+    }
+    _panes
+      ..clear()
+      ..add(WebworkPane(tabs: tabs, activeIndex: activeIndex));
+    _activePaneIndex = 0;
+    _sidePanelWidth = defaultSidePanelWidth;
+    _overlayCorner = WebworkOverlayCorner.bottomRight;
+    _overlayArrangement = WebworkOverlayArrangement.column;
+    notifyListeners();
+  }
+
   /// Whether nothing is open and no pane holds a tab — the state a start is
   /// in before it restores anything.
   bool get isPristine =>

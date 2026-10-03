@@ -71,6 +71,12 @@ Widget _host(WebworkAppState state) => MaterialApp(
   ),
 );
 
+/// The section is on the Settings panel's "This device" tab (D4 §5).
+Future<void> _toDevice(WidgetTester tester) async {
+  await tester.tap(find.byKey(const Key('webwork-settings-tab-device')));
+  await tester.pumpAndSettle();
+}
+
 void main() {
   testWidgets('WONEPRPC109-S1: no log bound, no section [0923]', (
     tester,
@@ -78,6 +84,7 @@ void main() {
     final state = _state();
     addTearDown(state.dispose);
     await tester.pumpWidget(_host(state));
+    await _toDevice(tester);
 
     expect(find.byKey(const Key('webwork-settings-diagnostics')), findsNothing);
     // ...and the panel itself is there, so the absence above is evidence.
@@ -90,6 +97,7 @@ void main() {
     final state = _state(log: log);
     addTearDown(state.dispose);
     await tester.pumpWidget(_host(state));
+    await _toDevice(tester);
 
     expect(
       find.byKey(const Key('webwork-settings-diagnostics')),
@@ -114,6 +122,7 @@ void main() {
     final state = _state(log: log);
     addTearDown(state.dispose);
     await tester.pumpWidget(_host(state));
+    await _toDevice(tester);
 
     expect(
       find.byKey(const Key('webwork-settings-diagnostics')),
@@ -134,6 +143,7 @@ void main() {
       final state = _state(log: log);
       addTearDown(state.dispose);
       await tester.pumpWidget(_host(state));
+      await _toDevice(tester);
 
       expect(find.text('Operations (default)'), findsOneWidget);
       await tester.tap(find.byKey(const Key('webwork-diagnostics-level')));
@@ -160,6 +170,7 @@ void main() {
       final state = _state(log: log);
       addTearDown(state.dispose);
       await tester.pumpWidget(_host(state));
+      await _toDevice(tester);
 
       await tester.tap(find.byKey(const Key('webwork-diagnostics-level')));
       await tester.pumpAndSettle();

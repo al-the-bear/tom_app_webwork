@@ -205,6 +205,9 @@ void main() {
         child: const Scaffold(body: WebworkSettingsPanel()),
       ),
     ));
+    // A device setting: on the "This device" tab (D4 §5).
+    await tester.tap(find.byKey(const Key('webwork-settings-tab-device')));
+    await tester.pumpAndSettle();
     await tester.scrollUntilVisible(
       find.byKey(section),
       200,

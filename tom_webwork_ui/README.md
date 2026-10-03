@@ -421,7 +421,7 @@ more than one document at once:
   parser, and `webworkGitHubFolderLocation`, what a document there registers —
   and so is asking for an access token: the storage step every open, create
   and save runs through prompts for a missing or refused token and keeps it
-  through `WebworkAppState.storeToken`.
+  through `WebworkAppState.tokens`, the `WebworkTokenKeeper` the root binds.
 
   Forgetting a row is D3 §6's **"Forget this repo/location"**, a confirmed
   action: the host's `onForget` runs `runWebworkForgetLocation`, which surveys
@@ -703,8 +703,49 @@ tidiness — the failure would otherwise arrive later as `unreachable`, which
 reads as "the editor is not running". Two windows on one workspace contribute
 **one** row, since a pin selects a workspace and cannot tell them apart.
 
+### Two tabs, one per scope (D4 §5 / W15)
+
+`WebworkSettingsPanel` is two tabs, one per D3 §1.1 scope, each an open
+registry of sections (`deviceSections`, `userSections`):
+
+- **This device** — the file it edits (`WebworkAppState.device`, a
+  `WebworkDeviceSettingsController`; a build with no device file says that
+  nothing on the tab is kept), **Appearance** (a device theme that overrides
+  the synced one), **Cache**, **Kept for each location** (D3 §6's forget),
+  **Layout** (the reset), **Logs** and **Formula evaluation**.
+- **My settings** — the storage banner, Identity, Preferences, **Locations**,
+  **Tokens**, **Keys**, Sync, Collaboration, AI, Scripting, Agent tools. It
+  opens first.
+
+Every heading is a `WebworkSettingsHeading`, which reads the scope from the
+tab's `WebworkSettingsScopeTag` and labels the section "this device" or
+"synced"; a section does not know which tab it is on. A device value
+shadowing a user value carries `WebworkSettingsOverrideBadge` on both fields —
+today the device theme (`appearanceThemeMode`) over the synced
+`preferences.themeMode`. The root applies
+`device.effectiveTheme(preferences.themeMode)`.
+
+**Locations** are listed on both tabs and forgotten through the host's one
+`WebworkLocationBrowser.forgetLocation`, which runs `runWebworkForgetLocation`
+— the same scrub the `locations` picker uses. **Tokens** come through
+`WebworkTokenKeeper` (`listTokens`, `storeToken`, `revokeToken`; a
+`WebworkTokenListing` names host and account and cannot carry a secret), are
+shown masked, replaced through an empty `showWebworkTokenDialog` and revoked
+after a question. **Keys** lists `WebworkKeyController.inventory()` — whether
+the document default and the D11 §2.3 collaboration default are set, and the
+files with their own key — and sets each default separately (passphrase typed
+twice), removes either, and removes a per-file key. No token or key value is
+ever displayed. Keys is absent on a build with no KDBX codec, Tokens without a
+keeper, Locations on a host that keeps none.
+
+The **layout reset** is `WebworkLayoutPersistence.reset()`: the live
+arrangement goes back to the defaults (`WebworkWorkspaceController.resetLayout`
+— one pane keeping every tab, nothing closed) and the root's `clear` removes
+the four layout keys from the device file.
+
 The **cache** section (`WebworkCacheSettingsSection`) is device settings, like
-the diagnostics one: the D3 §3.1 limit in MiB, the D3 §3.2 "Encrypt cached
+the diagnostics one, and shows where the cache is kept when the root names it
+(`WebworkCacheController.location`): the D3 §3.1 limit in MiB, the D3 §3.2 "Encrypt cached
 files" switch, what the cache holds now, and a button that empties it. It
 reads and writes through `WebworkCacheController`, whose `persist`, `clear` and
 `heldBytes` callbacks the composition root binds — the cache's medium, its key
@@ -1104,7 +1145,8 @@ callback the composition root binds, because where device settings live is the
 root's decision. It is **inert until armed**, so the empty workspace a start
 begins with never overwrites the stored arrangement, and **debounced** (750 ms),
 so a separator drag is one write; a change that leaves the layout as written
-writes nothing. The desktop root maps it to the device file's `sidePanelWidth`,
+writes nothing. A refused write is not taken as written, so the next flush tries
+again. The desktop root maps it to the device file's `sidePanelWidth`,
 `overlayClusterCorner`, `overlayClusterArrangement` and `workspaceLayout` keys.
 
 `restoreWebworkWorkspace` re-opens the remembered documents **through the

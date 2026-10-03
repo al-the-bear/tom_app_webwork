@@ -138,6 +138,22 @@ class WebworkGitHubActions
         onOpened: _remember,
       );
 
+  /// D3 §6 "Forget this repo", for the picker and both Settings tabs alike:
+  /// asks, then scrubs what this tab kept for [locator] — the session cache,
+  /// remembered keys, queued changes — and the `locations` entry.
+  @override
+  Future<bool> forgetLocation(BuildContext context, String locator) =>
+      runWebworkForgetLocation(
+        context,
+        forgetting: forgetting?.call(locations) ??
+            WebworkLocationForgetting(locations: locations),
+        location: locator,
+        displayName: [
+          for (final location in locations.locations)
+            if (location.locator == locator) location.displayName,
+        ].firstOrNull,
+      );
+
   /// The document inside [prefix] — a registered repository, or the empty
   /// string for anywhere — through the locator dialog, refusing a format this
   /// build cannot read.
@@ -171,16 +187,7 @@ class WebworkGitHubActions
     final pick = await showWebworkLocationPicker(
       context,
       locations: registered,
-      onForget: (context, locator) => runWebworkForgetLocation(
-        context,
-        forgetting: forgetting?.call(locations) ??
-            WebworkLocationForgetting(locations: locations),
-        location: locator,
-        displayName: [
-          for (final location in registered)
-            if (location.locator == locator) location.displayName,
-        ].firstOrNull,
-      ),
+      onForget: forgetLocation,
       tiers: const [WebworkStorageTier.gitHub],
     );
     return switch (pick) {

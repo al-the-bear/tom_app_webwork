@@ -1642,6 +1642,21 @@ resolver: a key is read from its own scope or is the built-in default. A
 per-device variant of a user setting is a separate device key with its own
 name. `test/woneqr36_clipboard_and_scopes_test.dart` (WONEQR36-B19) reads both
 scopes' keys from the sources and fails on any overlap.
+`appearanceThemeMode` is that shape: this device's theme, read in place of the
+roaming `preferences.themeMode` while it is stated. `layoutKeys` names the four
+keys the shell writes as it is arranged, and `clearLayout()` removes them (D4
+§5's layout reset).
+
+**The device file has one writer queue.** `WebworkDeviceSettings.save` is
+serialized on the object, like the settings container's writer: each save
+commits the values as they are when its turn comes, over the head the previous
+save produced, so the layout, the cache, the log and the formula backend never
+refuse each other's writes; a refused write reaches its own caller and does not
+stall the queue. Hold **one object per file** — the queue is on the object.
+`test/woneqr41_device_writes_test.dart`.
+
+A held credential is listed as a `WebworkTokenListing` (host and account, no
+secret): `WebworkInMemoryTokenSource.listings`, `WebworkKdbxTokenStore.listings`.
 
 **The §1.2 group table is an open registry (seam S23), and the store is not
 where it lives.** The store offers three things and nothing else: access to a

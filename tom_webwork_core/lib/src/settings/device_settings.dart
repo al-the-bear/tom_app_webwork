@@ -34,6 +34,7 @@ import '../diagnostics/diagnostics.dart';
 import '../storage/storage.dart';
 import '../yaml/section_codec.dart';
 import '../yaml/yaml_writer.dart';
+import 'roaming_preferences.dart';
 
 /// The device-scoped settings file at one locator.
 class WebworkDeviceSettings {
@@ -115,6 +116,25 @@ class WebworkDeviceSettings {
 
   /// The values [overlayClusterArrangementKey] may hold.
   static const overlayClusterArrangements = {'column', 'row'};
+
+  /// The keys D4 §5's "Reset pane layout" clears: everything the shell writes
+  /// as it is arranged, and nothing else on the file.
+  static const layoutKeys = {
+    sidePanelWidthKey,
+    workspaceLayoutKey,
+    overlayClusterCornerKey,
+    overlayClusterArrangementKey,
+  };
+
+  /// D4 §5 "Appearance": this device's theme, shadowing the roaming
+  /// `preferences.themeMode` (D3 §1.2) while it is stated.
+  ///
+  /// The one per-device override of a user setting, and therefore — by the
+  /// D3 §1.1 rule that the two scopes hold disjoint keys — a key of its own
+  /// name rather than `themeMode` repeated here. A dark room is a fact about
+  /// a machine; the theme a person prefers everywhere else still roams, and
+  /// the Settings area shows the device value with an override badge.
+  static const appearanceThemeModeKey = 'appearanceThemeMode';
 
   final String locator;
   final WebworkStorage storage;
@@ -261,6 +281,27 @@ class WebworkDeviceSettings {
     this[overlayClusterArrangementKey] = arrangement;
   }
 
+  /// D4 §5: this device's theme, or null when it states none and the roaming
+  /// theme applies. A value that names no mode states nothing.
+  WebworkThemeMode? get appearanceThemeMode {
+    final value = _values[appearanceThemeModeKey];
+    for (final mode in WebworkThemeMode.values) {
+      if (mode.name == value) return mode;
+    }
+    return null;
+  }
+
+  set appearanceThemeMode(WebworkThemeMode? mode) =>
+      this[appearanceThemeModeKey] = mode?.name;
+
+  /// D4 §5's layout reset: removes every [layoutKeys] entry, so the next
+  /// start lays the shell out from its defaults.
+  void clearLayout() {
+    for (final key in layoutKeys) {
+      _values.remove(key);
+    }
+  }
+
   /// Reads the file, treating "no file" as "an empty file".
   ///
   /// A malformed file is treated the same way rather than raised. This is the
@@ -285,7 +326,41 @@ class WebworkDeviceSettings {
   }
 
   /// Commits the current values, refusing the write if the file moved.
-  Future<String?> save({String? message}) async {
+  ///
+  /// **Writes are serialized** — one queue in front of the file, the shape the
+  /// settings container's writer has. The file has several writers in one
+  /// process (the layout as it changes, the cache settings, the log's location
+  /// and level, the formula backend), and each save is a compare-and-swap on
+  /// the head the previous one left: two in flight at once would both carry
+  /// the same expected head, and the second would be refused although nothing
+  /// outside this process touched the file. Queued, each write commits the
+  /// values as they are when its turn comes, over the head the write before
+  /// it produced — so a later write also carries every key an earlier one set.
+  ///
+  /// A refused write does not stall the queue: its exception reaches its own
+  /// caller and the next write still runs.
+  ///
+  /// With nothing in flight the write starts at once rather than behind an
+  /// already-completed future: a future carries the zone it was made in, and
+  /// a write queued behind one made elsewhere waits for that zone to run it.
+  Future<String?> save({String? message}) {
+    final previous = _writes;
+    final result = previous == null
+        ? _saveNow(message)
+        : previous.then((_) => _saveNow(message));
+    late final Future<void> tail;
+    tail = result.then<void>((_) {}, onError: (Object _) {}).whenComplete(() {
+      if (identical(_writes, tail)) _writes = null;
+    });
+    _writes = tail;
+    return result;
+  }
+
+  /// The tail of the write queue [save] appends to; null when nothing is in
+  /// flight.
+  Future<void>? _writes;
+
+  Future<String?> _saveNow(String? message) async {
     final text = _values.isEmpty ? '{}\n' : webworkEmitCanonicalFragment(_values);
     final head = await storage.commit(
       locator,

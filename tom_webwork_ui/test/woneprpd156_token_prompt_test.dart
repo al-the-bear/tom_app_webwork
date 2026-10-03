@@ -90,6 +90,33 @@ typedef _Rig = ({
   List<WebworkToken> stored,
 });
 
+/// Keeps a token in [tokens] and records it, as a root's keeper would.
+class _Keeper implements WebworkTokenKeeper {
+  _Keeper(this.tokens, this.stored);
+
+  final WebworkInMemoryTokenSource tokens;
+  final List<WebworkToken> stored;
+
+  @override
+  bool get keepsBeyondSession => true;
+
+  @override
+  Future<List<WebworkTokenListing>> listTokens() async => tokens.listings;
+
+  @override
+  Future<bool> storeToken(WebworkToken token) async {
+    tokens.put(token);
+    stored.add(token);
+    return true;
+  }
+
+  @override
+  Future<bool> revokeToken(String host) async {
+    tokens.remove(host);
+    return true;
+  }
+}
+
 Future<_Rig> _rig(WidgetTester tester, {WebworkToken? held}) async {
   final tokens = WebworkInMemoryTokenSource();
   if (held != null) tokens.put(held);
@@ -106,11 +133,7 @@ Future<_Rig> _rig(WidgetTester tester, {WebworkToken? held}) async {
       backends: [_GatedStorage(tokens, bytes)],
     ),
     keys: keys,
-    storeToken: (token) async {
-      tokens.put(token);
-      stored.add(token);
-      return true;
-    },
+    tokens: _Keeper(tokens, stored),
   );
   addTearDown(state.dispose);
   await tester.pumpWidget(

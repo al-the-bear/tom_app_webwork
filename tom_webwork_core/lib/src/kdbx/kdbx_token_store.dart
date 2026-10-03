@@ -63,10 +63,15 @@ class WebworkKdbxTokenStore extends WebworkTokenSource {
   /// Forgets the credential for [host], if any. Sign-out.
   void remove(String host) => settings.removeEntryByTitle(groupName, host);
 
-  /// Hosts a credential is held for. Values are never returned — this is for
-  /// a settings screen that lists connected accounts.
-  List<String> get hosts => [
+  /// The credentials held, by host and account. Secrets are never returned —
+  /// this is for a settings screen that lists connected accounts.
+  List<WebworkTokenListing> get listings => [
         for (final entry in settings.entries(groupName))
-          entry.getString(KdbxKeyCommon.TITLE)?.getText() ?? '',
-      ]..removeWhere((host) => host.isEmpty);
+          if (entry.getString(KdbxKeyCommon.TITLE)?.getText() case final host?
+              when host.isNotEmpty)
+            WebworkTokenListing(
+              host: host,
+              account: entry.getString(KdbxKeyCommon.USER_NAME)?.getText(),
+            ),
+      ];
 }

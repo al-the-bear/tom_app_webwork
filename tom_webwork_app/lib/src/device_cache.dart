@@ -59,7 +59,7 @@ class WebworkDeviceCache {
     );
     final owner = WebworkDeviceCache._(
       cache,
-      WebworkCacheController(),
+      WebworkCacheController(location: '$dataDirectory/$directoryName'),
       secrets,
       diagnostics,
       initial,

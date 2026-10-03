@@ -180,17 +180,20 @@ class _Host implements WebworkShellActions, WebworkLocationBrowser {
   @override
   Future<void> openFrom(BuildContext context, String locator) async {}
 
-  /// The host's open: its location picker, whose Forget drops the location
-  /// from the registry as a D3 §6 forget does.
+  /// Drops the location from the registry, as a D3 §6 forget does.
+  @override
+  Future<bool> forgetLocation(BuildContext context, String locator) async {
+    locations.removeWhere((l) => l.locator == locator);
+    return true;
+  }
+
+  /// The host's open: its location picker, whose Forget is [forgetLocation].
   @override
   Future<void> openDocument(BuildContext context) async {
     await showWebworkLocationPicker(
       context,
       locations: registeredLocations,
-      onForget: (context, locator) async {
-        locations.removeWhere((l) => l.locator == locator);
-        return true;
-      },
+      onForget: forgetLocation,
       tiers: const [WebworkStorageTier.localFolder],
     );
   }

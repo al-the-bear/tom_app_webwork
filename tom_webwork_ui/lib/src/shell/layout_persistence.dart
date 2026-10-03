@@ -35,6 +35,10 @@ class WebworkLayoutPersistence {
   /// for a build that keeps no device settings, which then writes nothing.
   Future<bool> Function(WebworkWorkspaceLayout layout)? write;
 
+  /// Removes every layout key from device settings (D4 §5's layout reset),
+  /// answering whether that landed. Null for a build that keeps none.
+  Future<bool> Function()? clear;
+
   bool _armed = false;
   WebworkWorkspaceLayout? _written;
   Timer? _timer;
@@ -75,7 +79,29 @@ class WebworkLayoutPersistence {
     final written = _written;
     if (written != null && layout.sameAs(written)) return true;
     _written = layout;
-    return writer(layout);
+    final landed = await writer(layout);
+    // A refused write is not "written": forgetting it lets the next flush —
+    // the next change, or [dispose] — try again, instead of treating the
+    // arrangement on disk as the one the user left.
+    if (!landed && identical(_written, layout)) _written = written;
+    return landed;
+  }
+
+  /// D4 §5's "Reset pane layout": the live arrangement back to the shell's
+  /// defaults ([WebworkWorkspaceController.resetLayout]) and the layout keys
+  /// removed from device settings, so the next start uses the defaults too.
+  ///
+  /// The reset arrangement counts as written — it is what a device stating no
+  /// layout restores — so nothing is written back until the user arranges
+  /// something again. Answers whether the keys were removed; false on a build
+  /// that keeps no device settings, where the live reset is all there is.
+  Future<bool> reset() async {
+    workspace.resetLayout();
+    _timer?.cancel();
+    _timer = null;
+    if (_armed) _written = workspace.layout;
+    final clearer = clear;
+    return clearer == null ? false : await clearer();
   }
 
   /// Stops listening, writing what was still waiting.

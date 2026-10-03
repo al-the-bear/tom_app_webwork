@@ -41,11 +41,20 @@ Future<void> main() async {
   final scriptEditor = await openWebworkDartScriptEditor(
     initializeScopes: SummaryScopes.initialize,
   );
+  // D3 §1.1: the device file, read once here and handed to everything that
+  // writes it — one object per file, because its writes are queued on the
+  // object and two objects would refuse each other's.
+  final device = WebworkDeviceSettings(
+    locator: '${data.path}/${WebworkDeviceSettings.fileName}',
+    storage: const WebworkLocalFileSystemStorage(),
+  );
+  await device.load();
   // D34 §4.1: one formula backend per process, chosen here — before any sheet
   // can be evaluated — from what this device's settings state.
-  final formulaBackend = await selectWebworkFormulaBackend(data.path);
+  final formulaBackend = selectWebworkFormulaBackend(device);
   runApp(WebworkApp(
     dataDirectory: data.path,
+    device: device,
     auditLog: audit,
     scriptEditor: scriptEditor,
     formulaBackend: formulaBackend,
@@ -128,10 +137,17 @@ class WebworkApp extends StatefulWidget {
   /// start-up IO a widget test decides for itself.
   final WebworkFormulaBackendChoice? formulaBackend;
 
+  /// The D3 §1.1 device file, as [main] read it, or null to open the one under
+  /// [dataDirectory] at hydration. Passed when something before the first
+  /// frame already holds it — the formula backend choice writes the same file
+  /// — because the file's writes are queued on one object (D4 §5).
+  final WebworkDeviceSettings? device;
+
   const WebworkApp({
     super.key,
     required this.dataDirectory,
     required this.auditLog,
+    this.device,
     this.aiTransports,
     this.secrets,
     this.scriptHost,
@@ -379,9 +395,15 @@ class _WebworkAppState extends State<WebworkApp> {
       diagnosticsLog: _diagnosticsLog,
       formulaBackend: widget.formulaBackend,
       settingsStorage: _settingsStorage,
-      // The shell's token prompt (D3 §1.2 `tokens`): kept for the session and
-      // written into the settings container.
-      storeToken: (token) => _tokens.store(token),
+      // D3 §1.2 `tokens`, for the shell's token prompt and the Settings
+      // area's Tokens section: kept for the session and written into the
+      // settings container.
+      tokens: _tokens,
+      // D4 §5 "This device": the file it edits, and the device theme — bound
+      // to the file at hydration, once it has been read.
+      device: WebworkDeviceSettingsController(
+        location: '${widget.dataDirectory}/${WebworkDeviceSettings.fileName}',
+      ),
       diagnostics: _diagnostics,
       cache: _cache.controller,
       // D11 §1.1: one collaboration store per **folder**, shared by every
@@ -542,6 +564,7 @@ class _WebworkAppState extends State<WebworkApp> {
         keys: _documentKeys,
         secrets: widget.secrets ?? const WebworkPlatformSecretStore(),
         directory: widget.dataDirectory,
+        device: widget.device,
         diagnostics: _diagnostics,
       );
       device = settings.device;
@@ -613,8 +636,27 @@ class _WebworkAppState extends State<WebworkApp> {
     // app (no settings surface writes it yet), so there is no round trip to
     // avoid.
     _app.scripts.adoptSettings(settings.scripting);
+    _bindDeviceTheme(settings.device);
     await _restoreLayout(settings.device);
     await _reconcileLogLocation(settings);
+  }
+
+  /// D4 §5 "Appearance": this device's theme, the one device key that
+  /// shadows a user setting (`preferences.themeMode`). Adopted from the file,
+  /// and written back through the file's one writer queue.
+  void _bindDeviceTheme(WebworkDeviceSettings? device) {
+    if (device == null) return;
+    _app.device
+      ..adoptThemeOverride(device.appearanceThemeMode)
+      ..persistThemeOverride = (mode) async {
+        device.appearanceThemeMode = mode;
+        try {
+          await device.save(message: 'Set the Webwork theme for this device');
+          return true;
+        } on WebworkStorageException {
+          return false;
+        }
+      };
   }
 
   /// D4 §2.1/§2.2/§3.2: the side panel's width, the pane and tab arrangement
@@ -641,6 +683,17 @@ class _WebworkAppState extends State<WebworkApp> {
       } on WebworkStorageException {
         // The layout is a convenience: a device file that cannot be written
         // leaves the next start on the arrangement it had before.
+        return false;
+      }
+    };
+    // D4 §5's "Reset pane layout": the four layout keys go, so the next start
+    // lays the shell out from its defaults as this one now is.
+    _app.layoutPersistence.clear = () async {
+      device.clearLayout();
+      try {
+        await device.save(message: 'Reset the Webwork workspace layout');
+        return true;
+      } on WebworkStorageException {
         return false;
       }
     };
@@ -725,14 +778,17 @@ class _WebworkAppState extends State<WebworkApp> {
     // that has to change. A `setState` here would need the panel to reach back
     // up through the root, which is the coupling the controller replaces.
     return ListenableBuilder(
-      listenable: _app.preferences,
-      builder: (context, _) =>
-          _buildApp(context, _app.preferences.preferences),
+      listenable: Listenable.merge([_app.preferences, _app.device]),
+      builder: (context, _) => _buildApp(
+        context,
+        // D4 §5: the device theme, when this device states one, shadows the
+        // roaming one.
+        _app.device.effectiveTheme(_app.preferences.preferences.themeMode),
+      ),
     );
   }
 
-  Widget _buildApp(
-      BuildContext context, WebworkRoamingPreferences preferences) {
+  Widget _buildApp(BuildContext context, WebworkThemeMode themeMode) {
     return MaterialApp(
       title: 'Webwork',
       theme: ThemeData(useMaterial3: true, colorSchemeSeed: Colors.indigo),
@@ -745,7 +801,7 @@ class _WebworkAppState extends State<WebworkApp> {
       // absence of one, and maps to Flutter's own `ThemeMode.system` — so
       // "follow the platform" behaves identically whether the user picked it or
       // never opened the setting.
-      themeMode: switch (preferences.themeMode) {
+      themeMode: switch (themeMode) {
         WebworkThemeMode.system => ThemeMode.system,
         WebworkThemeMode.light => ThemeMode.light,
         WebworkThemeMode.dark => ThemeMode.dark,

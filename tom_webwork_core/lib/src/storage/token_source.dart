@@ -24,6 +24,31 @@ class WebworkToken {
   String toString() => 'WebworkToken($host${account == null ? '' : '/$account'})';
 }
 
+/// A held credential described without its secret — what a settings surface
+/// lists (D4 §5: tokens are shown masked and never displayed).
+///
+/// A type of its own rather than a [WebworkToken] with the secret left out,
+/// so a list of these cannot carry a secret by construction.
+class WebworkTokenListing {
+  final String host;
+  final String? account;
+
+  const WebworkTokenListing({required this.host, this.account});
+
+  @override
+  bool operator ==(Object other) =>
+      other is WebworkTokenListing &&
+      other.host == host &&
+      other.account == account;
+
+  @override
+  int get hashCode => Object.hash(host, account);
+
+  @override
+  String toString() =>
+      'WebworkTokenListing($host${account == null ? '' : '/$account'})';
+}
+
 /// Where a remote backend's credential comes from (D3 §1.3).
 ///
 /// This is an interface rather than a lookup so the secret store can stay on
@@ -51,6 +76,12 @@ class WebworkInMemoryTokenSource extends WebworkTokenSource {
   void put(WebworkToken token) => _tokens[token.host] = token;
 
   void remove(String host) => _tokens.remove(host);
+
+  /// The credentials held, by host and account; never a secret.
+  List<WebworkTokenListing> get listings => [
+        for (final token in _tokens.values)
+          WebworkTokenListing(host: token.host, account: token.account),
+      ];
 
   @override
   Future<WebworkToken?> tokenFor(String host) async => _tokens[host];

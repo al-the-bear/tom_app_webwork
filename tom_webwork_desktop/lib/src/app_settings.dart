@@ -121,14 +121,21 @@ class WebworkAppSettings implements WebworkLocationRegistry {
   /// resolves it once, before the first frame, and hands the same directory to
   /// everything device-local — the settings pair here, the D3 §4 commit journal
   /// beside it.
+  ///
+  /// [device] is the device file to use when the host already holds one —
+  /// the standalone root reads it before the first frame to choose a formula
+  /// backend. **One object per file**, because its writes are queued on the
+  /// object: two objects over one file would each believe they hold its head,
+  /// and one's write would be refused for the other's. Null opens it here.
   static Future<WebworkAppSettings> local({
     required WebworkKeyProvider keys,
     required WebworkSecretStore secrets,
     required String directory,
+    WebworkDeviceSettings? device,
     WebworkStorage storage = const WebworkLocalFileSystemStorage(),
     WebworkDiagnostics diagnostics = const WebworkNullDiagnostics(),
   }) async {
-    final device = WebworkDeviceSettings(
+    device ??= WebworkDeviceSettings(
       locator: '$directory/${WebworkDeviceSettings.fileName}',
       storage: storage,
     );
@@ -443,13 +450,6 @@ class WebworkAppSettings implements WebworkLocationRegistry {
     });
   }
 
-  /// Applies [write] to the open container and commits it.
-  ///
-  /// Returns whether it landed, which is a report rather than an error: the
-  /// in-memory value is already updated, so the running session honours the
-  /// change either way. Before a P8 key exists there is nowhere to write it at
-  /// all (§1.3 forbids a plaintext copy), and the settings panel says so rather
-  /// than pretending the edit was saved.
   /// Records [token] in the D3 §1.2 `tokens` group; answers whether it landed.
   ///
   /// A KDBX entry per host, its secret a protected value — the reason tokens
@@ -459,6 +459,32 @@ class WebworkAppSettings implements WebworkLocationRegistry {
         (store) => store.tokenStore.put(token),
       );
 
+  /// Removes the `tokens` entry for [host]; answers whether that landed.
+  Future<bool> revokeToken(String host) => _persist(
+        'Revoke the access token for $host',
+        (store) => store.tokenStore.remove(host),
+      );
+
+  /// The `tokens` group's hosts and accounts — never a secret — or nothing
+  /// when the container cannot be read.
+  Future<List<WebworkTokenListing>> tokenListings() async {
+    try {
+      final store = container.store ?? await container.load();
+      return WebworkKdbxTokenStore(store).listings;
+    } on WebworkKeyRequiredException {
+      return const [];
+    } on WebworkStorageException {
+      return const [];
+    }
+  }
+
+  /// Applies [write] to the open container and commits it.
+  ///
+  /// Returns whether it landed, which is a report rather than an error: the
+  /// in-memory value is already updated, so the running session honours the
+  /// change either way. Before a P8 key exists there is nowhere to write it at
+  /// all (§1.3 forbids a plaintext copy), and the settings panel says so rather
+  /// than pretending the edit was saved.
   ///
   /// **Writes are serialized.** Each one is a whole-file commit of the
   /// container, and two in flight at once race each other's revision: the
@@ -544,7 +570,8 @@ class WebworkAppSettings implements WebworkLocationRegistry {
 /// A null settings object answers null, which every consumer already treats as
 /// "no credential configured" — the same answer a container with no `tokens`
 /// entry gives.
-class WebworkAppTokenSource extends WebworkTokenSource {
+class WebworkAppTokenSource extends WebworkTokenSource
+    implements WebworkTokenKeeper {
   final WebworkAppSettings? Function() _settings;
 
   /// Tokens entered this session, consulted before the settings container.
@@ -560,11 +587,39 @@ class WebworkAppTokenSource extends WebworkTokenSource {
   Future<WebworkToken?> tokenFor(String host) async =>
       await _session.tokenFor(host) ?? await _settings()?.tokenFor(host);
 
+  /// A desktop has a settings container; a token is kept beyond the session
+  /// whenever the container can be written.
+  @override
+  bool get keepsBeyondSession => true;
+
+  /// The hosts held this session and in the container, once each; the
+  /// session's account wins, for the reason [tokenFor] consults it first.
+  @override
+  Future<List<WebworkTokenListing>> listTokens() async {
+    final byHost = <String, WebworkTokenListing>{
+      for (final listing in await _settings()?.tokenListings() ??
+          const <WebworkTokenListing>[])
+        listing.host: listing,
+      for (final listing in _session.listings) listing.host: listing,
+    };
+    return byHost.values.toList()..sort((a, b) => a.host.compareTo(b.host));
+  }
+
   /// Keeps [token] for this session and records it in the container;
-  /// answers whether it was recorded. The shell's token prompt calls this.
-  Future<bool> store(WebworkToken token) async {
+  /// answers whether it was recorded. The shell's token prompt and the
+  /// Settings area's Tokens section call this.
+  @override
+  Future<bool> storeToken(WebworkToken token) async {
     _session.put(token);
     return await _settings()?.persistToken(token) ?? false;
+  }
+
+  /// Forgets [host]'s token in the session and the container, so the next
+  /// request asks for one; answers whether the container's copy went.
+  @override
+  Future<bool> revokeToken(String host) async {
+    _session.remove(host);
+    return await _settings()?.revokeToken(host) ?? false;
   }
 }
 

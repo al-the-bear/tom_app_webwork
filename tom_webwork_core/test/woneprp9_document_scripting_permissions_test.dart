@@ -286,7 +286,9 @@ void main() async {
           account: 'al-the-bear',
         ));
       expect((await tokens.tokenFor('github.com'))!.secret, 'ghp_x');
-      expect(tokens.hosts, ['github.com']);
+      expect(tokens.listings, const [
+        WebworkTokenListing(host: 'github.com', account: 'al-the-bear'),
+      ]);
       expect(settings.groupNames, contains('tokens'));
       tokens.remove('github.com');
       expect(await tokens.tokenFor('github.com'), isNull);

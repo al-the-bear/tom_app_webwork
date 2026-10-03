@@ -208,12 +208,12 @@ class _WebworkWebAppState extends State<WebworkWebApp> {
       // cannot run under dart2js — so this build keeps none, permanently, and
       // the Settings area says so rather than looking like one that saves.
       settingsStorage: _settingsStorage,
-      // A token typed into the shell's prompt lives for this tab, like every
-      // other credential here (D3 §5): there is no container to keep it in.
-      storeToken: (token) async {
-        _tokens.put(token);
-        return false;
-      },
+      // A token typed into the shell's prompt or set in the Settings area
+      // lives for this tab, like every other credential here (D3 §5): there is
+      // no container to keep it in.
+      tokens: WebworkSessionTokenKeeper(_tokens),
+      // No `device`: a browser tab has no device settings file, and the
+      // Settings area's "This device" tab says that nothing on it is kept.
       sync: WebworkSyncController(
         scheduler: _scheduler,
         journal: _journal,

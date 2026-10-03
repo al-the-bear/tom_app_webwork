@@ -24,6 +24,16 @@ Directory _scratch() {
       .createTempSync('app-');
 }
 
+/// The device file under [dir], read — what `main` hands the choice.
+Future<WebworkDeviceSettings> _device(Directory dir) async {
+  final device = WebworkDeviceSettings(
+    locator: '${dir.path}/${WebworkDeviceSettings.fileName}',
+    storage: const WebworkLocalFileSystemStorage(),
+  );
+  await device.load();
+  return device;
+}
+
 void main() {
   tearDown(() => webworkUseFormulaBackend(const NativeFormulaBackend()));
 
@@ -31,7 +41,7 @@ void main() {
       () async {
     final dir = _scratch();
     addTearDown(() => dir.deleteSync(recursive: true));
-    final choice = await selectWebworkFormulaBackend(dir.path);
+    final choice = selectWebworkFormulaBackend(await _device(dir));
     expect(choice.active, 'native');
     expect(choice.selected, 'native');
     expect(webworkFormulaBackend, isA<NativeFormulaBackend>());
@@ -41,12 +51,12 @@ void main() {
       () async {
     final dir = _scratch();
     addTearDown(() => dir.deleteSync(recursive: true));
-    final first = await selectWebworkFormulaBackend(dir.path);
+    final first = selectWebworkFormulaBackend(await _device(dir));
     expect(await first.select('d4rt'), isTrue);
     expect(first.active, 'native', reason: 'not applied to this process');
     expect(webworkFormulaBackend, isA<NativeFormulaBackend>());
 
-    final second = await selectWebworkFormulaBackend(dir.path);
+    final second = selectWebworkFormulaBackend(await _device(dir));
     expect(second.active, 'd4rt');
     expect(webworkFormulaBackend, isA<D4rtFormulaBackend>());
 
@@ -60,24 +70,24 @@ void main() {
     expect(device[WebworkDeviceSettings.formulaBackendKey], isNull);
   });
 
-  test('WONEQR15-A3: a choice survives another writer of the device file',
+  test(
+      'WONEQR15-A3: a choice and another write of the device file, started '
+      'together, both land — they share the file\'s one writer (woneqr41)',
       () async {
     final dir = _scratch();
     addTearDown(() => dir.deleteSync(recursive: true));
-    final choice = await selectWebworkFormulaBackend(dir.path);
+    final device = await _device(dir);
+    final choice = selectWebworkFormulaBackend(device);
     // The settings layer writes the log's location after the first frame.
-    final other = WebworkDeviceSettings(
-      locator: '${dir.path}/${WebworkDeviceSettings.fileName}',
-      storage: const WebworkLocalFileSystemStorage(),
-    );
-    await other.load();
-    other.diagnosticsLogPath = '/somewhere/webwork.log';
-    await other.save();
+    device.diagnosticsLogPath = '/somewhere/webwork.log';
+    final log = device.save();
+    final chosen = choice.select('d4rt');
 
-    expect(await choice.select('d4rt'), isTrue);
-    await other.load();
-    expect(other.formulaBackend, 'd4rt');
-    expect(other.diagnosticsLogPath, '/somewhere/webwork.log');
+    expect(await chosen, isTrue);
+    await log;
+    final reread = await _device(dir);
+    expect(reread.formulaBackend, 'd4rt');
+    expect(reread.diagnosticsLogPath, '/somewhere/webwork.log');
   });
 
   test('WONEQR15-A4: an unknown id is native', () {

@@ -29,6 +29,15 @@ and the Dart half of the clipboard — comes from
   keeps the answer for the session ahead of the container — a token just
   typed is the one meant, and it must work when the container is locked — and
   records it in the D3 §1.2 `tokens` group.
+- **Settings, two tabs (D4 §5).** The root binds the "This device" tab to
+  `device.webwork.yaml`: `main` reads the file once and hands the one object to
+  the formula backend choice and to `WebworkAppSettings.local`, so every writer
+  — layout, cache, log, formula backend, device theme — goes through its one
+  writer queue. The device theme (`appearanceThemeMode`) overrides the roaming
+  theme on the `MaterialApp`; the layout reset clears the four layout keys;
+  `WebworkAppTokenSource` is the token keeper the Tokens section lists, replaces
+  and revokes through; `WebworkLocalFileActions.forgetLocation` is the forget
+  behind the picker and both Locations sections.
 - **The D32 script host** — `WebworkD4rtScriptHost`, built by name here for
   the reason the AI provider is: `tom_webwork_ui` consumes `WebworkScriptHost`
   from core and may name neither this implementation nor the interpreter behind

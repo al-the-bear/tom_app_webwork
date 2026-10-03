@@ -141,4 +141,61 @@ class WebworkKeyController {
     collaborationProvider.removeKeyFor(locator);
     await store.removeOverride(locator);
   }
+
+  /// Removes the document default key, in memory and persisted.
+  ///
+  /// The collaboration registry follows it down when it had no default of its
+  /// own, for the reason [setDefaultKey] keeps them in step: it was opening
+  /// sidecars with the key the user has just removed.
+  Future<void> clearDefaultKey() async {
+    provider.registerDefault(null);
+    _documentDefault = null;
+    final collaborationDefault = await store.loadCollaborationDefaultKey();
+    if (collaborationDefault == null || !collaborationDefault.isResolvable) {
+      collaborationProvider.registerDefault(null);
+    }
+    await store.saveDefaultKey(null);
+  }
+
+  /// Removes the collaboration default key (D11 §2.3), in memory and
+  /// persisted; sidecars then follow the document default again.
+  Future<void> clearCollaborationDefaultKey() async {
+    collaborationProvider.registerDefault(_documentDefault);
+    await store.saveCollaborationDefaultKey(null);
+  }
+
+  /// What the `keys` group holds, as the Settings area's Keys section lists it
+  /// (D4 §5) — which defaults are set and which files have their own key.
+  /// Never a key's value.
+  Future<WebworkKeyInventory> inventory() async {
+    final documentDefault = await store.loadDefaultKey();
+    final collaborationDefault = await store.loadCollaborationDefaultKey();
+    final overrides = await store.loadOverrides();
+    return WebworkKeyInventory(
+      hasDocumentDefault: documentDefault != null && !documentDefault.isEmpty,
+      hasCollaborationDefault:
+          collaborationDefault != null && !collaborationDefault.isEmpty,
+      overriddenLocators: overrides.keys.toList()..sort(),
+    );
+  }
+}
+
+/// The `keys` group described without a single key in it (D4 §5: "values
+/// never displayed").
+class WebworkKeyInventory {
+  /// Whether a P8 default document key is set.
+  final bool hasDocumentDefault;
+
+  /// Whether the D11 §2.3 collaboration default key is set — absent, sidecars
+  /// open with the document default.
+  final bool hasCollaborationDefault;
+
+  /// The files with a key of their own, sorted.
+  final List<String> overriddenLocators;
+
+  const WebworkKeyInventory({
+    required this.hasDocumentDefault,
+    required this.hasCollaborationDefault,
+    required this.overriddenLocators,
+  });
 }

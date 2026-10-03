@@ -871,12 +871,14 @@ void main() {
       expect(find.byKey(const Key('webwork-settings-sync-direction-$locB')),
           findsNothing);
 
-      await tester.tap(
-        find.descendant(
-          of: find.byKey(const Key('webwork-settings-sync-direction-$locA')),
-          matching: find.byType(DropdownButton<WebworkSyncDirection>),
-        ),
+      final dropdown = find.descendant(
+        of: find.byKey(const Key('webwork-settings-sync-direction-$locA')),
+        matching: find.byType(DropdownButton<WebworkSyncDirection>),
       );
+      // Below the Keys section on a build that opens encrypted documents.
+      await tester.ensureVisible(dropdown);
+      await tester.pumpAndSettle();
+      await tester.tap(dropdown);
       await tester.pumpAndSettle();
       await tester.tap(find.text('pullOnly').last);
       await tester.pumpAndSettle();

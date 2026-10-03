@@ -43,7 +43,13 @@ implementation.
   group's write to carry it.
 - **`WebworkAppTokenSource`** — the `WebworkTokenSource` over the container,
   consulted lazily because the container opens after the backends are built;
-  a token typed this session wins over the one on file.
+  a token typed this session wins over the one on file. It is also the shell's
+  `WebworkTokenKeeper`: it lists the hosts held (session and container, no
+  secret), stores, and revokes in both places (`WebworkAppSettings.revokeToken`,
+  `tokenListings`).
+- `WebworkAppSettings.local` takes the host's `WebworkDeviceSettings` when it
+  already holds one: the device file's writes are queued on the object, so a
+  process keeps one object per file.
 - **`WebworkPlatformSecretStore`** — the D3 §1.4 secret store over
   `flutter_secure_storage` (BSD-3, so GPL-compatible). The one secret a device
   holds is the settings container's master key, under

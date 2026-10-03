@@ -17,7 +17,12 @@ class WebworkCacheController extends ChangeNotifier {
     this.persist,
     this.clear,
     this.heldBytes,
+    this.location,
   }) : _settings = settings;
+
+  /// Where the cache is kept on this device, for the section to show (D4 §5
+  /// "cache location"), or null when the root does not say.
+  final String? location;
 
   /// Puts the settings into effect and writes them to device settings,
   /// answering whether the write landed.

@@ -11,6 +11,7 @@ import '../content/render_scope.dart';
 import '../content/rich_text_commands.dart';
 import '../controller/workspace_controller.dart';
 import '../keys/key_controller.dart';
+import '../keys/token_keeper.dart';
 import '../lifecycle/lifecycle_controller.dart';
 import '../lifecycle/referenced_documents.dart';
 import '../navigation/explorer_controller.dart';
@@ -19,6 +20,7 @@ import '../scripting/script_source_editor.dart';
 import '../scripting/script_controller.dart';
 import '../sync/sync_controller.dart';
 import 'cache_controller.dart';
+import 'device_settings_controller.dart';
 import 'layout_persistence.dart';
 import 'preferences_controller.dart';
 import 'panels/settings_storage_banner.dart';
@@ -155,11 +157,17 @@ class WebworkAppState extends ChangeNotifier {
   /// area shows no storage banner.
   final WebworkSettingsStorageStatus? settingsStorage;
 
-  /// Keeps an access token the user entered when a storage command needed one
-  /// (D3 §1.2 `tokens`), answering whether it was recorded beyond this
-  /// session. Null when the build binds no store — the command then reports
-  /// the missing token instead of asking for it.
-  final Future<bool> Function(WebworkToken token)? storeToken;
+  /// The D3 §1.2 `tokens` group: what the token prompt keeps a token in, and
+  /// what the Settings area's Tokens section lists, replaces and revokes.
+  /// Null when the build binds no keeper — a storage command then reports the
+  /// missing token instead of asking for it, and the section is absent.
+  final WebworkTokenKeeper? tokens;
+
+  /// The D3 §1.1 device scope as the Settings area's "This device" tab shows
+  /// it: where the file is, or that the build keeps none, and the device
+  /// theme. Non-null for the reason [preferences] is — "this build keeps no
+  /// device file" is a state it describes truthfully.
+  final WebworkDeviceSettingsController device;
 
   /// Where the shell's own findings are recorded (D3 §7).
   ///
@@ -394,11 +402,12 @@ class WebworkAppState extends ChangeNotifier {
     this.diagnosticsLog,
     this.formulaBackend,
     this.settingsStorage,
-    this.storeToken,
+    this.tokens,
     this.diagnostics = const WebworkNullDiagnostics(),
     this.cache,
     this.prefetchReferences = true,
     WebworkPreferencesController? preferences,
+    WebworkDeviceSettingsController? device,
     WebworkContentViewRegistry? registry,
     WebworkAnnotationEditorRegistry? annotationEditors,
     WebworkSearch? search,
@@ -418,7 +427,8 @@ class WebworkAppState extends ChangeNotifier {
         sync = sync ?? WebworkSyncController.unsynced(),
         ai = ai ?? WebworkAiController(),
         scripts = scripts ?? WebworkScriptController(),
-        preferences = preferences ?? WebworkPreferencesController() {
+        preferences = preferences ?? WebworkPreferencesController(),
+        device = device ?? WebworkDeviceSettingsController() {
     _followedDefaults = categoryDefaults;
     workspace.addListener(_onWorkspaceChanged);
     this.preferences.addListener(_onPreferencesChanged);

@@ -98,6 +98,10 @@ void main() {
       await tester.pumpWidget(_host(state));
       await tester.pumpAndSettle();
 
+      // Below the groups above it on the My settings tab (D4 §5).
+      await tester.ensureVisible(
+          find.byKey(const Key('webwork-settings-ai-workspace-webwork')));
+      await tester.pumpAndSettle();
       await tester
           .tap(find.byKey(const Key('webwork-settings-ai-workspace-webwork')));
       await tester.pumpAndSettle();
@@ -246,6 +250,10 @@ void main() {
       await tester.pumpWidget(_host(state));
       await tester.pumpAndSettle();
 
+      // Below the groups above it on the My settings tab (D4 §5).
+      await tester.ensureVisible(
+          find.byKey(const Key('webwork-settings-ai-workspace-webwork')));
+      await tester.pumpAndSettle();
       await tester
           .tap(find.byKey(const Key('webwork-settings-ai-workspace-webwork')));
       await tester.pumpAndSettle();

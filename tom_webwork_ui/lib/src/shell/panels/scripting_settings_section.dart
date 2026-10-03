@@ -25,6 +25,7 @@ import 'package:tom_webwork_core/tom_webwork_core.dart';
 
 import '../../scripting/script_controller.dart';
 import '../app_state.dart';
+import 'settings_scope.dart';
 
 class WebworkScriptingSettingsSection extends StatelessWidget {
   const WebworkScriptingSettingsSection({super.key});
@@ -139,7 +140,7 @@ class _ScriptingFieldsState extends State<_ScriptingFields> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text('Scripting', style: theme.textTheme.titleSmall),
+          const WebworkSettingsHeading('Scripting', padding: EdgeInsets.zero),
           const SizedBox(height: 4),
           const Text(
             'What scripts in any document may do on this machine. A document '

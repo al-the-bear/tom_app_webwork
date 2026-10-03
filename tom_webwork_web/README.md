@@ -66,6 +66,14 @@ with a 64 MiB quota: a section read once in a session is not fetched again in
 it, nothing that was read is written to browser storage, and a document cannot
 be opened offline after a reload. The Settings panel has no cache section here.
 
+**Settings (D4 §5).** A tab has no device settings file, so the "This device"
+tab says at its top that nothing on it is kept, and offers no device theme; the
+layout reset still resets the live arrangement, and "Kept for each location"
+forgets what this tab holds for a repository. On "My settings", tokens come
+through a `WebworkSessionTokenKeeper` — listed, replaced and revoked for this
+tab only — and the Keys section is absent, since this build opens no encrypted
+document.
+
 **The journals are the only things a browser build persists, and they are
 tested in a browser.** D3 §4's commit queue and the D11 §7.3 annotation
 queues ride `IndexedDbBundleMedium`, and so does the D35 §6 agent audit

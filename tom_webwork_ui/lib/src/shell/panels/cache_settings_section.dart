@@ -13,6 +13,7 @@ import 'package:tom_webwork_core/tom_webwork_core.dart';
 
 import '../app_state.dart';
 import '../cache_controller.dart';
+import 'settings_scope.dart';
 
 const _mebibyte = 1 << 20;
 
@@ -100,10 +101,7 @@ class _CacheFieldsState extends State<_CacheFields> {
       key: const Key('webwork-settings-cache'),
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 12),
-          child: Text('Cache', style: theme.textTheme.labelLarge),
-        ),
+        const WebworkSettingsHeading('Cache'),
         Padding(
           padding: const EdgeInsets.fromLTRB(12, 4, 12, 0),
           child: Text(
@@ -113,6 +111,15 @@ class _CacheFieldsState extends State<_CacheFields> {
             style: theme.textTheme.bodySmall,
           ),
         ),
+        if (widget.controller.location case final location?)
+          Padding(
+            padding: const EdgeInsets.fromLTRB(12, 6, 12, 0),
+            child: SelectableText(
+              location,
+              key: const Key('webwork-settings-cache-location'),
+              style: theme.textTheme.bodySmall,
+            ),
+          ),
         if (_held != null)
           Padding(
             padding: const EdgeInsets.fromLTRB(12, 6, 12, 0),
