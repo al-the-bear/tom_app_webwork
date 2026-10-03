@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:pluto_grid/pluto_grid.dart';
@@ -141,28 +143,75 @@ class WebworkSheetGridState extends State<WebworkSheetGrid> {
   /// showing, and then writing back, a sheet the section no longer holds.
   Map<String, Object?>? _seen;
 
+  /// Why the body could not be read — a D7 §1.1 violation such as a column
+  /// key that is not its position's letters — or null. The grid then shows
+  /// the reason instead of a sheet it would misplace.
+  WebworkFormatException? _formatError;
+
+  /// The registry's [WebworkSheetEngines.recalculated], while there is one.
+  StreamSubscription<WebworkSheetRecalculation>? _recalculations;
+
   @override
   void initState() {
     super.initState();
     _load();
+    _listen();
   }
 
+  /// Takes the engine from the shell's registry where there is one, so that an
+  /// edit here reaches every open sheet that reads this one and theirs reach
+  /// here (D7 §2.3). Without a registry the grid builds its own, resolving a
+  /// cross-document reference through the scope's open set.
   void _load() {
-    _sheet = _codec.sheetFromSection(widget.section);
+    _seen = widget.section.content;
+    final shared = widget.scope.sheetEngines?.engineFor(widget.section);
+    if (shared != null) {
+      _engine = shared;
+      _sheet = shared.sheet;
+      _formatError = null;
+      return;
+    }
+    try {
+      _sheet = _codec.sheetFromSection(widget.section);
+      _formatError = null;
+    } on WebworkFormatException catch (e) {
+      _formatError = e;
+      _sheet = WebworkSheet(columns: const []);
+    }
     final document = widget.section.document;
+    final documents = widget.scope.documents;
     _engine = SheetEngine(
       _sheet,
-      resolveSection: document?.resolveRef,
+      resolveSection: document == null
+          ? null
+          : (ref) => document.resolveRef(ref, resolver: documents),
       selfId: widget.section.id,
+      resolver: documents,
     );
-    _seen = widget.section.content;
+  }
+
+  /// Repaints when another sheet's edit changed a cell of this one.
+  void _listen() {
+    unawaited(_recalculations?.cancel());
+    _recalculations = widget.scope.sheetEngines?.recalculated.listen((event) {
+      if (!mounted ||
+          event.sectionId != widget.section.id ||
+          !identical(event.document, widget.section.document)) {
+        return;
+      }
+      setState(() => _editGeneration++);
+    });
   }
 
   @override
   void didUpdateWidget(WebworkSheetGrid oldWidget) {
     super.didUpdateWidget(oldWidget);
+    if (!identical(widget.scope.sheetEngines, oldWidget.scope.sheetEngines)) {
+      _listen();
+    }
     if (!identical(widget.section, oldWidget.section) ||
-        !identical(widget.section.content, _seen)) {
+        !identical(widget.section.content, _seen) ||
+        !identical(widget.scope.sheetEngines, oldWidget.scope.sheetEngines)) {
       _load();
       _editGeneration++;
     }
@@ -263,10 +312,20 @@ class WebworkSheetGridState extends State<WebworkSheetGrid> {
 
   @override
   Widget build(BuildContext context) {
+    final formatError = _formatError;
+    if (formatError != null) {
+      return Padding(
+        padding: const EdgeInsets.all(8),
+        child: Text(
+          'This spreadsheet cannot be shown: ${formatError.message}',
+          key: const Key('webwork-sheet-format-error'),
+        ),
+      );
+    }
     final rows = widget.rowCount ?? _sheet.maxRow;
-    // The §5.3 column `key` *is* the address letter(s) ("A", "B", "AA"), so
-    // the cell address derives from the key — not from the list position —
-    // and a sheet whose columns don't start at "A" still maps correctly.
+    // The §5.3 column `key` *is* the address letter(s) ("A", "B", "AA"), and
+    // D7 §1.1 has the codec refuse a key that is not its position's letters,
+    // so deriving the address from the key and from the position agree.
     final columns = <PlutoColumn>[
       for (final column in _sheet.columns)
         PlutoColumn(
@@ -401,6 +460,7 @@ class WebworkSheetGridState extends State<WebworkSheetGrid> {
     // would otherwise outlive the section showing it.
     widget.onBlockSelected?.call(null);
     _detachSelection();
+    unawaited(_recalculations?.cancel());
     super.dispose();
   }
 }

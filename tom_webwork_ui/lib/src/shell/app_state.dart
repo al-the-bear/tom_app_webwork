@@ -55,6 +55,13 @@ class WebworkAppState extends ChangeNotifier {
   late final WebworkDocumentResolver resolver =
       WebworkLayeredDocuments(workspace.resolver, referenced);
 
+  /// The D7 §2.3 engine registry over the open documents: one engine per
+  /// spreadsheet section, fed by each document's §8.2 stream, so an edit in
+  /// one sheet recalculates the dependents in every open sheet that reads it.
+  /// Spreadsheet bodies take their engines from it through the render scope.
+  late final WebworkSheetEngines sheetEngines =
+      WebworkSheetEngines(resolver: resolver);
+
   /// Whether the shell prefetches the documents an opened document refers to
   /// directly (D3 §2.4). On by default; a host that must not read anything the
   /// user did not ask for turns it off.
@@ -534,6 +541,7 @@ class WebworkAppState extends ChangeNotifier {
         categoryDefaults: categoryDefaults,
         restructureSheet: (section, shift) =>
             runWebworkSheetShift(this, section, shift),
+        sheetEngines: sheetEngines,
       );
 
   /// Opens [section] as a tab in the active pane (D5 §6), in whichever open
@@ -638,6 +646,7 @@ class WebworkAppState extends ChangeNotifier {
       _todoIndexes.remove(locator);
       _eventIndexes.remove(locator);
       unawaited(_indexFeeds.remove(locator)?.cancel());
+      sheetEngines.unfollow(locator);
       unawaited(sync.untrack(locator));
       unawaited(annotations?.release(locator) ?? Future.value());
       _undo.remove(locator)?.dispose();
@@ -722,6 +731,7 @@ class WebworkAppState extends ChangeNotifier {
     // would miss every event in between, and one opened before it would have
     // its work overwritten by the index that followed.
     _follow(locator, document);
+    sheetEngines.follow(locator, document);
     _todoIndexes[locator] = _buildTodoIndex(locator, document);
     _eventIndexes[locator] = _buildEventIndex(locator, document);
     _bindShellReactions(locator, document);
@@ -906,6 +916,7 @@ class WebworkAppState extends ChangeNotifier {
       unawaited(feed.cancel());
     }
     _indexFeeds.clear();
+    sheetEngines.dispose();
     _todoIndexes.clear();
     _eventIndexes.clear();
     super.dispose();

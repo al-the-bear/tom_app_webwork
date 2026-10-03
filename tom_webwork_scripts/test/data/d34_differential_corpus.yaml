@@ -190,6 +190,14 @@ cases:
     target: Y1
     cells: {Z1: {formula: '=Z2+1'}, Z2: {formula: '=Z1'}, Y1: {formula: '=Z1*2'}}
     expected: {error: '#CYCLE!'}
+  # D7 §4.3: downstream of a cycle is `#CYCLE!` even where `IF` skips the
+  # branch that reaches it — decided by the scheduler, for both backends.
+  - id: err-cycle-downstream-if-skip
+    class: error
+    kind: propagates
+    target: Y1
+    cells: {Z1: {formula: '=Z2'}, Z2: {formula: '=Z1'}, Y1: {formula: '=IF(TRUE,1,Z1)'}}
+    expected: {error: '#CYCLE!'}
   - {id: err-syntax-origin, class: error, kind: originates, formula: '=1+', expected: {error: '#ERROR!'}}
   - id: err-syntax-propagated
     class: error
@@ -213,7 +221,19 @@ cases:
   - {id: coerce-false-as-zero, class: coercion, formula: '=FALSE*5', expected: {number: 0}}
   - {id: coerce-numeric-string, class: coercion, formula: '=A6*2', expected: {number: 14}}
   - {id: coerce-text-in-arithmetic, class: coercion, formula: '=A3+1', expected: {error: '#VALUE!'}}
-  - {id: coerce-text-in-comparison, class: coercion, formula: '=A3<1', expected: {error: '#VALUE!'}}
+  # D7 §4.2 as amended by woneqr42: `<` `<=` `>` `>=` compare as text,
+  # case-insensitively, when either side is non-numeric — they were `#VALUE!`.
+  - {id: coerce-text-in-comparison, class: coercion, formula: '=A3<1', expected: {boolean: false}}
+  - {id: coerce-text-ordering-case, class: coercion, formula: '="apple"<"BANANA"', expected: {boolean: true}}
+  - {id: coerce-text-ordering-equal-case, class: coercion, formula: '="abc">="ABC"', expected: {boolean: true}}
+  - {id: coerce-text-ordering-gt, class: coercion, formula: '=A9>"hello"', expected: {boolean: false}}
+  - {id: coerce-text-ordering-le, class: coercion, formula: '="b"<="a"', expected: {boolean: false}}
+  - {id: coerce-text-ordering-mixed, class: coercion, formula: '=A3>A1', expected: {boolean: true}}
+  - {id: coerce-text-ordering-numeric-strings, class: coercion, formula: '=A6>10', expected: {boolean: false}}
+  - {id: coerce-text-ordering-quote-escape, class: coercion, formula: '="say ""a"""<"say ""b"""', expected: {boolean: true}}
+  - {id: coerce-text-equality-quote-escape, class: coercion, formula: '="a""b"="A""B"', expected: {boolean: true}}
+  - {id: coerce-text-inequality-case, class: coercion, formula: '="abc"<>"ABC"', expected: {boolean: false}}
+  - {id: coerce-text-ordering-section, class: coercion, formula: '=A8<"a"', expected: {error: '#VALUE!'}}
   - {id: coerce-numeric-equality, class: coercion, formula: '=A2="3"', expected: {boolean: true}}
   - {id: coerce-text-equality-case, class: coercion, formula: '="abc"="ABC"', expected: {boolean: true}}
   - {id: coerce-text-inequality, class: coercion, formula: '="abc"<>"abd"', expected: {boolean: true}}

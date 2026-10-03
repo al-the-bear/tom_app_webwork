@@ -1787,6 +1787,40 @@ default; exactly one backend is active per process, set by a composition root
 with `webworkUseFormulaBackend` before any sheet is evaluated. Core names no
 interpreter — the second backend lives in `tom_webwork_scripts` (S29).
 
+The dependency index holds both halves of D7 §4.1: the cells of its own sheet a
+formula reads, and the `(sectionId, address)` pairs (`FormulaCellKey`) it reads
+in other sheets through §2.3 — `crossDependenciesOf`, `readersOf`. A reference
+to the sheet's own section id is a local one. Each recalculation is **one
+Tarjan pass** over the formula graph — this sheet's dirty formulas plus, for
+their cycle status, every formula of another sheet they reach — which gives the
+evaluation order and the cycles together, linear in the cells visited. Every
+cell on **or downstream of** a cycle is `#CYCLE!` (§4.3), decided from the graph
+and not from which branch an `IF` took, so a cell does not compute a value that
+depends on how its cycle happened to be walked; breaking the cycle recovers them
+all on the same edit. A chain is walked iteratively, so its depth is not bounded
+by the call stack.
+
+`WebworkSheetEngines` (`lib/src/formula/sheet_engines.dart`) carries an edit
+**across** sheets. It holds one engine per `spreadsheet` section of every
+document it `follow`s, fed by each document's D2 §8.2 stream: when a sheet's
+body changes, its engine is brought in line (`SheetEngine.synchronize` — nothing
+to apply when the edit was made through the engine, as the grid makes it) and
+every other engine recalculates the cells that read a changed one, and on down
+the chain, across documents through the resolver it was given.
+`recalculated` reports what changed in which sheet. It is in core so a headless
+caller recalculates as the editor does; the shell owns one and feeds it its open
+documents.
+
+Comparison follows D7 §4.2 as amended by woneqr42: `=` `<>` and `<` `<=` `>`
+`>=` alike compare numerically when both sides coerce to numbers and otherwise
+as text, case-insensitively — so `="apple"<"BANANA"` is `TRUE` rather than
+`#VALUE!`. A range or a section cell is still not a scalar.
+
+The codec refuses a `columns` list whose keys are not their positions' letters
+(§1.1) with a `WebworkFormatException` naming the section. A sheet's search text
+(`webworkSectionPlainText`) is the §7 projection: literal values and formula
+sources, row-major and tab-separated.
+
 ## Row and column operations (D7 §6)
 
 `lib/src/ops/sheet_structure.dart`. A `WebworkSheetShift` is one insert or

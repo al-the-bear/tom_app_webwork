@@ -74,6 +74,15 @@ class WebworkRenderScope {
   final Future<void> Function(WebworkSection section, WebworkSheetShift shift)?
   restructureSheet;
 
+  /// The shell's D7 §2.3 engine registry, or null where there is no shell.
+  ///
+  /// A spreadsheet body takes its engine from here, so an edit in one sheet
+  /// recalculates the cells of every open sheet that reads it, and the body
+  /// repaints on [WebworkSheetEngines.recalculated]. Without one a body builds
+  /// an engine of its own, which reads other sheets but hears of none of their
+  /// edits.
+  final WebworkSheetEngines? sheetEngines;
+
   const WebworkRenderScope({
     required this.document,
     required this.registry,
@@ -83,6 +92,7 @@ class WebworkRenderScope {
     this.onOpenSection,
     this.categoryDefaults = const {},
     this.restructureSheet,
+    this.sheetEngines,
   });
 
   /// The scope over [document] whose [resolver] reads a reference as written
@@ -98,6 +108,7 @@ class WebworkRenderScope {
     Set<String> categoryDefaults = const {},
     Future<void> Function(WebworkSection section, WebworkSheetShift shift)?
         restructureSheet,
+    WebworkSheetEngines? sheetEngines,
   }) : this(
           document: document,
           registry: registry,
@@ -107,6 +118,7 @@ class WebworkRenderScope {
           onOpenSection: onOpenSection,
           categoryDefaults: categoryDefaults,
           restructureSheet: restructureSheet,
+          sheetEngines: sheetEngines,
         );
 
   /// This scope, re-rooted in [owner] — the document a section being drawn
@@ -127,5 +139,6 @@ class WebworkRenderScope {
               onOpenSection: onOpenSection,
               categoryDefaults: categoryDefaults,
               restructureSheet: restructureSheet,
+              sheetEngines: sheetEngines,
             );
 }

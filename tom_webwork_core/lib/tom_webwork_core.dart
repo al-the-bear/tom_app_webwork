@@ -61,6 +61,7 @@ export 'src/formula/formula_value.dart';
 export 'src/formula/formula_functions.dart';
 export 'src/formula/formula_backend.dart';
 export 'src/formula/formula_lowering.dart';
+export 'src/formula/sheet_engines.dart';
 export 'src/keys/key_material.dart';
 export 'src/keys/key_registry.dart';
 export 'src/keys/key_store.dart';

@@ -30,6 +30,14 @@ The **Flutter half of Webwork's spreadsheet content type**, and only that half
   The grid **reloads** when its section's body is rewritten by anything else —
   an undo, a merge, a script, a row operation — rather than writing back the
   copy it held.
+- **Cross-sheet recalculation** (D7 §2.3) — where the render scope carries the
+  shell's `WebworkSheetEngines`, the grid takes its engine from it, so an edit
+  here recalculates the cells of every open sheet that reads this one, and the
+  grid repaints when an edit elsewhere changed one of its own cells. Without a
+  registry it builds its own engine, resolving a cross-document reference
+  through the scope's open set.
+- **Malformed bodies** — a body the codec refuses (a column key that is not its
+  position's letters, D7 §1.1) shows the reason instead of a grid.
 
 The **model** (`WebworkSheet` / `WebworkSheetCodec`) and the **formula engine**
 (`FormulaParser` / `FormulaEvaluator` / `SheetEngine`) live in
@@ -45,9 +53,9 @@ of them. D34's "one function library, three callers" (the sheet catalog, the
 script `formula` namespace, the lowering targets) needs the identical reach.
 
 **D34 (formula lowering)** governs the path from a parsed formula to Dart behind
-a `FormulaEvaluationBackend` port. That port is not built yet: the shipped
-engine is the native evaluator D34 names as the 1.0 default, and the
-`D4rtFormulaBackend` sits behind D34's numbered gates G1–G5.
+a `FormulaEvaluationBackend` port. The native evaluator is the 1.0 default; the
+`D4rtFormulaBackend` in `tom_webwork_scripts` sits behind D34's numbered gates
+G1–G5.
 
 ## Entry point
 

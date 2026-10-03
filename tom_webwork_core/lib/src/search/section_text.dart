@@ -1,6 +1,8 @@
+import '../formula/formula_value.dart';
 import '../model/dataset.dart';
 import '../model/rich_text.dart';
 import '../model/section.dart';
+import '../model/sheet.dart';
 
 /// Extracts the plain, searchable text of a section's body (spec_core_model
 /// §5.2). Returns the flattened text **without** the headline — the headline is
@@ -294,21 +296,51 @@ String _extractText(WebworkSection section) {
   return lines.where((line) => line.isNotEmpty).join(' ');
 }
 
-/// Spreadsheet: cell values and formula source strings (`content.cells`).
+/// Spreadsheet: the D7 §7 plain-text projection — literal values and formula
+/// **source strings** (sources are what users search for), row-major and
+/// tab-separated: one line per row from row 1 to the last row holding text,
+/// one tab-separated field per column up to the row's last non-empty one.
 /// `$ref` cells contribute nothing (the referenced section is indexed on its
-/// own).
+/// own), so they read as empty fields.
+///
+/// Lenient for the reason [_extractTodo] is: a key that is not an A1 address
+/// or a cell that is not a mapping is skipped, never thrown on.
 String _extractSpreadsheet(WebworkSection section) {
   final cells = section.content['cells'];
   if (cells is! Map) return '';
-  final parts = <String>[];
-  for (final cell in cells.values) {
-    if (cell is! Map) continue;
+  final rows = <int, Map<int, String>>{};
+  for (final MapEntry(:key, value: cell) in cells.entries) {
+    if (key is! String || cell is! Map) continue;
+    final CellAddress address;
+    try {
+      address = CellAddress.parse(key);
+    } on FormatException {
+      continue;
+    }
     final value = cell['value'];
-    if (value != null) parts.add('$value');
     final formula = cell['formula'];
-    if (formula is String) parts.add(formula);
+    final text = value != null
+        ? formulaValueOfLiteral(value).display
+        : formula is String
+            ? formula
+            : null;
+    if (text == null || text.isEmpty) continue;
+    rows.putIfAbsent(address.row, () => {})[address.column] = text;
   }
-  return parts.join(' ');
+  if (rows.isEmpty) return '';
+  final lastRow = rows.keys.reduce((a, b) => a > b ? a : b);
+  return [
+    for (var row = 1; row <= lastRow; row++)
+      switch (rows[row]) {
+        null => '',
+        final fields => [
+            for (var column = 0;
+                column <= fields.keys.reduce((a, b) => a > b ? a : b);
+                column++)
+              fields[column] ?? '',
+          ].join('\t'),
+      },
+  ].join('\n');
 }
 
 /// Todo: the title of each item (`content.items[].title`) — D8 §3.1 indexes

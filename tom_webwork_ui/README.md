@@ -1086,6 +1086,16 @@ restructured a sheet is followed the same way: `runWebworkScriptSection` opens
 a history group around the run and hands the shifts the run reports to
 `followWebworkSheetShifts`, so the run and what it moved elsewhere are one Undo.
 
+## Recalculation across open sheets (D7 §2.3)
+
+`WebworkAppState.sheetEngines` is the shell's one `WebworkSheetEngines`
+registry. Opening a document follows it — an engine per spreadsheet section,
+fed by the document's §8.2 stream — and closing it unfollows it, so a formula
+that read it reads `#REF!` again. `renderScopeFor` hands the registry to every
+body as `WebworkRenderScope.sheetEngines`; the grid takes its engine from there,
+so an edit in one open sheet recalculates the cells of every open sheet that
+reads it, in any open document, and the reading grids repaint.
+
 ## Navigation: the Explorer, the breadcrumb and search (D4 §6)
 
 **The Explorer** (`WebworkExplorerPanel`, §6.1 / W2) draws every open document

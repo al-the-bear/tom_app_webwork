@@ -561,13 +561,13 @@ FormulaValue formulaEq(FormulaValue a, FormulaValue b) =>
 FormulaValue formulaNe(FormulaValue a, FormulaValue b) =>
     _firstError(a, b) ?? FormulaBoolean(!_equal(a, b));
 FormulaValue formulaLt(FormulaValue a, FormulaValue b) =>
-    _compare(a, b, (l, r) => l < r);
+    _compare(a, b, (order) => order < 0);
 FormulaValue formulaLe(FormulaValue a, FormulaValue b) =>
-    _compare(a, b, (l, r) => l <= r);
+    _compare(a, b, (order) => order <= 0);
 FormulaValue formulaGt(FormulaValue a, FormulaValue b) =>
-    _compare(a, b, (l, r) => l > r);
+    _compare(a, b, (order) => order > 0);
 FormulaValue formulaGe(FormulaValue a, FormulaValue b) =>
-    _compare(a, b, (l, r) => l >= r);
+    _compare(a, b, (order) => order >= 0);
 
 FormulaValue formulaNegate(FormulaValue x) {
   if (x is FormulaError) return x;
@@ -599,23 +599,33 @@ FormulaValue _arith(FormulaValue a, FormulaValue b, num Function(num, num) f) {
   return FormulaNumber(f(l, r));
 }
 
+/// The ordering operators (D7 §4.2, as amended by woneqr42): numeric when
+/// both sides coerce to numbers, else case-insensitive text — the same split
+/// [_equal] makes, so `<=` is `<` or `=` for every pair of operands.
 FormulaValue _compare(
-    FormulaValue a, FormulaValue b, bool Function(num, num) f) {
+    FormulaValue a, FormulaValue b, bool Function(int order) test) {
   final error = _firstError(a, b);
   if (error != null) return error;
-  final l = formulaToNum(a);
-  final r = formulaToNum(b);
-  if (l == null || r == null) return FormulaError.value;
-  return FormulaBoolean(f(l, r));
+  if (_notScalar(a) || _notScalar(b)) return FormulaError.value;
+  return FormulaBoolean(test(_order(a, b)));
 }
+
+/// A range is never a scalar (D7) and a section cell has no scalar value
+/// (§4.4); ordering either as its display text would invent an answer.
+bool _notScalar(FormulaValue value) =>
+    value is FormulaRange || value is FormulaSection;
 
 /// Excel equality: numeric when both coerce to numbers, else case-insensitive
 /// text.
-bool _equal(FormulaValue a, FormulaValue b) {
+bool _equal(FormulaValue a, FormulaValue b) => _order(a, b) == 0;
+
+/// The D7 §4.2 order of two scalars: numeric when both coerce, else their
+/// texts upper-cased and compared by code unit.
+int _order(FormulaValue a, FormulaValue b) {
   final l = formulaToNum(a);
   final r = formulaToNum(b);
-  if (l != null && r != null) return l == r;
-  return formulaToText(a).toUpperCase() == formulaToText(b).toUpperCase();
+  if (l != null && r != null) return l.compareTo(r);
+  return formulaToText(a).toUpperCase().compareTo(formulaToText(b).toUpperCase());
 }
 
 // ---------------------------------------------------------------------------

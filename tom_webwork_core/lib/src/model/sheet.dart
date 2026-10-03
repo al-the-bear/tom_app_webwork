@@ -3,6 +3,7 @@ import '../serialize/plain_text_emitter.dart';
 import '../serialize/section_projection.dart';
 import '../serialize/serialized_block.dart';
 import 'document.dart';
+import 'errors.dart';
 import 'mutation.dart';
 import 'ref.dart';
 import 'section.dart';
@@ -176,14 +177,32 @@ class WebworkSheet {
 class WebworkSheetCodec {
   const WebworkSheetCodec();
 
+  /// Reads a §7.2 `content` map.
+  ///
+  /// D7 §1.1 makes a column's key its positional letters, so a `columns` list
+  /// whose keys do not run `A`, `B`, … in order is a malformed body and is
+  /// refused with a [WebworkFormatException] naming the column — the key is
+  /// what every reader takes the column's address from, and one that disagreed
+  /// with the position would show a column under the wrong letters and write
+  /// its width to the wrong one. [sheetFromSection] adds the section.
   WebworkSheet sheetFromContent(Map<String, Object?> content) {
-    final columns = [
-      for (final raw in (content['columns'] as List? ?? const []))
-        WebworkSheetColumn(
-          key: (raw as Map)['key'] as String,
-          width: (raw['width'] as num?)?.toDouble(),
-        ),
-    ];
+    final rawColumns = content['columns'] as List? ?? const [];
+    final columns = <WebworkSheetColumn>[];
+    for (var position = 0; position < rawColumns.length; position++) {
+      final raw = rawColumns[position] as Map;
+      final key = raw['key'];
+      final expected = CellAddress.lettersFromColumnIndex(position);
+      if (key != expected) {
+        throw WebworkFormatException(
+          'spreadsheet column ${position + 1} has key "$key"; D7 §1.1 '
+          'requires its positional letters "$expected"',
+        );
+      }
+      columns.add(WebworkSheetColumn(
+        key: expected,
+        width: (raw['width'] as num?)?.toDouble(),
+      ));
+    }
     final cells = <CellAddress, WebworkSheetCell>{};
     ((content['cells'] as Map?) ?? const {}).forEach((key, raw) {
       final address = CellAddress.parse(key as String);
@@ -208,7 +227,11 @@ class WebworkSheetCodec {
         'Section ${section.id} is ${section.type.name}, not spreadsheet',
       );
     }
-    return sheetFromContent(section.content);
+    try {
+      return sheetFromContent(section.content);
+    } on WebworkFormatException catch (e) {
+      throw e.at(sectionId: section.id);
+    }
   }
 
   Map<String, Object?> contentFromSheet(WebworkSheet sheet) {

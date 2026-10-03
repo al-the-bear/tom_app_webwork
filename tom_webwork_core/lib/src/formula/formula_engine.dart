@@ -1,4 +1,5 @@
 import '../model/document.dart';
+import '../model/errors.dart';
 import '../model/ref.dart';
 import '../model/ref_resolver.dart';
 import '../model/section.dart';
@@ -423,6 +424,41 @@ class FormulaParser {
     walk(node);
     return out;
   }
+
+  /// The D7 §2.3 cells a formula reads **in other sheets**, as the quoted
+  /// reference string each is written with and the address read (ranges
+  /// expanded) — the other half of [dependencies], taken from the same AST.
+  ///
+  /// The reference is returned as written, because what it names depends on
+  /// the document holding the formula (format spec §4.1); the engine turns it
+  /// into a `(sectionId, address)` pair for its index.
+  static Set<(String, CellAddress)> sheetDependencies(FormulaNode node) {
+    final out = <(String, CellAddress)>{};
+    void walk(FormulaNode n) {
+      switch (n) {
+        case CellReference(:final address, :final sheet):
+          if (sheet != null) out.add((sheet, address));
+        case RangeReference(:final sheet):
+          if (sheet != null) {
+            for (final address in n.expand()) {
+              out.add((sheet, address));
+            }
+          }
+        case UnaryOp(:final operand):
+          walk(operand);
+        case BinaryOp(:final left, :final right):
+          walk(left);
+          walk(right);
+        case FunctionCall(:final arguments):
+          arguments.forEach(walk);
+        default:
+          break;
+      }
+    }
+
+    walk(node);
+    return out;
+  }
 }
 
 /// A cell token split into its address and its two `$` markers.
@@ -617,8 +653,28 @@ class FormulaEvaluator {
 // Sheet engine — dependency tracking + recalculation on edit
 // ---------------------------------------------------------------------------
 
+/// One cell of one section: what a D7 §2.3 dependency names (§4.1).
+///
+/// Keyed by the section's **id**, not by the reference string a formula wrote,
+/// because one section is written differently from every document that reads
+/// it (`#<uuid>` at home, `../budget.webwork#<uuid>` from a neighbour) and the
+/// index has to meet an edit in the section under one name.
+typedef FormulaCellKey = (String sectionId, CellAddress address);
+
 /// Computes and caches cell values for a [WebworkSheet], tracking formula
 /// dependencies so edits recalculate exactly the transitive dependents.
+///
+/// The index holds both halves of D7 §4.1: the cells of this sheet a formula
+/// reads, and the `(sectionId, address)` pairs it reads in **other** sheets
+/// (§2.3). The second half is what [readersOf] and [recalculateReaders] answer
+/// from; a [WebworkSheetEngines] registry uses them to carry an edit in one
+/// sheet to every loaded sheet that reads it.
+///
+/// Cycles (§4.3) are found structurally, by one Tarjan pass over the formula
+/// graph per recalculation — across sheets where a formula reads another
+/// one — so every cell **on or downstream of** a cycle is `#CYCLE!`, including
+/// one whose `IF` would not have taken the branch that reaches it. The pass is
+/// linear in the cells it visits, which is what keeps a cold load linear.
 class SheetEngine implements WebworkFormulaSheet {
   final WebworkSheet sheet;
 
@@ -627,6 +683,20 @@ class SheetEngine implements WebworkFormulaSheet {
   final Map<CellAddress, Set<CellAddress>> _dependsOn = {};
   final Map<CellAddress, Set<CellAddress>> _dependents = {};
 
+  /// Per formula cell, the §2.3 cells it reads in other sheets: the reference
+  /// as parsed (what it is resolved through) and the address.
+  final Map<CellAddress, Set<(WebworkRef, CellAddress)>> _crossReads = {};
+
+  /// The reverse of [_crossReads]: section id → address there → the formula
+  /// cells of this sheet that read it.
+  final Map<String, Map<CellAddress, Set<CellAddress>>> _crossReaders = {};
+
+  /// The formula cells on or downstream of a dependency cycle (§4.3).
+  final Set<CellAddress> _cyclic = {};
+
+  /// Cells whose value an edit changed since [synchronize] last reported.
+  final Set<CellAddress> _unsynchronized = {};
+
   /// Addresses recomputed by the most recent edit (dependency-tracking
   /// evidence for tests; includes the edited cell itself).
   List<CellAddress> lastRecalculated = const [];
@@ -634,8 +704,9 @@ class SheetEngine implements WebworkFormulaSheet {
   /// Resolves a D7 §2.3 reference to the section it names, or null.
   final WebworkSection? Function(WebworkRef ref)? resolveSection;
 
-  /// The id of the section [sheet] is the body of, when it has one. Needed
-  /// only to recognise a cross-section cycle that comes back to it.
+  /// The id of the section [sheet] is the body of, when it has one. A §2.3
+  /// reference to it is a local reference in all but spelling (§6 amendment),
+  /// and a cross-section cycle is recognised by coming back to it.
   final String? selfId;
 
   /// How a reference read **inside another sheet** finds its target, once a
@@ -665,7 +736,26 @@ class SheetEngine implements WebworkFormulaSheet {
     for (final entry in sheet.cells.entries) {
       _index(entry.key, entry.value);
     }
-    _recalculate(sheet.cells.keys.toSet());
+    _recalculate(sheet.cells.keys.toSet(), report: false);
+  }
+
+  /// The engine over a `spreadsheet` section's body, resolving §2.3
+  /// references through the section's own document and [resolver].
+  factory SheetEngine.forSection(
+    WebworkSection section, {
+    WebworkDocumentResolver resolver = const WebworkNoExternalDocuments(),
+    FormulaEvaluationBackend? backend,
+  }) {
+    final WebworkDocument? document = section.document;
+    return SheetEngine(
+      const WebworkSheetCodec().sheetFromSection(section),
+      resolveSection: document == null
+          ? null
+          : (ref) => document.resolveRef(ref, resolver: resolver),
+      selfId: section.id,
+      resolver: resolver,
+      backend: backend,
+    );
   }
 
   /// The computed value of [address]: the literal for a value cell, the
@@ -695,17 +785,96 @@ class SheetEngine implements WebworkFormulaSheet {
             valueOf(CellAddress(c, r + 1)),
       ]);
 
-  /// Direct + transitive formula dependents of [address].
+  /// Direct + transitive formula dependents of [address] in this sheet.
   Set<CellAddress> dependentsOf(CellAddress address) {
     final out = <CellAddress>{};
-    void walk(CellAddress a) {
-      for (final dependent in _dependents[a] ?? const <CellAddress>{}) {
-        if (out.add(dependent)) walk(dependent);
+    final pending = [address];
+    while (pending.isNotEmpty) {
+      for (final dependent
+          in _dependents[pending.removeLast()] ?? const <CellAddress>{}) {
+        if (out.add(dependent)) pending.add(dependent);
       }
     }
-
-    walk(address);
     return out;
+  }
+
+  /// The §2.3 cells [address]'s formula reads in other sections, as
+  /// `(sectionId, address)` pairs.
+  Set<FormulaCellKey> crossDependenciesOf(CellAddress address) => {
+        for (final (ref, target)
+            in _crossReads[address] ?? const <(WebworkRef, CellAddress)>{})
+          (ref.sectionId, target),
+      };
+
+  /// The formula cells of this sheet that read [sectionId] — at [addresses],
+  /// or anywhere in it when that is null.
+  Set<CellAddress> readersOf(
+    String sectionId, [
+    Iterable<CellAddress>? addresses,
+  ]) {
+    final bySection = _crossReaders[sectionId];
+    if (bySection == null) return const {};
+    if (addresses == null) {
+      return {for (final readers in bySection.values) ...readers};
+    }
+    return {
+      for (final address in addresses) ...?bySection[address],
+    };
+  }
+
+  /// Whether [address] is on or downstream of a dependency cycle (§4.3).
+  bool isCyclic(CellAddress address) => _cyclic.contains(address);
+
+  /// Recalculates the cells of this sheet that read [sectionId] (at
+  /// [addresses], or anywhere when null) plus their transitive dependents,
+  /// because that section changed. Returns the cells whose **value** changed.
+  Set<CellAddress> recalculateReaders(
+    String sectionId, [
+    Iterable<CellAddress>? addresses,
+  ]) {
+    final readers = readersOf(sectionId, addresses);
+    if (readers.isEmpty) return const {};
+    final dirty = {
+      ...readers,
+      for (final reader in readers) ...dependentsOf(reader),
+    };
+    lastRecalculated = dirty.toList()..sort();
+    return _recalculate(dirty);
+  }
+
+  /// Brings [sheet]'s cells in line with [fresh] — the body as the section now
+  /// stores it — recalculating exactly what differs and what depends on it.
+  ///
+  /// Returns every cell whose value changed since the previous call: the ones
+  /// this call recalculated and the ones edits through [setValue], [setFormula]
+  /// and [setRaw] changed in between. That is the shape a writer needs: an
+  /// editor changes [sheet] in place and then stores it, so by the time the
+  /// stored body arrives here there is nothing left to apply, and what changed
+  /// is what the edit recorded.
+  Set<CellAddress> synchronize(WebworkSheet fresh) {
+    final changed = {..._unsynchronized};
+    _unsynchronized.clear();
+    final differing = <CellAddress>{
+      for (final address in {...sheet.cells.keys, ...fresh.cells.keys})
+        if (!_sameCell(sheet.cells[address], fresh.cells[address])) address,
+    };
+    if (differing.isEmpty) return changed;
+    for (final address in differing) {
+      final cell = fresh.cells[address];
+      _unindex(address);
+      if (cell == null) {
+        sheet.cells.remove(address);
+      } else {
+        sheet.cells[address] = cell;
+        _index(address, cell);
+      }
+    }
+    final dirty = {
+      ...differing,
+      for (final address in differing) ...dependentsOf(address),
+    };
+    lastRecalculated = dirty.toList()..sort();
+    return changed..addAll(_recalculate(dirty));
   }
 
   /// Sets a literal value and recalculates dependents.
@@ -731,13 +900,13 @@ class SheetEngine implements WebworkFormulaSheet {
     _unindex(address);
     _index(address, cell);
     final dirty = {address, ...dependentsOf(address)};
-    _recalculate(dirty);
+    _unsynchronized.addAll(_recalculate(dirty));
     lastRecalculated = dirty.toList()..sort();
   }
 
   void _index(CellAddress address, WebworkSheetCell cell) {
     if (cell.kind != WebworkSheetCellKind.formula) return;
-    late final FormulaNode ast;
+    final FormulaNode ast;
     try {
       ast = FormulaParser.parse(cell.formula!);
     } on FormatException {
@@ -747,24 +916,63 @@ class SheetEngine implements WebworkFormulaSheet {
     _asts[address] = FormulaProgram(cell.formula!, ast);
     // D34 §1.3: dependencies come from the AST, before — and independent of —
     // any lowering.
-    final dependencies = FormulaParser.dependencies(ast);
-    _dependsOn[address] = dependencies;
-    for (final dependency in dependencies) {
+    final local = FormulaParser.dependencies(ast);
+    final cross = <(WebworkRef, CellAddress)>{};
+    for (final (reference, target) in FormulaParser.sheetDependencies(ast)) {
+      final ref = _parseRef(reference);
+      // A reference that does not parse names no section: it is `#REF!` and
+      // reads nothing.
+      if (ref == null) continue;
+      if (_isSelf(ref)) {
+        local.add(target);
+      } else {
+        cross.add((ref, target));
+      }
+    }
+    _dependsOn[address] = local;
+    for (final dependency in local) {
       _dependents.putIfAbsent(dependency, () => {}).add(address);
+    }
+    if (cross.isEmpty) return;
+    _crossReads[address] = cross;
+    for (final (ref, target) in cross) {
+      _crossReaders
+          .putIfAbsent(ref.sectionId, () => {})
+          .putIfAbsent(target, () => {})
+          .add(address);
     }
   }
 
   void _unindex(CellAddress address) {
     _asts.remove(address);
-    for (final dependency in _dependsOn.remove(address) ?? const <CellAddress>{}) {
+    for (final dependency
+        in _dependsOn.remove(address) ?? const <CellAddress>{}) {
       _dependents[dependency]?.remove(address);
+    }
+    for (final (ref, target)
+        in _crossReads.remove(address) ?? const <(WebworkRef, CellAddress)>{}) {
+      final bySection = _crossReaders[ref.sectionId];
+      if (bySection == null) continue;
+      final readers = bySection[target];
+      readers?.remove(address);
+      if (readers != null && readers.isEmpty) bySection.remove(target);
+      if (bySection.isEmpty) _crossReaders.remove(ref.sectionId);
     }
   }
 
-  void _recalculate(Set<CellAddress> dirty) {
-    // Non-formula cells first — they are leaves.
-    final formulaCells = <CellAddress>{};
+  /// Whether [ref] names this engine's own section from inside it.
+  bool _isSelf(WebworkRef ref) =>
+      ref.isInternal && selfId != null && ref.sectionId == selfId;
+
+  /// Recomputes [dirty] — which must be closed under [dependentsOf] — and
+  /// returns the cells whose value changed (when [report]).
+  Set<CellAddress> _recalculate(Set<CellAddress> dirty, {bool report = true}) {
+    final before = report
+        ? {for (final address in dirty) address: valueOf(address)}
+        : const <CellAddress, FormulaValue>{};
+    final formulaCells = <CellAddress>[];
     for (final address in dirty) {
+      _cyclic.remove(address);
       final cell = sheet.cells[address];
       switch (cell?.kind) {
         case null:
@@ -776,96 +984,26 @@ class SheetEngine implements WebworkFormulaSheet {
           // see #VALUE! via _lookup.
           _computed.remove(address);
         case WebworkSheetCellKind.formula:
-          formulaCells.add(address);
-      }
-    }
-    // Formula cells: DFS with cycle detection (white/grey/black).
-    final state = <CellAddress, int>{}; // 1 = visiting, 2 = done
-    void visit(CellAddress address) {
-      if (state[address] == 2) return;
-      if (state[address] == 1) return; // cycle — handled by caller marking
-      final program = _asts[address];
-      if (program == null) {
-        // A formula D7 §2.1 rejects: `#ERROR!`, which [_index] already wrote.
-        // It has no program, so there is nothing to evaluate — and nothing
-        // depends on it either way, since it extracted no dependencies.
-        _computed[address] = FormulaError.generic;
-        state[address] = 2;
-        return;
-      }
-      state[address] = 1;
-      var inCycle = false;
-      for (final dependency in _dependsOn[address] ?? const <CellAddress>{}) {
-        if (_asts.containsKey(dependency)) {
-          if (state[dependency] == 1) {
-            inCycle = true;
+          if (_asts.containsKey(address)) {
+            formulaCells.add(address);
           } else {
-            visit(dependency);
-            if (_computed[dependency] == FormulaError.cycle &&
-                state[dependency] == 1) {
-              inCycle = true;
-            }
+            // A formula D7 §2.1 rejects: `#ERROR!`, with its source kept. It
+            // has no program and extracted no dependencies.
+            _computed[address] = FormulaError.generic;
           }
-        }
       }
-      if (inCycle || _detectCycleFrom(address)) {
-        _computed[address] = FormulaError.cycle;
-      } else {
-        _computed[address] = webworkFormulaCellResult(backend.evaluate(
-          program,
-          FormulaEvaluationContext(
-            currentSheet: WebworkLookupSheet(_lookup),
-            sheet: (reference) => _crossSheet(address, reference),
-          ),
-        ));
+    }
+    if (formulaCells.isNotEmpty) {
+      final pass = _RecalculationPass(this, dirty);
+      for (final address in formulaCells) {
+        pass.run(address);
       }
-      state[address] = 2;
     }
-
-    for (final address in formulaCells) {
-      visit(address);
-    }
-  }
-
-  /// True when [start] can reach itself through formula dependencies.
-  bool _detectCycleFrom(CellAddress start) {
-    final seen = <CellAddress>{};
-    bool walk(CellAddress address) {
-      for (final dependency in _dependsOn[address] ?? const <CellAddress>{}) {
-        if (dependency == start) return true;
-        if (seen.add(dependency) && walk(dependency)) return true;
-      }
-      return false;
-    }
-
-    return walk(start);
-  }
-
-  /// The engine over a `spreadsheet` section's body, resolving §2.3
-  /// references through the section's own document and [resolver].
-  factory SheetEngine.forSection(
-    WebworkSection section, {
-    WebworkDocumentResolver resolver = const WebworkNoExternalDocuments(),
-    FormulaEvaluationBackend? backend,
-  }) {
-    final WebworkDocument? document = section.document;
-    return SheetEngine(
-      const WebworkSheetCodec().sheetFromSection(section),
-      resolveSection: document == null
-          ? null
-          : (ref) => document.resolveRef(ref, resolver: resolver),
-      selfId: section.id,
-      resolver: resolver,
-      backend: backend,
-    );
-  }
-
-  /// Another sheet (§2.3), as read while evaluating [from].
-  WebworkFormulaSheet _crossSheet(CellAddress from, String reference) {
-    final resolve = resolveSection;
-    if (resolve == null) return const WebworkUnresolvedSheet();
-    return _CrossSheets(this, resolve)
-        .sheet(reference, resolve, {(selfId ?? '', from)});
+    if (!report) return const {};
+    return {
+      for (final MapEntry(:key, :value) in before.entries)
+        if (!_sameValue(value, valueOf(key))) key,
+    };
   }
 
   FormulaValue _lookup(CellAddress address) {
@@ -873,61 +1011,304 @@ class SheetEngine implements WebworkFormulaSheet {
     if (cell == null) return FormulaBlank.instance;
     return switch (cell.kind) {
       WebworkSheetCellKind.section => FormulaSection.instance,
-      // Not yet computed only while a cycle is being walked.
+      // Not yet computed only while a pass is running, for a cell it has not
+      // reached — which the evaluation order never reads.
       WebworkSheetCellKind.formula => _computed[address] ?? FormulaBlank.instance,
       WebworkSheetCellKind.value => formulaValueOfLiteral(cell.value),
     };
   }
 }
 
+WebworkRef? _parseRef(String reference) {
+  try {
+    return WebworkRef.parse(reference);
+  } on FormatException {
+    return null;
+  }
+}
 
-/// Evaluation that follows §2.3 references from sheet to sheet.
+/// Whether two values are the same for the purpose of "did this cell change"
+/// — `==`, except that a number that is not equal to itself (NaN) is the same
+/// as itself, or a recalculation could report it changed forever.
+bool _sameValue(FormulaValue a, FormulaValue b) =>
+    a == b || (a.runtimeType == b.runtimeType && a.display == b.display);
+
+bool _sameCell(WebworkSheetCell? a, WebworkSheetCell? b) {
+  if (a == null || b == null) return a == null && b == null;
+  if (a.kind != b.kind) return false;
+  return switch (a.kind) {
+    WebworkSheetCellKind.value =>
+      a.value == b.value && a.value.runtimeType == b.value.runtimeType,
+    WebworkSheetCellKind.formula => a.formula == b.formula,
+    WebworkSheetCellKind.section => a.ref == b.ref,
+  };
+}
+
+/// One recalculation: the order, the cycles and the §2.3 reads of one call to
+/// `_recalculate`.
 ///
-/// Cell by cell and on demand, because a cycle across sections is a cycle of
-/// **cells** (§4.3): two sheets that read each other are not one, and a sheet
-/// extracted out of another reads its host as a matter of course. Every remote
-/// formula is evaluated by the origin's backend, so a cross-section read never
-/// mixes two backends.
-class _CrossSheets {
-  final SheetEngine _origin;
-  final WebworkSection? Function(WebworkRef ref) _resolve;
-  final Map<String, WebworkSheet> _sheets = {};
+/// The formula graph it walks has a node per formula cell — of this sheet, and
+/// of every other sheet a formula reaches through §2.3 — and an edge from a
+/// formula to each formula it reads. One Tarjan walk finds its strongly
+/// connected components and emits them **dependencies first**, which is the
+/// evaluation order; a component with more than one member, or one that reads
+/// itself, is a cycle, and a component that reads a cyclic one is downstream
+/// of it. Both are `#CYCLE!` (§4.3), decided from the graph and never from
+/// which branch an `IF` took.
+///
+/// Only this sheet's **dirty** formula cells are nodes to evaluate. A clean
+/// cell of this sheet is a leaf: an edit reaches every cell whose inputs it
+/// changed through the dependents index, so a cell outside the dirty set kept
+/// both its value and its cycle status. Another sheet's formula cells are
+/// nodes too — for their cycle status only; their values are computed on
+/// demand, once per pass, when a formula of this sheet reads them.
+final class _RecalculationPass {
+  _RecalculationPass(this.engine, this.dirty);
 
-  _CrossSheets(this._origin, this._resolve);
+  final SheetEngine engine;
+  final Set<CellAddress> dirty;
 
-  /// The sheet [reference] names, resolved through [resolve], read with the
-  /// cells in [active] already on the evaluation path.
-  WebworkFormulaSheet sheet(
-    String reference,
-    WebworkSection? Function(WebworkRef ref) resolve,
-    Set<(String, CellAddress)> active,
-  ) {
-    final WebworkRef ref;
-    try {
-      ref = WebworkRef.parse(reference);
-    } on FormatException {
-      return const WebworkUnresolvedSheet();
-    }
-    final target = resolve(ref);
-    if (target == null || target.type != WebworkSectionType.spreadsheet) {
-      return const WebworkUnresolvedSheet();
-    }
-    return WebworkLookupSheet((address) => _cell(target, address, active));
+  String get _self => engine.selfId ?? '';
+
+  /// Every section this pass has resolved, by id.
+  final Map<String, WebworkSection> _sections = {};
+
+  /// Bodies of other sheets read this pass. Null for one that does not parse,
+  /// which reads as unresolved (`#REF!`).
+  final Map<String, WebworkSheet?> _sheets = {};
+
+  final Map<FormulaCellKey, FormulaNode?> _remoteAsts = {};
+  final Map<FormulaCellKey, FormulaValue> _remoteValues = {};
+
+  /// Finished nodes: on or downstream of a cycle, or not.
+  final Map<FormulaCellKey, bool> _cyclic = {};
+
+  /// Evaluates the dirty formula cell [address] and everything it waits on.
+  void run(CellAddress address) {
+    final key = (_self, address);
+    if (!_cyclic.containsKey(key)) _walk(key);
   }
 
-  FormulaValue _cell(
-    WebworkSection section,
-    CellAddress address,
-    Set<(String, CellAddress)> active,
+  bool _isLocal(FormulaCellKey key) => key.$1 == _self;
+
+  /// Whether [key] is a node of this pass's graph.
+  bool _isNode(FormulaCellKey key) {
+    if (_isLocal(key)) {
+      return dirty.contains(key.$2) && engine._asts.containsKey(key.$2);
+    }
+    return _remoteAst(key) != null;
+  }
+
+  /// The cycle status of a cell that is not a node: a clean formula of this
+  /// sheet keeps the one it had; anything else is a value, a blank, a section
+  /// cell or a formula that does not parse, none of which is on a cycle.
+  bool _leafCyclic(FormulaCellKey key) =>
+      _isLocal(key) && engine._cyclic.contains(key.$2);
+
+  bool _cyclicOf(FormulaCellKey key) {
+    final known = _cyclic[key];
+    if (known != null) return known;
+    if (!_isNode(key)) return _leafCyclic(key);
+    _walk(key);
+    return _cyclic[key]!;
+  }
+
+  /// The cells [key]'s formula reads, as keys.
+  List<FormulaCellKey> _successors(FormulaCellKey key) {
+    final (sectionId, address) = key;
+    final out = <FormulaCellKey>[];
+    if (_isLocal(key)) {
+      for (final dependency
+          in engine._dependsOn[address] ?? const <CellAddress>{}) {
+        out.add((_self, dependency));
+      }
+      for (final (ref, target) in engine._crossReads[address] ??
+          const <(WebworkRef, CellAddress)>{}) {
+        final section = _resolve(ref, null);
+        if (section != null) out.add((_keyOf(section), target));
+      }
+      return out;
+    }
+    final ast = _remoteAst(key)!;
+    for (final dependency in FormulaParser.dependencies(ast)) {
+      out.add((sectionId, dependency));
+    }
+    final holder = _sections[sectionId]!;
+    for (final (reference, target) in FormulaParser.sheetDependencies(ast)) {
+      final ref = _parseRef(reference);
+      final section = ref == null ? null : _resolve(ref, holder);
+      if (section != null) out.add((_keyOf(section), target));
+    }
+    return out;
+  }
+
+  String _keyOf(WebworkSection section) =>
+      section.id == engine.selfId ? _self : section.id;
+
+  /// The spreadsheet section [ref] names, written in [holder] — or in the
+  /// engine's own section when [holder] is null — or null.
+  WebworkSection? _resolve(WebworkRef ref, WebworkSection? holder) {
+    final WebworkSection? section;
+    if (holder == null) {
+      section = engine.resolveSection?.call(ref);
+    } else {
+      // The reference is written in [holder]'s document: resolved from there,
+      // relative to its locator, not from the origin's.
+      final document = holder.document;
+      section = document == null
+          ? engine.resolveSection?.call(ref)
+          : document.resolveRef(ref, resolver: engine.resolver);
+    }
+    if (section == null || section.type != WebworkSectionType.spreadsheet) {
+      return null;
+    }
+    if (section.id != engine.selfId && _sheetOf(section) == null) return null;
+    _sections[section.id] ??= section;
+    return section;
+  }
+
+  WebworkSheet? _sheetOf(WebworkSection section) =>
+      _sheets.putIfAbsent(section.id, () {
+        try {
+          return const WebworkSheetCodec().sheetFromSection(section);
+        } on WebworkFormatException {
+          return null;
+        } on FormatException {
+          return null;
+        }
+      });
+
+  /// The AST of another sheet's formula cell, or null when [key] holds no
+  /// formula that parses.
+  FormulaNode? _remoteAst(FormulaCellKey key) =>
+      _remoteAsts.putIfAbsent(key, () {
+        final section = _sections[key.$1];
+        final cell = section == null ? null : _sheetOf(section)?.cells[key.$2];
+        if (cell == null || cell.kind != WebworkSheetCellKind.formula) {
+          return null;
+        }
+        try {
+          return FormulaParser.parse(cell.formula!);
+        } on FormatException {
+          return null;
+        }
+      });
+
+  /// Tarjan's algorithm from [root], iteratively — a chain of formulas is as
+  /// deep as a sheet is long, and the walk must not be bounded by the stack.
+  void _walk(FormulaCellKey root) {
+    final index = <FormulaCellKey, int>{};
+    final low = <FormulaCellKey, int>{};
+    final successors = <FormulaCellKey, List<FormulaCellKey>>{};
+    final stack = <FormulaCellKey>[];
+    final onStack = <FormulaCellKey>{};
+    final frames = <_Frame>[];
+    var counter = 0;
+
+    void open(FormulaCellKey key) {
+      index[key] = counter;
+      low[key] = counter;
+      counter++;
+      stack.add(key);
+      onStack.add(key);
+      final next = _successors(key);
+      successors[key] = next;
+      frames.add(_Frame(key, next));
+    }
+
+    open(root);
+    while (frames.isNotEmpty) {
+      final frame = frames.last;
+      if (frame.next < frame.successors.length) {
+        final successor = frame.successors[frame.next++];
+        if (_cyclic.containsKey(successor) || !_isNode(successor)) continue;
+        final seen = index[successor];
+        if (seen == null) {
+          open(successor);
+        } else if (onStack.contains(successor) && seen < low[frame.key]!) {
+          low[frame.key] = seen;
+        }
+        continue;
+      }
+      frames.removeLast();
+      final key = frame.key;
+      if (frames.isNotEmpty) {
+        final parent = frames.last.key;
+        if (low[key]! < low[parent]!) low[parent] = low[key]!;
+      }
+      if (low[key] != index[key]) continue;
+      final members = <FormulaCellKey>[];
+      FormulaCellKey member;
+      do {
+        member = stack.removeLast();
+        onStack.remove(member);
+        members.add(member);
+      } while (member != key);
+      _finish(members, successors);
+    }
+  }
+
+  /// Settles one strongly connected component, whose successors outside it
+  /// are all settled already.
+  void _finish(
+    List<FormulaCellKey> members,
+    Map<FormulaCellKey, List<FormulaCellKey>> successors,
   ) {
-    // The origin's own sheet is the live one, edits and all.
-    final sheet = section.id == _origin.selfId
-        ? _origin.sheet
-        : _sheets.putIfAbsent(
-            section.id,
-            () => const WebworkSheetCodec().sheetFromSection(section),
-          );
-    final cell = sheet.cells[address];
+    final memberSet = members.toSet();
+    var cyclic = members.length > 1 ||
+        successors[members.single]!.contains(members.single);
+    if (!cyclic) {
+      search:
+      for (final member in members) {
+        for (final successor in successors[member]!) {
+          if (memberSet.contains(successor)) continue;
+          if (_cyclic[successor] ?? _leafCyclic(successor)) {
+            cyclic = true;
+            break search;
+          }
+        }
+      }
+    }
+    for (final member in members) {
+      _cyclic[member] = cyclic;
+      if (!_isLocal(member)) continue;
+      final address = member.$2;
+      if (cyclic) {
+        engine._cyclic.add(address);
+        engine._computed[address] = FormulaError.cycle;
+      } else {
+        engine._computed[address] = _evaluateLocal(address);
+      }
+    }
+  }
+
+  FormulaValue _evaluateLocal(CellAddress address) =>
+      webworkFormulaCellResult(engine.backend.evaluate(
+        engine._asts[address]!,
+        FormulaEvaluationContext(
+          currentSheet: WebworkLookupSheet(engine._lookup),
+          sheet: (reference) => _sheet(reference, null),
+        ),
+      ));
+
+  /// The sheet [reference] names, written in [holder] (null: the engine's own
+  /// section).
+  WebworkFormulaSheet _sheet(String reference, WebworkSection? holder) {
+    final ref = _parseRef(reference);
+    if (ref == null) return const WebworkUnresolvedSheet();
+    if (holder == null && engine._isSelf(ref)) {
+      return WebworkLookupSheet(engine._lookup);
+    }
+    final section = _resolve(ref, holder);
+    if (section == null) return const WebworkUnresolvedSheet();
+    // The origin's own sheet is the live one, edits and all — and every cell
+    // of it a formula here can reach is settled before that formula runs.
+    if (section.id == engine.selfId) return WebworkLookupSheet(engine._lookup);
+    return WebworkLookupSheet((address) => _remoteCell(section, address));
+  }
+
+  FormulaValue _remoteCell(WebworkSection section, CellAddress address) {
+    final cell = _sheetOf(section)?.cells[address];
     if (cell == null) return FormulaBlank.instance;
     switch (cell.kind) {
       case WebworkSheetCellKind.section:
@@ -936,29 +1317,36 @@ class _CrossSheets {
         return formulaValueOfLiteral(cell.value);
       case WebworkSheetCellKind.formula:
         final key = (section.id, address);
-        if (active.contains(key)) return FormulaError.cycle;
-        final FormulaNode ast;
-        try {
-          ast = FormulaParser.parse(cell.formula!);
-        } on FormatException {
-          return FormulaError.generic;
-        }
-        final within = {...active, key};
-        final document = section.document;
-        // The reference is written in [section]'s document: resolved from
-        // there, relative to its locator, not from the origin's.
-        WebworkSection? resolve(WebworkRef ref) => document == null
-            ? _resolve(ref)
-            : document.resolveRef(ref, resolver: _origin.resolver);
-        return webworkFormulaCellResult(_origin.backend.evaluate(
-          FormulaProgram(cell.formula!, ast),
-          FormulaEvaluationContext(
-            currentSheet: WebworkLookupSheet(
-              (local) => _cell(section, local, within),
+        final known = _remoteValues[key];
+        if (known != null) return known;
+        final ast = _remoteAst(key);
+        final FormulaValue value;
+        if (ast == null) {
+          value = FormulaError.generic;
+        } else if (_cyclicOf(key)) {
+          value = FormulaError.cycle;
+        } else {
+          // Evaluated by the origin's backend, so a cross-section read never
+          // mixes two backends.
+          value = webworkFormulaCellResult(engine.backend.evaluate(
+            FormulaProgram(cell.formula!, ast),
+            FormulaEvaluationContext(
+              currentSheet: WebworkLookupSheet(
+                (local) => _remoteCell(section, local),
+              ),
+              sheet: (reference) => _sheet(reference, section),
             ),
-            sheet: (reference) => this.sheet(reference, resolve, within),
-          ),
-        ));
+          ));
+        }
+        return _remoteValues[key] = value;
     }
   }
+}
+
+final class _Frame {
+  _Frame(this.key, this.successors);
+
+  final FormulaCellKey key;
+  final List<FormulaCellKey> successors;
+  int next = 0;
 }
