@@ -48,12 +48,16 @@ WebworkDocument library() => WebworkDocument.of(rootId: idLibRoot, sections: [
 
 /// The saving document: references A and C in the library, and holds a
 /// password section of its own when [withPassword].
-WebworkDocument hostDoc({bool external = true, bool withPassword = false}) {
+WebworkDocument hostDoc({
+  bool external = true,
+  bool withPassword = false,
+  String lib = 'lib.webwork',
+}) {
   final doc = WebworkDocument.of(rootId: idRoot, sections: [
     container(idRoot, 'Notes', children: [
       slot('#$idNote'),
-      if (external) slot('lib.webwork#$idA'),
-      if (external) slot('lib.webwork#$idC'),
+      if (external) slot('$lib#$idA'),
+      if (external) slot('$lib#$idC'),
       if (withPassword) slot('#$idSecret'),
     ]),
     container(idNote, 'Note'),
@@ -159,6 +163,19 @@ void main() {
     await tester.pumpAndSettle();
   }
 
+  /// Opens the section list of every source the dialog lists by locator
+  /// only — the user's expand gesture, which reads it.
+  Future<void> expandAll(WidgetTester tester) async {
+    final expand = find.byWidgetPredicate((w) =>
+        w.key is ValueKey<String> &&
+        (w.key! as ValueKey<String>).value.startsWith(
+            'webwork-integrate-expand-'));
+    for (final element in expand.evaluate().toList()) {
+      await tester.tap(find.byKey(element.widget.key!));
+      await settle(tester);
+    }
+  }
+
   group('woneqr37 W12 in the save flow', () {
     testWidgets('WONEQR37-W1: the dialog lists the referenced documents and '
         'sections with nothing selected, and its default integrates nothing',
@@ -170,6 +187,7 @@ void main() {
 
       await save(tester);
       expect(find.byKey(const Key('webwork-integrate-dialog')), findsOneWidget);
+      await expandAll(tester);
       expect(find.text('lib.webwork'), findsOneWidget);
       expect(find.textContaining('Pricing'), findsWidgets);
       expect(find.textContaining('Terms'), findsWidgets);
@@ -218,6 +236,7 @@ void main() {
       final entries = history.undoCount;
 
       await save(tester);
+      await expandAll(tester);
       await tester.tap(find.byKey(Key('webwork-integrate-section-$idA')));
       await tester.pump();
       await tester.tap(find.byKey(const Key('webwork-integrate-mode-0')));
@@ -292,6 +311,12 @@ void main() {
       final locator = await openHost(tester, state, withLibrary: false);
 
       await save(tester);
+      // Listed by locator until the user asks; ticking it reads it, and the
+      // read fails.
+      expect(find.byKey(const Key('webwork-integrate-unavailable-0')),
+          findsNothing);
+      await tester.tap(find.byKey(const Key('webwork-integrate-doc-0')));
+      await settle(tester);
       expect(find.byKey(const Key('webwork-integrate-unavailable-0')),
           findsOneWidget);
       expect(find.byKey(const Key('webwork-integrate-doc-0')), findsNothing);
@@ -300,6 +325,118 @@ void main() {
       expect(state.workspace.isDirty(locator), isFalse);
       expect(rootRefs(state.workspace.documents[locator]!),
           contains('lib.webwork#$idA'));
+    });
+  });
+
+  group('woneqr37 W12 a locked source', () {
+    const passphrase = 'woneqr37-vault';
+
+    /// Writes the library as an encrypted container under a key this
+    /// device's state does not have, then opens a dirty host that references
+    /// it.
+    Future<String> openHostOverVault(
+      WidgetTester tester,
+      WebworkAppState state,
+    ) async {
+      final vaultLocator = '${dir.path}/vault.webwork.kdbx';
+      await tester.runAsync(() async {
+        final provider = WebworkKeyProvider();
+        final keys = WebworkKeyController(
+          provider: provider,
+          store: WebworkInMemoryKeyStore(),
+        );
+        await keys.registerOverride(
+          vaultLocator,
+          const WebworkKeyMaterial(passphrase: passphrase),
+        );
+        final writer = WebworkLifecycleController(
+          keys: keys,
+          backends: const [WebworkLocalFileSystemStorage()],
+          codecs: [
+            const WebworkBundleDocumentCodec(),
+            WebworkKdbxDocumentCodec(keys: provider),
+          ],
+        );
+        await writer.create(vaultLocator, library());
+      });
+      final locator = '${dir.path}/host.webwork';
+      late WebworkOpenDocument open;
+      await tester.runAsync(() async {
+        open = await state.lifecycle
+            .create(locator, hostDoc(lib: 'vault.webwork.kdbx'));
+      });
+      state.workspace.openDocument(open);
+      open.document.updateHeadline(idNote, 'Note, edited');
+      await settle(tester);
+      return locator;
+    }
+
+    Finder prompt() => find.byKey(const Key('webwork-key-passphrase'));
+
+    /// Lets the real KDBX work finish: waits until the row is no longer
+    /// reading, or the key prompt is up.
+    Future<void> settleRead(WidgetTester tester) async {
+      for (var i = 0; i < 400; i++) {
+        await tester.runAsync(
+            () => Future<void>.delayed(const Duration(milliseconds: 25)));
+        await tester.pump();
+        final reading = find.byKey(const Key('webwork-integrate-reading-0'));
+        if (reading.evaluate().isEmpty || prompt().evaluate().isNotEmpty) {
+          break;
+        }
+      }
+      await settle(tester);
+    }
+
+    testWidgets('WONEQR37-W9: a locked source that is never ticked causes no '
+        'key prompt', (tester) async {
+      final state = buildState();
+      addTearDown(state.dispose);
+      await tester.pumpWidget(shell(state));
+      final locator = await openHostOverVault(tester, state);
+
+      await save(tester);
+      expect(find.byKey(const Key('webwork-integrate-dialog')), findsOneWidget);
+      expect(prompt(), findsNothing);
+      // Listed by its locator, sections not expanded.
+      expect(find.text('vault.webwork.kdbx'), findsOneWidget);
+      expect(find.byKey(const Key('webwork-integrate-expand-0')),
+          findsOneWidget);
+      expect(find.byKey(Key('webwork-integrate-section-$idA')), findsNothing);
+
+      await tester.tap(find.byKey(const Key('webwork-integrate-keep')));
+      await settle(tester);
+      expect(prompt(), findsNothing);
+      expect(state.workspace.isDirty(locator), isFalse);
+    });
+
+    testWidgets('WONEQR37-W10: ticking the locked source prompts for its key, '
+        'and its sections then appear, ticked', (tester) async {
+      final state = buildState();
+      addTearDown(state.dispose);
+      await tester.pumpWidget(shell(state));
+      final locator = await openHostOverVault(tester, state);
+
+      await save(tester);
+      await tester.tap(find.byKey(const Key('webwork-integrate-doc-0')));
+      await settleRead(tester);
+      expect(prompt(), findsOneWidget);
+      await tester.enterText(prompt(), passphrase);
+      await tester.tap(find.byKey(const Key('webwork-key-confirm')));
+      await settleRead(tester);
+
+      expect(prompt(), findsNothing);
+      for (final id in [idA, idC]) {
+        final box = tester
+            .widget<Checkbox>(find.byKey(Key('webwork-integrate-section-$id')));
+        expect(box.value, isTrue, reason: id);
+      }
+      await tester.tap(find.byKey(const Key('webwork-integrate-apply')));
+      await settle(tester);
+
+      final doc = state.workspace.documents[locator]!;
+      expect(doc.sections.keys, containsAll([idA, idC]));
+      expect(state.workspace.isDirty(locator), isFalse);
     });
   });
 

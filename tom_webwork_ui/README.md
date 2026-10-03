@@ -840,10 +840,14 @@ with.
 The first step of `runWebworkSaveDocument`, before the password-strip warning
 and the write, so every save reaches it — the Save button, save-all, the close
 and exit prompts. It appears only when the document holds external references
-(`webworkIntegrationSources`). Sources not already open or loaded are read
-through the hidden referenced-documents set, which goes through the lifecycle
-and the P8 key flow; one that cannot be read is listed as unavailable and its
-references are kept.
+(`webworkIntegrationSources`). Nothing is read before it opens: a source that
+is open, or already in the hidden referenced-documents set, is listed with its
+sections, and any other — not read yet, or encrypted and locked — is listed by
+its locator alone. It is read only when the user ticks or expands it, through
+the hidden set, the lifecycle and the P8 key flow, so a key prompt only ever
+follows the user's own gesture. One that cannot be read, or whose key is
+declined, is listed as unavailable with the reason; its references are kept
+and the save goes on.
 
 `WebworkIntegrateDialog` lists each source with a document checkbox, a
 deep/shallow choice (shallow until changed) and one checkbox per referenced

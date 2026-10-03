@@ -181,39 +181,30 @@ Future<WebworkSaveResult?> runWebworkSaveDocument(
   return result;
 }
 
-/// Runs W12 for [open]: lists the external documents it references, loads
-/// the ones not already loaded, asks, and integrates what was chosen.
+/// Runs W12 for [open]: lists the external documents it references, asks,
+/// and integrates what was chosen.
 ///
 /// Returns the result — empty when the document has no external references
 /// or the user kept them — or null when the save is not to go on: the dialog
 /// was dismissed, or the core refused the integration (nothing was written,
 /// and the refusal has been reported).
 ///
-/// A source is loaded the way a reference loads it: an open document is used
-/// as it is, unsaved edits included; any other goes through the hidden
-/// referenced-documents set, which reads through the lifecycle and raises the
-/// P8 key prompt for an encrypted one. A source that cannot be read is listed
-/// as unavailable and its references are kept.
+/// **Nothing is read before the dialog.** A source that is open, or already
+/// in the hidden referenced-documents set, is listed with its sections; any
+/// other is listed by locator and read only when the user ticks or expands it
+/// — through the hidden set, which goes through the lifecycle and raises the
+/// P8 key prompt for a locked one. So a locked source nobody ticks never asks
+/// for a key. One that cannot be read is listed as unavailable and its
+/// references are kept.
 Future<WebworkIntegrationResult?> _integrate(
   BuildContext context,
   WebworkAppState app,
   WebworkOpenDocument open,
 ) async {
   const none = WebworkIntegrationResult(integratedIds: []);
-  var sources = webworkIntegrationSources(open.document, resolver: app.resolver);
+  final sources =
+      webworkIntegrationSources(open.document, resolver: app.resolver);
   if (sources.isEmpty) return none;
-  final unavailable = <String, String>{};
-  for (final source in sources) {
-    if (source.document != null) continue;
-    if (!context.mounted) return null;
-    final loaded = await app.referenced.load(context, source.locator);
-    if (loaded == null) {
-      unavailable[source.locator] =
-          app.referenced.failureFor(source.locator) ?? 'it could not be read';
-    }
-  }
-  // Again, now that the loads have landed: each source carries its document.
-  sources = webworkIntegrationSources(open.document, resolver: app.resolver);
   if (!context.mounted) return null;
   final chosen = await showWebworkIntegrateDialog(
     context,
@@ -221,7 +212,12 @@ Future<WebworkIntegrationResult?> _integrate(
     sources: sources,
     resolver: app.resolver,
     hostEncrypted: open.format.isEncrypted,
-    unavailable: unavailable,
+    // This context, not the dialog's: the key prompt reads the app scope,
+    // which a dialog route sits above.
+    load: (locator) => context.mounted
+        ? app.referenced.load(context, locator)
+        : Future.value(null),
+    failureFor: app.referenced.failureFor,
   );
   if (chosen == null) return null;
   if (chosen.isEmpty) return none;

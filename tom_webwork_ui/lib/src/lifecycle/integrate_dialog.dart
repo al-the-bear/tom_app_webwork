@@ -5,12 +5,21 @@
 /// **Nothing is selected by default**: integration copies content in and
 /// severs the live link to its source, which is a decision, not a default.
 ///
+/// **A source is read when the user asks for it, not before.** A source that
+/// is open, or already in the hidden referenced-documents set, is listed with
+/// its sections. Any other — not read yet, or encrypted and locked — is listed
+/// by its locator alone, and is read (through [WebworkIntegrateDialog.load],
+/// which in the shell is the lifecycle and the P8 key flow) only when its
+/// document box is ticked or the row is expanded. So a key prompt only ever
+/// follows the user's own gesture: a locked source nobody ticks never asks.
+///
 /// Two kinds of row carry no checkbox. A password section in a plaintext
 /// document is listed as "kept external: passwords cannot be integrated into
-/// a plaintext document" (D10 §3.4), and a source that could not be read is
-/// listed with the reason — there is nothing to copy from it. A password the
-/// selection would reach only through another section (a deep integration)
-/// is listed below the sources, from the same preview the save then runs.
+/// a plaintext document" (D10 §3.4), and a source that could not be read — a
+/// declined key, a failed read — is listed as unavailable with the reason;
+/// its references are kept and the save goes on. A password the selection
+/// would reach only through another section (a deep integration) is listed
+/// below the sources, from the same preview the save then runs.
 library;
 
 import 'package:flutter/material.dart';
@@ -21,25 +30,28 @@ import 'package:tom_webwork_core/tom_webwork_core.dart';
 /// An empty list is **Keep references** — save without integrating. Null is
 /// a dismissal, which cancels the save.
 ///
-/// [unavailable] maps a source locator to why it could not be read.
+/// [load] reads a source that is not loaded yet, null when it could not be
+/// read; [failureFor] then says why. Without [load] such a source is
+/// unavailable.
 Future<List<WebworkIntegration>?> showWebworkIntegrateDialog(
   BuildContext context, {
   required WebworkDocument host,
   required List<WebworkIntegrationSource> sources,
   required WebworkDocumentResolver resolver,
   required bool hostEncrypted,
-  Map<String, String> unavailable = const {},
-}) =>
-    showDialog<List<WebworkIntegration>>(
-      context: context,
-      builder: (context) => WebworkIntegrateDialog(
-        host: host,
-        sources: sources,
-        resolver: resolver,
-        hostEncrypted: hostEncrypted,
-        unavailable: unavailable,
-      ),
-    );
+  Future<WebworkDocument?> Function(String locator)? load,
+  String? Function(String locator)? failureFor,
+}) => showDialog<List<WebworkIntegration>>(
+  context: context,
+  builder: (context) => WebworkIntegrateDialog(
+    host: host,
+    sources: sources,
+    resolver: resolver,
+    hostEncrypted: hostEncrypted,
+    load: load,
+    failureFor: failureFor,
+  ),
+);
 
 /// The W12 dialog body. Pops a `List<WebworkIntegration>`.
 class WebworkIntegrateDialog extends StatefulWidget {
@@ -47,7 +59,12 @@ class WebworkIntegrateDialog extends StatefulWidget {
   final List<WebworkIntegrationSource> sources;
   final WebworkDocumentResolver resolver;
   final bool hostEncrypted;
-  final Map<String, String> unavailable;
+
+  /// Reads a source that is not loaded — called only from a tick or an
+  /// expand. Null result: the source could not be read ([failureFor] says
+  /// why).
+  final Future<WebworkDocument?> Function(String locator)? load;
+  final String? Function(String locator)? failureFor;
 
   const WebworkIntegrateDialog({
     super.key,
@@ -55,7 +72,8 @@ class WebworkIntegrateDialog extends StatefulWidget {
     required this.sources,
     required this.resolver,
     required this.hostEncrypted,
-    this.unavailable = const {},
+    this.load,
+    this.failureFor,
   });
 
   @override
@@ -73,9 +91,60 @@ class _WebworkIntegrateDialogState extends State<WebworkIntegrateDialog> {
   WebworkIntegrationMode _mode(String locator) =>
       _modes[locator] ?? WebworkIntegrationMode.shallow;
 
+  /// Source locator → its document, once read. Seeded with what was loaded
+  /// when the dialog opened.
+  late final Map<String, WebworkDocument> _documents = {
+    for (final source in widget.sources)
+      if (source.document != null) source.locator: source.document!,
+  };
+
+  /// Sources whose section list is shown: every source loaded on opening,
+  /// and each one read on the user's gesture.
+  late final Set<String> _expanded = {..._documents.keys};
+
+  final Set<String> _loading = {};
+  final Map<String, String> _failures = {};
+
+  /// Reads [source] if it is not read yet; true when it is now available.
+  Future<bool> _ensureLoaded(WebworkIntegrationSource source) async {
+    final locator = source.locator;
+    if (_documents.containsKey(locator)) return true;
+    if (_failures.containsKey(locator) || _loading.contains(locator)) {
+      return false;
+    }
+    final load = widget.load;
+    if (load == null) {
+      setState(() => _failures[locator] = 'the document is not loaded');
+      return false;
+    }
+    setState(() => _loading.add(locator));
+    WebworkDocument? document;
+    try {
+      document = await load(locator);
+    } on Object {
+      document = null;
+    }
+    if (!mounted) return false;
+    setState(() {
+      _loading.remove(locator);
+      if (document != null) {
+        _documents[locator] = document;
+        _expanded.add(locator);
+      } else {
+        _failures[locator] =
+            widget.failureFor?.call(locator) ?? 'it could not be read';
+      }
+    });
+    return document != null;
+  }
+
+  Future<void> _expand(WebworkIntegrationSource source) async {
+    await _ensureLoaded(source);
+  }
+
   /// The sections of [source] that a tick can select.
   List<String> _selectable(WebworkIntegrationSource source) {
-    final document = source.document;
+    final document = _documents[source.locator];
     if (document == null) return const [];
     return [
       for (final id in source.sectionIds)
@@ -96,14 +165,14 @@ class _WebworkIntegrateDialogState extends State<WebworkIntegrateDialog> {
   }
 
   List<WebworkIntegration> get _integrations => [
-        for (final source in widget.sources)
-          if (_selected[source.locator]?.isNotEmpty ?? false)
-            WebworkIntegration(
-              sourceLocator: source.locator,
-              mode: _mode(source.locator),
-              sectionIds: Set.unmodifiable(_selected[source.locator]!),
-            ),
-      ];
+    for (final source in widget.sources)
+      if (_selected[source.locator]?.isNotEmpty ?? false)
+        WebworkIntegration(
+          sourceLocator: source.locator,
+          mode: _mode(source.locator),
+          sectionIds: Set.unmodifiable(_selected[source.locator]!),
+        ),
+  ];
 
   /// Password sections the current selection reaches only transitively.
   List<WebworkKeptExternal> _reachedPasswords() {
@@ -122,8 +191,7 @@ class _WebworkIntegrateDialogState extends State<WebworkIntegrateDialog> {
       };
       return [
         for (final kept in preview.keptExternal)
-          if (!listed.contains('${kept.sourceLocator}#${kept.sectionId}'))
-            kept,
+          if (!listed.contains('${kept.sourceLocator}#${kept.sectionId}')) kept,
       ];
     } on Object {
       // The save runs the same plan and reports a refusal itself.
@@ -131,7 +199,16 @@ class _WebworkIntegrateDialogState extends State<WebworkIntegrateDialog> {
     }
   }
 
-  void _toggleDocument(WebworkIntegrationSource source, bool? value) {
+  Future<void> _toggleDocument(
+    WebworkIntegrationSource source,
+    bool? value,
+  ) async {
+    if (!_documents.containsKey(source.locator)) {
+      // A tick on a source not read yet reads it — the one place a key
+      // prompt may come from — and then selects what it offers.
+      if (!await _ensureLoaded(source)) return;
+      if (!mounted) return;
+    }
     setState(() {
       final selectable = _selectable(source);
       final selected = _selected[source.locator] ??= {};
@@ -169,8 +246,10 @@ class _WebworkIntegrateDialogState extends State<WebworkIntegrateDialog> {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text('This document references $count external '
-                'document${count == 1 ? '' : 's'}.'),
+            Text(
+              'This document references $count external '
+              'document${count == 1 ? '' : 's'}.',
+            ),
             const Text('Integrate copies sections in (UUIDs retained).'),
             const SizedBox(height: 12),
             for (final (index, source) in widget.sources.indexed)
@@ -201,8 +280,7 @@ class _WebworkIntegrateDialogState extends State<WebworkIntegrateDialog> {
       actions: [
         TextButton(
           key: const Key('webwork-integrate-keep'),
-          onPressed: () =>
-              Navigator.pop(context, const <WebworkIntegration>[]),
+          onPressed: () => Navigator.pop(context, const <WebworkIntegration>[]),
           child: const Text('Keep references'),
         ),
         FilledButton(
@@ -223,17 +301,50 @@ class _WebworkIntegrateDialogState extends State<WebworkIntegrateDialog> {
   ) {
     final small = Theme.of(context).textTheme.bodySmall;
     final label = source.written.first;
-    final document = source.document;
-    final failure = widget.unavailable[source.locator];
-    if (document == null) {
+    final document = _documents[source.locator];
+    final failure = _failures[source.locator];
+    if (failure != null) {
       return [
         Padding(
           key: Key('webwork-integrate-unavailable-$index'),
           padding: const EdgeInsets.symmetric(vertical: 4),
           child: Text(
-            '$label — unavailable: ${failure ?? 'the document could not be '
-                'read'}; its references are kept',
+            '$label — unavailable: $failure; its references are '
+            'kept',
           ),
+        ),
+      ];
+    }
+    if (document == null) {
+      // Not read yet: the locator alone, until the user asks.
+      final loading = _loading.contains(source.locator);
+      return [
+        Row(
+          children: [
+            Checkbox(
+              key: Key('webwork-integrate-doc-$index'),
+              value: false,
+              onChanged: loading ? null : (v) => _toggleDocument(source, v),
+            ),
+            Expanded(child: Text(label, overflow: TextOverflow.ellipsis)),
+            if (loading)
+              // Static, not a spinner: the read may be waiting on the key
+              // prompt above it, and a spinner under a prompt is noise.
+              Text(
+                'reading…',
+                key: Key('webwork-integrate-reading-$index'),
+                style: small,
+              )
+            else
+              TextButton(
+                key: Key('webwork-integrate-expand-$index'),
+                onPressed: () => _expand(source),
+                child: Text(
+                  '${source.sectionIds.length} '
+                  'section${source.sectionIds.length == 1 ? '' : 's'} …',
+                ),
+              ),
+          ],
         ),
       ];
     }
@@ -242,8 +353,8 @@ class _WebworkIntegrateDialogState extends State<WebworkIntegrateDialog> {
     final bool? state = selected.isEmpty
         ? false
         : selected.length == selectable.length
-            ? true
-            : null;
+        ? true
+        : null;
     return [
       Row(
         children: [
@@ -251,8 +362,9 @@ class _WebworkIntegrateDialogState extends State<WebworkIntegrateDialog> {
             key: Key('webwork-integrate-doc-$index'),
             tristate: true,
             value: state,
-            onChanged:
-                selectable.isEmpty ? null : (v) => _toggleDocument(source, v),
+            onChanged: selectable.isEmpty
+                ? null
+                : (v) => _toggleDocument(source, v),
           ),
           Expanded(child: Text(label, overflow: TextOverflow.ellipsis)),
           DropdownButton<WebworkIntegrationMode>(
@@ -268,11 +380,12 @@ class _WebworkIntegrateDialogState extends State<WebworkIntegrateDialog> {
           ),
         ],
       ),
-      for (final id in source.sectionIds)
-        Padding(
-          padding: const EdgeInsets.only(left: 24),
-          child: _sectionRow(context, source, document, id, selected, small),
-        ),
+      if (_expanded.contains(source.locator))
+        for (final id in source.sectionIds)
+          Padding(
+            padding: const EdgeInsets.only(left: 24),
+            child: _sectionRow(context, source, document, id, selected, small),
+          ),
     ];
   }
 
@@ -289,8 +402,11 @@ class _WebworkIntegrateDialogState extends State<WebworkIntegrateDialog> {
       return Padding(
         key: Key('webwork-integrate-missing-$id'),
         padding: const EdgeInsets.symmetric(vertical: 4),
-        child: Text('${_shortId(id)} — not in this document; the reference '
-            'is broken and stays as it is', style: small),
+        child: Text(
+          '${_shortId(id)} — not in this document; the reference '
+          'is broken and stays as it is',
+          style: small,
+        ),
       );
     }
     final kept = _keptExternal(document, id);
@@ -347,19 +463,18 @@ Future<void> showWebworkIntegratedNotSaved(BuildContext context) =>
 Future<void> showWebworkIntegrationRefused(
   BuildContext context,
   String reason,
-) =>
-    showDialog<void>(
-      context: context,
-      builder: (context) => AlertDialog(
-        key: const Key('webwork-integration-refused'),
-        scrollable: true,
-        title: const Text('Nothing was integrated'),
-        content: Text('$reason The document was not changed and not saved.'),
-        actions: [
-          FilledButton(
-            onPressed: () => Navigator.pop(context),
-            child: const Text('OK'),
-          ),
-        ],
+) => showDialog<void>(
+  context: context,
+  builder: (context) => AlertDialog(
+    key: const Key('webwork-integration-refused'),
+    scrollable: true,
+    title: const Text('Nothing was integrated'),
+    content: Text('$reason The document was not changed and not saved.'),
+    actions: [
+      FilledButton(
+        onPressed: () => Navigator.pop(context),
+        child: const Text('OK'),
       ),
-    );
+    ],
+  ),
+);
