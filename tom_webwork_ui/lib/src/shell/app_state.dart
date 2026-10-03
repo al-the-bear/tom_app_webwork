@@ -13,6 +13,7 @@ import '../controller/workspace_controller.dart';
 import '../keys/key_controller.dart';
 import '../lifecycle/lifecycle_controller.dart';
 import '../lifecycle/referenced_documents.dart';
+import '../navigation/explorer_controller.dart';
 import '../navigation/tree.dart';
 import '../scripting/script_source_editor.dart';
 import '../scripting/script_controller.dart';
@@ -278,6 +279,10 @@ class WebworkAppState extends ChangeNotifier {
   /// The rich-text body the formatting group commands (D6 §4), when one is
   /// registered.
   final WebworkRichTextFocus richText = WebworkRichTextFocus();
+
+  /// The Explorer's folds, selection and sub-panels (D4 §6.1), kept here so
+  /// they outlive the panel, which is rebuilt whenever the area switches.
+  final WebworkExplorerController explorer = WebworkExplorerController();
 
   /// The block a content-type editor last reported as selected (D2 §4.1), or
   /// null for a section-level anchor. See [setBlockSelection].
@@ -814,6 +819,7 @@ class WebworkAppState extends ChangeNotifier {
     scripts.removeListener(_onSyncChanged);
     richText.removeListener(notifyListeners);
     richText.dispose();
+    explorer.dispose();
     // The controller's own state only; the **host** belongs to whoever built
     // it (D32 §1.2, and the resident worker isolate it holds).
     scripts.dispose();

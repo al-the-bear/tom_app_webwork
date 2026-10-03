@@ -52,7 +52,8 @@ class WebworkNativeFilePickers {
 /// performs no IO itself: it picks locators, runs the dialogs, and hands the
 /// work to the lifecycle controller, so a save is one compare-and-swap commit
 /// here exactly as it is on any other backend.
-class WebworkLocalFileActions implements WebworkShellActions {
+class WebworkLocalFileActions
+    implements WebworkShellActions, WebworkLocationBrowser {
   final WebworkAppState app;
   final Uuid _uuid;
 
@@ -128,6 +129,23 @@ class WebworkLocalFileActions implements WebworkShellActions {
     pickLocator: _pickOpenLocation,
     onOpened: _remember,
   );
+
+  /// D4 §6.1 — the Explorer's LOCATIONS rows: the `locations` group, empty
+  /// until the settings container has been read.
+  @override
+  List<WebworkStorageLocation> get registeredLocations =>
+      locations?.locations ?? const [];
+
+  /// D4 §6.1 — a LOCATIONS row: the open flow with the place already chosen,
+  /// so the picker sheet is skipped and the tier's own step starts there.
+  @override
+  Future<void> openFrom(BuildContext context, String locator) =>
+      runWebworkOpen(
+        context,
+        pickLocator: (context) =>
+            _pickOpenWithin(context, WebworkPickedLocation(locator)),
+        onOpened: _remember,
+      );
 
   /// Registers the folder [locator] sits in as a D3 §1.2 location — the
   /// repository folder for a GitHub document, the directory for a local one.
@@ -274,6 +292,15 @@ class WebworkLocalFileActions implements WebworkShellActions {
   Future<String?> _pickOpenLocation(BuildContext context) async {
     final pick = await _pickLocation(context);
     if (pick == null || !context.mounted) return null;
+    return _pickOpenWithin(context, pick);
+  }
+
+  /// The document inside [pick]: the GitHub locator dialog or the native
+  /// file dialogs, starting at the picked location.
+  Future<String?> _pickOpenWithin(
+    BuildContext context,
+    WebworkLocationPick pick,
+  ) async {
     final (tier, start) = switch (pick) {
       WebworkPickedLocation(:final locator) => (
         WebworkStorageTier.of(locator),

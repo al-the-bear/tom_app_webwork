@@ -984,6 +984,56 @@ restructured a sheet is followed the same way: `runWebworkScriptSection` opens
 a history group around the run and hands the shifts the run reports to
 `followWebworkSheetShifts`, so the run and what it moved elsewhere are one Undo.
 
+## Navigation: the Explorer, the breadcrumb and search (D4 §6)
+
+**The Explorer** (`WebworkExplorerPanel`, §6.1 / W2) draws every open document
+as a root of its own, then the active document's TOC as a foldable sub-panel
+(left out of the phone drawer, which has a TOC tab), then **LOCATIONS**. Its
+view state — folds, selection, which sub-panels are open — is a
+`WebworkExplorerController` on the app state, so it outlives the panel.
+
+- **Folding** is per tree position, not per section: a section in two places
+  folds in one of them.
+- **Reveal-on-activate.** When the active tab changes, its section's ancestors
+  unfold, it becomes the selection, and the tree scrolls only as far as it
+  takes to show it.
+- **A dirty dot** marks every section in an open document's
+  `WebworkDocument.unsavedSectionIds`, beside the document's own dot.
+- **Drag** a row onto the top or bottom third of another to put it beside that
+  row, onto the middle to put it inside. `webworkMoveTreeSlot` writes it as one
+  §2.3 `moveChild` — **one undo entry** — and refuses, with the reason shown, a
+  move of the root, a move into the section's own subtree (followed across
+  references), a move into another document, and a move of an *embedded* slot,
+  which belongs to the block of its parent's body that places it. On a touch
+  screen a drag starts sideways, so a vertical swipe still scrolls.
+- **Multi-select**: ⌘/Ctrl-click adds or removes a row, ⇧-click selects the drawn
+  range. A selection lives in **one document**, because each bulk operation is
+  one undo group and a group belongs to one document's history. With two or
+  more selected a bar offers **categories** and **delete**; the row menu offers
+  both for the selection the row is in, or for the row alone. Categories
+  (`runWebworkBulkCategories`) adds and removes names in each list's own §3.1
+  mode — `+name` into an inheriting list, so nothing inherited is cut — as one
+  group. Delete (`runWebworkBulkDelete`) lists what goes, never the root, and
+  is one group.
+- **LOCATIONS**: ⊕ is the host's `openDocument` — the D3 §1.2 location picker
+  and `runWebworkOpen`. A host whose actions also implement
+  `WebworkLocationBrowser` (both roots do) lists the registered locations as
+  rows, each opening from that place. With no host the section is absent.
+
+**The breadcrumb** (§6.2) ends in a small arrow when the open section has
+siblings: `WebworkBreadcrumbSiblings` lists every child slot of its parent that
+an open document holds (`webworkBreadcrumbSiblings`), the open one shown and not
+offered, and choosing one opens it — in its own document when the slot is a
+reference.
+
+**Search** (§6.4 / W16) adds a category filter beside the type filter. Its
+choices are every effective category in the index plus each one's ancestors
+(`webworkSearchCategories`), and core's `WebworkSearchQuery.category` matches
+descendants, so `docs` finds `docs/api`. Each hit shows a snippet: the text
+around the first query term (`webworkSearchSnippet`), matched as the index
+matches. A password section is indexed by its Title alone and says *(Title
+match only)* instead.
+
 ## Entry point
 
 `package:tom_webwork_ui/tom_webwork_ui.dart` — the only one. It depends on

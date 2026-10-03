@@ -402,7 +402,15 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(store.opened, [guideAt]);
-      expect(find.text('Guide part'), findsOneWidget);
+      // In the tree: the Explorer also carries the TOC sub-panel (D4 §6.3),
+      // which resolves the loaded reference too.
+      expect(
+        find.descendant(
+          of: find.byKey(const Key('webwork-explorer')),
+          matching: find.text('Guide part'),
+        ),
+        findsOneWidget,
+      );
       // The next hop is itself an expandable node, not loaded behind the
       // user's back.
       expect(find.byKey(const Key('webwork-tree-expand-$idFar')),

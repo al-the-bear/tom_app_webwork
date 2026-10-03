@@ -76,7 +76,9 @@ class _PhoneDrawer extends StatelessWidget {
                 const Expanded(
                   child: TabBarView(
                     children: [
-                      WebworkExplorerPanel(),
+                      // The TOC has its own tab here (D4 §6.3), so the
+                      // Explorer leaves out the sub-panel it has on desktop.
+                      WebworkExplorerPanel(tocSubPanel: false),
                       WebworkSearchPanel(),
                       WebworkTocPanel(),
                       // §3.9 puts the advanced surfaces in the hamburger on a

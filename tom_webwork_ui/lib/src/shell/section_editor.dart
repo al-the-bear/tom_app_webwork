@@ -7,6 +7,7 @@ import '../collaboration/annotation_editors.dart';
 import '../content/content_view_registry.dart';
 import '../content/section_renderer.dart';
 import '../controller/workspace_controller.dart';
+import '../navigation/breadcrumb.dart';
 import '../navigation/tree.dart';
 import '../scripting/script_actions.dart';
 import '../structure/structure_flow.dart';
@@ -472,6 +473,8 @@ class _Breadcrumb extends StatelessWidget {
               ),
             ),
           ],
+          // D4 §6.2: the last crumb drops down its siblings.
+          WebworkBreadcrumbSiblings(tab: tab, trail: trail),
         ],
       ),
     );

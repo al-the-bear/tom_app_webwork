@@ -32,7 +32,8 @@ const webSupportedFormats = <WebworkDocumentFormat>{
   WebworkDocumentFormat.zipBundle,
 };
 
-class WebworkGitHubActions implements WebworkShellActions {
+class WebworkGitHubActions
+    implements WebworkShellActions, WebworkLocationBrowser {
   final WebworkAppState app;
 
   /// Mints root section ids for new documents. A parameter so a test can make
@@ -120,21 +121,42 @@ class WebworkGitHubActions implements WebworkShellActions {
         pickLocator: (context) async {
           final prefix = await _pickPrefix(context);
           if (prefix == null || !context.mounted) return null;
-          final locator = await showWebworkGitHubLocatorDialog(
-            context,
-            title: 'Open a document from GitHub',
-            initial: prefix.isEmpty ? 'github:' : '$prefix/',
-            note: _formatNote,
-          );
-          if (locator == null || !context.mounted) return null;
-          final usable = await _formatIsUsable(
-            context,
-            WebworkDocumentFormat.fromLocator(locator),
-          );
-          return usable ? locator : null;
+          return _pickOpenWithin(context, prefix);
         },
         onOpened: _remember,
       );
+
+  /// D4 §6.1 — the Explorer's LOCATIONS rows: this session's repositories.
+  @override
+  List<WebworkStorageLocation> get registeredLocations => locations.locations;
+
+  /// D4 §6.1 — a LOCATIONS row: the locator dialog, already inside the
+  /// repository the row names.
+  @override
+  Future<void> openFrom(BuildContext context, String locator) =>
+      runWebworkOpen(
+        context,
+        pickLocator: (context) => _pickOpenWithin(context, locator),
+        onOpened: _remember,
+      );
+
+  /// The document inside [prefix] — a registered repository, or the empty
+  /// string for anywhere — through the locator dialog, refusing a format this
+  /// build cannot read.
+  Future<String?> _pickOpenWithin(BuildContext context, String prefix) async {
+    final locator = await showWebworkGitHubLocatorDialog(
+      context,
+      title: 'Open a document from GitHub',
+      initial: prefix.isEmpty ? 'github:' : '$prefix/',
+      note: _formatNote,
+    );
+    if (locator == null || !context.mounted) return null;
+    final usable = await _formatIsUsable(
+      context,
+      WebworkDocumentFormat.fromLocator(locator),
+    );
+    return usable ? locator : null;
+  }
 
   static const _formatNote = 'The browser build reads and writes plaintext '
       'bundles (.webwork, .webwork.zip) on GitHub.';

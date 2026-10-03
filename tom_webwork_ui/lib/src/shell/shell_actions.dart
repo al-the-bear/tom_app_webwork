@@ -84,6 +84,27 @@ abstract class WebworkShellActions {
   Future<void> copyWithFormatting(BuildContext context, {String? sectionId});
 }
 
+/// D4 §6.1 / W2 — the Explorer's storage-location browser: the D3 §1.2
+/// `locations` group as rows, each opening a document from that place.
+///
+/// A host capability, by [WebworkShellActions]' own membership rule: the group
+/// lives in the settings container, and picking a document inside a location
+/// is the host's picker. It is a **separate** interface that a host's actions
+/// also implement, rather than two more members of [WebworkShellActions],
+/// because a host that keeps no locations — Tom Forge, every test fake — has
+/// nothing truthful to answer with, and `implements` inherits no bodies. The
+/// Explorer lists rows only when the bound actions are one; its ⊕ needs
+/// nothing but [WebworkShellActions.openDocument].
+abstract interface class WebworkLocationBrowser {
+  /// The registered locations, in the group's order. Read on every build of
+  /// the Explorer, so a location registered by an open shows at once.
+  List<WebworkStorageLocation> get registeredLocations;
+
+  /// Opens a document from [locator], a registered location: the host's own
+  /// way of picking inside it, then `runWebworkOpen`.
+  Future<void> openFrom(BuildContext context, String locator);
+}
+
 /// D34 §4.5 — which formula backend this device evaluates with.
 ///
 /// A diagnostic choice a composition root offers when it links more than one

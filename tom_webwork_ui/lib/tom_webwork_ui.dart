@@ -22,7 +22,12 @@ export 'src/content/rich_text_commands.dart';
 export 'src/content/section_renderer.dart';
 export 'src/content/sheet_shift_flow.dart';
 
-// Navigation.
+// Navigation: the tree, the Explorer's view state, its moves and bulk
+// operations (D4 §6.1), and the breadcrumb's sibling dropdown (§6.2).
+export 'src/navigation/breadcrumb.dart';
+export 'src/navigation/explorer_bulk_flow.dart';
+export 'src/navigation/explorer_controller.dart';
+export 'src/navigation/explorer_edits.dart';
 export 'src/navigation/tree.dart';
 
 // AI (D13): the shell's gate over the core provider port, and the §5
