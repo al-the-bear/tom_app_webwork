@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 
+import '../controller/workspace_controller.dart';
 import '../lifecycle/close_flow.dart';
+import '../navigation/explorer_edits.dart';
 import 'app_state.dart';
 import 'section_editor.dart';
 
@@ -11,50 +13,224 @@ class WebworkTabDrag {
   const WebworkTabDrag(this.fromPaneIndex, this.fromTabIndex);
 }
 
+/// The open document holding the section an Explorer row stands for, or null
+/// when no open document does (an unresolved or hidden-document row).
+String? _holderOf(WebworkAppState app, Object? data) => data is WebworkExplorerSlot
+    ? app.holderOf(data.locator, data.sectionId)
+    : null;
+
 /// One editor pane (spec_app_shell §2.2): a tab row over the pane's tabs plus
-/// the active tab's section editor. Tabs reorder within a pane and move between
-/// panes by drag-and-drop; the whole pane is a drop target for tabs dragged in
-/// from other panes.
+/// the active tab's section editor.
+///
+/// The drag-and-drop matrix of §2.2, all of it here:
+///
+/// - a tab dropped on a tab of this row is put at that place, on the row or
+///   the body at the end of it (reorder within the pane, a move from
+///   another);
+/// - an **Explorer node** dropped on the row or the body opens as a tab here;
+/// - either dropped on the left or right **edge** splits: a new pane is
+///   inserted on that side, taking half of this one's width. At four panes
+///   the edges accept nothing, so the drop lands in the pane instead — the
+///   highlight says which before the button is released.
+///
+/// An Explorer drag carries a [WebworkExplorerSlot], the same payload the
+/// tree's own reorder uses. The two never compete: the tree's rows accept a
+/// slot only from their own document and only where it can move, and the
+/// panes are elsewhere on the screen, so where the pointer is when it is
+/// released says which was meant.
 class WebworkEditorPane extends StatelessWidget {
   final int paneIndex;
 
   const WebworkEditorPane({super.key, required this.paneIndex});
+
+  /// How wide an edge drop zone is: a band a pointer can find, never more than
+  /// a fifth of the pane, so the pane's own body stays the larger target.
+  static double edgeWidth(double paneWidth) =>
+      (paneWidth * 0.2).clamp(0, 48).toDouble();
 
   @override
   Widget build(BuildContext context) {
     final app = WebworkAppState.of(context);
     final pane = app.workspace.panes[paneIndex];
     final isActive = app.workspace.activePaneIndex == paneIndex;
+    final scheme = Theme.of(context).colorScheme;
 
-    return DragTarget<WebworkTabDrag>(
-      onAcceptWithDetails: (details) => app.workspace.moveTab(
-        fromPaneIndex: details.data.fromPaneIndex,
-        fromTabIndex: details.data.fromTabIndex,
-        toPaneIndex: paneIndex,
-      ),
+    return DragTarget<Object>(
+      key: Key('webwork-pane-drop-$paneIndex'),
+      onWillAcceptWithDetails: (details) =>
+          details.data is WebworkTabDrag || _holderOf(app, details.data) != null,
+      onAcceptWithDetails: (details) {
+        final data = details.data;
+        if (data is WebworkTabDrag) {
+          app.workspace.moveTab(
+            fromPaneIndex: data.fromPaneIndex,
+            fromTabIndex: data.fromTabIndex,
+            toPaneIndex: paneIndex,
+          );
+        } else if (data is WebworkExplorerSlot) {
+          final holder = _holderOf(app, data);
+          if (holder == null) return;
+          app.workspace.openSection(
+            locator: holder,
+            sectionId: data.sectionId,
+            paneIndex: paneIndex,
+          );
+        }
+      },
       builder: (context, candidate, rejected) => Container(
         decoration: BoxDecoration(
+          color: candidate.isEmpty
+              ? null
+              : scheme.primaryContainer.withValues(alpha: 0.25),
           border: Border.all(
-            color: isActive
-                ? Theme.of(context).colorScheme.primary
+            color: isActive || candidate.isNotEmpty
+                ? scheme.primary
                 : Theme.of(context).dividerColor,
-            width: isActive ? 1.5 : 0.5,
+            width: isActive || candidate.isNotEmpty ? 1.5 : 0.5,
           ),
         ),
-        child: Column(
-          children: [
-            _TabRow(paneIndex: paneIndex),
-            const Divider(height: 1),
-            Expanded(
-              child: pane.activeTab == null
-                  ? const Center(child: Text('Empty pane'))
-                  : GestureDetector(
-                      onTap: () => app.workspace.setActivePane(paneIndex),
-                      child: WebworkSectionEditor(tab: pane.activeTab!),
-                    ),
-            ),
-          ],
+        child: LayoutBuilder(
+          builder: (context, constraints) {
+            final edge = edgeWidth(constraints.maxWidth);
+            return Stack(
+              children: [
+                Positioned.fill(
+                  child: Column(
+                    children: [
+                      _TabRow(paneIndex: paneIndex),
+                      const Divider(height: 1),
+                      Expanded(
+                        child: pane.activeTab == null
+                            ? const Center(child: Text('Empty pane'))
+                            : GestureDetector(
+                                onTap: () =>
+                                    app.workspace.setActivePane(paneIndex),
+                                child:
+                                    WebworkSectionEditor(tab: pane.activeTab!),
+                              ),
+                      ),
+                    ],
+                  ),
+                ),
+                Positioned(
+                  left: 0,
+                  top: 0,
+                  bottom: 0,
+                  width: edge,
+                  child: _EdgeZone(paneIndex: paneIndex, right: false),
+                ),
+                Positioned(
+                  right: 0,
+                  top: 0,
+                  bottom: 0,
+                  width: edge,
+                  child: _EdgeZone(paneIndex: paneIndex, right: true),
+                ),
+              ],
+            );
+          },
         ),
+      ),
+    );
+  }
+}
+
+/// A pane's left or right edge as a drop zone (§2.2, W3): a tab or an
+/// Explorer node dropped here opens in a new pane on that side.
+///
+/// Invisible and transparent to the pointer until a drag is over it — a drop
+/// target that is not dragged over takes no hits, so the editor under it is
+/// clicked as usual.
+class _EdgeZone extends StatelessWidget {
+  final int paneIndex;
+  final bool right;
+
+  const _EdgeZone({required this.paneIndex, required this.right});
+
+  @override
+  Widget build(BuildContext context) {
+    final app = WebworkAppState.of(context);
+    final workspace = app.workspace;
+    final at = right ? paneIndex + 1 : paneIndex;
+    return DragTarget<Object>(
+      key: Key('webwork-pane-edge-${right ? 'right' : 'left'}-$paneIndex'),
+      onWillAcceptWithDetails: (details) {
+        if (workspace.panes.length >= WebworkWorkspaceController.maxPanes) {
+          return false;
+        }
+        final data = details.data;
+        if (data is WebworkTabDrag) {
+          // A pane's only tab split off its own edge would leave the same
+          // arrangement; the drop falls through to the pane, which keeps it.
+          return !(data.fromPaneIndex == paneIndex &&
+              workspace.panes[paneIndex].tabs.length == 1);
+        }
+        return _holderOf(app, data) != null;
+      },
+      onAcceptWithDetails: (details) {
+        final data = details.data;
+        if (data is WebworkTabDrag) {
+          workspace.moveTabToNewPane(
+            fromPaneIndex: data.fromPaneIndex,
+            fromTabIndex: data.fromTabIndex,
+            at: at,
+            beside: paneIndex,
+          );
+        } else if (data is WebworkExplorerSlot) {
+          final holder = _holderOf(app, data);
+          if (holder == null) return;
+          workspace.openSection(
+            locator: holder,
+            sectionId: data.sectionId,
+            paneIndex: paneIndex,
+            newPaneAt: at,
+          );
+        }
+      },
+      builder: (context, candidate, rejected) => candidate.isEmpty
+          ? const SizedBox.expand()
+          : Container(
+              key: Key('webwork-pane-edge-active-'
+                  '${right ? 'right' : 'left'}-$paneIndex'),
+              color: Theme.of(context)
+                  .colorScheme
+                  .primary
+                  .withValues(alpha: 0.3),
+            ),
+    );
+  }
+}
+
+/// The editing area with nothing open in it, as a drop target: an Explorer
+/// node dragged onto it opens there (§2.2).
+class WebworkEmptyPaneTarget extends StatelessWidget {
+  final Widget child;
+
+  const WebworkEmptyPaneTarget({super.key, required this.child});
+
+  @override
+  Widget build(BuildContext context) {
+    final app = WebworkAppState.of(context);
+    return DragTarget<WebworkExplorerSlot>(
+      key: const Key('webwork-pane-drop-empty'),
+      onWillAcceptWithDetails: (details) => _holderOf(app, details.data) != null,
+      onAcceptWithDetails: (details) {
+        final holder = _holderOf(app, details.data);
+        if (holder == null) return;
+        app.workspace.openSection(
+          locator: holder,
+          sectionId: details.data.sectionId,
+          paneIndex: 0,
+        );
+      },
+      builder: (context, candidate, rejected) => Container(
+        color: candidate.isEmpty
+            ? null
+            : Theme.of(context)
+                .colorScheme
+                .primaryContainer
+                .withValues(alpha: 0.25),
+        child: child,
       ),
     );
   }

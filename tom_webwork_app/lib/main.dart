@@ -613,7 +613,41 @@ class _WebworkAppState extends State<WebworkApp> {
     // app (no settings surface writes it yet), so there is no round trip to
     // avoid.
     _app.scripts.adoptSettings(settings.scripting);
+    await _restoreLayout(settings.device);
     await _reconcileLogLocation(settings);
+  }
+
+  /// D4 §2.1/§2.2: the side panel's width and the pane and tab arrangement
+  /// live in **device** settings, written as they change and restored here.
+  ///
+  /// After the `keys` group is hydrated, on purpose: the restore opens each
+  /// remembered document through the lifecycle without prompting, so a KDBX
+  /// document comes back exactly when a key this device remembers opens it.
+  Future<void> _restoreLayout(WebworkDeviceSettings? device) async {
+    if (device == null) {
+      await restoreWebworkWorkspace(_app, null);
+      return;
+    }
+    _app.layoutPersistence.write = (layout) async {
+      device
+        ..sidePanelWidth = layout.sidePanelWidth
+        ..workspaceLayout = layout.encode();
+      try {
+        await device.save(message: 'Record the Webwork workspace layout');
+        return true;
+      } on WebworkStorageException {
+        // The layout is a convenience: a device file that cannot be written
+        // leaves the next start on the arrangement it had before.
+        return false;
+      }
+    };
+    await restoreWebworkWorkspace(
+      _app,
+      WebworkWorkspaceLayout.decode(
+        device.workspaceLayout,
+        sidePanelWidth: device.sidePanelWidth,
+      ),
+    );
   }
 
   /// D3 §7.1: the log's location lives in **device** settings.

@@ -19,7 +19,6 @@ class WebworkSearchPanel extends StatefulWidget {
 class _WebworkSearchPanelState extends State<WebworkSearchPanel> {
   final _controller = TextEditingController();
   WebworkSectionType? _type;
-  String? _category;
 
   @override
   void dispose() {
@@ -31,9 +30,13 @@ class _WebworkSearchPanelState extends State<WebworkSearchPanel> {
   Widget build(BuildContext context) {
     final app = WebworkAppState.of(context);
     final categories = webworkSearchCategories(app.search.entries);
-    // A category that left the open set — its last section re-categorized,
-    // its document closed — filters nothing the user can see, so it lapses.
-    final category = categories.contains(_category) ? _category : null;
+    // The one category filter the Categories area sets too (D4 §2.1), so the
+    // two areas never disagree about what is being looked at. A category that
+    // left the open set — its last section re-categorized, its document
+    // closed — filters nothing the user can see, so it lapses.
+    final category = categories.contains(app.categoryFilter)
+        ? app.categoryFilter
+        : null;
     final query = WebworkSearchQuery(
       text: _controller.text.trim().isEmpty ? null : _controller.text.trim(),
       type: _type,
@@ -89,7 +92,7 @@ class _WebworkSearchPanelState extends State<WebworkSearchPanel> {
                         child: Text(name, overflow: TextOverflow.ellipsis),
                       ),
                   ],
-                  onChanged: (value) => setState(() => _category = value),
+                  onChanged: app.setCategoryFilter,
                 ),
               ),
               const SizedBox(width: 8),

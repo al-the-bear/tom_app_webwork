@@ -1,0 +1,74 @@
+/// woneqr39 items 3–4 — the two D4 §2.1/§2.2 layout keys of the D3 §1.1
+/// device scope: the side panel's width and the editing area's arrangement.
+///
+/// Both are device keys because both describe a screen and a session on one
+/// machine; WONEQR36-B19 already proves they collide with no user-scope key,
+/// because it reads every `…Key` constant of `device_settings.dart`.
+library;
+
+import 'package:test/test.dart';
+import 'package:tom_webwork_core/tom_webwork_core.dart';
+import 'package:tom_webwork_testkit/memory_remote.dart';
+
+const _locator = 'mem:/device/device.webwork.yaml';
+
+void main() {
+  test('WONEQR39-B11: the side panel width and the workspace layout '
+      'round-trip through the device file, and state nothing by default '
+      '[1001]', () async {
+    final remote = MemoryRemote();
+    final device =
+        WebworkDeviceSettings(locator: _locator, storage: MemoryStorage(remote));
+    await device.load();
+    expect(device.sidePanelWidth, isNull);
+    expect(device.workspaceLayout, isNull);
+
+    device
+      ..sidePanelWidth = 312.5
+      ..workspaceLayout = {
+        'documents': ['mem:/a.webwork'],
+        'activePane': 0,
+        'panes': [
+          {
+            'weight': 0.5,
+            'active': 0,
+            'tabs': [
+              {'document': 'mem:/a.webwork', 'section': 's1', 'view': 'split'},
+            ],
+          },
+        ],
+      };
+    await device.save();
+
+    final reread =
+        WebworkDeviceSettings(locator: _locator, storage: MemoryStorage(remote));
+    await reread.load();
+    expect(reread.sidePanelWidth, 312.5);
+    expect(reread.workspaceLayout, {
+      'activePane': 0,
+      'documents': ['mem:/a.webwork'],
+      'panes': [
+        {
+          'active': 0,
+          'tabs': [
+            {'document': 'mem:/a.webwork', 'section': 's1', 'view': 'split'},
+          ],
+          'weight': 0.5,
+        },
+      ],
+    });
+
+    // A value of the wrong shape states nothing rather than failing the file.
+    reread[WebworkDeviceSettings.sidePanelWidthKey] = 'wide';
+    reread[WebworkDeviceSettings.workspaceLayoutKey] = ['not', 'a', 'map'];
+    expect(reread.sidePanelWidth, isNull);
+    expect(reread.workspaceLayout, isNull);
+    reread[WebworkDeviceSettings.sidePanelWidthKey] = -4;
+    expect(reread.sidePanelWidth, isNull);
+
+    reread
+      ..sidePanelWidth = null
+      ..workspaceLayout = null;
+    expect(reread.keys, isEmpty);
+  });
+}

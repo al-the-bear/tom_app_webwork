@@ -8,6 +8,7 @@ import '../content/content_view_registry.dart';
 import '../content/section_renderer.dart';
 import '../controller/workspace_controller.dart';
 import '../navigation/breadcrumb.dart';
+import '../navigation/explorer_edits.dart';
 import '../navigation/tree.dart';
 import '../scripting/script_actions.dart';
 import '../structure/structure_flow.dart';
@@ -172,6 +173,14 @@ class _FrameBar extends StatelessWidget {
   /// chrome.
   static const double _labelledToggleFloor = 440;
 
+  /// Below this the first row has room for the compact toggle and the AI
+  /// button only, so a chipless section's `+add` is left out of it there —
+  /// the source view still edits the list in a pane that narrow.
+  static const double _addInBarFloor = 160;
+
+  /// What the `+add` icon takes from the row, toggle included in the sum.
+  static const double _addWidth = 48;
+
   @override
   Widget build(BuildContext context) {
     final app = WebworkAppState.of(context);
@@ -181,6 +190,9 @@ class _FrameBar extends StatelessWidget {
       resolver: app.resolver,
     );
     final modes = webworkViewModesFor(layout);
+    // With no badge row to end in, `+add` sits in this one instead: a row
+    // drawn only to hold one button would cost every tab a line of editor.
+    final badges = _FrameBadges.hasContent(app, tab, doc, section, trail);
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
       // The bar has to survive a pane one quarter of a 660 px window wide, so
@@ -190,57 +202,65 @@ class _FrameBar extends StatelessWidget {
       // rather than overflow, starving the editor body below it. The toggle
       // drops its labels rather than push the row past its constraint.
       child: LayoutBuilder(
-        builder: (context, constraints) => Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Row(
-              children: [
-                Expanded(
-                  child: _Breadcrumb(tab: tab, trail: trail),
-                ),
-                if (showToggle)
-                  constraints.maxWidth < _labelledToggleFloor
-                      ? _CompactViewModeToggle(
-                          tab: tab,
-                          modes: modes,
-                          current: webworkEffectiveViewMode(
-                              tab.viewMode, section.type, layout),
-                        )
-                      : SegmentedButton<WebworkViewMode>(
-                          key: const Key('webwork-view-mode'),
-                          showSelectedIcon: false,
-                          style: const ButtonStyle(
-                            visualDensity: VisualDensity.compact,
-                          ),
-                          segments: [
-                            for (final mode in modes)
-                              ButtonSegment(
-                                value: mode,
-                                label: Text(_segmentLabel(mode)),
-                              ),
-                          ],
-                          selected: {
-                            webworkEffectiveViewMode(
+        builder: (context, constraints) {
+          final addInBar = !badges && constraints.maxWidth >= _addInBarFloor;
+          final labelled = constraints.maxWidth >=
+              _labelledToggleFloor + (addInBar ? _addWidth : 0);
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Row(
+                children: [
+                  Expanded(
+                    child: _Breadcrumb(tab: tab, trail: trail),
+                  ),
+                  if (showToggle)
+                    !labelled
+                        ? _CompactViewModeToggle(
+                            tab: tab,
+                            modes: modes,
+                            current: webworkEffectiveViewMode(
                                 tab.viewMode, section.type, layout),
-                          },
-                          onSelectionChanged: (s) =>
-                              app.workspace.setViewMode(tab, s.first),
-                        ),
-                // The D13 §5 points, section-scoped because that is what they
-                // act on. Hides itself where AI can never apply (§4 password
-                // sections), disables itself where it merely cannot right now
-                // (§8).
-                WebworkAiActionButton(tab: tab),
-                // D33 §5.1 — Run lives in the section frame, never on the icon
-                // bar (D4 §2.4 keeps that fixed). Absent unless this build
-                // links a script host and this section is a `script` section.
-                WebworkScriptActionButton(tab: tab),
-              ],
-            ),
-            _FrameBadges(tab: tab, doc: doc, section: section, trail: trail),
-          ],
-        ),
+                          )
+                        : SegmentedButton<WebworkViewMode>(
+                            key: const Key('webwork-view-mode'),
+                            showSelectedIcon: false,
+                            style: const ButtonStyle(
+                              visualDensity: VisualDensity.compact,
+                            ),
+                            segments: [
+                              for (final mode in modes)
+                                ButtonSegment(
+                                  value: mode,
+                                  label: Text(_segmentLabel(mode)),
+                                ),
+                            ],
+                            selected: {
+                              webworkEffectiveViewMode(
+                                  tab.viewMode, section.type, layout),
+                            },
+                            onSelectionChanged: (s) =>
+                                app.workspace.setViewMode(tab, s.first),
+                          ),
+                  if (addInBar)
+                    _AddCategoryButton(doc: doc, section: section, compact: true),
+                  // The D13 §5 points, section-scoped because that is what they
+                  // act on. Hides itself where AI can never apply (§4 password
+                  // sections), disables itself where it merely cannot right now
+                  // (§8).
+                  WebworkAiActionButton(tab: tab),
+                  // D33 §5.1 — Run lives in the section frame, never on the icon
+                  // bar (D4 §2.4 keeps that fixed). Absent unless this build
+                  // links a script host and this section is a `script` section.
+                  WebworkScriptActionButton(tab: tab),
+                ],
+              ),
+              if (badges)
+                _FrameBadges(tab: tab, doc: doc, section: section, trail: trail),
+            ],
+          );
+        },
       ),
     );
   }
@@ -339,6 +359,38 @@ class _FrameBadges extends StatelessWidget {
     required this.trail,
   });
 
+  /// Whether the row has anything to show: a category or a non-zero count.
+  static bool hasContent(
+    WebworkAppState app,
+    WebworkTab tab,
+    WebworkDocument doc,
+    WebworkSection section,
+    List<WebworkTreeNode> trail,
+  ) =>
+      webworkFrameCategories(doc, section, trail,
+              documentDefaults: app.categoryDefaults)
+          .isNotEmpty ||
+      _counts(app, tab, section).isNotEmpty;
+
+  static List<(IconData, int, String, String)> _counts(
+    WebworkAppState app,
+    WebworkTab tab,
+    WebworkSection section,
+  ) {
+    // The folder's store when one is open; nothing to count otherwise.
+    final annotations =
+        app.annotationsFor(tab.documentLocator)?.annotationsFor(section.id);
+    return [
+      if (annotations != null) ...[
+        (Icons.chat_bubble_outline, annotations.comments.length, 'comments',
+            'comment'),
+        (Icons.check_box_outlined, annotations.todos.length, 'todos', 'todo'),
+        (Icons.event_outlined, annotations.appointments.length,
+            'appointments', 'appointment'),
+      ],
+    ].where((c) => c.$2 > 0).toList();
+  }
+
   @override
   Widget build(BuildContext context) {
     final app = WebworkAppState.of(context);
@@ -348,18 +400,7 @@ class _FrameBadges extends StatelessWidget {
       trail,
       documentDefaults: app.categoryDefaults,
     );
-    // The folder's store when one is open; nothing to count otherwise.
-    final annotations =
-        app.annotationsFor(tab.documentLocator)?.annotationsFor(section.id);
-    final counts = [
-      if (annotations != null) ...[
-        (Icons.chat_bubble_outline, annotations.comments.length, 'comments',
-            'comment'),
-        (Icons.check_box_outlined, annotations.todos.length, 'todos', 'todo'),
-        (Icons.event_outlined, annotations.appointments.length,
-            'appointments', 'appointment'),
-      ],
-    ].where((c) => c.$2 > 0).toList();
+    final counts = _counts(app, tab, section);
     if (categories.isEmpty && counts.isEmpty) return const SizedBox.shrink();
 
     final theme = Theme.of(context);
@@ -402,20 +443,46 @@ class _FrameBadges extends StatelessWidget {
                       ),
                       borderRadius: BorderRadius.circular(8),
                     ),
-                    child: Text(
-                      category.name,
-                      style: category.inherited
-                          ? style?.copyWith(
-                              fontStyle: FontStyle.italic,
-                              color: theme.hintColor,
-                            )
-                          : style?.copyWith(
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Text(
+                          category.name,
+                          style: category.inherited
+                              ? style?.copyWith(
+                                  fontStyle: FontStyle.italic,
+                                  color: theme.hintColor,
+                                )
+                              : style?.copyWith(
+                                  color:
+                                      theme.colorScheme.onSecondaryContainer,
+                                ),
+                        ),
+                        // W3's `×`, on the section's own chips only: an
+                        // inherited category is removed where it is set.
+                        if (!category.inherited) ...[
+                          const SizedBox(width: 2),
+                          InkWell(
+                            key: Key('webwork-frame-category-remove-'
+                                '${category.name}'),
+                            onTap: () => webworkEditSectionCategories(
+                              doc,
+                              {section.id},
+                              remove: [category.name],
+                            ),
+                            child: Icon(
+                              Icons.close,
+                              size: 12,
                               color: theme.colorScheme.onSecondaryContainer,
                             ),
+                          ),
+                        ],
+                      ],
                     ),
                   ),
                 ),
               ),
+            _AddCategoryButton(doc: doc, section: section, compact: false),
             for (final (icon, count, kind, one) in counts)
               Tooltip(
                 message: '$count ${count == 1 ? one : kind}',
@@ -437,6 +504,134 @@ class _FrameBadges extends StatelessWidget {
       ),
     );
   }
+}
+
+/// W3's `+add`: asks for a category name and adds it to the section's
+/// effective set, as one undo entry.
+///
+/// Through the Explorer's bulk-category edit with a one-section selection, so
+/// the list keeps its D2 §3.1 mode exactly as a bulk edit keeps it — an
+/// inheriting list gains `+name` rather than becoming a replace list that
+/// cuts everything it inherited.
+class _AddCategoryButton extends StatelessWidget {
+  final WebworkDocument doc;
+  final WebworkSection section;
+
+  /// The icon-only form, for the frame's first row.
+  final bool compact;
+
+  const _AddCategoryButton({
+    required this.doc,
+    required this.section,
+    required this.compact,
+  });
+
+  Future<void> _add(BuildContext context) async {
+    final name = await showWebworkAddCategoryDialog(context);
+    if (name == null) return;
+    webworkEditSectionCategories(doc, {section.id}, add: [name]);
+  }
+
+  @override
+  Widget build(BuildContext context) => compact
+      ? IconButton(
+          key: const Key('webwork-frame-category-add'),
+          visualDensity: VisualDensity.compact,
+          tooltip: 'Add a category',
+          icon: const Icon(Icons.new_label_outlined, size: 18),
+          onPressed: () => _add(context),
+        )
+      : InkWell(
+          key: const Key('webwork-frame-category-add'),
+          onTap: () => _add(context),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 4),
+            child: Text(
+              '+add',
+              style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                color: Theme.of(context).colorScheme.primary,
+              ),
+            ),
+          ),
+        );
+}
+
+/// Asks for one category name and answers it, or null when dismissed. A name
+/// D2 §3.2 refuses is refused here with the reason, before anything is
+/// written.
+Future<String?> showWebworkAddCategoryDialog(BuildContext context) =>
+    showDialog<String>(
+      context: context,
+      builder: (context) => const _AddCategoryDialog(),
+    );
+
+class _AddCategoryDialog extends StatefulWidget {
+  const _AddCategoryDialog();
+
+  @override
+  State<_AddCategoryDialog> createState() => _AddCategoryDialogState();
+}
+
+class _AddCategoryDialogState extends State<_AddCategoryDialog> {
+  final _name = TextEditingController();
+  String? _problem;
+
+  @override
+  void dispose() {
+    _name.dispose();
+    super.dispose();
+  }
+
+  void _apply() {
+    final name = _name.text.trim();
+    final problem = name.isEmpty
+        ? 'Name the category to add.'
+        : webworkCategoryProblem(name);
+    if (problem != null) {
+      setState(() => _problem = problem);
+      return;
+    }
+    Navigator.pop(context, name);
+  }
+
+  @override
+  Widget build(BuildContext context) => AlertDialog(
+    key: const Key('webwork-frame-category-add-dialog'),
+    title: const Text('Add a category'),
+    content: Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        TextField(
+          key: const Key('webwork-frame-category-add-field'),
+          controller: _name,
+          autofocus: true,
+          decoration: const InputDecoration(hintText: 'docs/api'),
+          onSubmitted: (_) => _apply(),
+        ),
+        if (_problem != null)
+          Padding(
+            padding: const EdgeInsets.only(top: 8),
+            child: Text(
+              _problem!,
+              key: const Key('webwork-frame-category-add-problem'),
+              style: TextStyle(color: Theme.of(context).colorScheme.error),
+            ),
+          ),
+      ],
+    ),
+    actions: [
+      TextButton(
+        onPressed: () => Navigator.pop(context),
+        child: const Text('Cancel'),
+      ),
+      FilledButton(
+        key: const Key('webwork-frame-category-add-apply'),
+        onPressed: _apply,
+        child: const Text('Add'),
+      ),
+    ],
+  );
 }
 
 /// The section path as one scrollable line.

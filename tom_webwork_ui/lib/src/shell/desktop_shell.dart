@@ -5,11 +5,11 @@ import 'app_state.dart';
 import 'editor_pane.dart';
 import 'icon_bar.dart';
 import 'panels/boards_panel.dart';
+import 'panels/categories_panel.dart';
 import 'panels/collaboration_panel.dart';
 import 'panels/explorer_panel.dart';
 import 'panels/search_panel.dart';
 import 'panels/settings_panel.dart';
-import 'panels/toc_panel.dart';
 import 'status_line.dart';
 
 /// The desktop/tablet shell (spec_app_shell §2): activity bar + collapsible
@@ -26,19 +26,28 @@ class WebworkDesktopShell extends StatelessWidget {
         const WebworkIconBar(),
         const Divider(height: 1),
         Expanded(
-          child: Row(
-            children: [
-              const _ActivityBar(),
-              const VerticalDivider(width: 1),
-              if (!app.workspace.sidePanelCollapsed) ...[
-                SizedBox(
-                  width: 260,
-                  child: _SidePanel(area: app.workspace.activityArea),
-                ),
+          child: LayoutBuilder(
+            builder: (context, constraints) => Row(
+              children: [
+                const _ActivityBar(),
                 const VerticalDivider(width: 1),
+                if (!app.workspace.sidePanelCollapsed) ...[
+                  SizedBox(
+                    key: const Key('webwork-side-panel'),
+                    // The device setting, but never more than half the
+                    // window: a width dragged out on a wide monitor must not
+                    // leave the editing area a sliver on a laptop.
+                    width: webworkSidePanelWidth(
+                      app.workspace.sidePanelWidth,
+                      constraints.maxWidth,
+                    ),
+                    child: _SidePanel(area: app.workspace.activityArea),
+                  ),
+                  const _SidePanelSeparator(),
+                ],
+                const Expanded(child: _EditingArea()),
               ],
-              const Expanded(child: _EditingArea()),
-            ],
+            ),
           ),
         ),
         const Divider(height: 1),
@@ -95,7 +104,7 @@ class _SidePanel extends StatelessWidget {
       case WebworkActivityArea.search:
         return const WebworkSearchPanel();
       case WebworkActivityArea.categories:
-        return const _Placeholder('Categories');
+        return const WebworkCategoriesPanel();
       case WebworkActivityArea.boards:
         return const WebworkBoardsPanel();
       case WebworkActivityArea.collaboration:
@@ -106,42 +115,96 @@ class _SidePanel extends StatelessWidget {
   }
 }
 
-/// The editing area: the open panes laid out horizontally with draggable
-/// separators. The TOC rides along the active pane region on the right when a
-/// document is active (§5.3) — here folded into the side panel choices; the
-/// panes themselves fill the area.
+/// The side panel's drawn width: [stored], but at most half of [window].
+double webworkSidePanelWidth(double stored, double window) {
+  final cap = window / 2;
+  return stored > cap
+      ? cap.clamp(0, WebworkWorkspaceController.maxSidePanelWidth).toDouble()
+      : stored;
+}
+
+/// The separator between the side panel and the editing area (§2.1): dragging
+/// it sets the side panel's width, which the workspace keeps as a device
+/// setting.
+class _SidePanelSeparator extends StatelessWidget {
+  const _SidePanelSeparator();
+
+  @override
+  Widget build(BuildContext context) {
+    final app = WebworkAppState.of(context);
+    return _Separator(
+      key: const Key('webwork-side-panel-separator'),
+      onDrag: (dx) => app.workspace
+          .setSidePanelWidth(app.workspace.sidePanelWidth + dx),
+    );
+  }
+}
+
+/// The editing area: the open panes laid out horizontally, each as wide as
+/// its share of the panes' weights, with a draggable separator between each
+/// two (§2.2).
 class _EditingArea extends StatelessWidget {
   const _EditingArea();
+
+  /// The separator's width, which is also its grab area.
+  static const double separatorWidth = 6;
 
   @override
   Widget build(BuildContext context) {
     final app = WebworkAppState.of(context);
     final panes = app.workspace.panes;
     if (panes.every((p) => p.isEmpty)) {
-      return const _WelcomePane();
+      // Still a drop target: an Explorer node dragged onto an empty editing
+      // area opens there (§2.2).
+      return const WebworkEmptyPaneTarget(child: _WelcomePane());
     }
-    return Row(
-      children: [
-        for (var i = 0; i < panes.length; i++) ...[
-          if (i > 0) const _PaneSeparator(),
-          Expanded(child: WebworkEditorPane(paneIndex: i)),
-        ],
-      ],
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final width =
+            constraints.maxWidth - separatorWidth * (panes.length - 1);
+        return Row(
+          children: [
+            for (var i = 0; i < panes.length; i++) ...[
+              if (i > 0)
+                _Separator(
+                  key: Key('webwork-pane-separator-$i'),
+                  onDrag: (dx) => app.workspace.resizePanes(i, dx, width),
+                ),
+              Expanded(
+                // Flex is an integer; a thousand steps per unit of weight is
+                // finer than a pixel at any window size.
+                flex: (panes[i].weight * 1000).round().clamp(1, 1 << 30),
+                child: WebworkEditorPane(paneIndex: i),
+              ),
+            ],
+          ],
+        );
+      },
     );
   }
 }
 
-/// A draggable separator between panes (§2.2). 1.0 renders the affordance;
-/// proportional resizing is refined in the app host (equal-share default).
-class _PaneSeparator extends StatelessWidget {
-  const _PaneSeparator();
+/// A vertical separator a mouse or a finger drags sideways.
+class _Separator extends StatelessWidget {
+  final ValueChanged<double> onDrag;
+
+  const _Separator({super.key, required this.onDrag});
 
   @override
   Widget build(BuildContext context) => MouseRegion(
         cursor: SystemMouseCursors.resizeColumn,
-        child: Container(
-          width: 6,
-          color: Theme.of(context).dividerColor,
+        child: GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          onHorizontalDragUpdate: (details) => onDrag(details.delta.dx),
+          child: SizedBox(
+            width: _EditingArea.separatorWidth,
+            child: Center(
+              child: Container(
+                width: 1,
+                color: Theme.of(context).dividerColor,
+              ),
+            ),
+          ),
         ),
       );
 }
@@ -158,22 +221,5 @@ class _WelcomePane extends StatelessWidget {
               .bodyMedium
               ?.copyWith(fontStyle: FontStyle.italic),
         ),
-      );
-}
-
-class _Placeholder extends StatelessWidget {
-  final String label;
-  const _Placeholder(this.label);
-
-  @override
-  Widget build(BuildContext context) => Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Padding(
-            padding: const EdgeInsets.all(8),
-            child: Text(label, style: Theme.of(context).textTheme.titleSmall),
-          ),
-          const Expanded(child: WebworkTocPanel()),
-        ],
       );
 }

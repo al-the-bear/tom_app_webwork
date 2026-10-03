@@ -1,6 +1,10 @@
 import 'package:flutter/foundation.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 
+import 'workspace_layout.dart';
+
+export 'workspace_layout.dart';
+
 /// Per-tab view mode (spec_app_shell §1.3).
 ///
 /// [split] is the desktop/tablet side-by-side form — the source editor beside
@@ -92,7 +96,11 @@ class WebworkPane {
   final List<WebworkTab> tabs;
   int activeIndex;
 
-  WebworkPane({List<WebworkTab>? tabs, this.activeIndex = 0})
+  /// The pane's share of the editing area's width, relative to the other
+  /// panes' — what a separator drag moves (§2.2). Equal shares by default.
+  double weight;
+
+  WebworkPane({List<WebworkTab>? tabs, this.activeIndex = 0, this.weight = 1})
       : tabs = tabs ?? [];
 
   WebworkTab? get activeTab =>
@@ -112,6 +120,20 @@ class WebworkWorkspaceController extends ChangeNotifier {
   /// Maximum number of side-by-side panes (§2.2: a 5th split is refused).
   static const int maxPanes = 4;
 
+  /// The side panel's width before anybody drags it (§2.1).
+  static const double defaultSidePanelWidth = 260;
+
+  /// The narrowest side panel a drag leaves: the Explorer's rows need a
+  /// headline's worth of room beside their indentation.
+  static const double minSidePanelWidth = 180;
+
+  /// The widest side panel a drag makes. The shell further caps it at half the
+  /// window, so the editing area is never the smaller of the two.
+  static const double maxSidePanelWidth = 640;
+
+  /// The narrowest a pane separator drag leaves a pane.
+  static const double minPaneWidth = 96;
+
   /// Open documents by locator, as **handles** rather than bare models.
   ///
   /// The handle is what carries the container revision the next save compares
@@ -123,6 +145,7 @@ class WebworkWorkspaceController extends ChangeNotifier {
   int _activePaneIndex = 0;
   WebworkActivityArea _activityArea = WebworkActivityArea.explorer;
   bool _sidePanelCollapsed = false;
+  double _sidePanelWidth = defaultSidePanelWidth;
 
   /// The open handles by locator.
   Map<String, WebworkOpenDocument> get openDocuments =>
@@ -146,6 +169,18 @@ class WebworkWorkspaceController extends ChangeNotifier {
   WebworkPane get activePane => _panes[_activePaneIndex];
   WebworkActivityArea get activityArea => _activityArea;
   bool get sidePanelCollapsed => _sidePanelCollapsed;
+
+  /// The side panel's width, a device setting (§2.1).
+  double get sidePanelWidth => _sidePanelWidth;
+
+  /// Sets the side panel's width, clamped to
+  /// [minSidePanelWidth]..[maxSidePanelWidth].
+  void setSidePanelWidth(double width) {
+    final next = width.clamp(minSidePanelWidth, maxSidePanelWidth).toDouble();
+    if (next == _sidePanelWidth) return;
+    _sidePanelWidth = next;
+    notifyListeners();
+  }
 
   WebworkTab? get activeTab => activePane.activeTab;
 
@@ -252,14 +287,22 @@ class WebworkWorkspaceController extends ChangeNotifier {
   /// Opens [sectionId] of [locator] as a tab. If a tab for that section already
   /// exists in the target pane it is revealed instead of duplicated. When
   /// [split] is true a new pane is created first (subject to [maxPanes]).
+  ///
+  /// [newPaneAt] opens it in a new pane inserted at that index instead — a
+  /// drop on a pane's edge (§2.2) — beside [paneIndex]. At [maxPanes] no pane
+  /// is created and the section opens in [paneIndex].
   WebworkTab openSection({
     required String locator,
     required String sectionId,
     int? paneIndex,
     bool split = false,
+    int? newPaneAt,
   }) {
     var targetIndex = paneIndex ?? _activePaneIndex;
-    if (split) {
+    if (newPaneAt != null) {
+      final created = insertPane(newPaneAt, beside: targetIndex);
+      if (created != -1) targetIndex = created;
+    } else if (split) {
       final created = splitRight(sourcePaneIndex: targetIndex);
       if (created != -1) targetIndex = created;
     }
@@ -326,8 +369,10 @@ class WebworkWorkspaceController extends ChangeNotifier {
       from.activeIndex = from.tabs.length - 1;
     }
     // Removing a pane before the target shifts the target index left by one.
+    // The source pane specifically: a pane just created for this move is
+    // empty too, and is the one place the tab must not lose.
     var target = toPaneIndex;
-    final removed = _pruneEmptyPanes();
+    final removed = _removeIfEmpty(fromPaneIndex);
     if (removed != -1 && removed < target) target -= 1;
     final to = _panes[target];
     final insertAt = (toTabIndex ?? to.tabs.length).clamp(0, to.tabs.length);
@@ -342,13 +387,76 @@ class WebworkWorkspaceController extends ChangeNotifier {
   /// Splits right of [sourcePaneIndex] (default active), creating an empty pane.
   /// Returns the new pane index, or -1 when already at [maxPanes].
   int splitRight({int? sourcePaneIndex}) {
+    final source = sourcePaneIndex ?? _activePaneIndex;
+    return insertPane(source + 1, beside: source);
+  }
+
+  /// Inserts an empty pane at [at] and makes it active; answers its index, or
+  /// -1 when already at [maxPanes] (§2.2: a 5th split is refused).
+  ///
+  /// The new pane takes half of [beside]'s width — the pane that was split —
+  /// so every other pane keeps the width it had.
+  int insertPane(int at, {int? beside}) {
     if (_panes.length >= maxPanes) return -1;
-    final at = (sourcePaneIndex ?? _activePaneIndex) + 1;
-    final pane = WebworkPane();
-    _panes.insert(at, pane);
-    _activePaneIndex = at;
+    final index = at.clamp(0, _panes.length);
+    final neighbour =
+        _panes[(beside ?? (index == 0 ? 0 : index - 1)).clamp(0, _panes.length - 1)];
+    final half = neighbour.weight / 2;
+    neighbour.weight = half;
+    _panes.insert(index, WebworkPane(weight: half));
+    _activePaneIndex = index;
     notifyListeners();
-    return at;
+    return index;
+  }
+
+  /// Moves a tab into a new pane inserted at [at] — a tab dropped on a pane's
+  /// edge (§2.2), [beside] being the pane whose edge it was. Answers false at
+  /// [maxPanes], when nothing moves.
+  ///
+  /// A pane's only tab dropped on that pane's own edge is left alone: moving
+  /// it would empty the pane it came from, which closes, and leave the same
+  /// arrangement under a different width.
+  bool moveTabToNewPane({
+    required int fromPaneIndex,
+    required int fromTabIndex,
+    required int at,
+    int? beside,
+  }) {
+    if (_panes.length >= maxPanes) return false;
+    final from = _panes[fromPaneIndex];
+    if (fromTabIndex < 0 || fromTabIndex >= from.tabs.length) return false;
+    if (from.tabs.length == 1 &&
+        (at == fromPaneIndex || at == fromPaneIndex + 1)) {
+      return true;
+    }
+    final created = insertPane(at, beside: beside);
+    if (created == -1) return false;
+    moveTab(
+      fromPaneIndex: fromPaneIndex >= created ? fromPaneIndex + 1 : fromPaneIndex,
+      fromTabIndex: fromTabIndex,
+      toPaneIndex: created,
+      toTabIndex: 0,
+    );
+    return true;
+  }
+
+  /// Moves the separator in front of pane [paneIndex] by [delta] logical
+  /// pixels in an editing area [width] wide (§2.2): the panes either side of
+  /// it trade width, and neither drops below [minPaneWidth] — or half their
+  /// combined width, where the two together are narrower than that allows.
+  void resizePanes(int paneIndex, double delta, double width) {
+    if (paneIndex <= 0 || paneIndex >= _panes.length || width <= 0) return;
+    final left = _panes[paneIndex - 1];
+    final right = _panes[paneIndex];
+    final total = _panes.fold<double>(0, (sum, p) => sum + p.weight);
+    final pair = left.weight + right.weight;
+    final floor = (minPaneWidth / width * total).clamp(0, pair / 2).toDouble();
+    final next =
+        (left.weight + delta / width * total).clamp(floor, pair - floor).toDouble();
+    if (next == left.weight) return;
+    left.weight = next;
+    right.weight = pair - next;
+    notifyListeners();
   }
 
   /// Splits [sourcePaneIndex] right and moves the given tab into the new pane.
@@ -424,7 +532,110 @@ class WebworkWorkspaceController extends ChangeNotifier {
     if (_documents.containsKey(locator)) notifyListeners();
   }
 
+  // --- Persistence (§2.2) ---------------------------------------------------
+
+  /// The arrangement as it stands, for device settings.
+  WebworkWorkspaceLayout get layout => WebworkWorkspaceLayout(
+        sidePanelWidth: _sidePanelWidth,
+        documents: _documents.keys.toList(),
+        activePane: _activePaneIndex,
+        panes: [
+          for (final pane in _panes)
+            WebworkPaneLayout(
+              weight: pane.weight,
+              activeIndex: pane.activeIndex,
+              tabs: [
+                for (final tab in pane.tabs)
+                  WebworkTabLayout(
+                    document: tab.documentLocator,
+                    section: tab.sectionId,
+                    viewMode: tab.viewMode,
+                  ),
+              ],
+            ),
+        ],
+      );
+
+  /// Whether nothing is open and no pane holds a tab — the state a start is
+  /// in before it restores anything.
+  bool get isPristine =>
+      _documents.isEmpty && _panes.every((pane) => pane.isEmpty);
+
+  /// Takes the documents a restore re-opened and lays out [layout]'s panes
+  /// over them (§2.2).
+  ///
+  /// A tab whose document did not re-open, or whose section the document no
+  /// longer holds, is dropped; a pane left with no tab goes with it, and the
+  /// active tab and pane follow what remains. [opened] is registered whatever
+  /// the workspace holds — but the panes are replaced only while they are
+  /// all empty: a user who opened something while the start was still
+  /// reading its settings has arranged the area already, and that wins over
+  /// the arrangement remembered from last time.
+  void restoreLayout(
+    Iterable<WebworkOpenDocument> opened,
+    WebworkWorkspaceLayout layout,
+  ) {
+    for (final open in opened) {
+      _documents[open.locator] = open;
+    }
+    if (layout.sidePanelWidth case final width?) {
+      _sidePanelWidth =
+          width.clamp(minSidePanelWidth, maxSidePanelWidth).toDouble();
+    }
+    if (_panes.every((pane) => pane.isEmpty)) {
+      final restored = <WebworkPane>[];
+      var activePane = 0;
+      for (var p = 0; p < layout.panes.length; p++) {
+        if (restored.length == maxPanes) break;
+        final remembered = layout.panes[p];
+        final tabs = <WebworkTab>[];
+        var active = 0;
+        for (var t = 0; t < remembered.tabs.length; t++) {
+          final tab = remembered.tabs[t];
+          final document = _documents[tab.document]?.document;
+          if (document == null || !document.sections.containsKey(tab.section)) {
+            continue;
+          }
+          if (t <= remembered.activeIndex) active = tabs.length;
+          tabs.add(WebworkTab(
+            documentLocator: tab.document,
+            sectionId: tab.section,
+            viewMode: tab.viewMode,
+          ));
+        }
+        if (tabs.isEmpty) continue;
+        if (p <= layout.activePane) activePane = restored.length;
+        restored.add(WebworkPane(
+          tabs: tabs,
+          activeIndex: active.clamp(0, tabs.length - 1),
+          weight: remembered.weight,
+        ));
+      }
+      if (restored.isNotEmpty) {
+        _panes
+          ..clear()
+          ..addAll(restored);
+        _activePaneIndex = activePane.clamp(0, restored.length - 1);
+      }
+    }
+    notifyListeners();
+  }
+
   // --- Internal ------------------------------------------------------------
+
+  /// Removes the pane at [index] when it is empty and not the last pane.
+  /// Returns [index] when it was removed, -1 otherwise. Adjusts
+  /// [_activePaneIndex].
+  int _removeIfEmpty(int index) {
+    if (_panes.length <= 1 || !_panes[index].isEmpty) return -1;
+    _panes.removeAt(index);
+    if (_activePaneIndex >= _panes.length) {
+      _activePaneIndex = _panes.length - 1;
+    } else if (_activePaneIndex > index) {
+      _activePaneIndex -= 1;
+    }
+    return index;
+  }
 
   /// Removes the first empty pane (never the last pane). Returns its former
   /// index, or -1 if none was removed. Adjusts [_activePaneIndex].

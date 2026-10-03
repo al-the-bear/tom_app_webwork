@@ -276,6 +276,9 @@ class _WebworkSectionSourceViewState extends State<WebworkSectionSourceView> {
     super.dispose();
   }
 
+  /// Below this width the Revert and Apply commands are drawn as icons.
+  static const double _labelledCommandsFloor = 280;
+
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
@@ -286,38 +289,63 @@ class _WebworkSectionSourceViewState extends State<WebworkSectionSourceView> {
       children: [
         Padding(
           padding: const EdgeInsets.fromLTRB(12, 8, 4, 0),
-          child: Row(
-            children: [
-              Tooltip(
-                message: 'The id is read-only: identity is never hand-edited',
-                child: Icon(
-                  Icons.lock_outline,
-                  size: 14,
-                  color: theme.disabledColor,
-                ),
-              ),
-              const SizedBox(width: 6),
-              Expanded(
-                child: Text(
-                  'id: ${widget.section.id}',
-                  key: const Key('webwork-source-id'),
-                  maxLines: 1,
-                  softWrap: false,
-                  overflow: TextOverflow.ellipsis,
-                  style: mono?.copyWith(color: theme.disabledColor),
-                ),
-              ),
-              TextButton(
-                key: const Key('webwork-source-revert'),
-                onPressed: _pending ? _revert : null,
-                child: const Text('Revert'),
-              ),
-              TextButton(
-                key: const Key('webwork-source-apply'),
-                onPressed: _pending ? _commit : null,
-                child: const Text('Apply'),
-              ),
-            ],
+          // A side-by-side half of a narrow pane is a few hundred pixels: the
+          // two commands drop their labels there rather than push the id off
+          // the row and the row past its edge.
+          child: LayoutBuilder(
+            builder: (context, constraints) {
+              final compact = constraints.maxWidth < _labelledCommandsFloor;
+              return Row(
+                children: [
+                  Tooltip(
+                    message: 'The id is read-only: identity is never hand-edited',
+                    child: Icon(
+                      Icons.lock_outline,
+                      size: 14,
+                      color: theme.disabledColor,
+                    ),
+                  ),
+                  const SizedBox(width: 6),
+                  Expanded(
+                    child: Text(
+                      'id: ${widget.section.id}',
+                      key: const Key('webwork-source-id'),
+                      maxLines: 1,
+                      softWrap: false,
+                      overflow: TextOverflow.ellipsis,
+                      style: mono?.copyWith(color: theme.disabledColor),
+                    ),
+                  ),
+                  if (compact) ...[
+                    IconButton(
+                      key: const Key('webwork-source-revert'),
+                      visualDensity: VisualDensity.compact,
+                      tooltip: 'Revert',
+                      onPressed: _pending ? _revert : null,
+                      icon: const Icon(Icons.undo, size: 18),
+                    ),
+                    IconButton(
+                      key: const Key('webwork-source-apply'),
+                      visualDensity: VisualDensity.compact,
+                      tooltip: 'Apply',
+                      onPressed: _pending ? _commit : null,
+                      icon: const Icon(Icons.check, size: 18),
+                    ),
+                  ] else ...[
+                    TextButton(
+                      key: const Key('webwork-source-revert'),
+                      onPressed: _pending ? _revert : null,
+                      child: const Text('Revert'),
+                    ),
+                    TextButton(
+                      key: const Key('webwork-source-apply'),
+                      onPressed: _pending ? _commit : null,
+                      child: const Text('Apply'),
+                    ),
+                  ],
+                ],
+              );
+            },
           ),
         ),
         if (_error case final error?)

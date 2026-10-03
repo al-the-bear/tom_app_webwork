@@ -459,15 +459,24 @@ void main() {
       expect(d.childrenOf(d.a, a0), [a1, a2, a5]);
       expect(d.app.undoFor(locA)!.undoCount, before);
 
-      // The root and an embedded slot offer no drag at all.
-      Finder draggable(String id) => find.ancestor(
+      // The root and an embedded slot are dragged — onto a pane, to open
+      // them there (D4 §2.2, WONEQR39-B4) — but carry no move the tree
+      // accepts: dropped on a row, nothing happens and nothing is refused.
+      WebworkExplorerSlot slotOf(String id) => tester
+          .widget<Draggable<WebworkExplorerSlot>>(find.ancestor(
             of: row(id),
             matching: find.byType(Draggable<WebworkExplorerSlot>),
-          );
-      expect(draggable(a1), findsOneWidget);
-      expect(draggable(a0), findsNothing);
+          ))
+          .data!;
+      expect(slotOf(a1).movable, isTrue);
+      expect(slotOf(a0).movable, isFalse);
       expect(row(a6), findsOneWidget);
-      expect(draggable(a6), findsNothing);
+      expect(slotOf(a6).movable, isFalse);
+      ScaffoldMessenger.of(tester.element(row(a1))).clearSnackBars();
+      await tester.pumpAndSettle();
+      await dragRow(tester, a6, a1, dy: 0.1);
+      expect(find.byKey(const Key('webwork-tree-move-refused')), findsNothing);
+      expect(d.childrenOf(d.a, a2), [a3, a4, a6]);
 
       // And the rule itself, for what a drag cannot reach.
       const intro = WebworkExplorerSlot(

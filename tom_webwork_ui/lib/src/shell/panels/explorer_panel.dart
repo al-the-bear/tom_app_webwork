@@ -100,11 +100,25 @@ class _WebworkExplorerPanelState extends State<WebworkExplorerPanel> {
       sectionId: active?.sectionId,
       key: _activeRow,
     );
+    // D4 §2.1: the Categories area's filter. The sections that carry it —
+    // effective, with `/`-descendants — and, so they stay where they are, the
+    // path down to each.
+    final filter = app.effectiveCategoryFilter;
+    final matching = filter == null
+        ? null
+        : {
+            for (final entry in app.search.entries)
+              if (entry.categoriesEffective
+                  .any((c) => webworkCoversPath(filter, c)))
+                entry.sectionId,
+          };
 
     return Column(
       key: const Key('webwork-explorer-panel'),
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
+        if (filter != null)
+          _CategoryFilterBar(category: filter),
         if (explorer.selection.length > 1)
           _BulkBar(
             locator: explorer.selectionLocator!,
@@ -123,6 +137,7 @@ class _WebworkExplorerPanelState extends State<WebworkExplorerPanel> {
                         document: entry.value,
                         unsaved: unsaved,
                         reveal: reveal,
+                        matching: matching,
                       ),
                   ],
                 ),
@@ -176,11 +191,15 @@ class _DocumentTree extends StatelessWidget {
   final Set<String> unsaved;
   final _RevealTarget reveal;
 
+  /// The ids of the sections the category filter keeps, or null unfiltered.
+  final Set<String>? matching;
+
   const _DocumentTree({
     required this.locator,
     required this.document,
     required this.unsaved,
     required this.reveal,
+    required this.matching,
   });
 
   /// The section ids in the order their rows are drawn — what a ⇧-click
@@ -189,13 +208,35 @@ class _DocumentTree extends StatelessWidget {
     WebworkExplorerController explorer,
     String locator,
     WebworkTreeNode node,
+    Set<String>? shown,
     List<String> into,
   ) {
     if (!node.unresolved) into.add(node.sectionId);
     if (explorer.isFolded(locator, node)) return;
     for (final child in node.children) {
-      _visible(explorer, locator, child, into);
+      if (shown != null &&
+          !shown.contains(WebworkExplorerController.nodeKey(locator, child))) {
+        continue;
+      }
+      _visible(explorer, locator, child, shown, into);
     }
+  }
+
+  /// Collects the fold keys of the nodes a filter keeps: those whose section
+  /// it [matching] and every node on the path down to one. Answers whether
+  /// [node] is kept.
+  static bool _keep(
+    String locator,
+    WebworkTreeNode node,
+    Set<String> matching,
+    Set<String> into,
+  ) {
+    var kept = !node.unresolved && matching.contains(node.sectionId);
+    for (final child in node.children) {
+      if (_keep(locator, child, matching, into)) kept = true;
+    }
+    if (kept) into.add(WebworkExplorerController.nodeKey(locator, node));
+    return kept;
   }
 
   @override
@@ -205,8 +246,15 @@ class _DocumentTree extends StatelessWidget {
     // another open document rendered as `unresolved` in the Explorer while
     // sitting in a tab two panes over.
     final root = app.treeBuilder.build(document, resolver: app.resolver);
+    final filter = matching;
+    Set<String>? shown;
+    if (filter != null && root != null) {
+      shown = {};
+      // A document with nothing in the category is left out altogether.
+      if (!_keep(locator, root, filter, shown)) return const SizedBox.shrink();
+    }
     final visible = <String>[];
-    if (root != null) _visible(app.explorer, locator, root, visible);
+    if (root != null) _visible(app.explorer, locator, root, shown, visible);
     return Column(
       key: Key('webwork-explorer-document-$locator'),
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -240,6 +288,7 @@ class _DocumentTree extends StatelessWidget {
             unsaved: unsaved,
             visible: visible,
             reveal: reveal,
+            shown: shown,
           ),
       ],
     );
@@ -260,6 +309,9 @@ class _TreeRow extends StatefulWidget {
   final List<String> visible;
   final _RevealTarget reveal;
 
+  /// The fold keys a category filter keeps, or null when nothing filters.
+  final Set<String>? shown;
+
   const _TreeRow({
     required this.locator,
     required this.document,
@@ -269,6 +321,7 @@ class _TreeRow extends StatefulWidget {
     required this.unsaved,
     required this.visible,
     required this.reveal,
+    required this.shown,
   });
 
   @override
@@ -289,6 +342,7 @@ class _TreeRowState extends State<_TreeRow> {
         sectionId: node.sectionId,
         parentId: widget.parentId,
         index: widget.index,
+        movable: _movable,
       );
 
   /// Whether the row's section is one of this tree's document's own — what a
@@ -296,8 +350,10 @@ class _TreeRowState extends State<_TreeRow> {
   bool get _held =>
       !node.unresolved && widget.document.sections.containsKey(node.sectionId);
 
-  /// Whether this row's slot can be dragged: a slot of this document, not the
-  /// root, and not an embedded one (see [webworkMoveTreeSlot]).
+  /// Whether this row's slot can be moved within the tree: a slot of this
+  /// document, not the root, and not an embedded one (see
+  /// [webworkMoveTreeSlot]). Every resolved row can be dragged — onto a pane,
+  /// to open it there (D4 §2.2) — but only these are accepted by the tree.
   bool get _movable {
     final parentId = widget.parentId;
     final index = widget.index;
@@ -494,7 +550,7 @@ class _TreeRowState extends State<_TreeRow> {
     // Each layer is its own final: the drag target's builder is a closure,
     // and one that captured a reassigned variable would build itself.
     final Widget dragged;
-    if (_movable) {
+    if (!node.unresolved && unloaded == null) {
       final platform = Theme.of(context).platform;
       final touch = platform == TargetPlatform.android ||
           platform == TargetPlatform.iOS ||
@@ -521,7 +577,7 @@ class _TreeRowState extends State<_TreeRow> {
 
     final row = DragTarget<WebworkExplorerSlot>(
       onWillAcceptWithDetails: (details) =>
-          details.data.locator == locator,
+          details.data.locator == locator && details.data.movable,
       onMove: (details) {
         final zone = _zone(details.offset);
         if (zone != _hover) setState(() => _hover = zone);
@@ -539,16 +595,20 @@ class _TreeRowState extends State<_TreeRow> {
         if (revealKey != null) KeyedSubtree(key: revealKey, child: row) else row,
         if (!folded)
           for (var i = 0; i < node.children.length; i++)
-            _TreeRow(
-              locator: locator,
-              document: widget.document,
-              node: node.children[i],
-              parentId: node.sectionId,
-              index: i,
-              unsaved: widget.unsaved,
-              visible: widget.visible,
-              reveal: widget.reveal,
-            ),
+            if (widget.shown?.contains(WebworkExplorerController.nodeKey(
+                    locator, node.children[i])) ??
+                true)
+              _TreeRow(
+                locator: locator,
+                document: widget.document,
+                node: node.children[i],
+                parentId: node.sectionId,
+                index: i,
+                unsaved: widget.unsaved,
+                visible: widget.visible,
+                reveal: widget.reveal,
+                shown: widget.shown,
+              ),
       ],
     );
   }
@@ -754,6 +814,43 @@ class _BulkBar extends StatelessWidget {
             tooltip: 'Clear the selection',
             icon: const Icon(Icons.close, size: 18),
             onPressed: explorer.clearSelection,
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// The Categories area's filter, as the Explorer shows it: which category the
+/// tree is narrowed to, and the way back to the whole tree.
+class _CategoryFilterBar extends StatelessWidget {
+  final String category;
+
+  const _CategoryFilterBar({required this.category});
+
+  @override
+  Widget build(BuildContext context) {
+    final app = WebworkAppState.of(context);
+    return Container(
+      key: const Key('webwork-explorer-category-filter'),
+      color: Theme.of(context).colorScheme.secondaryContainer,
+      padding: const EdgeInsets.fromLTRB(8, 2, 0, 2),
+      child: Row(
+        children: [
+          const Icon(Icons.filter_alt_outlined, size: 16),
+          const SizedBox(width: 4),
+          Expanded(
+            child: Text(
+              'Category: $category',
+              overflow: TextOverflow.ellipsis,
+            ),
+          ),
+          IconButton(
+            key: const Key('webwork-explorer-category-filter-clear'),
+            visualDensity: VisualDensity.compact,
+            tooltip: 'Show every section',
+            icon: const Icon(Icons.close, size: 16),
+            onPressed: () => app.setCategoryFilter(null),
           ),
         ],
       ),

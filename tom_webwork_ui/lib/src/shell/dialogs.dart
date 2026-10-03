@@ -13,6 +13,8 @@ library;
 import 'package:flutter/material.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 
+import 'app_state.dart';
+
 /// Result of the create-document dialog (spec_app_shell §4.1, W10).
 class WebworkCreateRequest {
   final String title;
@@ -533,21 +535,32 @@ final class WebworkPickElsewhere extends WebworkLocationPick {
 /// only on true. Forgetting touches **nothing stored at** the location — the
 /// group is a list of places the shell offers, not a list of places the user
 /// is allowed to open — which is why the row says "Forget" and not "Delete".
+///
+/// A location forgotten here leaves the Explorer's LOCATIONS at once: the
+/// shell is told through [WebworkAppState.locationsChanged], found from the
+/// calling [context] — the sheet's own route sits above the app scope, so it
+/// is looked up before the sheet opens.
 Future<WebworkLocationPick?> showWebworkLocationPicker(
   BuildContext context, {
   required List<WebworkStorageLocation> locations,
   required Future<bool> Function(BuildContext context, String locator)
       onForget,
   required List<WebworkStorageTier> tiers,
-}) =>
-    showModalBottomSheet<WebworkLocationPick>(
-      context: context,
-      builder: (context) => _LocationPicker(
-        locations: locations,
-        onForget: onForget,
-        tiers: tiers,
-      ),
-    );
+}) {
+  final app = WebworkAppState.maybeOf(context);
+  return showModalBottomSheet<WebworkLocationPick>(
+    context: context,
+    builder: (context) => _LocationPicker(
+      locations: locations,
+      onForget: (context, locator) async {
+        final forgotten = await onForget(context, locator);
+        if (forgotten) app?.locationsChanged();
+        return forgotten;
+      },
+      tiers: tiers,
+    ),
+  );
+}
 
 class _LocationPicker extends StatefulWidget {
   final List<WebworkStorageLocation> locations;

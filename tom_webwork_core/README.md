@@ -1597,6 +1597,7 @@ map is **data**: nothing is interpolated into a sentence on the way in.
 | `document.key.required` | info | `WebworkDocumentStore` | A KDBX container needed a key this device did not hold, so the P8 prompt follows: `locator`, `step` |
 | `document.open.failed`, `document.create.failed`, `document.save.failed`, `document.convert.failed` | warn when retryable, else error | the shell's storage step | The backend refused: `locator`, `step`, `error`, `cause` (for a commit that did not land), `retryable`, `kind` and `retryAfterMs` for a rate limit |
 | `document.opened.incomplete` | info | the shell | A document opened with sections it could not resolve: `locator`, `sections` |
+| `workspace.restore.skipped` | warn | the shell's start-up restore | A document the stored D4 §2.2 arrangement names was not reopened — it needed a key or a token, which a restore never prompts for, or it could not be opened: `locator` |
 | `document.reverse` | error | the undo stack | An undo or redo the document refused: `error` |
 | `sync.cycle` | debug when nothing moved; info; warn when refused or conflicted | `WebworkSyncEngine` | One D28 cycle: `locator`, `outcome` (`synced`, `journaled`, `unqueued` — offline and the journal refused it too, `rate-limited`, `unreachable`, `contended`, `key-required`, `failed`), `pulled`, `pushed`, `journalDrained`, `conflicts`, `pending`, `error`, `kind`, `until` |
 | `sync.heads.refused` | warn | `WebworkSyncScheduler` | A backend refused the batched head read for quota: `backend`, `locators`, `kind`, `until` |

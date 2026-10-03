@@ -19,6 +19,7 @@ import '../scripting/script_source_editor.dart';
 import '../scripting/script_controller.dart';
 import '../sync/sync_controller.dart';
 import 'cache_controller.dart';
+import 'layout_persistence.dart';
 import 'preferences_controller.dart';
 import 'panels/settings_storage_banner.dart';
 import 'protected_clipboard_port.dart';
@@ -283,6 +284,61 @@ class WebworkAppState extends ChangeNotifier {
   /// The Explorer's folds, selection and sub-panels (D4 §6.1), kept here so
   /// they outlive the panel, which is rebuilt whenever the area switches.
   final WebworkExplorerController explorer = WebworkExplorerController();
+
+  /// D4 §2.1/§2.2: writes the side panel's width and the pane arrangement to
+  /// device settings once the composition root binds its `write` and a
+  /// restore has armed it.
+  late final WebworkLayoutPersistence layoutPersistence =
+      WebworkLayoutPersistence(workspace);
+
+  /// The category the Categories area filters by (D4 §2.1), or null.
+  ///
+  /// One value for the Explorer and the Search area alike, because the area
+  /// exists to answer one question — "show me what is in `docs`" — and two
+  /// filters would let the Explorer and the results disagree about it. A
+  /// category with descendants filters to them too (D2 §3.2: `docs` covers
+  /// `docs/api`). It lapses where it is read when no open section carries it
+  /// any more, as the Search area's own dropdown always did.
+  String? get categoryFilter => _categoryFilter;
+  String? _categoryFilter;
+
+  void setCategoryFilter(String? category) {
+    if (_categoryFilter == category) return;
+    _categoryFilter = category;
+    notifyListeners();
+  }
+
+  /// The filter as it applies to the open documents now: null when nothing
+  /// open carries it, so a lapsed filter never hides every row.
+  String? get effectiveCategoryFilter {
+    final category = _categoryFilter;
+    if (category == null) return null;
+    for (final entry in search.entries) {
+      if (entry.categoriesEffective.any((c) => webworkCoversPath(category, c))) {
+        return category;
+      }
+    }
+    return null;
+  }
+
+  /// Says that the host's registered locations changed — a D3 §6 forget —
+  /// so the Explorer's LOCATIONS rows, which read them on every build, are
+  /// drawn again at once rather than at the next unrelated change.
+  void locationsChanged() => notifyListeners();
+
+  /// The open document that holds [sectionId], preferring [locator]: what a
+  /// row of [locator]'s tree opens. A row may stand for a section held by
+  /// another open document, through a cross-document reference.
+  String? holderOf(String locator, String sectionId) {
+    if (workspace.documents[locator]?.sections.containsKey(sectionId) ??
+        false) {
+      return locator;
+    }
+    for (final entry in workspace.documents.entries) {
+      if (entry.value.sections.containsKey(sectionId)) return entry.key;
+    }
+    return null;
+  }
 
   /// The block a content-type editor last reported as selected (D2 §4.1), or
   /// null for a section-level anchor. See [setBlockSelection].
@@ -806,6 +862,7 @@ class WebworkAppState extends ChangeNotifier {
   @override
   void dispose() {
     _disposed = true;
+    layoutPersistence.dispose();
     // A protected value must not outlive the window that copied it.
     unawaited(protectedClipboard.clearNow());
     referenced.removeListener(notifyListeners);

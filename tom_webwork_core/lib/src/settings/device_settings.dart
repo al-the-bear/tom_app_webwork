@@ -76,6 +76,23 @@ class WebworkDeviceSettings {
   /// the user who signs in.
   static const formulaBackendKey = 'formulaBackend';
 
+  /// D4 §2.1: how wide the desktop side panel is on this device, in logical
+  /// pixels.
+  ///
+  /// Device-scoped because it is a fact about a screen: the width that suits a
+  /// 27-inch monitor is wrong on a laptop the same user signs in on (D3 §1.1
+  /// lists window and pane layout among the device keys).
+  static const sidePanelWidthKey = 'sidePanelWidth';
+
+  /// D4 §2.2: the editing area as it was left — which documents were open,
+  /// the panes, their proportions and their tabs — restored on the next start.
+  ///
+  /// A mapping the shell owns the shape of; this class stores it verbatim, as
+  /// it stores every key it does not interpret. Device-scoped as D3 §1.1's
+  /// "last-open state": the documents open on one machine say nothing about
+  /// what should open on another.
+  static const workspaceLayoutKey = 'workspaceLayout';
+
   final String locator;
   final WebworkStorage storage;
 
@@ -169,6 +186,27 @@ class WebworkDeviceSettings {
   }
 
   set formulaBackend(String? id) => this[formulaBackendKey] = id;
+
+  /// D4 §2.1: the side panel's width, or null when this device states none and
+  /// the shell's default applies. A value that is not a positive number states
+  /// nothing.
+  double? get sidePanelWidth {
+    final value = _values[sidePanelWidthKey];
+    return value is num && value > 0 ? value.toDouble() : null;
+  }
+
+  set sidePanelWidth(double? width) => this[sidePanelWidthKey] = width;
+
+  /// D4 §2.2: the stored editing-area arrangement, or null when this device
+  /// states none. A value that is not a mapping states nothing; what is inside
+  /// one is the shell's to read.
+  Map<String, Object?>? get workspaceLayout {
+    final value = _values[workspaceLayoutKey];
+    return value is Map ? value.cast<String, Object?>() : null;
+  }
+
+  set workspaceLayout(Map<String, Object?>? layout) =>
+      this[workspaceLayoutKey] = layout;
 
   /// Reads the file, treating "no file" as "an empty file".
   ///

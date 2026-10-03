@@ -24,11 +24,18 @@ class WebworkExplorerSlot {
   /// The slot's position in [parentId]'s children, or null for a root row.
   final int? index;
 
+  /// Whether the tree accepts the slot as a move — false for the root and an
+  /// embedded slot, which [webworkMoveTreeSlot] would refuse. Such a row is
+  /// still dragged, to open it in a pane (D4 §2.2); the tree's rows just do
+  /// not offer to take it.
+  final bool movable;
+
   const WebworkExplorerSlot({
     required this.locator,
     required this.sectionId,
     this.parentId,
     this.index,
+    this.movable = true,
   });
 }
 

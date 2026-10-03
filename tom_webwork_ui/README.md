@@ -10,8 +10,10 @@ more than one document at once:
   phone shell in either orientation. `WebworkAppState` is the composition root
   the widgets read: workspace, lifecycle, keys, registry, search, tree, sync.
 - **`WebworkWorkspaceController`** — panes and tabs. Up to **four** side-by-side
-  panes (a fifth split is refused, §2.2), each with its own tabs, tabs draggable
-  between panes. Documents are held as **`WebworkOpenDocument` handles**, not
+  panes (a fifth split is refused, §2.2), each with its own tabs and its own
+  share of the width (`WebworkPane.weight`), tabs draggable between panes and
+  onto a pane's edge to split it. Its `layout` is the `WebworkWorkspaceLayout`
+  written to device settings and restored on start. Documents are held as **`WebworkOpenDocument` handles**, not
   bare models, because the handle carries the container revision the next save
   compares against.
 - **`WebworkWorkspaceController.resolver`** — the open documents as a
@@ -911,6 +913,16 @@ outline. The counts are the comments, todos and appointments the folder's
 annotation store holds for the section, each shown only when non-zero, and
 absent when no store is open.
 
+The chips are **editable** (W3): an own chip carries a `×`, and `+add` ends
+the row — or, for a section with no chip and no count, sits on the first row
+as an icon, where a pane is wide enough for it. Both go through
+`webworkEditSectionCategories`, the Explorer's bulk-category edit with a
+one-section selection, so each is **one** undo entry and the list keeps its
+§3.1 mode: an inheriting list gains `+name`, and removing a replace list's
+last name writes `-name` rather than leaving an empty list that would inherit.
+`+add` refuses a name D2 §3.2 refuses, with the reason. An inherited chip has
+no `×` — it is removed where it is set.
+
 **The source view** (`WebworkSectionSourceView`, §1.3) is the frame's, not a
 body's: it is the section's canonical §3.4 fragment
 (`webworkSectionSourceText`), the same text for every type, so no registered
@@ -1000,7 +1012,10 @@ view state — folds, selection, which sub-panels are open — is a
 - **A dirty dot** marks every section in an open document's
   `WebworkDocument.unsavedSectionIds`, beside the document's own dot.
 - **Drag** a row onto the top or bottom third of another to put it beside that
-  row, onto the middle to put it inside. `webworkMoveTreeSlot` writes it as one
+  row, onto the middle to put it inside. (Dropped on a pane instead, a row
+  opens there — see *Panes* below. The root and an embedded row are dragged
+  too, for that, and the tree's rows simply do not take them:
+  `WebworkExplorerSlot.movable`.) `webworkMoveTreeSlot` writes it as one
   §2.3 `moveChild` — **one undo entry** — and refuses, with the reason shown, a
   move of the root, a move into the section's own subtree (followed across
   references), a move into another document, and a move of an *embedded* slot,
@@ -1019,6 +1034,13 @@ view state — folds, selection, which sub-panels are open — is a
   and `runWebworkOpen`. A host whose actions also implement
   `WebworkLocationBrowser` (both roots do) lists the registered locations as
   rows, each opening from that place. With no host the section is absent.
+  A location forgotten in the picker (D3 §6) leaves the rows at once:
+  `showWebworkLocationPicker` tells the app state
+  (`WebworkAppState.locationsChanged`), found from the calling context because
+  the sheet's route sits above the app scope.
+- **The category filter** of the Categories area narrows the tree to the
+  sections that carry the category, with the path down to each, and leaves out
+  a document holding none; a bar at the top says which category and lifts it.
 
 **The breadcrumb** (§6.2) ends in a small arrow when the open section has
 siblings: `WebworkBreadcrumbSiblings` lists every child slot of its parent that
@@ -1026,13 +1048,73 @@ an open document holds (`webworkBreadcrumbSiblings`), the open one shown and not
 offered, and choosing one opens it — in its own document when the slot is a
 reference.
 
-**Search** (§6.4 / W16) adds a category filter beside the type filter. Its
-choices are every effective category in the index plus each one's ancestors
+**Search** (§6.4 / W16) adds a category filter beside the type filter — the
+app's one `WebworkAppState.categoryFilter`, which the Categories area sets
+too. Its choices are every effective category in the index plus each one's ancestors
 (`webworkSearchCategories`), and core's `WebworkSearchQuery.category` matches
 descendants, so `docs` finds `docs/api`. Each hit shows a snippet: the text
 around the first query term (`webworkSearchSnippet`), matched as the index
 matches. A password section is indexed by its Title alone and says *(Title
 match only)* instead.
+
+## The Categories area, the side panel and panes (D4 §2.1–§2.2)
+
+**The Categories area** (`WebworkCategoriesPanel`) is the category hierarchy of
+the open documents, built from the index's **effective** sets — so a section
+inside a `docs` container is in `docs` whether its own list says so or not —
+with every ancestor of each path (`docs/api` lists `docs` too), ordered as a
+tree (`webworkCompareCategoryPaths`). Each row counts the sections it holds,
+descendants included (D2 §3.2), lists them when tapped (a listed section opens
+in the active pane), and carries a **filter toggle**. The filter is
+`WebworkAppState.categoryFilter`, one value for the Explorer and Search alike;
+it lapses where it is read (`effectiveCategoryFilter`) once nothing open
+carries it.
+
+**The side panel** has one draggable separator against the editing area. Its
+width is `WebworkWorkspaceController.sidePanelWidth`, clamped to 180–640 and
+drawn at most half the window (`webworkSidePanelWidth`).
+
+**Panes** carry the §2.2 drag-and-drop matrix in `WebworkEditorPane`:
+
+- a tab onto a tab reorders or moves it there; onto another pane's row or body
+  moves it to the end;
+- an **Explorer row** onto a pane's row or body opens its section there (in the
+  open document that holds it, for a reference);
+- either onto a pane's **left or right edge** — a band at most 48 px, never
+  more than a fifth of the pane — opens a new pane on that side
+  (`moveTabToNewPane`, `openSection(newPaneAt:)`), taking half of the split
+  pane's width. At four panes the edges accept nothing, so the highlight moves
+  to the pane and the drop lands there.
+
+The Explorer's own reorder and these never compete: both carry a
+`WebworkExplorerSlot`, but the tree's rows take a slot only from their own
+document and only where it can move, and the panes are elsewhere on screen.
+
+**Pane separators** drag (`resizePanes`): the two panes beside one trade
+width, and neither drops below 96 px or half their combined width. Panes are
+laid out by their weights, so a split or a closed pane leaves the others'
+proportions as they were.
+
+**The arrangement persists in device settings.** `WebworkLayoutPersistence`
+(`WebworkAppState.layoutPersistence`) writes the workspace's
+`WebworkWorkspaceLayout` — open documents, panes with weights and tabs, view
+modes, the active tab and pane, the side panel's width — through a `write`
+callback the composition root binds, because where device settings live is the
+root's decision. It is **inert until armed**, so the empty workspace a start
+begins with never overwrites the stored arrangement, and **debounced** (750 ms),
+so a separator drag is one write; a change that leaves the layout as written
+writes nothing. The desktop root maps it to the device file's `sidePanelWidth`
+and `workspaceLayout` keys.
+
+`restoreWebworkWorkspace` re-opens the remembered documents **through the
+lifecycle** and lays out their tabs, then arms the writer. **It never prompts**:
+a document opens only if the keys and tokens the device already holds open it;
+one that would need a key or token typed, or that cannot be opened at all, is
+skipped with a notice (`workspace.restore.skipped`) and its tabs dropped. A
+start that asked for keys to documents nobody has asked to see yet, in an
+order nobody chose, would be worse than one click in LOCATIONS. If the user
+arranged the area while the start was still reading settings, the documents
+still reopen but the user's panes are kept.
 
 ## Entry point
 
