@@ -27,8 +27,9 @@ import 'package:tom_webwork_ui/tom_webwork_ui.dart';
 /// Opening, creating and switching documents are **Forge's**: one editor tab
 /// per document, opened through the module's commands and switched by Forge's
 /// own tab bar. So [openDocument] runs the module's open command,
-/// [switchDocument] does nothing, and [newDocument] says that a hosted Webwork
-/// creates no documents yet rather than appearing to.
+/// [switchDocument] does nothing, and [newDocument] and [saveDocumentAs] say
+/// that a hosted Webwork creates and converts no documents yet rather than
+/// appearing to.
 ///
 /// Nothing here writes to Forge's configuration, module storage or secret
 /// store (D12 §5): a written file is a file the user chose.
@@ -66,6 +67,25 @@ class WebworkForgeShellActions implements WebworkShellActions {
       content: Text(
         key: Key('webwork-forge-new-unavailable'),
         'Create Webwork documents in the Webwork app, then open them here.',
+      ),
+    ));
+  }
+
+  /// Says that Save as is the Webwork app's, as [newDocument] does for
+  /// creating.
+  ///
+  /// A converted copy "becomes the open document" (D4 §4.4), and here the
+  /// open document is a Forge tab bound to its file: moving a tab to another
+  /// file is Forge's to do, not a hosted editor's. Saving in place is
+  /// unaffected — it is the shell's `runWebworkSaveDocument`, reached
+  /// through Forge's own save action.
+  @override
+  Future<void> saveDocumentAs(BuildContext context, {String? locator}) async {
+    ScaffoldMessenger.maybeOf(context)?.showSnackBar(const SnackBar(
+      content: Text(
+        key: Key('webwork-forge-save-as-unavailable'),
+        'Convert Webwork documents with Save as in the Webwork app, then open '
+        'the copy here.',
       ),
     ));
   }

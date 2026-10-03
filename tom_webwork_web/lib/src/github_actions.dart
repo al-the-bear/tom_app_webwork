@@ -68,30 +68,51 @@ class WebworkGitHubActions implements WebworkShellActions {
   @override
   Future<void> newDocument(BuildContext context) => runWebworkCreate(
         context,
-        pickLocator: (context, request) async {
-          if (!await _formatIsUsable(context, request.format)) return null;
-          if (!context.mounted) return null;
-          // A registered repository if the user picks one, so the only part
-          // they type is the document's own name. `github:owner/repo` is the
-          // least memorable and most typo-prone address in wave 1, and a
-          // typo'd locator is indistinguishable from an unrecognised one.
-          final prefix = await _pickPrefix(context);
-          if (prefix == null || !context.mounted) return null;
-          return showWebworkGitHubLocatorDialog(
-            context,
-            title: 'New document on GitHub',
-            // The suffix the chosen format requires, pre-filled so the one
-            // part the user cannot get wrong is the one the format layer
-            // cares about.
-            initial: '${prefix.isEmpty ? 'github:owner/repo' : prefix}'
-                '/${webworkDocumentSlug(request.title)}'
-                '${request.format.extension}',
-            note: _formatNote,
-          );
-        },
+        pickLocator: (context, request) =>
+            _pickNewLocator(context, request, title: 'New document on GitHub'),
         newId: newId,
         onCreated: _remember,
       );
+
+  /// D4 §4.4 Save as, with the same repository picker a new document uses.
+  /// W14 offers no KDBX here: this root registers no KDBX codec.
+  @override
+  Future<void> saveDocumentAs(BuildContext context, {String? locator}) async {
+    await runWebworkSaveAs(
+      context,
+      locator: locator,
+      pickLocator: (context, request) =>
+          _pickNewLocator(context, request, title: 'Save as on GitHub'),
+      onSaved: _remember,
+    );
+  }
+
+  /// Where a new container goes: a registered repository, then the locator
+  /// dialog with the name and the format's extension filled in.
+  Future<String?> _pickNewLocator(
+    BuildContext context,
+    WebworkCreateRequest request, {
+    required String title,
+  }) async {
+    if (!await _formatIsUsable(context, request.format)) return null;
+    if (!context.mounted) return null;
+    // A registered repository if the user picks one, so the only part they
+    // type is the document's own name. `github:owner/repo` is the least
+    // memorable and most typo-prone address in wave 1, and a typo'd locator
+    // is indistinguishable from an unrecognised one.
+    final prefix = await _pickPrefix(context);
+    if (prefix == null || !context.mounted) return null;
+    return showWebworkGitHubLocatorDialog(
+      context,
+      title: title,
+      // The suffix the chosen format requires, pre-filled so the one part the
+      // user cannot get wrong is the one the format layer cares about.
+      initial: '${prefix.isEmpty ? 'github:owner/repo' : prefix}'
+          '/${webworkDocumentSlug(request.title)}'
+          '${request.format.extension}',
+      note: _formatNote,
+    );
+  }
 
   @override
   Future<void> openDocument(BuildContext context) => runWebworkOpen(

@@ -19,7 +19,10 @@ import 'token_source.dart';
 enum WebworkStorageStep {
   open('open', 'opened'),
   create('create', 'created'),
-  save('save', 'saved');
+  save('save', 'saved'),
+
+  /// D4 §4.4 Save as — the converted copy written to its new place.
+  convert('convert', 'converted');
 
   final String id;
   final String done;

@@ -269,13 +269,19 @@ Future<void> showWebworkSaveWarnings(
       ),
     );
 
+///
+/// [target] names the plaintext container a Save as is writing (D4 §4.4); the
+/// dialog then says where, that the encrypted original keeps the sections,
+/// and that converting back does not restore them (D10 §4).
 Future<bool> showWebworkStripWarning(
   BuildContext context,
-  List<String> warnings,
-) async {
+  List<String> warnings, {
+  String? target,
+}) async {
   final proceed = await showDialog<bool>(
     context: context,
     builder: (context) => AlertDialog(
+      key: const Key('webwork-strip-warning'),
       scrollable: true,
       title: const Text('Password sections will be stripped'),
       content: SizedBox(
@@ -284,9 +290,12 @@ Future<bool> showWebworkStripWarning(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            const Text(
-              'This format cannot store passwords. The following sections will '
-              'be removed from the saved copy:',
+            Text(
+              target == null
+                  ? 'This format cannot store passwords. The following '
+                      'sections will be removed from the saved copy:'
+                  : 'Passwords cannot be saved in plaintext. Saving to '
+                      '$target will remove these password sections:',
             ),
             const SizedBox(height: 8),
             for (final w in warnings)
@@ -295,17 +304,28 @@ Future<bool> showWebworkStripWarning(
                 child: Text('• $w',
                     style: Theme.of(context).textTheme.bodySmall),
               ),
+            if (target != null) ...[
+              const SizedBox(height: 8),
+              const Text(
+                'The encrypted original keeps them. A warning entry is '
+                'recorded in the manifest. Converting back does not restore '
+                'them.',
+                key: Key('webwork-strip-warning-original'),
+              ),
+            ],
           ],
         ),
       ),
       actions: [
         TextButton(
+          key: const Key('webwork-strip-cancel'),
           onPressed: () => Navigator.pop(context, false),
           child: const Text('Cancel'),
         ),
         FilledButton(
+          key: const Key('webwork-strip-confirm'),
           onPressed: () => Navigator.pop(context, true),
-          child: const Text('Save anyway'),
+          child: Text(target == null ? 'Save anyway' : 'Save without them'),
         ),
       ],
     ),

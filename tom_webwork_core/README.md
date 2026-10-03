@@ -1025,6 +1025,38 @@ refuses a source with no manifest and a non-empty target. The directory pair
 is `webworkZipFromDirectory` / `webworkDirectoryFromZip` in
 `tom_webwork_io.dart`.
 
+**Save as converts** (§9, D4 §4.4). `WebworkDocumentStore.convert(open,
+target)` writes an open document, as it is in memory, to a new container at
+`target` in `target`'s format, and touches neither the source container nor the
+source handle — what it writes is a copy of the model, so a refused write
+leaves the open document as it was. Every section keeps its UUID; internal
+references are never rewritten. Between the two plaintext forms the target is
+seeded from a byte-for-byte copy of the stored source when the source is still
+at the revision the document was read from: a document with no unsaved changes
+*is* that copy (`version` unchanged, `repackaged: true`), and one with unsaved
+changes is saved over it like an ordinary save, so the source's `.history/`
+comes along and only changed sections are rewritten. KDBX on either side, or a
+source that moved on since it was read, is serialized whole into an empty
+target, whose history starts there. It refuses the source's own locator, a
+format no codec handles, and a target where something is already stored. The
+result carries the handle the document goes on under — the same model, the
+target's head, the target's content as merge ancestor — and
+`webworkConcludeConversion` brings the model level with it: a plaintext target
+holds no password section, so `webworkDropPasswordSections` removes them from
+the model; then version, format version and asset history are the target's and
+the model is clean.
+
+The locator housekeeping is two operations, each one undo group and each
+rewriting slot and body references together. `webworkRelocateReferences`
+re-relativizes a document's own locators for a move (a locator naming the
+document itself follows it; one on another backend is left as written);
+`webworkRetargetReferences` points another document's references at the
+converted one, keeping a relative locator relative and an absolute one
+absolute. `WebworkDocument.runProvisionalGroup(label, prepare:, settle:,
+conclude:)` is the model primitive a Save as runs in: the prepared edit is kept
+only if `settle` answers, and is withdrawn otherwise — dirty state included,
+when nothing else wrote meanwhile.
+
 **An older major is migrated on load** (§10). Both stores take a
 `WebworkFormatMigrations` registry (`WebworkFormatMigrations.none` by default
 — 1.0 is the first major) of `WebworkFormatMigration`s, one per major step,
@@ -1561,8 +1593,9 @@ map is **data**: nothing is interpolated into a sentence on the way in.
 | `document.open` | info | `WebworkDocumentStore` | A document was opened: `locator`, `format`, `head`, `sections` (a count) |
 | `document.create` | info | `WebworkDocumentStore` | A new document landed: as `document.save` |
 | `document.save` | info; warn with conflicts | `WebworkDocumentStore` | A save landed — the shell's, the Forge adapter's or a sync push: `locator`, `version`, `head`, `attempts`, `warnings` and `conflicts` (counts), `conflictSections` (UUIDs, D1 §8.4) |
+| `document.convert` | info | `WebworkDocumentStore` | A Save as landed (D4 §4.4): `locator` (the source), `target`, `format`, `repackaged`, `version`, `head`, `warnings` (count) |
 | `document.key.required` | info | `WebworkDocumentStore` | A KDBX container needed a key this device did not hold, so the P8 prompt follows: `locator`, `step` |
-| `document.open.failed`, `document.create.failed`, `document.save.failed` | warn when retryable, else error | the shell's storage step | The backend refused: `locator`, `step`, `error`, `cause` (for a commit that did not land), `retryable`, `kind` and `retryAfterMs` for a rate limit |
+| `document.open.failed`, `document.create.failed`, `document.save.failed`, `document.convert.failed` | warn when retryable, else error | the shell's storage step | The backend refused: `locator`, `step`, `error`, `cause` (for a commit that did not land), `retryable`, `kind` and `retryAfterMs` for a rate limit |
 | `document.opened.incomplete` | info | the shell | A document opened with sections it could not resolve: `locator`, `sections` |
 | `document.reverse` | error | the undo stack | An undo or redo the document refused: `error` |
 | `sync.cycle` | debug when nothing moved; info; warn when refused or conflicted | `WebworkSyncEngine` | One D28 cycle: `locator`, `outcome` (`synced`, `journaled`, `unqueued` — offline and the journal refused it too, `rate-limited`, `unreachable`, `contended`, `key-required`, `failed`), `pulled`, `pushed`, `journalDrained`, `conflicts`, `pending`, `error`, `kind`, `until` |

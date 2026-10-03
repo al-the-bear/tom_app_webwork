@@ -112,6 +112,7 @@ export 'src/ops/extract.dart';
 export 'src/ops/extraction.dart';
 export 'src/ops/inline.dart';
 export 'src/ops/reference.dart';
+export 'src/ops/relocate.dart';
 export 'src/ops/section_refs.dart';
 export 'src/ops/sheet_structure.dart';
 export 'src/ops/promote_todo.dart';

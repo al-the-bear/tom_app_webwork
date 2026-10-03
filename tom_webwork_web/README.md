@@ -148,7 +148,9 @@ See the D3 §5 amendment recorded in `wave1.spec_technical_design.webwork.md`.
   `github:owner/repo[@branch]/path`, named in the shell's GitHub locator
   dialog — the same one the desktop root uses — which validates with the
   locator parser itself rather than a second grammar of its own. A token the
-  shell's storage step asks for is kept for the tab. An `.ics` import is a paste box,
+  shell's storage step asks for is kept for the tab. Save as (D4 §4.4) uses the
+  same repository picker a new document does; its W14 dialog offers the two
+  plaintext forms only, because this root registers no KDBX codec. An `.ics` import is a paste box,
   which is the browser's stand-in for a file picker; the export needs no
   stand-in at all, because a download **is** the browser's destination picker —
   the user chooses where it lands afterwards, in their own chrome.

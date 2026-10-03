@@ -79,7 +79,10 @@ and the Dart half of the clipboard — comes from
   dialogs, and hands the work to the lifecycle controller, so a save is one
   compare-and-swap commit here exactly as on any other backend — which is why
   registering the direct GitHub backend (D3 §2.3) changed `main.dart`'s backend
-  list and not a line of this class. Its two D9 §6.2 contributions are a file
+  list and not a line of this class. Save as (D4 §4.4) is the shell's
+  `runWebworkSaveAs` with the same location picker a new document uses, in
+  either tier, and registers the converted copy's folder; all three formats
+  are offered, since this root registers the KDBX codec. Its two D9 §6.2 contributions are a file
   picker and a save panel: the `.ics` review, the export's scope choice and the
   encode are all the shell's.
 - **`registerWebworkContentViews`** — wires the production content editors into

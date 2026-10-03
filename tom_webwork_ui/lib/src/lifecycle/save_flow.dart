@@ -44,7 +44,9 @@ import '../shell/dialogs.dart';
 /// Order is the serializer's. A warning is matched by its whole text, which is
 /// what the two producers share; matching on a section id would need both sides
 /// to carry one, and today neither does.
-@visibleForTesting
+///
+/// Shared by the save and the Save as (D4 §4.4), which ask the same W13
+/// question before their write and report the same way after it.
 List<String> webworkUnreportedSaveWarnings({
   required List<String> reported,
   required List<String> produced,

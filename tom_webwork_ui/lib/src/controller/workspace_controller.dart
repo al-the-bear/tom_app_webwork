@@ -25,15 +25,24 @@ const double kWebworkPhoneBreakpoint = 600;
 /// same section MAY be open in two panes — each is a distinct tab instance
 /// (identity by reference) that views the one shared model (§2.2).
 class WebworkTab {
-  final String documentLocator;
+  /// The document this tab views.
+  ///
+  /// Read-only outside this library. It changes in exactly one case, D4 §4.4's
+  /// Save as, where the open document moves to a new locator and keeps its
+  /// model, its history and its tabs ([WebworkWorkspaceController.relocateDocument])
+  /// — so the tab is the same tab, with the same identity and view mode, and
+  /// not a new one that looks like it.
+  String get documentLocator => _documentLocator;
+  String _documentLocator;
+
   final String sectionId;
   WebworkViewMode viewMode;
 
   WebworkTab({
-    required this.documentLocator,
+    required String documentLocator,
     required this.sectionId,
     this.viewMode = WebworkViewMode.rendered,
-  });
+  }) : _documentLocator = documentLocator;
 }
 
 /// One editor pane: an ordered tab row with an active tab (§2.2).
@@ -150,6 +159,36 @@ class WebworkWorkspaceController extends ChangeNotifier {
   void openDocument(WebworkOpenDocument open) {
     _documents[open.locator] = open;
     openSection(locator: open.locator, sectionId: open.document.rootId);
+  }
+
+  /// Moves the open document at [from] to [to]'s locator — D4 §4.4's Save as,
+  /// whose converted copy "becomes the open document".
+  ///
+  /// [to] carries the **same model** as the handle it replaces (asserted), so
+  /// nothing about what the user sees changes but the name: every tab on
+  /// [from] stays where it is, in its pane, at its index, with its view mode,
+  /// and now names [to]. The Explorer keeps the document where it was in the
+  /// list. Nothing happens when [from] is not open.
+  void relocateDocument(String from, WebworkOpenDocument to) {
+    final previous = _documents[from];
+    if (previous == null) return;
+    assert(identical(previous.document, to.document),
+        'a relocation keeps the model; a new model is an openDocument');
+    final entries = _documents.entries.toList();
+    _documents.clear();
+    for (final entry in entries) {
+      if (entry.key == from) {
+        _documents[to.locator] = to;
+      } else if (entry.key != to.locator) {
+        _documents[entry.key] = entry.value;
+      }
+    }
+    for (final pane in _panes) {
+      for (final tab in pane.tabs) {
+        if (tab._documentLocator == from) tab._documentLocator = to.locator;
+      }
+    }
+    notifyListeners();
   }
 
   /// Closes a document: drops the model and every tab referencing it. Empty

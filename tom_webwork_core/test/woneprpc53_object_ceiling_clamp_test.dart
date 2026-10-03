@@ -297,12 +297,18 @@ void main() {
       // changeset to guard. Named by path rather than dodged by loosening the
       // match, so the exemption is visible.
       final declaration = p.join('lib', 'src', 'storage', 'storage.dart');
+      // The second exemption, also by path: the read-only view a D4 §4.4
+      // conversion serializes over. Its `commit` refuses outright; the
+      // conversion commits through the real backend, which guards.
+      final readOnlyView =
+          p.join('lib', 'src', 'storage', 'seeded_storage.dart');
       final lib = Directory('lib');
       final guarded = <String>[];
       final unguarded = <String>[];
       for (final file in lib.listSync(recursive: true).whereType<File>()) {
         if (!file.path.endsWith('.dart')) continue;
         if (p.equals(file.path, declaration)) continue;
+        if (p.equals(file.path, readOnlyView)) continue;
         final source = file.readAsStringSync();
         if (!source.contains('extends WebworkStorage')) continue;
         if (!source.contains('Future<String> commit(')) continue;

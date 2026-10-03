@@ -203,6 +203,14 @@ class _TreeRow extends StatelessWidget {
             child: Text('Copy with formatting'),
           ),
         ],
+        // D4 §4.4: the document of the row, which need not be the active
+        // tab's. A host command — only a host can say where the copy goes.
+        if (actions != null)
+          const PopupMenuItem(
+            key: Key('webwork-tree-save-as'),
+            value: 'save-as',
+            child: Text('Save as…'),
+          ),
         const PopupMenuItem(
           key: Key('webwork-tree-document-properties'),
           value: 'properties',
@@ -225,6 +233,8 @@ class _TreeRow extends StatelessWidget {
         await actions!.printSection(context, sectionId: node.sectionId);
       case 'copy':
         await actions!.copyWithFormatting(context, sectionId: node.sectionId);
+      case 'save-as':
+        await actions!.saveDocumentAs(context, locator: locator);
       case 'properties':
         await showWebworkDocumentProperties(context, app, locator);
       case 'close':

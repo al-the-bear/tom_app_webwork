@@ -12,7 +12,8 @@ import 'package:tom_webwork_core/tom_webwork_core.dart';
 /// document-lifecycle three despite being a content operation — the picker is
 /// the only part of it the shell cannot do.
 ///
-/// By the same rule, **saving is not here**. A save writes to a locator the
+/// By the same rule, **saving is not here** — and Save as is, because it needs
+/// a place the open document does not name. A save writes to a locator the
 /// open document already carries, through backends the shell's own lifecycle
 /// controller holds, so there is no part of it a host is the only one able to
 /// do. It lives in `runWebworkSave` instead, which is what makes "every save
@@ -31,6 +32,21 @@ abstract class WebworkShellActions {
   /// Open document: pick a locator, then open it (running the key flow for
   /// KDBX targets).
   Future<void> openDocument(BuildContext context);
+
+  /// Save as… (D4 §4.4, W14): convert the open document at [locator] — the
+  /// active tab's when null — to another format or place.
+  ///
+  /// Here because of the one part a host alone can do: say **where** the
+  /// converted copy goes. Everything else — the W14 dialog, the W13 strip
+  /// warning, the P8 key step, the conversion, moving the open document and
+  /// following references in the other open documents — is the shell's
+  /// `runWebworkSaveAs`, which a host calls with its own location picker. A
+  /// host that cannot place a document says so instead.
+  ///
+  /// [locator] is the document the command was invoked *on*: the Explorer's
+  /// row menu converts the document of the row that was pressed, which need
+  /// not be the one the active tab shows.
+  Future<void> saveDocumentAs(BuildContext context, {String? locator});
 
   /// Switch/close between open documents (phone overlay: switch-document).
   Future<void> switchDocument(BuildContext context);

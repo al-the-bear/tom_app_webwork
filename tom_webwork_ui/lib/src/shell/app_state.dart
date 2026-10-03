@@ -395,6 +395,30 @@ class WebworkAppState extends ChangeNotifier {
   /// replaces the model, and [_syncIndex] then binds a fresh history to it.
   WebworkUndoStack? undoFor(String locator) => _undo[locator];
 
+  /// Histories on their way to a new locator, by that locator — see
+  /// [relocateDocument].
+  final Map<String, WebworkUndoStack> _carried = {};
+
+  /// Moves the open document at [from] to [to] — D4 §4.4's Save as, whose
+  /// converted copy "becomes the open document".
+  ///
+  /// [to] holds the same model, so the document **keeps its history**: the
+  /// stack bound to that model moves with it rather than being replaced by an
+  /// empty one, and Undo after a Save as reaches what was typed before it.
+  /// Its tabs move too ([WebworkWorkspaceController.relocateDocument]). The
+  /// services keyed on the locator — search, sync, the D11 store, the indexes
+  /// — are released for [from] and bound for [to] by the ordinary mirror
+  /// pass, which is what an open and a close already do.
+  ///
+  /// The source's D1 §9.3 strip notice is not repeated for the new locator:
+  /// the person who converted it has just been asked about exactly that.
+  void relocateDocument(String from, WebworkOpenDocument to) {
+    final stack = _undo.remove(from);
+    if (stack != null) _carried[to.locator] = stack;
+    _strippedReported.add(to.locator);
+    workspace.relocateDocument(from, to);
+  }
+
   /// Undoes the newest entry of [locator]'s history and reports the result to
   /// the shell.
   ///
@@ -599,18 +623,27 @@ class WebworkAppState extends ChangeNotifier {
     final existing = _undo[locator];
     if (existing != null && identical(existing.document, document)) return;
     existing?.dispose();
-    _undo[locator] = WebworkUndoStack(
-      document,
-      // An undo that could not be delivered is reported, never thrown: the
-      // manager drops an entry whose undo throws, so letting a failed *send*
-      // escape would cost the *act* its place in the history. Routed to the
-      // same surface the panel's own write failures use.
-      onFailure: (notice) {
-        final store = annotations?.storeFor(locator);
-        if (store == null) return;
-        annotations!.reportDeliveryFailure(store.scope, notice);
-      },
-    );
+    final carried = _carried.remove(locator);
+    if (carried != null && !identical(carried.document, document)) {
+      carried.dispose();
+    }
+    _undo[locator] = carried != null && identical(carried.document, document)
+        ? carried
+        : WebworkUndoStack(
+            document,
+            // An undo that could not be delivered is reported, never thrown:
+            // the manager drops an entry whose undo throws, so letting a
+            // failed *send* escape would cost the *act* its place in the
+            // history. Routed to the same surface the panel's own write
+            // failures use — the folder the document is in *now*, which a
+            // Save as may have changed since the stack was made.
+            onFailure: (notice) {
+              final store = annotations
+                  ?.storeFor(workspace.locatorOf(document) ?? locator);
+              if (store == null) return;
+              annotations!.reportDeliveryFailure(store.scope, notice);
+            },
+          );
     // `follow`, not `addDocument`: the D2 §5 index is a **function of the
     // §8.2 stream**, so an edit converges it without any surface remembering
     // to ask. `follow` owns the initial index as well as the subscription,
@@ -788,6 +821,10 @@ class WebworkAppState extends ChangeNotifier {
       stack.dispose();
     }
     _undo.clear();
+    for (final stack in _carried.values) {
+      stack.dispose();
+    }
+    _carried.clear();
     for (final feed in _conflictFeeds.values) {
       unawaited(feed.cancel());
     }

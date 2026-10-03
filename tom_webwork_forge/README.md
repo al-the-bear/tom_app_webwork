@@ -88,6 +88,12 @@ editor is on screen like the structural actions, and the Explorer view's row
 menu offers print and copy for the row it was opened on. The flows are the
 shell's own; only the host capabilities differ from the standalone root's.
 
+Save as (D4 §4.4) is not offered as a conversion here. Its converted copy
+becomes the open document, and a hosted document is a Forge tab bound to its
+file — moving a tab to another file is Forge's to do. The row menu's *Save
+as…* says to use the Webwork app, as creating a document does. Saving in place
+is unaffected.
+
 The clipboard's native halves on Linux and Windows are the standalone
 application's runners. A Forge build whose runner does not answer the
 `tom_webwork_app/clipboard` channel places the plain flavor and says so; macOS

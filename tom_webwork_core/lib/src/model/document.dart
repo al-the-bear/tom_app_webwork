@@ -206,6 +206,10 @@ class WebworkDocument {
   int get saveCount => _saveCount;
   int _saveCount = 0;
 
+  /// Every event this document has emitted — what [runProvisionalGroup] reads
+  /// to tell whether anything else wrote while it waited.
+  int _writes = 0;
+
   // ── §7 grouping ─────────────────────────────────────────────────────────
 
   /// Opens a composite group; every inverse produced until the matching
@@ -447,6 +451,81 @@ class WebworkDocument {
   }
 
   WebworkMutationGroup? _capture;
+
+  /// Applies [prepare] now, as one group, and keeps it only when [settle]
+  /// answers — the shape of an edit that is true only if something outside the
+  /// document then happens.
+  ///
+  /// D4 §4.4's Save as is the case: the document's own relative locators are
+  /// rewritten for the place it is going to (D1 §9.1), and that rewrite is
+  /// right only once the converted container has landed there. Before then the
+  /// document still lives where it was, and a rewritten locator would point
+  /// from the wrong directory.
+  ///
+  /// * [prepare] runs synchronously and its writes are collected, not
+  ///   recorded. A [prepare] that throws is rolled back, as [runGroup] does.
+  /// * [settle] is awaited. **Null or a throw withdraws** the prepared group:
+  ///   it is reversed newest-first and nothing reaches the history. When
+  ///   nothing else wrote to the document while [settle] ran, [dirty] and
+  ///   [unsavedSectionIds] are put back as they were — so a document that was
+  ///   level with its container before a refused Save as is level after it,
+  ///   not dirty with an edit nobody made. Something else having written is
+  ///   counted, never assumed: the flag is then left as the reversal set it.
+  /// * A value **keeps** it. [conclude] runs with that value and its writes
+  ///   join the same group, so what the caller does once the outside step has
+  ///   happened — dropping what the target could not hold — is one history
+  ///   entry with the preparation, undone in one step.
+  ///
+  /// The group is recorded after [conclude], labelled [label]; an empty one is
+  /// dropped, as [endGroup] drops one.
+  Future<T?> runProvisionalGroup<T extends Object>(
+    String label, {
+    required void Function() prepare,
+    required Future<T?> Function() settle,
+    void Function(T settled)? conclude,
+  }) async {
+    final wasDirty = _dirty;
+    final unsaved = {..._unsavedSections};
+    final group = captureInverses(label, prepare);
+    final writesBefore = _writes;
+    void withdraw() {
+      final untouched = _writes == writesBefore;
+      group.undo(this);
+      if (!untouched) return;
+      _dirty = wasDirty;
+      _unsavedSections
+        ..clear()
+        ..addAll(unsaved);
+    }
+
+    final T? settled;
+    try {
+      settled = await settle();
+    } catch (_) {
+      withdraw();
+      rethrow;
+    }
+    if (settled == null) {
+      withdraw();
+      return null;
+    }
+    try {
+      if (conclude != null) {
+        final previous = _capture;
+        _capture = group;
+        try {
+          conclude(settled);
+        } finally {
+          _capture = previous;
+        }
+      }
+    } finally {
+      // Recorded even when [conclude] threw: what it did before failing
+      // happened, and an act with no entry cannot be reversed.
+      if (group.isNotEmpty) _record(group);
+    }
+    return settled;
+  }
 
   void _record(WebworkMutation mutation) {
     final capture = _capture;
@@ -1319,6 +1398,7 @@ class WebworkDocument {
   }
 
   void _emit(WebworkChangeEvent event) {
+    _writes++;
     final id = event.sectionId;
     if (id != null &&
         event.isSectionScoped &&

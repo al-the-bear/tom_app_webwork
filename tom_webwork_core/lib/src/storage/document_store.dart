@@ -1,12 +1,16 @@
 import '../diagnostics/diagnostics.dart';
+import '../model/asset.dart';
 import '../model/conflict.dart';
 import '../model/document.dart';
 import '../model/section.dart';
+import '../ops/relocate.dart';
+import '../store/bundle_medium.dart';
 import '../store/merge.dart';
 import 'commit_progress.dart';
 import 'document_codec.dart';
 import 'document_format.dart';
 import 'object_ceiling.dart';
+import 'seeded_storage.dart';
 import 'storage.dart';
 import 'storage_failure.dart';
 
@@ -489,10 +493,192 @@ class WebworkDocumentStore {
 
   /// `webwork: save <document name> (v<version>)` — the commit message backends
   /// that have commits use. Backends that do not simply ignore it.
-  static String commitMessage(WebworkDocument document, int version) {
+  static String commitMessage(WebworkDocument document, int version) =>
+      'webwork: save ${_nameOf(document)} (v$version)';
+
+  /// `webwork: save as <document name> (v<version>)` — a [convert]'s commit.
+  static String conversionMessage(WebworkDocument document, int version) =>
+      'webwork: save as ${_nameOf(document)} (v$version)';
+
+  static String _nameOf(WebworkDocument document) {
     final headline = document.sections[document.rootId]?.headline ?? '';
-    final name = headline.isEmpty ? 'document' : headline;
-    return 'webwork: save $name (v$version)';
+    return headline.isEmpty ? 'document' : headline;
+  }
+
+  // ── Conversion (D1 §9, D4 §4.4) ───────────────────────────────────────────
+
+  /// Writes [source]'s document, **as it is in memory**, to a new container
+  /// at [target] in [target]'s format — the write half of Save as.
+  ///
+  /// Nothing about [source] changes: not its container, not its handle, not
+  /// its model. What is written is a **copy** of the model, so a refused write
+  /// leaves the open document exactly as it was; the caller brings the model
+  /// level with the new container once this has returned
+  /// ([webworkConcludeConversion]).
+  ///
+  /// Every section keeps its UUID: the copy is the same section set, written
+  /// by the target's own codec. References are written as the model holds
+  /// them — internal ones are never rewritten (D1 §9.1), and the caller has
+  /// already re-relativized the document's own locators for [target].
+  ///
+  /// **Directory ↔ ZIP starts from the stored bytes.** When both forms are
+  /// plaintext and the source container is still at the revision [source] was
+  /// read from, the target is seeded with a byte-for-byte copy of it —
+  /// fragments, manifest and `.history/` alike ([webworkRepackageBundle],
+  /// D1 §9.2). Then:
+  ///
+  /// - a model with no unsaved changes is written as that copy and nothing
+  ///   else: the repackaging, with `version` not bumped;
+  /// - a model with unsaved changes is saved over that copy, as an ordinary
+  ///   save would save over the source — only changed sections are written,
+  ///   each displaced version goes to `.history/`, and `version` advances
+  ///   (D1 §9.5 "conversion is a save in the target mode").
+  ///
+  /// Otherwise — KDBX on either side, or a source that has moved on since it
+  /// was read — the copy is serialized into an empty target. The target's
+  /// history then starts at the conversion: KDBX entry history and `.history/`
+  /// have no common form, and a source that moved on holds history for
+  /// versions this model never saw. The source keeps its own history untouched.
+  ///
+  /// Refused, before anything is written, when [target] is [source]'s own
+  /// locator, when its format has no registered codec, and when something is
+  /// already stored at [target] — Save as writes a new document and never
+  /// replaces one.
+  Future<WebworkConversionResult> convert(
+    WebworkOpenDocument source,
+    String target, {
+    DateTime? now,
+    WebworkCommitProgressSink? onProgress,
+  }) async {
+    if (target == source.locator) {
+      throw WebworkStorageException(
+        target,
+        'Save as needs a place or a format the document does not already have',
+      );
+    }
+    final targetFormat = WebworkDocumentFormat.fromLocator(target);
+    final codec = codecFor(target);
+    final storage = storageFor(target);
+    if (await storage.headOf(target) != null) {
+      throw WebworkStorageException(
+        target,
+        'Something is already stored here. Save as writes a new document and '
+        'does not replace one; choose another name or place',
+      );
+    }
+
+    final document = source.document;
+    final plaintext = !source.format.isEncrypted && !targetFormat.isEncrypted;
+    final seed = plaintext ? await _storedCopy(source) : null;
+    final copy = document.clone();
+
+    final WebworkChangeset changeset;
+    final int version;
+    final List<String> warnings;
+    final WebworkDocument base;
+    final bool repackaged = seed != null && !document.dirty;
+    if (seed != null && repackaged) {
+      changeset = _wholeContainer(seed, WebworkChangeset(), targetFormat);
+      version = document.version;
+      warnings = const [];
+      base = source.base.clone();
+    } else {
+      final view =
+          seed == null ? storage : WebworkSeededStorage(storage, target, seed);
+      final change = await _keyed(
+        WebworkStorageStep.convert,
+        target,
+        () => codec.serialize(view, target, copy, now: now),
+      );
+      changeset = seed == null
+          ? change.changeset
+          : _wholeContainer(seed, change.changeset, targetFormat);
+      version = change.version;
+      warnings = change.warnings;
+      base = targetFormat.isEncrypted
+          ? copy
+          : webworkStripPasswordSections(copy).document;
+    }
+
+    final String head;
+    try {
+      head = await storage.commit(
+        target,
+        changeset,
+        expectedHead: null,
+        message: conversionMessage(document, version),
+        onProgress: onProgress,
+      );
+    } on WebworkCasConflictException {
+      throw WebworkStorageException(
+        target,
+        'A document appeared here while this one was being written. Nothing '
+        'was replaced; choose another name or place',
+      );
+    }
+    diagnostics.log(WebworkDiagnosticEvent(
+      operation: 'document.convert',
+      fields: {
+        'locator': source.locator,
+        'target': target,
+        'format': targetFormat.name,
+        'repackaged': repackaged,
+        'version': version,
+        'head': head,
+        'warnings': warnings.length,
+      },
+    ));
+    return WebworkConversionResult(
+      handle: WebworkOpenDocument(
+        locator: target,
+        document: document,
+        head: head,
+        base: base,
+      ),
+      source: source.locator,
+      version: version,
+      formatVersion: copy.formatVersion,
+      assetHistory: copy.assets.history,
+      warnings: warnings,
+      repackaged: repackaged,
+    );
+  }
+
+  /// A memory copy of [source]'s stored bundle, byte for byte, or null when the
+  /// container is not the one [source] was read from — never saved, or moved
+  /// on since.
+  Future<WebworkMemoryBundleMedium?> _storedCopy(
+    WebworkOpenDocument source,
+  ) async {
+    final head = source.head;
+    if (head == null) return null;
+    final storage = storageFor(source.locator);
+    if (await storage.headOf(source.locator) != head) return null;
+    final stored = source.format == WebworkDocumentFormat.zipBundle
+        ? WebworkMemoryBundleMedium.fromZip(
+            await storage.readBytes(source.locator))
+        : await storage.readBundle(source.locator);
+    final copy = WebworkMemoryBundleMedium();
+    await webworkRepackageBundle(stored, copy);
+    return copy;
+  }
+
+  /// The whole container [seed] becomes once [change] is applied to it, as a
+  /// changeset into an empty [format] target.
+  static WebworkChangeset _wholeContainer(
+    WebworkMemoryBundleMedium seed,
+    WebworkChangeset change,
+    WebworkDocumentFormat format,
+  ) {
+    if (change.isSingleFile) return change;
+    final files = {
+      for (final entry in seed.files.entries)
+        if (!change.deletes.contains(entry.key)) entry.key: entry.value,
+      ...change.writes,
+    };
+    return format == WebworkDocumentFormat.zipBundle
+        ? WebworkChangeset.singleFile(WebworkMemoryBundleMedium(files).toZip())
+        : WebworkChangeset(writes: files);
   }
 
   void close() {
@@ -500,4 +686,61 @@ class WebworkDocumentStore {
       backend.close();
     }
   }
+}
+
+/// What [WebworkDocumentStore.convert] wrote.
+class WebworkConversionResult {
+  /// The open document's handle at its new place: the **same model** as the
+  /// source's, the target's revision, and the target's content as the
+  /// ancestor of the next merge. The source's handle is not touched.
+  final WebworkOpenDocument handle;
+
+  /// The locator the document was converted from, which still holds it.
+  final String source;
+
+  /// The target's save counter — the source's own when [repackaged].
+  final int version;
+
+  final String formatVersion;
+
+  /// The target's history area for retired assets (D21 §3.3).
+  final WebworkAssetHistory? assetHistory;
+
+  /// What the target's serializer reported — the stripped password sections
+  /// of a plaintext target (D1 §9.3), among others.
+  final List<String> warnings;
+
+  /// Whether the target is a byte-for-byte copy of the stored source (D1 §9.2).
+  final bool repackaged;
+
+  const WebworkConversionResult({
+    required this.handle,
+    required this.source,
+    required this.version,
+    required this.formatVersion,
+    required this.assetHistory,
+    required this.warnings,
+    required this.repackaged,
+  });
+
+  String get target => handle.locator;
+}
+
+/// Brings the open model level with the container [result] wrote: a
+/// plaintext target holds no password section, so the model drops them
+/// (D1 §9.3, through [webworkDropPasswordSections]); then the target's
+/// counters and history area are the model's, and the model is clean.
+///
+/// Run inside the provisional group the Save as opened
+/// ([WebworkDocument.runProvisionalGroup]), so the drop is part of the one
+/// history entry the conversion made, and an Undo brings the sections back as
+/// unsaved work.
+void webworkConcludeConversion(WebworkConversionResult result) {
+  final document = result.handle.document;
+  if (!result.handle.format.isEncrypted) webworkDropPasswordSections(document);
+  document
+    ..version = result.version
+    ..formatVersion = result.formatVersion
+    ..assets.history = result.assetHistory
+    ..markClean();
 }

@@ -105,6 +105,18 @@ class WebworkIconBar extends StatelessWidget {
               // absence costs work rather than time.
               onPressed: !hasActive ? null : () => runWebworkSave(context),
             ),
+            // D4 §4.4 Save as… (W14). Desktop row only, on the §3.1 rule:
+            // the Explorer's row menu carries it, which is anchored. Needs a
+            // host, because only a host can say where the copy goes.
+            if (!compact)
+              IconButton(
+                key: const Key('webwork-action-save-as'),
+                tooltip: 'Save as…',
+                icon: const Icon(Icons.drive_file_move_outlined, size: 18),
+                onPressed: actions == null || !hasActive
+                    ? null
+                    : () => actions.saveDocumentAs(context),
+              ),
             // D4 §2.4 save-all. Desktop row only: the reduced phone row has no
             // room, and a phone shows one document at a time, which Save
             // already covers. Enabled exactly when something is dirty.

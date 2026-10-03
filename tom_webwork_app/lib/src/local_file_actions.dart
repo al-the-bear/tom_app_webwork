@@ -102,6 +102,24 @@ class WebworkLocalFileActions implements WebworkShellActions {
     onCreated: _remember,
   );
 
+  /// D4 §4.4 Save as. The conversion, its dialogs and what happens to the
+  /// open document are the shell's; this host says where the copy goes, with
+  /// the same picker a new document uses, and registers the place.
+  @override
+  Future<void> saveDocumentAs(BuildContext context, {String? locator}) async {
+    await runWebworkSaveAs(
+      context,
+      locator: locator,
+      pickLocator: (context, request) => _pickSaveLocation(
+        context,
+        request.format,
+        request.title,
+        gitHubTitle: 'Save as on GitHub',
+      ),
+      onSaved: _remember,
+    );
+  }
+
   @override
   Future<void> openDocument(BuildContext context) => runWebworkOpen(
     context,
@@ -336,8 +354,9 @@ class WebworkLocalFileActions implements WebworkShellActions {
   Future<String?> _pickSaveLocation(
     BuildContext context,
     WebworkDocumentFormat format,
-    String title,
-  ) async {
+    String title, {
+    String gitHubTitle = 'New document on GitHub',
+  }) async {
     final pick = await _pickLocation(context);
     if (pick == null || !context.mounted) return null;
     final (tier, start) = switch (pick) {
@@ -351,7 +370,7 @@ class WebworkLocalFileActions implements WebworkShellActions {
     if (tier == WebworkStorageTier.gitHub) {
       return showWebworkGitHubLocatorDialog(
         context,
-        title: 'New document on GitHub',
+        title: gitHubTitle,
         // The name and the format's extension filled in, so the one part left
         // to type is where in which repository.
         initial: '${start ?? 'github:owner/repo'}/$name',

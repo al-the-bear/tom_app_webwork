@@ -98,6 +98,7 @@ export 'src/lifecycle/lifecycle_controller.dart';
 export 'src/lifecycle/open_flow.dart';
 export 'src/lifecycle/integrate_dialog.dart';
 export 'src/lifecycle/referenced_documents.dart';
+export 'src/lifecycle/save_as_flow.dart';
 export 'src/lifecycle/save_flow.dart';
 
 // Shell.

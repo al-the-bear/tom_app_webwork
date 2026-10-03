@@ -113,5 +113,18 @@ class WebworkLifecycleController {
   }) =>
       store.save(open, onProgress: onProgress);
 
+  // ── Save as ─────────────────────────────────────────────────────────────
+
+  /// Writes [open]'s document, as it is in memory, to a new container at
+  /// [target] in [target]'s format (D4 §4.4, D1 §9). [open] and its container
+  /// are not touched; the result carries the handle the document goes on
+  /// under. See [WebworkDocumentStore.convert].
+  Future<WebworkConversionResult> convert(
+    WebworkOpenDocument open,
+    String target, {
+    WebworkCommitProgressSink? onProgress,
+  }) =>
+      store.convert(open, target, onProgress: onProgress);
+
   void close() => store.close();
 }

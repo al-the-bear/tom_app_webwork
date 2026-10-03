@@ -28,7 +28,7 @@ const _indirections = {
 };
 
 /// Interpolations the producers use, and what each stands for.
-const _interpolations = {r'${step.id}': '(open|create|save)'};
+const _interpolations = {r'${step.id}': '(open|create|save|convert)'};
 
 final _literal = RegExp(r"operation: '([^']+)'");
 final _constant = RegExp(r"const \w+Operation = '([^']+)'");

@@ -862,10 +862,46 @@ declined key, a refusing backend — keeps the integrated sections and says so
 (`showWebworkIntegratedNotSaved`); an integration the core refuses writes
 nothing and says that (`showWebworkIntegrationRefused`).
 
+## Save as (W14, D4 §4.4)
+
+`runWebworkSaveAs` (`save_as_flow.dart`) converts an open document to another
+format or place. It is reached from the desktop icon bar's File group and the
+Explorer row menu (the row's document, not the active tab's); it is not in the
+reduced phone row, whose rule the row menu satisfies. Both entries need a host,
+because only a host can say where the copy goes: `WebworkShellActions
+.saveDocumentAs` calls `runWebworkSaveAs` with the host's location picker.
+
+The W14 dialog (`showWebworkSaveAsDialog`) offers every format a codec is
+registered for (`webworkSaveAsFormats` — no KDBX on a root without its codec),
+preselects one other than the source's, takes the new name (the source's,
+without its extension, by default), says how many password sections a
+plaintext target would strip, and for a KDBX target asks for the key: the P8
+default document key when one is set, or a passphrase for this file only, with
+*Remember for this file*. Then the host picks the place, W13 asks before
+anything is stripped, and the conversion runs through `runWebworkStorageStep`,
+so a refused write is reported like a refused save (`document.convert.failed`).
+
+What it does to the open state:
+
+- **the document as it is in memory is written**, unsaved changes included; the
+  source container stays as last saved and is never written;
+- **the tabs and the undo history move** to the converted document, which is
+  the same model under the new locator (`WebworkAppState.relocateDocument`) —
+  Undo after a Save as reaches what was typed before it;
+- the document's own relative locators are re-relativized for the new place
+  and, for a plaintext target, its password sections are removed — one history
+  entry labelled *Save as*, applied only once the write has landed, so a
+  refused or declined Save as leaves the document exactly as it was;
+- every other open document whose references named the source now names the
+  copy, as **one undo group in its own history** — an Undo in one document
+  never reaches into another — and a notice says how many follow;
+- a per-file key is held for the session until the write lands and persisted
+  only then, and only when asked.
+
 ## A document that could not be opened, created or saved
 
-`runWebworkOpen`, `runWebworkCreate` and `runWebworkSave` are the three
-lifecycle commands, and all three run their storage call through
+`runWebworkOpen`, `runWebworkCreate`, `runWebworkSave` and `runWebworkSaveAs`
+are the four lifecycle commands, and all four run their storage call through
 `runWebworkStorageStep`. A host supplies what it alone can do — a file picker,
 a locator field — and the shell does the rest, so both composition roots
 report a refusal the same way.
@@ -876,7 +912,8 @@ offered only where it can end differently** — the backend did not answer, or
 asked to wait. Nothing at the locator, a Git LFS pointer and a file that is not
 a Webwork container are facts about what is stored, and the same request meets
 the same fact. The failure is logged from the same notice that is shown
-(`document.open.failed`, `.create.failed`, `.save.failed`), with the locator
+(`document.open.failed`, `.create.failed`, `.save.failed`,
+`.convert.failed`), with the locator
 and the failure's type and never its sentence.
 
 A host passes `explain` for a failure only it can explain: the browser root
