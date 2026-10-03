@@ -35,6 +35,14 @@ class WebworkNativeFilePickers {
     suggestedName: suggestedName,
     initialDirectory: initialDirectory,
   ))?.path;
+
+  /// A KDBX key file, read (D4 §4.2) — any file, since KeePass accepts any
+  /// file as a key — or null.
+  Future<WebworkKeyFile?> keyFile() async {
+    final file = await openFile();
+    if (file == null) return null;
+    return WebworkKeyFile(locator: file.path, bytes: await file.readAsBytes());
+  }
 }
 
 /// The desktop root's [WebworkShellActions], over both wave-1 storage tiers
@@ -53,7 +61,10 @@ class WebworkNativeFilePickers {
 /// work to the lifecycle controller, so a save is one compare-and-swap commit
 /// here exactly as it is on any other backend.
 class WebworkLocalFileActions
-    implements WebworkShellActions, WebworkLocationBrowser {
+    implements
+        WebworkShellActions,
+        WebworkLocationBrowser,
+        WebworkKeyFilePicker {
   final WebworkAppState app;
   final Uuid _uuid;
 
@@ -118,6 +129,12 @@ class WebworkLocalFileActions
       onSaved: _remember,
     );
   }
+
+  /// D4 §4.1, §4.2 — the key file a KDBX key dialog offers beside the
+  /// passphrase, through the platform's file dialog.
+  @override
+  Future<WebworkKeyFile?> pickKeyFile(BuildContext context) =>
+      pickers.keyFile();
 
   @override
   Future<void> openDocument(BuildContext context) => runWebworkOpen(

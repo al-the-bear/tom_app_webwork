@@ -259,12 +259,12 @@ void main() {
 
       // Pre-flight: names the password section, and asks.
       //
-      // Matched on the strip sentence rather than on the headline: the shell
+      // Matched on the dialog's key rather than on the headline: the shell
       // behind the dialog renders 'Mail login' too, as the section's name in
       // the tree, so a headline match finds the document as well as the
       // warning and cannot tell which dialog is up.
-      expect(find.textContaining('was stripped'), findsOneWidget);
-      await tester.tap(find.text('Save anyway'));
+      expect(find.byKey(const Key('webwork-strip-warning')), findsOneWidget);
+      await tester.tap(find.byKey(const Key('webwork-strip-confirm')));
       await tester.pumpAndSettle();
 
       // Post-save: the serializer's own, and NOT the strip it already agreed

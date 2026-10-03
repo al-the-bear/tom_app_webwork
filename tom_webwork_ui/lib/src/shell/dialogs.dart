@@ -13,9 +13,12 @@ library;
 import 'package:flutter/material.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 
+import '../keys/key_fields.dart';
 import 'app_state.dart';
+import 'status_line.dart';
 
-/// Result of the create-document dialog (spec_app_shell §4.1, W10).
+/// What a host's location picker is asked to place: the name and format the
+/// W10 create dialog or the W14 Save-as dialog has so far (D4 §4.1, §4.4).
 class WebworkCreateRequest {
   final String title;
   final WebworkDocumentFormat format;
@@ -23,29 +26,81 @@ class WebworkCreateRequest {
   const WebworkCreateRequest({required this.title, required this.format});
 }
 
-/// Result of the key-prompt dialog (spec_app_shell §4.2, W11).
-class WebworkKeyRequest {
-  final WebworkKeyMaterial material;
+/// What the W10 create dialog collected, in the §4.1 order: name, format,
+/// location, and for KDBX the key.
+class WebworkCreateChoice {
+  final String title;
+  final WebworkDocumentFormat format;
 
-  /// The "remember for this file" checkbox — persist the override (P8).
-  final bool remember;
+  /// Where the document goes, as the host's picker answered it.
+  final String locator;
 
-  const WebworkKeyRequest({required this.material, required this.remember});
+  /// A KDBX document's own key, or null for the P8 default document key.
+  /// Always null for a plaintext format.
+  final WebworkKeyRequest? key;
+
+  const WebworkCreateChoice({
+    required this.title,
+    required this.format,
+    required this.locator,
+    this.key,
+  });
 }
 
 /// How the user resolved a close/quit with unsaved changes.
 enum WebworkDirtyChoice { save, discard, cancel }
 
-/// The create-document dialog (W10): title + serialization format.
-Future<WebworkCreateRequest?> showWebworkCreateDialog(BuildContext context) {
-  return showDialog<WebworkCreateRequest>(
+/// What a format means for what the document can hold — the consequence W10
+/// states beside each choice (D4 §4.1).
+String webworkFormatConsequence(WebworkDocumentFormat format) =>
+    format.isEncrypted
+    ? 'Encrypted with a key; can hold password sections'
+    : 'Readable files; no password sections';
+
+/// The create-document dialog (W10, D4 §4.1): name, format, location and, for
+/// KDBX, the key.
+///
+/// [formats] are the ones this build can write (`webworkWritableFormats`).
+/// [pickLocation] is the host's location picker, opened from the Location
+/// field with the name and format chosen so far; the place it answers is shown
+/// in the field, and Create waits for one. Changing the format afterwards
+/// clears it — a place carries its format's extension. [hasDefaultKey] decides
+/// whether the P8 default document key can be chosen; [keyFiles] is the host's
+/// key-file picker.
+Future<WebworkCreateChoice?> showWebworkCreateDialog(
+  BuildContext context, {
+  required Set<WebworkDocumentFormat> formats,
+  required Future<String?> Function(WebworkCreateRequest request) pickLocation,
+  bool hasDefaultKey = false,
+  WebworkKeyFilePicker? keyFiles,
+}) {
+  final pickers = keyFiles ?? webworkKeyFilePickerOf(context);
+  return showDialog<WebworkCreateChoice>(
     context: context,
-    builder: (context) => const _CreateDialog(),
+    builder: (_) => _CreateDialog(
+      formats: formats,
+      pickLocation: pickLocation,
+      hasDefaultKey: hasDefaultKey,
+      keyFiles: pickers,
+      pickerContext: context,
+    ),
   );
 }
 
 class _CreateDialog extends StatefulWidget {
-  const _CreateDialog();
+  final Set<WebworkDocumentFormat> formats;
+  final Future<String?> Function(WebworkCreateRequest request) pickLocation;
+  final bool hasDefaultKey;
+  final WebworkKeyFilePicker? keyFiles;
+  final BuildContext pickerContext;
+
+  const _CreateDialog({
+    required this.formats,
+    required this.pickLocation,
+    required this.hasDefaultKey,
+    required this.keyFiles,
+    required this.pickerContext,
+  });
 
   @override
   State<_CreateDialog> createState() => _CreateDialogState();
@@ -53,58 +108,148 @@ class _CreateDialog extends StatefulWidget {
 
 class _CreateDialogState extends State<_CreateDialog> {
   final _title = TextEditingController(text: 'Untitled');
-  WebworkDocumentFormat _format = WebworkDocumentFormat.folderBundle;
+  late final _key = WebworkKeyStepController(
+    hasDefaultKey: widget.hasDefaultKey,
+  )..addListener(_changed);
+  late WebworkDocumentFormat _format = _offered.first;
+  String? _locator;
+  bool _picking = false;
+
+  List<WebworkDocumentFormat> get _offered => [
+    for (final f in WebworkDocumentFormat.values)
+      if (widget.formats.contains(f)) f,
+  ];
+
+  void _changed() => setState(() {});
 
   @override
   void dispose() {
     _title.dispose();
+    _key.dispose();
     super.dispose();
+  }
+
+  String get _name =>
+      _title.text.trim().isEmpty ? 'Untitled' : _title.text.trim();
+
+  bool get _ready =>
+      _locator != null && !_picking && (!_format.isEncrypted || _key.ready);
+
+  Future<void> _pick() async {
+    setState(() => _picking = true);
+    final locator = await widget.pickLocation(
+      WebworkCreateRequest(title: _name, format: _format),
+    );
+    if (!mounted) return;
+    setState(() {
+      _picking = false;
+      if (locator == null) return;
+      _locator = locator;
+      // The place decides: a locator the user edited to another format's
+      // extension creates that format, so the key step follows it.
+      try {
+        final named = WebworkDocumentFormat.fromLocator(locator);
+        if (widget.formats.contains(named)) _format = named;
+      } on FormatException {
+        // Left to the create step, which names what is wrong with it.
+      }
+    });
   }
 
   @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final small = theme.textTheme.bodySmall;
     return AlertDialog(
+      key: const Key('webwork-create-dialog'),
       scrollable: true,
-      title: const Text('New document'),
-      content: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          TextField(
-            key: const Key('webwork-create-title'),
-            controller: _title,
-            decoration: const InputDecoration(labelText: 'Title'),
-            autofocus: true,
-          ),
-          const SizedBox(height: 12),
-          DropdownButton<WebworkDocumentFormat>(
-            key: const Key('webwork-create-format'),
-            isExpanded: true,
-            value: _format,
-            items: [
-              for (final f in WebworkDocumentFormat.values)
-                DropdownMenuItem(
-                  value: f,
-                  child: Text(_label(f)),
+      title: const Text('Create document'),
+      content: SizedBox(
+        width: 440,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            TextField(
+              key: const Key('webwork-create-title'),
+              controller: _title,
+              decoration: const InputDecoration(labelText: 'Name'),
+              autofocus: true,
+            ),
+            const SizedBox(height: 12),
+            Text('Format', style: theme.textTheme.labelMedium),
+            RadioGroup<WebworkDocumentFormat>(
+              groupValue: _format,
+              onChanged: (f) => setState(() {
+                if (f == _format) return;
+                _format = f!;
+                _locator = null;
+              }),
+              child: Column(
+                children: [
+                  for (final f in _offered)
+                    RadioListTile<WebworkDocumentFormat>(
+                      key: Key('webwork-create-format-${f.name}'),
+                      dense: true,
+                      contentPadding: EdgeInsets.zero,
+                      value: f,
+                      title: Text(_label(f)),
+                      subtitle: Text(
+                        webworkFormatConsequence(f),
+                        key: Key('webwork-create-consequence-${f.name}'),
+                      ),
+                    ),
+                ],
+              ),
+            ),
+            const SizedBox(height: 8),
+            Text('Location', style: theme.textTheme.labelMedium),
+            Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    _locator ?? 'Not chosen yet',
+                    key: const Key('webwork-create-location-value'),
+                    style: small,
+                    overflow: TextOverflow.ellipsis,
+                  ),
                 ),
-            ],
-            onChanged: (v) => setState(() => _format = v!),
-          ),
-        ],
+                TextButton(
+                  key: const Key('webwork-create-location'),
+                  onPressed: _picking ? null : _pick,
+                  child: Text(_locator == null ? 'Choose…' : 'Change…'),
+                ),
+              ],
+            ),
+            if (_format.isEncrypted)
+              WebworkKeyStep(
+                controller: _key,
+                keyPrefix: 'webwork-create',
+                keyFiles: widget.keyFiles,
+                pickerContext: widget.pickerContext,
+              ),
+          ],
+        ),
       ),
       actions: [
         TextButton(
+          key: const Key('webwork-create-cancel'),
           onPressed: () => Navigator.pop(context),
           child: const Text('Cancel'),
         ),
         FilledButton(
           key: const Key('webwork-create-confirm'),
-          onPressed: () => Navigator.pop(
-            context,
-            WebworkCreateRequest(
-              title: _title.text.trim().isEmpty ? 'Untitled' : _title.text.trim(),
-              format: _format,
-            ),
-          ),
+          onPressed: _ready
+              ? () => Navigator.pop(
+                  context,
+                  WebworkCreateChoice(
+                    title: _name,
+                    format: _format,
+                    locator: _locator!,
+                    key: _format.isEncrypted ? _key.request : null,
+                  ),
+                )
+              : null,
           child: const Text('Create'),
         ),
       ],
@@ -112,94 +257,144 @@ class _CreateDialogState extends State<_CreateDialog> {
   }
 
   static String _label(WebworkDocumentFormat f) => switch (f) {
-        WebworkDocumentFormat.folderBundle =>
-          'Folder bundle (.webwork/) — plaintext',
-        WebworkDocumentFormat.zipBundle =>
-          'ZIP bundle (.webwork.zip) — plaintext',
-        WebworkDocumentFormat.kdbx =>
-          'Encrypted KDBX (.webwork.kdbx) — passwords',
-      };
+    WebworkDocumentFormat.folderBundle => 'Folder bundle (.webwork/)',
+    WebworkDocumentFormat.zipBundle => 'ZIP bundle (.webwork.zip)',
+    WebworkDocumentFormat.kdbx => 'Encrypted KDBX (.webwork.kdbx)',
+  };
 }
 
-/// The key-prompt dialog (W11): passphrase and/or key file, remember checkbox.
+/// The last path segment of [locator] — the file a key prompt names.
+String webworkLocatorFileName(String locator) {
+  var path = locator;
+  while (path.endsWith('/') || path.endsWith(r'\')) {
+    path = path.substring(0, path.length - 1);
+  }
+  final cut = path.lastIndexOf(RegExp(r'[/\\:]'));
+  return cut < 0 ? path : path.substring(cut + 1);
+}
+
+/// The key-prompt dialog (W11, D4 §4.2): names the file and where it is, says
+/// why no configured key opened it, and takes a passphrase and/or a key file
+/// with "remember for this file".
+///
+/// [keyFiles] is the host's key-file picker, found from [context] when not
+/// given; without one the key-file row is not shown. Only a root with a KDBX
+/// codec ever reaches this dialog, so the browser root has no row to offer.
 Future<WebworkKeyRequest?> showWebworkKeyDialog(
   BuildContext context, {
   required String locator,
   required String reason,
+  WebworkKeyFilePicker? keyFiles,
 }) {
+  final pickers = keyFiles ?? webworkKeyFilePickerOf(context);
   return showDialog<WebworkKeyRequest>(
     context: context,
-    builder: (context) => _KeyDialog(locator: locator, reason: reason),
+    builder: (_) => _KeyDialog(
+      locator: locator,
+      reason: reason,
+      keyFiles: pickers,
+      pickerContext: context,
+    ),
   );
 }
 
 class _KeyDialog extends StatefulWidget {
   final String locator;
   final String reason;
+  final WebworkKeyFilePicker? keyFiles;
+  final BuildContext pickerContext;
 
-  const _KeyDialog({required this.locator, required this.reason});
+  const _KeyDialog({
+    required this.locator,
+    required this.reason,
+    required this.keyFiles,
+    required this.pickerContext,
+  });
 
   @override
   State<_KeyDialog> createState() => _KeyDialogState();
 }
 
 class _KeyDialogState extends State<_KeyDialog> {
-  final _passphrase = TextEditingController();
-  bool _remember = true;
-  bool _obscure = true;
+  final _key = WebworkKeyStepController();
+
+  @override
+  void initState() {
+    super.initState();
+    _key.addListener(_changed);
+  }
+
+  void _changed() => setState(() {});
 
   @override
   void dispose() {
-    _passphrase.dispose();
+    _key.dispose();
     super.dispose();
   }
 
   @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final small = theme.textTheme.bodySmall;
     return AlertDialog(
+      key: const Key('webwork-key-dialog'),
       scrollable: true,
-      title: const Text('Enter key'),
-      content: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(widget.locator,
-              style: Theme.of(context).textTheme.bodySmall,
-              overflow: TextOverflow.ellipsis),
-          const SizedBox(height: 4),
-          Text(widget.reason,
-              style: Theme.of(context).textTheme.bodySmall),
-          const SizedBox(height: 12),
-          TextField(
-            key: const Key('webwork-key-passphrase'),
-            controller: _passphrase,
-            obscureText: _obscure,
-            autofocus: true,
-            decoration: InputDecoration(
-              labelText: 'Passphrase',
-              suffixIcon: IconButton(
-                icon: Icon(_obscure ? Icons.visibility : Icons.visibility_off),
-                onPressed: () => setState(() => _obscure = !_obscure),
-              ),
+      title: const Text('Key required'),
+      content: SizedBox(
+        width: 440,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              webworkLocatorFileName(widget.locator),
+              key: const Key('webwork-key-document'),
+              style: theme.textTheme.titleSmall,
+              overflow: TextOverflow.ellipsis,
             ),
-            onSubmitted: (_) => _submit(context),
-          ),
-          CheckboxListTile(
-            key: const Key('webwork-key-remember'),
-            contentPadding: EdgeInsets.zero,
-            value: _remember,
-            onChanged: (v) => setState(() => _remember = v ?? false),
-            title: const Text('Remember for this file'),
-          ),
-        ],
+            Text(
+              widget.locator,
+              key: const Key('webwork-key-locator'),
+              style: small,
+              overflow: TextOverflow.ellipsis,
+            ),
+            const SizedBox(height: 4),
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Icon(Icons.close, size: 16, color: theme.colorScheme.error),
+                const SizedBox(width: 4),
+                Expanded(
+                  child: Text(
+                    widget.reason,
+                    key: const Key('webwork-key-reason'),
+                    style: small,
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 12),
+            WebworkKeyFields(
+              controller: _key,
+              keyPrefix: 'webwork-key',
+              keyFiles: widget.keyFiles,
+              pickerContext: widget.pickerContext,
+              autofocus: true,
+              onSubmitted: () => _submit(context),
+            ),
+          ],
+        ),
       ),
       actions: [
         TextButton(
+          key: const Key('webwork-key-cancel'),
           onPressed: () => Navigator.pop(context),
           child: const Text('Cancel'),
         ),
         FilledButton(
           key: const Key('webwork-key-confirm'),
+          // Always pressable, as Enter in the passphrase field is: nothing
+          // incomplete is submitted, and a disabled button would say less.
           onPressed: () => _submit(context),
           child: const Text('Unlock'),
         ),
@@ -208,17 +403,12 @@ class _KeyDialogState extends State<_KeyDialog> {
   }
 
   void _submit(BuildContext context) {
-    final material = WebworkKeyMaterial(passphrase: _passphrase.text);
-    if (material.isEmpty) return;
-    Navigator.pop(
-      context,
-      WebworkKeyRequest(material: material, remember: _remember),
-    );
+    final request = _key.request;
+    if (request == null || !_key.ready) return;
+    Navigator.pop(context, request);
   }
 }
 
-/// The password-strip warning dialog (W13): shown before a plaintext save that
-/// drops password sections. Returns true to proceed.
 /// Lists what the serializer reported **after** a save that has already
 /// happened (`woneprpc50`).
 ///
@@ -271,66 +461,126 @@ Future<void> showWebworkSaveWarnings(
       ),
     );
 
+/// A password section a plaintext write would drop — what W13 lists.
+class WebworkStrippedSection {
+  final String id;
+  final String headline;
+
+  const WebworkStrippedSection({required this.id, required this.headline});
+}
+
+/// The sections of [document] a plaintext write strips (D1 §9.3), in the
+/// document's order — by the one predicate the serializer strips by.
+List<WebworkStrippedSection> webworkStrippedSections(
+  WebworkDocument document,
+) => [
+  for (final section in document.sections.values)
+    if (webworkWithholdsPasswordContent(section))
+      WebworkStrippedSection(id: section.id, headline: section.headline),
+];
+
+/// The password-strip warning (W13, D4 §4.3, D10 §4), shown before a write to
+/// a plaintext [target] that drops password sections. Answers whether to go
+/// on; anything but the primary action — Cancel, Escape, a tap outside — is
+/// no.
 ///
-/// [target] names the plaintext container a Save as is writing (D4 §4.4); the
-/// dialog then says where, that the encrypted original keeps the sections,
-/// and that converting back does not restore them (D10 §4).
+/// It lists every section by headline and short id, says they and every
+/// reference to them will be absent from the plaintext copy, that the manifest
+/// records a warning, and that converting back does not restore them.
+/// [originalKeepsThem] is true when the document is being written from a KDBX
+/// container that stays as it is (a Save as); the dialog then says that the
+/// original keeps them.
+///
+/// **Cancel is the default action**: it has the focus, so Enter cancels. The
+/// primary action reads "Export without passwords".
 Future<bool> showWebworkStripWarning(
   BuildContext context,
-  List<String> warnings, {
-  String? target,
+  List<WebworkStrippedSection> sections, {
+  required String target,
+  bool originalKeepsThem = false,
 }) async {
   final proceed = await showDialog<bool>(
     context: context,
-    builder: (context) => AlertDialog(
-      key: const Key('webwork-strip-warning'),
-      scrollable: true,
-      title: const Text('Password sections will be stripped'),
-      content: SizedBox(
-        width: 420,
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              target == null
-                  ? 'This format cannot store passwords. The following '
-                      'sections will be removed from the saved copy:'
-                  : 'Passwords cannot be saved in plaintext. Saving to '
-                      '$target will remove these password sections:',
-            ),
-            const SizedBox(height: 8),
-            for (final w in warnings)
-              Padding(
-                padding: const EdgeInsets.only(bottom: 4),
-                child: Text('• $w',
-                    style: Theme.of(context).textTheme.bodySmall),
+    builder: (context) {
+      final theme = Theme.of(context);
+      final small = theme.textTheme.bodySmall;
+      return AlertDialog(
+        key: const Key('webwork-strip-warning'),
+        scrollable: true,
+        title: const Text('Passwords cannot be saved in plaintext'),
+        content: SizedBox(
+          width: 440,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                'Saving to $target will remove '
+                '${sections.length == 1 ? 'this password section' : 'these '
+                          '${sections.length} password sections'}:',
               ),
-            if (target != null) ...[
+              const SizedBox(height: 8),
+              for (final section in sections)
+                Padding(
+                  key: Key('webwork-strip-section-${section.id}'),
+                  padding: const EdgeInsets.only(left: 8, bottom: 4),
+                  child: Row(
+                    children: [
+                      Expanded(
+                        child: Text(
+                          '• ${section.headline.isEmpty ? '(untitled)' : section.headline}',
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      ),
+                      const SizedBox(width: 12),
+                      Text(
+                        webworkStatusShortId(section.id),
+                        style: small?.copyWith(fontFamily: 'monospace'),
+                      ),
+                    ],
+                  ),
+                ),
               const SizedBox(height: 8),
               const Text(
-                'The encrypted original keeps them. A warning entry is '
-                'recorded in the manifest. Converting back does not restore '
-                'them.',
-                key: Key('webwork-strip-warning-original'),
+                'They and every reference to them will be absent from the '
+                'plaintext copy.',
+              ),
+              if (originalKeepsThem) ...[
+                const SizedBox(height: 4),
+                const Text(
+                  'The KDBX original keeps them.',
+                  key: Key('webwork-strip-warning-original'),
+                ),
+              ],
+              const SizedBox(height: 4),
+              const Text(
+                'A warning entry is recorded in the manifest.',
+                key: Key('webwork-strip-warning-manifest'),
+              ),
+              const SizedBox(height: 4),
+              const Text(
+                'This cannot be undone by converting back: converting the '
+                'copy to KDBX does not recover them.',
+                key: Key('webwork-strip-warning-irreversible'),
               ),
             ],
-          ],
+          ),
         ),
-      ),
-      actions: [
-        TextButton(
-          key: const Key('webwork-strip-cancel'),
-          onPressed: () => Navigator.pop(context, false),
-          child: const Text('Cancel'),
-        ),
-        FilledButton(
-          key: const Key('webwork-strip-confirm'),
-          onPressed: () => Navigator.pop(context, true),
-          child: Text(target == null ? 'Save anyway' : 'Save without them'),
-        ),
-      ],
-    ),
+        actions: [
+          TextButton(
+            key: const Key('webwork-strip-cancel'),
+            autofocus: true,
+            onPressed: () => Navigator.pop(context, false),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            key: const Key('webwork-strip-confirm'),
+            onPressed: () => Navigator.pop(context, true),
+            child: const Text('Export without passwords'),
+          ),
+        ],
+      );
+    },
   );
   return proceed ?? false;
 }

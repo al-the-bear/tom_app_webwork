@@ -164,8 +164,15 @@ Future<void> _create(WidgetTester tester, _Rig rig, String title) async {
   unawaited(rig.actions.newDocument(_context(tester)));
   await tester.pumpAndSettle();
   await tester.enterText(find.byKey(const Key('webwork-create-title')), title);
-  await tester.tap(find.byKey(const Key('webwork-create-confirm')));
+  // W10's Location field opens the host's picker (D4 §4.1).
+  await tester.tap(find.byKey(const Key('webwork-create-location')));
   await tester.pumpAndSettle();
+}
+
+/// Confirms the W10 dialog once its Location field holds a place.
+Future<void> _confirmCreate(WidgetTester tester) async {
+  await tester.tap(find.byKey(const Key('webwork-create-confirm')));
+  await _settle(tester);
 }
 
 Future<void> _typeLocator(WidgetTester tester, String locator) async {
@@ -210,6 +217,7 @@ void main() {
         reason: 'the name and the format are filled in',
       );
       await _typeLocator(tester, remote);
+      await _confirmCreate(tester);
       expect(github.objects.keys, [remote]);
       expect(rig.app.workspace.documents.keys, contains(remote));
 
@@ -224,6 +232,7 @@ void main() {
         find.byKey(const Key('webwork-location-elsewhere-localFolder')),
       );
       await _settle(tester);
+      await _confirmCreate(tester);
       expect(Directory(local).existsSync(), isTrue);
       expect(rig.app.workspace.documents.keys, contains(local));
 

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 
+import '../keys/key_controller.dart';
 import '../keys/key_prompt.dart';
 import '../keys/token_prompt.dart';
 import '../shell/app_state.dart';
@@ -40,29 +41,48 @@ Future<void> runWebworkOpen(
   app.workspace.openDocument(open);
 }
 
-/// Creates a document: the W10 dialog, then a location from the host.
+/// Creates a document: the W10 dialog (D4 §4.1) — name, format, location and,
+/// for KDBX, the key — then writes it and opens it.
 ///
-/// [pickLocator] is given the request, because where a document goes depends
-/// on its format and its title. Returning null ends the flow, which is also
-/// how a host declines a format it cannot carry.
+/// [pickLocator] is the host's location picker, opened from the dialog's
+/// Location field with the name and format chosen so far, because where a
+/// document goes depends on both. Returning null leaves the field empty, which
+/// is also how a host declines a format it cannot carry. The dialog offers the
+/// formats a codec is registered for ([webworkWritableFormats]).
+///
+/// A key chosen for the file alone is registered for this session before the
+/// write and **remembered only once the document has landed**, as Save as
+/// does: a key kept for a file that never came to exist would be a stored
+/// secret for nothing.
 Future<void> runWebworkCreate(
   BuildContext context, {
   required Future<String?> Function(
     BuildContext context,
     WebworkCreateRequest request,
-  ) pickLocator,
+  )
+  pickLocator,
   required String Function() newId,
   Future<void> Function(String locator)? onCreated,
   WebworkFailureExplainer? explain,
 }) async {
   final app = WebworkAppState.of(context);
-  final request = await showWebworkCreateDialog(context);
-  if (request == null || !context.mounted) return;
-  final locator = await pickLocator(context, request);
-  if (locator == null || !context.mounted) return;
+  final choice = await showWebworkCreateDialog(
+    context,
+    formats: webworkWritableFormats(app.lifecycle.store),
+    hasDefaultKey: app.keys.provider.hasDefault,
+    pickLocation: (request) => pickLocator(context, request),
+  );
+  if (choice == null || !context.mounted) return;
+  final locator = choice.locator;
+
+  final key = choice.key;
+  if (key != null) {
+    await app.keys.registerOverride(locator, key.material, remember: false);
+  }
+  if (!context.mounted) return;
 
   final document = app.lifecycle.newDocument(
-    title: request.title,
+    title: choice.title,
     rootId: newId(),
     // D1 §5.1 — the roaming `preferences` group's default categories. The
     // canonical form, because that group treats them as a set.
@@ -75,12 +95,36 @@ Future<void> runWebworkCreate(
     action: () => app.lifecycle.create(locator, document),
     explain: explain,
   );
-  if (open == null) return;
+  if (open == null) {
+    if (key != null) webworkForgetSessionKey(app.keys, locator);
+    return;
+  }
+  if (key != null && key.remember) {
+    await app.keys.registerOverride(locator, key.material);
+  }
   // Only once the document has landed. A locator that was picked and then
   // refused is not a place anybody keeps documents.
   await onCreated?.call(locator);
   app.workspace.openDocument(open);
 }
+
+/// Drops a key registered for [locator] for this session only, from both
+/// registries, leaving any persisted override alone — what a create or a Save
+/// as that did not land undoes.
+void webworkForgetSessionKey(WebworkKeyController keys, String locator) {
+  keys.provider.removeKeyFor(locator);
+  keys.collaborationProvider.removeKeyFor(locator);
+}
+
+/// The formats a document can be written in through [store]: every format a
+/// codec is registered for. KDBX is offered only by a root that links its
+/// codec — the browser root does not, because `package:kdbx` cannot run under
+/// dart2js. The W10 create dialog and the W14 Save-as dialog both offer these.
+Set<WebworkDocumentFormat> webworkWritableFormats(WebworkDocumentStore store) =>
+    {
+      for (final format in WebworkDocumentFormat.values)
+        if (store.codecs.any((codec) => codec.handles(format))) format,
+    };
 
 /// Runs [action] through the P8 key flow and reports whatever else it meets.
 ///

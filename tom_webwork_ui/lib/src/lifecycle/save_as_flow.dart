@@ -27,6 +27,7 @@ library;
 import 'package:flutter/material.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 
+import '../keys/key_fields.dart';
 import '../shell/app_state.dart';
 import '../shell/dialogs.dart';
 import 'open_flow.dart';
@@ -52,14 +53,6 @@ class WebworkSaveAsRequest {
     this.key,
   });
 }
-
-/// The formats a Save as can write through [store]: every format a codec is
-/// registered for. KDBX is offered only by a root that links its codec — the
-/// browser root does not, because `package:kdbx` cannot run under dart2js.
-Set<WebworkDocumentFormat> webworkSaveAsFormats(WebworkDocumentStore store) => {
-      for (final format in WebworkDocumentFormat.values)
-        if (store.codecs.any((codec) => codec.handles(format))) format,
-    };
 
 /// The name [locator]'s document goes by: its last path segment, without the
 /// Webwork extension — what W14 offers as the new document's name.
@@ -110,9 +103,10 @@ Future<WebworkConversionResult?> runWebworkSaveAs(
   final request = await showWebworkSaveAsDialog(
     context,
     source: from,
-    formats: webworkSaveAsFormats(app.lifecycle.store),
+    formats: webworkWritableFormats(app.lifecycle.store),
     passwordSections: stripped.length,
     hasDefaultKey: app.keys.provider.hasDefault,
+    keyFiles: webworkKeyFilePickerOf(context),
   );
   if (request == null || !context.mounted) return null;
   final target = await pickLocator(
@@ -136,8 +130,12 @@ Future<WebworkConversionResult?> runWebworkSaveAs(
   // held so the post-write report does not repeat it.
   var reported = const <String>[];
   if (!targetFormat.isEncrypted && stripped.isNotEmpty) {
-    final proceed =
-        await showWebworkStripWarning(context, stripped, target: target);
+    final proceed = await showWebworkStripWarning(
+      context,
+      webworkStrippedSections(open.document),
+      target: target,
+      originalKeepsThem: _formatOf(from)?.isEncrypted ?? false,
+    );
     if (!proceed || !context.mounted) return null;
     reported = stripped;
   }
@@ -177,7 +175,7 @@ Future<WebworkConversionResult?> runWebworkSaveAs(
     conclude: webworkConcludeConversion,
   );
   if (result == null) {
-    if (key != null) app.keys.provider.removeKeyFor(target);
+    if (key != null) webworkForgetSessionKey(app.keys, target);
     return null;
   }
   if (key != null && key.remember) {
@@ -225,6 +223,14 @@ Future<WebworkConversionResult?> runWebworkSaveAs(
   return result;
 }
 
+WebworkDocumentFormat? _formatOf(String locator) {
+  try {
+    return WebworkDocumentFormat.fromLocator(locator);
+  } on FormatException {
+    return null;
+  }
+}
+
 /// Why [target] cannot take a Save as of the document at [from], or null when
 /// it can. Checked before anything is asked or written; the store refuses an
 /// occupied container on its own (D1 §9.2 "the target MUST be empty").
@@ -269,25 +275,29 @@ Future<void> showWebworkSaveAsRefused(BuildContext context, String reason) =>
 
 /// The W14 dialog: target format, name, and for a KDBX target the key.
 ///
-/// [formats] are the ones this build can write ([webworkSaveAsFormats]).
+/// [formats] are the ones this build can write ([webworkWritableFormats]).
 /// [passwordSections] is how many a plaintext target would strip; the line
 /// that says so is the W14 half of the warning, and W13 asks for the
 /// confirmation once the place is known. [hasDefaultKey] decides whether the
-/// P8 default document key can be chosen.
+/// P8 default document key can be chosen; [keyFiles] is the host's key-file
+/// picker (`WebworkKeyStep`).
 Future<WebworkSaveAsRequest?> showWebworkSaveAsDialog(
   BuildContext context, {
   required String source,
   required Set<WebworkDocumentFormat> formats,
   required int passwordSections,
   required bool hasDefaultKey,
+  WebworkKeyFilePicker? keyFiles,
 }) =>
     showDialog<WebworkSaveAsRequest>(
       context: context,
-      builder: (context) => _SaveAsDialog(
+      builder: (_) => _SaveAsDialog(
         source: source,
         formats: formats,
         passwordSections: passwordSections,
         hasDefaultKey: hasDefaultKey,
+        keyFiles: keyFiles,
+        pickerContext: context,
       ),
     );
 
@@ -296,12 +306,16 @@ class _SaveAsDialog extends StatefulWidget {
   final Set<WebworkDocumentFormat> formats;
   final int passwordSections;
   final bool hasDefaultKey;
+  final WebworkKeyFilePicker? keyFiles;
+  final BuildContext pickerContext;
 
   const _SaveAsDialog({
     required this.source,
     required this.formats,
     required this.passwordSections,
     required this.hasDefaultKey,
+    required this.keyFiles,
+    required this.pickerContext,
   });
 
   @override
@@ -311,10 +325,12 @@ class _SaveAsDialog extends StatefulWidget {
 class _SaveAsDialogState extends State<_SaveAsDialog> {
   late final _name =
       TextEditingController(text: webworkDocumentNameOf(widget.source));
-  final _passphrase = TextEditingController();
+  late final _key = WebworkKeyStepController(
+    hasDefaultKey: widget.hasDefaultKey,
+  )..addListener(_changed);
   late WebworkDocumentFormat _format;
-  late bool _defaultKey = widget.hasDefaultKey;
-  bool _remember = true;
+
+  void _changed() => setState(() {});
 
   WebworkDocumentFormat? get _sourceFormat {
     try {
@@ -344,13 +360,13 @@ class _SaveAsDialogState extends State<_SaveAsDialog> {
   @override
   void dispose() {
     _name.dispose();
-    _passphrase.dispose();
+    _key.dispose();
     super.dispose();
   }
 
   bool get _ready =>
       _name.text.trim().isNotEmpty &&
-      (!_format.isEncrypted || _defaultKey || _passphrase.text.isNotEmpty);
+      (!_format.isEncrypted || _key.ready);
 
   @override
   Widget build(BuildContext context) {
@@ -397,6 +413,7 @@ class _SaveAsDialogState extends State<_SaveAsDialog> {
                       contentPadding: EdgeInsets.zero,
                       value: f,
                       title: Text(_label(f)),
+                      subtitle: Text(webworkFormatConsequence(f)),
                     ),
                 ],
               ),
@@ -415,7 +432,13 @@ class _SaveAsDialogState extends State<_SaveAsDialog> {
                   style: small,
                 ),
               ),
-            if (_format.isEncrypted) ..._keyStep(context),
+            if (_format.isEncrypted)
+              WebworkKeyStep(
+                controller: _key,
+                keyPrefix: 'webwork-save-as',
+                keyFiles: widget.keyFiles,
+                pickerContext: widget.pickerContext,
+              ),
             const SizedBox(height: 8),
             Text(
               'Same sections, same UUIDs; references unchanged. '
@@ -444,66 +467,13 @@ class _SaveAsDialogState extends State<_SaveAsDialog> {
     );
   }
 
-  List<Widget> _keyStep(BuildContext context) => [
-        const SizedBox(height: 4),
-        Text('Key', style: Theme.of(context).textTheme.labelMedium),
-        RadioGroup<bool>(
-          groupValue: _defaultKey,
-          onChanged: (v) => setState(() => _defaultKey = v!),
-          child: Column(
-            children: [
-              RadioListTile<bool>(
-                key: const Key('webwork-save-as-key-default'),
-                dense: true,
-                contentPadding: EdgeInsets.zero,
-                value: true,
-                enabled: widget.hasDefaultKey,
-                title: const Text('My default document key'),
-                subtitle: widget.hasDefaultKey
-                    ? null
-                    : const Text('No default document key is set.'),
-              ),
-              RadioListTile<bool>(
-                key: const Key('webwork-save-as-key-own'),
-                dense: true,
-                contentPadding: EdgeInsets.zero,
-                value: false,
-                title: const Text('A key for this file only'),
-              ),
-            ],
-          ),
-        ),
-        if (!_defaultKey) ...[
-          TextField(
-            key: const Key('webwork-save-as-passphrase'),
-            controller: _passphrase,
-            obscureText: true,
-            decoration: const InputDecoration(labelText: 'Passphrase'),
-            onChanged: (_) => setState(() {}),
-          ),
-          CheckboxListTile(
-            key: const Key('webwork-save-as-remember'),
-            contentPadding: EdgeInsets.zero,
-            dense: true,
-            value: _remember,
-            onChanged: (v) => setState(() => _remember = v ?? false),
-            title: const Text('Remember for this file'),
-          ),
-        ],
-      ];
-
   void _submit(BuildContext context) {
     Navigator.pop(
       context,
       WebworkSaveAsRequest(
         name: _name.text.trim(),
         format: _format,
-        key: _format.isEncrypted && !_defaultKey
-            ? WebworkKeyRequest(
-                material: WebworkKeyMaterial(passphrase: _passphrase.text),
-                remember: _remember,
-              )
-            : null,
+        key: _format.isEncrypted ? _key.request : null,
       ),
     );
   }

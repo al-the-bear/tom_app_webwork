@@ -118,7 +118,13 @@ Future<WebworkSaveResult?> runWebworkSaveDocument(
     final strip = webworkStripPasswordSections(open.document);
     if (strip.warnings.isNotEmpty) {
       if (!context.mounted) return null;
-      final proceed = await showWebworkStripWarning(context, strip.warnings);
+      // No KDBX original here: the document is plaintext, and its password
+      // sections exist only in memory.
+      final proceed = await showWebworkStripWarning(
+        context,
+        webworkStrippedSections(open.document),
+        target: open.locator,
+      );
       if (!proceed) return notSaved();
       reported = strip.warnings;
     }

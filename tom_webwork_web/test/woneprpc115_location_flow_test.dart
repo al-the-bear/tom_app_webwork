@@ -118,10 +118,10 @@ Future<void> create(
   final done = actions.newDocument(context);
   await tester.pumpAndSettle();
 
-  // The create dialog: a title, then confirm.
+  // The create dialog: a title, then the Location field (D4 §4.1).
   await tester.enterText(find.byKey(const Key('webwork-create-title')), title);
   await tester.pumpAndSettle();
-  await tester.tap(find.byKey(const Key('webwork-create-confirm')));
+  await tester.tap(find.byKey(const Key('webwork-create-location')));
   await tester.pumpAndSettle();
 
   // Then the location picker, when anything is registered…
@@ -134,6 +134,9 @@ Future<void> create(
       find.byKey(const Key('webwork-github-locator')), locator);
   await tester.pumpAndSettle();
   await tester.tap(find.byKey(const Key('webwork-github-locator-confirm')));
+  await tester.pumpAndSettle();
+  // Back in the create dialog, with the place in its Location field.
+  await tester.tap(find.byKey(const Key('webwork-create-confirm')));
   await tester.pumpAndSettle();
   // A create that could not land reports itself, and the command does not
   // finish until the report is dismissed.

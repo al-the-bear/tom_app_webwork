@@ -916,12 +916,13 @@ because only a host can say where the copy goes: `WebworkShellActions
 .saveDocumentAs` calls `runWebworkSaveAs` with the host's location picker.
 
 The W14 dialog (`showWebworkSaveAsDialog`) offers every format a codec is
-registered for (`webworkSaveAsFormats` — no KDBX on a root without its codec),
+registered for (`webworkWritableFormats` — no KDBX on a root without its codec),
 preselects one other than the source's, takes the new name (the source's,
 without its extension, by default), says how many password sections a
 plaintext target would strip, and for a KDBX target asks for the key: the P8
-default document key when one is set, or a passphrase for this file only, with
-*Remember for this file*. Then the host picks the place, W13 asks before
+default document key when one is set, or a key for this file only (the shared
+`WebworkKeyStep`, see *Creating a document and the key prompt*). Then the host
+picks the place, W13 asks before
 anything is stripped, and the conversion runs through `runWebworkStorageStep`,
 so a refused write is reported like a refused save (`document.convert.failed`).
 
@@ -994,6 +995,54 @@ save flow, Save all, a sync push and Save as all set it.
 **The icon bar's View group** (§2.4 / W5) holds split-right and the source
 toggle: on, it opens the source beside the rendered view; off, it returns the
 tab to rendered. Disabled on a password section, with the reason as tooltip.
+
+## Creating a document and the key prompt (W10, W11, D4 §4.1–§4.2)
+
+`runWebworkCreate` (`open_flow.dart`) shows the W10 dialog
+(`showWebworkCreateDialog`), which collects in the §4.1 order:
+
+- **Name**, from which the host derives the file name.
+- **Format** — the formats a codec is registered for (`webworkWritableFormats`;
+  no KDBX on the browser root), each stating its consequence
+  (`webworkFormatConsequence`: readable files and no password sections, or
+  encrypted with a key and able to hold password sections).
+- **Location** — the field opens the host's location picker with the name and
+  format chosen so far; the place it answers is shown, and *Create* waits for
+  one. Changing the format clears it, because a place carries its format's
+  extension; a place whose extension names another offered format switches
+  the format to it.
+- **Key** (KDBX only) — `WebworkKeyStep` (`keys/key_fields.dart`): the P8
+  default document key, preselected when one is set, or a key for this file
+  only — a passphrase and/or a key file — with *Remember for this file*.
+
+A key for the file alone is registered for the session before the write and
+persisted as a per-file override only once the document has landed; a create
+that does not land drops it again (`webworkForgetSessionKey`). Save as (W14)
+uses the same key step.
+
+The W11 key prompt (`showWebworkKeyDialog`, raised by `withWebworkKeyFlow`
+on open, create and save, and by `resolveWebworkKeyBlocks` for sync) names the
+file and its locator, says why no configured key opened it, and takes a
+passphrase and/or a key file with *Remember for this file*
+(`WebworkKeyFields`). A key file comes from the host: a composition root whose
+actions implement `WebworkKeyFilePicker` gets a *Key file* row — the desktop
+root through the platform's file dialog. A remembered override stores the key
+file's locator, not its bytes, and the settings container reads it again next
+session. The browser root has no KDBX codec, never reaches a key dialog, and
+implements no picker.
+
+## The password-strip warning (W13, D10 §4)
+
+Before a write to a plaintext target would drop password sections — a save of
+a plaintext document holding them in memory, or a Save as from KDBX —
+`showWebworkStripWarning` lists every section by headline and short id
+(`webworkStrippedSections`, by the serializer's own predicate) and says that
+they and every reference to them will be absent from the plaintext copy, that
+a warning entry is recorded in the manifest, that converting back does not
+recover them, and — when the document comes from a KDBX container that stays
+as it is — that the KDBX original keeps them. The primary action reads
+*Export without passwords*; **Cancel is the default action**: it has the
+focus, so Enter cancels, and Escape or a tap outside cancels too.
 
 ## A document that could not be opened, created or saved
 

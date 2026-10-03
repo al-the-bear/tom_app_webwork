@@ -1013,10 +1013,35 @@ void main() {
       final state = buildState();
       addTearDown(state.dispose);
       await tester.pumpWidget(
-        launcher(state, (context) => showWebworkCreateDialog(context)),
+        launcher(
+          state,
+          (context) => showWebworkCreateDialog(
+            context,
+            formats: WebworkDocumentFormat.values.toSet(),
+            pickLocation: (_) async => longLocator,
+          ),
+        ),
       );
       await tapLauncher(tester);
 
+      // The fullest W10: a long place chosen, and the KDBX key step open.
+      await tester
+          .ensureVisible(find.byKey(const Key('webwork-create-location')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('webwork-create-location')));
+      await tester.pumpAndSettle();
+      await tester
+          .ensureVisible(find.byKey(const Key('webwork-create-key-own')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('webwork-create-key-own')));
+      await tester.pumpAndSettle();
+      await driveToEnd(
+        tester,
+        find.byType(AlertDialog),
+        reaches: find.byKey(const Key('webwork-create-remember')),
+        at: '$size',
+        mayFit: true,
+      );
       expect(find.byKey(const Key('webwork-create-confirm')), findsOneWidget);
     });
 
@@ -1037,7 +1062,7 @@ void main() {
       expect(find.byKey(const Key('webwork-key-confirm')), findsOneWidget);
     });
 
-    sweep('QR8-15', 'W12 dirty-document choice', (tester, size) async {
+    sweep('QR8-15', 'the D4 §4.5 dirty-close dialog', (tester, size) async {
       final state = buildState();
       addTearDown(state.dispose);
       await tester.pumpWidget(
@@ -1053,11 +1078,19 @@ void main() {
       addTearDown(state.dispose);
       await tester.pumpWidget(launcher(
         state,
-        (context) => showWebworkStripWarning(context, [
-          for (var i = 0; i < 8; i++)
-            'Password section "Production database credentials for the '
-                'replicated cluster #$i" will not be written to the bundle.',
-        ]),
+        (context) => showWebworkStripWarning(
+          context,
+          [
+            for (var i = 0; i < 8; i++)
+              WebworkStrippedSection(
+                id: '1600000$i-0000-4000-8000-000000000000',
+                headline: 'Production database credentials for the '
+                    'replicated cluster #$i',
+              ),
+          ],
+          target: longLocator,
+          originalKeepsThem: true,
+        ),
       ));
       await tapLauncher(tester);
 

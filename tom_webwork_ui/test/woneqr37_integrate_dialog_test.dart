@@ -292,8 +292,8 @@ void main() {
 
       // The integration ran first; the strip warning comes second (D4 §4.3)
       // and is declined.
-      expect(find.text('Password sections will be stripped'), findsOneWidget);
-      await tester.tap(find.text('Cancel'));
+      expect(find.byKey(const Key('webwork-strip-warning')), findsOneWidget);
+      await tester.tap(find.byKey(const Key('webwork-strip-cancel')));
       await settle(tester);
 
       expect(find.byKey(const Key('webwork-integrated-not-saved')),
