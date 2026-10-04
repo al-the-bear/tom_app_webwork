@@ -168,6 +168,23 @@ and `webworkRewriteFormula` moves references by rewriting nodes rather than
 text. A reference into another sheet evaluates through
 `SheetEngine.forSection`; a cycle across sheets is a cycle of cells.
 
+Copy, paste and fill (D7 §2.2, §5.4) are the other consumer of the `$`
+markers, in `formula/sheet_clipboard.dart`. `webworkShiftFormula` moves every
+relative row and column by the offset and keeps every `$` part — where a
+structural rewrite keeps *every* reference on its cell — and a reference
+shifted off the sheet is `#REF!`. `webworkCopySheetCells` takes a rectangle's
+sources plus a plain-text flavor of its computed values (a section cell's
+text, a range as the projection's table); `webworkPasteSheetCells` writes
+them shifted, a section cell as another transclusion with the embedded slot
+it needs, rebasing locators into another document and refusing — before any
+write — a section that would make the sheet embed itself;
+`webworkSheetClipFromText` reads text copied elsewhere as typed entries.
+`webworkFillSheetCells`, `webworkClearSheetCells` (a section cell loses its
+`$ref`, the section and its slot stay), `webworkSetSheetRowHeight` and
+`webworkSetSheetColumnWidth` complete the set; each write is one undo group.
+`WebworkSheet.heightOf` is D7 §6's row height: the override, else 4× base for
+a row holding a section cell, else base.
+
 `webworkSpliceScript` is D33 §6.3: a script's source with the script sections
 extracted out of it put back in place, and a line map from every spliced line
 to the section it was written in. Extraction therefore does not change what a

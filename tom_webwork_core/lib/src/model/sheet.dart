@@ -168,6 +168,24 @@ class WebworkSheet {
   /// Highest row number present, or 0 for an empty sheet.
   int get maxRow =>
       cells.isEmpty ? 0 : cells.keys.map((a) => a.row).reduce((a, b) => a > b ? a : b);
+
+  /// The D7 §6 multiple of the base height a row holding a section cell
+  /// defaults to.
+  static const int sectionRowFactor = 4;
+
+  /// The height of [row] (1-based) under D7 §6: its `rows:` override when it
+  /// has one, else [sectionRowFactor] × [base] when the row holds a section
+  /// cell, else [base].
+  double heightOf(int row, {required double base}) {
+    for (final override in rows) {
+      if (override.row == row && override.height != null) {
+        return override.height!;
+      }
+    }
+    final holdsSection = cells.entries.any((entry) =>
+        entry.key.row == row && entry.value.kind == WebworkSheetCellKind.section);
+    return holdsSection ? base * sectionRowFactor : base;
+  }
 }
 
 /// Codec between [WebworkSheet] and the §5.3 spreadsheet `content` map.

@@ -20,4 +20,6 @@
 /// License: GPL-3.0-or-later.
 library;
 
+export 'src/formula_bar.dart';
+export 'src/sheet_clipboard.dart';
 export 'src/sheet_grid.dart';

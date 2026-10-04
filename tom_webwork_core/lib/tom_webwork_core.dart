@@ -109,6 +109,7 @@ export 'src/model/todo_list.dart';
 export 'src/model/tree_path.dart';
 export 'src/model/undo.dart';
 export 'src/formula/formula_rewrite.dart';
+export 'src/formula/sheet_clipboard.dart';
 export 'src/ops/extract.dart';
 export 'src/ops/extraction.dart';
 export 'src/ops/inline.dart';

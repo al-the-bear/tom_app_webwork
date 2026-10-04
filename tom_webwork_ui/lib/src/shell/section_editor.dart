@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/scheduler.dart';
 import 'package:flutter/material.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
@@ -27,10 +28,42 @@ import 'webwork_shell.dart';
 /// body. A tab shows the rendered body, the source, or — on desktop/tablet —
 /// both side by side ([webworkEffectiveViewMode]). Password sections never
 /// expose a source view, so the toggle is hidden for them.
-class WebworkSectionEditor extends StatelessWidget {
+class WebworkSectionEditor extends StatefulWidget {
   final WebworkTab tab;
 
   const WebworkSectionEditor({super.key, required this.tab});
+
+  @override
+  State<WebworkSectionEditor> createState() => _WebworkSectionEditorState();
+}
+
+class _WebworkSectionEditorState extends State<WebworkSectionEditor> {
+  /// The body's D7 §5.3 commands for the frame's overflow menu, while it
+  /// offers any.
+  final ValueNotifier<WebworkFrameCommandSource?> _frameCommands =
+      ValueNotifier(null);
+
+  WebworkTab get tab => widget.tab;
+
+  @override
+  void dispose() {
+    _frameCommands.dispose();
+    super.dispose();
+  }
+
+  /// Takes [source] as the frame's commands and answers how to withdraw it —
+  /// that registration only, so a body replaced by another cannot withdraw
+  /// its successor's. Deferred like every report a body makes while it builds.
+  VoidCallback _registerFrameCommands(WebworkFrameCommandSource source) {
+    _deferred(() {
+      if (mounted) _frameCommands.value = source;
+    });
+    return () => _deferred(() {
+          if (mounted && identical(_frameCommands.value, source)) {
+            _frameCommands.value = null;
+          }
+        });
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -59,6 +92,7 @@ class WebworkSectionEditor extends StatelessWidget {
           section: section,
           layout: layout,
           showToggle: section.type != WebworkSectionType.password,
+          commands: _frameCommands,
         ),
         const Divider(height: 1),
         Expanded(
@@ -134,6 +168,9 @@ class WebworkSectionEditor extends StatelessWidget {
             section: section,
             afterBlockId: afterBlockId,
           ),
+          // D7 §5.3: a body's own commands in the frame's overflow menu too,
+          // for a tablet, which has no right-click.
+          onFrameCommands: _registerFrameCommands,
           onRichTextBody: (body) => _deferred(() {
             if (body == null) {
               final held =
@@ -158,12 +195,16 @@ class _FrameBar extends StatelessWidget {
   final WebworkLayoutMode layout;
   final bool showToggle;
 
+  /// The body's commands, drawn as the overflow menu while there are any.
+  final ValueListenable<WebworkFrameCommandSource?> commands;
+
   const _FrameBar({
     required this.tab,
     required this.doc,
     required this.section,
     required this.layout,
     required this.showToggle,
+    required this.commands,
   });
 
   /// Below this the labelled toggle cannot be drawn without eating the whole
@@ -254,6 +295,12 @@ class _FrameBar extends StatelessWidget {
                   // bar (D4 §2.4 keeps that fixed). Absent unless this build
                   // links a script host and this section is a `script` section.
                   WebworkScriptActionButton(tab: tab),
+                  ValueListenableBuilder(
+                    valueListenable: commands,
+                    builder: (context, source, _) => source == null
+                        ? const SizedBox.shrink()
+                        : WebworkFrameOverflowMenu(source: source),
+                  ),
                 ],
               ),
               if (badges)
@@ -270,6 +317,39 @@ class _FrameBar extends StatelessWidget {
         WebworkViewMode.source => 'Source',
         WebworkViewMode.split => 'Split',
       };
+}
+
+/// The section frame's overflow menu: the commands the body offers at the
+/// moment it opens (D7 §5.3), grouped as their ids say.
+class WebworkFrameOverflowMenu extends StatelessWidget {
+  final WebworkFrameCommandSource source;
+
+  const WebworkFrameOverflowMenu({super.key, required this.source});
+
+  @override
+  Widget build(BuildContext context) => PopupMenuButton<WebworkFrameCommand>(
+        key: const Key('webwork-frame-overflow'),
+        tooltip: 'More commands',
+        icon: const Icon(Icons.more_vert),
+        itemBuilder: (context) {
+          final items = <PopupMenuEntry<WebworkFrameCommand>>[];
+          String? group;
+          for (final command in source()) {
+            if (group != null && command.group != group) {
+              items.add(const PopupMenuDivider());
+            }
+            group = command.group;
+            items.add(PopupMenuItem(
+              key: Key('webwork-frame-command-${command.id}'),
+              value: command,
+              enabled: command.enabled,
+              child: Text(command.label),
+            ));
+          }
+          return items;
+        },
+        onSelected: (command) => command.run(),
+      );
 }
 
 /// The view modes a tab may be switched to in [layout] (§1.3): the phone has

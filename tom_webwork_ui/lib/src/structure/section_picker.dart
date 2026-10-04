@@ -48,12 +48,18 @@ WebworkRef webworkReferenceBetween({
 /// A dialog is built above the shell's scope, so the workspace is handed in
 /// rather than looked up, and [opener] is the context the key prompt of a
 /// document being opened is raised from.
+///
+/// [sheetsOnly] is the D7 §2.3 formula-reference pick: only spreadsheet
+/// sections are listed, and none is refused for a cycle — a formula reads a
+/// value, it does not transclude, so two sheets reading each other is §4.3's
+/// `#CYCLE!` rather than a section embedding itself (D7 §5.3).
 Future<WebworkPickedReference?> showWebworkSectionPicker(
   BuildContext context, {
   required WebworkAppState app,
   required String fromLocator,
   required WebworkSection host,
   bool embedOnly = false,
+  bool sheetsOnly = false,
 }) =>
     showDialog<WebworkPickedReference>(
       context: context,
@@ -63,6 +69,7 @@ Future<WebworkPickedReference?> showWebworkSectionPicker(
         fromLocator: fromLocator,
         host: host,
         embedOnly: embedOnly,
+        sheetsOnly: sheetsOnly,
       ),
     );
 
@@ -73,7 +80,11 @@ class _SectionPicker extends StatefulWidget {
     required this.fromLocator,
     required this.host,
     required this.embedOnly,
+    required this.sheetsOnly,
   });
+
+  /// Whether the pick is a sheet a formula reads (D7 §2.3).
+  final bool sheetsOnly;
 
   /// Whether the pick is always an embedded section: the question the
   /// editor's "Embed section…" asks has one answer, so it is not put.
@@ -133,6 +144,8 @@ class _SectionPickerState extends State<_SectionPicker> {
       final matching = [
         for (final section in entry.value.sections.values)
           if (section.type != WebworkSectionType.password &&
+              (!widget.sheetsOnly ||
+                  section.type == WebworkSectionType.spreadsheet) &&
               !identical(section, widget.host) &&
               (needle.isEmpty ||
                   section.headline.toLowerCase().contains(needle)))
@@ -167,7 +180,7 @@ class _SectionPickerState extends State<_SectionPicker> {
           toLocator: entry.key,
           sectionId: section.id,
         );
-        final cycle = crossing != null
+        final cycle = crossing != null || widget.sheetsOnly
             ? null
             : webworkReferenceCycle(
                 host: widget.host,
@@ -199,7 +212,11 @@ class _SectionPickerState extends State<_SectionPicker> {
 
     return AlertDialog(
       key: const Key('webwork-section-picker'),
-      title: Text(widget.embedOnly ? 'Embed section' : 'Insert reference'),
+      title: Text(widget.sheetsOnly
+          ? 'Reference a sheet'
+          : widget.embedOnly
+              ? 'Embed section'
+              : 'Insert reference'),
       content: SizedBox(
         width: 460,
         height: 420,
@@ -248,7 +265,7 @@ class _SectionPickerState extends State<_SectionPicker> {
                   style: TextStyle(color: theme.colorScheme.error),
                 ),
               ),
-            if (!widget.embedOnly) CheckboxListTile(
+            if (!widget.embedOnly && !widget.sheetsOnly) CheckboxListTile(
               key: const Key('webwork-pick-embedded'),
               dense: true,
               contentPadding: EdgeInsets.zero,

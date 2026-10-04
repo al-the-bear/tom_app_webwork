@@ -17,12 +17,52 @@ The **Flutter half of Webwork's spreadsheet content type**, and only that half
   embedded sheet, or a sheet in another sheet's cell — it takes its rows' own
   height, `WebworkSheetGrid.embeddedHeight(rows)`, capped at
   `maxEmbeddedHeight` above which it scrolls on its own (D6 §1).
-- **Row and column commands** (D7 §5.3) — the cell's context menu: insert a
-  row above or below, delete the row, insert a column left or right, delete
-  the column. Each is a D7 §6 operation, handed to the render scope's
+- **Formula bar** (D7 §5.1, `WebworkFormulaBar`) — above the grid wherever it
+  is the section's editor (editable, with a bounded height: a tab; never in an
+  embed). It shows the active cell's address and **raw form** — a literal, the
+  `=` source, or a section cell's reference — and an Enter in it is the same
+  `setRaw` edit as typing in the cell, one undo entry. Its *Insert reference*
+  button runs the render scope's `pickSheetReference` — the shell's section
+  picker restricted to spreadsheets of every open document — and inserts the
+  answer as `'<ref>'!A1` with the `A1` selected. A cross-section reference
+  shows its target's headline as a tooltip, in the bar and on the cell (§2.3);
+  the stored form is always the UUID reference.
+- **Section cells are never text** (D7 §5.2) — the PlutoCell of a `$ref` cell
+  holds no raw value, PlutoGrid's editor is never opened over it, and
+  `applyRawEdit` refuses an edit aimed at one whoever sends it. The bar shows
+  the reference read-only with an *Open section* button.
+- **Copy, paste and fill** (D7 §2.2, §5.4) — Ctrl/Cmd+C, V, D (fill down) and
+  R (fill right) over the selection, and the same as menu commands. A copy
+  puts the computed values on the system clipboard as plain text (what a
+  target that is not a spreadsheet receives) and holds the cell **sources** in
+  `WebworkSheetClipboard`; a paste while the system clipboard still holds that
+  text pastes the sources, with relative references shifted and `$` parts
+  kept, and a section cell as another transclusion of the same section. Text
+  copied anywhere else pastes as typed entries. The shifting, the writes and
+  the cycle refusal are core's (`webworkPasteSheetCells`,
+  `webworkFillSheetCells`); each paste or fill is one undo entry. Fill is a
+  command over a selection; there is no drag handle.
+- **Row heights and column widths** (D7 §6) — a row-number column leads the
+  grid. Dragging the divider under a row number writes the row's
+  `rows.height`; the number's tooltip shows the row's height under §6 (its
+  override, else 4× base for a row holding a section cell, else base —
+  `WebworkSheet.heightOf`). A column resize writes `columns.width` when the
+  pointer lifts. Each is one undo entry. PlutoGrid 8.1 lays every row out at
+  one height, so the grid itself does not yet **draw** per-row heights; the
+  stored heights are document state either way.
+- **Commands** (D7 §5.3, `WebworkSheetGridState.commandsAt`) — one list, drawn
+  both as the cell's context menu and, through
+  `WebworkContentViewContext.onFrameCommands`, as the section frame's overflow
+  menu (the touch path; a tablet has no right-click): Copy, Paste, Fill down,
+  Fill right; *Embed section in cell…* (the shell's picker and cycle refusal),
+  *Open section*, *Clear cell* (removes the `$ref` and leaves the section in
+  the document); insert a row above or below, delete the row, insert a column
+  left or right, delete the column; *Show as Dart*. Each row and column
+  command is a D7 §6 operation, handed to the render scope's
   `restructureSheet` where there is a shell (so other open documents and the
   annotation anchors follow, as one Undo) and to core's
-  `webworkRestructureSheet` where there is not. A read-only grid offers none.
+  `webworkRestructureSheet` where there is not. A read-only grid offers only
+  what changes nothing.
 - **Show as Dart** (D34 §3.4) — on a formula cell the same menu offers its
   lowered Dart expression in a copyable, read-only panel
   (`showWebworkFormulaAsDart`), on read-only grids too. It is diagnostic only:
@@ -60,7 +100,7 @@ G1–G5.
 ## Entry point
 
 `package:tom_webwork_spreadsheets/tom_webwork_spreadsheets.dart` — the only one,
-and it exports the grid alone. It pulls in `pluto_grid` and Flutter; anything
+and it exports the grid, its formula bar and its clipboard. It pulls in `pluto_grid` and Flutter; anything
 that wants the sheet model or the formula engine imports `tom_webwork_core`
 directly, on any platform, with no Flutter in reach.
 

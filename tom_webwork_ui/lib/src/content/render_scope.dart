@@ -1,3 +1,4 @@
+import 'package:flutter/widgets.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 
 import '../lifecycle/referenced_documents.dart';
@@ -83,6 +84,17 @@ class WebworkRenderScope {
   /// edits.
   final WebworkSheetEngines? sheetEngines;
 
+  /// Asks for a spreadsheet section a formula in [host] may read (D7 §2.3,
+  /// §5.3) and answers its reference, written relative to [host]'s document —
+  /// the shell's section picker over the open documents — or null when the
+  /// user picked nothing. Null where there is no shell to ask.
+  ///
+  /// The formula's own reference is a value, not a transclusion, so the
+  /// picker refuses no cycle here: two sheets reading each other is §4.3's
+  /// `#CYCLE!`, not a section embedding itself.
+  final Future<WebworkRef?> Function(BuildContext context, WebworkSection host)?
+  pickSheetReference;
+
   const WebworkRenderScope({
     required this.document,
     required this.registry,
@@ -93,6 +105,7 @@ class WebworkRenderScope {
     this.categoryDefaults = const {},
     this.restructureSheet,
     this.sheetEngines,
+    this.pickSheetReference,
   });
 
   /// The scope over [document] whose [resolver] reads a reference as written
@@ -109,6 +122,8 @@ class WebworkRenderScope {
     Future<void> Function(WebworkSection section, WebworkSheetShift shift)?
         restructureSheet,
     WebworkSheetEngines? sheetEngines,
+    Future<WebworkRef?> Function(BuildContext context, WebworkSection host)?
+        pickSheetReference,
   }) : this(
           document: document,
           registry: registry,
@@ -119,6 +134,7 @@ class WebworkRenderScope {
           categoryDefaults: categoryDefaults,
           restructureSheet: restructureSheet,
           sheetEngines: sheetEngines,
+          pickSheetReference: pickSheetReference,
         );
 
   /// This scope, re-rooted in [owner] — the document a section being drawn
@@ -140,5 +156,6 @@ class WebworkRenderScope {
               categoryDefaults: categoryDefaults,
               restructureSheet: restructureSheet,
               sheetEngines: sheetEngines,
+              pickSheetReference: pickSheetReference,
             );
 }

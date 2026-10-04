@@ -157,6 +157,10 @@ void registerWebworkContentViews(WebworkAppState app) {
         // `WebworkCalendarView` render only.
         readOnly: data.readOnly,
         onChanged: data.onChanged,
+        // D7 §5.3: *Embed section in cell…* through the shell's flow, and the
+        // grid's commands in the frame's overflow menu — both only in a tab.
+        onEmbedSection: data.onEmbedSection,
+        onFrameCommands: data.onFrameCommands,
       ),
     )
     // C9. The D33 §3.7 **degraded** editor — monospaced with line numbers, no

@@ -159,6 +159,20 @@ class WebworkContentViewContext {
   /// where it is the section's own editor.
   final Future<void> Function(String? afterBlockId)? onEmbedSection;
 
+  /// Hands the section frame this body's commands for its overflow menu, and
+  /// answers how to take them back. Null where there is no frame to hold them.
+  ///
+  /// D7 §5.3 puts a body's own commands — a sheet's row and column commands,
+  /// *Embed section in cell…*, *Clear cell* — in the frame's overflow menu as
+  /// well as in the body's context menu, because a context menu is a
+  /// right-click and a tablet has none. The body registers a
+  /// [WebworkFrameCommandSource] rather than a list: what applies depends on
+  /// where the body's cursor is when the menu opens, not when it registered.
+  ///
+  /// The returned callback withdraws exactly this registration, so a body that
+  /// is replaced cannot withdraw the commands of the body replacing it.
+  final VoidCallback Function(WebworkFrameCommandSource source)? onFrameCommands;
+
   const WebworkContentViewContext({
     required this.scope,
     required this.section,
@@ -171,6 +185,7 @@ class WebworkContentViewContext {
     this.onBlockSelected = _discardBlockSelection,
     this.onRichTextBody = _discardRichTextBody,
     this.onEmbedSection,
+    this.onFrameCommands,
   });
 
   /// The same rendering, for [section] one level deeper — what a host builds
@@ -189,6 +204,38 @@ class WebworkContentViewContext {
         readOnly: true,
       );
 }
+
+/// One command a body offers in the section frame's overflow menu (D7 §5.3).
+class WebworkFrameCommand {
+  /// Stable id, also the menu item's key (`webwork-frame-command-<id>`). The
+  /// part before the first `.` names the command's group; a menu draws a
+  /// divider where the group changes.
+  final String id;
+
+  final String label;
+
+  /// Whether it applies where the body's cursor is now. A disabled command is
+  /// listed, so the menu has the same shape wherever it is opened.
+  final bool enabled;
+
+  final Future<void> Function() run;
+
+  const WebworkFrameCommand({
+    required this.id,
+    required this.label,
+    required this.run,
+    this.enabled = true,
+  });
+
+  /// The group [id] names.
+  String get group {
+    final dot = id.indexOf('.');
+    return dot < 0 ? id : id.substring(0, dot);
+  }
+}
+
+/// The commands a body offers at the moment its frame's menu opens.
+typedef WebworkFrameCommandSource = List<WebworkFrameCommand> Function();
 
 /// The default [WebworkContentViewContext.onBlockSelected] — a rendering that
 /// is not the one being edited reports nothing.

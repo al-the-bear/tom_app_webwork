@@ -27,6 +27,7 @@ import 'panels/settings_storage_banner.dart';
 import 'protected_clipboard_port.dart';
 import 'shell_actions.dart';
 import '../content/sheet_shift_flow.dart';
+import '../structure/section_picker.dart';
 
 /// The composition root the shell widgets read from: the workspace state, the
 /// document lifecycle, the key flow, the content-view registry, and the derived
@@ -542,7 +543,28 @@ class WebworkAppState extends ChangeNotifier {
         restructureSheet: (section, shift) =>
             runWebworkSheetShift(this, section, shift),
         sheetEngines: sheetEngines,
+        pickSheetReference: _pickSheetReference,
       );
+
+  /// D7 §2.3: the section picker over the open documents, restricted to the
+  /// sheets a formula in [host] may read, answering the reference relative to
+  /// [host]'s document.
+  Future<WebworkRef?> _pickSheetReference(
+    BuildContext context,
+    WebworkSection host,
+  ) async {
+    final document = host.document;
+    final locator = document == null ? null : workspace.locatorOf(document);
+    if (locator == null) return null;
+    final picked = await showWebworkSectionPicker(
+      context,
+      app: this,
+      fromLocator: locator,
+      host: host,
+      sheetsOnly: true,
+    );
+    return picked?.ref;
+  }
 
   /// Opens [section] as a tab in the active pane (D5 §6), in whichever open
   /// document holds it.

@@ -520,7 +520,11 @@ more than one document at once:
   document that is not open before any of its sections can be chosen. A pick
   in another document is recorded **relative to the holding document**
   (`webworkRelativeLocator`), never as the folder this workspace opened it
-  from.
+  from. With `sheetsOnly` it is D7 §2.3's formula-reference pick ("Reference
+  a sheet"): only spreadsheet sections are listed and none is refused for a
+  cycle, because a formula reads a value rather than transcluding — two
+  sheets reading each other is D7 §4.3's `#CYCLE!`. The render scope hands it
+  to a sheet as `pickSheetReference`.
 - **iCalendar import / export (D9 §6.2)** — `runWebworkICalendarImport` and
   `runWebworkICalendarExport`, both driven from the icon bar and appearing
   **with** a section they apply to rather than sitting permanently disabled:
@@ -954,6 +958,17 @@ a chip the section names itself is filled, one it inherited is an italic
 outline. The counts are the comments, todos and appointments the folder's
 annotation store holds for the section, each shown only when non-zero, and
 absent when no store is open.
+
+A body may hand the frame **its own commands** for an overflow menu
+(`WebworkFrameOverflowMenu`, keyed `webwork-frame-overflow`) through
+`WebworkContentViewContext.onFrameCommands`: it registers a
+`WebworkFrameCommandSource`, read when the menu opens so that what applies
+follows the body's cursor, and gets back the callback that withdraws exactly
+that registration. D7 §5.3 needs this because a context menu is a right-click
+and a tablet has none: a spreadsheet's cell, row and column commands are
+reachable from the frame as well as from the cell. The menu is drawn only
+while a body offers commands, grouped by the part of each command id before
+its first `.`.
 
 The chips are **editable** (W3): an own chip carries a `×`, and `+add` ends
 the row — or, for a section with no chip and no count, sits on the first row
