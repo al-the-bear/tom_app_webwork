@@ -367,8 +367,10 @@ void main() {
 
       expect(find.byKey(const Key('webwork-section-picker')), findsOneWidget);
       expect(find.byKey(const Key('webwork-pick-$_idTodos')), findsOneWidget);
-      expect(find.byKey(const Key('webwork-pick-$_idSecret')), findsNothing,
-          reason: 'a password section is not offered for transclusion');
+      // D10 §3.4 (woneqr49): a password section is a reference target like
+      // any other; the frame draws it as its projection, the headline alone.
+      expect(find.byKey(const Key('webwork-pick-$_idSecret')), findsOneWidget,
+          reason: 'a password section is offered as a reference target');
       expect(find.byKey(const Key('webwork-pick-$_idText')), findsNothing,
           reason: 'nor is the section the reference goes into');
 
@@ -433,7 +435,21 @@ void main() {
       app.workspace.openSection(locator: _locator, sectionId: _idText);
       await t.pumpAndSettle();
       await press(t, 'insert-reference');
-      await t.ensureVisible(find.byKey(const Key('webwork-pick-r2')));
+      // The list is built lazily, so the row is scrolled to rather than
+      // assumed to be built.
+      await t.scrollUntilVisible(
+        find.byKey(const Key('webwork-pick-r2')),
+        80,
+        scrollable: find
+            .descendant(
+              of: find.descendant(
+                of: find.byKey(const Key('webwork-section-picker')),
+                matching: find.byType(ListView),
+              ),
+              matching: find.byType(Scrollable),
+            )
+            .first,
+      );
       await t.pumpAndSettle();
       await t.tap(find.byKey(const Key('webwork-pick-r2')));
       await t.pumpAndSettle();

@@ -213,24 +213,33 @@ class WebworkSectionView extends StatelessWidget {
             ),
           if (categories.isNotEmpty)
             _EmbedCategories(sectionId: section.id, categories: categories),
-          // The one table. An unregistered type reaches
+          // D10 §1/§3.4: a password section drawn inside a host is its
+          // projection — the headline above, and no field. The fields are
+          // edited in the section's own tab, in its own KDBX document; a
+          // frame is a view (D6 §3.3), and it is the same view whether the
+          // host is a KDBX document or a plaintext one referencing it.
+          //
+          // Otherwise the one table. An unregistered type reaches
           // `WebworkFallbackSectionBody`, which says so — one failure, in one
           // place, instead of a silent `[<type> section <uuid>]` here and a
           // named one there. The embedded slots the body does not place are
           // drawn below it (D5 §1.1).
-          WebworkSectionBody(
-            data: WebworkContentViewContext(
-              scope: scope,
-              section: section,
-              depth: depth,
-              // This section joins the path, so a body that draws an embed of
-              // it — directly or eight levels down — is drawing a cycle.
-              ancestors: {...ancestors, section.id},
-              categories: categories,
-              readOnly: true,
-              focusBlockId: focusBlockId,
+          if (webworkWithholdsPasswordContent(section))
+            _PasswordProjection(section: section)
+          else
+            WebworkSectionBody(
+              data: WebworkContentViewContext(
+                scope: scope,
+                section: section,
+                depth: depth,
+                // This section joins the path, so a body that draws an embed
+                // of it — directly or eight levels down — is drawing a cycle.
+                ancestors: {...ancestors, section.id},
+                categories: categories,
+                readOnly: true,
+                focusBlockId: focusBlockId,
+              ),
             ),
-          ),
         ],
       ),
     );
@@ -284,7 +293,14 @@ class WebworkSectionBody extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final body = data.scope.registry.build(context, data);
-    final slots = webworkUnplacedEmbeds(data.section);
+    final slots = webworkUnplacedEmbeds(data.section)
+      // D33 §6.3: a script's embedded slot is placed by its marker, and one
+      // with no marker is the script body's to show — as the D5 §3.3
+      // placeholder, not as the section, because without a marker it has no
+      // position. The body draws it; drawing it here too would be twice.
+      ..removeWhere(
+        webworkScriptEmbedMismatches(data.section).unmarkedSlots.contains,
+      );
     if (slots.isEmpty) return body;
     final embeds = Column(
       key: const Key('webwork-embed-slots'),
@@ -329,6 +345,39 @@ class WebworkSectionBody extends StatelessWidget {
                 ),
               ],
             ),
+    );
+  }
+}
+
+/// A password section in a host's frame: what its projection is (D10 §1,
+/// Title only) — the headline is the frame's — and a line saying where the
+/// fields are. No field value is read here, so none can be drawn.
+class _PasswordProjection extends StatelessWidget {
+  const _PasswordProjection({required this.section});
+
+  final WebworkSection section;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Padding(
+      key: Key('webwork-embed-password-${section.id}'),
+      padding: const EdgeInsets.symmetric(vertical: 4),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          const Icon(Icons.lock_outline, size: 14),
+          const SizedBox(width: 6),
+          Flexible(
+            child: Text(
+              'Password — its fields are shown in its own tab.',
+              style: theme.textTheme.bodySmall?.copyWith(
+                fontStyle: FontStyle.italic,
+              ),
+            ),
+          ),
+        ],
+      ),
     );
   }
 }

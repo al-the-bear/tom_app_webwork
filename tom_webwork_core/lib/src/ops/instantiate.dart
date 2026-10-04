@@ -9,6 +9,7 @@ library;
 
 import '../model/change_event.dart';
 import '../model/document.dart';
+import '../model/password_exclusion.dart';
 import '../model/ref.dart';
 import '../model/section.dart';
 import 'section_refs.dart';
@@ -80,7 +81,7 @@ String webworkInstantiateTemplate({
   if (template == null) {
     throw WebworkTemplateRefused(templateId, 'no such section.');
   }
-  if (template.type == WebworkSectionType.password) {
+  if (webworkWithholdsPasswordContent(template)) {
     throw WebworkTemplateRefused(
       templateId,
       'a password section is never copied — its content is KDBX-only.',
@@ -160,7 +161,7 @@ List<String> webworkTemplateSubtree(
       if (target == null) continue;
       // Protected content is never deep-copied (D27 §2.2/§4.4): the slot
       // stays pointing at the original.
-      if (target.type == WebworkSectionType.password) continue;
+      if (webworkWithholdsPasswordContent(target)) continue;
       collect(target.id);
     }
   }

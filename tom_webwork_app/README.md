@@ -192,6 +192,17 @@ one it finds. `test/woneprpd143_script_editor_scope_test.dart` rebuilds them
 and fails while they lag. `analyzer` is pinned to an exact version, because the
 editor reaches its internal APIs (D33 §3.6).
 
+Two more tests hold D33 §3 here. `test/woneqr49_shared_summary_store_test.dart`
+opens two script sections side by side and checks that both analyse over the
+one parsed model start-up registered (§3.3).
+`test/woneqr49_editor_licence_path_test.dart` reads the `LICENSE` of every
+package on the editor's transitive path — resolved from this app's package
+configuration, so `tom_dart_editor`, `tom_editors_shared`, `tom_forge_core`,
+the webview fork and everything pub.dev supplies below them — and fails on a
+missing or non-permissive one (§3.6). A package of the Flutter SDK is judged
+by the SDK's licence. Run `flutter pub get` first: the configuration is what it
+reads.
+
 ## The on-disk cache (D3 §3)
 
 What has been read from GitHub is kept in `<dataDirectory>/cache/` — `blobs/`

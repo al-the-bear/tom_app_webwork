@@ -13,6 +13,7 @@ library;
 import '../model/change_event.dart';
 import '../model/document.dart';
 import '../model/locator.dart';
+import '../model/password_exclusion.dart';
 import '../model/ref.dart';
 import '../model/ref_resolver.dart';
 import '../model/section.dart';
@@ -347,7 +348,7 @@ _Plan _plan(
       // A broken internal reference inside the source is a value (D1 §4.3):
       // the deep walk leaves it, and it stays a reference into the source.
       if (section == null) continue;
-      if (section.type == WebworkSectionType.password && !hostEncrypted) {
+      if (webworkWithholdsPasswordContent(section) && !hostEncrypted) {
         plan.keptExternal.add(WebworkKeptExternal(
           sourceLocator: locator,
           sectionId: id,

@@ -1662,9 +1662,12 @@ List<SeamViolation> auditSingleWalk(String webworkRoot) {
 
 /// The `lib/` trees that **project**: that produce content from a section.
 ///
-/// Relative to the `app_webwork` directory. Six directories of core and the
+/// Relative to the `app_webwork` directory. Seven directories of core and the
 /// two packages whose whole business is to hand a document's content to
-/// something outside it.
+/// something outside it. `ops` is among them because the structure
+/// operations copy, inline, extract and integrate section content: a
+/// template instantiation that deep-copies a password section would be a
+/// projection by another name.
 const List<String> passwordProjectingTrees = [
   'tom_webwork_core/lib/src/serialize',
   'tom_webwork_core/lib/src/search',
@@ -1672,6 +1675,7 @@ const List<String> passwordProjectingTrees = [
   'tom_webwork_core/lib/src/ai',
   'tom_webwork_core/lib/src/scripting',
   'tom_webwork_core/lib/src/agents',
+  'tom_webwork_core/lib/src/ops',
   'tom_webwork_scripts/lib',
   'tom_webwork_ai/lib',
 ];

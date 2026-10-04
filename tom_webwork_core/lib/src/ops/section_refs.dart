@@ -25,6 +25,82 @@ final RegExp webworkScriptEmbedMarker =
 String webworkScriptEmbedMarkerLine(WebworkRef ref, {String indent = ''}) =>
     '$indent// webwork:embed ${ref.encode()}';
 
+/// One D33 §6.3 marker line of a script source.
+class WebworkScriptMarker {
+  /// 1-based line of the marker in the source.
+  final int line;
+
+  /// The marker's own indentation.
+  final String indent;
+
+  /// The reference string, as written.
+  final String ref;
+
+  const WebworkScriptMarker(this.line, this.indent, this.ref);
+}
+
+/// The D33 §6.3 markers of [source], in source order.
+List<WebworkScriptMarker> webworkScriptMarkers(String source) {
+  final lines = source.split('\n');
+  return [
+    for (var i = 0; i < lines.length; i++)
+      if (webworkScriptEmbedMarker.firstMatch(lines[i]) case final match?)
+        WebworkScriptMarker(i + 1, match.group(1)!, match.group(2)!),
+  ];
+}
+
+/// Where a script's markers and its child slots disagree (D33 §6.3).
+///
+/// The `children` entry is authoritative for resolution and the marker for
+/// position, so each needs the other: a marker naming no child slot has
+/// nothing to resolve, and an embedded slot no marker names has no place in
+/// the source. Each renders the D5 §3.3 placeholder and neither is removed.
+class WebworkScriptEmbedMismatch {
+  /// Markers whose reference is no child slot's — a malformed reference
+  /// included.
+  final List<WebworkScriptMarker> unmatchedMarkers;
+
+  /// Embedded child slots whose reference no marker carries, in slot order.
+  final List<WebworkChild> unmarkedSlots;
+
+  const WebworkScriptEmbedMismatch(this.unmatchedMarkers, this.unmarkedSlots);
+
+  bool get isEmpty => unmatchedMarkers.isEmpty && unmarkedSlots.isEmpty;
+}
+
+/// The mismatches between [section]'s markers and its child slots. Empty for
+/// a section that is not a script.
+WebworkScriptEmbedMismatch webworkScriptEmbedMismatches(
+    WebworkSection section) {
+  if (section.type != WebworkSectionType.script) {
+    return const WebworkScriptEmbedMismatch([], []);
+  }
+  final source = section.content['source'];
+  final markers = webworkScriptMarkers(source is String ? source : '');
+  WebworkRef? parse(String raw) {
+    try {
+      return WebworkRef.parse(raw);
+    } on FormatException {
+      return null;
+    }
+  }
+
+  final marked = {
+    for (final marker in markers) ?parse(marker.ref),
+  };
+  final slotted = {for (final child in section.children) child.ref};
+  return WebworkScriptEmbedMismatch(
+    [
+      for (final marker in markers)
+        if (!slotted.contains(parse(marker.ref))) marker,
+    ],
+    [
+      for (final child in section.children)
+        if (child.embedded && !marked.contains(child.ref)) child,
+    ],
+  );
+}
+
 /// Every reference [section] holds: its child slots first, then the ones in
 /// its body, in body order. A reference held twice appears twice.
 List<WebworkRef> webworkOutgoingRefs(WebworkSection section) => [

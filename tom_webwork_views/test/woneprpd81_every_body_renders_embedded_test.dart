@@ -120,7 +120,8 @@ final DateTime noon = () {
     content: {
       'fields': {'UserName': 'alice'},
     },
-    marker: 'Password sections',
+    // The D10 projection (woneqr49): the headline, and where the fields are.
+    marker: 'its fields are shown in its own tab',
   ),
   // An opaque section (D6 §1) embeds as its "unsupported type" placeholder.
   WebworkSectionType.unknown => (

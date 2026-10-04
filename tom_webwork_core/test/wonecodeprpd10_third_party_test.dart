@@ -13,6 +13,13 @@
 /// listed. Transitive packages are not listed either: their notices travel in
 /// the built application, and a list of them is resolved per platform and per
 /// machine.
+///
+/// **One transitive set is checked too: the script editor's path packages.**
+/// D33 §3.6 rests on the licence of everything `tom_dart_editor` links, and a
+/// package it reaches by `path:` is a fork in the Tom workspace, not a pub.dev
+/// release whose notice the build collects. Those that no `tom_webwork_*`
+/// package declares are listed in their own section, and that section is held
+/// to the pubspecs in both directions.
 library;
 
 import 'dart:convert';
@@ -42,6 +49,57 @@ Map<String, List<String>> _directDependencies() {
   }
   return found;
 }
+
+/// The `pubspec.yaml` dependencies of the package at [directory].
+YamlMap _dependenciesAt(String directory) {
+  final yaml =
+      loadYaml(File(p.join(directory, 'pubspec.yaml')).readAsStringSync())
+          as YamlMap;
+  return yaml['dependencies'] as YamlMap? ?? YamlMap();
+}
+
+/// `name -> directory` of every package `tom_dart_editor` reaches through
+/// `path:` dependencies, itself included, starting from where a
+/// `tom_webwork_*` package declares it.
+Map<String, String> _editorPathPackages() {
+  String? editor;
+  for (final entity in _repoRoot.listSync().whereType<Directory>()) {
+    if (!File(p.join(entity.path, 'pubspec.yaml')).existsSync()) continue;
+    final spec = _dependenciesAt(entity.path)['tom_dart_editor'];
+    if (spec is YamlMap && spec['path'] is String) {
+      editor = p.normalize(p.join(entity.path, spec['path'] as String));
+      break;
+    }
+  }
+  if (editor == null) return const {};
+  final found = <String, String>{};
+  void visit(String directory) {
+    final yaml =
+        loadYaml(File(p.join(directory, 'pubspec.yaml')).readAsStringSync())
+            as YamlMap;
+    final name = yaml['name'] as String;
+    if (found.containsKey(name)) return;
+    found[name] = directory;
+    for (final spec in _dependenciesAt(directory).values) {
+      if (spec is YamlMap && spec['path'] is String) {
+        visit(p.normalize(p.join(directory, spec['path'] as String)));
+      }
+    }
+  }
+
+  visit(editor);
+  return found;
+}
+
+/// The text of the `## <heading>` section of [text], up to the next `## `.
+String _section(String text, String heading) {
+  final start = text.indexOf('## $heading');
+  if (start < 0) return '';
+  final end = text.indexOf('\n## ', start + 3);
+  return text.substring(start, end < 0 ? text.length : end);
+}
+
+final RegExp _row = RegExp(r'^\| `([a-z0-9_]+)` \|', multiLine: true);
 
 void main() {
   group('WONECODEPRPD10 third-party attribution', () {
@@ -82,14 +140,8 @@ void main() {
       // The other direction. A row that outlives its dependency is a claim
       // about the product that is no longer true.
       final text = file.readAsStringSync();
-      final section = text.substring(
-        text.indexOf('## Dart and Flutter packages'),
-        text.indexOf('## The AI server payload'),
-      );
-      final listed = RegExp(
-        r'^\| `([a-z0-9_]+)` \|',
-        multiLine: true,
-      ).allMatches(section).map((m) => m.group(1)!).toSet();
+      final section = _section(text, 'Dart and Flutter packages');
+      final listed = _row.allMatches(section).map((m) => m.group(1)!).toSet();
       expect(listed, isNotEmpty);
       expect(
         listed.difference(_directDependencies().keys.toSet()),
@@ -195,6 +247,42 @@ void main() {
           reason: 'the payload ships the SDK\'s native CLI package',
         );
       }
+    });
+
+    test('WONEQR49-2c: the script editor\'s path packages that no '
+        'Webwork package declares are listed, and only they', () {
+      final section =
+          _section(file.readAsStringSync(), "On the script editor's path");
+      expect(section, isNotEmpty,
+          reason: "THIRD_PARTY.md has no \"On the script editor's path\" "
+              'section');
+      final direct = _directDependencies().keys.toSet();
+      final reached = _editorPathPackages();
+      // Anti-vacuity: the walk reached the editor and the fork below it.
+      expect(reached.keys,
+          containsAll(['tom_dart_editor', 'flutter_inappwebview']));
+      final undeclared = {
+        for (final name in reached.keys)
+          if (!direct.contains(name) && !name.startsWith('tom_webwork_')) name,
+      };
+
+      // Every one is named — a row of its own, or a federated companion in
+      // its family's row.
+      final missing = [
+        for (final name in undeclared)
+          if (!section.contains('`$name`')) name,
+      ];
+      expect(missing, isEmpty,
+          reason: 'the script editor reaches ${missing.join(', ')} by path '
+              "and THIRD_PARTY.md's editor-path section does not name it");
+
+      // And every row is one of them.
+      final rows = _row.allMatches(section).map((m) => m.group(1)!).toSet();
+      expect(rows, isNotEmpty);
+      expect(rows.difference(undeclared), isEmpty,
+          reason: 'rows that the script editor does not reach by path, or '
+              'that a Webwork package declares directly and the table above '
+              'already lists');
     });
   });
 }

@@ -675,6 +675,33 @@ void main() {
     });
 
     test(
+        'WONEQR49-5a: ops/ is a projecting tree — a comparison there fires, '
+        'and the real ops/ asks the predicate [1004]', () {
+      expect(passwordProjectingTrees,
+          contains('tom_webwork_core/lib/src/ops'));
+      final offending = fixture({
+        'tom_webwork_core/pubspec.yaml': pubspec('tom_webwork_core'),
+        passwordExclusionHome:
+            'bool webworkWithholdsPasswordContent(s) => true;\n',
+        'tom_webwork_core/lib/src/ops/instantiate.dart':
+            'bool a(t) => t.type == WebworkSectionType.password;\n',
+        'tom_webwork_core/lib/src/ops/integrate.dart':
+            'bool b(s) => webworkWithholdsPasswordContent(s);\n',
+      });
+      final violations = auditPasswordExclusion(offending);
+      expect(violations.single.message, contains('ops/instantiate.dart'));
+
+      final ops = Directory(
+          p.join(webworkRoot, 'tom_webwork_core', 'lib', 'src', 'ops'));
+      final instantiate =
+          File(p.join(ops.path, 'instantiate.dart')).readAsStringSync();
+      expect(
+          RegExp(r'webworkWithholdsPasswordContent\(').allMatches(instantiate),
+          hasLength(2),
+          reason: 'the template refusal and the deep-copy walk both ask');
+    });
+
+    test(
         'WONEPRPD70-1: the real tree writes no block and no inline attribute '
         'outside the two declared sets [0930]', () {
       expect(auditClosedBlockSet(webworkRoot), isEmpty);

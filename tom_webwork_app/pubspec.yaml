@@ -81,6 +81,9 @@ dev_dependencies:
     sdk: flutter
   flutter_lints: ^6.0.0
   path: ^1.9.0
+  # The D33 §3.6 licence check reads the pubspec of every package on the
+  # script editor's path.
+  yaml: ^3.1.2
   # Test support shared between the packages' suites.
   tom_webwork_testkit:
     path: ../tom_webwork_testkit

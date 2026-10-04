@@ -66,6 +66,11 @@ class WebworkScriptSpliceRefused implements Exception {
 }
 
 /// The nesting limit splicing shares with rendering (D5 §6).
+///
+/// Counted as rendering counts it: the section being run is depth 0, the
+/// sections its markers name depth 1, and depth 8 is the deepest that is
+/// spliced — the deepest a frame draws before it collapses. A marker that
+/// would reach depth 9 refuses the run.
 const int webworkSpliceDepthLimit = 8;
 
 /// [section]'s source, spliced.
@@ -113,7 +118,9 @@ WebworkSplicedScript webworkSpliceScript(
           cycle: cycle,
         );
       }
-      if (path.length >= webworkSpliceDepthLimit) {
+      // [path] holds the run's own section, so the target would sit at depth
+      // `path.length`.
+      if (path.length > webworkSpliceDepthLimit) {
         throw WebworkScriptSpliceRefused(
           'the script embeds sections more than $webworkSpliceDepthLimit '
           'deep (at ${name(target)}), which is past the limit for embedded '

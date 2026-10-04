@@ -18,7 +18,7 @@ nothing declares.
 
 ## Modified third-party work
 
-Webwork consumes three packages in a form that differs from what their
+Webwork consumes four packages in a form that differs from what their
 original authors published.
 
 ### `kdbx` — GPL-3.0
@@ -63,6 +63,33 @@ original authors published.
   holds the changes.
 - **Used by:** `tom_webwork_scripts`.
 
+### `flutter_inappwebview` — Apache-2.0
+
+- **Upstream:** <https://github.com/pichillilorenzo/flutter_inappwebview>, by
+  Lorenzo Pichilli. Version 6.2.0-beta.3. Copyright 2023 Lorenzo Pichilli.
+  The package is federated: `flutter_inappwebview` and its seven companions
+  `flutter_inappwebview_platform_interface`, `flutter_inappwebview_android`,
+  `flutter_inappwebview_ios`, `flutter_inappwebview_macos`,
+  `flutter_inappwebview_linux`, `flutter_inappwebview_windows` and
+  `flutter_inappwebview_web`, each under Apache-2.0.
+- **Modified.** Webwork's path to it is the fork
+  <https://github.com/al-the-bear/flutter_inappwebview>, branch `main`, checked
+  out in the Tom workspace at `tom_ai/xternal/tom_flutter_inappwebview`. The
+  branch is upstream 6.2.0-beta.3 plus these changes:
+  - 2026-03-28 — the federated packages depend on each other by path rather
+    than by published version;
+  - 2026-04-12 — the Linux implementation's texture and software-rendering
+    path (`flutter_inappwebview_linux/linux/`);
+  - 2026-06-30 — a build-tool marker file; no change to the library.
+  The other commits after upstream's only re-resolve the example
+  applications' lockfiles.
+- **Where the changes are:** the commits on that branch by `al-the-bear` after
+  upstream's 2026-02-10 commit. The modified files remain under Apache-2.0.
+- **Used by:** no `tom_webwork_*` package directly. Tom Forge's
+  `tom_editors_shared` depends on it, so it is on the path of the D33 script
+  editor (`tom_dart_editor`, linked by `tom_webwork_views`, `tom_webwork_app`
+  and `tom_webwork_web`) and of `tom_webwork_forge`.
+
 ## Dart and Flutter packages
 
 | Package | Upstream | Licence | Used by |
@@ -103,6 +130,26 @@ never depend on Webwork, so Webwork's licence does not extend to them.
 Every package of the Tom Forge repository is BSD-3-Clause, so the whole Forge
 path that `tom_webwork_forge` and the D33 script editor link is under a licence
 that is one-way compatible into Webwork's GPL/AGPL terms.
+
+## On the script editor's path
+
+The table above is the direct set. One package below it is listed as well,
+because Webwork reaches it through a fork rather than from pub.dev: the D33
+script editor's webview. Its terms are what D33 §3.6 relies on when it says the
+editor's whole dependency path is under licences compatible with Webwork's.
+`tom_webwork_app/test/woneqr49_editor_licence_path_test.dart` reads the
+`LICENSE` of every package on that path, transitively, and fails on a missing
+or non-permissive one.
+
+| Package | Upstream | Licence | Reached through |
+| --- | --- | --- | --- |
+| `flutter_inappwebview` | see *Modified third-party work*; with its seven federated companions `flutter_inappwebview_platform_interface`, `flutter_inappwebview_android`, `flutter_inappwebview_ios`, `flutter_inappwebview_macos`, `flutter_inappwebview_linux`, `flutter_inappwebview_windows`, `flutter_inappwebview_web` | Apache-2.0 | `tom_dart_editor` → `tom_editors_shared` |
+
+The core test that checks this file holds the table to the pubspecs in both
+directions: every package that the editor reaches **by path** and that no
+`tom_webwork_*` package declares is named here, and nothing is named here that
+the editor does not reach. Packages the editor reaches from pub.dev are not
+listed: their notices travel in the built application.
 
 ## The AI server payload
 

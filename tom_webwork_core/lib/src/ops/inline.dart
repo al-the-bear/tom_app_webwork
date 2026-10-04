@@ -18,6 +18,7 @@ import '../formula/formula_rewrite.dart';
 import '../model/rich_text_sets.dart';
 import '../model/appointment.dart';
 import '../model/document.dart';
+import '../model/password_exclusion.dart';
 import '../model/ref.dart';
 import '../model/ref_resolver.dart';
 import '../model/rich_text.dart';
@@ -51,8 +52,8 @@ String? webworkInlineRefusal({
   required WebworkSectionType host,
   required WebworkSectionType part,
 }) {
-  if (host == WebworkSectionType.password ||
-      part == WebworkSectionType.password) {
+  if (webworkTypeWithholdsContent(host) ||
+      webworkTypeWithholdsContent(part)) {
     return 'a password section is never inlined: protected content is not '
         'moved between sections.';
   }

@@ -4,8 +4,12 @@
 /// It returns a reference that **resolves** and has been checked: a pick that
 /// would make a section embed itself is shown as unavailable with the cycle
 /// named, a section of a document on another storage backend is shown as
-/// unavailable with the backend named (D3 §2.2), and a document that is not open is opened before its section can be
-/// chosen — a target that cannot be read cannot be checked.
+/// unavailable with the backend named (D3 §2.2), and a document that is not
+/// open is opened before its section can be chosen — a target that cannot be
+/// read cannot be checked.
+///
+/// A password section of a KDBX document is offered to every document,
+/// plaintext ones included (D10 §3.4): a reference moves no content.
 library;
 
 import 'package:flutter/material.dart';
@@ -143,8 +147,11 @@ class _SectionPickerState extends State<_SectionPicker> {
     for (final entry in app.workspace.documents.entries) {
       final matching = [
         for (final section in entry.value.sections.values)
-          if (section.type != WebworkSectionType.password &&
-              (!widget.sheetsOnly ||
+          // D10 §3.4: a password section is a reference target like any
+          // other — a plaintext document MAY `$ref` one in a KDBX document,
+          // and the content stays where it is. The frame draws it as its
+          // projection, the headline alone (`WebworkSectionView`).
+          if ((!widget.sheetsOnly ||
                   section.type == WebworkSectionType.spreadsheet) &&
               !identical(section, widget.host) &&
               (needle.isEmpty ||

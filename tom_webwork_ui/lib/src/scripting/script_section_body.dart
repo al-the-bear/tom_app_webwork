@@ -348,11 +348,13 @@ class _WebworkScriptSectionBodyState extends State<WebworkScriptSectionBody> {
     );
     final lineCount = '\n'.allMatches(_text.text).length + 1;
     final markers = _markers();
+    final mismatch = webworkScriptEmbedMismatches(widget.data.section);
+    final listed = markers.isNotEmpty || mismatch.unmarkedSlots.isNotEmpty;
     // D33 §6.3: "the renderer replaces the marker line with the embedded
     // section rendered scope-aware". Inside a host the body is a view, so it
     // can do exactly that.
-    if (widget.data.depth > 0 && markers.isNotEmpty) {
-      return _withMarkersReplaced(theme, mono);
+    if (widget.data.depth > 0 && listed) {
+      return _withMarkersReplaced(theme, mono, mismatch);
     }
     // Nullable, because this body is useful without a shell around it: the
     // D5 §5 merge view draws a section read-only, and §3.7's editor is an
@@ -399,18 +401,18 @@ class _WebworkScriptSectionBodyState extends State<WebworkScriptSectionBody> {
             // moving or deleting it is how the author moves the embed — so the
             // sections it places are drawn beside the editor, each under the
             // line it sits at.
-            if (_isOwnEditor && markers.isNotEmpty)
+            if (_isOwnEditor && listed)
               if (constraints.hasBoundedHeight)
                 ConstrainedBox(
                   constraints: BoxConstraints(
                     maxHeight: constraints.maxHeight * _embedShare,
                   ),
                   child: SingleChildScrollView(
-                    child: _markerEmbeds(theme, markers),
+                    child: _markerEmbeds(theme, markers, mismatch),
                   ),
                 )
               else
-                _markerEmbeds(theme, markers),
+                _markerEmbeds(theme, markers, mismatch),
             if (_diagnostics.isNotEmpty) _diagnosticsStrip(theme),
             if (app != null && _isOwnEditor) _panel(app),
           ],
@@ -423,16 +425,38 @@ class _WebworkScriptSectionBodyState extends State<WebworkScriptSectionBody> {
   /// they scroll.
   static const _embedShare = 0.4;
 
-  /// The D33 §6.3 markers in the source: 1-based line, indentation and the
-  /// reference string, in source order.
-  List<({int line, String indent, String ref})> _markers() {
-    final lines = _source.split('\n');
-    return [
-      for (var i = 0; i < lines.length; i++)
-        if (webworkScriptEmbedMarker.firstMatch(lines[i]) case final match?)
-          (line: i + 1, indent: match.group(1)!, ref: match.group(2)!),
-    ];
-  }
+  /// The D33 §6.3 markers in the source, in source order.
+  List<WebworkScriptMarker> _markers() => webworkScriptMarkers(_source);
+
+  /// What a marker draws: the section it names, or — when no child slot
+  /// carries its reference — the D5 §3.3 placeholder. The `children` entry is
+  /// authoritative for resolution, so a marker without one resolves nothing,
+  /// even where its reference would.
+  Widget _markerTarget(
+    WebworkScriptMarker marker,
+    WebworkScriptEmbedMismatch mismatch,
+  ) =>
+      mismatch.unmatchedMarkers.any((m) => m.line == marker.line)
+          ? _ScriptEmbedPlaceholder(
+              key: Key('webwork-script-unmatched-marker-${marker.line}'),
+              label: 'No embedded section is attached for this marker: '
+                  '${marker.ref}',
+            )
+          : _embed(marker.ref);
+
+  /// The placeholders for the embedded slots no marker places, in slot order.
+  /// They have no line, so they come after the source.
+  List<Widget> _unmarkedSlots(WebworkScriptEmbedMismatch mismatch) => [
+        for (var i = 0; i < mismatch.unmarkedSlots.length; i++)
+          Padding(
+            padding: const EdgeInsets.only(top: 4),
+            child: _ScriptEmbedPlaceholder(
+              key: Key('webwork-script-unmarked-slot-$i'),
+              label: 'Embedded section with no marker in the source: '
+                  '${mismatch.unmarkedSlots[i].ref.encode()}',
+            ),
+          ),
+      ];
 
   /// The section a marker names, drawn one level deeper than this body — the
   /// frame rebases it and guards depth and cycles (D5 §6).
@@ -446,7 +470,12 @@ class _WebworkScriptSectionBodyState extends State<WebworkScriptSectionBody> {
 
   /// The source as a read-only view with every marker line replaced by the
   /// section it names, at the marker's own indentation (D33 §6.3).
-  Widget _withMarkersReplaced(ThemeData theme, TextStyle? mono) {
+  Widget _withMarkersReplaced(
+    ThemeData theme,
+    TextStyle? mono,
+    WebworkScriptEmbedMismatch mismatch,
+  ) {
+    final unmatched = {for (final m in mismatch.unmatchedMarkers) m.line};
     final lines = _source.split('\n');
     // A source ends with a newline; the empty line after it is not a line.
     while (lines.length > 1 && lines.last.isEmpty) {
@@ -476,10 +505,17 @@ class _WebworkScriptSectionBodyState extends State<WebworkScriptSectionBody> {
           top: 4,
           bottom: 4,
         ),
-        child: _embed(match.group(2)!),
+        child: unmatched.contains(i + 1)
+            ? _ScriptEmbedPlaceholder(
+                key: Key('webwork-script-unmatched-marker-${i + 1}'),
+                label: 'No embedded section is attached for this marker: '
+                    '${match.group(2)!}',
+              )
+            : _embed(match.group(2)!),
       ));
     }
     flush();
+    parts.addAll(_unmarkedSlots(mismatch));
     return Container(
       key: const Key('webwork-script-source-view'),
       color: theme.colorScheme.surfaceContainerLowest,
@@ -496,7 +532,8 @@ class _WebworkScriptSectionBodyState extends State<WebworkScriptSectionBody> {
   /// line its marker is on.
   Widget _markerEmbeds(
     ThemeData theme,
-    List<({int line, String indent, String ref})> markers,
+    List<WebworkScriptMarker> markers,
+    WebworkScriptEmbedMismatch mismatch,
   ) =>
       Padding(
         key: const Key('webwork-script-embeds'),
@@ -519,10 +556,11 @@ class _WebworkScriptSectionBodyState extends State<WebworkScriptSectionBody> {
                         color: theme.colorScheme.onSurfaceVariant,
                       ),
                     ),
-                    _embed(marker.ref),
+                    _markerTarget(marker, mismatch),
                   ],
                 ),
               ),
+            ..._unmarkedSlots(mismatch),
           ],
         ),
       );
@@ -693,6 +731,35 @@ class _Gutter extends StatelessWidget {
               Text('$i', style: numbers, textAlign: TextAlign.right),
           ],
         ),
+      ),
+    );
+  }
+}
+
+/// D5 §3.3's placeholder for a marker and a slot that do not meet (D33 §6.3).
+/// It names what was stored and removes nothing: which half is wrong is the
+/// author's to say.
+class _ScriptEmbedPlaceholder extends StatelessWidget {
+  const _ScriptEmbedPlaceholder({super.key, required this.label});
+
+  final String label;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+      decoration: BoxDecoration(
+        border: Border.all(color: theme.colorScheme.outlineVariant),
+        borderRadius: BorderRadius.circular(4),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(Icons.link_off, size: 14, color: theme.colorScheme.error),
+          const SizedBox(width: 6),
+          Flexible(child: Text(label, style: theme.textTheme.bodySmall)),
+        ],
       ),
     );
   }

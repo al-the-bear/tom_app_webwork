@@ -57,7 +57,7 @@ text beside its own README, so a package taken out of this repository still
 carries its grant. The licence covers this repository only; Tom Forge and the
 other repositories of the workspace state their own terms.
 
-The work of others that Webwork is built on, including the two forks it
+The work of others that Webwork is built on, including the forks it
 modifies, is listed with its terms in [`THIRD_PARTY.md`](THIRD_PARTY.md).
 
 Quest context: `_ai/quests/webwork/` — start with `overview.webwork.md` and

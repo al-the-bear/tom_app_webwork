@@ -14,6 +14,7 @@ import '../model/section.dart';
 import '../model/sheet.dart';
 import '../model/document.dart';
 import '../model/locator.dart';
+import '../model/password_exclusion.dart';
 import 'section_refs.dart';
 
 /// Which rule refused a reference.
@@ -159,7 +160,7 @@ void webworkInsertReference({
   if (document == null) {
     throw StateError('Section ${host.id} has no document');
   }
-  if (host.type == WebworkSectionType.password) {
+  if (webworkWithholdsPasswordContent(host)) {
     throw const WebworkReferenceRefused(
       WebworkReferenceRefusal.passwordHost,
       'a password section holds no references.',

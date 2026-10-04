@@ -105,7 +105,16 @@ more than one document at once:
   stored content. The script body itself replaces each marker line with the
   section it names when it is drawn inside a host; its own editor keeps the
   marker as an editable line and draws the sections beneath the editor, each
-  labelled with its marker's line.
+  labelled with its marker's line. A marker that no child slot carries, and an
+  embedded slot that no marker places, are each drawn by the script body as a
+  placeholder naming the reference (D33 §6.3) — at the marker's line, and the
+  slot after the source — in both views; neither is removed, and the frame
+  does not add the slot again.
+
+  **A password section in a frame is its projection** (D10 §1, §3.4): the
+  headline, and a line saying its fields are shown in its own tab. No field is
+  read, whichever registered body the type has and whether the host is a KDBX
+  document or a plaintext one referencing it.
 
   **A reference that does not resolve is a placeholder, never a gap or a
   crash** (D5 §3.3, D6 §3.1). The marker carries the raw reference and a
@@ -592,7 +601,8 @@ more than one document at once:
   the part among the open documents, and always says that documents which are
   not open cannot be checked; a shared part is offered as a **copy** and never
   as a move. The section picker (`showWebworkSectionPicker`) lists the
-  sections of every open document, filters by headline, shows a pick that
+  sections of every open document — a KDBX document's password sections
+  included, which any document may reference (D10 §3.4) — filters by headline, shows a pick that
   would close a cycle as unavailable with the cycle named, and opens a
   document that is not open before any of its sections can be chosen. A pick
   in another document is recorded **relative to the holding document**

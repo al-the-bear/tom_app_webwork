@@ -249,7 +249,12 @@ a row holding a section cell, else base.
 `webworkSpliceScript` is D33 §6.3: a script's source with the script sections
 extracted out of it put back in place, and a line map from every spliced line
 to the section it was written in. Extraction therefore does not change what a
-script does.
+script does. It splices to the depth a frame draws (D5 §6): the sections a
+run's markers name are depth 1, depth 8 is spliced and a marker that would
+reach depth 9 refuses the run (`webworkSpliceDepthLimit`).
+`webworkScriptEmbedMismatches` says where a script's markers and its child
+slots disagree — a marker no slot carries, an embedded slot no marker places —
+so the body can draw each as the D5 §3.3 placeholder; neither is removed.
 
 `WebworkBoardsOverview` also carries the **workspace-level calendar view**
 (D9 §5): *"the calendar editor of a calendar section shows that section's own
@@ -804,7 +809,8 @@ pass or skip by location. A check that needs both sides is a workspace script
 `_bin/check_fork_pins.py`). Comments count; markdown does not, so a README may
 say where a specification lives — **S9**, one password exclusion: in the
 trees that produce content from a section (`lib/src/serialize`, `search`,
-`yaml`, `ai`, `scripting` and `agents` here, and the whole of
+`yaml`, `ai`, `scripting`, `agents` and `ops` here — the structure operations
+copy, inline, extract and integrate content — and the whole of
 `tom_webwork_scripts` and `tom_webwork_ai`) no file compares a type against
 `password`. It asks `webworkWithholdsPasswordContent`
 (`lib/src/model/password_exclusion.dart`). A table key or a switch arm naming

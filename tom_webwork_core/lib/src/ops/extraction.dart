@@ -19,6 +19,7 @@ import '../formula/formula_engine.dart';
 import '../formula/formula_rewrite.dart';
 import '../model/rich_text_sets.dart';
 import '../model/appointment.dart';
+import '../model/password_exclusion.dart';
 import '../model/ref.dart';
 import '../model/rich_text.dart';
 import '../model/script.dart';
@@ -162,8 +163,8 @@ String? webworkExtractionRefusal(
   WebworkSectionType source,
   WebworkSectionType target,
 ) {
-  if (source == WebworkSectionType.password ||
-      target == WebworkSectionType.password) {
+  if (webworkTypeWithholdsContent(source) ||
+      webworkTypeWithholdsContent(target)) {
     return 'a password section is never extracted from or into: protected '
         'content is not moved by selection.';
   }
