@@ -3,8 +3,8 @@
 ///
 /// "Ten consecutive full runs" was the bar before, and it is unreachable: the
 /// runs themselves trip GitHub's secondary rate limit (`liveBarGap` carries
-/// the arithmetic). The bar is read off the ledger a scheduled job appends to
-/// with `run_live_tests --ledger`; these tests pin how it is read.
+/// the arithmetic). The bar is read off the ledger each hand-started
+/// `run_live_tests --ledger` run appends to; these tests pin how it is read.
 ///
 /// D100-06 spawns the runner four times to watch it refuse; each refusal is
 /// argument parsing and returns in seconds.

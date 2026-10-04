@@ -2158,9 +2158,10 @@ stands. It refuses `--scale`, `--name`, `--file` and `--repeat`, since a subset
 or a burst standing in for the whole is exactly what the spacing rules out. A
 run closer than twenty hours to the last counted one neither counts nor resets
 — unless it is red, which always resets — and a run in which everything
-skipped measured nothing and is passed over. On mbp a daily launch agent,
-`sysadm/mac_setup_scripts/webwork-live-check.sh`, is what runs it
-(`liveBarStatus` and D100-01..06 pin the rules).
+skipped measured nothing and is passed over. The run is started by hand, from
+this package, on the host holding the credential — at most once a day is what
+counts toward the bar, and nothing schedules it (`liveBarStatus` and
+D100-01..06 pin the rules).
 
 `dart run tool/run_live_tests.dart --history` reads those logs back and runs
 nothing: per invocation, the tests that failed in each run and every

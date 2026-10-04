@@ -45,10 +45,10 @@
 ///
 /// `--ledger` records the run toward the **standing live-verification bar**
 /// (woneprpd100): ten green full runs, each at least twenty hours after the
-/// last one counted, with no red run in between. It is a scheduled job's flag
-/// — `sysadm/mac_setup_scripts/webwork-live-check.sh`, daily — because running
-/// the full set ten times back to back trips GitHub's secondary rate limit
-/// before it finishes; see `liveBarGap` for the arithmetic.
+/// last one counted, with no red run in between. A person runs it, at most
+/// once a day, and nothing schedules it — the spacing is the point, because
+/// running the full set ten times back to back trips GitHub's secondary rate
+/// limit before it finishes; see `liveBarGap` for the arithmetic.
 ///
 /// `--scale` is the standing-check command (woneprpc73). The scale suites are
 /// gated on a second environment variable beyond the credential, because they
@@ -77,7 +77,7 @@ import 'scale_check.dart';
 
 /// The exit code is SET, not returned: the VM ignores a value `main` returns,
 /// so `Future<int> main` exited 0 on every refusal and every red run — which
-/// made the scheduled scale check's failure path unreachable (woneprpd100,
+/// made a failing scale check indistinguishable from a passing one (woneprpd100,
 /// measured: a `main` returning 7 exits 0). D100-06 holds it.
 Future<void> main(List<String> args) async {
   exitCode = await _run(args);
@@ -394,7 +394,7 @@ Future<int> _run(List<String> args) async {
 
   if (ledger) {
     // Machine-local and gitignored like every run log: the bar is a statement
-    // about what THIS host has measured. The scheduled job mirrors it.
+    // about what THIS host has measured.
     final file = File('testlog/live/ledger.tsv');
     final entry = LiveLedgerEntry(
       at: DateTime.now().toUtc(),

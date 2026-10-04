@@ -322,7 +322,7 @@ LiveTestFailure? describeProcessDeath({
 
 // ── The standing live-verification bar (woneprpd100) ─────────────────────────
 
-/// How many consecutive green scheduled runs the bar asks for.
+/// How many green spaced runs the bar asks for.
 const liveBarRuns = 10;
 
 /// The least spacing between two runs that both count toward the bar.
@@ -333,7 +333,7 @@ const liveBarRuns = 10;
 /// suites; twelve back-to-back runs, ~480 MiB in four hours, and the thirteenth
 /// was refused on its first run with a secondary-limit 401 while the primary
 /// quota read 5000/5000. The measurement consumed the condition it needed. A
-/// scheduled run once a day is ~40 MiB a day — an order of magnitude under the
+/// run once a day is ~40 MiB a day — an order of magnitude under the
 /// rate that tripped the limit, whatever GitHub's undisclosed window is. Twenty
 /// hours rather than twenty-four so a daily slot that drifts with a late wake
 /// still counts; closer runs (a manual one on the same day) neither count nor
