@@ -23,7 +23,7 @@ serialized two ways over **one** in-memory model: a plaintext YAML bundle
 | [`tom_webwork_app`](tom_webwork_app/) | The standalone **desktop** composition root — the shell over the local filesystem and GitHub | D3, D4 |
 | [`tom_webwork_web`](tom_webwork_web/) | The **browser** composition root — the same shell over GitHub alone; a separate root rather than a flag, because every decision a root makes differs | D3 §5 |
 | [`tom_webwork_testkit`](tom_webwork_testkit/) | Test support shared between the packages' suites — the fake GitHub server, the in-memory remote, the live-credential contract, the workspace-root walk. A dev dependency only; nothing shipped depends on it | — |
-| [`tom_webwork_forge`](tom_webwork_forge/) | The **Tom Forge** adapter — `ForgeWebworkEditor` and `WebworkForgeModule`, on the Webwork side of the licence boundary because it depends on both shells. Hosted documents keep their settings and remembered keys in Webwork's own container, and print, copy with formatting and export iCalendar through the desktop capabilities | D12 |
+| [`tom_webwork_forge`](tom_webwork_forge/) | The **Tom Forge** adapter — `ForgeWebworkEditor` and `WebworkForgeModule`, on the Webwork side of the licence boundary because it depends on both shells. Hosted documents keep their settings and remembered keys in Webwork's own container, and print, copy with formatting and export iCalendar through the desktop capabilities. Its `example/` is the runnable **Forge-hosted Webwork application**, a project separate from `tom_webwork_app` | D12 |
 
 Still to be built: `tom_webwork_passwords` (D10) and `tom_kdbx_inspect` (D14)
 in wave 1, and `tom_webwork_fileformats` (D23) in wave 2.

@@ -524,19 +524,26 @@ void main() {
         'WONEPRPB16-9: all three D12 §8 licence checks fire (CI-1, CI-2, CI-3) '
         '[0803]', () {
       final root = fixture({
-        'tom_forge_ui/pubspec.yaml': pubspec(
+        'tom_forge/tom_forge_ui/pubspec.yaml': pubspec(
           'tom_forge_ui',
           paths: {
-            'tom_webwork_ui': '../tom_webwork_ui',
-            'some_shared': '../some_shared',
+            'tom_webwork_ui': '../../app_webwork/tom_webwork_ui',
+            'some_shared': '../../shared/some_shared',
           },
         ),
-        'tom_forge_ui/lib/src/webwork_editor.dart':
+        'tom_forge/tom_forge_ui/lib/src/webwork_editor.dart':
             'class ForgeWebworkEditor {}\n',
         // The transitive hop: nothing in tom_forge_ui names kdbx, but a path
-        // dependency does, and GPL travels the whole chain.
-        'some_shared/pubspec.yaml':
+        // dependency does, and GPL travels the whole chain. Outside the Forge
+        // repository, so it is a hop and not a Forge root of its own.
+        'shared/some_shared/pubspec.yaml':
             pubspec('some_shared', hosted: {'kdbx': '^2.0.0'}),
+        // The adapter where it belongs, so CI-2 reports only the misplaced
+        // copy.
+        'app_webwork/tom_webwork_forge/pubspec.yaml':
+            pubspec('tom_webwork_forge'),
+        'app_webwork/tom_webwork_forge/lib/adapter.dart':
+            'class ForgeWebworkEditor {}\nclass WebworkForgeModule {}\n',
       });
 
       final byCheck = <String, List<SeamViolation>>{};

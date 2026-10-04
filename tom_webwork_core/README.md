@@ -771,7 +771,12 @@ direct caller with no way back — a human-authored annotation write goes throug
 `WebworkAnnotationEdit`, the §8.1 annotation panel and the D8 §3.3 todo
 write-through alike, so the four callers it exempts are the four that are not
 authoring at all. Then entry-point confinement, content-type
-independence, interpreter confinement, the Webwork→Forge licence direction, the
+independence, interpreter confinement, the Webwork→Forge licence direction
+(D12 §8: CI-1 over every package in the Forge repository — `tom_editors_shared`,
+`tom_md_editor` and `tom_yaml_editor` as well as the `tom_forge_*` ones; CI-2
+that the adapter is declared in `tom_webwork_forge` and nowhere else; CI-3
+following hosted dependencies through each Forge package's resolved graph as
+well as path ones, so an unresolved Forge package fails rather than passes), the
 D11 §5 rule that only a composition root may name a concrete annotation store or
 container codec, the D5 §7 rule that only the serialize directory names the
 visitor, **S7** the formula-engine home, **S2** reference construction, **S11** the rule that a
@@ -1078,7 +1083,13 @@ the form and the bytes confirm it: a `.webwork.zip` must be a ZIP holding the
 bundle manifest, a `.webwork.kdbx` must carry the KDBX signature. A plain
 KeePass database named `*.kdbx` is never claimed. The `webwork.*` meta data
 that tells a Webwork container from a KeePass database is encrypted, so no
-probe reads it; the KDBX store checks it when it opens the file.
+probe reads it; the KDBX store checks it when it opens the file. A container
+that lacks **either** `webwork.rootEntry` or `webwork.formatVersion` — a
+KeePass database named `*.webwork.kdbx` is the case — is refused with a
+`WebworkForeignContainerException` naming the file and the missing key. It is
+a `WebworkFormatException`, so every caller that reports a broken container
+reports it; its own type lets a host that claimed the file by name and bytes
+(Forge's `openUri`) decline it rather than report a failed open.
 
 ## A script's source is a block scalar (D1 §3.4 rule 4, D33 §2)
 
@@ -1135,7 +1146,8 @@ nothing, and a document read from one has an empty list.
 bundle with no manifest, a manifest that names no root, a section file whose
 `id` is not the one the manifest maps it to, a fragment that is not YAML or
 lacks `id` / `type` / `created` / `modified`, a bad `$ref`, a KDBX container
-with no `webwork.rootEntry`, and a section entry with no `webwork.content` are
+with no `webwork.rootEntry` or no `webwork.formatVersion`, and a section entry
+with no `webwork.content` are
 all refused on load with a `WebworkFormatException` whose `location` is the
 container's locator and whose `sectionId` names the section, where one applies
 (D2 §8.3). A KDBX entry with no `webwork.type` is not a section entry at all —

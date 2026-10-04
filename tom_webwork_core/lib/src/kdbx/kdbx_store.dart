@@ -788,18 +788,31 @@ class WebworkKdbxStore {
   /// [writeInto] rewrites each changed entry, which pushes its pre-migration
   /// state to the entry history.
   ///
+  /// **A Webwork container carries both `webwork.rootEntry` and
+  /// `webwork.formatVersion`** (D1 §6.2, D12 §2.1). A file lacking either is
+  /// not one — a KeePass database named `*.webwork.kdbx` is the case — and is
+  /// refused with a [WebworkForeignContainerException] naming [locator] and
+  /// the missing key, rather than opened as an empty document or read under a
+  /// version it never stated. Every container this store writes carries both.
+  ///
   /// `webwork.rootEntry` must name a root-group section entry (§2.1); one that
   /// does not is refused with a [WebworkFormatException] naming [locator].
   /// Section ids are normalized to canonical lower case (§2.3).
   WebworkDocument read(KdbxFile file, {String? locator}) {
     final meta = file.body.meta.customData;
-    final rootId = webworkCanonicalSectionId(meta[keyRootEntry] ??
-        (throw WebworkFormatException(
-            'the KDBX file has no $keyRootEntry meta custom-data — not a '
-            'Webwork container',
-            location: locator)));
-    final formatVersion =
-        meta[keyFormatVersion] ?? WebworkDocument.currentFormatVersion;
+    final missing = [
+      for (final key in const [keyRootEntry, keyFormatVersion])
+        if (meta[key] == null) key,
+    ];
+    if (missing.isNotEmpty) {
+      throw WebworkForeignContainerException(
+        'the KDBX file has no ${missing.join(' and no ')} meta custom-data — '
+        'not a Webwork container',
+        location: locator,
+      );
+    }
+    final rootId = webworkCanonicalSectionId(meta[keyRootEntry]!);
+    final formatVersion = meta[keyFormatVersion]!;
     WebworkFormatVersion.checkReadable(formatVersion, location: locator);
     final plan = migrations.planFor(formatVersion, location: locator);
     final doc = WebworkDocument(

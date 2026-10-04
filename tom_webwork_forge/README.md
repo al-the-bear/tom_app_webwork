@@ -94,17 +94,18 @@ file — moving a tab to another file is Forge's to do. The row menu's *Save
 as…* says to use the Webwork app, as creating a document does. Saving in place
 is unaffected.
 
-The clipboard's native halves on Linux and Windows are the standalone
-application's runners. A Forge build whose runner does not answer the
-`tom_webwork_app/clipboard` channel places the plain flavor and says so; macOS
-places both through `osascript`.
+The clipboard's native halves on Linux and Windows are an application's
+runners: the standalone application's, and the Forge-hosted application's in
+[`example/`](example/), which carries the same native code. A Forge build whose
+runner does not answer the `tom_webwork_app/clipboard` channel places the plain
+flavor and says so; macOS places both through `osascript`.
 
 ## Registering it with a Forge shell
 
 `WebworkForgeModule` is the D12 §4 module. Register and activate it, and Forge
 opens the three container forms — a `.webwork` folder, a `.webwork.zip`, a
 `.webwork.kdbx` — through the module's `openUri`, which Forge asks before it
-reads a file as text. Each document opens into its own `WebworkAppState`
+reads a file as text (see "Which files it claims" below). Each document opens into its own `WebworkAppState`
 (`webworkForgeDefaultApp`: local-filesystem storage, both codecs, the content
 views), so two Webwork tabs show two documents; closing a tab releases its
 state. The module contributes the `webwork.*` actions (open, open folder
@@ -112,6 +113,24 @@ bundle, extract, inline, insert reference, show conflicts) with shortcuts and
 context menus, five side-panel views (Explorer, Search, Outline, Boards,
 Collaboration), a status item and a settings panel — all following the active
 Webwork editor.
+
+`deactivate()` cancels the module's subscriptions to the shell and releases
+every document it opened, its editor and its state; it saves nothing. Embedded,
+`buildMain` is the editor pane alone — no D4 shell, icon bar, status line or
+activity bar, which are Forge's to provide.
+
+**The runnable Forge-hosted application is [`example/`](example/)**
+(`tom_webwork_forge_example`): a Forge shell with Forge's built-in editors and
+this module registered, the five views docked, documents named on the command
+line opened through `openUri`, and Webwork's settings container in the
+application's own app-support directory. It is a separate project from the
+standalone `tom_webwork_app`; both depend on Forge, never the reverse.
+
+The two hosts share `WebworkAppState` and `WebworkEditorPane`, not a fork:
+whether a capability exists is the composition root's decision. The formula
+backend choice is the standing example — the standalone root hands its state a
+choice and the Settings area shows the section; a hosted state carries none,
+and the same section in the same panel is absent.
 
 ## What it offers, by what the keyboard is in
 
@@ -138,14 +157,25 @@ active one — section ids, never content.
 
 ## Which files it claims
 
-D12 §2.1's three container forms. `canHandle` claims a `.webwork` directory
-bundle outright, sends `.webwork.zip` and `.webwork.kdbx` to content
-inspection, and refuses every other file without reading it.
-`canHandleContent` then accepts exactly what `WebworkDocumentFormat.probe`
-confirms: a ZIP that holds the bundle manifest, or a file with the KDBX
-signature. A plain KeePass database named `*.kdbx` is never claimed, so TomPass
-can open it; the `webwork.*` meta data that would tell the two apart is
-encrypted, so it is checked when the store opens the file.
+D12 §2.1's three container forms, **by what the file is, not only by what it
+is called.** The module's `openUri` — the path every Forge open takes first —
+claims a file only when its name selects a form and what is on disk confirms it
+(`webworkForgeClaim`): a `.webwork` name over a directory, a `.webwork.zip`
+that is a ZIP holding the bundle manifest, a `.webwork.kdbx` that starts with
+the KDBX signature (`WebworkDocumentFormat.probe`). A mis-named archive, a ZIP
+or a text file named `.webwork.kdbx`, a path that does not exist and a plain
+`*.kdbx` are declined there, and Forge keeps them. The editor's own
+`canHandle` / `canHandleContent` answer by the same probe.
+
+What bytes cannot decide is whether a KDBX file is Webwork's: the `webwork.*`
+meta data is encrypted. A KeePass database named `*.webwork.kdbx` is therefore
+claimed, and once its key opens it the store refuses it
+(`WebworkForeignContainerException` — no `webwork.rootEntry` or no
+`webwork.formatVersion`). The module turns that into a **decline that says
+so**: no tab, no failed open in the Problems panel, a warning naming the file
+and pointing at TomPass, and any key entered for it at the prompt is
+forgotten. It is not handed back to Forge, whose next step would read a
+KeePass database as text.
 
 ## Why there is a `pubspec_overrides.yaml`
 

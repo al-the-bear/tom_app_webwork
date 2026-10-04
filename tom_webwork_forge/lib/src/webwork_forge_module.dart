@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:io';
 
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/foundation.dart';
@@ -184,6 +185,71 @@ void webworkForgeAdoptSettings(
   app.ai.adoptSettings(settings.ai);
   app.ai.adoptAgentToolSettings(settings.agentTools);
   app.scripts.adoptSettings(settings.scripting);
+}
+
+/// The locator Forge's [uri] names, when it is a Webwork container by both
+/// its name and its content — D12 §2.1's claim, as [WebworkForgeModule.openUri]
+/// makes it. Null otherwise.
+///
+/// The extension selects the form ([WebworkDocumentFormat.fromLocator]), and
+/// what is on disk must agree: a `.webwork` folder bundle must be a directory
+/// (it has no bytes to probe), and a `.webwork.zip` or `.webwork.kdbx` must be
+/// a file whose bytes [WebworkDocumentFormat.probe] confirms — the same probe
+/// `ForgeWebworkEditor.canHandleContent` answers by, so the two claims cannot
+/// disagree. Synchronous because Forge asks `openUri` synchronously, before
+/// its own text read: a KDBX file is judged by its first eight bytes, a ZIP by
+/// its whole archive, which is what finding the manifest needs.
+///
+/// A URI that is not a local path — any scheme but `file` — has no bytes this
+/// can read and is declined.
+String? webworkForgeClaim(Uri uri) {
+  if (uri.scheme.isNotEmpty && uri.scheme != 'file') return null;
+  var path = uri.scheme == 'file' ? uri.toFilePath() : uri.path;
+  if (path.length > 1 && (path.endsWith('/') || path.endsWith(r'\'))) {
+    path = path.substring(0, path.length - 1);
+  }
+  final WebworkDocumentFormat format;
+  try {
+    format = WebworkDocumentFormat.fromLocator(path);
+  } on FormatException {
+    return null;
+  }
+  if (format.isDirectory) {
+    return FileSystemEntity.isDirectorySync(path) ? path : null;
+  }
+  final file = File(path);
+  if (!FileSystemEntity.isFileSync(path)) return null;
+  final List<int> bytes;
+  try {
+    bytes = format == WebworkDocumentFormat.kdbx
+        ? _leadingBytes(file, 8)
+        : file.readAsBytesSync();
+  } on FileSystemException {
+    return null;
+  }
+  return WebworkDocumentFormat.probe(path, bytes) == null ? null : path;
+}
+
+List<int> _leadingBytes(File file, int count) {
+  final handle = file.openSync();
+  try {
+    return handle.readSync(count);
+  } finally {
+    handle.closeSync();
+  }
+}
+
+/// What the user is told when a claimed `.webwork.kdbx` turns out, once its
+/// key has opened it, to be somebody else's file (D12 §2.1): which file, that
+/// it is not a Webwork document, and where it belongs instead.
+String webworkForgeDeclinedMessage(String locator) {
+  final trimmed = locator.endsWith('/')
+      ? locator.substring(0, locator.length - 1)
+      : locator;
+  final name = trimmed.substring(trimmed.lastIndexOf('/') + 1);
+  return '"$name" is not a Webwork document: it is a KeePass database '
+      'without Webwork\'s markers, so Webwork has not opened it. Open it with '
+      'TomPass or another KeePass application.';
 }
 
 /// D12 §4: registers Webwork with a Forge shell.
@@ -478,28 +544,28 @@ class WebworkForgeModule extends ForgeModule {
 
   // ── Opening ──
 
-  /// Claims a Webwork container — a `.webwork` directory, a `.webwork.zip`,
-  /// a `.webwork.kdbx` — and opens it. A plain `*.kdbx` is not claimed, so a
-  /// KeePass database stays TomPass's (§2.1).
+  /// Claims a Webwork container and opens it — by **what the file is**, not
+  /// only by what it is called (D12 §2.1).
+  ///
+  /// The extension selects a form and the bytes must confirm it
+  /// ([WebworkDocumentFormat.probe]), the same answer the editor's
+  /// `canHandleContent` gives: a `.webwork` name over a directory, a
+  /// `.webwork.zip` that is a ZIP holding the bundle manifest, a
+  /// `.webwork.kdbx` that starts with the KDBX signature. A mis-named archive,
+  /// a ZIP or text file named `.webwork.kdbx`, a plain `*.kdbx` and a path
+  /// that does not exist are declined here, so Forge's own open path keeps
+  /// them, rather than claimed and then failed.
+  ///
+  /// The one thing bytes cannot decide is whether a KDBX file is Webwork's:
+  /// the markers are encrypted. A KeePass database named `*.webwork.kdbx` is
+  /// therefore claimed, and declined once its key has opened it
+  /// ([openDocument]).
   @override
   bool openUri(Uri uri, {int? middlePanelIndex}) {
-    final locator = _locatorOf(uri);
+    final locator = webworkForgeClaim(uri);
     if (locator == null) return false;
     unawaited(openDocument(locator));
     return true;
-  }
-
-  static String? _locatorOf(Uri uri) {
-    var path = uri.scheme == 'file' ? uri.toFilePath() : uri.path;
-    if (path.endsWith('/') && path.length > 1) {
-      path = path.substring(0, path.length - 1);
-    }
-    try {
-      WebworkDocumentFormat.fromLocator(path);
-      return path;
-    } on FormatException {
-      return null;
-    }
   }
 
   /// Opens the document at [locator] into its own state and hands its editor
@@ -528,6 +594,16 @@ class WebworkForgeModule extends ForgeModule {
         return null;
       }
       app.workspace.openDocument(open);
+    } on WebworkForeignContainerException {
+      // D12 §2.1's decline, met only now because the markers are encrypted:
+      // the file is not Webwork's, so no tab and no failure — the user is
+      // told which file it was and where it belongs. Forge cannot be handed
+      // it back: its next step reads a file as text, which no editor it has
+      // could show a KeePass database as.
+      app.dispose();
+      unawaited(shell.notifications
+          .showWarning(webworkForgeDeclinedMessage(locator)));
+      return null;
     } catch (error) {
       app.dispose();
       // One notice, two destinations, as in the standalone shell: the event to
@@ -560,9 +636,15 @@ class WebworkForgeModule extends ForgeModule {
   /// navigator to ask on; the latter rethrows so the caller reports it.
   Future<WebworkOpenDocument?> _openWithKey(
       WebworkAppState app, String locator) async {
+    var prompted = false;
     while (true) {
       try {
         return await app.lifecycle.open(locator);
+      } on WebworkForeignContainerException {
+        // A key entered for a file that turned out not to be a Webwork
+        // document is not kept: it would open nothing of Webwork's.
+        if (prompted) await keys.forgetOverride(locator);
+        rethrow;
       } on WebworkKeyRequiredException catch (e) {
         final context = navigatorKey?.currentContext;
         if (context == null || !context.mounted) rethrow;
@@ -572,6 +654,7 @@ class WebworkForgeModule extends ForgeModule {
           reason: e.reason,
         );
         if (request == null) return null;
+        prompted = true;
         await keys.registerOverride(
           locator,
           request.material,
@@ -579,6 +662,24 @@ class WebworkForgeModule extends ForgeModule {
         );
       }
     }
+  }
+
+  /// Opens what a picker returned, when [webworkForgeClaim] claims it — the
+  /// pickers cannot filter by double extension, so a picked file is judged
+  /// as a file handed over by Forge is, and one that is not a Webwork
+  /// container is declined with a sentence rather than failed.
+  Future<ForgeWebworkEditor?> _openPicked(String path) async {
+    final shell = _shell;
+    final locator = webworkForgeClaim(Uri.file(path));
+    if (locator == null) {
+      if (shell != null) {
+        unawaited(shell.notifications.showWarning(
+            '"${path.substring(path.lastIndexOf('/') + 1)}" is not a Webwork '
+            'document.'));
+      }
+      return null;
+    }
+    return openDocument(locator);
   }
 
   // ── Actions (§4.1) ──
@@ -603,7 +704,7 @@ class WebworkForgeModule extends ForgeModule {
         dialogTitle: 'Open a Webwork document (.webwork.zip / .webwork.kdbx)',
       );
       final path = picked?.files.single.path;
-      return path == null ? null : openDocument(path);
+      return path == null ? null : _openPicked(path);
     },
     isEnabled: () => _shell != null,
     isVisible: () => true,
@@ -621,7 +722,7 @@ class WebworkForgeModule extends ForgeModule {
       final path = await FilePicker.platform.getDirectoryPath(
         dialogTitle: 'Open a Webwork folder bundle (.webwork)',
       );
-      return path == null ? null : openDocument(path);
+      return path == null ? null : _openPicked(path);
     },
     isEnabled: () => _shell != null,
     isVisible: () => true,

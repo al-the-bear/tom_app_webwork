@@ -426,7 +426,14 @@ Map<String, List<String>> packageImportsUnder(String directory) {
 /// A parsed `pubspec.yaml`: the package name plus every declared dependency,
 /// across all three blocks.
 class Pubspec {
-  Pubspec._(this.name, this.directory, this.dependencies, this.pathDependencies);
+  Pubspec._(
+    this.name,
+    this.directory,
+    this.dependencies,
+    this.pathDependencies,
+    this.runtimeDependencies,
+    this.sdkDependencies,
+  );
 
   final String name;
   final String directory;
@@ -441,12 +448,24 @@ class Pubspec {
   /// package graph.
   final Map<String, String> pathDependencies;
 
+  /// Names declared under `dependencies` alone: the edges a package brings
+  /// into somebody *else's* resolved graph. A hosted package's dev
+  /// dependencies are never resolved for its consumers, so a walk through a
+  /// hosted package follows only these.
+  final Set<String> runtimeDependencies;
+
+  /// The subset declared with an `sdk:` (`flutter`, `flutter_test`, …) —
+  /// resolved by the SDK rather than by pub, and so never "unresolved".
+  final Set<String> sdkDependencies;
+
   static Pubspec? read(String packageDir) {
     final file = File(p.join(packageDir, 'pubspec.yaml'));
     if (!file.existsSync()) return null;
     final doc = loadYaml(file.readAsStringSync());
     if (doc is! YamlMap) return null;
     final names = <String>{};
+    final runtime = <String>{};
+    final sdk = <String>{};
     final paths = <String, String>{};
     for (final block in const [
       'dependencies',
@@ -458,15 +477,18 @@ class Pubspec {
       for (final entry in section.entries) {
         final name = entry.key.toString();
         names.add(name);
+        if (block == 'dependencies') runtime.add(name);
         final spec = entry.value;
         if (spec is YamlMap && spec['path'] != null) {
           paths[name] = p.normalize(
             p.join(packageDir, spec['path'].toString()),
           );
         }
+        if (spec is YamlMap && spec['sdk'] != null) sdk.add(name);
       }
     }
-    return Pubspec._(doc['name'].toString(), packageDir, names, paths);
+    return Pubspec._(
+        doc['name'].toString(), packageDir, names, paths, runtime, sdk);
   }
 }
 
@@ -731,9 +753,14 @@ List<SeamViolation> auditInterpreterConfinement(String webworkRoot) {
 // Seam 4 — the licence direction (D12 §8, quest constraint 3)
 // ---------------------------------------------------------------------------
 
-/// Every `tom_forge_*` package under [workspaceRoot], searched to a shallow
-/// depth so a moved Forge repo is found without walking the whole workspace.
-List<Pubspec> forgePackagesIn(String workspaceRoot, {int maxDepth = 3}) {
+/// Every package named [prefix]`*` under [workspaceRoot], searched to a
+/// shallow depth so a moved repository is found without walking the whole
+/// workspace.
+List<Pubspec> _prefixedPackagesIn(
+  String workspaceRoot,
+  String prefix, {
+  int maxDepth = 3,
+}) {
   final found = <Pubspec>[];
   void walk(Directory dir, int depth) {
     if (depth > maxDepth) return;
@@ -746,7 +773,7 @@ List<Pubspec> forgePackagesIn(String workspaceRoot, {int maxDepth = 3}) {
     for (final entity in children.whereType<Directory>()) {
       final name = p.basename(entity.path);
       if (name.startsWith('.') || name == 'node_modules') continue;
-      if (name.startsWith('tom_forge_')) {
+      if (name.startsWith(prefix)) {
         final pubspec = Pubspec.read(entity.path);
         if (pubspec != null) {
           found.add(pubspec);
@@ -762,6 +789,60 @@ List<Pubspec> forgePackagesIn(String workspaceRoot, {int maxDepth = 3}) {
   return found;
 }
 
+/// Every `tom_forge_*` package under [workspaceRoot].
+List<Pubspec> forgePackagesIn(String workspaceRoot, {int maxDepth = 3}) =>
+    _prefixedPackagesIn(workspaceRoot, 'tom_forge_', maxDepth: maxDepth);
+
+/// Every **Forge root package**: each package directly inside a directory
+/// that holds a `tom_forge_*` package — the Forge repository's root, whatever
+/// its packages are called.
+///
+/// The Forge repository is BSD-3-Clause as a whole, not only its
+/// `tom_forge_*`-named members: `tom_editors_shared`, `tom_md_editor`,
+/// `tom_yaml_editor` and the rest ship in it and under its licence, and a
+/// Webwork edge from any of them relicenses that package exactly as one from
+/// `tom_forge_ui` would. Checking only the prefix left them unwatched (D12 §8,
+/// woneqr50 item 5).
+List<Pubspec> forgeRootPackagesIn(String workspaceRoot) {
+  final repositories = {
+    for (final pubspec in forgePackagesIn(workspaceRoot))
+      p.dirname(pubspec.directory),
+  };
+  final byDirectory = <String, Pubspec>{
+    for (final repository in repositories)
+      for (final pubspec in packagesIn(repository)) pubspec.directory: pubspec,
+  };
+  return byDirectory.values.toList()..sort((a, b) => a.name.compareTo(b.name));
+}
+
+/// Package name → its root directory in the graph `pub get` resolved for the
+/// package at [packageDir], read from `.dart_tool/package_config.json`. Null
+/// when the package has not been resolved.
+///
+/// This is how D12-CI-3 follows **hosted** dependencies: a pubspec names a
+/// hosted package by version constraint only, and only the resolution says
+/// which copy — in the pub cache — is the one a build links, so it is that
+/// copy's pubspec the walk reads.
+Map<String, String>? resolvedPackagesOf(String packageDir) {
+  final config =
+      File(p.join(packageDir, '.dart_tool', 'package_config.json'));
+  if (!config.existsSync()) return null;
+  final Object? decoded;
+  try {
+    decoded = jsonDecode(config.readAsStringSync());
+  } on FormatException {
+    return null;
+  }
+  if (decoded is! Map || decoded['packages'] is! List) return null;
+  final base = Uri.file(config.path);
+  return {
+    for (final entry in decoded['packages'] as List)
+      if (entry is Map && entry['name'] is String && entry['rootUri'] is String)
+        entry['name'] as String: p.normalize(
+            base.resolve(entry['rootUri'] as String).toFilePath()),
+  };
+}
+
 /// D12 §8 checks CI-1, CI-2 and CI-3, in one pass over the Forge packages.
 ///
 /// This is the one seam that is a licence boundary rather than an architectural
@@ -770,9 +851,19 @@ List<Pubspec> forgePackagesIn(String workspaceRoot, {int maxDepth = 3}) {
 /// therefore also the one that fails when it finds **nothing** to check — a
 /// silent pass on a missing checkout is exactly how a licence guard stops
 /// guarding.
+///
+/// - **CI-1** walks every Forge root package ([forgeRootPackagesIn]), not only
+///   the `tom_forge_*`-named ones.
+/// - **CI-2** holds both halves of "only inside `tom_webwork_forge`": no Forge
+///   package and no other Webwork package declares an adapter symbol, **and**
+///   `tom_webwork_forge` declares every one — a rule that only bans passes
+///   hardest when the adapter is gone.
+/// - **CI-3** follows path dependencies as declared and hosted ones through
+///   each root's resolved graph ([resolvedPackagesOf]); a root with hosted
+///   dependencies and no resolution cannot be verified, which is a failure.
 List<SeamViolation> auditLicenceDirection(String workspaceRoot) {
   final violations = <SeamViolation>[];
-  final forge = forgePackagesIn(workspaceRoot);
+  final forge = forgeRootPackagesIn(workspaceRoot);
   if (forge.isEmpty) {
     return [
       SeamViolation(
@@ -783,6 +874,7 @@ List<SeamViolation> auditLicenceDirection(String workspaceRoot) {
       ),
     ];
   }
+  final pubspecs = <String, Pubspec?>{};
   for (final pubspec in forge) {
     // CI-1 — no declared Forge → Webwork edge, in any of the three blocks.
     for (final dependency in pubspec.dependencies) {
@@ -807,7 +899,7 @@ List<SeamViolation> auditLicenceDirection(String workspaceRoot) {
         ));
       }
     }
-    // CI-2 — the adapter symbols resolve only inside tom_webwork_forge.
+    // CI-2 — no Forge package declares an adapter symbol.
     for (final symbol in _declaredSymbolsUnder(p.join(pubspec.directory, 'lib'))
         .intersection(forgeAdapterSymbols)) {
       violations.add(SeamViolation(
@@ -816,15 +908,67 @@ List<SeamViolation> auditLicenceDirection(String workspaceRoot) {
             'tom_webwork_forge, on the Webwork side of the boundary.',
       ));
     }
-    // CI-3 — neither copyleft dependency is transitively reachable. Only path
-    // dependencies are followed: a hosted package cannot introduce a
-    // tom_webwork_* edge, and the copyleft names are checked directly at every
-    // hop, so the closure that matters is the local one.
-    for (final entry in _copyleftReachableFrom(pubspec).entries) {
+    // CI-3 — neither copyleft dependency is transitively reachable, through
+    // path dependencies or hosted ones.
+    final reach = _copyleftReachableFrom(pubspec, pubspecs);
+    for (final entry in reach.reached.entries) {
       violations.add(SeamViolation(
         'D12-CI-3',
         '${pubspec.name} transitively reaches ${entry.key} via '
             '${entry.value.join(' -> ')}.',
+      ));
+    }
+    if (reach.unresolved.isNotEmpty) {
+      violations.add(SeamViolation(
+        'D12-CI-3',
+        '${pubspec.name} has not been resolved (no .dart_tool/'
+            'package_config.json), so its hosted dependencies '
+            '${(reach.unresolved.toList()..sort()).join(', ')} cannot be '
+            'followed. Run `pub get` in ${pubspec.directory}; an unfollowed '
+            'dependency is an unverified licence boundary.',
+      ));
+    }
+  }
+  violations.addAll(_auditAdapterPlacement(workspaceRoot));
+  return violations;
+}
+
+/// CI-2's Webwork half: `tom_webwork_forge` declares every adapter symbol,
+/// and no other `tom_webwork_*` package declares one.
+List<SeamViolation> _auditAdapterPlacement(String workspaceRoot) {
+  final violations = <SeamViolation>[];
+  final webwork = _prefixedPackagesIn(workspaceRoot, 'tom_webwork_');
+  final adapter = webwork.where((w) => w.name == 'tom_webwork_forge').toList();
+  if (adapter.isEmpty) {
+    return [
+      SeamViolation(
+        'D12-CI-2',
+        'no tom_webwork_forge package found under $workspaceRoot, so '
+            '${(forgeAdapterSymbols.toList()..sort()).join(' and ')} are '
+            'declared nowhere the adapter placement allows.',
+      ),
+    ];
+  }
+  final declared =
+      _declaredSymbolsUnder(p.join(adapter.single.directory, 'lib'));
+  for (final symbol in (forgeAdapterSymbols.toList()..sort())) {
+    if (!declared.contains(symbol)) {
+      violations.add(SeamViolation(
+        'D12-CI-2',
+        'tom_webwork_forge does not declare $symbol; the adapter must exist, '
+            'and exist there.',
+      ));
+    }
+  }
+  for (final pubspec in webwork) {
+    if (pubspec.name == 'tom_webwork_forge') continue;
+    for (final symbol
+        in _declaredSymbolsUnder(p.join(pubspec.directory, 'lib'))
+            .intersection(forgeAdapterSymbols)) {
+      violations.add(SeamViolation(
+        'D12-CI-2',
+        '${pubspec.name} declares $symbol; the adapter is declared in '
+            'tom_webwork_forge and nowhere else.',
       ));
     }
   }
@@ -849,25 +993,48 @@ Set<String> _declaredSymbolsUnder(String directory) {
   return symbols;
 }
 
-/// Copyleft package → the path-dependency chain that reaches it.
-Map<String, List<String>> _copyleftReachableFrom(Pubspec root) {
+/// The copyleft packages [root] reaches — each with the dependency chain that
+/// reaches it — and the hosted dependencies the walk could not follow
+/// because [root] was never resolved.
+///
+/// [root] and every path package are followed through all three declared
+/// blocks, as before; a hosted package through its runtime `dependencies`
+/// only, read from the copy [root]'s resolution names. [pubspecs] caches the
+/// reads across roots, which share most of their graph.
+({Map<String, List<String>> reached, Set<String> unresolved})
+    _copyleftReachableFrom(Pubspec root, Map<String, Pubspec?> pubspecs) {
   final reached = <String, List<String>>{};
+  final unresolved = <String>{};
+  final resolved = resolvedPackagesOf(root.directory);
   final seen = <String>{};
-  void walk(Pubspec node, List<String> chain) {
+  void walk(Pubspec node, List<String> chain, {required bool declared}) {
     if (!seen.add(node.directory)) return;
-    for (final dependency in node.dependencies) {
+    final edges = declared ? node.dependencies : node.runtimeDependencies;
+    for (final dependency in edges) {
       if (copyleftPackages.contains(dependency)) {
         reached.putIfAbsent(dependency, () => [...chain, node.name]);
+        continue;
       }
-    }
-    for (final entry in node.pathDependencies.entries) {
-      final next = Pubspec.read(entry.value);
-      if (next != null) walk(next, [...chain, node.name]);
+      final path = node.pathDependencies[dependency];
+      final directory = path ?? resolved?[dependency];
+      if (directory == null) {
+        // Unresolved: an SDK package answers for itself, and a name missing
+        // from a resolution that exists is a dev dependency of a non-root
+        // package — never part of the graph.
+        if (resolved == null && !node.sdkDependencies.contains(dependency)) {
+          unresolved.add(dependency);
+        }
+        continue;
+      }
+      final next = pubspecs.putIfAbsent(directory, () => Pubspec.read(directory));
+      if (next != null) {
+        walk(next, [...chain, node.name], declared: path != null);
+      }
     }
   }
 
-  walk(root, const []);
-  return reached;
+  walk(root, const [], declared: true);
+  return (reached: reached, unresolved: unresolved);
 }
 
 // ---------------------------------------------------------------------------

@@ -46,6 +46,33 @@ class WebworkFormatException implements Exception {
   }
 }
 
+/// A container in a Webwork form that is **not a Webwork document** — a
+/// KeePass database named `*.webwork.kdbx`, whose meta custom data lacks
+/// `webwork.rootEntry` or `webwork.formatVersion` (D12 §2.1).
+///
+/// A [WebworkFormatException], so every caller that reports a broken
+/// container reports this one too, naming the file. Its own type, because a
+/// host that claimed the file by its name and bytes — Forge's `openUri` — has
+/// to tell "this is somebody else's file" from "this Webwork document is
+/// damaged": the first is a decline, said as such, the second a failed open.
+/// The markers are inside the encrypted body, so this can only be known once
+/// a key has opened the file.
+class WebworkForeignContainerException extends WebworkFormatException {
+  const WebworkForeignContainerException(
+    super.message, {
+    super.location,
+  });
+
+  /// The same refusal, placed — still a foreign container, so a caller that
+  /// adds the locator on the way out does not turn a decline into a failure.
+  @override
+  WebworkForeignContainerException at({String? location, String? sectionId}) =>
+      WebworkForeignContainerException(
+        message,
+        location: this.location ?? location,
+      );
+}
+
 /// A container written in a newer **major** `formatVersion` than this build
 /// reads (format spec §10, spec_core_model §8.3).
 ///
