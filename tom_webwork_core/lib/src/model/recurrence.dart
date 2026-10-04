@@ -16,9 +16,9 @@ enum WebworkRecurrenceFreq { daily, weekly, monthly, yearly }
 
 /// One `BYDAY` entry: a weekday, optionally with an ordinal (`2TU`, `-1FR`).
 ///
-/// The ordinal is only meaningful for monthly/yearly frequencies; a weekly
-/// rule carrying one is outside the subset and rejected by [
-/// WebworkRecurrenceRule.tryParse].
+/// A weekly rule takes plain weekdays and a monthly rule exactly one ordinal
+/// weekday; anything else is outside the subset and refused by
+/// [WebworkRecurrenceRule.tryParse].
 class WebworkByDay {
   /// `DateTime.monday` (1) … `DateTime.sunday` (7).
   final int weekday;
@@ -78,9 +78,21 @@ class WebworkRecurrenceRule {
 
   /// Parses an RRULE **value** (the part after `RRULE:`).
   ///
-  /// Returns `null` for anything outside the §4.1 subset — an unknown part
-  /// name, an uninterpretable `FREQ`, or a weekly `BYDAY` with an ordinal.
-  /// Callers keep the verbatim string regardless (§4.3).
+  /// Accepts **exactly** the §4.1 subset and returns `null` for everything
+  /// else, so that a rule this class cannot expand faithfully is never
+  /// expanded at all — it takes the §4.3 path instead (base occurrence,
+  /// custom-recurrence badge, kept verbatim). Refused, besides unknown part
+  /// names and malformed values:
+  ///
+  /// * a part named twice (`FREQ=DAILY;FREQ=WEEKLY`);
+  /// * `COUNT` together with `UNTIL` (§4.1: mutually exclusive);
+  /// * a timed `UNTIL` without the `Z` (§4.1: UTC, or a date for all-day);
+  /// * `BYDAY` or `BYMONTHDAY` on `DAILY` or `YEARLY`;
+  /// * `BYMONTHDAY` on `WEEKLY`, and an ordinal weekday on `WEEKLY`;
+  /// * on `MONTHLY`: more than one `BYDAY` or `BYMONTHDAY` value, both parts
+  ///   together, or a plain (ordinal-less) weekday.
+  ///
+  /// A refusal is not a loss: callers keep the verbatim string (§4.3).
   static WebworkRecurrenceRule? tryParse(String rrule) {
     WebworkRecurrenceFreq? freq;
     var interval = 1;
@@ -88,6 +100,7 @@ class WebworkRecurrenceRule {
     DateTime? until;
     final byDay = <WebworkByDay>[];
     final byMonthDay = <int>[];
+    final named = <String>{};
 
     for (final part in rrule.split(';')) {
       if (part.isEmpty) continue;
@@ -95,6 +108,9 @@ class WebworkRecurrenceRule {
       if (eq < 0) return null;
       final name = part.substring(0, eq).toUpperCase();
       final value = part.substring(eq + 1);
+      // RFC 5545 §3.3.10: a rule part MUST NOT occur more than once. Reading
+      // the second one over the first would expand a rule nobody wrote.
+      if (!named.add(name)) return null;
       switch (name) {
         case 'FREQ':
           freq = _freqs[value.toUpperCase()];
@@ -128,13 +144,23 @@ class WebworkRecurrenceRule {
       }
     }
     if (freq == null) return null;
-    if (freq == WebworkRecurrenceFreq.weekly &&
-        byDay.any((d) => d.ordinal != null)) {
-      return null;
-    }
-    if (freq == WebworkRecurrenceFreq.daily &&
-        (byDay.isNotEmpty || byMonthDay.isNotEmpty)) {
-      return null;
+    if (count != null && until != null) return null;
+    switch (freq) {
+      case WebworkRecurrenceFreq.daily:
+      case WebworkRecurrenceFreq.yearly:
+        // A yearly rule repeats the start date; BYDAY/BYMONTHDAY there would
+        // need BYMONTH/BYWEEKNO semantics the subset does not carry.
+        if (byDay.isNotEmpty || byMonthDay.isNotEmpty) return null;
+      case WebworkRecurrenceFreq.weekly:
+        if (byMonthDay.isNotEmpty) return null;
+        if (byDay.any((d) => d.ordinal != null)) return null;
+      case WebworkRecurrenceFreq.monthly:
+        // Exactly one of: one ordinal weekday (`2TU`, `-1FR`), one day of the
+        // month, or neither (the start's day of the month). A plain `TU` on a
+        // monthly rule means *every* Tuesday of the month in RFC 5545, which
+        // the subset does not express.
+        if (byDay.length + byMonthDay.length > 1) return null;
+        if (byDay.any((d) => d.ordinal == null)) return null;
     }
     byDay.sort((a, b) {
       final byOrdinal = (a.ordinal ?? 0).compareTo(b.ordinal ?? 0);
@@ -201,9 +227,12 @@ class WebworkRecurrenceRule {
     return WebworkByDay(_weekdays[match.group(2)!]!, ordinal);
   }
 
+  /// A UTC date-time (`…Z`) or a date (the all-day form). A timed value
+  /// without the `Z` is floating — local to a reader Webwork does not know —
+  /// and is refused rather than guessed at (§4.1).
   static DateTime? _parseUntil(String value) {
     final timed =
-        RegExp(r'^(\d{4})(\d{2})(\d{2})T(\d{2})(\d{2})(\d{2})Z?$').firstMatch(value);
+        RegExp(r'^(\d{4})(\d{2})(\d{2})T(\d{2})(\d{2})(\d{2})Z$').firstMatch(value);
     if (timed != null) {
       int g(int i) => int.parse(timed.group(i)!);
       return DateTime.utc(g(1), g(2), g(3), g(4), g(5), g(6));

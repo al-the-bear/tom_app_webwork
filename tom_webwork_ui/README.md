@@ -602,7 +602,11 @@ more than one document at once:
   one that round-trips. The import **honours `X-WEBWORK-SECTION`**: it hands
   the plan the folder's annotation store, lists any anchor it cannot honour in
   the review, applies the document and annotation halves as one history
-  entry, and then **opens the section the tasks were written into**.
+  entry, and then **opens the section the tasks were written into**. The
+  review groups the report by kind (`webworkICalWarningKindLabel`), including
+  the components it skipped because the model cannot hold them and the
+  `RECURRENCE-ID` overrides it imported as standalone appointments beside
+  their series.
 - **Settings storage (D3 §1.3/§1.4)** — `WebworkSettingsStorageStatus`, set by
   the composition root once it has tried to open the settings container, and
   `WebworkSettingsStorageBanner`, which the Settings area leads with whenever

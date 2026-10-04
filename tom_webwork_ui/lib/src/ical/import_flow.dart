@@ -33,6 +33,8 @@ String webworkICalWarningKindLabel(WebworkICalWarningKind kind) =>
         'Recurrence rule not supported',
       WebworkICalWarningKind.droppedProperty => 'Property not stored',
       WebworkICalWarningKind.skippedComponent => 'Component skipped',
+      WebworkICalWarningKind.detachedOccurrence =>
+        'Changed occurrence imported as its own appointment',
     };
 
 /// Runs the import against the section the active tab is showing.

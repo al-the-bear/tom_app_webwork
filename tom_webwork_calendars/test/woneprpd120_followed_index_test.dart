@@ -19,7 +19,10 @@ const idRoot = '00000000-0000-4000-8000-000000001201';
 const idCal = '00000000-0000-4000-8000-000000001202';
 const idOther = '00000000-0000-4000-8000-000000001203';
 
-DateTime at(int h) => DateTime.utc(2026, 7, 22, h);
+/// [h] o'clock on the 22nd **on this machine's clock** — the day the view
+/// opens on is a local day (D9 §3.2), so a UTC literal would land on the 23rd
+/// in UTC+14 and the list under test would be empty there.
+DateTime at(int h) => DateTime(2026, 7, 22, h).toUtc();
 
 WebworkDocument _document() => WebworkDocument.of(rootId: idRoot, sections: [
   WebworkSection(

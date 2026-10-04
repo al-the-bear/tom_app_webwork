@@ -8,6 +8,7 @@ library;
 
 import 'appointment.dart';
 import 'calendar_editing.dart';
+import 'recurrence.dart';
 
 /// The times of [appointment], in every frame that says something new.
 ///
@@ -51,6 +52,105 @@ String webworkDescribeTimes(
   }
   return parts.join(' · ');
 }
+
+/// [appointment]'s recurrence as a sentence, for print (D9 §8.2) — or the
+/// empty string when it does not repeat.
+///
+/// `Repeats every 2 weeks on Monday and Wednesday, 6 times; except
+/// 2026-07-24 08:30 UTC.` A rule outside the §4.1 subset is not paraphrased
+/// (§4.3): it is quoted verbatim as a custom rule.
+///
+/// The days a rule names are **UTC** days (§3.3) and are said as such, so the
+/// sentence is the same on every machine, like the rest of a printout.
+String webworkDescribeRecurrence(WebworkAppointment appointment) {
+  final a = appointment;
+  final raw = a.recurrence;
+  if (raw == null) return '';
+  final rule = a.recurrenceRule;
+  if (rule == null) return 'Repeats by a custom rule: $raw';
+
+  final n = rule.interval;
+  String every(String one, String many) =>
+      n == 1 ? 'every $one' : 'every $n $many';
+  final buffer = StringBuffer('Repeats ');
+  switch (rule.freq) {
+    case WebworkRecurrenceFreq.daily:
+      buffer.write(every('day', 'days'));
+    case WebworkRecurrenceFreq.weekly:
+      buffer.write(every('week', 'weeks'));
+      if (rule.byDay.isNotEmpty) {
+        final days = [for (final d in rule.byDay) _weekdayNames[d.weekday - 1]];
+        buffer.write(' on ${_joinWords(days)}');
+      }
+    case WebworkRecurrenceFreq.monthly:
+      buffer.write(every('month', 'months'));
+      if (rule.byMonthDay.isNotEmpty) {
+        buffer.write(' on ${_monthDay(rule.byMonthDay.single)}');
+      } else if (rule.byDay.isNotEmpty) {
+        final d = rule.byDay.single;
+        buffer.write(
+          ' on the ${_ordinal(d.ordinal!)} '
+          '${_weekdayNames[d.weekday - 1]}',
+        );
+      }
+    case WebworkRecurrenceFreq.yearly:
+      buffer.write(every('year', 'years'));
+  }
+  if (rule.count != null) {
+    buffer.write(rule.count == 1 ? ', once' : ', ${rule.count} times');
+  } else if (rule.until != null) {
+    buffer.write(', until ${_instant(rule.until!, a.allDay)}');
+  }
+  if (a.exceptions.isNotEmpty) {
+    final excepted = [for (final e in a.exceptions) _instant(e, a.allDay)];
+    buffer.write('; except ${_joinWords(excepted)}');
+  }
+  return buffer.toString();
+}
+
+/// A date for an all-day series, a UTC date-time for a timed one.
+String _instant(DateTime t, bool allDay) =>
+    allDay ? _date(t) : '${_date(t)} ${_clock(t)} UTC';
+
+const _weekdayNames = [
+  'Monday',
+  'Tuesday',
+  'Wednesday',
+  'Thursday',
+  'Friday',
+  'Saturday',
+  'Sunday',
+];
+
+String _joinWords(List<String> words) => words.length <= 1
+    ? words.join()
+    : '${words.sublist(0, words.length - 1).join(', ')} and ${words.last}';
+
+String _ordinal(int n) => switch (n) {
+  -1 => 'last',
+  -2 => 'second-to-last',
+  1 => 'first',
+  2 => 'second',
+  3 => 'third',
+  4 => 'fourth',
+  5 => 'fifth',
+  _ when n < 0 => '${_nth(-n)}-to-last',
+  _ => _nth(n),
+};
+
+String _nth(int n) {
+  final suffix = (n % 100 >= 11 && n % 100 <= 13)
+      ? 'th'
+      : switch (n % 10) {
+          1 => 'st',
+          2 => 'nd',
+          3 => 'rd',
+          _ => 'th',
+        };
+  return '$n$suffix';
+}
+
+String _monthDay(int day) => day > 0 ? 'day $day' : 'the ${_ordinal(day)} day';
 
 /// `2026-07-22 09:00–10:00`, or both dates when the end is on another day.
 String _range(WebworkAppointment a, Duration offset) {

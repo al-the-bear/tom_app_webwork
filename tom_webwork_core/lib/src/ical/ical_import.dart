@@ -156,7 +156,9 @@ class WebworkICalImportPlan {
   /// Todos that go to the folder's annotation store, anchored likewise.
   final List<WebworkICalTodo> annotatedTodos;
 
-  /// One entry per `X-WEBWORK-SECTION` anchor that could not be honoured.
+  /// One entry per `X-WEBWORK-SECTION` anchor that could not be honoured,
+  /// and one per `RECURRENCE-ID` override whose series this calendar does not
+  /// hold.
   ///
   /// The component is still imported — into the target, or offered to the
   /// destination picker — so what is lost is where it belonged, and §6.2's
@@ -252,9 +254,10 @@ class WebworkICalImportPlan {
     WebworkAnnotationStore? annotations,
   }) {
     const codec = WebworkCalendarCodec();
-    final storedIds = {
-      for (final a in codec.appointmentsFromSection(target)) a.id,
+    final storedById = {
+      for (final a in codec.appointmentsFromSection(target)) a.id: a,
     };
+    final storedIds = storedById.keys.toSet();
     final document = target.document;
     final lostAnchors = <WebworkICalWarning>[];
 
@@ -320,6 +323,39 @@ class WebworkICalImportPlan {
       bucket.add(appointment);
     }
 
+    // RECURRENCE-ID overrides whose series the file did not carry: the codec
+    // already imported each override as a standalone appointment, and the
+    // occurrence it replaces joins the EXDATE of the series this section
+    // holds (D9 §4.4). The series is updated, never replaced.
+    final orphanedOverrides = <WebworkICalWarning>[];
+    final exdated = <String, WebworkAppointment>{};
+    for (final d in import.detachedOccurrences) {
+      final stored = exdated[d.seriesId] ?? storedById[d.seriesId];
+      if (stored == null || stored.allDay != d.isDate) {
+        orphanedOverrides.add(
+          WebworkICalWarning(
+            kind: WebworkICalWarningKind.detachedOccurrence,
+            uid: d.seriesId,
+            message: stored == null
+                ? 'the overridden series ${d.seriesId} is not in this calendar; '
+                      'the override is imported as ${d.detachedId} on its own'
+                : 'the overridden series ${d.seriesId} is '
+                      '${stored.allDay ? 'all-day' : 'timed'} and the override '
+                      'names its occurrence in the other form; no EXDATE was '
+                      'added',
+          ),
+        );
+        continue;
+      }
+      if (stored.exceptions.contains(d.occurrenceStart)) continue;
+      exdated[d.seriesId] = stored.copy()
+        ..exceptions = [...stored.exceptions, d.occurrenceStart];
+    }
+    for (final series in exdated.values) {
+      seen[series.id] = updated.length;
+      updated.add(series);
+    }
+
     final unplaced = <WebworkICalTodo>[];
     final todosElsewhere = <String, List<WebworkTodo>>{};
     final annotatedTodos = <WebworkICalTodo>[];
@@ -350,7 +386,7 @@ class WebworkICalImportPlan {
       todosElsewhere: Map.unmodifiable(todosElsewhere),
       annotatedAppointments: List.unmodifiable(annotatedAppointments),
       annotatedTodos: List.unmodifiable(annotatedTodos),
-      lostAnchors: List.unmodifiable(lostAnchors),
+      lostAnchors: List.unmodifiable([...lostAnchors, ...orphanedOverrides]),
     );
   }
 

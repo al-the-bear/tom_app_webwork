@@ -103,6 +103,37 @@ cannot — and an anchor that cannot be honoured is in the plan's warnings
 before anything is written. `apply` records the document writes and the
 annotation writes as one history entry.
 
+**An import never aborts (D9 §6.2).** `WebworkICalendarCodec.decode` skips a
+component the model cannot hold — a timed `DTEND`, `DURATION` or `EXDATE` on
+an all-day event — and lists it as `skippedComponent`; the rest of the file is
+imported. An all-day `DURATION` takes the same exclusive→inclusive step as
+`DTEND`, so `P1D` is one day. A **`RECURRENCE-ID` override** is imported the
+§4.4 way rather than read as a second copy of its series: its occurrence joins
+the series' `EXDATE`, and the override becomes a standalone appointment whose
+id is a v5 UUID of the series `UID` and the occurrence (fresh, and the same on
+a re-import). The report names it as `detachedOccurrence`. When the series is
+not in the file, the plan adds the `EXDATE` to the series the target calendar
+holds, and reports the override when no such series exists. The series is
+never replaced.
+
+**The recurrence subset is exact (D9 §4.1).** `WebworkRecurrenceRule.tryParse`
+accepts the six parts in the combinations §4.1 names and refuses everything
+else — a repeated part, `COUNT` with `UNTIL`, a timed `UNTIL` without `Z`,
+`BYDAY`/`BYMONTHDAY` on `DAILY` or `YEARLY`, `BYMONTHDAY` on `WEEKLY`, and on
+`MONTHLY` anything but one ordinal weekday or one day of the month. A refused
+rule is kept verbatim and the series shows its base occurrence (§4.3), which is
+what the editor's custom-recurrence badge announces.
+
+**A calendar prints its occurrences (D9 §8.2).** `WebworkCalendarCodec.project`
+lists one `<when> — <title> (<location>)` line per occurrence inside the print
+window, date-ordered across appointments, with the description as an indented
+paragraph and the rule in words (`webworkDescribeRecurrence`) under a series'
+first printed occurrence. The window is the document's, not a screen's: every
+base occurrence plus every occurrence of a bounded series (capped at
+`WebworkCalendarCodec.maxPrintedOccurrences`, with a "… and N more" line); an
+unbounded series prints its first occurrence and its rule. `<when>` has no
+device frame, so a printout is the same on every machine.
+
 `WebworkEventIndex` answers the same question in two frames, and the split is
 D9 §3's: `eventsOn` partitions by **UTC** day, which is right for storage, and
 `eventsOnLocalDay` by the day a user is looking at (§3.2), which is what a

@@ -113,7 +113,10 @@ void main() {
     late List<String?> reports;
     late WebworkSection section;
 
-    Future<void> pumpCalendar(WidgetTester tester) async {
+    Future<void> pumpCalendar(
+      WidgetTester tester, {
+      bool readOnly = false,
+    }) async {
       // Tall enough for the month grid *and* the whole day list: three of
       // these cases turn on a specific row being tappable, and a row below
       // the fold fails them for a reason that has nothing to do with the
@@ -132,6 +135,7 @@ void main() {
               scope: testScope(),
               initialFocusedDay: day(2026, 7, 22),
               onBlockSelected: reports.add,
+              readOnly: readOnly,
             ),
           ),
         ),
@@ -212,7 +216,7 @@ void main() {
       await tester.tap(row('a1', at(2026, 7, 22, 9)));
       await tester.pumpAndSettle();
       final after = reports.length;
-      // Close the overlay the first tap opened, then tap the same row again.
+      // Close the editor the first tap opened, then tap the same row again.
       await tester.tapAt(const Offset(10, 10));
       await tester.pumpAndSettle();
       await tester.tap(row('a1', at(2026, 7, 22, 9)));
@@ -258,7 +262,10 @@ void main() {
       // An event on a calendar section resolves to *that same section*, so
       // the overlay routinely contains a calendar. This is the case the
       // unbounded-height defect was reachable from in the running app.
-      await pumpCalendar(tester);
+      //
+      // Read-only, because in a view that can write, tapping its own
+      // appointment opens the appointment editor (D9 §7) instead.
+      await pumpCalendar(tester, readOnly: true);
       await tester.tap(row('a1', at(2026, 7, 22, 9)));
       await tester.pumpAndSettle();
 

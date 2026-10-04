@@ -84,8 +84,15 @@ enum WebworkICalWarningKind {
   /// A property or sub-component Webwork does not model was discarded.
   droppedProperty,
 
-  /// A whole component was unusable (no `DTSTART`/`SUMMARY`) and skipped.
+  /// A whole component was skipped: it lacked the `DTSTART`/`SUMMARY` it
+  /// needs, or carried a value the model cannot hold (a timed `DTEND`,
+  /// `DURATION` or `EXDATE` on an all-day event).
   skippedComponent,
+
+  /// A `RECURRENCE-ID` override was imported the D9 §4.4 way: its occurrence
+  /// was added to the series' `EXDATE` and it became a standalone appointment
+  /// with an id of its own. The series is never replaced.
+  detachedOccurrence,
 }
 
 /// One entry of the import warnings report.
@@ -116,10 +123,44 @@ class WebworkICalImport {
   /// 500-event file that drops `CATEGORIES` yields one entry, not 500.
   final List<WebworkICalWarning> warnings;
 
+  /// `RECURRENCE-ID` overrides whose series was **not** in the file.
+  ///
+  /// The override itself is already in [events] as a standalone appointment;
+  /// what the codec could not do is add its occurrence to the series' `EXDATE`,
+  /// because the series is not in front of it. The import plan does that
+  /// against the series the target section already holds.
+  final List<WebworkICalDetachedOccurrence> detachedOccurrences;
+
   const WebworkICalImport({
     this.events = const [],
     this.todos = const [],
     this.warnings = const [],
+    this.detachedOccurrences = const [],
+  });
+}
+
+/// One occurrence an imported `RECURRENCE-ID` override took out of a series
+/// that the decoded file did not carry (D9 §6.2, §4.4).
+class WebworkICalDetachedOccurrence {
+  /// The `UID` of the series the override belongs to.
+  final String seriesId;
+
+  /// The original start of the overridden occurrence — what joins the
+  /// series' `EXDATE`.
+  final DateTime occurrenceStart;
+
+  /// Whether [occurrenceStart] is a date (`VALUE=DATE`), so the plan can
+  /// refuse it against a series of the other form.
+  final bool isDate;
+
+  /// The id the override was imported under.
+  final String detachedId;
+
+  const WebworkICalDetachedOccurrence({
+    required this.seriesId,
+    required this.occurrenceStart,
+    required this.isDate,
+    required this.detachedId,
   });
 }
 
@@ -142,6 +183,7 @@ class WebworkICalendarCodec {
     'LOCATION',
     'RRULE',
     'EXDATE',
+    'RECURRENCE-ID',
     'X-WEBWORK-SECTION',
     'X-WEBWORK-CREATED-IN',
   };
@@ -257,7 +299,7 @@ class WebworkICalendarCodec {
   /// reported rather than aborting the whole import.
   WebworkICalImport decode(String ics) {
     final report = _WarningReport();
-    final events = <WebworkICalEvent>[];
+    final decoded = <_DecodedEvent>[];
     final todos = <WebworkICalTodo>[];
 
     final lines = _unfold(ics);
@@ -294,7 +336,7 @@ class WebworkICalendarCodec {
       if (component != null && upper == 'END:$component') {
         if (component == 'VEVENT') {
           final event = _eventFrom(properties, report);
-          if (event != null) events.add(event);
+          if (event != null) decoded.add(event);
         } else {
           final todo = _todoFrom(properties, report);
           if (todo != null) todos.add(todo);
@@ -326,14 +368,118 @@ class WebworkICalendarCodec {
       if (property != null) properties.add(property);
     }
 
+    final detached = <WebworkICalDetachedOccurrence>[];
+    final events = _detachOverrides(decoded, report, detached);
     return WebworkICalImport(
       events: events,
       todos: todos,
       warnings: report.warnings,
+      detachedOccurrences: detached,
     );
   }
 
-  WebworkICalEvent? _eventFrom(
+  /// Namespace of the ids a detached override is imported under.
+  static final _overrideNamespace = Namespace.url.value;
+
+  /// Imports every `RECURRENCE-ID` override the D9 §4.4 way.
+  ///
+  /// An override shares its series' `UID`, so read naively it **replaces the
+  /// series** — the whole meeting collapses to the one moved occurrence. §4.4
+  /// already says what an edited occurrence is in Webwork: an `EXDATE` on the
+  /// series plus a standalone appointment. So that is what an override
+  /// becomes. The series stays as it is in the file, gaining one exception.
+  ///
+  /// The standalone appointment's id is a fresh UUID — a v5 of the series
+  /// `UID` and the occurrence, so importing the same file twice updates the
+  /// detached appointment instead of adding a second one.
+  List<WebworkICalEvent> _detachOverrides(
+    List<_DecodedEvent> decoded,
+    _WarningReport report,
+    List<WebworkICalDetachedOccurrence> detached,
+  ) {
+    final series = <String, WebworkICalEvent>{};
+    for (final d in decoded) {
+      if (d.recurrenceId == null) series[d.event.appointment.id] = d.event;
+    }
+    final standalone = <WebworkICalEvent>[];
+    for (final d in decoded) {
+      final rid = d.recurrenceId;
+      if (rid == null) continue;
+      final override = d.event.appointment;
+      final seriesId = override.id;
+      final master = series[seriesId];
+      final stamp = d.recurrenceIdIsDate
+          ? WebworkAppointment.encodeDate(rid)
+          : WebworkAppointment.encodeTime(rid);
+      if (master != null && master.appointment.allDay != d.recurrenceIdIsDate) {
+        report.add(
+          WebworkICalWarningKind.skippedComponent,
+          'the override of $seriesId at $stamp names its occurrence as a '
+          '${d.recurrenceIdIsDate ? 'date' : 'date-time'}, but the series is '
+          '${master.appointment.allDay ? 'all-day' : 'timed'}; it was skipped',
+          uid: seriesId,
+          dedupe: 'override-form|$seriesId|$stamp',
+        );
+        continue;
+      }
+      final newId = const Uuid().v5(
+        _overrideNamespace,
+        'webwork:ical-override:$seriesId|$stamp',
+      );
+      standalone.add(
+        WebworkICalEvent(
+          appointment: WebworkAppointment(
+            id: newId,
+            title: override.title,
+            allDay: override.allDay,
+            start: override.start,
+            end: override.end,
+            description: override.description,
+            location: override.location,
+            createdIn: override.createdIn,
+          ),
+          sectionId: d.event.sectionId ?? master?.sectionId,
+        ),
+      );
+      if (master != null) {
+        final a = master.appointment;
+        if (!a.exceptions.contains(rid)) a.exceptions = [...a.exceptions, rid];
+        report.add(
+          WebworkICalWarningKind.detachedOccurrence,
+          'the occurrence of $seriesId at $stamp is overridden; it was added '
+          'to the series\' EXDATE and imported as the standalone appointment '
+          '$newId',
+          uid: seriesId,
+          dedupe: 'override|$seriesId|$stamp',
+        );
+      } else {
+        detached.add(
+          WebworkICalDetachedOccurrence(
+            seriesId: seriesId,
+            occurrenceStart: rid,
+            isDate: d.recurrenceIdIsDate,
+            detachedId: newId,
+          ),
+        );
+        report.add(
+          WebworkICalWarningKind.detachedOccurrence,
+          'the occurrence of $seriesId at $stamp is overridden, and the series '
+          'is not in this file; the override was imported as the standalone '
+          'appointment $newId, and the occurrence joins the series\' EXDATE '
+          'where the calendar holds it',
+          uid: seriesId,
+          dedupe: 'override|$seriesId|$stamp',
+        );
+      }
+    }
+    return [
+      for (final d in decoded)
+        if (d.recurrenceId == null) d.event,
+      ...standalone,
+    ];
+  }
+
+  _DecodedEvent? _eventFrom(
       List<_Property> properties, _WarningReport report) {
     final byName = <String, List<_Property>>{};
     for (final p in properties) {
@@ -370,9 +516,22 @@ class WebworkICalendarCodec {
       return null;
     }
 
+    /// Skips this component, naming why: D9 §6.2 lets an import lose a
+    /// component the model cannot hold, but never quietly and never by
+    /// aborting the rest of the file.
+    Null skip(String why) {
+      report.add(WebworkICalWarningKind.skippedComponent,
+          'VEVENT $uid $why; the model cannot hold it and it was skipped',
+          uid: uid, dedupe: 'skipped|VEVENT|$uid');
+      return null;
+    }
+
     var end = start;
     final dtEnd = byName['DTEND']?.first;
     if (dtEnd != null) {
+      if (allDay && !dtEnd.isDate) {
+        return skip('is all-day but has a timed DTEND "${dtEnd.value}"');
+      }
       final decoded = _decodeInstant(dtEnd, uid, report);
       if (decoded != null) {
         // An all-day DTEND is exclusive on the wire; the model keeps the last
@@ -383,7 +542,17 @@ class WebworkICalendarCodec {
       final duration = byName['DURATION']?.first.value;
       if (duration != null) {
         final parsed = _parseDuration(duration);
-        if (parsed != null) end = start.add(parsed);
+        if (parsed != null) {
+          if (allDay && parsed.inSeconds % Duration.secondsPerDay != 0) {
+            return skip('is all-day but has a timed DURATION "$duration"');
+          }
+          // An all-day DURATION ends where the exclusive DTEND would, so it
+          // takes the same step back to the last included day: `P1D` is one
+          // day, not two.
+          end = allDay
+              ? start.add(parsed).subtract(const Duration(days: 1))
+              : start.add(parsed);
+        }
       }
     }
     if (end.isBefore(start)) end = start;
@@ -402,6 +571,9 @@ class WebworkICalendarCodec {
     final exceptions = <DateTime>[];
     for (final exdate in byName['EXDATE'] ?? const <_Property>[]) {
       for (final value in exdate.value.split(',')) {
+        if (allDay && !exdate.withValue(value).isDate) {
+          return skip('is all-day but has a timed EXDATE "$value"');
+        }
         final decoded =
             _decodeInstant(exdate.withValue(value), uid, report);
         if (decoded != null) exceptions.add(decoded);
@@ -427,8 +599,21 @@ class WebworkICalendarCodec {
       }
     }
 
-    return WebworkICalEvent(
-      appointment: WebworkAppointment(
+    DateTime? recurrenceId;
+    var recurrenceIdIsDate = false;
+    final rawRecurrenceId = byName['RECURRENCE-ID']?.first;
+    if (rawRecurrenceId != null) {
+      recurrenceId = _decodeInstant(rawRecurrenceId, uid, report);
+      recurrenceIdIsDate = rawRecurrenceId.isDate;
+      if (recurrenceId == null) {
+        return skip('has an unreadable RECURRENCE-ID '
+            '"${rawRecurrenceId.value}"');
+      }
+    }
+
+    final WebworkAppointment appointment;
+    try {
+      appointment = WebworkAppointment(
         id: uid,
         title: _unescape(summary),
         allDay: allDay,
@@ -439,8 +624,19 @@ class WebworkICalendarCodec {
         createdIn: createdIn,
         recurrence: recurrence,
         exceptions: exceptions,
+      );
+    } on ArgumentError catch (error) {
+      // The checks above name every case known to reach here; this is the
+      // guarantee that an unforeseen one costs one component, not the file.
+      return skip('is not a valid appointment (${error.message})');
+    }
+    return _DecodedEvent(
+      WebworkICalEvent(
+        appointment: appointment,
+        sectionId: sectionId == null ? null : _unescape(sectionId),
       ),
-      sectionId: sectionId == null ? null : _unescape(sectionId),
+      recurrenceId: recurrenceId,
+      recurrenceIdIsDate: recurrenceIdIsDate,
     );
   }
 
@@ -710,6 +906,20 @@ class WebworkICalendarCodec {
     }
     return lines;
   }
+}
+
+/// A decoded VEVENT and, for a `RECURRENCE-ID` override, the occurrence it
+/// overrides.
+class _DecodedEvent {
+  final WebworkICalEvent event;
+  final DateTime? recurrenceId;
+  final bool recurrenceIdIsDate;
+
+  const _DecodedEvent(
+    this.event, {
+    this.recurrenceId,
+    this.recurrenceIdIsDate = false,
+  });
 }
 
 /// One content line: `NAME[;PARAM=VALUE]*:VALUE`.

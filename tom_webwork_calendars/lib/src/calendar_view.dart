@@ -16,10 +16,17 @@ import 'event_key.dart';
 /// section renderer, returning to the calendar on close.
 ///
 /// Events sourced from a **calendar section** are also editable in place
-/// (D9 §7): each day-list row carries an occurrence menu offering the §4.4
-/// actions, and the selected day offers "add". Events sourced from the §6.1
-/// **collaboration sidecar** are not — they live in the annotation store, not
-/// in a section body, and D11 owns writing there.
+/// (D9 §7): tapping an empty day creates an appointment on it, tapping a
+/// standalone event opens the appointment editor, tapping an occurrence of a
+/// series opens the §4.4 four-action menu, and each day-list row carries the
+/// same menu as a trailing button. Events sourced from the §6.1
+/// **collaboration sidecar** are not editable here — they live in the
+/// annotation store, not in a section body, and D11 owns writing there — so
+/// tapping one opens the section it is anchored on, in an overlay.
+///
+/// A series whose rule is outside the §4.1 subset shows the custom-recurrence
+/// badge (§4.3) in the day list and on the grid, so the reader sees why it
+/// appears only once.
 class WebworkCalendarView extends StatefulWidget {
   const WebworkCalendarView({
     super.key,
@@ -501,10 +508,10 @@ class WebworkCalendarViewState extends State<WebworkCalendarView> {
               headerStyle: const HeaderStyle(formatButtonVisible: false),
               selectedDayPredicate: (day) => isSameDay(_selectedDay, day),
               eventLoader: _eventsOnSquare,
-              onDaySelected: (selectedDay, focusedDay) => setState(() {
-                _selectedDay = selectedDay;
-                _focusedDay = focusedDay;
-              }),
+              onDaySelected: _onDaySelected,
+              calendarBuilders: CalendarBuilders(
+                singleMarkerBuilder: _marker,
+              ),
               onFormatChanged: (format) =>
                   setState(() => _calendarFormat = format),
               onPageChanged: (focusedDay) => _focusedDay = focusedDay,
@@ -521,18 +528,28 @@ class WebworkCalendarViewState extends State<WebworkCalendarView> {
                 shrinkWrap: !bounded,
                 children: [
                   for (final event in dayEvents)
-                    ListTile(
-                      key: event.key,
-                      dense: true,
-                      leading: Icon(
-                        event.source == WebworkIndexSource.collaboration
-                            ? Icons.people_outline
-                            : Icons.event,
+                    Builder(
+                      builder: (tileContext) => ListTile(
+                        key: event.key,
+                        dense: true,
+                        leading: Icon(
+                          event.source == WebworkIndexSource.collaboration
+                              ? Icons.people_outline
+                              : Icons.event,
+                        ),
+                        title: _hasCustomRule(event)
+                            ? Row(
+                                children: [
+                                  Flexible(child: Text(event.payload.title)),
+                                  const SizedBox(width: 6),
+                                  _customBadge(event),
+                                ],
+                              )
+                            : Text(event.payload.title),
+                        subtitle: Text(_when(event.payload)),
+                        trailing: _occurrenceMenu(event),
+                        onTap: () => activateEvent(event, tileContext),
                       ),
-                      title: Text(event.payload.title),
-                      subtitle: Text(_when(event.payload)),
-                      trailing: _occurrenceMenu(event),
-                      onTap: () => openEvent(event),
                     ),
                 ],
               ),
@@ -571,7 +588,15 @@ class WebworkCalendarViewState extends State<WebworkCalendarView> {
       key: ValueKey('occurrence-menu-${event.key.value}'),
       icon: const Icon(Icons.more_vert),
       onSelected: (action) => _runAction(action, event),
-      itemBuilder: (context) => [
+      itemBuilder: (context) => _occurrenceItems(repeats),
+    );
+  }
+
+  /// The §4.4 actions: four for an occurrence of a series, two (edit,
+  /// delete) for a standalone appointment.
+  static List<PopupMenuEntry<_OccurrenceAction>> _occurrenceItems(
+          bool repeats) =>
+      [
         if (repeats) ...[
           const PopupMenuItem(
             key: ValueKey('occurrence-edit-one'),
@@ -595,7 +620,105 @@ class WebworkCalendarViewState extends State<WebworkCalendarView> {
           value: _OccurrenceAction.deleteSeries,
           child: Text(repeats ? 'Delete all occurrences' : 'Delete'),
         ),
-      ],
+      ];
+
+  /// What tapping a day-list row does (D9 §7).
+  ///
+  /// An event this view can write: a standalone appointment opens the
+  /// appointment editor, and an occurrence of a series opens the four-action
+  /// menu at the row — "edit" alone would have to guess whether the user
+  /// meant the occurrence or the series, and §4.4 makes that the user's call.
+  /// Any other event — a sidecar appointment, or every event of a read-only
+  /// view — opens the section it belongs to, in an overlay (§5).
+  Future<void> activateEvent(
+    WebworkIndexEntry<WebworkAppointment> event, [
+    BuildContext? anchor,
+  ]) async {
+    final series = _index.seriesOf(event.payload.id);
+    if (_editableSection(event) == null || series == null) {
+      openEvent(event);
+      return;
+    }
+    _report(event);
+    if (series.recurrence == null) {
+      await _runAction(_OccurrenceAction.editSeries, event);
+      return;
+    }
+    final action = await showMenu<_OccurrenceAction>(
+      context: context,
+      position: _menuPosition(anchor ?? context),
+      items: _occurrenceItems(true),
+    );
+    if (action == null || !mounted) return;
+    await _runAction(action, event);
+  }
+
+  /// The rectangle of [anchor] in the overlay, for a menu opened at it.
+  RelativeRect _menuPosition(BuildContext anchor) {
+    final overlay =
+        Overlay.of(context).context.findRenderObject()! as RenderBox;
+    final box = anchor.findRenderObject() as RenderBox?;
+    if (box == null || !box.hasSize) {
+      return RelativeRect.fromSize(Rect.zero, overlay.size);
+    }
+    final topLeft = box.localToGlobal(Offset.zero, ancestor: overlay);
+    final bottomRight = box.localToGlobal(
+      box.size.bottomRight(Offset.zero),
+      ancestor: overlay,
+    );
+    return RelativeRect.fromRect(
+      Rect.fromPoints(topLeft, bottomRight),
+      Offset.zero & overlay.size,
+    );
+  }
+
+  /// A tap on a grid square selects it; on an **empty** square of a view
+  /// that can write, it also creates an appointment there (D9 §7).
+  void _onDaySelected(DateTime selectedDay, DateTime focusedDay) {
+    setState(() {
+      _selectedDay = selectedDay;
+      _focusedDay = focusedDay;
+    });
+    if (_createTarget() != null && _eventsOnSquare(selectedDay).isEmpty) {
+      unawaited(createAppointment(selectedDay));
+    }
+  }
+
+  /// Whether [event]'s series carries a rule outside the §4.1 subset (§4.3).
+  bool _hasCustomRule(WebworkIndexEntry<WebworkAppointment> event) {
+    final series = _index.seriesOf(event.payload.id);
+    return series != null &&
+        series.recurrence != null &&
+        series.recurrenceRule == null;
+  }
+
+  /// The day-list form of the §4.3 custom-recurrence badge — the same badge
+  /// the editor shows, so the reader learns one sign.
+  Widget _customBadge(WebworkIndexEntry<WebworkAppointment> event) => Tooltip(
+        message: 'Custom recurrence: shown once, kept as written',
+        child: Chip(
+          key: ValueKey('custom-recurrence-${event.key.value}'),
+          avatar: const Icon(Icons.repeat, size: 14),
+          label: const Text('Custom recurrence'),
+          visualDensity: VisualDensity.compact,
+          materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+          labelStyle: Theme.of(context).textTheme.labelSmall,
+        ),
+      );
+
+  /// A grid marker: the default dot, or — for a series with a custom rule —
+  /// the repeat sign of the §4.3 badge.
+  Widget? _marker(
+    BuildContext context,
+    DateTime day,
+    WebworkIndexEntry<WebworkAppointment> event,
+  ) {
+    if (!_hasCustomRule(event)) return null;
+    return Icon(
+      Icons.repeat,
+      key: ValueKey('grid-custom-recurrence-${event.key.value}'),
+      size: 10,
+      semanticLabel: 'Custom recurrence',
     );
   }
 

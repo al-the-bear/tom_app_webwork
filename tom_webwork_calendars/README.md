@@ -54,9 +54,19 @@ appointment model (D9, strategy §2.3 C5):
   aggregate could only have computed it a second time. In both cases "open the
   event" means "open that section".
 - **`WebworkCalendarView`** — the `table_calendar` wiring: month / two-week /
-  week formats plus a selected-day event list, and the overlay pattern —
-  selecting an event opens its section over the calendar, rendered by
-  Webwork's own scope-aware renderer. It is given the calendar `section` and
+  week formats plus a selected-day event list. A tap does what D9 §7 says:
+  on an **empty day** it creates an appointment there (the editor opens on
+  that day at 09:00 local, with a fresh UUID); on a **standalone** appointment
+  it opens the appointment editor; on an **occurrence of a series** it opens
+  the §4.4 four-action menu at the row — edit or delete this occurrence, edit
+  or delete the series — because which of the two the user means is theirs to
+  say. The same menu is the row's trailing button. An event the view cannot
+  write — a §6.1 sidecar appointment, or anything in a `readOnly` view — opens
+  its section over the calendar instead (the overlay pattern), rendered by
+  Webwork's own scope-aware renderer. A series whose rule is outside the §4.1
+  subset carries the **custom-recurrence badge** on its day-list row and its
+  grid marker, as in the editor, where the rule is shown read-only and saved
+  back byte-for-byte (§4.3). It is given the calendar `section` and
   the folder's D11 store, and **owns** its index: built once per section and
   store, then followed from the document's change stream (filtered to this
   section) and the store's, so an edit, an undo or a sidecar appointment
