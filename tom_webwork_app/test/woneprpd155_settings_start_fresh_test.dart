@@ -40,7 +40,7 @@ Future<void> _boot(
     WebworkApp(
       key: UniqueKey(),
       auditLog: WebworkMemoryAuditLog(),
-      aiTransports: const [],
+      aiTransports: (_) => const [],
       secrets: secrets,
       dataDirectory: dir.path,
     ),

@@ -73,17 +73,32 @@ Future<void> main() async {
 /// The alternative, a `FutureBuilder` gate over the whole shell, would trade a
 /// brief period of default settings for a splash screen on every launch,
 /// including the many launches where there is nothing to read.
+/// The D13 §2.3 transports for one D3 §1.2 `ai` group, in preference order.
+///
+/// A function of the settings rather than a list, because one of them is
+/// configured by a setting: the hosted transport is pinned to the workspace
+/// `ai.hostedWorkspace` names (§9), and a list built before the settings
+/// container is read could only ever be unpinned.
+typedef WebworkAiTransportsFor = List<WebworkAiTransport> Function(
+  WebworkAiSettings settings,
+);
+
 class WebworkApp extends StatefulWidget {
   /// The D13 §2.3 transports, or null for the production pair.
   ///
   /// The only edge of this root that reaches outside the process *at start-up*:
   /// probing a transport scans ports, and a widget test cannot control a socket
   /// — a boot test would either hang on a machine with no VS Code or connect to
-  /// one on a machine that has it. So the list is a parameter rather than a
-  /// literal, on the same principle that puts the storage backends in a
+  /// one on a machine that has it. So the transports are a parameter rather
+  /// than a literal, on the same principle that puts the storage backends in a
   /// composition root: which transports exist is a decision, and a decision has
-  /// to be expressible. Passing `const []` boots with AI absent and silent.
-  final List<WebworkAiTransport>? aiTransports;
+  /// to be expressible. Passing `(_) => const []` boots with AI absent and
+  /// silent.
+  ///
+  /// Called again whenever the `ai.hostedWorkspace` pin changes — when the
+  /// settings container is read and when the user picks another workspace —
+  /// and the selector is rebuilt over what it returns.
+  final WebworkAiTransportsFor? aiTransports;
 
   /// The D3 §1.4 secret store, or null for the platform keychain.
   ///
@@ -182,7 +197,24 @@ class _WebworkAppState extends State<WebworkApp> {
   /// launch does not fetch it again and so a launch with no network can still
   /// open it.
   late final WebworkDeviceCache _cache;
-  late final WebworkAiTransportSelector _aiTransports;
+  /// The D13 §2.3 selector, rebuilt whenever the `ai.hostedWorkspace` pin
+  /// changes ([_onAiSettings]).
+  late WebworkAiTransportSelector _aiTransports;
+
+  /// The pin [_aiTransports] was built with.
+  String? _aiPin;
+
+  /// The notices of whichever selector is current, as the shell's one stream.
+  /// The controller subscribes once; a rebuilt selector is forwarded here.
+  final StreamController<String> _aiNotices =
+      StreamController<String>.broadcast();
+  StreamSubscription<WebworkAiNotice>? _aiNoticeForward;
+
+  /// Selector work — probing, disposing — in the order it was asked for, so a
+  /// selector being replaced is never initialized after it was disposed and
+  /// two selectors never probe at once.
+  Future<void> _aiQueue = Future<void>.value();
+  bool _aiClosed = false;
 
   /// The D32 §4.1 script host this build links.
   ///
@@ -349,15 +381,11 @@ class _WebworkAppState extends State<WebworkApp> {
     // must not gate the first frame. Until it resolves the controller reports
     // unavailable, which is the truthful answer rather than a placeholder —
     // every §5 affordance is simply disabled for the moment it takes.
-    _aiTransports = WebworkAiTransportSelector(widget.aiTransports ??
-        [
-          HostedCliServerAiTransport(),
-          // woneqr26: the server runs from `<data>/ai`, where the user's
-          // Install put it — the build ships its source, never the Agent SDK.
-          StandaloneNodeAiTransport.forApp(
-            appDataDirectory: widget.dataDirectory,
-          ),
-        ]);
+    //
+    // Built unpinned here: the pin is a setting, and the settings container is
+    // read after the first frame. [_onAiSettings] rebuilds the selector when
+    // the pin it holds arrives, and again whenever the user changes it.
+    _aiTransports = _selectorFor(WebworkAiSettings.defaults);
     // The D32 host. Built eagerly and cheaply: the worker isolate is spawned on
     // the first run, not here, so a session that never runs a script pays
     // nothing — while `isAvailable` is true from the first frame, which is what
@@ -463,7 +491,7 @@ class _WebworkAppState extends State<WebworkApp> {
       // only place that can do it.
       ai: WebworkAiController(
         provider: AnthropicWebworkAiProvider(selector: _aiTransports),
-        notices: _aiTransports.notices.map((notice) => notice.message),
+        notices: _aiNotices.stream,
         diagnostics: _diagnostics,
         // The D13 §9 workspace pin is chosen from what is answering, never
         // typed — a window's identity is the basename of its
@@ -480,7 +508,7 @@ class _WebworkAppState extends State<WebworkApp> {
         // D13 §8's explicit retry, behind the status-line indicator
         // (woneprpd106). The selector re-reports its outcome, so a retry that
         // fails says why again.
-        retryAvailability: _aiTransports.retry,
+        retryAvailability: () => _aiTransports.retry(),
         // D13 §8 / §2.3 (woneqr26): when the gate is shut because the AI
         // server is not installed, the notice offers Install. The selector
         // installs and then retries, so success opens the gate; the shell is
@@ -508,6 +536,11 @@ class _WebworkAppState extends State<WebworkApp> {
             await _settings?.persistScripting(settings) ?? false,
       ),
     );
+    // D13 §2.3 / §9: the hosted workspace pin reaches the transport. The
+    // controller notifies when its settings are adopted at hydration and when
+    // the panel applies a new pin; either way a changed pin rebuilds the
+    // selector.
+    _app.ai.addListener(_onAiSettings);
     // Wire the local-filesystem lifecycle commands into the shell chrome.
     // D3 §6's forget scrubs every trace this root keeps for a location, so it
     // is built over all of them, read when the user asks — the key store is
@@ -627,8 +660,8 @@ class _WebworkAppState extends State<WebworkApp> {
     // are already open on the store they were opened with.
     _app.annotations?.adoptSettings(settings.collaboration);
     // Adopted rather than applied, so reading the container does not write it
-    // back. The pin only takes effect on the next transport selection, which
-    // is why the settings panel's own change re-selects.
+    // back. Adopting notifies, and a stored pin rebuilds the selector over the
+    // pinned transport ([_onAiSettings]).
     _app.ai.adoptSettings(settings.ai);
     _app.ai.adoptAgentToolSettings(settings.agentTools);
     // D3 §1.2 `scripting` — the D32 §4.3.2 ceiling. Assigned rather than
@@ -752,16 +785,82 @@ class _WebworkAppState extends State<WebworkApp> {
   /// The second half is not optional: the §8 gate reads the provider live, so
   /// the affordances that are disabled right now only re-enable when something
   /// notifies. This is that something.
-  Future<void> _probeAi() async {
-    await _aiTransports.initialize();
-    if (!mounted) return;
-    _app.ai.refresh();
+  Future<void> _probeAi() {
+    final selector = _aiTransports;
+    return _enqueueAi(selector.initialize);
   }
+
+  /// The transports for [settings]: the injected ones, or the production pair
+  /// with the hosted transport pinned to `ai.hostedWorkspace`.
+  List<WebworkAiTransport> _transportsFor(WebworkAiSettings settings) =>
+      widget.aiTransports?.call(settings) ??
+      [
+        HostedCliServerAiTransport(workspaceName: settings.hostedWorkspace),
+        // woneqr26: the server runs from `<data>/ai`, where the user's Install
+        // put it — the build ships its source, never the Agent SDK.
+        StandaloneNodeAiTransport.forApp(
+          appDataDirectory: widget.dataDirectory,
+        ),
+      ];
+
+  /// A selector over [settings]' transports, its notices forwarded to the
+  /// shell's one stream.
+  WebworkAiTransportSelector _selectorFor(WebworkAiSettings settings) {
+    final selector = WebworkAiTransportSelector(_transportsFor(settings));
+    _aiPin = settings.hostedWorkspace;
+    unawaited(_aiNoticeForward?.cancel());
+    _aiNoticeForward = selector.notices.listen((notice) {
+      if (!_aiNotices.isClosed) _aiNotices.add(notice.message);
+    });
+    return selector;
+  }
+
+  /// D13 §2.3 / §9: a changed `ai.hostedWorkspace` pin rebuilds the selector
+  /// over the pinned transport, then probes it.
+  ///
+  /// Rebuilt rather than re-pinned: the hosted transport resolves its port
+  /// when it connects, so a pin is a property of the transport from its
+  /// construction, and a selector already holding a connected one would keep
+  /// answering from the old window. The replaced selector is disposed before
+  /// the new one probes, in the order the work was asked for.
+  void _onAiSettings() {
+    if (_aiClosed) return;
+    final settings = _app.ai.settings;
+    if (settings.hostedWorkspace == _aiPin) return;
+    final previous = _aiTransports;
+    final next = _selectorFor(settings);
+    _aiTransports = next;
+    // Notifies, and lands back here with the pin already current.
+    _app.ai.provider = AnthropicWebworkAiProvider(selector: next);
+    unawaited(_enqueueAi(() async {
+      await previous.dispose();
+      await next.initialize();
+    }));
+  }
+
+  /// Runs [step] after the selector work already asked for, then tells the
+  /// controller the verdict may have changed — the §8 gate reads the provider
+  /// live, so the affordances that are disabled right now only re-enable when
+  /// something notifies.
+  Future<void> _enqueueAi(Future<void> Function() step) =>
+      _aiQueue = _aiQueue.then((_) async {
+        if (_aiClosed) return;
+        await step();
+        if (mounted && !_aiClosed) _app.ai.refresh();
+      });
 
   @override
   void dispose() {
     unawaited(_scheduler.dispose());
-    unawaited(_aiTransports.dispose());
+    _aiClosed = true;
+    _app.ai.removeListener(_onAiSettings);
+    final selector = _aiTransports;
+    final forward = _aiNoticeForward;
+    if (forward != null) unawaited(forward.cancel());
+    unawaited(_aiQueue.then((_) async {
+      await selector.dispose();
+      await _aiNotices.close();
+    }));
     // Before the app state, which holds the controller that points at it: the
     // host owns a resident isolate and nothing else in the process will free
     // it.

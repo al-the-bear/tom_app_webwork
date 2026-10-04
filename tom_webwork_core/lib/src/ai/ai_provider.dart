@@ -9,6 +9,7 @@ library;
 
 import '../agents/agent_binding.dart';
 import 'ai_error.dart';
+import 'context_assembler.dart';
 
 /// The kind of assistance requested, driving prompt framing and which
 /// integration point invoked the provider (spec_ai_integration §5).
@@ -48,6 +49,10 @@ class WebworkAiCapabilities {
   /// far end supports tool use at all. The agent surface (D35) reads this
   /// before offering an agent run; a completion-only provider reports false
   /// and the agent affordances stay hidden exactly as in §8.
+  ///
+  /// **False when omitted** (§2.1: "an omission default of absent"). Tool use
+  /// is a capability a provider has to claim; one that says nothing about it
+  /// is a completion-only provider and never sees a tool declaration.
   final bool canUseTools;
 
   /// Soft budget (in approximate tokens) for the assembled request context.
@@ -58,7 +63,7 @@ class WebworkAiCapabilities {
   const WebworkAiCapabilities({
     required this.canComplete,
     required this.canEmbed,
-    required this.canUseTools,
+    this.canUseTools = false,
     required this.maxContextTokens,
   });
 
@@ -91,6 +96,13 @@ class WebworkAiRequest {
   /// sends no context (e.g. a free-form generation).
   final String context;
 
+  /// How [context] was assembled — above all, what it leaves out (§3): the
+  /// sections dropped to fit the budget and the sections excluded because
+  /// their document opted out of AI. A provider tells the model about both
+  /// ([webworkAiElisionNote]), so a context that is incomplete never reads as
+  /// complete. [WebworkAiContextMetadata.none] for a request with no context.
+  final WebworkAiContextMetadata contextMetadata;
+
   /// Free-form provider parameters (temperature, model hint, …). Must never
   /// carry section content.
   final Map<String, Object?> parameters;
@@ -107,6 +119,7 @@ class WebworkAiRequest {
     required this.task,
     required this.prompt,
     this.context = '',
+    this.contextMetadata = WebworkAiContextMetadata.none,
     this.parameters = const {},
     this.toolBinding,
   });

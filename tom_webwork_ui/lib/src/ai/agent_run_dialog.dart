@@ -15,6 +15,7 @@ import 'package:tom_webwork_core/tom_webwork_core.dart';
 
 import '../shell/app_state.dart';
 import 'agent_grant_dialog.dart';
+import 'ai_actions.dart';
 
 /// The binding for one agent request over the documents [app] has open.
 ///
@@ -118,12 +119,7 @@ class _AgentRunDialogState extends State<_AgentRunDialog> {
     final document = app.workspace.documents[widget.locator];
     final section = document?.sections[widget.sectionId];
     if (document == null || section == null) return;
-    final assembled = WebworkAiContextAssembler().assemble(
-      document,
-      section.id,
-      resolver: app.resolver,
-      maxContextTokens: app.ai.provider.capabilities.maxContextTokens,
-    );
+    final assembled = webworkAssembleAiContext(app, document, section.id);
     setState(() => _phase = _Phase.running);
 
     final outcome = await WebworkAgentRun.execute(
@@ -135,6 +131,7 @@ class _AgentRunDialogState extends State<_AgentRunDialog> {
           task: WebworkAiTask.agent,
           prompt: instruction,
           context: assembled.text,
+          contextMetadata: assembled.metadata,
           toolBinding: binding,
         ),
       ),

@@ -193,7 +193,7 @@ void main() {
 
       await tester.pumpWidget(WebworkApp(
         auditLog: WebworkMemoryAuditLog(),
-        aiTransports: const [],
+        aiTransports: (_) => const [],
         secrets: WipedSecretStore(),
         dataDirectory: dir.path,
       ));
@@ -222,7 +222,7 @@ void main() {
 
       await tester.pumpWidget(WebworkApp(
         auditLog: WebworkMemoryAuditLog(),
-        aiTransports: const [],
+        aiTransports: (_) => const [],
         secrets: WipedSecretStore(),
         dataDirectory: dir.path,
       ));
@@ -292,7 +292,7 @@ void main() {
 
       await tester.pumpWidget(WebworkApp(
         auditLog: WebworkMemoryAuditLog(),
-        aiTransports: const [],
+        aiTransports: (_) => const [],
         secrets: secrets,
         dataDirectory: dir.path,
       ));

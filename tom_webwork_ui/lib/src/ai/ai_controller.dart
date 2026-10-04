@@ -299,12 +299,34 @@ class WebworkAiController extends ChangeNotifier {
   bool isAvailableFor(WebworkDocument? document, {String? locator}) =>
       isAvailable && switchFor(document, locator: locator).isOn;
 
-  /// Whether the §6 semantic affordance may exist at all.
+  /// Whether the §6 semantic affordance may exist at all: the provider can
+  /// embed **and** the user has `ai.semanticSearch` on (D13 §9).
   ///
   /// False for every wave-1 provider (D-WONEPRP8-5). The §6 amendment makes the
   /// no-embed branch *the* wave-1 branch rather than a fallback, so the correct
-  /// behaviour is an absent affordance, not a present one that degrades.
-  bool get canEmbed => isAvailable && _provider.capabilities.canEmbed;
+  /// behaviour is an absent affordance, not a present one that degrades — and
+  /// the setting, which defaults off, cannot change that on its own.
+  bool get canEmbed =>
+      isAvailable &&
+      _provider.capabilities.canEmbed &&
+      _settings.semanticSearch;
+
+  /// D13 §4.2's **context resolver** over [base]: every document whose
+  /// effective AI state is off is withheld.
+  ///
+  /// Every §5 point and the agent run build their context through this, so a
+  /// `$ref` from an allowed document into an opted-out one contributes
+  /// nothing to the prompt — not its text, not its headline — and is listed
+  /// as excluded in the context metadata instead. The verdict is asked per
+  /// lookup, through the same [switchFor] the gate uses, so "AI is off for
+  /// this document" means one thing whether the document is the focus or the
+  /// target of a reference.
+  WebworkWithholdingResolver contextResolver(WebworkDocumentResolver base) =>
+      WebworkWithholdingResolver(
+        base,
+        admits: (document, locator) =>
+            switchFor(document, locator: locator).isOn,
+      );
 
   /// The D3 §1.2 `ai` group as it currently stands.
   WebworkAiSettings get settings => _settings;
@@ -459,28 +481,28 @@ class WebworkAiController extends ChangeNotifier {
     notifyListeners();
   }
 
-  /// Runs one request and joins its streamed answer.
+  /// Starts one request and streams its answer (D13 §2.1).
   ///
-  /// Joined rather than surfaced as a stream because every wave-1 §5 point
-  /// previews a *whole* answer before the user accepts it (§7): a token-by-token
-  /// preview would be motion without a decision to make.
+  /// [onText] is told the text received so far after every chunk, so a §5
+  /// surface can show the completion as it arrives; nothing is written until
+  /// the user accepts the whole of it (§7). [WebworkAiCompletion.cancel] —
+  /// which a surface calls when it is closed — cancels the subscription, and
+  /// cancelling the subscription is how a transport aborts the remote
+  /// completion.
   ///
-  /// A failure is logged here, once, before it is rethrown: the §5 surface
-  /// that asked shows only [describeFailure]'s sentence, so the transport id
-  /// and kind that make a failure diagnosable have to go to the D3 §7 sink or
-  /// they go nowhere.
-  Future<String> run(WebworkAiRequest request) async {
-    final buffer = StringBuffer();
-    try {
-      await for (final chunk in _provider.complete(request)) {
-        buffer.write(chunk);
-      }
-    } catch (error) {
-      _logFailure(request, error);
-      rethrow;
-    }
-    return buffer.toString();
-  }
+  /// A failure is logged here, once: the §5 surface that asked shows only
+  /// [describeFailure]'s sentence, so the transport id and kind that make a
+  /// failure diagnosable have to go to the D3 §7 sink or they go nowhere. A
+  /// cancellation is not a failure and is not logged as one.
+  WebworkAiCompletion start(
+    WebworkAiRequest request, {
+    void Function(String textSoFar)? onText,
+  }) =>
+      WebworkAiCompletion._(this, request, onText);
+
+  /// Runs one request and joins its streamed answer — [start] for a caller
+  /// that has nothing to show until it is complete.
+  Future<String> run(WebworkAiRequest request) => start(request).done;
 
   /// The sentence a §5 surface shows for a failed request.
   ///
@@ -531,6 +553,14 @@ class WebworkAiController extends ChangeNotifier {
     });
   }
 
+  void _logCancelled(WebworkAiRequest request) => diagnostics.log(
+    WebworkDiagnosticEvent(
+      operation: 'ai.request.cancelled',
+      level: WebworkDiagnosticLevel.info,
+      fields: {'task': request.task.name},
+    ),
+  );
+
   void _onNotice(String message) {
     // The message is carried as a field rather than decomposed, and that is the
     // one place this path differs from the D11 findings, which carry structured
@@ -560,5 +590,87 @@ class WebworkAiController extends ChangeNotifier {
     _disposed = true;
     unawaited(_noticeSubscription?.cancel());
     super.dispose();
+  }
+}
+
+/// The error a cancelled [WebworkAiCompletion] ends with.
+///
+/// Its own type so a surface can tell "the user closed it" from "it failed":
+/// the first needs no sentence at all, the second needs
+/// [WebworkAiController.describeFailure]'s.
+class WebworkAiRequestCancelled implements Exception {
+  const WebworkAiRequestCancelled();
+
+  @override
+  String toString() => 'WebworkAiRequestCancelled';
+}
+
+/// One completion in flight (D13 §2.1): the text received so far, the whole
+/// answer when it ends, and the way to stop it.
+class WebworkAiCompletion {
+  WebworkAiCompletion._(
+    WebworkAiController controller,
+    this.request,
+    void Function(String textSoFar)? onText,
+  ) {
+    // A caller that only cancels never reads [done]; its error must not
+    // surface as unhandled.
+    _done.future.ignore();
+    try {
+      _subscription = controller.provider.complete(request).listen(
+        (chunk) {
+          _text.write(chunk);
+          onText?.call(_text.toString());
+        },
+        onError: (Object error) {
+          controller._logFailure(request, error);
+          _finish(error: error);
+        },
+        onDone: () => _finish(),
+        cancelOnError: true,
+      );
+    } on Object catch (error) {
+      controller._logFailure(request, error);
+      _finish(error: error);
+    }
+    _onCancel = () => controller._logCancelled(request);
+  }
+
+  final WebworkAiRequest request;
+  final StringBuffer _text = StringBuffer();
+  final Completer<String> _done = Completer<String>();
+  StreamSubscription<String>? _subscription;
+  void Function()? _onCancel;
+
+  /// The text received so far.
+  String get text => _text.toString();
+
+  /// The whole answer, or the failure — [WebworkAiRequestCancelled] when it
+  /// was cancelled.
+  Future<String> get done => _done.future;
+
+  /// Whether it has ended, by finishing, failing or being cancelled.
+  bool get isEnded => _done.isCompleted;
+
+  /// Stops the request. A no-op once it has ended.
+  void cancel() {
+    if (_done.isCompleted) return;
+    final subscription = _subscription;
+    _subscription = null;
+    _finish(error: const WebworkAiRequestCancelled());
+    _onCancel?.call();
+    // Takes effect when called; the transport aborts the remote completion
+    // on the subscription's cancel.
+    if (subscription != null) unawaited(subscription.cancel());
+  }
+
+  void _finish({Object? error}) {
+    if (_done.isCompleted) return;
+    _subscription = null;
+    if (error == null) {
+      _done.complete(_text.toString());
+    } else {
+      _done.completeError(error);
+    }
   }
 }

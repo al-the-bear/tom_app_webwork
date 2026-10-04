@@ -14,9 +14,10 @@
 /// see would miss, and the miss reports as `unreachable` — which reads as "the
 /// editor is not running" rather than "that is not what your window is called".
 ///
-/// So the setting is chosen from what is currently answering, never typed. The
-/// rest of D13 §9 (`enabled`, `semanticSearch`, a configurable provider) joins
-/// this fragment as additive keys when the features that own them arrive.
+/// So the setting is chosen from what is currently answering, never typed.
+/// Beside it are the D13 §9 master switch (`enabled`), the per-location rules
+/// (`folderEnabled`) and the §6 switch (`semanticSearch`). A configurable
+/// provider (`ai.provider`) is not a key: wave 1 configures none.
 library;
 
 import 'package:yaml/yaml.dart' as yaml;
@@ -175,10 +176,22 @@ class WebworkAiSettings {
   /// things for a user to learn. A folder no location covers is allowed.
   final Map<String, bool> folderEnabled;
 
+  /// D13 §9 `ai.semanticSearch`: whether the §6 embedding augmentation runs
+  /// at all, independently of the master switch — embedding a large folder
+  /// can be costly.
+  ///
+  /// **Default false, and inert in wave 1.** The only wave-1 provider reports
+  /// `canEmbed = false`, so §6 is dormant and there is nothing for the switch
+  /// to enable. It is part of the group now so the first provider that can
+  /// embed needs no settings migration; the shell ANDs it with the provider's
+  /// `canEmbed`, which keeps the affordance absent until both say yes.
+  final bool semanticSearch;
+
   const WebworkAiSettings({
     this.hostedWorkspace,
     this.enabled = true,
     this.folderEnabled = const {},
+    this.semanticSearch = false,
   });
 
   /// The folder layer's answer for [folder]: allowed unless the longest
@@ -199,6 +212,7 @@ class WebworkAiSettings {
       hostedWorkspace: hostedWorkspace,
       enabled: enabled,
       folderEnabled: Map.unmodifiable(next),
+      semanticSearch: semanticSearch,
     );
   }
 
@@ -209,6 +223,7 @@ class WebworkAiSettings {
     Object? hostedWorkspace = _unset,
     bool? enabled,
     Map<String, bool>? folderEnabled,
+    bool? semanticSearch,
   }) => WebworkAiSettings(
     hostedWorkspace: identical(hostedWorkspace, _unset)
         ? this.hostedWorkspace
@@ -218,6 +233,7 @@ class WebworkAiSettings {
         : hostedWorkspace as String?,
     enabled: enabled ?? this.enabled,
     folderEnabled: folderEnabled ?? this.folderEnabled,
+    semanticSearch: semanticSearch ?? this.semanticSearch,
   );
 
   static const _unset = Object();
@@ -225,10 +241,12 @@ class WebworkAiSettings {
   static const _keyHostedWorkspace = 'hostedWorkspace';
   static const _keyEnabled = 'enabled';
   static const _keyFolderEnabled = 'folderEnabled';
+  static const _keySemanticSearch = 'semanticSearch';
   static const _knownKeys = {
     _keyHostedWorkspace,
     _keyEnabled,
     _keyFolderEnabled,
+    _keySemanticSearch,
   };
 
   /// Parses a `webwork.content` fragment. A null or blank fragment is
@@ -318,10 +336,24 @@ class WebworkAiSettings {
       folders = Map.unmodifiable(parsed);
     }
 
+    var semantic = false;
+    if (raw.containsKey(_keySemanticSearch)) {
+      final value = raw[_keySemanticSearch];
+      if (value is! bool) {
+        throw WebworkFormatException(
+          'ai setting "$_keySemanticSearch" must be a boolean, found '
+          '${value.runtimeType}',
+          location: location,
+        );
+      }
+      semantic = value;
+    }
+
     return WebworkAiSettings(
       hostedWorkspace: hosted,
       enabled: enabled,
       folderEnabled: folders,
+      semanticSearch: semantic,
     );
   }
 
@@ -336,6 +368,7 @@ class WebworkAiSettings {
         for (final key in folderEnabled.keys.toList()..sort())
           key: folderEnabled[key],
       },
+    if (semanticSearch) _keySemanticSearch: true,
   };
 
   String encode() {
@@ -347,13 +380,14 @@ class WebworkAiSettings {
   String toString() =>
       'WebworkAiSettings(enabled: $enabled, hostedWorkspace: '
       '${hostedWorkspace ?? '<whichever answers>'}, folderEnabled: '
-      '$folderEnabled)';
+      '$folderEnabled, semanticSearch: $semanticSearch)';
 
   @override
   bool operator ==(Object other) =>
       other is WebworkAiSettings &&
       other.hostedWorkspace == hostedWorkspace &&
       other.enabled == enabled &&
+      other.semanticSearch == semanticSearch &&
       _sameRules(other.folderEnabled, folderEnabled);
 
   static bool _sameRules(Map<String, bool> a, Map<String, bool> b) =>
@@ -364,6 +398,7 @@ class WebworkAiSettings {
   int get hashCode => Object.hash(
     hostedWorkspace,
     enabled,
+    semanticSearch,
     Object.hashAllUnordered(
       folderEnabled.entries.map((e) => Object.hash(e.key, e.value)),
     ),

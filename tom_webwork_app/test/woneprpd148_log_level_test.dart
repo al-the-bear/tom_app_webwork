@@ -41,7 +41,7 @@ Future<void> _boot(WidgetTester tester, Directory dir) async {
     WebworkApp(
       key: UniqueKey(),
       auditLog: WebworkMemoryAuditLog(),
-      aiTransports: const [],
+      aiTransports: (_) => const [],
       secrets: WebworkInMemorySecretStore(),
       dataDirectory: dir.path,
     ),

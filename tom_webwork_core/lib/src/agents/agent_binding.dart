@@ -17,6 +17,7 @@ library;
 import 'dart:async';
 import 'dart:convert';
 
+import '../model/preview_then_apply.dart';
 import 'agent_audit.dart';
 import 'agent_invocation.dart';
 import 'agent_tool.dart';
@@ -281,12 +282,13 @@ final class WebworkAgentRunOutcome {
 /// One agent run: a model-driven sequence of tool calls that is **atomic and
 /// reversible as a unit** (D35 §7.4, D31 §3.1).
 ///
-/// It reuses what exists rather than adding a mechanism: the run is the D2
-/// group of [WebworkAgentToolContext.runAtomically], so a rollback is the
-/// group's newest-first reversal and an accepted run is one ordinary undo
-/// entry per document; and the preview is the D13 §7 preview-then-apply — the
-/// writes are visible while the user decides, and deciding "no" is the
-/// rollback.
+/// It adds no mechanism of its own. The run is a proposal under D13 §7's
+/// [WebworkPreviewThenApply] — the same function the editor's AI actions go
+/// through — over the D2 groups of [WebworkAgentToolContext.runAtomically]:
+/// the calls write into the documents while the model works, so the user sees
+/// the result in place while deciding; a refused call is a proposal that
+/// cannot be kept; and rejecting is the groups' newest-first rollback. An
+/// accepted run is one ordinary undo entry per document.
 abstract final class WebworkAgentRun {
   /// Runs [drive] — which asks the model and lets it call tools through
   /// [binding] — as one atomic run, then asks [confirm] whether to keep it.
@@ -312,32 +314,28 @@ abstract final class WebworkAgentRun {
       );
     }
     final before = staging.entries.length;
-    var answer = '';
-    Object? error;
-    var status = WebworkAgentRunStatus.accepted;
-    try {
-      await binding.context.runAtomically(label, () async {
-        answer = await drive(binding);
-        if (binding.failure != null) throw const _RunFailed();
-        final keep =
-            confirm == null ||
-            await confirm(
-              WebworkAgentRunOutcome(
-                status: WebworkAgentRunStatus.accepted,
-                steps: binding.steps,
-                answer: answer,
-              ),
-            );
-        if (!keep) throw const _RunRejected();
-      });
-    } on _RunFailed {
-      status = WebworkAgentRunStatus.rolledBack;
-    } on _RunRejected {
-      status = WebworkAgentRunStatus.rejected;
-    } on Object catch (e) {
-      status = WebworkAgentRunStatus.rolledBack;
-      error = e;
-    }
+    final outcome = await WebworkPreviewThenApply.run<String>(
+      atomically: binding.context.runAtomically,
+      label: label,
+      propose: () => drive(binding),
+      // A refused call makes the run incomplete: it is rolled back without
+      // asking, because there is nothing whole to decide about.
+      refuse: (_) => binding.failure,
+      confirm: (answer) =>
+          confirm?.call(
+            WebworkAgentRunOutcome(
+              status: WebworkAgentRunStatus.accepted,
+              steps: binding.steps,
+              answer: answer,
+            ),
+          ) ??
+          Future.value(true),
+    );
+    final status = switch (outcome.status) {
+      WebworkProposalStatus.accepted => WebworkAgentRunStatus.accepted,
+      WebworkProposalStatus.rejected => WebworkAgentRunStatus.rejected,
+      WebworkProposalStatus.failed => WebworkAgentRunStatus.rolledBack,
+    };
     final staged = staging.entries.sublist(before);
     audit.append(
       status == WebworkAgentRunStatus.accepted
@@ -347,8 +345,8 @@ abstract final class WebworkAgentRun {
     return WebworkAgentRunOutcome(
       status: status,
       steps: binding.steps,
-      answer: answer,
-      error: error,
+      answer: outcome.proposal ?? '',
+      error: outcome.error,
     );
   }
 
@@ -395,12 +393,4 @@ abstract final class WebworkAgentRun {
     }
     return report;
   }
-}
-
-class _RunFailed implements Exception {
-  const _RunFailed();
-}
-
-class _RunRejected implements Exception {
-  const _RunRejected();
 }

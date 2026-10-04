@@ -87,7 +87,7 @@ class AnthropicWebworkAiProvider implements WebworkAiProvider {
     final binding = request.toolBinding;
     final completion = WebworkAiCompletionRequest(
       prompt: request.prompt,
-      context: request.context,
+      context: webworkContextForModel(request),
       systemPrompt: systemPrompt,
       model: model ?? request.parameters['model'] as String?,
       // D35 §7.3: the binding's registry, declared to the model for this
@@ -117,4 +117,19 @@ class AnthropicWebworkAiProvider implements WebworkAiProvider {
         'The Anthropic provider offers no embeddings; semantic search '
         'degrades to lexical search (spec_ai_integration §6, §8).',
       );
+}
+
+/// The context as the model receives it: the assembled text, followed by
+/// D13 §3's note on what it leaves out ([webworkAiElisionNote]).
+///
+/// A context the budget truncated, or one a `$ref` into an opted-out document
+/// left a gap in, would otherwise read as the whole of what the request
+/// covers — and a summary written from it would say so with confidence. The
+/// note is after the text, so the model reads the material first and the
+/// caveat about it second, and it names sections by id only: the excluded
+/// ones belong to documents whose every word is withheld.
+String webworkContextForModel(WebworkAiRequest request) {
+  final note = webworkAiElisionNote(request.contextMetadata);
+  if (note == null) return request.context;
+  return request.context.isEmpty ? note : '${request.context}\n\n$note';
 }

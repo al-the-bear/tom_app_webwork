@@ -161,6 +161,18 @@ the app-support directory comes from a platform channel — a test that let any 
 them through would be asserting a property of the machine rather than of the
 composition.
 
+`aiTransports` is a **function of the `ai` settings group**
+(`WebworkAiTransportsFor`), not a list, because one transport is configured by
+a setting: the hosted transport is pinned to the workspace `ai.hostedWorkspace`
+names (D13 §2.3, §9), and it takes that workspace at construction. The root
+builds the selector unpinned for the first frame, and rebuilds it — disposing
+the old one first, then probing the new one, in the order asked — whenever the
+pin it holds differs from the controller's: when the container is read with a
+stored pin, and when the user picks another workspace or unpins. A settings
+change that is not the pin leaves the selector alone. The shell's controller
+subscribes once to the root's notice stream, into which whichever selector is
+current is forwarded. Tests pass `(_) => const []` to boot with AI absent.
+
 The D35 §6 audit trail follows the same rule. `main()` opens it under
 `<data>/audit/` (`openWebworkAuditLog`) before the first frame and passes it in as
 the **required** `auditLog`, because the only default the widget could write is

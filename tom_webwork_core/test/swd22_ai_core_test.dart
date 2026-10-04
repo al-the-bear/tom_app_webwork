@@ -172,7 +172,7 @@ void main() {
     });
 
     test('a rendering that gives a password section a body fails loudly '
-        '(assert backstop)', () {
+        '(the backstop)', () {
       // The guarantee is structural: no §7 projection holds a password's
       // fields. The assertion checks the structure is still that, so what is
       // shown here is a rendering nothing in the product produces.
@@ -195,8 +195,9 @@ void main() {
           type: WebworkSectionType.password,
           content: {'password': 'hunter2'},
         ));
-      // In asserts-enabled test runs the backstop rejects the leak.
-      expect(() => leaky.assemble(d, idPassword), throwsA(isA<AssertionError>()));
+      // The backstop rejects the leak in every build (WONEQR51-8).
+      expect(() => leaky.assemble(d, idPassword),
+          throwsA(isA<WebworkAiPasswordContextError>()));
     });
 
     test('a password section that IS the focus is its title and nothing else',

@@ -354,10 +354,15 @@ class WebworkContextRendering {
   final List<String> warnings;
   final Set<String> unloadedDocuments;
 
+  /// Sections left out because their document is withheld — D13 §4.2's
+  /// opt-out, applied by a [WebworkWithholdingResolver]. They are in no page.
+  final List<String> excludedSectionIds;
+
   const WebworkContextRendering({
     required this.pages,
     this.warnings = const [],
     this.unloadedDocuments = const {},
+    this.excludedSectionIds = const [],
   });
 }
 
@@ -402,6 +407,7 @@ WebworkContextRendering webworkRenderContext({
     ],
     warnings: stream.warnings,
     unloadedDocuments: stream.unloadedDocuments,
+    excludedSectionIds: stream.excludedSectionIds,
   );
 }
 

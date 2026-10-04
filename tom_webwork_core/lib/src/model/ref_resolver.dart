@@ -246,3 +246,53 @@ class WebworkLayeredDocuments implements WebworkDocumentResolver {
   String? locatorOf(WebworkDocument document) =>
       primary.locatorOf(document) ?? fallback.locatorOf(document);
 }
+
+/// A resolver that **withholds** the documents [admits] refuses — D13 §4.2's
+/// context resolver.
+///
+/// A document whose effective AI state is off contributes nothing to a prompt,
+/// and that has to hold for every path by which the walk can reach it: a child
+/// reference, an embed, and equally a projection that resolves on its own (a
+/// sheet whose formula reads another document's cell). Refusing at the
+/// resolver covers all three, because every one of them asks this port.
+///
+/// To everything that only resolves, a withheld document looks **not loaded**.
+/// The D5 §7 visitor asks [withholds] before it says so, and renders such a
+/// reference as nothing at all rather than as a "not loaded" marker: a marker
+/// would tell the model that something is missing which loading could supply,
+/// and loading cannot — the document said no. The visitor lists the section it
+/// left out instead ([WebworkSerializedStream.excludedSectionIds]).
+final class WebworkWithholdingResolver implements WebworkDocumentResolver {
+  /// The resolver whose documents are filtered.
+  final WebworkDocumentResolver inner;
+
+  /// Whether [document], loaded under [locator], may be read. Asked on every
+  /// lookup, never cached: a document's opt-out can change between two walks.
+  /// [locator] is null for a document this resolver cannot place.
+  final bool Function(WebworkDocument document, String? locator) admits;
+
+  const WebworkWithholdingResolver(this.inner, {required this.admits});
+
+  @override
+  WebworkDocument? documentAt(String locator) {
+    final document = inner.documentAt(locator);
+    if (document == null) return null;
+    return admits(document, locator) ? document : null;
+  }
+
+  @override
+  String? locatorOf(WebworkDocument document) => inner.locatorOf(document);
+
+  /// Whether [locator] names a document that is loaded and refused — as
+  /// opposed to one that is simply not loaded.
+  bool withholds(String locator) {
+    final document = inner.documentAt(locator);
+    return document != null && !admits(document, locator);
+  }
+
+  /// Whether [document] itself is refused. A document this resolver cannot
+  /// place is asked about with a null locator, which [admits] answers for the
+  /// document alone.
+  bool withholdsDocument(WebworkDocument document) =>
+      !admits(document, inner.locatorOf(document));
+}

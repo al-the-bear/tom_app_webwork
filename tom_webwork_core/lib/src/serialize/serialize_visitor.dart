@@ -116,10 +116,21 @@ class WebworkSerializedStream {
   /// genuinely broken and stays a marker however many times it is retried.
   final Set<String> unloadedDocuments;
 
+  /// Sections the walk reached for and left out because their document is
+  /// withheld ([WebworkWithholdingResolver]), in walk order, by the id the
+  /// reference names.
+  ///
+  /// Such a reference contributes **nothing** — no page, no marker — so this
+  /// list is the only trace of it, and the reader that needs it is D13 §3's
+  /// elision metadata: a model is told that a section was excluded, never
+  /// what it held.
+  final List<String> excludedSectionIds;
+
   const WebworkSerializedStream({
     required this.pages,
     this.warnings = const [],
     this.unloadedDocuments = const {},
+    this.excludedSectionIds = const [],
   });
 
   /// Every block of every page, in walk order — what a flat backend
@@ -185,6 +196,7 @@ class WebworkSerializeVisitor {
       pages: run.pages,
       warnings: run.warnings,
       unloadedDocuments: Set.unmodifiable(run.unloaded),
+      excludedSectionIds: List.unmodifiable(run.excluded),
     );
   }
 }
@@ -202,6 +214,9 @@ class _Run {
 
   /// Locators reached for and not seen — the caller's cue to load and re-run.
   final Set<String> unloaded = {};
+
+  /// Sections left out because their document is withheld.
+  final List<String> excluded = [];
 
   _Run({
     required this.visitor,
@@ -270,6 +285,10 @@ class _Run {
       final resolved = _resolve(child.ref, section);
       final childPath = [...path, child.ref.sectionId];
       if (resolved == null) {
+        if (_withheld(child.ref, section)) {
+          excluded.add(child.ref.sectionId);
+          continue;
+        }
         pages.add(
             _unresolvedPage(child.ref, section, hostLevel + 1, childPath));
         continue;
@@ -373,6 +392,10 @@ class _Run {
     int indent = 0,
   }) {
     final resolved = _resolve(ref, holder);
+    if (resolved == null && _withheld(ref, holder)) {
+      excluded.add(ref.sectionId);
+      return const [];
+    }
     if (resolved == null) {
       warnings.add(_missWarning(ref, holder));
       return [
@@ -499,6 +522,21 @@ class _Run {
   /// folder — never from the document the run started in.
   WebworkSection? _resolve(WebworkRef ref, WebworkSection holder) =>
       _holder(holder).resolveRef(ref, resolver: resolver);
+
+  /// Whether [ref], held by [holder], names a document the resolver
+  /// **withholds** rather than one that is not loaded — D13 §4.2's opt-out,
+  /// which a reference must honour by contributing nothing.
+  ///
+  /// Only a [WebworkWithholdingResolver] withholds; every other resolver
+  /// answers false here, so print, copy and the editor keep their markers.
+  bool _withheld(WebworkRef ref, WebworkSection holder) {
+    final r = resolver;
+    final written = ref.documentLocator;
+    if (r is! WebworkWithholdingResolver || written == null) return false;
+    final from = _holder(holder);
+    if (r.crossBackendFrom(from, written) != null) return false;
+    return r.withholds(r.locatorFrom(from, written));
+  }
 
   /// Why [ref], held by [holder], did not resolve — from the one core
   /// answer ([WebworkReferenceResolution.unresolvedFrom]), so this marker and

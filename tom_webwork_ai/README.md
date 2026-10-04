@@ -8,7 +8,12 @@ this package is only the Anthropic implementation of that port.
 - **`AnthropicWebworkAiProvider`** — the single D13 §2 provider. It hands the
   transport's delta stream through untouched, and on a transport-level failure
   closes the availability gate once rather than failing again on the next
-  attempt.
+  attempt. The context it sends is `webworkContextForModel(request)`: the
+  assembled text followed by core's `webworkAiElisionNote` whenever the
+  request's `contextMetadata` records sections left out — dropped for the
+  budget, or excluded because their document opted out of AI — so an
+  incomplete context never reads as complete. The note names sections by id
+  only.
 - **The AI server: shipped as source, installed by the user** — a build
   carries `node/`'s three files (`webwork_ai_server.js`, `package.json`,
   `package-lock.json`) in `<app-executable-dir>/ai/` and **no `node_modules`**:

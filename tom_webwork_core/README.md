@@ -590,12 +590,28 @@ reader is shown — a sheet's computed values rather than its formula sources, a
 task's status, priority and due date rather than its bare title, a script as a
 fenced region — where search indexes what a search is for. The assembler adds
 what only a context needs: a budget, under which whole sections are dropped
-from the end of the walk and named, and the D13 §4 assertion that a password
-section's page is its title and nothing else. A reference that does not
-resolve, and a cycle, are marker lines: a model is told that something is not
-there. The `context` target differs from the others in one place only — a
-password section reached by the walk contributes its title, which D13 §4
-permits, where print and copy leave it out.
+from the end of the walk and named, and the D13 §4 check that a password
+section's page is its title and nothing else — a check that runs in every
+build and throws `WebworkAiPasswordContextError`, never an `assert` a release
+build would strip. A reference that does not resolve, and a cycle, are marker
+lines: a model is told that something is not there. The `context` target
+differs from the others in one place only — a password section reached by the
+walk contributes its title, which D13 §4 permits, where print and copy leave it
+out.
+
+**A document that opted out of AI contributes nothing** (D13 §4.2 rule 2,
+§5.5). `WebworkWithholdingResolver` wraps any resolver and withholds the
+documents its `admits` predicate refuses; to a projection or a formula such a
+document is simply not loaded, and the visitor renders a reference into it as
+nothing at all — no page, no marker — listing the section it left out in
+`excludedSectionIds`. Every other resolver withholds nothing, so print and copy
+keep their markers. The assembler reports both kinds of absence in
+`WebworkAiContextMetadata`: `elidedSectionIds` (dropped for the budget) and
+`excludedSectionIds` (withheld), and a focus whose own document is withheld
+assembles to no text with the focus excluded. `WebworkAiRequest.contextMetadata`
+carries that record to the provider, and `webworkAiElisionNote` is the one
+sentence a provider appends so the model knows what the context leaves out —
+by section id only, since an excluded section's headline is content too.
 
 This is also why the **sheet model and the formula engine live here** rather
 than in `tom_webwork_spreadsheets`: §7 requires a sheet to project computed
@@ -1819,6 +1835,7 @@ map is **data**: nothing is interpolated into a sentence on the way in.
 | `script.run.refused` | info | the script controller | Run was refused: `documentLocator`, `sectionId`, `reason` |
 | `script.editor.unavailable` | warn | both roots | D33 §3's editor was not supplied: `reason` |
 | `ai.request.failed` | warn, error | the AI controller | A D13 request failed: `task`, `transport`, `kind`, `message` (the transport's own, safe to show), or `error` |
+| `ai.request.cancelled` | info | the AI controller | A D13 request was cancelled before it ended — its dialog was closed: `task` |
 | `ai.unavailable` | warn | the AI controller | The §8 gate closed: `reason` |
 | `settings.container.locked`, `settings.container.unreadable` | warn | the desktop root | The D3 §1.4 settings container would not open: `locator`, `reason` |
 | `settings.group.unreadable` | warn | the desktop root | One settings group could not be read: `group`, `reason` |
@@ -1876,6 +1893,15 @@ than a restatement:
 | `locations` | per-location entries, keyed by URL | `WebworkKdbxLocationStore`, behind `WebworkLocationRegistry` |
 | `preferences` | one-entry `webwork.content` YAML fragment (`themeMode`, `defaultCategories`, `tocGenerators`, `clipboardClearSeconds`) | `WebworkRoamingPreferences` |
 | `scripting` / `collaboration` / `sync` / `ai` | one-entry `webwork.content` YAML fragments | the D32 / D11 / D28 / D13 settings types |
+
+The `ai` group (`WebworkAiSettings`) carries the D13 §9 keys: `hostedWorkspace`
+(the workspace pin), `enabled` (the master switch, default on), `folderEnabled`
+(per-location rules, longest prefix on a path boundary) and `semanticSearch`
+(the §6 switch, default off). `semanticSearch` is inert in wave 1 — no wave-1
+provider can embed, and the shell ANDs the setting with the provider's
+`canEmbed` — and is in the group so the first provider that can embed needs no
+settings migration. Only non-default values are written. A provider's
+`WebworkAiCapabilities.canUseTools` is false unless it claims it (D13 §2.1).
 
 `WebworkSettingsGroups` is the reader-facing registry — a list of groups has to
 exist somewhere, and the seam's claim is only that the *store* is not that
@@ -2199,13 +2225,26 @@ registry, so no presentation holds a tool list of its own:
 - `WebworkInProcessMcpServer` is the MCP presentation. It is a JSON-RPC handler
   called directly (`initialize`, `ping`, `tools/list`, `tools/call`) and binds
   nothing.
-- `WebworkAgentRun.execute` is the §7.4 multi-call run. The model runs inside
-  one D2 group per offered document (`runAtomically`), so a failed call or an
-  unreachable model rolls everything back and names the 1-based step. A
-  successful run is previewed in place while the groups are open, and keeping
-  it leaves one undo entry per document written; the audit is staged and
-  committed once the run's fate is known.
+- `WebworkAgentRun.execute` is the §7.4 multi-call run, a proposal under
+  `WebworkPreviewThenApply` (below). The model runs inside one D2 group per
+  offered document (`runAtomically`), so a failed call or an unreachable model
+  rolls everything back and names the 1-based step. A successful run is
+  previewed in place while the groups are open, and keeping it leaves one undo
+  entry per document written; the audit is staged and committed once the run's
+  fate is known.
 - `WebworkAgentRun.dryRun` performs planned steps on clones.
+
+**Preview-then-apply is one mechanism** (D13 §7, seam S16).
+`WebworkPreviewThenApply.run` takes a proposal through propose → refuse →
+confirm → apply inside a `WebworkAtomicScope` — one D2 group per document it may
+write (`webworkAtomicOver`, or the agent context's `runAtomically`). A proposal
+that writes while it is made (an agent run) writes into those groups; one that
+is text until accepted (a §5 completion) writes in `apply`, inside the same
+groups. Rejecting, a refusal and any failure are the groups' newest-first
+rollback with nothing recorded; acceptance is one undo entry per document. The
+outcome (`WebworkProposalOutcome`: accepted, rejected or failed, with the
+proposal, the refusal or the error) is returned, never thrown. The shell's §5
+actions and `WebworkAgentRun` both go through it; neither keeps a second one.
 
 A document whose effective AI state is off is offered with `aiEnabled: false`
 and every call reaching it is `E_AI_DISABLED`. A script run's result is bounded

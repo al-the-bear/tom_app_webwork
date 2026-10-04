@@ -430,17 +430,36 @@ more than one document at once:
   never apply is **absent** — a password section drops the whole menu, a type
   that accepts no generated text drops the generate item, and §5.4 semantic
   search is not an enum member at all, so no later edit can flip on a point wave
-  1 does not ship. Every applied result is previewed first and written through
-  the same D2 §2.3 mutation API the in-place editors use, so the document's own
-  recorder holds the inverse: a private AI undo path would be exactly the second
-  write path seam S8 forbids, and a sink handing the inverse back would be the
-  second *reversal* path S8-R forbids. A **failed request** shows one sentence
-  and never an exception: `WebworkAiController.describeFailure` renders a
-  `WebworkAiTransportException` as its `message` and anything else as a generic
-  sentence, and `run` has already logged the failure to the D3 §7 port as
-  `ai.request.failed` — the transport id and kind for a stated failure, only the
-  runtime type for anything else, whose text may carry what it was built from.
-  Neither says "AI is unavailable": one request failing is not the §8 gate.
+  1 does not ship. **The completion streams into the dialog** as it arrives
+  (`WebworkAiController.start`, D13 §2.1); Apply appears once it has ended,
+  because the decision is about the whole answer, and **closing the dialog —
+  Close or the barrier — cancels a request still in flight**, which is how a
+  transport aborts the remote completion (logged as `ai.request.cancelled`,
+  never as a failure). Each request is a proposal under core's
+  `WebworkPreviewThenApply`, the mechanism the agent run uses too: an accepted
+  answer is written inside the proposal's group, so it is one undo entry, and a
+  closed dialog is a rejected proposal that writes nothing. Every write goes
+  through the same D2 §2.3 mutation API the in-place editors use, so the
+  document's own recorder holds the inverse: a private AI undo path would be
+  exactly the second write path seam S8 forbids, and a sink handing the inverse
+  back would be the second *reversal* path S8-R forbids. **Context** is built by
+  `webworkAssembleAiContext` for every request, over the controller's
+  `contextResolver` — D13 §4.2's withholding resolver — so a `$ref` into an open
+  document whose AI state is off contributes nothing and is listed as excluded
+  in the request's `contextMetadata`. §5.3's vocabulary
+  (`webworkCategoryVocabulary`) is the categories of the **open documents in
+  the same D11 §4.1 folder**, the focused one included, leaving out any whose AI
+  state is off. AI requests are never queued in the D3 §4 offline journal: no
+  AI code names it, and a stale generation has no value. A **failed request**
+  shows one sentence and never an exception:
+  `WebworkAiController.describeFailure` renders a `WebworkAiTransportException`
+  as its `message` and anything else as a generic sentence, and the controller
+  has already logged the failure to the D3 §7 port as `ai.request.failed` — the
+  transport id and kind for a stated failure, only the runtime type for
+  anything else, whose text may carry what it was built from. Neither says "AI
+  is unavailable": one request failing is not the §8 gate. The §6 affordance
+  (`canEmbed`) needs a provider that embeds **and** `ai.semanticSearch` on; no
+  wave-1 provider embeds, so it is absent.
 - **Undo / redo (D2 §7)** — `WebworkAppState.undo` / `.redo` per document
   locator, surfaced as the icon-bar pair and as a `CallbackShortcuts` layer on
   `WebworkShell` covering both platform spellings (Ctrl-Z / Cmd-Z, and both
@@ -902,12 +921,13 @@ The AI menu's **Ask the agent…** appears only when the provider reports
 `canUseTools`. It is absent otherwise, never a control that fails. It takes an
 instruction and, when the user ticks the script box, asks for the §5.2 grant.
 It offers every open document to the agent with its own AI verdict
-(`webworkAgentBindingFor`) and runs through core's `WebworkAgentRun`. The user
-sees the changes in place and the list of tool calls, and chooses **Keep
-changes** (one undo entry per document written) or **Discard** (nothing
-kept). A run with a refused call is never offered for keeping; the dialog
-names the step. No wave-1 transport carries tool calls yet, so the action is
-not visible with the shipped transports.
+(`webworkAgentBindingFor`) and runs through core's `WebworkAgentRun` — a
+proposal under the same `WebworkPreviewThenApply` the §5 actions use, with the
+same `webworkAssembleAiContext` context. The user sees the changes in place and
+the list of tool calls, and chooses **Keep changes** (one undo entry per
+document written) or **Discard** (nothing kept). A run with a refused call is
+never offered for keeping; the dialog names the step. Both wave-1 transports
+report `canUseTools`, so the action is present on either.
 
 ## The agent audit trail (D35 §6)
 

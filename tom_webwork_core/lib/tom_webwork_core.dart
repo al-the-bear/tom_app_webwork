@@ -91,6 +91,7 @@ export 'src/model/format_version.dart';
 export 'src/model/password.dart';
 export 'src/model/password_exclusion.dart';
 export 'src/model/preferences.dart';
+export 'src/model/preview_then_apply.dart';
 export 'src/model/recurrence.dart';
 export 'src/model/locator.dart';
 export 'src/model/ref.dart';

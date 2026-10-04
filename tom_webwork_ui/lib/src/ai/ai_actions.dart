@@ -9,6 +9,7 @@ import '../controller/workspace_controller.dart';
 import '../shell/app_state.dart';
 import '../shell/created_section_notice.dart';
 import 'agent_run_dialog.dart';
+import 'ai_controller.dart';
 
 /// The D13 §5 integration points wave 1 ships.
 ///
@@ -68,6 +69,13 @@ extension on WebworkAiAction {
   /// puts it in a **sibling**, under its own button.
   bool get isApplicable =>
       this != WebworkAiAction.summarize && this != WebworkAiAction.agent;
+
+  /// The undo entry an accepted answer becomes.
+  String get undoLabel => switch (this) {
+        WebworkAiAction.generate => 'Generate content',
+        WebworkAiAction.summarize => 'Insert summary',
+        _ => label,
+      };
 
   String prompt(WebworkSection section) => switch (this) {
         WebworkAiAction.generate =>
@@ -182,6 +190,56 @@ class WebworkAiActionButton extends StatelessWidget {
   }
 }
 
+/// D13 §3 context for [sectionId] of [document], open under [locator], as
+/// every AI request in the shell builds it.
+///
+/// One function so the §5 points and the agent run cannot differ in what they
+/// send: the same assembler, the same budget, and the same §4.2 context
+/// resolver ([WebworkAiController.contextResolver]) — so a `$ref` into a
+/// document whose AI state is off contributes nothing and is listed in the
+/// metadata as excluded.
+WebworkAiAssembledContext webworkAssembleAiContext(
+  WebworkAppState app,
+  WebworkDocument document,
+  String sectionId,
+) =>
+    WebworkAiContextAssembler().assemble(
+      document,
+      sectionId,
+      // D13 §3's context is the section *and its descendants*, which reach
+      // across documents like any other subtree.
+      resolver: app.ai.contextResolver(app.resolver),
+      maxContextTokens: app.ai.provider.capabilities.maxContextTokens,
+    );
+
+/// D13 §5.3's vocabulary for a section of the document open under [locator]:
+/// the categories already used in that document **and in the folder's other
+/// documents**, sorted.
+///
+/// "The folder's documents" are the **open** documents in the same D11 §4.1
+/// folder — the one rule that already says which folder a document sits in
+/// (`WebworkAnnotationScope.forDocument`), and the same one the §4.2 folder
+/// switch reads. Open, because assembly is pure (§3): a request does not go
+/// to storage to list a folder. A document whose effective AI state is off
+/// contributes nothing — its categories are its content, and §4.2 sends none
+/// of it. Inheritance operators are not vocabulary (D2 §3), so `+`/`-` forms
+/// are left out.
+List<String> webworkCategoryVocabulary(WebworkAppState app, String locator) {
+  final folder = WebworkAnnotationScope.forDocument(locator).folder;
+  final names = <String>{};
+  for (final entry in app.workspace.documents.entries) {
+    if (WebworkAnnotationScope.forDocument(entry.key).folder != folder) {
+      continue;
+    }
+    if (!app.ai.switchFor(entry.value, locator: entry.key).isOn) continue;
+    for (final section in entry.value.sections.values) {
+      names.addAll(section.categories);
+    }
+  }
+  names.removeWhere((c) => c.startsWith('+') || c.startsWith('-'));
+  return names.toList()..sort();
+}
+
 /// Runs [action] over a section and previews the answer before anything is
 /// written (§7: nothing mutates until the user accepts).
 ///
@@ -227,9 +285,21 @@ class _AiActionDialog extends StatefulWidget {
   State<_AiActionDialog> createState() => _AiActionDialogState();
 }
 
+/// One request through D13 §7's [WebworkPreviewThenApply] — the mechanism the
+/// agent run goes through too. The completion is the proposal: it streams
+/// into the dialog as it arrives (§2.1), the user decides on the whole of it,
+/// and an accepted answer is written inside the run's group, so it is one
+/// undo entry. Closing the dialog is the rejection, and it cancels a request
+/// still in flight.
 class _AiActionDialogState extends State<_AiActionDialog> {
   WebworkAppState? _app;
+
+  /// The text received so far, while the completion streams.
+  String _streamed = '';
+
+  /// The whole answer, once the completion has ended.
   String? _answer;
+
   /// The sentence shown for a failed request — never the error itself.
   String? _error;
 
@@ -239,6 +309,16 @@ class _AiActionDialogState extends State<_AiActionDialog> {
   /// §5.3 only: the suggested names the user has kept.
   final Set<String> _acceptedCategories = {};
 
+  /// The request in flight, cancelled when the dialog closes.
+  WebworkAiCompletion? _completion;
+
+  /// The user's decision on the current proposal, while it is awaited.
+  Completer<bool>? _decision;
+
+  /// Which run is current: a todo target change starts a new one, and an
+  /// older run that ends afterwards must not touch this dialog.
+  int _generation = 0;
+
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
@@ -246,6 +326,23 @@ class _AiActionDialogState extends State<_AiActionDialog> {
     _app = WebworkAppState.of(context);
     _targetItemId = _defaultTarget();
     unawaited(_run());
+  }
+
+  @override
+  void dispose() {
+    // Closing is the rejection, and a request still streaming is cancelled:
+    // nobody is left to see its answer (§2.1).
+    _discardCurrent();
+    super.dispose();
+  }
+
+  void _discardCurrent() {
+    final decision = _decision;
+    _decision = null;
+    if (decision != null && !decision.isCompleted) decision.complete(false);
+    final completion = _completion;
+    _completion = null;
+    completion?.cancel();
   }
 
   WebworkSection? get _section =>
@@ -266,55 +363,90 @@ class _AiActionDialogState extends State<_AiActionDialog> {
     return items.firstWhere((t) => !t.isDone, orElse: () => items.first).id;
   }
 
+  WebworkAiRequest _request(
+    WebworkAppState app,
+    WebworkDocument document,
+    WebworkSection section,
+  ) {
+    final assembled = webworkAssembleAiContext(app, document, section.id);
+    var prompt = widget.action.prompt(section);
+    if (widget.action == WebworkAiAction.todoExecution) {
+      final target = _targetOf(_targetItemId);
+      if (target != null) prompt = '$prompt\n\nTask: ${target.title}';
+    }
+    if (widget.action == WebworkAiAction.categorize) {
+      final vocabulary = webworkCategoryVocabulary(app, widget.locator);
+      if (vocabulary.isNotEmpty) {
+        prompt = '$prompt\n\nExisting categories: ${vocabulary.join(', ')}';
+      }
+    }
+    return WebworkAiRequest(
+      task: widget.action.task,
+      prompt: prompt,
+      context: assembled.text,
+      contextMetadata: assembled.metadata,
+    );
+  }
+
   Future<void> _run() async {
     final app = _app;
     final section = _section;
     final document = app?.workspace.documents[widget.locator];
     if (app == null || section == null || document == null) return;
+    final generation = ++_generation;
+    bool current() => mounted && generation == _generation;
 
-    final assembled = WebworkAiContextAssembler().assemble(
-      document,
-      section.id,
-      // D13 §3's context is the section *and its descendants*, which reach
-      // across documents like any other subtree. Without this a transcluded
-      // chapter simply was not in the prompt.
-      resolver: app.resolver,
-      maxContextTokens: app.ai.provider.capabilities.maxContextTokens,
-    );
-    var prompt = widget.action.prompt(section);
-    if (widget.action == WebworkAiAction.todoExecution) {
-      final target = _targetOf(_targetItemId);
-      prompt = target == null
-          ? prompt
-          : '$prompt\n\nTask: ${target.title}';
-    }
-    if (widget.action == WebworkAiAction.categorize) {
-      final vocabulary = <String>{
-        for (final s in document.sections.values) ...s.categories,
-      }..removeWhere((c) => c.startsWith('+') || c.startsWith('-'));
-      if (vocabulary.isNotEmpty) {
-        prompt = '$prompt\n\nExisting categories: ${vocabulary.join(', ')}';
-      }
+    final request = _request(app, document, section);
+
+    // The proposal's two callbacks, declared before the run is awaited: each
+    // one asks [current] — which checks `mounted` — before it touches state.
+    Future<String> propose() {
+      final completion = app.ai.start(
+        request,
+        onText: (text) {
+          if (current()) setState(() => _streamed = text);
+        },
+      );
+      _completion = completion;
+      return completion.done;
     }
 
-    try {
-      final answer = await app.ai.run(WebworkAiRequest(
-        task: widget.action.task,
-        prompt: prompt,
-        context: assembled.text,
-      ));
-      if (!mounted) return;
+    Future<bool> confirm(String answer) {
+      if (!current()) return Future.value(false);
+      final decision = Completer<bool>();
       setState(() {
+        _completion = null;
         _answer = answer;
+        _decision = decision;
         if (widget.action == WebworkAiAction.categorize) {
           _acceptedCategories
             ..clear()
             ..addAll(_parseCategories(answer));
         }
       });
-    } catch (error) {
-      if (!mounted) return;
-      setState(() => _error = app.ai.describeFailure(error));
+      return decision.future;
+    }
+
+    final outcome = await WebworkPreviewThenApply.run<String>(
+      atomically: webworkAtomicOver([document]),
+      label: widget.action.undoLabel,
+      propose: propose,
+      confirm: confirm,
+      apply: _write,
+    );
+    if (!mounted || generation != _generation) return;
+    switch (outcome.status) {
+      case WebworkProposalStatus.accepted:
+        _afterApply(app, section);
+      case WebworkProposalStatus.rejected:
+        return;
+      case WebworkProposalStatus.failed:
+        final error = outcome.error;
+        if (error is WebworkAiRequestCancelled) return;
+        setState(() {
+          _completion = null;
+          _error = app.ai.describeFailure(error ?? 'failed');
+        });
     }
   }
 
@@ -341,18 +473,20 @@ class _AiActionDialogState extends State<_AiActionDialog> {
     return out;
   }
 
-  void _apply() {
-    final app = _app;
-    final section = _section;
-    final answer = _answer;
-    if (app == null || section == null || answer == null) return;
+  /// §5.5 only: the section an accepted summary was inserted as.
+  WebworkSection? _created;
 
-    // Every branch below is one §2.3 mutation, and the inverse each returns is
-    // **discarded on purpose**: the document's recorder — the shell's
-    // `WebworkUndoStack` — already holds it, and a second copy kept here would
-    // be the parallel undo bookkeeping seam S8-R exists to prevent. Nothing
-    // else needs the value either, now that whether the write happened is a
-    // question the document answers for itself.
+  /// Writes an accepted [answer]. Runs inside the proposal's group, so
+  /// whatever it writes is the one undo entry §7 requires.
+  ///
+  /// Every branch is a §2.3 mutation, and the inverse each returns is
+  /// **discarded on purpose**: the document's recorder — the shell's
+  /// `WebworkUndoStack` — receives the group, and a second copy kept here would
+  /// be the parallel undo bookkeeping seam S8-R exists to prevent.
+  void _write(String answer) {
+    final section = _section;
+    final document = _app?.workspace.documents[widget.locator];
+    if (section == null || document == null) return;
     switch (widget.action) {
       case WebworkAiAction.generate:
         webworkApplyGeneratedText(section, answer);
@@ -383,16 +517,79 @@ class _AiActionDialogState extends State<_AiActionDialog> {
           ],
           label: widget.action.label,
         );
-      // An agent run is applied by its own dialog, through the run's group,
-      // and never reaches this one.
-      case WebworkAiAction.summarize || WebworkAiAction.agent:
+      case WebworkAiAction.summarize:
+        _insertSummary(document, section, answer);
+      // An agent run is applied by its own dialog and never reaches this one.
+      case WebworkAiAction.agent:
         return;
     }
+  }
 
-    // An accepted answer that changed nothing — the categories the section
-    // already had, text that was already there — writes nothing, records no
-    // undo entry and leaves the document clean, all decided inside §2.3.
+  /// §5.5 — inserts the summary as a **sibling** of the section it describes.
+  ///
+  /// Sibling rather than child, and the reason is what summarize means: §5.5
+  /// summarizes "this section and everything beneath it", so a child would make
+  /// the summary part of its own subject and the next summarize would fold the
+  /// previous one back in. Immediately *after* is where a reader meets it —
+  /// directly following the material it condenses.
+  ///
+  /// The creation and the body it carries are written inside the proposal's
+  /// group, so they reverse together: a half-undone insert would leave an
+  /// empty section behind.
+  ///
+  /// The body is written by [webworkApplyGeneratedText] rather than by building
+  /// blocks here, because that function already owns the one encoding of D6's
+  /// stored `appflowy-doc/1` shape — a second one here would be the first to
+  /// drift.
+  void _insertSummary(
+    WebworkDocument document,
+    WebworkSection section,
+    String answer,
+  ) {
+    final slot = document.slotOf(section.id);
+    if (slot == null) return;
+    final headline = section.headline.trim();
+    final created = document.createSection(
+      id: const Uuid().v4(),
+      type: WebworkSectionType.text,
+      headline: headline.isEmpty ? 'Summary' : 'Summary of $headline',
+      parentId: slot.parentId,
+      // After the section it describes, not before it.
+      index: slot.index + 1,
+      label: widget.action.undoLabel,
+    );
+    webworkApplyGeneratedText(created, answer);
+    _created = created;
+  }
+
+  /// What the dialog does once an accepted answer is written: close, and for
+  /// §5.5 name the section it made.
+  ///
+  /// An accepted answer that changed nothing — the categories the section
+  /// already had, text that was already there — wrote nothing, records no undo
+  /// entry and leaves the document clean, all decided inside §2.3.
+  void _afterApply(WebworkAppState app, WebworkSection section) {
+    final created = _created;
+    if (created != null) {
+      // woneprpd107: the view stays where it is and a notice names what was
+      // made (D4 §6.1). Shown before the pop, while this context still reaches
+      // the page's messenger.
+      showWebworkCreatedSectionNotice(
+        context,
+        app,
+        section: created,
+        message: 'Created ${webworkQuotedHeadline(created)} after '
+            '${webworkQuotedHeadline(section)}.',
+      );
+    }
     Navigator.of(context).pop();
+  }
+
+  /// The user's answer to the current proposal.
+  void _decide(bool keep) {
+    final decision = _decision;
+    _decision = null;
+    if (decision != null && !decision.isCompleted) decision.complete(keep);
   }
 
   /// The slot a §5.5 summary would be inserted beside, or null when there is
@@ -409,65 +606,11 @@ class _AiActionDialogState extends State<_AiActionDialog> {
     return document.slotOf(section.id);
   }
 
-  /// §5.5 — inserts the summary as a **sibling** of the section it describes.
-  ///
-  /// Sibling rather than child, and the reason is what summarize means: §5.5
-  /// summarizes "this section and everything beneath it", so a child would make
-  /// the summary part of its own subject and the next summarize would fold the
-  /// previous one back in. Immediately *after* is where a reader meets it —
-  /// directly following the material it condenses.
-  ///
-  /// One `runGroup`, so the creation and the body it carries reverse together:
-  /// a group records as a single mutation, and a half-undone insert would leave
-  /// an empty section behind.
-  ///
-  /// The body is written by [webworkApplyGeneratedText] rather than by building
-  /// blocks here, because that function already owns the one encoding of D6's
-  /// stored `appflowy-doc/1` shape — a second one here would be the first to
-  /// drift.
-  void _insertAsSection() {
-    final app = _app;
-    final section = _section;
-    final answer = _answer;
-    final document = app?.workspace.documents[widget.locator];
-    final slot = _summarySlot;
-    if (app == null || section == null || answer == null ||
-        document == null || slot == null) {
-      return;
-    }
-
-    final headline = section.headline.trim();
-    late final WebworkSection created;
-    document.runGroup('Insert summary', () {
-      created = document.createSection(
-        id: const Uuid().v4(),
-        type: WebworkSectionType.text,
-        headline: headline.isEmpty ? 'Summary' : 'Summary of $headline',
-        parentId: slot.parentId,
-        // After the section it describes, not before it.
-        index: slot.index + 1,
-        label: 'Insert summary',
-      );
-      webworkApplyGeneratedText(created, answer);
-    });
-
-    // woneprpd107: the view stays where it is and a notice names what was
-    // made (D4 §6.1). Shown before the pop, while this context still reaches
-    // the page's messenger.
-    showWebworkCreatedSectionNotice(
-      context,
-      app,
-      section: created,
-      message: 'Created ${webworkQuotedHeadline(created)} after '
-          '${webworkQuotedHeadline(section)}.',
-    );
-    Navigator.of(context).pop();
-  }
-
   @override
   Widget build(BuildContext context) {
     final answer = _answer;
-    final canApply = widget.action.isApplicable && answer != null;
+    final deciding = _decision != null;
+    final canApply = widget.action.isApplicable && answer != null && deciding;
     return AlertDialog(
       title: Text(widget.action.label),
       content: SizedBox(
@@ -479,23 +622,28 @@ class _AiActionDialogState extends State<_AiActionDialog> {
             if (widget.action == WebworkAiAction.todoExecution) _targetPicker(),
             if (_error case final error?)
               Text(error, key: const Key('webwork-ai-error'))
-            else if (answer == null)
+            else if (answer == null && _streamed.isEmpty)
               const Center(child: CircularProgressIndicator())
+            else if (answer == null)
+              // §2.1: the completion as it arrives. Not acceptable yet — the
+              // decision is about the whole answer — so no Apply until the
+              // stream has ended; Close cancels it.
+              Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  const LinearProgressIndicator(),
+                  const SizedBox(height: 8),
+                  _bounded(Text(
+                    _streamed,
+                    key: const Key('webwork-ai-streaming'),
+                  )),
+                ],
+              )
             else if (widget.action == WebworkAiAction.categorize)
               _categoryChips(answer)
             else
-              // BOUNDED, and a real model is what showed why. A
-              // `SingleChildScrollView` inside a `mainAxisSize: min` column has
-              // no height to scroll within, so it takes its natural size and
-              // the dialog overflows — measured at 916 px past the surface on a
-              // live answer. The fake provider's canned two-line reply never
-              // reached the edge, so this was invisible offline.
-              ConstrainedBox(
-                constraints: const BoxConstraints(maxHeight: 360),
-                child: SingleChildScrollView(
-                  child: Text(answer, key: const Key('webwork-ai-result')),
-                ),
-              ),
+              _bounded(Text(answer, key: const Key('webwork-ai-result'))),
           ],
         ),
       ),
@@ -516,21 +664,31 @@ class _AiActionDialogState extends State<_AiActionDialog> {
         // section sits rather than a condition that may clear.
         if (widget.action == WebworkAiAction.summarize &&
             answer != null &&
+            deciding &&
             _summarySlot != null)
           FilledButton(
             key: const Key('webwork-ai-insert'),
-            onPressed: _insertAsSection,
+            onPressed: () => _decide(true),
             child: const Text('Insert as section'),
           ),
         if (canApply)
           FilledButton(
             key: const Key('webwork-ai-apply'),
-            onPressed: _apply,
+            onPressed: () => _decide(true),
             child: const Text('Apply'),
           ),
       ],
     );
   }
+
+  /// BOUNDED, and a real model is what showed why. A `SingleChildScrollView`
+  /// inside a `mainAxisSize: min` column has no height to scroll within, so it
+  /// takes its natural size and the dialog overflows — measured at 916 px past
+  /// the surface on a live answer.
+  static Widget _bounded(Widget child) => ConstrainedBox(
+        constraints: const BoxConstraints(maxHeight: 360),
+        child: SingleChildScrollView(child: child),
+      );
 
   Widget _targetPicker() {
     final items = _todos?.items ?? const <WebworkTodo>[];
@@ -544,9 +702,14 @@ class _AiActionDialogState extends State<_AiActionDialog> {
           DropdownMenuItem(value: todo.id, child: Text(todo.title)),
       ],
       onChanged: (id) {
+        // A new target is a new request: the current one is discarded —
+        // cancelled if it is still streaming — before the next starts.
+        _discardCurrent();
         setState(() {
           _targetItemId = id;
           _answer = null;
+          _streamed = '';
+          _error = null;
         });
         unawaited(_run());
       },
