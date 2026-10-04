@@ -136,6 +136,17 @@ class _WebworkSectionEditorState extends State<WebworkSectionEditor> {
           // embeds *itself* is caught at the first hop rather than after
           // one pointless round of rendering.
           ancestors: {section.id},
+          // D6 §5: the effective categories along the slot path this tab was
+          // reached by — what an embed in the body renders under.
+          categories: {
+            for (final category in webworkFrameCategories(
+              doc,
+              section,
+              app.treeBuilder.pathTo(doc, section.id, resolver: app.resolver),
+              documentDefaults: app.categoryDefaults,
+            ))
+              category.name,
+          },
           annotations: app.annotationsFor(tab.documentLocator),
           author: app.annotations?.author ?? WebworkIdentity.unknownAuthorId,
           // No stamp bump here any more: the body write itself went

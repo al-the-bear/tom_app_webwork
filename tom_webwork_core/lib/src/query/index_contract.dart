@@ -155,7 +155,7 @@ class WebworkIndexSections {
     if (!properties.contains(key)) return null;
     final section = _sections().where((s) => s.id == sectionId).firstOrNull;
     if (section == null) return null;
-    if (key == WebworkMatchCondition.keyType) return section.type.name;
+    if (key == WebworkMatchCondition.keyType) return section.typeName;
     final document = section.document;
     // A section no document holds is its own root: §3.1's mode rules applied
     // to an empty inheritance, exactly what an orphan resolves to inside a

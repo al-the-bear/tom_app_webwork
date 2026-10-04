@@ -441,6 +441,7 @@ class _WebworkScriptSectionBodyState extends State<WebworkScriptSectionBody> {
         scope: widget.data.scope,
         depth: widget.data.depth + 1,
         ancestors: {...widget.data.ancestors, widget.data.section.id},
+        inheritedCategories: widget.data.categories,
       );
 
   /// The source as a read-only view with every marker line replaced by the

@@ -52,6 +52,7 @@ String webworkSectionTypeLabel(WebworkSectionType type) => switch (type) {
       WebworkSectionType.container => 'Container',
       WebworkSectionType.dataset => 'Dataset',
       WebworkSectionType.script => 'Script',
+      WebworkSectionType.unknown => 'Unsupported type',
     };
 
 // ---------------------------------------------------------------------------

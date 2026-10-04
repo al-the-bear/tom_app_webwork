@@ -31,7 +31,12 @@ class WebworkSectionCodec {
   /// write one, including a mode-b entry, a history snapshot and a merge
   /// comparison. Withheld rather than rejected, so a section that acquired a
   /// marker before its type changed still saves.
+  ///
+  /// An opaque section (D6 §1) is the mapping its stored fragment decodes to:
+  /// this build cannot rebuild what it did not understand, so what it compares
+  /// and hands on is what it read.
   Map<String, Object?> toMap(WebworkSection section) {
+    if (section.isOpaque) return decodeMap(section.opaqueFragment ?? '');
     final map = <String, Object?>{};
     for (final field in fields) {
       final value = field.emit(this, section);
@@ -159,6 +164,9 @@ class WebworkSectionCodec {
         WebworkSectionType.container ||
         WebworkSectionType.password =>
           section.content,
+        // Never reached: [encode] and [toMap] answer for an opaque section
+        // from its stored fragment before a body is canonicalized.
+        WebworkSectionType.unknown => section.content,
       };
 
   /// Serializes a section to its canonical YAML fragment.
@@ -166,7 +174,13 @@ class WebworkSectionCodec {
   /// A `script` section's `content.source` is the one designated block-scalar
   /// key of §3.4 rule 4 and is written as a literal block scalar (D33 §2.3,
   /// [webworkEmitLiteralBlock]); every other string follows rule 4.
-  String encode(WebworkSection section) => webworkEmitYamlDocument(
+  ///
+  /// An opaque section (D6 §1) encodes to the fragment it was read from, byte
+  /// for byte — the format-compatibility half of extensibility: a section of a
+  /// type this build does not know survives a load and a save unchanged.
+  String encode(WebworkSection section) => section.isOpaque
+      ? section.opaqueFragment ?? ''
+      : webworkEmitYamlDocument(
         toMap(section),
         blockScalarPath: section.type == WebworkSectionType.script
             ? scriptSourcePath
@@ -214,7 +228,8 @@ class WebworkSectionCodec {
   /// indentation throws [WebworkBlockScalarTabException] naming the line
   /// (§2.5), so the store can report the cause against the part; any other
   /// parse failure is a [WebworkFormatException] (D2 §8.3).
-  WebworkSection decode(String yamlText) => fromMap(decodeMap(yamlText));
+  WebworkSection decode(String yamlText) =>
+      fromMap(decodeMap(yamlText), fragment: yamlText);
 
   /// The YAML fragment [yamlText] as a plain mapping, before it becomes a
   /// section — the form a §10 migration rewrites. Same error contract as
@@ -247,12 +262,27 @@ class WebworkSectionCodec {
   /// [WebworkFormatException] naming the section (D2 §8.3). The container is
   /// not known here; the store that read the fragment adds it
   /// ([WebworkFormatException.at]).
-  WebworkSection fromMap(Map<String, Object?> map) {
+  ///
+  /// A `type` this build does not know is **not** rejected: the section loads
+  /// opaque (D6 §1, D1 §2.2) — [WebworkSectionType.unknown], holding the type
+  /// name and [fragment], the text it was decoded from, which [encode] writes
+  /// back verbatim. A caller with no text (a migrated mapping) passes none,
+  /// and the fragment is the mapping re-emitted. An opaque section is read
+  /// leniently — only `id` is required — because its other fields are a later
+  /// format's, and a reader that cannot judge them must not refuse them.
+  WebworkSection fromMap(Map<String, Object?> map, {String? fragment}) {
     final rawId = map['id'];
     if (rawId is! String || rawId.isEmpty) {
       throw const WebworkFormatException('fragment has no string "id" field');
     }
     final id = webworkCanonicalSectionId(rawId);
+    final typeName = map['type'];
+    if (typeName is String &&
+        typeName.isNotEmpty &&
+        WebworkSectionType.tryParse(typeName) == null) {
+      return _opaqueFromMap(
+          map, id, typeName, fragment ?? webworkEmitYamlDocument(map));
+    }
     try {
       return _fromMap(map, id);
     } on WebworkFormatException catch (e) {
@@ -263,6 +293,40 @@ class WebworkSectionCodec {
       throw WebworkFormatException('a field has the wrong shape ($e)',
           sectionId: id);
     }
+  }
+
+  /// The opaque section (D6 §1) [map] describes. The common fields are read
+  /// where they have the §3.1 shape, for the tree and the placeholder to show,
+  /// and default where they do not; `children` are not read, because the
+  /// section's structure is as opaque as its body — nothing this build holds
+  /// can rewrite a slot it would then have to write back.
+  WebworkSection _opaqueFromMap(
+    Map<String, Object?> map,
+    String id,
+    String typeName,
+    String fragment,
+  ) {
+    DateTime stamp(String key) {
+      final raw = map[key];
+      return (raw is String ? DateTime.tryParse(raw) : null) ??
+          DateTime.fromMillisecondsSinceEpoch(0, isUtc: true);
+    }
+
+    final categories = map['categories'];
+    final headline = map['headline'];
+    return WebworkSection(
+      id: id,
+      type: WebworkSectionType.unknown,
+      headline: headline is String ? headline : '',
+      categories: [
+        if (categories is List)
+          for (final category in categories)
+            if (category is String) category,
+      ],
+      created: stamp('created'),
+      modified: stamp('modified'),
+      content: WebworkOpaqueBody.of(typeName, fragment),
+    );
   }
 
   WebworkSection _fromMap(Map<String, Object?> map, String id) {

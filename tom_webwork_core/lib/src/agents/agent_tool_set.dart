@@ -30,12 +30,13 @@ const _sectionCodec = WebworkSectionCodec();
 
 /// The types an agent may create.
 ///
-/// Every type but `password`. D35 §4 makes password sections structurally
+/// Every authorable type but `password` — an opaque section (D6 §1) is loaded,
+/// never made. D35 §4 makes password sections structurally
 /// absent from the surface, so a tool that could *create* one would mint an
 /// object the same surface then refuses to show — and §3.3 names exactly this
 /// as `E_INVALID_ARGUMENT` ("unknown or non-permitted type").
 final List<String> webworkAgentCreatableTypes = [
-  for (final type in WebworkSectionType.values)
+  for (final type in WebworkSectionType.authorable)
     if (!webworkTypeWithholdsContent(type)) type.name,
 ];
 

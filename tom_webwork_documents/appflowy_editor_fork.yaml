@@ -1,0 +1,26 @@
+# The appflowy_editor fork this package pins, and everything it carries
+# (D6 §8: the fork carries no Webwork-specific behavior; forking for feature
+# work is prohibited).
+#
+# `test/woneqr44_fork_conformance_test.dart` reads this file and checks the
+# pinned commit against it: the commits between `upstream.base` and the pin
+# must be exactly `commits`, in order. A commit added to the fork without a
+# line here fails that test, and so does a line here the pin does not carry.
+#
+# Mirrored in the opensource quest's fork registry ("AppFlowy Editor fork").
+fork: al-the-bear/tom_appflowy_editor
+url: https://github.com/al-the-bear/tom_appflowy_editor.git
+branch: tom/6.2.0-flutter-3.44
+upstream:
+  package: appflowy_editor
+  version: 6.2.0
+  # Upstream publishes 6.2.0 on pub.dev and has no 6.2.0 tag; the fork's base
+  # is an import of the published snapshot, which stands in for the tag.
+  base: 64b8a2c87cbfe617463e5a0fb04dd031ef2e84f8
+commits:
+  - sha: 1bcd0e9f27bc159e7d0a6ed141e761bae7e5a33d
+    subject: "fix: implement TextInputClient.onFocusReceived for Flutter >= 3.44 compatibility"
+    why: Flutter 3.44 compatibility (the reason the fork exists, swd16)
+  - sha: 0a2b7648af3dc9b1616b13833b15edd385990183
+    subject: "chore: widen device_info_plus to >=11.0.0 <14.0.0"
+    why: dependency constraint widened for the app's resolution (woneqr26)

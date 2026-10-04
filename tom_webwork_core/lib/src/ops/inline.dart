@@ -56,6 +56,11 @@ String? webworkInlineRefusal({
     return 'a password section is never inlined: protected content is not '
         'moved between sections.';
   }
+  if (host == WebworkSectionType.unknown ||
+      part == WebworkSectionType.unknown) {
+    return 'a section of a type this build does not know is kept as it was '
+        'read: nothing is inlined into it or out of it.';
+  }
   if (host == part) {
     return webworkExtractionTargets(host).contains(host)
         ? null

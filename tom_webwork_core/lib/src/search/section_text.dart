@@ -40,6 +40,9 @@ webworkDefaultSectionTextExtractors() => {
   WebworkSectionType.script: _extractScript,
   WebworkSectionType.container: _extractNone,
   WebworkSectionType.password: _extractNone,
+  // An opaque section (D6 §1): this build cannot say what its body means, so
+  // it says nothing, and the headline is what search finds it by.
+  WebworkSectionType.unknown: _extractNone,
 };
 
 String _extractNone(WebworkSection section) => '';
@@ -106,7 +109,8 @@ String webworkSectionPlainText(WebworkSection section, {String? blockId}) {
     WebworkSectionType.kanban ||
     WebworkSectionType.script ||
     WebworkSectionType.container ||
-    WebworkSectionType.password => '',
+    WebworkSectionType.password ||
+    WebworkSectionType.unknown => '',
   };
 }
 
@@ -148,6 +152,7 @@ String webworkSectionPlainText(WebworkSection section, {String? blockId}) {
 ///  * `container` — its units are its child *sections*, and a section anchors
 ///    as itself (`sectionId` alone).
 ///  * `password` — D10 §7: section-level annotations only, and never a field.
+///  * `unknown` — an opaque section (D6 §1): its units are a later build's.
 bool webworkSectionHasBlock(WebworkSection section, String blockId) =>
     switch (section.type) {
       WebworkSectionType.text => _findTextBlock(section, blockId) != null,
@@ -160,7 +165,8 @@ bool webworkSectionHasBlock(WebworkSection section, String blockId) =>
       WebworkSectionType.kanban ||
       WebworkSectionType.script ||
       WebworkSectionType.container ||
-      WebworkSectionType.password => false,
+      WebworkSectionType.password ||
+      WebworkSectionType.unknown => false,
     };
 
 /// Text: the delta runs of the block with [blockId] and of its descendants.
@@ -292,7 +298,15 @@ String _extractText(WebworkSection section) {
   // and one that put a double space between two runs of a single sentence.
   // Blocks are joined with a space because the index is a bag of words; the
   // line structure a reader wants is `plainTextLines`.
-  final lines = const WebworkRichTextCodec().textLines(section.content);
+  //
+  // An embed contributes the headline of the section it names (D6 §5), which
+  // the section's own document resolves; one in a document that is not
+  // loaded contributes nothing rather than a reference string nobody types.
+  final document = section.document;
+  final lines = const WebworkRichTextCodec().textLines(
+    section.content,
+    resolve: document?.resolveRef,
+  );
   return lines.where((line) => line.isNotEmpty).join(' ');
 }
 

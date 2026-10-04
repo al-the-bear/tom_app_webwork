@@ -36,7 +36,7 @@ sealed class WebworkSerializedBlock {
 /// The words of [blocks], one entry per block, **with every embedded section
 /// expanded in place** — the undecorated flavor of what a reader sees.
 ///
-/// [webworkSerializedBlockText] gives an embed no words of its own, which is
+/// [webworkSerializedBlockText] gives an embed its headline alone, which is
 /// right for the D2 §5.2 index (the embedded section is indexed on its own
 /// account) and wrong for a caller asking what a section *says*: the embedded
 /// section's words are part of it. So this recurses into an embed's blocks,
@@ -45,7 +45,7 @@ sealed class WebworkSerializedBlock {
 /// named rather than silent. Empty entries are dropped.
 List<String> webworkSerializedTextLines(List<WebworkSerializedBlock> blocks) => [
       for (final block in blocks)
-        if (block is WebworkEmbedBlock)
+        if (block is WebworkEmbedBlock && block.blocks.isNotEmpty)
           ...webworkSerializedTextLines(block.blocks)
         else if (webworkSerializedBlockText(block) case final text
             when text.isNotEmpty)
@@ -64,10 +64,14 @@ String webworkSerializedBlockText(WebworkSerializedBlock block) =>
             for (final cell in row)
               if (cell.isNotEmpty) cell,
         ].join(' '),
-      // These carry no words of their own. An embed's target is indexed on its
-      // own account, and a divider, an image and a page break have nothing to
-      // say — which is a decision spelled out rather than a case forgotten.
-      WebworkEmbedBlock() => '',
+      // An embed says its section's headline and nothing more (D6 §5): the
+      // embedded section is indexed on its own account, so its body here would
+      // be found twice under two section ids. Empty when the reference did not
+      // resolve.
+      WebworkEmbedBlock(:final headline) => headline,
+      // These carry no words of their own: a divider, an image and a page
+      // break have nothing to say — which is a decision spelled out rather
+      // than a case forgotten.
       WebworkDividerBlock() => '',
       WebworkImageBlock() => '',
       WebworkPageBreakBlock() => '',
@@ -179,15 +183,45 @@ String webworkSpanText(List<WebworkInlineSpan> spans) =>
 
 /// [spans] with adjacent identically-marked runs merged and empty runs dropped
 /// (seam S20).
-List<WebworkInlineSpan> webworkMergeSpans(List<WebworkInlineSpan> spans) {
-  final out = <WebworkInlineSpan>[];
-  for (final span in spans) {
-    if (span.text.isEmpty) continue;
-    if (out.isNotEmpty && out.last.sameMarks(span)) {
-      out[out.length - 1] = out.last.withText(out.last.text + span.text);
-      continue;
+List<WebworkInlineSpan> webworkMergeSpans(List<WebworkInlineSpan> spans) =>
+    webworkMergeAdjacentRuns(
+      spans,
+      textOf: (span) => span.text,
+      same: (a, b) => a.sameMarks(b),
+      withText: (span, text) => span.withText(text),
+    );
+
+/// **The one adjacent-run merge** of seam S20 (D6 §2.3): [runs] with every
+/// empty run dropped and every run that [same] says carries the marks of the
+/// one before it folded into that one.
+///
+/// Generic because a run has two shapes — the projection's
+/// [WebworkInlineSpan] and the stored delta operation the editor writes — and
+/// S20 makes merging part of *normalization*, which is both: the projection
+/// merges what it reads ([webworkMergeSpans]) and the write path merges what it
+/// stores (`webworkNormalizeDelta`). Two loops would be two rules about when a
+/// run is empty and which neighbour wins; this is one. [textOf] answers null
+/// for a run that has no text to merge (an embedded object in a delta), which
+/// is kept as it is and never merged across.
+List<T> webworkMergeAdjacentRuns<T>(
+  Iterable<T> runs, {
+  required String? Function(T run) textOf,
+  required bool Function(T previous, T next) same,
+  required T Function(T run, String text) withText,
+}) {
+  final out = <T>[];
+  for (final run in runs) {
+    final text = textOf(run);
+    if (text != null && text.isEmpty) continue;
+    if (text != null && out.isNotEmpty) {
+      final previous = out.last;
+      final before = textOf(previous);
+      if (before != null && same(previous, run)) {
+        out[out.length - 1] = withText(previous, before + text);
+        continue;
+      }
     }
-    out.add(span);
+    out.add(run);
   }
   return out;
 }

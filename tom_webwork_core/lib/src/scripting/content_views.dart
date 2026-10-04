@@ -1004,6 +1004,9 @@ final Map<WebworkSectionType,
   WebworkSectionType.script: WebworkScriptContentView.new,
   WebworkSectionType.dataset: WebworkDatasetContentView.new,
   WebworkSectionType.container: WebworkBodylessContentView.new,
+  // An opaque section (D6 §1): a body this build cannot read is shown as
+  // none, and the section stays readable by its headline and type name.
+  WebworkSectionType.unknown: WebworkBodylessContentView.new,
 };
 
 /// The typed view of [section].

@@ -6,7 +6,13 @@ from Webwork's own persistence (strategy §2.3 C1):
 - **`WebworkBlocksCodec`** — the editor's block JSON is stored as **YAML** in
   a text section's `content.blocks` (`format: appflowy-doc/1`, §5.3),
   converted JSON↔YAML losslessly on load/save, so the plaintext bundle stays
-  genuinely YAML. It is the **editor's** bridge and not a reader: to get a
+  genuinely YAML. What it writes is **normalized** through core's one merge
+  (D6 §2.3, seam S20): adjacent identically-attributed runs merge, and a
+  `webwork_embed` block is stored without children (§3.1). An unknown block
+  and an unknown inline attribute are written back as they were read.
+  `storeDocumentInSection` writes through core's `webworkWriteTextBody`, so an
+  embed block the edit deleted takes its child slot with it, in the same undo
+  group (§3.3). It is the **editor's** bridge and not a reader: to get a
   section's *text* — for a search index, a print, an export or a script — use
   `WebworkRichTextCodec` in `tom_webwork_core`, which walks a body once and
   emits either the reader's flavor (`plainTextLines`, with its `#` and `**`)
@@ -38,7 +44,13 @@ from Webwork's own persistence (strategy §2.3 C1):
   `SelectionMenuItem` whose payload is a unified
   `[<document-locator>]#<section-uuid>` reference; the referenced section —
   of any type (text, todo, …) — renders inline through Webwork's own frame,
-  and nested embeds compose. The menu item, "Embed section…", is in the
+  and nested embeds compose through the referenced sections' own content: the
+  node carries no children. The builder is handed the host's real depth, path
+  and categories (`WebworkContentViewContext.depth`, `.ancestors`,
+  `.categories`), as the read-only text body is, so an embed in a tab draws at
+  level 1 and a section embedding itself is a cycle at the first hop. Every
+  `webwork_embed` node is the builder's, whatever its `ref` holds: a missing
+  or malformed one draws the placeholder instead of throwing during build. The menu item, "Embed section…", is in the
   editor of a tab. It inserts nothing: it hands
   `WebworkContentViewContext.onEmbedSection` the id of the outermost block
   the caret is in, and the shell's picker and core's one write do the rest.
@@ -83,9 +95,16 @@ package keeps the on-screen editor. There is one rendering of a paragraph, not
 a visible one and a printed one.
 
 The `appflowy_editor` dependency is the published 6.2.0 plus a one-line
-Flutter ≥ 3.44 compatibility fix, consumed from the
-`al-the-bear/tom_appflowy_editor` fork
+Flutter ≥ 3.44 compatibility fix and a widened `device_info_plus` constraint,
+consumed from the `al-the-bear/tom_appflowy_editor` fork
 (branch `tom/6.2.0-flutter-3.44`) until upstream ships a compatible release.
+D6 §8 allows no Webwork behavior in the fork, and `appflowy_editor_fork.yaml`
+records everything it carries: `test/woneqr44_fork_conformance_test.dart`
+checks that the commits between the recorded upstream base and the pinned
+commit are exactly the recorded ones. It reads a local repository — the
+`TOM_APPFLOWY_EDITOR_FORK` path, a checkout at `opensource/tom_appflowy_editor`
+beside any ancestor of the package, or the pub cache's git mirror — and is
+skipped, saying why, when there is none; it never touches the network.
 
 ## Entry point
 

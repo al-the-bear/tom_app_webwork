@@ -988,5 +988,6 @@ class _CardTile extends StatelessWidget {
         WebworkSectionType.container => Icons.folder_outlined,
         WebworkSectionType.script => Icons.code,
         WebworkSectionType.dataset => Icons.table_rows_outlined,
+        WebworkSectionType.unknown => Icons.extension_off_outlined,
       };
 }

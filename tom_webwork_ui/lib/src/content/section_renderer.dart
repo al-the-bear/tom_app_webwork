@@ -89,12 +89,23 @@ class WebworkSectionView extends StatelessWidget {
     required this.depth,
     required this.scope,
     this.ancestors = const {},
+    this.inheritedCategories,
   });
 
   final WebworkSection section;
 
   /// Section ids already on this rendering's path (D5 §6).
   final Set<String> ancestors;
+
+  /// The effective categories of the **host path** this section is drawn on
+  /// (D6 §5), or null for a section drawn at the root context — the scope's
+  /// [WebworkRenderScope.categoryDefaults].
+  ///
+  /// An embed renders under its host's path, not under its own document's:
+  /// the section's own list is applied on top of this set, and the result is
+  /// what its body sees ([WebworkContentViewContext.categories]) and what the
+  /// frame shows.
+  final Set<String>? inheritedCategories;
 
   /// Rendered headline level of this section (host depth + 1 for embeds).
   final int depth;
@@ -143,6 +154,10 @@ class WebworkSectionView extends StatelessWidget {
       );
     }
     final open = scope.onOpenSection;
+    final categories = webworkEffectiveCategories(
+      section,
+      inheritedCategories ?? scope.categoryDefaults,
+    );
     final headline = section.headline.isEmpty
         ? null
         : WebworkHeadline(
@@ -178,6 +193,8 @@ class WebworkSectionView extends StatelessWidget {
                 ),
               ],
             ),
+          if (categories.isNotEmpty)
+            _EmbedCategories(sectionId: section.id, categories: categories),
           // The one table. An unregistered type reaches
           // `WebworkFallbackSectionBody`, which says so — one failure, in one
           // place, instead of a silent `[<type> section <uuid>]` here and a
@@ -191,6 +208,7 @@ class WebworkSectionView extends StatelessWidget {
               // This section joins the path, so a body that draws an embed of
               // it — directly or eight levels down — is drawing a cycle.
               ancestors: {...ancestors, section.id},
+              categories: categories,
               readOnly: true,
             ),
           ),
@@ -263,6 +281,7 @@ class WebworkSectionBody extends StatelessWidget {
               scope: data.scope,
               depth: data.depth + 1,
               ancestors: {...data.ancestors, data.section.id},
+              inheritedCategories: data.categories,
             ),
           ),
       ],
@@ -295,6 +314,41 @@ class WebworkSectionBody extends StatelessWidget {
   }
 }
 
+/// The effective categories an embedded section is drawn under (D6 §5) — its
+/// host path's set with its own list applied — as one quiet line of chips.
+class _EmbedCategories extends StatelessWidget {
+  const _EmbedCategories({required this.sectionId, required this.categories});
+
+  final String sectionId;
+  final Set<String> categories;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final style = theme.textTheme.labelSmall?.copyWith(color: theme.hintColor);
+    return Padding(
+      key: Key('webwork-embed-categories-$sectionId'),
+      padding: const EdgeInsets.only(bottom: 2),
+      child: Wrap(
+        spacing: 4,
+        runSpacing: 2,
+        children: [
+          for (final name in categories)
+            Container(
+              key: Key('webwork-embed-category-$sectionId-$name'),
+              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
+              decoration: BoxDecoration(
+                border: Border.all(color: theme.hintColor),
+                borderRadius: BorderRadius.circular(8),
+              ),
+              child: Text(name, style: style),
+            ),
+        ],
+      ),
+    );
+  }
+}
+
 /// A reference the renderer declined to follow (D5 §6).
 ///
 /// Deliberately not a bare `Text`: the two reasons a reference stops here are
@@ -314,11 +368,19 @@ class _EmbedMarker extends StatelessWidget {
     required this.depth,
     this.openLabel,
     this.onOpen,
+    this.action = Icons.open_in_new,
+    this.actionKey = const Key('webwork-embed-open'),
   });
 
   final IconData icon;
   final String label;
   final int depth;
+
+  /// The trailing icon of an actionable marker: open in a tab, or retry.
+  final IconData action;
+
+  /// The key of the actionable marker's tap target.
+  final Key actionKey;
 
   /// What activating the marker does, said to a pointer and to a screen
   /// reader.
@@ -333,7 +395,7 @@ class _EmbedMarker extends StatelessWidget {
     return Tooltip(
       message: openLabel ?? '',
       child: InkWell(
-        key: const Key('webwork-embed-open'),
+        key: actionKey,
         onTap: open,
         child: marker,
       ),
@@ -363,8 +425,7 @@ class _EmbedMarker extends StatelessWidget {
           ),
           if (onOpen != null) ...[
             const SizedBox(width: 4),
-            Icon(Icons.open_in_new,
-                size: 12, color: theme.colorScheme.onSurfaceVariant),
+            Icon(action, size: 12, color: theme.colorScheme.onSurfaceVariant),
           ],
         ],
       ),
@@ -375,6 +436,22 @@ class _EmbedMarker extends StatelessWidget {
 /// Resolves a `$ref` string and renders the referenced section inline, or a
 /// placeholder that says why it cannot.
 ///
+/// **The placeholder (D5 §3.3, D6 §3.1).** A reference that does not resolve
+/// is a marker carrying the raw reference string, and it is never removed for
+/// the user. It says which of two things it is, because they ask for
+/// different things of the reader:
+///
+/// * **not loaded** — the document it names is not open. Loading it may
+///   resolve it, so this is the state worth retrying;
+/// * **not there** — the document is there and holds no such section: a
+///   broken reference, which only an author can mend. Retry still re-reads,
+///   because a section can arrive by a merge or an undo.
+///
+/// Both retry: a tap re-resolves (and, where the scope carries the shell's
+/// referenced set, asks it to load again). A `ref` that is missing or is not a
+/// §4.1 reference at all is a marker naming what was stored, drawn — never an
+/// exception thrown during build.
+///
 /// **Lazy (D3 §2.4).** A reference into a document that is not loaded is not
 /// a dead end where the scope carries the shell's referenced set
 /// ([WebworkRenderScope.references]): the view asks it to load the document —
@@ -384,7 +461,7 @@ class _EmbedMarker extends StatelessWidget {
 /// a tap retries; it is not asked again on every build.
 ///
 /// A reference into another storage backend (D3 §2.2) never loads: it is an
-/// unresolved marker that says so.
+/// unresolved marker that says so, with nothing to retry.
 class WebworkEmbedView extends StatefulWidget {
   const WebworkEmbedView({
     super.key,
@@ -392,8 +469,11 @@ class WebworkEmbedView extends StatefulWidget {
     required this.scope,
     required this.depth,
     this.ancestors = const {},
+    this.inheritedCategories,
   });
 
+  /// The stored reference, as written. Anything — a malformed string renders
+  /// as the placeholder.
   final String refString;
   final WebworkRenderScope scope;
 
@@ -402,6 +482,10 @@ class WebworkEmbedView extends StatefulWidget {
 
   /// Rendered headline level of the embedded section (host depth + 1).
   final int depth;
+
+  /// The host path's effective categories (D6 §5), or null at the root
+  /// context — see [WebworkSectionView.inheritedCategories].
+  final Set<String>? inheritedCategories;
 
   @override
   State<WebworkEmbedView> createState() => _WebworkEmbedViewState();
@@ -420,9 +504,21 @@ class _WebworkEmbedViewState extends State<WebworkEmbedView> {
     );
   }
 
+  /// Re-reads the reference: a build resolves it afresh.
+  void _retry() => setState(() {});
+
   Widget _resolve(BuildContext context) {
     final scope = widget.scope;
-    final ref = WebworkRef.parse(widget.refString);
+    final ref = webworkEmbedRef(widget.refString);
+    if (ref == null) {
+      return _EmbedMarker(
+        key: const Key('webwork-embed-invalid'),
+        icon: Icons.link_off,
+        label: webworkInvalidEmbedLabel(
+            widget.refString.isEmpty ? null : widget.refString),
+        depth: widget.depth,
+      );
+    }
     final section = scope.resolver(ref);
     if (section != null) {
       return WebworkSectionView(
@@ -430,6 +526,7 @@ class _WebworkEmbedViewState extends State<WebworkEmbedView> {
         depth: widget.depth,
         scope: scope,
         ancestors: widget.ancestors,
+        inheritedCategories: widget.inheritedCategories,
       );
     }
     final miss = scope.documents.unresolvedFrom(scope.document, ref) ??
@@ -447,6 +544,7 @@ class _WebworkEmbedViewState extends State<WebworkEmbedView> {
           depth: widget.depth,
           openLabel: 'Try loading "$locator" again',
           onOpen: () => references.retry(locator),
+          action: Icons.refresh,
         );
       }
       if (!references.isLoading(locator)) {
@@ -462,12 +560,35 @@ class _WebworkEmbedViewState extends State<WebworkEmbedView> {
         depth: widget.depth,
       );
     }
-    return Tooltip(
-      message: miss.message,
-      child: Text(
-        '[${miss.label}]',
-        key: Key('webwork-embed-unresolved-${miss.reason.name}'),
-      ),
+    final marker = _EmbedMarker(
+      key: Key('webwork-embed-unresolved-${miss.reason.name}'),
+      icon: switch (miss.reason) {
+        WebworkUnresolvedReason.notLoaded => Icons.cloud_queue_outlined,
+        WebworkUnresolvedReason.missingSection => Icons.link_off,
+        WebworkUnresolvedReason.crossBackend => Icons.block,
+      },
+      label: switch (miss.reason) {
+        WebworkUnresolvedReason.notLoaded => 'not loaded — ${miss.label}',
+        WebworkUnresolvedReason.missingSection => 'not there — ${miss.label}',
+        WebworkUnresolvedReason.crossBackend => miss.label,
+      },
+      depth: widget.depth,
+      openLabel: '${miss.message}. Tap to try again.',
+      onOpen: _retry,
+      action: Icons.refresh,
+      actionKey: const Key('webwork-embed-retry'),
     );
+    // A reference across backends never resolves in 1.0: nothing to retry.
+    return miss.reason == WebworkUnresolvedReason.crossBackend
+        ? Tooltip(
+            message: miss.message,
+            child: _EmbedMarker(
+              key: marker.key,
+              icon: marker.icon,
+              label: marker.label,
+              depth: marker.depth,
+            ),
+          )
+        : marker;
   }
 }

@@ -309,7 +309,11 @@ class WebworkBundleStore {
     WebworkSection decodePart(String text, {String? sectionId}) {
       try {
         final map = codec.decodeMap(text);
-        return codec.fromMap(plan == null ? map : plan.migrate(map));
+        // The text goes along: an opaque section (D6 §1) is kept as it was
+        // read. A migrated one is a new mapping, re-emitted.
+        return plan == null
+            ? codec.fromMap(map, fragment: text)
+            : codec.fromMap(plan.migrate(map));
       } on WebworkFormatException catch (e) {
         throw e.at(location: locator, sectionId: sectionId);
       }

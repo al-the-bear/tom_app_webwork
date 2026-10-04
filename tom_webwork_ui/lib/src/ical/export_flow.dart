@@ -84,7 +84,9 @@ List<WebworkICalExportScope> webworkICalExportScopesFor(
   WebworkSectionType.password ||
   WebworkSectionType.container ||
   WebworkSectionType.dataset ||
-  WebworkSectionType.script => const [],
+  WebworkSectionType.script ||
+  // An opaque section (D6 §1): this build cannot read what it holds.
+  WebworkSectionType.unknown => const [],
 };
 
 /// The human-readable label for one scope, and the one definition of it.

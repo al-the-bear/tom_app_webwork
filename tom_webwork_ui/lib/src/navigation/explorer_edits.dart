@@ -216,7 +216,9 @@ int webworkEditSectionCategories(
   document.runGroup('Edit categories', () {
     for (final id in sectionIds) {
       final section = document.sections[id];
-      if (section == null) continue;
+      // An opaque section (D6 §1) is kept as it was read: a selection that
+      // includes one edits the others.
+      if (section == null || section.isOpaque) continue;
       var next = section.categories;
       for (final name in remove) {
         next = webworkCategoriesWithout(next, name);

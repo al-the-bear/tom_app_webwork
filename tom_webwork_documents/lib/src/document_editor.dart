@@ -204,11 +204,11 @@ class _WebworkDocumentEditorState extends State<WebworkDocumentEditor> {
     if (widget.data.readOnly) return;
     _writing = true;
     try {
-      final edit = _codec.storeDocumentInSection(
+      final changed = _codec.storeDocumentInSection(
         widget.data.section,
         _editorState.document,
       );
-      if (edit == null) return;
+      if (!changed) return;
       _written = Map<String, Object?>.from(widget.data.section.content);
       widget.data.onChanged?.call();
     } finally {
@@ -286,9 +286,14 @@ class _WebworkDocumentEditorState extends State<WebworkDocumentEditor> {
         // The embed block renders the referenced section through the §3.7
         // frame, which reaches the one content-view registry through the
         // scope this context carries.
+        // The host's real depth, path and categories, as the read-only text
+        // body passes them (D6 §3.1, D5 §6): a tab is depth 0, so an embed in
+        // it draws at 1, and the tab's section already heads the path.
         webworkEmbedBlockType: WebworkEmbedBlockComponentBuilder(
           scope: widget.data.scope,
-          hostDepth: 1,
+          hostDepth: widget.data.depth,
+          ancestors: widget.data.ancestors,
+          categories: widget.data.categories,
         ),
       },
     );

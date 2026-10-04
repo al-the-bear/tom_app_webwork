@@ -427,7 +427,12 @@
       }
     },
     "sectionType": {
-      "description": "The nine section types of §2.2, in the spec's order. `dataset` (D25) and `script` (D33) were decided by later specifications but belong to the format, so they are enumerated here. The `dataset` body is constrained from §2.2's D25 amendment and wave2.spec_datasets_views.webwork.md §2/§3/§8, not from §7 -- §7 has no dataset entry because the normative body lives in the wave-2 document, which is the source this branch mirrors.",
+      "description": "A section's type: one of the nine of §2.2 (`knownSectionType`), or any other non-empty name. D6 §1 / D1 §2.2 (woneqr44): a type a reader does not know is not an invalid fragment -- it is a section a later build wrote, which loads as an OPAQUE section (kept byte-for-byte, shown as an 'unsupported type' placeholder). So the type is any non-empty string, the per-type branches below constrain the known ones, and an unknown one is held to the common fields alone.",
+      "type": "string",
+      "minLength": 1
+    },
+    "knownSectionType": {
+      "description": "The nine section types of §2.2, in the spec's order -- the ones this format version writes and whose bodies the branches constrain. `dataset` (D25) and `script` (D33) were decided by later specifications but belong to the format, so they are enumerated here. The `dataset` body is constrained from §2.2's D25 amendment and wave2.spec_datasets_views.webwork.md §2/§3/§8, not from §7 -- §7 has no dataset entry because the normative body lives in the wave-2 document, which is the source this branch mirrors.",
       "enum": ["text", "spreadsheet", "todo", "kanban", "calendar", "password", "container", "dataset", "script"]
     },
     "datasetSchema": {

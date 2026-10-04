@@ -148,7 +148,9 @@ void main() {
       final document = _doc();
       final indexed = webworkSectionPlainText(document.sections[_idText]!);
 
-      expect(indexed, 'The Title Hello world A point');
+      // The embed contributes its section's headline and nothing more (D6 §5,
+      // woneqr44): `Other` is the embedded section's headline.
+      expect(indexed, 'The Title Hello world A point Other');
       expect(indexed, isNot(contains('  ')),
           reason: 'runs of one block concatenate; only blocks are separated');
       expect(indexed, isNot(contains('#')),

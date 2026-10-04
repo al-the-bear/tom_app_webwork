@@ -307,7 +307,7 @@ class WebworkBoardProjection {
     Set<String> categories,
   ) =>
       (key) => switch (key) {
-            WebworkMatchCondition.keyType => section.type.name,
+            WebworkMatchCondition.keyType => section.typeName,
             WebworkMatchCondition.keyCategory => categories,
             _ => null,
           };
@@ -320,7 +320,7 @@ class WebworkBoardProjection {
     Set<String> categories,
   ) =>
       (key) => switch (key) {
-            WebworkMatchCondition.keyType => section.type.name,
+            WebworkMatchCondition.keyType => section.typeName,
             WebworkMatchCondition.keyCategory => categories,
             _ => webworkTodoProperty(item, key),
           };

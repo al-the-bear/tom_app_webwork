@@ -349,7 +349,7 @@ sealed block list, and the plain-text (Markdown-structured) and HTML flavors are
 The visitor owns the traversal, the §6 heading/indent rebasing, the §8 tree cut
 (subtree vs this-page) and the assembly. It owns **no per-type formatting at
 all**: how a todo line, a sheet row or a fenced script region looks belongs to
-the type, next to the type, bound through a registry that is total over the nine
+the type, next to the type, bound through a registry that is total over the
 section types. So adding a section type adds a projection beside that type and
 changes nothing here — and print output cannot drift from clipboard output,
 because there is only one rendering of each.
@@ -376,6 +376,34 @@ The reason this cost the other eight content types nothing is one property:
 projection that hands over a string gets one unstyled run, and the §5.2
 extractors, the D11 quote projection and the woneprpb7 equality assertions see
 exactly what they always saw.
+
+**Adjacent identical runs merge in one place** (seam S20).
+`webworkMergeAdjacentRuns` is the one merge: the projection uses it for its
+spans (`webworkMergeSpans`), and the write path uses it for the stored delta
+(`webworkNormalizeDelta`, via `webworkNormalizeTextBlocks`, which the editor
+package's codec applies to every body it writes). The stored form compares a
+run's attributes whole, unknown ones included, so normalizing never loses or
+invents one; a non-text insert is kept and never merged across.
+
+**An embed has no children** (D6 §3.1). Nesting comes from the referenced
+section's own content: the projection does not walk nodes stored under a
+`webwork_embed` block, `webworkBodyRefs` does not read them, and
+`webworkNormalizeTextBlocks` drops them on write. A `ref` that is missing or
+not a §4.1 reference projects as a marker naming what was stored
+(`webworkEmbedRef`, `webworkInvalidEmbedLabel`) — never an exception.
+
+**An embed contributes its headline only** to the D6 §5 plain-text projection
+and to search: `plainTextLines` / `textLines` take a `resolve` callback, and an
+embed whose reference resolves contributes the section's headline as one line.
+The search extractor resolves through the section's own document, so a body is
+found under its own section and not a second time under every host. The §7
+visitor still expands an embed in place for print, export and the clipboard.
+The TOC is section headlines only; heading blocks in a body never reach it.
+
+**Deleting an embed deletes its slot** (D6 §3.3). `webworkWriteTextBody` writes
+a text body and, in the same undo group, removes one `embedded` child slot per
+`webwork_embed` block the write took out — only the reference; the section
+stays. It is the editor package's write path.
 
 A **table** carries runs per cell on the same terms. `WebworkTableBlock(rows)`
 takes a grid of strings and stays `const`, which is what the sheet and dataset
@@ -999,6 +1027,32 @@ all refused on load with a `WebworkFormatException` whose `location` is the
 container's locator and whose `sectionId` names the section, where one applies
 (D2 §8.3). A KDBX entry with no `webwork.type` is not a section entry at all —
 the type is what makes it one — so it is skipped and kept, not refused.
+
+**A type this build does not know is an opaque section, not an error** (D6 §1,
+D1 §2.2). A fragment whose `type:` is none of the nine loads as
+`WebworkSectionType.unknown`: `typeName` is the name it was read with,
+`opaqueFragment` the text it was read from, and the codec writes that text
+back **byte for byte** — so a section a later build wrote survives a load and a
+save, in a bundle and in a KDBX container, and across a §9 conversion. Only
+`id` is required of it; `headline`, `categories` and the stamps are read where
+they have the §3.1 shape, and `children` are not read at all. In a KDBX
+container the discriminator is the fragment: an entry of an unknown
+`webwork.type` whose `webwork.content` is a mapping with that `type` and the
+entry's own UUID as `id` is an opaque section; anything else under an unknown
+type (a later wave's reserved entry) stays a non-section, skipped and kept.
+`unknown` is an enum member, not a separate model, so every table keyed on the
+type — projections, extractors, extraction targets, generated-text appliers,
+script views, the registry — answers for it at compile time, and the document
+carries an opaque section through merge, clone and save like any other. It is
+**never authored or edited**: `tryParse` never returns it,
+`WebworkSectionType.authorable` (what a picker or an agent offers) leaves it
+out, `createSection` refuses it, and every field write and slot write the
+mutation API makes refuses it with a `StateError` and leaves the document as
+it was. It can be shown, moved (its slots belong to other sections), deleted
+and saved. It prints as `[unsupported section type "<name>"]`, contributes its
+headline and nothing else to search, and the published section schema
+(`.tom/json-schema/webwork-section.schema.json`) accepts any non-empty `type`,
+constraining the nine it knows.
 
 **The root is a section.** A bundle manifest whose `root` is not a key of
 `sections`, or a KDBX container whose `webwork.rootEntry` names no root-group

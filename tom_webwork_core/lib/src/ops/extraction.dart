@@ -152,6 +152,9 @@ Set<WebworkSectionType> webworkExtractionTargets(WebworkSectionType source) =>
       WebworkSectionType.password => const {},
       // D25 gives the dataset no extraction adapter.
       WebworkSectionType.dataset => const {},
+      // An opaque section is kept as it was read and never edited (D6 §1);
+      // nothing is extracted from it and nothing becomes one.
+      WebworkSectionType.unknown => const {},
     };
 
 /// Why [source] → [target] is not offered, or null when it is.

@@ -8,7 +8,8 @@
 ///    SelectionMenuItem) whose payload is a `$ref` renders another section
 ///    inline — a text section and a non-text (todo) section — scope-aware
 ///    per §3.7 (headline levels/indentation rebased to the host);
-/// 3. nested embeds compose via the editor node children;
+/// 3. nested embeds compose through the referenced sections' own content —
+///    an embed node carries no children (D6 §3.1);
 /// 4. no hidden Rust/cloud coupling surfaces.
 library;
 
@@ -385,35 +386,64 @@ void main() {
       expect(taskHeadlines, [2, 3]);
     });
 
-    test(
-        'SWB2-10: webwork-embed node children survive the editor JSON '
-        'round-trip [2026-07-20]', () {
-      // The editor node tree carries children, so hierarchical embeds
-      // compose structurally as well.
-      final json = {
-        'document': {
-          'type': 'page',
-          'children': [
-            {
-              'type': 'webwork_embed',
-              'data': {'ref': '#$idText'},
-              'children': [
-                {
-                  'type': 'webwork_embed',
-                  'data': {'ref': '#$idTodo'},
+    testWidgets(
+        'SWB2-10: a webwork-embed node carries no children — the codec drops '
+        'them on write, and neither the projection nor the editor draws them '
+        '[2026-10-04]', (tester) async {
+      // D6 §3.1 (woneqr44): nesting comes from the referenced section's own
+      // content, never from nodes stored under the embed. This test used to
+      // assert the opposite — that the children survived the round trip.
+      final content = {
+        'format': webworkDocFormat,
+        'blocks': [
+          {
+            'type': 'webwork_embed',
+            'data': {'ref': '#$idText'},
+            'children': [
+              {
+                'type': 'paragraph',
+                'data': {
+                  'delta': [
+                    {'insert': 'stored under the embed'},
+                  ],
                 },
-              ],
-            },
-          ],
-        },
+              },
+              {
+                'type': 'webwork_embed',
+                'data': {'ref': '#$idTodo'},
+              },
+            ],
+          },
+        ],
       };
-      final document = Document.fromJson(json);
-      final embed = document.root.children.single;
-      expect(embed.children.single.attributes[webworkEmbedRefKey],
-          '#$idTodo');
-      expect(webworkDeepEquals(webworkToPlain(document.root.toJson()['children']),
-          webworkToPlain((json['document'] as Map)['children'])),
-          isTrue);
+
+      // Written back without them.
+      final stored = codec.contentFromDocument(codec.documentFromContent(content));
+      final embed = (stored['blocks'] as List).single as Map;
+      expect(embed['type'], webworkEmbedBlockType);
+      expect(embed.containsKey('children'), isFalse);
+
+      // Never walked: not by the projection, not by the reference list.
+      final projected = const WebworkRichTextCodec().project(content);
+      expect(projected.single, isA<WebworkEmbedBlock>());
+      expect(
+        webworkBodyRefs(WebworkSection(
+          id: idHost,
+          headline: 'Host',
+          type: WebworkSectionType.text,
+          content: content,
+        )),
+        [WebworkRef.section(idText)],
+      );
+
+      // Never drawn: the embed draws the section it names, whose own content
+      // is all that nests.
+      final doc = sampleDoc();
+      final editorState = EditorState(document: codec.documentFromContent(content));
+      await tester.pumpWidget(editorApp(editorState, scopeFor(doc)));
+      await tester.pumpAndSettle();
+      expect(find.text('stored under the embed'), findsNothing);
+      expect(find.text('B body'), findsOneWidget);
     });
   });
 

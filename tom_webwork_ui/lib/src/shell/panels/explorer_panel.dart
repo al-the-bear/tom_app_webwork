@@ -753,6 +753,9 @@ class _TreeRowState extends State<_TreeRow> {
         return Icons.table_chart_outlined;
       case WebworkSectionType.script:
         return Icons.code_outlined;
+      // An opaque section (D6 §1): a type this build does not know.
+      case WebworkSectionType.unknown:
+        return Icons.extension_off_outlined;
       case null:
         return Icons.help_outline;
     }

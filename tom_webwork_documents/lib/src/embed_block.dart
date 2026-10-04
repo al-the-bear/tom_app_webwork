@@ -15,15 +15,25 @@ class WebworkEmbedBlockComponentBuilder extends BlockComponentBuilder {
   WebworkEmbedBlockComponentBuilder({
     super.configuration,
     required this.scope,
-    this.hostDepth = 1,
+    required this.hostDepth,
+    this.ancestors = const {},
+    this.categories = const {},
   });
 
   /// Registry, resolver and rooting document for the embedded render.
   final WebworkRenderScope scope;
 
-  /// Headline level of the hosting section; embedded sections render one
-  /// level below it (§3.7 scope rebasing).
+  /// The §3.7 depth of the hosting section — `WebworkContentViewContext.depth`,
+  /// 0 in a tab. Embedded sections render one level below it (D5 §6).
   final int hostDepth;
+
+  /// The section ids on the host's rendering path, the host included — D5
+  /// §6's cycle guard, carried into the embed as the text body carries it.
+  final Set<String> ancestors;
+
+  /// The host path's effective categories (D6 §5): an embedded section renders
+  /// under them, not under its own document's path.
+  final Set<String> categories;
 
   @override
   BlockComponentWidget build(BlockComponentContext blockComponentContext) {
@@ -34,6 +44,8 @@ class WebworkEmbedBlockComponentBuilder extends BlockComponentBuilder {
       configuration: configuration,
       scope: scope,
       hostDepth: hostDepth,
+      ancestors: ancestors,
+      categories: categories,
       showActions: showActions(node),
       actionBuilder: (context, state) => actionBuilder(
         blockComponentContext,
@@ -46,11 +58,15 @@ class WebworkEmbedBlockComponentBuilder extends BlockComponentBuilder {
     );
   }
 
+  /// Every `webwork_embed` node is this builder's, whatever its `ref` holds.
+  ///
+  /// D6 §3.1: a node whose `ref` is missing or malformed renders as the D5
+  /// §3.3 placeholder, which [WebworkEmbedView] draws. Refusing it here would
+  /// hand it to the editor package's generic placeholder, which says nothing
+  /// about what is wrong.
   @override
   BlockComponentValidate get validate =>
-      (node) =>
-          node.type == webworkEmbedBlockType &&
-          node.attributes[webworkEmbedRefKey] is String;
+      (node) => node.type == webworkEmbedBlockType;
 }
 
 class WebworkEmbedBlockComponentWidget extends BlockComponentStatefulWidget {
@@ -63,10 +79,14 @@ class WebworkEmbedBlockComponentWidget extends BlockComponentStatefulWidget {
     super.configuration = const BlockComponentConfiguration(),
     required this.scope,
     required this.hostDepth,
+    this.ancestors = const {},
+    this.categories = const {},
   });
 
   final WebworkRenderScope scope;
   final int hostDepth;
+  final Set<String> ancestors;
+  final Set<String> categories;
 
   @override
   State<WebworkEmbedBlockComponentWidget> createState() =>
@@ -88,12 +108,15 @@ class _WebworkEmbedBlockComponentWidgetState
 
   @override
   Widget build(BuildContext context) {
-    final refString =
-        node.attributes[webworkEmbedRefKey] as String? ?? '';
+    // Whatever is stored, as a string: a missing or malformed `ref` is the
+    // view's placeholder to draw, never a cast that throws during build.
+    final raw = node.attributes[webworkEmbedRefKey];
     Widget child = WebworkEmbedView(
-      refString: refString,
+      refString: raw is String ? raw : (raw?.toString() ?? ''),
       scope: widget.scope,
       depth: widget.hostDepth + 1,
+      ancestors: widget.ancestors,
+      inheritedCategories: widget.categories,
     );
 
     child = Padding(

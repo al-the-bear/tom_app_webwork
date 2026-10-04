@@ -5,11 +5,23 @@ import 'ref.dart';
 
 /// The node/content types a Webwork section can have (format spec §2.2).
 ///
-/// The set is **closed at nine** and its order is the spec's. Two of them —
-/// `dataset` (D25) and `script` (D33) — were decided by later specifications
-/// but land here, because the format is what this layer owns: the type name
-/// and its position in the enum are a format fact, while the behaviour behind
-/// them belongs to the wave that owns the editor.
+/// The format's set is **closed at nine** and its order is the spec's. Two of
+/// them — `dataset` (D25) and `script` (D33) — were decided by later
+/// specifications but land here, because the format is what this layer owns:
+/// the type name and its position in the enum are a format fact, while the
+/// behaviour behind them belongs to the wave that owns the editor.
+///
+/// The tenth member, [unknown], is **not a format type**. It is how a section
+/// whose stored `type:` this build does not know is held (D6 §1, D1 §2.2): an
+/// *opaque* section, kept byte-for-byte and drawn as an "unsupported type"
+/// placeholder. It is an enum member rather than a separate model so that every
+/// table keyed on the type — codecs, projections, extractors, extraction
+/// targets, appliers, views — has to answer for it at compile time, and so
+/// that the document carries an opaque section through merge, clone,
+/// conversion and save the way it carries every other section. Its wire name
+/// is the one it was read with ([WebworkSection.typeName]); `unknown` is never
+/// written, never parsed ([tryParse] does not return it) and never offered for
+/// authoring ([authorable]).
 enum WebworkSectionType {
   text,
   spreadsheet,
@@ -19,7 +31,10 @@ enum WebworkSectionType {
   password,
   container,
   dataset,
-  script;
+  script,
+
+  /// A type this build does not know — an opaque section (D6 §1).
+  unknown;
 
   static WebworkSectionType parse(String name) =>
       tryParse(name) ??
@@ -30,12 +45,43 @@ enum WebworkSectionType {
   /// The nullable form is what lets a reader distinguish a **reserved** KDBX
   /// entry (format spec §6.4 — document-scoped data such as preferences or the
   /// asset store) from a corrupt section, without knowing the reserved set.
+  ///
+  /// Never [unknown]: that member names the *absence* of a known type, so a
+  /// later build's type that happened to be spelled `unknown` is still an
+  /// opaque section here rather than one this build pretends to understand.
   static WebworkSectionType? tryParse(String name) {
-    for (final value in values) {
+    for (final value in authorable) {
       if (value.name == name) return value;
     }
     return null;
   }
+
+  /// The nine format types — every member but [unknown], in the spec's order.
+  ///
+  /// What a type picker, a filter or an agent tool offers. An opaque section
+  /// can be loaded, shown, moved and saved; it can never be made.
+  static List<WebworkSectionType> get authorable =>
+      [for (final value in values) if (value != unknown) value];
+}
+
+/// The in-memory body of an opaque section (D6 §1): the type name it was read
+/// with and the fragment it was read from, verbatim.
+///
+/// Held in [WebworkSection.content] rather than in a field of its own so that
+/// everything that already carries a section's state — the §7 inverses, a
+/// merge, a clone, a §9 conversion — carries an opaque section's without being
+/// told it exists. Never written as such: the section codec writes
+/// [fragmentKey]'s value back as the fragment, byte for byte.
+abstract final class WebworkOpaqueBody {
+  /// The stored `type:` value this build did not know.
+  static const String typeKey = 'type';
+
+  /// The fragment text the section was read from.
+  static const String fragmentKey = 'fragment';
+
+  /// The body of an opaque section of [typeName] read from [fragment].
+  static Map<String, Object?> of(String typeName, String fragment) =>
+      {typeKey: typeName, fragmentKey: fragment};
 }
 
 /// A child slot of a section: a `$ref` entry, optionally marked as embedded
@@ -222,6 +268,21 @@ class WebworkSection {
 
   WebworkSectionType get type => _type;
   WebworkSectionType _type;
+
+  /// The type as it is written — [type]'s name, or, for an opaque section, the
+  /// name it was read with (D6 §1).
+  String get typeName => _type == WebworkSectionType.unknown
+      ? (_content[WebworkOpaqueBody.typeKey] as String? ?? '')
+      : _type.name;
+
+  /// Whether this is an opaque section: one whose type this build does not
+  /// know, kept verbatim and never edited (D6 §1).
+  bool get isOpaque => _type == WebworkSectionType.unknown;
+
+  /// An opaque section's stored fragment, verbatim; null for every other.
+  String? get opaqueFragment => isOpaque
+      ? _content[WebworkOpaqueBody.fragmentKey] as String?
+      : null;
 
   /// Unmodifiable — write through `WebworkDocument.updateCategories`.
   List<String> get categories => _categories;

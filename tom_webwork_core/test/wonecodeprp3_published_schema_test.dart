@@ -295,12 +295,12 @@ void main() {
       // new branch unvalidated.
       expect(
         sections.keys.toSet(),
-        WebworkSectionType.values.toSet(),
+        WebworkSectionType.authorable.toSet(),
         reason: 'every §2.2 type needs a representative fragment',
       );
     });
 
-    for (final type in WebworkSectionType.values) {
+    for (final type in WebworkSectionType.authorable) {
       test('${type.name} fragment validates', () {
         expectSectionConforms(sections[type]!);
       });
@@ -605,7 +605,7 @@ void main() {
         (type: 'password', content: '{}', pointer: '#'),
       ];
 
-      expect(cases.length, WebworkSectionType.values.length,
+      expect(cases.length, WebworkSectionType.authorable.length,
           reason: 'every per-type branch is covered, or the sweep is a sample '
               'wearing the name of a proof');
 
@@ -668,17 +668,34 @@ void main() {
       );
     });
 
-    test('an unknown section type is rejected by the enum', () {
+    test('WONEQR44-1d: an unknown section type validates as an opaque '
+        'section, held to the common fields alone [1004]', () {
+      // D6 §1 / D1 §2.2: a type this build does not know is a section a later
+      // build wrote. It loads opaque and round-trips byte-for-byte, so the
+      // published schema must not call its fragment invalid — this test used
+      // to assert the opposite. Its body is whatever the later build put
+      // there; the branches constrain only the nine known types.
+      expectMatchesSchema(
+        sectionSchema,
+        'id: $idText\n'
+        'type: diagram\n'
+        'headline: Not yet a type\n'
+        'created: 2026-08-02T10:30:00.000Z\n'
+        'modified: 2026-08-02T10:30:00.000Z\n'
+        'content: {nodes: [{shape: box}], edges: []}\n',
+        what: 'A later build\'s diagram type',
+      );
+      // The common fields still bind it: the type is a non-empty name.
       late Object error;
       try {
         expectMatchesSchema(
           sectionSchema,
           'id: $idText\n'
-          'type: diagram\n'
-          'headline: Not yet a type\n'
+          'type: ""\n'
+          'headline: Typeless\n'
           'created: 2026-08-02T10:30:00.000Z\n'
           'modified: 2026-08-02T10:30:00.000Z\n',
-          what: 'Deferred diagram type',
+          what: 'Empty type',
         );
         fail('expected the schema check to fail');
       } catch (e) {
@@ -728,7 +745,7 @@ void main() {
             reason: '§2.4: the fragment is byte-identical across modes');
         validated++;
       }
-      expect(validated, WebworkSectionType.values.length - 1);
+      expect(validated, WebworkSectionType.authorable.length - 1);
     });
   });
 

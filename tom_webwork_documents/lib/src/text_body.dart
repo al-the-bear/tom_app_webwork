@@ -116,19 +116,21 @@ class WebworkTextSectionBody extends StatelessWidget {
             text,
             style: const TextStyle(fontStyle: FontStyle.italic),
           ),
-        WebworkEmbedBlock(:final ref) => ref.sectionId.isEmpty
-            ? const Text('[webwork-embed without ref]')
-            : WebworkEmbedView(
-                refString: ref.encode(),
-                scope: data.scope,
-                // The nested section renders one level below this one. At
-                // depth 0 that is level 1, the first level a host can offer.
-                depth: data.depth + 1,
-                // Forwarded, not reconstructed: the frame put this section
-                // into the path before calling here, so the D5 §6 cycle
-                // guard survives the hop out of the frame and back into it.
-                ancestors: data.ancestors,
-              ),
+        // A missing or malformed `ref` never gets here: the projection made
+        // it a marker block, drawn by the arm above (D6 §3.1).
+        WebworkEmbedBlock(:final ref) => WebworkEmbedView(
+            refString: ref.encode(),
+            scope: data.scope,
+            // The nested section renders one level below this one. At
+            // depth 0 that is level 1, the first level a host can offer.
+            depth: data.depth + 1,
+            // Forwarded, not reconstructed: the frame put this section
+            // into the path before calling here, so the D5 §6 cycle
+            // guard survives the hop out of the frame and back into it.
+            ancestors: data.ancestors,
+            // D6 §5: the embed renders under this host path's categories.
+            inheritedCategories: data.categories,
+          ),
       };
 
   Widget _table(WebworkTableBlock table) {

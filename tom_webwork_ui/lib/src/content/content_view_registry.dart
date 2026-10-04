@@ -52,6 +52,18 @@ class WebworkContentViewContext {
   /// block, so the path has to survive the hop out of the frame and back.
   final Set<String> ancestors;
 
+  /// The effective categories of [section] **along this rendering's path**
+  /// (D2 §3.3, D6 §5).
+  ///
+  /// Categories are path-dependent and section-level — a body has no
+  /// per-block categories — so a section embedded in a host renders under the
+  /// host path's effective set, with its own list applied on top, and not
+  /// under whatever path its own document happens to give it. A tab resolves
+  /// it down the slot path it was reached by; the §3.7 frame resolves an
+  /// embed's from its host's ([webworkEffectiveCategories]) and hands it on,
+  /// so a nested embed composes the same way.
+  final Set<String> categories;
+
   /// Called by a body editor when the user edits [section], or null when the
   /// host has nothing to do with that.
   ///
@@ -178,6 +190,7 @@ class WebworkContentViewContext {
     required this.section,
     this.depth = 0,
     this.ancestors = const {},
+    this.categories = const {},
     this.readOnly = false,
     this.onChanged,
     this.annotations,
@@ -201,8 +214,28 @@ class WebworkContentViewContext {
         section: section,
         depth: depth ?? this.depth + 1,
         ancestors: {...ancestors, this.section.id},
+        categories: webworkEffectiveCategories(section, categories),
         readOnly: true,
       );
+}
+
+/// [section]'s effective categories under the [inherited] set of the path
+/// it is drawn on (D2 §3.3 mode rules, D6 §5).
+///
+/// A hand-broken name in the section's list is not a reason to draw nothing:
+/// the list's plain names stand in for the set, as the frame's chip row does.
+Set<String> webworkEffectiveCategories(
+  WebworkSection section,
+  Set<String> inherited,
+) {
+  try {
+    return const WebworkCategoryResolver().apply(section.categories, inherited);
+  } on FormatException {
+    return {
+      for (final name in section.categories)
+        if (!name.startsWith('-')) name.startsWith('+') ? name.substring(1) : name,
+    };
+  }
 }
 
 /// One command a body offers in the section frame's overflow menu (D7 §5.3).
@@ -271,7 +304,13 @@ class WebworkContentViewRegistry {
 
   /// Builds the body for [data], using the registered builder for its type or
   /// the fallback.
+  ///
+  /// An opaque section (D6 §1) is always [WebworkUnsupportedTypeBody]: there
+  /// is no content package for a type this build does not know, and the
+  /// placeholder is not something a composition root may replace with an
+  /// editor — an opaque section is never edited.
   Widget build(BuildContext context, WebworkContentViewContext data) {
+    if (data.section.isOpaque) return WebworkUnsupportedTypeBody(data: data);
     final builder = _builders[data.section.type] ??
         _fallback ??
         _defaultFallback;
@@ -283,6 +322,65 @@ class WebworkContentViewRegistry {
     WebworkContentViewContext data,
   ) =>
       WebworkFallbackSectionBody(data: data);
+}
+
+/// The body of an opaque section (D6 §1): the "unsupported type" placeholder.
+///
+/// It names the type it does not know and says the section is kept as it was
+/// read. It draws nothing of the stored fragment — a later build's fields mean
+/// what that build says, and a dump would invite reading them as this one's —
+/// and offers no editing affordance, in a tab or in an embed alike. The source
+/// view shows the fragment, read-only.
+class WebworkUnsupportedTypeBody extends StatelessWidget {
+  final WebworkContentViewContext data;
+
+  const WebworkUnsupportedTypeBody({super.key, required this.data});
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final section = data.section;
+    return Container(
+      key: const Key('webwork-unsupported-type'),
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        border: Border.all(color: theme.colorScheme.outlineVariant),
+        borderRadius: BorderRadius.circular(6),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Icon(
+            Icons.extension_off_outlined,
+            size: 18,
+            color: theme.colorScheme.onSurfaceVariant,
+          ),
+          const SizedBox(width: 8),
+          Flexible(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(
+                  webworkUnsupportedTypeLabel(section.typeName),
+                  style: theme.textTheme.bodyMedium
+                      ?.copyWith(fontWeight: FontWeight.bold),
+                ),
+                const SizedBox(height: 4),
+                Text(
+                  'This section was written by a version of Webwork that '
+                  'knows the type "${section.typeName}". It is kept exactly '
+                  'as it was read, and saved unchanged.',
+                  style: theme.textTheme.bodySmall,
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
 }
 
 /// The built-in read-only body used when no content package has registered an

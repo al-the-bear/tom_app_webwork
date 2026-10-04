@@ -67,7 +67,13 @@ class WebworkPlainTextEmitter {
     WebworkImageBlock(:final url, :final assetId, :final alt) => [
       '![$alt](${url ?? assetId ?? ''})',
     ],
-    WebworkEmbedBlock(:final blocks) => emit(blocks),
+    // Expanded by the D5 §7 visitor: the embedded section in place, its
+    // headline first. Not expanded — the D6 §5 plain-text projection of a
+    // body — it is the referenced section's headline alone, which the
+    // section's own projection does not repeat.
+    WebworkEmbedBlock(:final blocks, :final headline) => blocks.isEmpty
+        ? [if (headline.isNotEmpty) headline]
+        : emit(blocks),
     WebworkMarkerBlock(:final text) => [text],
     // A page break is a print concern with no plain-text spelling. The
     // block stays in the IR for the backends that do honor it.

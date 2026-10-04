@@ -661,6 +661,10 @@ class WebworkDocument {
       throw ArgumentError.value(
           id, 'id', 'Cannot create section: the document already has one');
     }
+    if (type == WebworkSectionType.unknown) {
+      throw ArgumentError.value(type, 'type',
+          'An opaque section is loaded, never made (D6 §1)');
+    }
     final section = WebworkSection(
       id: id,
       headline: headline,
@@ -868,6 +872,7 @@ class WebworkDocument {
   }) {
     final parent = _requireSection(parentId);
     if (_sameChildren(parent.children, children)) return;
+    _refuseOpaque(parent);
     final inverse = WebworkChildrenEdit.capture(parent: parent, label: label);
     parent.applyChildren = children;
     parent.applyModified = DateTime.now();
@@ -1068,14 +1073,41 @@ class WebworkDocument {
     void Function(WebworkSection section) apply,
   ) {
     final section = _requireSection(id);
+    _refuseOpaque(section);
     final inverse = WebworkSectionEdit.capture(section: section, label: label);
     apply(section);
     if (inverse.matches(section)) return null;
+    if (section.isOpaque) {
+      // A write that made a section opaque — `updateType` to the member that
+      // names no type — is refused: an opaque section is loaded, never made.
+      _applySectionFields(section, inverse);
+      throw StateError(
+        'Section ${section.id} cannot become opaque: a section of a type this '
+        'build does not know is loaded, never made (D6 §1).',
+      );
+    }
     section.applyModified = DateTime.now();
     _dirty = true;
     _record(inverse);
     _emit(WebworkChangeEvent(sectionId: id, kind: kind, origin: origin));
     return inverse;
+  }
+
+  /// The D6 §1 refusal of a write to an opaque section.
+  ///
+  /// An opaque section is held as the fragment it was read from and written
+  /// back byte-for-byte; this build does not know what its fields mean, so it
+  /// cannot change one and still write a fragment the type's own build would
+  /// accept. It can be shown, moved (the slots that reference it belong to
+  /// other sections), deleted and saved — never edited. A program error, as
+  /// misuse of the mutation API is (D2 §8.3).
+  void _refuseOpaque(WebworkSection section) {
+    if (!section.isOpaque) return;
+    throw StateError(
+      'Section ${section.id} is of the type "${section.typeName}", which this '
+      'build does not know. It is kept as it was read and cannot be edited '
+      '(D6 §1).',
+    );
   }
 
   /// The section [id] names, or the [ArgumentError] a call naming a section

@@ -5,11 +5,110 @@ import 'asset.dart';
 import 'ref.dart';
 import 'rich_text_sets.dart';
 import 'section.dart';
+import '../yaml/section_codec.dart' show webworkDeepEquals;
 
 /// Rich-text content schema identifier stored in `content.format` (§5.3): the
 /// body of a `text` section is the `appflowy_editor` document JSON,
 /// YAML-encoded on save.
 const String webworkDocFormat = 'appflowy-doc/1';
+
+/// Names the section a reference points at, or null when it does not resolve
+/// — what lets a projection give an embed its headline (D6 §5).
+typedef WebworkEmbedResolver = WebworkSection? Function(WebworkRef ref);
+
+/// The reference a `webwork_embed` block's stored `ref` holds, or null when it
+/// holds none: absent, not a string, or not a §4.1 reference (D6 §3.1
+/// validation — such a node renders as the D5 §3.3 placeholder).
+WebworkRef? webworkEmbedRef(Object? raw) {
+  if (raw is! String || raw.isEmpty) return null;
+  try {
+    final ref = WebworkRef.parse(raw);
+    return ref.sectionId.isEmpty ? null : ref;
+  } on FormatException {
+    return null;
+  }
+}
+
+/// The placeholder text of an embed whose stored `ref` is [raw] and is not a
+/// reference (D5 §3.3: the marker and the raw ref string).
+String webworkInvalidEmbedLabel(Object? raw) => raw == null
+    ? '[webwork-embed without a reference]'
+    : '[webwork-embed with an invalid reference: $raw]';
+
+/// [blocks] — a `text` body's `content.blocks` — as the write path stores it
+/// (D6 §2.3, §3.1, seam S20). Returns a fresh structure; [blocks] is not
+/// touched.
+///
+/// Two rules, applied on every write of an editor body and nowhere else:
+///
+/// * **Every delta is normalized** ([webworkNormalizeDelta]): adjacent runs
+///   with identical attributes merge, and empty runs go. Without it a body
+///   edited one character at a time stores a run per keystroke.
+/// * **An embed carries no children.** Nesting comes from the referenced
+///   section's own content; nodes stored under a `webwork_embed` block are not
+///   part of the body, and the write drops them.
+///
+/// Everything else — an unknown block, an unknown attribute, a key this build
+/// does not read — is kept as it was (§2.2, §2.3).
+List<Object?> webworkNormalizeTextBlocks(List<Object?> blocks) => [
+      for (final block in blocks) _normalizeBlock(block),
+    ];
+
+Object? _normalizeBlock(Object? block) {
+  if (block is! Map) return block;
+  final out = <String, Object?>{
+    for (final entry in block.entries) '${entry.key}': entry.value,
+  };
+  for (final key in const ['data', 'attributes']) {
+    final data = out[key];
+    if (data is Map && data['delta'] is List) {
+      out[key] = <String, Object?>{
+        for (final entry in data.entries) '${entry.key}': entry.value,
+        'delta': webworkNormalizeDelta(data['delta'] as List),
+      };
+    }
+  }
+  if (out['type'] == webworkEmbedBlockType) {
+    out.remove('children');
+  } else if (out['children'] is List) {
+    out['children'] = webworkNormalizeTextBlocks(out['children'] as List);
+  }
+  return out;
+}
+
+/// A stored delta with adjacent identically-attributed text runs merged and
+/// empty text runs dropped — through the projection's one merge function
+/// ([webworkMergeAdjacentRuns], seam S20).
+///
+/// "Identically attributed" is the **stored** attributes compared whole,
+/// unknown ones included, so a merge never loses or invents an attribute
+/// (§2.3: unknown inline attributes are preserved verbatim). An absent and an
+/// empty `attributes` are the same marks. An operation that is not a plain
+/// text insert — an embedded object, a key this build does not read — is kept
+/// as it is and never merged across.
+List<Object?> webworkNormalizeDelta(List<Object?> delta) =>
+    webworkMergeAdjacentRuns<Object?>(
+      delta,
+      textOf: (op) => op is Map &&
+              op['insert'] is String &&
+              op.keys.every((k) => k == 'insert' || k == 'attributes')
+          ? op['insert'] as String
+          : null,
+      same: (a, b) => _sameAttributes(
+        (a as Map)['attributes'],
+        (b as Map)['attributes'],
+      ),
+      withText: (op, text) => <String, Object?>{
+        for (final entry in (op as Map).entries) '${entry.key}': entry.value,
+        'insert': text,
+      },
+    );
+
+bool _sameAttributes(Object? a, Object? b) {
+  bool none(Object? x) => x == null || (x is Map && x.isEmpty);
+  if (none(a) || none(b)) return none(a) && none(b);
+  return webworkDeepEquals(a, b);
+}
 
 /// The C1 `text` body's **projection** into the D5 §7 IR — the type's own
 /// rendering, and the only one.
@@ -28,11 +127,21 @@ class WebworkRichTextCodec {
   const WebworkRichTextCodec();
 
   /// The blocks of a `text` section body, in document order.
-  List<WebworkSerializedBlock> project(Map<String, Object?> content) {
+  ///
+  /// An embed is projected as a [WebworkEmbedBlock] marking where it sits and
+  /// what it points at; expanding it is the D5 §7 visitor's job. [resolve],
+  /// when given, names the section a reference points at, and the embed then
+  /// carries that section's **headline** — which is all an embed contributes
+  /// to the D6 §5 plain-text projection and to search: the section indexes
+  /// itself.
+  List<WebworkSerializedBlock> project(
+    Map<String, Object?> content, {
+    WebworkEmbedResolver? resolve,
+  }) {
     final blocks = content['blocks'];
     if (blocks is! List) return const [];
     final out = <WebworkSerializedBlock>[];
-    _projectNodes(blocks, 0, out);
+    _projectNodes(blocks, 0, out, resolve);
     return out;
   }
 
@@ -51,8 +160,14 @@ class WebworkRichTextCodec {
   /// The **reader's** flavor: headings keep their `#`, bold keeps its `**`,
   /// because this is what a print, an export or a copy-with-formatting
   /// renders. For the words alone, use [textLines].
-  List<String> plainTextLines(Map<String, Object?> content) =>
-      const WebworkPlainTextEmitter().emit(project(content));
+  ///
+  /// An embed contributes its section's headline alone (D6 §5), which needs
+  /// [resolve]; without one it contributes nothing.
+  List<String> plainTextLines(
+    Map<String, Object?> content, {
+    WebworkEmbedResolver? resolve,
+  }) =>
+      const WebworkPlainTextEmitter().emit(project(content, resolve: resolve));
 
   /// The **undecorated** text of each block, in order.
   ///
@@ -61,17 +176,27 @@ class WebworkRichTextCodec {
   /// for `bold` must not depend on whether it was written bold — and so does a
   /// script asking a block what it says. Both hand-walked the stored block tree
   /// before this, which made three flattenings of one body.
-  List<String> textLines(Map<String, Object?> content) =>
-      [for (final block in project(content)) webworkSerializedBlockText(block)];
+  ///
+  /// An embed contributes its section's headline alone (D6 §5), as in
+  /// [plainTextLines].
+  List<String> textLines(
+    Map<String, Object?> content, {
+    WebworkEmbedResolver? resolve,
+  }) =>
+      [
+        for (final block in project(content, resolve: resolve))
+          webworkSerializedBlockText(block),
+      ];
 
   void _projectNodes(
     List<Object?> nodes,
     int indent,
     List<WebworkSerializedBlock> out,
+    WebworkEmbedResolver? resolve,
   ) {
     for (final node in nodes) {
       if (node is! Map) continue;
-      _projectNode(node, indent, out);
+      _projectNode(node, indent, out, resolve);
     }
   }
 
@@ -79,6 +204,7 @@ class WebworkRichTextCodec {
     Map<Object?, Object?> node,
     int indent,
     List<WebworkSerializedBlock> out,
+    WebworkEmbedResolver? resolve,
   ) {
     final type = node['type'];
     final attributes = node['data'] is Map
@@ -163,15 +289,29 @@ class WebworkRichTextCodec {
         // The projection marks *where* the embed sits and *what* it points at;
         // expanding it is the visitor's job, because only the visitor knows
         // the §6 host level, the depth budget, and the ancestor path.
-        final raw = attributes[webworkEmbedRefKey];
-        out.add(WebworkEmbedBlock(
-          ref: raw is String
-              ? WebworkRef.parse(raw)
-              : const WebworkRef(sectionId: ''),
-          sectionId: '',
-          headline: '',
-          blocks: const [],
-        ));
+        //
+        // A `ref` that is missing or not a §4.1 reference is the D5 §3.3
+        // placeholder (D6 §3.1 validation), carrying what was stored — never
+        // an exception out of a projection every reader of the body runs.
+        final ref = webworkEmbedRef(attributes[webworkEmbedRefKey]);
+        if (ref == null) {
+          out.add(WebworkMarkerBlock(
+            WebworkMarkerKind.unresolvedReference,
+            webworkInvalidEmbedLabel(attributes[webworkEmbedRefKey]),
+          ));
+        } else {
+          final target = resolve?.call(ref);
+          out.add(WebworkEmbedBlock(
+            ref: ref,
+            sectionId: target?.id ?? '',
+            headline: target?.headline ?? '',
+            blocks: const [],
+          ));
+        }
+        // §3.1: an embed carries no editor children. Nesting comes from the
+        // referenced section's own content, never from nodes stored under the
+        // block, so anything stored there is not part of the body.
+        return;
       case null:
         // Outside the set. It degrades to its text and does not disappear: a
         // body written by a newer build must still print.
@@ -182,7 +322,7 @@ class WebworkRichTextCodec {
 
     final children = node['children'];
     if (children is List && children.isNotEmpty) {
-      _projectNodes(children, indent + 1, out);
+      _projectNodes(children, indent + 1, out, resolve);
     }
   }
 

@@ -95,10 +95,45 @@ class WebworkKdbxStore {
   /// asset store, and a TomPass entry, without having been told they exist.
   /// Everything this returns true for is read-skipped **and write-untouched** —
   /// a build that cannot interpret an entry must not be able to destroy it.
+  ///
+  /// **An unknown type is not enough to make an entry a non-section** (D6 §1,
+  /// D1 §6.4 as amended by woneqr44). An entry whose `webwork.content` is a
+  /// section fragment — a mapping whose `type` is the entry's `webwork.type`
+  /// and whose `id` is the entry's UUID — is a section of a type a later build
+  /// added, and loads as an **opaque section**: in the tree, drawn as a
+  /// placeholder, and written back byte-for-byte. Everything else with an
+  /// unknown type — a reserved entry of a later wave, whose content is
+  /// document-scoped data, or anything that does not decode — stays a
+  /// non-section, read-skipped and write-untouched. The reserved types this
+  /// build interprets ([reservedEntryTypes]) are never sections.
   static bool isNonSectionEntry(KdbxEntry entry) {
     final typeName = entry.getString(keyType)?.getText();
     if (typeName == null || typeName.isEmpty) return true;
-    return WebworkSectionType.tryParse(typeName) == null;
+    if (WebworkSectionType.tryParse(typeName) != null) return false;
+    if (reservedEntryTypes.contains(typeName)) return true;
+    return !_isOpaqueSectionEntry(entry, typeName);
+  }
+
+  /// Whether [entry], of the unknown type [typeName], carries a section
+  /// fragment of its own — see [isNonSectionEntry].
+  static bool _isOpaqueSectionEntry(KdbxEntry entry, String typeName) {
+    final fragment = entry.getString(keyContent)?.getText();
+    if (fragment == null || fragment.trim().isEmpty) return false;
+    final Object? decoded;
+    try {
+      decoded = webworkToPlain(yaml.loadYaml(fragment));
+    } on Object {
+      return false;
+    }
+    if (decoded is! Map) return false;
+    final id = decoded['id'];
+    if (decoded['type'] != typeName || id is! String) return false;
+    try {
+      return webworkCanonicalSectionId(id) ==
+          webworkCanonicalFromKdbxUuid(entry.uuid);
+    } on FormatException {
+      return false;
+    }
   }
 
   final KdbxFormat format;
@@ -701,6 +736,14 @@ class WebworkKdbxStore {
     final isPassword = section.type == WebworkSectionType.password;
     fragment = isPassword ? null : fragment ?? codec.encodeChecked(section);
 
+    // An opaque section (D6 §1) whose entry already holds its fragment is not
+    // touched at all — not even its Title or Tags, which a later build set and
+    // this one cannot judge.
+    if (section.isOpaque &&
+        entry.getString(keyContent)?.getText() == fragment) {
+      return;
+    }
+
     // Skip untouched sections so no spurious history entries accumulate.
     if (!isPassword &&
         entry.getString(keyContent)?.getText() == fragment &&
@@ -710,7 +753,7 @@ class WebworkKdbxStore {
 
     entry.setString(KdbxKeyCommon.TITLE, PlainValue(section.headline));
     entry.tags.set(section.categories.join(';'));
-    entry.setString(keyType, PlainValue(section.type.name));
+    entry.setString(keyType, PlainValue(section.typeName));
     if (isPassword) {
       final username = section.content['username'] as String?;
       final password = section.content['password'] as String?;
@@ -937,17 +980,14 @@ class WebworkKdbxStore {
     final typeName = entry.getString(keyType)?.getText() ??
         (throw const WebworkFormatException(
             'the entry has no webwork.type string field'));
-    final WebworkSectionType type;
-    try {
-      type = WebworkSectionType.parse(typeName);
-    } on FormatException catch (e) {
-      throw WebworkFormatException(e.message);
-    }
-    if (type == WebworkSectionType.password) {
+    // An unknown name is an opaque section here — [isNonSectionEntry] has
+    // already let through only the ones whose fragment is section-shaped — and
+    // the fragment's own `type` says so to the codec.
+    if (WebworkSectionType.tryParse(typeName) == WebworkSectionType.password) {
       final tags = entry.tags.get() ?? '';
       return WebworkSection(
         id: id,
-        type: type,
+        type: WebworkSectionType.password,
         headline: entry.getString(KdbxKeyCommon.TITLE)?.getText() ?? '',
         categories: tags.isEmpty ? [] : tags.split(';'),
         created: entry.times.creationTime.get() ?? DateTime.now().toUtc(),
@@ -969,7 +1009,10 @@ class WebworkKdbxStore {
         (throw const WebworkFormatException(
             'the entry has no webwork.content string field'));
     final map = codec.decodeMap(fragment);
-    final section = codec.fromMap(plan == null ? map : plan.migrate(map));
+    // The text goes along: an opaque section (D6 §1) is kept as it was read.
+    final section = plan == null
+        ? codec.fromMap(map, fragment: fragment)
+        : codec.fromMap(plan.migrate(map));
     if (section.id != id) {
       throw WebworkFormatException(
         'the entry UUID $id does not match section id ${section.id} in its '

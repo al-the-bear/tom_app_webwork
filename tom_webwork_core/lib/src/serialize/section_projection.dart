@@ -94,7 +94,28 @@ Map<WebworkSectionType, WebworkSectionProjection> webworkDefaultSectionProjectio
       WebworkSectionType.script: const WebworkScriptCodec().projectBody,
       WebworkSectionType.container: _projectContainer,
       WebworkSectionType.dataset: const WebworkDatasetCodec().projectBody,
+      WebworkSectionType.unknown: _projectOpaque,
     };
+
+/// D6 §1: an opaque section prints as the placeholder it renders as — a
+/// marker naming the type this build does not know, never an empty body that
+/// reads as "this section says nothing", and never the raw fragment.
+List<WebworkSerializedBlock> _projectOpaque(WebworkProjectionContext context) {
+  final type = context.section.typeName;
+  context.warn('Section "${context.section.headline}" is of the type "$type", '
+      'which this build does not know; it is shown as a placeholder.');
+  return [
+    WebworkMarkerBlock(
+      WebworkMarkerKind.unsupportedContent,
+      webworkUnsupportedTypeLabel(type),
+    ),
+  ];
+}
+
+/// The placeholder text of an opaque section of [typeName] (D6 §1) — one
+/// sentence for the print, the renderer and the explorer alike.
+String webworkUnsupportedTypeLabel(String typeName) =>
+    '[unsupported section type "$typeName"]';
 
 /// §7: "container → its children". A container has no body of its own; its
 /// children are the visitor's traversal, not a projection.

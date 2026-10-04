@@ -61,6 +61,8 @@ Map<WebworkSectionType, WebworkGeneratedTextApplier?>
           WebworkSectionType.container: null,
           WebworkSectionType.dataset: null,
           WebworkSectionType.password: null,
+          // An opaque section is never edited (D6 §1).
+          WebworkSectionType.unknown: null,
         };
 
 /// Whether generated text has anywhere to land in a [type] body.

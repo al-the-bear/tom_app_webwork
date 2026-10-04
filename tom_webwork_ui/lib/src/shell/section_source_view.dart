@@ -42,7 +42,8 @@ String webworkSectionSourceText(WebworkSection section) {
 ///
 /// Throws [WebworkSourceEditRefused] — with the model unchanged — when:
 ///
-/// * the section is a password section (D4 §1.3: it has no source view);
+/// * the section is a password section (D4 §1.3: it has no source view), or
+///   an opaque one (D6 §1: it is kept as it was read);
 /// * [text] is not a well-formed YAML mapping, or the codec's decode rejects
 ///   it (a missing or wrongly shaped field, a `$ref` outside the §4.1
 ///   grammar, a tab in a block scalar's indentation);
@@ -71,6 +72,13 @@ void webworkApplySectionSource(
   if (section.type == WebworkSectionType.password) {
     throw const WebworkSourceEditRefused(
       'A password section has no source view.',
+    );
+  }
+  if (section.isOpaque) {
+    throw WebworkSourceEditRefused(
+      'This section is of the type "${section.typeName}", which this version '
+      'of Webwork does not know. It is kept exactly as it was read and cannot '
+      'be edited here.',
     );
   }
 
@@ -373,6 +381,8 @@ class _WebworkSectionSourceViewState extends State<WebworkSectionSourceView> {
               key: const Key('webwork-source-editor'),
               controller: _text,
               focusNode: _focus,
+              // An opaque section is shown, never edited (D6 §1).
+              readOnly: widget.section.isOpaque,
               maxLines: null,
               expands: true,
               textAlignVertical: TextAlignVertical.top,

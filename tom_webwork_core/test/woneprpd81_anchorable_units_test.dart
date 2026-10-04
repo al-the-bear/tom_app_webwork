@@ -137,6 +137,8 @@ void main() {
         WebworkSectionType.script: false,
         WebworkSectionType.container: false,
         WebworkSectionType.password: false,
+        // An opaque section (D6 §1): its units are a later build's.
+        WebworkSectionType.unknown: false,
       };
       expect(hasUnit.keys.toSet(), WebworkSectionType.values.toSet());
       // A type with no unit answers no for *any* id; one with a unit answers

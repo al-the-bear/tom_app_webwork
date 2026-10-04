@@ -108,7 +108,7 @@ class _WebworkSearchPanelState extends State<WebworkSearchPanel> {
                       value: null,
                       child: Text('Any type', overflow: TextOverflow.ellipsis),
                     ),
-                    for (final type in WebworkSectionType.values)
+                    for (final type in WebworkSectionType.authorable)
                       DropdownMenuItem(
                         value: type,
                         child:

@@ -186,6 +186,13 @@ void main() {
           WebworkSectionType.container,
           const {},
         ),
+        // An opaque section (D6 §1), as a store loads one.
+        WebworkSectionType.unknown: const WebworkSectionCodec().decode(
+          'id: $idText\ntype: diagram\nheadline: H\n'
+          'created: 2026-10-04T00:00:00.000Z\n'
+          'modified: 2026-10-04T00:00:00.000Z\n'
+          'content: {blocks: [{id: blk-outer}]}\n',
+        ),
       };
       expect(
         fixtures.keys.toSet(),

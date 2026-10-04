@@ -122,6 +122,14 @@ final DateTime noon = () {
     },
     marker: 'Password sections',
   ),
+  // An opaque section (D6 §1) embeds as its "unsupported type" placeholder.
+  WebworkSectionType.unknown => (
+    content: WebworkOpaqueBody.of(
+      'diagram',
+      'id: $idPart\ntype: diagram\nheadline: Part\n',
+    ),
+    marker: 'unsupported section type "diagram"',
+  ),
 };
 
 WebworkDocument doc(WebworkSectionType type) {

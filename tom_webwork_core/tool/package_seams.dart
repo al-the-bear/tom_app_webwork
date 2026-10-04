@@ -3672,7 +3672,12 @@ List<({String name, String kind})> topLevelDeclarations(String source) {
   ];
   final directive = RegExp(r'^(?:library|import|export|part)\b');
   final accessor = RegExp(r'\b(get|set)\s+(\w+)\s*$');
-  final parameterList = RegExp(r'([A-Za-z_$][\w$]*)\s*(?:<[^()]*>)?\s*\(');
+  // A generic function's own type parameters sit between its name and the
+  // list: `List<T> merge<T>(`. They may nest one level (`<K, List<V>>`) and
+  // never span a `>` — so a return type's arguments are not read as the
+  // function's and its type name as the function's name.
+  final parameterList = RegExp(
+      r'([A-Za-z_$][\w$]*)\s*(?:<(?:[^()<>]|<[^()<>]*>)*>)?\s*\(');
 
   String withoutAnnotations(String header) {
     var h = header.trimLeft();

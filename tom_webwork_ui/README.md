@@ -100,6 +100,29 @@ more than one document at once:
   marker as an editable line and draws the sections beneath the editor, each
   labelled with its marker's line.
 
+  **A reference that does not resolve is a placeholder, never a gap or a
+  crash** (D5 §3.3, D6 §3.1). The marker carries the raw reference and a
+  retry (`webwork-embed-retry`), and says which of two things it is: **not
+  loaded** — the document it names is not open — or **not there** — the
+  document holds no such section. A tap re-resolves; with the shell's
+  referenced set the "not loaded" case loads the document instead, as above.
+  A `ref` that is missing or not a reference at all is a marker naming what
+  was stored (`webwork-embed-invalid`), drawn rather than thrown during build.
+
+  **An embed renders under the host path's categories** (D6 §5).
+  `WebworkContentViewContext.categories` is the section's effective set along
+  the path it is drawn on: a tab resolves it down the slot path it was reached
+  by, the frame applies an embedded section's own list on top of its host's
+  (`webworkEffectiveCategories`) and shows the result as a line of chips, and
+  hands it on, so nested embeds compose. A section's own document path does not
+  enter into it — the same section embedded in two hosts can carry two sets.
+
+  **An opaque section** — a type this build does not know (D6 §1) — is drawn by
+  the registry as `WebworkUnsupportedTypeBody`, the "unsupported type"
+  placeholder, wherever it is drawn and whatever a composition root
+  registered; its source view shows the stored fragment read-only, and a
+  source edit is refused.
+
   `WebworkRenderScope` carries the rooting document, the registry and the `$ref`
   resolver as one value, because §3.7 rendering recurses and every level needs
   all three again. `WebworkAppState.renderScopeFor` builds it

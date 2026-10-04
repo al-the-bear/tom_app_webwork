@@ -15,13 +15,19 @@ class WebworkBlocksCodec {
   ///
   /// `blocks` is the root node's `children` list (the root itself is always
   /// the implicit `page` node, so it is not stored).
+  ///
+  /// The blocks are stored **normalized** ([webworkNormalizeTextBlocks]): every
+  /// delta has its adjacent identically-attributed runs merged (D6 §2.3, seam
+  /// S20), and a `webwork_embed` block is stored without children (§3.1).
+  /// Everything else — an unknown block, an unknown inline attribute — is
+  /// written as the editor holds it, which is as it was read (§2.2, §2.3).
   Map<String, Object?> contentFromDocument(Document document) {
     final root = document.root.toJson();
     final blocks = (root['children'] as List?) ?? const [];
     _stampIds(document.root.children, blocks);
     return <String, Object?>{
       'format': webworkDocFormat,
-      'blocks': webworkToPlain(blocks),
+      'blocks': webworkNormalizeTextBlocks(webworkToPlain(blocks) as List),
     };
   }
 
@@ -103,19 +109,20 @@ class WebworkBlocksCodec {
     return documentFromContent(section.content);
   }
 
-  /// Stores the editor [document] into [section], returning the D2 §7 inverse
-  /// (null when the body was already what it is being set to).
+  /// Stores the editor [document] into [section], answering whether the
+  /// section changed.
   ///
   /// Written through the §2.3 mutation API like every other body write, so an
   /// edit made in the AppFlowy editor reaches the §8.2 stream — and therefore
   /// the search index, the TOC and the dirty indicator — by the same route as
-  /// one made anywhere else.
-  WebworkSectionEdit? storeDocumentInSection(
+  /// one made anywhere else. An embed block the edit deleted takes its child
+  /// slot with it, in the same undo group ([webworkWriteTextBody], D6 §3.3).
+  bool storeDocumentInSection(
     WebworkSection section,
     Document document, {
     String label = 'Edit document',
   }) =>
-      webworkWriteContent(
+      webworkWriteTextBody(
         section,
         contentFromDocument(document),
         label: label,

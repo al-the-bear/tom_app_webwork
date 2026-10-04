@@ -9,6 +9,8 @@ library;
 
 import '../formula/formula_engine.dart';
 import '../formula/formula_rewrite.dart';
+import '../model/change_event.dart';
+import '../model/rich_text.dart' show webworkEmbedRef;
 import '../model/rich_text_sets.dart';
 import '../model/document.dart';
 import '../model/ref.dart';
@@ -65,18 +67,7 @@ List<WebworkRef> webworkBodyRefs(WebworkSection section) {
 
   switch (section.type) {
     case WebworkSectionType.text:
-      void walk(Object? nodes) {
-        if (nodes is! List) return;
-        for (final node in nodes) {
-          if (node is! Map) continue;
-          if (node['type'] == webworkEmbedBlockType) {
-            final data = node['data'] ?? node['attributes'];
-            if (data is Map) add(data[webworkEmbedRefKey]);
-          }
-          walk(node['children']);
-        }
-      }
-      walk(section.content['blocks']);
+      out.addAll(_textBodyRefs(section.content['blocks']));
     case WebworkSectionType.spreadsheet:
       final cells = section.content['cells'];
       if (cells is Map) {
@@ -96,6 +87,90 @@ List<WebworkRef> webworkBodyRefs(WebworkSection section) {
       break;
   }
   return out;
+}
+
+/// The references the `webwork_embed` blocks of a text body's [blocks] hold,
+/// in body order. A malformed one is a D5 §3.3 placeholder, not a reference;
+/// nothing under an embed is body (D6 §3.1).
+List<WebworkRef> _textBodyRefs(Object? blocks) {
+  final out = <WebworkRef>[];
+  void walk(Object? nodes) {
+    if (nodes is! List) return;
+    for (final node in nodes) {
+      if (node is! Map) continue;
+      if (node['type'] == webworkEmbedBlockType) {
+        final data = node['data'] ?? node['attributes'];
+        final ref = data is Map ? webworkEmbedRef(data[webworkEmbedRefKey]) : null;
+        if (ref != null) out.add(ref);
+        continue;
+      }
+      walk(node['children']);
+    }
+  }
+
+  walk(blocks);
+  return out;
+}
+
+/// Writes [content] into the `text` [section] and, **in the same undo
+/// group**, removes the embedded child slot of every `webwork_embed` block
+/// the write took out of the body (D6 §3.3, D5 §3.3).
+///
+/// An embed is a reference, and a reference is a child slot and its place in
+/// the body, written together by core (D5 §3.2). Deleting the block in the
+/// editor is deleting the reference, so the slot goes with it — one step for
+/// undo to put back, and never a slot left with no place, which the §3.7
+/// frame would then draw after the body as an embed the user just deleted.
+/// Only the reference goes: the section it named stays where it is.
+///
+/// A block removed from the body takes **one** `embedded` slot with its
+/// reference, the last one; a reference held by two blocks keeps a slot for
+/// the one that is left. A slot that is not `embedded` — an ordinary
+/// sub-section — was never the block's and is not touched.
+///
+/// Returns whether the write changed anything.
+bool webworkWriteTextBody(
+  WebworkSection section,
+  Map<String, Object?> content, {
+  String label = 'Edit document',
+  WebworkChangeOrigin origin = WebworkChangeOrigin.user,
+}) {
+  final remaining = <WebworkRef, int>{};
+  for (final ref in _textBodyRefs(content['blocks'])) {
+    remaining[ref] = (remaining[ref] ?? 0) + 1;
+  }
+  final removed = <WebworkRef, int>{};
+  for (final ref in _textBodyRefs(section.content['blocks'])) {
+    final left = remaining[ref] ?? 0;
+    if (left > 0) {
+      remaining[ref] = left - 1;
+    } else {
+      removed[ref] = (removed[ref] ?? 0) + 1;
+    }
+  }
+  final children = [...section.children];
+  for (var i = children.length - 1; i >= 0 && removed.isNotEmpty; i--) {
+    final child = children[i];
+    final count = removed[child.ref];
+    if (!child.embedded || count == null) continue;
+    children.removeAt(i);
+    if (count == 1) {
+      removed.remove(child.ref);
+    } else {
+      removed[child.ref] = count - 1;
+    }
+  }
+
+  bool write() {
+    final body = webworkWriteContent(section, content,
+        label: label, origin: origin);
+    final slots = webworkWriteChildren(section, children,
+        label: label, origin: origin);
+    return body != null || slots != null;
+  }
+
+  final document = section.document;
+  return document == null ? write() : document.runGroup(label, write);
 }
 
 /// [section]'s content with every body reference passed through [remap] —
@@ -132,6 +207,7 @@ Map<String, Object?> webworkRemapBodyRefs(
             final data = node['data'] ?? node['attributes'];
             final raw = data is Map ? data[webworkEmbedRefKey] : null;
             if (raw is String) data[webworkEmbedRefKey] = remapString(raw);
+            continue; // D6 §3.1: no children to remap.
           }
           walk(node['children']);
         }

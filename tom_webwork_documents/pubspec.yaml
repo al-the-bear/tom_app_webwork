@@ -12,10 +12,11 @@ environment:
   sdk: ^3.10.8
 
 dependencies:
-  # Published 6.2.0 + a one-line Flutter >= 3.44 compatibility fix
-  # (TextInputClient.onFocusReceived), maintained in our fork per the
-  # opensource-quest pattern. Switch back to pub.dev once upstream releases
-  # a Flutter-3.44-compatible version.
+  # Published 6.2.0 + compatibility commits only (D6 §8), maintained in our
+  # fork per the opensource-quest pattern; everything the fork carries is
+  # listed in appflowy_editor_fork.yaml, which a test holds the pin to.
+  # Switch back to pub.dev once upstream releases a Flutter-3.44-compatible
+  # version.
   appflowy_editor:
     git:
       url: https://github.com/al-the-bear/tom_appflowy_editor.git
