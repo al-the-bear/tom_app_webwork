@@ -693,12 +693,93 @@ class WebworkForgeModule extends ForgeModule {
     return flow(context);
   }
 
-  late final ForgeAction openDocumentAction = ForgeAction(
-    id: 'webwork.openDocument',
-    label: 'Open Webwork Document…',
-    icon: Icons.folder_open_outlined,
+  /// The D12 §3.3 focus of the active Webwork editor's state, or none.
+  WebworkActionFocus _focus() {
+    final app = activeEditor.value?.app;
+    return app == null ? WebworkActionFocus.none : WebworkActionFocus.of(app);
+  }
+
+  /// One `ForgeAction` for a shared [WebworkAction] — generated, never written
+  /// by hand, so Forge offers exactly the standalone app's commands with the
+  /// standalone app's enablement.
+  ///
+  /// Enabled while the active editor is on screen (its flows raise dialogs
+  /// from its rendering) and the table offers the action at its focus.
+  ForgeAction _generated(WebworkAction action) => ForgeAction(
+        id: action.id,
+        label: action.label,
+        icon: action.icon,
+        menu: switch (action.group) {
+          WebworkActionGroup.create => ForgeMenuLocation.file,
+          WebworkActionGroup.fold => ForgeMenuLocation.view,
+          _ => ForgeMenuLocation.edit,
+        },
+        group: 'webwork',
+        execute: (_) => _inActive((context) async {
+          final app = activeEditor.value?.app;
+          if (app == null) return null;
+          final focus = WebworkActionFocus.of(app);
+          if (!action.offeredAt(app, focus)) return null;
+          await action.invoke(context, app, focus);
+          return null;
+        }),
+        isEnabled: () {
+          final app = activeEditor.value?.app;
+          return _hasActiveEditor() &&
+              app != null &&
+              action.offeredAt(app, _focus());
+        },
+        isVisible: () => true,
+        defaultShortcut: switch (action.shortcut) {
+          final s? => ForgeShortcutKey(
+              key: s.key,
+              primaryModifier: true,
+              alt: s.alt,
+              shift: s.shift,
+            ),
+          null => null,
+        },
+        showInContextMenu: true,
+      );
+
+  /// The shared vocabulary, generated from the table in its order.
+  late final List<ForgeAction> sharedActions = [
+    for (final action in webworkActions) _generated(action),
+  ];
+
+  /// The generated action [id].
+  ForgeAction sharedAction(String id) =>
+      sharedActions.firstWhere((a) => a.id == id);
+
+  /// A host-scoped action, drawn with the table's label and icon.
+  ForgeAction _host(
+    String id, {
+    required ForgeMenuLocation menu,
+    required Future<Object?> Function(Map<String, Object> parameters) execute,
+    required bool Function() isEnabled,
+    ForgeShortcutKey? defaultShortcut,
+    bool showInContextMenu = false,
+  }) {
+    final entry = webworkHostAction(id);
+    assert(entry.hosts.contains(WebworkActionHost.forge),
+        '$id is not one of the Forge host\'s actions');
+    return ForgeAction(
+      id: id,
+      label: entry.label,
+      icon: entry.icon,
+      menu: menu,
+      group: 'webwork',
+      execute: execute,
+      isEnabled: isEnabled,
+      isVisible: () => true,
+      defaultShortcut: defaultShortcut,
+      showInContextMenu: showInContextMenu,
+    );
+  }
+
+  late final ForgeAction openDocumentAction = _host(
+    'webwork.openDocument',
     menu: ForgeMenuLocation.file,
-    group: 'webwork',
     execute: (_) async {
       final picked = await FilePicker.platform.pickFiles(
         dialogTitle: 'Open a Webwork document (.webwork.zip / .webwork.kdbx)',
@@ -707,17 +788,13 @@ class WebworkForgeModule extends ForgeModule {
       return path == null ? null : _openPicked(path);
     },
     isEnabled: () => _shell != null,
-    isVisible: () => true,
     defaultShortcut: const ForgeShortcutKey(
         key: LogicalKeyboardKey.keyO, primaryModifier: true, alt: true),
   );
 
-  late final ForgeAction openBundleAction = ForgeAction(
-    id: 'webwork.openBundle',
-    label: 'Open Webwork Folder Bundle…',
-    icon: Icons.folder_outlined,
+  late final ForgeAction openBundleAction = _host(
+    'webwork.openBundle',
     menu: ForgeMenuLocation.file,
-    group: 'webwork',
     execute: (_) async {
       final path = await FilePicker.platform.getDirectoryPath(
         dialogTitle: 'Open a Webwork folder bundle (.webwork)',
@@ -725,61 +802,14 @@ class WebworkForgeModule extends ForgeModule {
       return path == null ? null : _openPicked(path);
     },
     isEnabled: () => _shell != null,
-    isVisible: () => true,
   );
 
-  late final ForgeAction extractAction = ForgeAction(
-    id: 'webwork.extract',
-    label: 'Extract to Section…',
-    icon: Icons.call_split,
-    menu: ForgeMenuLocation.edit,
-    group: 'webwork',
-    execute: (_) => _inActive(runWebworkExtract),
-    isEnabled: _hasActiveEditor,
-    isVisible: () => true,
-    defaultShortcut: const ForgeShortcutKey(
-        key: LogicalKeyboardKey.keyE, primaryModifier: true, alt: true),
-    showInContextMenu: true,
-  );
-
-  late final ForgeAction inlineAction = ForgeAction(
-    id: 'webwork.inline',
-    label: 'Inline Section…',
-    icon: Icons.call_merge,
-    menu: ForgeMenuLocation.edit,
-    group: 'webwork',
-    execute: (_) => _inActive(runWebworkInline),
-    isEnabled: _hasActiveEditor,
-    isVisible: () => true,
-    defaultShortcut: const ForgeShortcutKey(
-        key: LogicalKeyboardKey.keyI, primaryModifier: true, alt: true),
-    showInContextMenu: true,
-  );
-
-  late final ForgeAction insertReferenceAction = ForgeAction(
-    id: 'webwork.insertReference',
-    label: 'Insert Section Reference…',
-    icon: Icons.link,
-    menu: ForgeMenuLocation.edit,
-    group: 'webwork',
-    execute: (_) => _inActive(runWebworkInsertReference),
-    isEnabled: _hasActiveEditor,
-    isVisible: () => true,
-    defaultShortcut: const ForgeShortcutKey(
-        key: LogicalKeyboardKey.keyR, primaryModifier: true, alt: true),
-    showInContextMenu: true,
-  );
-
-  late final ForgeAction conflictsAction = ForgeAction(
-    id: 'webwork.showConflicts',
-    label: 'Show Merge Conflicts',
-    icon: Icons.merge_type,
+  late final ForgeAction conflictsAction = _host(
+    'webwork.showConflicts',
     menu: ForgeMenuLocation.view,
-    group: 'webwork',
     execute: (_) => _inActive((context) => showWebworkMergeView(context,
         locator: activeEditor.value?.documentLocator)),
     isEnabled: _hasActiveEditor,
-    isVisible: () => true,
   );
 
   /// Runs one of the active hosted state's [WebworkShellActions] from its
@@ -798,58 +828,47 @@ class WebworkForgeModule extends ForgeModule {
 
   /// D5 §8 print/export of the active section, through the platform print
   /// path or to an HTML file the shell's save dialog picks.
-  late final ForgeAction printAction = ForgeAction(
-    id: 'webwork.print',
-    label: 'Print or Export Section…',
-    icon: Icons.print_outlined,
+  late final ForgeAction printAction = _host(
+    'webwork.print',
     menu: ForgeMenuLocation.file,
-    group: 'webwork',
     execute: (_) => _hostCommand((a, c) => a.printSection(c)),
     isEnabled: _hasActiveEditor,
-    isVisible: () => true,
     showInContextMenu: true,
   );
 
   /// D5 §7 copy with formatting of the active section — both flavors, in one
   /// act, through the desktop clipboard channel.
-  late final ForgeAction copyFormattedAction = ForgeAction(
-    id: 'webwork.copyFormatted',
-    label: 'Copy Section with Formatting',
-    icon: Icons.content_copy_outlined,
+  late final ForgeAction copyFormattedAction = _host(
+    'webwork.copyFormatted',
     menu: ForgeMenuLocation.edit,
-    group: 'webwork',
     execute: (_) => _hostCommand((a, c) => a.copyWithFormatting(c)),
     isEnabled: _hasActiveEditor,
-    isVisible: () => true,
     showInContextMenu: true,
   );
 
   /// D9 §6.2 iCalendar export of the active calendar or task list, to a file
   /// the shell's save dialog picks.
-  late final ForgeAction exportICalendarAction = ForgeAction(
-    id: 'webwork.exportICalendar',
-    label: 'Export iCalendar…',
-    icon: Icons.event_outlined,
+  late final ForgeAction exportICalendarAction = _host(
+    'webwork.exportICalendar',
     menu: ForgeMenuLocation.file,
-    group: 'webwork',
     execute: (_) => _hostCommand((a, c) => a.exportICalendar(c)),
     isEnabled: _hasActiveEditor,
-    isVisible: () => true,
     showInContextMenu: true,
   );
 
+  /// The host-scoped actions this module contributes, each named in
+  /// [webworkHostActions] as a Forge one.
+  late final List<ForgeAction> hostActions = [
+    openDocumentAction,
+    openBundleAction,
+    conflictsAction,
+    printAction,
+    copyFormattedAction,
+    exportICalendarAction,
+  ];
+
   @override
-  List<ForgeAction> get actions => [
-        openDocumentAction,
-        openBundleAction,
-        extractAction,
-        inlineAction,
-        insertReferenceAction,
-        conflictsAction,
-        printAction,
-        copyFormattedAction,
-        exportICalendarAction,
-      ];
+  List<ForgeAction> get actions => [...sharedActions, ...hostActions];
 
   @override
   List<ForgeShortcutBinding> get shortcuts => [
@@ -858,12 +877,23 @@ class WebworkForgeModule extends ForgeModule {
             ForgeShortcutBinding(action: action, key: action.defaultShortcut!),
       ];
 
+  /// The tree-node, cell, card and section context menus: every shared
+  /// action, applicable where the table says it is offered — at the
+  /// Explorer row, the grid cell or the board card the active editor's
+  /// state reports — and the host commands on any Webwork editor.
   @override
   List<ForgeContextMenuContribution> get contextMenus => [
+        for (final (index, action) in sharedActions.indexed)
+          ForgeContextMenuContribution(
+            action: action,
+            isApplicable: (state) {
+              final editor = state.activeEditor;
+              return editor is ForgeWebworkEditor &&
+                  webworkActions[index]
+                      .appliesTo(WebworkActionFocus.of(editor.app));
+            },
+          ),
         for (final action in [
-          extractAction,
-          inlineAction,
-          insertReferenceAction,
           printAction,
           copyFormattedAction,
           exportICalendarAction,

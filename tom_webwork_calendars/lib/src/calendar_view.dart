@@ -39,6 +39,7 @@ class WebworkCalendarView extends StatefulWidget {
     this.newAppointmentId,
     this.onOpenSection,
     this.initialFocusedDay,
+    this.onActionFocus,
   });
 
   /// The least height the view fills. A bounded height below it is treated as
@@ -90,6 +91,11 @@ class WebworkCalendarView extends StatefulWidget {
   /// taken as they are, whatever zone the value is flagged with. Today when
   /// null.
   final DateTime? initialFocusedDay;
+
+  /// Hands the D12 §3.3 action table the `webwork.calendar.addAppointment`
+  /// this view performs — on the day it has selected — or withdraws it with
+  /// null. `WebworkContentViewContext.onActionFocus`.
+  final ValueChanged<WebworkBodyFocus?>? onActionFocus;
 
   @override
   State<WebworkCalendarView> createState() => WebworkCalendarViewState();
@@ -163,6 +169,23 @@ class WebworkCalendarViewState extends State<WebworkCalendarView> {
     _focusedDay = DateTime(initial.year, initial.month, initial.day);
     _selectedDay = _focusedDay;
     _follow();
+    _reportActionFocus();
+  }
+
+  /// The calendar is a section focus: the action it performs is a new
+  /// appointment on the selected day, read when the action runs.
+  void _reportActionFocus() {
+    final report = widget.onActionFocus;
+    if (report == null) return;
+    report(_createTarget() == null
+        ? null
+        : WebworkBodyFocus(
+            kind: WebworkFocusKind.section,
+            perform: {
+              webworkCalendarAddAppointmentId: () =>
+                  createAppointment(_selectedDay ?? _focusedDay),
+            },
+          ));
   }
 
   @override
@@ -177,6 +200,10 @@ class WebworkCalendarViewState extends State<WebworkCalendarView> {
         !identical(widget.annotations, oldWidget.annotations)) {
       _follow();
     }
+    // Re-reported only when read-only changes: the callback is a new closure
+    // on every parent build, and the action reads the selected day when it
+    // runs rather than when it was reported.
+    if (widget.readOnly != oldWidget.readOnly) _reportActionFocus();
   }
 
   /// The events of one square of the grid.
@@ -222,6 +249,7 @@ class WebworkCalendarViewState extends State<WebworkCalendarView> {
     _documentFeed = null;
     _storeFeed = null;
     widget.onBlockSelected?.call(null);
+    widget.onActionFocus?.call(null);
     super.dispose();
   }
 
@@ -490,8 +518,12 @@ class WebworkCalendarViewState extends State<WebworkCalendarView> {
                 if (canCreate)
                   IconButton(
                     key: const ValueKey('calendar-add'),
-                    tooltip: 'New appointment',
-                    icon: const Icon(Icons.add),
+                    // The D12 §3.3 entry's label and icon: the same command
+                    // both hosts offer, drawn where the calendar puts it.
+                    tooltip: webworkAction(webworkCalendarAddAppointmentId)
+                        .label,
+                    icon: Icon(
+                        webworkAction(webworkCalendarAddAppointmentId).icon),
                     onPressed: () =>
                         createAppointment(_selectedDay ?? _focusedDay),
                   ),

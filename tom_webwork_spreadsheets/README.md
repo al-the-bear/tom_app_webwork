@@ -57,8 +57,12 @@ The **Flutter half of Webwork's spreadsheet content type**, and only that half
   Fill right; *Embed section in cell…* (the shell's picker and cycle refusal),
   *Open section*, *Clear cell* (removes the `$ref` and leaves the section in
   the document); insert a row above or below, delete the row, insert a column
-  left or right, delete the column; *Show as Dart*. Each row and column
-  command is a D7 §6 operation, handed to the render scope's
+  left or right, delete the column; *Show as Dart*. The six row and column
+  commands are the D12 §3.3 table's `webwork.sheet.*` actions — their ids and
+  labels come from `webworkActionsIn(WebworkActionGroup.sheet)`, so Forge's
+  cell menu offers the same six — and the grid reports its current cell
+  (A1 until one is chosen) through `onActionFocus`, performing them itself.
+  Each row and column command is a D7 §6 operation, handed to the render scope's
   `restructureSheet` where there is a shell (so other open documents and the
   annotation anchors follow, as one Undo) and to core's
   `webworkRestructureSheet` where there is not. A read-only grid offers only

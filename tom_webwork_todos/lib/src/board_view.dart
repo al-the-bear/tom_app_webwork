@@ -49,6 +49,7 @@ class WebworkBoardView extends StatefulWidget {
     this.today,
     this.onChanged,
     this.newSectionId,
+    this.onActionFocus,
   });
 
   final WebworkDocument document;
@@ -113,6 +114,11 @@ class WebworkBoardView extends StatefulWidget {
   /// reason `WebworkTodoChecklist.newSectionId` is.
   final String Function()? newSectionId;
 
+  /// Reports the card the user is on to the D12 §3.3 action table, with the
+  /// `webwork.board.moveCard` this board performs for it — or withdraws the
+  /// report with null. `WebworkContentViewContext.onActionFocus`.
+  final ValueChanged<WebworkBodyFocus?>? onActionFocus;
+
   @override
   State<WebworkBoardView> createState() => _WebworkBoardViewState();
 }
@@ -121,6 +127,13 @@ class _WebworkBoardViewState extends State<WebworkBoardView> {
   static const _boardCodec = WebworkBoardCodec();
 
   WebworkBoard get _board => _boardCodec.boardFromSection(widget.section);
+
+  @override
+  void dispose() {
+    // A card focus names this board; it does not outlive it.
+    widget.onActionFocus?.call(null);
+    super.dispose();
+  }
 
   /// Writes the board body back through the D2 §2.3 mutation API.
   ///
@@ -582,6 +595,77 @@ class _WebworkBoardViewState extends State<WebworkBoardView> {
             b.columns.removeAt(from));
       });
 
+  // ── D12 §3.3 card focus and menu ────────────────────────────────────────
+
+  /// Makes [card], in column [column], the place the shared actions act on.
+  void _focusCard(WebworkBoardCard card, int column) {
+    if (widget.readOnly) return;
+    widget.onActionFocus?.call(WebworkBodyFocus(
+      kind: WebworkFocusKind.card,
+      unit: card.anchor.encode(),
+      perform: {
+        webworkBoardMoveCardId: () => _moveCardPrompt(card, column),
+      },
+    ));
+  }
+
+  /// The card's context menu: the board's `webwork.board.*` actions from the
+  /// D12 §3.3 table, performed here — what Forge's card context menu runs.
+  Future<void> _showCardMenu(
+    WebworkBoardCard card,
+    int column,
+    Offset at,
+  ) async {
+    if (widget.readOnly) return;
+    _focusCard(card, column);
+    final overlay =
+        Overlay.of(context).context.findRenderObject()! as RenderBox;
+    final chosen = await showMenu<String>(
+      context: context,
+      position: RelativeRect.fromRect(
+        at & const Size(1, 1),
+        Offset.zero & overlay.size,
+      ),
+      items: [
+        for (final action in webworkActionsIn(WebworkActionGroup.board))
+          PopupMenuItem(
+            key: Key('webwork-card-${action.id}'),
+            value: action.id,
+            child: Text(action.label),
+          ),
+      ],
+    );
+    if (chosen == webworkBoardMoveCardId && mounted) {
+      await _moveCardPrompt(card, column);
+    }
+  }
+
+  /// The non-drag move (§7.1): pick a column, then the same drop a drag
+  /// makes — the same refusals, the same one undo entry.
+  Future<void> _moveCardPrompt(WebworkBoardCard card, int column) async {
+    if (widget.readOnly) return;
+    final board = _board;
+    final target = await showDialog<int>(
+      context: context,
+      builder: (context) => SimpleDialog(
+        key: const Key('webwork-board-move-dialog'),
+        title: Text('Move “${card.title}” to'),
+        children: [
+          for (final (index, c) in board.columns.indexed)
+            SimpleDialogOption(
+              key: Key('webwork-board-move-to-$index'),
+              onPressed: index == column
+                  ? null
+                  : () => Navigator.pop(context, index),
+              child: Text(index == column ? '${c.name} (here)' : c.name),
+            ),
+        ],
+      ),
+    );
+    if (target == null || !mounted) return;
+    _drop(_CardDrag(card, column), target, null);
+  }
+
   // ── §7.2 overlay editor ─────────────────────────────────────────────────
 
   Future<void> _openCard(WebworkBoardCard card) async {
@@ -730,7 +814,13 @@ class _WebworkBoardViewState extends State<WebworkBoardView> {
               onEditCondition: () => _editCondition(index),
               onPinSection: () => _pinSection(index),
               onSort: (key) => _setColumnSort(index, key),
-              onOpenCard: _openCard,
+              onOpenCard: (card) {
+                _focusCard(card, index);
+                unawaited(_openCard(card));
+              },
+              onCardMenu: widget.readOnly
+                  ? null
+                  : (card, at) => _showCardMenu(card, index, at),
             ),
           );
 }
@@ -780,6 +870,7 @@ class _BoardColumnView extends StatelessWidget {
     required this.onPinSection,
     required this.onSort,
     required this.onOpenCard,
+    this.onCardMenu,
   });
 
   final int index;
@@ -794,6 +885,9 @@ class _BoardColumnView extends StatelessWidget {
   final VoidCallback onPinSection;
   final ValueChanged<WebworkBoardSortKey?> onSort;
   final ValueChanged<WebworkBoardCard> onOpenCard;
+
+  /// Opens a card's context menu at a global position; null when read-only.
+  final void Function(WebworkBoardCard card, Offset at)? onCardMenu;
 
   static const double _width = 280;
 
@@ -832,6 +926,10 @@ class _BoardColumnView extends StatelessWidget {
                     columnIndex: index,
                     draggable: !readOnly,
                     onTap: () => onOpenCard(cards[i]),
+                    onMenu: switch (onCardMenu) {
+                      final menu? => (at) => menu(cards[i], at),
+                      null => null,
+                    },
                     onDropBefore: readOnly
                         ? null
                         : (drag) => onDropCard(drag, i),
@@ -957,12 +1055,16 @@ class _CardTile extends StatelessWidget {
     required this.draggable,
     required this.onTap,
     required this.onDropBefore,
+    this.onMenu,
   });
 
   final WebworkBoardCard card;
   final int columnIndex;
   final bool draggable;
   final VoidCallback onTap;
+
+  /// Opens the card's context menu at a global position.
+  final ValueChanged<Offset>? onMenu;
   final void Function(_CardDrag drag)? onDropBefore;
 
   @override
@@ -1007,6 +1109,19 @@ class _CardTile extends StatelessWidget {
       margin: const EdgeInsets.only(bottom: 6),
       child: InkWell(
         onTap: onTap,
+        onSecondaryTapDown: switch (onMenu) {
+          final menu? => (details) => menu(details.globalPosition),
+          null => null,
+        },
+        onLongPress: switch (onMenu) {
+          final menu? => () {
+              final box = context.findRenderObject() as RenderBox?;
+              menu(box == null
+                  ? Offset.zero
+                  : box.localToGlobal(box.size.center(Offset.zero)));
+            },
+          null => null,
+        },
         child: Padding(
           padding: const EdgeInsets.all(8),
           child: Column(

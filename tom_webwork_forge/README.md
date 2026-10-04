@@ -84,7 +84,7 @@ channel from `tom_webwork_desktop` (both injectable — `printHtml`,
 `placeOnClipboard`). The module contributes `webwork.print` (D5 §8),
 `webwork.copyFormatted` (D5 §7) and `webwork.exportICalendar` (D9 §6.2) to the
 File and Edit menus and the editor context menu, disabled while no Webwork
-editor is on screen like the structural actions, and the Explorer view's row
+editor is on screen like the shared actions, and the Explorer view's row
 menu offers print and copy for the row it was opened on. The flows are the
 shell's own; only the host capabilities differ from the standalone root's.
 
@@ -108,11 +108,26 @@ opens the three container forms — a `.webwork` folder, a `.webwork.zip`, a
 reads a file as text (see "Which files it claims" below). Each document opens into its own `WebworkAppState`
 (`webworkForgeDefaultApp`: local-filesystem storage, both codecs, the content
 views), so two Webwork tabs show two documents; closing a tab releases its
-state. The module contributes the `webwork.*` actions (open, open folder
-bundle, extract, inline, insert reference, show conflicts) with shortcuts and
+state. The module contributes the `webwork.*` actions with shortcuts and
 context menus, five side-panel views (Explorer, Search, Outline, Boards,
 Collaboration), a status item and a settings panel — all following the active
 Webwork editor.
+
+**The actions are generated, not written here.** `sharedActions` is one
+`ForgeAction` per entry of `tom_webwork_ui`'s `webworkActions` table — the
+Structure group, *New section*, *Annotations*, *Fold*, the sheet's row and
+column commands, *Move card*, *Add appointment* — with the table's id, label,
+icon and shortcut, enabled exactly when the editor is on screen and the table
+offers the action at the active editor's focus (the Explorer row, the grid
+cell or the board card its state reports), and run through the same `invoke`
+the standalone surfaces call. Every one is also a context-menu contribution,
+applicable where the table says the action applies, so the tree-node, cell
+and card menus are the table's. `hostActions` are the module's own — open,
+open folder bundle, show conflicts, print, copy with formatting, iCalendar
+export — each named in `webworkHostActions` as a Forge one; saving, undo and
+redo are Forge's standard actions. A test drives both hosts to the same focus
+(a text section, a sheet cell, a board card, a calendar, a tree row) and
+compares what each enables (`test/woneqr50_action_vocabulary_test.dart`).
 
 `deactivate()` cancels the module's subscriptions to the shell and releases
 every document it opened, its editor and its state; it saves nothing. Embedded,

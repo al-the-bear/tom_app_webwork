@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/widgets.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 
+import '../actions/action_focus.dart';
 import '../ai/ai_controller.dart';
 import '../collaboration/annotation_controller.dart';
 import '../collaboration/annotation_editors.dart';
@@ -625,6 +626,51 @@ class WebworkAppState extends ChangeNotifier {
   void setBlockSelection(WebworkBlockSelection? selection) {
     if (_blockSelection == selection) return;
     _blockSelection = selection;
+    notifyListeners();
+  }
+
+  // ── D12 §3.3 action focus ──
+
+  /// The Explorer row the user last pointed at, or null once the pointer has
+  /// gone back into an editor. Read through `WebworkActionFocus.of`.
+  WebworkTreeFocus? get treeFocus => _treeFocus;
+  WebworkTreeFocus? _treeFocus;
+
+  /// Reports the Explorer row the user tapped or opened a menu on, or clears
+  /// it with null — what the editor pane does on a pointer down.
+  void setTreeFocus(WebworkTreeFocus? focus) {
+    if (_disposed || _treeFocus == focus) return;
+    _treeFocus = focus;
+    notifyListeners();
+  }
+
+  final Map<(String, String), WebworkBodyFocus> _bodyFocus = {};
+
+  /// What the body of [sectionId] in [locator] last reported about where the
+  /// user is in it, or null.
+  WebworkBodyFocus? bodyFocusFor(String locator, String sectionId) =>
+      _bodyFocus[(locator, sectionId)];
+
+  /// A tab's body reports where the user is in it, or withdraws its report
+  /// with null when it goes away.
+  ///
+  /// Kept per section rather than as one value, unlike [blockSelection]: a
+  /// split shows two bodies at once, and the action focus is the *active*
+  /// tab's — a report from the other pane must not stand in for it.
+  void reportBodyFocus(
+    String locator,
+    String sectionId,
+    WebworkBodyFocus? focus,
+  ) {
+    // A body's withdrawal is deferred past the frame it was disposed in, and
+    // the state may have gone with it.
+    if (_disposed) return;
+    final key = (locator, sectionId);
+    if (focus == null) {
+      if (_bodyFocus.remove(key) == null) return;
+    } else {
+      _bodyFocus[key] = focus;
+    }
     notifyListeners();
   }
 

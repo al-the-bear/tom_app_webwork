@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 
+import '../actions/action_focus.dart';
 import 'render_scope.dart';
 import 'rich_text_commands.dart';
 
@@ -185,6 +186,12 @@ class WebworkContentViewContext {
   /// is replaced cannot withdraw the commands of the body replacing it.
   final VoidCallback Function(WebworkFrameCommandSource source)? onFrameCommands;
 
+  /// Reports where the user is inside this body, and the `webwork.*` actions
+  /// the body performs itself, for the D12 §3.3 action table — or withdraws
+  /// the report with null. Discards by default: only a tab's body is a place
+  /// both hosts' commands act on.
+  final ValueChanged<WebworkBodyFocus?> onActionFocus;
+
   /// The block this rendering opens **on** (D2 §4.1 block id, opaque to the
   /// shell like [onBlockSelected]'s), or null.
   ///
@@ -211,6 +218,7 @@ class WebworkContentViewContext {
     this.onRichTextBody = _discardRichTextBody,
     this.onEmbedSection,
     this.onFrameCommands,
+    this.onActionFocus = _discardActionFocus,
     this.focusBlockId,
   });
 
@@ -288,6 +296,8 @@ typedef WebworkFrameCommandSource = List<WebworkFrameCommand> Function();
 void _discardBlockSelection(String? blockId) {}
 
 void _discardRichTextBody(WebworkRichTextCommandSink? body) {}
+
+void _discardActionFocus(WebworkBodyFocus? focus) {}
 
 /// Builds the body widget for one section. The heavy content packages
 /// (`tom_webwork_documents`, `_spreadsheets`, `_calendars`, …) register these

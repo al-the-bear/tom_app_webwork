@@ -566,11 +566,47 @@ more than one document at once:
   `woneprpd20_store_release_test.dart` drives release, migration, retirement
   and the sync teardown on the test clock; a static test in `tom_webwork_core`
   refuses an awaited cancel.
-- **The Structure group (D4 §2.4, D5 §1–§3)** — `runWebworkExtract`,
-  `runWebworkInline` and `runWebworkInsertReference`, offered by the icon bar
-  and, on the §3.1 reduced phone row, by its overflow menu. One list,
-  `webworkStructureActions`, feeds both, so the two cannot offer different
-  things. They need no host: each writes to a document that is already open.
+- **One `webwork.*` action table (D12 §3.3 / §4.1)** — `webworkActions`
+  (`src/actions/action_table.dart`) is every command a document offers beyond
+  the standard editing set, in both hosts: the Structure group
+  (`webwork.extract`, `webwork.inline`, `webwork.insertReference`),
+  `webwork.newSection` (a section of a chosen type appended to a container;
+  `password` only in a KDBX document, D10 §3), `webwork.annotate` (the D11 §8
+  panel as a dialog), `webwork.toggleFold` (the Explorer row), the six
+  `webwork.sheet.*` row and column commands, `webwork.board.moveCard` and
+  `webwork.calendar.addAppointment`. Each `WebworkAction` has an id, a label,
+  an icon, the focus kinds it applies at, a predicate answering why it is
+  unavailable (`webworkExtractUnavailable` and its siblings, written once) and
+  a `run` over `WebworkAppState`. An action whose work only a body can do —
+  a board's move, a calendar's new appointment — is **performed by the body**,
+  which registers it with its focus report; `invoke` prefers that.
+
+  The **focus** (`WebworkActionFocus.of`) is where the user is: the Explorer
+  row last tapped or right-clicked (`setTreeFocus`; a pointer back in the
+  editor pane clears it), otherwise the active tab and the unit its body
+  reported through `WebworkContentViewContext.onActionFocus` — the grid's
+  current cell (A1 until one is chosen), the board's card, nothing finer for a
+  calendar or a text body. Both hosts render the same panes, so the same
+  reports reach both.
+
+  The standalone surfaces **render from the table**: the icon bar's Structure
+  group (`webwork-action-<id>`, present-but-disabled with the reason as the
+  tooltip) and the §3.1 phone row's overflow menu; the section frame's
+  overflow menu (every other action applying at the tab's focus, then the
+  body's own commands); the Explorer row menu (`webwork-tree-<id>`); the
+  grid's cell menu and the board's card menu (`webwork-card-<id>`). Forge
+  generates its `ForgeAction`s, shortcuts and context menus from the same
+  list (see `tom_webwork_forge`).
+
+  What belongs to a host is **named**, not missing: `webworkHostActions` lists
+  new/open/save/save as/save all, undo/redo, print, copy with formatting, the
+  iCalendar files, merge conflicts, split and the source toggle, each with the
+  hosts that offer it and why; the icon bar draws those buttons with the
+  table's label and icon.
+
+  The Structure flows need no host: each writes to a document that is already
+  open. Run from a tree row they first make that row's section the active
+  tab.
 
   `runWebworkEmbedSection` is the same flow for a body that asks on its own
   behalf (D6 §3.2): the text editor's "Embed section…" reaches it through
@@ -1057,9 +1093,13 @@ A body may hand the frame **its own commands** for an overflow menu
 follows the body's cursor, and gets back the callback that withdraws exactly
 that registration. D7 §5.3 needs this because a context menu is a right-click
 and a tablet has none: a spreadsheet's cell, row and column commands are
-reachable from the frame as well as from the cell. The menu is drawn only
-while a body offers commands, grouped by the part of each command id before
-its first `.`.
+reachable from the frame as well as from the cell. The menu lists the shared
+`webwork.*` actions applying at the tab's focus first (all but the Structure
+group, which the icon bar carries; keyed `webwork-frame-command-<id>`), then
+the body's commands whose ids are not in the table, grouped by the part of
+each id before its first `.`. Every frame at least 160 px wide has it; a
+narrower pane draws it only when the body registered commands, and reaches
+the shared actions from the icon bar and the Explorer instead.
 
 The chips are **editable** (W3): an own chip carries a `×`, and `+add` ends
 the row — or, for a section with no chip and no count, sits on the first row

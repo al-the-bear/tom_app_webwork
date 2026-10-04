@@ -134,7 +134,7 @@ void main() {
     testWidgets('WONEPRPD13-U1: the icon bar offers all three, in order',
         (t) async {
       await open(t, _idText);
-      final ids = ['extract', 'inline', 'insert-reference'];
+      final ids = ['webwork.extract', 'webwork.inline', 'webwork.insertReference'];
       for (final id in ids) {
         expect(find.byKey(Key('webwork-action-$id')), findsOneWidget);
       }
@@ -143,39 +143,39 @@ void main() {
           t.getTopLeft(find.byKey(Key('webwork-action-$id'))).dx,
       ];
       expect(xs, [...xs]..sort());
-      expect(button(t, 'extract').onPressed, isNotNull);
-      expect(button(t, 'insert-reference').onPressed, isNotNull);
+      expect(button(t, 'webwork.extract').onPressed, isNotNull);
+      expect(button(t, 'webwork.insertReference').onPressed, isNotNull);
     });
 
     testWidgets('WONEPRPD13-U2: inline is disabled, with the reason, on a '
         'section that holds no reference', (t) async {
       await open(t, _idText);
-      expect(button(t, 'inline').onPressed, isNull);
-      expect(button(t, 'inline').tooltip, contains('holds no embedded'));
+      expect(button(t, 'webwork.inline').onPressed, isNull);
+      expect(button(t, 'webwork.inline').tooltip, contains('holds no embedded'));
     });
 
     testWidgets('WONEPRPD13-U3: a password section offers none of them, and '
         'says why', (t) async {
       await open(t, _idSecret);
-      expect(button(t, 'extract').onPressed, isNull);
-      expect(button(t, 'extract').tooltip, contains('never extracted'));
-      expect(button(t, 'insert-reference').onPressed, isNull);
+      expect(button(t, 'webwork.extract').onPressed, isNull);
+      expect(button(t, 'webwork.extract').tooltip, contains('never extracted'));
+      expect(button(t, 'webwork.insertReference').onPressed, isNull);
     });
 
     testWidgets('WONEPRPD13-U4: a board sends the reader to the card',
         (t) async {
       await open(t, _idBoard);
-      expect(button(t, 'extract').onPressed, isNull);
-      expect(button(t, 'extract').tooltip, contains('Promote to section'));
+      expect(button(t, 'webwork.extract').onPressed, isNull);
+      expect(button(t, 'webwork.extract').tooltip, contains('Promote to section'));
     });
 
     testWidgets('WONEPRPD13-U5: the phone row holds them in its overflow menu',
         (t) async {
       await open(t, _idText, phone: true);
-      expect(find.byKey(const Key('webwork-action-extract')), findsNothing);
+      expect(find.byKey(const Key('webwork-action-webwork.extract')), findsNothing);
       await t.tap(find.byKey(const Key('webwork-action-overflow')));
       await t.pumpAndSettle();
-      for (final id in ['extract', 'inline', 'insert-reference']) {
+      for (final id in ['webwork.extract', 'webwork.inline', 'webwork.insertReference']) {
         expect(find.byKey(Key('webwork-action-$id')), findsOneWidget);
       }
     });
@@ -185,7 +185,7 @@ void main() {
     testWidgets('WONEPRPD13-U6: the selected blocks leave for a new section, '
         'as one undo entry', (t) async {
       final app = await open(t, _idText);
-      await press(t, 'extract');
+      await press(t, 'webwork.extract');
       expect(find.byKey(const Key('webwork-extract-dialog')), findsOneWidget);
       // The first block is selected to begin with.
       await t.tap(find.byKey(const Key('webwork-extract-confirm')));
@@ -212,7 +212,7 @@ void main() {
         'D107-X1: an extraction leaves the view on the host and names the new '
         'section, with Open (woneprpd107) [0930]', (t) async {
       final app = await open(t, _idText);
-      await press(t, 'extract');
+      await press(t, 'webwork.extract');
       await t.tap(find.byKey(const Key('webwork-extract-confirm')));
       await t.pumpAndSettle();
 
@@ -229,7 +229,7 @@ void main() {
     testWidgets('WONEPRPD13-U7: a selection with a gap is not sent',
         (t) async {
       final app = await open(t, _idText);
-      await press(t, 'extract');
+      await press(t, 'webwork.extract');
       await t.tap(find.byKey(const Key('webwork-extract-unit-b3')));
       await t.pumpAndSettle();
       await t.tap(find.byKey(const Key('webwork-extract-confirm')));
@@ -245,7 +245,7 @@ void main() {
       final app = await open(t, _idText);
       final before =
           Map<String, Object?>.of(section(app, _idText).content);
-      await press(t, 'extract');
+      await press(t, 'webwork.extract');
       await t.tap(find.byKey(const Key('webwork-extract-unit-b2')));
       await t.pumpAndSettle();
       await t.tap(find.byKey(const Key('webwork-extract-target')));
@@ -266,7 +266,7 @@ void main() {
     testWidgets('WONEPRPD13-U9: a target that needs completing opens its '
         'editor', (t) async {
       final app = await open(t, _idText);
-      await press(t, 'extract');
+      await press(t, 'webwork.extract');
       await t.tap(find.byKey(const Key('webwork-extract-target')));
       await t.pumpAndSettle();
       await t.tap(find.byKey(const Key('webwork-extract-target-script')).last);
@@ -281,7 +281,7 @@ void main() {
     testWidgets('WONEPRPD13-U10: the targets offered are the matrix row',
         (t) async {
       await open(t, _idTodos);
-      await press(t, 'extract');
+      await press(t, 'webwork.extract');
       await t.tap(find.byKey(const Key('webwork-extract-target')));
       await t.pumpAndSettle();
       for (final type in WebworkSectionType.values) {
@@ -299,7 +299,7 @@ void main() {
   group('WONEPRPD13 — inline', () {
     Future<WebworkAppState> extracted(WidgetTester t) async {
       final app = await open(t, _idText);
-      await press(t, 'extract');
+      await press(t, 'webwork.extract');
       await t.tap(find.byKey(const Key('webwork-extract-confirm')));
       await t.pumpAndSettle();
       return app;
@@ -309,7 +309,7 @@ void main() {
         'and says what cannot be seen', (t) async {
       final app = await extracted(t);
       final partId = section(app, _idText).children.single.ref.sectionId;
-      await press(t, 'inline');
+      await press(t, 'webwork.inline');
 
       expect(find.byKey(const Key('webwork-inline-unloaded-caveat')),
           findsOneWidget);
@@ -338,7 +338,7 @@ void main() {
       app.workspace.documents[_locator]!
           .insertChild(_idRoot, null, WebworkRef.section(partId));
       await t.pumpAndSettle();
-      await press(t, 'inline');
+      await press(t, 'webwork.inline');
 
       expect(find.byKey(const Key('webwork-inline-shared-warning')),
           findsOneWidget);
@@ -363,7 +363,7 @@ void main() {
     testWidgets('WONEPRPD13-U13: the picker lists the open sections, filters '
         'them, and inserts the pick', (t) async {
       final app = await open(t, _idText);
-      await press(t, 'insert-reference');
+      await press(t, 'webwork.insertReference');
 
       expect(find.byKey(const Key('webwork-section-picker')), findsOneWidget);
       expect(find.byKey(const Key('webwork-pick-$_idTodos')), findsOneWidget);
@@ -391,7 +391,7 @@ void main() {
     testWidgets('WONEPRPD13-U14: a pick that would close a cycle cannot be '
         'made, and the cycle is named', (t) async {
       final app = await open(t, _idText);
-      await press(t, 'insert-reference');
+      await press(t, 'webwork.insertReference');
 
       final root = t.widget<ListTile>(
           find.byKey(const Key('webwork-pick-$_idRoot')));
@@ -407,7 +407,7 @@ void main() {
     testWidgets('WONEPRPD13-U15: a document that cannot be opened offers no '
         'section, and says so', (t) async {
       final app = await open(t, _idText);
-      await press(t, 'insert-reference');
+      await press(t, 'webwork.insertReference');
       await t.enterText(find.byKey(const Key('webwork-pick-locator')),
           'ztmp/no-such-document.webwork');
       await t.runAsync(() async {
@@ -434,7 +434,7 @@ void main() {
           WebworkOpenDocument(locator: 'b.webwork', document: other));
       app.workspace.openSection(locator: _locator, sectionId: _idText);
       await t.pumpAndSettle();
-      await press(t, 'insert-reference');
+      await press(t, 'webwork.insertReference');
       // The list is built lazily, so the row is scrolled to rather than
       // assumed to be built.
       await t.scrollUntilVisible(

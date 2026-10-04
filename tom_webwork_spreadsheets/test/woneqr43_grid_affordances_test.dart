@@ -532,12 +532,12 @@ void main() {
       expect(ids('C1'), containsAllInOrder([
         'cell.embed',
         'cell.clear',
-        'shift.insert-row-above',
-        'shift.insert-row-below',
-        'shift.delete-row',
-        'shift.insert-column-left',
-        'shift.insert-column-right',
-        'shift.delete-column',
+        'webwork.sheet.insertRowAbove',
+        'webwork.sheet.insertRowBelow',
+        'webwork.sheet.deleteRow',
+        'webwork.sheet.insertColumnLeft',
+        'webwork.sheet.insertColumnRight',
+        'webwork.sheet.deleteColumn',
       ]));
       expect(rig.command('C1', 'cell.embed').enabled, isTrue);
       expect(rig.command('C1', 'cell.clear').enabled, isFalse);
@@ -556,7 +556,7 @@ void main() {
         'command [1003]', (tester) async {
       final rig = await pumpGrid(tester, readOnly: true);
       final ids = [for (final c in rig.state.commandsAt(at('C1'))) c.id];
-      expect(ids.where((id) => id.startsWith('shift.')), isEmpty);
+      expect(ids.where((id) => id.startsWith('webwork.sheet.')), isEmpty);
       expect(ids, isNot(contains('cell.embed')));
       expect(ids, isNot(contains('cell.clear')));
       expect(rig.frameCommands, isNull);
@@ -602,7 +602,7 @@ void main() {
       await rig.select(tester, 'A1');
       final source = rig.frameCommands!;
       final insert =
-          source().firstWhere((c) => c.id == 'shift.insert-row-above');
+          source().firstWhere((c) => c.id == 'webwork.sheet.insertRowAbove');
       expect(insert.label, 'Insert row above');
       await insert.run();
       await tester.pumpAndSettle();

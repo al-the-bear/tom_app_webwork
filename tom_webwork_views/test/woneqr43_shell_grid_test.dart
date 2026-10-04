@@ -187,18 +187,18 @@ void main() {
     for (final id in [
       'cell.embed',
       'cell.clear',
-      'shift.insert-row-above',
-      'shift.insert-row-below',
-      'shift.delete-row',
-      'shift.insert-column-left',
-      'shift.insert-column-right',
-      'shift.delete-column',
+      'webwork.sheet.insertRowAbove',
+      'webwork.sheet.insertRowBelow',
+      'webwork.sheet.deleteRow',
+      'webwork.sheet.insertColumnLeft',
+      'webwork.sheet.insertColumnRight',
+      'webwork.sheet.deleteColumn',
     ]) {
       expect(find.byKey(Key('webwork-frame-command-$id')), findsOneWidget,
           reason: id);
     }
     await tester
-        .tap(find.byKey(const Key('webwork-frame-command-shift.insert-row-above')));
+        .tap(find.byKey(const Key('webwork-frame-command-webwork.sheet.insertRowAbove')));
     await tester.pumpAndSettle();
     expect(shell.cell('A2'), {'value': 2});
     expect(shell.cell('A3'), {r'$ref': '#$_idNote'});

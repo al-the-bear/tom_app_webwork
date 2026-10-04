@@ -60,7 +60,11 @@ appointment model (D9, strategy §2.3 C5):
   it opens the appointment editor; on an **occurrence of a series** it opens
   the §4.4 four-action menu at the row — edit or delete this occurrence, edit
   or delete the series — because which of the two the user means is theirs to
-  say. The same menu is the row's trailing button. An event the view cannot
+  say. The same menu is the row's trailing button. The add button is the
+  D12 §3.3 table's `webwork.calendar.addAppointment` (its label and icon), and
+  the view hands that action to the table through `onActionFocus`, performed
+  on the selected day — so the frame's overflow menu and Forge's command
+  reach the same editor. An event the view cannot
   write — a §6.1 sidecar appointment, or anything in a `readOnly` view — opens
   its section over the calendar instead (the overlay pattern), rendered by
   Webwork's own scope-aware renderer. A series whose rule is outside the §4.1

@@ -12,6 +12,8 @@ import '../navigation/breadcrumb.dart';
 import '../navigation/explorer_edits.dart';
 import '../navigation/tree.dart';
 import '../scripting/script_actions.dart';
+import '../actions/action_focus.dart';
+import '../actions/action_table.dart';
 import '../structure/structure_flow.dart';
 import 'app_state.dart';
 import 'section_source_view.dart';
@@ -83,35 +85,41 @@ class _WebworkSectionEditorState extends State<WebworkSectionEditor> {
       document: doc,
       section: section,
     );
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        _FrameBar(
-          tab: tab,
-          doc: doc,
-          section: section,
-          layout: layout,
-          showToggle: section.type != WebworkSectionType.password,
-          commands: _frameCommands,
-        ),
-        const Divider(height: 1),
-        Expanded(
-          child: switch (mode) {
-            WebworkViewMode.rendered => _rendered(context, app, doc, section),
-            WebworkViewMode.source => source,
-            // Rendered where it was, the source opened beside it.
-            WebworkViewMode.split => Row(
-                key: const Key('webwork-split-view'),
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  Expanded(child: _rendered(context, app, doc, section)),
-                  const VerticalDivider(width: 1),
-                  Expanded(child: source),
-                ],
-              ),
-          },
-        ),
-      ],
+    // D12 §3.3: a pointer that goes back into an editor ends the Explorer's
+    // claim on the action focus, so the commands judge this section again.
+    // A listener, not a gesture: it must not compete with the body's own.
+    return Listener(
+      onPointerDown: (_) => app.setTreeFocus(null),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          _FrameBar(
+            tab: tab,
+            doc: doc,
+            section: section,
+            layout: layout,
+            showToggle: section.type != WebworkSectionType.password,
+            commands: _frameCommands,
+          ),
+          const Divider(height: 1),
+          Expanded(
+            child: switch (mode) {
+              WebworkViewMode.rendered => _rendered(context, app, doc, section),
+              WebworkViewMode.source => source,
+              // Rendered where it was, the source opened beside it.
+              WebworkViewMode.split => Row(
+                  key: const Key('webwork-split-view'),
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Expanded(child: _rendered(context, app, doc, section)),
+                    const VerticalDivider(width: 1),
+                    Expanded(child: source),
+                  ],
+                ),
+            },
+          ),
+        ],
+      ),
     );
   }
 
@@ -182,6 +190,9 @@ class _WebworkSectionEditorState extends State<WebworkSectionEditor> {
           // D7 §5.3: a body's own commands in the frame's overflow menu too,
           // for a tablet, which has no right-click.
           onFrameCommands: _registerFrameCommands,
+          // D12 §3.3: where the user is in the body, for the action table.
+          onActionFocus: (focus) => _deferred(() =>
+              app.reportBodyFocus(tab.documentLocator, section.id, focus)),
           onRichTextBody: (body) => _deferred(() {
             if (body == null) {
               final held =
@@ -225,10 +236,22 @@ class _FrameBar extends StatelessWidget {
   /// chrome.
   static const double _labelledToggleFloor = 440;
 
-  /// Below this the first row has room for the compact toggle and the AI
-  /// button only, so a chipless section's `+add` is left out of it there —
-  /// the source view still edits the list in a pane that narrow.
-  static const double _addInBarFloor = 160;
+  /// Below this the first row has room for the compact toggle, the AI
+  /// button and the overflow menu only, so a chipless section's `+add` is
+  /// left out of it there — the source view still edits the list in a pane
+  /// that narrow.
+  static const double _addInBarFloor = _overflowFloor + _overflowWidth;
+
+  /// Below this the row has room for the compact toggle and the AI button
+  /// only, so the overflow menu is drawn only when the body registered
+  /// commands of its own (D7 §5.3, as before the D12 §3.3 actions joined it).
+  /// The shared actions stay reachable there from the icon bar, the
+  /// Explorer's row menu and — hosted — Forge's menus.
+  static const double _overflowFloor = 160;
+
+  /// What the overflow menu takes from the row. Every frame wide enough has
+  /// one: the D12 §3.3 actions apply to every section.
+  static const double _overflowWidth = 48;
 
   /// What the `+add` icon takes from the row, toggle included in the sum.
   static const double _addWidth = 48;
@@ -255,9 +278,12 @@ class _FrameBar extends StatelessWidget {
       // drops its labels rather than push the row past its constraint.
       child: LayoutBuilder(
         builder: (context, constraints) {
+          final overflowInBar = constraints.maxWidth >= _overflowFloor;
           final addInBar = !badges && constraints.maxWidth >= _addInBarFloor;
           final labelled = constraints.maxWidth >=
-              _labelledToggleFloor + (addInBar ? _addWidth : 0);
+              _labelledToggleFloor +
+                  (overflowInBar ? _overflowWidth : 0) +
+                  (addInBar ? _addWidth : 0);
           return Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             mainAxisSize: MainAxisSize.min,
@@ -308,9 +334,13 @@ class _FrameBar extends StatelessWidget {
                   WebworkScriptActionButton(tab: tab),
                   ValueListenableBuilder(
                     valueListenable: commands,
-                    builder: (context, source, _) => source == null
-                        ? const SizedBox.shrink()
-                        : WebworkFrameOverflowMenu(source: source),
+                    builder: (context, source, _) =>
+                        source == null && !overflowInBar
+                            ? const SizedBox.shrink()
+                            : WebworkFrameOverflowMenu(
+                                tab: tab,
+                                source: source,
+                              ),
                   ),
                 ],
               ),
@@ -330,36 +360,69 @@ class _FrameBar extends StatelessWidget {
       };
 }
 
-/// The section frame's overflow menu: the commands the body offers at the
-/// moment it opens (D7 §5.3), grouped as their ids say.
+/// The section frame's overflow menu (D7 §5.3, D12 §3.3): the shared
+/// `webwork.*` actions offered at this tab's focus — everything but the
+/// Structure group, which the icon bar carries — and then the commands the
+/// body offers itself that are not in the table, grouped as their ids say.
+///
+/// Both lists are read when the menu opens, not when it was built: what
+/// applies depends on where the body's cursor is at that moment.
 class WebworkFrameOverflowMenu extends StatelessWidget {
-  final WebworkFrameCommandSource source;
+  final WebworkTab tab;
 
-  const WebworkFrameOverflowMenu({super.key, required this.source});
+  /// The body's own commands, or null when it registered none.
+  final WebworkFrameCommandSource? source;
+
+  const WebworkFrameOverflowMenu({super.key, required this.tab, this.source});
 
   @override
-  Widget build(BuildContext context) => PopupMenuButton<WebworkFrameCommand>(
+  Widget build(BuildContext context) =>
+      PopupMenuButton<Future<void> Function()>(
         key: const Key('webwork-frame-overflow'),
         tooltip: 'More commands',
         icon: const Icon(Icons.more_vert),
-        itemBuilder: (context) {
-          final items = <PopupMenuEntry<WebworkFrameCommand>>[];
-          String? group;
-          for (final command in source()) {
-            if (group != null && command.group != group) {
+        itemBuilder: (menuContext) {
+          final app = WebworkAppState.of(context);
+          final focus = WebworkActionFocus.forTab(app, tab);
+          final items = <PopupMenuEntry<Future<void> Function()>>[];
+          Object? group;
+          void divide(Object next) {
+            if (group != null && next != group) {
               items.add(const PopupMenuDivider());
             }
-            group = command.group;
+            group = next;
+          }
+
+          for (final action in webworkActionsAt(focus)) {
+            if (action.group == WebworkActionGroup.structure) continue;
+            divide(action.group);
+            final reason = action.unavailable(app, focus);
+            items.add(PopupMenuItem(
+              key: Key('webwork-frame-command-${action.id}'),
+              value: () => action.invoke(context, app, focus),
+              enabled: reason == null,
+              child: reason == null
+                  ? Text(webworkSheetActionLabel(action, focus.cell))
+                  : Tooltip(
+                      message: reason,
+                      child: Text(webworkSheetActionLabel(action, focus.cell)),
+                    ),
+            ));
+          }
+          final shared = {for (final a in webworkActions) a.id};
+          for (final command in source?.call() ?? const <WebworkFrameCommand>[]) {
+            if (shared.contains(command.id)) continue;
+            divide(command.group);
             items.add(PopupMenuItem(
               key: Key('webwork-frame-command-${command.id}'),
-              value: command,
+              value: command.run,
               enabled: command.enabled,
               child: Text(command.label),
             ));
           }
           return items;
         },
-        onSelected: (command) => command.run(),
+        onSelected: (run) => run(),
       );
 }
 

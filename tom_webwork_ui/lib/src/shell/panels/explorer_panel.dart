@@ -4,6 +4,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 
+import '../../actions/action_focus.dart';
+import '../../actions/action_table.dart';
 import '../../lifecycle/close_flow.dart';
 import '../../navigation/explorer_bulk_flow.dart';
 import '../../navigation/explorer_controller.dart';
@@ -385,6 +387,8 @@ class _TreeRowState extends State<_TreeRow> {
       return;
     }
     explorer.select(locator, node.sectionId);
+    // D12 §3.3: this row is now where the commands act, in both hosts.
+    app.setTreeFocus(WebworkTreeFocus(locator: locator, node: node));
     // A row standing for a section of another open document opens it there,
     // where it can be edited, rather than as a tab of a document that does
     // not hold it.
@@ -623,18 +627,22 @@ class _TreeRowState extends State<_TreeRow> {
     return {node.sectionId};
   }
 
-  /// The §7/§8 actions, on the node they were invoked on, and the §6.1 bulk
+  /// The row's menu: the shared `webwork.*` actions offered at this node
+  /// (D12 §3.3 — the same table Forge's commands are generated from), then the
+  /// §7/§8 host commands on the node they were invoked on, and the §6.1 bulk
   /// operations on the selection the node belongs to.
   ///
-  /// The two export commands are host commands and are offered only when a
-  /// host is bound — an item that can never work is worse than an absent one.
-  /// Document properties (D4 §5.1, woneprpd110) need no host, so the menu
-  /// always has at least that.
+  /// The host commands are offered only when a host is bound — an item that
+  /// can never work is worse than an absent one. Document properties (D4
+  /// §5.1, woneprpd110) need no host, so the menu always has at least that.
   Future<void> _showRowMenu(WebworkAppState app, Offset at) async {
     final actions = app.actions;
     final targets = _targets(app);
     final deletable = _held &&
         targets.any((id) => id != widget.document.rootId);
+    app.setTreeFocus(WebworkTreeFocus(locator: locator, node: node));
+    final focus = WebworkActionFocus.treeNode(app, locator, node);
+    final shared = webworkActionsAt(focus).toList();
     final overlay =
         Overlay.of(context).context.findRenderObject()! as RenderBox;
     final choice = await showMenu<String>(
@@ -644,25 +652,36 @@ class _TreeRowState extends State<_TreeRow> {
         Offset.zero & overlay.size,
       ),
       items: [
-        if (actions != null) ...const [
+        for (final (index, action) in shared.indexed) ...[
+          if (index > 0 && shared[index - 1].group != action.group)
+            const PopupMenuDivider(),
           PopupMenuItem(
-            key: Key('webwork-tree-print'),
+            key: Key('webwork-tree-${action.id}'),
+            value: action.id,
+            enabled: action.unavailable(app, focus) == null,
+            child: Text(action.label),
+          ),
+        ],
+        if (shared.isNotEmpty) const PopupMenuDivider(),
+        if (actions != null) ...[
+          PopupMenuItem(
+            key: const Key('webwork-tree-print'),
             value: 'print',
-            child: Text('Print or export…'),
+            child: Text('${webworkHostAction('webwork.print').label}…'),
           ),
           PopupMenuItem(
-            key: Key('webwork-tree-copy-formatted'),
+            key: const Key('webwork-tree-copy-formatted'),
             value: 'copy',
-            child: Text('Copy with formatting'),
+            child: Text(webworkHostAction('webwork.copyFormatted').label),
           ),
         ],
         // D4 §4.4: the document of the row, which need not be the active
         // tab's. A host command — only a host can say where the copy goes.
         if (actions != null)
-          const PopupMenuItem(
-            key: Key('webwork-tree-save-as'),
+          PopupMenuItem(
+            key: const Key('webwork-tree-save-as'),
             value: 'save-as',
-            child: Text('Save as…'),
+            child: Text(webworkHostAction('webwork.saveAs').label),
           ),
         if (_held)
           PopupMenuItem(
@@ -695,6 +714,11 @@ class _TreeRowState extends State<_TreeRow> {
       ],
     );
     if (choice == null || !mounted) return;
+    final chosen = shared.where((a) => a.id == choice).firstOrNull;
+    if (chosen != null) {
+      await chosen.invoke(context, app, focus);
+      return;
+    }
     // The row's own section id, not the active tab's: that difference is the
     // entire reason the commands take one.
     //

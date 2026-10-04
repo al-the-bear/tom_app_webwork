@@ -111,9 +111,8 @@ void main() {
         ]),
       );
       expect(module.contextMenus.map((c) => c.action.id), [
-        'webwork.extract',
-        'webwork.inline',
-        'webwork.insertReference',
+        // woneqr50 item 3: every shared action, generated from the table.
+        for (final action in webworkActions) action.id,
         // woneqr28: the D5 §7/§8 and D9 §6.2 host commands.
         'webwork.print',
         'webwork.copyFormatted',
@@ -247,7 +246,7 @@ void main() {
       ))!;
       await tester.runAsync(_settle);
       expect(
-        h.module.extractAction.isEnabled(),
+        h.module.sharedAction('webwork.insertReference').isEnabled(),
         isFalse,
         reason: 'no rendering to raise the dialog from',
       );
@@ -257,8 +256,11 @@ void main() {
         ),
       );
       await tester.pumpAndSettle();
-      expect(h.module.extractAction.isEnabled(), isTrue);
-      expect(h.module.inlineAction.isEnabled(), isTrue);
+      expect(h.module.sharedAction('webwork.insertReference').isEnabled(),
+          isTrue);
+      // woneqr50 item 3: the standalone predicates, not "an editor is on
+      // screen" alone — a root that embeds nothing has nothing to inline.
+      expect(h.module.sharedAction('webwork.inline').isEnabled(), isFalse);
     });
   });
 }

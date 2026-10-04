@@ -121,6 +121,7 @@ class WebworkSheetGrid extends StatefulWidget {
     this.readOnly = false,
     this.onEmbedSection,
     this.onFrameCommands,
+    this.onActionFocus,
   });
 
   /// The spreadsheet section (type must be [WebworkSectionType.spreadsheet]).
@@ -161,6 +162,12 @@ class WebworkSheetGrid extends StatefulWidget {
   /// (D7 §5.3) — `WebworkContentViewContext.onFrameCommands`.
   final VoidCallback Function(WebworkFrameCommandSource source)?
   onFrameCommands;
+
+  /// Reports the current cell to the D12 §3.3 action table, with the sheet's
+  /// row and column actions performed here — `WebworkContentViewContext
+  /// .onActionFocus`. A sheet always has a current cell for the commands,
+  /// A1 until one is chosen, as the frame menu always has.
+  final ValueChanged<WebworkBodyFocus?>? onActionFocus;
 
   @override
   State<WebworkSheetGrid> createState() => WebworkSheetGridState();
@@ -212,6 +219,29 @@ class WebworkSheetGridState extends State<WebworkSheetGrid> {
     _load();
     _listen();
     _registerFrameCommands();
+    active.addListener(_reportActionFocus);
+    _reportActionFocus();
+  }
+
+  /// The cell the commands act on: the active one, or A1.
+  CellAddress get _commandCell => active.value ?? const CellAddress(0, 1);
+
+  void _reportActionFocus() {
+    final report = widget.onActionFocus;
+    if (report == null) return;
+    if (widget.readOnly) {
+      report(null);
+      return;
+    }
+    final cell = _commandCell;
+    report(WebworkBodyFocus(
+      kind: WebworkFocusKind.cell,
+      unit: cell.encode(),
+      perform: {
+        for (final action in webworkActionsIn(WebworkActionGroup.sheet))
+          action.id: () => restructure(webworkSheetShiftFor(action.id, cell)!),
+      },
+    ));
   }
 
   void _registerFrameCommands() {
@@ -219,7 +249,7 @@ class WebworkSheetGridState extends State<WebworkSheetGrid> {
     _withdrawFrameCommands = widget.readOnly
         ? null
         : widget.onFrameCommands?.call(
-            () => commandsAt(active.value ?? const CellAddress(0, 1)),
+            () => commandsAt(_commandCell),
           );
   }
 
@@ -278,6 +308,10 @@ class WebworkSheetGridState extends State<WebworkSheetGrid> {
         widget.readOnly != oldWidget.readOnly) {
       _registerFrameCommands();
     }
+    // Re-reported only when read-only changes. The callback itself is a new
+    // closure on every parent build, and re-reporting on that would make the
+    // report, the shell's rebuild and this update chase each other.
+    if (widget.readOnly != oldWidget.readOnly) _reportActionFocus();
     if (!identical(widget.section, oldWidget.section) ||
         !identical(widget.section.content, _seen) ||
         !identical(widget.scope.sheetEngines, oldWidget.scope.sheetEngines)) {
@@ -361,15 +395,6 @@ class WebworkSheetGridState extends State<WebworkSheetGrid> {
   // -------------------------------------------------------------------------
   // Commands (D7 §5.3)
 
-  static const _shiftIds = [
-    'insert-row-above',
-    'insert-row-below',
-    'delete-row',
-    'insert-column-left',
-    'insert-column-right',
-    'delete-column',
-  ];
-
   /// Every command for the cell at [address], in menu order: the clipboard
   /// group, the cell group (*Embed section in cell…*, *Open section*, *Clear
   /// cell*), D7 §6's six row and column commands, and D34 §3.4's *Show as
@@ -431,13 +456,15 @@ class WebworkSheetGridState extends State<WebworkSheetGrid> {
           enabled: occupied,
           run: () async => clear(range),
         ),
+      // D7 §6's row and column commands: the shared `webwork.sheet.*` actions
+      // of the D12 §3.3 table, performed here so the grid redraws at once.
       if (editable)
-        for (final (index, (label, shift))
-            in webworkSheetCommandsAt(address).indexed)
+        for (final action in webworkActionsIn(WebworkActionGroup.sheet))
           WebworkFrameCommand(
-            id: 'shift.${_shiftIds[index]}',
-            label: label,
-            run: () => restructure(shift),
+            id: action.id,
+            label: webworkSheetActionLabel(action, address),
+            run: () =>
+                restructure(webworkSheetShiftFor(action.id, address)!),
           ),
       if (formula != null)
         WebworkFrameCommand(
@@ -991,6 +1018,8 @@ class WebworkSheetGridState extends State<WebworkSheetGrid> {
     // this runs only when the view itself goes away — clearing an anchor that
     // would otherwise outlive the section showing it.
     widget.onBlockSelected?.call(null);
+    widget.onActionFocus?.call(null);
+    active.removeListener(_reportActionFocus);
     _withdrawFrameCommands?.call();
     _detachSelection();
     unawaited(_recalculations?.cancel());
@@ -1153,23 +1182,4 @@ Future<void> showWebworkFormulaAsDart(
       );
     },
   );
-}
-
-/// D7 §5.3's row and column commands for the cell at [address], each with
-/// the D7 §6 operation it performs. Above and left insert at the cell's own
-/// index, which pushes the cell itself along.
-List<(String, WebworkSheetShift)> webworkSheetCommandsAt(CellAddress address) {
-  final row = address.row - 1;
-  final column = address.column;
-  return [
-    ('Insert row above', WebworkSheetShift.insertRows(row)),
-    ('Insert row below', WebworkSheetShift.insertRows(row + 1)),
-    ('Delete row ${address.row}', WebworkSheetShift.deleteRows(row)),
-    ('Insert column left', WebworkSheetShift.insertColumns(column)),
-    ('Insert column right', WebworkSheetShift.insertColumns(column + 1)),
-    (
-      'Delete column ${CellAddress.lettersFromColumnIndex(column)}',
-      WebworkSheetShift.deleteColumns(column),
-    ),
-  ];
 }

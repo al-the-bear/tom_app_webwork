@@ -91,10 +91,8 @@ void main() {
     (tester) async {
       expect(
         [
-          for (final (label, _) in webworkSheetCommandsAt(
-            CellAddress.parse('B3'),
-          ))
-            label,
+          for (final action in webworkActionsIn(WebworkActionGroup.sheet))
+            webworkSheetActionLabel(action, CellAddress.parse('B3')),
         ],
         [
           'Insert row above',
@@ -107,10 +105,8 @@ void main() {
       );
       expect(
         [
-          for (final (_, shift) in webworkSheetCommandsAt(
-            CellAddress.parse('B3'),
-          ))
-            shift,
+          for (final action in webworkActionsIn(WebworkActionGroup.sheet))
+            webworkSheetShiftFor(action.id, CellAddress.parse('B3')),
         ],
         [
           WebworkSheetShift.insertRows(2),

@@ -99,6 +99,13 @@ is scoped to exactly what needs a widget tree.
   starts empty. Tapping a card opens its section over the board in the §7.2
   overlay — for an item card, on that item.
 
+  A tapped or right-clicked card is the D12 §3.3 **card focus**: the board
+  reports it through `onActionFocus` with the `webwork.board.moveCard` it
+  performs — pick a column, then the same drop a drag makes, with the same
+  refusals and one undo entry. A right-click or long press opens the card's
+  menu (`webwork-card-<id>`), drawn from the shared action table's board
+  group, which is also what Forge's card context menu offers.
+
 - **`WebworkTodoBadges`** — the priority / due / estimate / tag badges, defined
   once and worn by both a checklist row and a board card. Two renderings of one
   fact drift.

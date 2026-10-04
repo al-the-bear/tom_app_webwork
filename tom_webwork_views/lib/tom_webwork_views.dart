@@ -144,6 +144,8 @@ void registerWebworkContentViews(WebworkAppState app) {
         author: data.author,
         readOnly: data.readOnly,
         onChanged: data.onChanged,
+        // D12 §3.3: the card the user is on, and the move it performs.
+        onActionFocus: data.onActionFocus,
       ),
     )
     ..register(
@@ -163,6 +165,8 @@ void registerWebworkContentViews(WebworkAppState app) {
         // grid's commands in the frame's overflow menu — both only in a tab.
         onEmbedSection: data.onEmbedSection,
         onFrameCommands: data.onFrameCommands,
+        // D12 §3.3: the current cell and the row and column actions.
+        onActionFocus: data.onActionFocus,
       ),
     )
     // C9. The D33 §3.7 **degraded** editor — monospaced with line numbers, no
@@ -193,6 +197,8 @@ void registerWebworkContentViews(WebworkAppState app) {
         section: data.section,
         readOnly: data.readOnly,
         onChanged: data.onChanged,
+        // D12 §3.3: the new appointment, performed by the calendar.
+        onActionFocus: data.onActionFocus,
       ),
     );
 

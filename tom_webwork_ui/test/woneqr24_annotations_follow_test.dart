@@ -137,7 +137,7 @@ Future<
 
 /// Extracts the first block — the one the dialog starts on.
 Future<String> _extract(WidgetTester t, WebworkDocument doc) async {
-  final button = find.byKey(const Key('webwork-action-extract'));
+  final button = find.byKey(const Key('webwork-action-webwork.extract'));
   await t.ensureVisible(button);
   await t.pumpAndSettle();
   await t.tap(button);
@@ -230,7 +230,7 @@ void main() {
     final created = await _extract(tester, h.doc);
     expect(_ids(h.store, created), ['on-b1']);
 
-    final button = find.byKey(const Key('webwork-action-inline'));
+    final button = find.byKey(const Key('webwork-action-webwork.inline'));
     await tester.ensureVisible(button);
     await tester.pumpAndSettle();
     await tester.tap(button);

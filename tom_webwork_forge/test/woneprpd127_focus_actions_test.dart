@@ -234,7 +234,13 @@ void main() {
       final copied = _captureClipboard(tester);
       await _show(tester, h.editor);
 
-      final cell = find.text('forty-two');
+      // The grid's rendered cell, not the formula bar: since woneqr43 the
+      // bar echoes the selected cell's source in an editable field, so after
+      // the first tap the same text is on screen twice. The cell is the one
+      // drawn as a `Text`; the bar's copy is an `EditableText`.
+      final cell = find.byWidgetPredicate(
+        (widget) => widget is Text && widget.data == 'forty-two',
+      );
       await tester.tap(cell);
       await tester.pumpAndSettle();
       expect(

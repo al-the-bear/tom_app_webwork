@@ -5,7 +5,8 @@ import '../controller/workspace_controller.dart';
 import '../ical/export_flow.dart';
 import '../lifecycle/close_flow.dart';
 import '../lifecycle/save_flow.dart';
-import '../structure/structure_flow.dart';
+import '../actions/action_focus.dart';
+import '../actions/action_table.dart';
 import '../sync/sync_indicator.dart';
 import 'app_state.dart';
 import 'formatting_group.dart';
@@ -47,6 +48,12 @@ class WebworkIconBar extends StatelessWidget {
     final canExport =
         active != null && webworkICalExportScopesFor(active).isNotEmpty;
     final undo = tab == null ? null : app.undoFor(tab.documentLocator);
+    // D12 §3.3: the Structure group is judged where the user is — the
+    // Explorer row last pointed at, or this tab and the unit its body
+    // reported — by the same table Forge's commands are generated from.
+    final focus = WebworkActionFocus.of(app);
+    final structure =
+        webworkActionsIn(WebworkActionGroup.structure).toList();
 
     return SizedBox(
       height: 40,
@@ -78,8 +85,8 @@ class WebworkIconBar extends StatelessWidget {
             // document, and the cluster is not anchored.
             IconButton(
               key: const Key('webwork-action-new'),
-              tooltip: 'New document',
-              icon: const Icon(Icons.note_add_outlined, size: 18),
+              tooltip: _host('webwork.newDocument').label,
+              icon: Icon(_host('webwork.newDocument').icon, size: 18),
               onPressed:
                   actions == null ? null : () => actions.newDocument(context),
             ),
@@ -87,16 +94,16 @@ class WebworkIconBar extends StatelessWidget {
             // *already* open, so this has no second affordance.
             IconButton(
               key: const Key('webwork-action-open'),
-              tooltip: 'Open document',
-              icon: const Icon(Icons.folder_open_outlined, size: 18),
+              tooltip: _host('webwork.openDocument').label,
+              icon: Icon(_host('webwork.openDocument').icon, size: 18),
               onPressed: actions == null
                   ? null
                   : () => actions.openDocument(context),
             ),
             IconButton(
               key: const Key('webwork-action-save'),
-              tooltip: 'Save',
-              icon: const Icon(Icons.save_outlined, size: 18),
+              tooltip: _host('webwork.save').label,
+              icon: Icon(_host('webwork.save').icon, size: 18),
               // Enabled on an active tab alone, unlike its neighbours: saving
               // needs no host, so a shell with no [WebworkShellActions] can still
               // save what it has open.
@@ -112,8 +119,8 @@ class WebworkIconBar extends StatelessWidget {
             if (!compact)
               IconButton(
                 key: const Key('webwork-action-save-as'),
-                tooltip: 'Save as…',
-                icon: const Icon(Icons.drive_file_move_outlined, size: 18),
+                tooltip: _host('webwork.saveAs').label,
+                icon: Icon(_host('webwork.saveAs').icon, size: 18),
                 onPressed: actions == null || !hasActive
                     ? null
                     : () => actions.saveDocumentAs(context),
@@ -124,8 +131,8 @@ class WebworkIconBar extends StatelessWidget {
             if (!compact)
               IconButton(
                 key: const Key('webwork-action-save-all'),
-                tooltip: 'Save all',
-                icon: const Icon(Icons.save_as_outlined, size: 18),
+                tooltip: _host('webwork.saveAll').label,
+                icon: Icon(_host('webwork.saveAll').icon, size: 18),
                 onPressed: !app.workspace.hasDirtyDocuments
                     ? null
                     : () => runWebworkSaveAll(context),
@@ -137,16 +144,16 @@ class WebworkIconBar extends StatelessWidget {
             // than a statement that the action does not apply here.
             IconButton(
               key: const Key('webwork-action-undo'),
-              tooltip: 'Undo',
-              icon: const Icon(Icons.undo, size: 18),
+              tooltip: _host('webwork.undo').label,
+              icon: Icon(_host('webwork.undo').icon, size: 18),
               onPressed: tab == null || undo == null || !undo.canUndo
                   ? null
                   : () => app.undo(tab.documentLocator),
             ),
             IconButton(
               key: const Key('webwork-action-redo'),
-              tooltip: 'Redo',
-              icon: const Icon(Icons.redo, size: 18),
+              tooltip: _host('webwork.redo').label,
+              icon: Icon(_host('webwork.redo').icon, size: 18),
               onPressed: tab == null || undo == null || !undo.canRedo
                   ? null
                   : () => app.redo(tab.documentLocator),
@@ -164,16 +171,16 @@ class WebworkIconBar extends StatelessWidget {
             if (!compact) ...[
               IconButton(
                 key: const Key('webwork-action-print'),
-                tooltip: 'Print or export',
-                icon: const Icon(Icons.print_outlined, size: 18),
+                tooltip: _host('webwork.print').label,
+                icon: Icon(_host('webwork.print').icon, size: 18),
                 onPressed: actions == null || !hasActive
                     ? null
                     : () => actions.printSection(context),
               ),
               IconButton(
                 key: const Key('webwork-action-copy-formatted'),
-                tooltip: 'Copy with formatting',
-                icon: const Icon(Icons.copy_all_outlined, size: 18),
+                tooltip: _host('webwork.copyFormatted').label,
+                icon: Icon(_host('webwork.copyFormatted').icon, size: 18),
                 onPressed: actions == null || !hasActive
                     ? null
                     : () => actions.copyWithFormatting(context),
@@ -205,52 +212,53 @@ class WebworkIconBar extends StatelessWidget {
             // a reader needs. The §3.1 reduced phone row holds them in its
             // overflow menu instead.
             if (compact)
-              PopupMenuButton<WebworkStructureAction>(
+              PopupMenuButton<WebworkAction>(
                 key: const Key('webwork-action-overflow'),
                 tooltip: 'More',
                 icon: const Icon(Icons.more_vert, size: 18),
-                onSelected: (action) => action.run(context),
+                onSelected: (action) => action.invoke(context, app, focus),
                 itemBuilder: (context) => [
-                  for (final action in webworkStructureActions(active))
+                  for (final action in structure)
                     PopupMenuItem(
                       key: Key('webwork-action-${action.id}'),
                       value: action,
-                      enabled: action.unavailable == null,
+                      enabled: action.unavailable(app, focus) == null,
                       child: ListTile(
                         dense: true,
                         leading: Icon(action.icon, size: 18),
                         title: Text(action.label),
-                        subtitle: action.unavailable == null
-                            ? null
-                            : Text(action.unavailable!),
+                        subtitle: switch (action.unavailable(app, focus)) {
+                          final reason? => Text(reason),
+                          null => null,
+                        },
                       ),
                     ),
                 ],
               ),
             if (!compact) ...[
               const VerticalDivider(width: 8, indent: 8, endIndent: 8),
-              for (final action in webworkStructureActions(active))
+              for (final action in structure)
                 IconButton(
                   key: Key('webwork-action-${action.id}'),
-                  tooltip: action.unavailable ?? action.label,
+                  tooltip: action.unavailable(app, focus) ?? action.label,
                   icon: Icon(action.icon, size: 18),
-                  onPressed: action.unavailable != null
+                  onPressed: action.unavailable(app, focus) != null
                       ? null
-                      : () => action.run(context),
+                      : () => action.invoke(context, app, focus),
                 ),
             ],
             if (actions != null && onCalendar)
               IconButton(
                 key: const Key('webwork-action-import-ical'),
-                tooltip: 'Import iCalendar (.ics)',
-                icon: const Icon(Icons.event_available_outlined, size: 18),
+                tooltip: _host('webwork.importICalendar').label,
+                icon: Icon(_host('webwork.importICalendar').icon, size: 18),
                 onPressed: () => actions.importICalendar(context),
               ),
             if (actions != null && canExport)
               IconButton(
                 key: const Key('webwork-action-export-ical'),
-                tooltip: 'Export iCalendar (.ics)',
-                icon: const Icon(Icons.ios_share_outlined, size: 18),
+                tooltip: _host('webwork.exportICalendar').label,
+                icon: Icon(_host('webwork.exportICalendar').icon, size: 18),
                 onPressed: () => actions.exportICalendar(context),
               ),
             // Renders nothing at all in a local-only workspace, so the divider
@@ -266,8 +274,8 @@ class WebworkIconBar extends StatelessWidget {
               const VerticalDivider(width: 8, indent: 8, endIndent: 8),
               IconButton(
                 key: const Key('webwork-action-split-right'),
-                tooltip: 'Split right',
-                icon: const Icon(Icons.splitscreen, size: 18),
+                tooltip: _host('webwork.splitRight').label,
+                icon: Icon(_host('webwork.splitRight').icon, size: 18),
                 onPressed: () => app.workspace.splitRight(),
               ),
               _ToggleSourceButton(tab: tab, section: active),
@@ -279,6 +287,9 @@ class WebworkIconBar extends StatelessWidget {
     );
   }
 }
+
+/// The table's entry for the host-scoped action [id] — its label and icon.
+WebworkHostAction _host(String id) => webworkHostAction(id);
 
 /// The View group's source toggle (D4 §2.4, W5).
 ///
