@@ -388,7 +388,7 @@
       "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
     },
     "todoStatus": {
-      "enum": ["not-started", "in-progress", "blocked", "completed", "cancelled"]
+      "enum": ["not-started", "in-progress", "blocked", "decision-needed", "completed", "cancelled"]
     },
     "todoPriority": {
       "enum": ["low", "medium", "high", "critical"]

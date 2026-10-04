@@ -12,6 +12,7 @@ import 'package:flutter/material.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 import 'package:tom_webwork_ui/tom_webwork_ui.dart';
 
+import 'board_column_dialogs.dart';
 import 'promote_flow.dart';
 import 'todo_badges.dart';
 
@@ -160,7 +161,17 @@ class _WebworkBoardViewState extends State<WebworkBoardView> {
       _pin(drag, target, at);
       return;
     }
-    if (drag.fromColumn == target) return; // A condition column has no order.
+    if (drag.fromColumn == target) {
+      // §7.1: a condition column has no order of its own to drop into — its
+      // sort places every card. Said, rather than swallowed: a drop that does
+      // nothing silently reads as a drop that failed.
+      final sort = column.sort ?? board.sort;
+      _refuse('“${column.name}” orders its cards '
+          '${sort == null ? 'as they appear in the document' : 'by ${sort.name}'}; '
+          'they cannot be reordered by hand. Pin the card into a manual column '
+          'to place it yourself.');
+      return;
+    }
     // Unawaited on purpose: the drop is a fire-and-forget gesture handler, and
     // the write it starts reports its own outcome (a refusal snackbar, or a
     // rebuild). There is nothing for the gesture to do with the future.
@@ -168,17 +179,92 @@ class _WebworkBoardViewState extends State<WebworkBoardView> {
   }
 
   /// Pins a card into a manual column (§5.4/§7.1) — an anchor insert, not an
-  /// item edit. A card already in the column is moved rather than duplicated.
-  void _pin(_CardDrag drag, int target, int? at) =>
-      _mutateBoard('Pin card', (board) {
-        final order = board.columns[target].order;
-        final anchor = drag.card.anchor;
-        final existing = order.indexOf(anchor);
-        if (existing >= 0) order.removeAt(existing);
-        var index = at ?? order.length;
-        if (existing >= 0 && existing < index) index -= 1;
-        order.insert(index.clamp(0, order.length), anchor);
-      });
+  /// item edit. A card already pinned anywhere on this board **moves**: out of
+  /// the manual column it was in, or within this one, in the same body write
+  /// and so the same undo entry (§5.4: at most one manual column).
+  void _pin(_CardDrag drag, int target, int? at) => _mutateBoard(
+        'Pin card',
+        (board) => board.pin(drag.card.anchor, column: target, at: at),
+      );
+
+  /// The non-drag "Pin section…" (§7.1): a picker over the board's scope.
+  Future<void> _pinSection(int index) async {
+    final board = _board;
+    final scope = WebworkBoardProjection.scopeOf(
+      document: widget.document,
+      boardSection: widget.section,
+      documents: widget.scope.documents,
+    );
+    final picked = await showWebworkBoardPinPicker(
+      context,
+      column: board.columns[index].name,
+      sections: [
+        for (final section in scope.values)
+          if (section.type != WebworkSectionType.password) section,
+      ],
+      pinnedIn: (sectionId) {
+        final at = board.manualColumnOf(WebworkCardAnchor(sectionId: sectionId));
+        return at == null ? null : board.columns[at].name;
+      },
+    );
+    if (picked == null) return;
+    _mutateBoard(
+      'Pin section',
+      (b) => b.pin(WebworkCardAnchor(sectionId: picked), column: index),
+    );
+  }
+
+  /// Edits a condition column's `match` (§7.3) as facet chips over the §5.2
+  /// grammar. One body write, so one undo entry.
+  Future<void> _editCondition(int index) async {
+    final column = _board.columns[index];
+    final scope = WebworkBoardProjection.scopeOf(
+      document: widget.document,
+      boardSection: widget.section,
+      documents: widget.scope.documents,
+    );
+    // What the chips offer: the effective categories of the board's scope —
+    // each with its ancestors, since `category:` expands (D2 §3.2) and `docs`
+    // is a meaningful condition when only `docs/api` is assigned — and the
+    // tags its todo items carry. Typed values are accepted as well; a
+    // condition may name a category nothing carries yet.
+    const resolver = WebworkCategoryResolver();
+    const todoCodec = WebworkTodoCodec();
+    final effective = <WebworkDocument, Map<String, Set<String>>>{};
+    final categories = <String>{};
+    final tags = <String>{};
+    for (final section in scope.values) {
+      final owner = section.document ?? widget.document;
+      final paths = (effective[owner] ??= resolver.effectiveByPrimaryPath(
+            owner,
+            documentDefaults: widget.scope.categoryDefaults,
+          ))[section.id] ??
+          const <String>{};
+      for (final path in paths) {
+        final parts = path.split('/');
+        for (var i = 1; i <= parts.length; i++) {
+          categories.add(parts.take(i).join('/'));
+        }
+      }
+      if (section.type == WebworkSectionType.todo) {
+        for (final item in todoCodec.listFromSection(section).items) {
+          tags.addAll(item.tags);
+        }
+      }
+    }
+    final edited = await showWebworkBoardConditionEditor(
+      context,
+      column: column.name,
+      initial: column.match!,
+      knownCategories: categories,
+      knownTags: tags,
+    );
+    if (edited == null) return;
+    _mutateBoard(
+      'Edit column condition',
+      (b) => b.columns[index].match = edited,
+    );
+  }
 
   /// Applies a condition-directed drop (§7.1): the derived facet edit on the
   /// **item**, and the un-pin from every manual column, as one group.
@@ -196,9 +282,19 @@ class _WebworkBoardViewState extends State<WebworkBoardView> {
       return;
     }
 
-    final section = widget.document.sections[card.sectionId];
-    if (section == null) {
+    final section = card.section;
+    if (section == null || section.document == null) {
       _refuse('The card\'s section is no longer in this document.');
+      return;
+    }
+    if (!identical(section.document, widget.document)) {
+      // A transcluded section (§6.1) is part of what the board shows, and its
+      // items are cards — but its writes belong to its own document's history,
+      // and a drop is one gesture with one undo entry here. Edited where it
+      // lives instead, which the overlay offers.
+      _refuse('“${card.title}” lives in another document that this one '
+          'transcludes; change it there. Pinning it into a manual column '
+          'works here.');
       return;
     }
 
@@ -493,8 +589,15 @@ class _WebworkBoardViewState extends State<WebworkBoardView> {
       _refuse('This card\'s target no longer exists: ${card.rawReference}');
       return;
     }
-    final section = widget.document.sections[card.sectionId];
+    final section = card.section;
     if (section == null) return;
+    // §7.2: an item card opens its todo section *with the item focused*. Only
+    // a body item is a row of that section; an anchored todo hangs on the
+    // section from outside and has no row to focus.
+    final focus = card.kind == WebworkCardKind.item &&
+            card.source == WebworkIndexSource.section
+        ? card.itemId
+        : null;
     await showDialog<void>(
       context: context,
       builder: (context) => Dialog(
@@ -539,9 +642,11 @@ class _WebworkBoardViewState extends State<WebworkBoardView> {
                 child: SingleChildScrollView(
                   padding: const EdgeInsets.all(16),
                   child: WebworkSectionView(
+                    key: Key('webwork-board-overlay-${card.anchor.encode()}'),
                     section: section,
                     depth: 1,
                     scope: widget.scope,
+                    focusBlockId: focus,
                   ),
                 ),
               ),
@@ -566,6 +671,7 @@ class _WebworkBoardViewState extends State<WebworkBoardView> {
       annotations: widget.annotations,
       today: widget.today,
       documentDefaults: widget.scope.categoryDefaults,
+      documents: widget.scope.documents,
     );
 
     // The columns fill what is left where there is a bottom to fill to, and
@@ -621,6 +727,8 @@ class _WebworkBoardViewState extends State<WebworkBoardView> {
               onRename: () => _renameColumn(index),
               onDelete: () => _deleteColumn(index),
               onConvert: () => _convertColumn(index),
+              onEditCondition: () => _editCondition(index),
+              onPinSection: () => _pinSection(index),
               onSort: (key) => _setColumnSort(index, key),
               onOpenCard: _openCard,
             ),
@@ -668,6 +776,8 @@ class _BoardColumnView extends StatelessWidget {
     required this.onRename,
     required this.onDelete,
     required this.onConvert,
+    required this.onEditCondition,
+    required this.onPinSection,
     required this.onSort,
     required this.onOpenCard,
   });
@@ -680,6 +790,8 @@ class _BoardColumnView extends StatelessWidget {
   final VoidCallback onRename;
   final VoidCallback onDelete;
   final VoidCallback onConvert;
+  final VoidCallback onEditCondition;
+  final VoidCallback onPinSection;
   final ValueChanged<WebworkBoardSortKey?> onSort;
   final ValueChanged<WebworkBoardCard> onOpenCard;
 
@@ -763,11 +875,25 @@ class _BoardColumnView extends StatelessWidget {
                 'rename' => onRename(),
                 'delete' => onDelete(),
                 'convert' => onConvert(),
+                'condition' => onEditCondition(),
+                'pin' => onPinSection(),
                 'sort-none' => onSort(null),
                 _ => onSort(WebworkBoardSortKey.parse(value)),
               },
               itemBuilder: (context) => [
                 const PopupMenuItem(value: 'rename', child: Text('Rename…')),
+                if (column.manual)
+                  const PopupMenuItem(
+                    key: Key('webwork-board-pin-section'),
+                    value: 'pin',
+                    child: Text('Pin section…'),
+                  )
+                else
+                  const PopupMenuItem(
+                    key: Key('webwork-board-edit-condition'),
+                    value: 'condition',
+                    child: Text('Edit condition…'),
+                  ),
                 PopupMenuItem(
                   value: 'convert',
                   child: Text(column.manual

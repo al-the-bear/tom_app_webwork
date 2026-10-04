@@ -17,13 +17,20 @@ class WebworkTodoBadges extends StatelessWidget {
   final WebworkTodo item;
   final bool showTags;
 
-  /// The status badge shown for the three statuses the checkbox cannot express
+  /// Whether [status] wears a badge: every status the checkbox cannot express
   /// (§4). `not-started` and `completed` are already visible as the checkbox
   /// state, so badging them would be a second, redundant channel.
-  static bool badgesStatus(WebworkTodoStatus status) =>
-      status == WebworkTodoStatus.inProgress ||
-      status == WebworkTodoStatus.blocked ||
-      status == WebworkTodoStatus.cancelled;
+  ///
+  /// Exhaustive on purpose, so a status the shared model gains is a compile
+  /// error here rather than a silently unbadged row.
+  static bool badgesStatus(WebworkTodoStatus status) => switch (status) {
+        WebworkTodoStatus.notStarted || WebworkTodoStatus.completed => false,
+        WebworkTodoStatus.inProgress ||
+        WebworkTodoStatus.blocked ||
+        WebworkTodoStatus.decisionNeeded ||
+        WebworkTodoStatus.cancelled =>
+          true,
+      };
 
   static Color priorityColor(WebworkTodoPriority priority) =>
       switch (priority) {

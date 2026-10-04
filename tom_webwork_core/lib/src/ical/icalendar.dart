@@ -535,10 +535,13 @@ class WebworkICalendarCodec {
   // --- VTODO field mapping (D16 §4.2) --------------------------------------
 
   static String _statusToWire(WebworkTodoStatus status) => switch (status) {
-        // `blocked` has no RFC 5545 form; D16 §4.2 projects it onto
-        // NEEDS-ACTION and restores the exact level from the connector's
-        // correspondence facet.
-        WebworkTodoStatus.notStarted || WebworkTodoStatus.blocked =>
+        // `blocked` and `decision-needed` have no RFC 5545 form; D16 §4.2
+        // projects both onto NEEDS-ACTION — work has not started — and
+        // restores the exact level from the connector's correspondence facet.
+        // A plain import reads NEEDS-ACTION back as `not-started` (D8 §2.1).
+        WebworkTodoStatus.notStarted ||
+        WebworkTodoStatus.blocked ||
+        WebworkTodoStatus.decisionNeeded =>
           'NEEDS-ACTION',
         WebworkTodoStatus.inProgress => 'IN-PROCESS',
         WebworkTodoStatus.completed => 'COMPLETED',

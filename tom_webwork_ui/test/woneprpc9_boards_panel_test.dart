@@ -368,10 +368,24 @@ void main() {
 
     expect(find.byKey(const Key('webwork-boards-event-standup')), findsOneWidget,
         reason: 'document A\'s calendar section');
+    // The list is lazy and the filter rows take their height first (four
+    // facets since woneqr46), so the last event is scrolled to, not assumed.
+    await t.scrollUntilVisible(
+      find.byKey(const Key('webwork-boards-event-retro')),
+      48,
+      scrollable: find
+          .descendant(
+            of: find.byKey(const Key('webwork-boards-list')),
+            matching: find.byType(Scrollable),
+          )
+          .first,
+    );
     expect(find.byKey(const Key('webwork-boards-event-retro')), findsOneWidget,
         reason: 'and document B\'s — D9 §5 gives the workspace view the full '
             'index, which the section editor deliberately does not have');
 
+    await t.ensureVisible(find.byKey(const Key('webwork-boards-event-retro')));
+    await t.pumpAndSettle();
     await t.tap(find.byKey(const Key('webwork-boards-event-retro')));
     await t.pumpAndSettle();
 

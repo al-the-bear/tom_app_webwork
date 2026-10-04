@@ -1,6 +1,8 @@
 /// The C3 checklist editor (D8 §4).
 library;
 
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 import 'package:uuid/uuid.dart';
@@ -23,9 +25,19 @@ class WebworkTodoChecklist extends StatefulWidget {
     this.onChanged,
     this.newSectionId,
     this.onBlockSelected,
+    this.focusItemId,
   });
 
   final WebworkSection section;
+
+  /// The item the checklist opens on (D8 §7.2: the board overlay for an item
+  /// card shows the owning section "with the item focused"), or null.
+  ///
+  /// The row is marked and scrolled into view once, when the checklist first
+  /// shows it; an editable checklist also puts the cursor in its title. An id
+  /// that names no item of this list — the item was promoted away while the
+  /// board was open — marks nothing.
+  final String? focusItemId;
 
   /// D5 §5 renders base/ours/theirs through this same builder. Read-only means
   /// no checkbox, no editable title, no reorder handle — not a greyed-out copy
@@ -65,6 +77,11 @@ class _WebworkTodoChecklistState extends State<WebworkTodoChecklist> {
 
   /// The row to focus once after an insert.
   String? _pendingFocusId;
+
+  /// The row [WebworkTodoChecklist.focusItemId] names, so it can be scrolled
+  /// to; and which id that was last done for, so it is done once.
+  final GlobalKey _focusedRowKey = GlobalKey();
+  String? _revealed;
 
   /// The id last reported to the shell, so a rebuild that re-focuses the same
   /// row does not report it twice.
@@ -271,6 +288,19 @@ class _WebworkTodoChecklistState extends State<WebworkTodoChecklist> {
       );
     }
 
+    final target = widget.focusItemId;
+    if (target != null && target != _revealed && list.byId(target) != null) {
+      _revealed = target;
+      // A collapsed done group would hide the very row being asked for.
+      if (list.byId(target)!.isDone) _doneCollapsed = false;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        final row = _focusedRowKey.currentContext;
+        if (row == null || !mounted) return;
+        unawaited(Scrollable.ensureVisible(row, alignment: 0.3));
+        if (!widget.readOnly) _focusNodes[target]?.requestFocus();
+      });
+    }
+
     final visible = [
       for (final item in list.items)
         if (!(_doneCollapsed && item.isDone)) item,
@@ -338,8 +368,7 @@ class _WebworkTodoChecklistState extends State<WebworkTodoChecklist> {
             },
             itemBuilder: (context, index) {
               final item = visible[index];
-              return WebworkTodoRow(
-                key: ValueKey(item.id),
+              final Widget row = WebworkTodoRow(
                 index: index,
                 item: item,
                 readOnly: widget.readOnly,
@@ -353,8 +382,39 @@ class _WebworkTodoChecklistState extends State<WebworkTodoChecklist> {
                 onDue: (d) => _setDue(item, d),
                 onPromote: widget.readOnly ? null : () => _promote(item),
               );
+              return KeyedSubtree(
+                key: ValueKey(item.id),
+                child: item.id == widget.focusItemId
+                    ? _FocusedRow(
+                        key: _focusedRowKey,
+                        itemId: item.id,
+                        child: row,
+                      )
+                    : row,
+              );
             },
           );
+}
+
+/// The row the checklist was opened on, marked so the eye lands on it.
+class _FocusedRow extends StatelessWidget {
+  const _FocusedRow({super.key, required this.itemId, required this.child});
+
+  final String itemId;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    final color = Theme.of(context).colorScheme.primary;
+    return DecoratedBox(
+      key: Key('webwork-todo-focused-$itemId'),
+      decoration: BoxDecoration(
+        color: color.withValues(alpha: 0.10),
+        border: Border(left: BorderSide(width: 3, color: color)),
+      ),
+      child: child,
+    );
+  }
 }
 
 class _Header extends StatelessWidget {

@@ -10,11 +10,18 @@ library;
 
 /// Todo lifecycle state (D8 §2.1). Wire names match the workspace
 /// `todo.schema.json` enum exactly, so a `*.todo.yaml` item and a C3 item
-/// serialize identically.
+/// serialize identically — in both directions: the six values here are the six
+/// the schema lists, which `_bin/check_todo_model.py` in the workspace holds
+/// (the AI-STATE seam keeps this package from reading the schema itself).
+///
+/// [decisionNeeded] is the workspace's: a todo with an open question the user
+/// has to answer before work can start. It is an **open** status (not in the
+/// done group) and, like [blocked], one the checkbox cannot express.
 enum WebworkTodoStatus {
   notStarted('not-started'),
   inProgress('in-progress'),
   blocked('blocked'),
+  decisionNeeded('decision-needed'),
   completed('completed'),
   cancelled('cancelled');
 

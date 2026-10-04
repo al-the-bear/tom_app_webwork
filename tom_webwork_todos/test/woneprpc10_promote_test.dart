@@ -77,6 +77,10 @@ Widget wrap(Widget child) => MaterialApp(
 Future<void> openPromote(WidgetTester tester) async {
   await tester.tap(find.byIcon(Icons.more_horiz).first);
   await tester.pumpAndSettle();
+  // The menu lists six statuses, four priorities and the due controls before
+  // this entry, which is below the fold of an 800×600 test surface.
+  await tester.ensureVisible(find.byKey(const Key('webwork-todo-promote')));
+  await tester.pumpAndSettle();
   await tester.tap(find.byKey(const Key('webwork-todo-promote')));
   await tester.pumpAndSettle();
 }

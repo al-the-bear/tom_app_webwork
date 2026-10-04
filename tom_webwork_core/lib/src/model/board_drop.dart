@@ -77,6 +77,14 @@ abstract final class WebworkBoardDrop {
     }
 
     final condition = column.match!;
+    if (condition.isEmpty) {
+      // The projection shows nothing in such a column (§5.2), so accepting a
+      // drop would move a card into a column it then does not appear in.
+      return WebworkBoardDropPlan.refuse(
+        '"${column.name}" has no condition yet, so it shows no cards; edit '
+        'its condition from the column menu first.',
+      );
+    }
     final status =
         condition.statuses.length == 1 ? condition.statuses.single : null;
     final priority =

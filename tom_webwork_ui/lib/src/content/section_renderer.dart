@@ -91,9 +91,14 @@ class WebworkSectionView extends StatelessWidget {
     required this.scope,
     this.ancestors = const {},
     this.inheritedCategories,
+    this.focusBlockId,
   });
 
   final WebworkSection section;
+
+  /// The block the body opens on — [WebworkContentViewContext.focusBlockId].
+  /// Set by the D8 §7.2 board overlay for an item card.
+  final String? focusBlockId;
 
   /// Section ids already on this rendering's path (D5 §6).
   final Set<String> ancestors;
@@ -223,6 +228,7 @@ class WebworkSectionView extends StatelessWidget {
               ancestors: {...ancestors, section.id},
               categories: categories,
               readOnly: true,
+              focusBlockId: focusBlockId,
             ),
           ),
         ],

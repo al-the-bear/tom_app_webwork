@@ -14,9 +14,10 @@ is scoped to exactly what needs a widget tree.
 
 - **`WebworkTodoChecklist`** — the §4 checklist editor. One row per item:
   checkbox, inline title field, facet badges, row menu, drag handle. The
-  checkbox is the `not-started` ↔ `completed` control *only*; the other three
-  statuses come from the row menu and render as badges, so a blocked item's box
-  is unchecked and stays that way. **Enter** commits a row and inserts a fresh
+  checkbox is the `not-started` ↔ `completed` control *only*; the other four
+  statuses (`in-progress`, `blocked`, `decision-needed`, `cancelled`) come from
+  the row menu and render as badges, so a blocked item's box is unchecked and
+  stays that way. **Enter** commits a row and inserts a fresh
   one below it; an emptied row is removed. The done group renders
   struck-through behind a collapse toggle that is **device-local state, never
   written to the body** (§4).
@@ -25,6 +26,11 @@ is scoped to exactly what needs a widget tree.
   every build and writes through `WebworkTodoCodec.storeListInSection`, so the
   open document, the `WebworkTodoIndex`, search and print all see the same body
   the editor sees.
+
+  Given `focusItemId` — the §7.2 overlay passes it for an item card — the
+  checklist opens **on that item**: the row is marked, scrolled into view and,
+  where the list is editable, its title takes the cursor. An id the list does
+  not hold marks nothing.
 
   Where nothing bounds its height — an embedded todo section, or the card's
   section in the board's §7.2 overlay, both drawn through the §3.7 frame — it
@@ -70,12 +76,28 @@ is scoped to exactly what needs a widget tree.
   asynchronous — the card is unpinned and the board repainted only after the
   write lands. Dragging onto a **manual** column
   pins the card by inserting its `#<uuid>[!<item-uuid>]` anchor, and un-pins it
-  from every condition column of the same board (§6.4). Unresolvable anchors
-  render as placeholder cards and are never silently removed (§5.4).
+  from every condition column of the same board (§6.4). A card already pinned
+  in another manual column **moves** (`WebworkBoard.pin`): an anchor sits in at
+  most one manual column (§5.4), and the move is one body write, so one undo
+  entry. Unresolvable anchors render as placeholder cards and are never
+  silently removed (§5.4). Every refused drop says why — including a drop
+  *inside* a condition column, which its sort orders, and a drop onto a column
+  with no condition yet.
+
+  The board projects the §6.1 scope: what the document's tree reaches from the
+  root, transcluded sections of other documents included (resolved through the
+  render scope's `documents`), orphans excluded. A transcluded item can be
+  pinned and opened; a condition-directed drop on it is refused, since its
+  write belongs to its own document's history.
 
   Column headers carry the reorder gesture and the §7.3 menu — rename, delete,
-  per-column sort, and the manual↔condition conversion with its warning.
-  Tapping a card opens its section over the board in the §7.2 overlay.
+  per-column sort, the manual↔condition conversion with its warning, **Edit
+  condition…** on a condition column (the §5.2 facets as chips, with the scope's
+  categories and tags offered) and **Pin section…** on a manual one (a filtered
+  list of the board's scope that says when a pick will move a section from
+  another column). An empty condition shows no cards, so a converted column
+  starts empty. Tapping a card opens its section over the board in the §7.2
+  overlay — for an item card, on that item.
 
 - **`WebworkTodoBadges`** — the priority / due / estimate / tag badges, defined
   once and worn by both a checklist row and a board card. Two renderings of one

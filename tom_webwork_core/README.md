@@ -933,6 +933,23 @@ facet (an item facet over the todo's `tags`) and the `milestone: { target }`
 block on a manual column, in the key order `name, match, manual, milestone,
 sort, order`. Only their shape is wave 1.
 
+Three board rules live in the model rather than in the widget. A facet value is
+a scalar or a flat list — a mapping or nested list (`{not: x}`) is refused,
+never stringified. An anchor sits in **at most one** manual column: the codec
+refuses a duplicate on read and on write, and `WebworkBoard.pin` moves an
+anchor out of the column it was in, so a pin is one body write. And an empty
+`match: {}` shows **nothing** on a board, while the index query keeps reading an
+empty condition as "no filter". `WebworkBoardProjection.scopeOf` is the D8 §6.1
+scope: what the tree reaches from the root through every child slot, other
+documents' sections included through a `WebworkDocumentResolver`, in tree
+order; a section the map holds and no slot reaches is not projected, and a pin
+resolves over the same scope.
+
+`WebworkTodoStatus` has the workspace schema's six values, `decision-needed`
+included (an open status; a VTODO carries it as `NEEDS-ACTION`). The workspace
+script `_bin/check_todo_model.py` holds both enums and the nine field names to
+`_ai/schemas/yaml/todo.schema.json`, which this package may not read.
+
 ## The table of contents (D2 §6)
 
 `WebworkTocVisitor` walks the rendered tree depth-first, pre-order, following

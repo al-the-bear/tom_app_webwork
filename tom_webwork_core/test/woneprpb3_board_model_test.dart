@@ -638,8 +638,15 @@ void main() {
       final projection = project({
         'columns': [
           {
+            // Every type, the kanban one included: an empty `match: {}`
+            // selects nothing on a board (D8 §5.2), so "everything" has to be
+            // said.
             'name': 'Everything',
-            'match': <String, Object?>{},
+            'match': {
+              'type': [
+                for (final t in WebworkSectionType.authorable) t.name,
+              ],
+            },
           },
         ],
       });

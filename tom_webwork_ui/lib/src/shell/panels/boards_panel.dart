@@ -34,6 +34,7 @@ class _WebworkBoardsPanelState extends State<WebworkBoardsPanel> {
   WebworkTodoStatus? _status;
   WebworkTodoPriority? _priority;
   WebworkDueKeyword? _due;
+  String? _category;
 
   /// The §5.2 condition the controls describe.
   ///
@@ -41,10 +42,29 @@ class _WebworkBoardsPanelState extends State<WebworkBoardsPanel> {
   /// grammar a standalone evaluator, so the panel's job is to *say* what it
   /// wants in that vocabulary and the index's is to answer.
   WebworkMatchCondition get _condition => WebworkMatchCondition(
+        categories: [?_category],
         statuses: [?_status],
         priorities: [?_priority],
         dueKeyword: _due,
       );
+
+  /// The categories the category filter offers: every effective category of
+  /// a listed todo's section, with its ancestors — the facet expands
+  /// hierarchically (D2 §3.2), so `docs` is a useful filter where only
+  /// `docs/api` is assigned. Sorted, so the menu does not reorder as todos
+  /// change.
+  static List<String> _categoriesOf(Iterable<WebworkWorkspaceTodo> todos) {
+    final found = <String>{};
+    for (final todo in todos) {
+      for (final path in todo.categories) {
+        final parts = path.split('/');
+        for (var i = 1; i <= parts.length; i++) {
+          found.add(parts.take(i).join('/'));
+        }
+      }
+    }
+    return found.toList()..sort();
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -59,6 +79,10 @@ class _WebworkBoardsPanelState extends State<WebworkBoardsPanel> {
       eventIndexFor: app.eventIndexFor,
       documentDefaults: app.categoryDefaults,
     );
+    final categories = _categoriesOf(index.todos);
+    // A category that has left every todo (its section was recategorised or
+    // closed) stops filtering rather than leaving an unselectable value.
+    if (_category != null && !categories.contains(_category)) _category = null;
     final matched = index.todosMatching(_condition);
     final todos =
         _openOnly ? matched.where((t) => !t.entry.payload.isDone) : matched;
@@ -96,10 +120,11 @@ class _WebworkBoardsPanelState extends State<WebworkBoardsPanel> {
             ],
           ),
         ),
-        // The §5.2 facet vocabulary, as three controls. `category` is offered
-        // through the existing Categories area rather than duplicated here:
-        // a second category picker is a second place for the §3 inheritance
-        // rules to be half-implemented.
+        // The §5.2 facet vocabulary (§9.2: status / priority / due window /
+        // category), as four controls. The category control picks a value;
+        // matching it — effective categories, hierarchy expansion — stays the
+        // grammar's, through `todosMatching`, so the panel holds no second
+        // copy of the D2 §3 rules.
         Padding(
           padding: const EdgeInsets.symmetric(horizontal: 8),
           child: Row(
@@ -154,6 +179,21 @@ class _WebworkBoardsPanelState extends State<WebworkBoardsPanel> {
                 ),
               ),
             ],
+          ),
+        ),
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 8),
+          child: DropdownButton<String?>(
+            key: const Key('webwork-boards-category'),
+            isExpanded: true,
+            value: _category,
+            hint: const Text('Any category'),
+            items: [
+              const DropdownMenuItem(value: null, child: Text('Any category')),
+              for (final category in categories)
+                DropdownMenuItem(value: category, child: Text(category)),
+            ],
+            onChanged: (value) => setState(() => _category = value),
           ),
         ),
         Expanded(

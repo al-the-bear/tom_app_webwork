@@ -185,6 +185,18 @@ class WebworkContentViewContext {
   /// is replaced cannot withdraw the commands of the body replacing it.
   final VoidCallback Function(WebworkFrameCommandSource source)? onFrameCommands;
 
+  /// The block this rendering opens **on** (D2 §4.1 block id, opaque to the
+  /// shell like [onBlockSelected]'s), or null.
+  ///
+  /// The D8 §7.2 overlay sets it: tapping an item card opens the owning todo
+  /// section "with the item focused", and the card knows the item while only
+  /// the checklist knows what focusing a row means — so the id travels here
+  /// and the body decides. A body without blocks ignores it; a body that has
+  /// them shows that block on screen and marks it. Not carried by [embed]:
+  /// the focus is the host's answer to one gesture, not a property of every
+  /// section drawn inside it.
+  final String? focusBlockId;
+
   const WebworkContentViewContext({
     required this.scope,
     required this.section,
@@ -199,6 +211,7 @@ class WebworkContentViewContext {
     this.onRichTextBody = _discardRichTextBody,
     this.onEmbedSection,
     this.onFrameCommands,
+    this.focusBlockId,
   });
 
   /// The same rendering, for [section] one level deeper — what a host builds

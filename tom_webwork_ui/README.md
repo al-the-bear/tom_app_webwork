@@ -124,6 +124,14 @@ more than one document at once:
   hands it on, so nested embeds compose. A section's own document path does not
   enter into it — the same section embedded in two hosts can carry two sets.
 
+  **A host can open a section on one block.**
+  `WebworkContentViewContext.focusBlockId` (set through
+  `WebworkSectionView.focusBlockId`) names the block — opaque to the shell,
+  like a reported selection — that the body should show and mark. The D8 §7.2
+  board overlay uses it to open an item card's todo section on that item. It is
+  not carried into embeds: it answers one gesture, not every section drawn
+  inside the one it was meant for.
+
   **An opaque section** — a type this build does not know (D6 §1) — is drawn by
   the registry as `WebworkUnsupportedTypeBody`, the "unsupported type"
   placeholder, wherever it is drawn and whatever a composition root
@@ -419,8 +427,9 @@ more than one document at once:
   geometry does not shift under the pointer as a document's history grows.
 - **Boards area (D8 §9)** — `WebworkBoardsPanel`, the cross-cutting view: every
   `kanban` section and every todo in the **open set**, not the active document's.
-  Grouped by document, filterable through the §5.2 facet vocabulary (status /
-  priority / due keyword), and **read-only** — selecting a row opens its section
+  Grouped by document, filterable through the §5.2 facet vocabulary (status —
+  all six, `decision-needed` included — priority, due keyword and category),
+  and **read-only** — selecting a row opens its section
   in the active pane and editing stays in the editors that own it. The
   aggregation is `WebworkBoardsOverview` in `tom_webwork_core`, so this file is
   rendering and nothing else. It also hosts the **D9 §5 workspace-level
@@ -429,6 +438,11 @@ more than one document at once:
   is the one it lands in. A calendar *section's* editor is deliberately narrower
   (its own body plus the sidecar); the wide index is this panel's. An anchored todo names the section it annotates
   rather than a todo section, because that is what tapping it opens.
+
+  The category filter offers every effective category of a listed todo's
+  section together with its ancestors, and hands the choice to the grammar
+  (`todosMatching`), so `docs` lists the todos under `docs/api` and a
+  category inherited from a parent section counts.
 
   Selecting a **board** row is the one path out of this panel into real editing,
   and it crosses two joins nothing in this package can test: the content-view

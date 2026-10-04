@@ -123,6 +123,8 @@ void registerWebworkContentViews(WebworkAppState app) {
         section: data.section,
         readOnly: data.readOnly,
         onChanged: data.onChanged,
+        // The D8 §7.2 overlay's item card: the checklist opens on that row.
+        focusItemId: data.focusBlockId,
       ),
     )
     ..register(

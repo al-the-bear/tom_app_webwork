@@ -84,8 +84,12 @@ WebworkDocument _document(List<WebworkSection> sections) {
       headline: 'Root',
       type: WebworkSectionType.container,
     ));
+  // Each section hangs off the root: a board projects over what the tree
+  // reaches (D8 §6.1), so an attached-but-unslotted section is not in scope.
   for (final s in sections) {
-    d.attachSection(s);
+    d
+      ..attachSection(s)
+      ..insertChild(_idRoot, null, WebworkRef(sectionId: s.id));
   }
   return d;
 }

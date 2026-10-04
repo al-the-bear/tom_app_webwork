@@ -260,22 +260,43 @@ class WebworkMatchCondition {
     }
 
     return WebworkMatchCondition(
-      types: _list(map[keyType]).map(WebworkSectionType.parse).toList(),
-      categories: _list(map[keyCategory]),
-      statuses: _list(map[keyStatus]).map(WebworkTodoStatus.fromWire).toList(),
-      priorities:
-          _list(map[keyPriority]).map(WebworkTodoPriority.fromWire).toList(),
+      types: _list(keyType, map[keyType]).map(WebworkSectionType.parse).toList(),
+      categories: _list(keyCategory, map[keyCategory]),
+      statuses: _list(keyStatus, map[keyStatus])
+          .map(WebworkTodoStatus.fromWire)
+          .toList(),
+      priorities: _list(keyPriority, map[keyPriority])
+          .map(WebworkTodoPriority.fromWire)
+          .toList(),
       dueKeyword: dueKeyword,
       dueFrom: dueFrom,
       dueTo: dueTo,
-      tags: _list(map[keyTag]),
+      tags: _list(keyTag, map[keyTag]),
     );
   }
 
-  static List<String> _list(Object? value) {
+  /// A facet's value: one scalar, or a list of scalars (§5.2).
+  ///
+  /// Anything else is **refused**, never stringified. A mapping or a nested
+  /// list is the shape of a boolean operator (`{not: x}`, `{any: [...]}`),
+  /// which the grammar does not have; reading it as text made
+  /// `category: {not: draft}` a condition on a category literally named
+  /// `{not: draft}` — a column that silently matched nothing and survived a
+  /// save as if it meant something.
+  static List<String> _list(String facet, Object? value) {
     if (value == null) return const [];
-    if (value is List) return value.map((v) => v.toString()).toList();
-    return [value.toString()];
+    final values = value is List ? value : [value];
+    return [
+      for (final v in values)
+        if (v is Map || v is List)
+          throw FormatException(
+            'Board match facet "$facet" takes a value or a list of values; '
+            'a nested condition such as {not: …} or {any: […]} is not part of '
+            'the grammar (D8 §5.2): got $value',
+          )
+        else
+          v.toString(),
+    ];
   }
 
   /// Lowers this condition to the seam-S6 evaluator's terms.
@@ -553,6 +574,60 @@ class WebworkBoard {
 
   WebworkBoard({this.sort, List<WebworkBoardColumn>? columns})
       : columns = columns ?? [];
+
+  /// The index of the manual column [anchor] is pinned in, or null.
+  ///
+  /// At most one: §5.4 makes "a reference appears in at most one manual column"
+  /// a model invariant, which the codec enforces on read and write.
+  int? manualColumnOf(WebworkCardAnchor anchor) {
+    for (var i = 0; i < columns.length; i++) {
+      if (columns[i].manual && columns[i].order.contains(anchor)) return i;
+    }
+    return null;
+  }
+
+  /// Pins [anchor] into the manual column at [column], at position [at] of its
+  /// `order` (null appends) — **moving** it there from wherever it was pinned.
+  ///
+  /// A move, not an insert, because of the §5.4 invariant: an anchor already
+  /// in another manual column leaves it, and one already in this column is
+  /// re-positioned rather than duplicated. One body write, so the caller's
+  /// single board store is one undo entry for both halves.
+  void pin(WebworkCardAnchor anchor, {required int column, int? at}) {
+    final target = columns[column];
+    if (!target.manual) {
+      throw ArgumentError.value(column, 'column',
+          'Column "${target.name}" is a condition column; only a manual column '
+          'pins a card');
+    }
+    var index = at ?? target.order.length;
+    final existing = target.order.indexOf(anchor);
+    if (existing >= 0 && existing < index) index -= 1;
+    for (final c in columns) {
+      if (c.manual) c.order.remove(anchor);
+    }
+    target.order.insert(index.clamp(0, target.order.length), anchor);
+  }
+
+  /// Throws when an anchor appears more than once across the manual columns
+  /// (§5.4) — in two columns, or twice in one.
+  void checkAnchorsUnique() {
+    final seen = <WebworkCardAnchor, String>{};
+    for (final column in columns) {
+      if (!column.manual) continue;
+      for (final anchor in column.order) {
+        final first = seen[anchor];
+        if (first != null) {
+          throw FormatException(
+            'Board anchor ${anchor.encode()} is pinned in '
+            '${first == column.name ? 'column "$first" twice' : 'both "$first" and "${column.name}"'}; '
+            'a reference may appear in at most one manual column (D8 §5.4).',
+          );
+        }
+        seen[anchor] = column.name;
+      }
+    }
+  }
 }
 
 /// Reads and writes the C4 body (D8 §5.1).
@@ -582,7 +657,7 @@ class WebworkBoardCodec {
         for (final column in (rawColumns as List? ?? const []))
           WebworkBoardColumn.fromMap(column as Map),
       ],
-    );
+    )..checkAnchorsUnique();
   }
 
   WebworkBoard boardFromSection(WebworkSection section) {
@@ -595,10 +670,15 @@ class WebworkBoardCodec {
     return boardFromContent(section.content);
   }
 
-  Map<String, Object?> contentFromBoard(WebworkBoard board) => {
-        if (board.sort != null) 'sort': board.sort!.name,
-        'columns': board.columns.map((c) => c.toMap()).toList(),
-      };
+  /// The body for [board]. Refuses a board that pins one anchor twice (§5.4),
+  /// so the invariant holds on the write as well as on the read.
+  Map<String, Object?> contentFromBoard(WebworkBoard board) {
+    board.checkAnchorsUnique();
+    return {
+      if (board.sort != null) 'sort': board.sort!.name,
+      'columns': board.columns.map((c) => c.toMap()).toList(),
+    };
+  }
 
   /// Replaces [section]'s body with [board]'s, through the D2 §2.3 mutation
   /// API. Returns the inverse, or null when the body was already this.

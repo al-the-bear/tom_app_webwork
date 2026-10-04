@@ -16,6 +16,7 @@ import '../serialize/section_projection.dart';
 import '../serialize/serialized_block.dart';
 import 'board.dart';
 import 'document.dart';
+import 'ref_resolver.dart';
 import 'section.dart';
 import 'todo.dart';
 import 'todo_index.dart';
@@ -114,7 +115,12 @@ class WebworkBoardProjection {
   static const _boardCodec = WebworkBoardCodec();
 
   /// Projects [boardSection] over [document] (§6.1: the resolved tree of the
-  /// owning document, minus the board section itself).
+  /// owning document, minus the board section itself — see [scopeOf]).
+  ///
+  /// [documents] resolves the cross-document `$ref`s the tree transcludes. A
+  /// transcluded section is part of the rendered tree (D5 §6), so it is part of
+  /// the scope; without a resolver the walk stops at the document's edge, which
+  /// is the right answer for a pass that has no other documents to read.
   ///
   /// [today] fixes the reference date for relative `due` windows; it defaults
   /// to the viewer's local date, per §5.2.
@@ -132,19 +138,30 @@ class WebworkBoardProjection {
     WebworkCategoryResolver resolver = const WebworkCategoryResolver(),
     Set<String> documentDefaults = const {},
     WebworkAnnotationStore? annotations,
+    WebworkDocumentResolver documents = const WebworkNoExternalDocuments(),
   }) {
     final model = board ?? _boardCodec.boardFromSection(boardSection);
     final now = today ?? DateTime.now();
     final day = DateTime.utc(now.year, now.month, now.day);
 
-    final effective = resolver.effectiveByPrimaryPath(
-      document,
-      documentDefaults: documentDefaults,
+    final scope = scopeOf(
+      document: document,
+      boardSection: boardSection,
+      documents: documents,
     );
-    final scope = [
-      for (final section in document.sections.values)
-        if (section.id != boardSection.id) section,
-    ];
+    // Effective categories per section, resolved inside the document that
+    // stores it: a transcluded section's primary path is its own document's
+    // (the search index resolves it the same way, D2 §5.1).
+    final perDocument = <WebworkDocument, Map<String, Set<String>>>{};
+    final effective = <String, Set<String>>{
+      for (final section in scope.values)
+        section.id: (perDocument[section.document ?? document] ??=
+                resolver.effectiveByPrimaryPath(
+                  section.document ?? document,
+                  documentDefaults: documentDefaults,
+                ))[section.id] ??
+            const <String>{},
+    };
 
     // §6.4: a pinned card leaves every condition column of the same board.
     // Gathered across all manual columns first, because a condition column may
@@ -159,9 +176,9 @@ class WebworkBoardProjection {
       projected.add(WebworkBoardColumnProjection(
         column: column,
         cards: column.manual
-            ? _manualCards(document, column, effective, annotations)
+            ? _manualCards(scope, column, effective, annotations)
             : _conditionCards(
-                scope: scope,
+                scope: scope.values,
                 column: column,
                 board: model,
                 effective: effective,
@@ -175,8 +192,54 @@ class WebworkBoardProjection {
     return WebworkBoardProjection(board: model, columns: projected);
   }
 
+  /// The sections a board on [boardSection] projects over (§6.1), keyed by
+  /// UUID, in **tree order**: every section reachable from [document]'s root
+  /// through its child slots — embedded or not, internal or transcluded from
+  /// another document through [documents] — minus the board section itself.
+  ///
+  /// Reachability is the scope, not membership of the section map: a section
+  /// the document stores but no slot reaches (an orphan a merge or a broken
+  /// detach left behind) is not part of what the document renders, so a board
+  /// does not show it. A transcluded section is part of the rendered tree
+  /// (D5 §6), so a board does. Keyed by UUID because §5.4 resolves a pinned
+  /// anchor by UUID over exactly this tree, where UUIDs are unique; the first
+  /// path that reaches a section wins, which also cuts a `$ref` cycle.
+  ///
+  /// A reference that does not resolve — a document not loaded, a section
+  /// gone — contributes nothing; the walk does not load documents, because a
+  /// projection is synchronous by contract (`WebworkDocumentResolver`).
+  static Map<String, WebworkSection> scopeOf({
+    required WebworkDocument document,
+    required WebworkSection boardSection,
+    WebworkDocumentResolver documents = const WebworkNoExternalDocuments(),
+  }) {
+    final scope = <String, WebworkSection>{};
+    final root = document.sections[document.rootId];
+    if (root == null) return scope;
+    // Iterative pre-order walk: a deep tree must not cost a deep Dart stack.
+    final stack = <(WebworkDocument, WebworkSection)>[(document, root)];
+    while (stack.isNotEmpty) {
+      final (holder, section) = stack.removeLast();
+      if (scope.containsKey(section.id)) continue;
+      scope[section.id] = section;
+      final next = <(WebworkDocument, WebworkSection)>[];
+      for (final child in section.children) {
+        final ref = child.ref;
+        final target = ref.isInternal
+            ? holder
+            : documents.documentFrom(holder, ref.documentLocator!);
+        final reached = target?.sections[ref.sectionId];
+        if (target != null && reached != null) next.add((target, reached));
+      }
+      // Pushed in reverse so the first child is visited first.
+      stack.addAll(next.reversed);
+    }
+    scope.remove(boardSection.id);
+    return scope;
+  }
+
   static List<WebworkBoardCard> _manualCards(
-    WebworkDocument document,
+    Map<String, WebworkSection> scope,
     WebworkBoardColumn column,
     Map<String, Set<String>> effective,
     WebworkAnnotationStore? annotations,
@@ -184,7 +247,10 @@ class WebworkBoardProjection {
     // Manual columns are never sorted — the `order` list *is* the order.
     final cards = <WebworkBoardCard>[];
     for (final anchor in column.order) {
-      final section = document.sections[anchor.sectionId];
+      // Resolved over the board's scope (§5.4 → §6.1), not the section map: a
+      // pin on a section the tree no longer reaches is a placeholder, like any
+      // other anchor that names nothing the board projects.
+      final section = scope[anchor.sectionId];
       if (section == null) {
         cards.add(_placeholder(anchor));
         continue;
@@ -248,7 +314,7 @@ class WebworkBoardProjection {
   }
 
   static List<WebworkBoardCard> _conditionCards({
-    required List<WebworkSection> scope,
+    required Iterable<WebworkSection> scope,
     required WebworkBoardColumn column,
     required WebworkBoard board,
     required Map<String, Set<String>> effective,
@@ -257,6 +323,14 @@ class WebworkBoardProjection {
     required WebworkAnnotationStore? annotations,
   }) {
     final condition = column.match!;
+    // An empty `match: {}` selects **nothing** on a board (§5.2): a column
+    // shows what its condition names, and one that names nothing — a column
+    // just created, or just converted from manual — is empty until a facet is
+    // chosen. The evaluator's own reading of an empty query ("no constraint")
+    // is right for a filter, where no control set means no filtering, and
+    // wrong for a column, where it would put every section of the document in
+    // a column the user has not configured yet.
+    if (condition.isEmpty) return const [];
     final query = condition.lower(today: today);
     final cards = <WebworkBoardCard>[];
 
@@ -421,4 +495,5 @@ List<WebworkSerializedBlock> webworkProjectBoardBody(
       document: context.document,
       boardSection: context.section,
       today: context.today,
+      documents: context.resolver,
     ).project();

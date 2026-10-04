@@ -77,8 +77,11 @@ WebworkDocument documentWith(List<WebworkSection> sections) {
       type: WebworkSectionType.container,
     ),
   ]);
+  // Slotted under the root: a board projects what the tree reaches (§6.1).
   for (final section in sections) {
-    document.attachSection(section);
+    document
+      ..attachSection(section)
+      ..insertChild(idRoot, null, WebworkRef(sectionId: section.id));
   }
   return document;
 }
