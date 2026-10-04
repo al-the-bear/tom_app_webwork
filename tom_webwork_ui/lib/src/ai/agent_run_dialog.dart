@@ -16,6 +16,7 @@ import 'package:tom_webwork_core/tom_webwork_core.dart';
 import '../shell/app_state.dart';
 import 'agent_grant_dialog.dart';
 import 'ai_actions.dart';
+import 'ai_controller.dart';
 
 /// The binding for one agent request over the documents [app] has open.
 ///
@@ -66,7 +67,8 @@ Future<void> showWebworkAgentRun(
   final state = WebworkAppState.of(context);
   return showDialog<void>(
     context: context,
-    barrierDismissible: false,
+    // Dismissing is cancelling: a run still asking the model is cancelled and
+    // rolled back, and one being previewed is discarded (see `dispose`).
     builder: (_) => WebworkAppScope(
       state: state,
       child: _AgentRunDialog(locator: locator, sectionId: sectionId),
@@ -94,13 +96,29 @@ class _AgentRunDialogState extends State<_AgentRunDialog> {
   Completer<bool>? _decision;
   String? _result;
 
+  /// The model request while the run is asking it, for Cancel.
+  WebworkAiCompletion? _completion;
+
   @override
   void dispose() {
     _instruction.dispose();
     // A dialog torn down mid-preview has not been accepted.
     final decision = _decision;
     if (decision != null && !decision.isCompleted) decision.complete(false);
+    // One torn down mid-run is cancelled: the request stops and the run's
+    // groups roll back, as for a refused step.
+    _cancel();
     super.dispose();
+  }
+
+  /// Stops the model request. The run's drive then fails with
+  /// [WebworkAiRequestCancelled], so `WebworkAgentRun` rolls its groups back
+  /// newest-first — the rollback a refused step gets — and the controller
+  /// logs `ai.request.cancelled`, not a failure.
+  void _cancel() {
+    final completion = _completion;
+    _completion = null;
+    completion?.cancel();
   }
 
   Future<void> _start() async {
@@ -122,19 +140,26 @@ class _AgentRunDialogState extends State<_AgentRunDialog> {
     final assembled = webworkAssembleAiContext(app, document, section.id);
     setState(() => _phase = _Phase.running);
 
-    final outcome = await WebworkAgentRun.execute(
-      binding: webworkAgentBindingFor(app, invocation),
-      audit: app.audit,
-      label: 'Agent: ${_short(instruction)}',
-      drive: (binding) => app.ai.run(
+    // Built before the run is awaited; the run drives it with its binding.
+    WebworkAiRequest request(WebworkAgentToolBinding binding) =>
         WebworkAiRequest(
           task: WebworkAiTask.agent,
           prompt: instruction,
           context: assembled.text,
           contextMetadata: assembled.metadata,
           toolBinding: binding,
-        ),
-      ),
+        );
+
+    final outcome = await WebworkAgentRun.execute(
+      binding: webworkAgentBindingFor(app, invocation),
+      audit: app.audit,
+      label: 'Agent: ${_short(instruction)}',
+      drive: (binding) {
+        // Kept for Cancel, which stops this request.
+        final completion = app.ai.start(request(binding));
+        _completion = completion;
+        return completion.done;
+      },
       confirm: (preview) {
         final decision = Completer<bool>();
         if (!mounted) return Future.value(false);
@@ -146,6 +171,7 @@ class _AgentRunDialogState extends State<_AgentRunDialog> {
         return decision.future;
       },
     );
+    _completion = null;
     if (!mounted) return;
     setState(() {
       _phase = _Phase.finished;
@@ -169,6 +195,9 @@ class _AgentRunDialogState extends State<_AgentRunDialog> {
           final step = outcome.steps[failed - 1];
           return 'Step $failed (${step.toolName}) was refused: '
               '${step.error!.message} Nothing the agent did was kept.';
+        }
+        if (outcome.error is WebworkAiRequestCancelled) {
+          return 'Cancelled. Nothing the agent did was kept.';
         }
         return '${app.ai.describeFailure(outcome.error ?? 'failed')} '
             'Nothing the agent did was kept.';
@@ -207,7 +236,15 @@ class _AgentRunDialogState extends State<_AgentRunDialog> {
             child: const Text('Run'),
           ),
         ],
-        _Phase.running => const [],
+        // §7.4: a run can be stopped while the model works; what it wrote so
+        // far is rolled back.
+        _Phase.running => [
+          TextButton(
+            key: const Key('webwork-agent-run-stop'),
+            onPressed: _cancel,
+            child: const Text('Cancel'),
+          ),
+        ],
         _Phase.previewing => [
           TextButton(
             key: const Key('webwork-agent-run-reject'),

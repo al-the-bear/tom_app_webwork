@@ -89,12 +89,19 @@ class WebworkSerializedPage {
   /// Headline + body, already rebased.
   final List<WebworkSerializedBlock> blocks;
 
+  /// The section this page renders, from whichever document holds it; null
+  /// for a marker page (an unresolved reference, a cycle). What lets a reader
+  /// of the page ask about the section itself — D13 §4 rule 1's check asks
+  /// whether it is a password — without looking an id up in one document.
+  final WebworkSection? section;
+
   const WebworkSerializedPage({
     required this.sectionId,
     required this.path,
     required this.headingLevel,
     required this.blocks,
     this.ref,
+    this.section,
   });
 }
 
@@ -247,6 +254,7 @@ class _Run {
         ref: ref,
         path: List.unmodifiable(path),
         headingLevel: _level(hostLevel, 1),
+        section: section,
         blocks: [
           WebworkMarkerBlock(
             WebworkMarkerKind.passwordExcluded,
@@ -275,6 +283,7 @@ class _Run {
       path: List.unmodifiable(path),
       headingLevel: level,
       blocks: blocks,
+      section: section,
     ));
 
     // §8: children only in subtree scope; embedded children already travelled

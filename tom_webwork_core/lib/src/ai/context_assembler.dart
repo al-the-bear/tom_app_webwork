@@ -216,7 +216,8 @@ class WebworkAiContextAssembler {
     );
   }
 
-  /// D13 §4 rule 1's check, run in every build.
+  /// D13 §4 rule 1's check, run in every build, over **every** page of the
+  /// rendering — the focus's document and every document a `$ref` reached.
   ///
   /// The guarantee is structural and is not made here: a password section's
   /// fields are in no §7 projection, so there is nothing to filter. This
@@ -225,12 +226,16 @@ class WebworkAiContextAssembler {
   /// throws [WebworkAiPasswordContextError] if a projection is ever
   /// registered that emits a body for one. It costs one pass over the pages
   /// the request is about to carry anyway.
+  ///
+  /// A page names its section ([WebworkContextPage.section]), so a password
+  /// section of another document is recognised as one; a page that carries
+  /// none is looked up in [document], where an id is unambiguous.
   static void _checkPasswordsAreTitlesOnly(
     WebworkDocument document,
     WebworkContextRendering rendering,
   ) {
     for (final page in rendering.pages) {
-      final section = document.sections[page.sectionId];
+      final section = page.section ?? document.sections[page.sectionId];
       if (section == null || !webworkWithholdsPasswordContent(section)) {
         continue;
       }

@@ -276,6 +276,90 @@ void main() {
       );
     });
 
+    /// A main document whose child is a password section in ANOTHER document.
+    ({WebworkDocument main, WebworkDocumentResolver resolver}) crossDocument() {
+      final main = WebworkDocument(rootId: idRoot)
+        ..attachSection(WebworkSection(
+          id: idRoot,
+          headline: 'Ops',
+          type: WebworkSectionType.container,
+          children: const [
+            WebworkChild(
+              ref: WebworkRef(
+                documentLocator: 'vault.webwork',
+                sectionId: idOffChapter,
+              ),
+            ),
+          ],
+        ));
+      final vault = WebworkDocument(rootId: idOffRoot)
+        ..attachSection(WebworkSection(
+          id: idOffRoot,
+          headline: 'Vault',
+          type: WebworkSectionType.container,
+          children: const [WebworkChild(ref: WebworkRef.section(idOffChapter))],
+        ))
+        ..attachSection(WebworkSection(
+          id: idOffChapter,
+          headline: 'Router login',
+          type: WebworkSectionType.password,
+          content: {'username': 'admin-x9', 'password': 'hunter2-x9'},
+        ));
+      return (
+        main: main,
+        resolver: WebworkOpenDocuments({
+          mainLocator: main,
+          '/docs/vault.webwork': vault,
+        }),
+      );
+    }
+
+    test('WONEQR51-8c: a password page reached through a \$ref into another '
+        'document is checked too', () {
+      final f = crossDocument();
+      // The real rendering, with the cross-document password page given a
+      // body — what a projection that leaked would produce.
+      final leaky = WebworkAiContextAssembler(
+        renderer: ({required document, required rootId, required resolver}) {
+          final real = webworkRenderContext(
+            document: document,
+            rootId: rootId,
+            resolver: resolver,
+          );
+          return WebworkContextRendering(pages: [
+            for (final page in real.pages)
+              page.section?.type == WebworkSectionType.password
+                  ? WebworkContextPage(
+                      sectionId: page.sectionId,
+                      path: page.path,
+                      headingLevel: page.headingLevel,
+                      section: page.section,
+                      text: '${page.text}\n\nhunter2-x9',
+                    )
+                  : page,
+          ]);
+        },
+      );
+      expect(f.main.sections.containsKey(idOffChapter), isFalse,
+          reason: 'the password section is not in the focus\'s document');
+      expect(
+        () => leaky.assemble(f.main, idRoot, resolver: f.resolver),
+        throwsA(isA<WebworkAiPasswordContextError>()
+            .having((e) => e.sectionId, 'sectionId', idOffChapter)),
+      );
+    });
+
+    test('WONEQR51-8d: the title-only page of a cross-document password '
+        'section passes', () {
+      final f = crossDocument();
+      final context = const WebworkAiContextAssembler()
+          .assemble(f.main, idRoot, resolver: f.resolver);
+      expect(context.text, contains('Router login'),
+          reason: 'anti-vacuity: the password page is in the walk');
+      expect(context.text, isNot(contains('hunter2-x9')));
+      expect(context.text, isNot(contains('admin-x9')));
+    });
+
     test('WONEQR51-8b: the assembler holds no assert a release build would '
         'strip', () {
       final source =

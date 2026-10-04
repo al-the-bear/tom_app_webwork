@@ -592,8 +592,10 @@ fenced region — where search indexes what a search is for. The assembler adds
 what only a context needs: a budget, under which whole sections are dropped
 from the end of the walk and named, and the D13 §4 check that a password
 section's page is its title and nothing else — a check that runs in every
-build and throws `WebworkAiPasswordContextError`, never an `assert` a release
-build would strip. A reference that does not resolve, and a cycle, are marker
+build over every page, including pages reached through a `$ref` into another
+document (each page carries the section it renders), and throws
+`WebworkAiPasswordContextError`, never an `assert` a release build would
+strip. A reference that does not resolve, and a cycle, are marker
 lines: a model is told that something is not there. The `context` target
 differs from the others in one place only — a password section reached by the
 walk contributes its title, which D13 §4 permits, where print and copy leave it

@@ -15,6 +15,7 @@ library;
 
 import '../model/document.dart';
 import '../model/ref_resolver.dart';
+import '../model/section.dart';
 import 'html_document_emitter.dart';
 import 'html_emitter.dart';
 import 'plain_text_emitter.dart';
@@ -339,11 +340,17 @@ class WebworkContextPage {
   /// The plain-text flavor of the page: its heading, a blank line, its body.
   final String text;
 
+  /// The section the page renders, from whichever document holds it — a page
+  /// reached through a `$ref` into another document carries that document's
+  /// section. Null for a marker page.
+  final WebworkSection? section;
+
   const WebworkContextPage({
     required this.sectionId,
     required this.path,
     required this.headingLevel,
     required this.text,
+    this.section,
   });
 }
 
@@ -403,6 +410,7 @@ WebworkContextRendering webworkRenderContext({
           path: page.path,
           headingLevel: page.headingLevel,
           text: _framed(emitter, page.blocks),
+          section: page.section,
         ),
     ],
     warnings: stream.warnings,

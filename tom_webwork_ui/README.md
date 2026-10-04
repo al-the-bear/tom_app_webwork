@@ -926,7 +926,10 @@ proposal under the same `WebworkPreviewThenApply` the §5 actions use, with the
 same `webworkAssembleAiContext` context. The user sees the changes in place and
 the list of tool calls, and chooses **Keep changes** (one undo entry per
 document written) or **Discard** (nothing kept). A run with a refused call is
-never offered for keeping; the dialog names the step. Both wave-1 transports
+never offered for keeping; the dialog names the step. While the model works
+the dialog offers **Cancel**, and dismissing it is the same act: the provider
+request stops and the run's open groups roll back, as for a refused step,
+logged as `ai.request.cancelled` rather than as a failure. Both wave-1 transports
 report `canUseTools`, so the action is present on either.
 
 ## The agent audit trail (D35 §6)
