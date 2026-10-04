@@ -335,9 +335,10 @@ rather than a reader.
 A script imports `package:webwork/webwork.dart` — the *product's* name, not
 this Dart package's, because D33 sources are stored in documents and read by
 people, so the import line is part of the user-facing surface. It provides a
-global `document`, the four structural classes — `Document`, `Section`,
-`ChildList`, `ChildSlot` — and the D32 §2.4 **typed content views**, reached as
-`section.view`:
+global `document`, the structural classes — `Dom`, `Document`,
+`DocumentMetadata`, `Section`, `SectionPath`, `ChildList`, `ChildSlot`, `Ref` —
+and the D32 §2.4 **typed content views**, reached as `section.view` (or
+`section.contentAs<SheetView>()`):
 
 ```dart
 var tasks = document.require('<uuid>').view;   // TodoView
@@ -391,6 +392,49 @@ The corpus is hand-written rather than generated because it is small, closed,
 and deliberately **not** a mirror of the Dart API — `Section.type` is a string
 here, matching the D1 §3.1 `type:` key the document itself uses, and the §2.4
 typed content views are not in it at all.
+
+## The rest of the D32 §2 surface
+
+`package:webwork/webwork.dart` also provides the D32 §2.1 entry point and the
+rest of §4.2's `ScriptContext` as globals:
+
+```dart
+dom.documents;                        // every open document's locator
+dom.currentDocument.locator;          // where this one is open
+dom.parseRef('../guide.webwork#<uuid>').sectionId;
+section;                              // the invoking script section, or null
+currentSheet;                         // a sheet-scoped run's sheet, or null
+args;                                 // the run's arguments, as main() gets them
+
+document.find({'type': 'text'}, sort: ['headline', 'created']);
+document.metadata.lifecycleState;     // 'open·clean' | 'open·dirty'
+document.deleteSection('<uuid>');
+document.save();                      // the owner's save, after the run
+
+var shared = document.section('<uuid>');
+shared.path.depth;  shared.parent;  shared.effectiveCategories;
+shared.contentAs<SheetView>();        // or an ArgumentError
+```
+
+- **A run reaches its own document only.** `dom.documents` lists what the shell
+  has open, and `dom.document(other)` refuses rather than answering null: the
+  owner holds those documents on the other side of the isolate boundary, and a
+  DOM call cannot wait for it. `openIfNeeded` refuses for the same reason — no
+  opener is bound inside a run.
+- **`document.save()` is the owner's.** It is refused unless the resolved
+  permissions say `allowSave` — a `full` run may, an `agent` run may not — and
+  the caller bound a save to the run (`WebworkScriptRun.save`; the shell binds
+  the lifecycle's, the D3 path its Save button takes). In the worker it is a
+  command; the host performs it once the run has kept its writes, so a run that
+  fails never saves, and the outcome is on the result
+  (`WebworkScriptResult.saved`, or `saveFailure` when storage refused — the
+  run's writes are kept either way).
+- **A handle to a deleted section throws on read as well as on write**, and the
+  run fails with the script's position, as D32 §6.4 says.
+- **A password section's `content` is empty** on every handle, and its view's
+  `plainText` is the Title.
+- **`insertBlock` takes the closed D6 §2.2 set, and `setCategories` the D2 §3.2
+  names.** Anything else fails the run.
 
 ## The D4rt formula backend (D34 §4.3)
 

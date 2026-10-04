@@ -4,7 +4,10 @@ import 'dart:async';
 import '../model/content_hash.dart';
 import '../model/document.dart';
 import '../ops/sheet_structure.dart';
+import '../storage/document_store.dart' show WebworkSaveResult;
 import 'cancellation.dart';
+import 'content_views.dart';
+import 'dom.dart';
 import 'script_output.dart';
 import 'script_permissions.dart';
 import 'script_run_record.dart';
@@ -91,6 +94,24 @@ class WebworkScriptRun {
   final int? stepBudget;
   final Duration? timeBudget;
 
+  /// The owner's save (D32 §2.2) — the shell supplies the lifecycle's, the
+  /// same D3 path its own Save takes. A script's `document.save()` is a
+  /// command the host performs through this **after** the run has kept its
+  /// writes, and only when the resolved permissions say `allowSave`. Null
+  /// when the caller binds none, and then `save()` refuses inside the run.
+  final WebworkDomSave? save;
+
+  /// The locators of the other documents open beside [document] — what the
+  /// script's `dom.documents` lists (D32 §2.1). Listed, not lent: a run reaches
+  /// its own document only, so asking for one of these is refused rather
+  /// than answered with a null that would say it does not exist.
+  final List<String> openDocuments;
+
+  /// The spreadsheet section a **sheet-scoped** run is bound to — D34's
+  /// lowering — and the script's `currentSheet` (D32 §4.2). Null for every
+  /// other run. A section that is not a spreadsheet fails the run.
+  final String? currentSheetId;
+
   WebworkScriptRun({
     required this.document,
     required this.source,
@@ -101,8 +122,57 @@ class WebworkScriptRun {
     this.onOutput,
     this.stepBudget,
     this.timeBudget,
+    this.save,
+    this.openDocuments = const [],
+    this.currentSheetId,
     WebworkCancellationToken? cancellation,
   }) : cancellation = cancellation ?? WebworkCancellationToken.none;
+}
+
+/// D32 §4.2's `ScriptContext` — what one run's program is handed, built where
+/// the program runs (the worker isolate), from the run's own DOM.
+///
+/// The interpreter binds its members as top-level identifiers: `document`,
+/// `section`, `currentSheet` and `args` read them, `formula` is built over the
+/// same document, and `stdout`/`stderr` are the run's sinks. The interpreter
+/// is resident, so these are read per access from the run in flight and never
+/// captured at registration.
+///
+/// The cancellation, the deadline and the sinks §4.2 also lists are the
+/// host's, on the other side of the port, because a synchronous interpreter
+/// cannot observe them: the deadline is the owner's and a cancellation kills
+/// the worker (§6.1).
+class WebworkScriptContext {
+  WebworkScriptContext({
+    required this.dom,
+    required this.profile,
+    required this.permissions,
+    this.section,
+    this.currentSheet,
+    this.args = const [],
+  });
+
+  /// The run's DOM — the whole document, or the D35 proxy for an agent run.
+  final WebworkDom dom;
+
+  /// The injected document handle.
+  WebworkDocumentHandle get document => dom.currentDocument;
+
+  /// The invoking section, when there is one — the `script` section a user
+  /// ran. Null for a program with no section behind it.
+  final WebworkSectionHandle? section;
+
+  /// The sheet a sheet-scoped run is bound to (D34's lowering), else null.
+  final WebworkSheetContentView? currentSheet;
+
+  /// The arguments the run was invoked with.
+  final List<Object?> args;
+
+  /// The run's role (§4.3).
+  final ScriptProfile profile;
+
+  /// The permissions resolved for this run, once (§4.3.2).
+  final ScriptPermissions permissions;
 }
 
 /// One position in a script's **own** source (D33 §5.4).
@@ -273,6 +343,16 @@ class WebworkScriptResult {
   /// [append]: WebworkAuditLog.append
   final List<WebworkAuditEntry> agentAudit;
 
+  /// What the owner's save answered, when the script called `save()` and the
+  /// run kept its writes (D32 §2.2). Null when no save was asked for, when
+  /// the run did not survive, or when the save failed ([saveFailure]).
+  final WebworkSaveResult? saved;
+
+  /// Why the save the script asked for did not happen, after the run itself
+  /// succeeded — the storage path's own sentence. The run's writes are kept
+  /// either way; the document is then still dirty, as after any failed save.
+  final String? saveFailure;
+
   const WebworkScriptResult({
     required this.record,
     this.value,
@@ -280,6 +360,8 @@ class WebworkScriptResult {
     this.output = WebworkScriptTranscript.empty,
     this.sheetShifts = const [],
     this.agentAudit = const [],
+    this.saved,
+    this.saveFailure,
   });
 
   ScriptRunStatus get status => record.status;

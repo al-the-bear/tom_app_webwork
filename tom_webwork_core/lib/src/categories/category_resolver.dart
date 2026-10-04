@@ -138,6 +138,8 @@ class WebworkCategoryResolver {
   }
 
   /// Validates a category identifier per §3.2 and returns it unchanged.
+  static String validate(String name) => _validate(name);
+
   static String _validate(String name) {
     if (name.isEmpty) {
       throw const FormatException('Category name must not be empty');
@@ -161,4 +163,18 @@ class WebworkCategoryResolver {
   /// is a `LinkedHashSet`).
   static Set<String> _ordered(Iterable<String> source) =>
       <String>{...source};
+}
+
+/// Validates one entry of a stored category list (D2 §3.1): a bare name, or a
+/// name with **one** `+`/`-` mode prefix. The name itself must satisfy §3.2;
+/// an invalid one is a [FormatException].
+///
+/// What D32 §7.4's setter refuses with — the list a script stores is the
+/// verbatim list, so its entries are checked in the form they are stored in.
+String webworkValidateCategoryEntry(String entry) {
+  final name = entry.startsWith('+') || entry.startsWith('-')
+      ? entry.substring(1)
+      : entry;
+  WebworkCategoryResolver.validate(name);
+  return entry;
 }

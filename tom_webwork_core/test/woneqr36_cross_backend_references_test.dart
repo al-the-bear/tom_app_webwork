@@ -167,7 +167,7 @@ void main() {
         document,
         WebworkLocalDomSink(document, documentLocator: local),
       );
-      final children = dom.document.require(idHost).children;
+      final children = dom.currentDocument.require(idHost).children;
       expect(
         () => children.insert(idTarget, documentLocator: remote),
         throwsA(isA<WebworkReferenceRefused>().having(
@@ -187,7 +187,7 @@ void main() {
           documentLocator: local);
       expect(
         () => WebworkDom(replica, sink)
-            .document
+            .currentDocument
             .require(idHost)
             .children
             .insert(idTarget, documentLocator: remote),

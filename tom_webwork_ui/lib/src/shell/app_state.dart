@@ -448,6 +448,10 @@ class WebworkAppState extends ChangeNotifier {
     referenced.addListener(notifyListeners);
     this.scripts.resolver = resolver;
     this.scripts.audit = this.audit;
+    // D32 §2.1 / §2.2: what a script run's DOM is lent — the open-document
+    // list, and the lifecycle's save.
+    this.scripts.openDocuments = () => workspace.documents.keys.toList();
+    this.scripts.saveDocument = _saveForScript;
     this.ai.addListener(_onAgentToolSettings);
     _onAgentToolSettings();
     richText.addListener(notifyListeners);
@@ -510,6 +514,26 @@ class WebworkAppState extends ChangeNotifier {
 
   /// Re-applies the newest undone entry of [locator]'s history.
   Future<void> redo(String locator) => _reverse(locator, (s) => s.redo());
+
+  /// The save a script's `document.save()` reaches (D32 §2.2): the
+  /// lifecycle's, the D3 path the Save button takes — commit, advance the
+  /// handle, mark the document saved, hand concurrent-save conflicts to the
+  /// same place a Save's go.
+  ///
+  /// No dialogs: a script runs without a screen to put one on. A plaintext
+  /// save still strips password sections, as every plaintext save does, and
+  /// says so in the result's warnings. A storage refusal propagates, and the
+  /// host reports it as the run's `saveFailure`.
+  Future<WebworkSaveResult?> _saveForScript(String locator) async {
+    final open = workspace.handleFor(locator);
+    if (open == null) return null;
+    final result = await lifecycle.save(open);
+    workspace.documentSaved(locator);
+    if (result.conflicts.isNotEmpty) {
+      sync.recordConflicts(locator, result.conflicts);
+    }
+    return result;
+  }
 
   Future<void> _reverse(
     String locator,

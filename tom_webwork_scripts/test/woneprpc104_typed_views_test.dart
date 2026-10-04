@@ -209,7 +209,7 @@ List<String> main() {
       expect(result.error?.message, isNull);
       final out = (result.value! as List).cast<String>();
       expect(out[0], 'Bank', reason: 'the title is the whole of what it shows');
-      expect(out[1], isEmpty);
+      expect(out[1], 'Bank', reason: 'D32 §2.4: plainText is the Title');
       expect(out[2], 'true');
       expect(out[3], isEmpty,
           reason: 'no field names inside a run, because there is no body');

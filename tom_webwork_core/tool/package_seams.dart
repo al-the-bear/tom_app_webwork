@@ -713,10 +713,13 @@ List<SeamViolation> auditContentTypeIndependence(String webworkRoot) {
 /// Checks that `tom_d4rt` / `dcli` are reachable from at most one package, and
 /// that the one package is [interpreterHostPackage].
 ///
-/// `tom_webwork_scripts` does not exist yet, so today this seam is a *guard on
-/// a boundary that has not been crossed* rather than a repair — which is the
-/// cheap moment to install it. Its non-vacuity is established by the synthetic
-/// fixture in the test suite, not by finding a real dependant.
+/// `tom_webwork_scripts` is that package: it declares `tom_d4rt`,
+/// `tom_d4rt_dcli` and `dcli`, and every other package — `tom_webwork_core`
+/// included, which declares the `ScriptHost` and `FormulaEvaluationBackend`
+/// ports — reaches an interpreter only through those ports. The seam is
+/// non-vacuous on the real tree: removing the exemption below reports the
+/// scripts package. The synthetic fixture in the test suite covers the other
+/// direction, a second package that declares an interpreter.
 List<SeamViolation> auditInterpreterConfinement(String webworkRoot) {
   final violations = <SeamViolation>[];
   for (final pubspec in packagesIn(webworkRoot)) {

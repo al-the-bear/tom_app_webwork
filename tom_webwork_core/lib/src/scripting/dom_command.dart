@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import '../categories/category_resolver.dart';
 import '../model/change_event.dart';
 import '../model/document.dart';
 import '../model/ref.dart';
@@ -8,6 +9,7 @@ import '../model/section.dart';
 import '../ops/instantiate.dart';
 import '../ops/reference.dart';
 import '../ops/sheet_structure.dart';
+import 'dom.dart' show WebworkDomException;
 
 /// The closed set of writes a script can make (D32 §3.1).
 ///
@@ -45,7 +47,19 @@ enum WebworkDomCommandKind {
   /// than an `updateContent` per affected sheet, so that the replay performs
   /// the whole rewrite through the one implementation, and so that the owner
   /// can tell which section moved and move what a script cannot reach.
-  restructureSheet;
+  restructureSheet,
+
+  /// D32 §2.2 `save()` — **not a mutation**. It changes nothing in the model,
+  /// so its replay is a no-op on either side of the isolate boundary; it is a
+  /// command because a run's owner is the only party that can reach the
+  /// storage path, and the command channel is the only thing a worker has
+  /// that reaches the owner. The owner performs the save once the run has
+  /// kept its writes ([WebworkLocalDomSink.saveRequested]); a sink never
+  /// counts it against the mutation budget.
+  save;
+
+  /// Whether this command changes the model. Only [save] does not.
+  bool get isMutation => this != save;
 
   static WebworkDomCommandKind parse(String name) =>
       values.firstWhere(
@@ -158,14 +172,34 @@ void _applyCommand(
           ? webworkNormalizeScriptContent(content)
           : content;
 
+  // D32 §7.4: a script MUST NOT be able to store a category name D2 §3.2
+  // forbids. Checked here, the one function every DOM write runs through, so
+  // the worker refuses it at the script's own call and the owner refuses it
+  // again before anything lands.
+  List<String>? categoryList(String key) {
+    final list = stringList(key);
+    if (list == null) return null;
+    for (final entry in list) {
+      try {
+        webworkValidateCategoryEntry(entry);
+      } on FormatException catch (e) {
+        throw WebworkDomException('Not a valid category: ${e.message}');
+      }
+    }
+    return list;
+  }
+
   switch (command.kind) {
+    case WebworkDomCommandKind.save:
+      // Not a mutation — see [WebworkDomCommandKind.save].
+      return;
     case WebworkDomCommandKind.createSection:
       final type = WebworkSectionType.parse(str('type'));
       document.createSection(
         id: str('id'),
         type: type,
         headline: strOrNull('headline') ?? '',
-        categories: stringList('categories'),
+        categories: categoryList('categories'),
         content: scriptBody(mapOf('content'), type),
         parentId: strOrNull('parentId'),
         index: intOrNull('index'),
@@ -198,7 +232,7 @@ void _applyCommand(
     case WebworkDomCommandKind.updateCategories:
       document.updateCategories(
         str('id'),
-        stringList('categories') ?? const [],
+        categoryList('categories') ?? const [],
         label: 'Script: edit categories',
         origin: origin,
       );

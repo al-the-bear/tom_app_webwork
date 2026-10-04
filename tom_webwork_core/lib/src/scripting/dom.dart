@@ -1,3 +1,4 @@
+import 'package:meta/meta.dart';
 import 'package:uuid/uuid.dart';
 
 import '../categories/category_resolver.dart';
@@ -8,7 +9,11 @@ import '../model/password_exclusion.dart';
 import '../model/ref.dart';
 import '../model/section.dart';
 import '../ops/instantiate.dart';
+import '../model/tree_path.dart';
 import '../ops/sheet_structure.dart';
+import '../query/property_sort.dart';
+import '../storage/document_format.dart';
+import '../storage/document_store.dart' show WebworkSaveResult;
 import 'content_views.dart';
 import 'dom_command.dart';
 
@@ -70,6 +75,14 @@ class WebworkLocalDomSink implements WebworkDomSink {
   int get mutationCount => _count;
   int _count = 0;
 
+  /// Whether a [WebworkDomCommandKind.save] reached this sink (D32 §2.2).
+  ///
+  /// Recorded, never performed here: a save inside a run would write a state
+  /// the run might still roll back, so the run's **owner** performs it once
+  /// the run has kept its writes, and a run that fails never saves.
+  bool get saveRequested => _saveRequested;
+  bool _saveRequested = false;
+
   /// The D7 §6 row/column operations applied, in order.
   ///
   /// A run's world is one document, so what a shift moves outside it — sheets
@@ -81,6 +94,10 @@ class WebworkLocalDomSink implements WebworkDomSink {
 
   @override
   void apply(WebworkDomCommand command) {
+    if (!command.kind.isMutation) {
+      _saveRequested = true;
+      return;
+    }
     if (_count >= budget) throw WebworkDomBudgetException(budget);
     _count++;
     webworkApplyDomCommand(document, command,
@@ -126,6 +143,12 @@ class WebworkReplicaDomSink implements WebworkDomSink {
 
   @override
   void apply(WebworkDomCommand command) {
+    if (!command.kind.isMutation) {
+      // A save changes nothing the replica holds; it is the owner's to
+      // perform, so it only travels.
+      onCommand(command);
+      return;
+    }
     if (_count >= budget) throw WebworkDomBudgetException(budget);
     // Apply first: a command the replica rejects (a missing parent, an id that
     // is already taken) must not reach the owner, or the two would diverge and
@@ -137,27 +160,174 @@ class WebworkReplicaDomSink implements WebworkDomSink {
   }
 }
 
+/// Saves the document open under a locator through its owner's lifecycle
+/// (D32 §2.2) — the D3 storage path the shell's own Save takes.
+typedef WebworkDomSave = Future<WebworkSaveResult?> Function(String locator);
+
+/// Loads a document that is not open, through the owner's document cache
+/// (D32 §2.1 `openIfNeeded`), or answers null when it cannot be loaded.
+///
+/// Synchronous because the DOM is: a script's `document(locator)` cannot
+/// await, so an opener answers from what the host already holds (the D3
+/// document cache, the referenced-documents set) rather than starting I/O.
+typedef WebworkDomOpen = WebworkDocument? Function(String locator);
+
+/// What a DOM's **owner** lends it beyond the one document it was built over
+/// (D32 §2.1, §2.2): where that document is open, which others are, how to
+/// reach or load one, and how to save.
+///
+/// Every member is a host decision, so every member defaults to "this owner
+/// lends nothing" — a DOM built with no context reaches its own document, lists
+/// nothing else, opens nothing and cannot save. A refusal is then the honest
+/// answer, not a missing feature: the D35 proxy and an agent run are built
+/// that way on purpose.
+///
+/// Inside a script run the owner is on the other side of an isolate boundary
+/// and every call into the DOM is synchronous, so the worker's context holds
+/// no [documentAt] or [open] at all: a run reaches its own document and
+/// nothing else (D32 §2.1, as built). Its [save] is a command the owner
+/// performs after the run.
+class WebworkDomContext {
+  const WebworkDomContext({
+    this.locator,
+    this.openDocuments = const [],
+    this.documentAt,
+    this.open,
+    this.save,
+    this.allowSave = false,
+  });
+
+  /// Where the DOM's own document is open, or null when the owner has no
+  /// locator to give.
+  final String? locator;
+
+  /// The locators of every other open document (D2 §8.1 `open·*`), as the
+  /// owner listed them when the DOM was built.
+  final List<String> openDocuments;
+
+  /// An open document by locator — the owner's workspace. Null when the owner
+  /// lends no other document.
+  final WebworkDocument? Function(String locator)? documentAt;
+
+  /// The `openIfNeeded` path. Null when the owner binds no opener, and then a
+  /// request to open is **refused** rather than answered with null: null means
+  /// "does not resolve", which nobody has checked.
+  final WebworkDomOpen? open;
+
+  /// The owner's save. Null when nothing is bound, and then `save()` refuses.
+  final WebworkDomSave? save;
+
+  /// The resolved D32 §4.3.1 `allowSave` of the run the DOM serves. False
+  /// unless an owner says otherwise: a DOM nobody resolved permissions for is
+  /// not one that may write storage.
+  final bool allowSave;
+
+  /// This context for a document open under [locator] — the same lending,
+  /// rooted at another document.
+  WebworkDomContext at(String locator) => WebworkDomContext(
+        locator: locator,
+        openDocuments: openDocuments,
+        documentAt: documentAt,
+        open: open,
+        save: save,
+        allowSave: allowSave,
+      );
+}
+
 /// The document object model a script sees (D32 §2).
 ///
 /// A façade, never a second model: it reads the live [WebworkDocument] and
 /// writes by emitting [WebworkDomCommand]s onto a [WebworkDomSink] (seam S27).
-/// It holds no state of its own beyond those two references, so a handle can
+/// It holds no state of its own beyond those references, so a handle can
 /// never go stale in a way the document has not.
 class WebworkDom {
-  final WebworkDocumentHandle document;
+  /// §2.1 `currentDocument` — the document the DOM (and a run) is bound to.
+  final WebworkDocumentHandle currentDocument;
 
-  WebworkDom(WebworkDocument document, WebworkDomSink sink)
-      : document = WebworkDocumentHandle(document, sink);
+  /// What the owner lends beyond [currentDocument].
+  final WebworkDomContext context;
 
-  WebworkDom._scoped(WebworkDocument document, WebworkDomSink sink)
-      : document = WebworkDocumentHandle(
+  final WebworkDomScope? _scope;
+
+  WebworkDom(
+    WebworkDocument document,
+    WebworkDomSink sink, {
+    this.context = const WebworkDomContext(),
+  })  : _scope = null,
+        currentDocument =
+            WebworkDocumentHandle(document, sink, context: context);
+
+  WebworkDom._scoped(
+    WebworkDocument document,
+    WebworkDomSink sink,
+    this.context,
+  )   : _scope = const WebworkDomScope(),
+        currentDocument = WebworkDocumentHandle(
           document,
           WebworkScopedDomSink(document, sink),
-          const WebworkDomScope(),
+          scope: const WebworkDomScope(),
+          context: context,
         );
 
   /// The sink's meter, which is what a run record reports.
-  int get mutationCount => document._sink.mutationCount;
+  int get mutationCount => currentDocument._sink.mutationCount;
+
+  /// §2.1 — the locators of every open document, [currentDocument]'s first
+  /// when the owner gave it one.
+  List<String> get documents => [
+        if (context.locator != null) context.locator!,
+        for (final locator in context.openDocuments)
+          if (locator != context.locator) locator,
+      ];
+
+  /// §2.1 — the document open under [locator], or null when [locator] does not
+  /// resolve.
+  ///
+  /// [currentDocument] answers for its own locator. Another open document is
+  /// reached through the owner's [WebworkDomContext.documentAt]; one the owner
+  /// lists as open and lends no route to — every other document, inside a
+  /// script run — is a [WebworkDomException], because null would say it does
+  /// not exist. With [openIfNeeded], a document that is not open is loaded
+  /// through the owner's [WebworkDomContext.open]; with no opener bound that
+  /// is refused, for the same reason.
+  WebworkDocumentHandle? document(String locator,
+      {bool openIfNeeded = false}) {
+    if (locator == context.locator) return currentDocument;
+    final open = context.documentAt?.call(locator);
+    if (open != null) return _handleOver(open, locator);
+    if (context.openDocuments.contains(locator)) {
+      throw WebworkDomException(
+        '"$locator" is open, but this DOM cannot reach it: a script run '
+        'reaches its own document only.',
+      );
+    }
+    if (!openIfNeeded) return null;
+    final opener = context.open;
+    if (opener == null) {
+      throw WebworkDomException(
+        'No document opener is bound to this DOM, so "$locator" cannot be '
+        'opened.',
+      );
+    }
+    final loaded = opener(locator);
+    return loaded == null ? null : _handleOver(loaded, locator);
+  }
+
+  WebworkDocumentHandle _handleOver(WebworkDocument document, String locator) {
+    final sink = WebworkLocalDomSink(document, documentLocator: locator);
+    final scope = _scope;
+    return WebworkDocumentHandle(
+      document,
+      scope == null ? sink : WebworkScopedDomSink(document, sink, scope),
+      scope: scope,
+      context: context.at(locator),
+    );
+  }
+
+  /// §2.1 — a reference string in the format §4.1 form, parsed by the one
+  /// parser ([WebworkRef.parse]). A script never assembles one by
+  /// concatenation (S2).
+  WebworkRef parseRef(String encoded) => WebworkRef.parse(encoded);
 }
 
 /// The D35 §4 scope-bound proxy (seam S31): the **only** handle that may be
@@ -169,13 +339,17 @@ class WebworkDom {
 /// only as a contentless [WebworkChildSlot.isOpaque] slot that keeps its
 /// index, and not writable. Its writes pass through a [WebworkScopedDomSink],
 /// which also refuses any write whose transitive effect reaches an absent
-/// section.
+/// section — and a save, which an agent never performs (D32 §2.2).
 ///
 /// A type of its own, so a consumer that must only ever hold the proxy —
 /// `WebworkAgentDocument` — can say so in its signature rather than trusting
 /// every caller.
 final class WebworkScopedDom extends WebworkDom {
-  WebworkScopedDom(super.document, super.sink) : super._scoped();
+  WebworkScopedDom(
+    WebworkDocument document,
+    WebworkDomSink sink, {
+    WebworkDomContext context = const WebworkDomContext(),
+  }) : super._scoped(document, sink, context);
 }
 
 /// Which sections a scoped handle leaves out (D35 §4.1).
@@ -211,38 +385,135 @@ class WebworkDomScope {
   }
 }
 
+/// D32 §2.2's `metadata` — read-only facts about a document a script may read
+/// and never change (format version, root id and container form are D1's).
+class WebworkDocumentMetadata {
+  const WebworkDocumentMetadata({
+    required this.formatVersion,
+    required this.rootId,
+    required this.containerForm,
+    required this.dirty,
+    this.migratedFrom,
+  });
+
+  final String formatVersion;
+  final String rootId;
+
+  /// The container form the document is open in, from its locator; null when
+  /// the owner gave no locator, or one with no Webwork extension.
+  final WebworkDocumentFormat? containerForm;
+
+  /// D2 §8.1 — whether the in-memory document differs from what is stored.
+  final bool dirty;
+
+  /// The older major the document was migrated from on load, or null.
+  final String? migratedFrom;
+
+  /// D2 §8.1's state. A DOM only ever holds an open document, so it is one of
+  /// the two `open·*` states.
+  String get lifecycleState => dirty ? 'open·dirty' : 'open·clean';
+}
+
+/// The tree-order walk every primary path comes from: depth-first, pre-order,
+/// internal children only, first path reached wins (D2 §5.1's choice — the
+/// one `WebworkCategoryResolver.effectiveByPrimaryPath` makes too). Sections
+/// the root does not reach start a path of their own, after the reachable
+/// ones and by id ascending, so the order is total.
+Map<String, WebworkTreePath> _primaryPaths(WebworkDocument document) {
+  final paths = <String, WebworkTreePath>{};
+  void walk(WebworkSection section, WebworkTreePath path) {
+    if (paths.containsKey(section.id)) return;
+    paths[section.id] = path;
+    final children = section.children;
+    for (var i = 0; i < children.length; i++) {
+      final ref = children[i].ref;
+      if (!ref.isInternal) continue;
+      final child = document.sections[ref.sectionId];
+      if (child != null) walk(child, path.child(section.id, i));
+    }
+  }
+
+  final root = document.sections[document.rootId];
+  if (root != null) walk(root, WebworkTreePath.start(root.id));
+  final orphans = document.sections.keys
+      .where((id) => !paths.containsKey(id))
+      .toList()
+    ..sort();
+  for (final id in orphans) {
+    paths[id] = WebworkTreePath.start(id);
+  }
+  return paths;
+}
+
 /// §2.2 — the document handle.
 class WebworkDocumentHandle {
   final WebworkDocument _document;
   final WebworkDomSink _sink;
   final WebworkDomScope? _scope;
+  final WebworkDomContext _context;
 
-  WebworkDocumentHandle(this._document, this._sink, [this._scope]);
+  WebworkDocumentHandle(
+    this._document,
+    this._sink, {
+    WebworkDomScope? scope,
+    WebworkDomContext context = const WebworkDomContext(),
+  })  : _scope = scope,
+        _context = context;
+
+  /// Where this document is open, or null when its owner gave no locator.
+  String? get locator => _context.locator;
+
+  /// D2 §2.1's monotonic document version.
+  int get version => _document.version;
+
+  /// D32 §2.2's read-only metadata.
+  WebworkDocumentMetadata get metadata {
+    final locator = _context.locator;
+    WebworkDocumentFormat? form;
+    if (locator != null) {
+      try {
+        form = WebworkDocumentFormat.fromLocator(locator);
+      } on FormatException {
+        form = null;
+      }
+    }
+    return WebworkDocumentMetadata(
+      formatVersion: _document.formatVersion,
+      rootId: _document.rootId,
+      containerForm: form,
+      dirty: _document.dirty,
+      migratedFrom: _document.migratedFrom,
+    );
+  }
 
   String get rootId => _document.rootId;
 
-  WebworkSectionHandle get root =>
-      WebworkSectionHandle(_document.root, _sink, _scope);
+  WebworkSectionHandle get root => WebworkSectionHandle._(
+      _document, _document.rootId, _sink, _scope,
+      WebworkTreePath.start(_document.rootId));
 
   bool _present(WebworkSection section) => !(_scope?.hides(section) ?? false);
 
-  /// Every section in the document, in no particular order.
+  /// Every section in the document, in tree order (D8 §5.3's source order).
   List<WebworkSectionHandle> get sections => [
-        for (final section in _document.sections.values)
-          if (_present(section)) WebworkSectionHandle(section, _sink, _scope),
+        for (final entry in _primaryPaths(_document).entries)
+          if (_present(_document.sections[entry.key]!))
+            WebworkSectionHandle._(
+                _document, entry.key, _sink, _scope, entry.value),
       ];
 
-  /// The section with [id], or null. Null rather than a throw because "is there
-  /// a section with this id" is a question a script legitimately asks.
+  /// The section with [id] on its **primary path**, or null. Null rather than a
+  /// throw because "is there a section with this id" is a question a script
+  /// legitimately asks.
   ///
   /// Under a scope, a section the scope hides answers exactly as an id that
   /// was never allocated does (D35 §4.3): a distinguishable denial would be an
   /// existence oracle.
   WebworkSectionHandle? section(String id) {
     final section = _document.sections[id];
-    return section == null || !_present(section)
-        ? null
-        : WebworkSectionHandle(section, _sink, _scope);
+    if (section == null || !_present(section)) return null;
+    return WebworkSectionHandle._(
+        _document, id, _sink, _scope, _primaryPaths(_document)[id]!);
   }
 
   /// The section with [id] or a [WebworkDomException] — the form to use when
@@ -252,7 +523,7 @@ class WebworkDocumentHandle {
       (throw WebworkDomException('No section with id "$id" in this document.'));
 
   /// §2.2 `find`, over the **D8 §5.2 `match:` grammar** rather than a second
-  /// query language.
+  /// query language, in the **D8 §5.3** deterministic order.
   ///
   /// [match] is the same map a board column's `match:` block holds, so a script
   /// that filters sections and a board that groups them are saying the same
@@ -265,21 +536,70 @@ class WebworkDocumentHandle {
   /// it inherits, and a script that asked it would disagree with the board
   /// about the same `match:` block. A script is headless, so the root context
   /// is empty rather than any workspace's configured defaults.
+  ///
+  /// [sort] is a list of D8 §5.3 keys (`headline`, `due`, `priority`,
+  /// `created`, `modified`), applied in order, with §5.3's rules: unset sorts
+  /// last whatever the direction, and ties break by UUID ascending. `due` and
+  /// `priority` are item facets and read as unset on a section, so they order
+  /// nothing — exactly as they do for a board's section cards. Absent or empty
+  /// is §5.3's source order: tree order.
   List<WebworkSectionHandle> find(
     Map<String, Object?> match, {
+    List<String>? sort,
     DateTime? today,
   }) {
+    final keys = [
+      for (final key in sort ?? const <String>[])
+        WebworkBoardSortKey.parse(key),
+    ];
     final condition = WebworkMatchCondition.fromMap(match);
     final query = condition.lower(today: today ?? DateTime.now().toUtc());
     final effective =
         const WebworkCategoryResolver().effectiveByPrimaryPath(_document);
-    return [
-      for (final section in _document.sections.values)
-        if (_present(section) &&
+    final paths = _primaryPaths(_document);
+    final hits = [
+      for (final entry in paths.entries)
+        if (_present(_document.sections[entry.key]!) &&
             query.matches(WebworkBoardProjection.sectionLookup(
-                section, effective[section.id] ?? const <String>{})))
-          WebworkSectionHandle(section, _sink, _scope),
+                _document.sections[entry.key]!,
+                effective[entry.key] ?? const <String>{})))
+          _document.sections[entry.key]!,
     ];
+    if (keys.isNotEmpty) hits.sort(_sectionOrder(keys));
+    return [
+      for (final section in hits)
+        WebworkSectionHandle._(
+            _document, section.id, _sink, _scope, paths[section.id]!),
+    ];
+  }
+
+  /// D8 §5.3 over sections: each key in turn, unset last, then UUID ascending.
+  static int Function(WebworkSection, WebworkSection) _sectionOrder(
+    List<WebworkBoardSortKey> keys,
+  ) {
+    final sorters = [
+      for (final key in keys)
+        WebworkPropertySorter<WebworkSection>(
+          value: (section) => switch (key) {
+            WebworkBoardSortKey.headline => section.headline,
+            // Item facets: a section carries neither (§2.2).
+            WebworkBoardSortKey.due || WebworkBoardSortKey.priority => null,
+            WebworkBoardSortKey.created => section.created,
+            WebworkBoardSortKey.modified => section.modified,
+          },
+          // Equal on this key means "ask the next one"; the UUID is last.
+          tieBreak: (_) => const [],
+          descending: key.descending,
+          caseInsensitive: key == WebworkBoardSortKey.headline,
+        ),
+    ];
+    return (a, b) {
+      for (final sorter in sorters) {
+        final result = sorter.compare(a, b);
+        if (result != 0) return result;
+      }
+      return a.id.compareTo(b.id);
+    };
   }
 
   /// §2.3 `createSection`, optionally slotting the new section under [parentId].
@@ -306,6 +626,36 @@ class WebworkDocumentHandle {
       'alias': alias,
     }));
     return require(id);
+  }
+
+  /// §2.2 `deleteSection` — D2 §2.3's operation verbatim: the section and
+  /// every internal child slot that names it. A handle to it then throws on
+  /// any access (§2.3).
+  void deleteSection(String id) => _sink.apply(
+        WebworkDomCommand(WebworkDomCommandKind.deleteSection, {'id': id}),
+      );
+
+  /// §2.2 `save()` — the owner's D3 save path, the shell's own.
+  ///
+  /// Refused with a [WebworkDomException] unless the resolved permissions say
+  /// `allowSave` (§4.3.1 — a `full` run may, an `agent` run may not) **and**
+  /// the owner bound a save. Inside a script run the save is a command the
+  /// owner performs once the run has kept its writes, so the future completes
+  /// with null there: the outcome does not exist until the run has ended, and
+  /// it is on the run's result. A run that fails never saves.
+  Future<WebworkSaveResult?> save() {
+    if (!_context.allowSave) {
+      throw const WebworkDomException(
+        'Saving is not permitted under this run\'s permissions (allowSave).',
+      );
+    }
+    final save = _context.save;
+    if (save == null) {
+      throw const WebworkDomException(
+        'No save is bound to this document, so it cannot be saved from here.',
+      );
+    }
+    return save(_context.locator ?? '');
   }
 
   /// D27 §3 `instantiateTemplate`: a deep copy of [templateId]'s subtree under
@@ -336,45 +686,144 @@ class WebworkDocumentHandle {
   }
 }
 
-/// §2.3 — one section.
+/// §2.3 — one section, as reached by one path.
+///
+/// **An address, not a reference to an object.** A handle holds the
+/// document, the section's id and the path it was reached by, and resolves the
+/// section on every access — so it is live, it never caches content, and once
+/// the section is deleted every accessor, read or write, throws [StateError]
+/// (§2.3). An undo that restores the section makes the handle good again,
+/// because the address is good again.
 ///
 /// Every setter is a command; nothing here touches a section field. That is not
 /// a stylistic preference: `WebworkSection`'s field-writing hand is `@internal`
 /// and `tool/package_seams.dart` rule S8 fails the build for any file inside
 /// core that reaches it outside the mutation API.
 class WebworkSectionHandle {
-  final WebworkSection _section;
+  final WebworkDocument _document;
+  final String id;
   final WebworkDomSink _sink;
   final WebworkDomScope? _scope;
 
-  WebworkSectionHandle(this._section, this._sink, [this._scope]);
+  /// §2.3 `path` — the `(parent, index)` chain this handle was reached by.
+  final WebworkTreePath path;
 
-  String get id => _section.id;
+  WebworkSectionHandle._(
+    this._document,
+    this.id,
+    this._sink,
+    this._scope,
+    this.path,
+  );
+
+  WebworkSection get _section =>
+      _document.sections[id] ??
+      (throw StateError(
+        'Section $id has been deleted; this handle no longer refers to '
+        'anything.',
+      ));
+
+  /// Throws [StateError] when the section is gone — what every accessor that
+  /// does not otherwise read the section calls first.
+  void _ensureLive() => _section;
+
+  bool get _withheld => webworkWithholdsPasswordContent(_section);
+
   String get headline => _section.headline;
   WebworkSectionType get type => _section.type;
+
+  /// §2.3 — the **verbatim** stored list (D2 §3.1).
   List<String> get categories => _section.categories;
-  Map<String, Object?> get content => _section.content;
+
+  /// The body — **empty for a password section** on every DOM, scoped or not
+  /// (D32 §2.4 / §5, the one S9 predicate). The surface returns no protected
+  /// value under any profile; the typed view says which fields exist.
+  Map<String, Object?> get content =>
+      _withheld ? const <String, Object?>{} : _section.content;
+
   bool get template => _section.template;
   DateTime get created => _section.created;
   DateTime get modified => _section.modified;
 
-  WebworkChildList get children => WebworkChildList(_section, _sink, _scope);
+  /// §2.3 `effectiveCategories` — resolved for **this handle's** [path]
+  /// (D2 §3.3), by `WebworkCategoryResolver`, never re-derived. A handle
+  /// reached by another path may answer differently; that is what the path
+  /// is for. The root context is empty, as `find`'s is.
+  ///
+  /// A path an edit has since made stale — a slot moved or removed — is an
+  /// [ArgumentError] from the resolver: the handle's ancestry no longer
+  /// exists, and guessing another would answer a different question.
+  Set<String> get effectiveCategories {
+    _ensureLive();
+    return const WebworkCategoryResolver().effectiveForPath(_document, path);
+  }
 
-  /// The model object behind this handle.
+  /// §2.3 `parent` — the section this handle was reached through, on the path
+  /// above it; null at the path's start, and null when a scope leaves the
+  /// parent out.
+  WebworkSectionHandle? get parent {
+    _ensureLive();
+    if (path.hops.isEmpty) return null;
+    final hop = path.hops.last;
+    final parent = _document.sections[hop.parentId];
+    if (parent == null || (_scope?.hides(parent) ?? false)) return null;
+    var above = WebworkTreePath.start(path.startId);
+    for (final h in path.hops.take(path.hops.length - 1)) {
+      above = above.child(h.parentId, h.index);
+    }
+    return WebworkSectionHandle._(
+        _document, hop.parentId, _sink, _scope, above);
+  }
+
+  WebworkChildList get children => WebworkChildList._(this);
+
+  /// The model object behind this handle, **as the DOM may show it**: for a
+  /// password section an unowned copy with the body withheld (D32 §2.4 / §5),
+  /// on every DOM, scoped or not.
   ///
   /// Exposed for the §2.4 content views, which project a *typed* reading of the
   /// same body and need the section to hand to a codec or to the one S9
   /// plain-text visitor. It is a read door and not a write one: `WebworkSection`
   /// carries no public setters, and seam S8 fails the build for any file in core
   /// that reaches its `@internal` write hand outside the mutation API.
-  WebworkSection get rawSection => _section;
+  WebworkSection get rawSection {
+    final section = _section;
+    if (!webworkWithholdsPasswordContent(section)) return section;
+    return WebworkSection(
+      id: section.id,
+      headline: section.headline,
+      type: section.type,
+      categories: section.categories,
+      children: section.children,
+      created: section.created,
+      modified: section.modified,
+      template: section.template,
+    );
+  }
+
+  /// The live model object, body included — for the one reader in core that
+  /// reports a password section's **field names** and never a value
+  /// ([WebworkPasswordContentView.fieldNames]).
+  @internal
+  WebworkSection get modelSection => _section;
 
   /// The D32 §2.4 typed view of this section's body.
   WebworkContentView get view => webworkContentViewFor(this);
 
+  /// §2.3 `contentAs<T>()` — [view] as [T], or an [ArgumentError] when this
+  /// section's type has another view.
+  T contentAs<T extends WebworkContentView>() {
+    final view = this.view;
+    if (view is T) return view;
+    throw ArgumentError(
+      'Section $id is a ${type.name} section; its view is '
+      '${view.runtimeType}, not $T.',
+    );
+  }
+
   set headline(String value) => _sink.apply(
         WebworkDomCommand(WebworkDomCommandKind.updateHeadline, {
-          'id': id,
+          'id': _section.id,
           'headline': value,
         }),
       );
@@ -384,7 +833,7 @@ class WebworkSectionHandle {
   /// members; on any other section type the replay refuses and the run fails.
   void applySheetShift(WebworkSheetShift shift) => _sink.apply(
         WebworkDomCommand(WebworkDomCommandKind.restructureSheet, {
-          'id': id,
+          'id': _section.id,
           'shift': shift.toMap(),
         }),
       );
@@ -395,47 +844,51 @@ class WebworkSectionHandle {
   /// which a concurrent merge could interleave.
   void setContent(Map<String, Object?> content) => _sink.apply(
         WebworkDomCommand(WebworkDomCommandKind.updateContent, {
-          'id': id,
+          'id': _section.id,
           'content': content,
         }),
       );
 
+  /// §2.3 `categories =` — stores the list **verbatim**. A name D2 §3.2
+  /// forbids is refused (§7.4), and the run fails.
   void setCategories(List<String> categories) => _sink.apply(
         WebworkDomCommand(WebworkDomCommandKind.updateCategories, {
-          'id': id,
+          'id': _section.id,
           'categories': categories,
         }),
       );
 
   set type(WebworkSectionType value) => _sink.apply(
         WebworkDomCommand(WebworkDomCommandKind.updateType, {
-          'id': id,
+          'id': _section.id,
           'type': value.name,
         }),
       );
 
   set template(bool value) => _sink.apply(
         WebworkDomCommand(WebworkDomCommandKind.updateTemplate, {
-          'id': id,
+          'id': _section.id,
           'template': value,
         }),
       );
 
   void delete() => _sink.apply(
-        WebworkDomCommand(WebworkDomCommandKind.deleteSection, {'id': id}),
+        WebworkDomCommand(WebworkDomCommandKind.deleteSection,
+            {'id': _section.id}),
       );
 
   @override
-  String toString() => 'WebworkSectionHandle($id, ${type.name})';
+  String toString() => 'WebworkSectionHandle($id)';
 }
 
 /// §2.3 — a section's child slots, as a list-ish surface.
 class WebworkChildList {
-  final WebworkSection _section;
-  final WebworkDomSink _sink;
-  final WebworkDomScope? _scope;
+  final WebworkSectionHandle _owner;
 
-  WebworkChildList(this._section, this._sink, [this._scope]);
+  WebworkChildList._(this._owner);
+
+  WebworkSection get _section => _owner._section;
+  WebworkDomSink get _sink => _owner._sink;
 
   int get length => _section.children.length;
   bool get isEmpty => length == 0;
@@ -448,7 +901,7 @@ class WebworkChildList {
         '(length $length).',
       );
     }
-    return WebworkChildSlot(_section, index, _sink, _scope);
+    return WebworkChildSlot._(_owner, index);
   }
 
   List<WebworkChildSlot> toList() =>
@@ -494,19 +947,28 @@ class WebworkChildList {
 /// A slot is a *position*, not a section: [ref], [embedded] and [alias] belong
 /// to the slot, and the same section may appear in two slots under two aliases.
 class WebworkChildSlot {
-  final WebworkSection _parent;
+  final WebworkSectionHandle _owner;
   final int index;
-  final WebworkDomSink _sink;
-  final WebworkDomScope? _scope;
 
-  WebworkChildSlot(this._parent, this.index, this._sink, [this._scope]);
+  WebworkChildSlot._(this._owner, this.index);
 
-  WebworkChild get _child => _parent.children[index];
+  WebworkSection get _parent => _owner._section;
+  WebworkDomScope? get _scope => _owner._scope;
+
+  WebworkChild get _child {
+    final children = _parent.children;
+    if (index >= children.length) {
+      throw StateError(
+        'Child slot $index of section ${_parent.id} no longer exists.',
+      );
+    }
+    return children[index];
+  }
 
   WebworkSection? get _targetSection {
     final ref = _child.ref;
     if (!ref.isInternal) return null;
-    return _parent.document?.sections[ref.sectionId];
+    return _owner._document.sections[ref.sectionId];
   }
 
   /// Whether this slot holds a section the scope leaves out (D35 §4.2).
@@ -526,20 +988,30 @@ class WebworkChildSlot {
     return _child;
   }
 
+  /// The slot's reference, intact even when it resolves to nothing (S3).
   WebworkRef get ref => _visibleChild.ref;
   bool get embedded => _visibleChild.embedded;
   String? get alias => _visibleChild.alias;
 
-  /// The section this slot points at, or null when it points into another
-  /// document (which a run, scoped to one document, cannot reach) or is
-  /// [isOpaque].
+  /// The section this slot points at, or null — a value, not a throw (D2
+  /// §8.3) — when it is a **broken** reference (its [ref] kept as written,
+  /// never repaired: S3), when it points into another document (which a run,
+  /// scoped to one document, cannot reach), or when it is [isOpaque].
+  ///
+  /// The handle's path is the owner's path through this slot.
   WebworkSectionHandle? get target {
     final section = _targetSection;
     if (section == null || isOpaque) return null;
-    return WebworkSectionHandle(section, _sink, _scope);
+    return WebworkSectionHandle._(
+      _owner._document,
+      section.id,
+      _owner._sink,
+      _scope,
+      _owner.path.child(_parent.id, index),
+    );
   }
 
-  void remove() => _sink.apply(
+  void remove() => _owner._sink.apply(
         WebworkDomCommand(WebworkDomCommandKind.removeChild, {
           'parentId': _parent.id,
           'index': index,
@@ -614,6 +1086,11 @@ class WebworkScopedDomSink implements WebworkDomSink {
   void _check(WebworkDomCommand command) {
     final args = command.args;
     switch (command.kind) {
+      case WebworkDomCommandKind.save:
+        // D32 §2.2: an agent proposes model mutations; committing them to
+        // storage is the user's act. The proxy is the agent's handle, so it
+        // refuses a save on the owner's side too, whatever reached it.
+        throw const WebworkDomException('This handle cannot save.');
       case WebworkDomCommandKind.createSection:
         if (args['parentId'] != null) _present(args['parentId']);
         _creatable(args['type']);

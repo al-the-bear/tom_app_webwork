@@ -108,7 +108,7 @@ class _RecordingSink implements WebworkDomSink {
 }
 
 WebworkTextContentView _view(WebworkDocument document) =>
-    _dom(document).dom.document.require(_idText).view as WebworkTextContentView;
+    _dom(document).dom.currentDocument.require(_idText).view as WebworkTextContentView;
 
 void main() {
   group('WONEPRPC106 the rich-text path', () {
@@ -194,7 +194,7 @@ void main() {
       final document = _doc();
       final h = _dom(document);
       final view =
-          h.dom.document.require(_idText).view as WebworkTextContentView;
+          h.dom.currentDocument.require(_idText).view as WebworkTextContentView;
 
       final block = view.appendParagraph('Added by a script');
 
@@ -215,7 +215,7 @@ void main() {
       final document = _doc();
       final h = _dom(document);
       final view =
-          h.dom.document.require(_idText).view as WebworkTextContentView;
+          h.dom.currentDocument.require(_idText).view as WebworkTextContentView;
 
       expect(view.blocks[1].id, 'p1');
       view.setBlockText(1, 'Replaced');
@@ -238,7 +238,7 @@ void main() {
         () {
       final document = _doc();
       final view =
-          _dom(document).dom.document.require(_idText).view as WebworkTextContentView;
+          _dom(document).dom.currentDocument.require(_idText).view as WebworkTextContentView;
 
       view.setBlockText(0, 'A new title');
 
@@ -256,7 +256,7 @@ void main() {
       final stack = WebworkUndoStack(document);
       addTearDown(stack.dispose);
       final view =
-          _dom(document).dom.document.require(_idText).view as WebworkTextContentView;
+          _dom(document).dom.currentDocument.require(_idText).view as WebworkTextContentView;
 
       view.appendParagraph('One');
       view.appendParagraph('Two');

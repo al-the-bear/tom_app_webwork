@@ -161,6 +161,28 @@ class WebworkScriptRequest {
 
   final int budget;
 
+  /// The invoking section — the script's `section` global (D32 §4.2).
+  final String? sectionId;
+
+  /// The sheet a sheet-scoped run is bound to — the script's `currentSheet`.
+  final String? currentSheetId;
+
+  /// The other open documents, as the owner listed them (`dom.documents`).
+  final List<String> openDocuments;
+
+  /// The resolved D32 §4.3.1 `allowSave`.
+  final bool allowSave;
+
+  /// Whether the owner bound a save to the run. Without one, `save()` refuses
+  /// at the script's own call rather than after the run.
+  final bool saveBound;
+
+  /// The run's profile and its resolved deadline — carried so the script's
+  /// `ScriptContext` states the run it belongs to. The deadline is enforced
+  /// by the owner, which is the only side that can stop a synchronous run.
+  final ScriptProfile profile;
+  final int timeoutMs;
+
   const WebworkScriptRequest({
     required this.runId,
     required this.snapshot,
@@ -174,6 +196,13 @@ class WebworkScriptRequest {
     this.astCacheCapacity = ScriptingPermissionSet.defaultAstCacheCapacity,
     this.documentLocator,
     this.scopedDocument = false,
+    this.sectionId,
+    this.currentSheetId,
+    this.openDocuments = const [],
+    this.allowSave = false,
+    this.saveBound = false,
+    this.profile = ScriptProfile.full,
+    this.timeoutMs = 0,
   });
 
   /// The interpreter this request must run on.
@@ -199,6 +228,13 @@ class WebworkScriptRequest {
         'documentLocator': documentLocator,
         'budget': budget,
         'scopedDocument': scopedDocument,
+        'sectionId': sectionId,
+        'currentSheetId': currentSheetId,
+        'openDocuments': openDocuments,
+        'allowSave': allowSave,
+        'saveBound': saveBound,
+        'profile': profile.name,
+        'timeoutMs': timeoutMs,
       };
 
   static WebworkScriptRequest fromMap(Map<Object?, Object?> map) =>
@@ -215,6 +251,13 @@ class WebworkScriptRequest {
         documentLocator: map['documentLocator'] as String?,
         budget: map['budget']! as int,
         scopedDocument: map['scopedDocument']! as bool,
+        sectionId: map['sectionId'] as String?,
+        currentSheetId: map['currentSheetId'] as String?,
+        openDocuments: List<String>.from(map['openDocuments']! as List),
+        allowSave: map['allowSave']! as bool,
+        saveBound: map['saveBound']! as bool,
+        profile: ScriptProfile.values.byName(map['profile']! as String),
+        timeoutMs: map['timeoutMs']! as int,
       );
 }
 
@@ -343,11 +386,66 @@ class WebworkResidentScriptWorker {
         // at the script's own call, as well as again by the owner.
         documentLocator: request.documentLocator,
       );
+      // D32 §2.1 / §2.2: what the owner lends this run. It lists the other
+      // open documents and lends none of them — the owner is across the
+      // port and every DOM call is synchronous — and its save is a command
+      // the owner performs once the run has kept its writes.
+      final context = WebworkDomContext(
+        locator: request.documentLocator,
+        openDocuments: request.openDocuments,
+        allowSave: request.allowSave,
+        save: request.saveBound
+            ? (_) {
+                sink.apply(const WebworkDomCommand(
+                    WebworkDomCommandKind.save, <String, Object?>{}));
+                return Future<WebworkSaveResult?>.value();
+              }
+            : null,
+      );
       // D35 §4: the proxy is the only handle an agent tool call receives, so
       // the agents corpus gets it whatever the profile; the script's own
-      // `document` gets it when an agent started the run.
-      final scoped = WebworkScopedDom(replica, sink);
-      final dom = request.scopedDocument ? scoped : WebworkDom(replica, sink);
+      // `document` gets it when an agent started the run. The tool calls'
+      // proxy is lent no save: an agent proposes, the user commits.
+      final scoped = WebworkScopedDom(
+        replica,
+        sink,
+        context: WebworkDomContext(
+          locator: request.documentLocator,
+          openDocuments: request.openDocuments,
+        ),
+      );
+      final dom = request.scopedDocument
+          ? WebworkScopedDom(replica, sink, context: context)
+          : WebworkDom(replica, sink, context: context);
+      // D32 §4.2 — the invoking section and the sheet a sheet-scoped run is
+      // bound to, resolved through the run's own DOM so a scope applies.
+      final sectionId = request.sectionId;
+      final sheetId = request.currentSheetId;
+      WebworkSheetContentView? currentSheet;
+      if (sheetId != null) {
+        final view = dom.currentDocument.require(sheetId).view;
+        if (view is! WebworkSheetContentView) {
+          throw WebworkDomException(
+            'currentSheet names section $sheetId, which is not a spreadsheet.',
+          );
+        }
+        currentSheet = view;
+      }
+      final scriptContext = WebworkScriptContext(
+        dom: dom,
+        profile: request.profile,
+        permissions: ScriptPermissions(
+          dcliBridges: request.dcliBridges,
+          agentsApi: request.agentsApi,
+          allowSave: request.allowSave,
+          timeout: Duration(milliseconds: request.timeoutMs),
+        ),
+        section: sectionId == null
+            ? null
+            : dom.currentDocument.section(sectionId),
+        currentSheet: currentSheet,
+        args: request.arguments,
+      );
       // D33 §5.4's ceiling, enforced **here** rather than on the owner. The
       // case it exists for is a runaway loop that prints, and a worker that
       // sent every line would flood the port long before the owner could
@@ -379,7 +477,7 @@ class WebworkResidentScriptWorker {
           ]));
       _current = WebworkScriptRunScope(
         output: emit,
-        dom: dom,
+        context: scriptContext,
         agents: WebworkAgentToolContext(
           audit: audit,
           documents: [

@@ -250,8 +250,8 @@ class WebworkDocument {
   /// rollback is itself a run of mutations, each of which dirties, so a
   /// refused `createSection` on a clean document would otherwise leave it
   /// looking edited. A synchronous group can restore both because nothing
-  /// else wrote while it was open; [runGroupAsync] cannot know that, and
-  /// leaves them as the rollback set them.
+  /// else wrote while it was open; [runGroupAsync] restores them when it can
+  /// count that nothing else did.
   T runGroup<T>(String label, T Function() body) {
     final wasDirty = _dirty;
     final unsaved = {..._unsavedSections};
@@ -290,21 +290,48 @@ class WebworkDocument {
   /// the run — fires in the context it was registered in. To write on this
   /// group's behalf it has to be run in the group's zone: capture
   /// `Zone.current` inside [body] and call `zone.run`.
+  ///
+  /// **A rolled-back group restores [dirty] and [unsavedSectionIds]** (D32
+  /// §3.3 rule 2) when every write the document saw while it was open was the
+  /// group's own — counted, never assumed, exactly as [runProvisionalGroup]
+  /// counts. A failed script run on a clean document is then clean again, and
+  /// serializes byte-identically to before it. When something else wrote in
+  /// the meantime the flag is left as the rollback set it: that other write is
+  /// real and unsaved, and a restored "clean" would hide it.
   Future<T> runGroupAsync<T>(String label, Future<T> Function() body) async {
     final group = WebworkMutationGroup(label);
     final parent = Zone.current[_groupZone] as WebworkMutationGroup?;
+    final wasDirty = _dirty;
+    final unsaved = {..._unsavedSections};
+    final writesBefore = _writes;
     _asyncParents[group] = parent;
+    _ownWrites[group] = 0;
     _openGroups.add(group);
     try {
       final result = await runZoned(body, zoneValues: {_groupZone: group});
       _closeAsync(group);
+      _ownWrites.remove(group);
       if (group.isNotEmpty) _record(group);
       return result;
     } catch (_) {
+      final untouched = _writes - writesBefore == (_ownWrites[group] ?? 0);
+      _ownWrites.remove(group);
       _rollbackGroup(group);
+      if (untouched) {
+        _dirty = wasDirty;
+        _unsavedSections
+          ..clear()
+          ..addAll(unsaved);
+      }
       rethrow;
     }
   }
+
+  /// How many events each open asynchronous group's own context has emitted —
+  /// writes made in its zone or in the zone of a group opened inside it.
+  /// Compared with [_writes] to tell whether anything else wrote while the
+  /// group was open.
+  final Map<WebworkMutationGroup, int> _ownWrites = {};
 
   /// Names this document's groups in a zone. Per document, so a run over one
   /// document says nothing about writes to another.
@@ -1431,6 +1458,14 @@ class WebworkDocument {
 
   void _emit(WebworkChangeEvent event) {
     _writes++;
+    if (_ownWrites.isNotEmpty) {
+      for (var g = Zone.current[_groupZone] as WebworkMutationGroup?;
+          g != null;
+          g = _asyncParents[g]) {
+        final count = _ownWrites[g];
+        if (count != null) _ownWrites[g] = count + 1;
+      }
+    }
     final id = event.sectionId;
     if (id != null &&
         event.isSectionScoped &&

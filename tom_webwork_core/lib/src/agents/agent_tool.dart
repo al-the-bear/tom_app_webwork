@@ -446,7 +446,7 @@ class WebworkAgentDocument {
 
   /// The sections the proxy carries — an absent section is not counted, or
   /// the count would be a way to learn it exists (§4.2).
-  int get sectionCount => dom.document.sections.length;
+  int get sectionCount => dom.currentDocument.sections.length;
 
   /// The D2 §6 headline walk, less every entry the proxy leaves out. One walk
   /// (seam S10): the tool filters what this returns rather than walking again

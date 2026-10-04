@@ -441,7 +441,7 @@ void main() {
       final document = documentWith(reader: readerBody);
       final sink = WebworkLocalDomSink(document);
       final dom = WebworkDom(document, sink);
-      final view = dom.document.require(idHost).view as WebworkSheetContentView;
+      final view = dom.currentDocument.require(idHost).view as WebworkSheetContentView;
 
       view.insertRow(0);
       view.deleteColumn(2);
@@ -463,7 +463,7 @@ void main() {
         final sink = WebworkLocalDomSink(document);
         final dom = WebworkDom(document, sink);
         expect(
-          () => dom.document
+          () => dom.currentDocument
               .require(idRoot)
               .applySheetShift(WebworkSheetShift.insertRows(0)),
           throwsStateError,

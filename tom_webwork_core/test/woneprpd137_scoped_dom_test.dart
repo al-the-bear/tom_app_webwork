@@ -112,7 +112,7 @@ void main() {
       'WONEPRPD137-1: a password section is not enumerated or addressable',
       () {
         final d = sampleDoc();
-        final scoped = WebworkScopedDom(d, WebworkLocalDomSink(d)).document;
+        final scoped = WebworkScopedDom(d, WebworkLocalDomSink(d)).currentDocument;
         expect(
           [for (final s in scoped.sections) s.id]..sort(),
           [idRoot, idNote, idFolder, idInner]..sort(),
@@ -136,7 +136,7 @@ void main() {
       'WONEPRPD137-2: find never returns one — not by headline, not by type',
       () {
         final d = sampleDoc();
-        final scoped = WebworkScopedDom(d, WebworkLocalDomSink(d)).document;
+        final scoped = WebworkScopedDom(d, WebworkLocalDomSink(d)).currentDocument;
         expect(scoped.find({'type': 'password'}), isEmpty);
         expect(
           scoped.find(const {}).map((s) => s.id),
@@ -153,7 +153,7 @@ void main() {
         final children = WebworkScopedDom(
           d,
           WebworkLocalDomSink(d),
-        ).document.root.children;
+        ).currentDocument.root.children;
         expect(children.length, 3);
         expect(children[0].isOpaque, isFalse);
         expect(children[1].isOpaque, isTrue);
@@ -220,7 +220,7 @@ void main() {
 
     test('WONEPRPD137-5: the user\'s own handle is untouched (§4.7)', () {
       final d = sampleDoc();
-      final user = WebworkDom(d, WebworkLocalDomSink(d)).document;
+      final user = WebworkDom(d, WebworkLocalDomSink(d)).currentDocument;
       expect(user.section(idSecret), isNotNull);
       expect(user.root.children[1].isOpaque, isFalse);
     });

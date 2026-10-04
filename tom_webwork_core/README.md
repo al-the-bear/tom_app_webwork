@@ -2125,11 +2125,74 @@ says why at its declaration:
   owner to follow inside the same Undo.
 - **`WebworkPasswordContentView` reports names, never values** — and inside a
   run reports none, because the snapshot withholds a password body entirely.
-  It is built to be honest about a body it cannot see rather than to appear to
-  guard one it can.
+  Its `plainText` is the Title (D32 §2.4). The section handle's own `content`
+  and `rawSection` withhold the body too, on every DOM, scoped or not, so a
+  host-side DOM over a loaded document shows no more than a run does.
+- **`WebworkTextContentView.insertBlock` takes only the closed D6 §2.2 set**
+  (S20). A name outside `WebworkBlockType`, or a block D6 reserves for a later
+  wave, is refused and the run fails.
 
 The family is named `Webwork<Type>ContentView` because the short form is the
 natural name for a *widget* and the content-type packages own that space.
+
+## The scripting DOM's structural surface (D32 §2.1–§2.3)
+
+**`WebworkDom` is the entry point.** `currentDocument` is the document the DOM
+was built over; `documents`, `document(locator, {openIfNeeded})` and `parseRef`
+reach past it. Everything past it is **lent by the DOM's owner** through a
+`WebworkDomContext` — where the document is open, which others are, a route to
+an open one (`documentAt`), an opener for one that is not (`open`), a save, and
+the resolved `allowSave`. Every member defaults to "this owner lends nothing",
+and the refusals are deliberate rather than nulls: a document the owner lists
+as open and lends no route to, or an `openIfNeeded` with no opener bound, is a
+`WebworkDomException`, because null means "does not resolve" and nobody checked
+that. A script run's context lends no other document at all (the owner is
+across the isolate boundary and the DOM is synchronous), so a run reaches its
+own document only.
+
+**`save()` goes through the owner.** `WebworkDocumentHandle.save()` refuses
+unless the context says `allowSave` *and* a save is bound, and otherwise calls
+the owner's save with the document's locator. Inside a run that save is a
+`WebworkDomCommandKind.save` command: not a mutation (its replay is a no-op, no
+sink counts it against the budget), recorded by the owner's
+`WebworkLocalDomSink.saveRequested`, and performed by the host **after** the
+run has kept its writes. The scope-bound proxy's sink refuses it outright.
+
+**A section handle is an address.** It holds the document, the section id and
+the `path` (a `WebworkTreePath`) it was reached by, and resolves the section on
+every access — so it is live, it caches nothing, and once the section is
+deleted every accessor, read or write, throws `StateError`; an undo that
+restores the section makes the handle good again. `parent`, `path` and
+`effectiveCategories` belong to the handle, not the section: a section held by
+two parents answers `effectiveCategories` per path, through
+`WebworkCategoryResolver.effectiveForPath`. `section(uuid)`, `sections` and
+`find` hand out handles on the **primary path** — the first one a depth-first,
+pre-order walk from the root reaches, the choice D2 §5.1 makes. `contentAs<T>()`
+is the typed view as `T`, or an `ArgumentError`.
+
+**`find(match, {sort})` is in D8 §5.3 order.** No sort is source order — tree
+order, orphans after by id. `sort` is a list of §5.3 keys applied in turn, with
+unset last whatever the direction and ties by UUID ascending; `due` and
+`priority` are item facets and are unset on a section, exactly as on a board's
+section cards. The sorter is the S6 `WebworkPropertySorter`, not a second one.
+
+**A category list is validated where every write passes**
+(`webworkApplyDomCommand`): `setCategories` and `createSection` refuse an entry
+whose name breaks D2 §3.2 (`webworkValidateCategoryEntry`), on the worker's
+replica at the script's call and again on the owner.
+
+**A failed run leaves the document as it found it, `dirty` included.**
+`WebworkDocument.runGroupAsync` counts the writes its own context made; when
+the rollback finds that every write the document saw while the group was open
+was the group's, it restores `dirty` and `unsavedSectionIds`, so a failed or
+cancelled run on a clean document is clean again and serializes byte-identically.
+When something else wrote meanwhile the flag stays as the rollback set it.
+
+**`WebworkScriptContext`** is D32 §4.2's `ScriptContext`: the run's DOM, the
+invoking section, the sheet a sheet-scoped run is bound to (`currentSheet`),
+the arguments, the profile and the resolved permissions. The worker builds it
+per run; the interpreter binds `document`, `dom`, `section`, `currentSheet` and
+`args` to it.
 
 ## The D35 agent tool registry
 

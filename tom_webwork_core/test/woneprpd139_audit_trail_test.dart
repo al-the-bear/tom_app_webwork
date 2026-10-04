@@ -295,7 +295,7 @@ void main() {
         result: '{}',
         isWrite: true,
         invoke: (context, _) {
-          context.resolve(null).dom.document.require(idNote).headline = 'W';
+          context.resolve(null).dom.currentDocument.require(idNote).headline = 'W';
           throw StateError('after one write');
         },
       );

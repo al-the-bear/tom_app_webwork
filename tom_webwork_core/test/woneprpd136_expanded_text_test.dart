@@ -101,7 +101,7 @@ WebworkDocument doc({List<Map<String, Object?>>? hostBlocks}) =>
 
 WebworkTextContentView viewOf(WebworkDocument d) {
   final dom = WebworkDom(d, WebworkLocalDomSink(d));
-  return dom.document.require(idHost).view as WebworkTextContentView;
+  return dom.currentDocument.require(idHost).view as WebworkTextContentView;
 }
 
 void main() {

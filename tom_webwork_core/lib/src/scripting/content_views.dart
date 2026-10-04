@@ -238,15 +238,27 @@ class WebworkTextContentView extends WebworkContentView {
 
   /// Inserts a block at [index] (append when it equals the length).
   ///
-  /// [type] is a D6 §2.2 block type. Nothing here validates it against that
-  /// set: S20 closes the block set in wave 1, and the check belongs with the
-  /// registry that owns it rather than as a second list here that would drift.
+  /// [type] must be a D6 §2.2 block a wave-1 writer makes: S20 closes the set,
+  /// so a name outside it — or a block D6 reserves for a later wave — is a
+  /// [WebworkDomException] and the run fails, rather than a body the editor
+  /// would then keep as an unknown block forever. The set is
+  /// [WebworkBlockType]'s; nothing here lists it a second time.
   WebworkTextBlock insertBlock(
     int index,
     String type, {
     Map<String, Object?>? attributes,
     String? text,
   }) {
+    final known = WebworkBlockType.tryParse(type);
+    if (known == null || known.reserved) {
+      throw WebworkDomException(
+        '"$type" is not a block type a script may insert. The D6 §2.2 set '
+        'is closed: ${[
+          for (final t in WebworkBlockType.values)
+            if (!t.reserved) t.wire,
+        ].join(', ')}.',
+      );
+    }
     final blocks = _blocks;
     if (index < 0 || index > blocks.length) {
       throw WebworkDomException(
@@ -883,16 +895,19 @@ class WebworkCalendarContentView extends WebworkContentView {
 
 /// The `password` view (D32 §2.4) — deliberately thin.
 ///
-/// **No member returns a field value, under any profile.** That is not enforced
-/// by a check this class makes: the isolate snapshot a run reads is encoded
-/// through `WebworkSectionCodec`, which withholds a password body entirely (format
-/// §7.6), so inside a run there is no value here to return. This view is built
-/// to be *honest about a body it cannot see* rather than to appear to guard one
-/// it can — which is why [fieldNames] reports what the body actually carries
-/// and is empty inside a run, instead of naming fields that are not there.
+/// **No member returns a field value, under any profile.** Two things hold it,
+/// neither of them a check in this class. Inside a run, the isolate snapshot is
+/// encoded through `WebworkSectionCodec`, which withholds a password body
+/// entirely (format §7.6), so there is no value to return. On every DOM, the
+/// section handle's own `content` and `rawSection` withhold the body through
+/// the one S9 predicate, so a host-side DOM over a loaded document shows a
+/// script no more than a run does. [fieldNames] reports what the body actually
+/// carries — keys, never values — and is empty inside a run, instead of naming
+/// fields that are not there.
 ///
-/// [plainText] is the Title only, and comes from the one S9 visitor rather than
-/// from a local type check here (D2 §5.2).
+/// [plainText] is the Title only (D32 §2.4, the D2 §5.2 rule): the one S9
+/// visitor gives a password section no body text, and what remains is the
+/// headline, which is what this view's whole surface is.
 ///
 /// See D32 §5 for why this is a *surface-shape* decision and explicitly not a
 /// containment claim.
@@ -905,13 +920,22 @@ class WebworkPasswordContentView extends WebworkContentView {
 
   /// Which fields the body carries — **names, never values**.
   ///
-  /// Empty inside a script run, because the snapshot carries no password body
-  /// at all. A reader who finds that surprising is reading the right thing: the
-  /// exclusion is the shape of the data, not a rule this getter applies.
-  Set<String> get fieldNames => section.content.keys.toSet();
+  /// Read from the model section, because the handle's own `content` and
+  /// `rawSection` withhold a password body on every DOM (§2.4 / §5): this is
+  /// the one reader that may look, and it returns keys only. Empty inside a
+  /// script run, because the snapshot carries no password body at all — the
+  /// exclusion there is the shape of the data, not a rule this getter applies.
+  Set<String> get fieldNames =>
+      section.modelSection.content.keys.toSet();
 
   /// Always true. A password section has no unprotected mode.
   bool get isProtected => true;
+
+  /// The Title, and nothing else (D32 §2.4). The body's own projection — the
+  /// S9 visitor's — is empty for a password section, so the Title is all
+  /// there is to say.
+  @override
+  String get plainText => title;
 }
 
 // ---------------------------------------------------------------------------

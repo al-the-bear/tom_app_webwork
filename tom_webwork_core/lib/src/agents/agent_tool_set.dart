@@ -335,7 +335,7 @@ final _createSection = WebworkAgentTool(
     final parentId = arguments['parentId'] as String?;
     if (parentId != null) _requireSection(document, parentId);
     final id = _uuid.v4();
-    _write(() => document.dom.document.createSection(
+    _write(() => document.dom.currentDocument.createSection(
           id: id,
           type: WebworkSectionType.parse(arguments['type']! as String),
           headline: arguments['headline']! as String,
@@ -476,7 +476,7 @@ final _createScriptSection = WebworkAgentTool(
     final parentId = arguments['parentId'] as String?;
     if (parentId != null) _requireSection(document, parentId);
     final id = _uuid.v4();
-    _write(() => document.dom.document.createSection(
+    _write(() => document.dom.currentDocument.createSection(
           id: id,
           type: WebworkSectionType.script,
           headline: arguments['headline']! as String,
@@ -550,7 +550,7 @@ WebworkSectionHandle _requireSection(
   WebworkAgentDocument document,
   String id,
 ) =>
-    document.dom.document.section(id) ??
+    document.dom.currentDocument.section(id) ??
     (throw WebworkAgentToolException(
       WebworkAgentErrorCode.notFound,
       'No such section.',

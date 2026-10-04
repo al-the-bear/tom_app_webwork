@@ -155,7 +155,28 @@ class WebworkD4rtScriptHost implements WebworkScriptHost {
       status = ScriptRunStatus.failed;
       error = WebworkScriptError(e.toString(), kind: e.runtimeType.toString());
     }
+    // The run's own time: the save below is the owner's act, not the run's.
     stopwatch.stop();
+
+    // D32 §2.2: a save the script asked for is the owner's, performed here —
+    // after the group has closed, so what is written is the run's kept state,
+    // and never for a run that rolled back. Re-checked against the resolved
+    // permissions rather than trusted from the worker: the worker refuses at
+    // the call, and the owner does not perform what it would have refused.
+    WebworkSaveResult? saved;
+    String? saveFailure;
+    final save = run.save;
+    if (status == ScriptRunStatus.ok &&
+        sink.saveRequested &&
+        permissions.allowSave &&
+        save != null) {
+      try {
+        saved = await save(run.documentLocator ?? '');
+        if (saved == null) saveFailure = 'The document was not saved.';
+      } catch (e) {
+        saveFailure = '$e';
+      }
+    }
 
     final output = transcript.settle();
     final result = WebworkScriptResult(
@@ -194,6 +215,8 @@ class WebworkD4rtScriptHost implements WebworkScriptHost {
       agentAudit: status == ScriptRunStatus.ok
           ? List.unmodifiable(transcript.audit)
           : [for (final entry in transcript.audit) entry.asRolledBack()],
+      saved: saved,
+      saveFailure: saveFailure,
     );
     webworkLogScriptRun(diagnostics, result);
     return result;
@@ -287,6 +310,14 @@ class WebworkD4rtScriptHost implements WebworkScriptHost {
         documentLocator: run.documentLocator,
         budget: _stepBudget(run),
         scopedDocument: run.profile == ScriptProfile.agent,
+        // D32 §4.2 — the rest of the script's context.
+        sectionId: run.source.sectionId,
+        currentSheetId: run.currentSheetId,
+        openDocuments: run.openDocuments,
+        allowSave: permissions.allowSave,
+        saveBound: run.save != null,
+        profile: run.profile,
+        timeoutMs: _timeBudget(run, permissions).inMilliseconds,
       ).toMap());
 
       final cancellation = run.cancellation.whenCancelled.then((reason) {

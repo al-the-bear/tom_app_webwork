@@ -62,6 +62,16 @@ class WebworkScriptController extends ChangeNotifier {
   /// recorded (D35 §6.3). The shell binds its log.
   WebworkAuditLog audit = WebworkMemoryAuditLog();
 
+  /// The save a script's `document.save()` reaches (D32 §2.2): the shell
+  /// binds the lifecycle's, the D3 path its own Save takes. The host performs
+  /// it after a run that kept its writes, and only under `allowSave`. Null —
+  /// nothing bound — makes `save()` refuse inside the run.
+  WebworkDomSave? saveDocument;
+
+  /// The locators of the open documents, for a script's `dom.documents`
+  /// (D32 §2.1). The shell binds its workspace.
+  List<String> Function() openDocuments = () => const [];
+
   /// Run state, by document locator then by section id.
   ///
   /// Nested rather than keyed by a joined string, because [forgetDocument]
@@ -252,6 +262,11 @@ class WebworkScriptController extends ChangeNotifier {
         documentLocator: locator,
         source: WebworkScriptSource(source: source, sectionId: section.id),
         settings: _settings,
+        save: saveDocument,
+        openDocuments: [
+          for (final open in openDocuments())
+            if (open != locator) open,
+        ],
         cancellation: run.cancellation.token,
         // §5.4 asks the panel to stream *while the run is in flight*, so the
         // lines arrive as they happen rather than with the verdict. Notifying
@@ -297,6 +312,9 @@ class WebworkScriptController extends ChangeNotifier {
       value: result.value,
       output: result.output,
       sheetShifts: result.sheetShifts,
+      agentAudit: result.agentAudit,
+      saved: result.saved,
+      saveFailure: result.saveFailure,
       error: WebworkScriptError(
         error.message,
         kind: error.kind,

@@ -10,30 +10,59 @@
 library;
 
 external Document get document;
+external Dom get dom;
+external Section? get section;
+external SheetView? get currentSheet;
+external List<Object?> get args;
 external Formula get formula;
 external OutputSink get stdout;
 external OutputSink get stderr;
 
+abstract final class Dom {
+  dynamic get currentDocument;
+  dynamic get document;
+  dynamic get documents;
+  dynamic get parseRef;
+}
+
 abstract final class Document {
   dynamic get createSection;
+  dynamic get deleteSection;
   dynamic get find;
   dynamic get instantiateTemplate;
+  dynamic get locator;
+  dynamic get metadata;
   dynamic get require;
   dynamic get root;
   dynamic get rootId;
+  dynamic get save;
   dynamic get section;
   dynamic get sections;
+  dynamic get version;
+}
+
+abstract final class DocumentMetadata {
+  dynamic get containerForm;
+  dynamic get dirty;
+  dynamic get formatVersion;
+  dynamic get lifecycleState;
+  dynamic get migratedFrom;
+  dynamic get rootId;
 }
 
 abstract final class Section {
   dynamic get categories;
   dynamic get children;
   dynamic get content;
+  dynamic get contentAs;
   dynamic get created;
   dynamic get delete;
+  dynamic get effectiveCategories;
   dynamic get headline;
   dynamic get id;
   dynamic get modified;
+  dynamic get parent;
+  dynamic get path;
   dynamic get setCategories;
   dynamic get setContent;
   dynamic get template;
@@ -42,6 +71,12 @@ abstract final class Section {
   set headline(dynamic value);
   set template(dynamic value);
   set type(dynamic value);
+}
+
+abstract final class SectionPath {
+  dynamic get depth;
+  dynamic get hops;
+  dynamic get startId;
 }
 
 abstract final class ChildList {
@@ -62,9 +97,17 @@ abstract final class ChildSlot {
   dynamic get embedded;
   dynamic get index;
   dynamic get isOpaque;
+  dynamic get ref;
   dynamic get remove;
   dynamic get sectionId;
   dynamic get target;
+}
+
+abstract final class Ref {
+  dynamic get documentLocator;
+  dynamic get encode;
+  dynamic get isInternal;
+  dynamic get sectionId;
 }
 
 abstract final class ContentView {

@@ -388,7 +388,7 @@ void main() {
         'back are the ids the owner got [1001]', () {
       final doc = fixture();
       final dom = WebworkDom(doc, WebworkLocalDomSink(doc));
-      final root = dom.document.instantiateTemplate(
+      final root = dom.currentDocument.instantiateTemplate(
         idTemplate,
         parentId: idTarget,
       );
@@ -404,7 +404,7 @@ void main() {
       final doc = fixture();
       final dom = WebworkScopedDom(doc, WebworkLocalDomSink(doc));
       expect(
-        () => dom.document.instantiateTemplate(idTemplate, parentId: idTarget),
+        () => dom.currentDocument.instantiateTemplate(idTemplate, parentId: idTarget),
         throwsA(isA<WebworkDomException>()),
       );
     });

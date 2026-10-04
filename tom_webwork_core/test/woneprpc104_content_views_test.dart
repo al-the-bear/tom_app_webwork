@@ -197,7 +197,7 @@ void main() {
 
       final document = _doc();
       final dom = _dom(document).dom;
-      for (final section in dom.document.sections) {
+      for (final section in dom.currentDocument.sections) {
         expect(() => section.view, returnsNormally,
             reason: 'section ${section.id} (${section.type.name}) has no view');
       }
@@ -207,7 +207,7 @@ void main() {
       final document = _doc();
       final dom = _dom(document).dom;
       final byType = {
-        for (final section in dom.document.sections)
+        for (final section in dom.currentDocument.sections)
           section.type: section.view.runtimeType,
       };
       expect(byType, {
@@ -227,7 +227,7 @@ void main() {
         '[0922]', () {
       final document = _doc();
       final h = _dom(document);
-      final view = h.dom.document.require(_idTodo).view as WebworkTodoContentView;
+      final view = h.dom.currentDocument.require(_idTodo).view as WebworkTodoContentView;
 
       expect(
           view.items.map((i) => i.status.wire), ['not-started', 'in-progress']);
@@ -262,7 +262,7 @@ void main() {
       //    have no way to know it was load-bearing.
       final document = _doc();
       final h = _dom(document);
-      final view = h.dom.document.require(_idTodo).view as WebworkTodoContentView;
+      final view = h.dom.currentDocument.require(_idTodo).view as WebworkTodoContentView;
 
       expect(identical(view.items.first, view.items.first), isFalse,
           reason: 'each access re-reads the body, so no caller holds the '
@@ -278,7 +278,7 @@ void main() {
     test('WONEPRPC104-5: add / update / remove / reorder [0922]', () {
       final document = _doc();
       final h = _dom(document);
-      final view = h.dom.document.require(_idTodo).view as WebworkTodoContentView;
+      final view = h.dom.currentDocument.require(_idTodo).view as WebworkTodoContentView;
 
       view.add(id: 'c', title: 'Third', priority: 'high');
       expect(view.items.map((i) => i.id), ['a', 'b', 'c']);
@@ -310,7 +310,7 @@ void main() {
     test('WONEPRPC104-6: a sheet cell reads its COMPUTED value [0922]', () {
       final document = _doc();
       final h = _dom(document);
-      final view = h.dom.document.require(_idSheet).view as WebworkSheetContentView;
+      final view = h.dom.currentDocument.require(_idSheet).view as WebworkSheetContentView;
 
       expect(view.cell('A1').value, 2);
       expect(view.cell('B1').raw, '=A1*10',
@@ -327,7 +327,7 @@ void main() {
         () {
       final document = _doc();
       final h = _dom(document);
-      final view = h.dom.document.require(_idSheet).view as WebworkSheetContentView;
+      final view = h.dom.currentDocument.require(_idSheet).view as WebworkSheetContentView;
 
       view.setValue('A1', 5);
 
@@ -347,7 +347,7 @@ void main() {
     test('WONEPRPC104-8: formulas, refs and clearing [0922]', () {
       final document = _doc();
       final h = _dom(document);
-      final view = h.dom.document.require(_idSheet).view as WebworkSheetContentView;
+      final view = h.dom.currentDocument.require(_idSheet).view as WebworkSheetContentView;
 
       view.setFormula('C1', '=A1+A2');
       expect(view.cell('C1').value, 5);
@@ -368,7 +368,7 @@ void main() {
     test('WONEPRPC104-9: a range is 0-based, inclusive, and row-major [0922]',
         () {
       final document = _doc();
-      final view = _dom(document).dom.document.require(_idSheet).view
+      final view = _dom(document).dom.currentDocument.require(_idSheet).view
           as WebworkSheetContentView;
 
       final range = view.range(0, 0, 1, 1); // A1:B2
@@ -389,7 +389,7 @@ void main() {
       final document = _doc();
       final h = _dom(document);
       final view =
-          h.dom.document.require(_idPassword).view as WebworkPasswordContentView;
+          h.dom.currentDocument.require(_idPassword).view as WebworkPasswordContentView;
 
       expect(view.title, 'Bank');
       expect(view.isProtected, isTrue);
@@ -409,15 +409,15 @@ void main() {
                 'profile (D32 §5)');
       }
 
-      expect(view.plainText, isEmpty,
-          reason: 'and plainText comes from the one S9 visitor, which gives a '
-              'password section no body text at all');
+      expect(view.plainText, 'Bank',
+          reason: 'D32 §2.4: plainText is the Title only — the one S9 '
+              'visitor gives a password section no body text at all');
     });
 
     test('WONEPRPC104-11: text blocks read and edit [0922]', () {
       final document = _doc();
       final h = _dom(document);
-      final view = h.dom.document.require(_idText).view as WebworkTextContentView;
+      final view = h.dom.currentDocument.require(_idText).view as WebworkTextContentView;
 
       expect(view.blocks, hasLength(1));
       expect(view.blocks.single.type, 'paragraph');
@@ -449,7 +449,7 @@ void main() {
       final document = _doc();
       final h = _dom(document);
       final view =
-          h.dom.document.require(_idCalendar).view as WebworkCalendarContentView;
+          h.dom.currentDocument.require(_idCalendar).view as WebworkCalendarContentView;
 
       expect(view.appointments, hasLength(1));
       expect(view.appointment('ap1')!.title, 'Standup');
@@ -491,7 +491,7 @@ void main() {
         () {
       final document = _doc();
       final h = _dom(document);
-      final view = h.dom.document.require(_idKanban).view as WebworkKanbanContentView;
+      final view = h.dom.currentDocument.require(_idKanban).view as WebworkKanbanContentView;
 
       expect(view.columnNames, ['Inbox', 'Doing', 'Later']);
       expect(view.isManualColumn(0), isTrue);
@@ -522,7 +522,7 @@ void main() {
     test('WONEPRPC104-14: script source reads and writes [0922]', () {
       final document = _doc();
       final h = _dom(document);
-      final view = h.dom.document.require(_idScript).view as WebworkScriptContentView;
+      final view = h.dom.currentDocument.require(_idScript).view as WebworkScriptContentView;
 
       expect(view.language, 'dart');
       expect(view.source, 'int main() => 1;');
@@ -536,7 +536,7 @@ void main() {
 
     test('WONEPRPC104-15: a dataset reads its stored table [0922]', () {
       final document = _doc();
-      final view = _dom(document).dom.document.require(_idDataset).view
+      final view = _dom(document).dom.currentDocument.require(_idDataset).view
           as WebworkDatasetContentView;
 
       expect(view.wellFormed, isTrue);
@@ -554,9 +554,14 @@ void main() {
       // restated anywhere a later edit could weaken it.
       final document = _doc();
       final dom = _dom(document).dom;
-      for (final section in dom.document.sections) {
+      for (final section in dom.currentDocument.sections) {
         expect(
-            section.view.plainText, webworkSectionPlainText(section.rawSection),
+            section.view.plainText,
+            // D32 §2.4: a password view says its Title, and the projection
+            // says nothing at all of it.
+            section.type == WebworkSectionType.password
+                ? section.headline
+                : webworkSectionPlainText(section.rawSection),
             reason: '${section.type.name} view derives its own plain text');
       }
     });
@@ -567,7 +572,7 @@ void main() {
       final stack = WebworkUndoStack(document);
       addTearDown(stack.dispose);
       final view =
-          _dom(document).dom.document.require(_idTodo).view as WebworkTodoContentView;
+          _dom(document).dom.currentDocument.require(_idTodo).view as WebworkTodoContentView;
 
       view.complete('a');
       expect(stack.undoCount, 1,

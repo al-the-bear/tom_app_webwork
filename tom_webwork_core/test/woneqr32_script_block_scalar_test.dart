@@ -308,14 +308,14 @@ void main() {
         () {
       final doc = docWith('a();\n');
       final dom = WebworkDom(doc, WebworkLocalDomSink(doc));
-      final handle = dom.document.require(idScript);
+      final handle = dom.currentDocument.require(idScript);
       (handle.view as WebworkScriptContentView).source = 'b();  \r\n\r\n';
       expect(doc.sections[idScript]!.content['source'], 'b();\n');
 
       handle.setContent({'language': 'dart', 'source': '\tc();\r\n'});
       expect(doc.sections[idScript]!.content['source'], '  c();\n');
 
-      dom.document.createSection(
+      dom.currentDocument.createSection(
         id: idNew,
         type: WebworkSectionType.script,
         content: {'language': 'dart', 'source': 'd();\t\n\n'},
@@ -324,7 +324,7 @@ void main() {
       expect(doc.sections[idNew]!.content['source'], 'd();\n');
 
       // A non-script body is never touched.
-      dom.document.require(idOther).setContent({'text': 'x  \r\n'});
+      dom.currentDocument.require(idOther).setContent({'text': 'x  \r\n'});
       expect(doc.sections[idOther]!.content['text'], 'x  \r\n');
     });
 
