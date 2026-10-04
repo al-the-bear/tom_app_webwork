@@ -356,7 +356,9 @@ void main() {
           t, find.text('Review the draft'), find.text('Celebrate'));
 
       expect(anchored(b.store).todo.status, WebworkTodoStatus.completed);
-      expect(anchored(b.store).envelope.author, 'grace');
+      // D11 §8.1 rule 7: the board's author is the editor; the author stays.
+      expect(anchored(b.store).envelope.editedBy, 'grace');
+      expect(anchored(b.store).envelope.author, 'alexis');
       expect(b.stack.undoCount, 1);
 
       await t.runAsync(b.stack.undo);

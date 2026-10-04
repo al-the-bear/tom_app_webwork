@@ -55,6 +55,11 @@ const _localDoc = '/tmp-not-used/woneprpc76/handbook.webwork.kdbx';
 /// something to find. It never serves a read — the subject is *which* backend
 /// the factory picks, not what it answers.
 final class _GitHubShapedStorage extends WebworkStorage {
+  _GitHubShapedStorage({this.present = const {}});
+
+  /// Locators that answer a head, as files the repository already holds.
+  final Set<String> present;
+
   @override
   bool handles(String locator) => locator.startsWith('github:');
 
@@ -82,7 +87,8 @@ final class _GitHubShapedStorage extends WebworkStorage {
   Future<void> delete(String locator) => throw UnimplementedError();
 
   @override
-  Future<String?> headOf(String locator) async => null;
+  Future<String?> headOf(String locator) async =>
+      present.contains(locator) ? 'head-1' : null;
 }
 
 void main() {
@@ -189,6 +195,46 @@ void main() {
       );
       expect(result.store, isA<WebworkSidecarAnnotationStore>());
       expect(result.container?.form, WebworkCollaborationForm.yaml);
+    });
+  });
+
+  group('WONEQR48-7 a github: folder cannot hold the plaintext form (D11 '
+      '§2.1, §4.2, §7.1)', () {
+    test(
+        'WONEQR48-7a: a plaintext file the repository ALREADY holds is '
+        'refused too — discovery does not get round the rule [1004]',
+        () async {
+      // C76-01 covers the default (encrypted) and C76-04 a configured
+      // plaintext form. The third way to reach the plaintext form is §4.2's
+      // "discovery first": a collaboration.webwork.yaml committed to the
+      // repository by hand. It names the form as surely as a setting does, and
+      // a store over it would address a local directory named after the
+      // locator — so it is refused the same way, never served.
+      final github = _GitHubShapedStorage(present: {
+        WebworkCollaborationForm.yaml.locatorIn(scope.folder),
+      });
+      await expectLater(
+        factoryWith(
+          backends: [const WebworkLocalFileSystemStorage(), github],
+        )(scope, WebworkAnnotationBackend.sidecar, null),
+        throwsA(isA<WebworkAnnotationBackendUnavailable>().having(
+          (e) => e.reason,
+          'reason',
+          contains('synchronous file medium'),
+        )),
+      );
+    });
+
+    test(
+        'WONEQR48-7b: with no file and no preference the form is the '
+        'encrypted one [1004]', () async {
+      final result = await factoryWith(
+        backends: [const WebworkLocalFileSystemStorage(), _GitHubShapedStorage()],
+      )(scope, WebworkAnnotationBackend.sidecar, null);
+      expect(result.store, isA<WebworkKdbxAnnotationStore>());
+      expect(result.container?.form, WebworkCollaborationForm.kdbx);
+      expect(result.container?.discovery.exists, isFalse,
+          reason: 'chosen by the §4.2 default, not found');
     });
   });
 }

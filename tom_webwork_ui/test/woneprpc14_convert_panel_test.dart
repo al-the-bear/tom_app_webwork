@@ -129,6 +129,7 @@ Widget _host(
           body: WebworkBackendMigrationPanel(
             controller: controller,
             scope: scope,
+            heldSections: () => const {},
           ),
         ),
       ),

@@ -20,6 +20,10 @@ import 'package:tom_webwork_ui/tom_webwork_ui.dart';
 const idRoot = 'd7900000-0000-4000-8000-000000000001';
 const idText = 'd7900000-0000-4000-8000-000000000002';
 
+/// A comment id is a UUID (D11 §1.2); the journal and both forms refuse
+/// anything else on read.
+const idComment = 'd7900000-0000-4000-8000-0000000000c1';
+
 final t0 = DateTime.utc(2026, 9, 30, 9);
 final key = Credentials(ProtectedValue.fromString('collaboration'));
 
@@ -98,7 +102,7 @@ void main() {
       await store.addComment(
         idText,
         WebworkComment(
-          id: 'c1',
+          id: idComment,
           created: t0,
           author: 'alexis',
           body: 'written before the first tick',
@@ -131,7 +135,7 @@ void main() {
             .comments
             .single
             .id,
-        'c1',
+        idComment,
         reason: 'a device with no queue of its own reads it from the folder',
       );
     });

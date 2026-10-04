@@ -18,6 +18,7 @@ import 'package:tom_webwork_core/tom_webwork_core.dart';
 import 'package:tom_webwork_core/tom_webwork_io.dart';
 import 'package:tom_webwork_core/tom_webwork_kdbx.dart';
 import 'package:tom_webwork_testkit/workspace_roots.dart';
+import 'support/annotation_ids.dart';
 
 const idIntro = 'd9300000-0000-4000-8000-000000000001';
 
@@ -86,7 +87,7 @@ void main() {
       sections: {
         idIntro: WebworkSectionAnnotations(comments: [
           WebworkComment(
-            id: 'c1',
+            id: cid('c1'),
             created: DateTime.utc(2026, 9, 30),
             author: 'ada',
             body: 'keep me',

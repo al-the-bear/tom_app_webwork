@@ -595,7 +595,7 @@ class WebworkICalImportPlan {
               label: label)
           : await WebworkTodoAnnotationEdit.update(
               annotations, section, held.withTodo(entry.todo),
-              label: label, editedAt: now, author: author);
+              label: label, editedAt: now, editor: author);
       if (edit != null) edits.add(edit);
     }
     return edits;

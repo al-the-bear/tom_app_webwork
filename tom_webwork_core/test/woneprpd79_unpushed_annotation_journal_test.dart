@@ -17,6 +17,7 @@ import 'package:test/test.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 import 'package:tom_webwork_core/tom_webwork_io.dart';
 import 'package:tom_webwork_core/tom_webwork_kdbx.dart';
+import 'support/annotation_ids.dart';
 
 const idIntro = 'd7900000-0000-4a5b-8c6d-000000000002';
 const idTasks = 'd7900000-0000-4a5b-8c6d-000000000003';
@@ -26,7 +27,7 @@ final t0 = DateTime.utc(2026, 9, 30, 9);
 
 WebworkComment comment(String id, String body, {DateTime? updated}) =>
     WebworkComment(
-      id: id,
+      id: cid(id),
       created: t0,
       updated: updated,
       author: 'alexis',
@@ -159,7 +160,7 @@ void main() {
 
         await second.cycle();
 
-        expect((await stored(form, idIntro)).comments.single.id, 'c1');
+        expect((await stored(form, idIntro)).comments.single.id, cid('c1'));
         expect(await journal().pending(), isEmpty,
             reason: 'the bytes that carried it have landed');
         await second.kill();
@@ -180,7 +181,7 @@ void main() {
           idIntro,
           comment('keep', 'second wording', updated: t0.add(const Duration(hours: 1))),
         );
-        await first.store.removeComment(idIntro, 'drop');
+        await first.store.removeComment(idIntro, cid('drop'));
         await first.kill();
 
         final second = await start(form);
@@ -188,7 +189,7 @@ void main() {
         await second.kill();
 
         final comments = (await stored(form, idIntro)).comments;
-        expect(comments.map((c) => c.id), ['keep']);
+        expect(comments.map((c) => c.id), [cid('keep')]);
         expect(comments.single.body, 'second wording');
       });
 
@@ -223,7 +224,7 @@ void main() {
 
         expect(
           (await stored(form, idIntro)).comments.map((c) => c.id).toSet(),
-          {'c0', 'mine', 'theirs'},
+          {cid('c0'), cid('mine'), cid('theirs')},
         );
         expect(await journal().pending(), isEmpty);
       });
@@ -239,7 +240,7 @@ void main() {
         await session.store.completeJournalled(carried);
 
         final left = await journal().pending();
-        expect(left.map((e) => e.id), ['c2']);
+        expect(left.map((e) => e.id), [cid('c2')]);
         await session.kill();
       });
 
@@ -265,7 +266,7 @@ void main() {
         await store.dispose();
 
         expect(await journal().pending(), isEmpty);
-        expect((await stored(form, idIntro)).comments.single.id, 'c1');
+        expect((await stored(form, idIntro)).comments.single.id, cid('c1'));
       });
 
       test(
@@ -295,7 +296,7 @@ void main() {
         await alone.flush();
         await alone.dispose();
 
-        expect((await stored(form, idIntro)).comments.single.id, 'c1');
+        expect((await stored(form, idIntro)).comments.single.id, cid('c1'));
         expect(await journal().pending(), isEmpty);
       });
     });

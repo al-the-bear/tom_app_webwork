@@ -627,7 +627,8 @@ class _WebworkSectionAnnotationPanelState
             store,
             widget.sectionId,
             existing.copyWith(body: body),
-            updated: _now,
+            editedAt: _now,
+            editor: author,
           );
         case _DraftKind.comment:
         case _DraftKind.reply:
@@ -657,8 +658,6 @@ class _WebworkSectionAnnotationPanelState
     final all = WebworkComment.sorted(bucket.comments);
     if (all.isEmpty) return const [];
     final byId = {for (final c in all) c.id: c};
-    final open = all.where((c) => !c.resolved).toList();
-    final resolved = all.where((c) => c.resolved).toList();
 
     /// The **thread root** of [c]: the first ancestor with no `replyTo`.
     ///
@@ -680,116 +679,115 @@ class _WebworkSectionAnnotationPanelState
       return current.id;
     }
 
-    final roots = open.where((c) => rootOf(c) == c.id).toList();
+    // Every comment lands in exactly one place, decided by its thread root.
+    //
+    // - An **open** root heads an open thread; its open replies sit under it,
+    //   and its resolved replies go behind the disclosure, as before.
+    // - A **resolved** root heads a resolved thread behind the disclosure,
+    //   with **all** of its replies under it — an open one included, drawn
+    //   marked open. That reply used to be drawn nowhere: it was not a root,
+    //   so the open list skipped it, and it was not resolved, so the resolved
+    //   list skipped it too (D11 §1.2, §8.1 rule 2).
+    final roots = all.where((c) => rootOf(c) == c.id).toList();
     final repliesByRoot = <String, List<WebworkComment>>{};
-    for (final c in open) {
-      if (rootOf(c) == c.id) continue;
-      repliesByRoot.putIfAbsent(rootOf(c), () => []).add(c);
+    for (final c in all) {
+      final root = rootOf(c);
+      if (root != c.id) repliesByRoot.putIfAbsent(root, () => []).add(c);
     }
+    final openRoots = roots.where((r) => !r.resolved).toList();
+    final resolvedRoots = roots.where((r) => r.resolved).toList();
+    final resolvedReplies = [
+      for (final r in openRoots)
+        ...?repliesByRoot[r.id]?.where((c) => c.resolved),
+    ];
+    final resolvedCount = all.where((c) => c.resolved).length;
+    final openInResolved = [
+      for (final r in resolvedRoots)
+        ...?repliesByRoot[r.id]?.where((c) => !c.resolved),
+    ].length;
+
+    _CommentTile tile(WebworkComment c, {required bool isReply}) =>
+        _CommentTile(
+          comment: c,
+          isReply: isReply,
+          // Only a reply can be open inside a resolved thread; the root is
+          // what made the thread resolved.
+          openInResolvedThread: isReply &&
+              !c.resolved &&
+              (byId[rootOf(c)]?.resolved ?? false),
+          orphanedAnchor: _isOrphaned(c, anchors),
+          anchorExcerpt: _excerptOf(c.blockId),
+          readOnly: widget.readOnly,
+          // A resolved comment is reopened before it is edited, so its text
+          // cannot change under a thread somebody closed.
+          onEdit: c.resolved
+              ? null
+              : () => setState(() {
+                    _body.text = c.body;
+                    _draft = _Draft(_DraftKind.edit, targetId: c.id);
+                  }),
+          // Replying is offered on an open thread's root only: a reply joins
+          // the root's thread anyway (§1.2), and replying to a resolved thread
+          // would add an open comment nobody sees until they expand it.
+          onReply: isReply || c.resolved
+              ? null
+              : () => setState(() {
+                    _body.clear();
+                    _draft = _Draft(_DraftKind.reply, targetId: c.id);
+                  }),
+          onResolve: () => _write(
+            store,
+            () => WebworkCommentEdit.update(
+              store,
+              widget.sectionId,
+              c.copyWith(resolved: !c.resolved),
+              editedAt: _now,
+              editor: _author,
+              label: c.resolved ? 'Reopen comment' : 'Resolve comment',
+            ),
+          ),
+          onDelete: () => _write(
+            store,
+            () => WebworkCommentEdit.remove(store, widget.sectionId, c.id),
+          ),
+        );
 
     return [
       Padding(
         padding: const EdgeInsets.only(top: 8, bottom: 2),
         child: Text('Comments', style: theme.textTheme.labelSmall),
       ),
-      for (final root in roots) ...[
-        _CommentTile(
-          comment: root,
-          isReply: false,
-          orphanedAnchor: _isOrphaned(root, anchors),
-          anchorExcerpt: _excerptOf(root.blockId),
-          readOnly: widget.readOnly,
-          onEdit: () => setState(() {
-            _body.text = root.body;
-            _draft = _Draft(_DraftKind.edit, targetId: root.id);
-          }),
-          onReply: () => setState(() {
-            _body.clear();
-            _draft = _Draft(_DraftKind.reply, targetId: root.id);
-          }),
-          onResolve: () => _write(
-            store,
-            () => WebworkCommentEdit.update(
-              store,
-              widget.sectionId,
-              root.copyWith(resolved: !root.resolved),
-              updated: _now,
-              label: root.resolved ? 'Reopen comment' : 'Resolve comment',
-            ),
-          ),
-          onDelete: () => _write(
-            store,
-            () => WebworkCommentEdit.remove(store, widget.sectionId, root.id),
-          ),
-        ),
+      for (final root in openRoots) ...[
+        tile(root, isReply: false),
         for (final reply in repliesByRoot[root.id] ?? const <WebworkComment>[])
-          _CommentTile(
-            comment: reply,
-            isReply: true,
-            orphanedAnchor: _isOrphaned(reply, anchors),
-            anchorExcerpt: _excerptOf(reply.blockId),
-            readOnly: widget.readOnly,
-            onEdit: () => setState(() {
-              _body.text = reply.body;
-              _draft = _Draft(_DraftKind.edit, targetId: reply.id);
-            }),
-            onReply: null,
-            onResolve: () => _write(
-              store,
-              () => WebworkCommentEdit.update(
-                store,
-                widget.sectionId,
-                reply.copyWith(resolved: !reply.resolved),
-                updated: _now,
-                label: reply.resolved ? 'Reopen comment' : 'Resolve comment',
-              ),
-            ),
-            onDelete: () => _write(
-              store,
-              () =>
-                  WebworkCommentEdit.remove(store, widget.sectionId, reply.id),
-            ),
-          ),
+          if (!reply.resolved) tile(reply, isReply: true),
       ],
-      if (resolved.isNotEmpty)
+      if (resolvedRoots.isNotEmpty || resolvedReplies.isNotEmpty)
         // Collapsed, never removed (§1.2). Expanding has to bring it back, or
         // "collapsed" is indistinguishable from a deletion the user cannot
-        // undo.
+        // undo. The title counts the open replies inside resolved threads,
+        // because "3 resolved" over a thread that still has an open question
+        // in it would say there is nothing left to read.
         ExpansionTile(
           key: const Key('webwork-resolved-comments'),
           initiallyExpanded: _showResolved,
           onExpansionChanged: (value) => _showResolved = value,
           tilePadding: EdgeInsets.zero,
           title: Text(
-            '${resolved.length} resolved',
+            '$resolvedCount resolved'
+            '${openInResolved == 0 ? '' : ' · $openInResolved open '
+                '${openInResolved == 1 ? 'reply' : 'replies'}'}',
+            key: const Key('webwork-resolved-comments-title'),
             style: theme.textTheme.labelSmall,
           ),
           children: [
-            for (final c in resolved)
-              _CommentTile(
-                comment: c,
-                isReply: false,
-                orphanedAnchor: _isOrphaned(c, anchors),
-                anchorExcerpt: _excerptOf(c.blockId),
-                readOnly: widget.readOnly,
-                onEdit: null,
-                onReply: null,
-                onResolve: () => _write(
-                  store,
-                  () => WebworkCommentEdit.update(
-                    store,
-                    widget.sectionId,
-                    c.copyWith(resolved: false),
-                    updated: _now,
-                    label: 'Reopen comment',
-                  ),
-                ),
-                onDelete: () => _write(
-                  store,
-                  () =>
-                      WebworkCommentEdit.remove(store, widget.sectionId, c.id),
-                ),
-              ),
+            for (final root in resolvedRoots) ...[
+              tile(root, isReply: false),
+              for (final reply
+                  in repliesByRoot[root.id] ?? const <WebworkComment>[])
+                tile(reply, isReply: true),
+            ],
+            for (final reply in resolvedReplies) tile(reply, isReply: false),
           ],
         ),
     ];
@@ -872,7 +870,7 @@ class _WebworkSectionAnnotationPanelState
                             widget.sectionId,
                             annotated.withTodo(edited),
                             editedAt: _now,
-                            author: _author,
+                            editor: _author,
                           ),
                         ),
                       ),
@@ -1022,6 +1020,10 @@ class _WebworkSectionAnnotationPanelState
 class _CommentTile extends StatelessWidget {
   final WebworkComment comment;
   final bool isReply;
+
+  /// An open reply inside a resolved thread — drawn under its root behind the
+  /// disclosure, and marked, so it reads as the open question it is.
+  final bool openInResolvedThread;
   final bool orphanedAnchor;
 
   /// The anchored block's first line, or null: for a section-level comment,
@@ -1036,6 +1038,7 @@ class _CommentTile extends StatelessWidget {
   const _CommentTile({
     required this.comment,
     required this.isReply,
+    this.openInResolvedThread = false,
     required this.orphanedAnchor,
     this.anchorExcerpt,
     required this.readOnly,
@@ -1065,12 +1068,27 @@ class _CommentTile extends StatelessWidget {
                 _AnchorBadge(id: comment.id, excerpt: anchorExcerpt),
               Expanded(
                 child: Text(
-                  comment.author,
+                  // The author stays the author; an edit by somebody else is
+                  // named beside it (D11 §8.1 rule 7).
+                  comment.editedBy == null || comment.editedBy == comment.author
+                      ? comment.author
+                      : '${comment.author} · edited by ${comment.editedBy}',
+                  key: Key('webwork-comment-author-${comment.id}'),
                   style: theme.textTheme.labelSmall,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                 ),
               ),
+              if (openInResolvedThread)
+                Padding(
+                  padding: const EdgeInsets.only(right: 4),
+                  child: Text(
+                    'Open',
+                    key: Key('webwork-comment-open-in-resolved-${comment.id}'),
+                    style: theme.textTheme.labelSmall
+                        ?.copyWith(color: theme.colorScheme.primary),
+                  ),
+                ),
               if (!readOnly) ...[
                 if (onReply != null)
                   IconButton(

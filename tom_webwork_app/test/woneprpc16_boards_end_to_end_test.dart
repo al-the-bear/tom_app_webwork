@@ -448,12 +448,11 @@ void main() {
     // controller holds the D3 §1.2 identity, the section editor puts it on the
     // content-view context, the composition root's registration hands it to
     // the board, and the board gives it to the write-through. Every link is
-    // one line, and dropping any of them writes the edit under whatever author
-    // the annotation already had — `editedAt` keeps the previous one when
-    // handed none, so the failure is a *wrong* name and not a missing one.
-    expect(
-      store.annotationsFor(_idTodosA).todos.single.envelope.author,
-      'alexis',
-    );
+    // one line, and dropping any of them records the edit with no editor.
+    // The identity lands in `editedBy`; the todo keeps the author who raised
+    // it (D11 §8.1 rule 7).
+    final envelope = store.annotationsFor(_idTodosA).todos.single.envelope;
+    expect(envelope.editedBy, 'alexis');
+    expect(envelope.author, 'someone-else');
   });
 }

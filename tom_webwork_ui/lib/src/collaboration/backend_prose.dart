@@ -82,6 +82,35 @@ String webworkOrphanedSourceMessage({
     'backend. This is what a backend switch leaves behind when it is not '
     'finished off.';
 
+/// The extent of a copy out of GitHub Issues, said beside the retirement and
+/// repeated in its confirmation (D11 §5).
+///
+/// An Issues store is keyed by section UUID across its whole repository, so
+/// the copy covered every annotated section `owner/repo` holds — this folder's
+/// and any other folder's in the same repository — and retiring the source
+/// retires all of them. The operator has to know that before the verdict,
+/// which is why it is a sentence on the surface and not a note in a log.
+///
+/// [copied] is false for a source a probe found left behind (woneprpc75):
+/// nothing was copied in this session, but what the store holds — and what
+/// retiring it retires — is the same repository-wide set.
+String webworkIssuesExtentMessage({
+  required String repository,
+  required int sections,
+  bool copied = true,
+}) =>
+    '${copied ? 'The copy covered' : 'GitHub Issues holds'} every annotated '
+    'section of $repository — '
+    '${sections == 1 ? '1 section' : '$sections sections'} — not only this '
+    "folder's: GitHub Issues keeps annotations per repository. Retiring the "
+    'GitHub Issues copy retires all of them.';
+
+/// `owner/repo` for a folder on GitHub, or the folder itself.
+String webworkRepositoryLabel(WebworkAnnotationScope scope) {
+  final repo = webworkGitHubRepoOf(scope);
+  return repo == null ? scope.folder : '${repo.owner}/${repo.repo}';
+}
+
 /// Why a probe could not answer for [backend].
 ///
 /// Separate from "nothing found" at every layer, because they are opposite

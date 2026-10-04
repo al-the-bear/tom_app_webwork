@@ -236,8 +236,8 @@ class WebworkAnnotationError {
 /// surface must say what it actually knows rather than reprint counts from a
 /// migration nobody can re-verify.
 ///
-/// **What it knows is [sections]**, established by loading the backend and
-/// counting the sections it still stores for — without fetching a single
+/// **What it knows is [sectionIds]**, established by loading the backend and
+/// listing the sections it still stores for — without fetching a single
 /// comment thread, which on the Issues backend would cost one request per
 /// section to answer a question that is already answered. So the number means
 /// "this backend is still the home of these sections' annotations", not "this
@@ -248,8 +248,8 @@ class WebworkOrphanedSource {
   /// The backend still holding the folder's annotations.
   final WebworkAnnotationBackend backend;
 
-  /// Sections it still stores for, counted at probe time.
-  final int sections;
+  /// The sections it still stores for, at probe time.
+  final Set<String> sectionIds;
 
   final Future<void> Function(WebworkOrphanedSource) _retire;
   bool _retired = false;
@@ -257,9 +257,21 @@ class WebworkOrphanedSource {
   WebworkOrphanedSource._({
     required this.scope,
     required this.backend,
-    required this.sections,
+    required Set<String> sectionIds,
     required Future<void> Function(WebworkOrphanedSource) retire,
-  }) : _retire = retire;
+  })  : sectionIds = Set.unmodifiable(sectionIds),
+        _retire = retire;
+
+  /// How many sections it still stores for.
+  int get sections => sectionIds.length;
+
+  /// The sections it holds that [held] — the folder's open documents'
+  /// sections — does not, or an empty set when the D11 §5 extent rule does
+  /// not apply: only a GitHub Issues store holds more than its folder.
+  Set<String> unheldBy(Set<String> held) =>
+      backend == WebworkAnnotationBackend.githubIssues
+          ? sectionIds.difference(held)
+          : const {};
 
   /// True once this source has been retired.
   bool get isRetired => _retired;
@@ -271,8 +283,18 @@ class WebworkOrphanedSource {
   /// Settled after the act for the reason [WebworkBackendMigration.retireSource]
   /// is: a retirement the transport refused has not happened, and must stay
   /// retryable (woneprpc74).
-  Future<void> retireSource() async {
+  ///
+  /// [heldSections] bounds it the way it bounds that method: an Issues store
+  /// holds its whole repository, so one holding a section no open document of
+  /// the folder holds is refused with [WebworkMigrationExtentRefused] (D11 §5).
+  Future<void> retireSource({required Set<String> heldSections}) async {
     if (_retired) return;
+    webworkCheckRetirementExtent(
+      scope: scope,
+      backend: backend,
+      carried: sectionIds,
+      held: heldSections,
+    );
     await _retire(this);
     _retired = true;
   }
@@ -382,12 +404,19 @@ class WebworkBackendMigration {
   /// every backend's retirement is idempotent in its own terms (a container
   /// already moved aside, entries already in the recycle bin, markers already
   /// neutralised).
-  Future<void> retireSource() async {
+  ///
+  /// [heldSections] is the section ids the folder's **open** documents hold,
+  /// which the host's app state knows and this controller does not. A copy
+  /// out of GitHub Issues that carried a section outside it is refused with
+  /// [WebworkMigrationExtentRefused] and stays unsettled, so the operator can
+  /// open the folder's other documents and retire again, or abandon (D11 §5).
+  Future<void> retireSource({required Set<String> heldSections}) async {
     if (_settled) return;
     await webworkRetireMigrationSource(
       source: _source,
       sourceBackend: from,
       report: report,
+      heldSections: heldSections,
     );
     _settled = true;
     await _settle(this);
@@ -995,12 +1024,12 @@ class WebworkAnnotationController extends ChangeNotifier {
           // annotations would cost a request per section to refine a number
           // nobody acts on. What the offer needs is whether the backend is
           // still the home of anything at all.
-          final sections = store.knownSections().length;
-          if (sections > 0) {
+          final sections = store.knownSections().toSet();
+          if (sections.isNotEmpty) {
             orphans.add(WebworkOrphanedSource._(
               scope: scope,
               backend: backend,
-              sections: sections,
+              sectionIds: sections,
               retire: _retireOrphan,
             ));
           }

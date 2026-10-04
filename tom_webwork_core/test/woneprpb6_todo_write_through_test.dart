@@ -236,7 +236,8 @@ void main() {
 
     test(
         'WONEPRPB6-07: the write stamps the D11 §1.3 envelope with the index '
-        'clock and author, and keeps `created` [0803]', () async {
+        'clock and records the index author as the editor, keeping `author` '
+        'and `created` [0803]', () async {
       final store = await sidecarWithTodo(WebworkMemoryBundleMedium());
       final index = WebworkTodoIndex.build(
         annotations: store,
@@ -248,23 +249,27 @@ void main() {
 
       final envelope = storedAnnotation(store, idIntro, idAnchored).envelope;
       expect(envelope.updated, tWrite);
-      expect(envelope.author, 'bea');
+      expect(envelope.editedBy, 'bea');
+      expect(envelope.author, 'alexis',
+          reason: 'D11 §8.1 rule 7: an edit names its editor and keeps the '
+              'author');
       expect(envelope.created, t0, reason: 'created is provenance, not a stamp');
       expect(envelope.blockId, 'block-7');
       await store.dispose();
     });
 
     test(
-        'WONEPRPB6-08: a null author keeps the annotation\'s existing one — the '
-        'honest default while the shell has no identity [0803]', () async {
+        'WONEPRPB6-08: a null author records the edit as unattributed and keeps '
+        'the annotation\'s author [0803]', () async {
       final store = await sidecarWithTodo(WebworkMemoryBundleMedium());
       final index =
           WebworkTodoIndex.build(annotations: store, clock: () => tWrite);
 
       await index.setStatus(idAnchored, WebworkTodoStatus.cancelled);
 
-      expect(storedAnnotation(store, idIntro, idAnchored).envelope.author,
-          'alexis');
+      final envelope = storedAnnotation(store, idIntro, idAnchored).envelope;
+      expect(envelope.author, 'alexis');
+      expect(envelope.editedBy, isNull);
       await store.dispose();
     });
 
@@ -376,7 +381,7 @@ void main() {
       // identity — or "rebuild after every write" would degrade the store on
       // the second edit.
       await rebuilt.setPriority(idAnchored, WebworkTodoPriority.low);
-      expect(storedAnnotation(store, idIntro, idAnchored).envelope.author,
+      expect(storedAnnotation(store, idIntro, idAnchored).envelope.editedBy,
           'bea');
       await store.dispose();
     });

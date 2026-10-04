@@ -475,6 +475,7 @@ void main() {
           source: to,
           sourceBackend: WebworkAnnotationBackend.githubIssues,
           report: report,
+          heldSections: const {},
         ),
         throwsArgumentError,
       );
@@ -509,6 +510,7 @@ void main() {
         source: from,
         sourceBackend: WebworkAnnotationBackend.sidecar,
         report: report,
+        heldSections: const {},
       );
 
       expect(await medium.exists(WebworkCollaborationFiles.yaml), isFalse);
@@ -556,6 +558,9 @@ void main() {
         source: from,
         sourceBackend: WebworkAnnotationBackend.githubIssues,
         report: report,
+        // Every section the copy carried is this folder's: the repository
+        // holds no other folder.
+        heldSections: report.sectionIds,
       );
 
       final reader = issueStore(server);

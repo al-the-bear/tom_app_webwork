@@ -97,6 +97,7 @@ Widget _host(WebworkAnnotationController controller) => MaterialApp(
         body: WebworkBackendMigrationPanel(
           controller: controller,
           scope: _scope,
+          heldSections: () => const {_idIntro, _idTasks},
         ),
       ),
     );
@@ -231,7 +232,8 @@ void main() {
         ),
         completes,
       );
-      await expectLater(probe.orphans.single.retireSource(), throwsStateError,
+      await expectLater(probe.orphans.single
+          .retireSource(heldSections: const {_idIntro, _idTasks}), throwsStateError,
           reason: 'the folder moved back onto it in the meantime');
       second.dispose();
     });
@@ -246,7 +248,8 @@ void main() {
       final second = controllerFor();
       await second.retain(_doc);
       final probe = await second.probeSources(_scope);
-      await probe.orphans.single.retireSource();
+      await probe.orphans.single
+          .retireSource(heldSections: const {_idIntro, _idTasks});
 
       // Asserted as the OBSERVABLE §5 states, not as the fixture's bookkeeping:
       // the map key is recreated on sight by the very next `load`, so
@@ -275,7 +278,8 @@ void main() {
       final second = controllerFor();
       await second.retain(_doc);
       final probe = await second.probeSources(_scope);
-      await probe.orphans.single.retireSource();
+      await probe.orphans.single
+          .retireSource(heldSections: const {_idIntro, _idTasks});
 
       final after = second.sourceProbe(_scope);
       expect(after, isNotNull);

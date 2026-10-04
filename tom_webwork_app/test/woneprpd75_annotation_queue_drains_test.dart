@@ -19,6 +19,10 @@ const slug = 'acme/handbook';
 const folder = 'github:$slug/notes';
 const locator = '$folder/handbook.webwork.kdbx';
 const idText = 'd7500000-0000-4000-8000-000000000002';
+
+/// A comment id is a UUID (D11 §1.2); the queue refuses anything else on
+/// read, so a write that has to survive a restart needs one.
+const idC1 = 'd7500000-0000-4000-8000-0000000000c1';
 const scope = WebworkAnnotationScope(folder);
 
 final t0 = DateTime.utc(2026, 9, 30, 9);
@@ -106,7 +110,7 @@ void main() {
     expect(device.scheduler.retries, hasLength(1));
 
     network.offline = true;
-    await device.store.addComment(idText, comment('c1', 'on a train'));
+    await device.store.addComment(idText, comment(idC1, 'on a train'));
     await device.store.flush();
     expect(device.annotations.offlineFailureCount, 1);
     expect(commentsOn(server), isEmpty);
@@ -134,7 +138,7 @@ void main() {
     final before = Device(server, network, journals);
     await before.annotations.retain(locator);
     network.offline = true;
-    await before.store.addComment(idText, comment('c1', 'before quitting'));
+    await before.store.addComment(idText, comment(idC1, 'before quitting'));
     await before.store.flush();
     await before.quit();
     expect(commentsOn(server), isEmpty);

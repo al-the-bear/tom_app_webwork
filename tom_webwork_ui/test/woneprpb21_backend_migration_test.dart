@@ -338,7 +338,7 @@ void main() {
       );
       final target = live(controller);
 
-      await migration.retireSource();
+      await migration.retireSource(heldSections: const {_idIntro, _idTasks});
 
       expect(source.retirements, 1);
       expect(source.disposals, 1, reason: 'nothing reads it after retirement');
@@ -361,8 +361,8 @@ void main() {
         scope: WebworkAnnotationScope.forDocument(_doc),
         to: WebworkAnnotationBackend.sidecar,
       );
-      await migration.retireSource();
-      await migration.retireSource();
+      await migration.retireSource(heldSections: const {_idIntro, _idTasks});
+      await migration.retireSource(heldSections: const {_idIntro, _idTasks});
       expect(source.retirements, 1);
       controller.dispose();
     });
@@ -656,6 +656,7 @@ Widget _host(
         body: WebworkBackendMigrationPanel(
           controller: controller,
           scope: WebworkAnnotationScope.forDocument(documentLocator),
+          heldSections: () => const {_idIntro, _idTasks},
         ),
       ),
     );

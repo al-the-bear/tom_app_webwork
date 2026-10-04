@@ -139,35 +139,73 @@ WebworkAnnotationBackend webworkResolveAnnotationBackend(
   return configured;
 }
 
-/// What a completed backend migration moved (D11 §5).
+/// What a migration did with one section (D11 §5): how many items of each
+/// kind it moved, and which it found already present in the target.
 ///
-/// Migration is reported rather than silent because it is the one moment the
-/// folder's annotations exist in two places, and an operator who cannot see
-/// what moved cannot verify that retiring the source is safe.
-class WebworkAnnotationMigrationReport {
-  final WebworkAnnotationBackend from;
-  final WebworkAnnotationBackend to;
-  final int sections;
+/// One entry per section the source held anything for — including a section
+/// whose every item was already in the target, because that section was still
+/// **carried**: the source holds it, and retiring the source retires it.
+class WebworkAnnotationMigrationSection {
+  final String sectionId;
   final int comments;
   final int todos;
   final int appointments;
+
+  /// Items already in the target under the same id, as `<kind> <id>`.
+  final List<String> skipped;
+
+  const WebworkAnnotationMigrationSection({
+    required this.sectionId,
+    required this.comments,
+    required this.todos,
+    required this.appointments,
+    required this.skipped,
+  });
+
+  int get moved => comments + todos + appointments;
+
+  @override
+  String toString() => '$sectionId: $comments comments, $todos todos, '
+      '$appointments appointments'
+      '${skipped.isEmpty ? '' : ', ${skipped.length} already present'}';
+}
+
+/// What a completed backend migration moved (D11 §5), per section and kind.
+///
+/// Migration is reported rather than silent because it is the one moment the
+/// folder's annotations exist in two places, and an operator who cannot see
+/// what moved cannot verify that retiring the source is safe. The totals are
+/// sums over [bySection] rather than fields of their own, so the summary and
+/// the breakdown cannot disagree.
+class WebworkAnnotationMigrationReport {
+  final WebworkAnnotationBackend from;
+  final WebworkAnnotationBackend to;
+
+  /// Every section the copy carried, sorted by section id.
+  final List<WebworkAnnotationMigrationSection> bySection;
+
+  WebworkAnnotationMigrationReport({
+    required this.from,
+    required this.to,
+    required List<WebworkAnnotationMigrationSection> bySection,
+  }) : bySection = List.unmodifiable(
+            [...bySection]..sort((a, b) => a.sectionId.compareTo(b.sectionId)));
+
+  /// The ids of every section the copy carried — what retiring the source
+  /// retires.
+  Set<String> get sectionIds => {for (final s in bySection) s.sectionId};
+
+  int get sections => bySection.length;
+  int get comments => bySection.fold(0, (n, s) => n + s.comments);
+  int get todos => bySection.fold(0, (n, s) => n + s.todos);
+  int get appointments => bySection.fold(0, (n, s) => n + s.appointments);
 
   /// Items already present in the target under the same id, left untouched.
   ///
   /// A migration into a non-empty target is not an error — re-running an
   /// interrupted migration must be safe — but it is worth reporting, because
   /// a large number here means the target was not as empty as expected.
-  final List<String> skipped;
-
-  const WebworkAnnotationMigrationReport({
-    required this.from,
-    required this.to,
-    required this.sections,
-    required this.comments,
-    required this.todos,
-    required this.appointments,
-    required this.skipped,
-  });
+  List<String> get skipped => [for (final s in bySection) ...s.skipped];
 
   int get total => comments + todos + appointments;
 
@@ -176,6 +214,80 @@ class WebworkAnnotationMigrationReport {
       '$todos todos, $appointments appointments) across $sections sections '
       'from ${from.wire} to ${to.wire}'
       '${skipped.isEmpty ? '' : ', ${skipped.length} already present'}';
+}
+
+/// A retirement refused because the GitHub Issues source holds sections that
+/// none of the folder's open documents hold (D11 §5, woneprpd96 and woneqr24
+/// amendments).
+///
+/// Only a migration **out of GitHub Issues** can be refused this way. An
+/// Issues store holds every annotated section of its repository, not of its
+/// folder, so retiring it retires the annotations of every other folder of
+/// the repository too. The open documents are the only evidence of which
+/// sections are this folder's, so a section none of them holds may belong to
+/// another folder — and retiring it would leave that folder loading zero
+/// buckets. A [StateError] so that a surface renders [message], which is
+/// already the operator's sentence.
+class WebworkMigrationExtentRefused extends StateError {
+  /// `owner/repo`, as the copy covered it.
+  final String repository;
+
+  /// How many sections the source holds — what the copy carried, or what a
+  /// probe found left behind.
+  final int carried;
+
+  /// The carried sections no open document of the folder holds.
+  final Set<String> unheld;
+
+  WebworkMigrationExtentRefused({
+    required this.repository,
+    required this.carried,
+    required this.unheld,
+  }) : super('Not retired: the GitHub Issues copy holds '
+            '${_sections(unheld.length)} of $repository that none of this '
+            "folder's open documents hold. They may belong to another folder "
+            'of the repository, and retiring the copy would retire them too. '
+            "Open the rest of this folder's documents and retire again, or "
+            'keep the GitHub Issues copy for now — nothing reads it.');
+
+  static String _sections(int n) => n == 1 ? '1 section' : '$n sections';
+}
+
+/// The sections [report] carried that [held] does not contain, or an empty set
+/// when the extent rule does not apply (D11 §5).
+///
+/// It applies only to a migration out of GitHub Issues: every other source is
+/// scoped to the folder, so whatever it held is the folder's by construction.
+Set<String> webworkUnheldMigratedSections(
+  WebworkAnnotationMigrationReport report,
+  Set<String> held,
+) =>
+    report.from == WebworkAnnotationBackend.githubIssues
+        ? report.sectionIds.difference(held)
+        : const {};
+
+/// Refuses retiring [backend] for [scope] while it holds sections ([carried])
+/// that none of the folder's open documents hold ([held]) — D11 §5.
+///
+/// The one check behind both retirement paths: the second act of a migration,
+/// and the retirement of a source a probe found left behind. Both retire the
+/// same repository-wide Issues store, so both carry the same hazard. A no-op
+/// for every other backend.
+void webworkCheckRetirementExtent({
+  required WebworkAnnotationScope scope,
+  required WebworkAnnotationBackend backend,
+  required Set<String> carried,
+  required Set<String> held,
+}) {
+  if (backend != WebworkAnnotationBackend.githubIssues) return;
+  final unheld = carried.difference(held);
+  if (unheld.isEmpty) return;
+  final repo = webworkGitHubRepoOf(scope);
+  throw WebworkMigrationExtentRefused(
+    repository: repo == null ? scope.folder : '${repo.owner}/${repo.repo}',
+    carried: carried.length,
+    unheld: unheld,
+  );
 }
 
 /// Copies every annotation from [from] into [to] (D11 §5).
@@ -200,11 +312,7 @@ Future<WebworkAnnotationMigrationReport> webworkMigrateAnnotations({
   await from.load();
   await to.load();
 
-  var sections = 0;
-  var comments = 0;
-  var todos = 0;
-  var appointments = 0;
-  final skipped = <String>[];
+  final bySection = <WebworkAnnotationMigrationSection>[];
 
   // Sorted so a migration report reads the same twice, and so a failure part
   // way through resumes at a predictable point.
@@ -227,9 +335,12 @@ Future<WebworkAnnotationMigrationReport> webworkMigrateAnnotations({
     // Checked *after* the load, not before: a section whose only annotations
     // are comments looks empty until its thread arrives.
     if (source.isEmpty) continue;
-    sections++;
     await to.loadSection(sectionId);
     final target = to.annotationsFor(sectionId);
+    final skipped = <String>[];
+    var comments = 0;
+    var todos = 0;
+    var appointments = 0;
 
     final haveComments = target.comments.map((c) => c.id).toSet();
     for (final comment in source.comments) {
@@ -260,6 +371,14 @@ Future<WebworkAnnotationMigrationReport> webworkMigrateAnnotations({
       await to.addAppointment(sectionId, appointment);
       appointments++;
     }
+
+    bySection.add(WebworkAnnotationMigrationSection(
+      sectionId: sectionId,
+      comments: comments,
+      todos: todos,
+      appointments: appointments,
+      skipped: skipped,
+    ));
   }
 
   await to.flush();
@@ -267,11 +386,7 @@ Future<WebworkAnnotationMigrationReport> webworkMigrateAnnotations({
   return WebworkAnnotationMigrationReport(
     from: fromBackend,
     to: toBackend,
-    sections: sections,
-    comments: comments,
-    todos: todos,
-    appointments: appointments,
-    skipped: skipped,
+    bySection: bySection,
   );
 }
 
@@ -284,12 +399,20 @@ Future<WebworkAnnotationMigrationReport> webworkMigrateAnnotations({
 /// mistake — running the migration one way and then retiring the *other* end,
 /// the store now holding the only copy — is exactly what the check catches.
 ///
+/// [heldSections] is the section ids the folder's **open** documents hold. A
+/// migration out of GitHub Issues that carried a section outside it is
+/// refused with [WebworkMigrationExtentRefused] (D11 §5); every other source
+/// is scoped to the folder and ignores it. Required rather than defaulted,
+/// because a caller that forgot it would silently lose the one check that
+/// stops a migration retiring a second folder's annotations.
+///
 /// Delegates the how to [WebworkAnnotationStore.retire]; what "retire" means
 /// differs per backend and is the backend's business, not the caller's.
 Future<void> webworkRetireMigrationSource({
   required WebworkAnnotationStore source,
   required WebworkAnnotationBackend sourceBackend,
   required WebworkAnnotationMigrationReport report,
+  required Set<String> heldSections,
 }) async {
   if (report.from != sourceBackend) {
     throw ArgumentError(
@@ -297,5 +420,11 @@ Future<void> webworkRetireMigrationSource({
         'report that migrated from "${report.from.wire}" to '
         '"${report.to.wire}"');
   }
+  webworkCheckRetirementExtent(
+    scope: source.scope,
+    backend: sourceBackend,
+    carried: report.sectionIds,
+    held: heldSections,
+  );
   await source.retire();
 }

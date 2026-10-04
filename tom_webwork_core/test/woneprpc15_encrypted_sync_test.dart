@@ -21,6 +21,7 @@ import 'package:tom_webwork_core/tom_webwork_kdbx.dart';
 
 import 'support/memory_annotation_store.dart';
 import 'package:tom_webwork_testkit/memory_remote.dart';
+import 'support/annotation_ids.dart';
 
 const _folder = '/docs';
 const _scope = WebworkAnnotationScope(_folder);
@@ -38,7 +39,7 @@ Credentials _key([String pass = 'open sesame']) =>
 Future<void> _settle() => pumpEventQueue();
 
 WebworkComment _comment(String id, String body) => WebworkComment(
-      id: id,
+      id: cid(id),
       author: 'tester',
       body: body,
       created: DateTime.utc(2026, 9, 18),
@@ -370,7 +371,7 @@ void main() {
           await codec.decode(await storage.readBytes(_locator));
       expect(
         merged.sections[_section]!.comments.map((c) => c.id).toSet(),
-        {'c-1', 'c-2', 'c-3'},
+        {cid('c-1'), cid('c-2'), cid('c-3')},
       );
     });
 

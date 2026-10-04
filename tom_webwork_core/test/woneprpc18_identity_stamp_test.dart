@@ -77,29 +77,32 @@ WebworkAnnotationEnvelope _envelopeOf(_MemoryStore store) =>
 
 void main() {
   group('woneprpc18 the write-through stamps who wrote it', () {
-    test('WONEPRPC18-1: an edit carries the index\'s author, not the previous '
-        'one [0918]', () async {
+    test('WONEPRPC18-1: an edit carries the index\'s author as its editor, '
+        'and the annotation keeps its own author [0918]', () async {
       final store = await _storeWith('someone-else');
       await _index(store, author: 'alexis')
           .setStatus('anch-1', WebworkTodoStatus.completed);
 
       final envelope = _envelopeOf(store);
-      expect(envelope.author, 'alexis');
+      expect(envelope.editedBy, 'alexis');
+      expect(envelope.author, 'someone-else',
+          reason: 'D11 §8.1 rule 7: the person who wrote it stays its author');
       expect(envelope.updated, DateTime.utc(2026, 9, 18, 12),
           reason: '§7.2 merges on this stamp, so it moves with the author');
       expect(envelope.created, DateTime.utc(2026, 9, 1),
           reason: 'an edit is not a creation');
     });
 
-    test('WONEPRPC18-2: with no author the PREVIOUS one survives — which is '
-        'the defect, stated [0918]', () async {
+    test('WONEPRPC18-2: with no author the edit is unattributed, never '
+        'credited to somebody else [0918]', () async {
       final store = await _storeWith('someone-else');
       await _index(store).setStatus('anch-1', WebworkTodoStatus.completed);
 
-      // `editedAt` keeps the author it was not given, so an unattributed index
-      // does not write "unknown" — it writes somebody else's name. That is
-      // why the shell must supply one rather than rely on a default.
+      // An unattributed index clears `editedBy` rather than leaving a previous
+      // editor's name on an edit they did not make. The shell still supplies
+      // an identity, so "unknown" is the spelling it writes (WONEPRPC18-4).
       expect(_envelopeOf(store).author, 'someone-else');
+      expect(_envelopeOf(store).editedBy, isNull);
       expect(_envelopeOf(store).updated, isNotNull,
           reason: 'the edit happened; only the attribution was wrong');
     });
@@ -130,7 +133,7 @@ void main() {
       // D11 §1.2 makes `author` REQUIRED, so "nobody said" needs a spelling.
       // One spelling: an empty string beside a sentinel would give a §7.2
       // merge two ways to say the same thing.
-      expect(_envelopeOf(store).author, 'unknown');
+      expect(_envelopeOf(store).editedBy, 'unknown');
       expect(WebworkIdentity.unknown.authorId, 'unknown');
       expect(WebworkIdentity.unknown.isUnknown, isTrue);
     });

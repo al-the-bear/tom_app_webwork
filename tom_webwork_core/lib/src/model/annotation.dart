@@ -55,8 +55,18 @@ class WebworkAnnotationEnvelope {
   /// When it was last edited; null = never. **Drives merge** (D11 §7.2).
   final DateTime? updated;
 
-  /// A display name, or the GitHub login when the GitHub backend authored it.
+  /// Who first wrote the annotation — a display name, or the GitHub login
+  /// when the GitHub backend authored it. **Never changes on an edit**: the
+  /// editor goes to [editedBy] (D11 §1.3, §8.1 rule 7).
   final String author;
+
+  /// Who made the last edit; null = never edited, or edited before anyone
+  /// recorded it.
+  ///
+  /// A field of its own rather than an overwritten [author]: re-stamping the
+  /// author made a todo somebody else ticked off read as theirs, so the person
+  /// who raised it vanished from it.
+  final String? editedBy;
 
   /// Block-level anchor (D2 §4.1); null = section-level. Opaque to the store.
   final String? blockId;
@@ -65,6 +75,7 @@ class WebworkAnnotationEnvelope {
     required DateTime created,
     DateTime? updated,
     required this.author,
+    this.editedBy,
     this.blockId,
   })  : created = webworkCanonicalAnnotationTime(created),
         updated = updated == null ? null : webworkCanonicalAnnotationTime(updated);
@@ -73,12 +84,17 @@ class WebworkAnnotationEnvelope {
   /// the annotation was never edited.
   DateTime get mergeStamp => updated ?? created;
 
-  /// The same envelope marked as edited at [at].
-  WebworkAnnotationEnvelope editedAt(DateTime at, {String? author}) =>
+  /// The same envelope marked as edited at [at] by [editor].
+  ///
+  /// [author] is kept. A null [editor] **clears** [editedBy] rather than
+  /// keeping it: keeping it would credit this edit to whoever made the last
+  /// one, which is a wrong name rather than a missing one.
+  WebworkAnnotationEnvelope editedAt(DateTime at, {required String? editor}) =>
       WebworkAnnotationEnvelope(
         created: created,
         updated: at,
-        author: author ?? this.author,
+        author: author,
+        editedBy: editor,
         blockId: blockId,
       );
 
@@ -88,6 +104,7 @@ class WebworkAnnotationEnvelope {
         created: created,
         updated: updated,
         author: author,
+        editedBy: editedBy,
         blockId: blockId,
       );
 
@@ -97,11 +114,18 @@ class WebworkAnnotationEnvelope {
         'created': webworkEncodeAnnotationTime(created),
         if (updated != null) 'updated': webworkEncodeAnnotationTime(updated!),
         'author': author,
+        if (editedBy != null) 'editedBy': editedBy,
         if (blockId != null) 'blockId': blockId,
       };
 
   /// The keys this envelope owns — what a payload parser must not see.
-  static const Set<String> fields = {'created', 'updated', 'author', 'blockId'};
+  static const Set<String> fields = {
+    'created',
+    'updated',
+    'author',
+    'editedBy',
+    'blockId',
+  };
 
   static WebworkAnnotationEnvelope fromMap(Map<dynamic, dynamic> map) {
     final created = map['created'];
@@ -111,10 +135,16 @@ class WebworkAnnotationEnvelope {
           'Annotation envelope needs "created" and "author": $map');
     }
     final updated = map['updated'];
+    final editedBy = map['editedBy'];
+    if (editedBy != null && editedBy is! String) {
+      throw FormatException(
+          'Annotation envelope has a non-string "editedBy": $map');
+    }
     return WebworkAnnotationEnvelope(
       created: webworkDecodeAnnotationTime(created, 'created'),
       updated: updated == null ? null : webworkDecodeAnnotationTime(updated, 'updated'),
       author: author,
+      editedBy: editedBy as String?,
       blockId: map['blockId'] as String?,
     );
   }
@@ -125,10 +155,11 @@ class WebworkAnnotationEnvelope {
       other.created == created &&
       other.updated == updated &&
       other.author == author &&
+      other.editedBy == editedBy &&
       other.blockId == blockId;
 
   @override
-  int get hashCode => Object.hash(created, updated, author, blockId);
+  int get hashCode => Object.hash(created, updated, author, editedBy, blockId);
 
   @override
   String toString() =>

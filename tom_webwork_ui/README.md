@@ -326,6 +326,18 @@ more than one document at once:
   failed retirement permanent, with the source unretirable and the migration
   still in the registry.
 
+  A copy **out of GitHub Issues** names its extent (D11 §5, woneqr24 item 7):
+  that store holds every annotated section of the repository, so the report
+  says so beside the Retire button with the section count, the confirmation
+  repeats it, and the retirement is **refused**, naming the count, while the
+  copy carried sections none of the folder's open documents hold. The panel
+  reads those section ids through its required `heldSections` callback, which
+  the shell answers from `WebworkAppState.sectionIdsOpenIn` — when it draws and
+  again when retirement runs, since the remedy is to open the folder's other
+  documents and come back; abandoning stays open throughout. The report is
+  shown per section and kind behind a disclosure, marking the sections no open
+  document holds.
+
   The offer itself survives more than a rebuild. The pending migration lives on
   the controller rather than in the panel, and beyond that it is **rebuilt from
   durable state**: `probeSources` asks every backend the locator can serve,
@@ -339,7 +351,8 @@ more than one document at once:
   refuses the live backend, and withdraws the offer by a fresh read rather than
   by striking its own button. It runs when the panel appears, not on every
   folder open — on the Issues backend it is a paginated repository walk, and an
-  interrupted migration is rare where opening a document is not.
+  interrupted migration is rare where opening a document is not. A GitHub
+  Issues source the probe finds carries the same extent line and refusal.
 
   What a **failure** of any of the three acts says is derived from which act it
   was, because they leave three different states: a failed copy switched
@@ -365,7 +378,10 @@ more than one document at once:
   second appointment form. Every mutation writes through the store *and*
   flushes, because §7.3 makes an undeliverable write a journalled one rather
   than a lost one. Two behaviours are load-bearing and both are refusals to
-  tidy: resolving a comment **collapses** it (it stays stored and listed), and
+  tidy: resolving a comment **collapses** it (it stays stored and listed) —
+  a resolved thread is drawn behind the disclosure with **all** its replies,
+  an open one marked open and counted in the disclosure's title, so no
+  comment is ever drawn nowhere — and
   an annotation whose anchor stopped resolving degrades in **presentation
   only** (§7.2, D2 §4.2). A password section takes section-level annotations
   only and never offers its field contents for quoting (D10 §7) — structurally,
@@ -374,7 +390,9 @@ more than one document at once:
   amended): the header and the draft name the section or quote the block's
   first line — the same projection the quote inserts — and a listed annotation
   carries a badge for a resolvable block anchor and another for an orphaned
-  one; a reply anchors where its thread does. Whether an anchor is orphaned is
+  one; a reply anchors where its thread does. An edit keeps the comment's or
+  todo's `author` and records the identity in `editedBy`; a tile shows the
+  author, and the editor beside it when they differ (D11 §8.1 rule 7). Whether an anchor is orphaned is
   `webworkSectionHasBlock`'s answer — the one exhaustive per-type predicate the
   editors ask before reporting a block — so a record of a `dataset` section
   anchors, and an annotation on a section that has been deleted stays in the

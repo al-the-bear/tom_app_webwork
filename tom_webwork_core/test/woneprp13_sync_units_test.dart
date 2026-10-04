@@ -29,6 +29,7 @@ import 'package:tom_webwork_core/tom_webwork_core.dart';
 import 'support/memory_annotation_store.dart';
 import 'package:tom_webwork_testkit/memory_remote.dart';
 import 'support/section_fixtures.dart';
+import 'support/annotation_ids.dart';
 
 const idRoot = 'c7a41b90-0000-4a5b-8c6d-000000000001';
 const idIntro = 'c7a41b90-0000-4a5b-8c6d-000000000002';
@@ -120,7 +121,7 @@ Future<void> otherDeviceEdits(
 
 WebworkComment comment(String id, String body, {DateTime? updated}) =>
     WebworkComment(
-      id: id,
+      id: cid(id),
       created: t0,
       updated: updated,
       author: 'alexis',
@@ -541,7 +542,7 @@ void main() {
       expect(conflict.sectionId, idIntro);
       final annotation = conflict as WebworkAnnotationConflict;
       expect(annotation.kind, WebworkAnnotationKind.comment);
-      expect(annotation.id, 'c1');
+      expect(annotation.id, cid('c1'));
       // Newer wins the auto-settle; the loser is carried, not dropped.
       expect(annotation.winner, WebworkAnnotationSide.ours);
       expect(annotation.loser!['body'], 'their edit');

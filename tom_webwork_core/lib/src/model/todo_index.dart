@@ -600,7 +600,7 @@ class WebworkTodoIndex with WebworkIndexQuery<WebworkTodo> {
       previous.withTodo(draft),
       label: label,
       editedAt: _clock(),
-      author: _author,
+      editor: _author,
     );
     if (edit == null) return null;
     return WebworkCollaborationTodoEdit(

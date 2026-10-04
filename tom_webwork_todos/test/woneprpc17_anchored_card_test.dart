@@ -284,8 +284,8 @@ void main() {
     );
   });
 
-  testWidgets('WONEPRPC18-6: a drop on an anchored card stamps the board\'s '
-      'author, not the todo\'s previous one', (t) async {
+  testWidgets('WONEPRPC18-6: a drop on an anchored card names the board\'s '
+      'author as the editor, and keeps the todo\'s author', (t) async {
     final board = _boardSection();
     final document = _document([_todoSection(), board]);
     final store = await _storeWith('Anchored on the list');
@@ -301,9 +301,12 @@ void main() {
     await _dragOnto(t, find.text('Anchored on the list'), find.text('Done'));
 
     final envelope = store.annotationsFor(_idTodos).todos.single.envelope;
-    expect(envelope.author, 'alexis',
+    expect(envelope.editedBy, 'alexis',
         reason: 'the D11 §7.2 merge shows this as the answer to "who changed '
-            'it"; without it the edit goes out under the previous author');
+            'it"; without it the edit goes out under the previous editor');
+    expect(envelope.author, 'tester',
+        reason: 'D11 §8.1 rule 7: an edit never re-attributes the todo — the '
+            'person who raised it stays its author');
     expect(envelope.updated, isNotNull);
   });
 
@@ -323,11 +326,11 @@ void main() {
     await _dragOnto(t, find.text('Anchored on the list'), find.text('Done'));
 
     // The default is the D3 §1.2 sentinel, so an unconfigured installation
-    // still produces a `author` a merge can read — and, unlike the old
-    // behaviour, does **not** silently re-attribute the edit to whoever
-    // touched the todo last.
-    expect(store.annotationsFor(_idTodos).todos.single.envelope.author,
-        WebworkIdentity.unknownAuthorId);
+    // still records an editor a merge can read — and does **not** silently
+    // credit the edit to whoever touched the todo last. The author stays.
+    final envelope = store.annotationsFor(_idTodos).todos.single.envelope;
+    expect(envelope.editedBy, WebworkIdentity.unknownAuthorId);
+    expect(envelope.author, 'tester');
   });
 }
 

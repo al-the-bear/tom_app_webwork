@@ -9,6 +9,7 @@
 library;
 
 import 'annotation.dart';
+import 'ref.dart';
 
 /// A section- (or block-) anchored comment.
 ///
@@ -27,8 +28,15 @@ class WebworkComment {
   /// Last body edit; null = never edited. **Drives merge** (D11 §7.2).
   final DateTime? updated;
 
-  /// A display name, or the GitHub login when the GitHub backend authored it.
+  /// Who first wrote the comment — a display name, or the GitHub login when
+  /// the GitHub backend authored it. **Never changes on an edit**: an edit
+  /// records its editor in [editedBy] instead (D11 §1.2, §8.1 rule 7).
   final String author;
+
+  /// Who made the last edit; null = never edited, or edited before anyone
+  /// recorded it. The same field, with the same meaning, as
+  /// [WebworkAnnotationEnvelope.editedBy] on a todo.
+  final String? editedBy;
 
   /// Block-level anchor (D2 §4.1); null = section-level. Opaque to the store.
   final String? blockId;
@@ -50,6 +58,7 @@ class WebworkComment {
     required DateTime created,
     DateTime? updated,
     required this.author,
+    this.editedBy,
     this.blockId,
     required this.body,
     this.replyTo,
@@ -73,7 +82,27 @@ class WebworkComment {
         created: created,
         updated: updated,
         author: author,
+        editedBy: editedBy,
         blockId: blockId,
+      );
+
+  /// The same comment marked as edited at [at] by [editor].
+  ///
+  /// [author] is kept: the person who wrote a comment is not replaced by the
+  /// person who last touched it. A null [editor] clears [editedBy]. Mirrors
+  /// [WebworkAnnotationEnvelope.editedAt], so a comment and a todo record an
+  /// edit the same way.
+  WebworkComment editedAt(DateTime at, {required String? editor}) =>
+      WebworkComment(
+        id: id,
+        created: created,
+        updated: at,
+        author: author,
+        editedBy: editor,
+        blockId: blockId,
+        body: body,
+        replyTo: replyTo,
+        resolved: resolved,
       );
 
   /// The same comment anchored at [blockId] — null for section level.
@@ -85,6 +114,7 @@ class WebworkComment {
         created: created,
         updated: updated,
         author: author,
+        editedBy: editedBy,
         blockId: blockId,
         body: body,
         replyTo: replyTo,
@@ -95,6 +125,7 @@ class WebworkComment {
     String? body,
     DateTime? updated,
     String? author,
+    String? editedBy,
     bool? resolved,
     String? blockId,
     String? replyTo,
@@ -104,14 +135,15 @@ class WebworkComment {
         created: created,
         updated: updated ?? this.updated,
         author: author ?? this.author,
+        editedBy: editedBy ?? this.editedBy,
         blockId: blockId ?? this.blockId,
         body: body ?? this.body,
         replyTo: replyTo ?? this.replyTo,
         resolved: resolved ?? this.resolved,
       );
 
-  /// D11 §1.5 field order: `id, created, updated?, author, blockId?, body,
-  /// replyTo?, resolved?`. Absent optionals omitted; `resolved` is omitted
+  /// D11 §1.5 field order: `id, created, updated?, author, editedBy?,
+  /// blockId?, body, replyTo?, resolved?`. Absent optionals omitted; `resolved` is omitted
   /// when false, since false is the default and emitting it would make two
   /// equal comments serialize differently.
   Map<String, Object?> toMap() => {
@@ -119,6 +151,7 @@ class WebworkComment {
         'created': webworkEncodeAnnotationTime(created),
         if (updated != null) 'updated': webworkEncodeAnnotationTime(updated!),
         'author': author,
+        if (editedBy != null) 'editedBy': editedBy,
         if (blockId != null) 'blockId': blockId,
         'body': body,
         if (replyTo != null) 'replyTo': replyTo,
@@ -130,12 +163,20 @@ class WebworkComment {
     'created',
     'updated',
     'author',
+    'editedBy',
     'blockId',
     'body',
     'replyTo',
     'resolved',
   };
 
+  /// Reads a stored comment, refusing any shape Webwork does not write.
+  ///
+  /// An `id` that is not a UUID is refused here, on read (D11 §1.2): a
+  /// comment's id is its durable identity across hosts and backends, and
+  /// minting never produces anything else, so a non-UUID came from a writer
+  /// that does not share the contract. The id is lower-cased, as a section id
+  /// is (format spec §2.3), so case is never an identity difference.
   static WebworkComment fromMap(Map<dynamic, dynamic> map) {
     for (final key in map.keys) {
       if (!_fields.contains(key)) {
@@ -149,6 +190,13 @@ class WebworkComment {
       throw FormatException(
           'Comment needs string "id", "author" and "body": $map');
     }
+    if (!webworkIsUuid(id)) {
+      throw FormatException('Comment id "$id" is not a UUID (D11 §1.2)');
+    }
+    final editedBy = map['editedBy'];
+    if (editedBy != null && editedBy is! String) {
+      throw FormatException('Comment "$id" has a non-string "editedBy"');
+    }
     final created = map['created'];
     if (created == null) {
       throw FormatException('Comment "$id" has no "created"');
@@ -159,10 +207,11 @@ class WebworkComment {
       throw FormatException('Comment "$id" has a non-boolean "resolved"');
     }
     return WebworkComment(
-      id: id,
+      id: id.toLowerCase(),
       created: webworkDecodeAnnotationTime(created, 'created'),
       updated: updated == null ? null : webworkDecodeAnnotationTime(updated, 'updated'),
       author: author,
+      editedBy: editedBy as String?,
       blockId: map['blockId'] as String?,
       body: body,
       replyTo: map['replyTo'] as String?,
@@ -188,6 +237,7 @@ class WebworkComment {
       other.created == created &&
       other.updated == updated &&
       other.author == author &&
+      other.editedBy == editedBy &&
       other.blockId == blockId &&
       other.body == body &&
       other.replyTo == replyTo &&
@@ -195,7 +245,7 @@ class WebworkComment {
 
   @override
   int get hashCode => Object.hash(
-      id, created, updated, author, blockId, body, replyTo, resolved);
+      id, created, updated, author, editedBy, blockId, body, replyTo, resolved);
 
   @override
   String toString() => 'WebworkComment($id by $author)';

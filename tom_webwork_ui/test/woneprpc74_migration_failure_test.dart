@@ -70,6 +70,7 @@ Widget _host(WebworkAnnotationController controller) => MaterialApp(
         body: WebworkBackendMigrationPanel(
           controller: controller,
           scope: _scope,
+          heldSections: () => const {_idIntro, _idTasks, _idNotes},
         ),
       ),
     );

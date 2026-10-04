@@ -1093,6 +1093,7 @@ class _LocationTile extends StatelessWidget {
                         context,
                         controller,
                         scope,
+                        heldSections: _heldIn(context, scope),
                       ),
                 child: const Text('Change…'),
               ),
@@ -1102,6 +1103,19 @@ class _LocationTile extends StatelessWidget {
       ),
     );
   }
+}
+
+/// The open documents' sections in [scope]'s folder, for the §5 panel.
+///
+/// The app state is resolved now, while [context] is the settings row's, and
+/// read later, when the panel asks — so the answer is the open set at that
+/// moment rather than at the click.
+Set<String> Function() _heldIn(
+  BuildContext context,
+  WebworkAnnotationScope scope,
+) {
+  final app = WebworkAppState.of(context);
+  return () => app.sectionIdsOpenIn(scope);
 }
 
 /// The "your preference does not match the file" row, and the way to settle it.
@@ -1133,8 +1147,12 @@ class _ConversionOffer extends StatelessWidget {
               alignment: Alignment.centerLeft,
               child: TextButton(
                 key: Key('webwork-settings-convert-${scope.folder}'),
-                onPressed: () =>
-                    showWebworkBackendMigration(context, controller, scope),
+                onPressed: () => showWebworkBackendMigration(
+                  context,
+                  controller,
+                  scope,
+                  heldSections: _heldIn(context, scope),
+                ),
                 child: const Text('Convert this folder…'),
               ),
             ),

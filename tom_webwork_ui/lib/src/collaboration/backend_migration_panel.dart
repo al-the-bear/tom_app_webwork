@@ -10,6 +10,13 @@
 ///   the target was not as empty as they thought.
 /// - **Retiring is separate**, so it is a second control that only appears once
 ///   a report exists, behind its own confirmation.
+/// - **A copy out of GitHub Issues names its extent.** That store holds every
+///   annotated section of its repository, so the report says so beside the
+///   retirement, the confirmation repeats it, and the retirement is refused
+///   while the copy carried sections none of the folder's open documents hold
+///   (D11 §5). The open documents' sections come from the host's app state
+///   through [WebworkBackendMigrationPanel.heldSections]: the controller holds
+///   stores, not documents.
 ///
 /// The panel deliberately owns no migration state of its own: the pending
 /// migration lives on the controller ([WebworkAnnotationController.pendingMigration]),
@@ -58,11 +65,15 @@ import 'backend_prose.dart';
 /// section, which shows the backend read-only and sends a user here to change
 /// it. A second copy of this function is how the two would come to disagree
 /// about whether the dialog is dismissible.
+///
+/// [heldSections] answers which section ids the folder's open documents hold;
+/// see [WebworkBackendMigrationPanel.heldSections].
 Future<void> showWebworkBackendMigration(
   BuildContext context,
   WebworkAnnotationController controller,
-  WebworkAnnotationScope scope,
-) =>
+  WebworkAnnotationScope scope, {
+  required Set<String> Function() heldSections,
+}) =>
     showDialog<void>(
       context: context,
       builder: (context) => AlertDialog(
@@ -73,6 +84,7 @@ Future<void> showWebworkBackendMigration(
           child: WebworkBackendMigrationPanel(
             controller: controller,
             scope: scope,
+            heldSections: heldSections,
           ),
         ),
         actions: [
@@ -89,10 +101,21 @@ class WebworkBackendMigrationPanel extends StatefulWidget {
   final WebworkAnnotationController controller;
   final WebworkAnnotationScope scope;
 
+  /// The section ids the folder's **open** documents hold, read when the
+  /// panel builds and again when a retirement runs.
+  ///
+  /// A function rather than a set because the answer moves while a report
+  /// waits for its verdict: the remedy for a refused retirement is to open
+  /// the folder's other documents and come back. Required, because a host
+  /// that forgot it would silently lose the one check that stops a migration
+  /// out of GitHub Issues from retiring another folder's annotations.
+  final Set<String> Function() heldSections;
+
   const WebworkBackendMigrationPanel({
     super.key,
     required this.controller,
     required this.scope,
+    required this.heldSections,
   });
 
   @override
@@ -393,6 +416,9 @@ class _WebworkBackendMigrationPanelState
     TextTheme text,
   ) {
     final report = pending.report;
+    final fromIssues = pending.from == WebworkAnnotationBackend.githubIssues;
+    final held = widget.heldSections();
+    final unheld = webworkUnheldMigratedSections(report, held);
     return [
       Text(
         'Copied to ${webworkBackendLabel(pending.to)}: '
@@ -401,6 +427,32 @@ class _WebworkBackendMigrationPanelState
         '${_count(report.appointments, 'appointment')} '
         'across ${_count(report.sections, 'section')}.',
       ),
+      if (report.bySection.isNotEmpty)
+        // Per section and kind (D11 §5): the summary says how much moved, this
+        // says where — and, for a copy out of Issues, which sections are not
+        // this folder's open documents'. Collapsed, because three hundred
+        // lines is the size of a real repository.
+        ExpansionTile(
+          key: const Key('webwork-migrate-by-section'),
+          tilePadding: EdgeInsets.zero,
+          title: Text(
+            'By section (${report.sections})',
+            style: text.bodySmall,
+          ),
+          children: [
+            for (final section in report.bySection)
+              Align(
+                alignment: Alignment.centerLeft,
+                child: Text(
+                  _sectionLine(section,
+                      notOpen: fromIssues &&
+                          !held.contains(section.sectionId)),
+                  key: Key('webwork-migrate-section-${section.sectionId}'),
+                  style: text.bodySmall,
+                ),
+              ),
+          ],
+        ),
       if (report.skipped.isNotEmpty) ...[
         const SizedBox(height: 4),
         // Surfaced rather than hidden as a success detail: a large number here
@@ -422,11 +474,37 @@ class _WebworkBackendMigrationPanelState
         ),
       ],
       const SizedBox(height: 12),
-      Text(
-        'The ${webworkBackendLabel(pending.from)} copy is still there. Retire '
-        'it once you have checked the numbers above.',
-        style: text.bodySmall,
-      ),
+      if (fromIssues) ...[
+        Text(
+          webworkIssuesExtentMessage(
+            repository: webworkRepositoryLabel(widget.scope),
+            sections: report.sections,
+          ),
+          key: const Key('webwork-migrate-extent'),
+          style: text.bodySmall,
+        ),
+        const SizedBox(height: 8),
+      ],
+      if (unheld.isNotEmpty)
+        // Refused up front rather than after the confirmation: the operator
+        // reads why before reaching for the button, and the remedy — open the
+        // folder's other documents, or keep the copy — is on the same line.
+        // The handle refuses too, so no path around this surface retires.
+        Text(
+          WebworkMigrationExtentRefused(
+            repository: webworkRepositoryLabel(widget.scope),
+            carried: report.sections,
+            unheld: unheld,
+          ).message,
+          key: const Key('webwork-migrate-extent-refused'),
+          style: text.bodySmall?.copyWith(color: _errorColor(context)),
+        )
+      else
+        Text(
+          'The ${webworkBackendLabel(pending.from)} copy is still there. Retire '
+          'it once you have checked the numbers above.',
+          style: text.bodySmall,
+        ),
       const SizedBox(height: 8),
       // Wrapped rather than a Row: the retire button's label names a backend, so
       // its width is prose, and the two buttons together do not fit a panel-width
@@ -438,7 +516,8 @@ class _WebworkBackendMigrationPanelState
         children: [
           FilledButton(
             key: const Key('webwork-migrate-retire'),
-            onPressed: _running ? null : () => _retire(pending),
+            onPressed:
+                _running || unheld.isNotEmpty ? null : () => _retire(pending),
             child: Text('Retire the ${webworkBackendLabel(pending.from)} copy'),
           ),
           TextButton(
@@ -449,6 +528,21 @@ class _WebworkBackendMigrationPanelState
         ],
       ),
     ];
+  }
+
+  /// One section of the report: what moved, by kind.
+  static String _sectionLine(
+    WebworkAnnotationMigrationSection section, {
+    required bool notOpen,
+  }) {
+    final id = section.sectionId;
+    final short = id.length > 8 ? id.substring(0, 8) : id;
+    final skipped =
+        section.skipped.isEmpty ? '' : ', ${section.skipped.length} already present';
+    return '$short: ${_count(section.comments, 'comment')}, '
+        '${_count(section.todos, 'todo')}, '
+        '${_count(section.appointments, 'appointment')}$skipped'
+        '${notOpen ? ' — in no open document of this folder' : ''}';
   }
 
   /// The D11 §5 retirement rebuilt from durable state (woneprpc75).
@@ -466,6 +560,7 @@ class _WebworkBackendMigrationPanelState
     final probe = controller.sourceProbe(scope);
     if (probe == null) return const [];
     if (probe.orphans.isEmpty && probe.isConclusive) return const [];
+    final held = widget.heldSections();
     return [
       const SizedBox(key: Key('webwork-orphan-section'), height: 16),
       const Divider(height: 1),
@@ -487,17 +582,61 @@ class _WebworkBackendMigrationPanelState
           key: Key('webwork-orphan-${orphan.backend.wire}'),
           style: text.bodySmall,
         ),
+        // The same extent rule as a fresh copy's (D11 §5): an Issues source
+        // left behind is still the whole repository, so the line and the
+        // up-front refusal are the same ones, from the same producers.
+        ..._orphanExtent(orphan, held, text),
         const SizedBox(height: 8),
         Align(
           alignment: Alignment.centerLeft,
           child: FilledButton.tonal(
             key: Key('webwork-orphan-retire-${orphan.backend.wire}'),
-            onPressed: _running ? null : () => _retireOrphan(orphan),
+            onPressed: _running || orphan.unheldBy(held).isNotEmpty
+                ? null
+                : () => _retireOrphan(orphan),
             child: Text('Retire the ${webworkBackendLabel(orphan.backend)} '
                 'copy'),
           ),
         ),
         const SizedBox(height: 12),
+      ],
+    ];
+  }
+
+  /// The extent line and, when it applies, the refusal for a source the probe
+  /// found — empty for every backend but GitHub Issues.
+  List<Widget> _orphanExtent(
+    WebworkOrphanedSource orphan,
+    Set<String> held,
+    TextTheme text,
+  ) {
+    if (orphan.backend != WebworkAnnotationBackend.githubIssues) {
+      return const [];
+    }
+    final repository = webworkRepositoryLabel(widget.scope);
+    final unheld = orphan.unheldBy(held);
+    return [
+      const SizedBox(height: 8),
+      Text(
+        webworkIssuesExtentMessage(
+          repository: repository,
+          sections: orphan.sections,
+          copied: false,
+        ),
+        key: const Key('webwork-orphan-extent'),
+        style: text.bodySmall,
+      ),
+      if (unheld.isNotEmpty) ...[
+        const SizedBox(height: 8),
+        Text(
+          WebworkMigrationExtentRefused(
+            repository: repository,
+            carried: orphan.sections,
+            unheld: unheld,
+          ).message,
+          key: const Key('webwork-orphan-extent-refused'),
+          style: text.bodySmall?.copyWith(color: _errorColor(context)),
+        ),
       ],
     ];
   }
@@ -539,7 +678,7 @@ class _WebworkBackendMigrationPanelState
       _failure = null;
     });
     try {
-      await orphan.retireSource();
+      await orphan.retireSource(heldSections: widget.heldSections());
     } catch (error) {
       _failure = _say(error, WebworkMigrationStep.retireOrphan);
     } finally {
@@ -606,10 +745,29 @@ class _WebworkBackendMigrationPanelState
       builder: (context) => AlertDialog(
         scrollable: true,
         title: Text('Retire the ${webworkBackendLabel(pending.from)} copy?'),
-        content: Text(
-          'The annotations stay in ${webworkBackendLabel(pending.to)}. The '
-          '${webworkBackendLabel(pending.from)} copy is archived and stops '
-          'being this folder’s annotation source.',
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              'The annotations stay in ${webworkBackendLabel(pending.to)}. The '
+              '${webworkBackendLabel(pending.from)} copy is archived and stops '
+              'being this folder’s annotation source.',
+            ),
+            // Repeated here because this is the moment it matters: the line
+            // beside the button may have been read before the operator
+            // scrolled, and the confirmation is the verdict.
+            if (pending.from == WebworkAnnotationBackend.githubIssues) ...[
+              const SizedBox(height: 8),
+              Text(
+                webworkIssuesExtentMessage(
+                  repository: webworkRepositoryLabel(widget.scope),
+                  sections: pending.report.sections,
+                ),
+                key: const Key('webwork-migrate-confirm-extent'),
+              ),
+            ],
+          ],
         ),
         actions: [
           TextButton(
@@ -635,7 +793,7 @@ class _WebworkBackendMigrationPanelState
       _failure = null;
     });
     try {
-      await pending.retireSource();
+      await pending.retireSource(heldSections: widget.heldSections());
     } catch (error) {
       _failure = _say(error, WebworkMigrationStep.retire);
     } finally {

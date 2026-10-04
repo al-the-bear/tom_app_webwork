@@ -184,22 +184,31 @@ final class WebworkCommentEdit extends _Edit<WebworkComment> {
   /// and changing nothing — and would hand the user an undo entry for a write
   /// nobody made.
   ///
-  /// Which is why [updated] is stamped **here** and not by the caller. A caller
-  /// that stamped first would hand over a comment that differs from the stored
-  /// one in exactly the field the stamp just moved, and every re-submitted
-  /// body would read as a change. The stamp is a consequence of having changed
-  /// something, so it is applied after that has been established.
+  /// Which is why [editedAt] and [editor] are stamped **here** and not by the
+  /// caller. A caller that stamped first would hand over a comment that
+  /// differs from the stored one in exactly the field the stamp just moved,
+  /// and every re-submitted body would read as a change. The stamp is a
+  /// consequence of having changed something, so it is applied after that has
+  /// been established.
+  ///
+  /// The stamp records the editor in `editedBy` and keeps the comment's
+  /// `author` (D11 §8.1 rule 7) — the same rule
+  /// [WebworkTodoAnnotationEdit.update] applies to a todo's envelope, with the
+  /// same handling of a missing [editor].
   static Future<WebworkCommentEdit?> update(
     WebworkAnnotationStore store,
     String sectionId,
     WebworkComment comment, {
     String label = 'Edit comment',
-    DateTime? updated,
+    DateTime? editedAt,
+    String? editor,
   }) async {
+    _checkStamp(editedAt, editor);
     final previous = _find(store, sectionId, comment.id);
     if (previous == null || previous == comment) return null;
-    final next =
-        updated == null ? comment : comment.copyWith(updated: updated);
+    final next = editedAt == null
+        ? comment
+        : comment.editedAt(editedAt, editor: editor);
     await store.updateComment(sectionId, next);
     return WebworkCommentEdit(
         store: store,
@@ -292,25 +301,29 @@ final class WebworkTodoAnnotationEdit extends _Edit<WebworkAnnotatedTodo> {
         after: todo);
   }
 
-  /// [editedAt] and [author] re-stamp the envelope, and are applied **after**
+  /// [editedAt] and [editor] stamp the envelope, and are applied **after**
   /// the unchanged check for the reason [WebworkCommentEdit.update] gives: a
   /// caller that stamped first would make every re-submitted title a change.
-  /// [author] must be supplied whenever [editedAt] is — an envelope edited with
-  /// no author keeps whoever touched it last, which is a wrong name rather than
-  /// a missing one.
+  /// The editor lands in `editedBy`; the envelope's `author` is kept (D11
+  /// §8.1 rule 7). A null [editor] with an [editedAt] records the edit as
+  /// unattributed (`editedBy` cleared) instead of crediting it to whoever
+  /// edited last, which would be a wrong name rather than a missing one. An
+  /// [editor] with no [editedAt] throws: it names an edit that is not
+  /// stamped.
   static Future<WebworkTodoAnnotationEdit?> update(
     WebworkAnnotationStore store,
     String sectionId,
     WebworkAnnotatedTodo todo, {
     String label = 'Edit todo',
     DateTime? editedAt,
-    String? author,
+    String? editor,
   }) async {
+    _checkStamp(editedAt, editor);
     final previous = _find(store, sectionId, todo.id);
     if (previous == null || previous == todo) return null;
     final next = editedAt == null
         ? todo
-        : todo.withEnvelope(todo.envelope.editedAt(editedAt, author: author));
+        : todo.withEnvelope(todo.envelope.editedAt(editedAt, editor: editor));
     await store.updateTodo(sectionId, next);
     return WebworkTodoAnnotationEdit(
         store: store,
@@ -446,4 +459,14 @@ final class WebworkAppointmentAnnotationEdit
           .appointments
           .where((a) => a.id == id)
           .firstOrNull;
+}
+
+/// An editor names an edit, so it comes with the edit's time (D11 §8.1 rule
+/// 7). A time with no editor is an unattributed edit and is allowed.
+void _checkStamp(DateTime? editedAt, String? editor) {
+  if (editor != null && editedAt == null) {
+    throw ArgumentError(
+        'An annotation editor ($editor) was given without the time of the '
+        'edit');
+  }
 }

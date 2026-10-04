@@ -77,7 +77,11 @@ and the Dart half of the clipboard — comes from
   **refuses** when it cannot, raising
   `WebworkAnnotationBackendUnavailable` rather than falling back to a sidecar —
   which would write a user's review comments to a file beside the document while
-  they believed they were filing issues. This is also why this package is the
+  they believed they were filing issues. The same holds for the form: the
+  plaintext sidecar reads through a synchronous `WebworkBundleMedium`, which
+  cannot reach a remote folder, so a `github:` folder defaults to the encrypted
+  form and a plaintext form — configured, or a `collaboration.webwork.yaml`
+  already in the repository — is refused (D11 §2.1, §4.2). This is also why this package is the
   one Webwork package outside `tom_webwork_core` that names `tom_github_api`
   directly: the §6 issue store *owns* its client (it closes it on dispose), so
   it cannot share the storage backend's.

@@ -598,6 +598,20 @@ class WebworkAppState extends ChangeNotifier {
   WebworkAnnotationStore? annotationsFor(String locator) =>
       annotations?.storeFor(locator);
 
+  /// The section ids every **open** document in [scope]'s folder holds.
+  ///
+  /// What bounds retiring a GitHub Issues source (D11 §5): that store holds
+  /// every annotated section of its repository, and the open documents are
+  /// the only evidence of which of those are this folder's. Here and not on
+  /// the annotation controller, because the controller holds stores, not
+  /// documents. Hidden documents — resolved for a reference, never opened —
+  /// do not count: nobody opened them as part of this folder.
+  Set<String> sectionIdsOpenIn(WebworkAnnotationScope scope) => {
+        for (final entry in workspace.openDocuments.entries)
+          if (WebworkAnnotationScope.forDocument(entry.key) == scope)
+            ...entry.value.document.sections.keys,
+      };
+
   /// Reports the block a content-type editor has selected, or clears the
   /// selection with null.
   ///

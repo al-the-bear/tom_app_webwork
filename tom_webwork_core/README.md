@@ -371,19 +371,41 @@ the failure left dirty, receiving its own verdict (woneprpd88).
 
 The D11 §5 backend switch has its two primitives here, because both are
 transports-and-model work rather than UI: `webworkMigrateAnnotations` copies one store
-into another and returns a report (including the count it **skipped** because
-the target already held it — so re-running an interrupted migration is safe),
-and `WebworkAnnotationStoreBase.retireSource()` makes the source
+into another and returns a report **per section and kind**
+(`WebworkAnnotationMigrationReport.bySection`, one entry for every section the
+copy carried, including one whose items were all already in the target; the
+totals are sums over it), naming what it **skipped** because the target
+already held it — so re-running an interrupted migration is safe — and
+`WebworkAnnotationStoreBase.retireSource()` makes the source
 undiscoverable. Retirement is defined as an **observable**, not a mechanism,
 because the three media share nothing: after it, a *freshly constructed* store
 on the same folder loads **zero buckets**, and no annotation content was
-destroyed. The sidecar renames aside, the KDBX store moves to its recycle bin,
-and the issue store neutralises each body marker and drops the family + section
-labels — per issue through the public `retireIssue`, which the scale suite also
-uses to cap its corpus (woneprpd91). No backend deletes — §5 asks an operator to verify a report, and a
-verification whose only outcome is irreversible is not a verification. An
-un-retired source is simply **inert**, since a folder's backend comes from the
-§5 pin rather than from §4.1 discovery.
+destroyed. Both sidecar forms snapshot the container into
+`.history/collaboration/<stamp>.retired.webwork.{yaml,kdbx}` — the KDBX one as
+the container's bytes, so its per-bucket history survives — and then delete
+the live file, so §4.1 discovery no longer finds it; the issue store
+neutralises each body marker and drops the family + section labels — per issue
+through the public `retireIssue`, which the scale suite also uses to cap its
+corpus (woneprpd91). No content is destroyed — §5 asks an operator to verify a
+report, and a verification whose only outcome is irreversible is not a
+verification. An un-retired source is simply **inert**, since a folder's
+backend comes from the §5 pin rather than from §4.1 discovery.
+`webworkRetireMigrationSource` takes the section ids the folder's **open**
+documents hold and refuses a retirement out of GitHub Issues that carried any
+other section (`WebworkMigrationExtentRefused`, naming the count): an Issues
+store holds every annotated section of its repository, so retiring it would
+retire another folder's annotations too (D11 §5, woneqr24 item 7).
+`webworkCheckRetirementExtent` is the one check, shared with the retirement
+of a source a probe found left behind.
+
+A comment's `id` is a UUID, checked on read: `WebworkComment.fromMap` refuses
+any other shape (and lower-cases the id), so a sidecar or KDBX bucket holding
+one is refused whole; on the Issues backend a marker naming a non-UUID id is
+refused as a marker and the comment is read as an unmarked one. An edit keeps
+`author` and records the editor in `editedBy`, on a comment and on a todo
+envelope alike (`WebworkComment.editedAt`,
+`WebworkAnnotationEnvelope.editedAt`); the Issues backend carries it in the
+comment marker, percent-encoded (D11 §1.2, §8.1 rule 7).
 The Issues store also **reports** the one fact it holds that nothing else can
 see: a marker enumeration (D11 §6.1.1) that could not complete logs one
 `annotation.marker-index.incomplete` finding at `warn` through the D3 §7 port

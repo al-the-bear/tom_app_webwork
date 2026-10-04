@@ -422,7 +422,8 @@ Future<List<WebworkAnnotationEdit>> webworkReanchorSheetAnnotations(
       sectionId,
       comment.anchoredAt(moved),
       label: label ?? shift.label,
-      updated: now,
+      editedAt: now,
+      editor: author,
     );
     if (edit != null) edits.add(edit);
   }
@@ -437,7 +438,7 @@ Future<List<WebworkAnnotationEdit>> webworkReanchorSheetAnnotations(
       todo.withEnvelope(todo.envelope.anchoredAt(moved)),
       label: label ?? shift.label,
       editedAt: now,
-      author: author,
+      editor: author,
     );
     if (edit != null) edits.add(edit);
   }

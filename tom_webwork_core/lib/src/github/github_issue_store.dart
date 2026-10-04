@@ -37,6 +37,7 @@ import '../model/annotation.dart';
 import '../model/appointment.dart';
 import '../model/collaboration.dart';
 import '../model/comment.dart';
+import '../model/ref.dart' show webworkIsUuid;
 import '../storage/backoff_policy.dart';
 import '../storage/storage.dart' show WebworkRateLimitKind;
 import 'github_rate_limits.dart';
@@ -1344,10 +1345,15 @@ final class WebworkGitHubIssueAnnotationStore extends WebworkAnnotationStoreBase
   /// carrying what GitHub has no field for.
   ///
   /// `author`, `created` and `updated` are **not** in the marker — GitHub owns
-  /// them, and a second copy would be a second truth to keep in step.
+  /// them, and a second copy would be a second truth to keep in step. The
+  /// editor is: GitHub's REST surface names a comment's author and not who
+  /// last edited it, so `editedBy` (D11 §8.1 rule 7) rides here,
+  /// percent-encoded so that an id holding `;` or `-->` cannot end the marker.
   static String _encodeCommentBody(WebworkComment comment) {
     final parts = <String>[
       'webwork:comment=${comment.id}',
+      if (comment.editedBy != null)
+        'edited=${Uri.encodeComponent(comment.editedBy!)}',
       if (comment.blockId != null) 'block=${comment.blockId}',
       if (comment.replyTo != null) 'reply=${comment.replyTo}',
       if (comment.resolved) 'resolved=1',
@@ -1360,6 +1366,13 @@ final class WebworkGitHubIssueAnnotationStore extends WebworkAnnotationStoreBase
   /// A comment authored directly in the GitHub UI has no marker; it is ingested
   /// as a plain section-level comment (D11 §6.3) under a **derived** id, so
   /// every clone calls it the same annotation.
+  ///
+  /// A marker whose id is not a UUID is **refused** as a marker (D11 §1.2) and
+  /// the comment is read the way an unmarked one is. Refusing the comment
+  /// itself, as a sidecar refuses a malformed file, is not open here: an issue
+  /// thread is text anyone with access can type into, and one hand-written
+  /// marker would otherwise take a whole section's thread down with it. What
+  /// is refused is the identity the marker claimed, not what the person wrote.
   WebworkComment _decodeComment(GitHubComment gh) {
     final lines = gh.body.split('\n');
     var markerIndex = -1;
@@ -1371,6 +1384,19 @@ final class WebworkGitHubIssueAnnotationStore extends WebworkAnnotationStoreBase
         markerIndex = i;
       }
       break;
+    }
+
+    final fields = <String, String>{};
+    if (markerIndex >= 0) {
+      final marker = lines[markerIndex].trim();
+      for (final part in marker
+          .substring('<!-- '.length, marker.length - _markerSuffix.length)
+          .split(';')) {
+        final eq = part.indexOf('=');
+        if (eq < 0) continue;
+        fields[part.substring(0, eq).trim()] = part.substring(eq + 1).trim();
+      }
+      if (!webworkIsUuid(fields['webwork:comment'] ?? '')) markerIndex = -1;
     }
 
     if (markerIndex < 0) {
@@ -1386,25 +1412,28 @@ final class WebworkGitHubIssueAnnotationStore extends WebworkAnnotationStoreBase
       );
     }
 
-    final marker = lines[markerIndex].trim();
-    final fields = <String, String>{};
-    for (final part in marker
-        .substring('<!-- '.length, marker.length - _markerSuffix.length)
-        .split(';')) {
-      final eq = part.indexOf('=');
-      if (eq < 0) continue;
-      fields[part.substring(0, eq).trim()] = part.substring(eq + 1).trim();
-    }
+    final edited = fields['edited'];
     return WebworkComment(
-      id: fields['webwork:comment']!,
+      id: fields['webwork:comment']!.toLowerCase(),
       created: gh.createdAt,
       updated: gh.updatedAt == gh.createdAt ? null : gh.updatedAt,
       author: gh.user.login,
+      editedBy: edited == null ? null : _decodeEditor(edited),
       blockId: fields['block'],
       body: lines.sublist(0, markerIndex).join('\n').trimRight(),
       replyTo: fields['reply'],
       resolved: fields['resolved'] == '1',
     );
+  }
+
+  /// The marker's `edited=` value, or null when it is not valid
+  /// percent-encoding — a hand-edited marker loses its editor, not its comment.
+  static String? _decodeEditor(String encoded) {
+    try {
+      return Uri.decodeComponent(encoded);
+    } on ArgumentError {
+      return null;
+    }
   }
 
   // ── Body (canonical: the fenced block) ──────────────────────────────────

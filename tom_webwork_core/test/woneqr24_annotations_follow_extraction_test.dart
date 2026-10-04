@@ -215,10 +215,15 @@ void main() {
       await store.addTodo(idHost, anchoredTodo('t-go', 'go'));
       await extractAndFollow(d, store, const WebworkBlockRange(1, 1));
 
-      expect(store.annotationsFor(idNew).comments.single.updated, later);
+      final moved = store.annotationsFor(idNew).comments.single;
+      expect(moved.updated, later);
+      expect(moved.editedBy, 'grace',
+          reason: 'the move is an edit, so it names its editor (§8.1 rule 7)');
       final todo = store.annotationsFor(idNew).todos.single;
       expect(todo.envelope.updated, later);
-      expect(todo.envelope.author, 'grace');
+      expect(todo.envelope.editedBy, 'grace');
+      expect(todo.envelope.author, isNot('grace'),
+          reason: 'and the author stays who wrote it');
     });
 
     test('WONEQR24-X3: a reply goes where its thread root goes [1004]',

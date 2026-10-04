@@ -113,7 +113,7 @@ void main() {
         idText,
         todo(title: 'done differently'),
         editedAt: DateTime.utc(2026, 9, 21, 12),
-        author: 'someone-else',
+        editor: 'someone-else',
       );
 
       await edited!.undo();
@@ -152,12 +152,12 @@ void main() {
       // re-submitted body would read as a change.
       expect(
         await WebworkCommentEdit.update(s, idText, comment(),
-            updated: DateTime.utc(2026, 9, 21, 12)),
+            editedAt: DateTime.utc(2026, 9, 21, 12), editor: 'alexis'),
         isNull,
       );
       final real = await WebworkCommentEdit.update(
           s, idText, comment(body: 'changed'),
-          updated: DateTime.utc(2026, 9, 21, 12));
+          editedAt: DateTime.utc(2026, 9, 21, 12), editor: 'alexis');
       expect(real, isNotNull);
       expect(s.annotationsFor(idText).comments.single.updated,
           DateTime.utc(2026, 9, 21, 12));

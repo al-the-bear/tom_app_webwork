@@ -12,6 +12,7 @@ import 'package:test/test.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 import 'package:tom_webwork_core/tom_webwork_io.dart';
 import 'package:tom_webwork_core/tom_webwork_kdbx.dart';
+import 'support/annotation_ids.dart';
 
 const idIntro = 'd7200000-0000-4a5b-8c6d-000000000002';
 const historyPrefix = '${WebworkCollaborationFiles.historyDir}/';
@@ -19,7 +20,7 @@ const historyPrefix = '${WebworkCollaborationFiles.historyDir}/';
 final t0 = DateTime.utc(2026, 9, 30, 9);
 
 WebworkComment comment(int n) => WebworkComment(
-      id: 'c$n',
+      id: cid('c$n'),
       created: t0,
       author: 'alexis',
       body: 'comment $n',
@@ -108,7 +109,7 @@ void main() {
           .decode(await medium.readString(WebworkCollaborationFiles.yaml));
       expect(
         merged.sections[idIntro]!.comments.map((c) => c.id),
-        containsAll(['c0', 'c1', 'c2', 'c3']),
+        containsAll([for (final n in [0, 1, 2, 3]) cid('c$n')]),
       );
     });
 

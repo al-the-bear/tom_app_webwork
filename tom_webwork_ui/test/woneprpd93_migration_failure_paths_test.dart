@@ -44,11 +44,7 @@ void main() {
       final report = WebworkAnnotationMigrationReport(
         from: WebworkAnnotationBackend.sidecar,
         to: WebworkAnnotationBackend.githubIssues,
-        sections: 0,
-        comments: 0,
-        todos: 0,
-        appointments: 0,
-        skipped: const [],
+        bySection: const [],
       );
       Object? failure;
       try {
@@ -56,6 +52,7 @@ void main() {
           source: source,
           sourceBackend: WebworkAnnotationBackend.githubIssues,
           report: report,
+          heldSections: const {},
         );
       } catch (error) {
         failure = error;
@@ -136,7 +133,11 @@ void main() {
         home: WebworkAppScope(
           state: state,
           child: Scaffold(
-            body: WebworkBackendMigrationPanel(controller: c, scope: _scope),
+            body: WebworkBackendMigrationPanel(
+              controller: c,
+              scope: _scope,
+              heldSections: () => const {_idIntro},
+            ),
           ),
         ),
       ));
@@ -170,7 +171,11 @@ void main() {
         home: WebworkAppScope(
           state: state,
           child: Scaffold(
-            body: WebworkBackendMigrationPanel(controller: c, scope: _scope),
+            body: WebworkBackendMigrationPanel(
+              controller: c,
+              scope: _scope,
+              heldSections: () => const {_idIntro},
+            ),
           ),
         ),
       ));
@@ -205,7 +210,11 @@ void main() {
       await built.single.addComment(_idIntro, _comment('c1', 'first'));
       await tester.pumpWidget(MaterialApp(
         home: Scaffold(
-          body: WebworkBackendMigrationPanel(controller: c, scope: _scope),
+          body: WebworkBackendMigrationPanel(
+              controller: c,
+              scope: _scope,
+              heldSections: () => const {_idIntro},
+            ),
         ),
       ));
       await _press(tester, 'webwork-migrate-run');

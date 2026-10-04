@@ -16,9 +16,10 @@ import 'package:tom_webwork_core/tom_webwork_core.dart';
 import 'package:tom_webwork_testkit/fake_github_server.dart';
 
 import 'woneprp6_github_issue_store_test.dart' as h;
+import 'support/annotation_ids.dart';
 
 WebworkComment note(String id, String body) => WebworkComment(
-  id: id,
+  id: cid(id),
   created: DateTime.utc(2026, 9, 30),
   author: 'ada',
   body: body,

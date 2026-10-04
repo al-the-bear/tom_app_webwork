@@ -37,6 +37,7 @@ import 'package:tom_webwork_core/tom_webwork_core.dart';
 
 import 'support/memory_annotation_store.dart';
 import 'package:tom_webwork_testkit/memory_remote.dart';
+import 'support/annotation_ids.dart';
 
 const idIntro = 'd10f4c72-0000-4a5b-8c6d-000000000002';
 const idTasks = 'd10f4c72-0000-4a5b-8c6d-000000000003';
@@ -52,7 +53,7 @@ Future<void> settle() => pumpEventQueue();
 
 WebworkComment comment(String id, String body, {DateTime? updated}) =>
     WebworkComment(
-      id: id,
+      id: cid(id),
       created: t0,
       updated: updated,
       author: 'alexis',
@@ -123,7 +124,7 @@ void main() {
       // records replacements, not saves — otherwise the pile would grow with
       // flushes rather than with edits.
       await store.addComment(idTasks, comment('c3', 'transient'));
-      await store.removeComment(idTasks, 'c3');
+      await store.removeComment(idTasks, cid('c3'));
       expect(store.hasPendingWrites, isTrue,
           reason: 'the flush under test must actually run');
       await store.flush();

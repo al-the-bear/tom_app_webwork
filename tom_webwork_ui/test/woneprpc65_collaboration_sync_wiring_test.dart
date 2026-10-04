@@ -42,6 +42,9 @@ const issueLocator = '$issueFolder/handbook.webwork';
 
 const idIntro = 'c6500000-0000-4000-8000-000000000001';
 
+/// A comment id is a UUID (D11 §1.2); a store refuses anything else on read.
+const idC1 = 'c6500000-0000-4000-8000-0000000000c1';
+
 final t0 = DateTime.utc(2026, 9, 21, 9);
 
 WebworkComment comment(String id, String body) => WebworkComment(
@@ -126,7 +129,7 @@ void main() {
       await a.annotations.retain(locator);
       final store = a.storeFor(folder);
 
-      await store.addComment(idIntro, comment('c1', 'from A'));
+      await store.addComment(idIntro, comment(idC1, 'from A'));
       await store.flush();
 
       expect(store.persists, 0,
@@ -144,7 +147,7 @@ void main() {
       final store = a.storeFor(folder);
       await a.annotations.release(locator);
 
-      await store.addComment(idIntro, comment('c1', 'unsynced'));
+      await store.addComment(idIntro, comment(idC1, 'unsynced'));
       await store.flush();
       expect(store.persists, 1,
           reason: 'the claim is released by the unit\'s dispose, so the rule '
@@ -177,7 +180,7 @@ void main() {
       await a.annotations.retain(locator);
       await b.annotations.retain(locator);
 
-      await a.storeFor(folder).addComment(idIntro, comment('c1', 'from A'));
+      await a.storeFor(folder).addComment(idIntro, comment(idC1, 'from A'));
       await a.sync.syncNow();
 
       expect(
@@ -205,7 +208,7 @@ void main() {
         '[0921]', () async {
       await a.annotations.retain(locator);
       final store = a.storeFor(folder);
-      await store.addComment(idIntro, comment('c1', 'from A'));
+      await store.addComment(idIntro, comment(idC1, 'from A'));
       await store.flush();
       expect(store.hasPendingWrites, isTrue);
 

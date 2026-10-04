@@ -9,6 +9,13 @@
 String webworkCanonicalSectionId(String id) =>
     _uuidShape.hasMatch(id) ? id.toLowerCase() : id;
 
+/// Whether [value] has the UUID shape of format spec §2.3 (any case).
+///
+/// A shape check, not a version check: Webwork mints v4 UUIDs and derives v5
+/// ones (a GitHub comment written outside Webwork, D11 §6.3), and both are
+/// identities. What it refuses is an id that is not a UUID at all.
+bool webworkIsUuid(String value) => _uuidShape.hasMatch(value);
+
 final _uuidShape = RegExp(
     r'^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$');
 

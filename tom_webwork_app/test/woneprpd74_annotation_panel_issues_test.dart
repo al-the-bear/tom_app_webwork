@@ -218,7 +218,7 @@ void main() {
       await first.addComment(
         idText,
         WebworkComment(
-          id: 'c-earlier',
+          id: 'd7400000-0000-4000-8000-0000000000c1',
           created: t0,
           author: 'somebody-else',
           body: 'written on another device',

@@ -155,7 +155,12 @@ class WebworkCollaborationPanel extends StatelessWidget {
   ) {
     final controller = app.annotations;
     if (controller == null) return;
-    unawaited(showWebworkBackendMigration(context, controller, scope));
+    unawaited(showWebworkBackendMigration(
+      context,
+      controller,
+      scope,
+      heldSections: () => app.sectionIdsOpenIn(scope),
+    ));
   }
 }
 

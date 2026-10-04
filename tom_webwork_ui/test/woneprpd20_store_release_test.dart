@@ -133,7 +133,7 @@ void main() {
       expect(controller.backendOf(scope), WebworkAnnotationBackend.sidecar,
           reason: 'the swap is after the point a cancel used to be awaited');
 
-      await migration.retireSource();
+      await migration.retireSource(heldSections: const {});
       expect(migration.isSettled, isTrue);
       controller.dispose();
     });

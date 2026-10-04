@@ -314,7 +314,7 @@ Future<WebworkAnnotationFollow> _follow(
       () => WebworkCommentEdit.add(
         store,
         target.sectionId,
-        comment.anchoredAt(target.blockId).copyWith(updated: now),
+        comment.anchoredAt(target.blockId).editedAt(now, editor: author),
         label: label,
       ),
       () => WebworkCommentEdit.remove(store, from, comment.id, label: label),
@@ -331,7 +331,7 @@ Future<WebworkAnnotationFollow> _follow(
         target.sectionId,
         todo.withEnvelope(todo.envelope
             .anchoredAt(target.blockId)
-            .editedAt(now, author: author)),
+            .editedAt(now, editor: author)),
         label: label,
       ),
       () => WebworkTodoAnnotationEdit.remove(store, from, todo.id,

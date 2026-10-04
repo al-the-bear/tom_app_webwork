@@ -426,7 +426,7 @@ void main() {
     // 3. Retire the sidecar: the container leaves the folder for
     //    `.history/collaboration/<stamp>.retired.webwork.kdbx`, which is what
     //    "retired rather than lying about" means for this form.
-    await toIssues.retireSource();
+    await toIssues.retireSource(heldSections: toIssues.report.sectionIds);
     final containerAfterRetire = await containerExists();
 
     // 4. Issues → sidecar. The factory builds a FRESH encrypted store — the
@@ -463,7 +463,11 @@ void main() {
     //    Repository-wide, for the reason step 4 states — which in the scratch
     //    repository retires other suites' residue, and in a repository with
     //    two folders on Issues would retire the other folder's annotations.
-    await toSidecar.retireSource();
+    //    Every carried section is passed as held on purpose: the scratch
+    //    repository belongs to the suites, and clearing their residue is the
+    //    point. In a user's repository the panel passes the open documents'
+    //    sections and refuses this (D11 §5).
+    await toSidecar.retireSource(heldSections: toSidecar.report.sectionIds);
 
     // 6. Leave nothing live in the scratch repository: the sidecar that is
     //    now serving the folder is retired the way §5 retires any source, so

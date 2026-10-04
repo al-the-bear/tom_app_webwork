@@ -353,7 +353,7 @@ void main() {
 
     testWidgets(
         'WONEPRPC61-08: an anchored todo is attributed the same way, and an '
-        'edit re-stamps the envelope with the editor [0921]', (tester) async {
+        'edit records the editor and keeps the author [0921]', (tester) async {
       final store = _MemoryStore(WebworkAnnotationScope.forDocument(locator));
       final h = _harness(store);
       // Authored by somebody else, which is the only fixture in which
@@ -394,7 +394,9 @@ void main() {
           .todos
           .firstWhere((t) => t.id == 'c6100000-0000-4000-8000-0000000000b1');
       expect(edited.todo.title, 'ours now');
-      expect(edited.envelope.author, identity.authorId);
+      // D11 §8.1 rule 7: the edit names its editor and keeps who wrote it.
+      expect(edited.envelope.editedBy, identity.authorId);
+      expect(edited.envelope.author, 'someone-else');
       expect(edited.envelope.updated, isNotNull);
     });
   });
