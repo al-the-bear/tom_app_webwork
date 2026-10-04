@@ -127,8 +127,10 @@ a test passes `WebworkTimeFrame.fixed(offset)`. `WebworkRecurrenceEditing.shiftD
 converts the days a rule names between the UTC days it is stored in and the
 days a frame reads.
 
-**Structural operations (D5 §1–§3)** are three functions over the D2 mutation
-API, each one undo group and each refusing before it writes anything:
+**Structural operations (D5 §1–§5)** are functions over the D2 mutation API,
+each one undo group and each refusing before it writes anything. Which D2
+calls each one is, D5 §9's table, is asserted against what each records
+(`WONEQR45-2m`):
 
 - `webworkExtractSelection` performs the whole D5 §2 matrix. A selection is
   one of six shapes (`WebworkBlockRange`, `WebworkCellRange`,
@@ -136,7 +138,10 @@ API, each one undo group and each refusing before it writes anything:
   `WebworkLineRange`), and `webworkExtractionTargets` is the matrix itself —
   exhaustive over the section types, so a type added later has to be given a
   row. An unlisted pair raises `WebworkExtractionRefused` with its reason;
-  `webworkPromoteTodoItems` (D8 §3.4) is the todo row.
+  `webworkPromoteTodoItems` (D8 §3.4) is the todo row. A selection that holds
+  an embedded section is refused with the units named — an embed block in a
+  text range, an embed marker in a script range, a **section cell** in a sheet
+  range — since an embedded section is already a part (§1.2).
 - `webworkInlineEmbedded` is the inverse: extract-then-inline returns the body
   it started from. A part of another type is converted by the same matrix,
   read from the part's side, except where inlining would destroy what
@@ -149,6 +154,31 @@ API, each one undo group and each refusing before it writes anything:
   (`WebworkReferenceRefused.kind`): a password host, a target on another
   storage backend (D3 §2.2), one that does not resolve, a cycle, or an
   occupied sheet cell.
+- `webworkResolveSectionConflict` writes a D5 §5 resolution into the open
+  document: the chosen version through `updateType` / `updateHeadline` /
+  `updateCategories` / `updateContent` / `updatePresentation` /
+  `updateTemplate` / `setChildren` — the section keeps its identity, and a
+  field that already agrees writes nothing — a chosen deletion through
+  `deleteSection`, and the §8.4 record's retirement last, in the same group.
+  The written version takes the resolution's moment as its `modified`: a
+  resolution is an edit. `WebworkMergeConflict.triple` makes a conflict from
+  any `(base, ours, theirs)` a caller holds, choosing the winner as the merge
+  does (seam S13).
+
+**Annotations follow the content** (D5 §1.1, §3.1). `webworkFollowExtraction`
+moves every annotation anchored on a moved unit into the bucket of the
+section the unit went to: a unit whose id survived keeps its anchor, a sheet
+cell moves by the range offset (top-left onto A1), a unit converted under a
+new id anchors on the new section as a whole; a reply goes where its thread
+root goes, and section-level annotations stay with the host.
+`webworkFollowInline` is the inverse when the inline deleted the part —
+everything on it, appointments included, comes to the host. Each move is an
+add and a remove through `WebworkAnnotationEdit`, returned for the caller to
+record in the same `WebworkUndoStack.group` as the operation, so one undo
+returns block and comment. A store write that fails stops the follow and is
+returned (`WebworkAnnotationFollow.error`), never thrown: the operation
+stands, a half-made move is taken back, and the rest stay where they were.
+`webworkAnnotationFollowNotice` is its D3 §7 finding.
 
 Every extraction leaves an **embedded child slot**. A host whose body is
 positional also marks the place in the body — a `webwork_embed` block in a
@@ -920,7 +950,7 @@ the roaming `tocGenerators` preference can name — `headlines` (shipped),
 `figures` and `citations` (declared, deferred) — and `generate` runs the
 shipped ones over one walk.
 
-## Where a heading lands (D5 §6)
+## Where a heading lands, and where an indent does (D5 §6)
 
 `WebworkRebasedHeading` is the one place a heading's level is decided:
 `min(H + n, 6)`, and whether it had to be clamped. The two travel together,
@@ -928,6 +958,13 @@ because a heading deeper than six is not a level-6 heading. It is a bold
 paragraph, and a caller handed only the number cannot tell the two apart. The
 serialize visitor and the on-screen frame both ask it, so the exported
 document and the screen draw the same line.
+
+Indents compose additively. A `WebworkEmbedBlock` records the list depth of
+the position it sits at (`indent` — an embed nested under a list item is one
+deeper), and the visitor moves every paragraph and list item of the expanded
+section by it, once (`webworkIndentedBy`): a nested embed carries its own
+composition, so three levels down nothing is counted twice. An emitter draws
+each block at its own indent and never adds the embed's.
 
 ## What is unsaved, and what a refusal says
 
@@ -1676,6 +1713,7 @@ map is **data**: nothing is interpolated into a sentence on the way in.
 | `sync.journal.unreadable` | warn | `WebworkSyncScheduler` | The D3 §4 journal could not be read before a cycle: `locator`, `error` |
 | `annotation.deliver` | error | the annotation panel | An annotation write applied here and not delivered: `scope`, `section`, `error` |
 | `annotation.reverse` | error | the undo stack | An annotation reversal the store refused: `scope`, `section`, `error` |
+| `annotation.follow` | error | the extract and inline flows | A store write refused while annotations followed moved content (D5 §1.1); the operation stands: `scope`, `section`, `error` |
 | `annotation.paused` | warn | the GitHub Issues store | GitHub refused an annotation write with a rate limit, and the store holds its writes until `until`: `repository`, `scope`, `section`, `kind` (`quota`, `throttle`, `blocked`), `until` |
 | `annotation.marker-index.incomplete` | warn | the GitHub Issues store | The marker enumeration could not vouch for completeness: `repository`, `scope`, `cause`, `reportedTotal`, `known` |
 | `collaboration.discover` | warn | D11 §4.1 discovery | Both collaboration files present: `folder`, `using`, `ignored`, `present` |

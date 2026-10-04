@@ -85,6 +85,13 @@ more than one document at once:
   pane: no rebasing, no indent, no headline in the body, because the shell owns
   that chrome).
 
+  **Indents compose (D5 §6).** A frame is drawn inside its host's frame, so it
+  adds **one** step to where its host stands (`WebworkSectionView.indentFor`)
+  and never `depth - 1` steps, which counted every level above it a second
+  time. An embed under a list item stands at that item's depth — the text body
+  indents the embed block by the list depth core's projection records — and the
+  embedded section's own lists are indented from there.
+
   **`WebworkSectionBody`** is what both the frame and a tab put in that body
   slot: the registered body, followed by every `embedded: true` child slot the
   body does not place itself (core's `webworkUnplacedEmbeds`, the D5 §7
@@ -173,10 +180,16 @@ more than one document at once:
   design: `recordConflicts` is the **one** entry for a conflict and
   `showWebworkMergeView` the one exit, so save-time and sync-cycle conflicts
   share a single queue — which is what makes "D28 adds no new conflict UI"
-  structural rather than a convention. **Confirming a resolution is one undo
-  entry**: the section swap and the §8.4 record's retirement run in one group,
-  so undo brings back the previous section *and* the record, and redo retires
-  both again (D2 §7). That is also the one case where a record leaves the queue
+  structural rather than a convention. A caller with conflicts of its own
+  hands them over directly (seam S13): `showWebworkMergeView(conflicts:)` /
+  `WebworkMergeView(conflicts:)` takes a `WebworkDocumentConflicts` of any
+  `(base, ours, theirs)` triples (`WebworkMergeConflict.triple`), shows those
+  and nothing else, and resolves them as it resolves the queue's. **Confirming
+  a resolution is one undo entry**: core's `webworkResolveSectionConflict`
+  writes the chosen version through the D2 field updates (D5 §9) — the section
+  keeps its identity — and retires the §8.4 record in the same group, so undo
+  brings back the previous version *and* the record, and redo retires both
+  again (D2 §7). That is also the one case where a record leaves the queue
   without the view — `WebworkAppState`'s relay retires a record the document
   itself no longer holds, by identity, so the queue never lists a conflict the
   document has settled.
@@ -532,6 +545,15 @@ more than one document at once:
   cannot offer what the operation would refuse on principle. A refusal that
   depends on the content — an undated block sent to a calendar — is shown with
   its reason and the units it is about, and nothing is changed.
+
+  **Annotations follow** (D5 §1.1, §3.1). Extract runs the extraction and
+  core's `webworkFollowExtraction` inside the document's
+  `WebworkUndoStack.group`, so a comment on a moved block moves with it and one
+  Undo returns block and comment; Inline runs `webworkFollowInline` the same
+  way when it deletes the part. A store that refuses a move is reported
+  (`annotation.follow`, through the history's failure surface — the folder's
+  notice queue) and the extraction stands; the annotations not moved stay where
+  they were.
 
   The extract dialog opens on the block, item, appointment or cell the
   section's editor last reported. The inline dialog states who else references

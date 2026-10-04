@@ -34,6 +34,12 @@ class WebworkCalendarView extends StatefulWidget {
     this.initialFocusedDay,
   });
 
+  /// The least height the view fills. A bounded height below it is treated as
+  /// no bound: the view takes its natural height inside a scroll view, since
+  /// the format row and a six-week month grid need about this much before the
+  /// day list gets a line.
+  static const double minimumFillHeight = 480;
+
   /// The calendar section this view shows and, unless [readOnly], writes to.
   ///
   /// The view's index is this section's own §5.3 body plus the folder's §6.1
@@ -453,14 +459,26 @@ class WebworkCalendarViewState extends State<WebworkCalendarView> {
     // `Column` re-unbounds whatever an ancestor decided. So the decision is
     // made here, where the content is: fill when there is something to fill,
     // and fall back to a fixed slice of the day list when there is not.
+    //
+    // A bottom closer than the calendar itself needs is not one it can fill:
+    // the format row and the month grid alone are taller, and the column
+    // overflowed — a D5 §5 merge pane, which divides the dialog between three
+    // sides and a result, bounds a body to well under that. Below
+    // [WebworkCalendarView.minimumFillHeight] the view takes its natural
+    // height and scrolls, as it does where nothing bounds it.
     return LayoutBuilder(
       builder: (context, constraints) {
-        final bounded = constraints.maxHeight.isFinite;
-        return Column(
+        final height = constraints.maxHeight;
+        final bounded = height.isFinite &&
+            height >= WebworkCalendarView.minimumFillHeight;
+        final column = Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Row(
-              mainAxisAlignment: MainAxisAlignment.end,
+            // A wrap and not a row: a calendar in a narrow place — a merge
+            // pane beside two others (D5 §5) — has less width than the four
+            // controls, and they go to a second line rather than off the edge.
+            Wrap(
+              alignment: WrapAlignment.end,
               children: [
                 if (canCreate)
                   IconButton(
@@ -521,6 +539,9 @@ class WebworkCalendarViewState extends State<WebworkCalendarView> {
             ),
           ],
         );
+        return bounded || !height.isFinite
+            ? column
+            : SingleChildScrollView(child: column);
       },
     );
   }

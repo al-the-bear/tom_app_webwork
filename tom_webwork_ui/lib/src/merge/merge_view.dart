@@ -28,6 +28,7 @@ import 'package:tom_webwork_core/tom_webwork_core.dart';
 
 import '../content/content_view_registry.dart';
 import '../shell/app_state.dart';
+import '../sync/sync_controller.dart';
 
 /// What the user has decided for one conflicted item.
 ///
@@ -76,9 +77,16 @@ class WebworkMergeResolution {
 /// lookup from inside the route finds nothing and asserts, at precisely the
 /// moment a user clicked a conflict. Re-providing keeps the dialog listening
 /// to the same state, so resolving a conflict still empties the list live.
+///
+/// [conflicts] hands the view a caller's own conflicts directly (D5 S13) —
+/// any `(base, ours, theirs)` triple, as [WebworkMergeConflict.triple], for a
+/// document open at [WebworkDocumentConflicts.locator]. The view then shows
+/// those and nothing else, and resolves them exactly as it resolves the
+/// workspace's own.
 Future<void> showWebworkMergeView(
   BuildContext context, {
   String? locator,
+  WebworkDocumentConflicts? conflicts,
 }) {
   final state = WebworkAppState.of(context);
   return showDialog<void>(
@@ -88,7 +96,7 @@ Future<void> showWebworkMergeView(
       state: state,
       child: Dialog(
         insetPadding: const EdgeInsets.all(24),
-        child: WebworkMergeView(locator: locator),
+        child: WebworkMergeView(locator: locator, conflicts: conflicts),
       ),
     ),
   );
@@ -100,7 +108,18 @@ class WebworkMergeView extends StatefulWidget {
   /// Restricts the queue to one container; null shows every conflicted one.
   final String? locator;
 
-  const WebworkMergeView({super.key, this.locator});
+  /// Conflicts a caller hands over directly rather than through the
+  /// workspace's queue (D5 S13: the view accepts any `(base, ours, theirs)`
+  /// triple from any caller). When given, the view shows these and nothing
+  /// else, and [locator] is ignored.
+  ///
+  /// They are resolved like the queue's: the chosen version is written into
+  /// the document open at their locator, the §8.4 record is retired, and the
+  /// workspace's flag for the section — if the queue held one too — is
+  /// cleared. A confirmed row leaves the list.
+  final WebworkDocumentConflicts? conflicts;
+
+  const WebworkMergeView({super.key, this.locator, this.conflicts});
 
   @override
   State<WebworkMergeView> createState() => _WebworkMergeViewState();
@@ -111,6 +130,11 @@ class _WebworkMergeViewState extends State<WebworkMergeView> {
   final Map<String, WebworkMergeResolution> _resolutions = {};
 
   String? _selectedKey;
+
+  /// Rows of [WebworkMergeView.conflicts] already confirmed. The queue's rows
+  /// leave when the queue retires them; a caller's own have no queue, so the
+  /// view remembers.
+  final Set<String> _settled = {};
 
   /// The working decision for [row], seeded on first sight.
   ///
@@ -130,22 +154,33 @@ class _WebworkMergeViewState extends State<WebworkMergeView> {
   /// one where a side cannot be shown and the only decision is to keep what
   /// is there. Within each half the order is the queue's own.
   List<_ConflictRow> _rows(WebworkAppState app) {
+    final handed = widget.conflicts;
+    final groups = handed == null
+        ? [
+            for (final group in app.sync.conflicts)
+              if (widget.locator == null || group.locator == widget.locator)
+                group,
+          ]
+        : [handed];
     final rows = [
-      for (final group in app.sync.conflicts)
-        if (widget.locator == null || group.locator == widget.locator)
-          for (final conflict in group.conflicts)
-            _ConflictRow.of(
-              locator: group.locator,
-              conflict: conflict,
-              // A reopened §8.4 record carries only the version that *lost*;
-              // the one that won is whatever the live document holds now.
-              document: app.workspace.documents[group.locator],
-            ),
+      for (final group in groups)
+        for (final conflict in group.conflicts)
+          _ConflictRow.of(
+            locator: group.locator,
+            conflict: conflict,
+            // A reopened §8.4 record carries only the version that *lost*;
+            // the one that won is whatever the live document holds now.
+            document: app.workspace.documents[group.locator],
+          ),
+    ];
+    final open = [
+      for (final row in rows)
+        if (!_settled.contains(row.key)) row,
     ];
     return [
-      for (final row in rows)
+      for (final row in open)
         if (row.comparable) row,
-      for (final row in rows)
+      for (final row in open)
         if (!row.comparable) row,
     ];
   }
@@ -250,43 +285,26 @@ class _WebworkMergeViewState extends State<WebworkMergeView> {
       case _SectionScopedRow(:final sectionId):
         final document = app.workspace.documents[row.locator];
         if (document != null) {
-          final section = resolution.section;
-          // One group: swapping the live version for the chosen one is a single
-          // decision, and an undo that put the old section back without taking
-          // the new one out would leave the document with neither.
+          // One group, through core (D5 §9): the chosen version is written
+          // with the §2.3 field updates — `updateContent`, `updateHeadline`,
+          // `updateCategories` and the rest — so the section keeps its
+          // identity and every index hears an edit rather than a removal and
+          // an addition. A deletion is `deleteSection`.
           //
-          // The chosen version keeps **its own** `modified`. Stamping it `now()`
-          // would look like freshness and behave like divergence: the stamp is
-          // part of what §8.3 compares, so a user who picks *theirs* would end
-          // up with a section that differs from the peer's copy in exactly the
-          // field that decides the next merge — re-raising the conflict they
-          // just settled.
-          //
-          // The record's retirement is the **third step of the same group**.
+          // The record's retirement is the **last step of the same group**.
           // Confirming is one decision, and D2 §7 makes one decision one undo
           // entry; with the retirement outside the group, undo put the old
-          // section back while the document went on claiming it was settled —
-          // unsettled content under a settled record, which is the one
-          // combination §8.4 exists to prevent (wonecodeprpd3).
-          document.runGroup(webworkResolveConflictLabel, () {
-            document.detachSection(
-              sectionId,
-              label: webworkResolveConflictLabel,
-            );
-            if (section != null) {
-              document.attachSection(
-                section,
-                label: webworkResolveConflictLabel,
-              );
-            }
-            // §8.4: "resolving a conflict removes its record". After the
-            // write, because the record is the document's memory that nobody
-            // has looked at this section yet — and until the chosen version
-            // is in, that is still true. Without this the queue would empty on
-            // screen and stay full on disk, and the conflict would be waiting
-            // again the next time the document was opened.
-            document.resolveConflict(sectionId);
-          });
+          // section back while the document went on claiming it was settled
+          // — unsettled content under a settled record, which is the one
+          // combination §8.4 exists to prevent (wonecodeprpd3). Without the
+          // retirement the queue would empty on screen and stay full on
+          // disk, and the conflict would be waiting again the next time the
+          // document was opened.
+          webworkResolveSectionConflict(
+            document,
+            sectionId,
+            resolution.section,
+          );
         }
         app.sync.resolved(row.locator, sectionId: sectionId);
 
@@ -303,6 +321,7 @@ class _WebworkMergeViewState extends State<WebworkMergeView> {
 
     if (!mounted) return;
     setState(() {
+      if (widget.conflicts != null) _settled.add(row.key);
       _resolutions.remove(row.key);
       _selectedKey = null;
     });

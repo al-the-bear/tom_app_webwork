@@ -34,7 +34,9 @@ from Webwork's own persistence (strategy §2.3 C1):
   what a section embedded **inside a host** gets. It draws what core's one
   walk of the body hands over, so it covers every block of the D6 §2.2 set
   and cannot fall behind it. It rebases stored heading
-  levels by the §3.7 depth, which an `AppFlowyEditor` cannot do.
+  levels by the §3.7 depth, which an `AppFlowyEditor` cannot do, and draws an
+  embed at the list depth it sits at, so the embedded section's own lists are
+  indented from there (D5 §6: host indent + local indent).
   It never calls `onBlockSelected`: its blocks would resolve, and a report
   would anchor on a section that is not the tab's subject, since this body is
   only ever built inside a host (D2 §4.1). It renders where nothing bounds its

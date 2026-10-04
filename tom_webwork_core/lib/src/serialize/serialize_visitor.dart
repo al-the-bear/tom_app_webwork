@@ -350,8 +350,9 @@ class _Run {
     switch (block) {
       case WebworkHeadingBlock(:final level, :final text):
         return [_heading(hostLevel, level, text)];
-      case WebworkEmbedBlock(:final ref):
-        return _expand(ref, holder, hostLevel, depth, ancestors);
+      case WebworkEmbedBlock(:final ref, :final indent):
+        return _expand(ref, holder, hostLevel, depth, ancestors,
+            indent: indent);
       default:
         return [block];
     }
@@ -359,13 +360,18 @@ class _Run {
 
   /// Expands one embedded `$ref` held by [holder] in place (§7 walk order),
   /// one §6 level below its host.
+  ///
+  /// [indent] is the host position's list depth. The embedded body's blocks
+  /// are composed onto it here, once (D5 §6 — host indent + local indent), so
+  /// an emitter draws each block at its own indent.
   List<WebworkSerializedBlock> _expand(
     WebworkRef ref,
     WebworkSection holder,
     int hostLevel,
     int depth,
-    Set<String> ancestors,
-  ) {
+    Set<String> ancestors, {
+    int indent = 0,
+  }) {
     final resolved = _resolve(ref, holder);
     if (resolved == null) {
       warnings.add(_missWarning(ref, holder));
@@ -422,14 +428,16 @@ class _Run {
         ref: ref,
         sectionId: resolved.id,
         headline: resolved.headline,
+        indent: indent,
         blocks: [
           _heading(hostLevel + 1, 1, resolved.headline),
-          ..._body(
+          for (final block in _body(
             section: resolved,
             hostLevel: hostLevel + 1,
             depth: depth + 1,
             ancestors: {...ancestors, resolved.id},
-          ),
+          ))
+            webworkIndentedBy(block, indent),
         ],
       ),
     ];

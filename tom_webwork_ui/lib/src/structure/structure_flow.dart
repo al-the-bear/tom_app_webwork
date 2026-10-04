@@ -99,15 +99,33 @@ Future<WebworkSection?> runWebworkExtract(BuildContext context) async {
   if (request == null || !context.mounted) return null;
 
   final WebworkExtraction result;
+  final hostBefore = active.section.clone();
   try {
-    result = webworkExtractSelection(
-      host: active.section,
-      selection: request.selection,
-      target: request.target,
-      newSectionId: _newId(),
-      newId: _newId,
+    result = await _withAnnotations(
+      app,
+      active.locator,
+      _extractLabel,
+      () => webworkExtractSelection(
+        host: active.section,
+        selection: request.selection,
+        target: request.target,
+        newSectionId: _newId(),
+        newId: _newId,
+        label: _extractLabel,
+      ),
+      (store, author, result) => webworkFollowExtraction(
+        store,
+        hostBefore: hostBefore,
+        host: active.section,
+        selection: request.selection,
+        extraction: result,
+        author: author,
+        now: DateTime.now().toUtc(),
+        label: _extractLabel,
+      ),
     );
   } on WebworkExtractionRefused catch (refused) {
+    if (!context.mounted) return null;
     await showWebworkStructureNotice(
       context,
       title: 'Not extracted',
@@ -196,14 +214,35 @@ Future<bool> runWebworkInline(BuildContext context) async {
   );
   if (choice == null || !context.mounted) return false;
 
+  final hostBefore = active.section.clone();
+  final part = choice.candidate.part?.clone();
   try {
-    final result = webworkInlineEmbedded(
-      host: active.section,
-      ref: choice.candidate.ref,
-      newId: _newId,
-      mode: choice.mode,
-      deletePart: choice.deletePart,
-      resolver: resolver,
+    final result = await _withAnnotations(
+      app,
+      active.locator,
+      _inlineLabel,
+      () => webworkInlineEmbedded(
+        host: active.section,
+        ref: choice.candidate.ref,
+        newId: _newId,
+        mode: choice.mode,
+        deletePart: choice.deletePart,
+        resolver: resolver,
+        label: _inlineLabel,
+      ),
+      (store, author, result) async => part == null
+          ? const WebworkAnnotationFollow(edits: [])
+          : webworkFollowInline(
+              store,
+              part: part,
+              hostBefore: hostBefore,
+              host: active.section,
+              ref: choice.candidate.ref,
+              result: result,
+              author: author,
+              now: DateTime.now().toUtc(),
+              label: _inlineLabel,
+            ),
     );
     if (!context.mounted) return true;
     ScaffoldMessenger.maybeOf(context)?.showSnackBar(SnackBar(
@@ -216,6 +255,7 @@ Future<bool> runWebworkInline(BuildContext context) async {
     ));
     return true;
   } on WebworkInlineRefused catch (refused) {
+    if (!context.mounted) return false;
     await showWebworkStructureNotice(
       context,
       title: 'Not inlined',
@@ -224,6 +264,82 @@ Future<bool> runWebworkInline(BuildContext context) async {
     );
     return false;
   }
+}
+
+const _extractLabel = 'Extract to section';
+const _inlineLabel = 'Inline section';
+
+/// Runs a structural [operation] on the document open at [locator] and moves
+/// the annotations it carried with it ([follow]), as **one** history entry —
+/// D5 §1.1: undo returns the block and its comment together.
+///
+/// A document group cannot hold a collaboration write, so the two meet in the
+/// document's [WebworkUndoStack.group], where both are recorded. A refusal
+/// from [operation] is thrown before anything is written and leaves no entry.
+///
+/// A store write that fails is **reported** through the history and does not
+/// undo the operation: the extraction stands, the annotations not yet moved
+/// stay on the section they were on (kept, shown at section level), and the
+/// moves already made are in the entry, so undo reverses all of it. A flush
+/// that fails is a delivery failure (D11 §7.3), reported the same way.
+///
+/// With no collaboration store for the document there is nothing to follow,
+/// and the operation runs on its own.
+Future<T> _withAnnotations<T>(
+  WebworkAppState app,
+  String locator,
+  String label,
+  T Function() operation,
+  Future<WebworkAnnotationFollow> Function(
+    WebworkAnnotationStore store,
+    String author,
+    T result,
+  ) follow,
+) async {
+  final store = app.annotationsFor(locator);
+  final author = app.annotations?.author;
+  final history = app.undoFor(locator);
+  if (store == null || author == null) return operation();
+
+  Future<(T, WebworkAnnotationFollow)> run() async {
+    final result = operation();
+    final followed = await follow(store, author, result);
+    if (history != null) followed.edits.forEach(history.recordAnnotation);
+    return (result, followed);
+  }
+
+  final (result, followed) =
+      history == null ? await run() : await history.group(label, run);
+  void report(WebworkDiagnosticNotice notice) {
+    if (history != null) {
+      history.onFailure(notice);
+    } else {
+      app.annotations?.reportDeliveryFailure(store.scope, notice);
+    }
+  }
+
+  if (followed.failed) {
+    report(webworkAnnotationFollowNotice(
+      scope: store.scope.folder,
+      sectionId: followed.failedSectionId ?? '',
+      label: label,
+      moved: followed.moved,
+      error: followed.error!,
+    ));
+  }
+  if (followed.edits.isNotEmpty) {
+    try {
+      await store.flush();
+    } catch (error) {
+      report(webworkAnnotationDeliveryNotice(
+        scope: store.scope.folder,
+        sectionId: followed.edits.first.sectionId,
+        label: label,
+        error: error,
+      ));
+    }
+  }
+  return result;
 }
 
 /// D5 §3.2: inserts a reference to an existing section into the active one.

@@ -304,6 +304,12 @@ class WebworkParagraphBlock extends WebworkSerializedBlock {
     this.quote,
   );
 
+  /// This paragraph [by] indent steps deeper — D5 §6's composition of a host
+  /// indent with a local one.
+  WebworkParagraphBlock indentedBy(int by) => by == 0
+      ? this
+      : WebworkParagraphBlock._(text, spans, indent + by, strong, quote);
+
   /// The inline runs, always at least one.
   List<WebworkInlineSpan> get runs =>
       spans.isEmpty ? [WebworkInlineSpan(text)] : spans;
@@ -351,6 +357,12 @@ class WebworkListItemBlock extends WebworkSerializedBlock {
     this.ordered,
     this.checked,
   );
+
+  /// This item [by] indent steps deeper — D5 §6's composition of a host
+  /// indent with a local one.
+  WebworkListItemBlock indentedBy(int by) => by == 0
+      ? this
+      : WebworkListItemBlock._(text, spans, indent + by, ordered, checked);
 
   /// The inline runs, always at least one.
   List<WebworkInlineSpan> get runs =>
@@ -451,15 +463,48 @@ class WebworkEmbedBlock extends WebworkSerializedBlock {
   final String headline;
 
   /// The embedded section's own blocks, already §6-rebased by the visitor.
+  ///
+  /// Their indents are **composed** (D5 §6): a block the section stores at
+  /// local indent `n` is carried at [indent] `+ n`, so an emitter draws each
+  /// block at its own indent and never adds the embed's a second time.
   final List<WebworkSerializedBlock> blocks;
+
+  /// The list/indent depth of the host position the embed sits at — an embed
+  /// nested under a list item is at that item's depth plus one.
+  final int indent;
 
   const WebworkEmbedBlock({
     required this.ref,
     required this.sectionId,
     required this.headline,
     required this.blocks,
+    this.indent = 0,
   });
+
+  /// This embed [by] indent steps deeper, with every block it carries moved
+  /// by the same amount — so a nested embed composes once per level and never
+  /// twice.
+  WebworkEmbedBlock indentedBy(int by) => by == 0
+      ? this
+      : WebworkEmbedBlock(
+          ref: ref,
+          sectionId: sectionId,
+          headline: headline,
+          blocks: [for (final block in blocks) webworkIndentedBy(block, by)],
+          indent: indent + by,
+        );
 }
+
+/// [block] moved [by] indent steps deeper (D5 §6: host indent + local indent
+/// compose additively). Blocks that carry no indent — headings, tables, code,
+/// markers — are returned as they are.
+WebworkSerializedBlock webworkIndentedBy(WebworkSerializedBlock block, int by) =>
+    switch (block) {
+      WebworkParagraphBlock() => block.indentedBy(by),
+      WebworkListItemBlock() => block.indentedBy(by),
+      WebworkEmbedBlock() => block.indentedBy(by),
+      _ => block,
+    };
 
 /// Why a reference did not expand into content.
 enum WebworkMarkerKind {

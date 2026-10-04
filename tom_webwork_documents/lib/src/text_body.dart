@@ -118,7 +118,12 @@ class WebworkTextSectionBody extends StatelessWidget {
           ),
         // A missing or malformed `ref` never gets here: the projection made
         // it a marker block, drawn by the arm above (D6 §3.1).
-        WebworkEmbedBlock(:final ref) => WebworkEmbedView(
+        // At the list depth of the position it sits at: the embedded
+        // section's own indents then compose onto it (D5 §6), and its frame
+        // adds the one step that says it is a section of its own.
+        WebworkEmbedBlock(:final ref, :final indent) => _indented(
+          indent,
+          WebworkEmbedView(
             refString: ref.encode(),
             scope: data.scope,
             // The nested section renders one level below this one. At
@@ -131,6 +136,7 @@ class WebworkTextSectionBody extends StatelessWidget {
             // D6 §5: the embed renders under this host path's categories.
             inheritedCategories: data.categories,
           ),
+        ),
       };
 
   Widget _table(WebworkTableBlock table) {

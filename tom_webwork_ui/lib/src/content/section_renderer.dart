@@ -75,8 +75,9 @@ class WebworkHeadline extends StatelessWidget {
 /// [depth] is the headline level at which this section's own headline renders:
 /// a section embedded under a host whose headline is level `d` renders its
 /// headline at `d + 1`, and its body's stored heading levels rebase by the
-/// same amount. Indentation composes the same way — one step per level below
-/// the root.
+/// same amount. Indentation composes the same way — one step inside its host
+/// ([indentFor]), so a section `n` levels below the root stands `n - 1` steps
+/// in.
 ///
 /// A tab and a merge pane do **not** use this: they render the body alone, at
 /// depth 0, because the shell already owns their frame (D4 §1.2 — the
@@ -114,6 +115,17 @@ class WebworkSectionView extends StatelessWidget {
   final WebworkRenderScope scope;
 
   static const double _indentStep = 16;
+
+  /// The indent a frame at [depth] adds **to its host's** (D5 §6: host indent
+  /// + local indent compose additively).
+  ///
+  /// One step, relative, and never a function of the depth itself: a frame is
+  /// drawn inside its host's frame, so the host's indent is already applied
+  /// around it. A frame that padded itself by `depth - 1` steps counted every
+  /// level above it a second time — three levels down a section stood six
+  /// steps in rather than two. A depth-1 frame stands where its host's body
+  /// does: there is no frame around it to be one step inside of.
+  static double indentFor(int depth) => depth > 1 ? _indentStep : 0;
 
   /// D5 §6's nesting limit. Past this an embed renders as a collapsed marker
   /// rather than being followed.
@@ -165,8 +177,9 @@ class WebworkSectionView extends StatelessWidget {
             text: section.headline,
           );
     return Padding(
-      // Scope-aware indentation: one step per level below the root headline.
-      padding: EdgeInsets.only(left: (depth - 1).clamp(0, 10) * _indentStep),
+      // Scope-aware indentation: one step inside the host, which has already
+      // applied its own — so the steps compose, one per level.
+      padding: EdgeInsets.only(left: indentFor(depth)),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         mainAxisSize: MainAxisSize.min,
@@ -405,9 +418,8 @@ class _EmbedMarker extends StatelessWidget {
   Widget _line(BuildContext context) {
     final theme = Theme.of(context);
     return Padding(
-      padding: EdgeInsets.only(
-        left: (depth - 1).clamp(0, 10) * WebworkSectionView._indentStep,
-      ),
+      // Where the section it stands for would have stood.
+      padding: EdgeInsets.only(left: WebworkSectionView.indentFor(depth)),
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [

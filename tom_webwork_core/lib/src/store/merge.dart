@@ -47,6 +47,34 @@ class WebworkMergeConflict implements WebworkSyncConflict {
     required this.chosen,
   });
 
+  /// A conflict over a `(base, ours, theirs)` triple **any caller** holds —
+  /// D5 S13: the merge view is not reserved to the merge that produced the
+  /// conflict. [chosen] is what [webworkMergeDocuments] would have chosen: an
+  /// edit beats a deletion, otherwise the newer `modified`, ours on a tie.
+  ///
+  /// [ours] and [theirs] may not both be null: two sides that both deleted a
+  /// section agree, and that is no conflict.
+  factory WebworkMergeConflict.triple({
+    required String sectionId,
+    WebworkSection? base,
+    required WebworkSection? ours,
+    required WebworkSection? theirs,
+  }) {
+    if (ours == null && theirs == null) {
+      throw ArgumentError(
+        'Both sides deleted section $sectionId: they agree, so there is no '
+        'conflict to show.',
+      );
+    }
+    return WebworkMergeConflict(
+      sectionId: sectionId,
+      base: base,
+      ours: ours,
+      theirs: theirs,
+      chosen: _winner(ours, theirs),
+    );
+  }
+
   /// The version that did not survive, or null when the losing side was a
   /// deletion — a deletion has nothing to snapshot.
   WebworkSection? get loser => identical(chosen, ours) ? theirs : ours;

@@ -622,13 +622,29 @@ WebworkExtraction _fromSheet(_Job job, WebworkCellRange selection) {
   if (inside.isEmpty) {
     job.refuse('the range $rect holds no cells.');
   }
+  // §1.2: a section cell is an embedded section, already a part. Moving it
+  // would carry the reference into the new sheet and leave the host's slot
+  // behind with nothing in its body placing it.
+  final embedded = [
+    for (final entry in inside.entries)
+      if (entry.value.kind == WebworkSheetCellKind.section) entry.key,
+  ]..sort((a, b) =>
+      a.row != b.row ? a.row.compareTo(b.row) : a.column.compareTo(b.column));
+  if (embedded.isNotEmpty) {
+    final cells = [for (final address in embedded) address.encode()];
+    job.refuse(
+      'the range $rect holds ${cells.length == 1 ? 'a section cell' : '${cells.length} section cells'} '
+      '(${cells.join(', ')}), and an embedded section is already a part. '
+      'Extract around it, or move its reference.',
+      itemIds: cells,
+    );
+  }
 
   // Computed values, for the two lossy targets and for the headline.
   final engine = SheetEngine.forSection(job.host);
   String shown(CellAddress address) {
     final cell = sheet.cells[address];
     if (cell == null) return '';
-    if (cell.kind == WebworkSheetCellKind.section) return cell.ref!.encode();
     return engine.valueOf(address).display;
   }
 

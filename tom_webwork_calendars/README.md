@@ -61,6 +61,11 @@ appointment model (D9, strategy §2.3 C5):
   store, then followed from the document's change stream (filtered to this
   section) and the store's, so an edit, an undo or a sidecar appointment
   reaches the day list with no rebuild and a parent rebuild keeps it.
+  It fills a height it is given when there is room for the format row, the
+  grid and a line of the day list (`WebworkCalendarView.minimumFillHeight`);
+  below that, and where nothing bounds it, it takes its natural height and
+  scrolls — a D5 §5 merge pane bounds a body far shorter than a month grid —
+  and its format controls wrap rather than run off a narrow pane.
 - **iCalendar (RFC 5545)** export/import lives in `tom_webwork_core`
   (`WebworkICalendarCodec`), because the codec is needed with no Flutter in
   scope; `WebworkEventIndex.toICalEvents` (also core) bridges to it with the

@@ -306,6 +306,7 @@ class WebworkRichTextCodec {
             sectionId: target?.id ?? '',
             headline: target?.headline ?? '',
             blocks: const [],
+            indent: indent,
           ));
         }
         // §3.1: an embed carries no editor children. Nesting comes from the
