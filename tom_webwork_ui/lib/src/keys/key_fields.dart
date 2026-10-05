@@ -138,6 +138,12 @@ class WebworkKeyFields extends StatefulWidget {
   /// scope, so the picker is handed the context the dialog was opened from.
   final BuildContext? pickerContext;
 
+  /// Whether the "Remember for this file" row is shown. The Settings area's
+  /// key editors (D4 §5) leave it out: what they set is kept by definition —
+  /// a default, or a per-file key edited where remembered keys are listed —
+  /// so the question would have one answer.
+  final bool offersRemember;
+
   final bool autofocus;
   final VoidCallback? onSubmitted;
 
@@ -147,6 +153,7 @@ class WebworkKeyFields extends StatefulWidget {
     required this.keyPrefix,
     this.keyFiles,
     this.pickerContext,
+    this.offersRemember = true,
     this.autofocus = false,
     this.onSubmitted,
   });
@@ -229,15 +236,17 @@ class _WebworkKeyFieldsState extends State<WebworkKeyFields> {
                   ],
                 ),
               ),
-            CheckboxListTile(
-              key: Key('$prefix-remember'),
-              contentPadding: EdgeInsets.zero,
-              dense: true,
-              value: widget.controller.remember,
-              onChanged: (v) => widget.controller.remember = v ?? false,
-              title: const Text('Remember for this file'),
-              subtitle: const Text('Kept as a per-file key in your settings.'),
-            ),
+            if (widget.offersRemember)
+              CheckboxListTile(
+                key: Key('$prefix-remember'),
+                contentPadding: EdgeInsets.zero,
+                dense: true,
+                value: widget.controller.remember,
+                onChanged: (v) => widget.controller.remember = v ?? false,
+                title: const Text('Remember for this file'),
+                subtitle:
+                    const Text('Kept as a per-file key in your settings.'),
+              ),
           ],
         );
       },

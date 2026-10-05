@@ -33,7 +33,10 @@ const webSupportedFormats = <WebworkDocumentFormat>{
 };
 
 class WebworkGitHubActions
-    implements WebworkShellActions, WebworkLocationBrowser {
+    implements
+        WebworkShellActions,
+        WebworkLocationBrowser,
+        WebworkLocationPicker {
   final WebworkAppState app;
 
   /// Mints root section ids for new documents. A parameter so a test can make
@@ -196,6 +199,23 @@ class WebworkGitHubActions
       WebworkPickElsewhere() => '',
     };
   }
+
+  /// D4 §5 — the Settings area's Add: a repository, or a folder in one,
+  /// through the GitHub place dialog. One tier here, so there is no sheet in
+  /// front of it (D3 §5).
+  @override
+  Future<WebworkStorageLocation?> pickLocation(BuildContext context) =>
+      showWebworkGitHubPlaceDialog(
+        context,
+        title: 'Add a GitHub repository',
+        note: _formatNote,
+      );
+
+  /// D4 §5 — a location the Settings area added or renamed, kept for the
+  /// session like every other entry here.
+  @override
+  Future<bool> registerLocation(WebworkStorageLocation location) =>
+      locations.register(location);
 
   /// Registers the repository folder [locator] sits in.
   ///

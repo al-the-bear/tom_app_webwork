@@ -217,30 +217,76 @@ class WebworkKeyController {
     final collaborationDefault = await store.loadCollaborationDefaultKey();
     final overrides = await store.loadOverrides();
     return WebworkKeyInventory(
-      hasDocumentDefault: documentDefault != null && !documentDefault.isEmpty,
-      hasCollaborationDefault:
-          collaborationDefault != null && !collaborationDefault.isEmpty,
-      overriddenLocators: overrides.keys.toList()..sort(),
+      documentDefault: WebworkKeyShape.of(documentDefault),
+      collaborationDefault: WebworkKeyShape.of(collaborationDefault),
+      overrides: {
+        for (final locator in overrides.keys.toList()..sort())
+          locator: ?WebworkKeyShape.of(overrides[locator]),
+      },
     );
+  }
+}
+
+/// What a held key is made of — a passphrase, a key file, or both — never
+/// what it is. The one thing about a key the Settings area may say (D4 §5).
+///
+/// The key file is named by its locator, which is what the `keys` group
+/// stores for it (D3 §1.3: the path is the reference, the bytes are the
+/// secret and are never stored), so naming it reveals nothing the group does
+/// not already hold in plain sight of its owner.
+class WebworkKeyShape {
+  final bool hasPassphrase;
+
+  /// Where the key file lives, or null for a passphrase alone.
+  final String? keyFileLocator;
+
+  const WebworkKeyShape({required this.hasPassphrase, this.keyFileLocator});
+
+  /// The shape of [material], or null when it states nothing.
+  static WebworkKeyShape? of(WebworkKeyMaterial? material) {
+    if (material == null || material.isEmpty) return null;
+    final passphrase = material.passphrase;
+    final keyFile = material.keyFileLocator;
+    return WebworkKeyShape(
+      hasPassphrase: passphrase != null && passphrase.isNotEmpty,
+      keyFileLocator: keyFile == null || keyFile.isEmpty ? null : keyFile,
+    );
+  }
+
+  /// The key file's own name, for a row that shows it.
+  String? get keyFileName {
+    final locator = keyFileLocator;
+    if (locator == null) return null;
+    final cut = locator.lastIndexOf(RegExp(r'[/\\]'));
+    return cut < 0 ? locator : locator.substring(cut + 1);
   }
 }
 
 /// The `keys` group described without a single key in it (D4 §5: "values
 /// never displayed").
 class WebworkKeyInventory {
-  /// Whether a P8 default document key is set.
-  final bool hasDocumentDefault;
+  /// The P8 default document key's shape, or null when none is set.
+  final WebworkKeyShape? documentDefault;
 
-  /// Whether the D11 §2.3 collaboration default key is set — absent, sidecars
-  /// open with the document default.
-  final bool hasCollaborationDefault;
+  /// The D11 §2.3 collaboration default key's shape, or null when none is
+  /// set — absent, sidecars open with the document default.
+  final WebworkKeyShape? collaborationDefault;
 
-  /// The files with a key of their own, sorted.
-  final List<String> overriddenLocators;
+  /// The files with a key of their own, by locator, sorted.
+  final Map<String, WebworkKeyShape> overrides;
 
   const WebworkKeyInventory({
-    required this.hasDocumentDefault,
-    required this.hasCollaborationDefault,
-    required this.overriddenLocators,
+    required this.documentDefault,
+    required this.collaborationDefault,
+    required this.overrides,
   });
+
+  /// Whether a P8 default document key is set.
+  bool get hasDocumentDefault => documentDefault != null;
+
+  /// Whether the D11 §2.3 collaboration default key is set.
+  bool get hasCollaborationDefault => collaborationDefault != null;
+
+  /// The files with a key of their own, sorted.
+  List<String> get overriddenLocators => overrides.keys.toList();
 }

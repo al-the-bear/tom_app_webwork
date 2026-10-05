@@ -256,6 +256,10 @@ class _LocatingActions extends _NoopActions implements WebworkLocationBrowser {
   @override
   Future<bool> forgetLocation(BuildContext context, String locator) async =>
       false;
+
+  @override
+  Future<bool> registerLocation(WebworkStorageLocation location) async =>
+      false;
 }
 
 /// A token keeper holding a token for a long host and account.

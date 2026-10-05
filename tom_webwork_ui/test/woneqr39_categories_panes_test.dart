@@ -187,6 +187,14 @@ class _Host implements WebworkShellActions, WebworkLocationBrowser {
     return true;
   }
 
+  @override
+  Future<bool> registerLocation(WebworkStorageLocation location) async {
+    locations
+      ..removeWhere((l) => l.locator == location.locator)
+      ..add(location);
+    return true;
+  }
+
   /// The host's open: its location picker, whose Forget is [forgetLocation].
   @override
   Future<void> openDocument(BuildContext context) async {

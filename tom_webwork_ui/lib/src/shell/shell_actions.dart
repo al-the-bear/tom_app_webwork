@@ -113,6 +113,35 @@ abstract interface class WebworkLocationBrowser {
   /// both Settings tabs (D4 §5) forget through the same scrub, so a location
   /// forgotten from one is gone from all of them.
   Future<bool> forgetLocation(BuildContext context, String locator);
+
+  /// Writes [location] into the `locations` group, replacing whatever was
+  /// held for its locator — a place the Settings area's Add chose, or a row
+  /// whose display name was edited (D4 §5, W15's ✎).
+  ///
+  /// Answers whether it was **persisted**, on the registry's own terms
+  /// (`WebworkLocationRegistry.register`): the location is registered for the
+  /// session either way, and only the caller with somewhere to say "not
+  /// saved" says it. Here rather than on the registry because the registry
+  /// is the host's — on the desktop it exists only once the settings
+  /// container is open — and this is the one write the shell makes to it.
+  Future<bool> registerLocation(WebworkStorageLocation location);
+}
+
+/// A host that can put up its place picker for the Settings area's Add
+/// (D4 §5, W15): the same choosing New and Open run, stopped at the place.
+///
+/// Its own interface, like `WebworkKeyFilePicker`, because the capability is
+/// the host's and not every [WebworkLocationBrowser] has it — a test host
+/// lists places it cannot choose — and the Settings area offers Add only
+/// where the bound actions are one. The desktop root offers a folder on this
+/// computer or a GitHub repository; the browser root a repository alone
+/// (D3 §5).
+abstract interface class WebworkLocationPicker {
+  /// A place to register — never a document — with the display name the
+  /// host would give it (the folder's own name, `owner/repo[/folder]` for a
+  /// repository), which the Settings area lets the user change before
+  /// registering. Null when the user chose none.
+  Future<WebworkStorageLocation?> pickLocation(BuildContext context);
 }
 
 /// A host that can put up the platform's file dialog for an executable: the

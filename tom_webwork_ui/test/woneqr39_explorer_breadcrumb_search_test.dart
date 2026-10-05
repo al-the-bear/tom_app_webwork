@@ -162,6 +162,10 @@ class _Host implements WebworkShellActions, WebworkLocationBrowser {
       false;
 
   @override
+  Future<bool> registerLocation(WebworkStorageLocation location) async =>
+      false;
+
+  @override
   Future<void> openDocument(BuildContext context) =>
       runWebworkOpen(context, pickLocator: (_) async => locB);
 

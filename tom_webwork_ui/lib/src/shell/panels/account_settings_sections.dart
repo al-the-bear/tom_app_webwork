@@ -11,6 +11,7 @@ import 'package:flutter/material.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 
 import '../../keys/key_controller.dart';
+import '../../keys/key_fields.dart';
 import '../../keys/token_keeper.dart';
 import '../../keys/token_prompt.dart';
 import '../app_state.dart';
@@ -225,6 +226,13 @@ class _TokenListState extends State<_TokenList> {
 /// collaboration file can use another key than the documents it annotates —
 /// and the files with a key of their own.
 ///
+/// Every editor here is `WebworkKeyFields`, the fields the W10/W11/W14 key
+/// dialogs share: a key may be a passphrase, a key file, or both, and the
+/// key file comes through the host's `WebworkKeyFilePicker` — where none is
+/// bound, only the passphrase is offered. What is stored for a key file is
+/// its path (D3 §1.3), which is also the one thing a row says about a held
+/// key beside the fact of it.
+///
 /// Absent on a build that opens no encrypted document: a key it holds would
 /// unlock nothing (the browser root registers no KDBX codec).
 class WebworkKeysSettingsSection extends StatelessWidget {
@@ -259,7 +267,7 @@ class _KeyListState extends State<_KeyList> {
   }
 
   Future<void> _setDocumentDefault() async {
-    final material = await _showDefaultKeyDialog(
+    final material = await _showKeyDialog(
       context,
       title: 'Default document key',
       explanation: 'New encrypted documents are offered this key, and any '
@@ -272,7 +280,7 @@ class _KeyListState extends State<_KeyList> {
   }
 
   Future<void> _setCollaborationDefault() async {
-    final material = await _showDefaultKeyDialog(
+    final material = await _showKeyDialog(
       context,
       title: 'Default collaboration key',
       explanation: 'Encrypted collaboration files — the comments and '
@@ -283,6 +291,35 @@ class _KeyListState extends State<_KeyList> {
     await widget.keys.setCollaborationDefaultKey(material);
     if (!mounted) return;
     _reload();
+  }
+
+  /// The per-file override editor: the same fields, kept by definition — the
+  /// row is on the list of remembered keys.
+  Future<void> _changeOverride(String locator) async {
+    final material = await _showKeyDialog(
+      context,
+      title: 'Key for ${_fileName(locator)}',
+      explanation: '$locator opens with this key instead of your default.',
+    );
+    if (material == null) return;
+    await widget.keys.registerOverride(locator, material, remember: true);
+    if (!mounted) return;
+    _reload();
+  }
+
+  static String _fileName(String locator) {
+    final cut = locator.lastIndexOf(RegExp(r'[/\\]'));
+    return cut < 0 ? locator : locator.substring(cut + 1);
+  }
+
+  /// What a row says about a held key: that it is held, and the key file it
+  /// names, if any (D3 §1.3 stores the path, so the path is not the secret).
+  static String _describe(WebworkKeyShape shape) {
+    final file = shape.keyFileName;
+    if (file == null) return webworkMaskedSecret;
+    return shape.hasPassphrase
+        ? '$webworkMaskedSecret · key file $file'
+        : 'Key file $file';
   }
 
   Future<void> _removeDocumentDefault() async {
@@ -331,17 +368,21 @@ class _KeyListState extends State<_KeyList> {
   Widget _defaultRow({
     required Key key,
     required String title,
-    required bool isSet,
+    required WebworkKeyShape? shape,
     required String unsetText,
     required VoidCallback onSet,
     required VoidCallback onRemove,
     required String keyName,
-  }) =>
-      ListTile(
+  }) {
+    final isSet = shape != null;
+    return ListTile(
         key: key,
         dense: true,
         title: Text(title),
-        subtitle: Text(isSet ? webworkMaskedSecret : unsetText),
+        subtitle: Text(
+          isSet ? _describe(shape) : unsetText,
+          key: Key('webwork-settings-key-$keyName-shape'),
+        ),
         trailing: Wrap(
           children: [
             TextButton(
@@ -359,6 +400,7 @@ class _KeyListState extends State<_KeyList> {
           ],
         ),
       );
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -384,7 +426,7 @@ class _KeyListState extends State<_KeyList> {
               _defaultRow(
                 key: const Key('webwork-settings-key-documents'),
                 title: 'Default document key',
-                isSet: inventory.hasDocumentDefault,
+                shape: inventory.documentDefault,
                 unsetText: 'Not set',
                 onSet: _setDocumentDefault,
                 onRemove: _removeDocumentDefault,
@@ -393,7 +435,7 @@ class _KeyListState extends State<_KeyList> {
               _defaultRow(
                 key: const Key('webwork-settings-key-collaboration'),
                 title: 'Default collaboration key',
-                isSet: inventory.hasCollaborationDefault,
+                shape: inventory.collaborationDefault,
                 unsetText: 'Not set — collaboration files use your document '
                     'key',
                 onSet: _setCollaborationDefault,
@@ -414,17 +456,32 @@ class _KeyListState extends State<_KeyList> {
                     'listed here.',
                   ),
                 ),
-              for (final locator in inventory.overriddenLocators)
+              for (final MapEntry(key: locator, value: shape)
+                  in inventory.overrides.entries)
                 ListTile(
                   key: Key('webwork-settings-key-override-$locator'),
                   dense: true,
                   title: Text(locator, overflow: TextOverflow.ellipsis),
-                  subtitle: const Text(webworkMaskedSecret),
-                  trailing: IconButton(
-                    key: Key('webwork-settings-key-override-remove-$locator'),
-                    tooltip: 'Remove',
-                    icon: const Icon(Icons.close, size: 18),
-                    onPressed: () => _removeOverride(locator),
+                  subtitle: Text(
+                    _describe(shape),
+                    key: Key('webwork-settings-key-override-$locator-shape'),
+                  ),
+                  trailing: Wrap(
+                    children: [
+                      TextButton(
+                        key: Key(
+                            'webwork-settings-key-override-change-$locator'),
+                        onPressed: () => _changeOverride(locator),
+                        child: const Text('Change'),
+                      ),
+                      IconButton(
+                        key: Key(
+                            'webwork-settings-key-override-remove-$locator'),
+                        tooltip: 'Remove',
+                        icon: const Icon(Icons.close, size: 18),
+                        onPressed: () => _removeOverride(locator),
+                      ),
+                    ],
                   ),
                 ),
             ],
@@ -436,94 +493,128 @@ class _KeyListState extends State<_KeyList> {
   }
 }
 
-/// Asks for a default key's passphrase, twice: a default is the key a new
-/// document is encrypted with, and a typo in it is a document nobody can open.
-Future<WebworkKeyMaterial?> _showDefaultKeyDialog(
+/// Asks for a key — a passphrase, a key file through the host's picker, or
+/// both — with the passphrase typed twice: what is set here is the key a
+/// document is encrypted with or opened by, and a typo in it is a document
+/// nobody can open.
+///
+/// The picker is the one the host behind [context] offers; the dialog's own
+/// route sits above the app scope, so it is found here and handed down with
+/// the context it was opened from.
+Future<WebworkKeyMaterial?> _showKeyDialog(
   BuildContext context, {
   required String title,
   required String explanation,
-}) =>
-    showDialog<WebworkKeyMaterial>(
-      context: context,
-      builder: (context) =>
-          _DefaultKeyDialog(title: title, explanation: explanation),
-    );
-
-class _DefaultKeyDialog extends StatefulWidget {
-  final String title;
-  final String explanation;
-
-  const _DefaultKeyDialog({required this.title, required this.explanation});
-
-  @override
-  State<_DefaultKeyDialog> createState() => _DefaultKeyDialogState();
+}) {
+  final keyFiles = webworkKeyFilePickerOf(context);
+  return showDialog<WebworkKeyMaterial>(
+    context: context,
+    builder: (_) => _KeyDialog(
+      title: title,
+      explanation: explanation,
+      keyFiles: keyFiles,
+      pickerContext: context,
+    ),
+  );
 }
 
-class _DefaultKeyDialogState extends State<_DefaultKeyDialog> {
-  final _passphrase = TextEditingController();
+class _KeyDialog extends StatefulWidget {
+  final String title;
+  final String explanation;
+  final WebworkKeyFilePicker? keyFiles;
+  final BuildContext pickerContext;
+
+  const _KeyDialog({
+    required this.title,
+    required this.explanation,
+    required this.keyFiles,
+    required this.pickerContext,
+  });
+
+  @override
+  State<_KeyDialog> createState() => _KeyDialogState();
+}
+
+class _KeyDialogState extends State<_KeyDialog> {
+  final _fields = WebworkKeyStepController();
   final _repeat = TextEditingController();
   String? _problem;
 
   @override
   void dispose() {
-    _passphrase.dispose();
+    _fields.dispose();
     _repeat.dispose();
     super.dispose();
   }
 
   void _submit() {
-    if (_passphrase.text.isEmpty) {
-      setState(() => _problem = 'Enter a passphrase.');
-      return;
-    }
-    if (_passphrase.text != _repeat.text) {
+    final material = _fields.material;
+    final passphrase = material.passphrase;
+    if (passphrase != null && passphrase != _repeat.text) {
       setState(() => _problem = 'The two passphrases differ.');
       return;
     }
-    Navigator.pop(context, WebworkKeyMaterial(passphrase: _passphrase.text));
+    if (!material.isResolvable) {
+      setState(() => _problem = widget.keyFiles == null
+          ? 'Enter a passphrase.'
+          : 'Enter a passphrase or choose a key file.');
+      return;
+    }
+    Navigator.pop(context, material);
   }
 
   @override
-  Widget build(BuildContext context) => AlertDialog(
-        key: const Key('webwork-settings-key-dialog'),
-        scrollable: true,
-        title: Text(widget.title),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(widget.explanation),
-            TextField(
-              key: const Key('webwork-settings-key-passphrase'),
-              controller: _passphrase,
-              obscureText: true,
-              autofocus: true,
-              decoration: const InputDecoration(labelText: 'Passphrase'),
-              onSubmitted: (_) => _submit(),
-            ),
-            TextField(
-              key: const Key('webwork-settings-key-repeat'),
-              controller: _repeat,
-              obscureText: true,
-              decoration: InputDecoration(
-                labelText: 'Passphrase again',
-                errorText: _problem,
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return AlertDialog(
+      key: const Key('webwork-settings-key-dialog'),
+      scrollable: true,
+      title: Text(widget.title),
+      content: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(widget.explanation),
+          WebworkKeyFields(
+            controller: _fields,
+            keyPrefix: 'webwork-settings-key',
+            keyFiles: widget.keyFiles,
+            pickerContext: widget.pickerContext,
+            offersRemember: false,
+            autofocus: true,
+            onSubmitted: _submit,
+          ),
+          TextField(
+            key: const Key('webwork-settings-key-repeat'),
+            controller: _repeat,
+            obscureText: true,
+            decoration: const InputDecoration(labelText: 'Passphrase again'),
+            onSubmitted: (_) => _submit(),
+          ),
+          if (_problem != null)
+            Padding(
+              padding: const EdgeInsets.only(top: 8),
+              child: Text(
+                _problem!,
+                key: const Key('webwork-settings-key-problem'),
+                style: theme.textTheme.bodySmall
+                    ?.copyWith(color: theme.colorScheme.error),
               ),
-              onSubmitted: (_) => _submit(),
             ),
-          ],
-        ),
-        actions: [
-          TextButton(
-            key: const Key('webwork-settings-key-cancel'),
-            onPressed: () => Navigator.pop(context),
-            child: const Text('Cancel'),
-          ),
-          FilledButton(
-            key: const Key('webwork-settings-key-confirm'),
-            onPressed: _submit,
-            child: const Text('Set key'),
-          ),
         ],
-      );
+      ),
+      actions: [
+        TextButton(
+          key: const Key('webwork-settings-key-cancel'),
+          onPressed: () => Navigator.pop(context),
+          child: const Text('Cancel'),
+        ),
+        FilledButton(
+          key: const Key('webwork-settings-key-confirm'),
+          onPressed: _submit,
+          child: const Text('Set key'),
+        ),
+      ],
+    );
+  }
 }

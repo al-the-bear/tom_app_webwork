@@ -69,6 +69,7 @@ class WebworkLocalFileActions
     implements
         WebworkShellActions,
         WebworkLocationBrowser,
+        WebworkLocationPicker,
         WebworkKeyFilePicker,
         WebworkExecutablePicker {
   final WebworkAppState app;
@@ -191,13 +192,54 @@ class WebworkLocalFileActions
       if (location != null) await registry.register(location);
       return;
     }
-    final folder = File(locator).parent.path;
+    await registry.register(_folderLocation(File(locator).parent.path));
+  }
+
+  /// D4 §5 — the Settings area's Add: the same sheet New and Open start
+  /// from, asking only "a folder or a repository?" — the registered rows are
+  /// left off it, since a place already registered is not one to add — then
+  /// the tier's own way of naming a place: the platform's directory dialog,
+  /// or the GitHub place dialog.
+  @override
+  Future<WebworkStorageLocation?> pickLocation(BuildContext context) async {
+    final pick = await showWebworkLocationPicker(
+      context,
+      locations: const [],
+      onForget: forgetLocation,
+      tiers: const [
+        WebworkStorageTier.localFolder,
+        WebworkStorageTier.gitHub,
+      ],
+    );
+    if (pick is! WebworkPickElsewhere || !context.mounted) return null;
+    switch (pick.tier) {
+      case WebworkStorageTier.gitHub:
+        return showWebworkGitHubPlaceDialog(
+          context,
+          title: 'Add a GitHub repository',
+        );
+      case WebworkStorageTier.localFolder:
+        final folder = await pickers.directory();
+        return folder == null ? null : _folderLocation(folder);
+    }
+  }
+
+  /// D4 §5 — a location the Settings area added or renamed. Before the
+  /// settings container has been read there is nothing to write to, and
+  /// "not saved" is the truthful answer.
+  @override
+  Future<bool> registerLocation(WebworkStorageLocation location) async {
+    final registry = locations;
+    if (registry == null) return false;
+    return registry.register(location);
+  }
+
+  /// A folder as a location, named by its own name — what the user calls it.
+  static WebworkStorageLocation _folderLocation(String folder) {
     final name = folder.split(Platform.pathSeparator).last;
-    await registry.register(
-      WebworkStorageLocation(
-        displayName: name.isEmpty ? folder : name,
-        locator: folder,
-      ),
+    return WebworkStorageLocation(
+      displayName: name.isEmpty ? folder : name,
+      locator: folder,
     );
   }
 

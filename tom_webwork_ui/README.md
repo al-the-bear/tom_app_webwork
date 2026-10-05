@@ -514,10 +514,13 @@ more than one document at once:
   Collapsing a dismissal into "somewhere else" would make Escape open a dialog,
   which is the opposite of what Escape means. The GitHub half of naming a place
   is shared too — `showWebworkGitHubLocatorDialog`, validated by the locator
-  parser, and `webworkGitHubFolderLocation`, what a document there registers —
-  and so is asking for an access token: the storage step every open, create
-  and save runs through prompts for a missing or refused token and keeps it
-  through `WebworkAppState.tokens`, the `WebworkTokenKeeper` the root binds.
+  parser, `webworkGitHubFolderLocation`, what a document there registers, and
+  `showWebworkGitHubPlaceDialog` / `webworkGitHubPlaceLocation`, a repository
+  or a folder in one with no document (the Settings area's Add; a document
+  name is refused there) — and so is asking for an access token: the storage
+  step every open, create and save runs through prompts for a missing or
+  refused token and keeps it through `WebworkAppState.tokens`, the
+  `WebworkTokenKeeper` the root binds.
 
   Forgetting a row is D3 §6's **"Forget this repo/location"**, a confirmed
   action: the host's `onForget` runs `runWebworkForgetLocation`, which surveys
@@ -897,14 +900,29 @@ today the device theme (`appearanceThemeMode`) over the synced
 
 **Locations** are listed on both tabs and forgotten through the host's one
 `WebworkLocationBrowser.forgetLocation`, which runs `runWebworkForgetLocation`
-— the same scrub the `locations` picker uses. **Tokens** come through
-`WebworkTokenKeeper` (`listTokens`, `storeToken`, `revokeToken`; a
-`WebworkTokenListing` names host and account and cannot carry a secret), are
-shown masked, replaced through an empty `showWebworkTokenDialog` and revoked
-after a question. **Keys** lists `WebworkKeyController.inventory()` — whether
-the document default and the D11 §2.3 collaboration default are set, and the
-files with their own key — and sets each default separately (passphrase typed
-twice), removes either, and removes a per-file key. No token or key value is
+— the same scrub the `locations` picker uses. The group is **edited** on "My
+settings" (W15's ⊕ ✎ ×): *Add…* runs the host's `WebworkLocationPicker` — the
+place picker New and Open use, stopped at the place; the desktop root offers
+a folder or a GitHub repository, the browser root a repository alone — then
+`showWebworkLocationNameDialog`, prefilled with the name the host gave the
+place; *Rename* on a row is the same dialog. Both write through
+`WebworkLocationBrowser.registerLocation` (keyed by locator) and tell the
+shell through `locationsChanged`, so the Explorer's LOCATIONS and the picker
+show the result at once. Add is offered only where the bound actions are a
+`WebworkLocationPicker`; a write the registry did not persist shows "Applied,
+but not saved". **Tokens** come through `WebworkTokenKeeper` (`listTokens`,
+`storeToken`, `revokeToken`; a `WebworkTokenListing` names host and account
+and cannot carry a secret), are shown masked, replaced through an empty
+`showWebworkTokenDialog` and revoked after a question. **Keys** lists
+`WebworkKeyController.inventory()` — the *shape* (`WebworkKeyShape`) of the
+document default, the D11 §2.3 collaboration default and each file's own key:
+whether it is set, and the key file it names, if any — and edits all three
+through `WebworkKeyFields`, the fields the W10/W11/W14 key dialogs share: a
+passphrase (typed twice), a key file through the host's `WebworkKeyFilePicker`,
+or both, with no "remember" row (what is set here is kept by definition). A
+key file is stored as its path (D3 §1.3) and a row names the file, never its
+location or a value. Where no picker is bound only the passphrase is offered.
+Either default and any per-file key can be removed. No token or key value is
 ever displayed. Keys is absent on a build with no KDBX codec, Tokens without a
 keeper, Locations on a host that keeps none.
 
@@ -1237,12 +1255,13 @@ The W11 key prompt (`showWebworkKeyDialog`, raised by `withWebworkKeyFlow`
 on open, create and save, and by `resolveWebworkKeyBlocks` for sync) names the
 file and its locator, says why no configured key opened it, and takes a
 passphrase and/or a key file with *Remember for this file*
-(`WebworkKeyFields`). A key file comes from the host: a composition root whose
-actions implement `WebworkKeyFilePicker` gets a *Key file* row — the desktop
-root through the platform's file dialog. A remembered override stores the key
-file's locator, not its bytes, and the settings container reads it again next
-session. The browser root has no KDBX codec, never reaches a key dialog, and
-implements no picker.
+(`WebworkKeyFields`; `offersRemember: false` leaves the checkbox out where
+the answer is given, as in the Settings editors). A key file comes from the
+host: a composition root whose actions implement `WebworkKeyFilePicker` gets a
+*Key file* row — the desktop root through the platform's file dialog. A
+remembered override stores the key file's locator, not its bytes, and the
+settings container reads it again next session. The browser root has no KDBX
+codec, never reaches a key dialog, and implements no picker.
 
 ## The password-strip warning (W13, D10 §4)
 
