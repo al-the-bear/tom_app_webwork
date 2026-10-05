@@ -43,11 +43,12 @@ class WebworkSheetCellView extends StatelessWidget {
     if (cell == null) return const SizedBox.shrink();
     switch (cell.kind) {
       case WebworkSheetCellKind.section:
-        // A section lays out at its natural height; the grid row is a
-        // fixed-height host, so the embed scrolls (and clips) within the
-        // cell instead of overflowing it. Through the embed view, so a cell
-        // that names an unloaded document loads it (D3 §2.4) and one that
-        // cannot resolve says why, as every other embed does.
+        // A section lays out at its natural height; the grid row is a host
+        // of a fixed height — 4× base by default, D7 §6 — so the embed
+        // scrolls (and clips) within the cell instead of overflowing it.
+        // Through the embed view, so a cell that names an unloaded document
+        // loads it (D3 §2.4) and one that cannot resolve says why, as every
+        // other embed does.
         return ClipRect(
           child: SingleChildScrollView(
             child: WebworkEmbedView(
@@ -64,8 +65,10 @@ class WebworkSheetCellView extends StatelessWidget {
         );
         // D7 §2.3: a cross-section reference is stored as its UUID and shown
         // by its target's headline.
-        final headlines =
-            webworkFormulaReferenceHeadlines(cell.formula!, scope.resolver);
+        final headlines = webworkFormulaReferenceHeadlines(
+          cell.formula!,
+          scope.resolver,
+        );
         if (headlines.isEmpty) return value;
         return Tooltip(
           key: Key('webwork-sheet-cell-refs-${address.encode()}'),
@@ -93,14 +96,27 @@ class WebworkSheetCellView extends StatelessWidget {
 /// cell sources through core, with references shifted. A row-number column
 /// leads the grid; dragging the divider under a row number writes the row's
 /// D7 §6 height, and resizing a column writes `columns.width`.
+///
+/// Every row is drawn at its D7 §6 height — `WebworkSheet.heightOf`: its
+/// `rows.height` override, else 4× [baseRowHeight] for a row holding a
+/// section cell, else the base — through the grid's per-row `PlutoRow.height`
+/// (the `tom_pluto_grid` fork, `pluto_grid_fork.yaml`).
 class WebworkSheetGrid extends StatefulWidget {
   /// The height a grid of [rows] rows takes where nothing bounds it (D6 §1):
   /// header plus rows plus the grid's own chrome, capped so a large sheet
-  /// embedded in a host is a scrolling band rather than the whole page.
-  static double embeddedHeight(int rows) {
+  /// embedded in a host is a scrolling band rather than the whole page. The
+  /// rows are counted at their D7 §6 heights when [sheet] is given, at the
+  /// base height otherwise.
+  static double embeddedHeight(int rows, {WebworkSheet? sheet}) {
     const chrome =
         2 * (PlutoGridSettings.gridPadding + PlutoGridSettings.gridBorderWidth);
-    final natural = PlutoGridSettings.rowTotalHeight * (rows + 1) + chrome;
+    var body = 0.0;
+    for (var r = 1; r <= rows; r++) {
+      body +=
+          (sheet?.heightOf(r, base: baseRowHeight) ?? baseRowHeight) +
+          PlutoGridSettings.rowBorderWidth;
+    }
+    final natural = PlutoGridSettings.rowTotalHeight + body + chrome;
     return natural < maxEmbeddedHeight ? natural : maxEmbeddedHeight;
   }
 
@@ -234,23 +250,24 @@ class WebworkSheetGridState extends State<WebworkSheetGrid> {
       return;
     }
     final cell = _commandCell;
-    report(WebworkBodyFocus(
-      kind: WebworkFocusKind.cell,
-      unit: cell.encode(),
-      perform: {
-        for (final action in webworkActionsIn(WebworkActionGroup.sheet))
-          action.id: () => restructure(webworkSheetShiftFor(action.id, cell)!),
-      },
-    ));
+    report(
+      WebworkBodyFocus(
+        kind: WebworkFocusKind.cell,
+        unit: cell.encode(),
+        perform: {
+          for (final action in webworkActionsIn(WebworkActionGroup.sheet))
+            action.id: () =>
+                restructure(webworkSheetShiftFor(action.id, cell)!),
+        },
+      ),
+    );
   }
 
   void _registerFrameCommands() {
     _withdrawFrameCommands?.call();
     _withdrawFrameCommands = widget.readOnly
         ? null
-        : widget.onFrameCommands?.call(
-            () => commandsAt(_commandCell),
-          );
+        : widget.onFrameCommands?.call(() => commandsAt(_commandCell));
   }
 
   /// Takes the engine from the shell's registry where there is one, so that an
@@ -463,8 +480,7 @@ class WebworkSheetGridState extends State<WebworkSheetGrid> {
           WebworkFrameCommand(
             id: action.id,
             label: webworkSheetActionLabel(action, address),
-            run: () =>
-                restructure(webworkSheetShiftFor(action.id, address)!),
+            run: () => restructure(webworkSheetShiftFor(action.id, address)!),
           ),
       if (formula != null)
         WebworkFrameCommand(
@@ -492,18 +508,20 @@ class WebworkSheetGridState extends State<WebworkSheetGrid> {
         items.add(const PopupMenuDivider());
       }
       group = command.group;
-      items.add(PopupMenuItem(
-        key: command.id == 'formula.show-as-dart'
-            ? const Key('webwork-sheet-show-as-dart')
-            : Key('webwork-sheet-command-${command.id}'),
-        value: command,
-        enabled: command.enabled,
-        // A right-click is a pointer's gesture, so the menu is a desktop
-        // one: dense enough that every group fits on a laptop screen. The
-        // frame's overflow menu, which is the touch path, keeps full height.
-        height: 36,
-        child: Text(command.label),
-      ));
+      items.add(
+        PopupMenuItem(
+          key: command.id == 'formula.show-as-dart'
+              ? const Key('webwork-sheet-show-as-dart')
+              : Key('webwork-sheet-command-${command.id}'),
+          value: command,
+          enabled: command.enabled,
+          // A right-click is a pointer's gesture, so the menu is a desktop
+          // one: dense enough that every group fits on a laptop screen. The
+          // frame's overflow menu, which is the touch path, keeps full height.
+          height: 36,
+          child: Text(command.label),
+        ),
+      );
     }
     final chosen = await showMenu<WebworkFrameCommand>(
       context: context,
@@ -520,13 +538,13 @@ class WebworkSheetGridState extends State<WebworkSheetGrid> {
   /// Copies [range] (D7 §5.4): the sources to the grid clipboard, the
   /// computed values as plain text to the system's.
   Future<void> copy(WebworkCellRect range) => WebworkSheetClipboard.put(
-        webworkCopySheetCells(
-          widget.section,
-          range,
-          engine: _engine,
-          resolver: widget.scope.documents,
-        ),
-      );
+    webworkCopySheetCells(
+      widget.section,
+      range,
+      engine: _engine,
+      resolver: widget.scope.documents,
+    ),
+  );
 
   /// Pastes the clipboard with its top-left at [at], as one undo entry.
   /// Returns whether the body changed. A refused paste — a section that
@@ -599,19 +617,19 @@ class WebworkSheetGridState extends State<WebworkSheetGrid> {
   }
 
   Future<void> _refuse(String title, String reason) => showDialog<void>(
-        context: context,
-        builder: (context) => AlertDialog(
-          key: const Key('webwork-sheet-refused'),
-          title: Text(title),
-          content: Text('Nothing was changed: $reason'),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.of(context).pop(),
-              child: const Text('OK'),
-            ),
-          ],
+    context: context,
+    builder: (context) => AlertDialog(
+      key: const Key('webwork-sheet-refused'),
+      title: Text(title),
+      content: Text('Nothing was changed: $reason'),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.of(context).pop(),
+          child: const Text('OK'),
         ),
-      );
+      ],
+    ),
+  );
 
   // -------------------------------------------------------------------------
   // Editing
@@ -627,8 +645,7 @@ class WebworkSheetGridState extends State<WebworkSheetGrid> {
     final cell = _sheet.cells[address];
     if (cell?.kind == WebworkSheetCellKind.section) return false;
     if (raw.isEmpty) {
-      return cell != null &&
-          clear(WebworkCellRect(address, address));
+      return cell != null && clear(WebworkCellRect(address, address));
     }
     _engine.setRaw(address, raw);
     _persist('Edit cell ${address.encode()}');
@@ -668,8 +685,8 @@ class WebworkSheetGridState extends State<WebworkSheetGrid> {
   /// **nothing** for a section cell, which has no text to edit (§5.2).
   String _plutoValueOf(CellAddress address) =>
       _sheet.cells[address]?.kind == WebworkSheetCellKind.section
-          ? ''
-          : rawOf(address);
+      ? ''
+      : rawOf(address);
 
   bool _isSectionCell(PlutoRow row, PlutoCell cell) {
     // The row's number is its header cell's value — PlutoGrid's own indexes
@@ -683,6 +700,33 @@ class WebworkSheetGridState extends State<WebworkSheetGrid> {
 
   // -------------------------------------------------------------------------
   // Heights and widths (D7 §6)
+
+  /// The height row [row] (1-based) is drawn at: `WebworkSheet.heightOf`.
+  double heightOf(int row) =>
+      _sheet.heightOf(row, base: WebworkSheetGrid.baseRowHeight);
+
+  /// What the grid's row carries as its own height: null where the row is
+  /// the base height, so a sheet without overrides or section rows keeps
+  /// the grid's fixed-extent list.
+  double? _rowHeightOverride(int row) {
+    final height = heightOf(row);
+    return height == WebworkSheetGrid.baseRowHeight ? null : height;
+  }
+
+  /// Draws row [row] at [height] while a divider drag lasts — the grid's own
+  /// row, not the document: the end of the drag writes, and the grid is
+  /// rebuilt from the sheet then. Null puts the row back at its stored
+  /// height (a cancelled drag).
+  void _previewRowHeight(int row, double? height) {
+    final manager = _stateManager;
+    if (manager == null) return;
+    for (final plutoRow in manager.refRows) {
+      // The row's number is its header cell's value (see `_isSectionCell`).
+      if ('${plutoRow.cells[_rowHeaderField]?.value}' != '$row') continue;
+      manager.setRowHeight(plutoRow, height ?? _rowHeightOverride(row));
+      return;
+    }
+  }
 
   /// Writes [height] as row [row]'s height — the end of a divider drag. One
   /// undo entry.
@@ -704,7 +748,8 @@ class WebworkSheetGridState extends State<WebworkSheetGrid> {
       if (column.field == _rowHeaderField) continue;
       final index = CellAddress.columnIndexFromLetters(column.field);
       if (index >= _sheet.columns.length) continue;
-      final stored = _sheet.columns[index].width ?? PlutoGridSettings.columnWidth;
+      final stored =
+          _sheet.columns[index].width ?? PlutoGridSettings.columnWidth;
       if ((column.width - stored).abs() >= 0.5) {
         resized.add((index, column.width.roundToDouble()));
       }
@@ -765,10 +810,9 @@ class WebworkSheetGridState extends State<WebworkSheetGrid> {
         cellPadding: EdgeInsets.zero,
         renderer: (rendererContext) => _RowHeader(
           row: rendererContext.rowIdx + 1,
-          height: () =>
-              _sheet.heightOf(rendererContext.rowIdx + 1,
-                  base: WebworkSheetGrid.baseRowHeight),
+          height: () => heightOf(rendererContext.rowIdx + 1),
           drag: _rowDrag,
+          onPreview: _previewRowHeight,
           onResized: editable ? setRowHeight : null,
         ),
       ),
@@ -796,9 +840,11 @@ class WebworkSheetGridState extends State<WebworkSheetGrid> {
           },
         ),
     ];
+    // Each row at its D7 §6 height; the grid lays the list out by them.
     final plutoRows = <PlutoRow>[
       for (var r = 1; r <= rows; r++)
         PlutoRow(
+          height: _rowHeightOverride(r),
           cells: {
             _rowHeaderField: PlutoCell(value: '$r'),
             for (final column in _sheet.columns)
@@ -867,7 +913,7 @@ class WebworkSheetGridState extends State<WebworkSheetGrid> {
         builder: (context, constraints) {
           if (!constraints.hasBoundedHeight) {
             return SizedBox(
-              height: WebworkSheetGrid.embeddedHeight(rows),
+              height: WebworkSheetGrid.embeddedHeight(rows, sheet: _sheet),
               child: resizable,
             );
           }
@@ -904,8 +950,9 @@ class WebworkSheetGridState extends State<WebworkSheetGrid> {
       onOpenSection: isSection && widget.scope.onOpenSection != null
           ? () => openSectionAt(address!)
           : null,
-      onPickReference:
-          pick == null ? null : () => pick(context, widget.section),
+      onPickReference: pick == null
+          ? null
+          : () => pick(context, widget.section),
     );
   }
 
@@ -965,8 +1012,10 @@ class WebworkSheetGridState extends State<WebworkSheetGrid> {
 
   void _onManagerChanged() {
     final manager = _stateManager;
-    final address =
-        _addressOf(manager?.currentColumn?.field, manager?.currentRowIdx);
+    final address = _addressOf(
+      manager?.currentColumn?.field,
+      manager?.currentRowIdx,
+    );
     // §5.2: a keystroke, Enter or F2 on a section cell would open PlutoGrid's
     // text editor over the section — read-only, by `checkReadOnly`, but an
     // empty box where the section was. The editor is never opened there.
@@ -1048,18 +1097,21 @@ class _GridAction extends PlutoGridShortcutAction {
 
 /// A row number, with the divider under it that D7 §6 drags.
 ///
-/// The height a drag reaches is shown while it lasts and written when it
+/// The height a drag reaches is shown while it lasts — as the number, and as
+/// the row itself, which [onPreview] redraws at it — and written when it
 /// ends; the row's stored height is the number's tooltip.
 class _RowHeader extends StatelessWidget {
   final int row;
   final double Function() height;
   final ValueNotifier<(int, double)?> drag;
+  final void Function(int row, double? height) onPreview;
   final bool Function(int row, double height)? onResized;
 
   const _RowHeader({
     required this.row,
     required this.height,
     required this.drag,
+    required this.onPreview,
     required this.onResized,
   });
 
@@ -1101,14 +1153,24 @@ class _RowHeader extends StatelessWidget {
                   final current = drag.value;
                   if (current == null) return;
                   final next = current.$2 + details.delta.dy;
-                  drag.value = (row, next < _minHeight ? _minHeight : next);
+                  final reached = next < _minHeight ? _minHeight : next;
+                  drag.value = (row, reached);
+                  onPreview(row, reached);
                 },
                 onVerticalDragEnd: (_) {
                   final reached = drag.value;
                   drag.value = null;
-                  if (reached != null) resize(row, reached.$2.roundToDouble());
+                  if (reached == null) return;
+                  // A write that changed nothing rebuilds nothing, so the
+                  // previewed row is put back at its stored height here.
+                  if (!resize(row, reached.$2.roundToDouble())) {
+                    onPreview(row, null);
+                  }
                 },
-                onVerticalDragCancel: () => drag.value = null,
+                onVerticalDragCancel: () {
+                  drag.value = null;
+                  onPreview(row, null);
+                },
               ),
             ),
           ),
@@ -1170,8 +1232,7 @@ Future<void> showWebworkFormulaAsDart(
           if (lowered != null)
             TextButton(
               key: const Key('webwork-sheet-dart-copy'),
-              onPressed: () =>
-                  Clipboard.setData(ClipboardData(text: lowered)),
+              onPressed: () => Clipboard.setData(ClipboardData(text: lowered)),
               child: const Text('Copy'),
             ),
           TextButton(

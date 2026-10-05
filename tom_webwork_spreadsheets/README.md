@@ -15,7 +15,8 @@ The **Flutter half of Webwork's spreadsheet content type**, and only that half
   another computing what it computed before. A PlutoGrid lays itself out to
   fill its constraints, so where nothing bounds the grid's height — an
   embedded sheet, or a sheet in another sheet's cell — it takes its rows' own
-  height, `WebworkSheetGrid.embeddedHeight(rows)`, capped at
+  height, `WebworkSheetGrid.embeddedHeight(rows, sheet:)` — the rows at
+  their §6 heights — capped at
   `maxEmbeddedHeight` above which it scrolls on its own (D6 §1).
 - **Formula bar** (D7 §5.1, `WebworkFormulaBar`) — above the grid wherever it
   is the section's editor (editable, with a bounded height: a tab; never in an
@@ -43,13 +44,24 @@ The **Flutter half of Webwork's spreadsheet content type**, and only that half
   `webworkFillSheetCells`); each paste or fill is one undo entry. Fill is a
   command over a selection; there is no drag handle.
 - **Row heights and column widths** (D7 §6) — a row-number column leads the
-  grid. Dragging the divider under a row number writes the row's
-  `rows.height`; the number's tooltip shows the row's height under §6 (its
+  grid. Every row is **drawn** at its §6 height (its `rows.height`
   override, else 4× base for a row holding a section cell, else base —
-  `WebworkSheet.heightOf`). A column resize writes `columns.width` when the
-  pointer lifts. Each is one undo entry. PlutoGrid 8.1 lays every row out at
-  one height, so the grid itself does not yet **draw** per-row heights; the
-  stored heights are document state either way.
+  `WebworkSheet.heightOf`), through the grid's per-row `PlutoRow.height`; a
+  section cell renders its section inside the taller row, clipped and
+  scrolling within it. Dragging the divider under a row number redraws the
+  row at the height the pointer reaches and writes it as the row's
+  `rows.height` when the pointer lifts; the number's tooltip shows the row's
+  height. A column resize writes `columns.width` when the pointer lifts.
+  Each is one undo entry. The stored heights are document state either way.
+- **The grid package** is `pluto_grid` 8.1.0 from the
+  `al-the-bear/tom_pluto_grid` fork, branch `tom/8.1.0-row-heights`:
+  upstream lays every row out at one fixed extent, and the fork adds the
+  per-row height. What the branch carries is recorded in
+  `pluto_grid_fork.yaml` and held by
+  `test/woneqrb11_fork_conformance_test.dart` (modelled on the documents
+  package's `appflowy_editor` fork record); the change is offered upstream as
+  a pull-request candidate, and the dependency goes back to pub.dev once a
+  release draws per-row heights.
 - **Commands** (D7 §5.3, `WebworkSheetGridState.commandsAt`) — one list, drawn
   both as the cell's context menu and, through
   `WebworkContentViewContext.onFrameCommands`, as the section frame's overflow
