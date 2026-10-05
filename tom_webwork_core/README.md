@@ -585,9 +585,11 @@ holder's, names another backend than the holder's
 script's DOM insert, whose sinks carry the run's document locator) and never
 resolves on load, whatever is open. Another GitHub repository is the same
 backend. `WebworkReferenceResolution.unresolvedFrom` says why any reference
-does not resolve — `crossBackend`, `notLoaded` or `missingSection` — and is
-what the serialize visitor's markers and warnings, and the shell's frame and
-Explorer, render from. A crossing is not reported in `unloadedDocuments`:
+does not resolve — `crossBackend`, `notLoaded`, `missingSection` or
+`unreadablePart` (the section is bound to a part that could not be read,
+D33 §2.5, with the `WebworkPartLoadError` attached) — and is what the
+serialize visitor's markers and warnings, and the shell's frame and Explorer,
+render from. A crossing is not reported in `unloadedDocuments`:
 loading cannot resolve it.
 
 **Totality is not enough on its own**, which is the one thing that registry
@@ -1240,7 +1242,16 @@ line, and both stores turn that into a **per-part** load error
 (`WebworkDocument.partLoadErrors`, each a `WebworkPartLoadError` naming the
 container, the part file or entry UUID, the line and the cause) while the rest
 of the document loads. Saving back into the same container leaves the broken
-part — file and manifest binding, or KDBX entry — exactly as it was.
+part — file and manifest binding, or KDBX entry — exactly as it was; a save
+into another container cannot carry it, and the error stays on the document
+(a clone carries it too) for a UI to say so. A reference to the section
+resolves to nothing, and `unresolvedFrom` reports it as `unreadablePart`
+with the error attached, so a renderer can tell a file to mend from a
+reference to fix. **The root part is the exception**: a document whose root
+cannot be read has nothing to open, so both stores refuse the load with a
+`WebworkFormatException` (`WebworkPartLoadError.rootRefusal`) whose
+`location` is the container and whose message names the part, the line and
+the cause — rather than loading a document whose `root` throws later.
 
 ## What a bundle left out (D1 §5.3, §9.3)
 
@@ -1299,7 +1310,8 @@ constraining the nine it knows.
 section entry, is refused on load with a `WebworkFormatException` naming the
 container; a save of a document whose root is not one of its sections is
 refused the same way, before anything is written (§2.1, §5.3). A root part
-that failed to load (D33 §2.5) still counts as present.
+that fails to load (D33 §2.5) is refused the same way too, naming the part and
+the line.
 
 **Case is never identity.** Every section UUID a store reads — manifest keys
 and `root`, a fragment's `id`, the UUID part of a `$ref`, the KDBX
@@ -1994,6 +2006,7 @@ map is **data**: nothing is interpolated into a sentence on the way in.
 | `document.key.required` | info | `WebworkDocumentStore` | A KDBX container needed a key this device did not hold, so the P8 prompt follows: `locator`, `step` |
 | `document.open.failed`, `document.create.failed`, `document.save.failed`, `document.convert.failed` | warn when retryable, else error | the shell's storage step | The backend refused: `locator`, `step`, `error`, `cause` (for a commit that did not land), `retryable`, `kind` and `retryAfterMs` for a rate limit |
 | `document.opened.incomplete` | info | the shell | A document opened with sections it could not resolve: `locator`, `sections` |
+| `document.part.unreadable` | warn | the shell | A document opened with parts that could not be read (D33 §2.5), on every open: `locator`, `parts` (each a `section` id and a `line`) |
 | `workspace.restore.skipped` | warn | the shell's start-up restore | A document the stored D4 §2.2 arrangement names was not reopened — it needed a key or a token, which a restore never prompts for, or it could not be opened: `locator` |
 | `document.reverse` | error | the undo stack | An undo or redo the document refused: `error` |
 | `sync.cycle` | debug when nothing moved; info; warn when refused or conflicted | `WebworkSyncEngine` | One D28 cycle: `locator`, `outcome` (`synced`, `journaled`, `unqueued` — offline and the journal refused it too, `rate-limited`, `unreachable`, `contended`, `key-required`, `failed`), `pulled`, `pushed`, `journalDrained`, `conflicts`, `pending`, `error`, `kind`, `until` |

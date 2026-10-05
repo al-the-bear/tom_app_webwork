@@ -496,7 +496,20 @@ class _TreeRowState extends State<_TreeRow> {
               ),
             )
           else if (node.unresolvedMessage case final why?)
-            Tooltip(message: why, child: Icon(_iconFor(node), size: 16))
+            Tooltip(
+              message: why,
+              child: Icon(
+                _iconFor(node),
+                // A slot whose part could not be read (D33 §2.5) is marked
+                // apart from a broken reference: the section is in the
+                // container, and the file is what needs mending.
+                key: node.unresolvedReason ==
+                        WebworkUnresolvedReason.unreadablePart
+                    ? Key('webwork-tree-unreadable-${node.sectionId}')
+                    : null,
+                size: 16,
+              ),
+            )
           else
             Icon(_iconFor(node), size: 16),
           const SizedBox(width: 6),
@@ -757,6 +770,9 @@ class _TreeRowState extends State<_TreeRow> {
   }
 
   static IconData _iconFor(WebworkTreeNode node) {
+    if (node.unresolvedReason == WebworkUnresolvedReason.unreadablePart) {
+      return Icons.error_outline;
+    }
     if (node.unresolved) return Icons.link_off;
     switch (node.type) {
       case WebworkSectionType.container:

@@ -1276,6 +1276,37 @@ workspace in a session, naming the sections by headline. It is a notice and
 not a dialog, because nothing can be chosen. A document reopened in the same
 session says nothing further; a new session says it again.
 
+## A document with parts that could not be read (D33 §2.5)
+
+A container whose part is hand-broken — a tab in a block scalar's
+indentation — opens without that section (`WebworkDocument.partLoadErrors`).
+When it enters the workspace, `WebworkAppState` reports **one notice per
+document, on every open**, naming each part, its line and the cause, logged
+as `document.part.unreadable` with the locator, the section ids and the lines.
+Every open rather than once per session, because the broken part is still in
+the container and its section is still missing from what is shown; a notice
+said once would leave the next open looking whole. A Save as moving the
+document to another locator does not repeat it.
+
+The missing slot is marked where it is drawn. The Explorer row reads *section
+could not be read* with an error icon (`webwork-tree-unreadable-<id>`) rather
+than the broken-reference link icon, and its tooltip carries the part, the
+line and the cause; the section frame draws the same marker
+(`webwork-embed-unresolved-unreadablePart`), with no retry, because the part is
+mended on disk and the document reopened. Both read from
+`unresolvedFrom`'s `unreadablePart` reason.
+
+The document is saved as usual — the store leaves the broken part exactly as
+it is — but a Save as into another container cannot carry the part, and the
+W14 dialog says so (`webwork-save-as-unreadable`) before the place is asked
+for. A statement rather than a confirmation: Cancel is the alternative. The
+model keeps the errors after the move, so the slot stays marked and its
+tooltip still names the source container, where the part is.
+
+**A broken root fails the open.** With no root there is nothing to show, so
+both stores refuse the load naming the container, the part and the line, and
+the open reports it through the ordinary storage-failure dialog.
+
 ## A row or column operation across documents (D7 §6)
 
 `runWebworkSheetShift` performs a D7 §6 insert or delete as **one** entry in the

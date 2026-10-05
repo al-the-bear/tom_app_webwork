@@ -633,11 +633,15 @@ class _WebworkEmbedViewState extends State<WebworkEmbedView> {
         WebworkUnresolvedReason.notLoaded => Icons.cloud_queue_outlined,
         WebworkUnresolvedReason.missingSection => Icons.link_off,
         WebworkUnresolvedReason.crossBackend => Icons.block,
+        WebworkUnresolvedReason.unreadablePart => Icons.error_outline,
       },
       label: switch (miss.reason) {
         WebworkUnresolvedReason.notLoaded => 'not loaded — ${miss.label}',
         WebworkUnresolvedReason.missingSection => 'not there — ${miss.label}',
         WebworkUnresolvedReason.crossBackend => miss.label,
+        // Already "could not be read": the part, line and cause are the
+        // tooltip (D33 §2.5).
+        WebworkUnresolvedReason.unreadablePart => miss.label,
       },
       depth: widget.depth,
       openLabel: '${miss.message}. Tap to try again.',
@@ -645,8 +649,10 @@ class _WebworkEmbedViewState extends State<WebworkEmbedView> {
       action: Icons.refresh,
       actionKey: const Key('webwork-embed-retry'),
     );
-    // A reference across backends never resolves in 1.0: nothing to retry.
-    return miss.reason == WebworkUnresolvedReason.crossBackend
+    // A reference across backends never resolves in 1.0, and a part that
+    // could not be read is mended on disk and reopened: nothing to retry.
+    return miss.reason == WebworkUnresolvedReason.crossBackend ||
+            miss.reason == WebworkUnresolvedReason.unreadablePart
         ? Tooltip(
             message: miss.message,
             child: _EmbedMarker(

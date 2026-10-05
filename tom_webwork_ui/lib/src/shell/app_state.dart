@@ -275,6 +275,45 @@ class WebworkAppState extends ChangeNotifier {
     // started, and that pass ends in one.
   }
 
+  /// Says that parts of the container [document] was read from could not be
+  /// read (D33 §2.5), naming each part, its line and the cause.
+  ///
+  /// **On every open**, unlike [_reportStripped]: a stripped section is gone
+  /// and the sentence is a fact about the past, whereas a broken part is still
+  /// in the container, its section is still missing from what is shown, and
+  /// the file is still waiting to be mended. A notice that said it once would
+  /// leave the next open looking whole.
+  ///
+  /// Shown and logged from one notice (D3 §7). The log carries the locator,
+  /// the section ids and the lines — not the part names, which in a bundle
+  /// are built from the headline — and never the cause's text.
+  void _reportPartLoadErrors(String locator, WebworkDocument document) {
+    final errors = document.partLoadErrors;
+    if (errors.isEmpty) return;
+    final count = errors.length;
+    final notice = WebworkDiagnosticNotice(
+      operation: 'document.part.unreadable',
+      fields: {
+        'locator': locator,
+        'parts': [
+          for (final error in errors)
+            {'section': error.sectionId, 'line': error.line},
+        ],
+      },
+      message: '${count == 1 ? 'A part' : '$count parts'} of "$locator" could '
+          'not be read, so ${count == 1 ? 'its section is' : 'their sections '
+              'are'} not shown: '
+          '${errors.map((e) => e.detail).join('; ')}. '
+          '${count == 1 ? 'It is' : 'They are'} left as ${count == 1 ? 'it '
+              'is' : 'they are'} when the document is saved here; fix the '
+          '${count == 1 ? 'part' : 'parts'} and reopen the document.',
+    );
+    diagnostics.log(notice.event);
+    _notices.add(notice);
+    // No `notifyListeners`: as [_reportStripped], this runs inside the pass a
+    // workspace change started, and that pass ends in one.
+  }
+
   /// Returns the pending notices and empties the queue.
   List<WebworkDiagnosticNotice> takeNotices() {
     if (_notices.isEmpty) return const [];
@@ -813,7 +852,12 @@ class WebworkAppState extends ChangeNotifier {
     if (carried != null && !identical(carried.document, document)) {
       carried.dispose();
     }
-    _undo[locator] = carried != null && identical(carried.document, document)
+    final relocated = carried != null && identical(carried.document, document);
+    // A model newly bound — an open, or a document opened over itself — and
+    // not one a Save as moved here: the W14 dialog already said the part was
+    // not carried.
+    if (!relocated) _reportPartLoadErrors(locator, document);
+    _undo[locator] = relocated
         ? carried
         : WebworkUndoStack(
             document,

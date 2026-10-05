@@ -16,6 +16,7 @@
 library;
 
 import 'document.dart';
+import 'errors.dart';
 import 'locator.dart';
 import 'ref.dart';
 
@@ -100,8 +101,7 @@ extension WebworkReferenceResolution on WebworkDocumentResolver {
     if (ref.isInternal) {
       return holder.sections.containsKey(ref.sectionId)
           ? null
-          : WebworkUnresolvedReference(
-              ref, WebworkUnresolvedReason.missingSection);
+          : _absent(ref, holder);
     }
     final written = ref.documentLocator!;
     final crossing = crossBackendFrom(holder, written);
@@ -123,9 +123,33 @@ extension WebworkReferenceResolution on WebworkDocumentResolver {
     }
     return document.sections.containsKey(ref.sectionId)
         ? null
-        : WebworkUnresolvedReference(
-            ref, WebworkUnresolvedReason.missingSection,
-            locator: locator);
+        : _absent(ref, document, locator: locator);
+  }
+
+  /// Why [document] holds no section [ref] names: the part it is stored in
+  /// could not be read (D33 §2.5, `WebworkDocument.partLoadErrors`), or there
+  /// is no such section. Told apart because only one of the two is a broken
+  /// reference an author can mend — the other is a file to fix.
+  static WebworkUnresolvedReference _absent(
+    WebworkRef ref,
+    WebworkDocument document, {
+    String? locator,
+  }) {
+    for (final error in document.partLoadErrors) {
+      if (error.sectionId == ref.sectionId) {
+        return WebworkUnresolvedReference(
+          ref,
+          WebworkUnresolvedReason.unreadablePart,
+          locator: locator,
+          partLoadError: error,
+        );
+      }
+    }
+    return WebworkUnresolvedReference(
+      ref,
+      WebworkUnresolvedReason.missingSection,
+      locator: locator,
+    );
   }
 }
 
@@ -142,6 +166,12 @@ enum WebworkUnresolvedReason {
   /// The document is there and holds no such section: a broken reference,
   /// which only an author can mend.
   missingSection,
+
+  /// The document is there and binds the section to a part that could not be
+  /// read (D33 §2.5): the section exists in the container and is absent from
+  /// the model. Neither loading nor authoring helps — the part has to be
+  /// mended where it is stored, and the document reopened.
+  unreadablePart,
 }
 
 /// A reference that does not resolve, with the reason.
@@ -157,11 +187,16 @@ class WebworkUnresolvedReference {
   /// The crossing, for [WebworkUnresolvedReason.crossBackend].
   final WebworkCrossBackendReference? crossBackend;
 
+  /// The load error, for [WebworkUnresolvedReason.unreadablePart]: the part,
+  /// the line and the cause.
+  final WebworkPartLoadError? partLoadError;
+
   const WebworkUnresolvedReference(
     this.ref,
     this.reason, {
     this.locator,
     this.crossBackend,
+    this.partLoadError,
   });
 
   /// The placeholder text a renderer draws in the reference's place.
@@ -172,6 +207,8 @@ class WebworkUnresolvedReference {
           'reference to an unopened document: ${ref.encode()}',
         WebworkUnresolvedReason.missingSection =>
           'unresolved reference: ${ref.encode()}',
+        WebworkUnresolvedReason.unreadablePart =>
+          'section could not be read: ${ref.encode()}',
       };
 
   /// The reason in a sentence, for a tooltip or a warning.
@@ -182,6 +219,10 @@ class WebworkUnresolvedReference {
               'which is not loaded; its content was not included.',
         WebworkUnresolvedReason.missingSection =>
           'Unresolved reference ${ref.encode()}',
+        WebworkUnresolvedReason.unreadablePart =>
+          'Section ${ref.encode()} could not be read — '
+              '${partLoadError!.message}. Fix the part where it is stored '
+              'and reopen the document.',
       };
 
   @override

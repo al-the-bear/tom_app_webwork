@@ -105,6 +105,7 @@ Future<WebworkConversionResult?> runWebworkSaveAs(
     source: from,
     formats: webworkWritableFormats(app.lifecycle.store),
     passwordSections: stripped.length,
+    unreadableParts: open.document.partLoadErrors.length,
     hasDefaultKey: app.keys.provider.hasDefault,
     keyFiles: webworkKeyFilePickerOf(context),
   );
@@ -278,14 +279,19 @@ Future<void> showWebworkSaveAsRefused(BuildContext context, String reason) =>
 /// [formats] are the ones this build can write ([webworkWritableFormats]).
 /// [passwordSections] is how many a plaintext target would strip; the line
 /// that says so is the W14 half of the warning, and W13 asks for the
-/// confirmation once the place is known. [hasDefaultKey] decides whether the
-/// P8 default document key can be chosen; [keyFiles] is the host's key-file
+/// confirmation once the place is known. [unreadableParts] is how many parts
+/// of the source could not be read (D33 §2.5): the copy cannot carry them,
+/// and the dialog says so — a statement, not a confirmation, because the
+/// alternative to proceeding is leaving the document where it is, which the
+/// Cancel button already offers. [hasDefaultKey] decides whether the P8
+/// default document key can be chosen; [keyFiles] is the host's key-file
 /// picker (`WebworkKeyStep`).
 Future<WebworkSaveAsRequest?> showWebworkSaveAsDialog(
   BuildContext context, {
   required String source,
   required Set<WebworkDocumentFormat> formats,
   required int passwordSections,
+  required int unreadableParts,
   required bool hasDefaultKey,
   WebworkKeyFilePicker? keyFiles,
 }) =>
@@ -295,6 +301,7 @@ Future<WebworkSaveAsRequest?> showWebworkSaveAsDialog(
         source: source,
         formats: formats,
         passwordSections: passwordSections,
+        unreadableParts: unreadableParts,
         hasDefaultKey: hasDefaultKey,
         keyFiles: keyFiles,
         pickerContext: context,
@@ -305,6 +312,7 @@ class _SaveAsDialog extends StatefulWidget {
   final String source;
   final Set<WebworkDocumentFormat> formats;
   final int passwordSections;
+  final int unreadableParts;
   final bool hasDefaultKey;
   final WebworkKeyFilePicker? keyFiles;
   final BuildContext pickerContext;
@@ -313,6 +321,7 @@ class _SaveAsDialog extends StatefulWidget {
     required this.source,
     required this.formats,
     required this.passwordSections,
+    required this.unreadableParts,
     required this.hasDefaultKey,
     required this.keyFiles,
     required this.pickerContext,
@@ -429,6 +438,22 @@ class _SaveAsDialogState extends State<_SaveAsDialog> {
                   '; converting back does not restore '
                   '${widget.passwordSections == 1 ? 'it' : 'them'}.',
                   key: const Key('webwork-save-as-strip'),
+                  style: small,
+                ),
+              ),
+            if (widget.unreadableParts > 0)
+              Padding(
+                padding: const EdgeInsets.only(top: 4),
+                child: Text(
+                  '⚠ ${widget.unreadableParts == 1 ? 'One part of this '
+                      'document could not be read, and the copy cannot carry '
+                      'it: its section will not be in the copy. The original '
+                      'keeps the part' : '${widget.unreadableParts} parts of '
+                      'this document could not be read, and the copy cannot '
+                      'carry them: their sections will not be in the copy. '
+                      'The original keeps the parts'} as ${widget
+                      .unreadableParts == 1 ? 'it is' : 'they are'}.',
+                  key: const Key('webwork-save-as-unreadable'),
                   style: small,
                 ),
               ),
