@@ -1,9 +1,12 @@
-/// The D35 §10 `agentTools` group: the budgets a script an agent runs is held
-/// to, how long the §6 audit trail is kept, the way into its viewer, and what
-/// allowing an agent to run a script means.
+/// The D35 §10 `agentTools` group: the master switch for the agent surface,
+/// the default scope an invocation is minted with, the budgets a script an
+/// agent runs is held to, how long the §6 audit trail is kept, the way into
+/// its viewer, and what allowing an agent to run a script means.
 ///
-/// **Absent when no script host is linked** — with nothing that can run a
-/// script, a budget for one governs nothing.
+/// **The budgets are absent when no script host is linked** — with nothing
+/// that can run a script, a budget for one governs nothing. The rest is always
+/// here: the switch is how the agent surface is turned back on, so it cannot
+/// disappear with it.
 ///
 /// There is no switch here that lets agents run scripts, by design: consent is
 /// asked for each time (D35 §5.2), so this section can only say what that
@@ -25,19 +28,29 @@ class WebworkAgentToolsSettingsSection extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final app = WebworkAppState.of(context);
-    if (!app.scripts.isAvailable) return const SizedBox.shrink();
     return ListenableBuilder(
       listenable: app.ai,
-      builder: (context, _) => _AgentToolFields(ai: app.ai, audit: app.audit),
+      builder: (context, _) => _AgentToolFields(
+        ai: app.ai,
+        audit: app.audit,
+        scripts: app.scripts.isAvailable,
+      ),
     );
   }
 }
 
 class _AgentToolFields extends StatefulWidget {
-  const _AgentToolFields({required this.ai, required this.audit});
+  const _AgentToolFields({
+    required this.ai,
+    required this.audit,
+    required this.scripts,
+  });
 
   final WebworkAiController ai;
   final WebworkAuditLog audit;
+
+  /// Whether a script host is linked, and the budgets govern anything.
+  final bool scripts;
 
   @override
   State<_AgentToolFields> createState() => _AgentToolFieldsState();
@@ -55,8 +68,9 @@ class _AgentToolFieldsState extends State<_AgentToolFields> {
   void initState() {
     super.initState();
     _steps = TextEditingController(text: '${_settings.scriptStepBudget}');
-    _seconds =
-        TextEditingController(text: '${_settings.scriptTimeBudget.inSeconds}');
+    _seconds = TextEditingController(
+      text: '${_settings.scriptTimeBudget.inSeconds}',
+    );
     _days = TextEditingController(text: '${_settings.auditRetention.inDays}');
   }
 
@@ -67,6 +81,15 @@ class _AgentToolFieldsState extends State<_AgentToolFields> {
     _days.dispose();
     super.dispose();
   }
+
+  void _setEnabled(bool enabled) =>
+      widget.ai.applyAgentToolSettings(_settings.copyWith(enabled: enabled));
+
+  void _setAllowWrite(bool allowWrite) => widget.ai.applyAgentToolSettings(
+    _settings.copyWith(
+      defaultScope: WebworkAgentDefaultScope(allowWrite: allowWrite),
+    ),
+  );
 
   void _apply() {
     final steps = int.tryParse(_steps.text.trim());
@@ -82,11 +105,13 @@ class _AgentToolFieldsState extends State<_AgentToolFields> {
       return;
     }
     setState(() => _problem = null);
-    widget.ai.applyAgentToolSettings(_settings.copyWith(
-      scriptStepBudget: steps,
-      scriptTimeBudget: Duration(seconds: seconds),
-      auditRetention: Duration(days: days),
-    ));
+    widget.ai.applyAgentToolSettings(
+      _settings.copyWith(
+        scriptStepBudget: steps,
+        scriptTimeBudget: Duration(seconds: seconds),
+        auditRetention: Duration(days: days),
+      ),
+    );
   }
 
   @override
@@ -100,48 +125,77 @@ class _AgentToolFieldsState extends State<_AgentToolFields> {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           const WebworkSettingsHeading('Agent tools', padding: EdgeInsets.zero),
-          const SizedBox(height: 4),
-          const Text(
-            'When you allow an agent to run a script for an action, the run is '
-            'stopped and undone once it makes more changes, or takes longer, '
-            'than these budgets.',
+          SwitchListTile(
+            key: const Key('webwork-agent-tools-enabled'),
+            contentPadding: EdgeInsets.zero,
+            value: _settings.enabled,
+            onChanged: _setEnabled,
+            title: const Text('Let an agent work on documents'),
+            subtitle: const Text(
+              'Off, the agent action is not offered and no AI request carries '
+              'document tools.',
+            ),
           ),
-          const SizedBox(height: 8),
-          Row(
-            children: [
-              Expanded(
-                child: TextField(
-                  key: const Key('webwork-agent-step-budget'),
-                  controller: _steps,
-                  keyboardType: TextInputType.number,
-                  decoration: const InputDecoration(
-                    labelText: 'Most changes per run',
-                  ),
-                  onSubmitted: (_) => _apply(),
-                ),
-              ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: TextField(
-                  key: const Key('webwork-agent-time-budget'),
-                  controller: _seconds,
-                  keyboardType: TextInputType.number,
-                  decoration: const InputDecoration(
-                    labelText: 'Longest run, in seconds',
-                  ),
-                  onSubmitted: (_) => _apply(),
-                ),
-              ),
-              const SizedBox(width: 12),
-              TextButton(
-                key: const Key('webwork-agent-budgets-apply'),
-                onPressed: _apply,
-                child: const Text('Apply'),
-              ),
-            ],
+          SwitchListTile(
+            key: const Key('webwork-agent-tools-allow-write'),
+            contentPadding: EdgeInsets.zero,
+            value: _settings.defaultScope.allowWrite,
+            onChanged: _settings.enabled ? _setAllowWrite : null,
+            title: const Text('Agents may change documents'),
+            subtitle: const Text(
+              'Off, an agent can read and search but every change it asks '
+              'for is refused.',
+            ),
           ),
+          if (widget.scripts) ...[
+            const SizedBox(height: 8),
+            const Text(
+              'When you allow an agent to run a script for an action, the run is '
+              'stopped and undone once it makes more changes, or takes longer, '
+              'than these budgets.',
+            ),
+            const SizedBox(height: 8),
+            Row(
+              children: [
+                Expanded(
+                  child: TextField(
+                    key: const Key('webwork-agent-step-budget'),
+                    controller: _steps,
+                    keyboardType: TextInputType.number,
+                    decoration: const InputDecoration(
+                      labelText: 'Most changes per run',
+                    ),
+                    onSubmitted: (_) => _apply(),
+                  ),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: TextField(
+                    key: const Key('webwork-agent-time-budget'),
+                    controller: _seconds,
+                    keyboardType: TextInputType.number,
+                    decoration: const InputDecoration(
+                      labelText: 'Longest run, in seconds',
+                    ),
+                    onSubmitted: (_) => _apply(),
+                  ),
+                ),
+                const SizedBox(width: 12),
+                TextButton(
+                  key: const Key('webwork-agent-budgets-apply'),
+                  onPressed: _apply,
+                  child: const Text('Apply'),
+                ),
+              ],
+            ),
+          ],
           const SizedBox(height: 8),
-          Row(
+          // A Wrap, not a Row: the section is always shown now, and the
+          // settings panel is narrow on every layout.
+          Wrap(
+            spacing: 12,
+            runSpacing: 8,
+            crossAxisAlignment: WrapCrossAlignment.end,
             children: [
               SizedBox(
                 width: 240,
@@ -155,7 +209,6 @@ class _AgentToolFieldsState extends State<_AgentToolFields> {
                   onSubmitted: (_) => _apply(),
                 ),
               ),
-              const SizedBox(width: 12),
               TextButton.icon(
                 key: const Key('webwork-agent-audit-open'),
                 icon: const Icon(Icons.fact_check_outlined),
@@ -165,11 +218,12 @@ class _AgentToolFieldsState extends State<_AgentToolFields> {
             ],
           ),
           if (_problem != null)
-            Text(_problem!,
-                style: TextStyle(color: theme.colorScheme.error)),
+            Text(_problem!, style: TextStyle(color: theme.colorScheme.error)),
           if (persisted == false)
-            const Text('Applied, but not saved: there is nowhere to keep '
-                'settings on this device yet.'),
+            const Text(
+              'Applied, but not saved: there is nowhere to keep '
+              'settings on this device yet.',
+            ),
           const SizedBox(height: 12),
           Text('What allowing it means', style: theme.textTheme.labelLarge),
           const SizedBox(height: 4),

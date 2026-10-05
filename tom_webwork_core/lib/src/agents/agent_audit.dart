@@ -463,12 +463,31 @@ void webworkAuditDocumentResolved(String locator) =>
 void webworkAuditScriptRun(WebworkAuditScriptRun run) =>
     (Zone.current[_recordingKey] as WebworkAuditRecording?)?._scriptRun(run);
 
+/// Runs [body] as calls arriving on [entry]: every §6 entry a tool call made
+/// inside it records carries that `entry` (D35 §6.2).
+///
+/// **The presentation stamps it, not the caller.** The surface a call arrives
+/// on is a property of the presentation, so `WebworkInProcessMcpServer` wraps
+/// its own dispatch in this, and a context cannot be built that would make an
+/// MCP call record as a native one. Outside any presentation — a script's
+/// agents corpus — calls record as [WebworkAuditEntryPoint.agent].
+T webworkAuditEntering<T>(WebworkAuditEntryPoint entry, T Function() body) =>
+    runZoned(body, zoneValues: {_entryPointKey: entry});
+
+/// Tells the tool call running now that its writes are **one** group: if the
+/// call fails, every write it made was rolled back, not only a script run's
+/// (D35 §3.3, `webwork_create_script_section` with `run: true`). A no-op
+/// outside one.
+void webworkAuditCallIsOneGroup() =>
+    (Zone.current[_recordingKey] as WebworkAuditRecording?)?._oneGroup = true;
+
 /// Runs [body] so that no DOM write it makes is attributed to an enclosing
 /// tool call — for a path that reports its own writes differently.
 T webworkAuditUnobserved<T>(T Function() body) =>
     runZoned(body, zoneValues: {webworkDomCommandObserverKey: null});
 
 const _recordingKey = #webworkAuditRecording;
+const _entryPointKey = #webworkAuditEntryPoint;
 
 /// One tool call's audit entries, collected while the call runs and appended
 /// as one batch when it ends — applied, denied or failed.
@@ -477,12 +496,17 @@ final class WebworkAuditRecording {
     : _target = _targetOf(raw),
       _locator = raw['documentLocator'] is String
           ? raw['documentLocator']! as String
-          : null;
+          : null,
+      _entryPoint =
+          Zone.current[_entryPointKey] as WebworkAuditEntryPoint? ??
+          WebworkAuditEntryPoint.agent;
 
   final WebworkAgentTool _tool;
   final WebworkAgentToolContext _context;
   final String? _target;
+  final WebworkAuditEntryPoint _entryPoint;
   String? _locator;
+  bool _oneGroup = false;
   final List<WebworkAuditEntry> _mutations = [];
   int? _runStart;
   bool _reportedRun = false;
@@ -554,7 +578,7 @@ final class WebworkAuditRecording {
     op: op,
     targetId: target,
     documentLocator: _locator,
-    entry: _context.entryPoint,
+    entry: _entryPoint,
     scopeId: _context.invocation.invocationId,
     allowed: denyReason == null,
     denyReason: denyReason,
@@ -617,7 +641,11 @@ final class WebworkAuditRecording {
   }
 
   void _finish(Object? error) {
-    final batch = List.of(_mutations);
+    var batch = List.of(_mutations);
+    if (error != null && _oneGroup) {
+      // The call's group rolled back, so nothing it wrote survived.
+      batch = [for (final entry in batch) entry.asRolledBack()];
+    }
     if (error is WebworkAgentToolException && _failures.contains(error.code)) {
       // The gate passed and the work did not complete. A script run has
       // already said so in its terminal entry; anything else says it here.

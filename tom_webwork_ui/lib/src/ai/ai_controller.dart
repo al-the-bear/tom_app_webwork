@@ -328,6 +328,38 @@ class WebworkAiController extends ChangeNotifier {
             switchFor(document, locator: locator).isOn,
       );
 
+  /// The D35 §10 effective state for the agent surface on one document: the
+  /// D13 §4.2 AND with `agentTools.enabled` conjoined (never an exception to
+  /// it).
+  WebworkAiSwitch agentSwitchFor(WebworkDocument? document, {String? locator}) =>
+      webworkAiSwitchFor(
+        settings: _settings,
+        folder: locator == null
+            ? null
+            : WebworkAnnotationScope.forDocument(locator).folder,
+        preferences: document?.preferences,
+        agentTools: _agentToolSettings,
+      );
+
+  /// Whether the agent action exists at all (D35 §7.3, §10): the provider can
+  /// use tools and `agentTools.enabled` is on. Absent rather than disabled
+  /// otherwise — never a control that fails when pressed. Whether the §8 gate
+  /// is open is a separate question, asked by the menu the action sits in.
+  bool get canUseAgentTools =>
+      _provider.capabilities.canUseTools && _agentToolSettings.enabled;
+
+  /// [contextResolver] for the agent surface: the same D13 §4.2 withholding
+  /// rule, asked through [agentSwitchFor]. An agent run's tools and its prompt
+  /// read documents through this one resolver, so a document a tool may not
+  /// list is one the prompt does not quote.
+  WebworkWithholdingResolver agentContextResolver(
+    WebworkDocumentResolver base,
+  ) => WebworkWithholdingResolver(
+    base,
+    admits: (document, locator) =>
+        agentSwitchFor(document, locator: locator).isOn,
+  );
+
   /// The D3 §1.2 `ai` group as it currently stands.
   WebworkAiSettings get settings => _settings;
 
@@ -337,7 +369,8 @@ class WebworkAiController extends ChangeNotifier {
   /// answer as "asked and refused", and only the second is worth warning about.
   bool? get settingsPersisted => _settingsPersisted;
 
-  /// The D35 §10 `agentTools` group: a tool-driven script run's budgets.
+  /// The D35 §10 `agentTools` group: the master switch, the default scope, a
+  /// tool-driven script run's budgets and the audit retention.
   WebworkAgentToolSettings get agentToolSettings => _agentToolSettings;
   WebworkAgentToolSettings _agentToolSettings;
 
@@ -369,9 +402,9 @@ class WebworkAiController extends ChangeNotifier {
   }
 
   /// A D35 §5.1 invocation **without** script execution, under the current
-  /// budgets — the ordinary entry into the agent tools. One with script
-  /// execution is minted only by [showWebworkScriptExecutionGrant].
-  WebworkAgentInvocation mintInvocation({bool readOnly = false}) =>
+  /// budgets and default scope — the ordinary entry into the agent tools. One
+  /// with script execution is minted only by [showWebworkScriptExecutionGrant].
+  WebworkAgentInvocation mintInvocation({bool? readOnly}) =>
       WebworkAgentInvocation.mint(
         settings: _agentToolSettings,
         readOnly: readOnly,

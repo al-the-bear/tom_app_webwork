@@ -1,5 +1,6 @@
-/// The D35 §10 `agentTools` settings group — the run budgets of a tool-driven
-/// script, and how long the §6 audit trail keeps an entry.
+/// The D35 §10 `agentTools` settings group — the master switch for the agent
+/// surface, the scope an invocation is minted with, the run budgets of a
+/// tool-driven script, and how long the §6 audit trail keeps an entry.
 ///
 /// There is **no** `allowScriptExecution` here, and a fragment that carries one
 /// is refused rather than ignored: consent is per invocation (§5.2), and a
@@ -15,8 +16,86 @@ import '../model/preferences.dart';
 import '../yaml/section_codec.dart';
 import '../yaml/yaml_writer.dart';
 
+/// `agentTools.defaultScope` (D35 §10): what an invocation may do when the
+/// user mints one without saying otherwise.
+///
+/// **Wave 1 has one field.** D31 §2.1's scope is `{allowedIds, allowedTypes,
+/// allowWrite}`; of those wave 1 has a gate for `allowWrite` alone (D35 §5.5).
+/// `allowedTypes` is added here together with the gate that reads it — a
+/// setting a user can edit and nothing obeys would be a promise the product
+/// does not keep. `password` is not expressible either way: the proxy withholds
+/// it from every scope (§4).
+class WebworkAgentDefaultScope {
+  /// Whether a minted invocation may write. False mints a read-only one, which
+  /// every write tool refuses with `E_READ_ONLY` (D31 §2 gate 2).
+  final bool allowWrite;
+
+  const WebworkAgentDefaultScope({this.allowWrite = true});
+
+  static const defaults = WebworkAgentDefaultScope();
+
+  static const _keyAllowWrite = 'allowWrite';
+
+  factory WebworkAgentDefaultScope.fromMap(
+    Map<String, Object?> raw, {
+    String? location,
+  }) {
+    for (final key in raw.keys) {
+      if (key == WebworkPreferences.excludedKey) {
+        throw WebworkFormatException(
+          'agentTools.defaultScope carries "$key", which is not a scope: '
+          'script execution is granted per invocation (D35 §5.2, §10)',
+          location: location,
+        );
+      }
+      if (key != _keyAllowWrite) {
+        throw WebworkFormatException(
+          'unknown agentTools.defaultScope key "$key"',
+          location: location,
+        );
+      }
+    }
+    final allowWrite = raw[_keyAllowWrite] ?? true;
+    if (allowWrite is! bool) {
+      throw WebworkFormatException(
+        'agentTools.defaultScope.allowWrite must be true or false, found '
+        '$allowWrite',
+        location: location,
+      );
+    }
+    return WebworkAgentDefaultScope(allowWrite: allowWrite);
+  }
+
+  Map<String, Object?> toMap() => {
+        if (!allowWrite) _keyAllowWrite: allowWrite,
+      };
+
+  @override
+  bool operator ==(Object other) =>
+      other is WebworkAgentDefaultScope && other.allowWrite == allowWrite;
+
+  @override
+  int get hashCode => allowWrite.hashCode;
+}
+
 class WebworkAgentToolSettings {
   static const groupName = 'agentTools';
+
+  /// D35 §10 `agentTools.enabled` — the master switch for the agent surface.
+  ///
+  /// **Default true**, the decision D13 §9 made for `ai.enabled` and for the
+  /// same reason: wave 1 configures no provider — both transports are
+  /// discovered — so "off until a provider is configured" would mean off for
+  /// ever. Nothing is sent without the explicit agent action, and every write
+  /// the agent makes is previewed before it is kept.
+  ///
+  /// Off, it is a conjunct of the effective state (D13 §4 rule 2 extended by
+  /// conjunction): the agent action is absent and no transport declares a
+  /// tool.
+  final bool enabled;
+
+  /// D35 §10 `agentTools.defaultScope`.
+  final WebworkAgentDefaultScope defaultScope;
 
   /// §3.5: the most document mutations one tool-driven run may apply.
   final int scriptStepBudget;
@@ -29,6 +108,8 @@ class WebworkAgentToolSettings {
   final Duration auditRetention;
 
   const WebworkAgentToolSettings({
+    this.enabled = true,
+    this.defaultScope = WebworkAgentDefaultScope.defaults,
     this.scriptStepBudget = defaultStepBudget,
     this.scriptTimeBudget = defaultTimeBudget,
     this.auditRetention = defaultAuditRetention,
@@ -47,10 +128,18 @@ class WebworkAgentToolSettings {
 
   static const defaults = WebworkAgentToolSettings();
 
+  static const _keyEnabled = 'enabled';
+  static const _keyScope = 'defaultScope';
   static const _keyStep = 'scriptStepBudget';
   static const _keyTime = 'scriptTimeBudgetMs';
   static const _keyRetention = 'auditRetentionDays';
-  static const _knownKeys = {_keyStep, _keyTime, _keyRetention};
+  static const _knownKeys = {
+    _keyEnabled,
+    _keyScope,
+    _keyStep,
+    _keyTime,
+    _keyRetention,
+  };
 
   factory WebworkAgentToolSettings.decode(String? fragment, {String? location}) {
     if (fragment == null || fragment.trim().isEmpty) return defaults;
@@ -100,7 +189,31 @@ class WebworkAgentToolSettings {
       return value;
     }
 
+    final enabled = raw[_keyEnabled] ?? true;
+    if (enabled is! bool) {
+      throw WebworkFormatException(
+        'agentTools setting "$_keyEnabled" must be true or false, found '
+        '$enabled',
+        location: location,
+      );
+    }
+    final scope = raw[_keyScope];
+    if (scope != null && scope is! Map) {
+      throw WebworkFormatException(
+        'agentTools setting "$_keyScope" must be a mapping, found '
+        '${scope.runtimeType}',
+        location: location,
+      );
+    }
+
     return WebworkAgentToolSettings(
+      enabled: enabled,
+      defaultScope: scope == null
+          ? WebworkAgentDefaultScope.defaults
+          : WebworkAgentDefaultScope.fromMap(
+              (scope as Map).cast<String, Object?>(),
+              location: location,
+            ),
       scriptStepBudget: positive(_keyStep, defaultStepBudget),
       scriptTimeBudget: Duration(
         milliseconds: positive(_keyTime, defaultTimeBudget.inMilliseconds),
@@ -113,6 +226,9 @@ class WebworkAgentToolSettings {
 
   /// Only what differs from the defaults, so an untouched group is empty.
   Map<String, Object?> toMap() => {
+        if (!enabled) _keyEnabled: enabled,
+        if (defaultScope != WebworkAgentDefaultScope.defaults)
+          _keyScope: defaultScope.toMap(),
         if (scriptStepBudget != defaultStepBudget) _keyStep: scriptStepBudget,
         if (scriptTimeBudget != defaultTimeBudget)
           _keyTime: scriptTimeBudget.inMilliseconds,
@@ -123,11 +239,15 @@ class WebworkAgentToolSettings {
   String encode() => webworkEmitYamlDocument(toMap());
 
   WebworkAgentToolSettings copyWith({
+    bool? enabled,
+    WebworkAgentDefaultScope? defaultScope,
     int? scriptStepBudget,
     Duration? scriptTimeBudget,
     Duration? auditRetention,
   }) =>
       WebworkAgentToolSettings(
+        enabled: enabled ?? this.enabled,
+        defaultScope: defaultScope ?? this.defaultScope,
         scriptStepBudget: scriptStepBudget ?? this.scriptStepBudget,
         scriptTimeBudget: scriptTimeBudget ?? this.scriptTimeBudget,
         auditRetention: auditRetention ?? this.auditRetention,
@@ -136,11 +256,18 @@ class WebworkAgentToolSettings {
   @override
   bool operator ==(Object other) =>
       other is WebworkAgentToolSettings &&
+      other.enabled == enabled &&
+      other.defaultScope == defaultScope &&
       other.scriptStepBudget == scriptStepBudget &&
       other.scriptTimeBudget == scriptTimeBudget &&
       other.auditRetention == auditRetention;
 
   @override
-  int get hashCode =>
-      Object.hash(scriptStepBudget, scriptTimeBudget, auditRetention);
+  int get hashCode => Object.hash(
+        enabled,
+        defaultScope,
+        scriptStepBudget,
+        scriptTimeBudget,
+        auditRetention,
+      );
 }

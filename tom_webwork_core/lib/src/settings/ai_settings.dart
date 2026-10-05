@@ -26,6 +26,7 @@ import '../model/errors.dart';
 import '../model/preferences.dart';
 import '../yaml/section_codec.dart';
 import '../yaml/yaml_writer.dart';
+import 'agent_tool_settings.dart';
 import 'location_prefix.dart';
 
 /// One VS Code CLI server that answered a discovery scan.
@@ -74,6 +75,10 @@ enum WebworkAiSwitch {
   /// The D13 §9 global master switch is off.
   offBySettings,
 
+  /// The D35 §10 `agentTools.enabled` switch is off — asked only about the
+  /// agent surface, which conjoins it to the D13 §4.2 AND.
+  offByAgentTools,
+
   /// A D13 §9 `ai.folderEnabled` rule covering the document's folder is off.
   offByFolder,
 
@@ -86,6 +91,8 @@ enum WebworkAiSwitch {
   String? get reason => switch (this) {
     WebworkAiSwitch.on => null,
     WebworkAiSwitch.offBySettings => 'AI is switched off in settings.',
+    WebworkAiSwitch.offByAgentTools =>
+      'Agent tools are switched off in settings.',
     WebworkAiSwitch.offByFolder =>
       'AI is switched off for this folder in settings.',
     WebworkAiSwitch.offByDocument => 'This document has AI switched off.',
@@ -119,12 +126,21 @@ enum WebworkAiSwitch {
 /// that says `true` does not switch AI on, it only declines to switch it off,
 /// so a document from anyone's repository still meets the global switch and
 /// its own opt-out whatever the folder rules say.
+///
+/// **The agent surface conjoins one more layer** (D35 §10): pass [agentTools]
+/// and its `enabled` switch is ANDed in, reported straight after the global
+/// switch because it sits beside it in the settings panel. Extended by
+/// conjunction, never by exception: it can only switch the agent surface off.
 WebworkAiSwitch webworkAiSwitchFor({
   required WebworkAiSettings settings,
   String? folder,
   WebworkPreferences? preferences,
+  WebworkAgentToolSettings? agentTools,
 }) {
   if (!settings.enabled) return WebworkAiSwitch.offBySettings;
+  if (agentTools != null && !agentTools.enabled) {
+    return WebworkAiSwitch.offByAgentTools;
+  }
   if (folder != null && !settings.enabledForFolder(folder)) {
     return WebworkAiSwitch.offByFolder;
   }

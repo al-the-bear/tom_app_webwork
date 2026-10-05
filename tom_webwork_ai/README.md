@@ -259,6 +259,13 @@ A provider whose transport reports `canUseTools: false` and is handed a
 `toolBinding` anyway refuses it **before anything is sent**, because the prompt
 without its tools would run an agent that cannot act while appearing to.
 
+**The `agentTools` master switch (D35 §10)** is held here, below the shell:
+`AnthropicWebworkAiProvider.agentToolsEnabled` is read on every request, and
+while it answers false the provider reports `canUseTools: false` and refuses a
+binding exactly as above — so neither transport is handed a tool declaration.
+The desktop root wires it to the shell's `agentTools.enabled`; a provider built
+without it is on.
+
 ## Entry point
 
 `package:tom_webwork_ai/tom_webwork_ai.dart` — the only one. It is plain Dart

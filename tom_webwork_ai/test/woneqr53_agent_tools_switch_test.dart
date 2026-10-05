@@ -1,0 +1,149 @@
+/// woneqr53 — D35 §10 `agentTools.enabled`, at the provider both wave-1
+/// transports sit under: switched off, the provider reports no tool use and
+/// refuses a request carrying a binding before anything is sent, so neither
+/// transport is ever handed a tool declaration. Switched on, the tools pass
+/// through as before.
+///
+/// The standalone transport is constructed for its capabilities only; nothing
+/// here starts it. The bound is the seam audit's rule for any test that names
+/// a transport which could spawn a child.
+@Timeout(Duration(seconds: 30))
+library;
+
+import 'package:test/test.dart';
+import 'package:tom_webwork_ai/tom_webwork_ai.dart';
+import 'package:tom_webwork_core/tom_webwork_core.dart';
+
+/// Stands in for a real transport: its capabilities are the real one's, and it
+/// records what it was handed instead of putting it on a wire.
+class _Recording implements WebworkAiTransport {
+  _Recording(this.id, this.capabilities);
+
+  @override
+  final String id;
+  @override
+  final WebworkAiCapabilities capabilities;
+
+  final List<WebworkAiCompletionRequest> sent = [];
+
+  @override
+  bool get isConnected => true;
+  @override
+  String? get unavailableReason => null;
+  @override
+  String? get selectionNotice => null;
+  @override
+  Future<bool> probe() async => true;
+  @override
+  Future<void> connect() async {}
+  @override
+  Stream<String> complete(WebworkAiCompletionRequest request) {
+    sent.add(request);
+    return Stream.value('answer');
+  }
+
+  @override
+  Future<void> close() async {}
+}
+
+WebworkAgentToolBinding _binding() {
+  final document = WebworkDocument.of(
+    rootId: 'root',
+    sections: [
+      WebworkSection(
+        id: 'root',
+        headline: 'Root',
+        type: WebworkSectionType.container,
+      ),
+    ],
+  );
+  return WebworkAgentToolBinding(
+    context: WebworkAgentToolContext(
+      invocation: WebworkAgentInvocation.mint(),
+      audit: WebworkMemoryAuditLog(),
+      documents: [
+        WebworkAgentDocument(
+          locator: 'doc.webwork',
+          dom: WebworkScopedDom(document, WebworkLocalDomSink(document)),
+          document: document,
+        ),
+      ],
+    ),
+  );
+}
+
+void main() {
+  // The capabilities each real transport reports — both claim tool use.
+  final transports = {
+    'hosted': HostedCliServerAiTransport().capabilities,
+    'standalone': StandaloneNodeAiTransport(serverScript: 'unused.js')
+        .capabilities,
+  };
+
+  for (final MapEntry(key: name, value: capabilities) in transports.entries) {
+    test('WONEQR53-8-$name: with agentTools off the provider declares no '
+        'tools over the $name transport; on, it does', () async {
+      expect(capabilities.canUseTools, isTrue);
+      final transport = _Recording(name, capabilities);
+      final selector = WebworkAiTransportSelector([transport]);
+      await selector.initialize();
+      addTearDown(selector.dispose);
+
+      var enabled = false;
+      final provider = AnthropicWebworkAiProvider(
+        selector: selector,
+        agentToolsEnabled: () => enabled,
+      );
+      expect(provider.capabilities.canUseTools, isFalse);
+      expect(provider.capabilities.canComplete, isTrue);
+      expect(
+        provider.capabilities.maxContextTokens,
+        capabilities.maxContextTokens,
+      );
+      expect(
+        () => provider.complete(
+          WebworkAiRequest(
+            task: WebworkAiTask.agent,
+            prompt: 'do things',
+            toolBinding: _binding(),
+          ),
+        ),
+        throwsUnsupportedError,
+      );
+      expect(transport.sent, isEmpty, reason: 'nothing was sent');
+
+      // A plain completion still goes, and carries no tools.
+      await provider
+          .complete(
+            const WebworkAiRequest(task: WebworkAiTask.summarize, prompt: 'x'),
+          )
+          .join();
+      expect(transport.sent.single.tools, isNull);
+
+      // Read live: switching it on needs no new provider.
+      enabled = true;
+      expect(provider.capabilities.canUseTools, isTrue);
+      await provider
+          .complete(
+            WebworkAiRequest(
+              task: WebworkAiTask.agent,
+              prompt: 'do things',
+              toolBinding: _binding(),
+            ),
+          )
+          .join();
+      expect(transport.sent.last.tools!.declarations, isNotEmpty);
+    });
+  }
+
+  test('WONEQR53-8-default: a provider built without the switch is on',
+      () async {
+    final selector = WebworkAiTransportSelector([
+      _Recording('hosted', transports['hosted']!),
+    ]);
+    await selector.initialize();
+    addTearDown(selector.dispose);
+    final provider = AnthropicWebworkAiProvider(selector: selector);
+    expect(provider.capabilities.canUseTools, isTrue);
+  });
+}

@@ -60,29 +60,35 @@ WebworkDocument docB() => WebworkDocument(rootId: idRootB)
     ),
   );
 
-WebworkAgentDocument offer(
-  String locator,
-  WebworkDocument document, {
-  bool aiEnabled = true,
-}) => WebworkAgentDocument(
-  locator: locator,
-  dom: WebworkScopedDom(document, WebworkLocalDomSink(document)),
-  document: document,
-  aiEnabled: aiEnabled,
+WebworkAgentDocument offer(String locator, WebworkDocument document) =>
+    WebworkAgentDocument(
+      locator: locator,
+      dom: WebworkScopedDom(document, WebworkLocalDomSink(document)),
+      document: document,
+    );
+
+/// The D13 §4.2 withholding resolver over [open], refusing the locators in
+/// [off] — what the shell builds from its AI switches.
+WebworkWithholdingResolver aiOff(
+  Map<String, WebworkDocument> open,
+  Set<String> off,
+) => WebworkWithholdingResolver(
+  WebworkOpenDocuments(open),
+  admits: (_, locator) => !off.contains(locator),
 );
 
 WebworkAgentToolBinding bind(
   List<WebworkAgentDocument> documents, {
   WebworkAgentToolRegistry? registry,
-  WebworkAuditEntryPoint entryPoint = WebworkAuditEntryPoint.agent,
   WebworkAuditLog? audit,
+  WebworkWithholdingResolver? withholding,
 }) => WebworkAgentToolBinding(
   registry: registry,
   context: WebworkAgentToolContext(
     documents: documents,
     invocation: WebworkAgentInvocation.mint(),
     audit: audit ?? WebworkMemoryAuditLog(),
-    entryPoint: entryPoint,
+    withholding: withholding,
   ),
 );
 
@@ -123,34 +129,31 @@ void main() {
       },
     );
 
-    test('WONEPRPD140-2: a tool added to the registry appears in both, because '
-        'neither holds a list of its own', () async {
-      final extra = WebworkAgentTool(
-        name: 'webwork_fixture_extra',
-        summary: 'A fixture-only tool.',
-        result: '{}',
-        arguments: const WebworkToolSchema([
-          WebworkToolArgument('flag', WebworkToolValueType.boolean),
-        ]),
-        invoke: (_, _) => const {'ran': true},
+    test('WONEPRPD140-2: a tool taken out of the registry leaves both, '
+        'because neither holds a list of its own', () async {
+      // The registry is closed (woneqr53): no fixture can add a tool, so the
+      // generation is shown by the one derivation there is — removal.
+      final registry = webworkAgentTools.where(
+        (tool) => tool.name != 'webwork_get_toc',
       );
-      final registry = WebworkAgentToolRegistry([
-        ...webworkAgentTools.tools,
-        extra,
-      ]);
       final binding = bind([offer('a.webwork', docA())], registry: registry);
 
       expect([
         for (final d in binding.nativeDeclarations()) d['name'],
-      ], contains('webwork_fixture_extra'));
-      expect(mcpNames(await list(binding)), contains('webwork_fixture_extra'));
+      ], isNot(contains('webwork_get_toc')));
+      expect(mcpNames(await list(binding)), registry.names);
       final called = await WebworkInProcessMcpServer(binding).handle({
         'jsonrpc': '2.0',
         'id': 2,
         'method': 'tools/call',
-        'params': {'name': 'webwork_fixture_extra', 'arguments': {}},
+        'params': {'name': 'webwork_get_toc', 'arguments': {}},
       });
-      expect((called!['result']! as Map)['isError'], isFalse);
+      final result = called!['result']! as Map;
+      expect(result['isError'], isTrue);
+      expect(
+        ((result['content'] as List).single as Map)['text'],
+        contains('E_INVALID_ARGUMENT'),
+      );
     });
 
     test('WONEPRPD140-3: the transformation is total and mechanical — every '
@@ -217,11 +220,7 @@ void main() {
       final document = docA();
       final audit = WebworkMemoryAuditLog();
       final server = WebworkInProcessMcpServer(
-        bind(
-          [offer('a.webwork', document)],
-          entryPoint: WebworkAuditEntryPoint.mcp,
-          audit: audit,
-        ),
+        bind([offer('a.webwork', document)], audit: audit),
       );
       final ok = await server.handle({
         'jsonrpc': '2.0',
@@ -498,7 +497,11 @@ void main() {
     test(
       'WONEPRPD140-13: a document with AI off is refused, and says so',
       () async {
-        final binding = bind([offer('a.webwork', docA(), aiEnabled: false)]);
+        final a = docA();
+        final binding = bind(
+          [offer('a.webwork', a)],
+          withholding: aiOff({'a.webwork': a}, {'a.webwork'}),
+        );
         final answer = await binding.dispatch('webwork_get_section', {
           'sectionId': idNote,
         });

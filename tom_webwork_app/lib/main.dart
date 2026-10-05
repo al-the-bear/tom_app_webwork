@@ -490,7 +490,7 @@ class _WebworkAppState extends State<WebworkApp> {
       // to the sentence the user is shown is this root's job, and it is the
       // only place that can do it.
       ai: WebworkAiController(
-        provider: AnthropicWebworkAiProvider(selector: _aiTransports),
+        provider: _aiProvider(_aiTransports),
         notices: _aiNotices.stream,
         diagnostics: _diagnostics,
         // The D13 §9 workspace pin is chosen from what is answering, never
@@ -823,6 +823,16 @@ class _WebworkAppState extends State<WebworkApp> {
   /// construction, and a selector already holding a connected one would keep
   /// answering from the old window. The replaced selector is disposed before
   /// the new one probes, in the order the work was asked for.
+  /// The D13 provider over [selector], holding the D35 §10 `agentTools`
+  /// switch: off, it reports no tool use and neither transport is handed a
+  /// tool declaration. Read live, so a switch flipped in the settings panel
+  /// takes effect on the next request.
+  AnthropicWebworkAiProvider _aiProvider(WebworkAiTransportSelector selector) =>
+      AnthropicWebworkAiProvider(
+        selector: selector,
+        agentToolsEnabled: () => _app.ai.agentToolSettings.enabled,
+      );
+
   void _onAiSettings() {
     if (_aiClosed) return;
     final settings = _app.ai.settings;
@@ -831,7 +841,7 @@ class _WebworkAppState extends State<WebworkApp> {
     final next = _selectorFor(settings);
     _aiTransports = next;
     // Notifies, and lands back here with the pin already current.
-    _app.ai.provider = AnthropicWebworkAiProvider(selector: next);
+    _app.ai.provider = _aiProvider(next);
     unawaited(_enqueueAi(() async {
       await previous.dispose();
       await next.initialize();

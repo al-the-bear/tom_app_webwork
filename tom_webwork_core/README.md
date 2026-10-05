@@ -2208,7 +2208,10 @@ never extends it (§7.1). Two exist: the script-facing bridge corpus
 `tom_webwork_scripts` registers under `agentsApi`, and the agent-facing one §7
 describes. Both call the same `WebworkAgentTool` objects with the same
 `WebworkAgentToolContext` shape, which is what makes "not two definitions"
-structural.
+structural. The registry is **closed by type**: `WebworkAgentToolRegistry` has
+no public constructor, so the only values are `webworkAgentTools` and the
+subsets `where` filters out of it, and a presentation cannot be handed a tool
+the closed set does not hold.
 
 **The recursion guard is derived, not listed.** §2 forbids a script from
 reaching the execution half of the surface, because a script that could call
@@ -2247,23 +2250,35 @@ user's own handle (`WebworkDom`) is untouched.
 which the context takes as a required argument and reads its two gates from —
 `readOnly` and `allowScriptExecution` — so neither can be set any other way.
 The record is immutable, and its `origin` is a closed enum whose one value is
-`local-agent`. `WebworkAgentInvocation.mint` cannot grant script execution;
+`local-agent`. Unless the minting action says otherwise, `readOnly` is what
+`agentTools.defaultScope.allowWrite` says. `WebworkAgentInvocation.mint` cannot grant script execution;
 `withScriptExecution` grants it only when handed the §5.4 residual-risk
 statement verbatim, as proof it was shown. That statement is written once, as
 `webworkAgentResidualRiskStatement`, and the framing audit fails if it is
 softened or removed. The invocation also carries the §10 run budgets, which
 come from the `agentTools` settings group (`WebworkAgentToolSettings`). That
 group refuses a fragment claiming `allowScriptExecution`, because consent is
-never a setting. `WebworkHostedAgentToolContext` is the context over a real
-`WebworkScriptHost`: its `webwork_run_script` runs the section under
-`ScriptProfile.agent` with those budgets, so exceeding either rolls the run back.
+never a setting. The group also carries the agent surface's master switch,
+`agentTools.enabled` (default on), and its default scope,
+`agentTools.defaultScope` (`WebworkAgentDefaultScope`, wave 1: `allowWrite`).
+`webworkAiSwitchFor(agentTools: …)` conjoins the switch to the D13 §4.2 AND
+(`WebworkAiSwitch.offByAgentTools`). `WebworkHostedAgentToolContext` is the
+context over a real `WebworkScriptHost`: its `webwork_run_script` runs the
+section under `ScriptProfile.agent` with those budgets, so exceeding either
+rolls the run back. A failed run is `E_SCRIPT_FAILED` naming its 1-based step —
+one past the mutations it applied — in the message and as `step` on the
+refusal. `webwork_create_script_section` with `run: true` runs the create and
+the run as one D2 group: one undo entry, or nothing left if the run fails.
 
 **Every call is recorded in the D35 §6 audit trail** (`WebworkAuditLog`, which
 every context requires). The entry is D31 §4's shape (`WebworkAuditEntry`), and
 it is made inside `WebworkAgentTool.call` around validation, the gates and the
 body. The body is private to the tool, so no presentation can run a tool
 without recording it. `WebworkAgentToolRegistry.invoke` records a call naming a
-tool that does not exist as well.
+tool that does not exist as well. The entry's `entry` field is stamped by the
+presentation (`webworkAuditEntering`): a native call records `agent`, and
+`WebworkInProcessMcpServer` stamps `mcp` on its own calls whatever context the
+binding was built with.
 
 Writes are seen where every DOM write happens, `webworkApplyDomCommand`, through
 an observer the recording installs as a zone value for the length of its call.
@@ -2297,7 +2312,12 @@ registry, so no presentation holds a tool list of its own:
   previewed in place while the groups are open, and keeping it leaves one undo
   entry per document written; the audit is staged and committed once the run's
   fate is known.
-- `WebworkAgentRun.dryRun` performs planned steps on clones.
+- `WebworkAgentRun.dryRun` performs planned steps on clones. A run's preview
+  carries the same dry run of its own calls (`WebworkAgentRunOutcome.dryRun`),
+  replayed from clones taken before the first call, with every id the run
+  minted followed to the id its replay minted — so the preview can say which
+  calls the guard would refuse, and which depended on a script step a dry run
+  does not perform.
 
 **Preview-then-apply is one mechanism** (D13 §7, seam S16).
 `WebworkPreviewThenApply.run` takes a proposal through propose → refuse →
@@ -2311,11 +2331,15 @@ outcome (`WebworkProposalOutcome`: accepted, rejected or failed, with the
 proposal, the refusal or the error) is returned, never thrown. The shell's §5
 actions and `WebworkAgentRun` both go through it; neither keeps a second one.
 
-A document whose effective AI state is off is offered with `aiEnabled: false`
-and every call reaching it is `E_AI_DISABLED`. A script run's result is bounded
-to the provider's budget (`webworkBoundScriptResult`). The context leaves
-`resolve` overridable, because the D31 §2 scope gates are per-document verdicts
-and that is the one place a document is named.
+A document whose effective AI state is off (D13 §4 rule 2) is decided by the
+context's `withholding` resolver — the same `WebworkWithholdingResolver` the
+shell assembles prompts through, asked per call by locator. Such a document is
+not listed by `webwork_list_documents` and not searched by
+`webwork_find_sections` without a `scope`; a call that names it, a `scope`
+included, is `E_AI_DISABLED`. A script run's result is bounded to the
+provider's budget (`webworkBoundScriptResult`). The context leaves `resolve`
+overridable, because the D31 §2 scope gates are per-document verdicts and that
+is the one place a document is named.
 
 ## Entry points
 

@@ -403,7 +403,8 @@ class WebworkAppSettings implements WebworkLocationRegistry {
         (store) => store.locationStore.remove(locator));
   }
 
-  /// Writes the D35 §10 `agentTools` group — budgets and audit retention;
+  /// Writes the D35 §10 `agentTools` group — the master switch, the default
+  /// scope, the budgets and the audit retention;
   /// consent is never stored (§5.2).
   Future<bool> persistAgentTools(WebworkAgentToolSettings settings) async {
     agentTools = settings;

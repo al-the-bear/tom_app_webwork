@@ -37,11 +37,20 @@ final class WebworkAgentRunStep {
   /// perform, so its outcome is unknown rather than simulated.
   final bool notSimulated;
 
+  /// What the call was given — kept so the run can be dry-run again from
+  /// where it started (D31 §3.2).
+  final Map<String, Object?> arguments;
+
+  /// What the call answered, when it completed.
+  final Object? result;
+
   const WebworkAgentRunStep({
     required this.index,
     required this.toolName,
     this.error,
     this.notSimulated = false,
+    this.arguments = const {},
+    this.result,
   });
 
   bool get ok => error == null && !notSimulated;
@@ -110,32 +119,62 @@ final class WebworkAgentToolBinding {
   /// with `E_TRANSACTION_FAILED` rather than performed — performing it would
   /// write into a group that is about to be discarded. That refusal is
   /// recorded like any other.
+  ///
+  /// The calls are recorded as arriving natively (`entry: agent`); the MCP
+  /// server's own dispatch records its calls as `mcp` (D35 §6.2).
   Future<WebworkAgentToolResult> dispatch(
     String name,
     Map<String, Object?> input,
+  ) => _dispatch(name, input, WebworkAuditEntryPoint.agent);
+
+  Future<WebworkAgentToolResult> _dispatch(
+    String name,
+    Map<String, Object?> input,
+    WebworkAuditEntryPoint entry,
   ) async {
     final index = _steps.length + 1;
     final earlier = failure;
+    final arguments = Map<String, Object?>.unmodifiable(input);
     try {
       final Object? value;
       if (earlier != null) {
-        value = await WebworkAgentToolRegistry.refuse(
-          context,
-          name,
-          input,
-          () => throw WebworkAgentToolException(
-            WebworkAgentErrorCode.transactionFailed,
-            'Step ${earlier.index} of this run failed, so the run will be '
-            'rolled back; no further calls are performed.',
+        value = await webworkAuditEntering(
+          entry,
+          () => WebworkAgentToolRegistry.refuse(
+            context,
+            name,
+            input,
+            () => throw WebworkAgentToolException(
+              WebworkAgentErrorCode.transactionFailed,
+              'Step ${earlier.index} of this run failed, so the run will be '
+              'rolled back; no further calls are performed.',
+            ),
           ),
         );
       } else {
-        value = await registry.invoke(context, name, input);
+        value = await webworkAuditEntering(
+          entry,
+          () => registry.invoke(context, name, input),
+        );
       }
-      _steps.add(WebworkAgentRunStep(index: index, toolName: name));
+      _steps.add(
+        WebworkAgentRunStep(
+          index: index,
+          toolName: name,
+          arguments: arguments,
+          result: value,
+        ),
+      );
       return WebworkAgentToolResult._(false, value);
     } on WebworkAgentToolException catch (e) {
-      _steps.add(WebworkAgentRunStep(index: index, toolName: name, error: e));
+      _steps.add(
+        WebworkAgentRunStep(
+          index: index,
+          toolName: name,
+          error: e,
+          arguments: arguments,
+        ),
+      );
       return WebworkAgentToolResult._(true, e.toMap());
     } on Object {
       // A defect in a tool, not a refusal. The model is told the call failed
@@ -145,7 +184,14 @@ final class WebworkAgentToolBinding {
         WebworkAgentErrorCode.transactionFailed,
         'The call failed.',
       );
-      _steps.add(WebworkAgentRunStep(index: index, toolName: name, error: e));
+      _steps.add(
+        WebworkAgentRunStep(
+          index: index,
+          toolName: name,
+          error: e,
+          arguments: arguments,
+        ),
+      );
       return WebworkAgentToolResult._(true, e.toMap());
     }
   }
@@ -162,6 +208,10 @@ final class WebworkAgentToolBinding {
 /// from it and `tools/call` dispatches into it, so an MCP-only tool or an
 /// MCP-only bypass cannot exist. The session is the binding's invocation —
 /// there is no session credential, because there is no remote party.
+///
+/// **It stamps its own calls.** Every §6 entry a `tools/call` records carries
+/// `entry: mcp`, whatever context the binding was built with: the surface a
+/// call arrived on is this server's fact, not its caller's (D35 §6.2).
 final class WebworkInProcessMcpServer {
   WebworkInProcessMcpServer(this.binding);
 
@@ -218,9 +268,10 @@ final class WebworkInProcessMcpServer {
         if (arguments is! Map) {
           return error(-32602, '"arguments" must be an object.');
         }
-        final answer = await binding.dispatch(
+        final answer = await binding._dispatch(
           params['name']! as String,
           arguments.cast<String, Object?>(),
+          WebworkAuditEntryPoint.mcp,
         );
         return result({
           'content': [
@@ -263,12 +314,31 @@ final class WebworkAgentRunOutcome {
   /// or the drive itself threw.
   final Object? error;
 
+  /// The D31 §3.2 dry run of [steps], as the preview shows it: each call
+  /// performed again against copies of the documents **as they were before
+  /// the run**, so the user sees which calls the guard would refuse before
+  /// keeping anything. Empty outside a preview.
+  ///
+  /// It can disagree with [steps], and that is what it is for: a call that
+  /// succeeded only because a script step before it wrote something is
+  /// refused here, because a dry run does not run code (`notSimulated`).
+  final List<WebworkAgentRunStep> dryRun;
+
   const WebworkAgentRunOutcome({
     required this.status,
     required this.steps,
     this.answer = '',
     this.error,
+    this.dryRun = const [],
   });
+
+  /// The dry-run verdict for the call [index] (1-based), when there is one.
+  WebworkAgentRunStep? dryRunOf(int index) {
+    for (final step in dryRun) {
+      if (step.index == index) return step;
+    }
+    return null;
+  }
 
   /// The 1-based index of the call that ended the run (D31 §3.1).
   int? get failedStep {
@@ -314,6 +384,9 @@ abstract final class WebworkAgentRun {
       );
     }
     final before = staging.entries.length;
+    // Taken before the first call, so the preview's dry run starts where the
+    // run started rather than where it ended.
+    final start = binding.context.dryRunCopy();
     final outcome = await WebworkPreviewThenApply.run<String>(
       atomically: binding.context.runAtomically,
       label: label,
@@ -321,15 +394,19 @@ abstract final class WebworkAgentRun {
       // A refused call makes the run incomplete: it is rolled back without
       // asking, because there is nothing whole to decide about.
       refuse: (_) => binding.failure,
-      confirm: (answer) =>
-          confirm?.call(
-            WebworkAgentRunOutcome(
-              status: WebworkAgentRunStatus.accepted,
-              steps: binding.steps,
-              answer: answer,
-            ),
-          ) ??
-          Future.value(true),
+      confirm: (answer) async {
+        final ask = confirm;
+        if (ask == null) return true;
+        final steps = binding.steps;
+        return ask(
+          WebworkAgentRunOutcome(
+            status: WebworkAgentRunStatus.accepted,
+            steps: steps,
+            answer: answer,
+            dryRun: await _simulate(start, binding.registry, steps),
+          ),
+        );
+      },
     );
     final status = switch (outcome.status) {
       WebworkProposalStatus.accepted => WebworkAgentRunStatus.accepted,
@@ -360,37 +437,88 @@ abstract final class WebworkAgentRun {
   static Future<List<WebworkAgentRunStep>> dryRun(
     WebworkAgentToolBinding binding,
     List<({String name, Map<String, Object?> arguments})> steps,
+  ) => _simulate(binding.context.dryRunCopy(), binding.registry, [
+    for (var i = 0; i < steps.length; i++)
+      WebworkAgentRunStep(
+        index: i + 1,
+        toolName: steps[i].name,
+        arguments: steps[i].arguments,
+      ),
+  ]);
+
+  /// Performs [steps] in order on [scratch] — a [WebworkAgentToolContext.dryRunCopy]
+  /// — and reports each.
+  ///
+  /// A step that carries the [WebworkAgentRunStep.result] of a real call is
+  /// replayed **as that call**: a section the real call created has an id the
+  /// copy's call did not mint, so every later argument naming the real id is
+  /// rewritten to the copy's. Without that, a replayed run would refuse every
+  /// call that touched what it had just created.
+  static Future<List<WebworkAgentRunStep>> _simulate(
+    WebworkAgentToolContext scratch,
+    WebworkAgentToolRegistry registry,
+    List<WebworkAgentRunStep> steps,
   ) async {
-    final scratch = WebworkAgentToolBinding(
-      context: binding.context.dryRunCopy(),
-      registry: binding.registry,
-    );
+    final ids = <String, String>{};
     final report = <WebworkAgentRunStep>[];
     for (final step in steps) {
-      final index = report.length + 1;
-      if (binding.registry[step.name]?.needsScriptExecution ?? false) {
+      final arguments = _renamed(step.arguments, ids) as Map<String, Object?>;
+      if (registry[step.toolName]?.needsScriptExecution ?? false) {
         report.add(
           WebworkAgentRunStep(
-            index: index,
-            toolName: step.name,
+            index: step.index,
+            toolName: step.toolName,
+            arguments: arguments,
             notSimulated: true,
           ),
         );
         continue;
       }
       try {
-        await binding.registry.invoke(
-          scratch.context,
-          step.name,
-          step.arguments,
+        final result = await registry.invoke(
+          scratch,
+          step.toolName,
+          arguments,
         );
-        report.add(WebworkAgentRunStep(index: index, toolName: step.name));
+        final live = step.result;
+        if (live is Map && result is Map) {
+          final from = live['sectionId'];
+          final to = result['sectionId'];
+          if (from is String && to is String && from != to) ids[from] = to;
+        }
+        report.add(
+          WebworkAgentRunStep(
+            index: step.index,
+            toolName: step.toolName,
+            arguments: arguments,
+            result: result,
+          ),
+        );
       } on WebworkAgentToolException catch (e) {
         report.add(
-          WebworkAgentRunStep(index: index, toolName: step.name, error: e),
+          WebworkAgentRunStep(
+            index: step.index,
+            toolName: step.toolName,
+            arguments: arguments,
+            error: e,
+          ),
         );
       }
     }
     return report;
+  }
+
+  /// [value] with every string [ids] maps replaced, at any depth.
+  static Object? _renamed(Object? value, Map<String, String> ids) {
+    if (ids.isEmpty) return value;
+    return switch (value) {
+      final String text => ids[text] ?? text,
+      final Map map => <String, Object?>{
+        for (final entry in map.entries)
+          entry.key as String: _renamed(entry.value, ids),
+      },
+      final List list => [for (final item in list) _renamed(item, ids)],
+      _ => value,
+    };
   }
 }

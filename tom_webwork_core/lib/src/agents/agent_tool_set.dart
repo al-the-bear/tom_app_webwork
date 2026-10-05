@@ -41,7 +41,7 @@ final List<String> webworkAgentCreatableTypes = [
 ];
 
 /// The closed wave-1 registry (D35 §3).
-final WebworkAgentToolRegistry webworkAgentTools = WebworkAgentToolRegistry([
+final WebworkAgentToolRegistry webworkAgentTools = WebworkAgentToolRegistry._([
   _listDocuments,
   _getSection,
   _findSections,
@@ -69,6 +69,96 @@ final WebworkAgentToolRegistry webworkAgentTools = WebworkAgentToolRegistry([
 final WebworkAgentToolRegistry webworkScriptAgentTools =
     webworkAgentTools.where((tool) => !tool.needsScriptExecution);
 
+/// The closed D35 §3 registry, or a subset of it — the set of tools a
+/// presentation renders.
+///
+/// **Closed by type** (§3.1, §7.1). The constructor is private to this
+/// library, so the only registries that exist are [webworkAgentTools] and what
+/// [where] filters out of it. A presentation therefore cannot be handed a
+/// registry with a tool the closed set does not hold: there is no value of
+/// this type that holds one. `WebworkAgentToolBinding` takes this type, so
+/// "renders the registry, never extends it" is a property of a signature
+/// rather than of every caller.
+final class WebworkAgentToolRegistry {
+  final List<WebworkAgentTool> tools;
+
+  WebworkAgentToolRegistry._(List<WebworkAgentTool> tools)
+      : tools = List.unmodifiable(tools);
+
+  List<String> get names => [for (final tool in tools) tool.name];
+
+  WebworkAgentTool? operator [](String name) {
+    for (final tool in tools) {
+      if (tool.name == name) return tool;
+    }
+    return null;
+  }
+
+  /// [name]'s tool, or a refusal.
+  ///
+  /// A tool the *registry* holds but this presentation does not is
+  /// indistinguishable from a typo, and deliberately so: §3.6 forbids an error
+  /// that tells a caller which call would have worked.
+  WebworkAgentTool require(String name) =>
+      this[name] ??
+      (throw WebworkAgentToolException(
+        WebworkAgentErrorCode.invalidArgument,
+        'No tool named "$name".',
+        argument: 'name',
+      ));
+
+  /// Calls the tool [name] names with [arguments] — **the** entry a
+  /// presentation uses.
+  ///
+  /// A name this registry does not hold is refused exactly as [require]
+  /// refuses it, and that refusal is recorded too: a call naming a tool that
+  /// does not exist is still a call (D35 §6.3), and it is the likeliest shape
+  /// of an agent probing the surface.
+  FutureOr<Object?> invoke(
+    WebworkAgentToolContext context,
+    String name,
+    Map<String, Object?> arguments,
+  ) {
+    final tool = this[name];
+    if (tool != null) return tool.call(context, arguments);
+    return refuse(context, name, arguments, () => require(name));
+  }
+
+  /// Refuses a call to [name] with whatever [refusal] throws, **recording**
+  /// the refusal as a call — for a presentation that must turn a call away
+  /// without running any tool (an unknown name, a run that has already
+  /// failed), and must not let it vanish from the §6 trail.
+  static FutureOr<Object?> refuse(
+    WebworkAgentToolContext context,
+    String name,
+    Map<String, Object?> arguments,
+    Object? Function() refusal,
+  ) {
+    // Bounded: the name is the caller's string, and the trail records
+    // identifiers, not whatever a caller chose to send in their place.
+    final recorded = name.length <= 64 ? name : '${name.substring(0, 64)}…';
+    return WebworkAuditRecording.run(
+      WebworkAgentTool(
+        name: recorded,
+        summary: '',
+        result: '',
+        invoke: (_, _) => null,
+      ),
+      context,
+      arguments,
+      refusal,
+    );
+  }
+
+  /// The subset of this registry [test] keeps — the only way to derive a
+  /// presentation's tool set (D35-2), and one that can only remove.
+  WebworkAgentToolRegistry where(bool Function(WebworkAgentTool) test) =>
+      WebworkAgentToolRegistry._([
+        for (final tool in tools)
+          if (test(tool)) tool,
+      ]);
+}
+
 // ---------------------------------------------------------------------------
 // shared argument declarations
 // ---------------------------------------------------------------------------
@@ -94,8 +184,11 @@ final _listDocuments = WebworkAgentTool(
   name: 'webwork_list_documents',
   summary: 'List the documents this invocation can reach.',
   result: 'A list of {documentLocator, title, sectionCount, writable}.',
+  // D13 §4 rule 2: a document whose effective AI state is off is not listed.
+  // Its title and its size are its content, and listing it would tell the
+  // model it exists — the opt-out withholds the whole document.
   invoke: (context, arguments) => [
-    for (final document in context.documents)
+    for (final document in context.reachable)
       {
         'documentLocator': document.locator,
         'title': document.title,
@@ -476,7 +569,7 @@ final _createScriptSection = WebworkAgentTool(
     final parentId = arguments['parentId'] as String?;
     if (parentId != null) _requireSection(document, parentId);
     final id = _uuid.v4();
-    _write(() => document.dom.currentDocument.createSection(
+    void create() => _write(() => document.dom.currentDocument.createSection(
           id: id,
           type: WebworkSectionType.script,
           headline: arguments['headline']! as String,
@@ -486,16 +579,23 @@ final _createScriptSection = WebworkAgentTool(
           parentId: parentId,
           index: arguments['index'] as int?,
         ));
-    if (!wantsRun) return {'sectionId': id};
-    // Not `async`: a tool that declares `needsScriptExecution: false` is one a
-    // script may call, and a script bridge is synchronous because
-    // `D4rt.execute` is. An `async` body would return a Future on the ordinary
-    // authoring path too, where nothing is awaited.
-    final run = context.runScriptSection(document, id, const []);
-    if (run is Future) {
-      return run.then((value) => {'sectionId': id, 'runResult': value});
+    if (!wantsRun) {
+      // Not `async`: a tool that declares `needsScriptExecution: false` is one
+      // a script may call, and a script bridge is synchronous because
+      // `D4rt.execute` is. An `async` body would return a Future on this
+      // ordinary authoring path, where nothing is awaited.
+      create();
+      return {'sectionId': id};
     }
-    return {'sectionId': id, 'runResult': run};
+    // §3.3: the run's writes join the create's group — one undo entry for the
+    // call, or nothing at all if the run fails. A section the run did not
+    // survive is not left behind to look like a finished artefact.
+    webworkAuditCallIsOneGroup();
+    return document.runAsOneGroup('Create and run script', () async {
+      create();
+      final run = await context.runScriptSection(document, id, const []);
+      return {'sectionId': id, 'runResult': run};
+    });
   },
 );
 

@@ -129,14 +129,17 @@ void main() {
       await tester.pumpAndSettle();
     }
 
-    testWidgets('WONEPRPD138-U3: absent with no script host', (tester) async {
+    testWidgets('WONEPRPD138-U3: the budgets are absent with no script host '
+        '(the section stays, for its master switch — woneqr53)', (tester) async {
       final state = _state();
       addTearDown(state.dispose);
       await show(tester, state);
       expect(
         find.byKey(const Key('webwork-settings-agent-tools')),
-        findsNothing,
+        findsOneWidget,
       );
+      expect(find.byKey(const Key('webwork-agent-step-budget')), findsNothing);
+      expect(find.byKey(const Key('webwork-agent-time-budget')), findsNothing);
     });
 
     testWidgets(
@@ -157,11 +160,14 @@ void main() {
           find.byKey(const Key('webwork-agent-residual-risk')),
         );
         expect(statement.data, webworkAgentResidualRiskStatement);
-        expect(
-          find.byType(Switch),
-          findsNothing,
-          reason: '§5.2: consent is not a setting, so there is no toggle',
-        );
+        // §5.2: consent is not a setting, so no toggle grants it — the two
+        // switches are the §10 master switch and the default scope.
+        expect(find.byType(Switch), findsNWidgets(2));
+        for (final tile in tester.widgetList<SwitchListTile>(
+          find.byType(SwitchListTile),
+        )) {
+          expect((tile.title! as Text).data, isNot(contains('script')));
+        }
 
         await tester.enterText(
           find.byKey(const Key('webwork-agent-step-budget')),

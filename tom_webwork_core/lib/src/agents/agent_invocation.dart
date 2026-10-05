@@ -91,15 +91,18 @@ final class WebworkAgentInvocation {
   });
 
   /// An invocation without script execution — the ordinary one.
+  ///
+  /// [readOnly], when not stated, is what `agentTools.defaultScope` says
+  /// (D35 §10): read-only unless it allows writes.
   factory WebworkAgentInvocation.mint({
     WebworkAgentToolSettings settings = WebworkAgentToolSettings.defaults,
-    bool readOnly = false,
+    bool? readOnly,
   }) =>
       WebworkAgentInvocation._(
         invocationId: _newId(),
         origin: WebworkAgentOrigin.localAgent,
         allowScriptExecution: false,
-        readOnly: readOnly,
+        readOnly: readOnly ?? !settings.defaultScope.allowWrite,
         stepBudget: settings.scriptStepBudget,
         timeBudget: settings.scriptTimeBudget,
       );
@@ -113,7 +116,7 @@ final class WebworkAgentInvocation {
   factory WebworkAgentInvocation.withScriptExecution({
     required String residualRiskShown,
     WebworkAgentToolSettings settings = WebworkAgentToolSettings.defaults,
-    bool readOnly = false,
+    bool? readOnly,
   }) {
     if (residualRiskShown != webworkAgentResidualRiskStatement) {
       throw ArgumentError.value(
@@ -126,7 +129,7 @@ final class WebworkAgentInvocation {
       invocationId: _newId(),
       origin: WebworkAgentOrigin.localAgent,
       allowScriptExecution: true,
-      readOnly: readOnly,
+      readOnly: readOnly ?? !settings.defaultScope.allowWrite,
       stepBudget: settings.scriptStepBudget,
       timeBudget: settings.scriptTimeBudget,
     );

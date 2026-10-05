@@ -37,10 +37,22 @@ class AnthropicWebworkAiProvider implements WebworkAiProvider {
   /// An optional model override; null means the transport's default.
   final String? model;
 
+  /// The D35 §10 `agentTools.enabled` switch, read live — null for a build
+  /// that has no such setting, which is the switch on.
+  ///
+  /// Off, this provider **reports no tool use** and refuses a request that
+  /// carries a binding, so neither transport is ever handed a tool
+  /// declaration: the switch is held here, below the shell, rather than by
+  /// every affordance remembering to check it. A callback for the reason
+  /// [selector] is not a settings store: the setting lives with the shell,
+  /// which this package may not name.
+  final bool Function()? agentToolsEnabled;
+
   const AnthropicWebworkAiProvider({
     required this.selector,
     this.systemPrompt,
     this.model,
+    this.agentToolsEnabled,
   });
 
   /// The §8 gate, delegated to the selector. Free to read; see
@@ -55,9 +67,20 @@ class AnthropicWebworkAiProvider implements WebworkAiProvider {
   /// The active transport's capabilities, or [WebworkAiCapabilities.none] when
   /// there is none — so a UI that reads capabilities before checking
   /// availability still gets a correct "nothing is offered" answer.
+  ///
+  /// `canUseTools` is the transport's answer AND the `agentTools` switch.
   @override
-  WebworkAiCapabilities get capabilities =>
-      selector.active?.capabilities ?? WebworkAiCapabilities.none;
+  WebworkAiCapabilities get capabilities {
+    final reached = selector.active?.capabilities ?? WebworkAiCapabilities.none;
+    if (!reached.canUseTools || (agentToolsEnabled?.call() ?? true)) {
+      return reached;
+    }
+    return WebworkAiCapabilities(
+      canComplete: reached.canComplete,
+      canEmbed: reached.canEmbed,
+      maxContextTokens: reached.maxContextTokens,
+    );
+  }
 
   /// Hands the transport's stream through **untouched**, save for one error
   /// side-effect. A wrapping generator here would break cancellation for the

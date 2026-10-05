@@ -42,7 +42,6 @@ WebworkAgentToolBinding bindingFor(
   context: WebworkHostedAgentToolContext(
     maxResultTokens: 8000,
     audit: WebworkMemoryAuditLog(),
-    entryPoint: WebworkAuditEntryPoint.mcp,
     invocation: WebworkAgentInvocation.withScriptExecution(
       residualRiskShown: webworkAgentResidualRiskStatement,
     ),

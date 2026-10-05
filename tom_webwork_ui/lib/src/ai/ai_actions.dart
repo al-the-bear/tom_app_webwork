@@ -131,9 +131,10 @@ class WebworkAiActionButton extends StatelessWidget {
         WebworkAiAction.todoExecution,
       WebworkAiAction.categorize,
       WebworkAiAction.summarize,
-      // D35 §7.3: absent, not disabled, for a provider that cannot use tools
-      // — no later edit can make it a control that fails when pressed.
-      if (app.ai.provider.capabilities.canUseTools) WebworkAiAction.agent,
+      // D35 §7.3, §10: absent, not disabled, for a provider that cannot use
+      // tools or with `agentTools.enabled` off — no later edit can make it a
+      // control that fails when pressed.
+      if (app.ai.canUseAgentTools) WebworkAiAction.agent,
     ];
 
     final ai = app.ai;

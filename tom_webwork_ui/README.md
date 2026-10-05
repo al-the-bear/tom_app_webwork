@@ -918,15 +918,24 @@ the section's own source and are wrong for any name a spliced section supplies.
 ## Agent runs (D35 §7.4)
 
 The AI menu's **Ask the agent…** appears only when the provider reports
-`canUseTools`. It is absent otherwise, never a control that fails. It takes an
+`canUseTools` and `agentTools.enabled` is on (`WebworkAiController.canUseAgentTools`).
+It is absent otherwise, never a control that fails. It takes an
 instruction and, when the user ticks the script box, asks for the §5.2 grant.
-It offers every open document to the agent with its own AI verdict
-(`webworkAgentBindingFor`) and runs through core's `WebworkAgentRun` — a
+It offers every open document to the agent (`webworkAgentBindingFor`), with
+the context's withholding resolver set to `WebworkAiController.agentContextResolver`
+— the D13 §4.2 resolver the prompt is assembled through, with
+`agentTools.enabled` conjoined (`agentSwitchFor`) — so a document with AI off
+is neither listed nor searched, and a call naming it is `E_AI_DISABLED`. It
+runs through core's `WebworkAgentRun` — a
 proposal under the same `WebworkPreviewThenApply` the §5 actions use, with the
 same `webworkAssembleAiContext` context. The user sees the changes in place and
 the list of tool calls, and chooses **Keep changes** (one undo entry per
 document written) or **Discard** (nothing kept). A run with a refused call is
-never offered for keeping; the dialog names the step. While the model works
+never offered for keeping; the dialog names the step. While the user decides,
+the dialog also shows the run's dry run (D31 §3.2): how many of the calls a
+replay from where the agent started would refuse, and, under each such call,
+the refusal — a call that ran a script is marked as not checked. While the
+model works
 the dialog offers **Cancel**, and dismissing it is the same act: the provider
 request stops and the run's open groups roll back, as for a refused step,
 logged as `ai.request.cancelled` rather than as a failure. Both wave-1 transports
@@ -958,10 +967,17 @@ is shown disabled with the reason, and a run can be shortened but not
 lengthened. It is applied through `WebworkScriptController.applySettings`,
 effective at once, persisted by the root, and a refused write is said.
 
-The settings panel's **Agent tools** section edits those budgets (the most
-changes per run, and the longest run) and states the same residual-risk
-sentence. It appears only when a script host is linked, since with nothing that
-can run a script a budget governs nothing.
+The settings panel's **Agent tools** section edits the `agentTools` group: the
+master switch (**Let an agent work on documents**), the default scope (**Agents
+may change documents** — off mints read-only invocations), the budgets (the
+most changes per run, and the longest run) and the audit retention, and states
+the same residual-risk sentence. The budgets appear only when a script host is
+linked, since with nothing that can run a script a budget governs nothing; the
+rest is always there, because the switch is how the surface is turned back on.
+
+The user documentation for the agent is `doc/agent_tools.md`. It quotes the
+§5.4 statement word for word between `residual-risk` markers, and a test holds
+the quote equal to `webworkAgentResidualRiskStatement`.
 
 ## The rich-text toolbar (D6 §4)
 

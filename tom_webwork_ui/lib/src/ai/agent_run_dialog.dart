@@ -20,10 +20,12 @@ import 'ai_controller.dart';
 
 /// The binding for one agent request over the documents [app] has open.
 ///
-/// Every open document is offered, each with its own D13 §4 rule 2 verdict,
-/// so a call reaching a document with AI off is told so rather than told the
-/// document does not exist. Calls record into a staging log that
-/// [WebworkAgentRun] commits to [WebworkAppState.audit] when the run ends.
+/// Every open document is offered. Each call asks the D13 §4.2 withholding
+/// resolver the prompt is assembled through — extended by `agentTools.enabled`
+/// (D35 §10) — whether a document's AI state is on: one it is off for is not
+/// listed or searched, and a call naming it is told why rather than told it
+/// does not exist. Calls record into a staging log that [WebworkAgentRun]
+/// commits to [WebworkAppState.audit] when the run ends.
 WebworkAgentToolBinding webworkAgentBindingFor(
   WebworkAppState app,
   WebworkAgentInvocation invocation,
@@ -37,15 +39,16 @@ WebworkAgentToolBinding webworkAgentBindingFor(
           WebworkLocalDomSink(entry.value, documentLocator: entry.key),
         ),
         document: entry.value,
-        aiEnabled: app.ai.isAvailableFor(entry.value, locator: entry.key),
       ),
   ];
+  final withholding = app.ai.agentContextResolver(app.resolver);
   final staging = WebworkMemoryAuditLog();
   final context = app.scripts.isAvailable
       ? WebworkHostedAgentToolContext(
           documents: documents,
           invocation: invocation,
           audit: staging,
+          withholding: withholding,
           host: app.scripts.host,
           settings: app.scripts.settings,
           maxResultTokens: app.ai.provider.capabilities.maxContextTokens,
@@ -54,6 +57,7 @@ WebworkAgentToolBinding webworkAgentBindingFor(
           documents: documents,
           invocation: invocation,
           audit: staging,
+          withholding: withholding,
         );
   return WebworkAgentToolBinding(context: context);
 }
@@ -204,6 +208,41 @@ class _AgentRunDialogState extends State<_AgentRunDialog> {
     }
   }
 
+  /// D35 §7.4 / D31 §3.2: how many calls the dry run would refuse, said
+  /// before the user decides.
+  static String _dryRunSummary(WebworkAgentRunOutcome outcome) {
+    final refused = outcome.dryRun.where((s) => s.error != null).length;
+    final unchecked = outcome.dryRun.where((s) => s.notSimulated).length;
+    final parts = [
+      refused == 0
+          ? 'A dry run from where the agent started would refuse none of '
+                'these calls.'
+          : 'A dry run from where the agent started would refuse '
+                '$refused of these calls.',
+      if (unchecked > 0)
+        '$unchecked ran a script, which a dry run does not do.',
+    ];
+    return parts.join(' ');
+  }
+
+  /// The line under one step: its own refusal, or — while previewing — what
+  /// the dry run says about it when that is not plain success.
+  Widget? _stepNote(WebworkAgentRunOutcome outcome, WebworkAgentRunStep step) {
+    final error = step.error;
+    if (error != null) return Text('${error.code.wire}: ${error.message}');
+    if (_phase != _Phase.previewing) return null;
+    final dry = outcome.dryRunOf(step.index);
+    if (dry == null || dry.ok) return null;
+    final dryError = dry.error;
+    return Text(
+      dryError == null
+          ? 'Not checked by the dry run: it runs a script.'
+          : 'A dry run would refuse this call: ${dryError.code.wire}: '
+                '${dryError.message}',
+      key: Key('webwork-agent-run-dry-${step.index}'),
+    );
+  }
+
   static String _short(String text) =>
       text.length <= 40 ? text : '${text.substring(0, 40)}…';
 
@@ -332,15 +371,18 @@ class _AgentRunDialogState extends State<_AgentRunDialog> {
               '${outcome.steps.length} tool calls',
               style: Theme.of(context).textTheme.labelLarge,
             ),
+            if (_phase == _Phase.previewing && outcome.dryRun.isNotEmpty)
+              Text(
+                _dryRunSummary(outcome),
+                key: const Key('webwork-agent-run-dry-summary'),
+              ),
             for (final step in outcome.steps)
               ListTile(
                 key: Key('webwork-agent-run-step-${step.index}'),
                 dense: true,
                 leading: Icon(step.ok ? Icons.check : Icons.block),
                 title: Text('${step.index}. ${step.toolName}'),
-                subtitle: step.error == null
-                    ? null
-                    : Text('${step.error!.code.wire}: ${step.error!.message}'),
+                subtitle: _stepNote(outcome, step),
               ),
           ],
         );
