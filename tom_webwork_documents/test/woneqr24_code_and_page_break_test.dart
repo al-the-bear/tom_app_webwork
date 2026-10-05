@@ -212,15 +212,19 @@ void main() {
     expect(undoCount(r), before + 1);
     expect(find.text('dart'), findsOneWidget);
 
-    // Setting the block to code again (a multi-block selection does this to
-    // every block) keeps the language it has.
-    await select(tester, 0, 0, 0);
+    // Setting a code block to code again — a multi-block selection does
+    // this to every block in it — keeps the language it has; a block that
+    // was not one starts plain. (The toolbar control would toggle a
+    // selection that starts in a code block back to paragraphs, so the
+    // command is sent to the sink as the control sends it.)
     editorOf(tester).selection = Selection(
       start: Position(path: [0], offset: 0),
       end: Position(path: [1], offset: 2),
     );
     await tester.pumpAndSettle();
-    await press(tester, 'code-block');
+    await r.state.richText.sink!
+        .apply(const WebworkSetBlock(WebworkRichTextBlock.code));
+    await tester.pumpAndSettle();
     expect(typesOf(r.document), ['code', 'code']);
     expect(dataOf(blocksOf(r.document)[0])['language'], 'dart');
     expect(dataOf(blocksOf(r.document)[1])['language'], '');
@@ -280,7 +284,8 @@ void main() {
     expect([for (final b in blocks) b['id']], ['c1', 'p1', 'c2']);
     expect(dataOf(blocks[0])['language'], 'python');
     expect(textOf(blocks[0]), 'a = 1\nb = 2');
-    expect(dataOf(blocks[2])['language'], '');
+    // Stored without one, written back without one (D6 §2.2: as read).
+    expect(dataOf(blocks[2]).containsKey('language'), isFalse);
     // What the nodes this package makes store.
     final made = codec.contentFromDocument(Document(
       root: pageNode(children: [

@@ -80,7 +80,9 @@ void main() {
   test('WONEPRPD65-F5: the command set is the closed one of D6 §4 [0930]', () {
     expect([for (final mark in WebworkRichTextMark.values) mark.attribute],
         ['bold', 'italic', 'underline', 'strikethrough', 'code']);
-    expect(WebworkRichTextBlock.values, hasLength(6));
+    // Paragraph, heading, quote, the three lists, and — since woneqr24 —
+    // the code block.
+    expect(WebworkRichTextBlock.values, hasLength(7));
     expect(WebworkFormattingGroup.palette.values,
         everyElement(matches(RegExp(r'^#[0-9A-F]{6}$'))));
   });
