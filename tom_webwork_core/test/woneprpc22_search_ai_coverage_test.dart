@@ -47,7 +47,7 @@ WebworkSection datasetSection() => WebworkSection(
           {'name': 'tier', 'type': 'select'},
         ],
         'records': [
-          {'id': 'r1', 'name': 'Acme', 'tier': 'gold'},
+          {'id': '00000000-0000-4000-8000-0000000000e1', 'name': 'Acme', 'tier': 'gold'},
         ],
       },
     );

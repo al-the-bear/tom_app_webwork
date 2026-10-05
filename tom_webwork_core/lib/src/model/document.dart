@@ -6,6 +6,7 @@ import 'package:meta/meta.dart';
 import 'asset.dart';
 import 'change_event.dart';
 import 'conflict.dart';
+import 'dataset.dart';
 import 'errors.dart';
 import 'mutation.dart';
 import 'password_exclusion.dart';
@@ -1492,6 +1493,28 @@ class WebworkDocument {
     return resolver
         .documentFrom(this, ref.documentLocator!)
         ?._sections[ref.sectionId];
+  }
+
+  /// Resolves a `$ref` naming a dataset **record** (D25 §2.2) to the dataset
+  /// section storing it and the record — the record counterpart of
+  /// [resolveRef], resolved against the same document [resolveRef] would pick.
+  ///
+  /// Null when the target document is not loaded, when the id names a section
+  /// (that is [resolveRef]'s answer), or when no stored record has it. The two
+  /// are separate entry points on purpose: [resolveRef] is the section path
+  /// every walk, embed and render takes, and widening its answer would hand
+  /// each of them a record none of them can place.
+  WebworkRecordRef? resolveRecordRef(
+    WebworkRef ref, {
+    WebworkDocumentResolver resolver = const WebworkNoExternalDocuments(),
+  }) {
+    final target = ref.isInternal
+        ? this
+        : resolver.documentFrom(this, ref.documentLocator!);
+    if (target == null || target._sections.containsKey(ref.sectionId)) {
+      return null;
+    }
+    return webworkFindRecord(target._sections.values, ref);
   }
 
   /// Deep copy of the whole document. The copy owns its own sections and has

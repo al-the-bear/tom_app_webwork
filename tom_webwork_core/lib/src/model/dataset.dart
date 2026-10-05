@@ -25,6 +25,8 @@ library;
 import '../serialize/plain_text_emitter.dart';
 import '../serialize/section_projection.dart';
 import '../serialize/serialized_block.dart';
+import '../yaml/canonical_order.dart';
+import 'ref.dart';
 import 'section.dart';
 
 /// The D25 §3.1 property types.
@@ -81,6 +83,176 @@ class WebworkDatasetProperty {
   /// Computed properties are absent from every record (§3.1), so a build with
   /// no evaluator has nothing to put in the column.
   bool get isComputed => kind != null && !kind!.isStored;
+
+  /// A property definition's keys in their declared order (D25 §10.2, D1 §3.4
+  /// rule 1): identity (`name`, `type`), then the per-type keys in the order
+  /// §3.1/§3.2/§6/§7 introduce them. A key not listed sorts after them by code
+  /// point, so a later format's key is preserved without its position
+  /// depending on the writer.
+  static const keyOrder = [
+    'name',
+    'type',
+    'options',
+    'source',
+    'target',
+    'single',
+    'via',
+    'prop',
+    'agg',
+    'expr',
+  ];
+
+  /// [raw] — one entry of a `schema` list — in [keyOrder]. The one ordering
+  /// the section codec writes and [toMap] answers.
+  static Map<String, Object?> canonicalMap(Map<Object?, Object?> raw) =>
+      webworkOrderedMapping(raw, keyOrder);
+
+  /// The definition as it serializes.
+  Map<String, Object?> toMap() => canonicalMap(raw);
+}
+
+/// The D25 §8.2 renderer set.
+enum WebworkDatasetRenderer {
+  table,
+  board,
+  calendar,
+  gallery,
+  list,
+  timeline,
+  form,
+  chart;
+
+  /// The renderer [name] denotes, or null when this build does not know it.
+  static WebworkDatasetRenderer? tryParse(String? name) {
+    for (final renderer in values) {
+      if (renderer.name == name) return renderer;
+    }
+    return null;
+  }
+}
+
+/// A saved view descriptor (D25 §8.3): `{id, name, renderer, filter?, sort?,
+/// groupBy?}` over one dataset — pure configuration, no computed data, no
+/// storage of its own.
+///
+/// Wave 1 reads and writes the descriptor and does nothing else with it: no
+/// renderer draws one and no index evaluates its `filter`. The model exists
+/// so the canonical form has one owner — the D1 §3.4 order the section codec
+/// writes is [canonicalMap], the same function [toMap] answers, so a
+/// descriptor built here and one canonicalized from a body are byte-identical.
+class WebworkDatasetView {
+  /// The view's UUID (§8.3, same UUID space as sections — D-D25-2).
+  final String id;
+  final String name;
+
+  /// The renderer as written — kept as a string, so a renderer a later build
+  /// adds survives this one. [rendererKind] is the typed reading.
+  final String renderer;
+
+  /// The §4.1 `match:` condition, or null for every record.
+  final Map<String, Object?>? filter;
+
+  /// The §4.2 sort keys, each `{key, asc?}`, or null for source order.
+  final List<Map<String, Object?>>? sort;
+
+  /// The grouping property of a `board` or `chart` view.
+  final String? groupBy;
+
+  /// Keys this build does not know, preserved verbatim (D1 §3.4 woneprp9).
+  final Map<String, Object?> extra;
+
+  const WebworkDatasetView({
+    required this.id,
+    required this.name,
+    required this.renderer,
+    this.filter,
+    this.sort,
+    this.groupBy,
+    this.extra = const {},
+  });
+
+  /// The descriptor keys in their D25 §8.3 order.
+  static const keyOrder = ['id', 'name', 'renderer', 'filter', 'sort', 'groupBy'];
+
+  /// A sort entry's keys (§4.2).
+  static const sortKeyOrder = ['key', 'asc'];
+
+  /// The typed renderer, or null when this build does not know it.
+  WebworkDatasetRenderer? get rendererKind =>
+      WebworkDatasetRenderer.tryParse(renderer);
+
+  /// [raw] — one entry of a `views` list — in canonical order: [keyOrder],
+  /// then unknown keys by code point; the `filter` mapping sorted by code
+  /// point (an open `match:` vocabulary, as a kanban column's is); each `sort`
+  /// entry in [sortKeyOrder]. Total: a value of the wrong shape passes
+  /// through untouched.
+  static Map<String, Object?> canonicalMap(Map<Object?, Object?> raw) =>
+      webworkOrderedMapping(
+        raw,
+        keyOrder,
+        nested: {
+          'filter': (value) => value is Map<Object?, Object?>
+              ? webworkOrderedMapping(value, const [])
+              : value,
+          'sort': (value) => value is! List
+              ? value
+              : [
+                  for (final entry in value)
+                    if (entry is Map<Object?, Object?>)
+                      webworkOrderedMapping(entry, sortKeyOrder)
+                    else
+                      entry,
+                ],
+        },
+      );
+
+  /// Reads one `views` entry, or null when it lacks the three keys §8.3 does
+  /// not mark optional (`id`, `name`, `renderer`) or holds one of the wrong
+  /// shape. The id comes back in canonical lower case (D1 §2.3).
+  static WebworkDatasetView? fromMap(Map<Object?, Object?> raw) {
+    final map = canonicalMap(raw);
+    final id = map['id'];
+    final name = map['name'];
+    final renderer = map['renderer'];
+    final filter = map['filter'];
+    final sort = map['sort'];
+    final groupBy = map['groupBy'];
+    if (id is! String || !webworkIsUuid(id)) return null;
+    if (name is! String || renderer is! String) return null;
+    if (filter != null && filter is! Map) return null;
+    if (sort != null && (sort is! List || sort.any((e) => e is! Map))) {
+      return null;
+    }
+    if (groupBy != null && groupBy is! String) return null;
+    return WebworkDatasetView(
+      id: webworkCanonicalSectionId(id),
+      name: name,
+      renderer: renderer,
+      filter: (filter as Map?)?.cast<String, Object?>(),
+      sort: sort == null
+          ? null
+          : [
+              for (final entry in sort as List)
+                (entry as Map).cast<String, Object?>(),
+            ],
+      groupBy: groupBy as String?,
+      extra: {
+        for (final entry in map.entries)
+          if (!keyOrder.contains(entry.key)) entry.key: entry.value,
+      },
+    );
+  }
+
+  /// The descriptor as it serializes — [canonicalMap] of its fields.
+  Map<String, Object?> toMap() => canonicalMap({
+        ...extra,
+        'id': id,
+        'name': name,
+        'renderer': renderer,
+        if (filter != null) 'filter': filter,
+        if (sort != null) 'sort': sort,
+        if (groupBy != null) 'groupBy': groupBy,
+      });
 }
 
 /// One lightweight row (D25 §2.2 case 2).
@@ -92,10 +264,33 @@ class WebworkDatasetRecord {
   const WebworkDatasetRecord({required this.id, required this.values});
 }
 
+/// A record the reader refused, and why (D25 §2.2).
+class WebworkRefusedDatasetRecord {
+  /// The row as stored. It stays in the section's body — the refusal is the
+  /// reader's, and the body is preserved on save like any other key.
+  final Map<String, Object?> raw;
+  final String reason;
+
+  const WebworkRefusedDatasetRecord({required this.raw, required this.reason});
+}
+
 /// A dataset body as wave 1 can read it.
 class WebworkDataset {
   final List<WebworkDatasetProperty> schema;
+
+  /// The rows whose `id` is a UUID, ids in canonical lower case, in stored
+  /// order.
   final List<WebworkDatasetRecord> records;
+
+  /// Rows whose `id` is missing or not a UUID. D25 §2.2 makes record identity
+  /// always a UUID — a row without one cannot be addressed by `#<uuid>`, so no
+  /// relation, annotation or reference can name it, and reading it as a
+  /// record would hand out an identity the format does not grant.
+  final List<WebworkRefusedDatasetRecord> refusedRecords;
+
+  /// The saved view descriptors (§8.3) that read; an entry missing `id`,
+  /// `name` or `renderer` is not one.
+  final List<WebworkDatasetView> views;
 
   /// §2.3: the body declares a `source` query instead of inline rows.
   final bool sectionBacked;
@@ -109,6 +304,8 @@ class WebworkDataset {
   const WebworkDataset({
     required this.schema,
     required this.records,
+    this.refusedRecords = const [],
+    this.views = const [],
     required this.sectionBacked,
     required this.wellFormed,
   });
@@ -146,21 +343,40 @@ class WebworkDataset {
 
     final rawRecords = content['records'];
     final records = <WebworkDatasetRecord>[];
+    final refused = <WebworkRefusedDatasetRecord>[];
     if (rawRecords is List) {
       for (final entry in rawRecords) {
         if (entry is! Map) continue;
         final map = entry.map((key, value) => MapEntry('$key', value));
-        final id = map.remove('id');
+        final id = map['id'];
+        if (id is! String || !webworkIsUuid(id)) {
+          refused.add(WebworkRefusedDatasetRecord(
+            raw: map,
+            reason: id == null
+                ? 'the record has no id'
+                : 'the record id "$id" is not a UUID',
+          ));
+          continue;
+        }
+        map.remove('id');
         records.add(WebworkDatasetRecord(
-          id: id is String ? id : '',
+          id: webworkCanonicalSectionId(id),
           values: map,
         ));
       }
     }
 
+    final rawViews = content['views'];
     return WebworkDataset(
       schema: schema,
       records: records,
+      refusedRecords: refused,
+      views: [
+        if (rawViews is List)
+          for (final entry in rawViews)
+            if (entry is Map<Object?, Object?>)
+              ?WebworkDatasetView.fromMap(entry),
+      ],
       sectionBacked: sectionBacked,
       wellFormed: true,
     );
@@ -177,6 +393,62 @@ class WebworkDataset {
   /// The properties §3.1 recomputes on every load.
   List<WebworkDatasetProperty> get computedProperties =>
       [for (final property in schema) if (property.isComputed) property];
+
+  /// The record [id] names, or null. [id] is compared in canonical case.
+  WebworkDatasetRecord? recordById(String id) {
+    final canonical = webworkCanonicalSectionId(id);
+    for (final record in records) {
+      if (record.id == canonical) return record;
+    }
+    return null;
+  }
+}
+
+/// What a `#<uuid>` naming a **record** resolves to (D25 §2.2): the dataset
+/// section that stores it, and the record.
+///
+/// Answered by `WebworkDocument.resolveRecordRef`, beside `resolveRef` and not
+/// through it: `resolveRef` is the section path every walk, embed and render
+/// takes, and a record is not a section — a record id placed in a child slot
+/// stays unresolved there, as it always was. Record and section ids share one
+/// UUID space (D-D25-2), so the two answers are disjoint by identity.
+class WebworkRecordRef {
+  /// The reference that was resolved.
+  final WebworkRef ref;
+
+  /// The `dataset` section whose `records` hold the record.
+  final WebworkSection section;
+
+  final WebworkDatasetRecord record;
+
+  const WebworkRecordRef({
+    required this.ref,
+    required this.section,
+    required this.record,
+  });
+
+  @override
+  String toString() => 'WebworkRecordRef(${ref.encode()} in ${section.id})';
+}
+
+/// The record [recordId] names among [sections]' stored rows, as a
+/// [WebworkRecordRef] for [ref], or null.
+///
+/// Only a stored (lightweight-row) record answers: a §2.3 section-backed
+/// record *is* a section, and its id resolves through `resolveRef`.
+WebworkRecordRef? webworkFindRecord(
+  Iterable<WebworkSection> sections,
+  WebworkRef ref,
+) {
+  for (final section in sections) {
+    if (section.type != WebworkSectionType.dataset) continue;
+    final record =
+        WebworkDataset.fromSection(section).recordById(ref.sectionId);
+    if (record != null) {
+      return WebworkRecordRef(ref: ref, section: section, record: record);
+    }
+  }
+  return null;
 }
 
 /// The D25 dataset's D5 §7 projection: **its stored rows as a table**.
@@ -248,6 +520,17 @@ class WebworkDatasetCodec {
           '[dataset rows are computed and were not rendered]',
         ),
       ];
+    }
+
+    final refused = dataset.refusedRecords;
+    if (refused.isNotEmpty) {
+      // Not rendered: a row without a UUID is not a record (§2.2). Said, so a
+      // table one row short is not mistaken for the whole body.
+      warn('Dataset $label: ${refused.length} '
+          'row${refused.length == 1 ? '' : 's'} without a UUID id '
+          '${refused.length == 1 ? 'was' : 'were'} not rendered — D25 §2.2 '
+          'makes a record\'s id a UUID. The body is preserved unchanged on '
+          'save.');
     }
 
     final computed = dataset.computedProperties;

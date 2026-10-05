@@ -102,6 +102,13 @@ contract or disappears fails by name. `type` and `category` are answered from
 the entry's section; `category` is the **effective** set, also for a section no
 document holds, which resolves as its own root.
 
+**No instance answers for a password section** (D25 §11, seam S9): not a
+payload property, not a section facet. `WebworkIndexSections.answersFor` asks
+`webworkWithholdsPasswordContent`, every instance consults it before it
+answers, and `WebworkIndexSections.valueOf` answers null for one — an index is
+a projection, and a `match:` over it would otherwise read a value back one
+predicate at a time.
+
 Both offer their contents as export
 components (`toICalEvents`, `toICalTodos`), each carrying the section it
 belongs to or is anchored on.
@@ -577,6 +584,19 @@ than shown blank, because a declared column with empty cells reads as "no
 values", which is false; and a §2.3 section-backed dataset renders a marker,
 because an empty table would assert "no rows" about a dataset that has them.
 
+A record's id is a UUID (D25 §2.2): a row without one is refused by the reader
+into `refusedRecords`, left out of the table with a warning, and preserved in
+the body on save. `WebworkDocument.resolveRecordRef` resolves a `#<uuid>`
+naming a stored record to a `WebworkRecordRef` — the dataset section and the
+record — beside `resolveRef`, which stays the section path every walk takes and
+answers null for a record id. Saved view descriptors read as
+`WebworkDatasetView` (`id, name, renderer, filter, sort, groupBy`, unknown keys
+kept in `extra`); wave 1 reads and writes them and does nothing else with one.
+The codec writes a dataset body in D25 §10.2's order — schema in listed order
+with each definition's keys in `WebworkDatasetProperty.keyOrder`, records and
+views **by `id`** — through the same ordering functions the models' `toMap`
+use, so the two cannot write different bytes for one body.
+
 The §5.2 **search extractors** carry the same totality guard for the same
 reason. D2 §5.2's table predated D25 and D33, so `dataset` and `script` were
 absent from the map and indexed as the empty string — indistinguishable from a
@@ -1020,6 +1040,19 @@ self-contained HTML deck, one `<section>` per slide and one slide per printed
 page in the 16:9 or 4:3 box, speaker notes never on the face. It takes the IR
 and no document, so an exporter cannot walk the tree. A `#RRGGBB` background is
 drawn; a template id or an asset id travels as `data-background`.
+
+## Later-wave backends (D5 S21/S22)
+
+The page stream is a published IR. `webworkRenderBackendStream` returns the
+`WebworkSerializedStream` for a `WebworkBackendTarget` — `office` (D23) or
+`htmlSite` (D29) — under the same visitor, projections and password exclusion
+as every other entrance, so a backend this build does not have consumes the
+page IR (and the slide-list IR through `webworkSlideList`) without naming the
+visitor (S10). `WebworkExportBackendAvailability` is the S22 report a caller
+decides link-vs-warning from: total over its target enum, each line available
+or unavailable with a reason. `forPrint` reports the §8 destinations from what
+the host can do, and the shell's print flow reads it; `forBackends` reports the
+office and site writers, which wave 1 does not have.
 
 The board grammar carries D19's two positions: `tag` as the last `match:`
 facet (an item facet over the todo's `tags`) and the `milestone: { target }`

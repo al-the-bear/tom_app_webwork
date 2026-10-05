@@ -74,8 +74,8 @@ WebworkDocument _doc() => WebworkDocument.of(rootId: idRoot, sections: [
             {'name': 'name', 'type': 'text'},
           ],
           'records': [
-            {'id': 'r1', 'name': 'Acme'},
-            {'id': 'r-empty'},
+            {'id': '00000000-0000-4000-8000-0000000000e1', 'name': 'Acme'},
+            {'id': '00000000-0000-4000-8000-0000000000e3'},
           ],
         },
       ),
@@ -139,8 +139,8 @@ void main() {
       'anchored, one on a record that is gone is orphaned [1002]',
       (tester) async {
     final h = _harness();
-    await h.store.addComment(idDataset, _comment('c-there', 'r1'));
-    await h.store.addComment(idDataset, _comment('c-empty', 'r-empty'));
+    await h.store.addComment(idDataset, _comment('c-there', '00000000-0000-4000-8000-0000000000e1'));
+    await h.store.addComment(idDataset, _comment('c-empty', '00000000-0000-4000-8000-0000000000e3'));
     await h.store.addComment(idDataset, _comment('c-gone', 'r-gone'));
     await _open(tester, h.app, idDataset);
 

@@ -269,6 +269,21 @@ void main() {
       expect(find.byKey(const Key('webwork-print-notice')), findsOneWidget);
       expect(find.byKey(const Key('webwork-print')), findsNothing);
     });
+
+    testWidgets(
+        'WONEQR55-UI-5: the flow reads core\'s availability report — the '
+        'notice gives the report\'s reasons [1005]', (tester) async {
+      await openShell(tester, canPrint: false, canWrite: false);
+      await tester.tap(find.byKey(const Key('webwork-action-print')));
+      await tester.pumpAndSettle();
+
+      final report = WebworkExportBackendAvailability.forPrint(
+          canPrint: false, canWriteFiles: false);
+      for (final line in report.targets.values) {
+        expect(find.textContaining(line.reason!), findsOneWidget,
+            reason: 'S22: the reason is the report\'s, not the dialog\'s');
+      }
+    });
   });
 
   group('§8 reachable at any node', () {

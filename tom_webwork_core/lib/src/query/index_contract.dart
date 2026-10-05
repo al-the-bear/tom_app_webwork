@@ -24,11 +24,22 @@
 ///   property an entry has not set and for a key the instance does not carry,
 ///   alike. Unset fails every predicate, so a condition over a property an
 ///   index does not have matches nothing rather than throwing.
+///
+/// ## Password sections
+///
+/// **No instance answers anything for an entry of a password section** (D25
+/// §11, seam S9): not its payload's properties, not the section facets. An
+/// index is a projection like a print or a search, and a password section's
+/// content is in no projection — a `match:` over an index is a way to read a
+/// value back one predicate at a time. The question is asked through
+/// [webworkWithholdsPasswordContent], in [WebworkIndexSections.answersFor],
+/// which every instance consults before it answers.
 library;
 
 import '../categories/category_resolver.dart';
 import '../model/board.dart';
 import '../model/document.dart';
+import '../model/password_exclusion.dart';
 import '../model/section.dart';
 
 /// Where an index entry came from.
@@ -149,12 +160,23 @@ class WebworkIndexSections {
   /// category is a section property and may have been what changed.
   void invalidate() => _categories.clear();
 
-  /// `type` or `category` for [sectionId], or null — for any other key, and
-  /// for a section the index was not built over.
+  /// Whether an instance may answer anything for an entry of [sectionId]:
+  /// false for a password section (S9, through
+  /// [webworkWithholdsPasswordContent]). A section the index was not built
+  /// over is not known to be one, and answers.
+  bool answersFor(String sectionId) {
+    final section = _section(sectionId);
+    return section == null || !webworkWithholdsPasswordContent(section);
+  }
+
+  /// `type` or `category` for [sectionId], or null — for any other key, for a
+  /// section the index was not built over, and for a password section.
   Object? valueOf(String sectionId, String key) {
     if (!properties.contains(key)) return null;
-    final section = _sections().where((s) => s.id == sectionId).firstOrNull;
-    if (section == null) return null;
+    final section = _section(sectionId);
+    if (section == null || webworkWithholdsPasswordContent(section)) {
+      return null;
+    }
     if (key == WebworkMatchCondition.keyType) return section.typeName;
     final document = section.document;
     // A section no document holds is its own root: §3.1's mode rules applied
@@ -170,4 +192,7 @@ class WebworkIndexSections {
     );
     return resolved[sectionId] ?? const <String>{};
   }
+
+  WebworkSection? _section(String sectionId) =>
+      _sections().where((s) => s.id == sectionId).firstOrNull;
 }

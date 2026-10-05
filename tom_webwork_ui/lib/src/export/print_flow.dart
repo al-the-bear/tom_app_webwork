@@ -59,22 +59,28 @@ Future<void> runWebworkPrint(
     return;
   }
 
-  // Which targets this build can reach — S22's "report format availability
-  // programmatically" at the smallest scale that matters: the dialog offers
-  // what the host can do instead of offering everything and failing later.
-  final available = <WebworkPrintTarget>{
-    if (printHtml != null) WebworkPrintTarget.printer,
-    if (saveFile != null) WebworkPrintTarget.htmlFile,
-  };
-  if (available.isEmpty) {
+  // Which targets this build can reach — read from core's S22 report rather
+  // than decided here: the dialog offers what the host can do instead of
+  // offering everything and failing later, and the reasons it shows are the
+  // report's own.
+  final availability = WebworkExportBackendAvailability.forPrint(
+    canPrint: printHtml != null,
+    canWriteFiles: saveFile != null,
+  );
+  if (!availability.anyAvailable) {
+    final reasons = [
+      for (final line in availability.targets.values) ?line.reason,
+    ];
     await _notice(
       context,
       title: 'Cannot print or export',
-      message: 'This build has no printer and no way to write files. Open the '
-          'document in the desktop app to print it.',
+      message: 'Nothing can be printed or exported here: '
+          '${reasons.join('; ')}. Open the document in the desktop app to '
+          'print it.',
     );
     return;
   }
+  final available = availability.available;
 
   final request = await showWebworkPrintDialog(
     context,

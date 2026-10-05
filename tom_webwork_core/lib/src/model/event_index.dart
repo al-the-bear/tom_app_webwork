@@ -83,6 +83,7 @@ class WebworkEventIndex with WebworkIndexQuery<WebworkAppointment> {
 
   @override
   Object? valueOf(WebworkIndexEntry<WebworkAppointment> entry, String key) {
+    if (!_sectionFacts.answersFor(entry.sectionId)) return null;
     final appointment = entry.payload;
     return switch (key) {
       'id' => appointment.id,

@@ -268,10 +268,8 @@ String _datasetRecordText(WebworkSection section, String recordId) {
 ) {
   final dataset = WebworkDataset.fromSection(section);
   if (!dataset.wellFormed || dataset.sectionBacked) return null;
-  for (final record in dataset.records) {
-    if (record.id == recordId) return (dataset: dataset, record: record);
-  }
-  return null;
+  final record = dataset.recordById(recordId);
+  return record == null ? null : (dataset: dataset, record: record);
 }
 
 String _listEntryText(

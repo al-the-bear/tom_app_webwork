@@ -116,12 +116,12 @@ void main() {
           {'name': 'tier', 'type': 'select'},
         ],
         'records': [
-          {'id': 'r1', 'name': 'Acme', 'tier': 'gold'},
+          {'id': '00000000-0000-4000-8000-0000000000e1', 'name': 'Acme', 'tier': 'gold'},
         ],
       });
-      expect(webworkSectionHasBlock(dataset, 'r1'), isTrue);
-      expect(webworkSectionPlainText(dataset, blockId: 'r1'), contains('Acme'));
-      expect(webworkSectionHasBlock(dataset, 'r2'), isFalse);
+      expect(webworkSectionHasBlock(dataset, '00000000-0000-4000-8000-0000000000e1'), isTrue);
+      expect(webworkSectionPlainText(dataset, blockId: '00000000-0000-4000-8000-0000000000e1'), contains('Acme'));
+      expect(webworkSectionHasBlock(dataset, '00000000-0000-4000-8000-0000000000e2'), isFalse);
     });
 
     test('D81-06: the decision is total over the section types [0930]', () {
@@ -190,10 +190,10 @@ void main() {
               {'name': 'name', 'type': 'text'},
             ],
             'records': [
-              {'id': 'r1', 'name': 'n'},
+              {'id': '00000000-0000-4000-8000-0000000000e1', 'name': 'n'},
             ],
           }),
-          'r1',
+          '00000000-0000-4000-8000-0000000000e1',
         ),
       };
       for (final type in WebworkSectionType.values) {

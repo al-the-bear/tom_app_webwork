@@ -139,6 +139,7 @@ export 'src/scripting/script_run_record.dart';
 export 'src/scripting/script_splice.dart';
 export 'src/search/search.dart';
 export 'src/search/section_text.dart';
+export 'src/serialize/export_backend.dart';
 export 'src/serialize/html_document_emitter.dart';
 export 'src/serialize/html_emitter.dart';
 export 'src/serialize/plain_text_emitter.dart';

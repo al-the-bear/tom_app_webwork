@@ -58,7 +58,7 @@ void main() {
           {'name': 'name', 'type': 'text'},
         ],
         'records': [
-          {'id': 'r1', 'name': 'Acme 8207'},
+          {'id': '00000000-0000-4000-8000-0000000000e1', 'name': 'Acme 8207'},
         ],
       },
     );

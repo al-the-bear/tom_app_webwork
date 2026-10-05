@@ -559,8 +559,9 @@ more than one document at once:
   (S9): two exclusion rules is one rule nobody checks.
 
   Two further properties are load-bearing. The target list is what the **host**
-  can reach (S22) — a build with neither a printer nor a file writer shows a
-  notice instead of an empty dialog, because an option that is present and
+  can reach (S22), read from core's `WebworkExportBackendAvailability.forPrint`
+  rather than decided here — a build with neither a printer nor a file writer
+  shows a notice giving the report's reasons instead of an empty dialog, because an option that is present and
   permanently dead teaches nothing about when it would work. And the clipboard's
   two flavors go over in **one call taking both**: a clipboard is
   last-writer-wins, so two placements are a race whose loser is whichever flavor

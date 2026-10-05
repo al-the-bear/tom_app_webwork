@@ -46,8 +46,8 @@ const rowBody = <String, Object?>{
     {'name': 'tier', 'type': 'select', 'options': ['gold', 'silver']},
   ],
   'records': [
-    {'id': 'r1', 'name': 'Acme', 'tier': 'gold'},
-    {'id': 'r2', 'name': 'Globex', 'tier': 'silver'},
+    {'id': '00000000-0000-4000-8000-0000000000e1', 'name': 'Acme', 'tier': 'gold'},
+    {'id': '00000000-0000-4000-8000-0000000000e2', 'name': 'Globex', 'tier': 'silver'},
   ],
 };
 
@@ -80,7 +80,7 @@ void main() {
     test('WONEPRPC21-2: the record id is identity, not a column [0918]', () {
       final result = serialize(dataset(rowBody));
       // A section's UUID is not printed either; a record's is the same fact.
-      expect(result.lines.join('\n'), isNot(contains('r1')));
+      expect(result.lines.join('\n'), isNot(contains('00000000-0000-4000-8000-0000000000e1')));
       expect(result.lines.join('\n'), isNot(contains('| id |')));
     });
 
@@ -94,7 +94,7 @@ void main() {
         ],
         'records': [
           {
-            'id': 'r1',
+            'id': '00000000-0000-4000-8000-0000000000e1',
             'tags': ['a', 'b'],
             'invoices': ['#aaa', '#bbb'],
           },
@@ -114,7 +114,7 @@ void main() {
           {'name': 'name', 'type': 'text'},
         ],
         'records': [
-          {'id': 'r1', 'name': 'Acme', 'zeta': 'z', 'alpha': 'a'},
+          {'id': '00000000-0000-4000-8000-0000000000e1', 'name': 'Acme', 'zeta': 'z', 'alpha': 'a'},
         ],
       }));
       // D1 §3.4's own rule for an open key set. A key a reader must preserve
@@ -157,7 +157,7 @@ void main() {
           {'name': 'vip', 'type': 'formula', 'expr': 'total > 1000'},
         ],
         'records': [
-          {'id': 'r1', 'name': 'Acme'},
+          {'id': '00000000-0000-4000-8000-0000000000e1', 'name': 'Acme'},
         ],
       }));
 
@@ -210,7 +210,7 @@ void main() {
           {'name': 'mood', 'type': 'emoji-scale'},
         ],
         'records': [
-          {'id': 'r1', 'mood': 'cheerful'},
+          {'id': '00000000-0000-4000-8000-0000000000e1', 'mood': 'cheerful'},
         ],
       }));
       // The record carries a value; rendering a value we were given is never
@@ -281,7 +281,7 @@ void main() {
       }
       // Identity is not text: a UUID in the index is noise a user never
       // searches for and a false hit when they search for something else.
-      expect(text, isNot(contains('r1')));
+      expect(text, isNot(contains('00000000-0000-4000-8000-0000000000e1')));
     });
 
     test(
@@ -307,7 +307,7 @@ void main() {
       // it points at a checklist row — and without this a dataset row would be
       // the one list entry in the product that cannot be quoted in a comment.
       expect(
-        webworkSectionPlainText(dataset(rowBody), blockId: 'r2'),
+        webworkSectionPlainText(dataset(rowBody), blockId: '00000000-0000-4000-8000-0000000000e2'),
         'Globex silver',
       );
       // An unresolvable anchor yields nothing rather than the whole body, the

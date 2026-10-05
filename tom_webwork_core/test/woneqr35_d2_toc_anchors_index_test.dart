@@ -421,13 +421,13 @@ void main() {
             {'name': 'name', 'type': 'text'},
           ],
           'records': [
-            {'id': 'r-empty'},
-            {'id': 'r-full', 'name': 'Acme'},
+            {'id': '00000000-0000-4000-8000-0000000000e3'},
+            {'id': '00000000-0000-4000-8000-0000000000e4', 'name': 'Acme'},
           ],
         },
       );
-      expect(webworkSectionHasBlock(dataset, 'r-empty'), isTrue);
-      expect(webworkSectionHasBlock(dataset, 'r-full'), isTrue);
+      expect(webworkSectionHasBlock(dataset, '00000000-0000-4000-8000-0000000000e3'), isTrue);
+      expect(webworkSectionHasBlock(dataset, '00000000-0000-4000-8000-0000000000e4'), isTrue);
       expect(webworkSectionHasBlock(dataset, 'r-gone'), isFalse);
     });
   });

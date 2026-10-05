@@ -400,7 +400,7 @@ void main() {
               {'name': 'count', 'type': 'number'},
             ],
             'records': [
-              {'id': 'r1', 'title': 'Alpha', 'count': 3},
+              {'id': '00000000-0000-4000-8000-0000000000e1', 'title': 'Alpha', 'count': 3},
             ],
           }),
         ),

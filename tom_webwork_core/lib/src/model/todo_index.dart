@@ -234,8 +234,10 @@ class WebworkTodoIndex with WebworkIndexQuery<WebworkTodo> {
 
   @override
   Object? valueOf(WebworkIndexEntry<WebworkTodo> entry, String key) =>
-      webworkTodoProperty(entry.payload, key) ??
-      _sectionFacts.valueOf(entry.sectionId, key);
+      !_sectionFacts.answersFor(entry.sectionId)
+          ? null
+          : webworkTodoProperty(entry.payload, key) ??
+              _sectionFacts.valueOf(entry.sectionId, key);
 
   /// Every aggregated todo: section items in body order, then anchored todos.
   ///

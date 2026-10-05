@@ -5,6 +5,8 @@ import '../model/password_exclusion.dart';
 import '../model/ref.dart';
 import '../model/script.dart';
 import '../model/section.dart';
+import '../model/dataset.dart';
+import 'canonical_order.dart';
 import 'yaml_writer.dart';
 
 /// Section ↔ YAML fragment codec.
@@ -135,20 +137,20 @@ class WebworkSectionCodec {
       switch (section.type) {
         WebworkSectionType.dataset => _canonicalDatasetBody(section.content),
         WebworkSectionType.text =>
-          _orderedMapping(section.content, const ['format', 'blocks']),
+          webworkOrderedMapping(section.content, const ['format', 'blocks']),
         WebworkSectionType.spreadsheet =>
           _canonicalSpreadsheetBody(section.content),
-        WebworkSectionType.todo => _orderedMapping(
+        WebworkSectionType.todo => webworkOrderedMapping(
             section.content,
             const ['items'],
             nested: {'items': (v) => _orderedItems(v, _todoItemKeys)},
           ),
-        WebworkSectionType.kanban => _orderedMapping(
+        WebworkSectionType.kanban => webworkOrderedMapping(
             section.content,
             const ['sort', 'columns'],
             nested: {'columns': _canonicalKanbanColumns},
           ),
-        WebworkSectionType.calendar => _orderedMapping(
+        WebworkSectionType.calendar => webworkOrderedMapping(
             section.content,
             const ['appointments'],
             nested: {
@@ -158,7 +160,7 @@ class WebworkSectionCodec {
         // D33 §2.4 normalization is a writer's duty, and every writer in this
         // codebase does it; running it here as well makes "no `\r` survives
         // into a fragment" hold for a caller that built a body by hand.
-        WebworkSectionType.script => _orderedMapping(
+        WebworkSectionType.script => webworkOrderedMapping(
             webworkNormalizeScriptContent(section.content),
             const ['language', 'source']),
         WebworkSectionType.container ||
@@ -469,34 +471,13 @@ const _appointmentKeys = [
 /// column `name, manual, order`; one list serves both.
 const _kanbanColumnKeys = ['name', 'match', 'sort', 'manual', 'order'];
 
-/// [known] keys first in their listed order, then the rest sorted by code
-/// point; [nested] rewrites a named key's value. Anything that is not a
-/// string-keyed mapping is returned untouched.
-Map<String, Object?> _orderedMapping(
-  Map<Object?, Object?> mapping,
-  List<String> known, {
-  Map<String, Object? Function(Object?)> nested = const {},
-}) {
-  final map = <String, Object?>{
-    for (final entry in mapping.entries)
-      if (entry.key case final String key) key: entry.value,
-  };
-  Object? valueOf(String key) =>
-      nested[key] == null ? map[key] : nested[key]!(map[key]);
-  return {
-    for (final key in known)
-      if (map.containsKey(key)) key: valueOf(key),
-    for (final key in _sortedRemainder(map.keys, known)) key: valueOf(key),
-  };
-}
-
 /// A list of item mappings, each ordered by [keys]; a non-list, or an item
 /// that is not a mapping, passes through.
 Object? _orderedItems(Object? items, List<String> keys) {
   if (items is! List) return items;
   return [
     for (final item in items)
-      if (item is Map<Object?, Object?>) _orderedMapping(item, keys) else item,
+      if (item is Map<Object?, Object?>) webworkOrderedMapping(item, keys) else item,
   ];
 }
 
@@ -504,7 +485,7 @@ Object? _orderedItems(Object? items, List<String> keys) {
 /// [nested] applied to each value.
 Object? _sortedMapping(Object? value, {Object? Function(Object?)? nested}) {
   if (value is! Map<Object?, Object?>) return value;
-  return _orderedMapping(
+  return webworkOrderedMapping(
     value,
     const [],
     nested: nested == null
@@ -518,7 +499,7 @@ Object? _canonicalKanbanColumns(Object? columns) {
   return [
     for (final column in columns)
       if (column is Map<Object?, Object?>)
-        _orderedMapping(
+        webworkOrderedMapping(
           column,
           _kanbanColumnKeys,
           nested: {'match': (v) => _sortedMapping(v)},
@@ -532,7 +513,7 @@ Object? _canonicalKanbanColumns(Object? columns) {
 /// height`; `cells` is keyed by address and so sorts as an open mapping, and a
 /// cell holds exactly one of `value`, `formula`, `$ref`.
 Map<String, Object?> _canonicalSpreadsheetBody(Map<String, Object?> content) =>
-    _orderedMapping(
+    webworkOrderedMapping(
       content,
       const ['columns', 'rows', 'cells'],
       nested: {
@@ -541,7 +522,7 @@ Map<String, Object?> _canonicalSpreadsheetBody(Map<String, Object?> content) =>
         'cells': (v) => _sortedMapping(
               v,
               nested: (cell) => cell is Map<Object?, Object?>
-                  ? _orderedMapping(cell, const ['value', 'formula', r'$ref'])
+                  ? webworkOrderedMapping(cell, const ['value', 'formula', r'$ref'])
                   : cell,
             ),
       },
@@ -554,8 +535,12 @@ Map<String, Object?> _canonicalSpreadsheetBody(Map<String, Object?> content) =>
 /// own `schema` list, which names the properties and says which of them are
 /// derived:
 ///
-/// * **Order.** §10.2 fixes `content` as `schema, records, source, views`, and
-///   each record's keys as `id` then the schema's listed order. D1 §3.4 rule 1
+/// * **Order.** §10.2 fixes `content` as `schema, records, source, views`;
+///   the `schema` list in its listed order (it is the column order) with each
+///   property definition's keys in [WebworkDatasetProperty.keyOrder]; the
+///   `records` list **by `id`**, each record's keys `id` then the schema's
+///   listed order; and the `views` list **by `id`**, each descriptor's keys in
+///   [WebworkDatasetView.keyOrder]. D1 §3.4 rule 1
 ///   makes that normative rather than cosmetic: history diffing, change
 ///   detection and merge equality all compare fragments byte-wise, so a body
 ///   that re-keyed itself between two writers would read as an edit on every
@@ -595,22 +580,49 @@ Map<String, Object?> _canonicalDatasetBody(Map<String, Object?> content) {
         if (property['name'] case final String name) name,
   };
 
+  Object? canonicalSchema(Object? value) => value is! List
+      ? value
+      : [
+          for (final property in value)
+            if (property is Map<Object?, Object?>)
+              WebworkDatasetProperty.canonicalMap(property)
+            else
+              property,
+        ];
+
   Object? canonicalRecords(Object? records) {
     if (records is! List) return records;
-    return [
+    return webworkSortedById([
       for (final record in records)
         if (record is Map<Object?, Object?>)
           _orderedRow(record, names: names, computed: computed)
         else
           record,
-    ];
+    ]);
   }
+
+  Object? canonicalViews(Object? views) {
+    if (views is! List) return views;
+    return webworkSortedById([
+      for (final view in views)
+        if (view is Map<Object?, Object?>)
+          WebworkDatasetView.canonicalMap(view)
+        else
+          view,
+    ]);
+  }
+
+  Object? valueOf(String key) => switch (key) {
+        'schema' => canonicalSchema(content[key]),
+        'records' => canonicalRecords(content[key]),
+        'views' => canonicalViews(content[key]),
+        _ => content[key],
+      };
 
   return {
     for (final key in declaredOrder)
-      if (content.containsKey(key))
-        key: key == 'records' ? canonicalRecords(content[key]) : content[key],
-    for (final key in _sortedRemainder(content.keys, declaredOrder))
+      if (content.containsKey(key)) key: valueOf(key),
+    for (final key in webworkSortedRemainder(content.keys, declaredOrder))
       key: content[key],
   };
 }
@@ -628,20 +640,16 @@ Map<String, Object?> _orderedRow(
         if (!computed.contains(key)) key: entry.value,
   };
   return {
-    if (row.containsKey('id')) 'id': row['id'],
+    if (row.containsKey('id'))
+      'id': row['id'] is String
+          ? webworkCanonicalSectionId(row['id']! as String)
+          : row['id'],
     for (final name in names)
       if (name != 'id' && row.containsKey(name)) name: row[name],
-    for (final key in _sortedRemainder(row.keys, ['id', ...names]))
+    for (final key in webworkSortedRemainder(row.keys, ['id', ...names]))
       key: row[key],
   };
 }
-
-/// The keys of [all] that [known] does not name, sorted by code point.
-List<String> _sortedRemainder(Iterable<String> all, List<String> known) =>
-    [
-      for (final key in all)
-        if (!known.contains(key)) key,
-    ]..sort();
 
 /// Converts `package:yaml` node types into plain Dart maps/lists/scalars.
 Object? webworkToPlain(Object? node) {

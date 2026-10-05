@@ -135,8 +135,8 @@ WebworkSection datasetSection() => WebworkSection(
           {'name': 'tier', 'type': 'select', 'options': ['gold', 'silver']},
         ],
         'records': [
-          {'id': 'r1', 'name': 'Acme', 'tier': 'gold'},
-          {'id': 'r2', 'name': 'Globex', 'tier': 'silver'},
+          {'id': '00000000-0000-4000-8000-0000000000e1', 'name': 'Acme', 'tier': 'gold'},
+          {'id': '00000000-0000-4000-8000-0000000000e2', 'name': 'Globex', 'tier': 'silver'},
         ],
       },
     );
