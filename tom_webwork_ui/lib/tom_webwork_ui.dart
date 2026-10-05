@@ -115,6 +115,7 @@ export 'src/structure/structure_dialogs.dart';
 export 'src/structure/structure_flow.dart';
 export 'src/actions/action_focus.dart';
 export 'src/actions/action_table.dart';
+export 'src/actions/context_menu_host.dart';
 export 'src/actions/new_section_flow.dart';
 export 'src/shell/app_state.dart';
 export 'src/shell/created_section_notice.dart';

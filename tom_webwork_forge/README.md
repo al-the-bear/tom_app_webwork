@@ -168,6 +168,28 @@ redo are Forge's standard actions. A test drives both hosts to the same focus
 (a text section, a sheet cell, a board card, a calendar, a tree row) and
 compares what each enables (`test/woneqr50_action_vocabulary_test.dart`).
 
+**The hosted context menus are Forge's, drawn from the table.** Forge draws
+module context-menu contributions keyed by a target kind; this module
+contributes every shared action at every kind of place the table offers it —
+`webwork.treeNode`, `webwork.cell`, `webwork.card`, `webwork.section` — plus
+print, copy with formatting and iCalendar export at the editor-reported kinds,
+each applicable where the table says, labelled as the table labels it there
+(*Delete row 3*) and disabled with the table's reason as its tooltip. Every
+hosted `WebworkAppState` is bound to the module as its
+`contextMenuHost` (`showContextMenu`), so the Explorer row, the grid cell and
+the board card hand their menus to Forge instead of drawing their own (and
+draw their own when no Forge shell is on screen to draw it): the
+request's focus becomes a `ForgeContextTarget` (`WebworkForgeContextTarget`
+as its data, `webworkForgeTargetKind`), the surface's own commands become the
+target's items, and a chosen table entry runs `invoke` at that focus — one
+undo entry on the document's stack, the body performing what only it can. The
+editor also answers `contextTargetAt` with a `webwork.section` target when the
+active tab's body reports no finer unit (a text body, a calendar), so a
+right-click there is the section's menu rather than Forge's generic one; cells
+and cards it leaves to the bodies, which report them themselves. In the
+standalone app `contextMenuHost` is null and the same surfaces draw the same
+entries themselves. Test: `test/woneqrb13_hosted_context_menus_test.dart`.
+
 `deactivate()` cancels the module's subscriptions to the shell and releases
 every document it opened, its editor and its state; it saves nothing. Embedded,
 `buildMain` is the editor pane alone — no D4 shell, icon bar, status line or

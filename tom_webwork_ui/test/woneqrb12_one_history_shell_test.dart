@@ -9,6 +9,8 @@
 /// `tom_webwork_documents/test/woneqrb12_one_undo_history_test.dart`.
 library;
 
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -72,9 +74,9 @@ class Body extends StatelessWidget {
           final history = data.history;
           if (history == null) return KeyEventResult.ignored;
           onKey?.call();
-          HardwareKeyboard.instance.isShiftPressed
+          unawaited(HardwareKeyboard.instance.isShiftPressed
               ? history.redo()
-              : history.undo();
+              : history.undo());
           return KeyEventResult.handled;
         },
         child: const Text('body'),

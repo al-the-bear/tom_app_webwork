@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 
 import '../actions/action_focus.dart';
+import '../actions/context_menu_host.dart';
 import 'history_commands.dart';
 import 'render_scope.dart';
 import 'rich_text_commands.dart';
@@ -210,6 +211,12 @@ class WebworkContentViewContext {
   /// both hosts' commands act on.
   final ValueChanged<WebworkBodyFocus?> onActionFocus;
 
+  /// Where a body's context menu is drawn when a host draws it (D12 §3.3):
+  /// the body reports the unit under the pointer, the position and its own
+  /// commands there instead of opening its menu. Null — the standalone app —
+  /// and the body draws its own menu as it always has.
+  final WebworkBodyContextMenu? onContextMenu;
+
   /// The block this rendering opens **on** (D2 §4.1 block id, opaque to the
   /// shell like [onBlockSelected]'s), or null.
   ///
@@ -238,6 +245,7 @@ class WebworkContentViewContext {
     this.onEmbedSection,
     this.onFrameCommands,
     this.onActionFocus = _discardActionFocus,
+    this.onContextMenu,
     this.focusBlockId,
   });
 

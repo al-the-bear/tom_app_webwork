@@ -8,6 +8,8 @@ import 'package:tom_forge_ui/tom_forge_ui.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 import 'package:tom_webwork_ui/tom_webwork_ui.dart';
 
+import 'forge_context_target.dart';
+
 /// The D12 §2 Forge adapter: one Webwork document presented to the Forge shell
 /// as a `ForgeSchemaEditor`.
 ///
@@ -46,7 +48,8 @@ import 'package:tom_webwork_ui/tom_webwork_ui.dart';
 /// One history with one owner is the same rule Webwork applies to writes (S8).
 /// The Edit menu needs no bridge: it asks the active editor, as the keystroke
 /// does.
-class ForgeWebworkEditor extends ForgeSchemaEditor {
+class ForgeWebworkEditor extends ForgeSchemaEditor
+    implements ForgeContextTargetProvider {
   ForgeWebworkEditor({
     required this.app,
     required this.documentLocator,
@@ -251,6 +254,29 @@ class ForgeWebworkEditor extends ForgeSchemaEditor {
       WebworkDocumentFormat.probe(uri.path, bytes) == null
           ? FileHandlingResult.reject
           : FileHandlingResult.accept;
+
+  // ── ForgeContextTargetProvider (D12 §3.3) ──
+
+  /// The target under a secondary tap in this editor's area, for Forge's
+  /// context menu: the active tab's **section**, when its body reports no
+  /// finer unit — a text body, a calendar, a checklist. A grid cell and a
+  /// board card are not answered here: those bodies know the unit under the
+  /// pointer and report it themselves through the state's
+  /// [WebworkAppState.contextMenuHost], which the module binds, so a
+  /// right-click on them is one menu, not the shell's and the body's.
+  @override
+  ForgeContextTarget? contextTargetAt(Offset globalPosition) {
+    final focus = WebworkActionFocus.editorOf(app);
+    if (focus.kind != WebworkFocusKind.section) return null;
+    final context = hostContext;
+    if (context == null) return null;
+    app.setTreeFocus(null);
+    return WebworkForgeContextTarget(
+      editor: this,
+      focus: focus,
+      context: context,
+    ).toForgeTarget();
+  }
 
   // ── EditorActionProvider ──
 

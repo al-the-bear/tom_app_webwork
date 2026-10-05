@@ -146,6 +146,7 @@ void registerWebworkContentViews(WebworkAppState app) {
         onChanged: data.onChanged,
         // D12 §3.3: the card the user is on, and the move it performs.
         onActionFocus: data.onActionFocus,
+        onContextMenu: data.onContextMenu,
       ),
     )
     ..register(
@@ -167,6 +168,7 @@ void registerWebworkContentViews(WebworkAppState app) {
         onFrameCommands: data.onFrameCommands,
         // D12 §3.3: the current cell and the row and column actions.
         onActionFocus: data.onActionFocus,
+        onContextMenu: data.onContextMenu,
       ),
     )
     // C9. The D33 §3.7 **degraded** editor — monospaced with line numbers, no

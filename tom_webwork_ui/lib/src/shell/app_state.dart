@@ -4,6 +4,7 @@ import 'package:flutter/widgets.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 
 import '../actions/action_focus.dart';
+import '../actions/context_menu_host.dart';
 import '../ai/ai_controller.dart';
 import '../collaboration/annotation_controller.dart';
 import '../collaboration/annotation_editors.dart';
@@ -326,6 +327,12 @@ class WebworkAppState extends ChangeNotifier {
   /// The document-lifecycle command handlers (icon bar / overlay cluster). The
   /// standalone app sets these; when `null` the corresponding buttons disable.
   WebworkShellActions? actions;
+
+  /// The host that draws this state's context menus (D12 §3.3), or null when
+  /// the Explorer and the bodies draw their own — the standalone app. Forge's
+  /// adapter sets it, so the tree-node, cell and card menus of a hosted
+  /// document are the shell's, with the table's entries.
+  WebworkContextMenuHost? contextMenuHost;
 
   /// D33 §3's analyzer-backed script editor, supplied by a composition root
   /// that can mount one here; null keeps every `script` section on the §3.7

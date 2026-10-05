@@ -110,14 +110,25 @@ void main() {
           'webwork.insertReference',
         ]),
       );
-      expect(module.contextMenus.map((c) => c.action.id), [
-        // woneqr50 item 3: every shared action, generated from the table.
+      // woneqr50 item 3 / woneqrb13: every shared action, generated from the
+      // table, once per kind of place it is offered at; and woneqr28's D5
+      // §7/§8 and D9 §6.2 host commands on the editor-reported kinds.
+      expect(module.contextMenus.map((c) => c.actionId).toSet(), {
         for (final action in webworkActions) action.id,
-        // woneqr28: the D5 §7/§8 and D9 §6.2 host commands.
         'webwork.print',
         'webwork.copyFormatted',
         'webwork.exportICalendar',
-      ]);
+      });
+      for (final action in webworkActions) {
+        expect(
+          {
+            for (final c in module.contextMenus)
+              if (c.actionId == action.id) c.targetKind,
+          },
+          {for (final kind in action.focuses) webworkForgeTargetKind(kind)},
+          reason: action.id,
+        );
+      }
       expect(
         module.views.map((v) => v.title.value),
         contains('Webwork Search'),

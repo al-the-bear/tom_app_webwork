@@ -6,6 +6,8 @@ import 'package:tom_webwork_core/tom_webwork_core.dart';
 
 import '../../actions/action_focus.dart';
 import '../../actions/action_table.dart';
+import '../../actions/context_menu_host.dart';
+import '../../content/content_view_registry.dart';
 import '../../lifecycle/close_flow.dart';
 import '../../navigation/explorer_bulk_flow.dart';
 import '../../navigation/explorer_controller.dart';
@@ -648,13 +650,26 @@ class _TreeRowState extends State<_TreeRow> {
   /// The host commands are offered only when a host is bound — an item that
   /// can never work is worse than an absent one. Document properties (D4
   /// §5.1, woneprpd110) need no host, so the menu always has at least that.
+  ///
+  /// When a host draws context menus ([WebworkAppState.contextMenuHost]) the
+  /// same list is handed to it with the row's focus, and the host draws the
+  /// shared entries from the table — so a hosted Explorer's row menu is the
+  /// host's menu with the same commands. A host with nothing on screen to
+  /// draw on answers false, and the row draws its own.
   Future<void> _showRowMenu(WebworkAppState app, Offset at) async {
-    final actions = app.actions;
-    final targets = _targets(app);
-    final deletable = _held &&
-        targets.any((id) => id != widget.document.rootId);
     app.setTreeFocus(WebworkTreeFocus(locator: locator, node: node));
     final focus = WebworkActionFocus.treeNode(app, locator, node);
+    final own = _ownCommands(app);
+    final host = app.contextMenuHost;
+    if (host != null) {
+      final drawn = await host(WebworkContextMenuRequest(
+        context: context,
+        focus: focus,
+        at: at,
+        own: own,
+      ));
+      if (drawn || !mounted) return;
+    }
     final shared = webworkActionsAt(focus).toList();
     final overlay =
         Overlay.of(context).context.findRenderObject()! as RenderBox;
@@ -676,54 +691,13 @@ class _TreeRowState extends State<_TreeRow> {
           ),
         ],
         if (shared.isNotEmpty) const PopupMenuDivider(),
-        if (actions != null) ...[
+        for (final command in own)
           PopupMenuItem(
-            key: const Key('webwork-tree-print'),
-            value: 'print',
-            child: Text('${webworkHostAction('webwork.print').label}…'),
+            key: Key('webwork-tree-${command.id}'),
+            value: command.id,
+            enabled: command.enabled,
+            child: Text(command.label),
           ),
-          PopupMenuItem(
-            key: const Key('webwork-tree-copy-formatted'),
-            value: 'copy',
-            child: Text(webworkHostAction('webwork.copyFormatted').label),
-          ),
-        ],
-        // D4 §4.4: the document of the row, which need not be the active
-        // tab's. A host command — only a host can say where the copy goes.
-        if (actions != null)
-          PopupMenuItem(
-            key: const Key('webwork-tree-save-as'),
-            value: 'save-as',
-            child: Text(webworkHostAction('webwork.saveAs').label),
-          ),
-        if (_held)
-          PopupMenuItem(
-            key: const Key('webwork-tree-categories'),
-            value: 'categories',
-            child: Text(targets.length > 1
-                ? 'Categories of ${targets.length} sections…'
-                : 'Categories…'),
-          ),
-        if (deletable)
-          PopupMenuItem(
-            key: const Key('webwork-tree-delete'),
-            value: 'delete',
-            child: Text(targets.length > 1
-                ? 'Delete ${targets.length} sections…'
-                : 'Delete section…'),
-          ),
-        const PopupMenuItem(
-          key: Key('webwork-tree-document-properties'),
-          value: 'properties',
-          child: Text('Document properties…'),
-        ),
-        // The one way a document leaves the open set other than its last tab,
-        // and the same D4 §4.5 guard: save / discard / cancel when dirty.
-        const PopupMenuItem(
-          key: Key('webwork-tree-close-document'),
-          value: 'close',
-          child: Text('Close document'),
-        ),
       ],
     );
     if (choice == null || !mounted) return;
@@ -732,25 +706,70 @@ class _TreeRowState extends State<_TreeRow> {
       await chosen.invoke(context, app, focus);
       return;
     }
-    // The row's own section id, not the active tab's: that difference is the
-    // entire reason the commands take one.
-    //
-    // One expression and one await: every command is started from the
-    // context as it is now, and nothing reads it once one has run.
-    final Future<void> command = switch (choice) {
-      'print' => actions!.printSection(context, sectionId: node.sectionId),
-      'copy' =>
-        actions!.copyWithFormatting(context, sectionId: node.sectionId),
-      'save-as' => actions!.saveDocumentAs(context, locator: locator),
-      'categories' => runWebworkBulkCategories(context,
-          locator: locator, sectionIds: targets),
-      'delete' => runWebworkBulkDelete(context,
-          locator: locator, sectionIds: targets),
-      'properties' => showWebworkDocumentProperties(context, app, locator),
-      'close' => runWebworkCloseDocument(context, locator),
-      _ => Future<void>.value(),
-    };
-    await command;
+    await own.firstWhere((c) => c.id == choice).run();
+  }
+
+  /// The row's own commands, in menu order. Each acts on the row's own
+  /// section id, not the active tab's: that difference is the entire reason
+  /// the commands take one. Every command is started from the context as it
+  /// is when chosen, and nothing reads it once one has run.
+  List<WebworkFrameCommand> _ownCommands(WebworkAppState app) {
+    final actions = app.actions;
+    final targets = _targets(app);
+    final deletable = _held &&
+        targets.any((id) => id != widget.document.rootId);
+    return [
+      if (actions != null) ...[
+        WebworkFrameCommand(
+          id: 'print',
+          label: '${webworkHostAction('webwork.print').label}…',
+          run: () => actions.printSection(context, sectionId: node.sectionId),
+        ),
+        WebworkFrameCommand(
+          id: 'copy-formatted',
+          label: webworkHostAction('webwork.copyFormatted').label,
+          run: () =>
+              actions.copyWithFormatting(context, sectionId: node.sectionId),
+        ),
+        // D4 §4.4: the document of the row, which need not be the active
+        // tab's. A host command — only a host can say where the copy goes.
+        WebworkFrameCommand(
+          id: 'save-as',
+          label: webworkHostAction('webwork.saveAs').label,
+          run: () => actions.saveDocumentAs(context, locator: locator),
+        ),
+      ],
+      if (_held)
+        WebworkFrameCommand(
+          id: 'categories',
+          label: targets.length > 1
+              ? 'Categories of ${targets.length} sections…'
+              : 'Categories…',
+          run: () => runWebworkBulkCategories(context,
+              locator: locator, sectionIds: targets),
+        ),
+      if (deletable)
+        WebworkFrameCommand(
+          id: 'delete',
+          label: targets.length > 1
+              ? 'Delete ${targets.length} sections…'
+              : 'Delete section…',
+          run: () => runWebworkBulkDelete(context,
+              locator: locator, sectionIds: targets),
+        ),
+      WebworkFrameCommand(
+        id: 'document-properties',
+        label: 'Document properties…',
+        run: () => showWebworkDocumentProperties(context, app, locator),
+      ),
+      // The one way a document leaves the open set other than its last tab,
+      // and the same D4 §4.5 guard: save / discard / cancel when dirty.
+      WebworkFrameCommand(
+        id: 'close-document',
+        label: 'Close document',
+        run: () => runWebworkCloseDocument(context, locator),
+      ),
+    ];
   }
 
   /// Where a long-press menu opens: the middle of the row that was pressed.

@@ -6,7 +6,10 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:tom_forge_core/tom_forge_core.dart'
-    show EditorListChangeEvent, ForgeDiagnosticCollection;
+    show
+        EditorListChangeEvent,
+        ForgeContextMenuContribution,
+        ForgeDiagnosticCollection;
 import 'package:tom_forge_ui/tom_forge_ui.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 import 'package:tom_webwork_core/tom_webwork_io.dart';
@@ -15,6 +18,7 @@ import 'package:tom_webwork_desktop/tom_webwork_desktop.dart';
 import 'package:tom_webwork_ui/tom_webwork_ui.dart';
 import 'package:tom_webwork_views/tom_webwork_views.dart';
 
+import 'forge_context_target.dart';
 import 'forge_diagnostics.dart';
 import 'forge_shell_actions.dart';
 import 'forge_webwork_editor.dart';
@@ -708,6 +712,10 @@ class WebworkForgeModule extends ForgeModule {
   /// the preferences write and — once the container is open — every group.
   void _bindHosted(WebworkAppState app) {
     app.actions ??= _shellActions;
+    // D12 §3.3: the hosted document's context menus are Forge's. The
+    // Explorer row and the bodies hand their menus here instead of drawing
+    // them, and the shell draws this module's contributions at the focus.
+    app.contextMenuHost ??= showContextMenu;
     final settings = _settings;
     if (settings != null) webworkForgeAdoptSettings(app, settings);
   }
@@ -938,14 +946,29 @@ class WebworkForgeModule extends ForgeModule {
           _ => ForgeMenuLocation.edit,
         },
         group: 'webwork',
-        execute: (_) => _inActive((context) async {
-          final app = activeEditor.value?.app;
-          if (app == null) return null;
-          final focus = WebworkActionFocus.of(app);
-          if (!action.offeredAt(app, focus)) return null;
-          await action.invoke(context, app, focus);
-          return null;
-        }),
+        execute: (parameters) async {
+          // From a context menu: at the target the menu was opened on, which
+          // need not be the active editor's focus — a row of another
+          // document's tree, a cell the pointer is on.
+          final target = WebworkForgeContextTarget.fromParameters(parameters);
+          if (target != null) {
+            final context = target.flowContext;
+            final app = target.editor.app;
+            if (context == null || !action.offeredAt(app, target.focus)) {
+              return null;
+            }
+            await action.invoke(context, app, target.focus);
+            return null;
+          }
+          return _inActive((context) async {
+            final app = activeEditor.value?.app;
+            if (app == null) return null;
+            final focus = WebworkActionFocus.of(app);
+            if (!action.offeredAt(app, focus)) return null;
+            await action.invoke(context, app, focus);
+            return null;
+          });
+        },
         isEnabled: () {
           final app = activeEditor.value?.app;
           return _hasActiveEditor() &&
@@ -1100,32 +1123,89 @@ class WebworkForgeModule extends ForgeModule {
             ForgeShortcutBinding(action: action, key: action.defaultShortcut!),
       ];
 
-  /// The tree-node, cell, card and section context menus: every shared
-  /// action, applicable where the table says it is offered — at the
-  /// Explorer row, the grid cell or the board card the active editor's
-  /// state reports — and the host commands on any Webwork editor.
+  /// The tree-node, cell, card and section context menus (D12 §4.1): one
+  /// contribution per shared action **per kind of place it is offered at**
+  /// — `webwork.treeNode`, `webwork.cell`, `webwork.card`, `webwork.section`
+  /// — applicable where the table says the action applies, labelled as the
+  /// table labels it there, and disabled with the table's reason; then the
+  /// host commands on the editor-reported kinds. Forge draws them when a
+  /// hosted surface reports its target through [showContextMenu] or the
+  /// editor answers `contextTargetAt`.
   @override
   List<ForgeContextMenuContribution> get contextMenus => [
         for (final (index, action) in sharedActions.indexed)
-          ForgeContextMenuContribution(
-            action: action,
-            isApplicable: (state) {
-              final editor = state.activeEditor;
-              return editor is ForgeWebworkEditor &&
-                  webworkActions[index]
-                      .appliesTo(WebworkActionFocus.of(editor.app));
-            },
-          ),
-        for (final action in [
-          printAction,
-          copyFormattedAction,
-          exportICalendarAction,
+          for (final kind in webworkActions[index].focuses)
+            _contribution(kind, action, webworkActions[index]),
+        for (final kind in const [
+          WebworkFocusKind.section,
+          WebworkFocusKind.cell,
+          WebworkFocusKind.card,
         ])
-          ForgeContextMenuContribution(
-            action: action,
-            isApplicable: (state) => state.activeEditor is ForgeWebworkEditor,
-          ),
+          for (final action in [
+            printAction,
+            copyFormattedAction,
+            exportICalendarAction,
+          ])
+            ForgeContextMenuContribution(
+              targetKind: webworkForgeTargetKind(kind),
+              actionId: action.id,
+              group: 'host',
+              isApplicable: (target) =>
+                  WebworkForgeContextTarget.of(target) != null,
+            ),
       ];
+
+  ForgeContextMenuContribution _contribution(
+    WebworkFocusKind kind,
+    ForgeAction action,
+    WebworkAction entry,
+  ) =>
+      ForgeContextMenuContribution(
+        targetKind: webworkForgeTargetKind(kind),
+        actionId: action.id,
+        group: entry.group.name,
+        isApplicable: (target) {
+          final webwork = WebworkForgeContextTarget.of(target);
+          return webwork != null && entry.appliesTo(webwork.focus);
+        },
+        label: (target) => webworkSheetActionLabel(
+            entry, WebworkForgeContextTarget.of(target)?.focus.cell),
+        unavailableReason: (target) {
+          final webwork = WebworkForgeContextTarget.of(target);
+          if (webwork == null) return 'Not a Webwork target.';
+          return entry.unavailable(webwork.editor.app, webwork.focus);
+        },
+      );
+
+  /// The editor presenting [app], when this module opened it or it is the
+  /// one Forge has active.
+  ForgeWebworkEditor? _editorOf(WebworkAppState app) {
+    for (final editor in _open.values) {
+      if (identical(editor.app, app)) return editor;
+    }
+    final active = activeEditor.value;
+    return active != null && identical(active.app, app) ? active : null;
+  }
+
+  /// A hosted surface's context menu, drawn by Forge (D12 §3.3): the
+  /// request's focus becomes a Forge target of the matching kind, with the
+  /// surface's own commands as the target's items, and the shell draws this
+  /// module's contributions at it. The host every hosted state is bound to.
+  /// False — and the surface draws its own menu — while no Forge shell is on
+  /// screen to draw on, or for a state this module does not present.
+  Future<bool> showContextMenu(WebworkContextMenuRequest request) async {
+    final shell = _shell;
+    if (shell == null) return false;
+    final app = WebworkAppState.maybeOf(request.context);
+    final editor = app == null ? null : _editorOf(app);
+    if (editor == null) return false;
+    final target = WebworkForgeContextTarget(
+      editor: editor,
+      focus: request.focus,
+      context: request.context,
+    ).toForgeTarget(own: request.own);
+    return shell.contextMenus.show(target, request.at);
+  }
 
   // ── Views, status, settings (§4.1, §4.2) ──
 

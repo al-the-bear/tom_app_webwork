@@ -138,6 +138,7 @@ class WebworkSheetGrid extends StatefulWidget {
     this.onEmbedSection,
     this.onFrameCommands,
     this.onActionFocus,
+    this.onContextMenu,
   });
 
   /// The spreadsheet section (type must be [WebworkSectionType.spreadsheet]).
@@ -184,6 +185,11 @@ class WebworkSheetGrid extends StatefulWidget {
   /// .onActionFocus`. A sheet always has a current cell for the commands,
   /// A1 until one is chosen, as the frame menu always has.
   final ValueChanged<WebworkBodyFocus?>? onActionFocus;
+
+  /// A host that draws the cell's context menu (D12 §3.3) — given the cell,
+  /// the position and [WebworkSheetGridState.commandsAt] — or null, and the
+  /// grid draws it itself. `WebworkContentViewContext.onContextMenu`.
+  final WebworkBodyContextMenu? onContextMenu;
 
   @override
   State<WebworkSheetGrid> createState() => WebworkSheetGridState();
@@ -249,19 +255,19 @@ class WebworkSheetGridState extends State<WebworkSheetGrid> {
       report(null);
       return;
     }
-    final cell = _commandCell;
-    report(
-      WebworkBodyFocus(
-        kind: WebworkFocusKind.cell,
-        unit: cell.encode(),
-        perform: {
-          for (final action in webworkActionsIn(WebworkActionGroup.sheet))
-            action.id: () =>
-                restructure(webworkSheetShiftFor(action.id, cell)!),
-        },
-      ),
-    );
+    report(_focusFor(_commandCell));
   }
+
+  /// [cell] as the D12 §3.3 focus: its address, and the sheet's row and
+  /// column actions performed here, so the grid redraws at once.
+  WebworkBodyFocus _focusFor(CellAddress cell) => WebworkBodyFocus(
+    kind: WebworkFocusKind.cell,
+    unit: cell.encode(),
+    perform: {
+      for (final action in webworkActionsIn(WebworkActionGroup.sheet))
+        action.id: () => restructure(webworkSheetShiftFor(action.id, cell)!),
+    },
+  );
 
   void _registerFrameCommands() {
     _withdrawFrameCommands?.call();
@@ -496,9 +502,23 @@ class WebworkSheetGridState extends State<WebworkSheetGrid> {
   }
 
   /// Opens the cell's context menu at [position] in global coordinates — what
-  /// a right-click on a cell does: [commandsAt], grouped.
+  /// a right-click on a cell does: [commandsAt], grouped. When a host draws
+  /// context menus it is asked first, for this cell, with these commands;
+  /// the grid draws them itself when it has no host or the host drew nothing.
   Future<void> showCommands(CellAddress address, Offset position) async {
     final commands = commandsAt(address);
+    final host = widget.onContextMenu;
+    if (host != null) {
+      // The right-clicked cell becomes the current one, as a tap would make
+      // it: the menu's entries act where the pointer is.
+      if (active.value != address) {
+        active.value = address;
+        final manager = _stateManager;
+        if (manager != null) _restoreActive(manager);
+      }
+      final drawn = await host(_focusFor(address), position, commands);
+      if (drawn || !mounted) return;
+    }
     final overlay =
         Overlay.of(context).context.findRenderObject()! as RenderBox;
     final items = <PopupMenuEntry<WebworkFrameCommand>>[];

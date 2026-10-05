@@ -5,6 +5,7 @@
 /// `Webwork -> Forge` and never back, so the GPL/AGPL stays on this side.
 library;
 
+export 'src/forge_context_target.dart';
 export 'src/forge_diagnostics.dart';
 export 'src/forge_shell_actions.dart';
 export 'src/forge_webwork_editor.dart';

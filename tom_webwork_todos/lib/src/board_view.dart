@@ -50,6 +50,7 @@ class WebworkBoardView extends StatefulWidget {
     this.onChanged,
     this.newSectionId,
     this.onActionFocus,
+    this.onContextMenu,
   });
 
   final WebworkDocument document;
@@ -118,6 +119,11 @@ class WebworkBoardView extends StatefulWidget {
   /// `webwork.board.moveCard` this board performs for it — or withdraws the
   /// report with null. `WebworkContentViewContext.onActionFocus`.
   final ValueChanged<WebworkBodyFocus?>? onActionFocus;
+
+  /// A host that draws the card's context menu (D12 §3.3), given the card
+  /// and the position — or null, and the board draws it itself.
+  /// `WebworkContentViewContext.onContextMenu`.
+  final WebworkBodyContextMenu? onContextMenu;
 
   @override
   State<WebworkBoardView> createState() => _WebworkBoardViewState();
@@ -597,16 +603,21 @@ class _WebworkBoardViewState extends State<WebworkBoardView> {
 
   // ── D12 §3.3 card focus and menu ────────────────────────────────────────
 
+  /// The card as the D12 §3.3 focus: its anchor, and the move this board
+  /// performs for it.
+  WebworkBodyFocus _cardFocus(WebworkBoardCard card, int column) =>
+      WebworkBodyFocus(
+        kind: WebworkFocusKind.card,
+        unit: card.anchor.encode(),
+        perform: {
+          webworkBoardMoveCardId: () => _moveCardPrompt(card, column),
+        },
+      );
+
   /// Makes [card], in column [column], the place the shared actions act on.
   void _focusCard(WebworkBoardCard card, int column) {
     if (widget.readOnly) return;
-    widget.onActionFocus?.call(WebworkBodyFocus(
-      kind: WebworkFocusKind.card,
-      unit: card.anchor.encode(),
-      perform: {
-        webworkBoardMoveCardId: () => _moveCardPrompt(card, column),
-      },
-    ));
+    widget.onActionFocus?.call(_cardFocus(card, column));
   }
 
   /// The card's context menu: the board's `webwork.board.*` actions from the
@@ -618,6 +629,11 @@ class _WebworkBoardViewState extends State<WebworkBoardView> {
   ) async {
     if (widget.readOnly) return;
     _focusCard(card, column);
+    final host = widget.onContextMenu;
+    if (host != null) {
+      final drawn = await host(_cardFocus(card, column), at, const []);
+      if (drawn || !mounted) return;
+    }
     final overlay =
         Overlay.of(context).context.findRenderObject()! as RenderBox;
     final chosen = await showMenu<String>(
