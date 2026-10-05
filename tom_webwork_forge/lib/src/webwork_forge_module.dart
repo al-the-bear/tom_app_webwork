@@ -974,10 +974,10 @@ class WebworkForgeModule extends ForgeModule {
     'webwork.openDocument',
     menu: ForgeMenuLocation.file,
     execute: (_) async {
-      final picked = await FilePicker.platform.pickFiles(
+      final picked = await FilePicker.pickFile(
         dialogTitle: 'Open a Webwork document (.webwork.zip / .webwork.kdbx)',
       );
-      final path = picked?.files.single.path;
+      final path = picked?.path;
       return path == null ? null : _openPicked(path);
     },
     isEnabled: () => _shell != null,
@@ -989,7 +989,7 @@ class WebworkForgeModule extends ForgeModule {
     'webwork.openBundle',
     menu: ForgeMenuLocation.file,
     execute: (_) async {
-      final path = await FilePicker.platform.getDirectoryPath(
+      final path = await FilePicker.getDirectoryPath(
         dialogTitle: 'Open a Webwork folder bundle (.webwork)',
       );
       return path == null ? null : _openPicked(path);

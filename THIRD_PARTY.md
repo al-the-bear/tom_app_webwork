@@ -46,9 +46,13 @@ original authors published.
   License 2.0.
 - **Modified.** Webwork uses the fork
   <https://github.com/al-the-bear/tom_appflowy_editor>, branch
-  `tom/6.2.0-flutter-3.44`. The branch is the published 6.2.0 plus one change:
+  `tom/6.2.0-flutter-3.44`. The branch is the published 6.2.0 plus three
+  changes:
   - 2026-07-20 — `TextInputClient.onFocusReceived` implemented, which
     Flutter 3.44 and later require.
+  - 2026-10-02 — the `device_info_plus` constraint widened to `<14`.
+  - 2026-10-05 — `file_picker` raised to `^12`, and the editor's internal
+    picker service adapted to its API.
 - **Where the changes are:** the commits on that branch after the 6.2.0
   import. The modified source files remain under upstream's terms; the MPL-2.0
   text is at <https://mozilla.org/MPL/2.0/>.
