@@ -88,6 +88,9 @@ dev_dependencies:
   # tool/future_expectations.dart reads the suites with their types resolved:
   # whether an `expect` was handed a Future is a type question.
   analyzer: ^14.0.0
+  # The sync scheduler's timer is asserted on a fake clock (WONEQR54-5): a
+  # cadence measured against the real one is a sleep or a tolerance window.
+  fake_async: ^1.3.3
   # The suites hand a store a client of their own.
   http: ^1.2.0
   # Test support shared with the other packages' suites.

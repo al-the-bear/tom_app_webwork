@@ -149,6 +149,13 @@ and *applied* to the already-running objects. A `FutureBuilder` gate over the
 whole shell would trade a brief period of default settings for a splash screen
 on every launch, including the many launches with nothing to read.
 
+The `sync` group read from the container reaches the sync controller — and
+the scheduler under it — by the adopting path, so reading it does not write it
+back; with `sync.enabled: false` the loop still tracks every open document but
+arms no timer, and a local-filesystem document opens and saves byte for byte as
+it would with no loop at all (arc invariant 8). Both are asserted through this
+root (`woneqr54_sync_boot_test.dart`).
+
 Within the hydration, the order is dictated by the D3 key hierarchy rather than
 by preference: **container → key store → key hydrate → groups**. The container's
 own key is not a P8 key — §1.4 mints it into the platform secret store precisely

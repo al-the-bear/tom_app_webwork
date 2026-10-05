@@ -607,7 +607,7 @@ class WebworkSyncScheduler {
       }
       if (!forced && !engine.needsCycle(head)) continue;
       // Never throws: the engine's cycle records every failure in its status.
-      await engine.syncNow(knownRemoteHead: head);
+      await engine.syncPolled(head);
       if (storage != null) {
         _defer(
           storage,

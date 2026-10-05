@@ -120,7 +120,7 @@ void main() {
     });
 
     test('WONEPRP10-8: keepModifiedOverDelete — the editing side survives a '
-        'concurrent delete [0728]', () {
+        'concurrent delete, silently [1005]', () {
       final base = buildDoc([rootSection(), text(idIntro, 'original')]);
       final ours = buildDoc([rootSection()]); // deleted
       final theirs =
@@ -130,7 +130,17 @@ void main() {
 
       expect(result.merged.sections[idIntro]!.content['text'], 'theirs',
           reason: 'the deleter can delete again; the editor cannot retype');
-      expect(result.conflicts.single.chosen.content['text'], 'theirs');
+      // D28 §5: this class is one of the five that resolve silently. Only a
+      // two-sided divergence between two *edits* surfaces.
+      expect(result.conflicts, isEmpty);
+      expect(result.merged.conflicts, isEmpty,
+          reason: 'no §8.4 record: a deletion has no state to retain');
+
+      // Symmetric: the deletion on their side, the edit on ours.
+      final mirrored = webworkMergeDocuments(theirs, ours, base: base);
+      expect(mirrored.merged.sections[idIntro]!.content['text'], 'theirs');
+      expect(mirrored.conflicts, isEmpty);
+      expect(mirrored.merged.conflicts, isEmpty);
     });
 
     test('WONEPRP10-9: a delete made on both sides is silent — it is checked '
@@ -216,16 +226,19 @@ void main() {
       expect(result.losersForHistory[idIntro]!.content['text'], 'theirs');
     });
 
-    test('WONEPRP10-15: delete-vs-modify conflicts, and the deleted side has '
-        'nothing to snapshot [0728]', () {
+    test('WONEPRP10-15: delete-vs-modify keeps the edit with no conflict, no '
+        'record and nothing to snapshot [1005]', () {
       final base = seedDoc();
       final ours = seedDoc()..detachSection(idIntro);
       final theirs = seedDoc()..putSection(text(idIntro, 'theirs', modified: at(5)));
 
       final result = webworkMergeDocuments(ours, theirs, base: base);
 
-      expect(result.conflicts.single.chosen.content['text'], 'theirs');
-      expect(result.losersForHistory.containsKey(idIntro), isFalse);
+      expect(result.merged.sections[idIntro]!.content['text'], 'theirs');
+      expect(result.conflicts, isEmpty,
+          reason: 'D28 §5: keepModifiedOverDelete does not surface');
+      expect(result.merged.conflicts, isEmpty);
+      expect(result.losersForHistory, isEmpty);
     });
 
     test('WONEPRP10-16: a document only one side moved produces no conflict '
@@ -381,7 +394,7 @@ void main() {
 
       a.edit(idIntro, 'a intro', when: at(1));
       b.edit(idTasks, 'b tasks', when: at(2));
-      expect(docEquals(a.document, b.document), isFalse,
+      expect(await docEquals(a.document, b.document), isFalse,
           reason: 'the devices must genuinely diverge, or convergence is '
               'vacuous');
 
@@ -390,7 +403,7 @@ void main() {
       await a.engine.syncNow();
       await b.engine.syncNow();
 
-      expect(docEquals(a.document, b.document), isTrue,
+      expect(await docEquals(a.document, b.document), isTrue,
           reason: 'convergence is the claim; the order of the two cycles is '
               'not part of it');
       expect(a.engine.state, WebworkSyncState.clean);
@@ -524,7 +537,7 @@ void main() {
           reason: 'the two devices touched different sections');
 
       await a.engine.syncNow();
-      expect(docEquals(a.document, b.document), isTrue);
+      expect(await docEquals(a.document, b.document), isTrue);
     });
 
     test('WONEPRP10-31: the delivered queue is retired, not merely retried '

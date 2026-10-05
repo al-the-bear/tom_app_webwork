@@ -356,7 +356,7 @@ void main() async {
 
     test(
         'WONEPRPB17-07: a losing *deletion* contributes no history entry in '
-        'either mode, but the ancestor it lost to is still retained [0809]',
+        'either mode, but the ancestor it lost to is still retained [1005]',
         () async {
       // We edit, they delete. §8.3: the edit wins; the losing side has no
       // version to snapshot.
@@ -366,7 +366,8 @@ void main() async {
             base: seedDoc(),
           );
 
-      expect(classify().conflicts.single.loser, isNull);
+      // D28 §5: keepModifiedOverDelete surfaces nothing.
+      expect(classify().conflicts, isEmpty);
       expect(classify().losersForHistory, isEmpty);
 
       final bundleStore = WebworkBundleStore();

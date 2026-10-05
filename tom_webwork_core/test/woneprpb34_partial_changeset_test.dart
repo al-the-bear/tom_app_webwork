@@ -337,7 +337,7 @@ void main() {
       await a.engine.syncNow();
       expect(a.document.sections[bulkId(0)]!.content['text'], 'a body');
       expect(a.document.sections[idTasks]!.content['text'], 'b body');
-      expect(docEquals(a.document, b.document), isTrue);
+      expect(await docEquals(a.document, b.document), isTrue);
     });
 
     test('B34-11: a contended save is still exactly one commit [0905]',

@@ -409,7 +409,7 @@ void main() {
       expect(b.engine.conflicts, isEmpty);
 
       await a.engine.syncNow();
-      expect(docEquals(a.document, b.document), isTrue);
+      expect(await docEquals(a.document, b.document), isTrue);
     });
 
     test('B32-18: the delivered queue is retired from the file, not merely '

@@ -823,6 +823,15 @@ itself instead: it says in words that shorter waits usually earn longer blocks,
 refuses a block wait shorter than the throttle wait with the reason, and offers
 the measured defaults as one button.
 
+Before a target is synced the section says what syncing a **plaintext
+bundle** means (D28 §10): "anyone who can read the repository can read it".
+Sync encrypts nothing, so the sentence is shown for the bundle forms and never
+for a `.webwork.kdbx` container, whose stored bytes are ciphertext — on each
+open document's row, and live under the targets field while a target is typed,
+so it is on screen before the target is submitted. A target that is a bare
+prefix names no document form and gets no sentence, since nothing true can be
+said about it (`webworkIsPlaintextSyncTarget`, `webworkPlaintextSyncStatement`).
+
 The `preferences` section is the one group that writes through **no feature
 controller**. Every other section reaches the controller that *uses* the value;
 this group's consumer is the composition **root**, which applies the theme to

@@ -144,8 +144,8 @@ void main() {
     });
 
     test(
-        'WONEPRP5-30: deleting a section the other side edited is a conflict, '
-        'and the edit wins — content is never dropped silently [0727]', () {
+        'WONEPRP5-30: deleting a section the other side edited keeps the edit '
+        'and surfaces nothing — content is never dropped silently [1005]', () {
       final base = ancestorDoc();
       final ours = without(base, idIntro);
       final theirs = withEdit(base, idIntro, 'their intro',
@@ -153,13 +153,10 @@ void main() {
 
       final result = webworkMergeDocuments(ours, theirs, base: base);
 
-      expect(result.conflicts, hasLength(1));
-      final conflict = result.conflicts.single;
-      expect(conflict.sectionId, idIntro);
-      expect(conflict.ours, isNull, reason: 'our side is the deletion');
-      expect(conflict.chosen.content['text'], 'their intro');
+      // D28 §5 keepModifiedOverDelete: resolved silently, no §8.4 record.
+      expect(result.conflicts, isEmpty);
+      expect(result.merged.conflicts, isEmpty);
       // A deletion has no version to snapshot, so it contributes no history.
-      expect(conflict.loser, isNull);
       expect(result.losersForHistory, isEmpty);
       expect(result.merged.sections[idIntro]!.content['text'], 'their intro');
     });

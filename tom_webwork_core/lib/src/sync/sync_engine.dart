@@ -437,19 +437,32 @@ class WebworkSyncEngine {
   /// Runs a cycle now — the manual "Sync now" action, and what a push
   /// notification would trigger.
   ///
+  /// **Takes nothing from its caller** (D-D28-2, S14). A trigger only starts a
+  /// cycle; the cycle reads the remote head itself and pulls the container
+  /// itself, so whatever a webhook or a button carried cannot reach the
+  /// document. That is why this has no parameters at all rather than an
+  /// optional hint: an optional hint is a data path a trigger could fill.
+  ///
   /// Concurrent calls share one cycle rather than queueing a second: two
   /// overlapping cycles would both read the same head and race each other's
   /// commit for no gain, and the second one's work is subsumed by the first
   /// plus the re-dirty flag.
+  Future<WebworkSyncStatus> syncNow() => _run(null);
+
+  /// Runs a cycle with the head the scheduler's batched poll just read
+  /// ([WebworkSyncScheduler], D28 §4 woneprp11 amendment point 2), so the
+  /// cycle does not read it a second time.
   ///
-  /// [knownRemoteHead] lets a caller that has *just* read the head — the
-  /// scheduler's batched check — hand it over instead of making the cycle read
-  /// it again. It is an optimization and only an optimization: a stale value
-  /// costs an extra cycle, never a wrong merge, because the CAS on the commit
-  /// is what actually guards the write.
-  Future<WebworkSyncStatus> syncNow({String? knownRemoteHead}) =>
+  /// The poll's own read, not a trigger's payload: [polledHead] came from the
+  /// remote one request ago, and it is only ever compared with the unit's head
+  /// for **equality** — never parsed, never ordered (S14). A value that has
+  /// gone stale since costs an extra cycle, never a wrong merge, because the
+  /// content is read from the remote and the commit is compare-and-swapped.
+  Future<WebworkSyncStatus> syncPolled(String? polledHead) => _run(polledHead);
+
+  Future<WebworkSyncStatus> _run(String? polledHead) =>
       _inFlight ??= _cycle(
-        knownRemoteHead: knownRemoteHead,
+        polledHead: polledHead,
       ).whenComplete(() => _inFlight = null);
 
   void _tick() {
@@ -460,7 +473,7 @@ class WebworkSyncEngine {
 
   // ── The cycle (D28 §4) ──────────────────────────────────────────────────
 
-  Future<WebworkSyncStatus> _cycle({String? knownRemoteHead}) async {
+  Future<WebworkSyncStatus> _cycle({String? polledHead}) async {
     _state = WebworkSyncState.syncing;
     _publish();
     final record = _CycleRecord(conflictsBefore: _conflicts.length);
@@ -472,7 +485,7 @@ class WebworkSyncEngine {
       record.drained = drained;
       if (direction.pulls) {
         final headBefore = unit.head;
-        _conflicts.addAll(await _pull(drained ? null : knownRemoteHead));
+        _conflicts.addAll(await _pull(drained ? null : polledHead));
         record.pulled = unit.head != headBefore;
       }
       if (direction.pushes && unit.hasLocalChanges) {
@@ -634,12 +647,16 @@ class WebworkSyncEngine {
   ///
   /// Returns the flagged conflicts — the two-sided divergences of D28 §5.
   /// Every other class resolves silently inside the merge.
-  Future<List<WebworkSyncConflict>> _pull(String? knownRemoteHead) async {
-    final remoteHead =
-        knownRemoteHead ?? await unit.storage.headOf(unit.locator);
+  Future<List<WebworkSyncConflict>> _pull(String? polledHead) async {
+    final remoteHead = polledHead ?? await unit.storage.headOf(unit.locator);
 
     // Fast path: nobody else changed the container, so there is nothing to
     // merge and `ours` is already based on what it holds.
+    //
+    // Equality, and only equality: a head is an opaque cursor (S14) — a
+    // GitHub object sha today, a sync-token or a relay counter later — so
+    // "different" is the one thing it can say. Nothing here may parse it or
+    // ask which of two heads is newer.
     if (remoteHead == null || remoteHead == unit.head) return const [];
 
     return unit.pull(remoteHead);

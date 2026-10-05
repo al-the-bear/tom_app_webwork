@@ -8,6 +8,9 @@
 /// durability suite varies.
 library;
 
+import 'dart:collection';
+import 'dart:typed_data';
+
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 
 import 'package:tom_webwork_testkit/memory_remote.dart';
@@ -26,7 +29,8 @@ DateTime at(int minutes) => t0.add(Duration(minutes: minutes));
 
 const sectionCodec = WebworkSectionCodec();
 
-WebworkSection rootSection([List<String> childIds = const []]) => WebworkSection(
+WebworkSection rootSection([List<String> childIds = const []]) =>
+    WebworkSection(
       id: idRoot,
       headline: 'Handbook',
       type: WebworkSectionType.container,
@@ -57,22 +61,52 @@ WebworkDocument buildDoc(List<WebworkSection> sections) =>
 /// root's child list, every scenario would additionally conflict on the root
 /// and the thing under test would be buried under it.
 WebworkDocument seedDoc() => buildDoc([
-      rootSection([idIntro, idTasks]),
-      text(idIntro, 'original intro'),
-      text(idTasks, 'original tasks'),
-    ]);
+  rootSection([idIntro, idTasks]),
+  text(idIntro, 'original intro'),
+  text(idTasks, 'original tasks'),
+]);
 
-/// Whether two documents hold the same sections — the convergence claim of
-/// D28 §6, which is about content and not about object identity or revision.
-bool docEquals(WebworkDocument a, WebworkDocument b) {
-  if (a.rootId != b.rootId) return false;
-  if (a.sections.length != b.sections.length) return false;
-  for (final entry in a.sections.entries) {
-    final other = b.sections[entry.key];
-    if (other == null) return false;
-    if (!webworkDeepEquals(sectionCodec.toMap(entry.value), sectionCodec.toMap(other))) {
-      return false;
-    }
+/// The whole document as the bundle serialization writes it: every file of a
+/// fresh mode-a container, path → bytes.
+///
+/// Serialized rather than compared field by field, because D28 §6's claim is
+/// that the two devices hold **byte-identical** documents — the manifest with
+/// its `version`, its `preferences` and its §8.4 `conflicts:`, every section
+/// fragment, and the `.history/` snapshot a conflict record names. A section
+/// map comparison passes for two devices that disagree on any of those.
+///
+/// Written into an empty container with a pinned clock, so the only input is
+/// the document: a device's own container also holds the history *it* wrote,
+/// which is a record of what happened on that device and not part of the
+/// document both of them now hold. A clone is serialized, because the bundle
+/// writer stamps the snapshot path onto each §8.4 record it emits.
+Future<Map<String, Uint8List>> documentBytes(WebworkDocument doc) async {
+  final medium = WebworkMemoryBundleMedium();
+  await const WebworkBundleStore().save(doc.clone(), medium, now: t0);
+  return SplayTreeMap.of(medium.files);
+}
+
+/// Whether two documents serialize to the same bytes — see [documentBytes].
+Future<bool> docEquals(WebworkDocument a, WebworkDocument b) async =>
+    (await bytesDiffer(a, b)).isEmpty;
+
+/// The container paths whose bytes differ between [a] and [b], including a
+/// path only one of them has — empty when the documents are byte-identical.
+/// A list rather than a flag so a failing expectation names what diverged.
+Future<List<String>> bytesDiffer(WebworkDocument a, WebworkDocument b) async {
+  final left = await documentBytes(a);
+  final right = await documentBytes(b);
+  return [
+    for (final path in {...left.keys, ...right.keys})
+      if (!_sameBytes(left[path], right[path])) path,
+  ]..sort();
+}
+
+bool _sameBytes(Uint8List? a, Uint8List? b) {
+  if (a == null || b == null) return a == null && b == null;
+  if (a.length != b.length) return false;
+  for (var i = 0; i < a.length; i++) {
+    if (a[i] != b[i]) return false;
   }
   return true;
 }
@@ -148,8 +182,10 @@ class Device {
   /// the line above is the one the loop hears.
   void edit(String sectionId, String body, {required DateTime when}) {
     final doc = open.document;
-    doc.updateContent(
-        sectionId, {...doc.sections[sectionId]!.content, 'text': body});
+    doc.updateContent(sectionId, {
+      ...doc.sections[sectionId]!.content,
+      'text': body,
+    });
     restateSection(doc, sectionId, modified: when);
   }
 
@@ -166,23 +202,37 @@ class Device {
 }
 
 /// Creates the seed document at [locator] and returns the device that made it.
-Future<Device> seedRemote(MemoryRemote remote,
-    {WebworkCommitJournal? journal}) async {
+Future<Device> seedRemote(
+  MemoryRemote remote, {
+  WebworkCommitJournal? journal,
+}) async {
   final storage = MemoryStorage(remote);
   final store = WebworkDocumentStore(backends: [storage]);
   final open = WebworkOpenDocument(locator: locator, document: seedDoc());
   await store.save(open, now: t0);
-  return Device.over(remote, open,
-      storage: storage, store: store, journal: journal);
+  return Device.over(
+    remote,
+    open,
+    storage: storage,
+    store: store,
+    journal: journal,
+  );
 }
 
 /// Opens the existing container as a second, independent device.
-Future<Device> joinRemote(MemoryRemote remote,
-    {WebworkCommitJournal? journal}) async {
+Future<Device> joinRemote(
+  MemoryRemote remote, {
+  WebworkCommitJournal? journal,
+}) async {
   final storage = MemoryStorage(remote);
   final store = WebworkDocumentStore(backends: [storage]);
-  return Device.over(remote, await store.open(locator),
-      storage: storage, store: store, journal: journal);
+  return Device.over(
+    remote,
+    await store.open(locator),
+    storage: storage,
+    store: store,
+    journal: journal,
+  );
 }
 
 /// A device whose writes fail, holding one edit and one new section.

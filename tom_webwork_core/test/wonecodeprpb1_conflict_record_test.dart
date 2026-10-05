@@ -87,22 +87,23 @@ void main() async {
 
     test(
         'WONECODEPRPB1-02: a losing deletion gets no record — §8.4 defines the '
-        'record by its retained state, and a deletion has none [0802]', () {
+        'record by its retained state, and a deletion has none [1005]', () {
       final stored = sampleDoc();
       final ancestor = stored.clone();
       final ours = stored.clone();
       final theirs = stored.clone();
-      // We edit; they delete. The edit wins (§8.3), but their side has nothing
-      // to retain, so the conflict is surfaced without being recorded.
+      // We edit; they delete. The edit wins (§8.3), and D28 §5 settles this
+      // class silently: nothing surfaces and nothing is recorded.
       restateSection(ours, idIntro,
           content: {'text': 'our intro edit'},
           modified: DateTime.utc(2026, 8, 2, 9, 10, 0));
       theirs.detachSection(idIntro);
 
       final result = webworkMergeDocuments(ours, theirs, base: ancestor);
-      expect(result.conflicts, hasLength(1));
-      expect(result.conflicts.single.loser, isNull);
+      expect(result.conflicts, isEmpty);
       expect(result.merged.hasConflicts, isFalse);
+      expect(result.merged.sections[idIntro]!.content['text'],
+          'our intro edit');
     });
   });
 

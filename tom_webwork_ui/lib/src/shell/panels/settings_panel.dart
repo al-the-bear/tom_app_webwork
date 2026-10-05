@@ -517,6 +517,32 @@ class _PreferenceFieldsState extends State<_PreferenceFields> {
   }
 }
 
+/// What the sync settings say about a plaintext bundle before it is synced
+/// (D28 §10): sync encrypts nothing, so a bundle on a remote is exactly as
+/// private as the remote.
+///
+/// Said per target, and only for the bundle forms. A `.webwork.kdbx`
+/// container is ciphertext wherever it is stored, so the sentence would be
+/// false there — and a warning shown about every document is one nobody reads.
+const webworkPlaintextSyncStatement =
+    'Plaintext bundle: anyone who can read the repository can read it. '
+    'A .webwork.kdbx container is stored encrypted.';
+
+/// Whether [locator] names a plaintext bundle — a folder bundle or a ZIP
+/// bundle, the forms D28 §10 says a reader of the remote can read.
+///
+/// False for a KDBX container, and false for a locator that names no
+/// document format at all: a target is a locator **prefix**, and a prefix
+/// such as `github:acme/docs/` covers documents of every form, so nothing
+/// true can be said about it until a document is named.
+bool webworkIsPlaintextSyncTarget(String locator) {
+  try {
+    return !WebworkDocumentFormat.fromLocator(locator).isEncrypted;
+  } on FormatException {
+    return false;
+  }
+}
+
 /// The D3 §1.2 `sync` group (D28 §11).
 class WebworkSyncSettingsSection extends StatelessWidget {
   const WebworkSyncSettingsSection({super.key});
@@ -685,20 +711,46 @@ class _TargetsFieldState extends State<_TargetsField> {
     widget.onChanged(widget.settings.copyWith(targets: targets));
   }
 
+  /// The typed targets that name a plaintext bundle — read from the field as
+  /// it stands, so the statement is on screen **before** the target is
+  /// submitted and enabled (D28 §10), not after.
+  List<String> get _plaintextTargets => [
+    for (final part in _controller.text.split(','))
+      if (webworkIsPlaintextSyncTarget(part.trim())) part.trim(),
+  ];
+
   @override
-  Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
-    child: TextField(
-      key: const Key('webwork-settings-sync-targets'),
-      controller: _controller,
-      decoration: const InputDecoration(
-        isDense: true,
-        labelText: 'Enabled targets (locator prefixes)',
-        helperText: 'Empty means every location',
+  Widget build(BuildContext context) {
+    final style = Theme.of(context).textTheme.bodySmall;
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          TextField(
+            key: const Key('webwork-settings-sync-targets'),
+            controller: _controller,
+            decoration: const InputDecoration(
+              isDense: true,
+              labelText: 'Enabled targets (locator prefixes)',
+              helperText: 'Empty means every location',
+            ),
+            onChanged: (_) => setState(() {}),
+            onSubmitted: _submit,
+          ),
+          for (final target in _plaintextTargets)
+            Padding(
+              padding: const EdgeInsets.only(top: 4),
+              child: Text(
+                '$target — $webworkPlaintextSyncStatement',
+                key: Key('webwork-settings-sync-plaintext-target-$target'),
+                style: style,
+              ),
+            ),
+        ],
       ),
-      onSubmitted: _submit,
-    ),
-  );
+    );
+  }
 }
 
 /// The rate-limit backoff (D3 §1.2 `sync.backoff`), collapsed by default.
@@ -892,6 +944,15 @@ class _DirectionList extends StatelessWidget {
             key: Key('webwork-settings-sync-direction-$locator'),
             dense: true,
             title: Text(locator, overflow: TextOverflow.ellipsis),
+            // D28 §10, said where each open document's sync is set. The
+            // handle's own format, which is what its save will write.
+            subtitle: (app.workspace.handleFor(locator)?.format.isEncrypted ??
+                    !webworkIsPlaintextSyncTarget(locator))
+                ? null
+                : Text(
+                    webworkPlaintextSyncStatement,
+                    key: Key('webwork-settings-sync-plaintext-$locator'),
+                  ),
             trailing: DropdownButton<WebworkSyncDirection>(
               value: settings.directionFor(locator),
               items: [

@@ -25,6 +25,17 @@ reconciles *entries*, so document-scoped meta custom-data does not merge at all.
 each mode contributes is *retention* of the losing version: `.history/` in mode
 a, entry history (or the recycle bin, for a deletion) in mode b.
 
+**Only two divergent edits surface.** Of the six per-UUID classes (D28 §5),
+five settle silently: unchanged, taken from one side, the same change on both,
+and **a deletion on one side against an edit on the other**
+(`keepModifiedOverDelete`) — the edit stands, and since a deletion has no state
+to retain there is no loser for `.history/`, no §8.4 record and nothing a
+three-way view could compare, so the merge returns no conflict and the sync
+engine never moves the document to `conflicted`. A conflict, a §8.4 record and
+the D5 §5 view are for two edits that disagree, settled to the newer `modified`
+(ours on a tie) with the loser retained. `WebworkMergeConflict.triple` still
+accepts a missing side, for a caller outside the merge that holds such a triple.
+
 Only copies of one document merge (§8.3 rule 4): inputs whose root sections
 differ, or whose `formatVersion`s have different majors, are refused with
 `WebworkMergeRefusedException` before any section is compared. The store's
@@ -1640,6 +1651,20 @@ batched pass, differing in exactly three written ways: it ignores `enabled` and
 every unit rather than the ones `needsCycle` selects. A manual pass asks a waiting backend only through a **throttle** (an instant this side chose, short, retired by an answer); through a **quota** or a **block** it asks nothing, exactly as the timer does — decision (b) of woneprpd86 — and the per-document "Sync now" (`syncOne`) runs through the same pass rather than calling the engine, which knows nothing of the wait. The shell's button reads `manualSyncAsks`/`deferralFor` so its state matches its effect. Before it consults `needsCycle` the scheduler **primes** an engine's pending count from the local journal (no request), so a commit journaled by an earlier process is delivered on the first tick instead of never. A unit whose locator no
 configured backend handles is skipped by the pass rather than aborting it, and
 reports its own failure when it cycles.
+
+**The cursor is opaque, and a trigger carries nothing** (S14, D-D28-2). A head
+is compared with the unit's last head for **equality** and nothing else — never
+parsed, never ordered — because the same loop must later run over a CalDAV
+sync-token or a relay counter as it runs over a GitHub object sha today; a
+suite drives the engine over non-numeric heads whose lexical order goes down as
+often as up, and scans the sync sources for a parse or a `compareTo`.
+`syncNow()` — the "Sync now" button and anything a webhook would call — takes
+**no arguments at all**: the cycle reads the head and the container itself, so
+a trigger only starts a cycle. The scheduler's batched read reaches a cycle
+through its own entry, `syncPolled(head)`, which is the poll's own answer and
+is compared the same way. The timer's cadence — the configured `pollInterval`,
+and the configured backoff when a backend refuses — is asserted on a fake clock
+(`woneqr54_d28_sync_residuals_test.dart`).
 
 **How long a backend waits is a setting.** When GitHub states no instant, the
 wait comes from `WebworkBackoffPolicy` — a throttle fallback, a block fallback
