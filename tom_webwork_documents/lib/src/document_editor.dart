@@ -7,7 +7,9 @@ import 'package:tom_webwork_core/tom_webwork_core.dart';
 import 'package:tom_webwork_ui/tom_webwork_ui.dart';
 
 import 'blocks_codec.dart';
+import 'code_block.dart';
 import 'embed_block.dart';
+import 'page_break_block.dart';
 import 'rich_text_sink.dart';
 
 /// The D6 editor: an `appflowy_editor` body over one Webwork `text` section.
@@ -240,8 +242,11 @@ class _WebworkDocumentEditorState extends State<WebworkDocumentEditor> {
   }
 
   /// The editor's character shortcuts, with "Embed section…" in the
-  /// selection menu where there is a shell to run it (D6 §3.2).
+  /// selection menu where there is a shell to run it (D6 §3.2), and Enter
+  /// inside a code block kept inside it — listed first, because the package's
+  /// own Enter would otherwise take every Enter.
   List<CharacterShortcutEvent> _characterShortcuts() => [
+        webworkInsertNewLineInCodeBlock,
         for (final event in standardCharacterShortcutEvents)
           if (event.character == slashCommand.character)
             customSlashCommand(WebworkDocumentEditor.menuItemsFor(widget.data))
@@ -283,6 +288,15 @@ class _WebworkDocumentEditorState extends State<WebworkDocumentEditor> {
       characterShortcutEvents: _characterShortcuts(),
       blockComponentBuilders: {
         ...standardBlockComponentBuilderMap,
+        // The two D6 §2.2 blocks the editor package does not draw. Without
+        // them a stored one is the package's generic placeholder, and the
+        // formatting group has nothing to make.
+        webworkCodeBlockNodeType: WebworkCodeBlockComponentBuilder(
+          configuration: standardBlockComponentConfiguration,
+        ),
+        webworkPageBreakNodeType: WebworkPageBreakBlockComponentBuilder(
+          configuration: standardBlockComponentConfiguration,
+        ),
         // The embed block renders the referenced section through the §3.7
         // frame, which reaches the one content-view registry through the
         // scope this context carries.

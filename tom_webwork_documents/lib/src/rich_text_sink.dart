@@ -2,6 +2,9 @@ import 'package:appflowy_editor/appflowy_editor.dart';
 import 'package:flutter/foundation.dart';
 import 'package:tom_webwork_ui/tom_webwork_ui.dart';
 
+import 'code_block.dart';
+import 'page_break_block.dart';
+
 /// The D6 editor, as the shell's formatting group sees it (D6 §4).
 ///
 /// Every command becomes a transaction on the [EditorState], and the editor
@@ -30,13 +33,14 @@ class WebworkEditorRichTextSink extends ChangeNotifier
 
   Selection? get _selection => editorState.selection ?? _remembered;
 
-  static const _blockTypes = {
+  static final _blockTypes = {
     ParagraphBlockKeys.type: WebworkRichTextBlock.paragraph,
     HeadingBlockKeys.type: WebworkRichTextBlock.heading,
     QuoteBlockKeys.type: WebworkRichTextBlock.quote,
     BulletedListBlockKeys.type: WebworkRichTextBlock.bulletedList,
     NumberedListBlockKeys.type: WebworkRichTextBlock.numberedList,
     TodoListBlockKeys.type: WebworkRichTextBlock.todoList,
+    webworkCodeBlockNodeType: WebworkRichTextBlock.code,
   };
 
   @override
@@ -102,12 +106,20 @@ class WebworkEditorRichTextSink extends ChangeNotifier
       case WebworkOutdent():
         outdentCommand.execute(editorState);
       case WebworkInsertDivider():
-        final transaction = editorState.transaction
-          ..insertNode(selection.normalized.end.path.next, dividerNode())
-          ..afterSelection = selection;
-        await editorState.apply(transaction);
+        await _insertAfter(selection, dividerNode());
+      case WebworkInsertPageBreak():
+        await _insertAfter(selection, webworkPageBreakNode());
     }
     notifyListeners();
+  }
+
+  /// Puts [node] after the block the selection ends in, keeping the
+  /// selection where it was.
+  Future<void> _insertAfter(Selection selection, Node node) {
+    final transaction = editorState.transaction
+      ..insertNode(selection.normalized.end.path.next, node)
+      ..afterSelection = selection;
+    return editorState.apply(transaction);
   }
 
   Future<void> _setBlock(
@@ -135,6 +147,10 @@ class WebworkEditorRichTextSink extends ChangeNotifier
           if (block == WebworkRichTextBlock.todoList)
             TodoListBlockKeys.checked:
                 node.attributes[TodoListBlockKeys.checked] ?? false,
+          // A block that was a code block keeps its language; one that was
+          // not starts plain. The language is chosen on the block (D6 §4).
+          if (block == WebworkRichTextBlock.code)
+            webworkCodeBlockLanguageKey: webworkCodeBlockLanguageOf(node),
         },
       ),
     );

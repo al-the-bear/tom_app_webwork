@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 import 'package:tom_webwork_ui/tom_webwork_ui.dart';
 
+import 'page_break_block.dart';
+
 /// The `text` content type's registered body (D6): the stored
 /// `content.blocks` drawn as widgets.
 ///
@@ -92,10 +94,34 @@ class WebworkTextSectionBody extends StatelessWidget {
                 ? _TodoBlockRow(checked: checked, text: block.text)
                 : _text(block.runs, prefix: ordered ? '$ordinal. ' : '• '),
           ),
-        WebworkCodeBlock(:final source) => Text(
-            source,
+        // Plain rendering (D6 §2.2): the source, monospaced, and the
+        // language as a label when there is one. No highlighting, nothing
+        // that runs.
+        WebworkCodeBlock(:final source, :final language) => Container(
             key: const Key('webwork-block-code'),
-            style: const TextStyle(fontFamily: 'monospace'),
+            width: double.infinity,
+            padding: const EdgeInsets.all(8),
+            decoration: BoxDecoration(
+              color: Theme.of(context)
+                  .colorScheme
+                  .surfaceContainerHighest
+                  .withValues(alpha: .5),
+              borderRadius: BorderRadius.circular(4),
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                if (language.isNotEmpty)
+                  Text(
+                    language,
+                    key: const Key('webwork-block-code-language'),
+                    style: const TextStyle(
+                        fontSize: 11, fontStyle: FontStyle.italic),
+                  ),
+                Text(source, style: const TextStyle(fontFamily: 'monospace')),
+              ],
+            ),
           ),
         WebworkTableBlock() => _table(block),
         WebworkDividerBlock() => const Divider(),
@@ -105,7 +131,8 @@ class WebworkTextSectionBody extends StatelessWidget {
               Expanded(child: Divider()),
               Padding(
                 padding: EdgeInsets.symmetric(horizontal: 8),
-                child: Text('page break', style: TextStyle(fontSize: 11)),
+                child: Text(webworkPageBreakLabel,
+                    style: TextStyle(fontSize: 11)),
               ),
               Expanded(child: Divider()),
             ],

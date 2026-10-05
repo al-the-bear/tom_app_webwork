@@ -138,13 +138,24 @@ class WebworkFormattingGroup extends StatelessWidget {
             const WebworkOutdent()),
         toggle('indent', 'Increase indent', Icons.format_indent_increase,
             const WebworkIndent()),
+        toggle(
+          'code-block',
+          'Code block',
+          Icons.terminal,
+          WebworkSetBlock(blockIs(WebworkRichTextBlock.code)
+              ? WebworkRichTextBlock.paragraph
+              : WebworkRichTextBlock.code),
+          on: blockIs(WebworkRichTextBlock.code),
+        ),
         toggle('divider', 'Divider', Icons.horizontal_rule,
             const WebworkInsertDivider()),
+        toggle('page-break', 'Page break', Icons.insert_page_break,
+            const WebworkInsertPageBreak()),
       ],
     );
   }
 
-  /// Narrower than the bar's other buttons. The group is fifteen controls
+  /// Narrower than the bar's other buttons. The group is seventeen controls
   /// long, and at the usual forty pixels each it would push every group
   /// after it off a window of ordinary width.
   static const _tight = BoxConstraints.tightFor(width: 32, height: 36);
@@ -329,7 +340,7 @@ class _LinkDialogState extends State<_LinkDialog> {
 }
 
 /// The formatting group as a bottom sheet, for the §3.1 reduced phone row,
-/// which has room for one button and not for fifteen.
+/// which has room for one button and not for seventeen.
 Future<void> showWebworkFormattingSheet(BuildContext context) {
   final app = WebworkAppState.of(context);
   return showModalBottomSheet<void>(

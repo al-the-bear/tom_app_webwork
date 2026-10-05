@@ -39,7 +39,12 @@ enum WebworkRichTextBlock {
   quote('Quote'),
   bulletedList('Bulleted list'),
   numberedList('Numbered list'),
-  todoList('Checklist');
+  todoList('Checklist'),
+
+  /// D6 §2.2 `code`: monospaced, literal, never executed. Its `language`
+  /// attribute is chosen on the block itself, not by this command — it is a
+  /// property of one block, where a command acts on a selection.
+  code('Code block');
 
   final String label;
 
@@ -102,6 +107,12 @@ class WebworkOutdent extends WebworkRichTextCommand {
 /// Puts a divider after the block the selection starts in.
 class WebworkInsertDivider extends WebworkRichTextCommand {
   const WebworkInsertDivider();
+}
+
+/// Puts a `webwork_page_break` after the block the selection starts in: a
+/// labelled divider on screen, a new page in the D5 §8 print rendering.
+class WebworkInsertPageBreak extends WebworkRichTextCommand {
+  const WebworkInsertPageBreak();
 }
 
 /// What the selection is, so a control can show itself as on.

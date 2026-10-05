@@ -1001,7 +1001,10 @@ one:
 
 - `WebworkRichTextCommand` — the closed command set: toggle a mark, set a
   link, set a text or background colour, set a block (paragraph, heading 1–6,
-  quote, the three lists), indent, outdent, insert a divider.
+  quote, the three lists, code block), indent, outdent, insert a divider,
+  insert a page break. A code block's `language` is not a command: it is an
+  attribute of one block, chosen on the block, where a command acts on a
+  selection.
 - `WebworkRichTextCommandSink` — what a body implements. It reports what the
   selection is, so a control shows itself as on, and performs a command.
 - `WebworkContentViewContext.onRichTextBody` — how a body hands its sink over.

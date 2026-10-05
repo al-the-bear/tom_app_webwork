@@ -6,7 +6,9 @@
 /// * [WebworkTextSectionBody] — the type's registered body, the stored blocks
 ///   drawn as widgets, scope-rebasing its headings by the §3.7 depth;
 /// * the `webwork-embed` custom block — a `$ref` payload rendered inline
-///   through `WebworkSectionView`, the scope-aware §3.7 frame.
+///   through `WebworkSectionView`, the scope-aware §3.7 frame;
+/// * the `code` and `webwork_page_break` block components — the two D6 §2.2
+///   blocks the editor package does not draw.
 ///
 /// That **frame** is not here, and the body is: the frame dispatches over every
 /// section type, so it belongs to no single one of them and lives in
@@ -15,7 +17,9 @@
 library;
 
 export 'src/blocks_codec.dart';
+export 'src/code_block.dart';
 export 'src/document_editor.dart';
 export 'src/embed_block.dart';
+export 'src/page_break_block.dart';
 export 'src/text_body.dart';
 export 'src/rich_text_sink.dart';

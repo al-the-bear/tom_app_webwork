@@ -24,6 +24,9 @@ dependencies:
   collection: ^1.19.0
   flutter:
     sdk: flutter
+  # The editor's own block components read the EditorState this way; the
+  # ones written here do the same.
+  provider: ^6.0.5
   tom_webwork_core:
     path: ../tom_webwork_core
   tom_webwork_ui:

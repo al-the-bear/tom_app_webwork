@@ -11,13 +11,20 @@
 /// are stood in for through `WebworkNativeFilePickers`; the GitHub side is a
 /// `github:` backend over a map.
 ///
+/// **Waiting on a command.** `newDocument` / `openDocument` return once the
+/// document has landed, and their dialogs are modal: the future is pending
+/// while the test drives the dialog, and is awaited through [_finish] once
+/// the dialog is confirmed — on the command's own future, pumping frames and
+/// letting real file IO run meanwhile. `pumpAndSettle` alone returns on frame
+/// quiescence, which a bundle write in flight does not disturb; a test that
+/// read the workspace at that moment read it too early.
+///
 /// **Deadline.** `WebworkLocalFileActions` can spawn a child (the print
 /// opener), so this file states its own harness bound (seam TEST-DEADLINE),
-/// though no case here prints.
+/// though no case here prints; [_finish] bounds a command at
+/// [_commandPolls] × 20 ms, well inside the harness bound.
 @Timeout(Duration(seconds: 120))
 library;
-
-import 'dart:async';
 
 import 'dart:io';
 import 'dart:typed_data';
@@ -160,8 +167,31 @@ Future<void> _settle(WidgetTester tester) async {
   }
 }
 
-Future<void> _create(WidgetTester tester, _Rig rig, String title) async {
-  unawaited(rig.actions.newDocument(_context(tester)));
+/// How many 20 ms polls [_finish] gives a command before it is a failure.
+const _commandPolls = 1500;
+
+/// Waits for [command] — the future a shell command returned — pumping frames
+/// and letting real IO run until it completes, then settles the UI.
+///
+/// Its errors are the test's: a flow that threw is a failed command, not a
+/// pending one.
+Future<void> _finish(WidgetTester tester, Future<void> command) async {
+  var done = false;
+  final observed = command.whenComplete(() => done = true);
+  for (var i = 0; !done && i < _commandPolls; i++) {
+    await tester.runAsync(
+      () => Future<void>.delayed(const Duration(milliseconds: 20)),
+    );
+    await tester.pump();
+  }
+  if (!done) fail('the command did not complete');
+  await observed;
+  await tester.pumpAndSettle();
+}
+
+/// Drives the W10 dialog a just-started create command opened to its
+/// location picker; the command's future stays pending until [_confirmCreate].
+Future<void> _fillCreate(WidgetTester tester, String title) async {
   await tester.pumpAndSettle();
   await tester.enterText(find.byKey(const Key('webwork-create-title')), title);
   // W10's Location field opens the host's picker (D4 §4.1).
@@ -169,10 +199,11 @@ Future<void> _create(WidgetTester tester, _Rig rig, String title) async {
   await tester.pumpAndSettle();
 }
 
-/// Confirms the W10 dialog once its Location field holds a place.
-Future<void> _confirmCreate(WidgetTester tester) async {
+/// Confirms the W10 dialog once its Location field holds a place, and waits
+/// for the create [command] to land the document.
+Future<void> _confirmCreate(WidgetTester tester, Future<void> command) async {
   await tester.tap(find.byKey(const Key('webwork-create-confirm')));
-  await _settle(tester);
+  await _finish(tester, command);
 }
 
 Future<void> _typeLocator(WidgetTester tester, String locator) async {
@@ -202,7 +233,8 @@ void main() {
       // ── Create, GitHub tier. Nothing registered, yet the picker is shown: it
       // is the "a folder or a repository?" question.
       var rig = await _rig(tester, github, pickers, locations);
-      await _create(tester, rig, 'Plan');
+      var command = rig.actions.newDocument(_context(tester));
+      await _fillCreate(tester, 'Plan');
       expect(find.byKey(const Key('webwork-location-picker')), findsOneWidget);
       await tester.tap(
         find.byKey(const Key('webwork-location-elsewhere-gitHub')),
@@ -217,12 +249,13 @@ void main() {
         reason: 'the name and the format are filled in',
       );
       await _typeLocator(tester, remote);
-      await _confirmCreate(tester);
+      await _confirmCreate(tester, command);
       expect(github.objects.keys, [remote]);
       expect(rig.app.workspace.documents.keys, contains(remote));
 
       // ── Create, folder tier. The repository is now offered too.
-      await _create(tester, rig, 'Journal');
+      command = rig.actions.newDocument(_context(tester));
+      await _fillCreate(tester, 'Journal');
       expect(
         find.byKey(const Key('webwork-location-github:acme/notes')),
         findsOneWidget,
@@ -232,14 +265,14 @@ void main() {
         find.byKey(const Key('webwork-location-elsewhere-localFolder')),
       );
       await _settle(tester);
-      await _confirmCreate(tester);
+      await _confirmCreate(tester, command);
       expect(Directory(local).existsSync(), isTrue);
       expect(rig.app.workspace.documents.keys, contains(local));
 
       // ── Open both, in a fresh session over the same registry: the same
       // command, starting from the registered places.
       rig = await _rig(tester, github, pickers, locations);
-      unawaited(rig.actions.openDocument(_context(tester)));
+      command = rig.actions.openDocument(_context(tester));
       await tester.pumpAndSettle();
       expect(find.byKey(Key('webwork-location-${dir.path}')), findsOneWidget);
       await tester.tap(
@@ -254,15 +287,16 @@ void main() {
         'github:acme/notes/',
       );
       await _typeLocator(tester, remote);
+      await _finish(tester, command);
       expect(rig.app.workspace.documents.keys, [remote]);
 
       pickers
         ..nextFile = null
         ..nextDirectory = local;
-      unawaited(rig.actions.openDocument(_context(tester)));
+      command = rig.actions.openDocument(_context(tester));
       await tester.pumpAndSettle();
       await tester.tap(find.byKey(Key('webwork-location-${dir.path}')));
-      await _settle(tester);
+      await _finish(tester, command);
       expect(
         pickers.startedAt.last,
         dir.path,

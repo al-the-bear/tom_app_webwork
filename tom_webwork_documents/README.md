@@ -61,6 +61,27 @@ from Webwork's own persistence (strategy §2.3 C1):
   editor of a tab. It inserts nothing: it hands
   `WebworkContentViewContext.onEmbedSection` the id of the outermost block
   the caret is in, and the shell's picker and core's one write do the rest.
+- **`code` and `webwork_page_break` block components** — the two D6 §2.2
+  blocks the editor package does not draw (its `code` support is a markdown
+  parser, nothing that renders), so without them a stored one was the
+  package's generic placeholder and the formatting group could not make one.
+  The code block is monospaced, literal and **never executed**: no
+  highlighting, no Run affordance, no document-object-model access (D6 §2.2:
+  sections execute, blocks never do). Its `language` is chosen **on the
+  block**, from the fixed list `webworkCodeBlockLanguages` its label opens,
+  not by a toolbar command — it is an attribute of one block, and a toolbar
+  command acts on a selection; the list is fixed rather than a text field
+  because a field inside the editor competes with the editor's keyboard
+  service for focus, and a value that only ever labels gains nothing from an
+  open one. A stored value outside the list is shown as it is and kept. The
+  choice is one transaction, so one undo entry. Enter inside a code block
+  puts a newline in the block (`webworkInsertNewLineInCodeBlock`, listed
+  ahead of the package's Enter); Shift+Enter is the package's own newline.
+  The page break is a divider labelled `webworkPageBreakLabel`, selected as a
+  whole like the package's divider; the D5 §8 print rendering writes it as a
+  `break-before: page` element. The formatting group makes both:
+  `WebworkSetBlock(WebworkRichTextBlock.code)` and `WebworkInsertPageBreak`
+  (`test/woneqr24_code_and_page_break_test.dart`).
 - **The selection menu** — `WebworkDocumentEditor.menuItemsFor` is the list
   the editor shows when `/` is typed. It makes blocks of the D6 §2.2 set and
   no other: the editor package's image entry is left out, because the block
