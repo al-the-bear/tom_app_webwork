@@ -1,3 +1,4 @@
+// intentionally-not-discovered: a fixture scanned by woneprpd160_future_expectations_test, never run
 /// The shapes `tool/future_expectations.dart` must and must not report.
 ///
 /// Not a test file — nothing runs it; `woneprpd160_future_expectations_test`

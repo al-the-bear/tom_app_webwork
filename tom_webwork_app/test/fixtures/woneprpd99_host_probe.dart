@@ -1,3 +1,4 @@
+// intentionally-not-discovered: run only as a child by woneprpd99_process_death_test
 /// woneprpd99 — the probe `woneprpd99_process_death_test.dart` runs under a
 /// child `flutter test`. Not a `_test.dart`, so no ordinary run picks it up.
 ///
