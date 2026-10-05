@@ -44,7 +44,15 @@ class WebworkTextSectionBody extends StatelessWidget {
       ordinal = block is WebworkListItemBlock && block.ordered
           ? ordinal + 1
           : 0;
-      rows.add(_render(context, block, ordinal));
+      // Keyed by position: the rows below carry keys that name their kind
+      // (`webwork-block-code`, `webwork-block-quote`, …), and a Column
+      // refuses two children with one key — so two code blocks, or two
+      // quotes, in one body would not build. The position is the sibling
+      // key; the kind stays on the row, where a test finds it.
+      rows.add(KeyedSubtree(
+        key: ValueKey(rows.length),
+        child: _render(context, block, ordinal),
+      ));
     }
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,

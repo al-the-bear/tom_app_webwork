@@ -232,7 +232,9 @@ void main() {
     await r.state.undo(locator);
     await r.state.undo(locator);
     await tester.pumpAndSettle();
-    expect(dataOf(blocksOf(r.document).first)['language'], '');
+    // Back to the stored block, which carried no language key at all.
+    expect(typesOf(r.document), ['code', 'paragraph']);
+    expect(dataOf(blocksOf(r.document).first).containsKey('language'), isFalse);
   });
 
   testWidgets(
