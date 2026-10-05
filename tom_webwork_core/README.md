@@ -814,7 +814,11 @@ encrypted form). The encrypted container keeps each bucket's newest
 `webworkHistoryDepth` versions, recycled buckets included.
 
 `tool/check_package_seams.dart` is the command that runs the audit; it reports
-**twenty-five** boundaries. Beside S8 and S8-R above: **S8-A**, the same obligation for the D11
+**twenty-seven** boundaries. They are one list, `seamAudits` in
+`tool/package_seams.dart`, which the command and `auditAllSeams` both iterate,
+and `test/woneqr58_conformance_audits_test.dart` reads that list from the
+source and fails on any audit no test calls — so an audit cannot again run only
+when somebody runs the command. Beside S8 and S8-R above: **S8-A**, the same obligation for the D11
 §3 collaboration store, whose nine mutators return `Future<void>` and so leave a
 direct caller with no way back — a human-authored annotation write goes through
 `WebworkAnnotationEdit`, the §8.1 annotation panel and the D8 §3.3 todo
@@ -890,6 +894,20 @@ functions, `NativeFormulaBackend`, `SheetEngine` and the formula AST nodes,
 D7's `CellAddress`, D32's `Script*` types), which are listed once, in
 `prefixExemptions`; an exemption that no longer matches a declared name fails,
 and so does a walk that finds no declaration at all —
+**S27**, the DOM's distance from persistence: nothing under
+`lib/src/scripting/` imports from `lib/src/store/` or `lib/src/yaml/` (or core's
+barrel, which re-exports both), and nothing there uses an `@internal` member of
+the section or the document, the names discovered from the two model files — so
+the document snapshot an isolate receives is `lib/src/yaml/document_snapshot.dart`
+and the scripting settings group's codec is `lib/src/settings/scripting_settings.dart`
+(`ScriptingPermissionSet`), both outside the DOM's tree —
+**D35-5.2**, consent: outside `lib/src/agents/agent_invocation.dart`,
+`allowScriptExecution` is read only from an invocation or the tool context that
+holds one, never by member or by key from a preferences group, a document or a
+settings object, and has one spelling (`WebworkPreferences.excludedKey`, which
+exists to be rejected); and `WebworkAgentInvocation.withScriptExecution` is
+called from `tom_webwork_ui`'s grant dialog and nowhere else, so no token,
+setting or origin has a call site to arrive through (D35 §5.2, §6.7) —
 and the scripting framing vocabulary described next. `specification.webwork.md` §6.8
 classifies all 33 integration seams as mechanical, test or prose, so a seam that
 is *not* audited says so rather than being missing.
@@ -2008,6 +2026,18 @@ stall the queue. Hold **one object per file** — the queue is on the object.
 A held credential is listed as a `WebworkTokenListing` (host and account, no
 secret): `WebworkInMemoryTokenSource.listings`, `WebworkKdbxTokenStore.listings`.
 
+**A credential never reaches a surface (S15).** The `tokens`, `keys` and
+`locations` groups hand a secret out only through `tokenFor`, `.secret`, the key
+store's `load…` methods and `WebworkKeyMaterial`'s fields; a location carries no
+`Password` of its own. `test/woneqr58_credential_isolation_test.dart` puts a
+sentinel secret in all three groups and finds it in nothing a settings surface,
+a log line or a document is built from (listings, locators, locations, every
+group fragment, a token's and its failures' strings, the diagnostic field map),
+refuses every credential group as a document preference, and walks the shell,
+the AI context, the agent tools, diagnostics and the document writers for any of
+those accessors — so a surface that wanted to show a secret would first have to
+name one.
+
 **The §1.2 group table is an open registry (seam S23), and the store is not
 where it lives.** The store offers three things and nothing else: access to a
 group, access to an entry within it, and the sole-entry `webwork.content`
@@ -2149,7 +2179,11 @@ keeps every value for an aggregate to skip, so both backends meet that rule in
 one place; a range or section as a cell's *result* is `#VALUE!`
 (`webworkFormulaCellResult`). `NativeFormulaBackend` walks the AST and is the
 default; exactly one backend is active per process, set by a composition root
-with `webworkUseFormulaBackend` before any sheet is evaluated. Core names no
+with `webworkUseFormulaBackend` before any sheet is evaluated. The context is the
+whole of what a backend resolves through (S7): driven with a stub sheet and a
+stub `sheet:` resolver, `=A1+B2`, `=SUM(A1:B2)` and a §2.3 reference ask them
+for exactly the addresses the formula names and compute what they answer
+(`test/woneqr58_formula_resolution_test.dart`). Core names no
 interpreter — the second backend lives in `tom_webwork_scripts` (S29).
 
 The dependency index holds both halves of D7 §4.1: the cells of its own sheet a
@@ -2430,7 +2464,12 @@ statement verbatim, as proof it was shown. That statement is written once, as
 softened or removed. The invocation also carries the §10 run budgets, which
 come from the `agentTools` settings group (`WebworkAgentToolSettings`). That
 group refuses a fragment claiming `allowScriptExecution`, because consent is
-never a setting. The group also carries the agent surface's master switch,
+never a setting. Nor is it anything else that arrives:
+`test/woneqr58_consent_test.dart` (§6.7) feeds the record every settings layer
+carrying the flag at any depth (each refuses it), every accepted settings value
+(each mints without it), credentials as the §5.4 proof (refused), and every
+remote origin spelling (refused), and checks that neither factory takes a
+credential, an origin or the flag; the D35-5.2 seam holds the call sites. The group also carries the agent surface's master switch,
 `agentTools.enabled` (default on), and its default scope,
 `agentTools.defaultScope` (`WebworkAgentDefaultScope`: `allowWrite`, and
 `allowedTypes` — null for every type, otherwise a list of format types in the

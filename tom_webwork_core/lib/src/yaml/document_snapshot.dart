@@ -1,7 +1,7 @@
 import '../model/document.dart';
 import '../model/preferences.dart';
 import '../model/section.dart';
-import '../yaml/section_codec.dart';
+import 'section_codec.dart';
 
 /// A whole document as primitives — the form a document takes when it has to
 /// cross an isolate boundary (D32 §6.2).

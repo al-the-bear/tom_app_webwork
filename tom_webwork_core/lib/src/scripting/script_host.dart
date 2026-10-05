@@ -11,6 +11,7 @@ import 'dom.dart';
 import 'script_output.dart';
 import 'script_permissions.dart';
 import 'script_run_record.dart';
+import '../settings/scripting_settings.dart';
 
 /// A program, plus enough identity to cache and audit it (D32 §4.2).
 ///

@@ -7,7 +7,8 @@
 /// `tom_github_api` and an HTTP stack into every consumer of a package that is
 /// required to be network-free. Nothing failed, because nothing was watching.
 ///
-/// So all eight are checked here, by one mechanism, against the source:
+/// So they are checked here, by one mechanism, against the source — the table
+/// names the ones this header introduces; [seamAudits] is the full list:
 ///
 /// | Seam | Rule | Source |
 /// | --- | --- | --- |
@@ -22,6 +23,8 @@
 /// | [auditSingleWalk] | Only the §7 visitor's own directory starts a serialize walk | S10, D5 §7 |
 /// | [auditFormulaCatalogDispatch] | No second dispatch on a catalog name | S28, D34 §5 |
 /// | [auditScriptToolSet] | A script's tool set is derived, not listed | D35 §2, D32 §4.3.1 |
+/// | [auditDomReach] | The scripting tree imports no store or codec and uses no model-internal member | S27 |
+/// | [auditScriptConsent] | Consent is read from the invocation and minted only by the grant dialog | D35 §5.2, §6.7, S30 |
 ///
 /// The last one is the odd member of the set — it guards a *sentence* rather
 /// than an import — and it is here rather than in a test for the same reason
@@ -2398,12 +2401,6 @@ List<SeamViolation> auditContextAcrossAwait(String webworkRoot) {
 }
 
 // ---------------------------------------------------------------------------
-// Driver
-// ---------------------------------------------------------------------------
-
-/// Runs all nine seams. [webworkRoot] is the `app_webwork` directory;
-/// [workspaceRoot] is the container that also holds `tom_forge`.
-// ---------------------------------------------------------------------------
 // Seam 10 — the formula engine's home (S7)
 // ---------------------------------------------------------------------------
 
@@ -4230,36 +4227,429 @@ List<SeamViolation> auditPublicPrefix(String webworkRoot) {
   return violations;
 }
 
+// ---------------------------------------------------------------------------
+// Seam 26 — the DOM reaches no store, no codec and no model-internal member
+// (S27)
+// ---------------------------------------------------------------------------
+
+/// The scripting tree, relative to `tom_webwork_core`.
+const scriptingTree = 'lib/src/scripting';
+
+/// The trees the scripting tree may not import, relative to `tom_webwork_core`:
+/// the D3 bundle store and the YAML codec.
+const domForbiddenTrees = <String>['lib/src/store', 'lib/src/yaml'];
+
+/// The model files whose `@internal` members are the section's private state —
+/// the setters the mutation API applies a change through, and the adopt /
+/// restore entries the loader, the merge and the undo stack use.
+const modelInternalHomes = <String>[
+  'lib/src/model/section.dart',
+  'lib/src/model/document.dart',
+];
+
+/// The names a file declares directly under an `@internal` annotation.
+///
+/// Discovered rather than listed, for the reason D31-16 discovers the store's
+/// declarations: a member made `@internal` later is covered the day it is
+/// annotated, and a list kept here would be a second place to remember it.
+List<String> internalMemberNames(String source) {
+  final names = <String>[];
+  final lines = source.split('\n');
+  final accessor = RegExp(r'^\s*(?:set|get)\s+(\w+)');
+  final callable = RegExp(r'(\w+)\s*\(');
+  for (var i = 0; i < lines.length; i++) {
+    if (lines[i].trim() != '@internal') continue;
+    var j = i + 1;
+    while (j < lines.length && lines[j].trim().startsWith('@')) {
+      j++;
+    }
+    if (j >= lines.length) break;
+    final line = lines[j];
+    final match = accessor.firstMatch(line) ?? callable.firstMatch(line);
+    if (match != null) names.add(match.group(1)!);
+  }
+  return names;
+}
+
+/// **S27 — the DOM is a façade, and only a façade.**
+///
+/// §8 asks for "a static check that every DOM mutation resolves to a D2
+/// mutation-API call, and that no `WebworkDom` type reaches a store or a
+/// section's private state". The first half is [auditWritePath], product-wide.
+/// This is the second half, on the tree the DOM lives in:
+///
+/// * **No import from `lib/src/store/` or `lib/src/yaml/`.** A DOM that could
+///   reach the bundle store could persist around the D2 save path, and one
+///   that could reach the section codec could decode a section into existence
+///   — a write that never passed the mutation API and has no inverse. Core's
+///   own barrel is refused for the same reason, because it re-exports both.
+/// * **No model-internal member.** The `@internal` setters on a section
+///   (`applyContent`, …) and the adopt / restore entries on a document are how
+///   the mutation API, the loader and the undo stack change state *without*
+///   recording; a DOM call reaching one is a mutation with no inverse. The
+///   names are discovered from [modelInternalHomes], so a new one is covered
+///   the day it is annotated.
+///
+/// Comments are stripped first, so a doc comment may still explain the rule.
+List<SeamViolation> auditDomReach(String webworkRoot) {
+  final violations = <SeamViolation>[];
+  final core = p.join(webworkRoot, 'tom_webwork_core');
+  final tree = Directory(p.join(core, scriptingTree));
+
+  final internals = <String>{};
+  for (final home in modelInternalHomes) {
+    final file = File(p.join(core, home));
+    if (!file.existsSync()) continue;
+    internals.addAll(internalMemberNames(file.readAsStringSync()));
+  }
+
+  var scanned = 0;
+  if (tree.existsSync()) {
+    final directive = RegExp(
+        r'''^\s*(?:import|export)\s+['"]([^'"]+)['"]''',
+        multiLine: true);
+    for (final file in tree.listSync(recursive: true).whereType<File>()) {
+      if (!file.path.endsWith('.dart')) continue;
+      scanned++;
+      final relative = p.relative(file.path, from: core);
+      final source = stripDartComments(file.readAsStringSync());
+      for (final match in directive.allMatches(source)) {
+        final uri = match.group(1)!;
+        String? reached;
+        if (uri.startsWith('package:tom_webwork_core/')) {
+          final rest = uri.substring('package:tom_webwork_core/'.length);
+          reached = rest.startsWith('src/') ? p.join('lib', rest) : 'barrel';
+        } else if (!uri.contains(':')) {
+          reached = p.relative(
+            p.normalize(p.join(p.dirname(file.path), uri)),
+            from: core,
+          );
+        }
+        if (reached == null) continue;
+        final forbidden = reached == 'barrel'
+            ? 'core\'s barrel, which re-exports both'
+            : domForbiddenTrees
+                .where((t) => p.isWithin(t, reached!))
+                .map((t) => '$t/')
+                .firstOrNull;
+        if (forbidden == null) continue;
+        violations.add(SeamViolation(
+          'S27',
+          '$relative imports $uri, which reaches $forbidden. The DOM is a '
+              'façade over the D2 mutation API: a store would let it persist '
+              'around the save path, a codec would let it decode a section '
+              'into existence (S27).',
+        ));
+      }
+      for (final name in internals) {
+        if (!RegExp('\\.$name\\b').hasMatch(source)) continue;
+        violations.add(SeamViolation(
+          'S27',
+          '$relative uses $name, an @internal member of the model. It changes '
+              'state without recording an inverse; the DOM writes through the '
+              'D2 mutation API (S27).',
+        ));
+      }
+    }
+  }
+
+  if (scanned < 5) {
+    violations.add(SeamViolation(
+      'S27',
+      'only $scanned file(s) were found under $scriptingTree — the tree moved '
+          'or was emptied, so the check proved nothing.',
+    ));
+  }
+  if (internals.length < 5) {
+    violations.add(SeamViolation(
+      'S27',
+      'only ${internals.length} @internal model member(s) were discovered in '
+          '${modelInternalHomes.join(', ')} — the discovery stopped finding '
+          'them, so the member half guards nothing.',
+    ));
+  }
+  return violations;
+}
+
+// ---------------------------------------------------------------------------
+// Seam 27 — consent is minted by the grant and read from the invocation
+// (D35 §5.2, §6.7; S30)
+// ---------------------------------------------------------------------------
+
+/// The flag D35 §5.2 makes per-invocation.
+const consentFlag = 'allowScriptExecution';
+
+/// The factory that mints a granted invocation.
+const consentFactory = 'withScriptExecution';
+
+/// The file that declares the invocation record, relative to [webworkRoot].
+const consentHome = 'tom_webwork_core/lib/src/agents/agent_invocation.dart';
+
+/// The one affordance that may mint a grant, relative to [webworkRoot].
+const consentGrantSite = 'tom_webwork_ui/lib/src/ai/agent_grant_dialog.dart';
+
+/// The declaration of `WebworkPreferences.excludedKey` — the one spelling of
+/// the key, used to *reject* a document or a settings fragment that carries it.
+const consentKeySpelling = 'tom_webwork_core/lib/src/model/preferences.dart';
+
+/// A receiver the flag may legitimately be read from: the invocation record,
+/// or the tool context that holds one and reads it through.
+final _consentHolder = RegExp(r'(?:invocation|context)$', caseSensitive: false);
+
+/// **D35 §5.2 / §6.7 — consent is minted by the grant and read from the
+/// invocation, never from stored data.**
+///
+/// Two halves, one obligation:
+///
+/// * **Read (S30, D35 §5.2).** Outside [consentHome], `allowScriptExecution`
+///   is read only from an invocation or from the tool context that carries
+///   one. A member read on any other receiver — a preferences group, a
+///   document, a settings object — fails, as does a map read keyed by the flag
+///   (`['allowScriptExecution']`, `[excludedKey]`) and a second spelling of the
+///   key as a string literal. `excludedKey` itself stays legal where it is
+///   compared or tested for (`containsKey`, `==`): that is the rejection the
+///   rule *requires*, not a read of a value.
+/// * **Mint (§6.7).** `withScriptExecution` is called from
+///   [consentGrantSite] and nowhere else, so the only path to a granted
+///   invocation is the dialog that shows the §5.4 statement. A token, a
+///   settings value or a remote origin has no call site to arrive through.
+///
+/// The receiver rule is an allow-list rather than a list of the forbidden
+/// holders, because the forbidden set is open: a new settings group or a new
+/// document facet would otherwise be a new hole until someone listed it.
+List<SeamViolation> auditScriptConsent(String webworkRoot) {
+  final violations = <SeamViolation>[];
+  final home = p.normalize(p.join(webworkRoot, consentHome));
+  final grantSite = p.normalize(p.join(webworkRoot, consentGrantSite));
+  final spelling = p.normalize(p.join(webworkRoot, consentKeySpelling));
+
+  final memberRead = RegExp('([\\w)\\]]*)\\s*\\??\\.\\s*$consentFlag\\b');
+  final keyedRead = RegExp(
+      "\\[\\s*(?:'$consentFlag'|\"$consentFlag\"|(?:\\w+\\.)?excludedKey)\\s*\\]");
+  final literal = RegExp("['\"]$consentFlag['\"]");
+  final mint = RegExp('\\.$consentFactory\\b');
+
+  var scanned = 0;
+  var holderReads = 0;
+  var grantMints = 0;
+  for (final pubspec in packagesIn(webworkRoot)) {
+    if (!pubspec.name.startsWith('tom_webwork_')) continue;
+    final lib = Directory(p.join(pubspec.directory, 'lib'));
+    if (!lib.existsSync()) continue;
+    for (final file in lib.listSync(recursive: true).whereType<File>()) {
+      if (!file.path.endsWith('.dart')) continue;
+      scanned++;
+      final path = p.normalize(file.path);
+      if (path == home) continue;
+      final relative = p.relative(path, from: webworkRoot);
+      final source = stripDartComments(file.readAsStringSync());
+
+      for (final match in memberRead.allMatches(source)) {
+        final receiver = match.group(1)!;
+        if (_consentHolder.hasMatch(receiver)) {
+          holderReads++;
+          continue;
+        }
+        violations.add(SeamViolation(
+          'D35-5.2',
+          '$relative reads $consentFlag from '
+              '${RegExp(r'^\w+$').hasMatch(receiver) ? '"$receiver"' : 'an expression'}. Consent '
+              'lives on the invocation, minted per user act; a preferences '
+              'group, a document or a settings object never holds it (D35 '
+              '§5.2, S30).',
+        ));
+      }
+      if (keyedRead.hasMatch(source)) {
+        violations.add(SeamViolation(
+          'D35-5.2',
+          '$relative reads $consentFlag out of a map. A mapping that carries '
+              'the key is rejected, never consulted (D35 §5.2, D-D32-10).',
+        ));
+      }
+      if (path != spelling && literal.hasMatch(source)) {
+        violations.add(SeamViolation(
+          'D35-5.2',
+          '$relative spells "$consentFlag" as a string. The key has one '
+              'spelling, WebworkPreferences.excludedKey, and it exists to be '
+              'rejected.',
+        ));
+      }
+      if (mint.hasMatch(source)) {
+        if (path == grantSite) {
+          grantMints++;
+        } else {
+          violations.add(SeamViolation(
+            'D35-5.2',
+            '$relative calls $consentFactory. A granted invocation is minted '
+                'by the grant dialog that shows the §5.4 statement and by '
+                'nothing else — no token, setting or origin has a path to it '
+                '(D35 §5.2, §6.7).',
+          ));
+        }
+      }
+    }
+  }
+
+  if (scanned < 20) {
+    violations.add(SeamViolation(
+      'D35-5.2',
+      'only $scanned library file(s) were scanned — the walk found almost '
+          'nothing, so it proved nothing.',
+    ));
+  }
+  if (holderReads == 0) {
+    violations.add(SeamViolation(
+      'D35-5.2',
+      'no read of $consentFlag from an invocation or a tool context was found. '
+          'The refusal stopped consulting the flag, or the flag was renamed — '
+          'either way this check is passing by having nothing to look at.',
+    ));
+  }
+  if (grantMints == 0) {
+    violations.add(SeamViolation(
+      'D35-5.2',
+      '$consentGrantSite does not call $consentFactory. The grant affordance '
+          'moved or stopped minting, so the call-site rule names a site that '
+          'does not grant.',
+    ));
+  }
+  return violations;
+}
+
+// ---------------------------------------------------------------------------
+// Driver
+// ---------------------------------------------------------------------------
+
+/// One audit the command runs: its CLI label and the walk.
+typedef SeamAudit = ({
+  String label,
+  List<SeamViolation> Function(String webworkRoot, String workspaceRoot) run,
+});
+
+/// Every audit, in the order the command prints them — the **one** list.
+///
+/// `check_package_seams.dart` and [auditAllSeams] both iterate it, and
+/// `woneqr58_conformance_audits_test.dart` reads its source to require that
+/// every audit named here is also called by a test, so an audit added without
+/// one fails the suite rather than running only when somebody runs the CLI.
+final List<SeamAudit> seamAudits = [
+  (
+    label: 'S26      entry-point confinement',
+    run: (w, _) => auditEntryPoints(w),
+  ),
+  (
+    label: 'ARC5-CT  content-type independence',
+    run: (w, _) => auditContentTypeIndependence(w),
+  ),
+  (
+    label: 'ARC5-R4  interpreter confinement',
+    run: (w, _) => auditInterpreterConfinement(w),
+  ),
+  (
+    label: 'D12-CI   licence direction',
+    run: (_, ws) => auditLicenceDirection(ws),
+  ),
+  (label: 'S8       one write path', run: (w, _) => auditWritePath(w)),
+  (label: 'S8-R     one reversal path', run: (w, _) => auditReversalPath(w)),
+  (
+    label: 'D32-4.3.2 narrowing is stated, not framed as containment',
+    run: (w, _) => auditFramingVocabulary(w),
+  ),
+  (
+    label: 'D11-5    only a composition root builds a store or a container '
+        'codec',
+    run: (w, _) => auditAnnotationBackendChoice(w),
+  ),
+  (
+    label: 'S10      one walk — only the §7 visitor serializes',
+    run: (w, _) => auditSingleWalk(w),
+  ),
+  (
+    label: 'S7       the formula engine lives in core',
+    run: (w, _) => auditFormulaEngineHome(w),
+  ),
+  (
+    label: 'S8-A     one authoring path to the collaboration store',
+    run: (w, _) => auditAnnotationAuthoringPath(w),
+  ),
+  (
+    label: 'S2       references are built through core\'s factory',
+    run: (w, _) => auditReferenceConstruction(w),
+  ),
+  (
+    label: 'S11      a transport hook is not an entry point',
+    run: (w, _) => auditStoreTransportHooks(w),
+  ),
+  (
+    label: 'S28      one formula catalog, three callers',
+    run: (w, _) => auditFormulaCatalogDispatch(w),
+  ),
+  (
+    label: 'D35-2    a script\'s tool set is derived, not listed',
+    run: (w, _) => auditScriptToolSet(w),
+  ),
+  (
+    label: 'D31-16   an agent never reaches the collaboration store',
+    run: (w, _) => auditAgentCollaborationReach(w),
+  ),
+  (
+    label: 'TEST-ROOT a test finds its roots by landmark, not by counting',
+    run: (w, _) => auditTestRootDerivation(w),
+  ),
+  (
+    label: 'S5       one cross-cutting index contract, and no bespoke index',
+    run: (w, _) => auditIndexContract(w),
+  ),
+  (
+    label: 'TEST-DEADLINE a test that spawns a child bounds itself',
+    run: (w, _) => auditSpawnDeadlines(w),
+  ),
+  (
+    label: 'AI-STATE nothing here reaches into the AI-state layer',
+    run: (w, _) => auditAiStateIndependence(w),
+  ),
+  (
+    label: 'S9       one password exclusion where content is projected',
+    run: (w, _) => auditPasswordExclusion(w),
+  ),
+  (
+    label: 'S20/S33  the block set and the inline attribute set are closed',
+    run: (w, _) => auditClosedBlockSet(w),
+  ),
+  (
+    label: 'TEST-SHARE a shared test helper is in the testkit, and nothing '
+        'ships it',
+    run: (w, _) => auditTestSupportSharing(w),
+  ),
+  (
+    label: 'CONTEXT-GAP a State reads no context across an await, even '
+        'through a getter',
+    run: (w, _) => auditContextAcrossAwait(w),
+  ),
+  (
+    label: 'PREFIX   every public name core exports carries the Webwork prefix',
+    run: (w, _) => auditPublicPrefix(w),
+  ),
+  (
+    label: 'S27      the DOM reaches no store, no codec, no model-internal '
+        'member',
+    run: (w, _) => auditDomReach(w),
+  ),
+  (
+    label: 'D35-5.2  consent is minted by the grant and read from the '
+        'invocation',
+    run: (w, _) => auditScriptConsent(w),
+  ),
+];
+
+/// Runs every audit in [seamAudits]. [webworkRoot] is the `app_webwork`
+/// directory; [workspaceRoot] is the container that also holds `tom_forge`.
 List<SeamViolation> auditAllSeams({
   required String webworkRoot,
   required String workspaceRoot,
 }) =>
     [
-      ...auditEntryPoints(webworkRoot),
-      ...auditContentTypeIndependence(webworkRoot),
-      ...auditInterpreterConfinement(webworkRoot),
-      ...auditLicenceDirection(workspaceRoot),
-      ...auditWritePath(webworkRoot),
-      ...auditReversalPath(webworkRoot),
-      ...auditFramingVocabulary(webworkRoot),
-      ...auditAnnotationBackendChoice(webworkRoot),
-      ...auditSingleWalk(webworkRoot),
-      ...auditFormulaEngineHome(webworkRoot),
-      ...auditReferenceConstruction(webworkRoot),
-      ...auditAnnotationAuthoringPath(webworkRoot),
-      ...auditStoreTransportHooks(webworkRoot),
-      ...auditFormulaCatalogDispatch(webworkRoot),
-      ...auditScriptToolSet(webworkRoot),
-      ...auditAgentCollaborationReach(webworkRoot),
-      ...auditTestRootDerivation(webworkRoot),
-      ...auditIndexContract(webworkRoot),
-      ...auditSpawnDeadlines(webworkRoot),
-      ...auditAiStateIndependence(webworkRoot),
-      ...auditPasswordExclusion(webworkRoot),
-      ...auditClosedBlockSet(webworkRoot),
-      ...auditTestSupportSharing(webworkRoot),
-      ...auditContextAcrossAwait(webworkRoot),
-      ...auditPublicPrefix(webworkRoot),
+      for (final audit in seamAudits) ...audit.run(webworkRoot, workspaceRoot),
     ];
 
 /// The `app_webwork` directory, resolved from a file inside `tom_webwork_core`.

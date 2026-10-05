@@ -22,7 +22,7 @@
 library;
 
 import '../collaboration/collaboration_settings.dart';
-import '../scripting/script_permissions.dart';
+import '../settings/scripting_settings.dart';
 import '../settings/agent_tool_settings.dart';
 import '../settings/ai_settings.dart';
 import '../settings/identity.dart';

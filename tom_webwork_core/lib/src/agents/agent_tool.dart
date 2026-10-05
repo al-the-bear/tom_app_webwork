@@ -33,6 +33,7 @@ import 'dart:convert';
 import '../model/document.dart';
 import '../scripting/script_host.dart';
 import '../scripting/script_permissions.dart';
+import '../settings/scripting_settings.dart';
 import '../scripting/script_splice.dart';
 import 'agent_audit.dart';
 import 'agent_invocation.dart';
