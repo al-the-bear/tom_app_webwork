@@ -135,14 +135,20 @@ and the Dart half of the clipboard — comes from
   a copied password, token or key is cleared after the `preferences` group's
   `clipboardClearSeconds`.
 
-**The macOS build is sandboxed and ad-hoc signed** (`CODE_SIGN_IDENTITY =
-"-"`), so its entitlements carry no `keychain-access-groups` — Xcode refuses
-that entitlement without a development certificate — and the D3 §1.4 secret
-store uses the login keychain instead of the data-protection keychain (see
-`tom_webwork_desktop`). `test/woneqr36_macos_entitlements_test.dart` keeps the
-two together. `flutter build macos --release` was run sandboxed on 2026-10-02
-and launched twice: the settings key was minted into the login keychain on the
-first launch and read back on the second, with no keychain error in
+**The macOS build is ad-hoc signed** (`CODE_SIGN_IDENTITY = "-"`) **and not
+sandboxed** (see "Packaging a release"). Its entitlements carry no
+`keychain-access-groups` — Xcode refuses that entitlement without a
+development certificate — and the D3 §1.4 secret store uses the login
+keychain instead of the data-protection keychain (see `tom_webwork_desktop`).
+The hardened runtime is off for the same reason the access group is: a
+hardened ad-hoc app enforces library validation, which refuses the ad-hoc
+signed Flutter frameworks beside it ("mapped file has no Team ID and is not a
+platform binary"); both come with a team signing identity, which is a release
+decision outside wave 1 (D3 §5). `test/woneqr36_macos_entitlements_test.dart`
+keeps the entitlement files to that shape, and its WONEQRB8-1 reads the
+packaged app's own signature (`codesign -d --entitlements`, `codesign -dv`).
+A release build launched twice mints the settings key into the login keychain
+on the first launch and reads it back on the second, with no keychain error in
 `<data>/logs/webwork.log`. A stale `ai/node_modules` left inside a previous
 build's `.app` fails the build's final `codesign` ("code object is not signed
 at all"); deleting the `.app` before building clears it.
@@ -262,6 +268,28 @@ containers they are in either case.
 cd tom_webwork_app
 flutter run -d macos     # or: -d linux, -d windows
 ```
+
+A launch can name documents and carry a session credential
+(`lib/src/launch_arguments.dart`):
+
+- **`--open <locator>`**, repeatable, opens each document once the start has
+  restored the remembered workspace — through the lifecycle on the terms a
+  restore uses: with the keys and tokens this device holds, never through a
+  dialog. One that would need a key or a token typed is reported
+  (`launch.open.failed` in the D3 §7 log, and a notice) and skipped; one the
+  restore already reopened is left as it is. A document opened this way lands
+  in the remembered layout (`launch.open`), so the next start restores it
+  without the argument. On macOS a packaged app takes it through
+  `open <app> --args --open /path/to/doc.webwork`; `flutter run` takes it
+  after `--dart-entrypoint-args`.
+- **`WEBWORK_GITHUB_TOKEN`** holds a GitHub token for **this session only**:
+  consulted ahead of the settings container, listed under Settings › Tokens,
+  never written to the container, and scrubbed from the standalone AI server's
+  environment (`webworkStandaloneChildEnvironment` in `tom_webwork_ai`) — the
+  same terms as the `ANTHROPIC_API_KEY` that transport inherits. On macOS:
+  `open <app> --env WEBWORK_GITHUB_TOKEN=… --args --open
+  github:owner/repo@branch/doc.webwork`. The log records `token.session`
+  with the host, never the value.
 
 **This app is the desktop composition root**, and only that. `macos/`, `linux/`
 and `windows/` are configured and build; there is deliberately **no `web/`

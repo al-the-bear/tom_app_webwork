@@ -115,7 +115,7 @@ class WebworkLocalFileActions
     pickLocator: (context, request) =>
         _pickSaveLocation(context, request.format, request.title),
     newId: _uuid.v4,
-    onCreated: _remember,
+    onCreated: remember,
   );
 
   /// D4 §4.4 Save as. The conversion, its dialogs and what happens to the
@@ -132,7 +132,7 @@ class WebworkLocalFileActions
         request.title,
         gitHubTitle: 'Save as on GitHub',
       ),
-      onSaved: _remember,
+      onSaved: remember,
     );
   }
 
@@ -153,7 +153,7 @@ class WebworkLocalFileActions
     // The flow — the P8 key prompt, and the report when the backend
     // refuses — is the shell's. This host supplies the picker.
     pickLocator: _pickOpenLocation,
-    onOpened: _remember,
+    onOpened: remember,
   );
 
   /// D4 §6.1 — the Explorer's LOCATIONS rows: the `locations` group, empty
@@ -170,17 +170,20 @@ class WebworkLocalFileActions
         context,
         pickLocator: (context) =>
             _pickOpenWithin(context, WebworkPickedLocation(locator)),
-        onOpened: _remember,
+        onOpened: remember,
       );
 
   /// Registers the folder [locator] sits in as a D3 §1.2 location — the
   /// repository folder for a GitHub document, the directory for a local one.
+  /// Every command that lands a document calls it, and so does the root for
+  /// a document opened by `--open` at launch (woneqrb8), which is why it is
+  /// public.
   ///
   /// The **containing folder**, not the document: the group is a list of
   /// places to look, and a list of every document ever opened is the recent-
   /// files list the platform already keeps. The display name is the folder's
   /// own, because that is what the user calls it.
-  Future<void> _remember(String locator) async {
+  Future<void> remember(String locator) async {
     final registry = locations;
     if (registry == null) return;
     if (WebworkStorageTier.of(locator) == WebworkStorageTier.gitHub) {

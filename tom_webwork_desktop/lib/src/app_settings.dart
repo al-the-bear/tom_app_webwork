@@ -615,6 +615,14 @@ class WebworkAppTokenSource extends WebworkTokenSource
     return await _settings()?.persistToken(token) ?? false;
   }
 
+  /// Keeps [token] for this session **only** — never written to the
+  /// container. The root calls this with a credential it was launched with
+  /// ([webworkGitHubSessionTokenEnvVar], woneqrb8): the environment
+  /// is the user's to manage, and a token that arrived through it is not one
+  /// the user asked to have remembered. It is consulted before the container,
+  /// like a typed one, and [revokeToken] forgets it the same way.
+  void holdForSession(WebworkToken token) => _session.put(token);
+
   /// Forgets [host]'s token in the session and the container, so the next
   /// request asks for one; answers whether the container's copy went.
   @override

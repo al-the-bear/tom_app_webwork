@@ -18,9 +18,10 @@ import 'src/device_cache.dart';
 import 'package:tom_webwork_views/tom_webwork_views.dart';
 import 'src/diagnostics_log.dart';
 import 'src/formula_backend.dart';
+import 'src/launch_arguments.dart';
 import 'src/local_file_actions.dart';
 
-Future<void> main() async {
+Future<void> main(List<String> arguments) async {
   // path_provider needs the binding.
   WidgetsFlutterBinding.ensureInitialized();
   // Resolved here rather than inside the app, because something built in
@@ -57,6 +58,11 @@ Future<void> main() async {
     auditLog: audit,
     scriptEditor: scriptEditor,
     formulaBackend: formulaBackend,
+    // woneqrb8: `--open <locator>` on the command line, and a session GitHub
+    // token in the environment. Read here, in the one place that has a
+    // command line, and handed down as values.
+    openOnLaunch: webworkLaunchLocators(arguments),
+    sessionTokens: webworkSessionTokens(Platform.environment),
   ));
 }
 
@@ -195,6 +201,19 @@ class WebworkApp extends StatefulWidget {
   /// — because the file's writes are queued on one object (D4 §5).
   final WebworkDeviceSettings? device;
 
+  /// Documents to open once the start has restored the remembered workspace
+  /// — `--open <locator>` on the command line (woneqrb8,
+  /// `webworkLaunchLocators`). Opened through the lifecycle on the terms a
+  /// restore uses: with the keys and tokens this device holds, never through
+  /// a dialog. One that would need a key or a token typed is reported and
+  /// skipped; one the restore already reopened is left as it is.
+  final List<String> openOnLaunch;
+
+  /// Credentials for this session from the environment
+  /// (`webworkSessionTokens`), held by the token source and never written to
+  /// the settings container.
+  final List<WebworkToken> sessionTokens;
+
   const WebworkApp({
     super.key,
     required this.dataDirectory,
@@ -205,6 +224,8 @@ class WebworkApp extends StatefulWidget {
     this.scriptHost,
     this.scriptEditor,
     this.formulaBackend,
+    this.openOnLaunch = const [],
+    this.sessionTokens = const [],
   });
 
   @override
@@ -345,6 +366,15 @@ class _WebworkAppState extends State<WebworkApp> {
       path: '${widget.dataDirectory}/logs/webwork.log',
     );
     _diagnosticsLog = WebworkDesktopDiagnosticsLog(_diagnostics);
+    // A token the launch carried is held for the session, ahead of the
+    // container — the host is logged, never the secret (D3 §1.3).
+    for (final token in widget.sessionTokens) {
+      _tokens.holdForSession(token);
+      _diagnostics.log(WebworkDiagnosticEvent(
+        operation: 'token.session',
+        fields: {'host': token.host, 'source': 'environment'},
+      ));
+    }
     // The composition root — not the shell — decides which storage backends
     // exist (D3 §5). This is the desktop build, so it registers both wave-1
     // tiers: the local filesystem and GitHub (D3 §2.3). A web build would
@@ -710,8 +740,66 @@ class _WebworkAppState extends State<WebworkApp> {
     _app.scripts.adoptSettings(settings.scripting);
     _bindDeviceTheme(settings.device);
     await _restoreLayout(settings.device);
+    await _openOnLaunch();
     await _reconcileLogLocation(settings);
   }
+
+  /// Opens the documents named on the command line (woneqrb8), after the
+  /// restore: the `keys` group is hydrated by then, so a KDBX document opens
+  /// with its remembered key, and a stored or session token opens a GitHub
+  /// one. Each lands as a picked open does — the lifecycle, the location
+  /// registered, the workspace told — and is written into the remembered
+  /// layout by the persistence the restore armed, so the next start restores
+  /// it without the argument.
+  ///
+  /// Never a dialog: a launch has no prompt to show, so one that would need
+  /// a key or a token typed is reported and skipped, as a restore does.
+  Future<void> _openOnLaunch() async {
+    for (final locator in widget.openOnLaunch) {
+      if (!mounted) return;
+      if (_app.workspace.handleFor(locator) != null) continue;
+      WebworkOpenDocument? open;
+      String? why;
+      try {
+        open = await _app.lifecycle.open(locator);
+      } on WebworkKeyRequiredException {
+        why = 'It needs its key, and a launch does not ask for one; open it '
+            'to enter the key.';
+      } on WebworkTokenRequiredException {
+        why = 'It needs an access token, and a launch does not ask for one; '
+            'open it to enter the token.';
+      } on Exception catch (error) {
+        why = _openFailure(locator, error);
+      } on StateError catch (error) {
+        why = _openFailure(locator, error);
+      }
+      if (open == null) {
+        final notice = WebworkDiagnosticNotice(
+          operation: 'launch.open.failed',
+          fields: {'locator': locator},
+          message: '"$locator" was not opened at launch. $why',
+        );
+        _diagnostics.log(notice.event);
+        _app.reportNotice(notice);
+        continue;
+      }
+      if (!mounted) return;
+      final actions = _app.actions;
+      if (actions is WebworkLocalFileActions) await actions.remember(locator);
+      _app.workspace.openDocument(open);
+      _diagnostics.log(WebworkDiagnosticEvent(
+        operation: 'launch.open',
+        fields: {'locator': locator},
+      ));
+    }
+  }
+
+  String _openFailure(String locator, Object error) =>
+      webworkStorageFailureNotice(
+        step: WebworkStorageStep.open,
+        locator: locator,
+        error: error,
+      ).message;
 
   /// D4 §5 "Appearance": this device's theme, the one device key that
   /// shadows a user setting (`preferences.themeMode`). Adopted from the file,

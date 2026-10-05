@@ -34,8 +34,8 @@
 /// names. It governs the whole subtree, not just the server: the Agent SDK
 /// spawns the Claude Code CLI as a grandchild under the bare name `node`, so
 /// the resolved interpreter's directory is put at the front of the child's
-/// `PATH` — see [StandaloneNodeAiTransport._nodeOnPath] for what goes wrong
-/// when it is not.
+/// `PATH` — see [webworkStandaloneChildEnvironment] for what goes wrong when
+/// it is not.
 library;
 
 import 'dart:async';
@@ -431,12 +431,16 @@ class StandaloneNodeAiTransport implements WebworkAiInstallableTransport {
         [serverScript],
         // The credential travels here and nowhere else. `runInShell: false`
         // is the load-bearing part: with a shell in the way the environment
-        // would be assembled by a command line.
-        environment: {
-          'ANTHROPIC_API_KEY': ?apiKey,
-          ..._nodeOnPath(nodeExecutable),
-        },
-        includeParentEnvironment: true,
+        // would be assembled by a command line. The parent environment is
+        // copied by [webworkStandaloneChildEnvironment] rather than inherited
+        // wholesale, so a session token the app was launched with stays with
+        // the app.
+        environment: webworkStandaloneChildEnvironment(
+          parent: Platform.environment,
+          nodeExecutable: nodeExecutable,
+          apiKey: apiKey,
+        ),
+        includeParentEnvironment: false,
         runInShell: false,
       );
     } on ProcessException catch (e) {
@@ -606,35 +610,6 @@ class StandaloneNodeAiTransport implements WebworkAiInstallableTransport {
     } finally {
       await stdoutSub.cancel();
     }
-  }
-
-  /// Puts [nodeExecutable]'s own directory at the front of the child's `PATH`.
-  ///
-  /// **Why this is not cosmetic.** The Agent SDK does not run in the server
-  /// process: it spawns the Claude Code CLI as a *grandchild*, and it spawns it
-  /// as the bare name `node`. So the grandchild resolves its interpreter from
-  /// `PATH`, not from the Node that Webwork chose. On a machine whose `PATH`
-  /// still points at an older Node — an nvm default of v16 is the case this was
-  /// measured on — the grandchild fails to parse the CLI bundle and dies with a
-  /// syntax error, while the server it was launched from is running happily on
-  /// the Node 20 it was given. The symptom is a completion that reports "the
-  /// Claude Code process exited with code 1" and names no cause.
-  ///
-  /// Prepending rather than replacing keeps everything else the SDK looks up on
-  /// `PATH` reachable, and prepending rather than appending is what makes it
-  /// win over the stale entry that caused the problem.
-  ///
-  /// A bare executable name is left alone: it was itself resolved through
-  /// `PATH`, so the grandchild would find the same one anyway. (A discovered
-  /// Node is always an absolute path; only a vouched-for one can be bare.)
-  Map<String, String> _nodeOnPath(String nodeExecutable) {
-    if (!nodeExecutable.contains(Platform.pathSeparator)) return const {};
-    final nodeDir = File(nodeExecutable).parent.path;
-    final separator = Platform.isWindows ? ';' : ':';
-    final inherited = Platform.environment['PATH'] ?? '';
-    return {
-      'PATH': inherited.isEmpty ? nodeDir : '$nodeDir$separator$inherited',
-    };
   }
 
   CliServerAiChannel _buildChannel(int port) => CliServerAiChannel(
@@ -828,4 +803,66 @@ List<String> _walkUpFor(Directory start, String scriptName, String sep) {
     dir = parent;
   }
   return const [];
+}
+
+/// The environment the standalone server child is started with: [parent] —
+/// the app's own — with [nodeExecutable]'s directory at the front of `PATH`,
+/// the Anthropic credential set when [apiKey] is given (inherited from
+/// [parent] otherwise), and **without** the session tokens a desktop root may
+/// have been launched with ([webworkGitHubSessionTokenEnvVar]).
+///
+/// **Why the token is scrubbed.** A GitHub token the user handed the app for
+/// one session is the app's to use, not the AI server's to inherit: the
+/// server runs Anthropic's Agent SDK, which runs tools, and a credential in a
+/// tool-running process's environment is one a tool can read. The Anthropic
+/// key is the one credential that process exists to hold; nothing else the
+/// app was given travels with it.
+///
+/// **Why `PATH` is not cosmetic.** The Agent SDK does not run in the server
+/// process: it spawns the Claude Code CLI as a *grandchild*, and it spawns it
+/// as the bare name `node`. So the grandchild resolves its interpreter from
+/// `PATH`, not from the Node that Webwork chose. On a machine whose `PATH`
+/// still points at an older Node — an nvm default of v16 is the case this was
+/// measured on — the grandchild fails to parse the CLI bundle and dies with a
+/// syntax error, while the server it was launched from is running happily on
+/// the Node 20 it was given. The symptom is a completion that reports "the
+/// Claude Code process exited with code 1" and names no cause.
+///
+/// Prepending rather than replacing keeps everything else the SDK looks up on
+/// `PATH` reachable, and prepending rather than appending is what makes it
+/// win over the stale entry that caused the problem.
+///
+/// A bare executable name is left alone: it was itself resolved through
+/// `PATH`, so the grandchild would find the same one anyway. (A discovered
+/// Node is always an absolute path; only a vouched-for one can be bare.)
+///
+/// A top-level function over a plain map rather than a method over
+/// `Platform.environment`, so what the child is handed can be asserted
+/// without spawning one.
+Map<String, String> webworkStandaloneChildEnvironment({
+  required Map<String, String> parent,
+  required String nodeExecutable,
+  String? apiKey,
+}) {
+  final environment = <String, String>{
+    for (final entry in parent.entries)
+      if (entry.key != webworkGitHubSessionTokenEnvVar)
+        entry.key: entry.value,
+  };
+  if (apiKey != null) environment['ANTHROPIC_API_KEY'] = apiKey;
+  if (nodeExecutable.contains(Platform.pathSeparator)) {
+    final nodeDir = File(nodeExecutable).parent.path;
+    final separator = Platform.isWindows ? ';' : ':';
+    // The variable as the parent spells it: Windows environments are
+    // case-insensitive and commonly carry `Path`, and a second spelling would
+    // be two variables to a map and one to the child.
+    final pathKey = environment.keys
+            .where((k) => k.toUpperCase() == 'PATH')
+            .firstOrNull ??
+        'PATH';
+    final inherited = environment[pathKey] ?? '';
+    environment[pathKey] =
+        inherited.isEmpty ? nodeDir : '$nodeDir$separator$inherited';
+  }
+  return environment;
 }
