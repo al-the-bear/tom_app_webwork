@@ -1261,6 +1261,14 @@ class _AiFields extends StatefulWidget {
 }
 
 class _AiFieldsState extends State<_AiFields> {
+  /// D13 §9 `ai.nodePath`, as typed. Applied on submit and on focus loss,
+  /// not per keystroke: a half-typed path is not a setting, and applying it
+  /// would rebuild the transport selector on every character.
+  late final TextEditingController _nodePath = TextEditingController(
+    text: widget.ai.settings.nodePath ?? '',
+  );
+  final FocusNode _nodeFocus = FocusNode();
+
   @override
   void initState() {
     super.initState();
@@ -1270,6 +1278,34 @@ class _AiFieldsState extends State<_AiFields> {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) unawaited(widget.ai.refreshWorkspaces());
     });
+    _nodeFocus.addListener(() {
+      if (!_nodeFocus.hasFocus) _applyNodePath();
+    });
+  }
+
+  @override
+  void dispose() {
+    _nodePath.dispose();
+    _nodeFocus.dispose();
+    super.dispose();
+  }
+
+  /// Writes the field into the settings: blank is "discover", which the
+  /// group stores as nothing rather than as an executable called "".
+  void _applyNodePath() {
+    final ai = widget.ai;
+    final typed = _nodePath.text.trim();
+    final next = typed.isEmpty ? null : typed;
+    if (next == ai.settings.nodePath) return;
+    ai.applySettings(ai.settings.copyWith(nodePath: next));
+  }
+
+  Future<void> _pickNodePath(WebworkExecutablePicker picker) async {
+    final ai = widget.ai;
+    final chosen = await picker.pickExecutable(context);
+    if (chosen == null || !mounted) return;
+    _nodePath.text = chosen;
+    ai.applySettings(ai.settings.copyWith(nodePath: chosen));
   }
 
   @override
@@ -1292,6 +1328,15 @@ class _AiFieldsState extends State<_AiFields> {
     // exactly the case the user needs named, because otherwise the failure
     // arrives later as "unreachable".
     final stale = pinned != null && candidates != null && !offered.contains(pinned);
+
+    // The field follows the setting when something other than the field
+    // changed it — the picker, the settings container being read — but never
+    // while the user is typing in it.
+    final storedNodePath = ai.settings.nodePath ?? '';
+    if (!_nodeFocus.hasFocus && _nodePath.text != storedNodePath) {
+      _nodePath.text = storedNodePath;
+    }
+    final executablePicker = webworkExecutablePickerOf(context);
 
     // One `RadioGroup` over the whole section rather than a `groupValue` on
     // each tile: the selection is one fact and the tiles are its renderings,
@@ -1405,6 +1450,85 @@ class _AiFieldsState extends State<_AiFields> {
               'to use, then look again.',
             ),
           ),
+        // D13 §9 `ai.nodePath` (woneqrb4): the Node.js the standalone AI
+        // server runs on. Absent for a build with no standalone transport —
+        // nothing would run on it. Typeable, unlike the workspace pin: a
+        // path is something a user can know, and Discover shows what the
+        // search finds without it so the override is an informed one.
+        if (ai.discoverNode != null) ...[
+          const Divider(height: 16),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 4, 16, 0),
+            child: Text(
+              'Node.js for the AI server',
+              style: theme.textTheme.labelMedium,
+            ),
+          ),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 4, 16, 4),
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.center,
+              children: [
+                Expanded(
+                  child: TextField(
+                    key: const Key('webwork-settings-ai-node'),
+                    controller: _nodePath,
+                    focusNode: _nodeFocus,
+                    decoration: const InputDecoration(
+                      isDense: true,
+                      hintText: 'Found automatically: PATH, nvm, Homebrew, '
+                          '/usr/local — or a path to node',
+                    ),
+                    onSubmitted: (_) => _applyNodePath(),
+                  ),
+                ),
+                if (executablePicker != null)
+                  IconButton(
+                    key: const Key('webwork-settings-ai-node-pick'),
+                    icon: const Icon(Icons.folder_open, size: 18),
+                    tooltip: 'Choose the node executable',
+                    onPressed: () => _pickNodePath(executablePicker),
+                  ),
+                if (ai.isDiscoveringNode)
+                  const Padding(
+                    padding: EdgeInsets.all(12),
+                    child: SizedBox(
+                      key: Key('webwork-settings-ai-node-discovering'),
+                      width: 14,
+                      height: 14,
+                      child: CircularProgressIndicator(strokeWidth: 2),
+                    ),
+                  )
+                else
+                  TextButton(
+                    key: const Key('webwork-settings-ai-node-discover'),
+                    onPressed: () {
+                      _applyNodePath();
+                      unawaited(ai.refreshNode());
+                    },
+                    child: const Text('Discover'),
+                  ),
+              ],
+            ),
+          ),
+          if (ai.nodeDiscovery case final found?)
+            ListTile(
+              key: const Key('webwork-settings-ai-node-found'),
+              dense: true,
+              leading: Icon(
+                found.found ? Icons.check_circle_outline : Icons.help_outline,
+                color: found.found
+                    ? theme.colorScheme.primary
+                    : theme.colorScheme.tertiary,
+              ),
+              title: Text(
+                found.found
+                    ? 'Node.js found'
+                    : 'No Node.js ${found.floor} or newer found',
+              ),
+              subtitle: Text(found.report),
+            ),
+        ],
         // Shown only after a write was actually refused — the same rule the
         // sync group keeps, and for the same D3 §1.3 reason.
         if (ai.settingsPersisted == false)
@@ -1636,6 +1760,15 @@ class _FormulaBackendSettingsSectionState
       ),
     );
   }
+}
+
+/// The executable picker the host behind [context] offers, if any — the AI
+/// section's Choose button exists only where this answers.
+WebworkExecutablePicker? webworkExecutablePickerOf(BuildContext context) {
+  final actions = WebworkAppState.maybeOf(context)?.actions;
+  return actions is WebworkExecutablePicker
+      ? actions as WebworkExecutablePicker
+      : null;
 }
 
 /// The folders the AI section offers a rule for: every open document's

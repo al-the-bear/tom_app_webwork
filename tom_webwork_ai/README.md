@@ -173,9 +173,9 @@ installed, the AI notice and the status-line indicator offer **Install…**.
 The dialog says what will be downloaded; nothing is downloaded until you press
 Install. Then Webwork:
 
-1. checks that Node.js **20 or newer** is available (the same check the AI
-   gate uses — without Node, Install is not offered and the notice says to
-   install Node.js);
+1. checks that Node.js **20 or newer** is available — the same search and
+   the same check the AI gate uses (below), so without one Install is not
+   offered and the notice says where it looked;
 2. reads the shipped `package-lock.json` and checks that the locked SDK
    version ships a Claude Code CLI for your Node's platform (`darwin-arm64`,
    `win32-x64`, …) — on Windows on ARM with an SDK that has no `win32-arm64`
@@ -202,11 +202,39 @@ See `THIRD_PARTY.md` § "The AI server payload".
 **Removing it.** Delete `<app-data>/ai/`. AI then reports "not installed"
 again; nothing else depends on it.
 
+**Which Node.js.** The app never spawns the bare name `node`: a macOS app
+started from Finder gets `/usr/bin:/bin:/usr/sbin:/sbin` as its `PATH`, on
+which `node` is nowhere, however many Nodes the machine has. Instead the
+standalone transport runs a search (`webworkDiscoverNode` in
+`tom_webwork_core`, behind `tom_webwork_io.dart`): every `PATH` entry, then
+`~/.nvm/versions/node/*/bin/node` newest first, then `/opt/homebrew/bin/node`
+and `/usr/local/bin/node` (on Windows `node.exe` on `PATH` and
+`C:\Program Files\nodejs\node.exe`). Each candidate that exists is asked its
+version and the first at or above 20 wins — by version, not by position, so
+a v16 in `/usr/local/bin` ahead of everything is passed over for nvm's v22.
+The search is made once, on the transport's first probe, and the probe, the
+connect and Install all run the one executable it chose; a search that found
+nothing runs again on Retry. What it looked at and found is written to the
+diagnostics log as `ai.node.resolved`, and when nothing qualifies the AI
+notice says so in those terms — "`/usr/local/bin/node` is v16.17.0, below
+20; nothing under ~/.nvm/versions/node" — rather than "no Node.js runtime".
+
+To use a particular Node, set **Settings › AI › Node.js for the AI server**
+(`ai.nodePath`, D13 §9): type the path or choose the executable with the
+file dialog, and press **Discover** to see what the search finds without it.
+A set path *replaces* the search — the transport runs that executable and
+nothing else, so a path to an old Node is reported as too old rather than
+quietly passed over.
+
 **From a terminal** (what CI does):
 
 ```bash
 dart run tom_webwork_ai:install_ai_server --app-data <dir> [--node <node>]
 ```
+
+Without `--node` the installer runs the same search the app runs and prints
+what it found; with it, the given executable is used as `ai.nodePath` would
+be.
 
 **Developers** can skip all of this: `npm ci --omit=dev` in
 `tom_webwork_ai/node` and `WEBWORK_AI_SERVER_SCRIPT` pointing at
@@ -278,6 +306,7 @@ import 'dart:io';
 
 import 'package:tom_webwork_ai/tom_webwork_ai.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
+import 'package:tom_webwork_core/tom_webwork_io.dart';
 
 const sectionId = '11111111-1111-4111-8111-111111111111';
 
@@ -313,6 +342,7 @@ Future<void> main() async {
   final selector = WebworkAiTransportSelector([
     HostedCliServerAiTransport(), // a running VS Code
     StandaloneNodeAiTransport(
+      node: webworkNodeResolverFor(), // PATH, nvm, Homebrew, /usr/local
       apiKey: Platform.environment['ANTHROPIC_API_KEY'],
     ), // our own Node process
   ]);

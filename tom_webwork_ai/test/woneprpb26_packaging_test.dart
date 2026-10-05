@@ -33,7 +33,7 @@ import 'dart:io';
 
 import 'package:test/test.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart'
-    show WebworkAiTransportErrorKind, WebworkAiTransportException;
+    show WebworkAiTransportErrorKind, WebworkAiTransportException, webworkNodeAt;
 import 'package:tom_webwork_ai/tom_webwork_ai.dart';
 
 import 'support/node_runtime.dart';
@@ -176,7 +176,7 @@ void main() {
       ).writeAsStringSync('// present, but there is nothing to run it with');
 
       final transport = StandaloneNodeAiTransport(
-        nodeExecutable: _absentNode,
+        node: webworkNodeAt(_absentNode),
         serverScript:
             '${script.path}${Platform.pathSeparator}webwork_ai_server.js',
       );
@@ -195,7 +195,7 @@ void main() {
 
       final selector = WebworkAiTransportSelector([
         StandaloneNodeAiTransport(
-          nodeExecutable: _absentNode,
+          node: webworkNodeAt(_absentNode),
           serverScript:
               '${script.path}${Platform.pathSeparator}webwork_ai_server.js',
         ),
@@ -221,7 +221,7 @@ void main() {
       ).writeAsStringSync('// present');
 
       final transport = StandaloneNodeAiTransport(
-        nodeExecutable: _absentNode,
+        node: webworkNodeAt(_absentNode),
         serverScript:
             '${script.path}${Platform.pathSeparator}webwork_ai_server.js',
         // A short timeout so a regression that *does* spawn something fails
@@ -242,7 +242,7 @@ void main() {
 
       final selector = WebworkAiTransportSelector([
         StandaloneNodeAiTransport(
-          nodeExecutable: _absentNode,
+          node: webworkNodeAt(_absentNode),
           serverScript:
               '${script.path}${Platform.pathSeparator}webwork_ai_server.js',
         ),
@@ -272,6 +272,8 @@ void main() {
         // into one message would tell a user to install Node when the actual
         // fault is a broken build.
         final transport = StandaloneNodeAiTransport(
+          // Absent too, and never reached: the script is checked first.
+          node: webworkNodeAt(_absentNode),
           serverScript:
               '${_tempDir('webwork_ai_missing').path}'
               '${Platform.pathSeparator}absent.js',
@@ -298,7 +300,7 @@ void main() {
         ).writeAsStringSync('// present');
 
         final transport = StandaloneNodeAiTransport(
-          nodeExecutable: _absentNode,
+          node: webworkNodeAt(_absentNode),
           serverScript:
               '${script.path}${Platform.pathSeparator}webwork_ai_server.js',
         );
@@ -703,11 +705,10 @@ void main() {
         // script: an install in the right place that the transport does not
         // recognise as installed is the failure under test.
         final transport = StandaloneNodeAiTransport(
-          nodeExecutable: node,
+          node: webworkNodeAt(node),
           installer: WebworkAiServerInstaller(
             sourceDir: source.path,
             installDir: installDir,
-            nodeExecutable: node,
           ),
           // Syntactically plausible and certainly invalid. Starting is the
           // assertion; the model's opinion is woneprp8's business, and asking

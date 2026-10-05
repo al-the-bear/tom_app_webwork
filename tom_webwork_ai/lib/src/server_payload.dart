@@ -38,6 +38,9 @@ import 'dart:io';
 // For `webworkAiServerScriptName` and the Node floor. The producer, the
 // verifier and the consumer must name the same file, and one declaration is
 // how that stops being a thing anyone has to remember.
+import 'package:tom_webwork_core/tom_webwork_core.dart'
+    show WebworkNodeResolution;
+
 import 'transport/ai_transport.dart';
 import 'transport/standalone_transport.dart';
 
@@ -694,20 +697,20 @@ class WebworkAiServerInstaller {
   /// Where the server is installed: `<app-data>/ai`.
   final String installDir;
 
-  /// The Node the install runs with — the same one the transport will run the
-  /// server with, so npm picks the CLI the SDK will look for.
-  final String nodeExecutable;
-
   /// The npm command, as executable plus leading arguments, or null to use the
-  /// npm that ships with [nodeExecutable] (falling back to `npm` on `PATH`).
+  /// npm that ships with the Node the install is given (falling back to `npm`
+  /// on `PATH`).
   final List<String>? npmCommand;
 
   final WebworkAiCommandRunner _run;
 
+  /// The Node the install runs with is not a property of the installer but
+  /// of each [install]: it is the transport's resolution — the one the server
+  /// will run on, so npm picks the CLI the SDK will look for — and the
+  /// transport makes it on its first probe, after this installer exists.
   WebworkAiServerInstaller({
     required this.sourceDir,
     required this.installDir,
-    this.nodeExecutable = 'node',
     this.npmCommand,
     WebworkAiCommandRunner? runCommand,
   }) : _run = runCommand ?? runWebworkAiCommand;
@@ -742,12 +745,17 @@ class WebworkAiServerInstaller {
   /// Whether [state] is [WebworkAiServerInstallState.installed].
   bool get isInstalled => state == WebworkAiServerInstallState.installed;
 
-  /// Asks [nodeExecutable] for its version, platform, architecture and path.
+  /// Asks the Node [node] resolved for its version, platform, architecture
+  /// and path.
   ///
   /// Returns the runtime, or the sentence the transport's probe would give for
-  /// the same Node — not runnable, or below the floor — so the notice says the
-  /// same thing whichever of the two looked first.
-  Future<(WebworkNodeRuntime?, String?)> probeNode() async {
+  /// the same resolution — nothing found, not runnable, or below the floor —
+  /// so the notice says the same thing whichever of the two looked first.
+  Future<(WebworkNodeRuntime?, String?)> probeNode(
+    WebworkNodeResolution node,
+  ) async {
+    final nodeExecutable = node.executable;
+    if (nodeExecutable == null) return (null, webworkNodeMissingReason(node));
     final lines = <String>[];
     final int code;
     try {
@@ -812,12 +820,14 @@ class WebworkAiServerInstaller {
     return (Platform.isWindows ? 'npm.cmd' : 'npm', const []);
   }
 
-  /// Installs the server. Never throws; every failure is an outcome with a
-  /// sentence for the user, and every one leaves the previous install alone.
+  /// Installs the server on the Node [node] resolved. Never throws; every
+  /// failure is an outcome with a sentence for the user, and every one leaves
+  /// the previous install alone.
   ///
   /// [onProgress] receives a line per step and every line npm writes, so the
   /// notice can show that a download of a quarter of a gigabyte is moving.
   Future<WebworkAiServerInstallResult> install({
+    required WebworkNodeResolution node,
     void Function(String line)? onProgress,
   }) async {
     void say(String line) => onProgress?.call(line);
@@ -834,9 +844,9 @@ class WebworkAiServerInstaller {
       );
     }
 
-    say('Checking Node.js ($nodeExecutable)…');
-    final (node, nodeProblem) = await probeNode();
-    if (node == null) {
+    say('Checking Node.js (${node.executable ?? 'none found'})…');
+    final (runtime, nodeProblem) = await probeNode(node);
+    if (runtime == null) {
       return WebworkAiServerInstallResult.failed(nodeProblem!);
     }
 
@@ -850,8 +860,8 @@ class WebworkAiServerInstaller {
       );
     }
     final choice = chooseWebworkAgentSdkPlatform(
-      nodePlatform: node.platform,
-      nodeArch: node.arch,
+      nodePlatform: runtime.platform,
+      nodeArch: runtime.arch,
       shipped: lock.platforms,
       sdkVersion: lock.version,
     );
@@ -859,7 +869,7 @@ class WebworkAiServerInstaller {
       return WebworkAiServerInstallResult.failed(choice.refusal!);
     }
     say(
-      'Node.js ${node.version} (${choice.platform}); installing Anthropic\'s '
+      'Node.js ${runtime.version} (${choice.platform}); installing Anthropic\'s '
       'Claude Agent SDK ${lock.version ?? ''} into "$installDir"…',
     );
 
@@ -884,8 +894,8 @@ class WebworkAiServerInstaller {
       }
     }
 
-    final (npm, npmLeading) = _npm(node);
-    final nodeDir = File(node.execPath).parent.path;
+    final (npm, npmLeading) = _npm(runtime);
+    final nodeDir = File(runtime.execPath).parent.path;
     final inherited = Platform.environment['PATH'] ?? '';
     final pathSeparator = Platform.isWindows ? ';' : ':';
     final tail = <String>[];
@@ -940,7 +950,7 @@ class WebworkAiServerInstaller {
         const JsonEncoder.withIndent('  ').convert({
           'sdkVersion': lock.version,
           'platform': choice.platform,
-          'node': node.version,
+          'node': runtime.version,
           'installedAt': DateTime.now().toUtc().toIso8601String(),
         }),
       );

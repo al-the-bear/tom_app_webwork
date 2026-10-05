@@ -29,7 +29,7 @@ import 'dart:io';
 import 'package:test/test.dart';
 import 'package:tom_vscode_scripting_api/tom_vscode_scripting_api.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart'
-    show WebworkAiTransportErrorKind, WebworkAiTransportException;
+    show WebworkAiTransportErrorKind, WebworkAiTransportException, webworkNodeAt;
 import 'package:tom_webwork_ai/tom_webwork_ai.dart';
 
 import 'support/fake_ai_server.dart';
@@ -57,7 +57,7 @@ Future<WebworkAiTransport> _hosted(FakeAiServer server) async =>
 /// production spawns `webwork_ai_server.js` under Node.
 Future<WebworkAiTransport> _standalone(FakeAiServer _) async =>
     StandaloneNodeAiTransport(
-      nodeExecutable: standInExecutable,
+      node: webworkNodeAt(standInExecutable),
       serverScript: 'test/support/fake_ai_server.dart',
       startupTimeout: spawnStartupTimeout,
     );
@@ -314,7 +314,7 @@ void main() {
     test('a missing script is unreachable, with the path in the message',
         () async {
       final transport = StandaloneNodeAiTransport(
-        nodeExecutable: standInExecutable,
+        node: webworkNodeAt(standInExecutable),
         serverScript: 'test/support/does_not_exist.dart',
       );
       expect(await transport.probe(), isFalse);
@@ -331,7 +331,7 @@ void main() {
     test('a missing runtime is unreachable, not an unhandled ProcessException',
         () async {
       final transport = StandaloneNodeAiTransport(
-        nodeExecutable: 'definitely-not-a-real-node-binary',
+        node: webworkNodeAt('definitely-not-a-real-node-binary'),
         serverScript: 'test/support/fake_ai_server.dart',
       );
       expect(await transport.probe(), isFalse);
@@ -363,7 +363,7 @@ void main() {
       Process.runSync('chmod', ['+x', shim.path]);
 
       final transport = StandaloneNodeAiTransport(
-        nodeExecutable: shim.path,
+        node: webworkNodeAt(shim.path),
         serverScript: 'test/support/fake_ai_server.dart',
       );
 
@@ -394,7 +394,7 @@ void main() {
       // refused everything it could not recognise would refuse that too — the
       // suite would then be testing the check rather than the transport.
       final transport = StandaloneNodeAiTransport(
-        nodeExecutable: standInExecutable,
+        node: webworkNodeAt(standInExecutable),
         serverScript: 'test/support/fake_ai_server.dart',
         startupTimeout: spawnStartupTimeout,
       );
@@ -411,7 +411,7 @@ void main() {
       // measured, and reported only as "exited with code 1".
       final reported = <String>[];
       final transport = StandaloneNodeAiTransport(
-        nodeExecutable: standInExecutable,
+        node: webworkNodeAt(standInExecutable),
         serverScript: 'test/support/path_ai_server.dart',
         startupTimeout: spawnStartupTimeout,
         onStderr: reported.add,
@@ -442,7 +442,7 @@ void main() {
       final reported = <String>[];
       // `dart` is on PATH wherever this suite runs — it is what ran it.
       final transport = StandaloneNodeAiTransport(
-        nodeExecutable: 'dart',
+        node: webworkNodeAt('dart'),
         serverScript: 'test/support/path_ai_server.dart',
         startupTimeout: spawnStartupTimeout,
         onStderr: reported.add,
@@ -457,7 +457,7 @@ void main() {
 
     test('close terminates the child process it started', () async {
       final transport = StandaloneNodeAiTransport(
-        nodeExecutable: standInExecutable,
+        node: webworkNodeAt(standInExecutable),
         serverScript: 'test/support/fake_ai_server.dart',
         startupTimeout: spawnStartupTimeout,
       );
@@ -754,7 +754,7 @@ void main() {
       // the long silent retry was *measured* on the standalone path, against
       // the real Agent SDK.
       final transport = StandaloneNodeAiTransport(
-        nodeExecutable: standInExecutable,
+        node: webworkNodeAt(standInExecutable),
         serverScript: 'test/support/fake_ai_server_hang.dart',
         startupTimeout: spawnStartupTimeout,
         stallTimeout: const Duration(milliseconds: 300),

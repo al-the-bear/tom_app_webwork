@@ -154,7 +154,7 @@ void main() {
     }
     final script = resolveDefaultServerScript();
     StandaloneNodeAiTransport build() => StandaloneNodeAiTransport(
-          nodeExecutable: node,
+          node: webworkNodeAt(node),
           serverScript: script,
           apiKey: Platform.environment[_keyVar],
           startupTimeout: const Duration(seconds: 60),

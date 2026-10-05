@@ -36,6 +36,11 @@ class WebworkNativeFilePickers {
     initialDirectory: initialDirectory,
   ))?.path;
 
+  /// An executable — the Node.js the AI settings point at (D13 §9
+  /// `ai.nodePath`) — or null. Any file: an executable has no extension on
+  /// macOS and Linux, and a filter would hide exactly the file wanted.
+  Future<String?> executable() async => (await openFile())?.path;
+
   /// A KDBX key file, read (D4 §4.2) — any file, since KeePass accepts any
   /// file as a key — or null.
   Future<WebworkKeyFile?> keyFile() async {
@@ -64,7 +69,8 @@ class WebworkLocalFileActions
     implements
         WebworkShellActions,
         WebworkLocationBrowser,
-        WebworkKeyFilePicker {
+        WebworkKeyFilePicker,
+        WebworkExecutablePicker {
   final WebworkAppState app;
   final Uuid _uuid;
 
@@ -135,6 +141,11 @@ class WebworkLocalFileActions
   @override
   Future<WebworkKeyFile?> pickKeyFile(BuildContext context) =>
       pickers.keyFile();
+
+  /// D13 §9 `ai.nodePath` — the node executable, through the platform's
+  /// file dialog.
+  @override
+  Future<String?> pickExecutable(BuildContext context) => pickers.executable();
 
   @override
   Future<void> openDocument(BuildContext context) => runWebworkOpen(

@@ -262,7 +262,7 @@ void main() {
         maxPort: server.port,
       );
       final standalone = StandaloneNodeAiTransport(
-        nodeExecutable: standInExecutable,
+        node: webworkNodeAt(standInExecutable),
         serverScript: 'test/support/fake_ai_server.dart',
         startupTimeout: spawnStartupTimeout,
       );

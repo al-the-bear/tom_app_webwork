@@ -153,7 +153,7 @@ void main() {
 
     test('via the standalone transport, read off the child\'s echo', () async {
       final transport = StandaloneNodeAiTransport(
-        nodeExecutable: standInExecutable,
+        node: webworkNodeAt(standInExecutable),
         serverScript: 'test/support/echo_ai_server.dart',
         startupTimeout: spawnStartupTimeout,
       );

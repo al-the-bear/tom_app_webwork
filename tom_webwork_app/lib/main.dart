@@ -74,13 +74,51 @@ Future<void> main() async {
 /// including the many launches where there is nothing to read.
 /// The D13 §2.3 transports for one D3 §1.2 `ai` group, in preference order.
 ///
-/// A function of the settings rather than a list, because one of them is
-/// configured by a setting: the hosted transport is pinned to the workspace
-/// `ai.hostedWorkspace` names (§9), and a list built before the settings
-/// container is read could only ever be unpinned.
+/// A function of the settings rather than a list, because two of its inputs
+/// are settings: the hosted transport is pinned to the workspace
+/// `ai.hostedWorkspace` names (§9), the standalone one runs on the Node
+/// `ai.nodePath` names or the search finds, and a list built before the
+/// settings container is read could only ever be unpinned and undirected.
 typedef WebworkAiTransportsFor = List<WebworkAiTransport> Function(
   WebworkAiSettings settings,
 );
+
+/// The Node search this desktop root hands its standalone transport and its
+/// settings section (D13 §2.3, §9; woneqrb4): the machine as this process
+/// sees it, honouring `ai.nodePath`, with what it found written to the D3 §7
+/// log — the one place a Finder-launched app can be asked what `PATH` it
+/// got and which Node it chose.
+///
+/// A top-level function rather than a method, so the wiring can be tested
+/// without booting the root over the production transports.
+WebworkNodeResolver webworkDesktopNodeResolver(
+  WebworkAiSettings settings, {
+  required WebworkDiagnostics diagnostics,
+}) {
+  final search = webworkNodeResolverFor(nodePath: settings.nodePath);
+  return () async {
+    final resolution = await search();
+    diagnostics.log(WebworkDiagnosticEvent(
+      operation: 'ai.node.resolved',
+      level: resolution.found
+          ? WebworkDiagnosticLevel.info
+          : WebworkDiagnosticLevel.warn,
+      fields: {
+        'executable': resolution.executable,
+        'version': resolution.version,
+        'setting': resolution.setting,
+        'path': resolution.pathEntries,
+        'looked': [
+          for (final c in resolution.looked)
+            '${c.source.name}: ${c.path} → ${c.outcome.name}'
+                '${c.version == null ? '' : ' ${c.version}'}',
+        ],
+        'report': resolution.report,
+      },
+    ));
+    return resolution;
+  };
+}
 
 class WebworkApp extends StatefulWidget {
   /// The D13 §2.3 transports, or null for the production pair.
@@ -197,11 +235,11 @@ class _WebworkAppState extends State<WebworkApp> {
   /// open it.
   late final WebworkDeviceCache _cache;
   /// The D13 §2.3 selector, rebuilt whenever the `ai.hostedWorkspace` pin
-  /// changes ([_onAiSettings]).
+  /// or the `ai.nodePath` changes ([_onAiSettings]).
   late WebworkAiTransportSelector _aiTransports;
 
-  /// The pin [_aiTransports] was built with.
-  String? _aiPin;
+  /// The pin and the Node path [_aiTransports] was built with.
+  (String?, String?) _aiPin = (null, null);
 
   /// The notices of whichever selector is current, as the shell's one stream.
   /// The controller subscribes once; a rebuilt selector is forwarded here.
@@ -497,6 +535,11 @@ class _WebworkAppState extends State<WebworkApp> {
         // `tom_webwork_ai` (S26), so this root performs it and hands back the
         // plain result.
         discoverWorkspaces: discoverHostedAiWorkspaces,
+        // D13 §9 `ai.nodePath` (woneqrb4): the same search the standalone
+        // transport runs, so what the panel's Discover shows is what the
+        // transport will do.
+        discoverNode: (settings) =>
+            webworkDesktopNodeResolver(settings, diagnostics: _diagnostics)(),
         persistSettings: (settings) async =>
             await _settings?.persistAi(settings) ?? false,
         persistAgentToolSettings: (settings) async =>
@@ -793,9 +836,12 @@ class _WebworkAppState extends State<WebworkApp> {
       [
         HostedCliServerAiTransport(workspaceName: settings.hostedWorkspace),
         // woneqr26: the server runs from `<data>/ai`, where the user's Install
-        // put it — the build ships its source, never the Agent SDK.
+        // put it — the build ships its source, never the Agent SDK. woneqrb4:
+        // on the Node the search finds or `ai.nodePath` names, never a bare
+        // `node` — a Finder-launched app has no Node on its PATH.
         StandaloneNodeAiTransport.forApp(
           appDataDirectory: widget.dataDirectory,
+          node: webworkDesktopNodeResolver(settings, diagnostics: _diagnostics),
         ),
       ];
 
@@ -803,7 +849,7 @@ class _WebworkAppState extends State<WebworkApp> {
   /// shell's one stream.
   WebworkAiTransportSelector _selectorFor(WebworkAiSettings settings) {
     final selector = WebworkAiTransportSelector(_transportsFor(settings));
-    _aiPin = settings.hostedWorkspace;
+    _aiPin = (settings.hostedWorkspace, settings.nodePath);
     unawaited(_aiNoticeForward?.cancel());
     _aiNoticeForward = selector.notices.listen((notice) {
       if (!_aiNotices.isClosed) _aiNotices.add(notice.message);
@@ -811,14 +857,17 @@ class _WebworkAppState extends State<WebworkApp> {
     return selector;
   }
 
-  /// D13 §2.3 / §9: a changed `ai.hostedWorkspace` pin rebuilds the selector
-  /// over the pinned transport, then probes it.
+  /// D13 §2.3 / §9: a changed `ai.hostedWorkspace` pin or `ai.nodePath`
+  /// rebuilds the selector over the pinned transport and the newly resolved
+  /// Node, then probes it.
   ///
   /// Rebuilt rather than re-pinned: the hosted transport resolves its port
   /// when it connects, so a pin is a property of the transport from its
   /// construction, and a selector already holding a connected one would keep
-  /// answering from the old window. The replaced selector is disposed before
-  /// the new one probes, in the order the work was asked for.
+  /// answering from the old window; the standalone transport keeps the Node
+  /// it resolved for its lifetime, so a new path is a new transport. The
+  /// replaced selector is disposed before the new one probes, in the order
+  /// the work was asked for.
   /// The D13 provider over [selector], holding the D35 §10 `agentTools`
   /// switch: off, it reports no tool use and neither transport is handed a
   /// tool declaration. Read live, so a switch flipped in the settings panel
@@ -832,7 +881,7 @@ class _WebworkAppState extends State<WebworkApp> {
   void _onAiSettings() {
     if (_aiClosed) return;
     final settings = _app.ai.settings;
-    if (settings.hostedWorkspace == _aiPin) return;
+    if ((settings.hostedWorkspace, settings.nodePath) == _aiPin) return;
     final previous = _aiTransports;
     final next = _selectorFor(settings);
     _aiTransports = next;

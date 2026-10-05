@@ -166,7 +166,7 @@ void main() {
       const bound = Duration(seconds: 10);
       final probe = await probeWebworkAiModel(
         StandaloneNodeAiTransport(
-          nodeExecutable: node,
+          node: webworkNodeAt(node),
           serverScript: script,
           apiKey: 'sk-ant-invalid-woneprpd111',
           startupTimeout: const Duration(seconds: 60),
@@ -184,7 +184,7 @@ void main() {
     test('WONEPRPD111-P2: an unreachable transport is not "no model" [0930]',
         () async {
       final probe = await probeWebworkAiModel(StandaloneNodeAiTransport(
-        nodeExecutable: node,
+        node: webworkNodeAt(node),
         serverScript: '${Directory.systemTemp.path}/no-such-server.js',
       ));
       expect(probe.outcome, WebworkAiProbeOutcome.unreachable,
@@ -233,7 +233,7 @@ void main() {
     test('starts, accepts a query, and terminates it rather than hanging',
         () async {
       final transport = StandaloneNodeAiTransport(
-        nodeExecutable: node,
+        node: webworkNodeAt(node),
         serverScript: script,
         apiKey: 'sk-ant-invalid-key-for-a-wire-test',
         startupTimeout: const Duration(seconds: 60),
@@ -275,7 +275,7 @@ void main() {
       // line this test draws is the one §8 depends on — the server is up, and
       // one failed completion must not close the gate on it.
       final transport = StandaloneNodeAiTransport(
-        nodeExecutable: node,
+        node: webworkNodeAt(node),
         serverScript: script,
         apiKey: 'sk-ant-invalid-key-for-a-wire-test',
         startupTimeout: const Duration(seconds: 60),
@@ -311,7 +311,7 @@ void main() {
       // Sitting here, it also runs on every machine that can run the server
       // instead of only on one that has exported a key.
       final transport = StandaloneNodeAiTransport(
-        nodeExecutable: node,
+        node: webworkNodeAt(node),
         serverScript: script,
         apiKey: 'sk-ant-hygiene-sentinel-never-a-real-key',
         startupTimeout: const Duration(seconds: 60),
@@ -363,7 +363,7 @@ void main() {
     late final WebworkAiProbe probe;
     setUpAll(() async {
       probe = await probeWebworkAiModel(StandaloneNodeAiTransport(
-        nodeExecutable: node,
+        node: webworkNodeAt(node),
         serverScript: script,
         apiKey: Platform.environment[_keyVar],
         startupTimeout: const Duration(seconds: 60),
@@ -379,7 +379,7 @@ void main() {
               '`npm install` in tom_webwork_ai/node');
 
       await _expectRealCompletion(StandaloneNodeAiTransport(
-        nodeExecutable: node,
+        node: webworkNodeAt(node),
         serverScript: script,
         // Null when no key is exported, which is not a hole: the child then
         // inherits the environment and the SDK authenticates from the ambient

@@ -4,7 +4,10 @@
 /// ```dart
 /// final selector = WebworkAiTransportSelector([
 ///   HostedCliServerAiTransport(),                 // a running VS Code
-///   StandaloneNodeAiTransport(apiKey: token),     // our own Node process
+///   StandaloneNodeAiTransport(                    // our own Node process,
+///     node: webworkNodeResolverFor(),             // on a Node the app found
+///     apiKey: token,
+///   ),
 /// ]);
 /// await selector.initialize();                    // never throws
 /// final provider = AnthropicWebworkAiProvider(selector: selector);

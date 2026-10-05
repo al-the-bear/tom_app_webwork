@@ -76,8 +76,10 @@ void main() {
   // The capabilities each real transport reports — both claim tool use.
   final transports = {
     'hosted': HostedCliServerAiTransport().capabilities,
-    'standalone': StandaloneNodeAiTransport(serverScript: 'unused.js')
-        .capabilities,
+    'standalone': StandaloneNodeAiTransport(
+      node: webworkNodeAt('unused'),
+      serverScript: 'unused.js',
+    ).capabilities,
   };
 
   for (final MapEntry(key: name, value: capabilities) in transports.entries) {

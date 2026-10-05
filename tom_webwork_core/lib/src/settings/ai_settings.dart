@@ -4,8 +4,7 @@
 /// S23) — plain Dart with no `kdbx` import, so a plaintext-only build reads the
 /// same settings from the same fragment without linking the KDBX seam.
 ///
-/// Wave 1 carries exactly one key, and the group exists because that key cannot
-/// be a free-text field. `hostedWorkspace` pins which VS Code window's CLI
+/// The group exists because its first key cannot be a free-text field. `hostedWorkspace` pins which VS Code window's CLI
 /// server the hosted transport talks to, and the value it needs is **not
 /// guessable**: a window reports the basename of its open `.code-workspace`
 /// file without the extension, falling back to the workspace's reported name
@@ -16,8 +15,10 @@
 ///
 /// So the setting is chosen from what is currently answering, never typed.
 /// Beside it are the D13 §9 master switch (`enabled`), the per-location rules
-/// (`folderEnabled`) and the §6 switch (`semanticSearch`). A configurable
-/// provider (`ai.provider`) is not a key: wave 1 configures none.
+/// (`folderEnabled`), the §6 switch (`semanticSearch`) and the Node.js path
+/// the standalone transport runs on (`nodePath`, absent for "discover it" —
+/// see `webworkDiscoverNode`). A configurable provider (`ai.provider`) is not
+/// a key: wave 1 configures none.
 library;
 
 import 'package:yaml/yaml.dart' as yaml;
@@ -203,11 +204,25 @@ class WebworkAiSettings {
   /// `canEmbed`, which keeps the affordance absent until both say yes.
   final bool semanticSearch;
 
+  /// D13 §9 `ai.nodePath`: the Node.js executable the standalone transport
+  /// runs the AI server on, or null for "discover one".
+  ///
+  /// **Null is the ordinary value.** Discovery (`webworkDiscoverNode`) looks
+  /// on `PATH`, under nvm, in Homebrew and in `/usr/local`, and takes the
+  /// first Node at or above the floor — which finds the right one on every
+  /// machine where the user did nothing special. The setting is for the
+  /// machine where discovery picks wrongly or finds nothing: it replaces the
+  /// search outright, so a path that turns out to be an old Node is reported
+  /// as such rather than quietly passed over for a discovered one. A typed
+  /// path, unlike the workspace pin, is something a user can know.
+  final String? nodePath;
+
   const WebworkAiSettings({
     this.hostedWorkspace,
     this.enabled = true,
     this.folderEnabled = const {},
     this.semanticSearch = false,
+    this.nodePath,
   });
 
   /// The folder layer's answer for [folder]: allowed unless the longest
@@ -229,6 +244,7 @@ class WebworkAiSettings {
       enabled: enabled,
       folderEnabled: Map.unmodifiable(next),
       semanticSearch: semanticSearch,
+      nodePath: nodePath,
     );
   }
 
@@ -240,6 +256,7 @@ class WebworkAiSettings {
     bool? enabled,
     Map<String, bool>? folderEnabled,
     bool? semanticSearch,
+    Object? nodePath = _unset,
   }) => WebworkAiSettings(
     hostedWorkspace: identical(hostedWorkspace, _unset)
         ? this.hostedWorkspace
@@ -250,6 +267,8 @@ class WebworkAiSettings {
     enabled: enabled ?? this.enabled,
     folderEnabled: folderEnabled ?? this.folderEnabled,
     semanticSearch: semanticSearch ?? this.semanticSearch,
+    // The same sentinel, for the same reason: "discover again" is a request.
+    nodePath: identical(nodePath, _unset) ? this.nodePath : nodePath as String?,
   );
 
   static const _unset = Object();
@@ -258,11 +277,13 @@ class WebworkAiSettings {
   static const _keyEnabled = 'enabled';
   static const _keyFolderEnabled = 'folderEnabled';
   static const _keySemanticSearch = 'semanticSearch';
+  static const _keyNodePath = 'nodePath';
   static const _knownKeys = {
     _keyHostedWorkspace,
     _keyEnabled,
     _keyFolderEnabled,
     _keySemanticSearch,
+    _keyNodePath,
   };
 
   /// Parses a `webwork.content` fragment. A null or blank fragment is
@@ -365,11 +386,28 @@ class WebworkAiSettings {
       semantic = value;
     }
 
+    String? nodePath;
+    if (raw.containsKey(_keyNodePath)) {
+      final value = raw[_keyNodePath];
+      if (value != null && value is! String) {
+        throw WebworkFormatException(
+          'ai setting "$_keyNodePath" must be a string, found '
+          '${value.runtimeType}',
+          location: location,
+        );
+      }
+      // Blank is "discover", not an executable called "". A field cleared in
+      // the UI and a field never set must resolve to the same search.
+      final text = (value as String?)?.trim();
+      nodePath = (text == null || text.isEmpty) ? null : text;
+    }
+
     return WebworkAiSettings(
       hostedWorkspace: hosted,
       enabled: enabled,
       folderEnabled: folders,
       semanticSearch: semantic,
+      nodePath: nodePath,
     );
   }
 
@@ -385,6 +423,7 @@ class WebworkAiSettings {
           key: folderEnabled[key],
       },
     if (semanticSearch) _keySemanticSearch: true,
+    if (nodePath != null) _keyNodePath: nodePath,
   };
 
   String encode() {
@@ -396,7 +435,8 @@ class WebworkAiSettings {
   String toString() =>
       'WebworkAiSettings(enabled: $enabled, hostedWorkspace: '
       '${hostedWorkspace ?? '<whichever answers>'}, folderEnabled: '
-      '$folderEnabled, semanticSearch: $semanticSearch)';
+      '$folderEnabled, semanticSearch: $semanticSearch, nodePath: '
+      '${nodePath ?? '<discovered>'})';
 
   @override
   bool operator ==(Object other) =>
@@ -404,6 +444,7 @@ class WebworkAiSettings {
       other.hostedWorkspace == hostedWorkspace &&
       other.enabled == enabled &&
       other.semanticSearch == semanticSearch &&
+      other.nodePath == nodePath &&
       _sameRules(other.folderEnabled, folderEnabled);
 
   static bool _sameRules(Map<String, bool> a, Map<String, bool> b) =>
@@ -415,6 +456,7 @@ class WebworkAiSettings {
     hostedWorkspace,
     enabled,
     semanticSearch,
+    nodePath,
     Object.hashAllUnordered(
       folderEnabled.entries.map((e) => Object.hash(e.key, e.value)),
     ),

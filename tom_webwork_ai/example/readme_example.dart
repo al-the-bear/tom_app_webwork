@@ -15,6 +15,7 @@ import 'dart:io';
 
 import 'package:tom_webwork_ai/tom_webwork_ai.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
+import 'package:tom_webwork_core/tom_webwork_io.dart';
 
 const sectionId = '11111111-1111-4111-8111-111111111111';
 
@@ -50,6 +51,7 @@ Future<void> main() async {
   final selector = WebworkAiTransportSelector([
     HostedCliServerAiTransport(), // a running VS Code
     StandaloneNodeAiTransport(
+      node: webworkNodeResolverFor(), // PATH, nvm, Homebrew, /usr/local
       apiKey: Platform.environment['ANTHROPIC_API_KEY'],
     ), // our own Node process
   ]);

@@ -278,7 +278,22 @@ dart run tool/package_app.dart --verify # check a build, change nothing
 The step runs the Flutter build and then stages the D13 §2.3 AI server's
 **source** — `webwork_ai_server.js`, `package.json` and `package-lock.json` —
 into `<app-executable-dir>/ai/`. Pass `--no-flutter-build` to refresh only that
-folder.
+folder. A previous run's staged folder is removed **before** the build: on
+macOS it sits in `Contents/MacOS`, which codesign treats as code, and a
+`flutter build` over a bundle that still carries it fails at CodeSign.
+
+**The macOS app is not sandboxed** (`macos/Runner/*.entitlements`,
+woneqrb4). The standalone AI transport runs a Node.js the user supplies —
+under `~/.nvm`, in `/usr/local`, wherever `ai.nodePath` points — installs the
+Agent SDK with npm into the app's data folder and reaches `api.anthropic.com`.
+Under App Sandbox `HOME` is redirected into the app's container (so `~/.nvm`
+is never found), a Node outside the container cannot be run (measured:
+`/usr/local/bin/node` reported *could not be run* from the sandboxed app and
+*v16.17.0, below 20* from a shell), and without a network entitlement neither
+npm nor Anthropic is reachable. The app is not distributed through the App
+Store, so the sandbox bought nothing the app needs. The data folder is
+therefore `~/Library/Application Support/com.althebear.tomWebworkApp/`, not
+the container path.
 
 **The build ships no `node_modules` and nothing of the Agent SDK.** Anthropic's
 Claude Agent SDK is proprietary; the user installs it under Anthropic's terms
@@ -296,7 +311,18 @@ pipeline gates on.
 
 **Node is not shipped either.** It is a prerequisite the user supplies (D13
 §2.3); without it the AI gate stays shut with a sentence saying to install
-Node.js 20 or newer, and Install is not offered.
+Node.js 20 or newer, and Install is not offered. **It is found, not assumed
+on `PATH`** (woneqrb4): an app started from Finder gets
+`/usr/bin:/bin:/usr/sbin:/sbin`, so this root hands the standalone transport
+`webworkDesktopNodeResolver` — the `tom_webwork_core` search over `PATH`,
+`~/.nvm/versions/node` (newest first), `/opt/homebrew/bin` and
+`/usr/local/bin`, honouring **Settings › AI › Node.js for the AI server**
+(`ai.nodePath`) when set — and logs what it found as `ai.node.resolved` in the
+D3 §7 log (`<app-data>/logs/webwork.log`). That log line is how to check which
+Node a packaged app chose: launch it from Finder (or `open <app>` from a
+shell, which gives it the same minimal `PATH`) and read the event's
+`executable`, `path` and `looked` fields. The settings section's **Discover**
+button shows the same search's result in the app.
 
 The staged source is platform-neutral — the platform's Claude Code CLI is
 chosen by the user's own install — so the only cross-build limit is

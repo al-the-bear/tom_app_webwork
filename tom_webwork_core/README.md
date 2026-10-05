@@ -1998,6 +1998,7 @@ map is **data**: nothing is interpolated into a sentence on the way in.
 | `ai.request.failed` | warn, error | the AI controller | A D13 request failed: `task`, `transport`, `kind`, `message` (the transport's own, safe to show), or `error` |
 | `ai.request.cancelled` | info | the AI controller | A D13 request was cancelled before it ended — its dialog was closed: `task` |
 | `ai.unavailable` | warn | the AI controller | The §8 gate closed: `reason` |
+| `ai.node.resolved` | info / warn | the desktop root | The Node search the standalone transport runs on finished (woneqrb4): `executable` and `version` (null when none at or above the floor was found — then warn), `setting` (`ai.nodePath`, when set), `path` (the entries searched), `looked` (every place and its outcome), `report` (the gate's sentence fragment) |
 | `settings.container.locked`, `settings.container.unreadable` | warn | the desktop root | The D3 §1.4 settings container would not open: `locator`, `reason` |
 | `settings.group.unreadable` | warn | the desktop root | One settings group could not be read: `group`, `reason` |
 | `settings.write.locked`, `settings.write.unreadable` | warn | the desktop root | A settings write was refused: `locator`, `action`, `reason` |
@@ -2075,8 +2076,14 @@ wave 1.
 
 The `ai` group (`WebworkAiSettings`) carries the D13 §9 keys: `hostedWorkspace`
 (the workspace pin), `enabled` (the master switch, default on), `folderEnabled`
-(per-location rules, longest prefix on a path boundary) and `semanticSearch`
-(the §6 switch, default off). `semanticSearch` is inert in wave 1 — no wave-1
+(per-location rules, longest prefix on a path boundary), `semanticSearch`
+(the §6 switch, default off) and `nodePath` (the Node.js the standalone AI
+server runs on; absent for "discover one" — `webworkDiscoverNode`, the search
+over `PATH`, nvm, Homebrew and `/usr/local` that takes the first Node at or
+above `webworkRequiredNodeMajorVersion`, is in the default barrel behind the
+`WebworkNodeHost` port, and `WebworkProcessNodeHost` /
+`webworkNodeResolverFor` are the `dart:io` half behind `tom_webwork_io.dart`;
+woneqrb4). `semanticSearch` is inert in wave 1 — no wave-1
 provider can embed, and the shell ANDs the setting with the provider's
 `canEmbed` — and is in the group so the first provider that can embed needs no
 settings migration. Only non-default values are written. A provider's
@@ -2576,7 +2583,7 @@ Five libraries, split by what they force a consumer to link:
 | `package:tom_webwork_core/tom_webwork_kdbx.dart` | `kdbx` (GPL-3.0) | the KDBX container: `WebworkKdbxStore`, `WebworkKeyProvider` (the KDBX binding of the key port), the settings store |
 | `package:tom_webwork_core/tom_webwork_github.dart` | `tom_github_api` + an HTTP stack | GitHub-backed storage (D3 §2.3) and issue-thread annotations (D11 §6) |
 | `package:tom_webwork_core/tom_webwork_cipher.dart` | `pointycastle` | D3 §3.2's cache encryption: `WebworkAesGcmCacheCipher` |
-| `package:tom_webwork_core/tom_webwork_io.dart` | `dart:io` | the local filesystem: `WebworkLocalFileSystemStorage`, `WebworkDirectoryBundleMedium`, the directory save/load pair, the directory ↔ ZIP repackaging pair (`webworkZipFromDirectory`, `webworkDirectoryFromZip`) — and the D3 §7.1 rolling log, `WebworkFileDiagnostics` |
+| `package:tom_webwork_core/tom_webwork_io.dart` | `dart:io` | the local filesystem: `WebworkLocalFileSystemStorage`, `WebworkDirectoryBundleMedium`, the directory save/load pair, the directory ↔ ZIP repackaging pair (`webworkZipFromDirectory`, `webworkDirectoryFromZip`) — the D3 §7.1 rolling log, `WebworkFileDiagnostics` — and the machine as the Node search sees it, `WebworkProcessNodeHost` / `webworkNodeResolverFor` (woneqrb4) |
 
 **Sharing a test helper between packages.** A package's `test/` directory
 cannot be imported from another package, so a helper two packages' suites need

@@ -115,6 +115,19 @@ abstract interface class WebworkLocationBrowser {
   Future<bool> forgetLocation(BuildContext context, String locator);
 }
 
+/// A host that can put up the platform's file dialog for an executable: the
+/// Node.js the AI settings section lets a user point at (D13 §9
+/// `ai.nodePath`, woneqrb4).
+///
+/// Its own interface, like `WebworkKeyFilePicker`, because the capability is
+/// the host's and not every host has it — the browser root has no file
+/// dialog that yields a path — and the section offers the button only where
+/// the bound actions are one; the path stays typeable either way.
+abstract interface class WebworkExecutablePicker {
+  /// The chosen executable's path, or null when the user chose none.
+  Future<String?> pickExecutable(BuildContext context);
+}
+
 /// D34 §4.5 — which formula backend this device evaluates with.
 ///
 /// A diagnostic choice a composition root offers when it links more than one

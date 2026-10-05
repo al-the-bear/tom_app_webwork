@@ -44,6 +44,7 @@ export 'src/ai/ai_error.dart';
 export 'src/ai/ai_provider.dart';
 export 'src/ai/context_assembler.dart';
 export 'src/ai/generated_text.dart';
+export 'src/ai/node_discovery.dart';
 export 'src/categories/category_resolver.dart';
 export 'src/clipboard/protected_clipboard.dart';
 export 'src/collaboration/annotation_journal.dart';
