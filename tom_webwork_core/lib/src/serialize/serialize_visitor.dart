@@ -4,6 +4,7 @@ import '../model/password.dart';
 import '../model/ref.dart';
 import '../model/ref_resolver.dart';
 import '../model/section.dart';
+import '../model/web_embed.dart';
 import 'section_projection.dart';
 import 'serialized_block.dart';
 
@@ -45,7 +46,26 @@ enum WebworkSerializeTarget {
   /// forbids a field, and a model asked to summarize a subtree is told more
   /// by "Bank login" than by a gap. Its fields are in no projection, for any
   /// target.
-  context,
+  context;
+
+  /// Whether a D29 `web_embed` reaches this target live — the sanitized
+  /// fragment or iframe — rather than as its §9.4 degrade form (caption, a
+  /// plain link, "[interactive embed — view online]").
+  ///
+  /// The HTML targets: the §8 print rendering (an HTML file a browser opens
+  /// and prints), D22's slides (HTML) and D29's site. Clipboard, office and
+  /// the model's context get the degrade form: a document format never holds
+  /// a live iframe, and neither does text pasted or handed to a model.
+  bool get rendersLiveEmbeds => switch (this) {
+        WebworkSerializeTarget.print ||
+        WebworkSerializeTarget.presentation ||
+        WebworkSerializeTarget.htmlSite =>
+          true,
+        WebworkSerializeTarget.clipboard ||
+        WebworkSerializeTarget.office ||
+        WebworkSerializeTarget.context =>
+          false,
+      };
 }
 
 /// The knobs §7/§8 expose to a caller.
@@ -60,11 +80,16 @@ class WebworkSerializeProfile {
   /// windows). Null means the projection's own default.
   final DateTime? today;
 
+  /// The D3 §1.2 `publishing.embedHosts` a `web_embed` is sanitized against
+  /// on render (D29 §9.3).
+  final List<String> embedHosts;
+
   const WebworkSerializeProfile({
     this.scope = WebworkSerializeScope.subtree,
     this.target = WebworkSerializeTarget.clipboard,
     this.maxEmbedDepth = 8,
     this.today,
+    this.embedHosts = webworkDefaultEmbedHosts,
   });
 }
 
@@ -339,6 +364,7 @@ class _Run {
       document: _holder(section),
       resolver: resolver,
       today: profile.today,
+      embedHosts: profile.embedHosts,
       // A type with something to report reports it on the same stream the
       // visitor's own exclusions do, so a flow has one list to surface.
       warn: warnings.add,
@@ -367,7 +393,8 @@ class _Run {
   }
 
   /// Applies §6 to one projected block: headings rebase onto [hostLevel],
-  /// embeds expand, everything else passes through unchanged.
+  /// embeds expand, a web embed takes its target's form, everything else
+  /// passes through unchanged.
   List<WebworkSerializedBlock> _rebase(
     WebworkSerializedBlock block,
     WebworkSection holder,
@@ -381,6 +408,11 @@ class _Run {
       case WebworkEmbedBlock(:final ref, :final indent):
         return _expand(ref, holder, hostLevel, depth, ancestors,
             indent: indent);
+      // D29 §9.4, decided once for every consumer of the stream: an HTML
+      // target keeps the sanitized embed, every other one gets its degrade
+      // form in its place — so no emitter has to know the target.
+      case WebworkWebEmbedBlock():
+        return profile.target.rendersLiveEmbeds ? [block] : block.degraded;
       default:
         return [block];
     }

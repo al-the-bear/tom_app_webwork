@@ -9,6 +9,7 @@ import '../model/script.dart';
 import '../model/section.dart';
 import '../model/sheet.dart';
 import '../model/todo_list.dart';
+import '../model/web_embed.dart';
 import 'serialized_block.dart';
 
 /// Everything a content type may need to project one section's body.
@@ -47,12 +48,19 @@ class WebworkProjectionContext {
   /// program does.
   final void Function(String message) warn;
 
+  /// The iframe hosts a D29 `web_embed` may show — the D3 §1.2
+  /// `publishing.embedHosts` setting, [webworkDefaultEmbedHosts] when the
+  /// caller has none. The rich-text projection sanitizes every embed against
+  /// it on render.
+  final List<String> embedHosts;
+
   const WebworkProjectionContext({
     required this.section,
     required this.document,
     this.resolver = const WebworkNoExternalDocuments(),
     this.today,
     this.warn = _ignoreProjectionWarning,
+    this.embedHosts = webworkDefaultEmbedHosts,
   });
 }
 

@@ -5,6 +5,7 @@ import 'asset.dart';
 import 'ref.dart';
 import 'rich_text_sets.dart';
 import 'section.dart';
+import 'web_embed.dart';
 import '../yaml/section_codec.dart' show webworkDeepEquals;
 
 /// Rich-text content schema identifier stored in `content.format` (§5.3): the
@@ -39,7 +40,7 @@ String webworkInvalidEmbedLabel(Object? raw) => raw == null
 /// (D6 §2.3, §3.1, seam S20). Returns a fresh structure; [blocks] is not
 /// touched.
 ///
-/// Two rules, applied on every write of an editor body and nowhere else:
+/// Three rules, applied on every write of an editor body and nowhere else:
 ///
 /// * **Every delta is normalized** ([webworkNormalizeDelta]): adjacent runs
 ///   with identical attributes merge, and empty runs go. Without it a body
@@ -47,14 +48,29 @@ String webworkInvalidEmbedLabel(Object? raw) => raw == null
 /// * **An embed carries no children.** Nesting comes from the referenced
 ///   section's own content; nodes stored under a `webwork_embed` block are not
 ///   part of the body, and the write drops them.
+/// * **A `web_embed` fragment is sanitized** (D29 §9.3, "on store"): a valid
+///   `html` block's `html` is replaced by [webworkSanitizeEmbedHtml]'s output
+///   against [embedHosts]. An invalid block is kept exactly as it was, like
+///   any content this build cannot use; [onSanitized] hears each report that
+///   removed something, for the author's sanitization report.
 ///
 /// Everything else — an unknown block, an unknown attribute, a key this build
 /// does not read — is kept as it was (§2.2, §2.3).
-List<Object?> webworkNormalizeTextBlocks(List<Object?> blocks) => [
-      for (final block in blocks) _normalizeBlock(block),
+List<Object?> webworkNormalizeTextBlocks(
+  List<Object?> blocks, {
+  Iterable<String> embedHosts = webworkDefaultEmbedHosts,
+  void Function(WebworkSanitizationReport report)? onSanitized,
+}) =>
+    [
+      for (final block in blocks)
+        _normalizeBlock(block, embedHosts, onSanitized),
     ];
 
-Object? _normalizeBlock(Object? block) {
+Object? _normalizeBlock(
+  Object? block,
+  Iterable<String> embedHosts,
+  void Function(WebworkSanitizationReport report)? onSanitized,
+) {
   if (block is! Map) return block;
   final out = <String, Object?>{
     for (final entry in block.entries) '${entry.key}': entry.value,
@@ -67,11 +83,24 @@ Object? _normalizeBlock(Object? block) {
         'delta': webworkNormalizeDelta(data['delta'] as List),
       };
     }
+    final current = out[key];
+    if (out['type'] == WebworkBlockType.webEmbed.wire && current is Map) {
+      final stored =
+          webworkSanitizeWebEmbedForStore(current, embedHosts: embedHosts);
+      if (stored != null) {
+        out[key] = stored.attributes;
+        if (!stored.report.isClean) onSanitized?.call(stored.report);
+      }
+    }
   }
   if (out['type'] == webworkEmbedBlockType) {
     out.remove('children');
   } else if (out['children'] is List) {
-    out['children'] = webworkNormalizeTextBlocks(out['children'] as List);
+    out['children'] = webworkNormalizeTextBlocks(
+      out['children'] as List,
+      embedHosts: embedHosts,
+      onSanitized: onSanitized,
+    );
   }
   return out;
 }
@@ -110,6 +139,12 @@ bool _sameAttributes(Object? a, Object? b) {
   return webworkDeepEquals(a, b);
 }
 
+typedef _ProjectionInputs = ({
+  WebworkEmbedResolver? resolve,
+  Iterable<String> embedHosts,
+  void Function(String message) warn,
+});
+
 /// The C1 `text` body's **projection** into the D5 §7 IR — the type's own
 /// rendering, and the only one.
 ///
@@ -134,16 +169,28 @@ class WebworkRichTextCodec {
   /// carries that section's **headline** — which is all an embed contributes
   /// to the D6 §5 plain-text projection and to search: the section indexes
   /// itself.
+  ///
+  /// A `web_embed` block is sanitized here again against [embedHosts] (D29
+  /// §9.3, "on render"); [warn] hears what that pass removed and why a block
+  /// was not shown.
   List<WebworkSerializedBlock> project(
     Map<String, Object?> content, {
     WebworkEmbedResolver? resolve,
+    Iterable<String> embedHosts = webworkDefaultEmbedHosts,
+    void Function(String message)? warn,
   }) {
     final blocks = content['blocks'];
     if (blocks is! List) return const [];
     final out = <WebworkSerializedBlock>[];
-    _projectNodes(blocks, 0, out, resolve);
+    _projectNodes(blocks, 0, out, (
+      resolve: resolve,
+      embedHosts: embedHosts,
+      warn: warn ?? _ignore,
+    ));
     return out;
   }
+
+  static void _ignore(String message) {}
 
   /// [project] over a `text` section — the [WebworkSectionProjection] the §7
   /// registry binds.
@@ -152,7 +199,11 @@ class WebworkRichTextCodec {
     if (section.type != WebworkSectionType.text) {
       throw StateError('Section ${section.id} is ${section.type.name}, not text');
     }
-    return project(section.content);
+    return project(
+      section.content,
+      embedHosts: context.embedHosts,
+      warn: context.warn,
+    );
   }
 
   /// The plain-text flavor of [project] — derived, never written twice.
@@ -192,11 +243,11 @@ class WebworkRichTextCodec {
     List<Object?> nodes,
     int indent,
     List<WebworkSerializedBlock> out,
-    WebworkEmbedResolver? resolve,
+    _ProjectionInputs inputs,
   ) {
     for (final node in nodes) {
       if (node is! Map) continue;
-      _projectNode(node, indent, out, resolve);
+      _projectNode(node, indent, out, inputs);
     }
   }
 
@@ -204,8 +255,9 @@ class WebworkRichTextCodec {
     Map<Object?, Object?> node,
     int indent,
     List<WebworkSerializedBlock> out,
-    WebworkEmbedResolver? resolve,
+    _ProjectionInputs inputs,
   ) {
+    final resolve = inputs.resolve;
     final type = node['type'];
     final attributes = node['data'] is Map
         ? (node['data'] as Map)
@@ -280,10 +332,34 @@ class WebworkRichTextCodec {
           alt: (attributes['alt'] as String?) ?? '',
         ));
       case WebworkBlockType.webEmbed:
-        // D29's block, read and not drawn in this wave: what it says, if it
-        // says anything.
-        if (text.isNotEmpty) {
-          out.add(WebworkParagraphBlock.rich(runs, indent: indent));
+        // D29 §9.2: a block failing validation is kept as stored and shown as
+        // the marker. A valid one is sanitized again here — the render half
+        // of §9.3 — and what a target does with it is the visitor's call
+        // (§9.4), not this projection's.
+        final problem = webworkWebEmbedBlockProblem(attributes,
+            embedHosts: inputs.embedHosts);
+        if (problem != null) {
+          inputs.warn('A web embed is not shown: $problem.');
+          out.add(WebworkMarkerBlock(
+            WebworkMarkerKind.invalidWebEmbed,
+            webworkInvalidWebEmbedLabel(problem),
+          ));
+        } else {
+          final caption = attributes[webworkWebEmbedCaptionKey];
+          final embed = WebworkWebEmbedBlock.sanitize(
+            mode: WebworkWebEmbedMode.tryParse(
+                attributes[webworkWebEmbedModeKey])!,
+            html: attributes[webworkWebEmbedHtmlKey] as String?,
+            src: attributes[webworkWebEmbedSrcKey] as String?,
+            caption: caption is String ? caption : '',
+            embedHosts: inputs.embedHosts,
+            indent: indent,
+          );
+          if (!embed.report.isClean) {
+            inputs.warn('A web embed was sanitized again when rendered: '
+                '${embed.report.messages.join('; ')}.');
+          }
+          out.add(embed);
         }
       case WebworkBlockType.embed:
         // The projection marks *where* the embed sits and *what* it points at;
@@ -323,7 +399,7 @@ class WebworkRichTextCodec {
 
     final children = node['children'];
     if (children is List && children.isNotEmpty) {
-      _projectNodes(children, indent + 1, out, resolve);
+      _projectNodes(children, indent + 1, out, inputs);
     }
   }
 

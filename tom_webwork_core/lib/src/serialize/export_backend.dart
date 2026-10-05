@@ -16,7 +16,10 @@
 library;
 
 import '../model/document.dart';
+import '../model/password_exclusion.dart';
 import '../model/ref_resolver.dart';
+import '../model/section.dart';
+import '../model/web_embed.dart';
 import 'print_job.dart';
 import 'serialize_visitor.dart';
 
@@ -45,7 +48,8 @@ enum WebworkBackendTarget {
 ///
 /// The same visitor, projections and S9 password exclusion as every other
 /// entrance; only the profile's target differs. [today] anchors anything
-/// relative in a projection (a board's `due` window).
+/// relative in a projection (a board's `due` window). [embedHosts] is the D3
+/// §1.2 `publishing.embedHosts` a `web_embed` is sanitized against on render.
 WebworkSerializedStream webworkRenderBackendStream({
   required WebworkDocument document,
   required String rootId,
@@ -53,6 +57,7 @@ WebworkSerializedStream webworkRenderBackendStream({
   WebworkSerializeScope scope = WebworkSerializeScope.subtree,
   WebworkDocumentResolver resolver = const WebworkNoExternalDocuments(),
   DateTime? today,
+  List<String> embedHosts = webworkDefaultEmbedHosts,
 }) =>
     WebworkSerializeVisitor().serialize(
       document,
@@ -61,9 +66,25 @@ WebworkSerializedStream webworkRenderBackendStream({
         scope: scope,
         target: target.serializeTarget,
         today: today,
+        embedHosts: embedHosts,
       ),
       resolver: resolver,
     );
+
+/// Why [section] may not be the root of a publish, or null when it may
+/// (D29 §11).
+///
+/// A password section is never published. The visitor already keeps one out
+/// of every stream it reaches by traversal, but a publish *rooted* at one
+/// would be an explicit selection — the one case in which the §8 print shows a
+/// password's Title — and a site is public. So the wave-4 publish flow asks
+/// this before it starts, and refuses at author time rather than emitting a
+/// site whose only page is a marker.
+String? webworkPublishRootRefusal(WebworkSection section) =>
+    webworkWithholdsPasswordContent(section)
+        ? 'A password section cannot be published: a published site is '
+            'public, and password sections never leave the document.'
+        : null;
 
 /// One target's line of a [WebworkExportBackendAvailability] report.
 class WebworkExportAvailability {

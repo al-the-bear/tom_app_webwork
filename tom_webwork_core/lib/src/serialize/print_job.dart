@@ -16,6 +16,7 @@ library;
 import '../model/document.dart';
 import '../model/ref_resolver.dart';
 import '../model/section.dart';
+import '../model/web_embed.dart';
 import 'html_document_emitter.dart';
 import 'html_emitter.dart';
 import 'plain_text_emitter.dart';
@@ -178,6 +179,9 @@ class WebworkClipboardRendering {
 /// trail for the breadcrumb (`WebworkTreeBuilder.pathTo`) and a second
 /// ancestor walk here would be a second answer to the same question — the one
 /// that drifts, being the one no breadcrumb test covers.
+///
+/// [embedHosts] is the D3 §1.2 `publishing.embedHosts` setting: the print is
+/// an HTML target, so a D29 `web_embed` renders live, sanitized against it.
 WebworkPrintRendering webworkRenderPrint({
   required WebworkDocument document,
   required String rootId,
@@ -186,6 +190,7 @@ WebworkPrintRendering webworkRenderPrint({
   WebworkDocumentResolver resolver = const WebworkNoExternalDocuments(),
   DateTime? printedAt,
   WebworkSerializeVisitor? visitor,
+  List<String> embedHosts = webworkDefaultEmbedHosts,
 }) {
   final stream = (visitor ?? WebworkSerializeVisitor()).serialize(
     document,
@@ -193,6 +198,7 @@ WebworkPrintRendering webworkRenderPrint({
     profile: WebworkSerializeProfile(
       scope: request.scope,
       target: WebworkSerializeTarget.print,
+      embedHosts: embedHosts,
     ),
     resolver: resolver,
   );

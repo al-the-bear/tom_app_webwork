@@ -120,6 +120,17 @@ class WebworkHtmlEmitter {
         );
       case WebworkPageBreakBlock():
         out.writeln('<div class="webwork-page-break"></div>');
+      case WebworkWebEmbedBlock(:final mode, :final html, :final caption):
+        // D29 §9.4: the fragment verbatim — it is the sanitizer's own output,
+        // the only kind of fragment the block can hold — framed with its
+        // caption. A non-HTML target never gets here: the visitor handed it
+        // the degrade form instead.
+        out.writeln(
+          '<figure class="webwork-web-embed" data-mode="${mode.wire}">'
+          '$html'
+          '${caption.isEmpty ? '' : '<figcaption>${escape(caption)}</figcaption>'}'
+          '</figure>',
+        );
     }
   }
 

@@ -23,6 +23,13 @@ Map<String, Object?> get validImage => {
       'data': {'url': 'https://example.org/a.png', 'kind': 'bitmap'},
     };
 
+/// A `web_embed` block D29 §9.2 accepts; the generic [block] carries no
+/// mode and projects as the invalid-embed marker (woneqr57's suite).
+Map<String, Object?> get validWebEmbed => {
+      'type': WebworkBlockType.webEmbed.wire,
+      'data': {'mode': 'iframe', 'src': 'https://www.youtube.com/embed/x'},
+    };
+
 void main() {
   const codec = WebworkRichTextCodec();
 
@@ -34,7 +41,11 @@ void main() {
         type: codec
             .project({
               'blocks': [
-                type == WebworkBlockType.image ? validImage : block(type.wire),
+                switch (type) {
+                  WebworkBlockType.image => validImage,
+                  WebworkBlockType.webEmbed => validWebEmbed,
+                  _ => block(type.wire),
+                },
               ],
             })
             .map((b) => b.runtimeType)
@@ -52,7 +63,7 @@ void main() {
     expect(kinds[WebworkBlockType.embed], [WebworkEmbedBlock]);
     expect(kinds[WebworkBlockType.pageBreak], [WebworkPageBreakBlock]);
     expect(kinds[WebworkBlockType.image], [WebworkImageBlock]);
-    expect(kinds[WebworkBlockType.webEmbed], [WebworkParagraphBlock]);
+    expect(kinds[WebworkBlockType.webEmbed], [WebworkWebEmbedBlock]);
     // Nothing was left out of the table above.
     expect(kinds.keys.toSet(), WebworkBlockType.values.toSet());
   });

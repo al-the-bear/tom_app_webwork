@@ -1,5 +1,6 @@
 import '../model/asset.dart';
 import '../model/ref.dart';
+import '../model/web_embed.dart';
 
 /// The D5 §7 serialize intermediate: a small, closed set of block-level items
 /// that a section's body projects to.
@@ -69,6 +70,12 @@ String webworkSerializedBlockText(WebworkSerializedBlock block) =>
       // be found twice under two section ids. Empty when the reference did not
       // resolve.
       WebworkEmbedBlock(:final headline) => headline,
+      // A web embed says its caption and what it shows: the text of its
+      // fragment, or the address of its page.
+      WebworkWebEmbedBlock(:final caption, :final text, :final src) => [
+          caption,
+          if (text.isNotEmpty) text else ?src,
+        ].where((part) => part.isNotEmpty).join(' '),
       // These carry no words of their own: a divider, an image and a page
       // break have nothing to say — which is a decision spelled out rather
       // than a case forgotten.
@@ -451,6 +458,120 @@ class WebworkImageBlock extends WebworkSerializedBlock {
   });
 }
 
+/// A D29 §9 `web_embed` block — external HTML or a provider iframe — that
+/// passed validation, **already sanitized**.
+///
+/// The constructor is private and [WebworkWebEmbedBlock.sanitize] is the only
+/// way to make one, so a block in the IR cannot hold an unsanitized fragment:
+/// every projection of a stored body runs the sanitizer again (D29 §9.3, "on
+/// store and again on render"), and a backend that builds IR of its own goes
+/// through the same door.
+///
+/// What a target does with it is decided once, by the D5 §7 visitor
+/// ([WebworkSerializeTarget.rendersLiveEmbeds]): an HTML target keeps the
+/// block and its emitter draws [html]; every other target receives
+/// [degraded] in its place (D29 §9.4).
+class WebworkWebEmbedBlock extends WebworkSerializedBlock {
+  final WebworkWebEmbedMode mode;
+
+  /// The sanitized fragment an HTML emitter writes verbatim. For an `iframe`
+  /// block it is the one `<iframe>` the sanitizer rebuilt from [src].
+  final String html;
+
+  /// The provider address, for an `iframe` block; null for `html`.
+  final String? src;
+
+  final String caption;
+
+  /// What an `html` fragment says without markup (empty for `iframe`).
+  final String text;
+
+  /// What this render's sanitizer pass removed. Non-empty only for a body
+  /// that changed outside the app since it was stored, because the store
+  /// pass already removed everything once.
+  final WebworkSanitizationReport report;
+
+  final int indent;
+
+  const WebworkWebEmbedBlock._({
+    required this.mode,
+    required this.html,
+    required this.src,
+    required this.caption,
+    required this.text,
+    required this.report,
+    required this.indent,
+  });
+
+  /// A block for [mode] with [html] or [src], sanitized against [embedHosts].
+  ///
+  /// Throws [ArgumentError] for attributes [webworkWebEmbedBlockProblem]
+  /// refuses — a caller validates first and shows a refused block as the
+  /// marker, as the projection does.
+  factory WebworkWebEmbedBlock.sanitize({
+    required WebworkWebEmbedMode mode,
+    String? html,
+    String? src,
+    String caption = '',
+    Iterable<String> embedHosts = webworkDefaultEmbedHosts,
+    int indent = 0,
+  }) {
+    final problem = webworkWebEmbedBlockProblem({
+      webworkWebEmbedModeKey: mode.wire,
+      webworkWebEmbedHtmlKey: ?html,
+      webworkWebEmbedSrcKey: ?src,
+    }, embedHosts: embedHosts);
+    if (problem != null) throw ArgumentError('web_embed: $problem');
+    final sanitized = webworkSanitizeEmbedHtml(
+      mode == WebworkWebEmbedMode.html
+          ? html!
+          : '<iframe src="${_attribute(src!)}"></iframe>',
+      embedHosts: embedHosts,
+    );
+    return WebworkWebEmbedBlock._(
+      mode: mode,
+      html: sanitized.html,
+      src: mode == WebworkWebEmbedMode.iframe ? src : null,
+      caption: caption,
+      text: mode == WebworkWebEmbedMode.html ? sanitized.text : '',
+      report: sanitized.report,
+      indent: indent,
+    );
+  }
+
+  static String _attribute(String value) => value
+      .replaceAll('&', '&amp;')
+      .replaceAll('"', '&quot;')
+      .replaceAll('<', '&lt;');
+
+  /// The D29 §9.4 degrade form, for every target that is not HTML: the
+  /// caption, a plain link to [src] (or, for `html`, what the fragment says),
+  /// and [webworkWebEmbedOfflineNote]. Never a live embed.
+  List<WebworkSerializedBlock> get degraded => [
+        if (caption.isNotEmpty) WebworkParagraphBlock(caption, indent: indent),
+        if (src != null)
+          WebworkParagraphBlock.rich(
+            [WebworkInlineSpan(src!, href: src)],
+            indent: indent,
+          )
+        else if (text.isNotEmpty)
+          WebworkParagraphBlock(text, indent: indent),
+        WebworkParagraphBlock(webworkWebEmbedOfflineNote, indent: indent),
+      ];
+
+  WebworkWebEmbedBlock indentedBy(int by) => by == 0
+      ? this
+      : WebworkWebEmbedBlock._(
+          mode: mode,
+          html: html,
+          src: src,
+          caption: caption,
+          text: text,
+          report: report,
+          indent: indent + by,
+        );
+}
+
 /// An embedded section expanded **in place** at its `$ref` position (§7 walk
 /// order).
 ///
@@ -503,6 +624,7 @@ WebworkSerializedBlock webworkIndentedBy(WebworkSerializedBlock block, int by) =
       WebworkParagraphBlock() => block.indentedBy(by),
       WebworkListItemBlock() => block.indentedBy(by),
       WebworkEmbedBlock() => block.indentedBy(by),
+      WebworkWebEmbedBlock() => block.indentedBy(by),
       _ => block,
     };
 
@@ -536,6 +658,12 @@ enum WebworkMarkerKind {
   /// D21 §2.2: a `webwork_image` block whose attributes break the one-of rule
   /// — the placeholder, carrying the raw attributes so nothing is lost.
   invalidImage,
+
+  /// D29 §9.2: a `web_embed` block that fails validation — the wrong mode,
+  /// both or neither of `html`/`src`, an iframe host not on
+  /// `publishing.embedHosts`. The block is kept as stored; the marker says
+  /// why it is not shown and never echoes its unsanitized values.
+  invalidWebEmbed,
 }
 
 /// A visible marker standing in for content that was deliberately not

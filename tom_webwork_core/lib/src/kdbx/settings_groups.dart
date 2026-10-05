@@ -26,6 +26,7 @@ import '../scripting/script_permissions.dart';
 import '../settings/agent_tool_settings.dart';
 import '../settings/ai_settings.dart';
 import '../settings/identity.dart';
+import '../settings/publishing_settings.dart';
 import '../settings/roaming_preferences.dart';
 import '../sync/sync_settings.dart';
 import 'kdbx_identity_store.dart';
@@ -120,4 +121,15 @@ extension WebworkSettingsGroups on WebworkKdbxSettingsStore {
 
   set collaborationSettings(WebworkCollaborationSettings settings) =>
       writeFragment(WebworkCollaborationSettings.groupName, settings.encode());
+
+  /// The D3 §1.2 `publishing` group (D29 §9.3) — which iframe hosts a
+  /// `web_embed` may show. Absent is [WebworkPublishingSettings.defaults].
+  WebworkPublishingSettings get publishingSettings =>
+      WebworkPublishingSettings.decode(
+        readFragment(WebworkPublishingSettings.groupName),
+        location: 'settings.${WebworkPublishingSettings.groupName}',
+      );
+
+  set publishingSettings(WebworkPublishingSettings settings) =>
+      writeFragment(WebworkPublishingSettings.groupName, settings.encode());
 }

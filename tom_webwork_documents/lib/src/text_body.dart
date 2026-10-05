@@ -116,6 +116,17 @@ class WebworkTextSectionBody extends StatelessWidget {
             text,
             style: const TextStyle(fontStyle: FontStyle.italic),
           ),
+        // D29 §9.4: the app is not an HTML target, and wave 1 draws no live
+        // embed. The degrade form — caption, link, "view online" — is the
+        // same blocks every non-HTML target gets.
+        WebworkWebEmbedBlock(:final degraded) => Column(
+            key: const Key('webwork-block-web-embed'),
+            crossAxisAlignment: CrossAxisAlignment.start,
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              for (final part in degraded) _render(context, part, 0),
+            ],
+          ),
         // A missing or malformed `ref` never gets here: the projection made
         // it a marker block, drawn by the arm above (D6 §3.1).
         // At the list depth of the position it sits at: the embedded

@@ -8,7 +8,8 @@ from Webwork's own persistence (strategy §2.3 C1):
   converted JSON↔YAML losslessly on load/save, so the plaintext bundle stays
   genuinely YAML. What it writes is **normalized** through core's one merge
   (D6 §2.3, seam S20): adjacent identically-attributed runs merge, and a
-  `webwork_embed` block is stored without children (§3.1). An unknown block
+  `webwork_embed` block is stored without children (§3.1), and a valid D29
+  `web_embed` block's `html` is stored sanitized (D29 §9.3). An unknown block
   and an unknown inline attribute are written back as they were read.
   `storeDocumentInSection` writes through core's `webworkWriteTextBody`, so an
   embed block the edit deleted takes its child slot with it, in the same undo
@@ -37,6 +38,10 @@ from Webwork's own persistence (strategy §2.3 C1):
   levels by the §3.7 depth, which an `AppFlowyEditor` cannot do, and draws an
   embed at the list depth it sits at, so the embedded section's own lists are
   indented from there (D5 §6: host indent + local indent).
+  It is not an HTML target: a D29 `web_embed` is drawn in its degrade form —
+  caption, link, "[interactive embed — view online]" — and an invalid one as
+  its marker, never as its stored html
+  (`test/woneqr57_web_embed_body_test.dart`).
   It never calls `onBlockSelected`: its blocks would resolve, and a report
   would anchor on a section that is not the tab's subject, since this body is
   only ever built inside a host (D2 §4.1). It renders where nothing bounds its

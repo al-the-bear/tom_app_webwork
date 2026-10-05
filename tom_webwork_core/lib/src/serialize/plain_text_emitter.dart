@@ -78,6 +78,9 @@ class WebworkPlainTextEmitter {
     // A page break is a print concern with no plain-text spelling. The
     // block stays in the IR for the backends that do honor it.
     WebworkPageBreakBlock() => const [],
+    // D29 §9.4: text has no live embed. The degrade form — caption, link,
+    // the "view online" note — is what any text flavor shows.
+    WebworkWebEmbedBlock(:final degraded) => emit(degraded),
   };
 
   List<String> _table(WebworkTableBlock table) {

@@ -1404,6 +1404,57 @@ carrying bytes (D5 §7), and the HTML emitter draws a reference rather than an
 `<img>` — an external URL is never fetched, and an asset id is not an address.
 Drawing the image is D21 §7's exporter work.
 
+## The `web_embed` block (D29 §9, reserved)
+
+`web_embed` — external HTML or a provider iframe, distinct from the
+section-transclusion `webwork_embed` — is reserved in wave 1: no surface
+writes one (`TextView.insertBlock` refuses it). A stored one is read safely
+everywhere, and the wave-4 authoring and publishing flows add a surface and no
+rule.
+
+* **Model.** `webworkWebEmbedBlockProblem` holds a block to D29 §9.2: `mode`
+  `html` or `iframe`, exactly the matching one of `html` / `src`, a string
+  `caption`, and an `iframe` `src` that is absolute `https`, has no user info
+  or port, and names a host on `publishing.embedHosts` exactly. A block that
+  fails is **kept as stored** and projects as a
+  `WebworkMarkerKind.invalidWebEmbed` marker that names the problem and never
+  echoes the stored values.
+* **Sanitizer.** `webworkSanitizeEmbedHtml` is pure Dart with no dependency,
+  because it does not trust its parse: it rebuilds the fragment from the
+  tokens it kept — allowlisted tag names spelled by itself, allowlisted
+  attributes, every value quoted and escaped, every text character escaped —
+  so a parse differential can lose content and never inject it. URLs are
+  judged in decoded form and written back from that form, so
+  `jav&#x61;script:` is judged as `javascript:`. `script`/`style`/`svg`/`math`
+  and the like go with their content; `style`, `class`, `srcdoc` and every
+  `on*` attribute go; an iframe carries a fixed `sandbox`. The result has the
+  rebuilt `html`, its `text`, and a `WebworkSanitizationReport` of every drop
+  by kind. It runs **on store** (`webworkNormalizeTextBlocks` rewrites a valid
+  `html` block's fragment and hands non-clean reports to `onSanitized`) and
+  **on render** (the projection sanitizes again and warns on the stream when
+  that removed anything). `WebworkWebEmbedBlock` has a private constructor;
+  `WebworkWebEmbedBlock.sanitize` is the only way to make one.
+* **Per target.** The visitor decides once, through
+  `WebworkSerializeTarget.rendersLiveEmbeds`: print, presentation and
+  htmlSite keep the sanitized embed (a `<figure class="webwork-web-embed">`
+  in the HTML flavor); clipboard, office and the model context get its
+  `degraded` form instead — caption, a plain link to `src` (an `html` embed's
+  text), and `webworkWebEmbedOfflineNote`. No emitter and no projection knows
+  the target, so there is no second walk. The app's read-only body draws the
+  degrade form.
+* **Hosts.** `WebworkPublishingSettings.embedHosts` (the D3 §1.2 `publishing`
+  group) is the whole iframe allowlist, `webworkDefaultEmbedHosts` when
+  absent; an empty list admits no iframe. `webworkRenderPrint` and
+  `webworkRenderBackendStream` take `embedHosts` and pass it through the
+  profile.
+* **Publish root.** `webworkPublishRootRefusal(section)` refuses a password
+  section as the root of a publish (D29 §11), for the wave-4 publish flow.
+
+`test/woneqr57_web_embed_reservation_test.dart` holds all of it, including 45
+hostile inputs (script and event handlers in any case, `javascript:`/`data:`
+URLs plain and entity-encoded, nested iframes, `srcdoc`, `svg`/`onload`,
+style expressions, unterminated tags), each also checked for idempotence.
+
 ## The storage port (D3 §2)
 
 `WebworkStorage` is what a document is read from and committed to, and four of
@@ -1966,7 +2017,7 @@ enum, no group-name literal and no per-group `switch` — a fact
 source (B31-25..27), because an invariant of this kind is worth exactly as much
 as its check.
 
-Each group is therefore a **consumer** that names itself, and the seven shipped
+Each group is therefore a **consumer** that names itself, and the shipped
 ones fall into three shapes, which is what makes the seam a real test rather
 than a restatement:
 
@@ -1977,7 +2028,13 @@ than a restatement:
 | `identity` | one entry, mapped onto `Title` / `UserName` | `WebworkKdbxIdentityStore` |
 | `locations` | per-location entries, keyed by URL | `WebworkKdbxLocationStore`, behind `WebworkLocationRegistry` |
 | `preferences` | one-entry `webwork.content` YAML fragment (`themeMode`, `defaultCategories`, `tocGenerators`, `clipboardClearSeconds`) | `WebworkRoamingPreferences` |
-| `scripting` / `collaboration` / `sync` / `ai` | one-entry `webwork.content` YAML fragments | the D32 / D11 / D28 / D13 settings types |
+| `scripting` / `collaboration` / `sync` / `ai` / `publishing` | one-entry `webwork.content` YAML fragments | the D32 / D11 / D28 / D13 / D29 settings types |
+
+The `publishing` group (`WebworkPublishingSettings`, D29 §9.3) carries one
+key, `embedHosts`: the whole iframe host allowlist for a `web_embed`, replacing
+`webworkDefaultEmbedHosts` rather than adding to it. Exact lower-case host
+names; a wildcard, scheme, port or path is refused on decode. No settings UI in
+wave 1.
 
 The `ai` group (`WebworkAiSettings`) carries the D13 §9 keys: `hostedWorkspace`
 (the workspace pin), `enabled` (the master switch, default on), `folderEnabled`
