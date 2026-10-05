@@ -5,6 +5,7 @@ import '../model/ref.dart';
 import '../model/ref_resolver.dart';
 import '../model/section.dart';
 import '../model/web_embed.dart';
+import '../ops/section_refs.dart' show webworkUnplacedEmbeds;
 import 'section_projection.dart';
 import 'serialized_block.dart';
 
@@ -373,21 +374,30 @@ class _Run {
     // §7: a container's children are the traversal, but an *embedded* child of
     // any section is part of its page and must travel with it (§8).
     //
-    // A body that marks the place of an embed itself expands it there. Its
-    // slot is then the same reference a second time, not a second embed.
-    final placed = {
+    // Where it travels is the D5 §1.1 placement rule, [webworkUnplacedEmbeds]
+    // — the one the frame applies, so print and the page agree. A body that
+    // marks the place of a reference itself (a text body's embed block, a
+    // sheet's section cell, a script's marker) projects an embed block there
+    // and it expands there; its slot is then the same reference a second
+    // time, not a second embed. Only the slots no body places come after the
+    // body, in slot order — less the ones the body drew as a placeholder (a
+    // script's slot with no marker, D33 §6.3), which it has placed too.
+    final drawn = {
       for (final block in projected)
-        if (block is WebworkEmbedBlock) block.ref,
+        if (block is WebworkEmbedBlock)
+          block.ref
+        else if (block is WebworkMarkerBlock && block.ref != null)
+          block.ref!,
     };
-    final embedded = [
-      for (final child in section.children)
-        if (child.embedded && !placed.contains(child.ref)) child.ref,
+    final after = [
+      for (final child in webworkUnplacedEmbeds(section))
+        if (!drawn.contains(child.ref)) child.ref,
     ];
 
     return [
       for (final block in projected)
         ..._rebase(block, section, hostLevel, depth, ancestors),
-      for (final ref in embedded)
+      for (final ref in after)
         ..._expand(ref, section, hostLevel, depth, ancestors),
     ];
   }

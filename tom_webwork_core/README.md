@@ -511,6 +511,30 @@ a text body and, in the same undo group, removes one `embedded` child slot per
 `webwork_embed` block the write took out — only the reference; the section
 stays. It is the editor package's write path.
 
+**Where an embedded section expands is the D5 §1.1 placement rule**, and the
+visitor takes it from `webworkUnplacedEmbeds` — the function the frame asks —
+so a print and the page put each embed in one place. A body that marks the
+place of a reference projects an unexpanded `WebworkEmbedBlock` there and the
+visitor expands it there: a text body at its `webwork_embed` block; a sheet at
+its **section cell**, in the one form a table allows — the cell shows the
+reference label, `↳ ` and the section's headline (the reference as written when
+it does not resolve), and the section follows **immediately after the table**,
+before anything else of the host, in row-major cell order (D7 §7); a script at
+its `// webwork:embed` **marker**, which splits the fence — the code before is
+one region, the section stands where the line stood, the code after is the next
+region (D33 §7); a region a first- or last-line marker leaves empty is not
+emitted, and the marker's indentation is code, not list depth. Only the slots no
+body places — all of a checklist's, a calendar's, a container's or a board's —
+expand after the body, in slot order, less any the body drew as a placeholder:
+a script's marker with no slot is the D5 §3.3 placeholder at its line and is
+never resolved (the slot is the authority), and its slot with no marker is the
+placeholder after the source (`webworkScriptUnmatchedMarkerLabel`,
+`webworkScriptUnmarkedSlotLabel`, the sentences the script body draws). The
+emitters change nothing for any of this: the stream already carries two code
+regions and an embed between them. Cycles, the depth-8 limit, a withheld
+document and an unresolved reference are decided in the one `_expand`, so a
+section cell's cycle is the same `[cycle: …]` marker a text embed's is.
+
 A **table** carries runs per cell on the same terms. `WebworkTableBlock(rows)`
 takes a grid of strings and stays `const`, which is what the sheet and dataset
 projections build — their cells are values. `WebworkTableBlock.rich(cells)`

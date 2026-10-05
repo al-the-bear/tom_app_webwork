@@ -439,8 +439,7 @@ class _WebworkScriptSectionBodyState extends State<WebworkScriptSectionBody> {
       mismatch.unmatchedMarkers.any((m) => m.line == marker.line)
           ? _ScriptEmbedPlaceholder(
               key: Key('webwork-script-unmatched-marker-${marker.line}'),
-              label: 'No embedded section is attached for this marker: '
-                  '${marker.ref}',
+              label: webworkScriptUnmatchedMarkerLabel(marker.ref),
             )
           : _embed(marker.ref);
 
@@ -452,8 +451,8 @@ class _WebworkScriptSectionBodyState extends State<WebworkScriptSectionBody> {
             padding: const EdgeInsets.only(top: 4),
             child: _ScriptEmbedPlaceholder(
               key: Key('webwork-script-unmarked-slot-$i'),
-              label: 'Embedded section with no marker in the source: '
-                  '${mismatch.unmarkedSlots[i].ref.encode()}',
+              label: webworkScriptUnmarkedSlotLabel(
+                  mismatch.unmarkedSlots[i].ref),
             ),
           ),
       ];
@@ -508,8 +507,7 @@ class _WebworkScriptSectionBodyState extends State<WebworkScriptSectionBody> {
         child: unmatched.contains(i + 1)
             ? _ScriptEmbedPlaceholder(
                 key: Key('webwork-script-unmatched-marker-${i + 1}'),
-                label: 'No embedded section is attached for this marker: '
-                    '${match.group(2)!}',
+                label: webworkScriptUnmatchedMarkerLabel(match.group(2)!),
               )
             : _embed(match.group(2)!),
       ));

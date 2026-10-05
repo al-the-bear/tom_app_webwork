@@ -1,8 +1,10 @@
+import '../ops/section_refs.dart';
 import '../serialize/plain_text_emitter.dart';
 import '../serialize/section_projection.dart';
 import '../serialize/serialized_block.dart';
 import 'document.dart';
 import 'mutation.dart';
+import 'rich_text.dart' show WebworkEmbedResolver;
 import 'section.dart';
 
 /// The C9 `script` body (D33 §2): `content: {language, source}`, where
@@ -139,20 +141,96 @@ class WebworkScriptCodec {
   }
 
   /// The D5 §7 projection: **a fenced code region**, rendered as code and
-  /// never as executable.
+  /// never as executable, with every D33 §6.3 embed marker **placed at its
+  /// line**.
   ///
   /// The visitor is pure and no export path runs a script — which is why the
   /// projection is a [WebworkCodeBlock] and not, say, "the script's output".
   /// A Markdown fence in the plain-text flavor; `<pre><code
   /// class="language-dart">` in HTML, hence in PDF and print.
-  List<WebworkSerializedBlock> project(WebworkScript script) => [
+  ///
+  /// A marker splits the fence: the code before it is one region, the marker
+  /// is a [WebworkEmbedBlock] standing where the line stood — the visitor
+  /// expands it there (D5 §7's walk order) — and the code after it is the
+  /// next region. The marker line itself is not code: it was the place of the
+  /// extraction, and the section it names reads there as it did before (D33
+  /// §6.3). [children] are the script's slots, the authority for resolution:
+  /// a marker no slot matches is the D5 §3.3 placeholder at its line, resolved
+  /// never, and an embedded slot no marker places — it has no line — is the
+  /// placeholder **after** the source, in slot order (woneqr49). A region left
+  /// empty by a marker on the first or the last line is not emitted. The
+  /// marker's own indentation is code indentation, not list depth, and does
+  /// not indent the section it places.
+  ///
+  /// [resolve], when given, names the section a marker points at, and the
+  /// embed then carries its headline — all it contributes before the visitor
+  /// expands it.
+  List<WebworkSerializedBlock> project(
+    WebworkScript script, {
+    List<WebworkChild> children = const [],
+    WebworkEmbedResolver? resolve,
+  }) {
+    final markers = webworkScriptMarkers(script.source);
+    if (markers.isEmpty) {
+      return [
         WebworkCodeBlock(language: script.language, source: script.source),
       ];
+    }
+    final mismatch = webworkScriptEmbedMismatchesOf(script.source, children);
+    final unmatched = {for (final m in mismatch.unmatchedMarkers) m.line};
+    final lines = script.source.split('\n');
+    final out = <WebworkSerializedBlock>[];
+    var start = 0;
+    void region(int end) {
+      if (end <= start) return;
+      final source = lines.sublist(start, end).join('\n');
+      // The one empty string a terminating newline leaves is no region.
+      if (source.isEmpty) return;
+      out.add(WebworkCodeBlock(language: script.language, source: source));
+    }
+
+    for (final marker in markers) {
+      region(marker.line - 1);
+      start = marker.line;
+      final ref = webworkScriptMarkerRef(marker);
+      if (ref == null || unmatched.contains(marker.line)) {
+        out.add(WebworkMarkerBlock(
+          WebworkMarkerKind.unresolvedReference,
+          '[${webworkScriptUnmatchedMarkerLabel(marker.ref)}]',
+          ref: ref,
+        ));
+        continue;
+      }
+      final target = resolve?.call(ref);
+      out.add(WebworkEmbedBlock(
+        ref: ref,
+        sectionId: target?.id ?? '',
+        headline: target?.headline ?? '',
+        blocks: const [],
+      ));
+    }
+    region(lines.length);
+    for (final slot in mismatch.unmarkedSlots) {
+      out.add(WebworkMarkerBlock(
+        WebworkMarkerKind.unresolvedReference,
+        '[${webworkScriptUnmarkedSlotLabel(slot.ref)}]',
+        ref: slot.ref,
+      ));
+    }
+    return out;
+  }
 
   /// [project] over a `script` section — the [WebworkSectionProjection] the §7
-  /// registry binds.
+  /// registry binds. The section's slots are the markers' authority, and a
+  /// marker's target is named through the context's own document and
+  /// resolver, as the visitor would name it.
   List<WebworkSerializedBlock> projectBody(WebworkProjectionContext context) =>
-      project(scriptFromSection(context.section));
+      project(
+        scriptFromSection(context.section),
+        children: context.section.children,
+        resolve: (ref) =>
+            context.document.resolveRef(ref, resolver: context.resolver),
+      );
 
   /// The plain-text flavor of [project] — derived, never written twice.
   List<String> plainTextLines(WebworkScript script) =>
