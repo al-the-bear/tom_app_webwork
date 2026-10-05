@@ -41,6 +41,21 @@ implementation.
   **every write to it commits the container**: a key the prompt was told to
   remember is on disk when the prompt returns, not waiting for some other
   group's write to carry it.
+- **`webworkAnnotationStores`**, **`webworkCollaborationConverter`**,
+  **`webworkCollaborationSyncUnits`** — the D11 collaboration builders both
+  desktop hosts hand their `WebworkAnnotationController`: the store factory
+  (the sidecar in either §4.2 form over the backend that can reach the
+  folder, GitHub Issues for a `github:` folder with a token, a refusal —
+  `WebworkAnnotationBackendUnavailable` — rather than a silent fallback when
+  the configured backend cannot be built), the §4.2 container-form conversion,
+  and the D28 §9 sync-unit factory that puts a folder's container on the
+  host's loop. One builder with two callers, so the standalone root and the
+  Forge module cannot drift into two refusal policies. The factory *chooses*
+  nothing: the controller resolves the backend from the settings pin and hands
+  it the form; it builds what was chosen. It is why this is the one Webwork
+  package outside `tom_webwork_core` that names `tom_github_api`: the issue
+  store owns its client. The seam audit's D11-5 names this package beside the
+  composition roots for exactly these three functions.
 - **`WebworkAppTokenSource`** — the `WebworkTokenSource` over the container,
   consulted lazily because the container opens after the backends are built;
   a token typed this session wins over the one on file. It is also the shell's
@@ -108,9 +123,11 @@ implementation.
 ## What is deliberately not here
 
 - **Nothing a composition root decides.** No storage-backend list, no codec
-  registration, no annotation store, no AI transport. A host still states what
-  its build contains; this package supplies capabilities it binds. That is why
-  it is not on the seam audit's list of composition roots.
+  registration, no AI transport, no choice of collaboration backend. A host
+  still states what its build contains; this package supplies capabilities it
+  binds — the D11 builders above build what a host's controller chose. That is
+  why it is not on the seam audit's list of composition roots, and is named
+  separately (`storeBuildingPackages`) for the builders.
 - **No directory choice.** `WebworkAppSettings.local` takes the directory as an
   argument: resolving the platform app-support path is a platform channel, and
   where a host keeps device state is that host's decision.
@@ -152,13 +169,11 @@ Future<WebworkAppSettings> bindDesktopSettings(
   await settings.hydrate();
 
   // The `keys` group lives inside the container, so the key controller moves
-  // onto it once the container is open — and every key it is told to remember
-  // is committed there.
+  // onto it once the container is open — carrying across any key it was told
+  // to remember while the container was still opening — and every key it is
+  // told to remember from now on is committed there.
   final keyStore = settings.keyStore;
-  if (keyStore != null) {
-    app.keys.store = keyStore;
-    await app.keys.hydrate();
-  }
+  if (keyStore != null) await app.keys.adoptStore(keyStore);
 
   // Each D3 §1.2 group is adopted (read, not written back) and its write path
   // bound, so a Settings-panel edit is saved rather than only applied.
@@ -193,5 +208,6 @@ Quest context: `_ai/quests/webwork/` (D3 §1 for the settings container, D5 §7
 and §8 for the clipboard and print, D12 §5 for why the Forge host binds the
 same container).
 
-Status: 0.1.0 — bound by both desktop hosts; green under `flutter test`, with
-no clipboard, keychain or device touched.
+Status: 0.1.0 — bound by both desktop hosts, the collaboration builders
+included; green under `flutter test`, with no clipboard, keychain or device
+touched.

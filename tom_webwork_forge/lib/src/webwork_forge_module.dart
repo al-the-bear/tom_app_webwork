@@ -51,20 +51,36 @@ WebworkForgeSettingsOpener webworkForgeDeviceSettings({
 
 /// What every document state the module creates shares: the keys, which
 /// belong to the user's session rather than to one document, the §6
-/// diagnostics sink, and the §5 settings container.
+/// diagnostics sink, the §5 settings container — and the session's document
+/// store, sync loop and annotation controller, which are one per Forge
+/// session rather than one per document (D11 §1.1, D28 §9).
 class WebworkForgeHosting {
   const WebworkForgeHosting({
     required this.keys,
     required this.keyProvider,
     required this.diagnostics,
+    required this.backends,
+    required this.documents,
+    required this.sync,
+    this.annotations,
+    this.tokens,
     this.settings = _noSettings,
     this.settingsStorage,
   });
 
-  /// Hosting with keys of its own and no diagnostics — for a state that is not
-  /// one of the module's documents, such as a tool writing a document.
+  /// Hosting with keys of its own, a local-filesystem store, no sync loop, no
+  /// collaboration and no diagnostics — for a state that is not one of the
+  /// module's documents, such as a tool writing a document.
   factory WebworkForgeHosting.fresh() {
     final provider = WebworkKeyProvider();
+    const backends = <WebworkStorage>[WebworkLocalFileSystemStorage()];
+    final documents = WebworkDocumentStore(
+      backends: backends,
+      codecs: [
+        const WebworkBundleDocumentCodec(),
+        WebworkKdbxDocumentCodec(keys: provider),
+      ],
+    );
     return WebworkForgeHosting(
       keys: WebworkKeyController(
         provider: provider,
@@ -72,6 +88,9 @@ class WebworkForgeHosting {
       ),
       keyProvider: provider,
       diagnostics: const WebworkNullDiagnostics(),
+      backends: backends,
+      documents: documents,
+      sync: WebworkSyncController.unsynced(documentStore: documents),
     );
   }
 
@@ -82,6 +101,29 @@ class WebworkForgeHosting {
   /// The KDBX binding [keys] resolves through, which the KDBX codec needs.
   final WebworkKeyProvider keyProvider;
   final WebworkDiagnostics diagnostics;
+
+  /// The storage backends this host resolves locators through — the set
+  /// [documents] was built over.
+  final List<WebworkStorage> backends;
+
+  /// The one document store of the session: every hosted state's lifecycle
+  /// opens and saves through it, the sync loop converges through it, and a
+  /// folder's collaboration sync unit addresses its container through it —
+  /// so a save and a sync cannot reconcile different files.
+  final WebworkDocumentStore documents;
+
+  /// The session's D28 loop, shared by every hosted document: Forge's open
+  /// tabs are one workspace, and the D28 §8 indicator aggregates over it.
+  final WebworkSyncController sync;
+
+  /// The session's D11 annotation controller — one store per folder, shared
+  /// by every document Forge has open in it — or null for a hosting that
+  /// carries no collaboration (a [WebworkForgeHosting.fresh] one).
+  final WebworkAnnotationController? annotations;
+
+  /// The D3 §1.2 `tokens` group over the module's container, for the token
+  /// prompt and the Settings area's Tokens section; null without a container.
+  final WebworkTokenKeeper? tokens;
 
   /// The module's settings container, or null while it has not been opened —
   /// or when the host gave the module none.
@@ -111,16 +153,18 @@ class WebworkForgeHosting {
 }
 
 /// The hosted workspace for one opened document — the standalone desktop
-/// root's wiring over the module's shared [WebworkForgeHosting]:
-/// local-filesystem storage, the bundle and KDBX codecs, the one content-view
+/// root's wiring over the module's shared [WebworkForgeHosting]: the
+/// session's document store (local-filesystem storage, the bundle and KDBX
+/// codecs), its sync loop and its annotation controller, the one content-view
 /// registration both roots call, and every D3 §1.2 settings callback the
-/// state's controllers take, bound over the module's one container.
+/// state's own controllers take, bound over the module's one container.
 ///
 /// The callbacks are bound here, at construction, because the controllers
 /// take them as constructor arguments; the groups the container holds are
 /// *adopted* by the module (`webworkForgeAdoptSettings`), which also binds the
 /// mutable ones (preferences, actions) on any state, including one a custom
-/// `createApp` built.
+/// `createApp` built. The sync and collaboration callbacks are the session's,
+/// bound once by the module on the shared controllers.
 WebworkAppState webworkForgeDefaultApp(WebworkForgeHosting hosting) {
   final settings = hosting.settings;
   final app = WebworkAppState(
@@ -130,20 +174,19 @@ WebworkAppState webworkForgeDefaultApp(WebworkForgeHosting hosting) {
     clipboardPort: const WebworkDesktopClipboardPort(),
     lifecycle: WebworkLifecycleController(
       keys: hosting.keys,
-      backends: const [WebworkLocalFileSystemStorage()],
-      codecs: [
-        const WebworkBundleDocumentCodec(),
-        WebworkKdbxDocumentCodec(keys: hosting.keyProvider),
-      ],
+      backends: hosting.backends,
+      store: hosting.documents,
       diagnostics: hosting.diagnostics,
     ),
     keys: hosting.keys,
+    tokens: hosting.tokens,
     diagnostics: hosting.diagnostics,
     settingsStorage: hosting.settingsStorage,
-    sync: WebworkSyncController.unsynced(
-      persistSettings: (value) async =>
-          await settings()?.persistSync(value) ?? false,
-    ),
+    sync: hosting.sync,
+    // D11: the session's controller. The state retains its document's folder
+    // on open and releases it on close, as the standalone state does; the
+    // store is shared with every other hosted document in that folder.
+    annotations: hosting.annotations,
     ai: WebworkAiController(
       diagnostics: hosting.diagnostics,
       persistSettings: (value) async =>
@@ -275,6 +318,27 @@ String webworkForgeDeclinedMessage(String locator) {
 /// that one object. Without it, nothing outlives the process, and the
 /// Settings panel says each edit was applied but not saved. Forge's own
 /// configuration, module storage and secret store are never written.
+///
+/// **A key remembered before the container has opened is kept.** The
+/// container opens after [activate] returns — a keychain read and a key
+/// derivation later — and a document opened in that window prompts on the
+/// in-session store. The module *holds* what the prompt was told to remember
+/// and carries it into the `keys` group the moment the container is open
+/// ([WebworkKeyController.adoptStore]); it does not withhold the "remember"
+/// option until then, because a prompt that cannot offer it looks like a bug
+/// in exactly the seconds a user is most likely to meet it (woneqrb1).
+///
+/// **Collaboration is one controller per session (D11, D12 §5).** On
+/// [activate] the module builds the session's document store, its D28 §9 sync
+/// loop over the D3 §4 commit journal, and one `WebworkAnnotationController`
+/// — folder-scoped stores built by the D11 factory `tom_webwork_desktop`
+/// supplies to both desktop hosts, the §7.3 annotation queue and the §7.1.1
+/// unpushed queue in the module's [dataDirectory], the §4.2 converter and the
+/// collaboration sync units, each joining the loop through `trackUnit` as the
+/// standalone shell's do. Every hosted state carries that controller, so the
+/// D11 §8.1 annotation panel (`webwork.annotate`), the Collaboration view
+/// and the Collaboration and Identity settings sections are present in Forge
+/// as they are standalone.
 class WebworkForgeModule extends ForgeModule {
   WebworkForgeModule({
     this.navigatorKey,
@@ -282,11 +346,14 @@ class WebworkForgeModule extends ForgeModule {
     WebworkAppState Function(WebworkForgeHosting hosting)? createApp,
     WebworkForgeSettingsOpener? openSettings,
     this.settingsLocation,
+    this.dataDirectory,
+    WebworkForgeAnnotationStores? annotationStores,
     WebworkPrintHtml? printHtml,
     WebworkPlaceOnClipboard? placeOnClipboard,
   })  : _createApp = createApp ?? webworkForgeDefaultApp,
         _keyStore = keyStore ?? WebworkInMemoryKeyStore(),
         _openSettings = openSettings,
+        _annotationStores = annotationStores ?? webworkForgeAnnotationStores,
         _printHtml = printHtml,
         _placeOnClipboard = placeOnClipboard;
 
@@ -304,6 +371,50 @@ class WebworkForgeModule extends ForgeModule {
 
   /// Where the container is, for the Settings area's banner — display only.
   final String? settingsLocation;
+
+  /// This module's device-local directory: the D3 §4 commit journal, the D11
+  /// §7.3 annotation queues and the §7.1.1 unpushed queues live under it —
+  /// device state that belongs to no document and must never travel to a
+  /// remote. The host's decision, like the settings directory, and in the
+  /// production host the same directory.
+  ///
+  /// Null keeps the queues in memory, which is honest rather than
+  /// convenient: a module given no directory is one in which an annotation
+  /// written offline does not survive the process, as a module given no
+  /// [openSettings] is one in which no setting does.
+  final String? dataDirectory;
+
+  /// The D11 store factory builder — the desktop one unless a test says
+  /// otherwise.
+  final WebworkForgeAnnotationStores _annotationStores;
+
+  /// The journal medium over [dataDirectory] (or memory), shared by the D3 §4
+  /// journal and every D11 queue of every session of this module.
+  late final WebworkBundleMedium _deviceMedium = switch (dataDirectory) {
+    final directory? => WebworkDirectoryBundleMedium(Directory(directory)),
+    null => WebworkMemoryBundleMedium(),
+  };
+
+  /// The storage backends every hosted state resolves locators through.
+  static const List<WebworkStorage> _backends = [
+    WebworkLocalFileSystemStorage(),
+  ];
+
+  /// The D3 §1.2 `tokens` group over the container, consulted lazily because
+  /// the container opens after the first document may already be showing.
+  late final WebworkAppTokenSource _tokens =
+      WebworkAppTokenSource(() => _settings);
+
+  /// The session's shared objects, built on [activate] and released on
+  /// [deactivate]; null in between.
+  _WebworkForgeSession? _session;
+
+  /// The session's annotation controller, or null while the module is not
+  /// active.
+  WebworkAnnotationController? get annotations => _session?.annotations;
+
+  /// The session's sync loop, or null while the module is not active.
+  WebworkSyncController? get sync => _session?.sync;
 
   /// The host capabilities the print and copy flows reach; the desktop print
   /// path and clipboard channel unless a test says otherwise.
@@ -335,11 +446,19 @@ class WebworkForgeModule extends ForgeModule {
   /// dialogs and file system and handed to every hosted state.
   WebworkForgeShellActions? _shellActions;
 
+  /// The registry collaboration containers open through (D11 §2.3): P8
+  /// gives them a default key of their own, and [keys] copies the document
+  /// default across when none is configured.
+  final WebworkKeyProvider _collaborationKeys = WebworkKeyProvider();
+
   /// The P8 keys, shared by every document this module opens and held by
   /// Webwork's own key store: a key entered in the prompt goes here and
   /// nowhere else — never into Forge's config, storage or secrets (§5).
-  late final WebworkKeyController keys =
-      WebworkKeyController(provider: _keyProvider, store: _keyStore);
+  late final WebworkKeyController keys = WebworkKeyController(
+    provider: _keyProvider,
+    collaborationProvider: _collaborationKeys,
+    store: _keyStore,
+  );
 
   /// The §6 binding, created on [activate] from the shell's diagnostics.
   WebworkDiagnostics _diagnostics = const WebworkNullDiagnostics();
@@ -380,6 +499,7 @@ class WebworkForgeModule extends ForgeModule {
       printHtml: _printHtml,
       placeOnClipboard: _placeOnClipboard,
     );
+    _session = _openSession();
     if (_settingsLoaded.isCompleted) _settingsLoaded = Completer<void>();
     if (_openSettings == null) {
       _settingsLoaded.complete();
@@ -409,6 +529,10 @@ class WebworkForgeModule extends ForgeModule {
     _open.clear();
     activeEditor.value = null;
     _status.value = '';
+    // After the states, which listen to these; before the diagnostics, which
+    // the loop's last events go to.
+    _session?.close();
+    _session = null;
     _collection?.dispose();
     _collection = null;
     _diagnostics = const WebworkNullDiagnostics();
@@ -452,12 +576,13 @@ class WebworkForgeModule extends ForgeModule {
       }
       if (!identical(_shell, shell)) return;
       _settingsStorage?.state = settings.storageState;
+      // Adopted, not assigned: a key the prompt was told to remember while
+      // the container was still opening is carried into the `keys` group
+      // here, and so survives the next launch.
       final keyStore = settings.keyStore;
-      if (keyStore != null) {
-        keys.store = keyStore;
-        await keys.hydrate();
-      }
+      if (keyStore != null) await keys.adoptStore(keyStore);
       _settings = settings;
+      _session?.adopt(settings);
       for (final editor in _open.values) {
         webworkForgeAdoptSettings(editor.app, settings);
       }
@@ -481,11 +606,72 @@ class WebworkForgeModule extends ForgeModule {
     }
     final backup = await settings.startFresh(keepBackup: keepBackup);
     final keyStore = settings.keyStore;
-    if (keyStore != null) {
-      keys.store = keyStore;
-      await keys.hydrate();
-    }
+    if (keyStore != null) await keys.adoptStore(keyStore);
     return backup;
+  }
+
+  /// Builds the session's shared objects over the §6 diagnostics [activate]
+  /// has just bound: the document store, the D28 loop and the D11 controller.
+  ///
+  /// The standalone root's `initState`, for the objects that are one per
+  /// process there and one per Forge session here. The settings callbacks are
+  /// bound over the container as every other group's are: through the getter,
+  /// because the container opens after this runs.
+  _WebworkForgeSession _openSession() {
+    final diagnostics = _diagnostics;
+    final documents = WebworkDocumentStore(
+      backends: _backends,
+      codecs: [
+        const WebworkBundleDocumentCodec(),
+        WebworkKdbxDocumentCodec(keys: _keyProvider),
+      ],
+      diagnostics: diagnostics,
+    );
+    final scheduler = WebworkSyncScheduler(diagnostics: diagnostics);
+    final sync = WebworkSyncController(
+      scheduler: scheduler,
+      // The D3 §4 offline journal — durable, on the module's own directory,
+      // and never inside a document bundle.
+      journal: WebworkMediumCommitJournal(medium: _deviceMedium),
+      documentStore: documents,
+      persistSettings: (value) async =>
+          await _settings?.persistSync(value) ?? false,
+    );
+    final annotations = WebworkAnnotationController(
+      settings: WebworkCollaborationSettings(),
+      diagnostics: diagnostics,
+      createStore: _annotationStores(WebworkForgeCollaboration(
+        keys: _collaborationKeys,
+        tokens: _tokens,
+        journalMedium: _deviceMedium,
+        storageBackends: _backends,
+        diagnostics: diagnostics,
+      )),
+      convertContainer: webworkCollaborationConverter(
+        keys: _collaborationKeys,
+      ),
+      // D28 §9: the folder's container joins the same loop the documents are
+      // on, addressed through the same store a save goes through.
+      sync: sync,
+      syncUnits: webworkCollaborationSyncUnits(
+        documents: documents,
+        keys: _collaborationKeys,
+      ),
+      persistSettings: (value) async =>
+          await _settings?.persistCollaboration(value) ?? false,
+      persistIdentity: (value) async =>
+          await _settings?.persistIdentity(value) ?? false,
+    );
+    scheduler.start();
+    final settings = _settings;
+    final session = _WebworkForgeSession(
+      documents: documents,
+      scheduler: scheduler,
+      sync: sync,
+      annotations: annotations,
+    );
+    if (settings != null) session.adopt(settings);
+    return session;
   }
 
   /// Binds what a hosted state takes after construction: the shell actions,
@@ -579,10 +765,17 @@ class WebworkForgeModule extends ForgeModule {
       shell.layout.openEditor(existing, existing.uri);
       return existing;
     }
+    final session = _session;
+    if (session == null) return null;
     final app = _createApp(WebworkForgeHosting(
       keys: keys,
       keyProvider: _keyProvider,
       diagnostics: _diagnostics,
+      backends: _backends,
+      documents: session.documents,
+      sync: session.sync,
+      annotations: session.annotations,
+      tokens: _tokens,
       settings: () => _settings,
       settingsStorage: _settingsStorage,
     ));
@@ -950,6 +1143,87 @@ class WebworkForgeModule extends ForgeModule {
           ),
         ),
       ];
+}
+
+/// What the D11 store factory a module is given is built over — the
+/// module's collaboration key registry, its token source, the journal medium
+/// its queues live on, the storage backends its documents resolve through,
+/// and its diagnostics sink.
+class WebworkForgeCollaboration {
+  const WebworkForgeCollaboration({
+    required this.keys,
+    required this.tokens,
+    required this.journalMedium,
+    required this.storageBackends,
+    required this.diagnostics,
+  });
+
+  /// The registry collaboration containers open through (D11 §2.3).
+  final WebworkKeyProvider keys;
+
+  /// The D3 §1.2 `tokens` group, for the GitHub Issues backend.
+  final WebworkTokenSource tokens;
+
+  /// Where the §7.3 and §7.1.1 queues live: the module's data directory.
+  final WebworkBundleMedium journalMedium;
+
+  /// The same set the documents resolve through (woneprpc76).
+  final List<WebworkStorage> storageBackends;
+
+  final WebworkDiagnostics diagnostics;
+}
+
+/// Builds the module's D11 store factory. The desktop one unless a test says
+/// otherwise — the same builder the standalone root calls, so the two desktop
+/// hosts cannot drift into two refusal policies.
+typedef WebworkForgeAnnotationStores = WebworkAnnotationStoreFactory Function(
+  WebworkForgeCollaboration collaboration,
+);
+
+/// The production [WebworkForgeAnnotationStores]: `tom_webwork_desktop`'s
+/// factory over the module's transports.
+WebworkAnnotationStoreFactory webworkForgeAnnotationStores(
+  WebworkForgeCollaboration collaboration,
+) =>
+    webworkAnnotationStores(
+      keys: collaboration.keys,
+      tokens: collaboration.tokens,
+      journalMedium: collaboration.journalMedium,
+      storageBackends: collaboration.storageBackends,
+      diagnostics: collaboration.diagnostics,
+    );
+
+/// The objects one Forge session shares across every document it hosts.
+class _WebworkForgeSession {
+  _WebworkForgeSession({
+    required this.documents,
+    required this.scheduler,
+    required this.sync,
+    required this.annotations,
+  });
+
+  final WebworkDocumentStore documents;
+  final WebworkSyncScheduler scheduler;
+  final WebworkSyncController sync;
+  final WebworkAnnotationController annotations;
+
+  /// Hands the groups the shared controllers run on to them — by the
+  /// adopting path, so reading the container does not commit it back.
+  void adopt(WebworkAppSettings settings) {
+    if (!settings.identity.isUnknown) {
+      annotations.identity = settings.identity;
+    }
+    annotations.adoptSettings(settings.collaboration);
+    sync.adoptSettings(settings.sync);
+  }
+
+  /// Releases the loop and the stores. The states that listened to these
+  /// have already been disposed.
+  void close() {
+    annotations.dispose();
+    sync.dispose();
+    unawaited(scheduler.dispose());
+  }
 }
 
 /// Renders [child] inside the active Webwork editor's [WebworkAppScope], and

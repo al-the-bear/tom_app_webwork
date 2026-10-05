@@ -15,7 +15,7 @@ import 'package:tom_webwork_testkit/workspace_roots.dart';
 void main() {
   final repo = findWebworkRepoRoot();
 
-  for (final root in const ['tom_webwork_app', 'tom_webwork_web']) {
+  for (final root in const ['tom_webwork_desktop', 'tom_webwork_web']) {
     test(
         'WONEPRPD78-A: the factory of $root names no settings object and '
         'asks no group for a form [0930]', () {

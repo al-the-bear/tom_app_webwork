@@ -32,13 +32,11 @@ Future<WebworkAppSettings> bindDesktopSettings(
   await settings.hydrate();
 
   // The `keys` group lives inside the container, so the key controller moves
-  // onto it once the container is open — and every key it is told to remember
-  // is committed there.
+  // onto it once the container is open — carrying across any key it was told
+  // to remember while the container was still opening — and every key it is
+  // told to remember from now on is committed there.
   final keyStore = settings.keyStore;
-  if (keyStore != null) {
-    app.keys.store = keyStore;
-    await app.keys.hydrate();
-  }
+  if (keyStore != null) await app.keys.adoptStore(keyStore);
 
   // Each D3 §1.2 group is adopted (read, not written back) and its write path
   // bound, so a Settings-panel edit is saved rather than only applied.

@@ -33,8 +33,9 @@ class WebworkForgeExampleHost {
   /// Webwork, and lays the Webwork panels out.
   ///
   /// [settingsDirectory] is where Webwork keeps its D3 §1.1 device container
-  /// for this application (D12 §5). [secrets] holds the container's key; the
-  /// platform keychain unless a test says otherwise.
+  /// for this application (D12 §5), and — as the module's data directory —
+  /// its D3 §4 commit journal and D11 §7.3 annotation queues. [secrets] holds
+  /// the container's key; the platform keychain unless a test says otherwise.
   factory WebworkForgeExampleHost.create({
     required Directory workspace,
     required String settingsDirectory,
@@ -63,6 +64,7 @@ class WebworkForgeExampleHost {
               secrets: secrets,
             ),
       settingsLocation: settingsDirectory,
+      dataDirectory: settingsDirectory,
     );
     registry.register(webwork);
     webwork.activate(shell);

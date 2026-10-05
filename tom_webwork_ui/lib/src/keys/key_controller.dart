@@ -34,7 +34,9 @@ import 'package:tom_webwork_core/tom_webwork_core.dart';
 /// from the platform secret store, so the container is open before the key
 /// store it contains can exist. A `late final` store would force the whole
 /// start-up to wait on that read; a mutable one lets the first frame run with
-/// no keys and gain them a moment later, which is what actually happens.
+/// no keys and gain them a moment later, which is what actually happens. The
+/// replacement goes through [adoptStore], which carries a key remembered in
+/// the meantime across — a root that assigned [store] directly would lose it.
 class WebworkKeyController {
   final WebworkKeyRegistry provider;
 
@@ -46,8 +48,10 @@ class WebworkKeyController {
   /// [provider]'s own binding.
   final WebworkKeyRegistry collaborationProvider;
 
-  /// Where keys are persisted. Replaced once the settings container is open.
-  WebworkKeyStore store;
+  /// Where keys are persisted. Replaced once the settings container is open —
+  /// through [adoptStore] only, which is why there is no setter.
+  WebworkKeyStore get store => _store;
+  WebworkKeyStore _store;
 
   /// The document default as last registered, kept so the collaboration
   /// registry can follow it: the port states keys as material, and material is
@@ -56,9 +60,10 @@ class WebworkKeyController {
 
   WebworkKeyController({
     required this.provider,
-    required this.store,
+    required WebworkKeyStore store,
     WebworkKeyRegistry? collaborationProvider,
-  }) : collaborationProvider = collaborationProvider ?? provider.newScope();
+  })  : _store = store,
+        collaborationProvider = collaborationProvider ?? provider.newScope();
 
   /// Loads the persisted default keys and per-file overrides into the
   /// registries. Call after the settings container has been opened, and again
@@ -87,6 +92,46 @@ class WebworkKeyController {
       provider.registerKeyFor(entry.key, entry.value);
       collaborationProvider.registerKeyFor(entry.key, entry.value);
     }
+  }
+
+  /// Moves onto [next] — the D3 §1.2 `keys` group once the settings container
+  /// is open — **carrying every key the outgoing store holds** into it first,
+  /// then hydrating the registries from it.
+  ///
+  /// The carry is the whole point, and the reason this is a method rather
+  /// than an assignment followed by [hydrate]. The in-session store the
+  /// controller starts on is where a key prompt's "remember" lands while the
+  /// container is still opening — a key derivation and a keychain read away
+  /// at start-up — and a plain replacement left that key in memory only: it
+  /// opened the document for the session and was gone at the next launch,
+  /// which is the one outcome ticking "remember" exists to rule out (D3 §1.2;
+  /// woneqrb1). The alternative, withholding the option until the container
+  /// is open, makes a prompt that cannot offer "remember" — which reads as a
+  /// bug, in the seconds a user is most likely to meet it.
+  ///
+  /// What the outgoing store holds **wins** over what [next] holds for the
+  /// same locator or default: it was entered this session and opened a file,
+  /// so it is the key the user means. Nothing the outgoing store does not
+  /// hold is touched. Each carried key is written through [next]'s own write
+  /// path, so a container-backed store commits it as it commits any other
+  /// remembered key.
+  Future<void> adoptStore(WebworkKeyStore next) async {
+    final previous = store;
+    if (!identical(previous, next)) {
+      final documentDefault = await previous.loadDefaultKey();
+      if (documentDefault != null && !documentDefault.isEmpty) {
+        await next.saveDefaultKey(documentDefault);
+      }
+      final collaborationDefault = await previous.loadCollaborationDefaultKey();
+      if (collaborationDefault != null && !collaborationDefault.isEmpty) {
+        await next.saveCollaborationDefaultKey(collaborationDefault);
+      }
+      for (final entry in (await previous.loadOverrides()).entries) {
+        await next.saveOverride(entry.key, entry.value);
+      }
+      _store = next;
+    }
+    await hydrate();
   }
 
   /// Sets the default key used for documents (and, absent a collaboration

@@ -65,12 +65,16 @@ and the Dart half of the clipboard — comes from
   sink and records it beside the path (`info` is recorded as nothing), so it
   survives a restart.
 - **`webworkAnnotationStores`** — the D11 store factory, and the one function
-  that has to know all three backends. It lives here for the reason seam S26
-  exists: the backends take three unrelated transports (a `WebworkBundleMedium`; a
-  `WebworkStorage` plus a `WebworkKeyProvider`; a `GitHubApiClient`), and two of
-  them sit behind non-default `tom_webwork_core` entry points — a shell that
-  built them would drag `kdbx` and an HTTP stack into every build, including the
-  web one that cannot link either. It never *chooses* a backend
+  that has to know all three backends, which this root binds from
+  `tom_webwork_desktop` with the converter and the sync-unit factory beside it:
+  the Forge module binds the same three, so the builder lives in the package
+  both desktop hosts share rather than once in each root. It is out of the
+  shell for the reason seam S26 exists: the backends take three unrelated
+  transports (a `WebworkBundleMedium`; a `WebworkStorage` plus a
+  `WebworkKeyProvider`; a `GitHubApiClient`), and two of them sit behind
+  non-default `tom_webwork_core` entry points — a shell that built them would
+  drag `kdbx` and an HTTP stack into every build, including the web one that
+  cannot link either. It never *chooses* a backend
   (`webworkResolveAnnotationBackend` already did, inside the controller, from the
   settings), and it reads no settings of its own: the §4.2 form the settings
   ask for is handed to it with the backend. It builds what was chosen and
@@ -81,10 +85,12 @@ and the Dart half of the clipboard — comes from
   plaintext sidecar reads through a synchronous `WebworkBundleMedium`, which
   cannot reach a remote folder, so a `github:` folder defaults to the encrypted
   form and a plaintext form — configured, or a `collaboration.webwork.yaml`
-  already in the repository — is refused (D11 §2.1, §4.2). This is also why this package is the
-  one Webwork package outside `tom_webwork_core` that names `tom_github_api`
-  directly: the §6 issue store *owns* its client (it closes it on dispose), so
-  it cannot share the storage backend's.
+  already in the repository — is refused (D11 §2.1, §4.2). What this root still
+  decides is what the factory is built *over*: the key registry, the token
+  source, the journal medium under its data directory and the storage-backend
+  set the documents resolve through. This root names `tom_github_api` for the
+  direct GitHub storage tier (D3 §2.3); the issue store's own client is built
+  in the desktop package.
 - **`WebworkLocalFileActions`** — the shell's `WebworkShellActions` over the
   local filesystem (D3 §2). A locator is a path whose extension picks the
   format: `…/doc.webwork/` (bundle directory), `…/doc.webwork.zip`,
@@ -160,7 +166,11 @@ Within the hydration, the order is dictated by the D3 key hierarchy rather than
 by preference: **container → key store → key hydrate → groups**. The container's
 own key is not a P8 key — §1.4 mints it into the platform secret store precisely
 so the `keys` group can live *inside* the container — so hydrating the key
-controller first would find nothing and then unlock nothing. Three edges of this
+controller first would find nothing and then unlock nothing. The key store is
+**adopted**, not assigned (`WebworkKeyController.adoptStore`): a key the prompt
+was told to remember while the container was still opening is carried into
+the `keys` group, so "remember" ticked in the first seconds after launch is
+not lost at the next one. Three edges of this
 root reach outside the process and are therefore constructor parameters rather
 than literals (`aiTransports`, `secrets`, `dataDirectory`): probing a
 transport is a port scan, the real secret store is the platform keychain, and
@@ -391,16 +401,15 @@ import 'package:tom_webwork_core/tom_webwork_io.dart';
 // codec, the stores and `WebworkKeyProvider` from behind this entry point
 // (S26). The shell itself names none of them.
 import 'package:tom_webwork_core/tom_webwork_kdbx.dart';
-// The settings container and the token source over it: desktop host
-// capabilities this root shares with the Forge adapter.
+// The settings container, the token source over it and the D11 store
+// factory: desktop host capabilities this root shares with the Forge module.
 import 'package:tom_webwork_desktop/tom_webwork_desktop.dart';
 import 'package:tom_webwork_ui/tom_webwork_ui.dart';
 
 // In-package, because an application exports nothing. A file under `lib/`
-// writes these as relative imports; a file outside it, like this one, says
-// `package:tom_webwork_app/src/…` — the same libraries, addressed from where
+// writes this as a relative import; a file outside it, like this one, says
+// `package:tom_webwork_app/src/…` — the same library, addressed from where
 // the reader is standing.
-import 'package:tom_webwork_app/src/annotation_stores.dart';
 import 'package:tom_webwork_views/tom_webwork_views.dart';
 import 'package:tom_webwork_app/src/local_file_actions.dart';
 

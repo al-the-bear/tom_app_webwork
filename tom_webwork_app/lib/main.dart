@@ -12,7 +12,6 @@ import 'package:tom_webwork_scripts/tom_webwork_scripts.dart';
 import 'package:tom_webwork_desktop/tom_webwork_desktop.dart';
 import 'package:tom_webwork_ui/tom_webwork_ui.dart';
 
-import 'src/annotation_stores.dart';
 import 'src/audit_log.dart';
 import 'generated/summary_scopes.g.dart';
 import 'src/device_cache.dart';
@@ -267,10 +266,7 @@ class _WebworkAppState extends State<WebworkApp> {
     }
     final backup = await settings.startFresh(keepBackup: keepBackup);
     final keyStore = settings.keyStore;
-    if (keyStore != null) {
-      _keys.store = keyStore;
-      await _keys.hydrate();
-    }
+    if (keyStore != null) await _keys.adoptStore(keyStore);
     return backup;
   }
 
@@ -621,11 +617,11 @@ class _WebworkAppState extends State<WebworkApp> {
     // The `keys` group exists only once the container has been read; before
     // then the controller keeps its in-session store, which is the truthful
     // state rather than a stub that answers null for a key that is on disk.
+    // Adopted, not assigned: a key the prompt was told to remember while the
+    // container was still opening is carried into the group, so "remember"
+    // ticked in the first seconds after launch is not lost at the next one.
     final keyStore = settings.keyStore;
-    if (keyStore != null) {
-      _keys.store = keyStore;
-      await _keys.hydrate();
-    }
+    if (keyStore != null) await _keys.adoptStore(keyStore);
     if (!mounted) return;
     _settings = settings;
     // D3 §1.2 `identity`: who annotations are attributed to. Adopted rather

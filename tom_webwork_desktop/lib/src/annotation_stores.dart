@@ -1,14 +1,18 @@
-/// The D11 annotation-store factory for the standalone desktop app.
+/// The D11 annotation-store factory for the two desktop hosts.
 ///
-/// This is the one function that has to know all three backends, and it is in
-/// the **composition root** for the reason seam S26 exists: the three take
-/// three unrelated transports — a `WebworkBundleMedium`, a `WebworkStorage` plus a
+/// This is the one function that has to know all three backends, and it lives
+/// in the **desktop package** both desktop composition roots bind — the
+/// standalone `tom_webwork_app` and the Forge module in `tom_webwork_forge`
+/// — for the reason seam S26 exists: the three take three unrelated
+/// transports — a `WebworkBundleMedium`, a `WebworkStorage` plus a
 /// `WebworkKeyProvider`, a `GitHubApiClient` — and two of them sit behind
 /// non-default `tom_webwork_core` entry points. A shell that built them would
 /// drag `kdbx` and an HTTP stack into every build, including the web one that
 /// cannot link either. So `WebworkAnnotationController` takes a callback and
 /// this file supplies it, exactly as `WebworkLifecycleController.backends`
-/// takes its storage backends from here rather than defaulting them.
+/// takes its storage backends from a root rather than defaulting them. One
+/// builder with two callers, rather than a copy in each root: the seam audit
+/// (D11-5) names this package beside the roots for exactly this file.
 ///
 /// It never *chooses* a backend — `webworkResolveAnnotationBackend` already did that
 /// (D11 §5), inside the controller, from the settings. This only builds what
@@ -28,7 +32,7 @@ import 'package:tom_webwork_core/tom_webwork_io.dart';
 import 'package:tom_webwork_core/tom_webwork_kdbx.dart';
 import 'package:tom_webwork_ui/tom_webwork_ui.dart';
 
-/// Builds the store the desktop app uses for [scope] on [backend].
+/// Builds the store a desktop host uses for [scope] on [backend].
 ///
 /// It reads no settings. The §5 backend and the §4.2 form the settings ask
 /// for are both handed over by the controller, which is the one reader of the
@@ -254,7 +258,7 @@ Future<WebworkAnnotationStoreResult> _sidecarStore({
   );
 }
 
-/// The D11 §4.2 container-form conversion, for the desktop app.
+/// The D11 §4.2 container-form conversion, for the desktop hosts.
 ///
 /// Here rather than in the shell for exactly the reason the store factory is:
 /// `webworkConvertCollaborationContainer` is implemented over `package:kdbx` and sits

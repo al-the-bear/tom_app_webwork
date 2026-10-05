@@ -782,11 +782,13 @@ class WebworkAnnotationController extends ChangeNotifier {
         await store.dispose();
         rethrow;
       }
-      if (open.holders <= 0) {
+      if (open.holders <= 0 || _disposed) {
         // Every document that wanted this folder closed again while it was
-        // loading. The store is correct and useless; dropping it here is what
-        // keeps "the last document in a folder disposes exactly one store"
-        // true even when the last close beats the first load.
+        // loading — or the controller itself was disposed under the load, a
+        // Forge module deactivated with a document still opening (woneqrb1).
+        // The store is correct and useless; dropping it here is what keeps
+        // "the last document in a folder disposes exactly one store" true
+        // even when the last close beats the first load.
         await store.dispose();
         return;
       }
@@ -822,7 +824,9 @@ class WebworkAnnotationController extends ChangeNotifier {
       ));
     } finally {
       _openings.remove(scope);
-      notifyListeners();
+      // A controller disposed under the open has nobody left to tell, and a
+      // disposed `ChangeNotifier` refuses to be asked.
+      if (!_disposed) notifyListeners();
     }
   }
 

@@ -82,14 +82,31 @@ const contentTypePackages = <String>{
 ///
 /// `tom_webwork_desktop` is deliberately **not** one. It holds the host
 /// capabilities both desktop roots bind — the settings container, the secret
-/// store, the print path, the clipboard — and constructs no annotation store
-/// and no container codec, so by D11-5's own definition it decides nothing a
-/// root decides. Were it to start building one, D11-5 would name it, which is
-/// the point of keeping it off this list.
+/// store, the print path, the clipboard — and decides nothing a root decides:
+/// which backends, codecs and transports a build has is still each root's
+/// own statement. It is named separately, in [storeBuildingPackages], for the
+/// one thing it does build.
 const compositionRootPackages = <String>{
   'tom_webwork_app',
   'tom_webwork_web',
   'tom_webwork_forge',
+};
+
+/// The packages that may name a concrete annotation store or container codec
+/// (D11-5): the composition roots, and `tom_webwork_desktop`.
+///
+/// The desktop package is here because the two desktop roots hand their
+/// annotation controller the **same** three builders — the store factory,
+/// the §4.2 converter, the D28 §9 sync-unit factory — and one builder with two
+/// callers is the shape that keeps the Forge module and the standalone root
+/// from drifting into two factories with two refusal policies (woneqrb1). It
+/// still *chooses* nothing: the factory builds the backend the controller
+/// resolved from the settings pin, and refuses what it cannot build. The
+/// package is not a composition root and stays off [compositionRootPackages];
+/// a rule stated as "everywhere except a root" still reaches it.
+const storeBuildingPackages = <String>{
+  ...compositionRootPackages,
+  'tom_webwork_desktop',
 };
 
 /// The one package permitted to depend on an interpreter (arc §5 rule 4).
@@ -1729,7 +1746,7 @@ List<SeamViolation> auditAnnotationBackendChoice(String webworkRoot) {
     final name = pubspec.name;
     if (!name.startsWith('tom_webwork_')) continue;
     if (name == 'tom_webwork_core') continue; // declares them
-    if (compositionRootPackages.contains(name)) continue; // chooses them
+    if (storeBuildingPackages.contains(name)) continue; // builds them
     final lib = Directory(p.join(pubspec.directory, 'lib'));
     if (!lib.existsSync()) continue;
     for (final file in lib.listSync(recursive: true).whereType<File>()) {

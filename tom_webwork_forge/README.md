@@ -62,18 +62,49 @@ device file in the directory the host names, the container's key in the
 platform keychain — the same `WebworkAppSettings` the standalone root binds,
 from `tom_webwork_desktop`. The module moves its `WebworkKeyController` onto the
 container's `keys` group, so a key remembered at the prompt is committed there
-and opens the document on the next launch with no prompt. Every hosted
-document state binds its settings callbacks — sync, preferences, AI and agent
-tools, scripting — over that one object (`WebworkForgeHosting.settings`), and
-adopts each group once the container is read; a host whose states carry an
-annotation controller binds collaboration and identity through
-`WebworkForgeHosting.persistCollaboration` / `persistIdentity`. Opening a
-document registers its folder in the `locations` group, as the standalone open
-does. The Settings area shows the container's banner — writable, no key yet,
-locked (with start-fresh) or unreadable — and `settingsLoaded` completes once
-the container has been read. Without `openSettings` nothing persists, and each
-edit is reported "applied, but not saved". Nothing is ever written to Forge's
-configuration, module storage or secret store.
+and opens the document on the next launch with no prompt. **A key remembered
+before the container has opened is kept too**: the container opens after
+`activate` returns, and a document opened in that window prompts on the
+in-session store; the module holds what the prompt was told to remember and
+carries it into the `keys` group the moment the container is open
+(`WebworkKeyController.adoptStore`). The alternative — withholding the
+"remember" option until the container is open — was not taken, because a
+prompt that cannot offer it looks like a bug in the seconds a user is most
+likely to meet it. Every hosted document state binds its settings callbacks —
+preferences, AI and agent tools, scripting — over that one object
+(`WebworkForgeHosting.settings`), and adopts each group once the container is
+read; the session's sync and annotation controllers bind sync, collaboration
+and identity the same way, once. Opening a document registers its folder in
+the `locations` group, as the standalone open does. The Settings area shows the
+container's banner — writable, no key yet, locked (with start-fresh) or
+unreadable — and `settingsLoaded` completes once the container has been read.
+Without `openSettings` nothing persists, and each edit is reported "applied,
+but not saved". Nothing is ever written to Forge's configuration, module
+storage or secret store.
+
+## Collaboration when hosted
+
+A Forge session is one workspace, so the module builds on `activate` what the
+standalone root builds once per process: the session's document store
+(local-filesystem storage, the bundle and KDBX codecs), its D28 §9 sync loop
+over the D3 §4 commit journal, and **one `WebworkAnnotationController`** — a
+folder-scoped store per folder, shared by every document Forge has open in it.
+The stores are built by the D11 factory `tom_webwork_desktop` supplies to both
+desktop hosts (`webworkAnnotationStores`): the sidecar in either §4.2 form,
+GitHub Issues for a `github:` folder with a token in the container, and a
+refusal rather than a silent fallback when the configured backend cannot be
+built. The §4.2 converter and the collaboration sync units come from the same
+package, and a folder's container joins the session's loop through
+`trackUnit`, as the standalone shell's does. Pass `dataDirectory:` — in the
+production host the settings directory — and the D11 §7.3 annotation queue,
+the §7.1.1 unpushed queue and the commit journal live under it; without it they
+are in memory, which is honest rather than convenient. Every hosted state
+carries the controller, so the D11 §8.1 annotation panel (the `webwork.annotate`
+action, from the editor's frame or the Explorer row), the Collaboration view
+and the Collaboration and Identity settings sections are present in Forge as
+they are standalone. `deactivate` disposes the controller, the loop and the
+store; a document still opening at that moment closes its store rather than
+reporting to nobody.
 
 ## Print, copy with formatting, iCalendar export
 
@@ -111,7 +142,9 @@ views), so two Webwork tabs show two documents; closing a tab releases its
 state. The module contributes the `webwork.*` actions with shortcuts and
 context menus, five side-panel views (Explorer, Search, Outline, Boards,
 Collaboration), a status item and a settings panel — all following the active
-Webwork editor.
+Webwork editor. The Collaboration view and the two collaboration settings
+sections render over the session's annotation controller (see "Collaboration
+when hosted").
 
 **The actions are generated, not written here.** `sharedActions` is one
 `ForgeAction` per entry of `tom_webwork_ui`'s `webworkActions` table — the
@@ -255,5 +288,6 @@ Quest context: `_ai/quests/webwork/` (D12, the Forge integration spec; D2 §7 fo
 the history it routes to; constraint 3 for the direction the dependency runs).
 
 Status: 0.1.0 — the Forge-integration surface is built and guarded: the editor, the module,
-hosted keys and settings in Webwork's own container, and the print, copy and
-export commands.
+hosted keys and settings in Webwork's own container, the session's
+collaboration controller and sync loop, early remembered keys, and the print,
+copy and export commands.
