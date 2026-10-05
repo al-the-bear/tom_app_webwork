@@ -694,11 +694,21 @@ more than one document at once:
 - **Settings storage (D3 §1.3/§1.4)** — `WebworkSettingsStorageStatus`, set by
   the composition root once it has tried to open the settings container, and
   `WebworkSettingsStorageBanner`, which the Settings area leads with whenever
-  edits there cannot be kept: no key yet, not kept by this build (the browser),
-  locked, or unreadable — each said differently, because what follows differs.
-  A locked container offers the confirmed start-fresh the root supplies, which
-  keeps the old file beside the new one unless the user declines; afterwards
-  the banner says where the old file went.
+  edits there cannot be kept: no key yet, key unavailable, not kept by this
+  build (the browser), locked, or unreadable — each said differently, because
+  what follows differs. A locked container offers the confirmed start-fresh
+  the root supplies, which keeps the old file beside the new one unless the
+  user declines; afterwards the banner says where the old file went. **Key
+  unavailable** (woneqrb9) is the device's secret store not answering the
+  D3 §1.4 bootstrap: the banner says the store could not be reached, that
+  settings edited this session are not saved and a remembered key is kept
+  only until Webwork closes, and that documents are unaffected, and it
+  carries a "Try again" (`webwork-settings-retry-key`) that runs the root's
+  `onRetry` and adopts the state it answers — writable when the store now
+  answers and the key opens the file, locked or unreadable when the store
+  answers but the container does not, unchanged (said in a snack bar) when
+  the store still cannot be asked. `retrying` disables the button while one
+  is in flight. WONEQRB9-9/10.
 - **Diagnostics (D3 §7.1)** — `WebworkDiagnosticsLog`, a port saying where
   this build's rolling log is, whether it stopped and at what level it keeps
   lines, with a request to reveal it and one to set the level. The Settings

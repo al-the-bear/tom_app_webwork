@@ -440,6 +440,7 @@ class WebworkForgeModule extends ForgeModule {
               state: WebworkSettingsStorageState.keyPending,
               location: settingsLocation,
               onStartFresh: _startFreshSettings,
+              onRetry: _retrySettings,
             );
 
   /// The Forge host's shell actions, built on [activate] from the shell's
@@ -559,10 +560,12 @@ class WebworkForgeModule extends ForgeModule {
         settings = await open(_keyProvider, _diagnostics);
         await settings.hydrate();
       } catch (error) {
-        // The bootstrap reaches the platform keychain; a keychain that refuses
-        // is this case, and it is reported rather than absorbed.
-        // The catalogued name for a container that would not open (D3 §7);
-        // here the bootstrap itself failed, so there may be no file yet.
+        // A keychain that refuses is no longer this case: the bootstrap
+        // absorbs it as `keyUnavailable` (woneqrb9) and the banner offers a
+        // retry. What still reaches here is the device file — a directory
+        // that cannot be read or written — and it is reported rather than
+        // absorbed, under the catalogued name for a container that would not
+        // open (D3 §7); the bootstrap itself failed, so there may be no file.
         _diagnostics.log(WebworkDiagnosticEvent(
           operation: 'settings.container.unreadable',
           level: WebworkDiagnosticLevel.warn,
@@ -594,6 +597,33 @@ class WebworkForgeModule extends ForgeModule {
     } finally {
       if (!loaded.isCompleted) loaded.complete();
     }
+  }
+
+  /// The banner's "Try again" over a secret store that could not be asked
+  /// (woneqrb9): the §1.4 bootstrap again and, if the store now answers, the
+  /// container read and every hosted state told, as [_loadSettings] tells
+  /// them. The `keys` group is adopted too, so a key remembered while the
+  /// store was down is carried into it. Hosted, the sentence goes to Forge's
+  /// notifications as the load-time notices do.
+  Future<WebworkSettingsStorageState> _retrySettings() async {
+    final settings = _settings;
+    if (settings == null) {
+      throw StateError('The settings container has not been opened yet.');
+    }
+    await settings.retryBootstrap();
+    final keyStore = settings.keyStore;
+    if (keyStore != null) await keys.adoptStore(keyStore);
+    _session?.adopt(settings);
+    for (final editor in _open.values) {
+      webworkForgeAdoptSettings(editor.app, settings);
+    }
+    final shell = _shell;
+    for (final notice in settings.takeNotices()) {
+      if (shell != null) {
+        unawaited(shell.notifications.showWarning(notice.message));
+      }
+    }
+    return settings.storageState;
   }
 
   /// The banner's confirmed start-fresh: a new container in place of a locked

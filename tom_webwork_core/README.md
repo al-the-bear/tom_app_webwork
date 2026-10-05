@@ -2040,6 +2040,9 @@ map is **data**: nothing is interpolated into a sentence on the way in.
 | `settings.group.unreadable` | warn | the desktop root | One settings group could not be read: `group`, `reason` |
 | `settings.write.locked`, `settings.write.unreadable` | warn | the desktop root | A settings write was refused: `locator`, `action`, `reason` |
 | `settings.container.reset` | warn | the desktop root | A locked settings container was replaced with fresh settings, confirmed in the Settings area: `locator`, `backup` when the old file was kept |
+| `settings.key.unavailable` | warn | the desktop root | The D3 §1.4 secret store could not be asked, so the session runs on in-memory settings until the Settings area's "Try again" finds it answering (woneqrb9): `locator`, `step` (`read` / `write`), `error` (the failure's type), `code` (the platform's, when it gave one) — never the secret, and never the store's message |
+| `token.session` | info | the standalone root | A credential the process was launched with (`WEBWORK_GITHUB_TOKEN`, woneqrb8) is held for the session and never written: `host`, `source` (`environment`) |
+| `launch.open`, `launch.open.failed` | info, warn | the standalone root | A document named on the command line was opened at launch, or was not — a key or token it would have had to prompt for, or a storage failure — and the reason was said (woneqrb8): `locator` |
 
 ## Settings (D3 §1)
 
@@ -2143,6 +2146,8 @@ to type one without reading — and losing it loses only the settings, because
 documents carry their own P8 keys. `ensure()` is idempotent and writes the
 device file only when the handle changed, so a wiped keychain re-mints the
 secret without orphaning a handle a restored keychain might have brought back.
+
+A secret store that cannot be *asked* — a locked or denied keychain, a missing entitlement, a channel that errored — is a different situation from a miss, which the bootstrap handles by minting. The bootstrap raises it as `WebworkSecretStoreException`, naming the call that failed (`WebworkSecretStoreStep.read` / `.write`) and carrying the store's own exception as `cause`, so a host can tell it from a container that would not open without this package naming any platform's exception type. The desktop hosts absorb it as a settings state (`keyUnavailable`) and log its type and code (WONEQRB9-1..4, woneqrb9).
 
 The **P8 key port** (`WebworkKeyMaterial`, `WebworkKeyStore`,
 `WebworkKeyRegistry`) lives here rather than in the shell for the same reason:

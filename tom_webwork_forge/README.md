@@ -76,8 +76,14 @@ preferences, AI and agent tools, scripting — over that one object
 read; the session's sync and annotation controllers bind sync, collaboration
 and identity the same way, once. Opening a document registers its folder in
 the `locations` group, as the standalone open does. The Settings area shows the
-container's banner — writable, no key yet, locked (with start-fresh) or
-unreadable — and `settingsLoaded` completes once the container has been read.
+container's banner — writable, no key yet, key unavailable (with "Try again"),
+locked (with start-fresh) or unreadable — and `settingsLoaded` completes once
+the container has been read. A secret store that cannot be asked (a locked or
+denied keychain) activates the module all the same: the container object is
+there without its key, the sentence goes once to Forge's notifications, every
+hosted state's Settings panel — the module's config panel — leads with the
+state, and "Try again" re-runs the bootstrap and tells every open document
+about the container it opened (woneqrb9; WONEQRB9-13..15).
 Without `openSettings` nothing persists, and each edit is reported "applied,
 but not saved". Nothing is ever written to Forge's configuration, module
 storage or secret store.

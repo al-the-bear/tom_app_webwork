@@ -21,12 +21,30 @@ implementation.
   design**: the container holds tokens and P8 keys, so D3 §1.3 forbids an
   unencrypted copy, and until a key exists user settings cannot be stored at
   all. Every write reports whether it landed, and `storageState` says for the
-  whole session which state the container is in — writable, no key yet, locked
-  (a key the file refuses) or unreadable. The locked case offers `startFresh`,
-  confirmed by the user and refused by the container unless the file really
-  does not open. A container it cannot open is **reported, not absorbed**: both
-  exits log an event and queue a sentence (`takeNotices`) that says the
-  documents are unaffected.
+  whole session which state the container is in — writable, no key yet, key
+  unavailable (the secret store could not be asked), locked (a key the file
+  refuses) or unreadable. The locked case offers `startFresh`, confirmed by
+  the user and refused by the container unless the file really does not open.
+  A container it cannot open is **reported, not absorbed**: both exits log an
+  event and queue a sentence (`takeNotices`) that says the documents are
+  unaffected.
+- **A secret store that fails is a state, not a crash (woneqrb9).** The §1.4
+  bootstrap reaches the platform keychain, and a keychain can be locked or
+  denied, missing an entitlement, or behind a channel that errors. `local`
+  never throws for it: the object comes back in `keyUnavailable`, one
+  `settings.key.unavailable` event is logged (the step, the failure's type and
+  the platform's code — never the secret, never the store's message), one
+  notice is queued, and the session runs on in-memory settings — every group
+  at its defaults, every write applied and reported unsaved. `retryBootstrap`
+  (the Settings banner's "Try again") asks the store again and, if it answers,
+  reads the container as a launch would; a retry it still refuses logs again
+  but queues nothing new, because the notice is once per *episode*, not per
+  attempt. **A key the user asks to remember while the store is down is kept
+  for the session and reported as not saved** — the `keys` group does not
+  exist, so the key controller keeps its in-session store, the shape woneqrb1
+  gave early keys — and a successful retry's `keyStore` is adopted by the
+  root, which carries it into the container. Pinned by WONEQRB9-5..8 on the
+  mocked `flutter_secure_storage` channel.
 
   Each D3 §1.2 group — `sync`, `collaboration`, `identity`, `preferences`,
   `ai`, `agentTools`, `scripting`, `locations` — is hydrated **independently**
@@ -70,7 +88,8 @@ implementation.
   holds is the settings container's master key, under
   `webwork.settingsKey.<handle>`. Tested against the plugin's method channel
   (WONEQR36-B23, -B24): a miss is `null`, and a keychain failure surfaces as
-  the `PlatformException` rather than as a miss. **On macOS it asks for the
+  the `PlatformException` rather than as a miss — which the bootstrap above
+  turns into `keyUnavailable` (WONEQRB9-5..8). **On macOS it asks for the
   login keychain** (`MacOsOptions(usesDataProtectionKeychain: false)`). The
   plugin's default, the data-protection keychain, needs a
   `keychain-access-groups` entitlement, and Xcode refuses that entitlement on

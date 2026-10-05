@@ -74,16 +74,31 @@ class WebworkSettingsBootstrap {
   /// The container is returned unloaded. Whether it opens is a separate
   /// question from whether a key exists, and conflating them here would hide
   /// exactly the case §1.4 cares about — a key that no longer matches the file.
+  ///
+  /// **A secret store that fails raises [WebworkSecretStoreException]**, for
+  /// either call, in place of what the store threw. A miss is an answer the
+  /// store gives (null) and is handled here by minting; a store that could not
+  /// be asked at all — a locked or denied keychain, a missing entitlement, a
+  /// channel that errored — is a different situation, and the host that
+  /// catches it needs to know which call failed and what the platform said,
+  /// without this package naming any platform's exception type.
   Future<WebworkSettingsContainer> ensure({String? message}) async {
     if (!device.isLoaded) await device.load();
 
     final storedHandle = device.settingsKeyHandle;
     final handle = storedHandle ?? const Uuid().v4();
 
-    var secret = await secrets.read(handle);
+    var secret = await _ask(
+      WebworkSecretStoreStep.read,
+      () => secrets.read(handle),
+    );
     if (secret == null || secret.isEmpty) {
-      secret = mintSecret();
-      await secrets.write(handle, secret);
+      final minted = mintSecret();
+      await _ask(
+        WebworkSecretStoreStep.write,
+        () => secrets.write(handle, minted),
+      );
+      secret = minted;
     }
 
     if (storedHandle == null) {
@@ -101,6 +116,25 @@ class WebworkSettingsBootstrap {
       keys: keys,
       format: format,
     );
+  }
+
+  /// Runs one secret-store call, wrapping whatever it throws as a
+  /// [WebworkSecretStoreException] that names [step].
+  ///
+  /// `Object` is caught on purpose: the store is a port whose implementations
+  /// throw their platform's exceptions, which this package cannot name. The
+  /// cause travels with the wrapper, so nothing is lost — only typed.
+  static Future<T> _ask<T>(
+    WebworkSecretStoreStep step,
+    Future<T> Function() call,
+  ) async {
+    try {
+      return await call();
+    } on WebworkSecretStoreException {
+      rethrow;
+    } on Object catch (error, stack) {
+      Error.throwWithStackTrace(WebworkSecretStoreException(step, error), stack);
+    }
   }
 
   /// A fresh device key: [secretBytes] cryptographically random bytes, base64url

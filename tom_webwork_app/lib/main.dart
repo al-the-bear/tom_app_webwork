@@ -313,7 +313,28 @@ class _WebworkAppState extends State<WebworkApp> {
     location:
         '${widget.dataDirectory}/${WebworkSettingsContainer.fileName}',
     onStartFresh: _startFreshSettings,
+    onRetry: _retrySettings,
   );
+
+  /// The banner's "Try again" over a secret store that could not be asked
+  /// (woneqrb9): the §1.4 bootstrap again and, if the store now answers, the
+  /// container read and every group adopted as a launch adopts them. The
+  /// `keys` group is adopted too, so a key remembered while the store was
+  /// down is carried into it rather than left in the session store.
+  Future<WebworkSettingsStorageState> _retrySettings() async {
+    final settings = _settings;
+    if (settings == null) {
+      throw StateError('The settings container has not been opened yet.');
+    }
+    await settings.retryBootstrap();
+    for (final notice in settings.takeNotices()) {
+      _app.reportNotice(notice);
+    }
+    final keyStore = settings.keyStore;
+    if (keyStore != null) await _keys.adoptStore(keyStore);
+    if (mounted) _adoptSettings(settings);
+    return settings.storageState;
+  }
 
   /// The banner's confirmed start-fresh: a new container in place of a locked
   /// one, and the `keys` group re-read from it so a document key typed from
@@ -697,6 +718,16 @@ class _WebworkAppState extends State<WebworkApp> {
     if (keyStore != null) await _keys.adoptStore(keyStore);
     if (!mounted) return;
     _settings = settings;
+    _adoptSettings(settings);
+    _bindDeviceTheme(settings.device);
+    await _restoreLayout(settings.device);
+    await _openOnLaunch();
+    await _reconcileLogLocation(settings);
+  }
+
+  /// Hands each D3 §1.2 group to the object that runs on it — on launch, and
+  /// again after a retried bootstrap has read the container (woneqrb9).
+  void _adoptSettings(WebworkAppSettings settings) {
     // D3 §1.2 `identity`: who annotations are attributed to. Adopted rather
     // than applied, so reading the container does not immediately commit it
     // back — the same distinction the sync group makes two lines down. Absent
@@ -738,10 +769,6 @@ class _WebworkAppState extends State<WebworkApp> {
     // app (no settings surface writes it yet), so there is no round trip to
     // avoid.
     _app.scripts.adoptSettings(settings.scripting);
-    _bindDeviceTheme(settings.device);
-    await _restoreLayout(settings.device);
-    await _openOnLaunch();
-    await _reconcileLogLocation(settings);
   }
 
   /// Opens the documents named on the command line (woneqrb8), after the
