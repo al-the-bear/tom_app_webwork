@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 
 import '../actions/action_focus.dart';
+import 'history_commands.dart';
 import 'render_scope.dart';
 import 'rich_text_commands.dart';
 
@@ -158,6 +159,23 @@ class WebworkContentViewContext {
   /// read-only, and there is nothing in them to format.
   final ValueChanged<WebworkRichTextCommandSink?> onRichTextBody;
 
+  /// The document's D2 §7 history, for the undo and redo keys a body answers
+  /// itself — or null where the body has no history to reach.
+  ///
+  /// A body that comes with an editor package keeps **no history of its
+  /// own**: the shell records every write on one stack per document, and a
+  /// second stack inside the body is an undo of a different record (D6 §4).
+  /// The body's undo and redo keys call this sink instead, and the body
+  /// reconciles with what the stack wrote, as it does for any write it did
+  /// not make.
+  ///
+  /// Bound only for a tab's body, which is the rendering a user edits. Null
+  /// for an embed and a merge pane: the first is read-only, and the second
+  /// edits a resolution that is not the document's history to record. A body
+  /// given no sink answers its undo keys with nothing and lets them pass to
+  /// the shell, whose own binding reaches the active tab's history.
+  final WebworkHistoryCommandSink? history;
+
   /// Asks the shell to embed a section into [section] (D6 §3.2), after the
   /// block named, or at the end when it names none. Null when there is no
   /// shell to ask.
@@ -216,6 +234,7 @@ class WebworkContentViewContext {
     this.author = WebworkIdentity.unknownAuthorId,
     this.onBlockSelected = _discardBlockSelection,
     this.onRichTextBody = _discardRichTextBody,
+    this.history,
     this.onEmbedSection,
     this.onFrameCommands,
     this.onActionFocus = _discardActionFocus,

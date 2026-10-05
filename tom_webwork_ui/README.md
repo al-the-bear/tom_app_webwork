@@ -471,6 +471,15 @@ more than one document at once:
   and two histories would need an ordering between them that neither could see. The buttons are **present but
   disabled** when there is nothing to reverse rather than hidden, so the bar's
   geometry does not shift under the pointer as a document's history grows.
+  A body built on an editor package keeps **no history of its own** (D6 §4):
+  its undo and redo keys go to a `WebworkHistoryCommandSink`
+  (`WebworkAppState.historyFor`, bound on a tab's
+  `WebworkContentViewContext.history` and null for an embed and a merge
+  pane), which answers through the same `undo` / `redo` calls — so a key
+  pressed inside a body is a third way to ask for the one history, not a
+  second history, in the standalone shell and hosted in Forge alike
+  (`test/woneqrb12_one_history_shell_test.dart`;
+  `tom_webwork_forge/test/woneqrb12_forge_one_history_test.dart`).
 - **Boards area (D8 §9)** — `WebworkBoardsPanel`, the cross-cutting view: every
   `kanban` section and every todo in the **open set**, not the active document's.
   Grouped by document, filterable through the §5.2 facet vocabulary (status —

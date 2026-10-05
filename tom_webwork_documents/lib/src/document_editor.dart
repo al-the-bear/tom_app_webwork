@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math';
 
 import 'package:appflowy_editor/appflowy_editor.dart';
 import 'package:collection/collection.dart';
@@ -8,6 +9,7 @@ import 'package:tom_webwork_ui/tom_webwork_ui.dart';
 
 import 'blocks_codec.dart';
 import 'code_block.dart';
+import 'editor_state.dart';
 import 'embed_block.dart';
 import 'page_break_block.dart';
 import 'rich_text_sink.dart';
@@ -21,7 +23,24 @@ import 'rich_text_sink.dart';
 /// `tom_webwork_documents`' own tests passed throughout, because they stood the
 /// editor up themselves.
 ///
-/// Three properties are the design.
+/// Four properties are the design.
+///
+/// **It keeps one history, the document's.** The editor package records every
+/// transaction on an `UndoManager` of its own and answers Cmd/Ctrl+Z from it,
+/// which beside the shell's per-document `WebworkUndoStack` (D2 §7) is a
+/// second history: it rewinds the editor's derived copy out of step with the
+/// model, and it cannot know what the shell grouped with a write — an embed
+/// block deleted and undone from the package's record came back without its
+/// child slot (D6 §3.3). So the editor's state is a [WebworkEditorState],
+/// which records nothing, and the package's undo and redo shortcuts are
+/// replaced by [commandShortcutsFor]'s, which hand the keys to the
+/// [WebworkContentViewContext.history] sink the shell binds — the same call
+/// the icon bar, the shell's own Ctrl-Z and Forge's `forge.edit.undo` make.
+/// The reversal is then a write the editor did not make, and the reconcile
+/// below shows it; the caret is put back where it can be
+/// ([webworkSelectionAfterReload]) and the editor keeps the focus, so typing
+/// goes on after an undo. With no sink bound the keys are left unhandled and
+/// pass to the shell's binding.
 ///
 /// **Every transaction is written through**, not debounced. A debounce buys a
 /// tidier undo stack and pays for it with a window in which the editor holds
@@ -80,6 +99,42 @@ class WebworkDocumentEditor extends StatefulWidget {
     ];
   }
 
+  /// The key of the undo shortcut [commandShortcutsFor] binds.
+  static const undoShortcutKey = 'webwork.undo';
+
+  /// The key of the redo shortcut [commandShortcutsFor] binds.
+  static const redoShortcutKey = 'webwork.redo';
+
+  /// The editor's command shortcuts: the package's standard set with its
+  /// undo and redo replaced by two that call [reverse] — with `false` for an
+  /// undo and `true` for a redo — and answer with its result.
+  ///
+  /// Both platform spellings are bound on every platform, as the shell binds
+  /// them: Ctrl-Z and Cmd-Z undo; Ctrl-Shift-Z, Cmd-Shift-Z and Ctrl-Y redo.
+  /// The shell is one build across macOS, Linux, Windows and web, and an
+  /// editor that answered one spelling where the shell answers both would
+  /// send the other spelling past itself to a different handler.
+  static List<CommandShortcutEvent> commandShortcutsFor(
+    KeyEventResult Function(bool redo) reverse,
+  ) =>
+      [
+        CommandShortcutEvent(
+          key: undoShortcutKey,
+          getDescription: () => 'Undo',
+          command: 'ctrl+z,cmd+z',
+          handler: (_) => reverse(false),
+        ),
+        CommandShortcutEvent(
+          key: redoShortcutKey,
+          getDescription: () => 'Redo',
+          command: 'ctrl+shift+z,cmd+shift+z,ctrl+y',
+          handler: (_) => reverse(true),
+        ),
+        for (final event in standardCommandShortcutEvents)
+          if (event.key != undoCommand.key && event.key != redoCommand.key)
+            event,
+      ];
+
   @override
   State<WebworkDocumentEditor> createState() => _WebworkDocumentEditorState();
 }
@@ -88,6 +143,11 @@ class _WebworkDocumentEditorState extends State<WebworkDocumentEditor> {
   static const _codec = WebworkBlocksCodec();
 
   late EditorState _editorState;
+
+  /// The command shortcuts, built once: their handlers read the history sink
+  /// from the context at the keystroke, so a rebinding needs no rebuild.
+  late final List<CommandShortcutEvent> _commands =
+      WebworkDocumentEditor.commandShortcutsFor(_reverse);
 
   /// This body, as the formatting group commands it; null for a read-only or
   /// unreadable one, which has nothing to format.
@@ -127,8 +187,48 @@ class _WebworkDocumentEditorState extends State<WebworkDocumentEditor> {
     // Somebody else wrote this section. Reload rather than merge: the editor
     // holds a *derived* copy, so the section is the authority and there is
     // nothing here worth preserving against it.
+    //
+    // Except the caret. An undo pressed inside the editor is such a write,
+    // and the reload stands up a new keyboard service with a new focus node:
+    // without this the user's own Ctrl-Z would drop the focus and the caret
+    // and the next keystroke would go nowhere. The selection is kept only
+    // when the keyboard really is in this editor — an undo from the icon bar
+    // blurred it, and the button keeps the focus it took.
+    final previous = _editorState.selection;
+    final focused =
+        previous != null && webworkFocusedEditingSurface(within: context) != null;
     _dispose();
     _load();
+    if (focused) _restoreAfterReload(previous);
+  }
+
+  /// Puts the caret back after a reload, where [webworkSelectionAfterReload]
+  /// says it can go, and with it the focus.
+  ///
+  /// After the frame, because the reloaded editor's keyboard service is built
+  /// by it, and the service is what turns a `uiEvent` selection into a focus
+  /// request and an attached text input.
+  void _restoreAfterReload(Selection previous) {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted || _unreadable != null) return;
+      final selection =
+          webworkSelectionAfterReload(previous, _editorState.document);
+      if (selection == null) return;
+      unawaited(_editorState.updateSelectionWithReason(
+        selection,
+        reason: SelectionUpdateReason.uiEvent,
+      ));
+    });
+  }
+
+  /// Answers an undo or redo key: hands it to the shell's history sink, or
+  /// leaves it unhandled where none is bound, so that it reaches the shell's
+  /// own binding.
+  KeyEventResult _reverse(bool redo) {
+    final history = widget.data.history;
+    if (history == null) return KeyEventResult.ignored;
+    unawaited(redo ? history.redo() : history.undo());
+    return KeyEventResult.handled;
   }
 
   void _load() {
@@ -149,7 +249,7 @@ class _WebworkDocumentEditorState extends State<WebworkDocumentEditor> {
       _written = null;
       return;
     }
-    _editorState = EditorState(document: document);
+    _editorState = WebworkEditorState(document: document);
     _written = Map<String, Object?>.from(widget.data.section.content);
     _editorState.selectionNotifier.addListener(_reportSelection);
     if (!widget.data.readOnly) {
@@ -286,6 +386,7 @@ class _WebworkDocumentEditorState extends State<WebworkDocumentEditor> {
       editorState: _editorState,
       editable: !widget.data.readOnly,
       characterShortcutEvents: _characterShortcuts(),
+      commandShortcutEvents: _commands,
       blockComponentBuilders: {
         ...standardBlockComponentBuilderMap,
         // The two D6 §2.2 blocks the editor package does not draw. Without
@@ -312,6 +413,62 @@ class _WebworkDocumentEditorState extends State<WebworkDocumentEditor> {
       },
     );
   }
+}
+
+/// Where the caret goes after the editor reloads over [document], given the
+/// selection [previous] it had before — or null when the document has no
+/// block to put it in.
+///
+/// The decision, in order:
+///
+/// - **The block is still there.** A text block keeps the caret at its
+///   offset, clamped to the text it now holds; a range stays a range when its
+///   end is also still there and in reach, and collapses to its start when it
+///   is not. A block without text — an embed, a divider — is selected whole,
+///   as the editor selects it.
+/// - **The block is gone** — an undo of its insertion, say. The caret goes to
+///   the end of the nearest text block before it, which is where the user was
+///   typing from; with none before it, to the start of the first block.
+///
+/// The shell's stack reverses a model write and holds no editor selection, so
+/// the selection the undone transaction had is not known here; the one the
+/// user had at the keystroke, kept where it can be, is the honest answer.
+Selection? webworkSelectionAfterReload(Selection previous, Document document) {
+  final node = document.nodeAtPath(previous.start.path);
+  if (node != null) {
+    final delta = node.delta;
+    if (delta == null) {
+      return Selection.single(path: node.path, startOffset: 0, endOffset: 1);
+    }
+    final start = Position(
+      path: node.path,
+      offset: min(previous.start.offset, delta.length),
+    );
+    if (previous.isCollapsed) return Selection.collapsed(start);
+    final endDelta = document.nodeAtPath(previous.end.path)?.delta;
+    return endDelta != null && previous.end.offset <= endDelta.length
+        ? Selection(start: start, end: previous.end)
+        : Selection.collapsed(start);
+  }
+  for (var path = _pathBefore(previous.start.path);
+      path != null;
+      path = _pathBefore(path)) {
+    final delta = document.nodeAtPath(path)?.delta;
+    if (delta != null) {
+      return Selection.collapsed(Position(path: path, offset: delta.length));
+    }
+  }
+  final first = document.root.children.firstOrNull;
+  return first == null ? null : Selection.collapsed(Position(path: first.path));
+}
+
+/// The path before [path] in a walk back: the previous sibling, else the
+/// parent, else null at the first root block.
+List<int>? _pathBefore(List<int> path) {
+  if (path.isEmpty) return null;
+  if (path.last > 0) return [...path.sublist(0, path.length - 1), path.last - 1];
+  final parent = path.sublist(0, path.length - 1);
+  return parent.isEmpty ? null : parent;
 }
 
 /// A `text` body the D6 codec could not read, shown rather than opened.

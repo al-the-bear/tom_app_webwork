@@ -193,6 +193,10 @@ class _WebworkSectionEditorState extends State<WebworkSectionEditor> {
           // D12 §3.3: where the user is in the body, for the action table.
           onActionFocus: (focus) => _deferred(() =>
               app.reportBodyFocus(tab.documentLocator, section.id, focus)),
+          // D2 §7, D6 §4: the body's own undo and redo keys reach the
+          // document's one history — the icon bar's, the shell's Ctrl-Z's
+          // and Forge's `forge.edit.undo`'s — and no history of the body's.
+          history: app.historyFor(tab.documentLocator),
           onRichTextBody: (body) => _deferred(() {
             if (body == null) {
               final held =

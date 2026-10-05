@@ -18,6 +18,7 @@ export 'src/content/content_view_registry.dart';
 export 'src/content/embed_ref.dart';
 export 'src/content/render_scope.dart';
 export 'src/content/editing_surface.dart';
+export 'src/content/history_commands.dart';
 export 'src/content/rich_text_commands.dart';
 export 'src/content/section_renderer.dart';
 export 'src/content/sheet_shift_flow.dart';

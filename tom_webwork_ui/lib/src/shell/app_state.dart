@@ -8,6 +8,7 @@ import '../ai/ai_controller.dart';
 import '../collaboration/annotation_controller.dart';
 import '../collaboration/annotation_editors.dart';
 import '../content/content_view_registry.dart';
+import '../content/history_commands.dart';
 import '../content/render_scope.dart';
 import '../content/rich_text_commands.dart';
 import '../controller/workspace_controller.dart';
@@ -553,6 +554,19 @@ class WebworkAppState extends ChangeNotifier {
 
   /// Re-applies the newest undone entry of [locator]'s history.
   Future<void> redo(String locator) => _reverse(locator, (s) => s.redo());
+
+  /// [locator]'s history as a tab's body reaches it from its own undo and
+  /// redo keys (D6 §4, `WebworkContentViewContext.history`), or null when the
+  /// locator is not open.
+  ///
+  /// The sink answers through [undo] and [redo] — the calls the icon bar, the
+  /// shell's `CallbackShortcuts` and Forge's `forge.edit.undo` make — so a key
+  /// pressed inside a body is a third way to ask for the one history, not a
+  /// second history. It reads the stack through [undoFor] on every call rather
+  /// than holding it, for the reason [_bindModel] gives: re-opening the locator
+  /// binds a new stack, and a held one would outlive its model.
+  WebworkHistoryCommandSink? historyFor(String locator) =>
+      _undo.containsKey(locator) ? _DocumentHistorySink(this, locator) : null;
 
   /// The save a script's `document.save()` reaches (D32 §2.2): the
   /// lifecycle's, the D3 path the Save button takes — commit, advance the
@@ -1117,4 +1131,25 @@ class _WebworkAppScope extends InheritedWidget {
   // Always re-notify dependents.
   @override
   bool updateShouldNotify(_WebworkAppScope oldWidget) => true;
+}
+
+/// [WebworkAppState.historyFor]'s answer: one document's D2 §7 stack behind
+/// the seam a body's undo and redo keys use.
+class _DocumentHistorySink implements WebworkHistoryCommandSink {
+  const _DocumentHistorySink(this._app, this._locator);
+
+  final WebworkAppState _app;
+  final String _locator;
+
+  @override
+  bool get canUndo => _app.undoFor(_locator)?.canUndo ?? false;
+
+  @override
+  bool get canRedo => _app.undoFor(_locator)?.canRedo ?? false;
+
+  @override
+  Future<void> undo() => _app.undo(_locator);
+
+  @override
+  Future<void> redo() => _app.redo(_locator);
 }
