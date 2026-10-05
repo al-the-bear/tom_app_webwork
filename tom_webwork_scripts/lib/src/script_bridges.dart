@@ -217,6 +217,9 @@ final List<WebworkScriptGlobal> webworkScriptGlobals = [
       // The root is never a password section, so its model section is the
       // live one and names the run's replica.
       document: scope().context.document.root.rawSection.document,
+      // D34 §5.4: a sheet reference resolves from the run's document through
+      // the run's resolver — inside a worker, the replica and nothing else.
+      resolver: scope().context.dom.resolver,
     ),
   ),
   WebworkScriptGlobal(

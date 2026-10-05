@@ -53,6 +53,15 @@ String webworkAbsoluteLocator({required String base, required String ref}) {
   return '$prefix${p.posix.normalize(joined)}';
 }
 
+/// Whether [locator] names its document without reference to any holder: a
+/// scheme (`github:…`, `mem:…`) or an absolute path. Such a locator is kept as
+/// written wherever a reference is rewritten for another holder — a relative
+/// one is re-relativized, an absolute one stays absolute.
+bool webworkLocatorIsAbsolute(String locator) =>
+    _scheme.hasMatch(locator) || locator.startsWith('/');
+
+final _scheme = RegExp(r'^[A-Za-z][A-Za-z0-9+.-]*:');
+
 /// The backend name of a locator with no `<scheme>:` prefix: the local
 /// filesystem (D3 §2.2).
 const webworkLocalBackend = 'local';

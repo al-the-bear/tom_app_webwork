@@ -39,6 +39,7 @@ library;
 import 'dart:math' as math;
 
 import '../model/document.dart';
+import '../model/ref_resolver.dart';
 import '../model/ref.dart';
 import '../model/section.dart';
 import 'formula_engine.dart';
@@ -640,25 +641,34 @@ FormulaValue formulaBlank() => FormulaBlank.instance;
 FormulaValue formulaErrorOf(FormulaErrorCode code) => FormulaError(code);
 
 /// The sheet a D7 §2.3 unified reference names, as a lowered formula reads it
-/// (D34 §5.2 `sheet`), resolved through [document].
+/// (D34 §5.2 `sheet`), resolved **from [document]** through [resolver] — the
+/// way `SheetEngine` resolves a reference a cell holds: a locator is relative
+/// to the document that holds it (D1 §4.1), and the sheet it names reads its
+/// own references from its own document through the same resolver.
 ///
 /// A reference that does not resolve to a spreadsheet is a sheet every cell of
 /// which is `#REF!` — §2.3's answer for an unresolvable target, and not a
-/// throw, because a formula is not allowed to abort.
+/// throw, because a formula is not allowed to abort. A document [resolver]
+/// does not hold is one such: the sheet reads as `#REF!` throughout, the same
+/// answer the grid gives for a reference into an unopened document.
 WebworkFormulaSheetReference formulaSheet(
   String unifiedReference, {
   WebworkDocument? document,
+  WebworkDocumentResolver resolver = const WebworkNoExternalDocuments(),
 }) {
   WebworkSection? target;
   try {
-    target = document?.resolveRef(WebworkRef.parse(unifiedReference));
+    target = document?.resolveRef(
+      WebworkRef.parse(unifiedReference),
+      resolver: resolver,
+    );
   } on FormatException {
     target = null;
   }
   return WebworkFormulaSheetReference._(
     target == null || target.type != WebworkSectionType.spreadsheet
         ? null
-        : SheetEngine.forSection(target),
+        : SheetEngine.forSection(target, resolver: resolver),
   );
 }
 
@@ -816,10 +826,21 @@ const Set<String> webworkFormulaConstructorNames = {
 /// A script computes with it; it changes the document through the D32 §2.4
 /// views.
 class WebworkFormulaNamespace {
-  /// What [sheet] resolves a unified reference against — the run's document.
+  /// What [sheet] resolves a unified reference **from** — the run's document,
+  /// the holder every locator is relative to.
   final WebworkDocument? document;
 
-  const WebworkFormulaNamespace({this.document});
+  /// What [sheet] resolves a cross-document reference **through** — the run's
+  /// resolver (`WebworkDom.resolver`): the document's own locator and what
+  /// the owner lends beside it. Inside a worker that is the run's own replica,
+  /// so a reference into another open document reads `#REF!` there, as
+  /// `dom.document(locator)` refuses it (D32 §2.1 as built).
+  final WebworkDocumentResolver resolver;
+
+  const WebworkFormulaNamespace({
+    this.document,
+    this.resolver = const WebworkNoExternalDocuments(),
+  });
 
   /// The catalog function [catalogName] names, or null.
   ///
@@ -908,8 +929,8 @@ class WebworkFormulaNamespace {
     return FormulaError.value;
   }
 
-  /// The sheet [unifiedReference] names (D7 §2.3), read through [document];
-  /// every cell `#REF!` when it does not resolve.
+  /// The sheet [unifiedReference] names (D7 §2.3), resolved from [document]
+  /// through [resolver]; every cell `#REF!` when it does not resolve.
   WebworkFormulaSheetReference sheet(String unifiedReference) =>
-      formulaSheet(unifiedReference, document: document);
+      formulaSheet(unifiedReference, document: document, resolver: resolver);
 }

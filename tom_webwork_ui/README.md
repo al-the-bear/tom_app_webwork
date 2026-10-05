@@ -1307,6 +1307,13 @@ as a root of its own, then the active document's TOC as a foldable sub-panel
 view state — folds, selection, which sub-panels are open — is a
 `WebworkExplorerController` on the app state, so it outlives the panel.
 
+- **Across documents.** The tree follows a cross-document reference into the
+  document it names and resolves each level from the document that holds it
+  (`WebworkTreeBuilder`, with the workspace's resolver). A node is **external**
+  (badge ↗, no move offered) whenever its document is not the tree's root
+  document — past the crossing slot and equally through a bare `#uuid` inside
+  the referenced document — and when it was reached through another
+  document's slot, whose move would write that document.
 - **Folding** is per tree position, not per section: a section in two places
   folds in one of them.
 - **Reveal-on-activate.** When the active tab changes, its section's ancestors

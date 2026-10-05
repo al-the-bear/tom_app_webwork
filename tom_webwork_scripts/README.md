@@ -370,8 +370,12 @@ the same Undo.
 The **`formula` namespace** is the D34 §5.2 surface over the same function
 objects the grid evaluates with: the 24 catalog functions under the rename
 table, the single-range aliases, the operators, the literal constructors and
-`formula.sheet(ref)`, which reads another spreadsheet section of the run's
-document by 0-based index. Results reach a script as plain Dart — a number, a
+`formula.sheet(ref)`, which reads a spreadsheet section by 0-based index,
+resolving the reference from the run's document through the run's resolver —
+a locator is relative to the run's document, so `'main.webwork#<uuid>'` names
+the run's own; a reference into another open document is `#REF!` throughout,
+because the owner lends no other document to a run (D32 §2.1). Results reach a
+script as plain Dart — a number, a
 string, a bool, null for a blank, a list for a range — so they can be used in
 ordinary expressions; an error stays a `FormulaError` the script can hold, read
 `token` from and pass back, because flattened to text it would stop

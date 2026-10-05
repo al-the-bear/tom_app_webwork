@@ -979,9 +979,16 @@ is remapped iff it is internal and its target was copied — in child slots
 the sheet a formula names, and script embed markers — and everything else is
 copied verbatim, a broken reference included. The template is only read.
 `clearTemplateFlag` (default true) leaves the instance root an ordinary
-section. From another open document, pass it as `source` with the
-`sourceLocator` the target knows it by: a reference that leaves the copied
-subtree then names that document, and the copies bring their images (D21 §8).
+section. From another open document, pass it as `source` with a `resolver`
+that places both documents: every reference the copies hold is then written
+as the receiving document reads it (D1 §4.1) — one that leaves the copied
+subtree names the source document relative to the target, one the template
+held into a third document is re-relativized from the target, one back into
+the target becomes internal, an absolute one stays absolute, and one that never
+resolved from the source (another storage backend) is kept as written. A stamp
+whose references would have to cross into another backend is refused before
+anything is written (`WebworkTemplateRefused`); a resolver that cannot place
+the source is an `ArgumentError`. The copies bring their images (D21 §8).
 `webworkTemplateSubtree` answers which sections a stamp copies, in the order it
 mints their ids — what the D32 DOM uses to mint them before its command
 crosses an isolate, so a script's replica and the owner end up with the same
@@ -2148,8 +2155,13 @@ built *from* them and holds no per-function code — a catalog function added
 tomorrow appears in the `formula` namespace with no edit, and none can appear
 there that the grid does not also have. The sealed type stops at the script
 boundary: results reach a script as plain Dart, an error as a `FormulaError` it
-can hold. `formula.sheet(ref)` resolves a D7 §2.3 reference against the run's
-document and reads it by 0-based index (`WebworkFormulaSheetReference`).
+can hold. `formula.sheet(ref)` resolves a D7 §2.3 reference **from** the run's
+document **through** the run's resolver (`WebworkDom.resolver`: the document
+under its own locator plus what the owner lends), exactly as a cell's reference
+resolves, and reads it by 0-based index (`WebworkFormulaSheetReference`); the
+sheet it names reads its own references from its own document. A document the
+resolver does not hold is `#REF!` throughout — inside a worker that is every
+other open document, since the owner lends none across the isolate.
 
 ## Lowering and the evaluation port (D34 §2–§4)
 

@@ -30,7 +30,11 @@ class WebworkTreeNode {
   /// sub-section / transclusion. The root node is never embedded.
   final bool embedded;
 
-  /// Whether this child slot is a cross-document (`<locator>#uuid`) reference.
+  /// Whether this node lies outside the tree's root document: its slot is a
+  /// cross-document (`<locator>#uuid`) reference, or the section holding the
+  /// slot is itself in another document — so a node reached through a bare
+  /// `#uuid` *inside* a referenced document is external too. The tree walks
+  /// into other documents (D4 §6.1); this is the flag that says where it is.
   final bool external;
 
   /// Whether this node stands in for a `$ref` that could not be resolved
@@ -90,6 +94,7 @@ class WebworkTreeBuilder {
     final root = document.sections[document.rootId];
     if (root == null) return null;
     return _node(
+      root: document,
       document: document,
       section: root,
       depth: 0,
@@ -130,6 +135,7 @@ class WebworkTreeBuilder {
   }
 
   WebworkTreeNode _node({
+    required WebworkDocument root,
     required WebworkDocument document,
     required WebworkSection section,
     required int depth,
@@ -153,7 +159,10 @@ class WebworkTreeBuilder {
           document.resolveRef(child.ref, resolver: resolver);
       final childDepth = depth + 1;
       final childPath = [...path, child.ref.sectionId];
-      final childExternal = !child.ref.isInternal;
+      // External whenever the node's document is not the tree's: the slot
+      // crosses, or the section holding it is already in another document.
+      final childExternal =
+          !child.ref.isInternal || !identical(document, root);
 
       if (resolved == null) {
         final miss = resolver.unresolvedFrom(document, child.ref) ??
@@ -193,6 +202,7 @@ class WebworkTreeBuilder {
       // §4.1): past a cross-document edge, the next level resolves from the
       // referenced document, not from the one the tree started in.
       node.children.add(_node(
+        root: root,
         document: resolved.document ?? document,
         section: resolved,
         depth: childDepth,

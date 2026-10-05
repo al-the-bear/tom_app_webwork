@@ -7,6 +7,7 @@ import '../model/board_projection.dart';
 import '../model/document.dart';
 import '../model/password_exclusion.dart';
 import '../model/ref.dart';
+import '../model/ref_resolver.dart';
 import '../model/section.dart';
 import '../ops/instantiate.dart';
 import '../model/tree_path.dart';
@@ -274,6 +275,20 @@ class WebworkDom {
   /// The sink's meter, which is what a run record reports.
   int get mutationCount => currentDocument._sink.mutationCount;
 
+  /// The run's resolver: what a reference held by [currentDocument] resolves
+  /// through, *read-only* — the DOM's own document under
+  /// [WebworkDomContext.locator], and beside it whatever the owner lends by
+  /// [WebworkDomContext.documentAt]. It never opens anything.
+  ///
+  /// This is what `formula.sheet(ref)` reads through (D34 §5.4), so a sheet
+  /// reference resolves as the grid resolves it: from the holding document,
+  /// relative to its locator. Inside a worker the owner lends no other
+  /// document, so the resolver places the run's replica and nothing else; a
+  /// reference into another open document then reads as not loaded — the
+  /// same refusal `document(locator)` makes, as a value rather than a throw,
+  /// because a formula is not allowed to abort.
+  WebworkDocumentResolver get resolver => _DomDocuments(this);
+
   /// §2.1 — the locators of every open document, [currentDocument]'s first
   /// when the owner gave it one.
   List<String> get documents => [
@@ -445,6 +460,32 @@ Map<String, WebworkTreePath> _primaryPaths(WebworkDocument document) {
     paths[id] = WebworkTreePath.start(id);
   }
   return paths;
+}
+
+/// [WebworkDom.resolver]: the DOM's own document and what its context lends.
+final class _DomDocuments implements WebworkDocumentResolver {
+  final WebworkDom dom;
+
+  const _DomDocuments(this.dom);
+
+  @override
+  WebworkDocument? documentAt(String locator) {
+    if (locator == dom.context.locator) return dom.currentDocument._document;
+    return dom.context.documentAt?.call(locator);
+  }
+
+  @override
+  String? locatorOf(WebworkDocument document) {
+    if (identical(document, dom.currentDocument._document)) {
+      return dom.context.locator;
+    }
+    final lent = dom.context.documentAt;
+    if (lent == null) return null;
+    for (final locator in dom.context.openDocuments) {
+      if (identical(lent(locator), document)) return locator;
+    }
+    return null;
+  }
 }
 
 /// §2.2 — the document handle.
