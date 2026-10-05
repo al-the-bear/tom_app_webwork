@@ -19,7 +19,7 @@ import 'ai_controller.dart';
 Future<WebworkAgentInvocation?> showWebworkScriptExecutionGrant(
   BuildContext context,
   WebworkAiController ai, {
-  bool? readOnly,
+  WebworkScope? scope,
 }) async {
   final allowed = await showDialog<bool>(
     context: context,
@@ -51,6 +51,6 @@ Future<WebworkAgentInvocation?> showWebworkScriptExecutionGrant(
   return WebworkAgentInvocation.withScriptExecution(
     residualRiskShown: webworkAgentResidualRiskStatement,
     settings: ai.agentToolSettings,
-    readOnly: readOnly,
+    scope: scope,
   );
 }

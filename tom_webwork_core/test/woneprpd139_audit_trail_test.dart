@@ -78,7 +78,8 @@ harness({bool readOnly = false}) {
   return (
     context: WebworkAgentToolContext(
       audit: audit,
-      invocation: WebworkAgentInvocation.mint(readOnly: readOnly),
+      invocation: WebworkAgentInvocation.mint(
+          scope: WebworkScope(allowWrite: !readOnly)),
       documents: [
         WebworkAgentDocument(
           locator: 'handbook.webwork',

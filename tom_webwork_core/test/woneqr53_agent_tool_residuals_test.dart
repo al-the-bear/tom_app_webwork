@@ -490,23 +490,25 @@ void main() {
       const readOnly = WebworkAgentToolSettings(
         defaultScope: WebworkAgentDefaultScope(allowWrite: false),
       );
-      expect(WebworkAgentInvocation.mint(settings: readOnly).readOnly, isTrue);
+      expect(
+          WebworkAgentInvocation.mint(settings: readOnly).scope.allowWrite,
+          isFalse);
       expect(
         WebworkAgentInvocation.mint(
           settings: readOnly,
-          readOnly: false,
-        ).readOnly,
-        isFalse,
+          scope: WebworkScope(),
+        ).scope.allowWrite,
+        isTrue,
         reason: 'the action that mints it may still say otherwise',
       );
       expect(
         WebworkAgentInvocation.withScriptExecution(
           residualRiskShown: webworkAgentResidualRiskStatement,
           settings: readOnly,
-        ).readOnly,
-        isTrue,
+        ).scope.allowWrite,
+        isFalse,
       );
-      expect(WebworkAgentInvocation.mint().readOnly, isFalse);
+      expect(WebworkAgentInvocation.mint().scope.allowWrite, isTrue);
     });
 
     test('WONEQR53-8d: the effective state conjoins the switch, after the '

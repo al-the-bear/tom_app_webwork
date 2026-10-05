@@ -404,10 +404,14 @@ class WebworkAiController extends ChangeNotifier {
   /// A D35 §5.1 invocation **without** script execution, under the current
   /// budgets and default scope — the ordinary entry into the agent tools. One
   /// with script execution is minted only by [showWebworkScriptExecutionGrant].
-  WebworkAgentInvocation mintInvocation({bool? readOnly}) =>
+  ///
+  /// [scope] replaces the default scope whole — D31 §2.1's
+  /// `{allowedIds, allowedTypes, allowWrite}` — for an action that knows
+  /// better than the setting (a run over one selected section).
+  WebworkAgentInvocation mintInvocation({WebworkScope? scope}) =>
       WebworkAgentInvocation.mint(
         settings: _agentToolSettings,
-        readOnly: readOnly,
+        scope: scope,
       );
 
   /// Adopts settings read at startup, without writing them back.

@@ -75,6 +75,7 @@ class WebworkSectionEdit extends WebworkMutation {
   final Map<String, Object?> previousContent;
   final WebworkPresentation? previousPresentation;
   final bool previousTemplate;
+  final String? previousSource;
   final DateTime previousModified;
 
   WebworkSectionEdit({
@@ -86,6 +87,7 @@ class WebworkSectionEdit extends WebworkMutation {
     required Map<String, Object?> previousContent,
     required this.previousPresentation,
     required this.previousTemplate,
+    this.previousSource,
     required DateTime previousModified,
   })  : previousCategories = webworkFreezeList(previousCategories),
         previousContent = webworkFreezeMap(previousContent),
@@ -107,6 +109,7 @@ class WebworkSectionEdit extends WebworkMutation {
         previousContent: section.content,
         previousPresentation: section.presentation,
         previousTemplate: section.template,
+        previousSource: section.source,
         previousModified: section.modified,
       );
 
@@ -116,13 +119,14 @@ class WebworkSectionEdit extends WebworkMutation {
       metaMatches(section) && contentMatches(section);
 
   /// True when none of the §3 fields a `metaChanged` event reports differ —
-  /// headline, type, categories, presentation, template (D2 §8.2).
+  /// headline, type, categories, presentation, template, source (D2 §8.2).
   bool metaMatches(WebworkSection section) =>
       section.headline == previousHeadline &&
       section.type == previousType &&
       _sameStrings(section.categories, previousCategories) &&
       section.presentation == previousPresentation &&
-      section.template == previousTemplate;
+      section.template == previousTemplate &&
+      section.source == previousSource;
 
   /// True when the body a `contentChanged` event reports does not differ.
   bool contentMatches(WebworkSection section) =>

@@ -77,7 +77,8 @@ Matcher formatError(Pattern message, {String? location, String? sectionId}) =>
 //
 // Written in canonical form by hand. Carries all five reserved later fields:
 // `presentation`, `template`, a children-entry `alias`, a `dataset` body, and
-// a kanban column with `match: {tag: …}`.
+// a kanban column with `match: {tag: …}` — and field 11, `source` (arc S18,
+// woneqr56), so every §3.1 field is in one fixture.
 
 const fixtureDataset = '''
 id: 33000000-0000-4000-8000-00000000000a
@@ -114,6 +115,7 @@ presentation:
   aspect: "16:9"
   filter: slides
 template: true
+source: "mail:acct/INBOX/42#2"
 ''';
 
 const fixtureKanban = '''
@@ -307,6 +309,7 @@ void main() {
         'children',
         'presentation',
         'template',
+        'source',
       ]);
       expect(WebworkSectionCodec.childFieldOrder, [r'$ref', 'embedded', 'alias']);
 

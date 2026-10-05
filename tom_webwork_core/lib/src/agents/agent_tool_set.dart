@@ -193,7 +193,7 @@ final _listDocuments = WebworkAgentTool(
         'documentLocator': document.locator,
         'title': document.title,
         'sectionCount': document.sectionCount,
-        'writable': document.writable && !context.readOnly,
+        'writable': document.writable && context.scope.allowWrite,
       },
   ],
 );
@@ -213,7 +213,8 @@ final _getSection = WebworkAgentTool(
   result: 'The D1 §3.1 section fragment.',
   invoke: (context, arguments) {
     final document = context.resolve(arguments['documentLocator'] as String?);
-    final handle = _requireSection(document, arguments['sectionId']! as String);
+    final handle =
+        _admitted(context, document, arguments['sectionId']! as String);
     // The one fragment producer, which withholds a password section's body at
     // source (format §7.6). Nothing here re-decides that.
     final fragment = _scopedFragment(handle);
@@ -343,10 +344,17 @@ final _getToc = WebworkAgentTool(
         argument: 'depth',
       );
     }
+    // The start point is a target like any other: the guard first (D31 §2.2).
+    if (rootId != null) context.admit(document, rootId);
     // One walk, then a filter (seam S10). A second walk parameterised by
     // rootId would be a second traversal of the same tree with its own cycle
-    // rule, which is how two answers to one question start.
-    final entries = document.toc();
+    // rule, which is how two answers to one question start. The filter is the
+    // guard's read verdict, so an entry outside the scope is left out as an
+    // entry the proxy does not carry is.
+    final entries = [
+      for (final entry in document.toc())
+        if (context.shows(document, entry.sectionId)) entry,
+    ];
     final out = <Map<String, Object?>>[];
     var matched = false;
     for (final entry in entries) {
@@ -426,11 +434,14 @@ final _createSection = WebworkAgentTool(
   invoke: (context, arguments) {
     final document = context.resolve(arguments['documentLocator'] as String?);
     final parentId = arguments['parentId'] as String?;
-    if (parentId != null) _requireSection(document, parentId);
+    final type = WebworkSectionType.parse(arguments['type']! as String);
+    if (parentId != null) _admitted(context, document, parentId);
+    context.admitCreating(type, parentId: parentId);
     final id = _uuid.v4();
-    _write(() => document.dom.currentDocument.createSection(
+    _write(document, 'Agent: create section',
+        () => document.dom.currentDocument.createSection(
           id: id,
-          type: WebworkSectionType.parse(arguments['type']! as String),
+          type: type,
           headline: arguments['headline']! as String,
           content: _bodyOf(arguments['content']),
           parentId: parentId,
@@ -454,7 +465,8 @@ final _updateSection = WebworkAgentTool(
   result: 'The updated D1 §3.1 fragment.',
   invoke: (context, arguments) {
     final document = context.resolve(arguments['documentLocator'] as String?);
-    final handle = _requireSection(document, arguments['sectionId']! as String);
+    final handle =
+        _admitted(context, document, arguments['sectionId']! as String);
     final headline = arguments['headline'] as String?;
     final content = arguments['content'];
     final categories = arguments['categories'] as List?;
@@ -474,7 +486,7 @@ final _updateSection = WebworkAgentTool(
         argument: 'categories',
       );
     }
-    _write(() {
+    _write(document, 'Agent: update section', () {
       if (headline != null) handle.headline = headline;
       if (content != null) handle.setContent(_bodyOf(content)!);
       if (categories != null) {
@@ -512,11 +524,14 @@ final _moveSection = WebworkAgentTool(
   invoke: (context, arguments) {
     final document = context.resolve(arguments['documentLocator'] as String?);
     final sectionId = arguments['sectionId']! as String;
+    // Three targets, each written: the section moved, and the two child
+    // lists it leaves and joins.
+    context.admit(document, sectionId);
     final from =
-        _requireSection(document, arguments['fromParentId']! as String);
-    _requireSection(document, arguments['toParentId']! as String);
+        _admitted(context, document, arguments['fromParentId']! as String);
+    _admitted(context, document, arguments['toParentId']! as String);
     final fromIndex = _slotOf(document, from, sectionId);
-    _write(() => from.children.move(
+    _write(document, 'Agent: move section', () => from.children.move(
           fromIndex,
           arguments['toIndex']! as int,
           toParentId: arguments['toParentId']! as String,
@@ -533,8 +548,9 @@ final _deleteSection = WebworkAgentTool(
   result: '{}',
   invoke: (context, arguments) {
     final document = context.resolve(arguments['documentLocator'] as String?);
-    final handle = _requireSection(document, arguments['sectionId']! as String);
-    _write(handle.delete);
+    final handle =
+        _admitted(context, document, arguments['sectionId']! as String);
+    _write(document, 'Agent: delete section', handle.delete);
     return const <String, Object?>{};
   },
 );
@@ -557,19 +573,23 @@ final _createScriptSection = WebworkAgentTool(
   invoke: (context, arguments) {
     final document = context.resolve(arguments['documentLocator'] as String?);
     final wantsRun = arguments['run'] == true;
-    // Checked **before** the section is created. A create that succeeded and a
-    // run that was then refused would leave the caller holding a section it did
-    // not ask to exist on its own.
+    final parentId = arguments['parentId'] as String?;
+    // The guard first, in its fixed order (D31 §2.2), then — for a run — the
+    // run's own reach, then consent. All **before** the section is created: a
+    // create that succeeded and a run that was then refused would leave the
+    // caller holding a section it did not ask to exist on its own.
+    if (parentId != null) _admitted(context, document, parentId);
+    context.admitCreating(WebworkSectionType.script, parentId: parentId);
+    if (wantsRun) context.admitWholeHandle();
     if (wantsRun && !context.allowScriptExecution) {
       throw const WebworkAgentToolException(
         WebworkAgentErrorCode.scriptExecutionDisabled,
         'Script execution is not enabled for this invocation.',
       );
     }
-    final parentId = arguments['parentId'] as String?;
-    if (parentId != null) _requireSection(document, parentId);
     final id = _uuid.v4();
-    void create() => _write(() => document.dom.currentDocument.createSection(
+    void create() => _write(document, 'Agent: create script section',
+        () => document.dom.currentDocument.createSection(
           id: id,
           type: WebworkSectionType.script,
           headline: arguments['headline']! as String,
@@ -613,7 +633,7 @@ final _runScript = WebworkAgentTool(
   invoke: (context, arguments) {
     final document = context.resolve(arguments['documentLocator'] as String?);
     final sectionId = arguments['sectionId']! as String;
-    final handle = _requireSection(document, sectionId);
+    final handle = _admitted(context, document, sectionId);
     // §3.4: the target is a section, never inline source — so a target of the
     // wrong type is a malformed call rather than something to coerce.
     if (handle.type != WebworkSectionType.script) {
@@ -623,6 +643,8 @@ final _runScript = WebworkAgentTool(
         argument: 'sectionId',
       );
     }
+    // The run reaches the whole proxy, not only the section it runs.
+    context.admitWholeHandle();
     if (!context.allowScriptExecution) {
       throw const WebworkAgentToolException(
         WebworkAgentErrorCode.scriptExecutionDisabled,
@@ -640,6 +662,17 @@ final _runScript = WebworkAgentTool(
 // ---------------------------------------------------------------------------
 // helpers
 // ---------------------------------------------------------------------------
+
+/// [id]'s handle, once the guard has admitted it (D31 §2.2) — the
+/// target guarded as the running tool declares it, gates 1 → 5.
+WebworkSectionHandle _admitted(
+  WebworkAgentToolContext context,
+  WebworkAgentDocument document,
+  String id,
+) {
+  context.admit(document, id);
+  return _requireSection(document, id);
+}
 
 /// [id]'s handle, or the §3.6 refusal.
 ///
@@ -700,15 +733,30 @@ Map<String, Object?>? _bodyOf(Object? raw) => raw == null
           entry.key! as String: entry.value,
       };
 
-/// Runs a write, turning a model refusal into the §3.6 code for it.
+/// Runs one write tool call's writes as **one** D2 §7 group on [document]
+/// (D35 §3.1 step 4) — one undo entry, or every step rolled back newest-first
+/// — and turns a model refusal into the §3.6 code for it.
 ///
-/// A [WebworkDomBudgetException] is deliberately **not** caught: it ends the
-/// run rather than the call, and a tool that reported it as
+/// Inside an agent run the group is a step of the run's group, as nested
+/// groups are; outside one it is the call's own undo entry. Over a replica it
+/// is not opened at all (see [WebworkAgentDocument.replica]).
+///
+/// `E_TRANSACTION_FAILED` names the step that failed (§3.6): one past the
+/// mutations the call applied before it — counted on the handle's own meter,
+/// which counts a mutation once it has applied.
+///
+/// A [WebworkDomBudgetException] is deliberately **not** translated: it ends
+/// the run rather than the call, and a tool that reported it as
 /// `E_TRANSACTION_FAILED` would invite a caller to retry a budget it has
 /// already spent.
-void _write(void Function() body) {
+T _write<T>(WebworkAgentDocument document, String label, T Function() body) {
+  final before = document.dom.mutationCount;
+  int step() => document.dom.mutationCount - before + 1;
+  // When the group rolls back, the §6 trail marks what the call wrote as
+  // rolled back rather than applied.
+  if (!document.replica) webworkAuditCallIsOneGroup();
   try {
-    body();
+    return document.runCallGroup(label, body);
   } on WebworkAgentToolException {
     rethrow;
   } on WebworkDomBudgetException {
@@ -722,15 +770,9 @@ void _write(void Function() body) {
       auditReason: webworkAuditPasswordExcluded,
     );
   } on WebworkDomException catch (e) {
-    throw WebworkAgentToolException(
-      WebworkAgentErrorCode.transactionFailed,
-      e.message,
-    );
+    throw _transactionFailed(step(), e.message);
   } on WebworkFormatException catch (e) {
-    throw WebworkAgentToolException(
-      WebworkAgentErrorCode.transactionFailed,
-      e.message,
-    );
+    throw _transactionFailed(step(), e.message);
   } on RangeError catch (e) {
     throw WebworkAgentToolException(
       WebworkAgentErrorCode.invalidArgument,
@@ -740,9 +782,13 @@ void _write(void Function() body) {
   } on ArgumentError catch (e) {
     // The mutation API refusing a call (D2 §8.3) — an id the document does
     // not hold, or one it already holds. The transaction did not happen.
-    throw WebworkAgentToolException(
-      WebworkAgentErrorCode.transactionFailed,
-      '${e.message ?? e}',
-    );
+    throw _transactionFailed(step(), '${e.message ?? e}');
   }
 }
+
+WebworkAgentToolException _transactionFailed(int step, String cause) =>
+    WebworkAgentToolException(
+      WebworkAgentErrorCode.transactionFailed,
+      'Step $step failed and the call was rolled back: $cause',
+      step: step,
+    );

@@ -87,9 +87,35 @@ class _AgentToolFieldsState extends State<_AgentToolFields> {
 
   void _setAllowWrite(bool allowWrite) => widget.ai.applyAgentToolSettings(
     _settings.copyWith(
-      defaultScope: WebworkAgentDefaultScope(allowWrite: allowWrite),
+      defaultScope: WebworkAgentDefaultScope(
+        allowWrite: allowWrite,
+        allowedTypes: _settings.defaultScope.allowedTypes,
+      ),
     ),
   );
+
+  /// The types a minted invocation may touch (D31 gate 3), as the chips show
+  /// them: every nameable type when the setting does not narrow it.
+  Set<WebworkSectionType> get _shownTypes =>
+      _settings.defaultScope.allowedTypes ??
+      WebworkAgentDefaultScope.nameableTypes.toSet();
+
+  /// Toggles [type]. Ticking every type stores no restriction at all — which
+  /// also admits a section of a type this build does not know — rather than a
+  /// list that happens to name them all.
+  void _toggleType(WebworkSectionType type, bool on) {
+    final types = {..._shownTypes};
+    on ? types.add(type) : types.remove(type);
+    final every = WebworkAgentDefaultScope.nameableTypes.every(types.contains);
+    widget.ai.applyAgentToolSettings(
+      _settings.copyWith(
+        defaultScope: WebworkAgentDefaultScope(
+          allowWrite: _settings.defaultScope.allowWrite,
+          allowedTypes: every ? null : types,
+        ),
+      ),
+    );
+  }
 
   void _apply() {
     final steps = int.tryParse(_steps.text.trim());
@@ -146,6 +172,32 @@ class _AgentToolFieldsState extends State<_AgentToolFields> {
               'Off, an agent can read and search but every change it asks '
               'for is refused.',
             ),
+          ),
+          const SizedBox(height: 4),
+          Text(
+            'Kinds of section an agent may work on',
+            style: theme.textTheme.labelLarge,
+          ),
+          const SizedBox(height: 4),
+          Wrap(
+            key: const Key('webwork-agent-scope-types'),
+            spacing: 6,
+            runSpacing: 4,
+            children: [
+              for (final type in WebworkAgentDefaultScope.nameableTypes)
+                FilterChip(
+                  key: Key('webwork-agent-scope-type-${type.name}'),
+                  label: Text(type.name),
+                  selected: _shownTypes.contains(type),
+                  // The last kind left stays: a scope that admits nothing
+                  // would refuse every call the agent makes.
+                  onSelected: _settings.enabled &&
+                          !(_shownTypes.length == 1 &&
+                              _shownTypes.contains(type))
+                      ? (on) => _toggleType(type, on)
+                      : null,
+                ),
+            ],
           ),
           if (widget.scripts) ...[
             const SizedBox(height: 8),

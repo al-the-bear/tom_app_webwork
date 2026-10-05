@@ -189,4 +189,6 @@ WebworkSection _copy(
   modified: at,
   presentation: original.presentation,
   template: template,
+  // No `source` (§3.1 field 11): an anchor names one external object, and a
+  // stamped copy is a new section that was ingested from nowhere.
 );

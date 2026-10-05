@@ -1,5 +1,5 @@
-/// The command that audits the twenty-four package-boundary seams (woneprpb16,
-/// woneprpb27, woneprpb30, woneprpc8, woneprpc13, woneqr34).
+/// The command that audits the twenty-five package-boundary seams (woneprpb16,
+/// woneprpb27, woneprpb30, woneprpc8, woneprpc13, woneqr34, woneqr56).
 ///
 /// D12 §8 requires the licence direction to be enforced mechanically rather
 /// than by convention, so it needs a command with an exit code — a test suite
@@ -58,6 +58,8 @@ void main(List<String> arguments) {
         auditFormulaCatalogDispatch(webworkRoot),
     'D35-2    a script\'s tool set is derived, not listed':
         auditScriptToolSet(webworkRoot),
+    'D31-16   an agent never reaches the collaboration store':
+        auditAgentCollaborationReach(webworkRoot),
     'TEST-ROOT a test finds its roots by landmark, not by counting':
         auditTestRootDerivation(webworkRoot),
     'S5       one cross-cutting index contract, and no bespoke index':
@@ -95,5 +97,5 @@ void main(List<String> arguments) {
     stderr.writeln('\n$failed package-boundary violation(s).');
     exit(1);
   }
-  if (!quiet) stdout.writeln('\nAll twenty-four package boundaries hold.');
+  if (!quiet) stdout.writeln('\nAll twenty-five package boundaries hold.');
 }

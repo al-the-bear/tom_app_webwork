@@ -814,7 +814,7 @@ encrypted form). The encrypted container keeps each bucket's newest
 `webworkHistoryDepth` versions, recycled buckets included.
 
 `tool/check_package_seams.dart` is the command that runs the audit; it reports
-**twenty-four** boundaries. Beside S8 and S8-R above: **S8-A**, the same obligation for the D11
+**twenty-five** boundaries. Beside S8 and S8-R above: **S8-A**, the same obligation for the D11
 §3 collaboration store, whose nine mutators return `Future<void>` and so leave a
 direct caller with no way back — a human-authored annotation write goes through
 `WebworkAnnotationEdit`, the §8.1 annotation panel and the D8 §3.3 todo
@@ -835,7 +835,11 @@ the transport without the bookkeeping its entry point owns — **D35-2**, the
 rule that `tom_webwork_scripts` may not name the *full* D35 tool registry
 (a script's set is that registry filtered by `needsScriptExecution`, so the
 agent → script → agent guard follows the declaration rather than a second
-list) — **S5**, the rule that every class named as an index is an
+list) — **D31-16**, the rule that nothing under `lib/src/agents/` imports a
+file of the collaboration store (or a barrel that re-exports it) or names a
+declaration the store makes, the names discovered from the store's own files
+(D31 §10, D13 §7: an agent mutates sections and performs no I/O on the
+collaboration store, reads included) — **S5**, the rule that every class named as an index is an
 instance of the one `WebworkIndex` contract and declares a `build` factory, and
 that the todo, event and backlink indexes are such instances —
 **TEST-ROOT**, the one seam about tests rather than about `lib/`: no
@@ -1258,12 +1262,33 @@ is a `WebworkFormatException` whose `sectionId` names the section (§4.1).
 
 **The fragment is emitted from a declared table.** `WebworkSectionCodec.fields` is
 the §3.1 field-order table (seam S1): one `WebworkFragmentField` per common
-field, `id` to `template`, a null value omitting the key;
+field, `id` to `source`, a null value omitting the key;
 `WebworkSectionCodec.childFields` is the same for a children entry (`$ref`,
 `embedded`, `alias`). The manifest's `sections:` map is sorted by id. Rule-4
 quoting escapes `\\`, `\"`, `\n`, `\t` and `\r` by name and every other
 non-printable code point (C0 and C1 controls, DEL, U+2028, U+2029, U+FEFF, a
 lone surrogate) as `\uXXXX`, so any string round-trips in any field.
+
+**Field 11 is the external anchor** (`WebworkSection.source`, arc seam S18):
+one string in an open `<scheme>:<rest>` namespace — `mail:acct/INBOX/42#2`,
+`msg:…`, `web:https://…`, `ical:<UID>`, or a scheme no build knows yet — saying
+which external object a section was ingested from. It is emitted last, after
+`template`, and round-tripped verbatim in both containers (the KDBX
+`webwork.content` is the same fragment). It is validated only as a scheme (a
+letter, then letters, digits, `+`, `-`, `.`), a colon and at least one
+character (`webworkIsSectionSource`): the model and the D2 call refuse anything
+else with an `ArgumentError`, a reader with a `WebworkFormatException`. A
+password section never carries one — the writer withholds it, a reader ignores
+it, `updateSource` refuses it — and a stamped template copy does not inherit
+one, because an anchor names one external object. `WebworkDocument.updateSource`
+is the D2 edit (an ordinary undoable `metaChanged` write, null clears it), for
+a connector that re-anchors an import; the shell's source view shows the field
+and refuses a change to it. **`webworkIngestGroup`** is S18's reusable ingest
+operation: it creates a batch of `WebworkIngestItem`s — each slotted under an
+existing section or an earlier item, each with its anchor — as **one** D2 group
+over `runGroup`, so an import is one Undo and a batch that fails part-way
+leaves nothing. It checks every anchor, and refuses a password item, before the
+first write.
 
 **A writer refuses what it could not read back.** Every fragment a store
 writes — a bundle file, a `.history/` snapshot, a KDBX `webwork.content` — goes
@@ -2305,11 +2330,43 @@ a tool reports as `E_SUBTREE_NOT_FULLY_VISIBLE` and which never says why. The
 user's own handle (`WebworkDom`) is untouched.
 
 **Every call carries a D35 §5.1 invocation record** (`WebworkAgentInvocation`),
-which the context takes as a required argument and reads its two gates from —
-`readOnly` and `allowScriptExecution` — so neither can be set any other way.
-The record is immutable, and its `origin` is a closed enum whose one value is
-`local-agent`. Unless the minting action says otherwise, `readOnly` is what
-`agentTools.defaultScope.allowWrite` says. `WebworkAgentInvocation.mint` cannot grant script execution;
+which the context takes as a required argument and reads its two grants from —
+the D31 §2.1 `scope` and `allowScriptExecution` — so neither can be set any
+other way. The record is immutable, and its `origin` is a closed enum whose one
+value is `local-agent`. The scope is a `WebworkScope {allowedIds?,
+allowedTypes, allowWrite}`, immutable, with `password` inexpressible in it;
+unless the minting action passes one, it is `agentTools.defaultScope`'s write
+and type grants with any id (`webworkDefaultScopeOf`).
+
+**One guard, five gates, one order** (D31 §2.2). `webworkGuard(scope, target,
+write:)` answers the gate that refuses a target, or null: **1** structural
+password exclusion — asked of the proxy's own predicate, before any grant, so a
+password section is refused under every scope, one naming its id included; **2**
+the write gate; **3** the type gate; **4** the id gate; otherwise allow. Every
+target every tool names passes it through `WebworkAgentToolContext.admit`, reads
+and writes alike, and whether a target is written is the tool's `isWrite`
+declaration, carried with the call — so a write is no longer refused as
+read-only before anyone has asked whether its target is a password section. A
+section being created is a target too (gate 4 admits it through its parent); a
+move guards the section and both child lists. Gate 1 answers `E_NOT_FOUND`
+exactly as an unknown id does, gate 2 `E_READ_ONLY`, gates 3 and 4
+`E_OUT_OF_SCOPE` with a message naming the gate and never the type. The reads
+that enumerate — `webwork_find_sections`, `webwork_get_toc` — leave out what
+the guard refuses (`shows`). A script run reaches the whole proxy, so
+`webwork_run_script` and a create with `run: true` are admitted only under a
+scope that covers every type and any id, refused at gate 3 or 4 otherwise,
+before consent is asked. The audit entry's `gate` names the refusing gate (1–4)
+beside the reason (`password-excluded`, `read-only`, `type-out-of-scope`,
+`id-out-of-scope`).
+
+**Each write call is one D2 group** (D35 §3.1 step 4): `WebworkAgentDocument.runCallGroup`
+wraps the call's writes, so a call is one Undo outside a run and one step of
+the run's group inside one, and a call whose step fails rolls back what it had
+written. `E_TRANSACTION_FAILED` names that step — one past the mutations the
+call applied, on the handle's meter — in the message and as `step`. A document
+over a replica (`replica: true`, a script's agents corpus in the worker) opens
+no group: its writes are forwarded as they are made, and the run's group on
+the owner is what rolls them back. `WebworkAgentInvocation.mint` cannot grant script execution;
 `withScriptExecution` grants it only when handed the §5.4 residual-risk
 statement verbatim, as proof it was shown. That statement is written once, as
 `webworkAgentResidualRiskStatement`, and the framing audit fails if it is
@@ -2318,7 +2375,9 @@ come from the `agentTools` settings group (`WebworkAgentToolSettings`). That
 group refuses a fragment claiming `allowScriptExecution`, because consent is
 never a setting. The group also carries the agent surface's master switch,
 `agentTools.enabled` (default on), and its default scope,
-`agentTools.defaultScope` (`WebworkAgentDefaultScope`, wave 1: `allowWrite`).
+`agentTools.defaultScope` (`WebworkAgentDefaultScope`: `allowWrite`, and
+`allowedTypes` — null for every type, otherwise a list of format types in the
+format's order, `password` refused by the decoder).
 `webworkAiSwitchFor(agentTools: …)` conjoins the switch to the D13 §4.2 AND
 (`WebworkAiSwitch.offByAgentTools`). `WebworkHostedAgentToolContext` is the
 context over a real `WebworkScriptHost`: its `webwork_run_script` runs the

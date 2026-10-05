@@ -36,6 +36,8 @@ import '../scripting/script_permissions.dart';
 import '../scripting/script_splice.dart';
 import 'agent_audit.dart';
 import 'agent_invocation.dart';
+import 'agent_scope.dart';
+import '../model/section.dart';
 import '../scripting/dom.dart';
 import '../model/ref_resolver.dart';
 import '../search/search.dart';
@@ -100,9 +102,10 @@ class WebworkAgentToolException implements Exception {
   final String? argument;
 
   /// The 1-based step that failed, when the code is
-  /// [WebworkAgentErrorCode.scriptFailed]: a script run's steps are its D2
-  /// mutations, so this is one past the number it applied before it stopped
-  /// (D31 §3.1, D35 §3.5). §3.6 requires that code to name it.
+  /// [WebworkAgentErrorCode.scriptFailed] or
+  /// [WebworkAgentErrorCode.transactionFailed]: a run's or a call's steps are
+  /// its D2 mutations, so this is one past the number it applied before it
+  /// stopped (D31 §3.1, D35 §3.5, §3.6). §3.6 requires both codes to name it.
   final int? step;
 
   /// The **true** reason, for the audit trail only (D35 §4.3, §6.2) — for
@@ -111,16 +114,27 @@ class WebworkAgentToolException implements Exception {
   /// is behind it, or the surface would be an existence oracle.
   final String? _auditReason;
 
+  /// The D31 §2.2 gate that refused the call, for the audit trail only. Not
+  /// rendered either: gate 1 behind an `E_NOT_FOUND` is the reason the
+  /// caller must not learn. (An `E_OUT_OF_SCOPE` names its gate in its
+  /// message, as §3.6 requires.)
+  final WebworkScopeGate? _gate;
+
   const WebworkAgentToolException(
     this.code,
     this.message, {
     this.argument,
     this.step,
     String? auditReason,
-  }) : _auditReason = auditReason;
+    WebworkScopeGate? gate,
+  })  : _auditReason = auditReason,
+        _gate = gate;
 
   /// What the audit records as the deny reason.
-  String get auditReason => _auditReason ?? code.auditReason;
+  String get auditReason => _auditReason ?? _gate?.auditReason ?? code.auditReason;
+
+  /// The guard gate behind the refusal, or null when no gate refused it.
+  WebworkScopeGate? get gate => _gate;
 
   Map<String, Object?> toMap() => {
         'code': code.wire,
@@ -288,7 +302,10 @@ class WebworkAgentTool {
   /// a schema nobody checks is a claim nobody keeps.
   final String result;
 
-  /// Drives the D31 §2 guard write gate.
+  /// Drives the D31 §2 guard write gate: every target a write tool names is
+  /// guarded as written (gate 2), every target a read tool names as read.
+  /// Declared once, here, and read by [WebworkAgentToolContext.admit] — not
+  /// restated by each tool at each target.
   final bool isWrite;
 
   /// Drives the §5 consent gate — **and** the §2 recursion guard, because
@@ -310,26 +327,33 @@ class WebworkAgentTool {
     this.needsScriptExecution = false,
   }) : _invoke = invoke;
 
-  /// Validates, gates, and dispatches — the §3.1 order, in one place so no
+  /// Validates, then dispatches — the §3.1 order, in one place so no
   /// presentation can skip a step.
   ///
-  /// It is also where the D35 §6 audit entry is made — around all three steps,
-  /// so a call refused by validation, by a gate or by its own body is recorded
+  /// The D31 §2.2 gates are **not** asked here. They are asked of each target
+  /// the call resolves, through [WebworkAgentToolContext.admit], because gate
+  /// 1 is a fact about the target: a write cannot be refused as read-only
+  /// before anyone has looked at whether its target is one the guard excludes
+  /// outright (D31 §2.2's fixed order). The call's declaration — [isWrite] —
+  /// travels with it in a zone, so every target is guarded as what the tool
+  /// does to it.
+  ///
+  /// It is also where the D35 §6 audit entry is made — around every step, so
+  /// a call refused by validation, by a gate or by its own body is recorded
   /// exactly as an applied one is, and no presentation can skip the trail.
   FutureOr<Object?> call(
     WebworkAgentToolContext context,
     Map<String, Object?> raw,
   ) =>
-      WebworkAuditRecording.run(this, context, raw, () {
-        final validated = arguments.validate(raw);
-        if (isWrite && context.readOnly) {
-          throw WebworkAgentToolException(
-            WebworkAgentErrorCode.readOnly,
-            'This invocation is read-only.',
-          );
-        }
-        return _invoke(context, validated);
-      });
+      WebworkAuditRecording.run(
+        this,
+        context,
+        raw,
+        () => runZoned(
+          () => _invoke(context, arguments.validate(raw)),
+          zoneValues: {_callWritesKey: isWrite},
+        ),
+      );
 
   Map<String, Object?> toJsonSchema() => {
         'name': name,
@@ -352,10 +376,19 @@ class WebworkAgentDocument {
   /// [WebworkDom] cannot be handed to a tool by mistake (§4.1).
   final WebworkScopedDom dom;
 
-  /// Whether writes are accepted. Distinct from
-  /// [WebworkAgentToolContext.readOnly], which is a property of the invocation
-  /// rather than of one document.
+  /// Whether writes are accepted. Distinct from the invocation's
+  /// [WebworkScope.allowWrite], which is a property of the invocation rather
+  /// than of one document.
   final bool writable;
+
+  /// Whether [dom] writes a **replica** whose writes are forwarded to their
+  /// owner as they are made — a script's agents corpus, in the worker isolate.
+  ///
+  /// A replica cannot roll back a write it has already forwarded, so a call
+  /// over one opens no group of its own (D35 §3.1 step 4): its writes are
+  /// steps of the script run's one group on the owner (§3.5), which is the
+  /// unit that rolls back.
+  final bool replica;
 
   final WebworkDocument _document;
 
@@ -364,7 +397,17 @@ class WebworkAgentDocument {
     required this.dom,
     required WebworkDocument document,
     this.writable = true,
+    this.replica = false,
   }) : _document = document;
+
+  /// Runs [body] — one write tool call's writes — as **one** D2 §7 group on
+  /// this document (D35 §3.1 step 4): one undo entry, or nothing if [body]
+  /// throws. Inside an enclosing group (an agent run's, D31 §3.1) it is a
+  /// step of that group, as every nested group is.
+  ///
+  /// Over a [replica], [body] runs as it is: see [replica].
+  T runCallGroup<T>(String label, T Function() body) =>
+      replica ? body() : _document.runGroup(label, body);
 
   /// Runs [body] as **one** D2 §7 group on this document — every write it
   /// makes, a script run's included, is one undo entry, or none if [body]
@@ -398,6 +441,10 @@ class WebworkAgentDocument {
   }
 }
 
+/// Whether the tool call running now writes its targets — the zone value
+/// [WebworkAgentTool.call] sets from the tool's declaration.
+const _callWritesKey = #webworkAgentToolCallWrites;
+
 /// The locator a run carries when nobody supplied one.
 ///
 /// Deliberately not path-shaped: a caller may echo it back, and a string that
@@ -406,8 +453,8 @@ const webworkCurrentDocumentLocator = '(current document)';
 
 /// What one invocation may reach, and what it is allowed to do (D35 §3.1).
 ///
-/// The two gates the invocation carries are [readOnly] and
-/// [allowScriptExecution]. The D13 §4 rule 2 AI gate is a per-document verdict
+/// The invocation carries the D31 §2.1 [scope], which the one guard reads
+/// through [admit], and [allowScriptExecution]. The D13 §4 rule 2 AI gate is a per-document verdict
 /// and is asked of [withholding] — the D13 §4.2 context resolver the shell's
 /// prompts are assembled through, so "AI is off for this document" is **one
 /// rule** whether a prompt or a tool is asking. [admits] is the one place it
@@ -458,8 +505,103 @@ class WebworkAgentToolContext {
   /// context's.
   int nextUndoRef() => _undoChain++;
 
-  /// D31 §2 gate 2. Every `isWrite` tool refuses under it.
-  bool get readOnly => invocation.readOnly;
+  /// D31 §2.1 — the invocation's scope, read by [admit].
+  WebworkScope get scope => invocation.scope;
+
+  /// D31 §2.2 — passes the section [id] in [document] through the one guard,
+  /// gates 1 → 5 in the fixed order, and answers it, or refuses.
+  ///
+  /// A target is guarded as **written** when the running tool declares
+  /// `isWrite` and as read otherwise — the declaration, not the call site,
+  /// decides (and outside any tool call, as written: the stricter).
+  ///
+  /// * an id the document does not hold — `E_NOT_FOUND`;
+  /// * gate 1, a section the proxy leaves out — the **same** `E_NOT_FOUND`
+  ///   (D35 §4.3), the audit told `password-excluded`;
+  /// * gate 2 — `E_READ_ONLY`;
+  /// * gates 3 and 4 — `E_OUT_OF_SCOPE`, naming the gate and never the
+  ///   target's type (§3.6).
+  WebworkSection admit(WebworkAgentDocument document, String id) {
+    final section = document._document.sections[id];
+    if (section == null) {
+      throw const WebworkAgentToolException(
+        WebworkAgentErrorCode.notFound,
+        'No such section.',
+      );
+    }
+    _refuse(webworkGuard(scope, WebworkGuardTarget.section(section),
+        write: _callWrites));
+    return section;
+  }
+
+  /// [admit] for a section about to be created as [type] under [parentId]:
+  /// gates 1 to 4 against the new section. Gate 4 admits it through its
+  /// parent — a new section has no id a scope could have named.
+  void admitCreating(WebworkSectionType type, {String? parentId}) => _refuse(
+        webworkGuard(
+          scope,
+          WebworkGuardTarget.creating(type, parentId: parentId),
+          write: _callWrites,
+        ),
+      );
+
+  /// Whether a read may return the section [id] of [document] — the guard,
+  /// asked without refusing, for the reads that enumerate (search, the table
+  /// of contents): an entry the guard would refuse is left out, as an entry
+  /// the proxy does not carry is.
+  bool shows(WebworkAgentDocument document, String id) {
+    final section = document._document.sections[id];
+    return section != null &&
+        webworkGuard(scope, WebworkGuardTarget.section(section),
+                write: false) ==
+            null;
+  }
+
+  /// A script run reaches the **whole** proxy, not the targets a call names,
+  /// so it runs only under a scope that admits every section the proxy
+  /// carries ([WebworkScope.coversWholeHandle]). A narrower scope refuses it
+  /// at the gate it narrows: 3 for types, then 4 for ids.
+  void admitWholeHandle() {
+    if (!scope.allowedTypes.containsAll(webworkScopeTypes)) {
+      _refuse(WebworkScopeGate.type);
+    }
+    if (scope.allowedIds != null) _refuse(WebworkScopeGate.id);
+  }
+
+  static bool get _callWrites => Zone.current[_callWritesKey] as bool? ?? true;
+
+  static void _refuse(WebworkScopeGate? gate) {
+    switch (gate) {
+      case null:
+        return;
+      case WebworkScopeGate.passwordExclusion:
+        throw const WebworkAgentToolException(
+          WebworkAgentErrorCode.notFound,
+          'No such section.',
+          gate: WebworkScopeGate.passwordExclusion,
+        );
+      case WebworkScopeGate.write:
+        throw const WebworkAgentToolException(
+          WebworkAgentErrorCode.readOnly,
+          'This invocation is read-only.',
+          gate: WebworkScopeGate.write,
+        );
+      case WebworkScopeGate.type:
+        throw const WebworkAgentToolException(
+          WebworkAgentErrorCode.outOfScope,
+          'Refused at gate 3 (type): the target is outside this '
+          "invocation's scope.",
+          gate: WebworkScopeGate.type,
+        );
+      case WebworkScopeGate.id:
+        throw const WebworkAgentToolException(
+          WebworkAgentErrorCode.outOfScope,
+          'Refused at gate 4 (id): the target is outside this '
+          "invocation's scope.",
+          gate: WebworkScopeGate.id,
+        );
+    }
+  }
 
   /// §5.2. Read from the invocation; a context cannot be told otherwise.
   bool get allowScriptExecution => invocation.allowScriptExecution;
@@ -566,14 +708,15 @@ class WebworkAgentToolContext {
     for (final document in documents) {
       index.addDocument(document.locator, document._document);
     }
-    // The index covers every section, as it must for the user; the proxy's
-    // answer leaves out what the proxy does not carry — by headline too, and
-    // under a `type:` filter too (D35 §4.1).
+    // The index covers every section, as it must for the user; the answer
+    // leaves out what the guard refuses a read of — what the proxy does not
+    // carry (gate 1: by headline too, and under a `type:` filter too, D35
+    // §4.1) and what the scope does not reach (gates 3 and 4).
     final byLocator = {for (final d in documents) d.locator: d};
     return [
       for (final entry in index.query(query))
-        if (!(byLocator[entry.documentLocator]?.hides(entry.sectionId) ??
-            false))
+        if (byLocator[entry.documentLocator] case final document?
+            when shows(document, entry.sectionId))
           entry,
     ];
   }

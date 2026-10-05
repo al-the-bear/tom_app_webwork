@@ -94,9 +94,10 @@ WebworkDocument sampleDoc() {
       invocation: allowScriptExecution
           ? WebworkAgentInvocation.withScriptExecution(
               residualRiskShown: webworkAgentResidualRiskStatement,
-              readOnly: readOnly,
+              scope: WebworkScope(allowWrite: !readOnly),
             )
-          : WebworkAgentInvocation.mint(readOnly: readOnly),
+          : WebworkAgentInvocation.mint(
+              scope: WebworkScope(allowWrite: !readOnly)),
     ),
     document: document,
     sink: sink,

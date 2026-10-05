@@ -322,6 +322,20 @@ class WebworkSection {
   bool get template => _template;
   bool _template;
 
+  /// The section's **external anchor** (§3.1 field 11, arc S18): one string
+  /// in the open `<scheme>:<rest>` namespace — `mail:`, `msg:`, `web:`,
+  /// `ical:`, or a scheme no build knows yet — naming the external object the
+  /// section was ingested from (D17 §4.3). Null for a section that came from
+  /// nowhere.
+  ///
+  /// **One field for every scheme, not a field per scheme**: a later
+  /// connector attaches with no format change. Validated only as a scheme, a
+  /// colon and at least one character ([webworkIsSectionSource]); the scheme
+  /// is never interpreted here. MUST stay null on a
+  /// [WebworkSectionType.password] section — the codec withholds it there.
+  String? get source => _source;
+  String? _source;
+
   WebworkSection({
     required this.id,
     required String headline,
@@ -333,6 +347,7 @@ class WebworkSection {
     DateTime? modified,
     WebworkPresentation? presentation,
     bool template = false,
+    String? source,
   })  : _headline = headline,
         _type = type,
         _categories = webworkFreezeList(categories ?? const []),
@@ -341,7 +356,8 @@ class WebworkSection {
         created = (created ?? DateTime.now()).toUtc(),
         _modified = (modified ?? created ?? DateTime.now()).toUtc(),
         _presentation = presentation,
-        _template = template;
+        _template = template,
+        _source = webworkCheckSectionSource(source);
 
   /// Deep copy. Nothing is actually copied: every mutable part is already
   /// deeply frozen and every mutation replaces it wholesale, so sharing the
@@ -360,6 +376,7 @@ class WebworkSection {
         modified: _modified,
         presentation: _presentation,
         template: _template,
+        source: _source,
       );
 
   // ── the mutation API's hand (D2 §2.3) ───────────────────────────────────
@@ -406,6 +423,33 @@ class WebworkSection {
 
   @internal
   set applyTemplate(bool value) => _template = value;
+
+  @internal
+  set applySource(String? value) => _source = webworkCheckSectionSource(value);
+}
+
+/// The §3.1 field-11 grammar: a scheme (a letter, then letters, digits, `+`,
+/// `-` or `.`), a colon, and at least one character of anything.
+///
+/// Deliberately the whole check (arc S18): the namespace is open, so the part
+/// after the colon belongs to whichever connector wrote it, and a scheme this
+/// build has never heard of is as valid as `mail:`.
+final RegExp webworkSectionSourcePattern =
+    RegExp(r'^[A-Za-z][A-Za-z0-9+.\-]*:[\s\S]+$');
+
+/// Whether [value] is a well-formed §3.1 field-11 anchor.
+bool webworkIsSectionSource(String value) =>
+    webworkSectionSourcePattern.hasMatch(value);
+
+/// [value], or an [ArgumentError] when it is not a field-11 anchor. Null
+/// passes: the field is optional.
+String? webworkCheckSectionSource(String? value) {
+  if (value == null || webworkIsSectionSource(value)) return value;
+  throw ArgumentError.value(
+    value,
+    'source',
+    'is not an external anchor: expected "<scheme>:<rest>"',
+  );
 }
 
 /// Deep-freezes a section body: an unmodifiable copy at every level.

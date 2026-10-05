@@ -486,6 +486,9 @@ class WebworkResidentScriptWorker {
                   webworkCurrentDocumentLocator,
               dom: scoped,
               document: replica,
+              // Its writes are forwarded as they are made; the run's one
+              // group on the owner is what rolls them back (D35 §3.1, §3.5).
+              replica: true,
             ),
           ],
           // D35 §5: consent is per invocation and default-false, and a script

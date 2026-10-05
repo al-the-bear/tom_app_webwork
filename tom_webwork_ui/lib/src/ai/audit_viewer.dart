@@ -200,6 +200,7 @@ class _Row extends StatelessWidget {
       if (entry.op != entry.toolName) entry.toolName,
       if (entry.targetId != null) 'target ${_short(entry.targetId!)}',
       if (entry.denyReason != null) entry.denyReason!,
+      if (entry.gate != null) 'gate ${entry.gate}',
       if (entry.undoRef >= 0) 'undo #${entry.undoRef}',
       if (entry.scriptSourceSha256 != null)
         'source ${_short(entry.scriptSourceSha256!)}',

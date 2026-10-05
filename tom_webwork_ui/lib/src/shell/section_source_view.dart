@@ -48,7 +48,7 @@ String webworkSectionSourceText(WebworkSection section) {
 ///   it (a missing or wrongly shaped field, a `$ref` outside the §4.1
 ///   grammar, a tab in a block scalar's indentation);
 /// * it names an `id` other than the section's own, or changes `type`,
-///   `created` or `modified`;
+///   `created`, `modified` or `source`;
 /// * a category name breaks the D2 §3.2 rule;
 /// * the result would not survive the §3.4 round trip, which is the test a
 ///   writer applies before persisting a part.
@@ -118,6 +118,17 @@ void webworkApplySectionSource(
         '"$key" is stamped by Webwork and cannot be edited.',
       );
     }
+  }
+
+  // §3.1 field 11 is shown and never edited here. The anchor is how the
+  // connector that ingested the section finds its source again (D17 §4.3);
+  // a hand edit would silently detach it, and a re-anchoring is the
+  // connector's `updateSource`, not a keystroke.
+  if (edited['source'] != section.source) {
+    throw const WebworkSourceEditRefused(
+      'The source anchor is set by the import that created this section and '
+      'cannot be edited here.',
+    );
   }
 
   final WebworkSection candidate;

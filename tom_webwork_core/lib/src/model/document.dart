@@ -1009,6 +1009,40 @@ class WebworkDocument {
         (section) => section.applyTemplate = template,
       );
 
+  /// Sets §3.1 field 11 (arc S18, D17 §4.3): the section's external anchor.
+  /// Null clears it.
+  ///
+  /// The connector's path — an import stamps it, and a re-anchoring (D17
+  /// §4.3, a `UIDVALIDITY` reset rewriting the `<uid>`) rewrites it — and an
+  /// ordinary undoable edit like any other field. Refused on a section whose
+  /// type withholds its content (a password section): the field MUST NOT
+  /// appear there, and a write the codec would then silently drop is a write
+  /// that did not happen.
+  WebworkSectionEdit? updateSource(
+    String id,
+    String? source, {
+    String label = 'Edit source anchor',
+    WebworkChangeOrigin origin = WebworkChangeOrigin.user,
+  }) {
+    webworkCheckSectionSource(source);
+    final section = _requireSection(id);
+    if (source != null && webworkTypeWithholdsContent(section.type)) {
+      throw ArgumentError.value(
+        id,
+        'id',
+        'names a section whose type withholds its content; it carries no '
+        'source anchor',
+      );
+    }
+    return _updateFields(
+      id,
+      label,
+      origin,
+      WebworkChangeKind.metaChanged,
+      (section) => section.applySource = source,
+    );
+  }
+
   /// Restores a captured field state — the body of [WebworkSectionEdit.undo].
   ///
   /// Restores the *stamp* too: a body put back under a fresh `modified` is a
@@ -1674,6 +1708,7 @@ void _applySectionFields(WebworkSection section, WebworkSectionEdit edit) {
   section.applyContent = edit.previousContent;
   section.applyPresentation = edit.previousPresentation;
   section.applyTemplate = edit.previousTemplate;
+  section.applySource = edit.previousSource;
   section.applyModified = edit.previousModified;
 }
 
@@ -1730,6 +1765,7 @@ WebworkPasswordStripResult webworkStripPasswordSections(WebworkDocument doc) {
             modified: copy.modified,
             presentation: copy.presentation,
             template: copy.template,
+            source: copy.source,
           );
   }
   final stripped = WebworkDocument(

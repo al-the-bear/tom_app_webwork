@@ -979,7 +979,10 @@ effective at once, persisted by the root, and a refused write is said.
 
 The settings panel's **Agent tools** section edits the `agentTools` group: the
 master switch (**Let an agent work on documents**), the default scope (**Agents
-may change documents** — off mints read-only invocations), the budgets (the
+may change documents** — off mints read-only invocations — and **Kinds of
+section an agent may work on**, one chip per type a scope can name, read by D31
+gate 3; ticking every kind stores no restriction, and the last kind left cannot
+be unticked), the budgets (the
 most changes per run, and the longest run) and the audit retention, and states
 the same residual-risk sentence. The budgets appear only when a script host is
 linked, since with nothing that can run a script a budget governs nothing; the
@@ -1170,7 +1173,9 @@ validates with the codec's decode and §3.4 round trip (what every store reads a
 part with) and writes through the D2 §2.3 API as **one** undo group. It refuses,
 with the reason shown inline and the model untouched: malformed YAML, a field
 the decode rejects, an invalid category name, a changed `id`, `type`,
-`created` or `modified`. While nothing is pending the text follows the model;
+`created`, `modified` or `source` — the §3.1 field-11 anchor is shown and never
+hand-edited, because it is how the import that made the section finds its
+source again; re-anchoring is the connector's `updateSource`. While nothing is pending the text follows the model;
 a pending edit is never overwritten (*Revert* discards it). A password section
 has no source view anywhere. The tab's `WebworkViewMode` is `rendered`,
 `source` or `split`; `webworkEffectiveViewMode` draws a password section

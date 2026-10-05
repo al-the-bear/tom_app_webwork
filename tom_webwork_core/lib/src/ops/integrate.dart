@@ -427,6 +427,7 @@ void _apply(
         modified: original.modified,
         presentation: original.presentation,
         template: original.template,
+        source: original.source,
       ));
     }
   }

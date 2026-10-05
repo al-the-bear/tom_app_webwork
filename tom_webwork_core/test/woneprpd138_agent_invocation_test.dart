@@ -97,8 +97,9 @@ void main() {
             reason: '§3.6: the refusal names no way to enable it ($hint)');
       }
 
-      final read = contextWith(WebworkAgentInvocation.mint(readOnly: true));
-      expect(read.readOnly, isTrue);
+      final read = contextWith(
+          WebworkAgentInvocation.mint(scope: WebworkScope(allowWrite: false)));
+      expect(read.scope.allowWrite, isFalse);
     });
 
     test('WONEPRPD138-5: the budgets come from the agentTools settings', () {

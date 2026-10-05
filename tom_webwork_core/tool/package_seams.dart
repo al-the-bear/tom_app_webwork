@@ -2884,6 +2884,139 @@ List<SeamViolation> auditScriptToolSet(String webworkRoot) {
 }
 
 // ---------------------------------------------------------------------------
+// Seam 25 — an agent never reaches the collaboration store (D31-16)
+// ---------------------------------------------------------------------------
+
+/// Where the agent surface lives, relative to `tom_webwork_core`.
+const agentsTree = 'lib/src/agents';
+
+/// Where the D11 collaboration store lives, relative to `tom_webwork_core`.
+const collaborationTree = 'lib/src/collaboration';
+
+/// A public top-level declaration: a type of any kind, or a `webwork…`
+/// function, getter, constant or variable — written at column 0, which is
+/// where the formatter puts every top-level declaration.
+final _collaborationTypeDeclaration = RegExp(
+  r'^(?:(?:abstract|base|final|interface|sealed|mixin)\s+)*'
+  r'(?:class|enum|mixin|typedef|extension\s+type|extension)\s+([A-Za-z]\w*)',
+  multiLine: true,
+);
+final _collaborationFunctionDeclaration = RegExp(
+  r'^(?!return\b)[A-Za-z][\w<>?, ]*?\s(webwork\w*)\s*(?:[(<=]|=>)',
+  multiLine: true,
+);
+
+/// D31 §10, D13 §7: **an agent does not write the collaboration store.** The
+/// API mutates document sections; annotations and comments are the D11
+/// sidecar's, and an agent performs no I/O there.
+///
+/// True by absence until this audit: nothing under [agentsTree] reached the
+/// store, and nothing said it must not. The rule is stated on the two ways a
+/// file can reach it — an `import`/`export` of a file under
+/// [collaborationTree] (or of a barrel, which re-exports it), and a **name**
+/// declared there, however it arrived. The names are discovered from the
+/// store's own files rather than listed, so a store type added next year is
+/// covered on the day it is declared.
+///
+/// Reading is refused as well as writing: a tool that could list annotations
+/// would put the user's collaborators' words in front of a model, which is a
+/// send D13 §4 has never been asked to authorise.
+///
+/// Comments are stripped, so a doc comment may still explain the rule.
+List<SeamViolation> auditAgentCollaborationReach(String webworkRoot) {
+  final core = p.join(webworkRoot, 'tom_webwork_core');
+  return agentCollaborationViolations(
+    agentsDirectory: p.join(core, agentsTree),
+    collaborationDirectory: p.join(core, collaborationTree),
+  );
+}
+
+/// [auditAgentCollaborationReach] over two explicit trees — the form a test
+/// drives with a fixture that crosses.
+List<SeamViolation> agentCollaborationViolations({
+  required String agentsDirectory,
+  required String collaborationDirectory,
+}) {
+  const seam = 'D31-16';
+  final violations = <SeamViolation>[];
+
+  final storeNames = <String>{};
+  final storeFiles = <String>{};
+  final collaboration = Directory(collaborationDirectory);
+  if (collaboration.existsSync()) {
+    for (final file in collaboration.listSync(recursive: true).whereType<File>()) {
+      if (!file.path.endsWith('.dart')) continue;
+      storeFiles.add(p.normalize(p.absolute(file.path)));
+      final source = stripDartComments(file.readAsStringSync());
+      for (final pattern in [
+        _collaborationTypeDeclaration,
+        _collaborationFunctionDeclaration,
+      ]) {
+        for (final match in pattern.allMatches(source)) {
+          storeNames.add(match.group(1)!);
+        }
+      }
+    }
+  }
+  if (storeNames.isEmpty) {
+    violations.add(const SeamViolation(
+      seam,
+      'no declaration was found under the collaboration store, so the check '
+      'proved nothing. The store moved or was renamed.',
+    ));
+  }
+
+  var scanned = 0;
+  final agents = Directory(agentsDirectory);
+  if (agents.existsSync()) {
+    for (final file in agents.listSync(recursive: true).whereType<File>()) {
+      if (!file.path.endsWith('.dart')) continue;
+      scanned++;
+      final name = p.basename(file.path);
+      final text = file.readAsStringSync();
+      for (final uri in directiveUris(text)) {
+        // Core by package URI: a barrel re-exports the store, a `src/` path
+        // reaches it when it names it. Any other package is not core.
+        // Relative: exactly the store's own files.
+        final reaches = uri.startsWith('package:tom_webwork_core/')
+            ? !uri.startsWith('package:tom_webwork_core/src/') ||
+                uri.contains('/collaboration/')
+            : !uri.contains(':') &&
+                storeFiles.contains(p.normalize(
+                    p.absolute(p.join(p.dirname(file.path), uri))));
+        if (!reaches) continue;
+        violations.add(SeamViolation(
+          seam,
+          'agents/$name imports $uri, which reaches the collaboration store. '
+              'An agent mutates document sections and performs no I/O on the '
+              'collaboration store (D31 §10, D13 §7).',
+        ));
+      }
+      final source = stripDartComments(text);
+      for (final symbol in storeNames) {
+        if (!RegExp('\\b${RegExp.escape(symbol)}\\b').hasMatch(source)) {
+          continue;
+        }
+        violations.add(SeamViolation(
+          seam,
+          'agents/$name names $symbol, which the collaboration store declares. '
+              'An agent mutates document sections and performs no I/O on the '
+              'collaboration store (D31 §10, D13 §7).',
+        ));
+      }
+    }
+  }
+  if (scanned == 0) {
+    violations.add(const SeamViolation(
+      seam,
+      'no file was found under the agents tree, so the check proved nothing. '
+      'The agent surface moved or was renamed.',
+    ));
+  }
+  return violations;
+}
+
+// ---------------------------------------------------------------------------
 // Seam 16 — a test finds its roots by landmark, not by counting (TEST-ROOT)
 // ---------------------------------------------------------------------------
 
@@ -4117,6 +4250,7 @@ List<SeamViolation> auditAllSeams({
       ...auditStoreTransportHooks(webworkRoot),
       ...auditFormulaCatalogDispatch(webworkRoot),
       ...auditScriptToolSet(webworkRoot),
+      ...auditAgentCollaborationReach(webworkRoot),
       ...auditTestRootDerivation(webworkRoot),
       ...auditIndexContract(webworkRoot),
       ...auditSpawnDeadlines(webworkRoot),

@@ -15,6 +15,7 @@ library;
 import 'dart:math';
 
 import '../settings/agent_tool_settings.dart';
+import 'agent_scope.dart';
 
 /// §5.4 — the statement a user MUST be shown where script execution is
 /// granted, and that the product documentation carries.
@@ -71,9 +72,10 @@ final class WebworkAgentInvocation {
   /// §5.2. False unless minted by [withScriptExecution].
   final bool allowScriptExecution;
 
-  /// D31 §2 gate 2 — the part of the §2.1 scope wave 1 has. Every write tool
-  /// refuses under it.
-  final bool readOnly;
+  /// D31 §2.1 — what this invocation may touch: `allowedIds`,
+  /// `allowedTypes`, `allowWrite`. Read by the one guard
+  /// ([webworkGuard]) for every target of every call, in the fixed gate order.
+  final WebworkScope scope;
 
   /// §3.5 / §10: how many document mutations a tool-driven script run may
   /// apply, and how long it may take. Exceeding either aborts the run and
@@ -85,24 +87,24 @@ final class WebworkAgentInvocation {
     required this.invocationId,
     required this.origin,
     required this.allowScriptExecution,
-    required this.readOnly,
+    required this.scope,
     required this.stepBudget,
     required this.timeBudget,
   });
 
   /// An invocation without script execution — the ordinary one.
   ///
-  /// [readOnly], when not stated, is what `agentTools.defaultScope` says
-  /// (D35 §10): read-only unless it allows writes.
+  /// [scope], when not stated, is what `agentTools.defaultScope` says
+  /// (D35 §10): its `allowWrite` and `allowedTypes`, any id.
   factory WebworkAgentInvocation.mint({
     WebworkAgentToolSettings settings = WebworkAgentToolSettings.defaults,
-    bool? readOnly,
+    WebworkScope? scope,
   }) =>
       WebworkAgentInvocation._(
         invocationId: _newId(),
         origin: WebworkAgentOrigin.localAgent,
         allowScriptExecution: false,
-        readOnly: readOnly ?? !settings.defaultScope.allowWrite,
+        scope: scope ?? webworkDefaultScopeOf(settings),
         stepBudget: settings.scriptStepBudget,
         timeBudget: settings.scriptTimeBudget,
       );
@@ -116,7 +118,7 @@ final class WebworkAgentInvocation {
   factory WebworkAgentInvocation.withScriptExecution({
     required String residualRiskShown,
     WebworkAgentToolSettings settings = WebworkAgentToolSettings.defaults,
-    bool? readOnly,
+    WebworkScope? scope,
   }) {
     if (residualRiskShown != webworkAgentResidualRiskStatement) {
       throw ArgumentError.value(
@@ -129,7 +131,7 @@ final class WebworkAgentInvocation {
       invocationId: _newId(),
       origin: WebworkAgentOrigin.localAgent,
       allowScriptExecution: true,
-      readOnly: readOnly ?? !settings.defaultScope.allowWrite,
+      scope: scope ?? webworkDefaultScopeOf(settings),
       stepBudget: settings.scriptStepBudget,
       timeBudget: settings.scriptTimeBudget,
     );
@@ -144,5 +146,14 @@ final class WebworkAgentInvocation {
 
   @override
   String toString() => 'WebworkAgentInvocation($invocationId, ${origin.wire}, '
-      'scripts: $allowScriptExecution, readOnly: $readOnly)';
+      'scripts: $allowScriptExecution, $scope)';
 }
+
+/// The scope `agentTools.defaultScope` mints (D35 §10): its write and type
+/// grants, any id — an id set names one document's sections and is the
+/// invocation's to state, never a device setting's.
+WebworkScope webworkDefaultScopeOf(WebworkAgentToolSettings settings) =>
+    WebworkScope(
+      allowWrite: settings.defaultScope.allowWrite,
+      allowedTypes: settings.defaultScope.allowedTypes,
+    );

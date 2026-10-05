@@ -99,9 +99,11 @@ class WebworkLocalDomSink implements WebworkDomSink {
       return;
     }
     if (_count >= budget) throw WebworkDomBudgetException(budget);
-    _count++;
     webworkApplyDomCommand(document, command,
         documentLocator: documentLocator);
+    // Counted once it has applied, as the replica sink counts: a refused
+    // command is not a mutation, and the meter is what names a failed step.
+    _count++;
     if (command.kind == WebworkDomCommandKind.restructureSheet) {
       _sheetShifts.add(WebworkSheetShiftRecord(
         command.args['id']! as String,

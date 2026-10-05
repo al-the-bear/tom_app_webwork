@@ -342,7 +342,7 @@ void main() {
       await tester.tap(find.byKey(const Key('webwork-agent-tools-allow-write')));
       await tester.pumpAndSettle();
       expect(h.app.ai.agentToolSettings.defaultScope.allowWrite, isFalse);
-      expect(h.app.ai.mintInvocation().readOnly, isTrue);
+      expect(h.app.ai.mintInvocation().scope.allowWrite, isFalse);
 
       await tester.tap(find.byKey(const Key('webwork-agent-tools-enabled')));
       await tester.pumpAndSettle();

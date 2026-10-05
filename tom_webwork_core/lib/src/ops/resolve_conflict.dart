@@ -64,6 +64,7 @@ void webworkResolveSectionConflict(
         ..updateContent(sectionId, version.content, label: label)
         ..updatePresentation(sectionId, version.presentation, label: label)
         ..updateTemplate(sectionId, version.template, label: label)
+        ..updateSource(sectionId, version.source, label: label)
         ..setChildren(sectionId, version.children, label: label);
     }
     // D1 §8.4: "resolving a conflict removes its record" — after the write,

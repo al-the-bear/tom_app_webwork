@@ -38,6 +38,11 @@
     "template": {
       "const": true,
       "description": "Template marker (§3.1 field 10, D27). Only ever `true` -- the flag is omitted when false, never serialized as `template: false`. Not inherited. MUST NOT appear on a password section (enforced below)."
+    },
+    "source": {
+      "type": "string",
+      "pattern": "^[A-Za-z][A-Za-z0-9+.-]*:[\\s\\S]+$",
+      "description": "External anchor (§3.1 field 11, arc S18, D17 §4.3): one anchor in an open `<scheme>:<rest>` namespace -- `mail:`, `msg:`, `web:`, `ical:` and any later scheme, with no format change. Validated only as a scheme, a colon and at least one character; the scheme is not interpreted. Omitted when absent. MUST NOT appear on a password section (enforced below)."
     }
   },
   "allOf": [
@@ -320,7 +325,8 @@
           "anyOf": [
             { "required": ["content"] },
             { "required": ["presentation"] },
-            { "required": ["template"] }
+            { "required": ["template"] },
+            { "required": ["source"] }
           ]
         }
       }

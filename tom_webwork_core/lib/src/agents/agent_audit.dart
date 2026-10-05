@@ -103,6 +103,12 @@ final class WebworkAuditEntry {
   /// Present iff not [allowed]: the **true** reason.
   final String? denyReason;
 
+  /// For a denial by the D31 §2.2 guard: the gate that refused it, 1–4 in
+  /// the fixed order (1 password exclusion, 2 write, 3 type, 4 id). Null for
+  /// a refusal no gate made (an invalid argument, an AI-off document) and for
+  /// everything allowed.
+  final int? gate;
+
   /// The mutation's position in the invocation's undo chain; -1 for a read, a
   /// denial, and a mutation that was rolled back (there is nothing left to
   /// undo).
@@ -138,6 +144,7 @@ final class WebworkAuditEntry {
     required this.scopeId,
     required this.allowed,
     this.denyReason,
+    this.gate,
     this.undoRef = -1,
     required this.appliedAt,
     required this.toolName,
@@ -146,7 +153,8 @@ final class WebworkAuditEntry {
     required this.outcome,
     this.mutationCount,
     this.logBytes,
-  }) : assert(allowed == (denyReason == null));
+  })  : assert(allowed == (denyReason == null)),
+        assert(gate == null || !allowed);
 
   WebworkAuditEntry _with({
     int? opId,
@@ -161,6 +169,7 @@ final class WebworkAuditEntry {
     scopeId: scopeId,
     allowed: allowed,
     denyReason: denyReason,
+    gate: gate,
     undoRef: undoRef ?? this.undoRef,
     appliedAt: appliedAt,
     toolName: toolName,
@@ -188,6 +197,7 @@ final class WebworkAuditEntry {
     'scopeId': scopeId,
     'allowed': allowed,
     'denyReason': ?denyReason,
+    'gate': ?gate,
     'undoRef': undoRef,
     'appliedAt': appliedAt.toUtc().toIso8601String(),
     'toolName': toolName,
@@ -208,6 +218,7 @@ final class WebworkAuditEntry {
         scopeId: map['scopeId']! as String,
         allowed: map['allowed']! as bool,
         denyReason: map['denyReason'] as String?,
+        gate: map['gate'] as int?,
         undoRef: map['undoRef']! as int,
         appliedAt: DateTime.parse(map['appliedAt']! as String),
         toolName: map['toolName']! as String,
@@ -222,7 +233,8 @@ final class WebworkAuditEntry {
   String toString() =>
       'WebworkAuditEntry#$opId($toolName/$op '
       '${targetId ?? '-'} ${outcome.wire}'
-      '${denyReason == null ? '' : ' $denyReason'})';
+      '${denyReason == null ? '' : ' $denyReason'}'
+      '${gate == null ? '' : ' gate $gate'})';
 }
 
 /// The §6.3 viewer's three filters, over an entry list.
@@ -569,6 +581,7 @@ final class WebworkAuditRecording {
     required String? target,
     required WebworkAuditOutcome outcome,
     String? denyReason,
+    int? gate,
     int undoRef = -1,
     String? scriptSectionId,
     String? scriptSourceSha256,
@@ -582,6 +595,7 @@ final class WebworkAuditRecording {
     scopeId: _context.invocation.invocationId,
     allowed: denyReason == null,
     denyReason: denyReason,
+    gate: gate,
     undoRef: undoRef,
     appliedAt: _context.audit.clock(),
     toolName: _tool.name,
@@ -665,6 +679,7 @@ final class WebworkAuditRecording {
           target: _target,
           outcome: WebworkAuditOutcome.denied,
           denyReason: error.auditReason,
+          gate: error.gate?.number,
         ),
       );
     } else if (error != null) {

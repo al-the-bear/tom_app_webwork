@@ -25,8 +25,8 @@ class WebworkSectionCodec {
   /// a spurious change. A row that yields null is omitted. Children entries
   /// come from [childFields] the same way.
   ///
-  /// Three fields are **withheld from a password section** — `content`,
-  /// `presentation` and `template` (§7.6, §3.1 fields 9/10). The withholding
+  /// Four fields are **withheld from a password section** — `content`,
+  /// `presentation`, `template` and `source` (§7.6, §3.1 fields 9–11). The withholding
   /// is done here, at the one place a fragment is produced, rather than by
   /// each caller: a password section's secrets live in native KDBX fields and
   /// "never serialized to a fragment" has to hold on every path that can
@@ -48,9 +48,9 @@ class WebworkSectionCodec {
   }
 
   /// The §3.1 common fields, in emission order — the declared field-order
-  /// table seam S1 requires in place of a hand-written map. The reserved later
-  /// fields (`presentation`, `template`) already hold their positions; a
-  /// section that does not carry them emits nothing for them.
+  /// table seam S1 requires in place of a hand-written map. The later fields
+  /// (`presentation`, `template`, `source`) hold their positions; a section
+  /// that does not carry them emits nothing for them.
   static final List<WebworkFragmentField<WebworkSection>> fields = [
     WebworkFragmentField('id', (_, s) => s.id),
     WebworkFragmentField('type', (_, s) => s.type.name),
@@ -82,6 +82,11 @@ class WebworkSectionCodec {
     WebworkFragmentField(
       'template',
       (_, s) => !webworkWithholdsPasswordContent(s) && s.template ? true : null,
+    ),
+    // §3.1 field 11 (arc S18): the external anchor, verbatim.
+    WebworkFragmentField(
+      'source',
+      (_, s) => webworkWithholdsPasswordContent(s) ? null : s.source,
     ),
   ];
 
@@ -338,9 +343,9 @@ class WebworkSectionCodec {
       throw const WebworkFormatException('fragment has no string "type" field');
     }
     final type = WebworkSectionType.parse(typeName);
-    // D22 §2.3 / D27 §2.2: a reader ignores `presentation` and `template` on a
-    // password section, as a writer drops them — a password is never a slide
-    // and never stamped.
+    // D22 §2.3 / D27 §2.2 / §3.1 field 11: a reader ignores `presentation`,
+    // `template` and `source` on a password section, as a writer drops them —
+    // a password is never a slide, never stamped and never an ingest.
     final readsMarkers = !webworkTypeWithholdsContent(type);
     return WebworkSection(
       id: id,
@@ -364,7 +369,22 @@ class WebworkSectionCodec {
               (map['presentation'] as Map).cast<String, Object?>(),
             ),
       template: readsMarkers && ((map['template'] as bool?) ?? false),
+      source: readsMarkers ? _source(map['source']) : null,
     );
+  }
+
+  /// §3.1 field 11, checked against its one rule and nothing else: a scheme,
+  /// a colon, at least one character. The scheme is not interpreted — the
+  /// namespace is open (arc S18).
+  static String? _source(Object? raw) {
+    if (raw == null) return null;
+    if (raw is! String || !webworkIsSectionSource(raw)) {
+      throw WebworkFormatException(
+        '"source" must be an external anchor of the form "<scheme>:<rest>", '
+        'found ${raw is String ? '"$raw"' : raw.runtimeType}',
+      );
+    }
+    return raw;
   }
 }
 
