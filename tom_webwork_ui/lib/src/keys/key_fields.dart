@@ -99,6 +99,14 @@ class WebworkKeyStepController extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// Whether [repeat] is what was typed as the passphrase — the check a
+  /// dialog that asks for it twice makes. Answered here, against the typed
+  /// text, so no shell surface has to read the material's secret accessor to
+  /// ask it (S15, WONEQR58-3e). An empty passphrase matches anything: there is
+  /// nothing to repeat.
+  bool repeatMatches(String repeat) =>
+      passphrase.text.isEmpty || passphrase.text == repeat;
+
   /// The key typed and chosen, whether or not it is complete.
   WebworkKeyMaterial get material => WebworkKeyMaterial(
     passphrase: passphrase.text.isEmpty ? null : passphrase.text,

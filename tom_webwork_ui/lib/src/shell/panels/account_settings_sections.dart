@@ -548,12 +548,14 @@ class _KeyDialogState extends State<_KeyDialog> {
   }
 
   void _submit() {
-    final material = _fields.material;
-    final passphrase = material.passphrase;
-    if (passphrase != null && passphrase != _repeat.text) {
+    // The repeat is checked by the fields controller against what was typed,
+    // so this shell surface never reads the material's secret accessor (S15,
+    // WONEQR58-3e).
+    if (!_fields.repeatMatches(_repeat.text)) {
       setState(() => _problem = 'The two passphrases differ.');
       return;
     }
+    final material = _fields.material;
     if (!material.isResolvable) {
       setState(() => _problem = widget.keyFiles == null
           ? 'Enter a passphrase.'
