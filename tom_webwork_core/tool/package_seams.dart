@@ -82,10 +82,11 @@ const contentTypePackages = <String>{
 ///
 /// `tom_webwork_desktop` is deliberately **not** one. It holds the host
 /// capabilities both desktop roots bind — the settings container, the secret
-/// store, the print path, the clipboard — and decides nothing a root decides:
-/// which backends, codecs and transports a build has is still each root's
-/// own statement. It is named separately, in [storeBuildingPackages], for the
-/// one thing it does build.
+/// store, the print path, the clipboard, the D3 §5 storage-tier builder both
+/// call — and decides nothing a root decides on its own: which backends,
+/// codecs and transports a build has is still each root's own statement
+/// (each root calls the tier builder and hands the set on). It is named
+/// separately, in [storeBuildingPackages], for the things it does build.
 const compositionRootPackages = <String>{
   'tom_webwork_app',
   'tom_webwork_web',

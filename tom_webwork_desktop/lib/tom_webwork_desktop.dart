@@ -13,14 +13,24 @@
 /// names this package for (D11-5). They build what a controller has already
 /// chosen; the *choice* stays with the controller and the settings pin.
 ///
-/// What is **not** here is anything a composition root decides — no storage
-/// backend list, no codec registration, no AI transport. A host still states
-/// what its build contains; this package supplies capabilities it binds.
+/// The D3 §5 wave-1 storage tiers are built here on the same terms
+/// (`webworkDesktopStorageTiers`): both desktop hosts register the local
+/// filesystem and GitHub over the D3 §3 device cache, and one builder with
+/// two callers is what keeps a tier from existing in one host's list and not
+/// the other's (woneqrc1).
+///
+/// What is **not** here is anything a composition root decides on its own —
+/// no codec registration, no AI transport, no choice of collaboration
+/// backend. A host still states what its build contains; this package
+/// supplies capabilities it binds, and builds what both hosts have already
+/// decided to register.
 library;
 
 export 'src/annotation_stores.dart';
 export 'src/app_settings.dart';
 export 'src/desktop_print.dart';
+export 'src/device_cache.dart';
 export 'src/protected_clipboard.dart';
 export 'src/rich_clipboard.dart';
 export 'src/secret_store.dart';
+export 'src/storage_tiers.dart';

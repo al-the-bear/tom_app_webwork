@@ -68,13 +68,16 @@ class WebworkForgeHosting {
     required this.sync,
     this.annotations,
     this.tokens,
+    this.cache,
     this.settings = _noSettings,
     this.settingsStorage,
   });
 
   /// Hosting with keys of its own, a local-filesystem store, no sync loop, no
-  /// collaboration and no diagnostics — for a state that is not one of the
-  /// module's documents, such as a tool writing a document.
+  /// collaboration, no cache and no diagnostics — for a state that is not one
+  /// of the module's documents, such as a tool writing a document. The
+  /// module's own sessions register both wave-1 tiers (D3 §5); a tool
+  /// writing a local file needs the one.
   factory WebworkForgeHosting.fresh() {
     final provider = WebworkKeyProvider();
     const backends = <WebworkStorage>[WebworkLocalFileSystemStorage()];
@@ -107,7 +110,9 @@ class WebworkForgeHosting {
   final WebworkDiagnostics diagnostics;
 
   /// The storage backends this host resolves locators through — the set
-  /// [documents] was built over.
+  /// [documents] was built over: both wave-1 tiers for a module session
+  /// (`webworkDesktopStorageTiers`), the local filesystem alone for a
+  /// [WebworkForgeHosting.fresh] one.
   final List<WebworkStorage> backends;
 
   /// The one document store of the session: every hosted state's lifecycle
@@ -128,6 +133,11 @@ class WebworkForgeHosting {
   /// The D3 §1.2 `tokens` group over the module's container, for the token
   /// prompt and the Settings area's Tokens section; null without a container.
   final WebworkTokenKeeper? tokens;
+
+  /// The D3 §3 cache's settings, for the Settings area's cache section — the
+  /// session's device cache, which the GitHub tier reads through; null for a
+  /// hosting that keeps none.
+  final WebworkCacheController? cache;
 
   /// The module's settings container, or null while it has not been opened —
   /// or when the host gave the module none.
@@ -158,7 +168,7 @@ class WebworkForgeHosting {
 
 /// The hosted workspace for one opened document — the standalone desktop
 /// root's wiring over the module's shared [WebworkForgeHosting]: the
-/// session's document store (local-filesystem storage, the bundle and KDBX
+/// session's document store (both wave-1 storage tiers, the bundle and KDBX
 /// codecs), its sync loop and its annotation controller, the one content-view
 /// registration both roots call, and every D3 §1.2 settings callback the
 /// state's own controllers take, bound over the module's one container.
@@ -186,6 +196,7 @@ WebworkAppState webworkForgeDefaultApp(WebworkForgeHosting hosting) {
     tokens: hosting.tokens,
     diagnostics: hosting.diagnostics,
     settingsStorage: hosting.settingsStorage,
+    cache: hosting.cache,
     sync: hosting.sync,
     // D11: the session's controller. The state retains its document's folder
     // on open and releases it on close, as the standalone state does; the
@@ -332,6 +343,17 @@ String webworkForgeDeclinedMessage(String locator) {
 /// option until then, because a prompt that cannot offer it looks like a bug
 /// in exactly the seconds a user is most likely to meet it (woneqrb1).
 ///
+/// **Both wave-1 storage tiers, hosted (D3 §5, D12 §1).** A session's
+/// document store resolves locators through the set `tom_webwork_desktop`
+/// builds for both desktop hosts (`webworkDesktopStorageTiers`): the local
+/// filesystem and GitHub, the latter over the D3 §3 cache under
+/// [dataDirectory] and the container's `tokens` group. So a `github:`
+/// document opens, saves and joins the session's loop in Forge as it does in
+/// the standalone app, the open command's picker offers a GitHub repository
+/// beside a folder, and a token the hosted prompt is given is kept for the
+/// session and written to the container when it is open — the standalone
+/// root's decision, through the same `WebworkAppTokenSource` (woneqrc1).
+///
 /// **Collaboration is one controller per session (D11, D12 §5).** On
 /// [activate] the module builds the session's document store, its D28 §9 sync
 /// loop over the D3 §4 commit journal, and one `WebworkAnnotationController`
@@ -343,7 +365,7 @@ String webworkForgeDeclinedMessage(String locator) {
 /// D11 §8.1 annotation panel (`webwork.annotate`), the Collaboration view
 /// and the Collaboration and Identity settings sections are present in Forge
 /// as they are standalone.
-class WebworkForgeModule extends ForgeModule {
+class WebworkForgeModule extends ForgeModule implements WebworkForgeLocations {
   WebworkForgeModule({
     this.navigatorKey,
     WebworkKeyStore? keyStore,
@@ -351,12 +373,14 @@ class WebworkForgeModule extends ForgeModule {
     WebworkForgeSettingsOpener? openSettings,
     this.settingsLocation,
     this.dataDirectory,
+    WebworkForgeStorageTiers? storageTiers,
     WebworkForgeAnnotationStores? annotationStores,
     WebworkPrintHtml? printHtml,
     WebworkPlaceOnClipboard? placeOnClipboard,
   })  : _createApp = createApp ?? webworkForgeDefaultApp,
         _keyStore = keyStore ?? WebworkInMemoryKeyStore(),
         _openSettings = openSettings,
+        _storageTiers = storageTiers ?? webworkForgeStorageTiers,
         _annotationStores = annotationStores ?? webworkForgeAnnotationStores,
         _printHtml = printHtml,
         _placeOnClipboard = placeOnClipboard;
@@ -377,16 +401,20 @@ class WebworkForgeModule extends ForgeModule {
   final String? settingsLocation;
 
   /// This module's device-local directory: the D3 §4 commit journal, the D11
-  /// §7.3 annotation queues and the §7.1.1 unpushed queues live under it —
-  /// device state that belongs to no document and must never travel to a
-  /// remote. The host's decision, like the settings directory, and in the
-  /// production host the same directory.
+  /// §7.3 annotation queues and the §7.1.1 unpushed queues, and the D3 §3
+  /// cache (`cache/`) live under it — device state that belongs to no
+  /// document and must never travel to a remote. The host's decision, like
+  /// the settings directory, and in the production host the same directory.
   ///
-  /// Null keeps the queues in memory, which is honest rather than
-  /// convenient: a module given no directory is one in which an annotation
-  /// written offline does not survive the process, as a module given no
-  /// [openSettings] is one in which no setting does.
+  /// Null keeps the queues and the cache in memory, which is honest rather
+  /// than convenient: a module given no directory is one in which an
+  /// annotation written offline does not survive the process, as a module
+  /// given no [openSettings] is one in which no setting does.
   final String? dataDirectory;
+
+  /// The D3 §5 storage-tier builder — the desktop one unless a test says
+  /// otherwise.
+  final WebworkForgeStorageTiers _storageTiers;
 
   /// The D11 store factory builder — the desktop one unless a test says
   /// otherwise.
@@ -398,11 +426,6 @@ class WebworkForgeModule extends ForgeModule {
     final directory? => WebworkDirectoryBundleMedium(Directory(directory)),
     null => WebworkMemoryBundleMedium(),
   };
-
-  /// The storage backends every hosted state resolves locators through.
-  static const List<WebworkStorage> _backends = [
-    WebworkLocalFileSystemStorage(),
-  ];
 
   /// The D3 §1.2 `tokens` group over the container, consulted lazily because
   /// the container opens after the first document may already be showing.
@@ -419,6 +442,14 @@ class WebworkForgeModule extends ForgeModule {
 
   /// The session's sync loop, or null while the module is not active.
   WebworkSyncController? get sync => _session?.sync;
+
+  /// The storage backends every hosted state resolves locators through —
+  /// both wave-1 tiers (D3 §5) — or null while the module is not active.
+  List<WebworkStorage>? get storageBackends => _session?.tiers.backends;
+
+  /// The session's D3 §3 cache, which its GitHub tier reads through, or null
+  /// while the module is not active.
+  WebworkDeviceCache? get cache => _session?.tiers.cache;
 
   /// The host capabilities the print and copy flows reach; the desktop print
   /// path and clipboard channel unless a test says otherwise.
@@ -501,15 +532,20 @@ class WebworkForgeModule extends ForgeModule {
       openDocumentCommand: () async {
         await openDocumentAction.execute(const <String, Object>{});
       },
+      locations: this,
       printHtml: _printHtml,
       placeOnClipboard: _placeOnClipboard,
     );
-    _session = _openSession();
+    final session = _openSession();
+    _session = session;
     if (_settingsLoaded.isCompleted) _settingsLoaded = Completer<void>();
     if (_openSettings == null) {
+      // No container, so no device settings: the cache runs on the platform
+      // defaults, told so at once because every read waits on it.
+      unawaited(session.tiers.cache.adopt(null));
       _settingsLoaded.complete();
     } else {
-      unawaited(_loadSettings(shell));
+      unawaited(_loadSettings(shell, session));
     }
     _subscriptions
       ..add(shell.systemState.onEditorsChanged.listen(_onEditorsChanged))
@@ -555,14 +591,26 @@ class WebworkForgeModule extends ForgeModule {
   /// is not a P8 key, so the `keys` group cannot be read until the container
   /// has been. Never throws; a container that cannot be opened leaves every
   /// group at its defaults, which is logged and shown on the banner.
-  Future<void> _loadSettings(ForgeShellApi shell) async {
+  Future<void> _loadSettings(
+    ForgeShellApi shell,
+    _WebworkForgeSession session,
+  ) async {
     final open = _openSettings!;
     final loaded = _settingsLoaded;
     try {
       final WebworkAppSettings settings;
+      WebworkDeviceSettings? device;
       try {
-        settings = await open(_keyProvider, _diagnostics);
-        await settings.hydrate();
+        try {
+          settings = await open(_keyProvider, _diagnostics);
+          device = settings.device;
+          await settings.hydrate();
+        } finally {
+          // The cache waits on this, and a read waits on the cache — so it
+          // is told on every exit, including the one where the settings did
+          // not load, where it runs on the platform defaults.
+          await session.tiers.cache.adopt(device);
+        }
       } catch (error) {
         // A keychain that refuses is no longer this case: the bootstrap
         // absorbs it as `keyUnavailable` (woneqrb9) and the banner offers a
@@ -653,8 +701,17 @@ class WebworkForgeModule extends ForgeModule {
   /// because the container opens after this runs.
   _WebworkForgeSession _openSession() {
     final diagnostics = _diagnostics;
+    // D3 §5: both wave-1 tiers, from the builder the standalone root calls
+    // — the GitHub tier over the D3 §3 cache under the module's directory and
+    // the container's `tokens` group. One set for the documents and the
+    // collaboration sidecar alike (woneprpc76).
+    final tiers = _storageTiers(WebworkForgeStorage(
+      tokens: _tokens,
+      dataDirectory: dataDirectory,
+      diagnostics: diagnostics,
+    ));
     final documents = WebworkDocumentStore(
-      backends: _backends,
+      backends: tiers.backends,
       codecs: [
         const WebworkBundleDocumentCodec(),
         WebworkKdbxDocumentCodec(keys: _keyProvider),
@@ -662,11 +719,12 @@ class WebworkForgeModule extends ForgeModule {
       diagnostics: diagnostics,
     );
     final scheduler = WebworkSyncScheduler(diagnostics: diagnostics);
+    // The D3 §4 offline journal — durable, on the module's own directory,
+    // and never inside a document bundle.
+    final journal = WebworkMediumCommitJournal(medium: _deviceMedium);
     final sync = WebworkSyncController(
       scheduler: scheduler,
-      // The D3 §4 offline journal — durable, on the module's own directory,
-      // and never inside a document bundle.
-      journal: WebworkMediumCommitJournal(medium: _deviceMedium),
+      journal: journal,
       documentStore: documents,
       persistSettings: (value) async =>
           await _settings?.persistSync(value) ?? false,
@@ -678,7 +736,7 @@ class WebworkForgeModule extends ForgeModule {
         keys: _collaborationKeys,
         tokens: _tokens,
         journalMedium: _deviceMedium,
-        storageBackends: _backends,
+        storageBackends: tiers.backends,
         diagnostics: diagnostics,
       )),
       convertContainer: webworkCollaborationConverter(
@@ -699,7 +757,9 @@ class WebworkForgeModule extends ForgeModule {
     scheduler.start();
     final settings = _settings;
     final session = _WebworkForgeSession(
+      tiers: tiers,
       documents: documents,
+      journal: journal,
       scheduler: scheduler,
       sync: sync,
       annotations: annotations,
@@ -722,10 +782,17 @@ class WebworkForgeModule extends ForgeModule {
 
   /// Registers the folder [locator] sits in as a D3 §1.2 location, as the
   /// standalone root does on open: the group is the list of places Webwork
-  /// offers, and a place a document was just opened from is one.
+  /// offers, and a place a document was just opened from is one — the
+  /// repository folder for a `github:` document, the directory for a local
+  /// one.
   Future<void> _rememberLocation(String locator) async {
     final settings = _settings;
     if (settings == null) return;
+    if (WebworkStorageTier.of(locator) == WebworkStorageTier.gitHub) {
+      final location = webworkGitHubFolderLocation(locator);
+      if (location != null) await settings.register(location);
+      return;
+    }
     final trimmed = locator.endsWith('/')
         ? locator.substring(0, locator.length - 1)
         : locator;
@@ -809,17 +876,18 @@ class WebworkForgeModule extends ForgeModule {
       keys: keys,
       keyProvider: _keyProvider,
       diagnostics: _diagnostics,
-      backends: _backends,
+      backends: session.tiers.backends,
       documents: session.documents,
       sync: session.sync,
       annotations: session.annotations,
       tokens: _tokens,
+      cache: session.tiers.cache.controller,
       settings: () => _settings,
       settingsStorage: _settingsStorage,
     ));
     _bindHosted(app);
     try {
-      final open = await _openWithKey(app, locator);
+      final open = await _openPrompting(app, locator);
       if (open == null) {
         app.dispose();
         return null;
@@ -858,14 +926,20 @@ class WebworkForgeModule extends ForgeModule {
   }
 
   /// Opens [locator], asking for its P8 key whenever the store reports that no
-  /// key it holds opens it (§5).
+  /// key it holds opens it (§5), and for an access token whenever the
+  /// backend has none for the host or the host refused the one it had (D3
+  /// §1.2 `tokens`) — the shell's own key and token flows, run here because
+  /// a module open has no `WebworkAppState` on screen to run them from.
   ///
-  /// The prompt is Webwork's own masked key dialog shown on the shell's
+  /// The prompts are Webwork's own masked dialogs shown on the shell's
   /// navigator — the host's dialog surface — rather than Forge's generic input
-  /// box, which would show a passphrase in clear. What the user enters goes
-  /// straight to [keys]. Null when the user cancels, or when there is no
-  /// navigator to ask on; the latter rethrows so the caller reports it.
-  Future<WebworkOpenDocument?> _openWithKey(
+  /// box, which would show a passphrase in clear. A key goes straight to
+  /// [keys]; a token to the module's token source, which keeps it for the
+  /// session and writes it to the container's `tokens` group when the
+  /// container is open — the standalone root's decision. Null when the user
+  /// cancels, or when there is no navigator to ask on; the latter rethrows so
+  /// the caller reports it.
+  Future<WebworkOpenDocument?> _openPrompting(
       WebworkAppState app, String locator) async {
     var prompted = false;
     while (true) {
@@ -891,15 +965,50 @@ class WebworkForgeModule extends ForgeModule {
           request.material,
           remember: request.remember,
         );
+      } on WebworkTokenRequiredException catch (e) {
+        final context = navigatorKey?.currentContext;
+        if (context == null || !context.mounted) rethrow;
+        if (!await _promptToken(context, host: e.host, rejected: false)) {
+          return null;
+        }
+      } on WebworkTokenRejectedException catch (e) {
+        final context = navigatorKey?.currentContext;
+        if (context == null || !context.mounted) rethrow;
+        if (!await _promptToken(context, host: e.host, rejected: true)) {
+          return null;
+        }
       }
     }
   }
 
-  /// Opens what a picker returned, when [webworkForgeClaim] claims it — the
-  /// pickers cannot filter by double extension, so a picked file is judged
-  /// as a file handed over by Forge is, and one that is not a Webwork
+  /// The shell's navigator, when there is one on screen to prompt on.
+  BuildContext? _promptContext() {
+    final context = navigatorKey?.currentContext;
+    return context == null || !context.mounted ? null : context;
+  }
+
+  /// The shell's token prompt for [host]; false when the user declined.
+  Future<bool> _promptToken(
+    BuildContext context, {
+    required String host,
+    required bool rejected,
+  }) async {
+    final token =
+        await showWebworkTokenDialog(context, host: host, rejected: rejected);
+    if (token == null) return false;
+    await _tokens.storeToken(token);
+    return true;
+  }
+
+  /// Opens what a picker returned: a `github:` locator as the dialog
+  /// validated it, or a local path when [webworkForgeClaim] claims it — the
+  /// file pickers cannot filter by double extension, so a picked file is
+  /// judged as a file handed over by Forge is, and one that is not a Webwork
   /// container is declined with a sentence rather than failed.
   Future<ForgeWebworkEditor?> _openPicked(String path) async {
+    if (WebworkStorageTier.of(path) == WebworkStorageTier.gitHub) {
+      return openDocument(path);
+    }
     final shell = _shell;
     final locator = webworkForgeClaim(Uri.file(path));
     if (locator == null) {
@@ -1023,20 +1132,162 @@ class WebworkForgeModule extends ForgeModule {
     );
   }
 
+  /// The open command: the standalone root's location picker — the
+  /// registered places of either tier as one list, then "a folder on this
+  /// computer" or "a GitHub repository" — on the shell's navigator, then the
+  /// tier's own way of naming the document. With no navigator to show the
+  /// picker on, the platform's file dialog alone, as a host with one tier
+  /// would offer.
   late final ForgeAction openDocumentAction = _host(
     'webwork.openDocument',
     menu: ForgeMenuLocation.file,
     execute: (_) async {
-      final picked = await FilePicker.pickFile(
-        dialogTitle: 'Open a Webwork document (.webwork.zip / .webwork.kdbx)',
-      );
-      final path = picked?.path;
-      return path == null ? null : _openPicked(path);
+      final context = _promptContext();
+      final locator = context == null
+          ? await _pickLocalDocument(null)
+          : await _pickOpenLocation(context);
+      return locator == null ? null : _openPicked(locator);
     },
     isEnabled: () => _shell != null,
     defaultShortcut: const ForgeShortcutKey(
         key: LogicalKeyboardKey.keyO, primaryModifier: true, alt: true),
   );
+
+  // ── Locations (D3 §1.2, D4 §6.1) ──
+
+  /// The tiers this host offers: both, as the standalone desktop root does.
+  static const _tiers = [
+    WebworkStorageTier.localFolder,
+    WebworkStorageTier.gitHub,
+  ];
+
+  /// Where a document is, in either tier: the location picker, then the
+  /// tier's own way of naming the place.
+  Future<String?> _pickOpenLocation(BuildContext context) async {
+    final pick = await showWebworkLocationPicker(
+      context,
+      locations: registeredLocations,
+      onForget: forgetLocation,
+      tiers: _tiers,
+    );
+    if (pick == null || !context.mounted) return null;
+    return _pickOpenWithin(context, pick);
+  }
+
+  /// The document inside [pick]: the GitHub locator dialog, or the platform's
+  /// file dialogs starting at the picked location.
+  Future<String?> _pickOpenWithin(
+    BuildContext context,
+    WebworkLocationPick pick,
+  ) async {
+    final (tier, start) = switch (pick) {
+      WebworkPickedLocation(:final locator) => (
+          WebworkStorageTier.of(locator),
+          locator,
+        ),
+      WebworkPickElsewhere(:final tier) => (tier, null),
+    };
+    if (tier == WebworkStorageTier.gitHub) {
+      return showWebworkGitHubLocatorDialog(
+        context,
+        title: 'Open a document from GitHub',
+        initial: start == null ? 'github:' : '$start/',
+      );
+    }
+    return _pickLocalDocument(start);
+  }
+
+  /// A local container through the platform's dialogs: a file first (zip /
+  /// kdbx), then a directory (folder bundle).
+  Future<String?> _pickLocalDocument(String? start) async {
+    final picked = await FilePicker.pickFile(
+      dialogTitle: 'Open a Webwork document (.webwork.zip / .webwork.kdbx)',
+      initialDirectory: start,
+    );
+    final file = picked?.path;
+    if (file != null) return file;
+    return FilePicker.getDirectoryPath(
+      dialogTitle: 'Open a Webwork folder bundle (.webwork)',
+      initialDirectory: start,
+    );
+  }
+
+  /// D4 §6.1 — the Explorer's LOCATIONS rows: the container's `locations`
+  /// group, empty until it has been read.
+  @override
+  List<WebworkStorageLocation> get registeredLocations =>
+      _settings?.locations ?? const [];
+
+  /// D4 §6.1 — a LOCATIONS row: the tier's own step, started at the place.
+  @override
+  Future<void> openFrom(BuildContext context, String locator) async {
+    final picked = await _pickOpenWithin(context, WebworkPickedLocation(locator));
+    if (picked != null) await _openPicked(picked);
+  }
+
+  /// D4 §5 — the Settings area's Add: "a folder or a repository?", then the
+  /// platform's directory dialog or the GitHub place dialog.
+  @override
+  Future<WebworkStorageLocation?> pickLocation(BuildContext context) async {
+    final pick = await showWebworkLocationPicker(
+      context,
+      locations: const [],
+      onForget: forgetLocation,
+      tiers: _tiers,
+    );
+    if (pick is! WebworkPickElsewhere || !context.mounted) return null;
+    switch (pick.tier) {
+      case WebworkStorageTier.gitHub:
+        return showWebworkGitHubPlaceDialog(
+          context,
+          title: 'Add a GitHub repository',
+        );
+      case WebworkStorageTier.localFolder:
+        final folder = await FilePicker.getDirectoryPath(
+          dialogTitle: 'Add a folder',
+        );
+        if (folder == null) return null;
+        final name = folder.substring(folder.lastIndexOf('/') + 1);
+        return WebworkStorageLocation(
+          displayName: name.isEmpty ? folder : name,
+          locator: folder,
+        );
+    }
+  }
+
+  /// D4 §5 — a location the Settings area added or renamed; "not saved"
+  /// before the container has been read.
+  @override
+  Future<bool> registerLocation(WebworkStorageLocation location) async =>
+      await _settings?.register(location) ?? false;
+
+  /// D3 §6 "Forget this repo/location": asks, then scrubs every trace this
+  /// module keeps for [locator] — the `locations` entry, the keys, the
+  /// cache, the journal and what the backends hold for it. Nothing to forget
+  /// before the container has been read or while no session is open.
+  @override
+  Future<bool> forgetLocation(BuildContext context, String locator) async {
+    final settings = _settings;
+    final session = _session;
+    if (settings == null || session == null) return false;
+    String? displayName;
+    for (final location in settings.locations) {
+      if (location.locator == locator) displayName = location.displayName;
+    }
+    return runWebworkForgetLocation(
+      context,
+      forgetting: WebworkLocationForgetting(
+        locations: settings,
+        keyStore: keys.store,
+        keyRegistries: [_keyProvider, _collaborationKeys],
+        cache: session.tiers.cache.cache,
+        journal: session.journal,
+        backends: session.tiers.backends,
+      ),
+      location: locator,
+      displayName: displayName,
+    );
+  }
 
   late final ForgeAction openBundleAction = _host(
     'webwork.openBundle',
@@ -1255,6 +1506,45 @@ class WebworkForgeModule extends ForgeModule {
       ];
 }
 
+/// What the D3 §5 storage tiers a module is given are built over — the
+/// module's token source (the container's `tokens` group), the data
+/// directory its D3 §3 cache lives under, and its diagnostics sink.
+class WebworkForgeStorage {
+  const WebworkForgeStorage({
+    required this.tokens,
+    required this.dataDirectory,
+    required this.diagnostics,
+  });
+
+  /// The D3 §1.2 `tokens` group, for the GitHub tier.
+  final WebworkTokenSource tokens;
+
+  /// Where the cache lives, or null for a cache kept in memory.
+  final String? dataDirectory;
+
+  final WebworkDiagnostics diagnostics;
+}
+
+/// Builds the module's storage tiers. The desktop ones unless a test says
+/// otherwise — the same builder the standalone root calls, so the two desktop
+/// hosts cannot drift into two tier sets (woneqrc1).
+typedef WebworkForgeStorageTiers = WebworkDesktopStorageTiers Function(
+  WebworkForgeStorage storage,
+);
+
+/// The production [WebworkForgeStorageTiers]: `tom_webwork_desktop`'s both
+/// wave-1 tiers, the cache sealed — when the device asks — under the platform
+/// keychain.
+WebworkDesktopStorageTiers webworkForgeStorageTiers(
+  WebworkForgeStorage storage,
+) =>
+    webworkDesktopStorageTiers(
+      tokens: storage.tokens,
+      secrets: const WebworkPlatformSecretStore(),
+      dataDirectory: storage.dataDirectory,
+      diagnostics: storage.diagnostics,
+    );
+
 /// What the D11 store factory a module is given is built over — the
 /// module's collaboration key registry, its token source, the journal medium
 /// its queues live on, the storage backends its documents resolve through,
@@ -1306,13 +1596,20 @@ WebworkAnnotationStoreFactory webworkForgeAnnotationStores(
 /// The objects one Forge session shares across every document it hosts.
 class _WebworkForgeSession {
   _WebworkForgeSession({
+    required this.tiers,
     required this.documents,
+    required this.journal,
     required this.scheduler,
     required this.sync,
     required this.annotations,
   });
 
+  /// Both wave-1 tiers and the cache the GitHub one reads through.
+  final WebworkDesktopStorageTiers tiers;
   final WebworkDocumentStore documents;
+
+  /// The D3 §4 commit journal, which a forget scrubs too.
+  final WebworkCommitJournal journal;
   final WebworkSyncScheduler scheduler;
   final WebworkSyncController sync;
   final WebworkAnnotationController annotations;

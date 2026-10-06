@@ -92,7 +92,7 @@ storage or secret store.
 
 A Forge session is one workspace, so the module builds on `activate` what the
 standalone root builds once per process: the session's document store
-(local-filesystem storage, the bundle and KDBX codecs), its D28 §9 sync loop
+(both wave-1 storage tiers, the bundle and KDBX codecs), its D28 §9 sync loop
 over the D3 §4 commit journal, and **one `WebworkAnnotationController`** — a
 folder-scoped store per folder, shared by every document Forge has open in it.
 The stores are built by the D11 factory `tom_webwork_desktop` supplies to both
@@ -111,6 +111,31 @@ and the Collaboration and Identity settings sections are present in Forge as
 they are standalone. `deactivate` disposes the controller, the loop and the
 store; a document still opening at that moment closes its store rather than
 reporting to nobody.
+
+## Both storage tiers when hosted
+
+D3 §5 gives every desktop both wave-1 tiers, and the module registers both:
+the session's document store resolves locators through the set
+`tom_webwork_desktop` builds for both desktop hosts
+(`webworkDesktopStorageTiers`) — the local filesystem and GitHub, the latter
+over the D3 §3 device cache under `dataDirectory` (`cache/`, in memory without
+one) and the container's `tokens` group. So a `github:` document opens into a
+Forge tab, saves through Forge's save action and joins the session's sync loop
+exactly as a local one does, and the D11 store factory is given the same set
+(woneprpc76). The open command (`webwork.openDocument`) is the standalone
+root's location picker on the shell's navigator — the registered places of
+either tier, then "a folder on this computer" (the platform's file dialogs) or
+"a GitHub repository" (the shell's locator dialog); without a navigator it is
+the file dialog alone. A `github:` document registers its repository folder in
+the `locations` group, every hosted state's actions carry the module's
+`locations` ports (`WebworkForgeLocations`: the Explorer's LOCATIONS rows, the
+Settings area's Add, D3 §6 forget), and the Settings area shows the cache
+section. A token the hosted prompt is given — the shell's own token dialog,
+raised by the module when the backend has none for the host or the host
+refused the one it had — is kept for the session and written to the
+container's `tokens` group when the container is open, through the same
+`WebworkAppTokenSource` the standalone root uses. A test hands the module its
+own tiers through `storageTiers:`, as it hands `annotationStores:`.
 
 ## Print, copy with formatting, iCalendar export
 
@@ -143,7 +168,7 @@ flavor and says so; macOS places both through `osascript`.
 opens the three container forms — a `.webwork` folder, a `.webwork.zip`, a
 `.webwork.kdbx` — through the module's `openUri`, which Forge asks before it
 reads a file as text (see "Which files it claims" below). Each document opens into its own `WebworkAppState`
-(`webworkForgeDefaultApp`: local-filesystem storage, both codecs, the content
+(`webworkForgeDefaultApp`: both storage tiers, both codecs, the content
 views), so two Webwork tabs show two documents; closing a tab releases its
 state. The module contributes the `webwork.*` actions with shortcuts and
 context menus, five side-panel views (Explorer, Search, Outline, Boards,

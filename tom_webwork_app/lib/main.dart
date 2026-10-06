@@ -4,7 +4,6 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
-import 'package:tom_webwork_core/tom_webwork_github.dart';
 import 'package:tom_webwork_core/tom_webwork_io.dart';
 import 'package:tom_webwork_core/tom_webwork_kdbx.dart';
 import 'package:tom_webwork_ai/tom_webwork_ai.dart';
@@ -14,7 +13,6 @@ import 'package:tom_webwork_ui/tom_webwork_ui.dart';
 
 import 'src/audit_log.dart';
 import 'generated/summary_scopes.g.dart';
-import 'src/device_cache.dart';
 import 'package:tom_webwork_views/tom_webwork_views.dart';
 import 'src/diagnostics_log.dart';
 import 'src/formula_backend.dart';
@@ -241,8 +239,10 @@ class _WebworkAppState extends State<WebworkApp> {
   late final WebworkKeyProvider _documentKeys;
   late final WebworkKeyProvider _collaborationKeys;
   late final WebworkAppTokenSource _tokens;
-  /// The storage backends this build offers, resolved by locator.
-  late final List<WebworkStorage> _storageBackends;
+  /// The storage backends this build offers, resolved by locator — both
+  /// wave-1 tiers, built by the desktop builder both desktop hosts call.
+  late final WebworkDesktopStorageTiers _storage;
+  List<WebworkStorage> get _storageBackends => _storage.backends;
   late final WebworkLifecycleController _lifecycle;
   late final WebworkSyncScheduler _scheduler;
   late final WebworkCommitJournal _journal;
@@ -254,7 +254,7 @@ class _WebworkAppState extends State<WebworkApp> {
   /// The D3 §3 on-disk cache: what has been read from GitHub, kept so the next
   /// launch does not fetch it again and so a launch with no network can still
   /// open it.
-  late final WebworkDeviceCache _cache;
+  WebworkDeviceCache get _cache => _storage.cache;
   /// The D13 §2.3 selector, rebuilt whenever the `ai.hostedWorkspace` pin
   /// or the `ai.nodePath` changes ([_onAiSettings]).
   late WebworkAiTransportSelector _aiTransports;
@@ -397,9 +397,11 @@ class _WebworkAppState extends State<WebworkApp> {
       ));
     }
     // The composition root — not the shell — decides which storage backends
-    // exist (D3 §5). This is the desktop build, so it registers both wave-1
-    // tiers: the local filesystem and GitHub (D3 §2.3). A web build would
-    // register GitHub alone and would not import `tom_webwork_io.dart` at all.
+    // exist (D3 §5). This is a desktop build, so it registers both wave-1
+    // tiers: the local filesystem and GitHub (D3 §2.3), built by the desktop
+    // builder the Forge module calls too, so the two desktop hosts cannot
+    // drift into two tier sets (woneqrc1). A web build registers GitHub alone
+    // and does not import `tom_webwork_io.dart` at all.
     //
     // GitHub is registered even though no token may be configured yet: the
     // backend authenticates lazily and raises `WebworkTokenRequiredException`
@@ -411,21 +413,14 @@ class _WebworkAppState extends State<WebworkApp> {
     // sidecar came to be built over a backend that could not reach its folder
     // (woneprpc76).
     //
-    // Only the GitHub tier is given the D3 §3 cache. A local file is already
-    // where a cached copy of it would be.
-    _cache = WebworkDeviceCache(
-      dataDirectory: widget.dataDirectory,
+    // Only the GitHub tier is given the D3 §3 cache, under this app's data
+    // directory. A local file is already where a cached copy of it would be.
+    _storage = webworkDesktopStorageTiers(
+      tokens: _tokens,
       secrets: widget.secrets ?? const WebworkPlatformSecretStore(),
+      dataDirectory: widget.dataDirectory,
       diagnostics: _diagnostics,
     );
-    _storageBackends = [
-      const WebworkLocalFileSystemStorage(),
-      WebworkGitHubStorage(
-        tokens: _tokens,
-        diagnostics: _diagnostics,
-        cache: _cache.cache,
-      ),
-    ];
     // Which codecs exist is this root's decision, like the backends above:
     // the desktop build opens encrypted documents, so it registers the KDBX
     // codec over the document registry. The shell registers none.

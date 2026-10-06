@@ -3,8 +3,9 @@ description: >-
   Webwork's desktop host capabilities, shared by both desktop hosts (the
   standalone tom_webwork_app and the Tom Forge adapter tom_webwork_forge): the
   D3 §1.4 settings bootstrap and WebworkAppSettings over settings.webwork.kdbx,
-  the platform secret store, the D5 §8 print path and the D5 §7 two-flavor
-  rich clipboard. License: GPL-3.0-or-later.
+  the platform secret store, the D3 §5 wave-1 storage tiers over the D3 §3
+  device cache, the D5 §8 print path and the D5 §7 two-flavor rich clipboard.
+  License: GPL-3.0-or-later.
 publish_to: none
 version: 0.1.0
 repository: https://github.com/al-the-bear/tom_app_webwork

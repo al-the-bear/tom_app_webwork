@@ -74,6 +74,21 @@ implementation.
   package outside `tom_webwork_core` that names `tom_github_api`: the issue
   store owns its client. The seam audit's D11-5 names this package beside the
   composition roots for exactly these three functions.
+- **`webworkDesktopStorageTiers`** and **`WebworkDeviceCache`** — the D3 §5
+  wave-1 storage tiers both desktop hosts register: the local filesystem and
+  GitHub, the latter over the D3 §3 device cache (`<data>/cache/`, in memory
+  for a host that names no directory) and the host's token source. One builder
+  with two callers, for the reason the D11 builders are: the standalone root
+  registered both tiers and the Forge module the local filesystem alone, so a
+  `github:` document was an unrecognised address in Forge (woneqrc1). Each
+  root still states that it registers both — it calls this and hands the set
+  to its lifecycle controller and its annotation factory. `WebworkDeviceCache`
+  owns the cache, its policy and the controller the Settings area's cache
+  section edits; it is inert until the host's `adopt(device)` has told it what
+  the device chose (quota, sealing under a keychain key), and a keychain that
+  will not hold a key leaves **no** cache rather than a plaintext one. A test
+  passes `gitHubClient:` to put the GitHub tier over the testkit's fake
+  server.
 - **`WebworkAppTokenSource`** — the `WebworkTokenSource` over the container,
   consulted lazily because the container opens after the backends are built;
   a token typed this session wins over the one on file. It is also the shell's
@@ -141,12 +156,13 @@ implementation.
 
 ## What is deliberately not here
 
-- **Nothing a composition root decides.** No storage-backend list, no codec
-  registration, no AI transport, no choice of collaboration backend. A host
-  still states what its build contains; this package supplies capabilities it
-  binds — the D11 builders above build what a host's controller chose. That is
-  why it is not on the seam audit's list of composition roots, and is named
-  separately (`storeBuildingPackages`) for the builders.
+- **Nothing a composition root decides on its own.** No codec registration,
+  no AI transport, no choice of collaboration backend. A host still states
+  what its build contains; this package supplies capabilities it binds — the
+  D11 builders above build what a host's controller chose, and the storage
+  tiers builder builds what both desktop hosts have already decided to
+  register. That is why it is not on the seam audit's list of composition
+  roots, and is named separately (`storeBuildingPackages`) for the builders.
 - **No directory choice.** `WebworkAppSettings.local` takes the directory as an
   argument: resolving the platform app-support path is a platform channel, and
   where a host keeps device state is that host's decision.
@@ -227,6 +243,6 @@ Quest context: `_ai/quests/webwork/` (D3 §1 for the settings container, D5 §7
 and §8 for the clipboard and print, D12 §5 for why the Forge host binds the
 same container).
 
-Status: 0.1.0 — bound by both desktop hosts, the collaboration builders
-included; green under `flutter test`, with no clipboard, keychain or device
-touched.
+Status: 0.1.0 — bound by both desktop hosts, the collaboration builders and
+the storage tiers included; green under `flutter test`, with no clipboard,
+keychain or device touched.

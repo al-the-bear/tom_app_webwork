@@ -15,14 +15,14 @@ import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
-import 'package:tom_webwork_core/tom_webwork_github.dart';
 import 'package:tom_webwork_core/tom_webwork_io.dart';
 // The KDBX binding: this root opens encrypted documents, so it links the
 // codec, the stores and `WebworkKeyProvider` from behind this entry point
 // (S26). The shell itself names none of them.
 import 'package:tom_webwork_core/tom_webwork_kdbx.dart';
-// The settings container, the token source over it and the D11 store
-// factory: desktop host capabilities this root shares with the Forge module.
+// The settings container, the token source over it, the D3 §5 storage tiers
+// and the D11 store factory: desktop host capabilities this root shares with
+// the Forge module.
 import 'package:tom_webwork_desktop/tom_webwork_desktop.dart';
 import 'package:tom_webwork_ui/tom_webwork_ui.dart';
 
@@ -55,17 +55,20 @@ WebworkAppState buildDesktopRoot() {
     store: WebworkInMemoryKeyStore(),
   );
 
-  // 2. Which storage backends exist. This is the desktop root, so both wave-1
-  //    tiers. A web root registers GitHub alone and never imports
-  //    `tom_webwork_io.dart` (D3 §5).
+  // 2. Which storage backends exist. This is a desktop root, so both wave-1
+  //    tiers — the local filesystem and GitHub over the D3 §3 device cache —
+  //    built by the desktop builder the Forge module calls too, so the two
+  //    desktop hosts cannot drift into two tier sets. A web root registers
+  //    GitHub alone and never imports `tom_webwork_io.dart` (D3 §5).
   final tokens = WebworkAppTokenSource(() => settings);
   // Named once and shared: the annotation sidecar has to be built over the
   // backend that can actually reach the folder, so the same set the documents
   // resolve through is what the store factory is given (woneprpc76).
-  final storageBackends = <WebworkStorage>[
-    const WebworkLocalFileSystemStorage(),
-    WebworkGitHubStorage(tokens: tokens),
-  ];
+  final storageBackends = webworkDesktopStorageTiers(
+    tokens: tokens,
+    secrets: const WebworkPlatformSecretStore(),
+    dataDirectory: dataDirectory,
+  ).backends;
   final lifecycle = WebworkLifecycleController(
     keys: keys,
     backends: storageBackends,

@@ -1,6 +1,7 @@
-/// woneprpd26 — the D3 §3 cache as the desktop root keeps it: a directory of
+/// woneprpd26 — the D3 §3 cache as the desktop hosts keep it: a directory of
 /// its own, configured from device settings, sealed under a keychain key when
-/// the device asks.
+/// the device asks. Written against the standalone root, which held the class
+/// until woneqrc1 moved it here for the Forge module to bind too.
 library;
 
 import 'dart:convert';
@@ -8,10 +9,11 @@ import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:tom_webwork_app/src/device_cache.dart';
 import 'package:tom_webwork_core/tom_webwork_cipher.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 import 'package:tom_webwork_core/tom_webwork_io.dart';
+import 'package:tom_webwork_desktop/tom_webwork_desktop.dart';
+import 'package:tom_webwork_testkit/workspace_roots.dart';
 
 Uint8List bytesOf(String text) => Uint8List.fromList(utf8.encode(text));
 
@@ -34,7 +36,7 @@ void main() {
   late WebworkInMemorySecretStore secrets;
 
   setUp(() {
-    data = Directory.systemTemp.createTempSync('woneprpd26_app');
+    data = workspaceZtmp().createTempSync('woneprpd26-');
     secrets = WebworkInMemorySecretStore();
   });
   tearDown(() => data.deleteSync(recursive: true));

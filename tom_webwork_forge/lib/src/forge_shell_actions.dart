@@ -1,7 +1,19 @@
 import 'package:flutter/material.dart';
 import 'package:tom_forge_ui/tom_forge_ui.dart';
+import 'package:tom_webwork_core/tom_webwork_core.dart';
 import 'package:tom_webwork_desktop/tom_webwork_desktop.dart';
 import 'package:tom_webwork_ui/tom_webwork_ui.dart';
+
+/// The hosted D3 §1.2 `locations` capability — the Explorer's LOCATIONS rows
+/// and the Settings area's Add, over the module's container (D4 §6.1, §5).
+///
+/// The two shell ports in one, because the one object that holds the
+/// registry — the module, whose container the group lives in — answers both,
+/// and the actions bound to every hosted state delegate to it. A module that
+/// keeps no container lists nothing and registers nothing, which is the
+/// truthful state.
+abstract interface class WebworkForgeLocations
+    implements WebworkLocationBrowser, WebworkLocationPicker {}
 
 /// The Forge host's [WebworkShellActions] — the D5 §7/§8 and D9 §6.2 flows,
 /// reachable from a hosted document.
@@ -26,19 +38,23 @@ import 'package:tom_webwork_ui/tom_webwork_ui.dart';
 ///
 /// Opening and creating documents are **Forge's**: one editor tab per
 /// document, opened through the module's commands and switched by Forge's own
-/// tab bar. So [openDocument] runs the module's open command, and
-/// [newDocument] and [saveDocumentAs] say that a hosted Webwork creates and
-/// converts no documents yet rather than appearing to. (Switching among the
-/// documents one shell holds is the shell's own W9 switcher, not a host
-/// command.)
+/// tab bar. So [openDocument] runs the module's open command — the location
+/// picker over both wave-1 tiers (D3 §5) — and [newDocument] and
+/// [saveDocumentAs] say that a hosted Webwork creates and converts no
+/// documents yet rather than appearing to. (Switching among the documents one
+/// shell holds is the shell's own W9 switcher, not a host command.) The
+/// `locations` group is [locations]' — the module's — and the browser and
+/// picker ports delegate to it.
 ///
 /// Nothing here writes to Forge's configuration, module storage or secret
 /// store (D12 §5): a written file is a file the user chose.
-class WebworkForgeShellActions implements WebworkShellActions {
+class WebworkForgeShellActions
+    implements WebworkShellActions, WebworkLocationBrowser, WebworkLocationPicker {
   WebworkForgeShellActions({
     required this.dialogs,
     required this.files,
     this.openDocumentCommand,
+    this.locations,
     WebworkPrintHtml? printHtml,
     WebworkPlaceOnClipboard? placeOnClipboard,
   })  : printHtml = printHtml ?? printWebworkHtml,
@@ -53,6 +69,10 @@ class WebworkForgeShellActions implements WebworkShellActions {
 
   /// The module's open command, or null when the host offers none.
   final Future<void> Function()? openDocumentCommand;
+
+  /// The module's `locations` group and place picker, or null when the host
+  /// keeps none — then nothing is listed and nothing is registered.
+  final WebworkForgeLocations? locations;
 
   /// The print capability; the desktop print path unless a test says
   /// otherwise.
@@ -94,6 +114,26 @@ class WebworkForgeShellActions implements WebworkShellActions {
   @override
   Future<void> openDocument(BuildContext context) async =>
       openDocumentCommand?.call();
+
+  @override
+  List<WebworkStorageLocation> get registeredLocations =>
+      locations?.registeredLocations ?? const [];
+
+  @override
+  Future<void> openFrom(BuildContext context, String locator) async =>
+      locations?.openFrom(context, locator);
+
+  @override
+  Future<bool> forgetLocation(BuildContext context, String locator) async =>
+      await locations?.forgetLocation(context, locator) ?? false;
+
+  @override
+  Future<bool> registerLocation(WebworkStorageLocation location) async =>
+      await locations?.registerLocation(location) ?? false;
+
+  @override
+  Future<WebworkStorageLocation?> pickLocation(BuildContext context) async =>
+      locations?.pickLocation(context);
 
   @override
   Future<void> importICalendar(BuildContext context) =>

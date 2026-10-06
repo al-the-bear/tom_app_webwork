@@ -13,8 +13,11 @@ and the Dart half of the clipboard — comes from
   `WebworkKeyController`, a `WebworkSyncController` driven by a
   `WebworkSyncScheduler`, and a `WebworkAnnotationController` (D11). It
   registers **both** wave-1 storage
-  backends — the local filesystem and GitHub (D3 §2.3) — because which backends
-  exist is a composition-root decision, not a shell one. GitHub is registered
+  backends — the local filesystem and GitHub (D3 §2.3), built by
+  `tom_webwork_desktop`'s `webworkDesktopStorageTiers`, the builder the Forge
+  module calls too — because which backends exist is a composition-root
+  decision, not a shell one, and one builder with two callers is what keeps
+  the two desktop hosts on one tier set. GitHub is registered
   even when no token is configured yet: the backend authenticates lazily and
   raises `WebworkTokenRequiredException`, which is the accurate answer, whereas
   leaving it out would make a `github:` locator look like an unrecognised
@@ -242,13 +245,16 @@ reads.
 
 What has been read from GitHub is kept in `<dataDirectory>/cache/` — `blobs/`
 and `meta/`, and nothing else — so the next launch does not fetch it again and
-a launch with no network still opens it. `WebworkDeviceCache`
-(`src/device_cache.dart`) owns it. The commit journal is beside that directory
-and not inside it, so emptying the cache, from the Settings panel or by
-deleting the directory, removes nothing that cannot be fetched again.
+a launch with no network still opens it. `WebworkDeviceCache` owns it — from
+`tom_webwork_desktop`, where `webworkDesktopStorageTiers` builds it with the
+GitHub tier for both desktop hosts, so the Forge module keeps the same cache
+under its own data directory. The commit journal is beside that directory and
+not inside it, so emptying the cache, from the Settings panel or by deleting
+the directory, removes nothing that cannot be fetched again.
 
 The cache is built with the backends, before device settings have been read,
-and does nothing until `adopt(device)` has told it what the device chose:
+and does nothing until this root's `adopt(device)` has told it what the device
+chose:
 
 | Device setting | Default | Meaning |
 | --- | --- | --- |
@@ -449,14 +455,14 @@ A different root (web, Forge) changes these lines and nothing below them.
 ```dart
 import 'package:flutter/material.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
-import 'package:tom_webwork_core/tom_webwork_github.dart';
 import 'package:tom_webwork_core/tom_webwork_io.dart';
 // The KDBX binding: this root opens encrypted documents, so it links the
 // codec, the stores and `WebworkKeyProvider` from behind this entry point
 // (S26). The shell itself names none of them.
 import 'package:tom_webwork_core/tom_webwork_kdbx.dart';
-// The settings container, the token source over it and the D11 store
-// factory: desktop host capabilities this root shares with the Forge module.
+// The settings container, the token source over it, the D3 §5 storage tiers
+// and the D11 store factory: desktop host capabilities this root shares with
+// the Forge module.
 import 'package:tom_webwork_desktop/tom_webwork_desktop.dart';
 import 'package:tom_webwork_ui/tom_webwork_ui.dart';
 
@@ -489,17 +495,20 @@ WebworkAppState buildDesktopRoot() {
     store: WebworkInMemoryKeyStore(),
   );
 
-  // 2. Which storage backends exist. This is the desktop root, so both wave-1
-  //    tiers. A web root registers GitHub alone and never imports
-  //    `tom_webwork_io.dart` (D3 §5).
+  // 2. Which storage backends exist. This is a desktop root, so both wave-1
+  //    tiers — the local filesystem and GitHub over the D3 §3 device cache —
+  //    built by the desktop builder the Forge module calls too, so the two
+  //    desktop hosts cannot drift into two tier sets. A web root registers
+  //    GitHub alone and never imports `tom_webwork_io.dart` (D3 §5).
   final tokens = WebworkAppTokenSource(() => settings);
   // Named once and shared: the annotation sidecar has to be built over the
   // backend that can actually reach the folder, so the same set the documents
   // resolve through is what the store factory is given (woneprpc76).
-  final storageBackends = <WebworkStorage>[
-    const WebworkLocalFileSystemStorage(),
-    WebworkGitHubStorage(tokens: tokens),
-  ];
+  final storageBackends = webworkDesktopStorageTiers(
+    tokens: tokens,
+    secrets: const WebworkPlatformSecretStore(),
+    dataDirectory: dataDirectory,
+  ).backends;
   final lifecycle = WebworkLifecycleController(
     keys: keys,
     backends: storageBackends,
